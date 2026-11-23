@@ -12327,6 +12327,7 @@ components:
             - comic
             - game
             - app
+            - adult
           description: Content type forced for torrents in any of the matched categories. A matching rule wins over name and file based detection.
 
     CrossSeedAutomationSettingsPatch:
