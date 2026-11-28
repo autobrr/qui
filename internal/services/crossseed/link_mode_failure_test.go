@@ -27,19 +27,20 @@ import (
 )
 
 type faultyLinkBackend struct {
-	fsops.Backend
-	otherDisk   []string
-	lost        []string
-	lostLink    []string
-	denied      []string
-	deniedLink  []string
-	crossDevice []string
-	createErr   error
-	removeErr   error
-	reflink     bool
+	*local.Backend
+	otherDisk     []string
+	lost          []string
+	lostLink      []string
+	denied        []string
+	deniedLink    []string
+	crossDevice   []string
+	createErr     error
+	removeErr     error
+	removeTreeErr error
+	reflink       bool
 }
 
-func closedRemote() fsops.Backend {
+func closedRemote() *remote.Backend {
 	pool := sshpool.NewPool(sshpool.NewDialer(nil))
 	pool.Close()
 	return remote.New(pool, &models.Instance{ID: 1})
@@ -92,6 +93,13 @@ func (b *faultyLinkBackend) Remove(ctx context.Context, p string, opts fsops.Rem
 		return b.removeErr
 	}
 	return b.Backend.Remove(ctx, p, opts)
+}
+
+func (b *faultyLinkBackend) RemoveTree(ctx context.Context, created *fsops.TreeCreateResult) error {
+	if b.removeTreeErr != nil {
+		return b.removeTreeErr
+	}
+	return b.Backend.RemoveTree(ctx, created)
 }
 
 func (b *faultyLinkBackend) SupportsReflink(context.Context, string) (bool, string, error) {
