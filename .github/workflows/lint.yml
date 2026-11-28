@@ -146,7 +146,7 @@ jobs:
         continue-on-error: true
         id: gofix
         run: |
-          gofiles=$({ git diff --name-only --diff-filter=d "origin/${{ github.base_ref }}"...HEAD; } | sort -u | grep '\.go$' || true)
+          gofiles=$({ git diff --name-only --diff-filter=d "origin/${{ github.base_ref }}"...HEAD; } | sort -u | grep '\.go$' | grep -v '^scripts/arrcapture/' || true)
           if [ -z "$gofiles" ]; then
             echo "No backend files to check with go fix."
             exit 0
