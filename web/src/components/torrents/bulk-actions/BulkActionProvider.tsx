@@ -22,7 +22,6 @@ import { usePersistedDeleteFiles } from "@/hooks/usePersistedDeleteFiles"
 import { actionRefetchDelay, failedActionCount, getActionErrorMessage, invalidateInstanceCaches, removeDeletedTorrents, scheduleTorrentListRefetches, showSuccessToast, showTagUpdateError, updateTags } from "./bulk-action-requests"
 import { useTorrentExporter } from "@/hooks/useTorrentExporter"
 import { api } from "@/lib/api"
-import { useIncognitoMode } from "@/lib/incognito"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import type { TagUpdatePlan } from "@/lib/tag-editor"
 import { buildTorrentActionTargets, type TorrentActionTarget } from "@/lib/torrent-action-targets"
@@ -106,8 +105,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     [lists.categories, allowSubcategories]
   )
 
-  const [incognitoMode] = useIncognitoMode()
-  const { exportTorrents, isExporting } = useTorrentExporter({ instanceId, incognitoMode })
+  const { exportTorrents, isExporting } = useTorrentExporter({ instanceId })
   const exportRef = useRef(exportTorrents)
   useLayoutEffect(() => {
     exportRef.current = exportTorrents

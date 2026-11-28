@@ -25,7 +25,7 @@ import { usePrefetchTransferHistoryRows, useTransferHistoryRows, useTransferHist
 import { api } from "@/lib/api"
 import { formatCalendarDay } from "@/lib/dateTimeUtils"
 import { useTrackerGroupName } from "@/hooks/useTrackerGroupName"
-import { getLinuxCategoryName, getLinuxReleaseGroup, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import {
   BROWSER_TIME_ZONE,
   buildBars,
@@ -128,7 +128,7 @@ export function StatisticsRoute() {
 export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) {
   const { t, i18n } = useTranslation("statistics")
   const locale = i18n.resolvedLanguage ?? i18n.language
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const narrow = useIsPhone()
   const { preferences } = usePersistedDateTimePreferences()
   const [savedPreset, savePreset] = useStatisticsPeriod()
@@ -263,13 +263,13 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
         return displayName(group)
       case "category":
         if (group === "") return t("table.noCategory")
-        return incognitoMode ? getLinuxCategoryName(group) : group
+        return incognito.category(group)
       default:
         if (group === "") return t("table.none")
-        if (by === "releaseGroup" && incognitoMode) return getLinuxReleaseGroup(group)
+        if (by === "releaseGroup") return incognito.releaseGroup(group)
         return by === "contentType" ? t([`common:contentTypeLabels.${group}`, "common:contentTypeLabels.unknown"]) : group
     }
-  }, [displayName, incognitoMode, t])
+  }, [displayName, incognito, t])
 
   const formatDay = (date: Date) => date.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })
   const formatRangeDay = (date: Date) => {

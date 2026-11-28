@@ -3,10 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { Category } from "@/types"
-import { useClientSetting } from "@/lib/client-settings"
-import { isSpreadsheetDisguiseActive } from "./spreadsheet-disguise"
-
 const linuxIsoNames = [
   "ubuntu-24.04.1-desktop-amd64.iso",
   "ubuntu-24.10-desktop-amd64.iso",
@@ -56,17 +52,7 @@ const linuxIsoNames = [
   "pfsense-ce-2.7.2-amd64.iso",
 ]
 
-const LINUX_CATEGORIES: Record<string, Category> = {
-  "distributions": { name: "distributions", savePath: "/home/downloads/distributions" },
-  "documentation": { name: "documentation", savePath: "/home/downloads/docs" },
-  "source-code": { name: "source-code", savePath: "/home/downloads/source" },
-  "live-usb": { name: "live-usb", savePath: "/home/downloads/live" },
-  "server-editions": { name: "server-editions", savePath: "/home/downloads/server" },
-  "desktop-environments": { name: "desktop-environments", savePath: "/home/downloads/desktop" },
-  "arm-builds": { name: "arm-builds", savePath: "/home/downloads/arm" },
-}
-
-const LINUX_CATEGORIES_ARRAY = [
+const LINUX_CATEGORIES = [
   "distributions",
   "documentation",
   "source-code",
@@ -175,10 +161,9 @@ const LINUX_FOLDER_NAMES = [
   "checksums",
 ]
 
-interface IncognitoVocab {
+export interface IncognitoVocab {
   names: string[]
-  categories: Record<string, Category>
-  categoryKeys: string[]
+  categories: string[]
   tags: string[]
   trackers: string[]
   releaseTeams: string[]
@@ -187,10 +172,9 @@ interface IncognitoVocab {
   folderNames: string[]
 }
 
-const LINUX_VOCAB: IncognitoVocab = {
+export const LINUX_VOCAB: IncognitoVocab = {
   names: linuxIsoNames,
   categories: LINUX_CATEGORIES,
-  categoryKeys: LINUX_CATEGORIES_ARRAY,
   tags: LINUX_TAGS,
   trackers: LINUX_TRACKERS,
   releaseTeams: LINUX_RELEASE_TEAMS,
@@ -261,18 +245,18 @@ const SHEET_DOC_NAMES = [
   "Hardware EOL Matrix 2027.xlsx",
 ]
 
-const SHEET_CATEGORIES: Record<string, Category> = {
-  "Finance": { name: "Finance", savePath: "/shares/finance" },
-  "Procurement": { name: "Procurement", savePath: "/shares/procurement" },
-  "Operations": { name: "Operations", savePath: "/shares/operations" },
-  "HR": { name: "HR", savePath: "/shares/hr" },
-  "Facilities": { name: "Facilities", savePath: "/shares/facilities" },
-  "Compliance": { name: "Compliance", savePath: "/shares/compliance" },
-  "IT Assets": { name: "IT Assets", savePath: "/shares/it-assets" },
-  "Infrastructure": { name: "Infrastructure", savePath: "/shares/infrastructure" },
-  "Licensing": { name: "Licensing", savePath: "/shares/licensing" },
-  "Security": { name: "Security", savePath: "/shares/security" },
-}
+const SHEET_CATEGORIES = [
+  "Finance",
+  "Procurement",
+  "Operations",
+  "HR",
+  "Facilities",
+  "Compliance",
+  "IT Assets",
+  "Infrastructure",
+  "Licensing",
+  "Security",
+]
 
 const SHEET_TAGS = [
   "pending review",
@@ -387,239 +371,13 @@ const SHEET_FOLDER_NAMES = [
   "assets",
 ]
 
-const SHEET_VOCAB: IncognitoVocab = {
+export const SHEET_VOCAB: IncognitoVocab = {
   names: SHEET_DOC_NAMES,
   categories: SHEET_CATEGORIES,
-  categoryKeys: Object.keys(SHEET_CATEGORIES),
   tags: SHEET_TAGS,
   trackers: SHEET_TRACKERS,
   releaseTeams: SHEET_TEAMS,
   releaseNotes: SHEET_NOTES,
   savePaths: SHEET_SAVE_PATHS,
   folderNames: SHEET_FOLDER_NAMES,
-}
-
-function vocab(): IncognitoVocab {
-  return isSpreadsheetDisguiseActive() ? SHEET_VOCAB : LINUX_VOCAB
-}
-
-export function getIncognitoCategories(spreadsheetDisguise: boolean): Record<string, Category> {
-  return spreadsheetDisguise ? SHEET_VOCAB.categories : LINUX_VOCAB.categories
-}
-
-export function getIncognitoTags(spreadsheetDisguise: boolean): string[] {
-  return spreadsheetDisguise ? SHEET_VOCAB.tags : LINUX_VOCAB.tags
-}
-
-export function getIncognitoTrackers(spreadsheetDisguise: boolean): string[] {
-  return spreadsheetDisguise ? SHEET_VOCAB.trackers : LINUX_VOCAB.trackers
-}
-
-export function getLinuxFolderName(hash: string, depth: number): string {
-  const folderNames = vocab().folderNames
-  if (!hash) {
-    return folderNames[depth % folderNames.length]
-  }
-
-  let hashSum = 0
-  for (let i = 0; i < hash.length; i++) {
-    hashSum += hash.charCodeAt(i) * (i + 2)
-  }
-
-  const offset = hashSum % folderNames.length
-  return folderNames[(offset + depth) % folderNames.length]
-}
-
-export function getLinuxIsoName(hash: string): string {
-  const names = vocab().names
-  let hashSum = 0
-  for (let i = 0; i < hash.length; i++) {
-    hashSum += hash.charCodeAt(i)
-  }
-  return names[hashSum % names.length]
-}
-
-export function getLinuxFileName(hash: string, index: number): string {
-  const names = vocab().names
-  if (!hash) {
-    return names[index % names.length]
-  }
-
-  let hashSum = 0
-  for (let i = 0; i < hash.length; i++) {
-    hashSum += hash.charCodeAt(i) * (i + 3)
-  }
-
-  const offset = hashSum % names.length
-  return names[(offset + index) % names.length]
-}
-
-export function getLinuxCategory(hash: string): string {
-  let hashSum = 0
-  for (let i = 0; i < Math.min(10, hash.length); i++) {
-    hashSum += hash.charCodeAt(i) * (i + 1)
-  }
-  if (hashSum % 10 < 3) return ""
-  const categoryKeys = vocab().categoryKeys
-  return categoryKeys[hashSum % categoryKeys.length]
-}
-
-export function getLinuxCategoryName(name: string): string {
-  let hashSum = 0
-  for (let i = 0; i < name.length; i++) {
-    hashSum += name.charCodeAt(i) * (i + 1)
-  }
-  const categoryKeys = vocab().categoryKeys
-  return categoryKeys[hashSum % categoryKeys.length]
-}
-
-export function getLinuxReleaseGroup(name: string): string {
-  let hashSum = 0
-  for (let i = 0; i < name.length; i++) {
-    hashSum += name.charCodeAt(i) * (i + 1)
-  }
-  const releaseTeams = vocab().releaseTeams
-  return releaseTeams[hashSum % releaseTeams.length]
-}
-
-export function getLinuxTags(hash: string): string {
-  let hashSum = 0
-  for (let i = 0; i < Math.min(15, hash.length); i++) {
-    hashSum += hash.charCodeAt(i) * (i + 2)
-  }
-
-  if (hashSum % 10 < 2) return ""
-
-  const numTags = (hashSum % 3) + 1
-  const tagPool = vocab().tags
-  const tags: string[] = []
-
-  for (let i = 0; i < numTags; i++) {
-    const tagIndex = (hashSum + i * 7) % tagPool.length
-    if (!tags.includes(tagPool[tagIndex])) {
-      tags.push(tagPool[tagIndex])
-    }
-  }
-
-  return tags.join(", ")
-}
-
-export function getLinuxSavePath(hash: string): string {
-  let hashSum = 0
-  for (let i = 0; i < Math.min(8, hash.length); i++) {
-    hashSum += hash.charCodeAt(i) * (i + 3)
-  }
-  const savePaths = vocab().savePaths
-  return savePaths[hashSum % savePaths.length]
-}
-
-export function getLinuxCreatedBy(hash: string): string {
-  const releaseTeams = vocab().releaseTeams
-  if (!hash) return releaseTeams[0]
-
-  let hashSum = 0
-  for (let i = 0; i < hash.length; i++) {
-    hashSum += hash.charCodeAt(i) * (i + 1)
-  }
-
-  return releaseTeams[hashSum % releaseTeams.length]
-}
-
-export function getLinuxComment(hash: string): string {
-  if (!hash) return "Release notes hidden in incognito mode."
-
-  let hashSum = 0
-  for (let i = 0; i < hash.length; i++) {
-    hashSum += hash.charCodeAt(i) * (i + 3)
-  }
-
-  const releaseNotes = vocab().releaseNotes
-  return `${releaseNotes[hashSum % releaseNotes.length]}`
-}
-
-function getTrackerIndex(hash: string, trackerCount: number): number {
-  let hashSum = 0
-  for (let i = 0; i < Math.min(12, hash.length); i++) {
-    hashSum += hash.charCodeAt(i) * (i + 4)
-  }
-  return hashSum % trackerCount
-}
-
-export function getLinuxTracker(hash: string): string {
-  const trackers = vocab().trackers
-  return `https://${trackers[getTrackerIndex(hash, trackers.length)]}/announce`
-}
-
-export function getLinuxTrackerDomain(hash: string): string {
-  const trackers = vocab().trackers
-  return trackers[getTrackerIndex(hash, trackers.length)]
-}
-
-export function getLinuxCount(name: string, max: number = 50): number {
-  let hashSum = 0
-  for (let i = 0; i < Math.min(8, name.length); i++) {
-    hashSum += name.charCodeAt(i) * (i + 1)
-  }
-  return (hashSum % max) + 1
-}
-export function getLinuxRatio(hash: string): number {
-  let hashSum = 0
-  for (let i = 0; i < Math.min(10, hash.length); i++) {
-    hashSum += hash.charCodeAt(i) * (i + 5)
-  }
-
-  const ratioRanges = [
-    { min: 0.1, max: 0.5, weight: 15 },
-    { min: 0.5, max: 1.0, weight: 20 },
-    { min: 1.0, max: 2.0, weight: 30 },
-    { min: 2.0, max: 5.0, weight: 25 },
-    { min: 5.0, max: 10.0, weight: 10 },
-  ]
-
-  const totalWeight = ratioRanges.reduce((sum, r) => sum + r.weight, 0)
-  let weightPosition = hashSum % totalWeight
-
-  for (const range of ratioRanges) {
-    if (weightPosition < range.weight) {
-      const rangeSize = range.max - range.min
-      const position = (hashSum * 7) % 1000 / 1000
-      return range.min + (rangeSize * position)
-    }
-    weightPosition -= range.weight
-  }
-
-  return 1.5
-}
-
-export function getLinuxHash(hash: string): string {
-  if (!hash || hash.length === 0) {
-    return ""
-  }
-
-  let hashSum = 0
-  for (let i = 0; i < hash.length; i++) {
-    hashSum += hash.charCodeAt(i) * (i + 1)
-  }
-
-  const chars = "0123456789abcdef"
-  let result = ""
-
-  for (let i = 0; i < 40; i++) {
-    const index = (hashSum + i * 17) % 16
-    result += chars[index]
-  }
-
-  return result
-}
-
-const INCOGNITO_STORAGE_KEY = "qui-incognito-mode"
-
-const parseIncognito = (raw: string): boolean => raw === "true"
-
-export function useIncognitoMode(): [boolean, (value: boolean) => void] {
-  return useClientSetting<boolean>(INCOGNITO_STORAGE_KEY, {
-    defaultValue: false,
-    parse: parseIncognito,
-    serialize: String,
-  })
 }

@@ -49,6 +49,6 @@ describe("getTorrentFullPaths", () => {
       { hash: "bb22", name: "Pending", save_path: "/data/tv", content_path: "" },
     ] as Torrent[]
 
-    expect(getTorrentFullPaths(torrents, false)).toEqual(["/data/tv/Show.S01.1080p.WEB-GRP"])
+    expect(getTorrentFullPaths(torrents)).toEqual(["/data/tv/Show.S01.1080p.WEB-GRP"])
   })
 })

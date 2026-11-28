@@ -3,21 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { ComponentProps } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
-import { getLinuxIsoName } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { makeTorrent } from "@/test/mockTorrent"
 import { DeleteTorrentDialog } from "./DeleteTorrentDialog"
 import "@/i18n"
 
-let incognito = false
-vi.mock("@/lib/incognito", async importOriginal => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => [incognito, vi.fn()],
-}))
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 let mobile = false
 vi.mock("@/hooks/useMediaQuery", async importOriginal => ({
@@ -27,7 +24,7 @@ vi.mock("@/hooks/useMediaQuery", async importOriginal => ({
 
 afterEach(() => {
   cleanup()
-  incognito = false
+  incognito.on = false
   mobile = false
 })
 
@@ -93,11 +90,12 @@ describe("DeleteTorrentDialog", () => {
   })
 
   it("masks the names in incognito mode", () => {
-    incognito = true
+    incognito.on = true
     renderDialog({ count: 12, previewTorrents: torrents })
 
+    const fake = renderHook(() => useIncognito()).result.current.torrentName(torrents[0])
     expect(screen.queryByText("Alpha")).toBeNull()
-    expect(screen.getByText(getLinuxIsoName("hash-Alpha"))).not.toBeNull()
+    expect(screen.getByText(fake)).not.toBeNull()
   })
 
   it("keeps cross-seeds out of the select all filter count", () => {

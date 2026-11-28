@@ -4,15 +4,15 @@
  */
 
 import { Badge } from "@/components/ui/badge"
-import { getLinuxCategory, getLinuxTags, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { parseTorrentTags } from "@/lib/torrent-utils"
 import type { Torrent } from "@/types"
 import { Folder, Tag } from "lucide-react"
 
 export function CategoryTagBadges({ torrent, className }: { torrent: Torrent; className: string }) {
-  const [incognitoMode] = useIncognitoMode()
-  const category = incognitoMode ? getLinuxCategory(torrent.hash) : torrent.category
-  const tagList = parseTorrentTags(incognitoMode ? getLinuxTags(torrent.hash) : torrent.tags)
+  const incognito = useIncognito()
+  const category = incognito.category(torrent.category)
+  const tagList = parseTorrentTags(torrent.tags).map(incognito.tag)
   if (!category && tagList.length === 0) return null
   return (
     <div className={className}>

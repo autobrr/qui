@@ -86,7 +86,7 @@ import { usePersistedCompactViewState, type ViewMode } from "@/hooks/usePersiste
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { withSortedField } from "@/lib/copy-groups"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { getLinuxCategory, getLinuxIsoName, getLinuxRatio, getLinuxTags, getLinuxTracker, useIncognitoMode } from "@/lib/incognito"
+import { type IncognitoView, useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { formatSpeedWithUnit, useSpeedUnits, type SpeedUnit } from "@/lib/speedUnits"
 import { unitLabel } from "@/lib/unit-format"
 import { getCopyGroupAccentClass, getStatusBadgeProps } from "@/lib/torrent-table/row-display"
@@ -264,7 +264,7 @@ function SwipeableCard({
   swipeOpen,
   onSwipeOpenChange,
   onSwipeAction,
-  incognitoMode,
+  incognito,
   selectionMode,
   speedUnit,
   viewMode,
@@ -283,7 +283,7 @@ function SwipeableCard({
   swipeOpen: boolean
   onSwipeOpenChange: (open: boolean) => void
   onSwipeAction: (pick: BulkActionPick) => void
-  incognitoMode: boolean
+  incognito: IncognitoView
   selectionMode: boolean
   speedUnit: SpeedUnit
   viewMode: ViewMode
@@ -345,15 +345,15 @@ function SwipeableCard({
     setHasMoved(false)
   }
 
-  const displayName = incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name
-  const displayCategory = incognitoMode ? getLinuxCategory(torrent.hash) : torrent.category
-  const displayTags = incognitoMode ? getLinuxTags(torrent.hash) : torrent.tags
-  const displayRatio = incognitoMode ? getLinuxRatio(torrent.hash) : torrent.ratio
+  const displayName = incognito.torrentName(torrent)
+  const displayCategory = incognito.category(torrent.category)
+  const displayTags = incognito.tags(torrent.tags)
+  const displayRatio = incognito.ratio(torrent)
   const { variant: statusBadgeVariant, label: statusBadgeLabel, className: statusBadgeClass } = useMemo(
     () => getStatusBadgeProps(torrent, supportsTrackerHealth, t),
     [torrent, supportsTrackerHealth, t]
   )
-  const trackerValue = incognitoMode ? getLinuxTracker(torrent.hash) : torrent.tracker
+  const trackerValue = incognito.tracker(torrent.tracker)
   const trackerMeta = useMemo(() => getTrackerDisplayMeta(trackerValue), [trackerValue])
   const trackerDisplayInfo = useMemo(() => {
     if (!trackerCustomizationLookup || trackerCustomizationLookup.size === 0) {
@@ -617,7 +617,7 @@ function SwipeableCard({
               <div className="flex items-center gap-1 min-w-0 overflow-hidden">
                 <Tag className="h-3 w-3 flex-shrink-0" />
                 <span className="truncate">
-                  {Array.isArray(displayTags) ? displayTags.join(", ") : displayTags}
+                  {displayTags}
                 </span>
               </div>
             )}
@@ -680,7 +680,7 @@ function SwipeableCard({
           {displayTags && (
             <div className="flex items-center gap-1 flex-wrap justify-end ml-auto overflow-hidden max-h-4">
               <Tag className="h-3 w-3 text-muted-foreground flex-shrink-0" />
-              {(Array.isArray(displayTags) ? displayTags : displayTags.split(",")).map((tag, i) => (
+              {displayTags.split(",").map((tag, i) => (
                 <Badge key={i} variant="secondary" className="text-10 px-1.5 py-0 h-4">
                   {tag.trim()}
                 </Badge>
@@ -811,6 +811,7 @@ export function TorrentCardsMobile({
   }, [setSortState])
 
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const [speedUnit, setSpeedUnit] = useSpeedUnits()
   const { viewMode } = usePersistedCompactViewState("mobile")
   const trackerIconsQuery = useTrackerIcons()
@@ -1259,7 +1260,7 @@ export function TorrentCardsMobile({
                   swipeOpen={!selectionMode && swipedKey === selectionIdentity}
                   onSwipeOpenChange={(open) => setCardSwiped(selectionIdentity, open)}
                   onSwipeAction={pickSwipeAction}
-                  incognitoMode={incognitoMode}
+                  incognito={incognito}
                   selectionMode={selectionMode}
                   speedUnit={speedUnit}
                   viewMode={viewMode}

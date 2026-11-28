@@ -5,7 +5,7 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { getLinuxCategory, getLinuxIsoName, getLinuxRatio, getLinuxTags, getLinuxTracker } from "@/lib/incognito"
+import type { IncognitoView } from "@/lib/incognito"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { getRowBackgroundClass, getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
@@ -32,7 +32,7 @@ interface CompactRowProps {
   onContextMenu: () => void
   onCheckboxPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void
   onCheckboxChange: (torrent: Torrent, rowId: string, checked: boolean) => void
-  incognitoMode: boolean
+  incognito: IncognitoView
   speedUnit: "bytes" | "bits"
   supportsTrackerHealth: boolean
   trackerIcons?: Record<string, string>
@@ -54,7 +54,7 @@ export function CompactRow({
   onContextMenu,
   onCheckboxPointerDown,
   onCheckboxChange,
-  incognitoMode,
+  incognito,
   speedUnit,
   supportsTrackerHealth,
   trackerIcons,
@@ -62,17 +62,17 @@ export function CompactRow({
   style,
 }: CompactRowProps) {
   const { t } = useTranslation("torrents")
-  const displayName = incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name
-  const displayCategory = incognitoMode ? getLinuxCategory(torrent.hash) : torrent.category
-  const displayTags = incognitoMode ? getLinuxTags(torrent.hash) : torrent.tags
-  const displayRatio = incognitoMode ? getLinuxRatio(torrent.hash) : torrent.ratio
+  const displayName = incognito.torrentName(torrent)
+  const displayCategory = incognito.category(torrent.category)
+  const displayTags = incognito.tags(torrent.tags)
+  const displayRatio = incognito.ratio(torrent)
 
   const { variant: statusBadgeVariant, label: statusBadgeLabel, className: statusBadgeClass } = useMemo(
     () => getStatusBadgeProps(torrent, supportsTrackerHealth, t),
     [torrent, supportsTrackerHealth, t]
   )
 
-  const trackerRaw = incognitoMode ? getLinuxTracker(torrent.hash) : torrent.tracker
+  const trackerRaw = incognito.tracker(torrent.tracker)
   const trackerHost = useMemo(() => extractTrackerHost(trackerRaw), [trackerRaw])
   const trackerDisplayInfo = useMemo(
     () => resolveTrackerDisplay(trackerHost, trackerCustomizationLookup),
@@ -167,7 +167,7 @@ export function CompactRow({
             <div className="flex items-center gap-1 min-w-0 overflow-hidden">
               <Tag className="h-3 w-3 flex-shrink-0" />
               <span className="truncate">
-                {Array.isArray(displayTags) ? displayTags.join(", ") : displayTags}
+                {displayTags}
               </span>
             </div>
           )}

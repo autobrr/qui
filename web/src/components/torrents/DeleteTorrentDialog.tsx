@@ -26,7 +26,7 @@ import { useTranslation } from "react-i18next"
 import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { getLinuxIsoName, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 
 const LARGE_DELETE = 10
 
@@ -76,7 +76,7 @@ export function DeleteTorrentDialog({
   previewTorrents = [],
 }: DeleteTorrentDialogProps) {
   const { t } = useTranslation("torrents")
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const crossSeedCount = deleteCrossSeeds ? (crossSeedWarning?.affectedTorrents.length ?? 0) : 0
   const displayCount = count + crossSeedCount
   const isLarge = isAllSelected || displayCount >= LARGE_DELETE
@@ -113,7 +113,7 @@ export function DeleteTorrentDialog({
               </p>
             )}
             <ul className={cn("space-y-0.5 text-xs text-muted-foreground", isAllSelected && "mt-2")}>
-              {shown.map(torrent => <li key={torrent.hash} className="truncate">{incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name}</li>)}
+              {shown.map(torrent => <li key={torrent.hash} className="truncate">{incognito.torrentName(torrent)}</li>)}
               {displayCount > shown.length && <li>{t("deleteDialog.andMore", { more: displayCount - shown.length })}</li>}
             </ul>
           </div>
