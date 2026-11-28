@@ -180,7 +180,7 @@ jobs:
             echo
             echo "## How has this been tested?"
             echo
-            echo "The capture ran each build in a Docker container on the runner, added a fixed library, and made the calls of qui's clients. Sonarr and Radarr reached only their metadata service. Prowlarr ran on a network with no route out, next to a fake Torznab indexer. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "The capture ran each build in a Docker container on the runner, added a fixed library, and made the calls of qui's clients. Sonarr and Radarr had no indexer, no download client, and no analytics or update checks, so their only outbound calls were metadata lookups. Prowlarr ran on a network with no route out, next to a fake Torznab indexer. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo
             echo "## Performance"
             echo
