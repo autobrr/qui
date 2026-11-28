@@ -84,7 +84,7 @@ func TestSeasonPack_PunctuationOnlySequelTitles(t *testing.T) {
 	require.True(t, ok, "expected punctuation-only titles to conflate, got reason %q", reason)
 
 	inst := &models.Instance{ID: 1, Name: "Test"}
-	svc := manualMatchTestService(inst,
+	svc := manualMatchTestService(t, inst,
 		[]qbt.Torrent{{Hash: "kon", Name: localName, Progress: 1}},
 		map[string]qbt.TorrentFiles{"kon": {{Name: localName + ".mkv", Size: 10}}})
 	id := episodeIdentity{series: 1, episode: 5}
@@ -545,7 +545,7 @@ func TestSeasonPack_LinksSeededEpisodeRangeFile(t *testing.T) {
 				Hash: "range", Name: rangeName, Progress: 1, State: qbt.TorrentStateUploading,
 				ContentPath: "/media/" + rangeName + ".mkv",
 			}
-			svc := manualMatchTestService(inst, []qbt.Torrent{seeded},
+			svc := manualMatchTestService(t, inst, []qbt.Torrent{seeded},
 				map[string]qbt.TorrentFiles{"range": {{Name: rangeName + ".mkv", Size: 20}}})
 			m := svc.matcher()
 			packEpisodes := m.extractPackEpisodes(packFiles, &packRelease)

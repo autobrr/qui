@@ -554,7 +554,7 @@ func TestWebhookDecision(t *testing.T) {
 			if tt.unknownSize {
 				row.sourceSize = 0
 			}
-			svc := row.corpusService(false)
+			svc := row.corpusService(t, false)
 			torrent := row.sourceTorrent()
 			announced := namedRelease{release: svc.releaseCache.Parse(tt.announce), rawName: tt.announce}
 

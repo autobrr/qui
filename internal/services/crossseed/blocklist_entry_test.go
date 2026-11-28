@@ -30,9 +30,12 @@ func TestUpsertBlocklistEntrySavesTheTorrentNameAndTrackerDomain(t *testing.T) {
 	require.NoError(t, err)
 
 	hash := mustParseHash(t, "1111111111111111111111111111111111111111")
-	svc := &Service{blocklistStore: models.NewCrossSeedBlocklistStore(db), torrentLabels: fakeTorrentLabels{
+	svc := testService(t, Parts{
+		Blocklist: models.NewCrossSeedBlocklistStore(db),
+	})
+	svc.torrentLabels = fakeTorrentLabels{
 		hash: {Name: "Quiet.Harbor.S01.1080p.WEB-DL-NOGRP", TrackerDomain: "tracker.example.invalid"},
-	}}
+	}
 
 	entry, err := svc.UpsertBlocklistEntry(ctx, instance.ID, hash, "", "Search.Result.Title-GRP")
 	require.NoError(t, err)
@@ -44,7 +47,7 @@ func TestUpsertBlocklistEntrySavesTheTorrentNameAndTrackerDomain(t *testing.T) {
 	require.Equal(t, "bad files", entry.Note)
 	require.Equal(t, models.BlockedTorrent{Name: "Quiet.Harbor.S01.1080p.WEB-DL-NOGRP", Tracker: "tracker.example.invalid"}, entry.BlockedTorrent, "a block after the torrent is gone keeps the name and tracker")
 
-	svc.torrentLabels = nil
+	svc.torrentLabels = emptySync{}
 	other := mustParseHash(t, "2222222222222222222222222222222222222222")
 	entry, err = svc.UpsertBlocklistEntry(ctx, instance.ID, other, "", "")
 	require.NoError(t, err)

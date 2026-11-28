@@ -30,13 +30,6 @@ const (
 	adderBudget = int64(5 << 20)
 )
 
-func withAdder(svc *Service) {
-	adds, _ := svc.syncManager.(adderSync)
-	svc.adder = NewAdder(adds, svc.blocklistStore, svc.settler, nil, svc.ResumeBudgetBytes, svc.RunExternalProgram)
-	renames, _ := svc.syncManager.(alignerSync)
-	svc.aligner = testAligner(renames)
-}
-
 type adderFake struct {
 	addedIDs    []string
 	instanceIDs []int

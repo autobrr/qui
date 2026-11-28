@@ -131,7 +131,7 @@ func BenchmarkFindCopyGroups(b *testing.B) {
 		}
 	}
 	b.Run("warm parser", func(b *testing.B) {
-		svc := newTestService()
+		svc := newTestService(b)
 		run(b, svc)
 		b.ReportAllocs()
 		for b.Loop() {
@@ -141,7 +141,7 @@ func BenchmarkFindCopyGroups(b *testing.B) {
 	b.Run("cold parser", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			run(b, newTestService())
+			run(b, newTestService(b))
 		}
 	})
 }
