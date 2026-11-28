@@ -10,7 +10,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
-import { getLinuxIsoName, getLinuxTrackerDomain, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { PendingDeleteTorrent } from "@/types"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -43,7 +43,7 @@ export function PendingDeletesDialog({ open, onOpenChange, ruleName, torrents }:
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
   const [limit, setLimit] = useState(PAGE_SIZE)
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const displayNames = useMemo(() => {
     const byDomain = new Map<string, string>()
     for (const customization of trackerCustomizations ?? []) {
@@ -80,9 +80,9 @@ export function PendingDeletesDialog({ open, onOpenChange, ruleName, torrents }:
                 </thead>
                 <tbody>
                   {shown.map((torrent) => {
-                    const tracker = incognitoMode && torrent.tracker ? getLinuxTrackerDomain(torrent.tracker) : torrent.tracker
-                    const name = incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name
-                    const displayName = incognitoMode ? undefined : displayNames.get(tracker.toLowerCase())
+                    const tracker = incognito.tracker(torrent.tracker)
+                    const name = incognito.torrentName(torrent)
+                    const displayName = incognito.on ? undefined : displayNames.get(tracker.toLowerCase())
                     return (
                       <tr key={torrent.hash} className="border-b last:border-0 hover:bg-muted/30">
                         <td className="p-2">
@@ -103,7 +103,7 @@ export function PendingDeletesDialog({ open, onOpenChange, ruleName, torrents }:
                           )}
                         </td>
                         <td className="p-2 max-w-[280px]">
-                          <TruncatedText className="block text-muted-foreground">{incognitoMode && torrent.message ? t("torrents:detailsPanel.trackerMessageHidden") : torrent.message || "-"}</TruncatedText>
+                          <TruncatedText className="block text-muted-foreground">{incognito.trackerMessage(torrent.message) || "-"}</TruncatedText>
                         </td>
                         <td className="p-2 text-muted-foreground whitespace-nowrap">{formatTimestamp(torrent.unregisteredSince)}</td>
                         <td className="p-2"><PendingDeleteWhen torrent={torrent} /></td>

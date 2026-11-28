@@ -16,12 +16,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TorrentName } from "@/components/ui/torrent-name"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { useIsPhone } from "@/hooks/useMediaQuery"
-import { useTopTorrents, useTorrentName } from "@/hooks/useTopTorrents"
+import { useTopTorrents } from "@/hooks/useTopTorrents"
 import { useSeriesColors } from "@/hooks/useSeriesColors"
 import { useTrackerGroupIcon } from "@/hooks/useTrackerGroupName"
 import { useTransferHistoryRows } from "@/hooks/useTransferHistoryRows"
 import { usePersistedDateTimePreferences } from "@/hooks/usePersistedDateTimePreferences"
 import { formatCalendarDay } from "@/lib/dateTimeUtils"
+import { useIncognito } from "@/lib/incognito"
 import {
   BROWSER_TIME_ZONE,
   barBytes,
@@ -498,7 +499,7 @@ const GROUP_LIMIT = 5
 
 function GroupTorrents({ group, grouping, name, period, series, instances }: { group: string; grouping: TransferHistoryGrouping; name: string; period: StatisticsPeriod; series: string; instances: TransferHistoryInstance[] }) {
   const { t } = useTranslation("statistics")
-  const torrentName = useTorrentName()
+  const { torrentName } = useIncognito()
   const { torrents: loaded, error } = useTopTorrents(instances, period, GROUP_LIMIT, { grouping, name: group })
 
   const key = `${series}:${grouping}:${group}`

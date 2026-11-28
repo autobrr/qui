@@ -26,10 +26,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
-vi.mock("@/lib/incognito", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => mocks.incognitoMode,
-}))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => mocks.incognitoMode }))
 vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => {} }))
 vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => mocks.trackerData }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerData }))

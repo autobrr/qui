@@ -4,12 +4,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import { _resetClientSettingsForTests, applyServerSettings, readRaw, seedAndMarkReady, writeRaw } from "@/lib/client-settings"
+import { useIncognito } from "@/lib/incognito"
 import { Statistics, StatisticsRoute } from "@/pages/Statistics"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { server } from "@/test/msw/server"
@@ -42,10 +43,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => mocks.i18n,
 }))
-vi.mock("@/lib/incognito", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => mocks.incognitoMode,
-}))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => mocks.incognitoMode }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerIcons }))
 vi.mock("@/components/statistics/TransferChart", () => ({
   TransferChart: ({ bars, groups, displayName }: { bars: StatisticsBar[]; groups: string[]; displayName: (group: string) => string }) => (
@@ -935,6 +933,7 @@ describe("Statistics", () => {
     await vi.waitFor(() => expect(within(screen.getByRole("table")).queryByText("table.groupings.category")).toBeTruthy())
     await vi.waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row").length).toBeGreaterThan(2))
     expect(screen.getByRole("table").textContent).not.toContain("private-category")
+    expect(within(screen.getByRole("table")).getByText(renderHook(() => useIncognito()).result.current.category("private-category"))).toBeTruthy()
   })
 
   it("lists the top torrents of the instances in the order of their upload, with a deleted torrent and its name", async () => {

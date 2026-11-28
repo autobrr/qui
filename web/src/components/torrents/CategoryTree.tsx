@@ -17,6 +17,7 @@ import {
   TooltipTrigger
 } from "@/components/ui/tooltip"
 import type { ViewMode } from "@/hooks/usePersistedCompactViewState"
+import { useIncognito } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
 import type { Category } from "@/types"
 import { ChevronDown, ChevronRight, Edit, FolderPlus, Trash2 } from "lucide-react"
@@ -151,6 +152,7 @@ const CategoryTreeNode = memo(({
   readOnly?: boolean
 }) => {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const hasChildren = node.children.length > 0
   const isCollapsed = collapsedCategories.has(node.name)
   const categoryState = getCategoryState(node.name)
@@ -242,7 +244,7 @@ const CategoryTreeNode = memo(({
               className={`flex-1 min-w-0 truncate text-sm cursor-pointer ${categoryState === "exclude" ? "text-destructive" : ""}`}
               onClick={handleCheckboxChange}
             >
-              {node.displayName}
+              {incognito.on ? incognito.category(node.name) : node.displayName}
             </span>
 
             <Tooltip>
@@ -350,6 +352,7 @@ export const CategoryTree = memo(({
   readOnly = false,
 }: CategoryTreeProps) => {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const itemPadding = viewMode === "dense" ? "px-1 py-0.5" : "px-1.5 py-1.5"
   const itemGap = viewMode === "dense" ? "gap-1.5" : "gap-2"
   const uncategorizedColumns = "grid-cols-[auto_minmax(0,1fr)_auto]"
@@ -359,10 +362,10 @@ export const CategoryTree = memo(({
     const searchLower = searchTerm.toLowerCase()
     return Object.fromEntries(
       Object.entries(categories).filter(([name]) =>
-        name.toLowerCase().includes(searchLower)
+        incognito.category(name).toLowerCase().includes(searchLower)
       )
     )
-  }, [categories, searchTerm])
+  }, [categories, incognito, searchTerm])
 
   const flatCategories = Object.entries(filteredCategories).map(([name, category]) => ({
     name,

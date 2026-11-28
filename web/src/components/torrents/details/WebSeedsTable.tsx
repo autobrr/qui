@@ -6,6 +6,7 @@
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { useIncognitoMode } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { copyTextToClipboard } from "@/lib/utils"
 import type { WebSeed } from "@/types"
@@ -23,7 +24,6 @@ import { toast } from "sonner"
 interface WebSeedsTableProps {
   webseeds: WebSeed[] | undefined
   loading: boolean
-  incognitoMode: boolean
 }
 
 const webSeedTableFeatures = tableFeatures({})
@@ -32,9 +32,9 @@ const columnHelper = createColumnHelper<typeof webSeedTableFeatures, WebSeed>()
 export const WebSeedsTable = memo(function WebSeedsTable({
   webseeds,
   loading,
-  incognitoMode,
 }: WebSeedsTableProps) {
   const { t } = useTranslation("torrents")
+  const [incognitoMode] = useIncognitoMode()
   const [searchQuery, setSearchQuery] = useState("")
 
   const columns = useMemo(() => columnHelper.columns([

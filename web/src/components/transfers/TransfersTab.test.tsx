@@ -4,13 +4,13 @@
  */
 
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import { getLinuxIsoName, getLinuxSavePath } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { TransferDetail, TransferList, TransferRow } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
@@ -28,11 +28,11 @@ vi.mock("@/hooks/useMediaQuery", () => ({
 }))
 
 const incognito = vi.hoisted(() => ({ on: false }))
-vi.mock("@/lib/incognito", async importOriginal => {
-  const off: [boolean, (value: boolean) => void] = [false, () => {}]
-  const on: [boolean, (value: boolean) => void] = [true, () => {}]
-  return { ...await importOriginal<typeof import("@/lib/incognito")>(), useIncognitoMode: () => incognito.on ? on : off }
-})
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+
+function fakeName(hash: string): string {
+  return renderHook(() => useIncognito()).result.current.torrentName({ hash, name: "" })
+}
 
 const finished = "2026-11-17T11:00:00Z"
 
@@ -669,7 +669,7 @@ describe("the Transfers tab", () => {
   it("shows made-up names in incognito mode, and hides the failure reason", async () => {
     incognito.on = true
     renderTab()
-    await screen.findAllByText(getLinuxIsoName("aaaa"))
+    await screen.findAllByText(fakeName("aaaa"))
     const table = screen.getByRole("table").textContent ?? ""
     for (const name of ["Show.S01.1080p-GRP", "Film.2019.2160p-ABC", "Album.2020.FLAC-XYZ", "Doc.2018.720p-QRS"]) {
       expect(table).not.toContain(name)
@@ -687,11 +687,11 @@ describe("the Transfers tab", () => {
       members: [{ ...detail.members[0], category: "movies-private", tags: ["tracker-tag"] }],
     })))
     renderTab()
-    await screen.findAllByText(getLinuxIsoName("aaaa"))
+    await screen.findAllByText(fakeName("aaaa"))
     const tr = document.querySelector<HTMLElement>("[data-transfer-id='2']")!
     fireEvent.click(within(tr).getByRole("button", { name: "Details" }))
     const dialog = await screen.findByRole("dialog")
-    await within(dialog).findByText(getLinuxIsoName("aaaa"))
+    await within(dialog).findByText(fakeName("aaaa"))
     let text = within(dialog).getByRole("tabpanel").textContent ?? ""
     expect(text).toContain("Hidden in incognito mode")
     const real = ["Film.2019.2160p-ABC", "/srv/movies", "A file on the target does not match.", "Passing 70 B", "movies-private", "tracker-tag"]
@@ -702,13 +702,13 @@ describe("the Transfers tab", () => {
     expectNoRealValue()
     openTab(dialog, /^Torrents/)
     text = within(dialog).getByRole("tabpanel").textContent ?? ""
-    expect(text).toContain(getLinuxIsoName("bbbb"))
-    expect(text).toContain(getLinuxSavePath("bbbb"))
+    expect(text).toContain(fakeName("bbbb"))
+    expect(text).toContain(renderHook(() => useIncognito()).result.current.savePath("/srv/movies"))
     expectNoRealValue()
     openTab(dialog, /^Steps/)
     text = within(dialog).getByRole("tabpanel").textContent ?? ""
     expect(text).toContain("Placed the files")
-    expect(text).toContain(getLinuxIsoName("bbbb"))
+    expect(text).toContain(fakeName("bbbb"))
     expectNoRealValue()
     openTab(dialog, /^Log/)
     expect(within(dialog).getByRole("tabpanel").textContent).toContain("Hidden in incognito mode")

@@ -9,7 +9,7 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { TapMenu } from "@/components/ui/tap-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { getLinuxTracker } from "@/lib/incognito"
+import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { getTrackerStatusBadge, isValidTrackerUrl } from "@/lib/tracker-utils"
 import { breakableName, cn, copyTextToClipboard } from "@/lib/utils"
@@ -119,18 +119,17 @@ function trackerRank(status: number): number {
 
 interface MobileTrackerListProps {
   trackers: TorrentTracker[]
-  torrentHash: string
-  incognitoMode: boolean
   onEditTracker: (tracker: TorrentTracker) => void
   supportsTrackerEditing: boolean
 }
 
-export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEditTracker, supportsTrackerEditing }: MobileTrackerListProps) {
+export function MobileTrackerList({ trackers, onEditTracker, supportsTrackerEditing }: MobileTrackerListProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const indexed = trackers.map((tracker, index) => ({ tracker, index }))
   const real = indexed.filter(({ tracker }) => !PSEUDO_TRACKER.test(tracker.url)).sort((a, b) => trackerRank(a.tracker.status) - trackerRank(b.tracker.status))
   const pseudo = indexed.filter(({ tracker }) => PSEUDO_TRACKER.test(tracker.url))
-  const message = (tracker: TorrentTracker) => incognitoMode && tracker.msg ? t("detailsPanel.trackerMessageHidden") : tracker.msg
+  const message = (tracker: TorrentTracker) => incognito.trackerMessage(tracker.msg)
   const pseudoMessage = pseudo.length > 0 ? message(pseudo[0].tracker) : ""
 
   return (
@@ -138,7 +137,7 @@ export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEdit
       {real.length > 0 && (
         <div className="divide-y rounded-lg border bg-card/50">
           {real.map(({ tracker, index }) => {
-            const url = incognitoMode ? getLinuxTracker(`${torrentHash}-${index}`) : tracker.url
+            const url = incognito.tracker(tracker.url)
             const msg = message(tracker)
             const row = (
               <div className={cn("space-y-1.5 px-3 py-2.5", tracker.status === 0 && "opacity-60")}>
@@ -233,8 +232,9 @@ export function MobilePeerRow({ address, countryCode, country, client, clientIco
   )
 }
 
-export function MobileWebSeedList({ urls, incognitoMode }: { urls: string[]; incognitoMode: boolean }) {
+export function MobileWebSeedList({ urls }: { urls: string[] }) {
   const { t } = useTranslation("torrents")
+  const [incognitoMode] = useIncognitoMode()
   const copyUrl = async (url: string) => {
     try {
       await copyTextToClipboard(url)

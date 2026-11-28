@@ -12,9 +12,9 @@ import { TorrentName } from "@/components/ui/torrent-name"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useIsPhone } from "@/hooks/useMediaQuery"
-import { useTorrentName } from "@/hooks/useTopTorrents"
 import { useTrackerGroupIcon } from "@/hooks/useTrackerGroupName"
 import { useTransferHistoryRows } from "@/hooks/useTransferHistoryRows"
+import { useIncognito } from "@/lib/incognito"
 import { buildTorrentBars, formatRatio, type StatisticsPeriod, type TopTorrent } from "@/lib/statistics"
 import { cn, formatBytes } from "@/lib/utils"
 import type { TransferHistoryInstance, TransferHistoryRow } from "@/types"
@@ -36,7 +36,7 @@ interface TopTorrentsProps {
 
 export function TopTorrents({ scope, torrents: shown, error, period, instances, since, displayGroup }: TopTorrentsProps) {
   const { t, i18n } = useTranslation("statistics")
-  const torrentName = useTorrentName()
+  const { torrentName } = useIncognito()
   const groupIcon = useTrackerGroupIcon()
   const formatSeeded = new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const seeded = (torrent: TopTorrent) => torrent.size > 0 ? t("table.seededValue", { value: formatSeeded.format(torrent.uploaded / torrent.size) }) : "–"

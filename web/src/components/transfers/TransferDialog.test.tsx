@@ -4,14 +4,14 @@
  */
 
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { Profiler } from "react"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import { getLinuxIsoName } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { TransferRequest, TransferSummary } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
@@ -21,11 +21,11 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
 
 const incognito = vi.hoisted(() => ({ on: false }))
-vi.mock("@/lib/incognito", async importOriginal => {
-  const off: [boolean, (value: boolean) => void] = [false, () => {}]
-  const on: [boolean, (value: boolean) => void] = [true, () => {}]
-  return { ...await importOriginal<typeof import("@/lib/incognito")>(), useIncognitoMode: () => incognito.on ? on : off }
-})
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+
+function fakeName(hash: string): string {
+  return renderHook(() => useIncognito()).result.current.torrentName({ hash, name: "" })
+}
 
 const GiB = 1024 * 1024 * 1024
 
@@ -410,15 +410,15 @@ describe("the Transfer dialog", () => {
     incognito.on = true
     const onOpenChange = renderDialog()
     const dialog = await screen.findByRole("dialog")
-    expect(dialog.textContent).toContain(getLinuxIsoName("aaaa"))
+    expect(dialog.textContent).toContain(fakeName("aaaa"))
     await pickTarget("homelab")
     await waitFor(() => expect(summaryText()).toContain("Copy over SFTP"))
-    expect(summaryText()).toContain(getLinuxIsoName("bbbb"))
+    expect(summaryText()).toContain(fakeName("bbbb"))
     expect(dialog.textContent).not.toContain("Show.S01")
 
     fireEvent.click(startButton())
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(toast.success.mock.calls[0][0]).toContain(getLinuxIsoName("aaaa"))
+    expect(toast.success.mock.calls[0][0]).toContain(fakeName("aaaa"))
 
     refusal = "Only complete torrents can move, and Show.S01.1080p-GRP is not complete."
     await pickTarget("crossbox")

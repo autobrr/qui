@@ -32,6 +32,11 @@ const torrentListImportPatterns = [{
   message: 'The list controller owns this. Use useTorrentListController from "@/hooks/useTorrentListController" instead.',
 }, copyGroupImportPattern]
 
+const incognitoFakeValuesImportPattern = {
+  regex: '(^|/)incognito/fake-values$',
+  message: 'Show a value that Incognito mode hides through useIncognito from "@/lib/incognito".',
+}
+
 const radixDialogImportPattern = {
   regex: '^@radix-ui/react-(alert-)?dialog$',
   allowTypeImports: true,
@@ -236,7 +241,7 @@ export default tseslint.config([
     ],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern],
       }],
     },
   },
@@ -247,14 +252,14 @@ export default tseslint.config([
       'src/hooks/useTorrentsList.test.tsx',
     ],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [bulkActionDialogImportPattern] }],
+      'no-restricted-imports': ['error', { patterns: [bulkActionDialogImportPattern, incognitoFakeValuesImportPattern] }],
     },
   },
   {
     files: [...bulkActionModuleFiles, 'src/components/torrents/{TorrentDialogs,DeleteTorrentDialog}.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, incognitoFakeValuesImportPattern],
       }],
     },
   },
@@ -288,14 +293,22 @@ export default tseslint.config([
     files: ['src/hooks/useCopyGroupRows.ts'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns.filter(pattern => pattern !== copyGroupImportPattern), radixDialogImportPattern, bulkActionDialogImportPattern],
+        patterns: [...torrentListImportPatterns.filter(pattern => pattern !== copyGroupImportPattern), radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern],
       }],
     },
   },
   {
     files: ['src/components/ui/{dialog,alert-dialog,sheet}.tsx'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [...torrentListImportPatterns, bulkActionDialogImportPattern] }],
+      'no-restricted-imports': ['error', { patterns: [...torrentListImportPatterns, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern] }],
+    },
+  },
+  {
+    files: ['src/lib/incognito/**'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern],
+      }],
     },
   },
   {
@@ -347,7 +360,7 @@ export default tseslint.config([
     ignores: settingsKitAllowlist,
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, ...settingsKitImportPatterns],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, ...settingsKitImportPatterns],
       }],
     },
   },

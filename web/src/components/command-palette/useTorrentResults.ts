@@ -16,7 +16,7 @@ import { api } from "@/lib/api"
 import { type ColumnFilter, columnFiltersToExpr } from "@/lib/column-filter-utils"
 import { buildVisibleRows, COLLAPSED_COPY_GROUPS } from "@/lib/copy-groups"
 import { hasSidebarFilters } from "@/lib/filter-views"
-import { getLinuxIsoName, getLinuxTrackerDomain, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { ALL_INSTANCES_ID, normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
 import { combineFilterExpr, isCrossSeedExpr } from "@/lib/torrent-filters"
@@ -69,7 +69,7 @@ export function useTorrentResults(query: string, close: () => void): TorrentResu
   const location = useLocation()
   const { instances } = useInstances()
   const { state: layoutRoute } = useLayoutRoute()
-  const [incognito] = useIncognitoMode()
+  const incognito = useIncognito()
   const [unifiedPick] = usePersistedUnifiedInstanceFilter()
   const { data: trackerCustomizations } = useTrackerCustomizations()
 
@@ -139,10 +139,10 @@ export function useTorrentResults(query: string, close: () => void): TorrentResu
   const torrents: PaletteEntry[] = buildVisibleRows(rows, COLLAPSED_COPY_GROUPS).map((torrent) => {
     const listPath = `/instances/${torrent.instanceId}`
     const staysOnList = onUnifiedList || pathname === listPath
-    const tracker = resolveTrackerDisplay(incognito ? getLinuxTrackerDomain(torrent.hash) : extractTrackerHost(torrent.tracker), trackerNames).displayName
+    const tracker = resolveTrackerDisplay(incognito.tracker(extractTrackerHost(torrent.tracker)), trackerNames).displayName
     return {
       id: `torrent.${torrentKey(torrent)}`,
-      label: incognito ? getLinuxIsoName(torrent.hash) : torrent.name,
+      label: incognito.torrentName(torrent),
       icon: ArrowDownUp,
       trail: severalInstances && (list === ALL_INSTANCES_ID || !instanceIds) ? torrent.instanceName : undefined,
       note: [getStateLabel(torrent.state, tTorrents), formatBytes(torrent.size), tracker].filter(Boolean).join(" · "),

@@ -69,7 +69,7 @@ import { api } from "@/lib/api"
 import { recordColumnSetupInstance } from "@/lib/client-settings"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { useIncognitoMode } from "@/lib/incognito"
+import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { isAllInstancesScope } from "@/lib/instances"
 import { resolveFooterSpeeds } from "@/lib/scoped-speeds"
 import { formatSpeedWithUnit, useSpeedUnits } from "@/lib/speedUnits"
@@ -229,6 +229,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const [preferencesOpen, setPreferencesOpen] = useState(false)
 
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const { t } = useTranslation("torrents")
   const [statusBarContainer, setStatusBarContainer] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -519,7 +520,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     isTorrentSelected,
     handleCheckboxPointerDown,
     handleCheckboxChange,
-    incognitoMode,
+    incognito,
     speedUnit,
     trackerIcons,
     formatTimestamp,
@@ -917,14 +918,14 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const showCompactCheckbox = table.getColumn("select")?.getIsVisible() !== false
   const compactRowProps = useMemo<CompactRowSharedProps>(() => ({
     showCheckbox: showCompactCheckbox,
-    incognitoMode,
+    incognito,
     speedUnit,
     supportsTrackerHealth,
     trackerIcons,
     trackerCustomizationLookup,
     onCheckboxPointerDown: handleCheckboxPointerDown,
     onCheckboxChange: handleCheckboxChange,
-  }), [showCompactCheckbox, incognitoMode, speedUnit, supportsTrackerHealth, trackerIcons, trackerCustomizationLookup, handleCheckboxPointerDown, handleCheckboxChange])
+  }), [showCompactCheckbox, incognito, speedUnit, supportsTrackerHealth, trackerIcons, trackerCustomizationLookup, handleCheckboxPointerDown, handleCheckboxChange])
 
   return (
     <>

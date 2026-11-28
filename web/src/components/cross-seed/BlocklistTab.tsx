@@ -21,7 +21,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
-import { getLinuxIsoName, getLinuxTrackerDomain, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { buildTrackerCustomizationLookup, resolveTrackerDisplay } from "@/lib/tracker-customizations"
 import { copyTextToClipboard } from "@/lib/utils"
 import type { CrossSeedBlocklistEntry, Instance } from "@/types"
@@ -42,7 +42,7 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
   const { formatDate } = useDateTimeFormatters()
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const trackerLookup = useMemo(() => buildTrackerCustomizationLookup(trackerCustomizations), [trackerCustomizations])
 
   const [instanceId, setInstanceId] = useState<number | null>(null)
@@ -94,9 +94,9 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
   }
 
   const describe = (entry: CrossSeedBlocklistEntry) => {
-    const name = entry.torrentName ? (incognitoMode ? getLinuxIsoName(entry.infoHash) : entry.torrentName) : ""
-    const tracker = entry.tracker ? (incognitoMode ? getLinuxTrackerDomain(entry.tracker) : entry.tracker) : ""
-    const trackerName = tracker && !incognitoMode ? resolveTrackerDisplay(tracker, trackerLookup).displayName : tracker
+    const name = entry.torrentName ? incognito.torrentName({ hash: entry.infoHash, name: entry.torrentName }) : ""
+    const tracker = incognito.tracker(entry.tracker ?? "")
+    const trackerName = tracker && !incognito.on ? resolveTrackerDisplay(tracker, trackerLookup).displayName : tracker
     return { name, tracker, trackerName }
   }
 
