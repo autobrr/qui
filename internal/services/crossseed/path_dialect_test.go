@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -27,6 +28,7 @@ type slashBackend struct {
 	files   map[string]hardlink.FileID
 	dirs    map[string]struct{}
 	devices []string
+	mu      sync.Mutex
 	stats   []string
 	plans   []hardlinktree.TreePlan
 	removed int
@@ -54,7 +56,9 @@ func testFileID(n uint64) hardlink.FileID {
 func (b *slashBackend) Paths() fsops.PathDialect { return fsops.SlashPaths }
 
 func (b *slashBackend) Lstat(_ context.Context, p string) (*fsops.LstatInfo, error) {
+	b.mu.Lock()
 	b.stats = append(b.stats, p)
+	b.mu.Unlock()
 	if _, ok := b.dirs[p]; ok {
 		return &fsops.LstatInfo{Path: p, IsDir: true, Mode: fs.ModeDir, Nlinks: 1}, nil
 	}
