@@ -322,13 +322,14 @@ func (in pendingCompare) storedVerdict(hash string, due bool) storedVerdict {
 	if in.deleted(hash) {
 		return removeRow
 	}
+	_, timed := in.waited.Since(hash)
 	if _, exists := in.torrentByHash[hash]; !exists {
-		if in.claimed != nil && in.claimed(hash) {
+		if timed || in.claimed != nil && in.claimed(hash) {
 			return keepRow
 		}
 		return removeRow
 	}
-	if _, timed := in.waited.Since(hash); !timed {
+	if !timed {
 		return endWait
 	}
 	if due || (in.selection != nil && in.selection.isClaimed(hash)) {

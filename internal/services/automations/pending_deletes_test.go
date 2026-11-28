@@ -63,6 +63,16 @@ func (r *pendingRig) setHealth(health map[string]qbittorrent.TrackerHealth, sinc
 	r.health.mu.Unlock()
 }
 
+func (r *pendingRig) setTorrents(torrents string) {
+	r.t.Helper()
+	r.stub.mu.Lock()
+	r.stub.torrents = torrents
+	r.stub.mu.Unlock()
+	client, err := r.svc.syncManager.GetClient(r.t.Context(), r.instanceID)
+	require.NoError(r.t, err)
+	require.NoError(r.t, client.SyncOwner().Sync(r.t.Context()))
+}
+
 func (r *pendingRig) createRule(rule *models.Automation) *models.Automation {
 	r.t.Helper()
 	rule.ID = 0
@@ -318,13 +328,49 @@ func TestPendingDeletesWriteNothingWhenTheRuleStopsKeepingThemDuringTheRun(t *te
 	require.Empty(t, rig.rows())
 }
 
-func TestPendingDeletesClearOldRowsWhenTheInstanceHasNoTorrents(t *testing.T) {
+func TestPendingDeletesClearOnlyTheRowsWithoutATimeWhenTheInstanceHasNoTorrents(t *testing.T) {
 	rig := newPendingRig(t, `{}`)
 	rule := rig.createRule(waitDeleteRule(0, new(pendingYear), unregisteredIs("true")))
-	rig.seed(rule.ID, map[string]time.Time{waitFreshHash: waitTestNow.Add(-time.Hour)})
+	gone := "1234567890123456789012345678901234567890"
+	rig.seed(rule.ID, map[string]time.Time{waitFreshHash: waitTestNow.Add(-time.Hour), gone: waitTestNow.Add(-time.Hour)})
 
 	require.Empty(t, rig.run(rule))
-	require.Empty(t, rig.rows())
+	require.Equal(t, map[string]time.Time{waitFreshHash: waitTestNow.Add(-time.Hour)}, rig.rows(), "the row of a torrent whose time qui still holds stays")
+}
+
+func TestPendingDeletesStartEachWaitOnceThroughARunThatMissesTorrents(t *testing.T) {
+	freshOnly := `{"` + waitFreshHash + `": {"name": "Some.Show.S01E01.1080p.WEB-GRP", "tracker": "https://tracker-a.test/announce", "ratio": 0.5, "progress": 1, "added_on": 1, "state": "stalledUP", "save_path": "/data", "content_path": "/data/fresh"}}`
+	for _, tt := range []struct {
+		name     string
+		torrents string
+	}{
+		{name: "no torrents", torrents: `{}`},
+		{name: "part of the torrents", torrents: freshOnly},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rig := newPendingRig(t, waitNotifyTorrents)
+			notifier := &automationRecordingNotifier{}
+			rig.svc.notifier = notifier
+			rule := waitDeleteRule(0, new(pendingYear), unregisteredIs("true"))
+			rule.Notify = true
+			rule = rig.createRule(rule)
+
+			lines := rig.run(rule)
+			require.Len(t, lines, 1)
+			requireStartedLine(t, lines[0], rule, 3)
+			require.Len(t, notifier.Events(), 1)
+			rows := rig.rows()
+
+			rig.setTorrents(tt.torrents)
+			require.Empty(t, rig.run(rule), "a run that misses torrents writes no line")
+			require.Equal(t, rows, rig.rows(), "the rows of the missing torrents stay")
+
+			rig.setTorrents(waitNotifyTorrents)
+			require.Empty(t, rig.run(rule), "the full list starts no second wait")
+			require.Len(t, notifier.Events(), 1, "the full list sends no second notification")
+			require.Equal(t, rows, rig.rows())
+		})
+	}
 }
 
 func TestPendingDeletesStayWhileTheTimesAreNotLoaded(t *testing.T) {
