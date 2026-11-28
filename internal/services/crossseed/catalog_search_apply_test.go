@@ -79,6 +79,12 @@ func (m *catalogReplaySync) RenameTorrentFolder(_ context.Context, _ int, hash, 
 	return nil
 }
 
+func useCatalogReplaySync(svc *Service, sync *catalogReplaySync) {
+	svc.syncManager = sync
+	svc.adder = NewAdder(sync, svc.blocklistStore, svc.settler, svc.crossSeedRoutes, svc.ResumeBudgetBytes, svc.RunExternalProgram)
+	svc.aligner = testAligner(sync)
+}
+
 type catalogReplayBackend struct {
 	*local.Backend
 	plan *hardlinktree.TreePlan
@@ -121,7 +127,6 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	total := sourceFilesTotalSize(sourceMeta.Files)
 	instance := &models.Instance{ID: 1, Name: "catalog", HasLocalFilesystemAccess: true, HardlinkBaseDir: filepath.Join(temp, "links"), UseHardlinks: mode == "hardlink", UseReflinks: mode == "reflink"}
 	svc, base, candidate := newRenameOnlyService(t, instance, sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
-	svc.injection = svc
 	source := candidate.Torrents[0]
 	source.Size, source.TotalSize = total, total
 	source.Tracker = "https://flacsfor.me/announce"
@@ -136,8 +141,8 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 		require.NoError(t, os.WriteFile(name, []byte("metadata replay placeholder"), 0o600))
 	}
 	sync := &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes}
-	svc.syncManager = sync
 	svc.settler = idleSettler(sync)
+	useCatalogReplaySync(svc, sync)
 	svc.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.GazelleEnabled = true
@@ -149,7 +154,6 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) { return settings, nil }
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
 	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
-	withAdder(svc)
 	var query string
 	var downloads int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

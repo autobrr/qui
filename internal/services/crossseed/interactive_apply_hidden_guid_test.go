@@ -95,16 +95,16 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 			if tt.torznabPath != "" {
 				tt.cached.DownloadURL = torznab.url(tt.torznabPath)
 			}
-			svc := &Service{
-				instanceStore: &duplicateFilteringInstanceStore{
+			svc := testService(t, Parts{
+				Instances: &duplicateFilteringInstanceStore{
 					instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "Main"}},
 				},
-				syncManager: &duplicateFilteringSyncManager{
+				Sync: &duplicateFilteringSyncManager{
 					torrents: map[int][]qbt.Torrent{instanceID: {{Hash: sourceHash, Name: tt.cached.Title, Progress: 1}}},
 				},
-				searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-				jackettService:    torznab.jackett,
-			}
+				Torznab: torznab.jackett,
+			})
+			svc.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 			if tt.noTorznab {
 				svc.jackettService = nil
 			}
