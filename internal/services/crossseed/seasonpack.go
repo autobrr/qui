@@ -651,7 +651,7 @@ func (s *Service) planSeasonPack(
 		Links:          planBuild.links,
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("%w: %w", errLayoutMismatch, err)
+		return nil, nil, seasonPackPlanError(err)
 	}
 	facts := seasonPackFacts(prep, planBuild)
 	if facts.Verdict().Refused {
@@ -671,14 +671,35 @@ func (s *Service) planSeasonPack(
 
 func createSeasonPackTree(ctx context.Context, planBuild *seasonPackPlanBuild) error {
 	tree, err := planBuild.plan.Create(ctx)
-	if failure, ok := errors.AsType[*linktree.Error](err); ok && failure.Kind == linktree.NoBaseDir {
-		return fmt.Errorf("%w: %w", errLayoutMismatch, err)
-	}
 	if err != nil {
-		return fmt.Errorf("link_failed: %w", err)
+		return seasonPackCreateError(err)
 	}
 	planBuild.tree = tree
 	return nil
+}
+
+func seasonPackPlanError(err error) error {
+	failure, ok := errors.AsType[*linktree.Error](err)
+	if !ok {
+		return fmt.Errorf("%w: %w", errLayoutMismatch, err)
+	}
+	if failure.Kind == linktree.NoBaseDir || failure.Kind == linktree.ConnectionLost {
+		return fmt.Errorf("%w: no base directory on same filesystem as season pack sources (last error: %w)", errLayoutMismatch, failure.Err)
+	}
+	return fmt.Errorf("%w: %w", errLayoutMismatch, failure.Err)
+}
+
+func seasonPackCreateError(err error) error {
+	failure, ok := errors.AsType[*linktree.Error](err)
+	switch {
+	case !ok:
+		return fmt.Errorf("link_failed: %w", err)
+	case failure.Kind == linktree.NoBaseDir:
+		return seasonPackPlanError(err)
+	case failure.Partial:
+		return fmt.Errorf("link_failed: %w", errors.Join(failure.Err, fmt.Errorf("rollback failed: a partial link tree can remain in %s", failure.Dir)))
+	}
+	return fmt.Errorf("link_failed: %w", failure.Err)
 }
 
 func (s *Service) failApply(

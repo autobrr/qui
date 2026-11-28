@@ -300,8 +300,9 @@ func TestLinkTree(t *testing.T) {
 			edit: func(t *testing.T, e *testEnv, _ *Request) {
 				require.NoError(t, os.MkdirAll(filepath.Join(e.baseA, "Show.S01"), 0o755))
 			},
-			check: func(t *testing.T, e *testEnv, _ *TreePlan, tree *Tree) {
+			check: func(t *testing.T, e *testEnv, plan *TreePlan, tree *Tree) {
 				hashed := filepath.Join(e.baseA, "Show.S01--deadbeef")
+				require.Equal(t, hashed, plan.SavePath, "the plan shows the folder that the create picks")
 				require.Equal(t, hashed, tree.SavePath)
 				requireLink(t, filepath.Join(hashed, "Show.S01", "e1.mkv"), e.e1)
 				requireMissing(t, filepath.Join(e.baseA, "Show.S01", "Show.S01"))

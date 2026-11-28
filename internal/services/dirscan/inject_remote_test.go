@@ -36,6 +36,11 @@ func (h *fakeRemoteHost) Stat(_ context.Context, p string) (*fsops.LstatInfo, er
 	return &fsops.LstatInfo{Path: p, IsDir: true}, nil
 }
 
+func (h *fakeRemoteHost) Lstat(_ context.Context, p string) (*fsops.LstatInfo, error) {
+	h.calls++
+	return nil, &fs.PathError{Op: "lstat", Path: p, Err: fs.ErrNotExist}
+}
+
 func (h *fakeRemoteHost) MkdirAll(context.Context, string, fs.FileMode) error {
 	h.calls++
 	return nil
