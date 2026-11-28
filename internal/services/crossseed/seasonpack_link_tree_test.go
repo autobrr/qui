@@ -4,13 +4,17 @@
 package crossseed
 
 import (
+	"bytes"
 	"encoding/base64"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -93,4 +97,63 @@ func TestApplySeasonPack_TakenFolderNameGivesTheHashedFolder(t *testing.T) {
 	second := apply()
 	require.Equal(t, hashedFolder, second.added[0]["savepath"], "the same pack again reuses its hashed folder")
 	requireTree()
+}
+
+func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
+	tests := []struct {
+		name          string
+		removeTreeErr error
+		wantWarning   bool
+	}{
+		{name: "the rollback removes the tree"},
+		{name: "the rollback fails", removeTreeErr: errors.New("device busy"), wantWarning: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fix := newSeasonPackFixture(t)
+			root := t.TempDir()
+			baseDir, sourceDir := filepath.Join(root, "links"), filepath.Join(root, "media")
+			inst := &models.Instance{
+				ID: 1, Name: "Test", IsActive: true, HasLocalFilesystemAccess: true, UseHardlinks: true,
+				HardlinkBaseDir: baseDir, HardlinkDirPreset: "flat",
+			}
+			hashes := []string{"e01", "e02", "e03", "e04"}
+			torrents := make([]qbt.Torrent, 0, len(fix.packFiles))
+			for i, fileName := range fix.packFiles {
+				torrents = append(torrents, qbt.Torrent{
+					Hash: hashes[i], Name: strings.TrimSuffix(fileName, filepath.Ext(fileName)),
+					ContentPath: filepath.Join(sourceDir, fileName), Progress: 1.0,
+				})
+			}
+			writeEpisodeSources(t, torrents)
+
+			baseSM := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: torrents}, map[int]*models.Instance{inst.ID: inst})
+			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
+			svc := &Service{
+				instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				syncManager:              &seasonPackSyncManager{fakeSyncManager: baseSM},
+				releaseCache:             NewReleaseCache(),
+				automationSettingsLoader: defaultSettings(true, 1.0),
+				seasonPackRunStore:       &stubSeasonPackRunStore{},
+			}
+			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), removeTreeErr: tt.removeTreeErr}))
+			withLinkAdder(svc).addErr = errors.New("add rejected")
+			previousLogger := log.Logger
+			var logs bytes.Buffer
+			log.Logger = zerolog.New(&logs).Level(zerolog.WarnLevel)
+			t.Cleanup(func() { log.Logger = previousLogger })
+
+			result, err := svc.applySeasonPack(t.Context(), seasonPackRequest{
+				name: fix.packName, torrentData: fix.torrentData, instanceIDs: []int{inst.ID},
+			})
+
+			require.NoError(t, err)
+			require.False(t, result.applied, "%+v", result)
+			warned := strings.Contains(logs.String(), "season pack: failed to rollback after add failure")
+			require.Equal(t, tt.wantWarning, warned, logs.String())
+			if tt.wantWarning {
+				require.Contains(t, logs.String(), "device busy")
+			}
+		})
+	}
 }
