@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -104,13 +105,20 @@ func newBuilds(app appSpec, root string) ([]build, error) {
 		if err != nil {
 			return nil, err
 		}
-		if _, err := os.Stat(filepath.Join(root, app.dataDir, ch.name, version)); err == nil {
-			fmt.Fprintf(os.Stderr, "%s %s %s is saved already\n", app.name, ch.name, version)
-			continue
-		} else if !os.IsNotExist(err) {
+		b := build{channel: ch, version: version}
+		versions, err := savedVersions(filepath.Join(root, app.dataDir, ch.name))
+		if err != nil {
 			return nil, err
 		}
-		builds = append(builds, build{channel: ch, version: version})
+		if slices.Contains(versions, version) {
+			fmt.Fprintf(os.Stderr, "%s %s %s is saved already\n", app.name, ch.name, version)
+			continue
+		}
+		if newer := newerSaved(b, versions); newer != "" {
+			fmt.Fprintf(os.Stderr, "%s %s %s is older than the saved %s\n", app.name, ch.name, version, newer)
+			continue
+		}
+		builds = append(builds, b)
 	}
 	return builds, nil
 }

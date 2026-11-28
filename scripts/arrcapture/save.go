@@ -30,6 +30,9 @@ func save(channelDir string, b build, replies []reply, start time.Time) (string,
 	if err != nil {
 		return "", err
 	}
+	if newer := newerSaved(b, versions); newer != "" {
+		return "", fmt.Errorf("%s keeps only its newest build, and %s is newer than %s", b.channel.name, newer, b.version)
+	}
 	previous := ""
 	for _, v := range slices.Backward(versions) {
 		if v != b.version && (!b.channel.keepsAll || compareVersions(v, b.version) < 0) {
@@ -98,6 +101,13 @@ func writeFiles(dir string, files map[string][]byte) error {
 		}
 	}
 	return nil
+}
+
+func newerSaved(b build, versions []string) string {
+	if b.channel.keepsAll || len(versions) == 0 || compareVersions(versions[len(versions)-1], b.version) <= 0 {
+		return ""
+	}
+	return versions[len(versions)-1]
 }
 
 func savedVersions(channelDir string) ([]string, error) {

@@ -293,6 +293,7 @@ func TestSaveKeepsEachStableBuildAndOnlyTheNewestDevelopBuild(t *testing.T) {
 		second   string
 		wantDirs []string
 		wantRow  string
+		wantErr  bool
 	}{
 		{
 			name: "stable", channel: stable, first: "4.0.9.2244", second: "4.0.10.2544",
@@ -304,6 +305,10 @@ func TestSaveKeepsEachStableBuildAndOnlyTheNewestDevelopBuild(t *testing.T) {
 			wantDirs: []string{"5.0.0.3041"},
 			wantRow:  "| develop | 5.0.0.3041 | replaces 5.0.0.3030 | `status.json` |",
 		},
+		{
+			name: "older develop", channel: develop, first: "5.0.0.3041", second: "5.0.0.3030",
+			wantDirs: []string{"5.0.0.3041"}, wantErr: true,
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -312,8 +317,8 @@ func TestSaveKeepsEachStableBuildAndOnlyTheNewestDevelopBuild(t *testing.T) {
 				t.Fatal(err)
 			}
 			row, err := save(dir, build{channel: tc.channel, version: tc.second}, status(tc.second), start)
-			if err != nil {
-				t.Fatal(err)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("save gave error %v, want an error: %t", err, tc.wantErr)
 			}
 			if row != tc.wantRow {
 				t.Errorf("row\n got %s\nwant %s", row, tc.wantRow)
