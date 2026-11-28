@@ -70,6 +70,7 @@ import { usableFreeSpaceSourceType } from "@/lib/free-space-source"
 import { conditionReadsStateUnregistered, conditionReadsVerdict, DEFAULT_DELETE_WAIT_SECONDS, previewRowCount, RAW_TRACKER_FIELDS } from "@/lib/delete-wait"
 import { isMovePathServerError, isVisiblyRelativeMovePath } from "@/lib/move-path"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
+import { previewActionOf } from "@/lib/workflow-preview"
 import { ACTION_LABEL_KEYS, ACTION_RUN_ORDER, ALLOWANCE_DECIMAL_UNITS, allowanceInputOf, firstActionCondition, freeSpaceSourceOf, getSwitchedOffActions, getTrackerMatchMode, getTrackerTokens, hasMixedActionConditions, invalidateWorkflows, type ActionType, type SwitchedOffActions, type TrackerMatchMode } from "@/lib/workflow-utils"
 import { cn, formatBytes, normalizeTrackerDomains } from "@/lib/utils"
 import { BYTES_PER_UNIT, unitLabel } from "@/lib/unit-format"
@@ -1782,15 +1783,16 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
 
   const livePreviewPayloadKey = useMemo(() => {
     if (!open) return ""
-    if (!(isDeleteRule || isCategoryRule || isTagRule)) return ""
-    if (isDeleteRule && !formState.actionCondition) return ""
-    if (isCategoryRule && formState.exprCategory === undefined) return ""
+    if (formState.deleteEnabled && !formState.actionCondition) return ""
+    if (formState.categoryEnabled && formState.exprCategory === undefined) return ""
     if (!formState.applyToAllTrackers && normalizeTrackerDomains(formState.trackerDomains).length === 0) return ""
     if (!hasValidFreeSpaceSourceForLivePreview(formState)) return ""
 
     try {
+      const payload = buildPayload(formState)
+      if (!previewActionOf(payload)) return ""
       return JSON.stringify({
-        ...buildPayload(formState),
+        ...payload,
         enabled: false,
         dryRun: false,
         previewLimit: livePreviewPageSize,
@@ -1804,9 +1806,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     buildPayload,
     formState,
     hasValidFreeSpaceSourceForLivePreview,
-    isCategoryRule,
-    isDeleteRule,
-    isTagRule,
     livePreviewPageSize,
     open,
   ])
