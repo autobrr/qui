@@ -23,7 +23,6 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type recheckResumeSyncManager struct {
@@ -41,10 +40,6 @@ func (m *recheckResumeSyncManager) GetTorrentPieceStates(context.Context, int, s
 	return m.pieceStates, m.pieceStatesErr
 }
 
-func (m *recheckResumeSyncManager) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
-	return nil, nil
-}
-
 func (m *recheckResumeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
 	m.filesCalls++
 	if m.filesErr != nil {
@@ -59,26 +54,6 @@ func (m *recheckResumeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int
 	return out, nil
 }
 
-func (m *recheckResumeSyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", nil
-}
-
-func (m *recheckResumeSyncManager) HasTorrentByAnyHash(context.Context, int, []infohash.Hash) (*qbt.Torrent, bool, error) {
-	return nil, false, nil
-}
-
-func (m *recheckResumeSyncManager) GetTorrentProperties(context.Context, int, string) (*qbt.TorrentProperties, error) {
-	return nil, nil
-}
-
-func (m *recheckResumeSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{}, nil
-}
-
-func (m *recheckResumeSyncManager) AddTorrent(context.Context, int, []byte, map[string]string) (*qbt.TorrentAddResponse, error) {
-	return nil, nil
-}
-
 func (m *recheckResumeSyncManager) BulkAction(_ context.Context, _ int, hashes []string, action string) error {
 	for _, hash := range hashes {
 		m.bulkActions = append(m.bulkActions, action+":"+hash)
@@ -89,44 +64,6 @@ func (m *recheckResumeSyncManager) BulkAction(_ context.Context, _ int, hashes [
 	}
 	return nil
 }
-
-func (m *recheckResumeSyncManager) GetCachedInstanceTorrents(context.Context, int) ([]qbittorrent.CrossInstanceTorrentView, error) {
-	return nil, nil
-}
-
-func (m *recheckResumeSyncManager) ExtractDomainFromURL(string) string {
-	return ""
-}
-
-func (m *recheckResumeSyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, nil
-}
-
-func (m *recheckResumeSyncManager) RenameTorrent(context.Context, int, string, string) error {
-	return nil
-}
-
-func (m *recheckResumeSyncManager) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (m *recheckResumeSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (m *recheckResumeSyncManager) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (m *recheckResumeSyncManager) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
-	return nil, nil
-}
-
-func (m *recheckResumeSyncManager) CreateCategory(context.Context, int, string, string) error {
-	return nil
-}
-
-var _ qbittorrentSync = (*recheckResumeSyncManager)(nil)
 
 type partialPoolPollingSyncManager struct {
 	recheckResumeSyncManager

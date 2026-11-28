@@ -58,19 +58,26 @@ func testService(tb testing.TB, p Parts) *Service {
 	svc := NewService(p)
 	svc.metadataService = nil
 	shortenAlignerWaits(svc.aligner)
-	tb.Cleanup(func() { closeServiceCaches(svc) })
+	tb.Cleanup(serviceCachesCloser(svc))
 	return svc
 }
 
-func closeServiceCaches(s *Service) {
-	s.searchResultCache.Close()
-	s.asyncFilteringCache.Close()
-	s.gazelleLocalCache.Close()
-	s.indexerDomainCache.Close()
-	s.torrentFilesCache.Close()
-	s.dedupCache.Close()
-	s.releaseCache.Close()
-	s.stringNormalizer.Close()
+func serviceCachesCloser(s *Service) func() {
+	closers := []func(){
+		s.searchResultCache.Close,
+		s.asyncFilteringCache.Close,
+		s.gazelleLocalCache.Close,
+		s.indexerDomainCache.Close,
+		s.torrentFilesCache.Close,
+		s.dedupCache.Close,
+		s.releaseCache.Close,
+		s.stringNormalizer.Close,
+	}
+	return func() {
+		for _, closeCache := range closers {
+			closeCache()
+		}
+	}
 }
 
 func shortenAlignerWaits(a *Aligner) {
