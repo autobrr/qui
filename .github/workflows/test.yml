@@ -57,6 +57,29 @@ jobs:
       - name: Test automation docs JSON examples and generated files
         run: go test -count=1 -run '^(TestAutomationDocsExamples|TestGeneratedFilesAreCurrent)$' ./internal/api/handlers ./internal/automationsgen
 
+  arr-capture:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: scripts/arrcapture/go.mod
+          cache: false
+
+      - name: Test the capture command
+        working-directory: scripts/arrcapture
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
   migration-parity:
     runs-on: ubuntu-latest
     services:
