@@ -191,10 +191,6 @@ jobs:
             echo "- [x] My PR title follows the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#summary) format (it becomes the squashed commit message)"
             echo "- [ ] If this changes the database schema, I have added migrations for both SQLite and PostgreSQL"
             echo "- [x] I completed the [mandatory performance checks](https://github.com/autobrr/qui/blob/develop/docs/agents/performance-checks.md) and recorded the outcome in Performance"
-            echo
-            echo "## AI disclosure"
-            echo
-            echo "No AI. The workflow \`.github/workflows/arr-captures.yml\` wrote this pull request."
           } > "$RUNNER_TEMP/body.md"
           git push -q origin "$branch"
           if [[ -n "$BRANCH" ]]; then
