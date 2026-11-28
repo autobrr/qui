@@ -15,7 +15,6 @@ import (
 
 func TestNormalizerForService_ReusesSharedSingleton(t *testing.T) {
 	require.Same(t, stringutils.DefaultNormalizer, normalizerForService(nil))
-	require.Same(t, stringutils.DefaultNormalizer, normalizerForService(&Service{}))
 
 	svc := testService(t, Parts{})
 	require.Same(t, svc.stringNormalizer, normalizerForService(svc))

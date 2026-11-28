@@ -71,7 +71,7 @@ func newApplyHandlerRig(t *testing.T, params *models.InstanceUpdateParams) *appl
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clients.Close() })
 	sync := &seasonPackHandlerSyncManager{SyncManager: internalqb.NewSyncManager(clients, nil)}
-	svc := crossseed.NewService(crossseed.Parts{
+	svc := newCrossSeedService(t, crossseed.Parts{
 		Instances:   instances,
 		Sync:        sync,
 		BackendPool: fsops.NewPool(instances, local.NewBackend()),

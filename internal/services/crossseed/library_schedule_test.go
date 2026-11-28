@@ -25,6 +25,7 @@ import (
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/testutil/testdb"
@@ -497,7 +498,8 @@ func TestLibrarySchedule(t *testing.T) {
 
 	f.qbt.offline.Store(false)
 	jackettService := f.svc.jackettService
-	f.svc.jackettService = nil
+	f.svc.jackettService = jackett.NewService(noIndexers{})
+	t.Cleanup(f.svc.jackettService.Close)
 	f.svc.librarySettingsSaved()
 	f.drainWake()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))

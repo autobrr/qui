@@ -345,33 +345,22 @@ func NewService(p Parts) *Service {
 func (s *Service) MetricsCollectors() []prometheus.Collector { return s.metrics.Collectors() }
 
 func (s *Service) getMetadataService(ctx context.Context) *metadata.Service {
-	if s.metadataCredentialLoader == nil {
+	revision, err := s.metadataCredsRevisionLoader(ctx)
+	if err != nil {
+		log.Debug().Err(err).Msg("metadata: failed to load TVDB credential revision, using existing service")
 		s.metadataMu.RLock()
 		svc := s.metadataService
 		s.metadataMu.RUnlock()
 		return svc
 	}
 
-	var revision time.Time
-	if s.metadataCredsRevisionLoader != nil {
-		var err error
-		revision, err = s.metadataCredsRevisionLoader(ctx)
-		if err != nil {
-			log.Debug().Err(err).Msg("metadata: failed to load TVDB credential revision, using existing service")
-			s.metadataMu.RLock()
-			svc := s.metadataService
-			s.metadataMu.RUnlock()
-			return svc
-		}
-
-		s.metadataMu.RLock()
-		if revision.Equal(s.metadataCredsRevision) {
-			svc := s.metadataService
-			s.metadataMu.RUnlock()
-			return svc
-		}
+	s.metadataMu.RLock()
+	if revision.Equal(s.metadataCredsRevision) {
+		svc := s.metadataService
 		s.metadataMu.RUnlock()
+		return svc
 	}
+	s.metadataMu.RUnlock()
 
 	apiKey, pin, err := s.metadataCredentialLoader(ctx)
 	if err != nil {
@@ -385,7 +374,7 @@ func (s *Service) getMetadataService(ctx context.Context) *metadata.Service {
 	fingerprint := metadataCredentialsFingerprint(apiKey, pin)
 
 	s.metadataMu.RLock()
-	if fingerprint == s.metadataCredsFingerprint && (s.metadataCredsRevisionLoader == nil || revision.Equal(s.metadataCredsRevision)) {
+	if fingerprint == s.metadataCredsFingerprint && revision.Equal(s.metadataCredsRevision) {
 		svc := s.metadataService
 		s.metadataMu.RUnlock()
 		return svc
@@ -395,11 +384,11 @@ func (s *Service) getMetadataService(ctx context.Context) *metadata.Service {
 	s.metadataMu.Lock()
 	defer s.metadataMu.Unlock()
 
-	if s.metadataCredsRevisionLoader != nil && metadataRevisionIsNewer(s.metadataCredsRevision, revision) {
+	if metadataRevisionIsNewer(s.metadataCredsRevision, revision) {
 		return s.metadataService
 	}
 
-	if fingerprint != s.metadataCredsFingerprint || (s.metadataCredsRevisionLoader != nil && !revision.Equal(s.metadataCredsRevision)) {
+	if fingerprint != s.metadataCredsFingerprint || !revision.Equal(s.metadataCredsRevision) {
 		s.metadataService = metadata.NewService(apiKey, pin)
 		s.metadataCredsRevision = revision
 		s.metadataCredsFingerprint = fingerprint
@@ -430,14 +419,6 @@ func (s *Service) HealthCheck(ctx context.Context) error {
 	_, err := s.instanceStore.List(ctx)
 	if err != nil {
 		return fmt.Errorf("instance store health check failed: %w", err)
-	}
-
-	if s.searchResultCache == nil || s.asyncFilteringCache == nil || s.indexerDomainCache == nil {
-		return errors.New("cache initialization failed")
-	}
-
-	if s.releaseCache == nil {
-		return errors.New("release cache initialization failed")
 	}
 
 	if s.automationSettingsLoader != nil {
@@ -652,14 +633,12 @@ func (s *Service) getTorrentFilesCached(ctx context.Context, instanceID int, has
 		return nil, fmt.Errorf("%w: torrent hash is required", ErrInvalidRequest)
 	}
 
-	if s.torrentFilesCache != nil {
-		if cached, ok := s.torrentFilesCache.Get(key); ok {
-			log.Trace().
-				Int("instanceID", instanceID).
-				Str("hash", hash).
-				Msg("Using cached torrent files")
-			return cloneTorrentFiles(cached), nil
-		}
+	if cached, ok := s.torrentFilesCache.Get(key); ok {
+		log.Trace().
+			Int("instanceID", instanceID).
+			Str("hash", hash).
+			Msg("Using cached torrent files")
+		return cloneTorrentFiles(cached), nil
 	}
 
 	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash})
@@ -672,9 +651,7 @@ func (s *Service) getTorrentFilesCached(ctx context.Context, instanceID int, has
 		return nil, fmt.Errorf("torrent files not found for hash %s", hash)
 	}
 
-	if s.torrentFilesCache != nil {
-		_ = s.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
-	}
+	_ = s.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
 
 	log.Trace().
 		Int("instanceID", instanceID).

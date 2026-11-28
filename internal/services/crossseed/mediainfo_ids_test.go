@@ -231,7 +231,7 @@ func TestLookupMediaFileIDs(t *testing.T) {
 	imdbReport := generalReport(mediainfo.Field{Name: "IMDB", Value: "tt0111161"})
 
 	t.Run("nil store disables the fallback", func(t *testing.T) {
-		svc := &Service{}
+		svc := testService(t, Parts{})
 		require.Nil(t, svc.lookupMediaFileIDs(ctx, &models.Instance{HasLocalFilesystemAccess: true}, &qbt.Torrent{Hash: "abc"}, nil, "movie"))
 	})
 

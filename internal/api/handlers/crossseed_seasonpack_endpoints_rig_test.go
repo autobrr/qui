@@ -297,7 +297,7 @@ func newSeasonPackEndpointRig(t *testing.T, tc *seasonPackEndpointCase, held hel
 
 	routes := crossseedroute.NewService(r.routes, r.instances, clients, backends)
 	r.settler = crossseed.NewSettler(r.sync, runs)
-	r.svc = crossseed.NewService(crossseed.Parts{
+	r.svc = newCrossSeedService(t, crossseed.Parts{
 		Instances: r.instances, Sync: r.sync, Arr: r.arr, Blocklist: r.blocklist, SeasonPackRuns: runs,
 		Settler: r.settler, BackendPool: backends, CrossSeedRoutes: routes,
 		MetadataCredsRevision: func(context.Context) (time.Time, error) { return time.Time{}, nil },

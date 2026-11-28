@@ -27,7 +27,6 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 		cached         TorrentSearchResult
 		torznabPath    string
 		cachedFor      string
-		noTorznab      bool
 		wantErr        error
 		wantError      string
 		wantRetryTime  bool
@@ -46,18 +45,6 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 			wantError:      "download torrent: indexer Indexer 7 grab rate-limited until ",
 			wantRetryTime:  true,
 			wantDownloaded: []string{"dl/1?passkey=made-up-passkey"},
-		},
-		{
-			name: "torznab result without a Torznab client",
-			cached: TorrentSearchResult{
-				Indexer:   "Indexer",
-				IndexerID: 7,
-				Title:     "Show.S01.1080p.WEB-DL-GRP",
-				Size:      100,
-			},
-			torznabPath: "dl/1?passkey=made-up-passkey",
-			noTorznab:   true,
-			wantError:   "download torrent: torznab search is not configured",
 		},
 		{
 			name: "RED or OPS result",
@@ -105,9 +92,6 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 				Torznab: torznab.jackett,
 			})
 			svc.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
-			if tt.noTorznab {
-				svc.jackettService = nil
-			}
 			svc.cacheSearchResults(instanceID, cmp.Or(tt.cachedFor, sourceHash), []TorrentSearchResult{tt.cached})
 
 			resp, err := svc.ApplyTorrentSearchResults(t.Context(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{

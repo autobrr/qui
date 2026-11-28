@@ -174,7 +174,7 @@ func TestAutomationSettingsSaveClosesKeyRejectedNotice(t *testing.T) {
 			require.NoError(t, err)
 			notices := systemnotice.New(nil)
 			notices.Open(systemnotice.OrpheusKeyRejected, "rejected")
-			svc := crossseed.NewService(crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store, SystemNotices: notices})
+			svc := newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store, SystemNotices: notices})
 			handler := &CrossSeedHandler{service: svc, gazelleBaseURL: server.URL}
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPatch, "/api/cross-seed/settings", strings.NewReader(tt.body))

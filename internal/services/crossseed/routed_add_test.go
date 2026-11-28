@@ -31,7 +31,6 @@ import (
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/pathutil"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -167,19 +166,17 @@ func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
 	r.writeDownloads(r.files)
 
 	r.settler = NewSettler(&settleFake{}, nil)
-	r.svc = &Service{
-		instanceStore:    r.instances,
-		syncManager:      r.sync,
-		blocklistStore:   models.NewCrossSeedBlocklistStore(r.db),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		releaseCache:     NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
+	r.svc = testService(t, Parts{
+		Instances:       r.instances,
+		Sync:            r.sync,
+		Blocklist:       models.NewCrossSeedBlocklistStore(r.db),
+		Settler:         r.settler,
+		BackendPool:     fsops.NewPool(r.instances, local.NewBackend()),
+		CrossSeedRoutes: routes,
+	})
+	r.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
-	r.svc.aligner = testAligner(r.sync)
-	r.svc.backendPool = fsops.NewPool(r.instances, local.NewBackend())
-	r.svc.crossSeedRoutes = routes
 	r.svc.visibleRetryDelay = time.Nanosecond
 	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, routes, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
 	return r
@@ -872,8 +869,8 @@ func TestLibraryScanNeedsTheCrossSeedInstance(t *testing.T) {
 		wantErr     string
 		wantInvalid bool
 	}{
-		{name: "available", wantErr: "torznab search is not configured"},
-		{name: "no route", noRoute: true, off: true, wantErr: "torznab search is not configured"},
+		{name: "available", wantErr: ErrNoIndexersConfigured.Error()},
+		{name: "no route", noRoute: true, off: true, wantErr: ErrNoIndexersConfigured.Error()},
 		{name: "offline", down: true, wantErr: "Cross-seed instance unavailable: seeds: ", wantInvalid: true},
 		{name: "disabled in qui", off: true, wantErr: "Cross-seed instance unavailable: seeds: qBittorrent instance is disabled", wantInvalid: true},
 	}

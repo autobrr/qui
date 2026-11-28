@@ -38,7 +38,7 @@ func newTestCrossSeedHandler(t *testing.T) (*CrossSeedHandler, *models.CrossSeed
 	t.Helper()
 
 	store := newTestCrossSeedStore(t)
-	svc := crossseed.NewService(crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store})
+	svc := newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store})
 	return &CrossSeedHandler{service: svc}, store
 }
 
@@ -406,7 +406,7 @@ func TestAutomationSettingsSecretsAcrossSessionSecretChange(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	handler := &CrossSeedHandler{service: crossseed.NewService(crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: newStore})}
+	handler := &CrossSeedHandler{service: newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: newStore})}
 	patch := func(body string) {
 		t.Helper()
 		req := httptest.NewRequestWithContext(ctx, http.MethodPatch, "/api/cross-seed/settings", strings.NewReader(body))

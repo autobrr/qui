@@ -109,14 +109,12 @@ func (s *Service) startScheduledSearchRun(ctx context.Context, settings *models.
 	if s.searchRunActive() {
 		return nil, ErrSearchRunActive
 	}
-	if s.syncManager != nil {
-		read := s.syncManager.GetTorrentRefs
-		if fresh, ok := s.syncManager.(freshTorrentReader); ok {
-			read = fresh.GetTorrentRefsFresh
-		}
-		if _, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{}); err != nil {
-			return nil, fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
-		}
+	read := s.syncManager.GetTorrentRefs
+	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
+		read = fresh.GetTorrentRefsFresh
+	}
+	if _, err := read(ctx, instanceID, qbittorrent.TorrentRefFilter{}); err != nil {
+		return nil, fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
 	}
 
 	run, err := s.StartSearchRun(ctx, SearchRunOptions{
@@ -205,15 +203,13 @@ func (s *Service) scheduledStartFailed(ctx context.Context, err error) {
 	notified := s.scheduleFailureNotified
 	s.scheduleFailureNotified = true
 	s.scheduleMu.Unlock()
-	if s.activityPublisher != nil {
-		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch})
-	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch})
 
-	if reason != "" && s.systemNotices != nil {
+	if reason != "" {
 		s.systemNotices.OpenWithReason(systemnotice.LibraryScanScheduleBlocked, reason, err.Error()) //nolint:contextcheck // the notification has its own timeout, as each System notice does
 		return
 	}
-	if notified || s.notifier == nil {
+	if notified {
 		return
 	}
 	msg := fmt.Sprintf("The Library Scan schedule could not start a run: %v. qui tries again every hour.", err)
@@ -233,9 +229,7 @@ func (s *Service) endScheduleOutage() {
 	s.scheduleRetryAt = time.Time{}
 	s.scheduleFailureNotified = false
 	s.scheduleMu.Unlock()
-	if s.systemNotices != nil {
-		s.systemNotices.Close(systemnotice.LibraryScanScheduleBlocked)
-	}
+	s.systemNotices.Close(systemnotice.LibraryScanScheduleBlocked)
 }
 
 func scheduleBlockedReason(err error) string {
