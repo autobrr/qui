@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import type { Category } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
@@ -101,6 +102,7 @@ interface DeleteTagDialogProps {
 
 export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteTagDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
@@ -124,7 +126,7 @@ export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteT
         <AlertDialogHeader>
           <AlertDialogTitle>{t("tagCategoryManagement.deleteTag.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("tagCategoryManagement.deleteTag.description", { tag })}
+            {t("tagCategoryManagement.deleteTag.description", { tag: incognito.tag(tag) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -242,6 +244,7 @@ interface EditCategoryDialogProps {
 
 export function EditCategoryDialog({ open, onOpenChange, instanceId, category }: EditCategoryDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [newSavePath, setNewSavePath] = useState("")
   const queryClient = useQueryClient()
 
@@ -275,7 +278,7 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("tagCategoryManagement.editCategory.title", { name: category.name })}</AlertDialogTitle>
+          <AlertDialogTitle>{t("tagCategoryManagement.editCategory.title", { name: incognito.category(category.name) })}</AlertDialogTitle>
           <AlertDialogDescription>
             {t("tagCategoryManagement.editCategory.description")}
           </AlertDialogDescription>
@@ -284,7 +287,7 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
           <Label htmlFor="oldSavePath">{t("tagCategoryManagement.editCategory.currentSavePath")}</Label>
           <Input
             id="oldSavePath"
-            value={category.savePath || t("tagCategoryManagement.editCategory.noSavePath")}
+            value={incognito.savePath(category.savePath) || t("tagCategoryManagement.editCategory.noSavePath")}
             className={!category.savePath ? "text-muted-foreground italic" : ""}
             disabled={!category.savePath}
             readOnly
@@ -325,6 +328,7 @@ interface DeleteCategoryDialogProps {
 
 export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryName }: DeleteCategoryDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
@@ -348,7 +352,7 @@ export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryN
         <AlertDialogHeader>
           <AlertDialogTitle>{t("tagCategoryManagement.deleteCategory.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("tagCategoryManagement.deleteCategory.description", { name: categoryName })}
+            {t("tagCategoryManagement.deleteCategory.description", { name: incognito.category(categoryName) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -382,6 +386,7 @@ export function DeleteEmptyCategoriesDialog({
   torrentCounts = {},
 }: DeleteEmptyCategoriesDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
 
   const emptyCategories = Object.keys(categories).filter(categoryName => {
@@ -419,7 +424,7 @@ export function DeleteEmptyCategoriesDialog({
                   <div className="text-sm space-y-1">
                     {emptyCategories.map(categoryName => (
                       <div key={categoryName} className="text-muted-foreground">
-                        • {categoryName}
+                        • {incognito.category(categoryName)}
                       </div>
                     ))}
                   </div>
@@ -461,6 +466,7 @@ export function DeleteUnusedTagsDialog({
   torrentCounts = {},
 }: DeleteUnusedTagsDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
 
   const unusedTags = tags.filter(tag => {
@@ -498,7 +504,7 @@ export function DeleteUnusedTagsDialog({
                   <div className="text-sm space-y-1">
                     {unusedTags.map(tag => (
                       <div key={tag} className="text-muted-foreground">
-                        • {tag}
+                        • {incognito.tag(tag)}
                       </div>
                     ))}
                   </div>

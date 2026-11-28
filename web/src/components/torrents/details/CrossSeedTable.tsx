@@ -15,7 +15,7 @@ import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { getMatchTypeLabel, isHardlinkManaged, type CrossSeedTorrent } from "@/lib/cross-seed-utils"
-import { getLinuxFileName, getLinuxTracker } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { cn, formatBytes } from "@/lib/utils"
 import type { Instance } from "@/types"
@@ -34,7 +34,6 @@ interface CrossSeedTableProps {
   matches: CrossSeedTorrent[]
   loading: boolean
   loadFailed: boolean
-  incognitoMode: boolean
   selectedTorrents: Set<string>
   onToggleSelection: (key: string) => void
   onSelectAll: () => void
@@ -51,7 +50,6 @@ export const CrossSeedTable = memo(function CrossSeedTable({
   matches,
   loading,
   loadFailed,
-  incognitoMode,
   selectedTorrents,
   onToggleSelection,
   onSelectAll,
@@ -62,6 +60,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
   onNavigateToTorrent,
 }: CrossSeedTableProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [sorting, setSorting] = useState<SortingState>([])
   const { data: trackerIcons } = useTrackerIcons()
   const { data: trackerCustomizations } = useTrackerCustomizations()
@@ -95,7 +94,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
     columnHelper.accessor("name", {
       header: t("crossSeedTable.name"),
       cell: (info) => {
-        const name = incognitoMode? getLinuxFileName(info.row.original.hash, 0): info.getValue()
+        const name = incognito.torrentName(info.row.original)
         const isHardlink = isHardlinkManaged(info.row.original, instanceById.get(info.row.original.instanceId))
         return (
           <div className="flex items-center gap-1.5 min-w-0">
@@ -151,7 +150,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
     columnHelper.accessor("tracker", {
       header: t("crossSeedTable.tracker"),
       cell: (info) => {
-        const tracker = info.getValue()
+        const tracker = incognito.tracker(info.getValue())
         if (!tracker) return <span className="text-muted-foreground">-</span>
 
         let hostname: string
@@ -161,13 +160,11 @@ export const CrossSeedTable = memo(function CrossSeedTable({
           hostname = tracker
         }
 
-        const displayName = incognitoMode? getLinuxTracker(`${info.row.original.hash}-0`): trackerDisplayNames.get(hostname.toLowerCase()) || hostname
-
-        const iconKey = incognitoMode ? displayName : hostname
+        const displayName = trackerDisplayNames.get(hostname.toLowerCase()) || hostname
 
         return (
           <div className="flex items-center gap-1.5">
-            <TrackerIconImage tracker={iconKey} trackerIcons={trackerIcons} />
+            <TrackerIconImage tracker={hostname} trackerIcons={trackerIcons} />
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="truncate block max-w-[100px] text-muted-foreground">
@@ -223,16 +220,17 @@ export const CrossSeedTable = memo(function CrossSeedTable({
       cell: (info) => {
         const path = info.getValue()
         if (!path) return <span className="text-muted-foreground">-</span>
+        const shownPath = incognito.savePath(path)
         return (
           <div className="flex items-center gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="truncate block max-w-[100px] text-muted-foreground font-mono text-10">
-                  {path}
+                  {shownPath}
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-[400px]">
-                <p className="text-xs font-mono break-all">{path}</p>
+                <p className="text-xs font-mono break-all">{shownPath}</p>
               </TooltipContent>
             </Tooltip>
             <CopyButton value={path} label={t("crossSeedTable.savePath")} className="h-5 w-5" iconClassName="h-3 w-3" />
@@ -241,7 +239,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
       },
       size: 130,
     }),
-  ]), [incognitoMode, selectedTorrents, onToggleSelection, trackerDisplayNames, trackerIcons, instanceById, t])
+  ]), [incognito, selectedTorrents, onToggleSelection, trackerDisplayNames, trackerIcons, instanceById, t])
 
   const table = useTable({
     features: sortableDetailsTableFeatures,
