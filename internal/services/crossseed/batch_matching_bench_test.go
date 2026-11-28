@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func benchCrossMatchService(b *testing.B, pairs int, extraFile, sharedFolder bool) *Service {
@@ -139,9 +140,15 @@ func BenchmarkFindCopyGroups(b *testing.B) {
 		}
 	})
 	b.Run("cold parser", func(b *testing.B) {
+		svc := newTestService(b)
+		warmCache, warmNormalizer := svc.releaseCache, svc.stringNormalizer
 		b.ReportAllocs()
 		for b.Loop() {
-			run(b, newTestService(b))
+			svc.releaseCache, svc.stringNormalizer = NewReleaseCache(), stringutils.NewDefaultNormalizer()
+			run(b, svc)
+			svc.releaseCache.Close()
+			svc.stringNormalizer.Close()
 		}
+		svc.releaseCache, svc.stringNormalizer = warmCache, warmNormalizer
 	})
 }
