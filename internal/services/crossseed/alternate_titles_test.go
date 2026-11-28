@@ -18,9 +18,10 @@ import (
 
 	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/pkg/releases"
+	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-var alternateTitlesMatcher = (&Service{releaseCache: NewReleaseCache()}).matcher()
+var alternateTitlesMatcher = matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 
 type fakeAlternateTitles struct {
 	mu          sync.Mutex

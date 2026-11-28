@@ -16,7 +16,6 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const settingsCheckName = "Harbor.Signal.2026.1080p.WEB-DL.H.264-LUMA"
@@ -29,12 +28,10 @@ func settingsCheckLibrary() ([]qbt.Torrent, map[string]qbt.TorrentFiles) {
 func settingsCheckService(t *testing.T) *Service {
 	t.Helper()
 	torrents, files := settingsCheckLibrary()
-	return &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{localReadsInstance.ID: localReadsInstance}},
-		syncManager:      newFakeSyncManager(localReadsInstance, torrents, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	return testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{localReadsInstance.ID: localReadsInstance}},
+		Sync:      newFakeSyncManager(localReadsInstance, torrents, files),
+	})
 }
 
 func checkSettingsName(t *testing.T, svc *Service) *WebhookCheckResponse {
@@ -114,8 +111,8 @@ func TestCheckWebhookReloadsSettingsAfterFailedSave(t *testing.T) {
 }
 
 func TestCheckWebhookSharesOneSettingsLoadDuringOutage(t *testing.T) {
-	svc := settingsCheckService(t)
 	synctest.Test(t, func(t *testing.T) {
+		svc := settingsCheckService(t)
 		var loads atomic.Int32
 		svc.automationSettingsLoader = func(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
 			loads.Add(1)
@@ -138,8 +135,8 @@ func TestCheckWebhookSharesOneSettingsLoadDuringOutage(t *testing.T) {
 }
 
 func TestCheckWebhookStopsWaitingForSettingsWhenCancelled(t *testing.T) {
-	svc := settingsCheckService(t)
 	synctest.Test(t, func(t *testing.T) {
+		svc := settingsCheckService(t)
 		release := make(chan struct{})
 		svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
 			<-release

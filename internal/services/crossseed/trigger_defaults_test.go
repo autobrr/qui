@@ -115,17 +115,16 @@ func newInteractiveApplyService(t *testing.T, loader func(context.Context) (*mod
 	sync.torrents[1] = []qbt.Torrent{{Hash: fakeHash("source"), Name: "Harbor.Signal.2026.1080p.WEB-DL.H.264-LUMA", Progress: 1}}
 	var captured []*CrossSeedRequest
 	torznab := newTorznabServer(t, 9)
-	service := &Service{
-		syncManager:              sync,
-		releaseCache:             NewReleaseCache(),
-		searchResultCache:        ttlcache.New[string, cachedTorrentSearchResults](),
-		jackettService:           torznab.jackett,
-		automationSettingsLoader: loader,
-		injection: newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
-			captured = append(captured, req)
-			return &CrossSeedResponse{Success: true}, nil
-		}),
-	}
+	service := testService(t, Parts{
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
+	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
+	service.automationSettingsLoader = loader
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+		captured = append(captured, req)
+		return &CrossSeedResponse{Success: true}, nil
+	})
 	service.cacheSearchResults(1, fakeHash("source"), []TorrentSearchResult{{
 		Indexer: "Indexer", IndexerID: 9, Title: "Harbor.Signal.2026.1080p.WEB-DL.H.264-GROUP",
 		DownloadURL: torznab.url("a.torrent"), GUID: "guid",
@@ -146,14 +145,14 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 	t.Run("webhook", func(t *testing.T) {
 		notifier := &recordingNotifier{}
 		var captured *CrossSeedRequest
-		service := &Service{
-			notifier:                 notifier,
-			automationSettingsLoader: failingSettings,
-			injection: newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
-				captured = req
-				return &CrossSeedResponse{Success: true}, nil
-			}),
-		}
+		service := testService(t, Parts{
+			Notifier: notifier,
+		})
+		service.automationSettingsLoader = failingSettings
+		service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+			captured = req
+			return &CrossSeedResponse{Success: true}, nil
+		})
 
 		_, err := service.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: "ZGF0YQ=="})
 		require.ErrorIs(t, err, errSettingsUnavailable)
@@ -164,7 +163,8 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 	})
 
 	t.Run("webhook check", func(t *testing.T) {
-		service := &Service{releaseCache: NewReleaseCache(), automationSettingsLoader: failingSettings}
+		service := testService(t, Parts{})
+		service.automationSettingsLoader = failingSettings
 
 		_, err := service.CheckWebhook(t.Context(), &WebhookCheckRequest{TorrentName: "Harbor.Signal.2026.1080p.WEB-DL.H.264-LUMA"})
 		require.ErrorIs(t, err, errSettingsUnavailable)
@@ -173,7 +173,6 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 	t.Run("interactive apply", func(t *testing.T) {
 		service, captured := newInteractiveApplyService(t, failingSettings)
 
-		withAdder(service)
 		_, err := service.ApplyTorrentSearchResults(t.Context(), 1, mustParseHash(t, "c0de000000000000000000000000000000000001"), interactiveApplyRequest(true, nil))
 		require.ErrorIs(t, err, errSettingsUnavailable)
 		assert.Empty(t, *captured)
@@ -198,7 +197,6 @@ func TestInteractiveApplyOverrides(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			service, captured := newInteractiveApplyService(t, loader)
 
-			withAdder(service)
 			_, err := service.ApplyTorrentSearchResults(t.Context(), 1, mustParseHash(t, "c0de000000000000000000000000000000000001"), tt.req)
 			require.NoError(t, err)
 			require.Len(t, *captured, 1)
@@ -223,15 +221,14 @@ func TestWebhookCategoryAndStartPausedDefaults(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var captured *CrossSeedRequest
-			service := &Service{
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-				injection: newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
-					captured = req
-					return &CrossSeedResponse{Success: true}, nil
-				}),
+			service := testService(t, Parts{})
+			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+				return &models.CrossSeedAutomationSettings{}, nil
 			}
+			service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+				captured = req
+				return &CrossSeedResponse{Success: true}, nil
+			})
 			tt.req.TorrentData = "ZGF0YQ=="
 
 			_, err := service.AutobrrApply(t.Context(), &tt.req)
@@ -245,7 +242,7 @@ func TestWebhookCategoryAndStartPausedDefaults(t *testing.T) {
 
 func TestRequestKeepsGazellePlacementName(t *testing.T) {
 	settings := &models.CrossSeedAutomationSettings{UseCategoryFromIndexer: true}
-	svc := &Service{}
+	svc := testService(t, Parts{})
 	for indexer, want := range map[string]string{"Redacted (API)": "Gazelle (RED)", "Orpheus (API)": "Gazelle (OPS)", "Music Indexer": "Music Indexer"} {
 		req := defaultsFor(triggerSeededSearch, settings).request("", indexer)
 		category, _ := svc.determineCrossSeedCategory(t.Context(), req, nil, settings)

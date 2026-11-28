@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -17,10 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/pkg/infohash"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
@@ -47,8 +43,8 @@ func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
 	}
 
 	torznab := newTorznabServer(t, 10)
-	service := &Service{
-		instanceStore: &episodeInstanceStore{
+	service := testService(t, Parts{
+		Instances: &episodeInstanceStore{
 			instances: map[int]*models.Instance{
 				instanceID: {
 					ID:   instanceID,
@@ -56,11 +52,9 @@ func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
 				},
 			},
 		},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		jackettService:   torznab.jackett,
-	}
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
 
 	var captured *CrossSeedRequest
 	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -121,15 +115,14 @@ func TestApplyTorrentSearchResultsPropagatesEpisodeFlag(t *testing.T) {
 	sync.torrents[instanceID] = []qbt.Torrent{sourceTorrent}
 
 	torznab := newTorznabServer(t, 99)
-	service := &Service{
-		syncManager:       sync,
-		releaseCache:      NewReleaseCache(),
-		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-		jackettService:    torznab.jackett,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			settings := models.DefaultCrossSeedAutomationSettings()
-			return settings, nil
-		},
+	service := testService(t, Parts{
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
+	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
+	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		settings := models.DefaultCrossSeedAutomationSettings()
+		return settings, nil
 	}
 
 	cached := TorrentSearchResult{
@@ -177,7 +170,6 @@ func TestApplyTorrentSearchResultsPropagatesEpisodeFlag(t *testing.T) {
 		FindIndividualEpisodes: true,
 	}
 
-	withAdder(service)
 	_, err := service.ApplyTorrentSearchResults(ctx, instanceID, mustParseHash(t, strings.ToUpper(sourceV2)), req)
 	require.NoError(t, err)
 	require.NotNil(t, captured)
@@ -192,9 +184,8 @@ func TestApplyTorrentSearchResultsPropagatesEpisodeFlag(t *testing.T) {
 func TestCacheSearchResultsEmptyResultsOverwritePrevious(t *testing.T) {
 	t.Parallel()
 
-	service := &Service{
-		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-	}
+	service := testService(t, Parts{})
+	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 
 	const (
 		instanceID = 3
@@ -274,14 +265,6 @@ func (f *episodeSyncManager) GetTorrentFilesBatch(_ context.Context, instanceID 
 	return result, nil
 }
 
-func (*episodeSyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", errors.New("not implemented")
-}
-
-func (*episodeSyncManager) HasTorrentByAnyHash(context.Context, int, []infohash.Hash) (*qbt.Torrent, bool, error) {
-	return nil, false, nil
-}
-
 func (f *episodeSyncManager) GetTorrentProperties(_ context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error) {
 	if instProps, ok := f.props[instanceID]; ok {
 		if props, ok := instProps[strings.ToLower(hash)]; ok {
@@ -290,56 +273,4 @@ func (f *episodeSyncManager) GetTorrentProperties(_ context.Context, instanceID 
 		}
 	}
 	return &qbt.TorrentProperties{SavePath: "/downloads"}, nil
-}
-
-func (f *episodeSyncManager) GetAppPreferences(_ context.Context, _ int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{TorrentContentLayout: "Original"}, nil
-}
-
-func (f *episodeSyncManager) AddTorrent(context.Context, int, []byte, map[string]string) (*qbt.TorrentAddResponse, error) {
-	return nil, nil
-}
-
-func (f *episodeSyncManager) BulkAction(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (f *episodeSyncManager) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (f *episodeSyncManager) GetCachedInstanceTorrents(context.Context, int) ([]internalqb.CrossInstanceTorrentView, error) {
-	return nil, nil
-}
-
-func (f *episodeSyncManager) ExtractDomainFromURL(string) string {
-	return ""
-}
-
-func (f *episodeSyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, nil
-}
-
-func (f *episodeSyncManager) RenameTorrent(context.Context, int, string, string) error {
-	return nil
-}
-
-func (f *episodeSyncManager) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (f *episodeSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (f *episodeSyncManager) GetCategories(_ context.Context, _ int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (f *episodeSyncManager) CreateCategory(_ context.Context, _ int, _, _ string) error {
-	return nil
-}
-
-func (*episodeSyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
 }

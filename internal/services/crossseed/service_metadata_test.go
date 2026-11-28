@@ -35,17 +35,17 @@ func TestGetMetadataService_SkipsCredentialLoadWhenRevisionUnchanged(t *testing.
 	ctx := context.Background()
 	revision := time.Date(2026, time.April, 11, 12, 0, 0, 0, time.UTC)
 	loaderCalls := 0
-	svc := &Service{
-		metadataService: metadata.NewService("", ""),
-		metadataCredsRevisionLoader: func(context.Context) (time.Time, error) {
+	svc := testService(t, Parts{
+		MetadataCredsRevision: func(context.Context) (time.Time, error) {
 			return revision, nil
 		},
-		metadataCredentialLoader: func(context.Context) (string, string, error) {
+		MetadataCredentials: func(context.Context) (string, string, error) {
 			loaderCalls++
 			return "", "", nil
 		},
-		metadataCredsRevision: revision,
-	}
+	})
+	svc.metadataService = metadata.NewService("", "")
+	svc.metadataCredsRevision = revision
 
 	got := svc.getMetadataService(ctx)
 
@@ -61,17 +61,17 @@ func TestGetMetadataService_RefreshesServiceWhenRevisionChanges(t *testing.T) {
 	newRevision := oldRevision.Add(time.Hour)
 	oldService := metadata.NewService("", "")
 	loaderCalls := 0
-	svc := &Service{
-		metadataService: oldService,
-		metadataCredsRevisionLoader: func(context.Context) (time.Time, error) {
+	svc := testService(t, Parts{
+		MetadataCredsRevision: func(context.Context) (time.Time, error) {
 			return newRevision, nil
 		},
-		metadataCredentialLoader: func(context.Context) (string, string, error) {
+		MetadataCredentials: func(context.Context) (string, string, error) {
 			loaderCalls++
 			return "api-key", "1234", nil
 		},
-		metadataCredsRevision: oldRevision,
-	}
+	})
+	svc.metadataService = oldService
+	svc.metadataCredsRevision = oldRevision
 
 	got := svc.getMetadataService(ctx)
 
@@ -91,18 +91,18 @@ func TestGetMetadataService_DoesNotReplaceNewerCachedRevisionWithOlderSnapshot(t
 	newerRevision := olderRevision.Add(time.Hour)
 	newerService := metadata.NewService("newer-api-key", "9999")
 	loaderCalls := 0
-	svc := &Service{
-		metadataService: newerService,
-		metadataCredsRevisionLoader: func(context.Context) (time.Time, error) {
+	svc := testService(t, Parts{
+		MetadataCredsRevision: func(context.Context) (time.Time, error) {
 			return olderRevision, nil
 		},
-		metadataCredentialLoader: func(context.Context) (string, string, error) {
+		MetadataCredentials: func(context.Context) (string, string, error) {
 			loaderCalls++
 			return "older-api-key", "1234", nil
 		},
-		metadataCredsRevision:    newerRevision,
-		metadataCredsFingerprint: metadataCredentialsFingerprint("newer-api-key", "9999"),
-	}
+	})
+	svc.metadataService = newerService
+	svc.metadataCredsRevision = newerRevision
+	svc.metadataCredsFingerprint = metadataCredentialsFingerprint("newer-api-key", "9999")
 
 	got := svc.getMetadataService(ctx)
 
@@ -130,11 +130,10 @@ func TestSeasonTotalComesFromTVMazeOnlyWhenSonarrHasNone(t *testing.T) {
 	t.Cleanup(func() { http.DefaultTransport = transport })
 	http.DefaultTransport = tvMazeTransport{}
 	for _, tt := range []struct{ sonarr, want int }{{sonarr: 5, want: 5}, {sonarr: 0, want: 3}} {
-		svc := &Service{
-			releaseCache:    NewReleaseCache(),
-			arrService:      &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: tt.sonarr}},
-			metadataService: metadata.NewService("", ""),
-		}
+		svc := testService(t, Parts{
+			Arr: &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: tt.sonarr}},
+		})
+		svc.metadataService = metadata.NewService("", "")
 		season := svc.lookupSeasonPackEpisodeTotal(t.Context(), packShow, svc.matcher().parseSeasonPackName(packShow))
 
 		require.Equal(t, seasonLookup{total: tt.want, fromSonarr: true}, season)

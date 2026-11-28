@@ -58,13 +58,12 @@ func TestApplySeasonPack_TakenFolderNameGivesTheHashedFolder(t *testing.T) {
 		t.Helper()
 		baseSM := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: torrents}, map[int]*models.Instance{inst.ID: inst})
 		baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
-		svc := &Service{
-			instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-			syncManager:              &seasonPackSyncManager{fakeSyncManager: baseSM},
-			releaseCache:             NewReleaseCache(),
-			automationSettingsLoader: defaultSettings(true, 1.0),
-			seasonPackRunStore:       &stubSeasonPackRunStore{},
-		}
+		svc := testService(t, Parts{
+			Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
+			SeasonPackRuns: &stubSeasonPackRunStore{},
+		})
+		svc.automationSettingsLoader = defaultSettings(true, 1.0)
 		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		adds := withLinkAdder(svc)
 		result, err := svc.applySeasonPack(t.Context(), seasonPackRequest{
@@ -130,13 +129,12 @@ func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
 
 			baseSM := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: torrents}, map[int]*models.Instance{inst.ID: inst})
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
-			svc := &Service{
-				instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				syncManager:              &seasonPackSyncManager{fakeSyncManager: baseSM},
-				releaseCache:             NewReleaseCache(),
-				automationSettingsLoader: defaultSettings(true, 1.0),
-				seasonPackRunStore:       &stubSeasonPackRunStore{},
-			}
+			svc := testService(t, Parts{
+				Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
+				SeasonPackRuns: &stubSeasonPackRunStore{},
+			})
+			svc.automationSettingsLoader = defaultSettings(true, 1.0)
 			svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), removeTreeErr: tt.removeTreeErr})
 			withLinkAdder(svc).addErr = errors.New("add rejected")
 			previousLogger := log.Logger

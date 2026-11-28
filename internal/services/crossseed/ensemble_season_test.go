@@ -61,10 +61,7 @@ func TestEnsembleSeasonPseudoHash(t *testing.T) {
 func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 	t.Parallel()
 
-	service := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{})
 	norm := service.stringNormalizer.Normalize
 
 	episode := func(name string) qbt.Torrent {
@@ -238,12 +235,10 @@ func newEnsembleSearchState(t *testing.T, dbName string, torrents []qbt.Torrent,
 	sync := newEpisodeSyncManager()
 	sync.torrents[instance.ID] = torrents
 
-	service := &Service{
-		automationStore:  store,
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		CrossSeedStore: store,
+		Sync:           sync,
+	})
 
 	run, err := store.CreateSearchRun(ctx, &models.CrossSeedSearchRun{
 		InstanceID:      instance.ID,
