@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -23,6 +23,12 @@ vi.mock("@/hooks/useDateTimeFormatters", () => ({
 }))
 vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => mocks.emptyQuery }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.emptyQuery }))
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => {
+  const off: [boolean, (value: boolean) => void] = [false, () => {}]
+  const on: [boolean, (value: boolean) => void] = [true, () => {}]
+  return { useIncognitoMode: () => incognitoState.on ? on : off }
+})
 vi.mock("@/lib/api", () => ({
   api: {
     listCrossSeedBlocklist: mocks.listBlocklist,
@@ -32,12 +38,14 @@ vi.mock("@/lib/api", () => ({
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useIncognito } from "@/lib/incognito"
 import type { Instance } from "@/types"
 import { BlocklistTab } from "../BlocklistTab"
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  incognitoState.on = false
 })
 
 function blockHash(hash: string) {
@@ -109,5 +117,28 @@ describe("BlocklistTab note", () => {
 
     await waitFor(() => expect(mocks.addBlocklist).toHaveBeenCalledTimes(1))
     expect(mocks.addBlocklist.mock.calls[0]).toEqual([{ instanceId: 1, infoHash: entry.infoHash, note: "bad files" }])
+  })
+})
+
+describe("BlocklistTab incognito", () => {
+  it("shows the fake name and tracker of a blocked torrent", async () => {
+    incognitoState.on = true
+    const entry = { instanceId: 1, infoHash: "d".repeat(40), torrentName: "Amber.Coast.S03.2160p.WEB-DL-PLANTGRP", tracker: "tracker.planted.example", createdAt: "2026-11-28T19:59:57Z" }
+    mocks.listBlocklist.mockImplementationOnce(() => Promise.resolve([entry] as never[]))
+    const fake = renderHook(() => useIncognito()).result.current
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <BlocklistTab instances={[alpha]} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    await screen.findByText(fake.torrentName({ hash: entry.infoHash, name: entry.torrentName }))
+    const shown = view.container.textContent ?? ""
+    expect(shown).toContain(fake.tracker(entry.tracker))
+    expect(shown).not.toContain("Amber.Coast")
+    expect(shown).not.toContain("planted")
   })
 })
