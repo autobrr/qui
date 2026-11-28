@@ -1514,9 +1514,9 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedCategorySearch.toLowerCase()
     return categoryEntriesForDisplay.filter(([name]) =>
-      name.toLowerCase().includes(searchLower)
+      incognito.category(name).toLowerCase().includes(searchLower)
     )
-  }, [categoryEntriesForDisplay, debouncedCategorySearch])
+  }, [categoryEntriesForDisplay, debouncedCategorySearch, incognito])
 
   const hiddenCategorySearchMatches = useMemo(() => {
     if (showHiddenCategories || !debouncedCategorySearch) {
@@ -1525,9 +1525,9 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedCategorySearch.toLowerCase()
     return categoryPartition.empty.filter(([name]) =>
-      name.toLowerCase().includes(searchLower)
+      incognito.category(name).toLowerCase().includes(searchLower)
     ).length
-  }, [categoryPartition.empty, debouncedCategorySearch, showHiddenCategories])
+  }, [categoryPartition.empty, debouncedCategorySearch, incognito, showHiddenCategories])
 
   const filteredTags = useMemo(() => {
     if (!debouncedTagSearch) {
@@ -1536,9 +1536,9 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedTagSearch.toLowerCase()
     return tagsForDisplay.filter(tag =>
-      tag.toLowerCase().includes(searchLower)
+      incognito.tag(tag).toLowerCase().includes(searchLower)
     )
-  }, [tagsForDisplay, debouncedTagSearch])
+  }, [tagsForDisplay, debouncedTagSearch, incognito])
 
   const hiddenTagSearchMatches = useMemo(() => {
     if (showHiddenTags || !debouncedTagSearch) {
@@ -1547,9 +1547,9 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedTagSearch.toLowerCase()
     return tagPartition.empty.filter(tag =>
-      tag.toLowerCase().includes(searchLower)
+      incognito.tag(tag).toLowerCase().includes(searchLower)
     ).length
-  }, [debouncedTagSearch, showHiddenTags, tagPartition.empty])
+  }, [debouncedTagSearch, incognito, showHiddenTags, tagPartition.empty])
 
   const filteredProcessedTrackers = useMemo(() => {
     if (!debouncedTrackerSearch) {
@@ -1558,10 +1558,10 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedTrackerSearch.toLowerCase()
     return processedTrackers.filter(tracker =>
-      tracker.displayName.toLowerCase().includes(searchLower) ||
-      tracker.domains.some(d => d.toLowerCase().includes(searchLower))
+      incognito.tracker(tracker.displayName).toLowerCase().includes(searchLower) ||
+      tracker.domains.some(d => incognito.tracker(d).toLowerCase().includes(searchLower))
     )
-  }, [processedTrackers, debouncedTrackerSearch])
+  }, [processedTrackers, debouncedTrackerSearch, incognito])
 
   const nonEmptyFilteredProcessedTrackers = useMemo(() => {
     return filteredProcessedTrackers.filter(tracker => tracker.key !== "")
@@ -2103,7 +2103,7 @@ const FilterSidebarComponent = ({
                           if (!name) return null
                           const categoryState = getCategoryState(name)
                           const indentLevel = allowSubcategories ? Math.max(0, name.split("/").length - 1) : 0
-                          const displayName = incognito.category(name)
+                          const displayName = incognito.on ? incognito.category(name) : allowSubcategories ? (name.split("/").pop() ?? name) : name
                           const isSynthetic = syntheticCategorySet.has(name)
 
                           return (
@@ -2228,7 +2228,7 @@ const FilterSidebarComponent = ({
                     filteredCategories.map(([name, category]: [string, Category]) => {
                       const categoryState = getCategoryState(name)
                       const indentLevel = allowSubcategories ? Math.max(0, name.split("/").length - 1) : 0
-                      const displayName = incognito.category(name)
+                      const displayName = incognito.on ? incognito.category(name) : allowSubcategories ? (name.split("/").pop() ?? name) : name
                       const isSynthetic = syntheticCategorySet.has(name)
                       return (
                         <ContextMenu key={name}>
@@ -2827,7 +2827,7 @@ const FilterSidebarComponent = ({
                                               setShowEditTrackerDialog(true)
                                             }}
                                           >
-                                            {domain}
+                                            {incognito.tracker(domain)}
                                           </ContextMenuItem>
                                         ))}
                                       </ContextMenuSubContent>
@@ -2915,7 +2915,7 @@ const FilterSidebarComponent = ({
                                         setShowEditTrackerDialog(true)
                                       }}
                                     >
-                                      {domain}
+                                      {incognito.tracker(domain)}
                                     </ContextMenuItem>
                                   ))}
                                 </ContextMenuSubContent>

@@ -153,20 +153,22 @@ interface CreateCategoryDialogProps {
 
 export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }: CreateCategoryDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
+  const hiddenParent = parent && incognito.on ? `${parent}/` : ""
   const [name, setName] = useState("")
   const [savePath, setSavePath] = useState("")
   const queryClient = useQueryClient()
 
   useEffect(() => {
     if (open) {
-      if (parent) {
+      if (parent && !incognito.on) {
         setName(parent + "/")
       } else {
         setName("")
       }
       setSavePath("")
     }
-  }, [open, parent])
+  }, [incognito.on, open, parent])
 
   const mutation = useMutation({
     mutationFn: ({ name, savePath }: { name: string; savePath?: string }) =>
@@ -188,7 +190,7 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
 
   const handleCreate = () => {
     if (name.trim()) {
-      mutation.mutate({ name: name.trim(), savePath: savePath.trim() || undefined })
+      mutation.mutate({ name: hiddenParent + name.trim(), savePath: savePath.trim() || undefined })
     }
   }
 
@@ -198,7 +200,7 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
         <AlertDialogHeader>
           <AlertDialogTitle>{parent ? t("tagCategoryManagement.createCategory.createSubcategoryTitle") : t("tagCategoryManagement.createCategory.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {parent ? t("tagCategoryManagement.createCategory.subcategoryDescription", { parent }) : t("tagCategoryManagement.createCategory.description")}
+            {parent ? t("tagCategoryManagement.createCategory.subcategoryDescription", { parent: incognito.category(parent) }) : t("tagCategoryManagement.createCategory.description")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="py-4 space-y-4">

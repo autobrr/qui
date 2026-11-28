@@ -352,6 +352,7 @@ export const CategoryTree = memo(({
   readOnly = false,
 }: CategoryTreeProps) => {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const itemPadding = viewMode === "dense" ? "px-1 py-0.5" : "px-1.5 py-1.5"
   const itemGap = viewMode === "dense" ? "gap-1.5" : "gap-2"
   const uncategorizedColumns = "grid-cols-[auto_minmax(0,1fr)_auto]"
@@ -361,10 +362,10 @@ export const CategoryTree = memo(({
     const searchLower = searchTerm.toLowerCase()
     return Object.fromEntries(
       Object.entries(categories).filter(([name]) =>
-        name.toLowerCase().includes(searchLower)
+        incognito.category(name).toLowerCase().includes(searchLower)
       )
     )
-  }, [categories, searchTerm])
+  }, [categories, incognito, searchTerm])
 
   const flatCategories = Object.entries(filteredCategories).map(([name, category]) => ({
     name,
