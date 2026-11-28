@@ -48,11 +48,10 @@ var sonarrLibrary = arrLibrary{
 			addPath: "/api/v3/series", season: 1, fields: fmt.Sprintf(sonarrFields, "anime")},
 	},
 	releaseNames: []string{
-		"Breaking.Bad.S01E01.1080p.BluRay.x264-CAPTURE",
 		"Breaking.Bad.S01.1080p.BluRay.x264-CAPTURE",
 		"[CAPTURE] Cowboy Bebop - 05 [1080p]",
 	},
-	lookupTerms: []string{"Breaking Bad", "Cowboy Bebop"},
+	lookupTerms: []string{"Breaking Bad"},
 }
 
 var radarrLibrary = arrLibrary{
@@ -61,13 +60,9 @@ var radarrLibrary = arrLibrary{
 	resource:   "movie",
 	items: []libraryItem{
 		{lookupPath: "/api/v3/movie/lookup/tmdb", lookupQuery: url.Values{"tmdbId": {"603"}}, addPath: "/api/v3/movie", fields: radarrFields},
-		{lookupPath: "/api/v3/movie/lookup/tmdb", lookupQuery: url.Values{"tmdbId": {"27205"}}, addPath: "/api/v3/movie", fields: radarrFields},
 	},
-	releaseNames: []string{
-		"The.Matrix.1999.1080p.BluRay.x264-CAPTURE",
-		"Inception.2010.2160p.UHD.BluRay.x265-CAPTURE",
-	},
-	lookupTerms: []string{"The Matrix", "Inception"},
+	releaseNames: []string{"The.Matrix.1999.1080p.BluRay.x264-CAPTURE"},
+	lookupTerms:  []string{"The Matrix"},
 }
 
 type idResource struct {

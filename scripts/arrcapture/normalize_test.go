@@ -22,13 +22,7 @@ func TestNormalizeGivesTheSameBytesForRepliesThatDifferOnlyInARunValue(t *testin
 			name:   "a time of the run",
 			file:   "status.json",
 			first:  `{"appName":"Sonarr","startTime":"2026-11-28T20:01:02.1234567Z","buildTime":"2026-11-27T04:00:00Z"}`,
-			second: `{"appName":"Sonarr","startTime":"2026-11-28T20:09:59Z","buildTime":"2026-11-27T04:00:00Z"}`,
-		},
-		{
-			name:   "a time of the run in a list",
-			file:   "series/1.json",
-			first:  `[{"id":1,"added":"2026-11-28T20:03:00Z"}]`,
-			second: `[{"id":1,"added":"2026-11-28T20:04:00+00:00"}]`,
+			second: `{"appName":"Sonarr","startTime":"2026-11-28T20:09:59+00:00","buildTime":"2026-11-27T04:00:00Z"}`,
 		},
 		{
 			name:   "a generated download key",

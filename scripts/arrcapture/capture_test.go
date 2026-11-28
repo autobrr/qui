@@ -151,7 +151,6 @@ func fakeRadarr(now string) fakeRoutes {
 		},
 		"GET /api/v3/movie/lookup": func(q url.Values) string { return `[{"title":"` + q.Get("term") + `","tmdbId":603}]` },
 		"GET /api/v3/movie/1":      fixed(`{"id":1,"tmdbId":603,"added":"` + now + `"}`),
-		"GET /api/v3/movie/2":      fixed(`{"id":2,"tmdbId":27205,"added":"` + now + `"}`),
 	}
 }
 
@@ -200,9 +199,8 @@ func TestCaptureSavesEachCallOfQui(t *testing.T) {
 			wantFiles: []string{
 				"episode/1-1.json", "episode/2-1.json",
 				"parse/Breaking.Bad.S01.1080p.BluRay.x264-CAPTURE.json",
-				"parse/Breaking.Bad.S01E01.1080p.BluRay.x264-CAPTURE.json",
 				"parse/[CAPTURE] Cowboy Bebop - 05 [1080p].json",
-				"series-lookup/Breaking Bad.json", "series-lookup/Cowboy Bebop.json",
+				"series-lookup/Breaking Bad.json",
 				"series/1.json", "series/2.json", "status.json",
 			},
 		},
@@ -211,8 +209,7 @@ func TestCaptureSavesEachCallOfQui(t *testing.T) {
 			routes:  func(*testing.T) fakeRoutes { return fakeRadarr(now) },
 			capture: func(a api) ([]reply, error) { return captureArr(a, radarrLibrary) },
 			wantFiles: []string{
-				"movie-lookup/Inception.json", "movie-lookup/The Matrix.json", "movie/1.json", "movie/2.json",
-				"parse/Inception.2010.2160p.UHD.BluRay.x265-CAPTURE.json",
+				"movie-lookup/The Matrix.json", "movie/1.json",
 				"parse/The.Matrix.1999.1080p.BluRay.x264-CAPTURE.json", "status.json",
 			},
 		},

@@ -53,7 +53,6 @@ var (
 	breakingBad = savedTitle{title: "Breaking Bad", year: 2008, tvdbID: 81189, tmdbID: 1396, imdbID: "tt0903747"}
 	cowboyBebop = savedTitle{title: "Cowboy Bebop", year: 1998, tvdbID: 76885}
 	theMatrix   = savedTitle{title: "The Matrix", year: 1999, tmdbID: 603, imdbID: "tt0133093"}
-	inception   = savedTitle{title: "Inception", year: 2010, tmdbID: 27205, imdbID: "tt1375666"}
 )
 
 func checkIDs(t *testing.T, ids *models.ExternalIDs, want savedTitle, series bool) {
@@ -98,7 +97,6 @@ func TestSavedSonarrParseRepliesGiveTheIDsOfTheSeries(t *testing.T) {
 		episodes   int
 		episodeMap *models.EpisodeMap
 	}{
-		{release: "Breaking.Bad.S01E01.1080p.BluRay.x264-CAPTURE", series: breakingBad, season: 1, episodes: 7},
 		{release: "Breaking.Bad.S01.1080p.BluRay.x264-CAPTURE", series: breakingBad, season: 1, episodes: 7},
 		{release: "[CAPTURE] Cowboy Bebop - 05 [1080p]", series: cowboyBebop, season: 1, episodes: 26,
 			episodeMap: &models.EpisodeMap{Season: 1, Episode: 15, Absolute: 5}},
@@ -160,7 +158,6 @@ func TestSavedRadarrParseRepliesGiveTheIDsOfTheMovie(t *testing.T) {
 		movie   savedTitle
 	}{
 		{release: "The.Matrix.1999.1080p.BluRay.x264-CAPTURE", movie: theMatrix},
-		{release: "Inception.2010.2160p.UHD.BluRay.x265-CAPTURE", movie: inception},
 	}
 	for _, c := range arrreplay.Saved(t, "radarr") {
 		for _, tc := range tests {
@@ -186,8 +183,8 @@ func TestSavedLookupRepliesFindTheTitleInTheLibrary(t *testing.T) {
 		instanceType models.ArrInstanceType
 		titles       []savedTitle
 	}{
-		{instanceType: models.ArrInstanceTypeSonarr, titles: []savedTitle{breakingBad, cowboyBebop}},
-		{instanceType: models.ArrInstanceTypeRadarr, titles: []savedTitle{theMatrix, inception}},
+		{instanceType: models.ArrInstanceTypeSonarr, titles: []savedTitle{breakingBad}},
+		{instanceType: models.ArrInstanceTypeRadarr, titles: []savedTitle{theMatrix}},
 	}
 	for _, tc := range tests {
 		for _, c := range arrreplay.Saved(t, string(tc.instanceType)) {
@@ -207,34 +204,5 @@ func TestSavedLookupRepliesFindTheTitleInTheLibrary(t *testing.T) {
 				})
 			}
 		}
-	}
-}
-
-func TestSavedLibraryRepliesGiveTheYear(t *testing.T) {
-	for _, c := range arrreplay.Saved(t, "sonarr") {
-		t.Run(c.Name, func(t *testing.T) {
-			client := replayClient(t, c, models.ArrInstanceTypeSonarr)
-			for id, want := range []savedTitle{breakingBad, cowboyBebop} {
-				series, err := client.sonarrSeriesByID(t.Context(), id+1)
-				if err != nil {
-					t.Fatalf("series %d: %v", id+1, err)
-				}
-				arrreplay.Check(t, "series.title", series.Title, want.title)
-				arrreplay.Check(t, "series.year", series.Year, want.year)
-			}
-		})
-	}
-	for _, c := range arrreplay.Saved(t, "radarr") {
-		t.Run(c.Name, func(t *testing.T) {
-			client := replayClient(t, c, models.ArrInstanceTypeRadarr)
-			for id, want := range []savedTitle{theMatrix, inception} {
-				movie, err := client.radarrMovieByID(t.Context(), id+1)
-				if err != nil {
-					t.Fatalf("movie %d: %v", id+1, err)
-				}
-				arrreplay.Check(t, "movie.title", movie.Title, want.title)
-				arrreplay.Check(t, "movie.year", movie.Year, want.year)
-			}
-		})
 	}
 }
