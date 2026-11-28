@@ -1,0 +1,3063 @@
+[
+  {
+    "title": "Cowboy Bebop",
+    "sortTitle": "cowboy bebop",
+    "status": "ended",
+    "ended": true,
+    "overview": "In the year 2071 humanity has colonized the entire Solar System through the use of \"Phase Difference Space Gates\". A catastrophic accident occurred during the development of the Gates, damaging both the Earth and the Moon, heavily irradiating the surface, and forcing most of mankind to evacuate to other planets of the Solar System.\r\n\r\nWherever humanity goes, so goes its criminal element, and thus the need for those who hunt criminals. The newly formed solar system police reinstated the bounty scheme of the Wild West. Cowboy Bebop is the story of the four inhabitants of the spaceship Bebop, and the living they barely make at bounty hunting.",
+    "network": "WOWOW",
+    "airTime": "17:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCover/2/banner.jpg?h=7b62213a8d7d87098358",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/76885-g2.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/2/poster.jpg?h=f95db535d6d91c8566cf",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/76885-3.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCover/2/fanart.jpg?h=5c516fd1af9af3ff567a",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/76885-20.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCover/2/clearlogo.png?h=fabe6441d8d81bd6bfb9",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/76885/clearlogo/611b7facc3918.png"
+      }
+    ],
+    "language": {
+      "id": 1,
+      "name": "English"
+    },
+    "originalLanguage": {
+      "id": 8,
+      "name": "Japanese"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/76885-3.jpg",
+    "seasonType": "official",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": false
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 26
+      },
+      {
+        "name": "DVD Order",
+        "type": "dvd",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 26
+      }
+    ],
+    "translations": [],
+    "year": 1998,
+    "path": "/data/tv/Cowboy Bebop",
+    "qualityProfileId": 1,
+    "seasonFolder": true,
+    "monitored": false,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 25,
+    "tvdbId": 76885,
+    "tvRageId": 3157,
+    "tvMazeId": 1121,
+    "tmdbId": 30991,
+    "firstAired": "1998-04-03T00:00:00Z",
+    "lastAired": "1999-04-23T00:00:00Z",
+    "seriesType": "anime",
+    "cleanTitle": "cowboybebop",
+    "originalTitle": "カウボーイビバップ",
+    "cleanOriginalTitle": "カウボーイビバップ",
+    "imdbId": "tt0213338",
+    "titleSlug": "cowboy-bebop",
+    "folder": "Cowboy Bebop",
+    "folders": [],
+    "certification": "TV-MA",
+    "genres": [
+      "Action",
+      "Adventure",
+      "Animation",
+      "Anime",
+      "Comedy",
+      "Drama",
+      "Science Fiction",
+      "Western"
+    ],
+    "tags": [],
+    "added": "2000-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 175570,
+      "value": 8.9
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1,
+    "id": 2
+  },
+  {
+    "title": "Cowboy Bebop (2021)",
+    "sortTitle": "cowboy bebop 2021",
+    "status": "ended",
+    "ended": true,
+    "overview": "A ragtag crew of bounty hunters chases down the galaxy's most dangerous criminals. They'll save the world ... for the right price.",
+    "network": "Netflix",
+    "airTime": "03:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/818b9ebbfd8b3bc4cec2ba29445d9f1e51c89a06798a9e243628df26f0a75e7c/61641388d36dd.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/367234/banners/61641388d36dd.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/000b440b304651a4f2e54f4d5016d3725f082d38a78ec0b3ba2ebb1b1abc78de/61794825640b3.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/367234/posters/61794825640b3.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/96900869e8fea04607998346a3272d4b251ab19958d1ca22a17ba44fb63bd9a1/619765d107bd2.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/367234/backgrounds/619765d107bd2.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/2390e447255bc18283760a62f87c2434efc0bdead74fdeb353c3a9994ea413f0/614b6627302ea.png",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/367234/clearlogo/614b6627302ea.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/367234/posters/61794825640b3.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 10
+      },
+      {
+        "name": "DVD Order",
+        "type": "dvd",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 10
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy Bebop (2021)",
+        "overview": "A ragtag crew of bounty hunters chases down the galaxy's most dangerous criminals. They'll save the world ... for the right price."
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "星際牛仔",
+        "overview": "史派克、傑特和菲三位賞金獵人風格獨具但總是手頭拮据，四處在太陽系尋找工作機會，但他們能擺脫史派克的過去嗎？"
+      },
+      {
+        "language": {
+          "id": 8,
+          "name": "Japanese"
+        },
+        "title": "カウボーイビバップ",
+        "overview": "金はなくても流儀は崩さず。仕事とあれば、危険を承知で太陽系を駆けめぐる賞金稼ぎのスパイク、ジェット、フェイ。そんな3人に、スパイクの過去がつきまとう...。"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Cowboy Bebop",
+        "overview": "Siempre con estilo (aunque sin dinero), los cazarrecompensas Spike, Jet y Faye recorren el sistema solar en busca de trabajos. ¿Pero podrán escapar del pasado de Spike?"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Cowboy Bebop (2021)",
+        "overview": "Spike, Jet et Faye sont des chasseurs de primes toujours stylés… et fauchés qui parcourent le système solaire pour trouver des missions et échapper au passé de Spike."
+      },
+      {
+        "language": {
+          "id": 20,
+          "name": "Greek"
+        },
+        "title": "Καουμπόηδες του Διαστήματος",
+        "overview": "Οι \"Καουμπόηδες του Διαστήματος\" είναι ένα καταιγιστικό διαστημικό γουέστερν για τρεις κυνηγούς επικηρυγμένων, τους \"καουμπόηδες\", που προσπαθούν όλοι να ξεφύγουν από το παρελθόν. Οι διαφορετικοί αλλά θανάσιμοι Σπάικ Σπίγκελ(Τζον Τσο), Τζετ Μπλακ(Μουσταφά Σακίρ) και Φέι Βάλενταϊν(Ντανιέλα Πινέντα) φτιάχνουν μια δυναμική, καυστική ομάδα έτοιμη να κυνηγήσει τους πιο επικίνδυνους εγκληματίες του ηλιακού συστήματος – για το κατάλληλο τίμημα. Παρόλο όμως που καταφέρνουν να ξεφύγουν από τόσες πολλές αναποδιές, το παρελθόν τους τούς δημιουργεί προβλήματα."
+      },
+      {
+        "language": {
+          "id": 17,
+          "name": "Turkish"
+        },
+        "title": "Cowboy Bebop (2021)",
+        "overview": "Tarz sahibi olsalar da daima parasızlık çeken ödül avcıları Spike, Jet ve Faye Güneş sisteminin dört bir yanında iş arar. Ama Spike'ın geçmişinden kaçmaları mümkün müdür?"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "Ковбой Бибоп",
+        "overview": "В 2071 году стала популярной профессия охотника за головами — космического ковбоя, путешествующего по обитаемому космосу в поисках преступников, за поимку которых живыми назначена награда. Именно этим зарабатывает себе на жизнь экипаж межпланетного корабля «Бибоп», на котором судьба сводит четырёх человек и одну собаку."
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "title": "קאובוי ביבופ",
+        "overview": "ספייק, ג'ט ופיי – ציידי ראשים עם הרבה סטייל ובלי גרוש על הנשמה – סורקים את מערכת השמש בחיפוש עבודה. האם הם יצליחו להימלט מעברו של ספייק?\r\nבכיכוב: ג'ון צ'ו, מוסטפה שקיר, דניאלה פינדה. \r\nיוצרים: אנדרה נמק."
+      },
+      {
+        "language": {
+          "id": 12,
+          "name": "Polish"
+        },
+        "title": "Cowboy Bebop",
+        "overview": "Spike, Jet i Faye — zawsze spłukani, a mimo to stylowi łowcy głów — przeczesują układ słoneczny w poszukiwaniu zleceń. Czy uda im się zostawić w tyle przeszłość Spike’a?"
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Cowboy Bebop (2021)",
+        "overview": "Live-Action-Adaption der populären Animeserie von 1998: An Bord des Raumschiffes „Bebop“ kommen die sehr unterschiedlichen Charaktere Spike Spiegel, Jet Black, Faye Valentine und Radical Ed sowie der hochintelligente Hund Ein zusammen, um auf die Jagd nach den meistgesuchten Verbrechern des von Menschen besiedelten Sonnensystems zu gehen – für den richtigen Preis, versteht sich. Dabei sind sie alle auf ihre Weise auch auf einer immerwährenden Flucht vor ihrer jeweiligen Vergangenheit."
+      },
+      {
+        "language": {
+          "id": 14,
+          "name": "Swedish"
+        },
+        "title": "Cowboy Bebop",
+        "overview": "Prisjägarna Spike, Jet och Faye har den rätta stilen men ont om kontanter, så de reser genom solsystemet i jakt på nya uppdrag. Men kan de undkomma Spikes förflutna?"
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "title": "Cowboy Bebop (2021)",
+        "overview": "Una sgangherata squadra di cacciatori di taglie rincorre i più pericolosi criminali in giro per la galassia. Salveranno il mondo... per il giusto compenso."
+      },
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "title": "카우보이 비밥 (2021)",
+        "overview": "스타일은 차고 넘치는데 주머니는 텅텅 비었다. \r\n돈을 벌기 위해 태양계를 누비며 범죄자를 쫓는 현상금 사냥꾼 스파이크, 제트, 페이. \r\n세 사람은 스파이크의 과거로부터 도망칠 수 있을까?"
+      },
+      {
+        "language": {
+          "id": 22,
+          "name": "Hungarian"
+        },
+        "title": "Cowboy Bebop – Csillagközi fejvadászok",
+        "overview": "A stílusos, de folyton pénzszűkében lévő fejvadászok, Spike, Jet és Faye bejárják a naprendszert, miközben melót keresnek. Vajon maguk mögött tudják hagyni Spike múltját?"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Cowboy Bebop",
+        "overview": "Cheios de estilo e sempre nas lonas, os caçadores de recompensas Spike, Jet e Faye calcorreiam o sistema solar em busca de trabalho. Mas escaparão ao passado de Spike?"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Cowboy Bebop",
+        "overview": "Estilosos e sem grana, os caçadores de recompensas Spike, Jet e Faye rodam o sistema solar em busca de trabalho. Mas será que eles conseguem fugir do passado de Spike?"
+      },
+      {
+        "language": {
+          "id": 7,
+          "name": "Dutch"
+        },
+        "title": "Cowboy Bebop (2021)",
+        "overview": "De stijlvolle, maar arme premiejagers Spike, Jet en Faye reizen door het zonnestelsel op zoek naar werk. Maar lukt het ze om het verleden van Spike te ontlopen?"
+      }
+    ],
+    "year": 2021,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 46,
+    "tvdbId": 367234,
+    "tvRageId": 0,
+    "tvMazeId": 39892,
+    "tmdbId": 84469,
+    "firstAired": "2021-11-19T00:00:00Z",
+    "lastAired": "2021-11-19T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboybebop2021",
+    "originalTitle": "Cowboy Bebop (2021)",
+    "cleanOriginalTitle": "cowboybebop2021",
+    "imdbId": "tt1267295",
+    "titleSlug": "cowboy-bebop-2021",
+    "folder": "Cowboy Bebop (2021)",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy Bebop (2021)"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "星際牛仔"
+      },
+      {
+        "language": {
+          "id": 8,
+          "name": "Japanese"
+        },
+        "folder": "カウボーイビバップ"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Cowboy Bebop"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Cowboy Bebop (2021)"
+      },
+      {
+        "language": {
+          "id": 20,
+          "name": "Greek"
+        },
+        "folder": "Καουμπόηδες του Διαστήματος"
+      },
+      {
+        "language": {
+          "id": 17,
+          "name": "Turkish"
+        },
+        "folder": "Cowboy Bebop (2021)"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "Ковбой Бибоп"
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "folder": "קאובוי ביבופ"
+      },
+      {
+        "language": {
+          "id": 12,
+          "name": "Polish"
+        },
+        "folder": "Cowboy Bebop"
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Cowboy Bebop (2021)"
+      },
+      {
+        "language": {
+          "id": 14,
+          "name": "Swedish"
+        },
+        "folder": "Cowboy Bebop"
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "folder": "Cowboy Bebop (2021)"
+      },
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "folder": "카우보이 비밥 (2021)"
+      },
+      {
+        "language": {
+          "id": 22,
+          "name": "Hungarian"
+        },
+        "folder": "Cowboy Bebop – Csillagközi fejvadászok"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Cowboy Bebop"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Cowboy Bebop"
+      },
+      {
+        "language": {
+          "id": 7,
+          "name": "Dutch"
+        },
+        "folder": "Cowboy Bebop (2021)"
+      }
+    ],
+    "certification": "TV-MA",
+    "genres": [
+      "Action",
+      "Adventure",
+      "Comedy",
+      "Crime",
+      "Drama",
+      "Science Fiction",
+      "Western"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 46833,
+      "value": 6.7
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy Who?",
+    "sortTitle": "cowboy who",
+    "status": "ended",
+    "ended": true,
+    "overview": "On the Ottawa airwaves from 1990 – 1994 there existed the strangest children’s show ever conceived: COWBOY WHO? It begins as another show entirely, COWBOY PAT, an innocuous riff on the HOWDY-DOODY SHOW, only to gradually transform in to satirical deconstruction of all forms of entertainment as if Douglas Adams, Mark Frost and The Kids and The Hall were remaking HILARIOUS HOUSE of FRIGHTENSTEIN with the resources of the first season of Mystery Science Theatre 3000.",
+    "network": "CTV",
+    "airTime": "00:00",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/8be02cea8dd8017c91c4af16e20249751752c818049700facf83004968b2a6ba/5ec74a5cc32d0.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/series/382785/posters/5ec74a5cc32d0.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/series/382785/posters/5ec74a5cc32d0.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "episodeCount": 45
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy Who?",
+        "overview": "On the Ottawa airwaves from 1990 – 1994 there existed the strangest children’s show ever conceived: COWBOY WHO? It begins as another show entirely, COWBOY PAT, an innocuous riff on the HOWDY-DOODY SHOW, only to gradually transform in to satirical deconstruction of all forms of entertainment as if Douglas Adams, Mark Frost and The Kids and The Hall were remaking HILARIOUS HOUSE of FRIGHTENSTEIN with the resources of the first season of Mystery Science Theatre 3000."
+      }
+    ],
+    "year": 1990,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 24,
+    "tvdbId": 382785,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "1990-01-01T00:00:00Z",
+    "lastAired": "1994-01-01T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboywho",
+    "originalTitle": "Cowboy Who?",
+    "cleanOriginalTitle": "cowboywho",
+    "imdbId": "tt0758176",
+    "titleSlug": "cowboy-who",
+    "folder": "Cowboy Who!",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy Who!"
+      }
+    ],
+    "genres": [
+      "Children",
+      "Comedy",
+      "Family"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 4,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy Trap",
+    "sortTitle": "cowboy trap",
+    "status": "ended",
+    "ended": true,
+    "overview": "Cowboy Trap is a daytime British television show on BBC One presented by Clive Holland. It follows homeowners who have had cowboy builders who in some cases have rendered their homes uninhabitable (two cases in each show). The team addresses the problems and usually confront the cowboy builder by a phone call, though this is not always successful.",
+    "network": "BBC One",
+    "airTime": "11:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/5594258c7ec540dd66b0d599ce202f5d7b408c98d206bd17d728604f7a0ef812/261043-g.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/261043-g.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/b6f0f9fb9640a686cf6c7f233a2aeb1470803ece59d9d13828dcc2b7bae1ac3e/261043-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/261043-1.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/4cbb30f5623324ecb9cc54e19f495b86174fef53aa15b8f94b429d14e1b9155e/261043-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/261043-1.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/261043-1.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "episodeCount": 112
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy Trap",
+        "overview": "Cowboy Trap is a daytime British television show on BBC One presented by Clive Holland. It follows homeowners who have had cowboy builders who in some cases have rendered their homes uninhabitable (two cases in each show). The team addresses the problems and usually confront the cowboy builder by a phone call, though this is not always successful."
+      }
+    ],
+    "year": 2009,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 45,
+    "tvdbId": 261043,
+    "tvRageId": 23780,
+    "tvMazeId": 0,
+    "tmdbId": 31127,
+    "firstAired": "2009-09-07T00:00:00Z",
+    "lastAired": "2013-02-14T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboytrap",
+    "originalTitle": "Cowboy Trap",
+    "cleanOriginalTitle": "cowboytrap",
+    "titleSlug": "cowboy-trap",
+    "folder": "Cowboy Trap",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy Trap"
+      }
+    ],
+    "certification": "TV-G",
+    "genres": [
+      "Home and Garden",
+      "News"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 5,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy Builders",
+    "sortTitle": "cowboy builders",
+    "status": "ended",
+    "ended": true,
+    "overview": "Up and down the country, cowboy builders are causing devastation and dismay. These reckless workmen are bad news, leaving behind them piles of rubble, financial angst and heartache. This factual series sees Melinda Messenger and Dominic Littlewood come to the rescue of homeowners who have been let down by shoddy builders. While Melinda helps oversee a dramatic makeover of the stricken property, Dominic finds and confronts the culprits responsible.",
+    "network": "5",
+    "airTime": "21:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/cfb486793597c571e2992504cfe38e780c11dfd4af698c0f803538841cd0588e/85047-g.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/85047-g.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/778b17c01e6edca5688f64f91e901943c9b6a9202b19c4b24dbbf7b3a5cfde84/85047-2.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/85047-2.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/8e93b6d9240c77cf2a69cf9756a496cbcf9adad2e3858b57d0c02e574fbf215d/85047-2.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/85047-2.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/85047-2.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 6,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 7,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 8,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 9,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 10,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 11,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "episodeCount": 148
+      },
+      {
+        "name": "DVD Order",
+        "type": "dvd",
+        "seasonNumbers": [
+          11
+        ],
+        "episodeCount": 65
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy Builders",
+        "overview": "Up and down the country, cowboy builders are causing devastation and dismay. These reckless workmen are bad news, leaving behind them piles of rubble, financial angst and heartache. This factual series sees Melinda Messenger and Dominic Littlewood come to the rescue of homeowners who have been let down by shoddy builders. While Melinda helps oversee a dramatic makeover of the stricken property, Dominic finds and confronts the culprits responsible."
+      },
+      {
+        "language": {
+          "id": 15,
+          "name": "Norwegian"
+        },
+        "title": "Byggebransjens Cowboyer"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Huijarirakentajat",
+        "overview": "Tässä sarjassa laitetaan hutiloivien työmiesten jättämät remppakaaokset kuntoon. Surkeata jälkeä tehneet remppajampat jäljitetään ja laitetaan vastuuseen tekosistaan."
+      }
+    ],
+    "year": 2009,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 45,
+    "tvdbId": 85047,
+    "tvRageId": 20913,
+    "tvMazeId": 10332,
+    "tmdbId": 24567,
+    "firstAired": "2009-01-08T00:00:00Z",
+    "lastAired": "2015-10-30T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboybuilders",
+    "originalTitle": "Cowboy Builders",
+    "cleanOriginalTitle": "cowboybuilders",
+    "imdbId": "tt1870738",
+    "titleSlug": "cowboy-builders",
+    "folder": "Cowboy Builders",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy Builders"
+      },
+      {
+        "language": {
+          "id": 15,
+          "name": "Norwegian"
+        },
+        "folder": "Byggebransjens Cowboyer"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Huijarirakentajat"
+      }
+    ],
+    "genres": [
+      "Documentary",
+      "Home and Garden",
+      "Reality"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 65,
+      "value": 6.6
+    },
+    "statistics": {
+      "seasonCount": 11,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Copenhagen Cowboy",
+    "sortTitle": "copenhagen cowboy",
+    "status": "ended",
+    "ended": true,
+    "overview": "After a lifetime of being sold as a human good luck charm, a woman with mysterious supernatural abilities seeks revenge against those who wronged her.",
+    "network": "Netflix",
+    "airTime": "09:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/2030b5936bf9a062a5b6c8b3600ddacbb579d7922403a4a438a593b711698d59/638ee335ba5f9.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/422702/banners/638ee335ba5f9.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/026f8649ee2334ee9259152a564ff7e0e7bc8ecfd951876994f9f335462dd244/63b01b39d66f4.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/422702/posters/63b01b39d66f4.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/b86bee51ac331c3a1aeeb36aa938aebe78a9edceb2145c464e43fff046b88eba/63b01b21ea8a2.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/422702/backgrounds/63b01b21ea8a2.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/fc582e7ad0088deed0552dd409f3f943ef940c4cdea71e5f996d8c380a05b2cb/63b87a4f7dc2c.png",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/422702/clearlogo/63b87a4f7dc2c.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 6,
+      "name": "Danish"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/422702/posters/63b01b39d66f4.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 6
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Copenhagen Cowboy",
+        "overview": "After a lifetime of being sold as a human good luck charm, a woman with mysterious supernatural abilities seeks revenge against those who wronged her."
+      },
+      {
+        "language": {
+          "id": 6,
+          "name": "Danish"
+        },
+        "title": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Copenhagen Cowboy",
+        "overview": "Après une vie de servitude en tant que porte-bonheur humain, une femme aux étranges pouvoirs cherche à se venger de ceux qui lui ont fait du mal."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Copenhagen Cowboy",
+        "overview": "Cansada de servir como amuleto da sorte, uma mulher com misteriosos poderes sobrenaturais decide buscar vingança."
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "title": "Copenhagen Cowboy",
+        "overview": "Dopo essere stata venduta per una vita come portafortuna umano, una donna con misteriose capacità soprannaturali cerca di vendicarsi di chi le ha fatto del male."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Cowboy de Copenhague",
+        "overview": "Se centra en una heroína llamada Miu (Angela Bundalovic) que se infiltra en los bajos fondos criminales de Copenhague."
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "title": "קופנהגן קאובוי",
+        "overview": "אישה בעלת כוחות על-טבעיים מסתוריים מחליטה להתנקם באנשים שמכרו אותה כקמע אנושי למזל טוב."
+      },
+      {
+        "language": {
+          "id": 17,
+          "name": "Turkish"
+        },
+        "title": "Copenhagen Cowboy",
+        "overview": "Hayatı boyunca insanlara şans getirmesi için satılan, gizemli ve doğaüstü yeteneklere sahip bir kadın ona kötülük yapanlardan hesap sormaya başlar."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "Ковбой из Копенгагена",
+        "overview": "В центре истории — загадочная девушка Миу, её нам представляют как живой талисман вроде японского фарфорового котика, человека, одним своим присутствием приносящего удачу, — именно в таком качестве она оказывается в сербско-албанском борделе. Это лишь первая остановка Миу на пути, который можно условно назвать поисками справедливости. Следом будет загородный китайский ресторан, работающий под прикрытием мафии, и экскурсия в мир местных наркодилеров. А по соседству высится замок, принадлежащий семье вурдалаков, потомственных злодеев.\r\n\r\nШестисерийный проект Николаса Виндинга Рефна сулит мистику на грани фантастики, кровь и неон, первобытную историю мести и немного супергероики, инфернальный нуар про секс-трафик постепенно мутирует во что-то совсем другое — в сюрреалистический супергеройский комикс, вульгарный, ошарашивающий, красивый до кровавых слез. В ход идет всё: гонконгские кунг-фу-боевики, криминальный палп-фикшен, аниме, эзотерика, макабрическая эротика и дьявол знает что еще."
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Copenhagen Cowboy",
+        "overview": "Im Zentrum des sechsteiligen dänischen Neo-Noir-Thrillers „Copenhagen Cowboy“ steht die junge Heldin Miu (Angela Bundalovic), die durch Kopenhagens kriminelle Unterwelt reist. Doch wer ist sie, die geheimnisvolle Fremde? Hat sie magische Kräfte oder kommt sie gar von einer anderen Welt? Nichts ist hier wie es scheint."
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Copenhagen Cowboy",
+        "overview": "Naista, jolla on salaperäisiä yliluonnollisia kykyjä, on kaupiteltu ihmisonnenkaluna koko elämänsä ajan. Nyt hän haluaa kostaa väärintekijöilleen."
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "哥本哈根牛仔",
+        "overview": "这名拥有神秘超能力的女子一生都被当作人类的幸运符贩卖。现在，她要向那些错待她的人复仇。"
+      },
+      {
+        "language": {
+          "id": 7,
+          "name": "Dutch"
+        },
+        "title": "Copenhagen Cowboy",
+        "overview": "Na een leven lang verkocht te zijn als menselijk geluksbrenger, zint een vrouw met mysterieuze bovennatuurlijke gaven op wraak tegen degenen die haar onrecht hebben aangedaan."
+      }
+    ],
+    "year": 2023,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 53,
+    "tvdbId": 422702,
+    "tvRageId": 0,
+    "tvMazeId": 63206,
+    "tmdbId": 206510,
+    "firstAired": "2023-01-05T00:00:00Z",
+    "lastAired": "2023-01-05T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "copenhagencowboy",
+    "originalTitle": "Copenhagen Cowboy",
+    "cleanOriginalTitle": "copenhagencowboy",
+    "imdbId": "tt16969944",
+    "titleSlug": "copenhagen-cowboy",
+    "folder": "Copenhagen Cowboy",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 6,
+          "name": "Danish"
+        },
+        "folder": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "folder": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Cowboy de Copenhague"
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "folder": "קופנהגן קאובוי"
+      },
+      {
+        "language": {
+          "id": 17,
+          "name": "Turkish"
+        },
+        "folder": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "Ковбой из Копенгагена"
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Copenhagen Cowboy"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "哥本哈根牛仔"
+      },
+      {
+        "language": {
+          "id": 7,
+          "name": "Dutch"
+        },
+        "folder": "Copenhagen Cowboy"
+      }
+    ],
+    "genres": [
+      "Crime",
+      "Drama",
+      "Thriller"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 7388,
+      "value": 6.7
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy Cartel",
+    "sortTitle": "cowboy cartel",
+    "status": "ended",
+    "ended": true,
+    "overview": "When a rookie FBI agent uncovers a massive money laundering operation in American horse racing, he risks his life to take down the culprits: Mexico's deadliest cartel.",
+    "network": "Apple TV",
+    "airTime": "00:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/1837e3f788377edd4545a608c2040ece63da499b15b77a0355c5a3014cc67dd7/66ace232913de.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/452490/banners/66ace232913de.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/791711732e894fda5bdeaa714e011b00166c654601412d1b800c82ed39e6c9f1/66a00678aa96f.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/452490/posters/66a00678aa96f.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/e772fee457c1362b5a3c5c623fd3947f76c3532cb02fc6892ea6ed1319ef46b8/66ac8c9f4b19d.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/452490/backgrounds/66ac8c9f4b19d.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/7529fb4f2f22a8e9741ddd91e6df986d17be1d898ce63f55a5e67ac517c4cf78/66ace24f8bce7.png",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/452490/clearlogo/66ace24f8bce7.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/452490/posters/66a00678aa96f.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 4
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy Cartel",
+        "overview": "When a rookie FBI agent uncovers a massive money laundering operation in American horse racing, he risks his life to take down the culprits: Mexico's deadliest cartel."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Cowboy Cartel",
+        "overview": "Un agente novato del FBI descubre una operación de blanqueo de dinero en carreras de caballos y arriesga su vida para atrapar a los culpables: el cartel más letal de México."
+      },
+      {
+        "language": {
+          "id": 22,
+          "name": "Hungarian"
+        },
+        "title": "Cowboy Cartel",
+        "overview": "Amikor egy újonc FBI-ügynök hatalmas pénzmosási akciót derít fel az amerikai lóversenyzésben, az életét kockáztatja, hogy elkapja az elkövetőket: Mexikó leghalálosabb kartelljét."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Cowboy Cartel",
+        "overview": "En découvrant une vaste opération de blanchiment d’argent dans le monde hippique, un jeune agent du FBI risque sa vie pour traquer le cartel le plus meurtrier du Mexique."
+      },
+      {
+        "language": {
+          "id": 12,
+          "name": "Polish"
+        },
+        "title": "Galopujący kartel",
+        "overview": "Świeżo upieczony agent FBI odkrywa wielką pralnię pieniędzy w amerykańskim środowisku wyścigów konnych i ryzykuje życiem, żeby pogrążyć sprawców – najbrutalniejszy kartel Meksyku."
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Cowboy Cartel",
+        "overview": "Als ein junger FBI-Agent einen riesigen Geldwäschering im Pferdesport aufdeckt, riskiert er sein Leben, um die Täter zu stellen: das tödlichste Kartell von Mexiko."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "Ковбойский картель",
+        "overview": "Когда агент ФБР-новичок раскрывает масштабную операцию по отмыванию денег на скачках в США, он рискует жизнью, чтобы убрать с дороги преступников - жесточайший картель Мексики."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Cowboy Cartel",
+        "overview": "Quando um jovem agente do FBI descobre uma operação de lavagem de dinheiro em corridas de cavalos, arrisca a vida para apanhar os responsáveis: o cartel mais perigoso do México."
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Cowboy Cartel",
+        "overview": "Kun FBI:n alokasagentti paljastaa massiivisen rahanpesuoperaation Yhdysvaltojen hevoskilpailuissa, hän vaarantaa henkensä kaataakseen syylliset: Meksikon tappavimman kartellin."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Cowboy Cartel",
+        "overview": "Quando um agente novato do FBI descobre um enorme esquema de lavagem de dinheiro no turfe dos EUA, ele arrisca a vida para derrubar os culpados: o cartel mais letal do México."
+      }
+    ],
+    "year": 2024,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 47,
+    "tvdbId": 452490,
+    "tvRageId": 0,
+    "tvMazeId": 78575,
+    "tmdbId": 259684,
+    "firstAired": "2024-08-02T00:00:00Z",
+    "lastAired": "2024-08-02T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboycartel",
+    "originalTitle": "Cowboy Cartel",
+    "cleanOriginalTitle": "cowboycartel",
+    "imdbId": "tt33030134",
+    "titleSlug": "cowboy-cartel",
+    "folder": "Cowboy Cartel",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy Cartel"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Cowboy Cartel"
+      },
+      {
+        "language": {
+          "id": 22,
+          "name": "Hungarian"
+        },
+        "folder": "Cowboy Cartel"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Cowboy Cartel"
+      },
+      {
+        "language": {
+          "id": 12,
+          "name": "Polish"
+        },
+        "folder": "Galopujący kartel"
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Cowboy Cartel"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "Ковбойский картель"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Cowboy Cartel"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Cowboy Cartel"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Cowboy Cartel"
+      }
+    ],
+    "certification": "TV-MA",
+    "genres": [
+      "Crime",
+      "Documentary"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 1048,
+      "value": 7.0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy 101",
+    "sortTitle": "cowboy 101",
+    "status": "ended",
+    "ended": true,
+    "overview": "Cowboy 101 is a new 13-part reality show for OLN (the Outdoor Life Network) that follows a team of undergraduate rodeo cowboys through the fall semester at a small university in west Texas.  This is right in the heart of 'cowboy country' and these kids have to 'cowboy up' and show they can rodeo just as well as the big schools in the NIRA, the National Interregional Rodeo Association.  While hundreds of universities across the US now have rodeo teams, this little west Texas college is where college rodeo first began, so the kids have a lot to prove.",
+    "airTime": "21:30",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 7
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy 101",
+        "overview": "Cowboy 101 is a new 13-part reality show for OLN (the Outdoor Life Network) that follows a team of undergraduate rodeo cowboys through the fall semester at a small university in west Texas.  This is right in the heart of 'cowboy country' and these kids have to 'cowboy up' and show they can rodeo just as well as the big schools in the NIRA, the National Interregional Rodeo Association.  While hundreds of universities across the US now have rodeo teams, this little west Texas college is where college rodeo first began, so the kids have a lot to prove."
+      }
+    ],
+    "year": 2004,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 30,
+    "tvdbId": 74784,
+    "tvRageId": 8001,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "2004-11-16T00:00:00Z",
+    "lastAired": "2004-12-14T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboy101",
+    "originalTitle": "Cowboy 101",
+    "cleanOriginalTitle": "cowboy101",
+    "titleSlug": "cowboy-101",
+    "folder": "Cowboy 101",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy 101"
+      }
+    ],
+    "genres": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "How to Be a Cowboy",
+    "sortTitle": "how to be a cowboy",
+    "status": "ended",
+    "ended": true,
+    "overview": "Dale Brisby uses social media savvy and rodeo skills to keep cowboy traditions alive — and now he's teaching the world how to cowboy right.",
+    "network": "Netflix",
+    "airTime": "00:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/4212362e909523dc16e34aa89bffb279321f9b3c7187dd78e29f378f3a9d15fc/628de50b73816.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/408093/banners/628de50b73816.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/d6d94ddc1573d065afc6d85872d794f8745f732ac1cee9e091af6a7d292fffe6/612f690a579c8.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/408093/posters/612f690a579c8.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/a9d923dc95d90e3d3fae62c0f2463c30805e2e083c8ba4ccdc129d9303f6443b/610d6de2d42f6.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/408093/backgrounds/610d6de2d42f6.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/408093/posters/612f690a579c8.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 6
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "How to Be a Cowboy",
+        "overview": "Dale Brisby uses social media savvy and rodeo skills to keep cowboy traditions alive — and now he's teaching the world how to cowboy right."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Parole de cowboy !",
+        "overview": "Dale Brisby met à profit sa maîtrise des réseaux sociaux et ses compétences en rodéo pour préserver et enseigner les traditions ainsi que le savoir-faire des cow-boys."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Como Virar um Cowboy",
+        "overview": "Dale Brisby usa experiência em mídia social e habilidades de rodeio para manter vivas as tradições de cowboy - e agora ele está ensinando ao mundo como fazer cowboy da maneira certa."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "Жизнь ковбоя",
+        "overview": "Сочетая навыки блогера и наездника, Дейл Бризби стремится сохранить традиции - и теперь он обучает весь мир ковбойскому мастерству."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Como ser un vaquero",
+        "overview": "'Cómo ser un vaquero' es un programa original de Netflix que sigue Dale Brisby - jinete de toros profesional, estrella de las redes sociales y emprendedor - ya que usa sus habilidades de rodeo y experiencia en ranchos para dar lecciones sobre, bueno, cómo ser un verdadero vaquero estadounidense. Lo hace con la ayuda de su equipo Radiator Ranch, que incluso incluye a jóvenes que desean aprender a llevar un estilo de vida rural."
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "title": "Vita da cowboy",
+        "overview": "Dale Brisby usa le sue abilità nei social network e nei rodeo per mantenere viva la tradizione dei cowboy e ora insegna al mondo intero come si fa... Capito, vecchio mio?"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Cowboyn elämää",
+        "overview": "Dale Brisby pitää cowboy-perinteitä hengissä some- ja rodeotaitojensa avulla sekä opettaa koko maailmalle kunnon cowboyn elkeitä."
+      }
+    ],
+    "year": 2021,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 24,
+    "tvdbId": 408093,
+    "tvRageId": 0,
+    "tvMazeId": 57104,
+    "tmdbId": 132012,
+    "firstAired": "2021-09-01T00:00:00Z",
+    "lastAired": "2021-09-01T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "howtobecowboy",
+    "originalTitle": "How to Be a Cowboy",
+    "cleanOriginalTitle": "howtobecowboy",
+    "imdbId": "tt13438900",
+    "titleSlug": "how-to-be-a-cowboy",
+    "folder": "How to Be a Cowboy",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "How to Be a Cowboy"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Parole de cowboy !"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Como Virar um Cowboy"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "Жизнь ковбоя"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Como ser un vaquero"
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "folder": "Vita da cowboy"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Cowboyn elämää"
+      }
+    ],
+    "certification": "10",
+    "genres": [
+      "Reality"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 224,
+      "value": 7.3
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy Traders",
+    "sortTitle": "cowboy traders",
+    "status": "ended",
+    "ended": true,
+    "overview": "Cowboy Traders is a consumer series which exposes different rogue traders. The series is presented by Melinda Messenger and Dominic Littlewood.",
+    "network": "5",
+    "airTime": "20:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/4b485d8e0daf2d13cc66e1217acd2b5a158c62fd05c51234a93e38ebd6edf69b/699f6454c4c65.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/265973/banners/699f6454c4c65.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/766c9feab2e5f92386177da7a93ff9e57d26cb46bc12e0e1841b3dc868be613a/265973-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/265973-1.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/265973-1.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2
+        ],
+        "episodeCount": 12
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy Traders",
+        "overview": "Cowboy Traders is a consumer series which exposes different rogue traders. The series is presented by Melinda Messenger and Dominic Littlewood."
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Huijari pilasi elämäni",
+        "overview": "Tässä sarjassa Dominic Littlewood ja Melinda Messenger ovat huijarijahdissa. Tavoitteena on saada kiinni tavallisten kansalaisten elämän eri tavoin pilanneita huijareita, joita lainkourakaan ei ole tavoittanut. Tilinteon hetki on käsillä!"
+      }
+    ],
+    "year": 2012,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 45,
+    "tvdbId": 265973,
+    "tvRageId": 31213,
+    "tvMazeId": 27969,
+    "tmdbId": 53235,
+    "firstAired": "2012-04-04T00:00:00Z",
+    "lastAired": "2013-08-01T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboytraders",
+    "originalTitle": "Cowboy Traders",
+    "cleanOriginalTitle": "cowboytraders",
+    "imdbId": "tt3364380",
+    "titleSlug": "cowboy-traders",
+    "folder": "Cowboy Traders",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy Traders"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Huijari pilasi elämäni"
+      }
+    ],
+    "genres": [
+      "Documentary",
+      "Reality"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 6,
+      "value": 8.6
+    },
+    "statistics": {
+      "seasonCount": 2,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "The Cowboy Hut",
+    "sortTitle": "cowboy hut",
+    "status": "ended",
+    "ended": true,
+    "overview": "Norrland rocks. Is it possible to build a cowboy cottage in solid timber if you haven't even carved a birdhouse before? Dick Bewarp decides to sell his house in the big city to build his own dream home - a cowboy cottage in the northern Swedens inland.",
+    "network": "SVT",
+    "airTime": "22:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/9277774cd59505cdb884af8ec8c1424f07d14d980145d6a42c9b5bd77dff479e/331058.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/text/331058.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/f4251ae93dcc1941a9a73210a625d6416006623cd609af0377fee5b163bdfeb0/5ff9b696bf5b3.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/series/331058/posters/5ff9b696bf5b3.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/f230df45c4f1fb90df0b277f386b166b3049970e1012c146d61cb696eae7bca2/331058-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/331058-1.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/series/331058/posters/5ff9b696bf5b3.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 9
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "The Cowboy Hut",
+        "overview": "Norrland rocks. Is it possible to build a cowboy cottage in solid timber if you haven't even carved a birdhouse before? Dick Bewarp decides to sell his house in the big city to build his own dream home - a cowboy cottage in the northern Swedens inland."
+      },
+      {
+        "language": {
+          "id": 14,
+          "name": "Swedish"
+        },
+        "title": "Cowboykåken",
+        "overview": "Norrland rockar. Är det möjligt att bygga en cowboykåk i massivt timmer om man inte ens har snickrat en fågelholk tidigare? Dick Bewarp bestämmer sig för att sälja sitt hus i storstan för att med egna händer bygga sitt drömhus - en cowboykåk i Norrlands inland."
+      }
+    ],
+    "year": 2017,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 30,
+    "tvdbId": 331058,
+    "tvRageId": 0,
+    "tvMazeId": 30073,
+    "tmdbId": 73219,
+    "firstAired": "2017-06-24T00:00:00Z",
+    "lastAired": "2017-12-03T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "thecowboyhut",
+    "originalTitle": "The Cowboy Hut",
+    "cleanOriginalTitle": "thecowboyhut",
+    "titleSlug": "331058-show",
+    "folder": "The Cowboy Hut",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "The Cowboy Hut"
+      },
+      {
+        "language": {
+          "id": 14,
+          "name": "Swedish"
+        },
+        "folder": "Cowboykåken"
+      }
+    ],
+    "genres": [
+      "Documentary",
+      "Home and Garden",
+      "Mini-Series",
+      "Reality"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboys & Outlaws",
+    "sortTitle": "cowboys outlaws",
+    "status": "ended",
+    "ended": true,
+    "overview": "They were the quintessential American heroes: the embodiment of rugged individualism and independence. For 30 years, cowboys ruled the frontier, settling the American West and carving their way into American mythology forever.\r\n\r\nThe Golden Era of the American Cowboy was a powder keg of history--a period of conquest, war and money. In these brief but tumultuous years following the Civil War, men and women endured astonishing hardship and danger, from battles with Indians and outlaws, to nature’s own brutalities. Yet for a few extraordinary individuals, it was a time of incredible opportunity. Cowboys drove millions of steers from Texas along cattle trails to northern railroad heads. Their daring but solitary journeys established cowboys as heroes whose strength and character made them the ultimate icons of their time. But the hazardous frontier, where the law often amounted to little mor than a man with a badge and a posse, also bred some of America’s most infamous outlaws, whose reputations still inspire awe.",
+    "network": "History",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/3352c2c6d86768679c5abd55850fa5b97a892446568267a5a0e161ac1709f23a/254773-g.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/254773-g.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/f29b62418d796c2d00747d00320cad2374ccacb08ffb0535272f6b75e15d0c26/254773-2.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/254773-2.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/254773-2.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 6
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Der wilde Westen",
+        "overview": "\"Der Wilde Westen\" zeigt die grenzenlose Freiheit der Cowboys in einer atemberaubenden Landschaft - und den Kampf und die Gewalt in der amerikanischen Prärie. Kein Ort für Helden aus romantischen Romanen, sondern für echte Männer und Abenteurer. Die Legende von Revolverheld Wyatt Earp wird ebenso aufgerollt wie die Geschichte von Auftragskiller Tom Horn, dessen Kindstötungsprozess 1993 nach über 90 Jahren noch einmal aufgerollt wurde. Auch die Schicksale der Viehzüchter Charles Goodnight und Oliver Loving belegen, dass das Leben im Wilden Westen, insbesondere für Cowboys, gefährlich war. Ein anderes Kapitel beleuchtet die brutale Realität in der Zeit nach den Sezessionskriegen. 1889 kam es in Wyoming zu einem brutalen Kampf um die Grundstücksrechte an Weideland, bei dem reiche Viehzüchter mit allen Mitteln gegen einfache Siedler vorgingen. Sogar vor Gewalt schreckten sie nicht zurück. Die 2009 in den USA produzierte Dokureihe vermittelt mit großartigen Spielfilmszenen ein detailgenaues Bild der damaligen Verhältnisse. Die historischen Nachstellungen basieren auf neuen Forschungsergebnissen. Kommentare von Wissenschaftlern erhellen die Hintergründe."
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboys & Outlaws",
+        "overview": "They were the quintessential American heroes: the embodiment of rugged individualism and independence. For 30 years, cowboys ruled the frontier, settling the American West and carving their way into American mythology forever.\r\n\r\nThe Golden Era of the American Cowboy was a powder keg of history--a period of conquest, war and money. In these brief but tumultuous years following the Civil War, men and women endured astonishing hardship and danger, from battles with Indians and outlaws, to nature’s own brutalities. Yet for a few extraordinary individuals, it was a time of incredible opportunity. Cowboys drove millions of steers from Texas along cattle trails to northern railroad heads. Their daring but solitary journeys established cowboys as heroes whose strength and character made them the ultimate icons of their time. But the hazardous frontier, where the law often amounted to little mor than a man with a badge and a posse, also bred some of America’s most infamous outlaws, whose reputations still inspire awe."
+      }
+    ],
+    "year": 2009,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 45,
+    "tvdbId": 254773,
+    "tvRageId": 24441,
+    "tvMazeId": 33389,
+    "tmdbId": 32051,
+    "firstAired": "2009-11-22T00:00:00Z",
+    "lastAired": "2009-12-06T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboysoutlaws",
+    "originalTitle": "Cowboys & Outlaws",
+    "cleanOriginalTitle": "cowboysoutlaws",
+    "imdbId": "tt1683988",
+    "titleSlug": "cowboys-and-outlaws",
+    "folder": "Cowboys & Outlaws",
+    "folders": [
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Der wilde Westen"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboys & Outlaws"
+      }
+    ],
+    "genres": [
+      "Documentary",
+      "History",
+      "Western"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 48,
+      "value": 7.8
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboys",
+    "sortTitle": "cowboys",
+    "status": "ended",
+    "ended": true,
+    "overview": "Riotous sitcom starring Roy Kinnear as Joe Jones, whose small building firm (Joe Jones Ltd.) don't seem to ever do a thing right. Aided - or more aptly, hindered - by David Kelly as 'Wobbly' Ron and Chariots Of Fire Oscar-winning writer Colin Welland as Geyser, his attempts to do good work are thwarted by his own ignorance, but mostly by his tight wallet!",
+    "network": "ITV1",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/90ccd239f4650c219a6388cb566393f9df89f194ba20b518f7a797715e4804c4/62078468.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/series/119511/banners/62078468.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/34c5a3df25e2fc302be45c617b0cdbc851cd58c83184881c2cc9c627c18092b0/119511-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/119511-1.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/119511-1.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2
+        ],
+        "episodeCount": 13
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboys",
+        "overview": "Riotous sitcom starring Roy Kinnear as Joe Jones, whose small building firm (Joe Jones Ltd.) don't seem to ever do a thing right. Aided - or more aptly, hindered - by David Kelly as 'Wobbly' Ron and Chariots Of Fire Oscar-winning writer Colin Welland as Geyser, his attempts to do good work are thwarted by his own ignorance, but mostly by his tight wallet!"
+      }
+    ],
+    "year": 1980,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 30,
+    "tvdbId": 119511,
+    "tvRageId": 47442,
+    "tvMazeId": 23570,
+    "tmdbId": 34565,
+    "firstAired": "1980-09-03T00:00:00Z",
+    "lastAired": "1981-12-15T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboys",
+    "originalTitle": "Cowboys",
+    "cleanOriginalTitle": "cowboys",
+    "imdbId": "tt0162072",
+    "titleSlug": "cowboys",
+    "folder": "Cowboys",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboys"
+      }
+    ],
+    "genres": [
+      "Comedy"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 53,
+      "value": 7.3
+    },
+    "statistics": {
+      "seasonCount": 2,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy Kings of Crypto",
+    "sortTitle": "cowboy kings of crypto",
+    "status": "ended",
+    "ended": true,
+    "overview": "Explores the intersections of crime, culture and cryptocurrency, as larger-than-life characters populate the frontier of the new Wild West and tell thrilling stories of crypto scandal along the way.",
+    "network": "VICE TV (US)",
+    "airTime": "00:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/71039404b452fd5410e96e9a039a600e04a0584bded7e0613effdba17245458a/650766e9d6807.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/439668/banners/650766e9d6807.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/f2e994359934cddbd6aecc6634fd38b94eab4081efecc87b1ef6af4e601e6e30/6b023bc638fd8.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/439668/backgrounds/6b023bc638fd8.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 6
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy Kings of Crypto",
+        "overview": "Explores the intersections of crime, culture and cryptocurrency, as larger-than-life characters populate the frontier of the new Wild West and tell thrilling stories of crypto scandal along the way."
+      }
+    ],
+    "year": 2023,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 22,
+    "tvdbId": 439668,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "2023-09-17T00:00:00Z",
+    "lastAired": "2023-10-22T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboykingscrypto",
+    "originalTitle": "Cowboy Kings of Crypto",
+    "cleanOriginalTitle": "cowboykingscrypto",
+    "titleSlug": "cowboy-king-of-crypto",
+    "folder": "Cowboy Kings of Crypto",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy Kings of Crypto"
+      }
+    ],
+    "genres": [
+      "Crime",
+      "Documentary"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboys and Angels",
+    "sortTitle": "cowboys and angels",
+    "status": "ended",
+    "ended": true,
+    "network": "BBC One",
+    "airTime": "11:45",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/04697e0863abf896c736a7880f4ca4b5f5c83cdcb06fa073ed39f1eba15ff0fe/294433-g.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/294433-g.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 15
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboys and Angels"
+      }
+    ],
+    "year": 2015,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 30,
+    "tvdbId": 294433,
+    "tvRageId": 48401,
+    "tvMazeId": 18673,
+    "tmdbId": 0,
+    "firstAired": "2015-04-13T00:00:00Z",
+    "lastAired": "2015-04-13T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboysangels",
+    "originalTitle": "Cowboys and Angels",
+    "cleanOriginalTitle": "cowboysangels",
+    "titleSlug": "cowboys-and-angels",
+    "folder": "Cowboys and Angels",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboys and Angels"
+      }
+    ],
+    "genres": [
+      "Documentary"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy Kings of Crypto",
+    "sortTitle": "cowboy kings of crypto",
+    "status": "ended",
+    "ended": true,
+    "overview": "Explore the intersections of crime, culture and cryptocurrency, as larger-than-life characters populate the frontier of the new Wild West and tell thrilling stories of crypto scandals along the way.",
+    "network": "VICE TV (US)",
+    "airTime": "00:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/9e5a03e247260e2d87fe73ffb89baf9bd32b72ab7445c99b0fab7cac12583edb/6a360e521621f.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/470988/banners/6a360e521621f.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/fbd9a1af3bee1269e06b50c6798862baa3d31ccae9d0ed9f97ab64357841f58d/6a36102f2f491.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/470988/backgrounds/6a36102f2f491.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 6
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy Kings of Crypto",
+        "overview": "Explore the intersections of crime, culture and cryptocurrency, as larger-than-life characters populate the frontier of the new Wild West and tell thrilling stories of crypto scandals along the way."
+      }
+    ],
+    "year": 2023,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 23,
+    "tvdbId": 470988,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "2023-09-17T00:00:00Z",
+    "lastAired": "2023-10-22T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboykingscrypto",
+    "originalTitle": "Cowboy Kings of Crypto",
+    "cleanOriginalTitle": "cowboykingscrypto",
+    "imdbId": "tt37748948",
+    "titleSlug": "cowboy-kings-of-crypto",
+    "folder": "Cowboy Kings of Crypto",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy Kings of Crypto"
+      }
+    ],
+    "genres": [
+      "Documentary"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "The Cowboy Way: Alabama",
+    "sortTitle": "cowboy way alabama",
+    "status": "ended",
+    "ended": true,
+    "overview": "Driven by faith, family and American tradition, three young cowboys, Bubba Thompson, Cody Harris and Chris Booger Brown, work hard to build their cattle business in Alabama and live according to an old-fashioned cowboy code.",
+    "network": "INSP",
+    "airTime": "20:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/e53b5eee5083675bb3743ee8cdcdc1b9c7da97c31f6ec88f6f6db2633680fc0f/5c0f690d73ea6.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/5c0f690d73ea6.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/7d8b810fa123808b9e68a01d29ed0e77f0a7efd5dd2bc2307f655f7bea8be2d6/5bbbc88c4f00d.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/5bbbc88c4f00d.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/ef03ef62ccc8e1997328bc75af0826c6822bb8438dd6c9e89e358708804f9efc/5bbbcab579fcb.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/5bbbcab579fcb.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/5bbbc88c4f00d.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 6,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 7,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "episodeCount": 67
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "The Cowboy Way: Alabama",
+        "overview": "Driven by faith, family and American tradition, three young cowboys, Bubba Thompson, Cody Harris and Chris Booger Brown, work hard to build their cattle business in Alabama and live according to an old-fashioned cowboy code."
+      }
+    ],
+    "year": 2017,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 56,
+    "tvdbId": 352855,
+    "tvRageId": 0,
+    "tvMazeId": 40014,
+    "tmdbId": 81295,
+    "firstAired": "2017-08-05T00:00:00Z",
+    "lastAired": "2020-10-14T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "thecowboywayalabama",
+    "originalTitle": "The Cowboy Way: Alabama",
+    "cleanOriginalTitle": "thecowboywayalabama",
+    "imdbId": "tt6931486",
+    "titleSlug": "the-cowboy-way",
+    "folder": "The Cowboy Way - Alabama",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "The Cowboy Way - Alabama"
+      }
+    ],
+    "genres": [
+      "Reality",
+      "Western"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 477,
+      "value": 7.7
+    },
+    "statistics": {
+      "seasonCount": 7,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboy in Africa",
+    "sortTitle": "cowboy in africa",
+    "status": "ended",
+    "ended": true,
+    "overview": "Rodeo champion Jim Sinclair is hired by Commander Hayes to introduce modern methods to his game ranch in Kenya. His Navajo blood brother John Henry helps; 10-year-old orphan Samson adopts them.",
+    "network": "ABC (US)",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 26
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboy in Africa",
+        "overview": "Rodeo champion Jim Sinclair is hired by Commander Hayes to introduce modern methods to his game ranch in Kenya. His Navajo blood brother John Henry helps; 10-year-old orphan Samson adopts them."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Cowboy in Africa",
+        "overview": "Jim Sinclair est embauché par le Comandant Hayes pour diriger son ranch au Kenya. Avec l'aide de son ami John Henry, un indien Navajo, il va tenter de remettre dans l'ordre dans la gouvernance de ce ranch."
+      }
+    ],
+    "year": 1967,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 45,
+    "tvdbId": 71388,
+    "tvRageId": 12455,
+    "tvMazeId": 56726,
+    "tmdbId": 12531,
+    "firstAired": "1967-09-11T00:00:00Z",
+    "lastAired": "1968-04-01T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboyinafrica",
+    "originalTitle": "Cowboy in Africa",
+    "cleanOriginalTitle": "cowboyinafrica",
+    "titleSlug": "cowboy-in-africa",
+    "folder": "Cowboy in Africa",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboy in Africa"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Cowboy in Africa"
+      }
+    ],
+    "genres": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Cowboys of Thunder",
+    "sortTitle": "cowboys of thunder",
+    "status": "continuing",
+    "ended": false,
+    "overview": "Long-time friends and former Hall of Fame bull riders Luke Snyder and Ross Coleman lead a legion of thunderous cowboys on their journey to take home the PBR Team Series Championship in its inaugural season and beyond.",
+    "airTime": "00:00",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2
+        ],
+        "episodeCount": 26
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Cowboys of Thunder",
+        "overview": "Long-time friends and former Hall of Fame bull riders Luke Snyder and Ross Coleman lead a legion of thunderous cowboys on their journey to take home the PBR Team Series Championship in its inaugural season and beyond."
+      }
+    ],
+    "year": 2022,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 0,
+    "tvdbId": 444465,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 209160,
+    "firstAired": "2022-08-31T00:00:00Z",
+    "lastAired": "2023-11-29T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "cowboysthunder",
+    "originalTitle": "Cowboys of Thunder",
+    "cleanOriginalTitle": "cowboysthunder",
+    "imdbId": "tt21278628",
+    "titleSlug": "cowboys-of-thunder",
+    "folder": "Cowboys of Thunder",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Cowboys of Thunder"
+      }
+    ],
+    "genres": [
+      "Documentary",
+      "Family",
+      "Reality",
+      "Sport"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 181,
+      "value": 9.0
+    },
+    "statistics": {
+      "seasonCount": 2,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Wild West C.O.W. Boys of Moo Mesa",
+    "sortTitle": "wild west cow boys of moo mesa",
+    "status": "ended",
+    "ended": true,
+    "overview": "Wild West C.O.W. Boys of Moo Mesa revolves around animals turned anthropomorphic after Moo Mesa is hit by a comet. Since Cowtown is run by the evil Mayor Bulloney, Moo Mesa is just crawling with criminals. Its only hope is the C.O.W. Boys, Marshal Moo Montana and his deputies Dakota and Cowlorado. These three along with the help of a few others fight the evil of Moo Mesa and uphold the Code of the West.",
+    "network": "ABC (US)",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/d77dfd6c8ccae6f8ae30a7db82cc2d233ade110f721662c2e87459ce72c31116/73127-g.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/73127-g.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/4fe765bc3ffdb2ded0500d0dd3ded19e8ae3645103af005cd0297695eb081fa9/73127-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/73127-1.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/d0c2d5b804aa622a883c98a27ce2ad5d63dd5ec240d5141d6a9686a449c356f3/73127-3.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/73127-3.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/290f38174c4852ce059919b5b9b357e4e0cd3da4dc1dfcc8e53261558da88d8e/69a615bcaa534.png",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/73127/clearlogo/69a615bcaa534.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/73127-1.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2
+        ],
+        "episodeCount": 26
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Wild West C.O.W. Boys of Moo Mesa",
+        "overview": "Wild West C.O.W. Boys of Moo Mesa revolves around animals turned anthropomorphic after Moo Mesa is hit by a comet. Since Cowtown is run by the evil Mayor Bulloney, Moo Mesa is just crawling with criminals. Its only hope is the C.O.W. Boys, Marshal Moo Montana and his deputies Dakota and Cowlorado. These three along with the help of a few others fight the evil of Moo Mesa and uphold the Code of the West."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Os Valentes Cowboys de Moo Mesa",
+        "overview": "Os Valentes Cowboys de Moo Mesa é uma série animada americana de televisão criada pelo artista de quadrinhos Ryan Brown (que fez os comics das Tartarugas Ninja). O Show foi produzido pela King Wolds em conjunto com a ABC Greengrass Productionse animada pela Guther-Whal Productions, em sua primeira temporada, e pela Ruby Spears productions, em sua segunda temporada."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Les Cowboys de Moo Mesa",
+        "overview": "Après la tombée d'une comète venue de l'espace à proximité de la petite ville de Moo Mesa, le bétail a été transformé en cow-boys. L'ensemble des citoyens élurent Moo Montana comme marshall secondé par ses cousins, Cowlorado Kid (qui joue de la guitare) et Dakota Dude au caractère bien trempé. Ils sont aidés de Geronimoo, Cowlamity Jane et miss Lily. Ensemble ils suivent scrupuleusement le code de l'ouest (le C.O.W) et maintiennent la loi et l'ordre dans la petite ville. Parmi les méchants on retrouve un pirate avec un crochet qui attaque les trains et un shérif corrompu (Terrorbull) qui ne manqueront pas de mettre la patience des justiciers à rude épreuve."
+      }
+    ],
+    "year": 1992,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 25,
+    "tvdbId": 73127,
+    "tvRageId": 1303,
+    "tvMazeId": 18428,
+    "tmdbId": 9876,
+    "firstAired": "1992-09-12T00:00:00Z",
+    "lastAired": "1993-12-04T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "wildwestcowboysmoomesa",
+    "originalTitle": "Wild West C.O.W. Boys of Moo Mesa",
+    "cleanOriginalTitle": "wildwestcowboysmoomesa",
+    "imdbId": "tt0190210",
+    "titleSlug": "wild-west-c-o-w-boys-of-moo-mesa",
+    "folder": "Wild West C.O.W. Boys of Moo Mesa",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Wild West C.O.W. Boys of Moo Mesa"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Os Valentes Cowboys de Moo Mesa"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Les Cowboys de Moo Mesa"
+      }
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Animation",
+      "Children",
+      "Comedy",
+      "Family",
+      "Fantasy",
+      "Western"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 431,
+      "value": 7.2
+    },
+    "statistics": {
+      "seasonCount": 2,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  }
+]

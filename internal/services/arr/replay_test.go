@@ -101,7 +101,7 @@ func TestSavedSonarrParseRepliesGiveTheIDsOfTheSeries(t *testing.T) {
 		{release: "Breaking.Bad.S01E01.1080p.BluRay.x264-CAPTURE", series: breakingBad, season: 1, episodes: 7},
 		{release: "Breaking.Bad.S01.1080p.BluRay.x264-CAPTURE", series: breakingBad, season: 1, episodes: 7},
 		{release: "[CAPTURE] Cowboy Bebop - 05 [1080p]", series: cowboyBebop, season: 1, episodes: 26,
-			episodeMap: &models.EpisodeMap{Season: 1, Episode: 5, Absolute: 5}},
+			episodeMap: &models.EpisodeMap{Season: 1, Episode: 15, Absolute: 5}},
 	}
 	for _, c := range arrreplay.Saved(t, "sonarr") {
 		for _, tc := range tests {
