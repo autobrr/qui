@@ -20,6 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/pkg/pathutil"
 )
 
@@ -155,5 +156,23 @@ func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
 				require.Contains(t, logs.String(), "device busy")
 			}
 		})
+	}
+}
+
+func TestSeasonPackPlanErrorNamesTheMissingBaseDirOnlyForAWalkFailure(t *testing.T) {
+	cause := errors.New("mkdir /links: not a directory")
+	noBaseDir := "layout_mismatch: no base directory on same filesystem as season pack sources (last error: mkdir /links: not a directory)"
+	tests := []struct {
+		kind linktree.FailureKind
+		want string
+	}{
+		{kind: linktree.NoBaseDir, want: noBaseDir},
+		{kind: linktree.ConnectionLost, want: noBaseDir},
+		{kind: linktree.InvalidPlan, want: "layout_mismatch: mkdir /links: not a directory"},
+	}
+	for _, tt := range tests {
+		err := seasonPackPlanError(&linktree.Error{Kind: tt.kind, Err: cause})
+		require.ErrorIs(t, err, errLayoutMismatch)
+		require.EqualError(t, err, tt.want, "kind %d", tt.kind)
 	}
 }
