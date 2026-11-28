@@ -160,7 +160,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
           hostname = tracker
         }
 
-        const displayName = trackerDisplayNames.get(hostname.toLowerCase()) || hostname
+        const displayName = incognito.on ? hostname : trackerDisplayNames.get(hostname.toLowerCase()) || hostname
 
         return (
           <div className="flex items-center gap-1.5">

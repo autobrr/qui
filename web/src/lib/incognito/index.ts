@@ -55,7 +55,7 @@ const REAL_VIEW: IncognitoView = {
   ratio: torrent => torrent.ratio,
 }
 
-const PEER_SOURCE_ROW = /^\*\* \[.+\] \*\*$/
+const PEER_SOURCE_ROW = /^\*\* \[(DHT|PeX|LSD)\] \*\*$/
 
 function fakeView(flavor: IncognitoFlavor, t: TFunction): IncognitoView {
   const fake = (kind: FakeKind) => (value: string) => value ? fakeValue(flavor, kind, value) : value

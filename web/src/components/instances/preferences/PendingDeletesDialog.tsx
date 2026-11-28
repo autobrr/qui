@@ -82,7 +82,7 @@ export function PendingDeletesDialog({ open, onOpenChange, ruleName, torrents }:
                   {shown.map((torrent) => {
                     const tracker = incognito.tracker(torrent.tracker)
                     const name = incognito.torrentName(torrent)
-                    const displayName = displayNames.get(tracker.toLowerCase())
+                    const displayName = incognito.on ? undefined : displayNames.get(tracker.toLowerCase())
                     return (
                       <tr key={torrent.hash} className="border-b last:border-0 hover:bg-muted/30">
                         <td className="p-2">

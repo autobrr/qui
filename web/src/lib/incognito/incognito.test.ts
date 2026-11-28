@@ -64,6 +64,12 @@ describe("useIncognito", () => {
 
   it("keeps the DHT, PeX and LSD rows of a torrent as they are", () => {
     expect(view().tracker("** [DHT] **")).toBe("** [DHT] **")
+    expect(view().tracker("** [PeX] **")).toBe("** [PeX] **")
+    expect(view().tracker("** [LSD] **")).toBe("** [LSD] **")
+  })
+
+  it("hides a tracker name written like a DHT, PeX or LSD row", () => {
+    expect(view().tracker("** [Planted Tracker] **")).not.toContain("Planted")
   })
 
   it("hides every kind of peer address", () => {

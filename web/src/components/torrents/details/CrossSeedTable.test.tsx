@@ -10,7 +10,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({ t: (key: string) => key }),
 }))
-vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => ({ data: [] }) }))
+const trackerCustomizations = vi.hoisted(() => ({ data: [] as { id: number; displayName: string; domains: string[]; createdAt: string; updatedAt: string }[] }))
+vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => trackerCustomizations }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => ({ data: {} }) }))
 
 const incognitoState = vi.hoisted(() => ({ on: false }))
@@ -100,5 +101,19 @@ describe("CrossSeedTable", () => {
       expect(shown).not.toContain("Cedar.Harbor")
       expect(shown).not.toContain("planted")
     }
+  })
+
+  it("shows no tracker customization name for a fake host in incognito mode", () => {
+    incognitoState.on = true
+    const torrent = makeTorrent({ hash: "7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b", name: "Birch.Valley.2023.1080p-PLANTGRP", tracker: "https://custom.planted.example/announce" })
+    const match: CrossSeedTorrent = { ...torrent, instanceId: 1, instanceName: "main", matchType: "release" }
+    const fakeHost = renderHook(() => useIncognito()).result.current.tracker("custom.planted.example")
+    trackerCustomizations.data = [{ id: 1, displayName: "Planted Custom Name", domains: [fakeHost], createdAt: "", updatedAt: "" }]
+
+    const shown = renderCrossSeedTable([match]).container.textContent ?? ""
+    trackerCustomizations.data = []
+
+    expect(shown).toContain(fakeHost)
+    expect(shown).not.toContain("Planted Custom Name")
   })
 })
