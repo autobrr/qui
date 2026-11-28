@@ -28,6 +28,7 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -674,7 +675,7 @@ func TestProcessEnsembleSeasonCandidate_FailedSearchCountsAsSent(t *testing.T) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 	}))
 	t.Cleanup(tracker.Close)
-	service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-failed-search-sent", nil, true)
+	service, state, _ := newEnsembleSearchState(t, nil, true)
 	service.jackettService = newJackettServiceWithIndexers([]*models.TorznabIndexer{{
 		ID: 1, Name: "TV Indexer", Enabled: true, BaseURL: tracker.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,
 		Capabilities: []string{"search", "tv-search", "tv-search-q", "tv-search-season"},
@@ -688,33 +689,30 @@ func TestProcessEnsembleSeasonCandidate_FailedSearchCountsAsSent(t *testing.T) {
 	require.True(t, sent)
 }
 
-func scheduledEnsembleState(t *testing.T, dbName string, episodes []qbt.Torrent) (*Service, *searchRunState, int) {
+func scheduledEnsembleState(t *testing.T, episodes []qbtstub.Torrent) (*Service, *searchRunState, int) {
 	t.Helper()
-	service, state, instanceID := newEnsembleSearchState(t, dbName, episodes, true)
-	files := make(map[string]qbt.TorrentFiles, len(episodes))
-	for _, episode := range episodes {
-		files[strings.ToLower(episode.Hash)] = qbt.TorrentFiles{{Name: episode.Name + ".mkv", Size: episode.Size}}
-	}
-	service.syncManager.(*episodeSyncManager).files[instanceID] = files
+	service, state, instanceID := newEnsembleSearchState(t, episodes, true)
 	state.opts.Kind = models.CrossSeedSearchRunKindScheduled
 	state.opts.ScheduleMaxAgeDays = 14
 	state.opts.SkipIndividualEpisodes = true
 	return service, state, instanceID
 }
 
-func episodeAddedDaysAgo(hash, name string, days int) qbt.Torrent {
-	return qbt.Torrent{Hash: hash, Name: name, Progress: 1.0, Size: 1 << 30, AddedOn: time.Now().Add(-time.Duration(days) * 24 * time.Hour).Unix()}
+func episodeAddedDaysAgo(hash, name string, days int) qbtstub.Torrent {
+	torrent := stubTorrent(fakeHash(hash), name, qbt.TorrentFiles{{Name: name + ".mkv", Size: 1 << 30}})
+	torrent.AddedOn = time.Now().Add(-time.Duration(days) * 24 * time.Hour).Unix()
+	return torrent
 }
 
 func TestScheduledSearchRun_SeasonGroupDatedByNewestCopy(t *testing.T) {
 	t.Parallel()
-	episodes := []qbt.Torrent{
+	episodes := []qbtstub.Torrent{
 		episodeAddedDaysAgo("ep1", "Azure.Compass.S01E01.1080p.WEB.H264-KIRI", 30),
 		episodeAddedDaysAgo("ep2", "Azure.Compass.S01E02.1080p.WEB.H264-KIRI", 30),
 		episodeAddedDaysAgo("ep3", "Azure.Compass.S01E03.1080p.WEB.H264-KIRI", 30),
 		episodeAddedDaysAgo("ep3copy", "Azure.Compass.S01E03.1080p.WEB.H264-KIRI", 1),
 	}
-	service, state, _ := scheduledEnsembleState(t, "crossseed-scheduled-season-new-copy", episodes)
+	service, state, _ := scheduledEnsembleState(t, episodes)
 
 	require.NoError(t, service.refreshSearchQueue(t.Context(), state))
 	require.Len(t, state.queue, 1)
@@ -723,7 +721,7 @@ func TestScheduledSearchRun_SeasonGroupDatedByNewestCopy(t *testing.T) {
 
 func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
 	t.Parallel()
-	episodes := []qbt.Torrent{
+	episodes := []qbtstub.Torrent{
 		episodeAddedDaysAgo("a1", "Azure.Compass.S01E01.1080p.WEB.H264-KIRI", 1),
 		episodeAddedDaysAgo("a2", "Azure.Compass.S01E02.1080p.WEB.H264-KIRI", 1),
 		episodeAddedDaysAgo("a3", "Azure.Compass.S01E03.1080p.WEB.H264-KIRI", 1),
@@ -731,7 +729,7 @@ func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
 		episodeAddedDaysAgo("b2", "Brass.Lantern.S01E02.1080p.WEB.H264-KIRI", 5),
 		episodeAddedDaysAgo("b3", "Brass.Lantern.S01E03.1080p.WEB.H264-KIRI", 5),
 	}
-	service, state, instanceID := scheduledEnsembleState(t, "crossseed-scheduled-season-unsearched-first", episodes)
+	service, state, instanceID := scheduledEnsembleState(t, episodes)
 	require.NoError(t, service.automationStore.UpsertSearchHistory(t.Context(), instanceID, "season:azure compass:s01", time.Now().UTC().Add(-24*time.Hour)))
 
 	require.NoError(t, service.refreshSearchQueue(t.Context(), state))

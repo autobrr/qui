@@ -17,7 +17,7 @@ import (
 
 func TestFinishSearchCandidate_BucketsReconcileWithProcessed(t *testing.T) {
 	t.Parallel()
-	service, state, _ := newEnsembleSearchState(t, "crossseed-counters-reconcile", nil, false)
+	service, state, _ := newEnsembleSearchState(t, nil, false)
 
 	candidates := []struct {
 		crossSeedsAdded int
@@ -45,7 +45,7 @@ func TestFinishSearchCandidate_BucketsReconcileWithProcessed(t *testing.T) {
 func TestApplyEnsembleSearchResults_AddAfterFailureCountsAsAdded(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	service, state, _ := newEnsembleSearchState(t, "crossseed-counters-add-after-fail", nil, true)
+	service, state, _ := newEnsembleSearchState(t, nil, true)
 	torznab := newTorznabServer(t, 10)
 	service.jackettService = torznab.jackett
 	applies := 0

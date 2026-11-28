@@ -129,14 +129,10 @@ func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
 func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) {
 	t.Parallel()
 
-	svc := testService(t, Parts{
-		Sync: &candidateSelectionSyncManager{
-			files: map[string]qbt.TorrentFiles{
-				"pack": {
-					{Name: "pack/first_renamed.mkv", Size: 1 << 30},
-					{Name: "pack/second_renamed.mkv", Size: 2 << 30},
-				},
-			},
+	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+		fakeHash("pack"): {
+			{Name: "pack/first_renamed.mkv", Size: 1 << 30},
+			{Name: "pack/second_renamed.mkv", Size: 2 << 30},
 		},
 	})
 
@@ -145,11 +141,11 @@ func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) 
 
 	candidate := CrossSeedCandidate{
 		Torrents: []*qbt.Torrent{
-			{Hash: "pack", Name: "Show.S01.1080p.WEB-DL", Progress: 1.0},
+			{Hash: fakeHash("pack"), Name: "Show.S01.1080p.WEB-DL", Progress: 1.0},
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(context.Background(), 1, candidate.Torrents)
+	filesByHash := svc.batchLoadCandidateFiles(context.Background(), instanceID, candidate.Torrents)
 	require.NotEmpty(t, filesByHash)
 
 	matched, matchedFiles, matchType, rejectReason := svc.findBestCandidateMatch(

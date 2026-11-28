@@ -26,6 +26,7 @@ import (
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -335,7 +336,12 @@ func TestBuildGazelleClientSet_LoadsSettingsOnce(t *testing.T) {
 
 func TestRefreshSearchQueueCountsCooldownEligibleTorrents(t *testing.T) {
 	ctx := context.Background()
-	db := testdb.NewMigratedSQLite(t, "crossseed-refresh")
+	rig := newFilesCacheRig(t,
+		qbtstub.Torrent{Hash: fakeHash("recent"), Name: "Recent.Movie.1080p"},
+		qbtstub.Torrent{Hash: fakeHash("stale"), Name: "Stale.Movie.1080p"},
+		qbtstub.Torrent{Hash: fakeHash("new"), Name: "BrandNew.Movie.1080p"},
+	)
+	db := rig.db
 
 	key := make([]byte, 32)
 	for i := range key {
@@ -343,19 +349,9 @@ func TestRefreshSearchQueueCountsCooldownEligibleTorrents(t *testing.T) {
 	}
 	store, err := models.NewCrossSeedStore(db, key)
 	require.NoError(t, err)
-	instanceStore, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
-	require.NoError(t, err)
-	instance, err := instanceStore.Create(ctx, "Test", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
-	require.NoError(t, err)
 	service := testService(t, Parts{
 		CrossSeedStore: store,
-		Sync: &queueTestSyncManager{
-			torrents: []qbt.Torrent{
-				{Hash: "recent-hash", Name: "Recent.Movie.1080p", Progress: 1.0},
-				{Hash: "stale-hash", Name: "Stale.Movie.1080p", Progress: 1.0},
-				{Hash: "new-hash", Name: "BrandNew.Movie.1080p", Progress: 1.0},
-			},
-		},
+		Sync:           rig.sm,
 	})
 
 	indexerStore, err := models.NewTorznabIndexerStore(db, key)
@@ -364,11 +360,11 @@ func TestRefreshSearchQueueCountsCooldownEligibleTorrents(t *testing.T) {
 	require.NoError(t, err)
 
 	now := time.Now().UTC()
-	require.NoError(t, store.UpsertIndexerSearchHistory(ctx, instance.ID, "recent-hash", []int{indexer.ID}, now.Add(-1*time.Hour)))
-	require.NoError(t, store.UpsertIndexerSearchHistory(ctx, instance.ID, "stale-hash", []int{indexer.ID}, now.Add(-13*time.Hour)))
+	require.NoError(t, store.UpsertIndexerSearchHistory(ctx, rig.instanceID, fakeHash("recent"), []int{indexer.ID}, now.Add(-1*time.Hour)))
+	require.NoError(t, store.UpsertIndexerSearchHistory(ctx, rig.instanceID, fakeHash("stale"), []int{indexer.ID}, now.Add(-13*time.Hour)))
 
 	run, err := store.CreateSearchRun(ctx, &models.CrossSeedSearchRun{
-		InstanceID:      instance.ID,
+		InstanceID:      rig.instanceID,
 		Status:          models.CrossSeedSearchRunStatusRunning,
 		StartedAt:       now,
 		Filters:         models.CrossSeedSearchFilters{},
@@ -382,7 +378,7 @@ func TestRefreshSearchQueueCountsCooldownEligibleTorrents(t *testing.T) {
 	state := &searchRunState{
 		run: run,
 		opts: SearchRunOptions{
-			InstanceID:      instance.ID,
+			InstanceID:      rig.instanceID,
 			CooldownMinutes: 720,
 		},
 		resolvedTorznabIndexerIDs: []int{indexer.ID},
@@ -392,9 +388,9 @@ func TestRefreshSearchQueueCountsCooldownEligibleTorrents(t *testing.T) {
 
 	require.Len(t, state.queue, 3)
 	require.Equal(t, 2, state.run.TotalTorrents, "only stale/new torrents should be counted")
-	require.True(t, state.skipCache[stringutils.DefaultNormalizer.Normalize("recent-hash")])
-	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize("stale-hash")])
-	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize("new-hash")])
+	require.True(t, state.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("recent"))])
+	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("stale"))])
+	require.False(t, state.skipCache[stringutils.DefaultNormalizer.Normalize(fakeHash("new"))])
 }
 
 func TestRefreshSearchQueue_TorznabDisabledCountsAllSources(t *testing.T) {

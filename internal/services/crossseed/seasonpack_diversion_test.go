@@ -17,6 +17,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 func buildSeasonPackTorrentB64(t *testing.T, name string, episodeFiles []string) string {
@@ -309,15 +310,8 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 			t.Parallel()
 
 			ctx := context.Background()
-			instanceID := 1
-
-			sync := newEpisodeSyncManager()
-			sync.torrents[instanceID] = []qbt.Torrent{
-				{Hash: "ep1", Name: "Show.Title.S01E01.1080p.WEB.H264-GRP", Progress: 1.0},
-			}
-			sync.files[instanceID] = map[string]qbt.TorrentFiles{
-				"ep1": {{Name: "Show.Title.S01E01.1080p.WEB.H264-GRP.mkv", Size: 1 << 30}},
-			}
+			rig := newFilesCacheRig(t, stubTorrent(fakeHash("ep1"), "Show.Title.S01E01.1080p.WEB.H264-GRP", qbt.TorrentFiles{{Name: "Show.Title.S01E01.1080p.WEB.H264-GRP.mkv", Size: 1 << 30}}))
+			instanceID := rig.instanceID
 
 			torznab := newTorznabServer(t, 10)
 			packTorrent := createTestTorrent(t, "Show.Title.S01.1080p.WEB.H264-GRP", []string{"Show.Title.S01E01.1080p.WEB.H264-GRP.mkv"}, 16384)
@@ -328,7 +322,7 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 						instanceID: {ID: instanceID, Name: "Test"},
 					},
 				},
-				Sync:    sync,
+				Sync:    rig.sm,
 				Torznab: torznab.jackett,
 			})
 			injection := newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -396,7 +390,7 @@ func TestMaybeDivertSeasonPack_RecordsFailCooldown(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			service, _, instanceID := newEnsembleSearchState(t, "crossseed-divert-cooldown", nil, true)
+			service, _, instanceID := newEnsembleSearchState(t, nil, true)
 
 			settings := models.DefaultCrossSeedAutomationSettings()
 			settings.SeasonPackAutomationEnabled = true
@@ -450,13 +444,9 @@ func TestProcessAutomationCandidate_PackFailCooldownSkipsDownload(t *testing.T) 
 			t.Parallel()
 			ctx := context.Background()
 
-			service, _, instanceID := newEnsembleSearchState(t, "crossseed-rss-packfail", []qbt.Torrent{
-				{Hash: "ep1", Name: "Show.Title.S01E01.1080p.WEB.H264-GRP", Progress: 1.0},
+			service, _, instanceID := newEnsembleSearchState(t, []qbtstub.Torrent{
+				stubTorrent(fakeHash("ep1"), "Show.Title.S01E01.1080p.WEB.H264-GRP", qbt.TorrentFiles{{Name: "Show.Title.S01E01.1080p.WEB.H264-GRP.mkv", Size: 1 << 30}}),
 			}, true)
-			sync := service.syncManager.(*episodeSyncManager)
-			sync.files[instanceID] = map[string]qbt.TorrentFiles{
-				"ep1": {{Name: "Show.Title.S01E01.1080p.WEB.H264-GRP.mkv", Size: 1 << 30}},
-			}
 			service.instanceStore = &episodeInstanceStore{
 				instances: map[int]*models.Instance{
 					instanceID: {ID: instanceID, Name: "Test"},

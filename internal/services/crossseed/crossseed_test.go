@@ -2716,28 +2716,10 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			sync := &rssFilterTestSyncManager{
-				torrents: map[int][]qbt.Torrent{
-					instanceID: {
-						{
-							Hash:     "testhash",
-							Name:     "Test.Movie.2025.1080p.BluRay-GROUP",
-							Progress: 1.0,
-							Category: "movies-LTS",
-						},
-					},
-				},
-				files: map[int]map[string]qbt.TorrentFiles{
-					instanceID: {
-						"testhash": {{Name: "Test.Movie.2025.1080p.BluRay-GROUP.mkv", Size: 1024}},
-					},
-				},
-				props: map[int]map[string]*qbt.TorrentProperties{
-					instanceID: {
-						"testhash": {SavePath: "/downloads"},
-					},
-				},
-			}
+			torrent := stubTorrent(fakeHash("testhash"), "Test.Movie.2025.1080p.BluRay-GROUP", qbt.TorrentFiles{{Name: "Test.Movie.2025.1080p.BluRay-GROUP.mkv", Size: 1024}})
+			torrent.Category = "movies-LTS"
+			rig := newFilesCacheRig(t, torrent)
+			require.Equal(t, instanceID, rig.instanceID)
 
 			torznab := newTorznabServer(t, 1)
 			service := testService(t, Parts{
@@ -2746,7 +2728,7 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 						instanceID: {ID: instanceID, Name: "TestInstance"},
 					},
 				},
-				Sync:    sync,
+				Sync:    rig.sm,
 				Torznab: torznab.jackett,
 			})
 
@@ -2781,62 +2763,6 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 			assert.Equal(t, tt.expectExcludeTags, captured.sourceFilter.excludeTags, "excludeTags mismatch")
 		})
 	}
-}
-
-type rssFilterTestSyncManager struct {
-	emptySync
-	torrents map[int][]qbt.Torrent
-	files    map[int]map[string]qbt.TorrentFiles
-	props    map[int]map[string]*qbt.TorrentProperties
-}
-
-func (m *rssFilterTestSyncManager) GetTorrentRefs(_ context.Context, instanceID int, _ internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
-	list := m.torrents[instanceID]
-	if list == nil {
-		return nil, fmt.Errorf("instance %d has no torrents", instanceID)
-	}
-	copied := make([]qbt.Torrent, len(list))
-	copy(copied, list)
-	return testTorrentRefs(copied), nil
-}
-
-func (m *rssFilterTestSyncManager) GetTorrentFilesBatch(_ context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
-	result := make(map[string]qbt.TorrentFiles, len(hashes))
-	if instFiles, ok := m.files[instanceID]; ok {
-		for _, h := range hashes {
-			if files, ok := instFiles[strings.ToLower(h)]; ok {
-				cp := make(qbt.TorrentFiles, len(files))
-				copy(cp, files)
-				result[h] = cp
-			}
-		}
-	}
-	return result, nil
-}
-
-func (m *rssFilterTestSyncManager) GetTorrentProperties(_ context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error) {
-	if instProps, ok := m.props[instanceID]; ok {
-		if props, ok := instProps[strings.ToLower(hash)]; ok {
-			cp := *props
-			return &cp, nil
-		}
-	}
-	return &qbt.TorrentProperties{SavePath: "/downloads"}, nil
-}
-
-func (m *rssFilterTestSyncManager) GetCachedInstanceTorrents(_ context.Context, instanceID int) ([]internalqb.CrossInstanceTorrentView, error) {
-	if list, ok := m.torrents[instanceID]; ok {
-		views := make([]internalqb.CrossInstanceTorrentView, len(list))
-		for i := range list {
-			t := &list[i]
-			views[i] = internalqb.CrossInstanceTorrentView{
-				TorrentView: &internalqb.TorrentView{Torrent: t},
-				InstanceID:  instanceID,
-			}
-		}
-		return views, nil
-	}
-	return nil, nil
 }
 
 func TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters(t *testing.T) {

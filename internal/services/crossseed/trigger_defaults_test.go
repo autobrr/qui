@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	"github.com/autobrr/go-cache/ttlcache"
-	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 func TestDefaultsFor(t *testing.T) {
@@ -111,12 +111,12 @@ func failingSettings(context.Context) (*models.CrossSeedAutomationSettings, erro
 
 func newInteractiveApplyService(t *testing.T, loader func(context.Context) (*models.CrossSeedAutomationSettings, error)) (*Service, *[]*CrossSeedRequest) {
 	t.Helper()
-	sync := newEpisodeSyncManager()
-	sync.torrents[1] = []qbt.Torrent{{Hash: fakeHash("source"), Name: "Harbor.Signal.2026.1080p.WEB-DL.H.264-LUMA", Progress: 1}}
+	rig := newFilesCacheRig(t, qbtstub.Torrent{Hash: fakeHash("source"), Name: "Harbor.Signal.2026.1080p.WEB-DL.H.264-LUMA"})
+	require.Equal(t, 1, rig.instanceID)
 	var captured []*CrossSeedRequest
 	torznab := newTorznabServer(t, 9)
 	service := testService(t, Parts{
-		Sync:    sync,
+		Sync:    rig.sm,
 		Torznab: torznab.jackett,
 	})
 	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
@@ -173,7 +173,7 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 	t.Run("interactive apply", func(t *testing.T) {
 		service, captured := newInteractiveApplyService(t, failingSettings)
 
-		_, err := service.ApplyTorrentSearchResults(t.Context(), 1, mustParseHash(t, "c0de000000000000000000000000000000000001"), interactiveApplyRequest(true, nil))
+		_, err := service.ApplyTorrentSearchResults(t.Context(), 1, mustParseHash(t, fakeHash("source")), interactiveApplyRequest(true, nil))
 		require.ErrorIs(t, err, errSettingsUnavailable)
 		assert.Empty(t, *captured)
 	})
@@ -197,7 +197,7 @@ func TestInteractiveApplyOverrides(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			service, captured := newInteractiveApplyService(t, loader)
 
-			_, err := service.ApplyTorrentSearchResults(t.Context(), 1, mustParseHash(t, "c0de000000000000000000000000000000000001"), tt.req)
+			_, err := service.ApplyTorrentSearchResults(t.Context(), 1, mustParseHash(t, fakeHash("source")), tt.req)
 			require.NoError(t, err)
 			require.Len(t, *captured, 1)
 			got := (*captured)[0]

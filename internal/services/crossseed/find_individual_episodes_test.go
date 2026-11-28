@@ -15,32 +15,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	instanceID := 1
-
-	sync := newEpisodeSyncManager()
-	packTorrent := qbt.Torrent{
-		Hash:     "packhash",
-		Name:     "Show.S01.1080p.BluRay-GROUP",
-		Progress: 1.0,
-		Category: "tv",
-	}
-	sync.torrents[instanceID] = []qbt.Torrent{packTorrent}
-	sync.files[instanceID] = map[string]qbt.TorrentFiles{
-		strings.ToLower(packTorrent.Hash): {
-			{Name: "Show.S01E01.1080p.BluRay-GROUP.mkv", Size: 1024},
-		},
-	}
-	sync.props[instanceID] = map[string]*qbt.TorrentProperties{
-		strings.ToLower(packTorrent.Hash): {SavePath: "/downloads"},
-	}
+	packTorrent := stubTorrent(fakeHash("packhash"), "Show.S01.1080p.BluRay-GROUP", qbt.TorrentFiles{{Name: "Show.S01E01.1080p.BluRay-GROUP.mkv", Size: 1024}})
+	packTorrent.Category = "tv"
+	rig := newFilesCacheRig(t, packTorrent)
+	instanceID := rig.instanceID
 
 	torznab := newTorznabServer(t, 10)
 	service := testService(t, Parts{
@@ -52,7 +38,7 @@ func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
 				},
 			},
 		},
-		Sync:    sync,
+		Sync:    rig.sm,
 		Torznab: torznab.jackett,
 	})
 
@@ -102,21 +88,18 @@ func TestApplyTorrentSearchResultsPropagatesEpisodeFlag(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	instanceID := 2
 	sourceV2 := strings.Repeat("ab", 32)
-	sourceTorrent := qbt.Torrent{
+	sourceTorrent := qbtstub.Torrent{
 		Hash:       sourceV2[:40],
 		InfohashV2: sourceV2,
 		Name:       "Show.S01.1080p.BluRay-GROUP",
-		Progress:   1.0,
 	}
-
-	sync := newEpisodeSyncManager()
-	sync.torrents[instanceID] = []qbt.Torrent{sourceTorrent}
+	rig := newFilesCacheRig(t, sourceTorrent)
+	instanceID := rig.instanceID
 
 	torznab := newTorznabServer(t, 99)
 	service := testService(t, Parts{
-		Sync:    sync,
+		Sync:    rig.sm,
 		Torznab: torznab.jackett,
 	})
 	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
@@ -224,53 +207,4 @@ func (f *episodeInstanceStore) List(_ context.Context) ([]*models.Instance, erro
 		list = append(list, inst)
 	}
 	return list, nil
-}
-
-type episodeSyncManager struct {
-	emptySync
-	torrents map[int][]qbt.Torrent
-	files    map[int]map[string]qbt.TorrentFiles
-	props    map[int]map[string]*qbt.TorrentProperties
-}
-
-func newEpisodeSyncManager() *episodeSyncManager {
-	return &episodeSyncManager{
-		torrents: make(map[int][]qbt.Torrent),
-		files:    make(map[int]map[string]qbt.TorrentFiles),
-		props:    make(map[int]map[string]*qbt.TorrentProperties),
-	}
-}
-
-func (f *episodeSyncManager) GetTorrentRefs(_ context.Context, instanceID int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
-	list := f.torrents[instanceID]
-	if list == nil {
-		return nil, fmt.Errorf("instance %d has no torrents", instanceID)
-	}
-	copied := make([]qbt.Torrent, len(list))
-	copy(copied, list)
-	return testTorrentRefs(copied), nil
-}
-
-func (f *episodeSyncManager) GetTorrentFilesBatch(_ context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
-	result := make(map[string]qbt.TorrentFiles, len(hashes))
-	if instFiles, ok := f.files[instanceID]; ok {
-		for _, h := range hashes {
-			if files, ok := instFiles[strings.ToLower(h)]; ok {
-				cp := make(qbt.TorrentFiles, len(files))
-				copy(cp, files)
-				result[h] = cp
-			}
-		}
-	}
-	return result, nil
-}
-
-func (f *episodeSyncManager) GetTorrentProperties(_ context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error) {
-	if instProps, ok := f.props[instanceID]; ok {
-		if props, ok := instProps[strings.ToLower(hash)]; ok {
-			cp := *props
-			return &cp, nil
-		}
-	}
-	return &qbt.TorrentProperties{SavePath: "/downloads"}, nil
 }

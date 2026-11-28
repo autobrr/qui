@@ -18,6 +18,7 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -151,6 +152,15 @@ func (emptySync) TorrentLabel(context.Context, int, infohash.Hash) qbittorrent.T
 }
 
 func (emptySync) SetFilesChangedHandler(func(instanceID int, hash string)) {}
+
+func stubTorrent(hash, name string, files qbt.TorrentFiles) qbtstub.Torrent {
+	torrent := qbtstub.Torrent{Hash: hash, Name: name, Layout: qbtstub.NoRootFolder}
+	for _, file := range files {
+		torrent.Files = append(torrent.Files, file.Name)
+		torrent.Sizes = append(torrent.Sizes, file.Size)
+	}
+	return torrent
+}
 
 type noInstances struct{}
 
