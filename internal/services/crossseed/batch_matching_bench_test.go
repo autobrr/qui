@@ -50,7 +50,7 @@ func benchCrossMatchService(b *testing.B, pairs int, extraFile, sharedFolder boo
 			crossMatchTorrent(1, candidateHash, name, candidateDir, candidateDir, nil).view,
 		)
 	}
-	svc := hardlinkTestService(nil)
+	svc := hardlinkTestService(b, nil)
 	svc.syncManager = sm
 	svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
 	return svc

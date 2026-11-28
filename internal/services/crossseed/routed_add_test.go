@@ -726,7 +726,7 @@ func TestWebhookNotificationCountsRoutedFailures(t *testing.T) {
 		t.Run(failed.Status, func(t *testing.T) {
 			t.Parallel()
 			notifier := &recordingNotifier{}
-			s := &Service{notifier: notifier}
+			s := testService(t, Parts{Notifier: notifier})
 			resp := &CrossSeedResponse{Results: []InstanceCrossSeedResult{failed}}
 
 			s.notifyWebhookApply(t.Context(), &AutobrrApplyRequest{TorrentName: routedName}, resp, nil, time.Now())

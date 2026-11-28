@@ -34,7 +34,7 @@ func localMatchesServiceForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) *
 	}
 	candidate := *hardlinkTestCandidate(candidateDir)
 	candidate.ContentPath = candidateDir
-	return pairService(map[string]qbt.TorrentFiles{
+	return pairService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	}, source, candidate)
@@ -71,7 +71,7 @@ func TestFindCrossSeeds_UnresolvableCandidateName_FailsClosed(t *testing.T) {
 				ContentPath: sourceDir,
 			}
 			candidate := *hardlinkTestCandidate(candidateDir)
-			service := pairService(map[string]qbt.TorrentFiles{
+			service := pairService(t, map[string]qbt.TorrentFiles{
 				hlSourceHash:    {{Name: fileName, Size: 4}},
 				hlCandidateHash: {{Name: candidateName, Size: 4}},
 			}, source, candidate)

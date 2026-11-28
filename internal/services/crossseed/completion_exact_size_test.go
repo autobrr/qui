@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
@@ -81,9 +80,9 @@ func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
 	}, ttlcache.DefaultTTL)
 
 	var captured *CrossSeedRequest
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{
 				ID:             indexerID,
 				Name:           "Completion Indexer",
@@ -93,21 +92,19 @@ func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
 				Enabled:        true,
 			},
 		}),
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 			sourceHash: {{Name: sourceName + ".mkv", Size: reportedSize}},
 		}),
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		searchResultCache:   ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return settings, nil
-		},
-		injection: newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
-			captured = request
-			return &CrossSeedResponse{Success: true}, nil
-		}),
+	})
+	service.asyncFilteringCache = filterCache
+	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
+	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return settings, nil
 	}
+	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
+		captured = request
+		return &CrossSeedResponse{Success: true}, nil
+	})
 
 	err := service.executeCompletionSearch(t.Context(), instanceID, &source, settings, &models.InstanceCrossSeedCompletionSettings{
 		InstanceID:        instanceID,

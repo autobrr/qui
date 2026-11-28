@@ -18,7 +18,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/hardlink"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -46,18 +45,15 @@ func writeHardlinkFixture(t *testing.T, fileName string, link bool) (sourceDir, 
 	return sourceDir, candidateDir
 }
 
-func hardlinkTestService(files map[string]qbt.TorrentFiles) *Service {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		syncManager:      &localMatchSyncManager{files: files},
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	svc.backendPool = fsops.NewPool(&mockInstanceStore{
-		instances: map[int]*models.Instance{
-			1: {ID: 1, HasLocalFilesystemAccess: true},
-		},
-	}, local.NewBackend())
-	return svc
+func hardlinkTestService(tb testing.TB, files map[string]qbt.TorrentFiles) *Service {
+	return testService(tb, Parts{
+		Sync: &localMatchSyncManager{files: files},
+		BackendPool: fsops.NewPool(&mockInstanceStore{
+			instances: map[int]*models.Instance{
+				1: {ID: 1, HasLocalFilesystemAccess: true},
+			},
+		}, local.NewBackend()),
+	})
 }
 
 func hardlinkTestCandidate(candidateDir string) *qbittorrent.CrossInstanceTorrentView {
@@ -98,7 +94,7 @@ func TestFindCrossSeeds_HardlinkedCandidate_UpgradedToHardlink(t *testing.T) {
 		SavePath:    sourceDir,
 		ContentPath: filepath.Join(sourceDir, fileName),
 	}
-	svc := pairService(map[string]qbt.TorrentFiles{
+	svc := pairService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    torrentFiles,
 		hlCandidateHash: torrentFiles,
 	}, source, *hardlinkTestCandidate(candidateDir))
@@ -114,7 +110,7 @@ func TestLocalLinkedMatchType_SeparateCopy_NoUpgrade(t *testing.T) {
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, false)
 
 	torrentFiles := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    torrentFiles,
 		hlCandidateHash: torrentFiles,
 	})
@@ -129,7 +125,7 @@ func TestLocalLinkedMatchType_LinkedSubtitleOnly_NoUpgrade(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(sourceDir, "Movie.2023.1080p.WEB.mkv"), []byte("data"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(candidateDir, "Movie.2023.1080p.WEB.mkv"), []byte("other!"), 0o600))
 
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    {{Name: "Movie.2023.1080p.WEB.mkv", Size: 4}, {Name: "Movie.2023.1080p.WEB.srt", Size: 4}},
 		hlCandidateHash: {{Name: "Movie.2023.1080p.WEB.mkv", Size: 6}, {Name: "Movie.2023.1080p.WEB.srt", Size: 4}},
 	})
@@ -145,7 +141,7 @@ func TestLocalLinkedMatchType_NoFilesystemAccess(t *testing.T) {
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, true)
 
 	torrentFiles := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    torrentFiles,
 		hlCandidateHash: torrentFiles,
 	})
@@ -164,7 +160,7 @@ func TestLocalLinkedMatchType_CandidateFetchError_RecordedForStrictMode(t *testi
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, true)
 
 	torrentFiles := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash: torrentFiles,
 	})
 	instance := &models.Instance{ID: 1, HasLocalFilesystemAccess: true}
@@ -182,7 +178,7 @@ func TestLocalLinkedMatchType_EmptyCandidateFileList_RecordedForStrictMode(t *te
 	fileName := "Movie.2023.1080p.WEB.mkv"
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, true)
 
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    {{Name: fileName, Size: 4}},
 		hlCandidateHash: {},
 	})
@@ -202,7 +198,7 @@ func TestFindCrossSeeds_MagnetSource_NoError(t *testing.T) {
 		Name:     "Movie.2023.1080p.WEB-GROUP",
 		SavePath: sourceDir,
 	}
-	svc := pairService(map[string]qbt.TorrentFiles{
+	svc := pairService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    {},
 		hlCandidateHash: {{Name: fileName, Size: 4}},
 	}, source, *hardlinkTestCandidate(candidateDir))
@@ -216,7 +212,7 @@ func TestLocalLinkedMatchType_MagnetCandidate_SkippedSilently(t *testing.T) {
 	fileName := "Movie.2023.1080p.WEB.mkv"
 	sourceDir, _ := writeHardlinkFixture(t, fileName, true)
 
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    {{Name: fileName, Size: 4}},
 		hlCandidateHash: {},
 	})
@@ -258,7 +254,7 @@ func TestGetSourceFileIDs_BackendResolutionFailure_RecordedForStrictMode(t *test
 	sourceDir, _ := writeHardlinkFixture(t, fileName, true)
 
 	files := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{hlSourceHash: files})
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{hlSourceHash: files})
 	svc.backendPool = fsops.NewPool(&mockInstanceStore{instances: map[int]*models.Instance{}}, local.NewBackend())
 
 	matchCtx := hardlinkTestMatchCtx(svc, sourceDir)
@@ -273,7 +269,7 @@ func TestLocalLinkedMatchType_CandidateBackendFailure_RecordedForStrictMode(t *t
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, true)
 
 	files := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	})
@@ -292,7 +288,7 @@ func TestLocalLinkedMatchType_SourceBackendReresolveFailure_RecordedForStrictMod
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, false)
 
 	files := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	})
@@ -324,7 +320,7 @@ func TestFindCrossSeeds_BackendFailure_FailsTheCall(t *testing.T) {
 		SavePath:    sourceDir,
 		ContentPath: filepath.Join(sourceDir, fileName),
 	}
-	svc := pairService(map[string]qbt.TorrentFiles{
+	svc := pairService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	}, source, *hardlinkTestCandidate(candidateDir))
@@ -378,7 +374,7 @@ func TestLocalLinkedMatchType_DeleteDialogNeedsTrustedIdentity(t *testing.T) {
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, true)
 
 	torrentFiles := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+	svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    torrentFiles,
 		hlCandidateHash: torrentFiles,
 	})
@@ -414,7 +410,7 @@ func TestLocalLinkedMatchType_DeleteDialogRefusesAnInstanceThatLeftLocalMode(t *
 			sourceDir, candidateDir := writeHardlinkFixture(t, fileName, true)
 
 			torrentFiles := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-			svc := hardlinkTestService(map[string]qbt.TorrentFiles{
+			svc := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 				hlSourceHash:    torrentFiles,
 				hlCandidateHash: torrentFiles,
 			})

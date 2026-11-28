@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"testing"
 
@@ -13,10 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	internalqb "github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/pkg/infohash"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 type reflinkFallbackSafetySyncManager struct {
@@ -24,17 +20,6 @@ type reflinkFallbackSafetySyncManager struct {
 	files          map[string]qbt.TorrentFiles
 	props          map[string]*qbt.TorrentProperties
 	addTorrentOpts map[string]string
-}
-
-func (*reflinkFallbackSafetySyncManager) GetTorrentRefs(_ context.Context, _ int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
-	torrents := make([]qbt.Torrent, 0, len(filter.Hashes))
-	for _, hash := range filter.Hashes {
-		torrents = append(torrents, qbt.Torrent{Hash: hash.String()})
-	}
-	if len(torrents) == 0 {
-		torrents = append(torrents, qbt.Torrent{Hash: "dummy"})
-	}
-	return testTorrentRefs(torrents), nil
 }
 
 func (m *reflinkFallbackSafetySyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
@@ -50,14 +35,6 @@ func (m *reflinkFallbackSafetySyncManager) GetTorrentFilesBatch(_ context.Contex
 	return result, nil
 }
 
-func (*reflinkFallbackSafetySyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", errors.New("not implemented")
-}
-
-func (*reflinkFallbackSafetySyncManager) HasTorrentByAnyHash(context.Context, int, []infohash.Hash) (*qbt.Torrent, bool, error) {
-	return nil, false, nil
-}
-
 func (m *reflinkFallbackSafetySyncManager) GetTorrentProperties(_ context.Context, _ int, hash string) (*qbt.TorrentProperties, error) {
 	if props, ok := m.props[hash]; ok {
 		cp := *props
@@ -66,54 +43,10 @@ func (m *reflinkFallbackSafetySyncManager) GetTorrentProperties(_ context.Contex
 	return &qbt.TorrentProperties{SavePath: "/downloads"}, nil
 }
 
-func (*reflinkFallbackSafetySyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{TorrentContentLayout: "Original"}, nil
-}
-
 func (m *reflinkFallbackSafetySyncManager) AddTorrent(_ context.Context, _ int, _ []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
 	m.addTorrentOpts = make(map[string]string, len(options))
 	maps.Copy(m.addTorrentOpts, options)
 	return nil, nil
-}
-
-func (*reflinkFallbackSafetySyncManager) BulkAction(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (*reflinkFallbackSafetySyncManager) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (*reflinkFallbackSafetySyncManager) GetCachedInstanceTorrents(context.Context, int) ([]internalqb.CrossInstanceTorrentView, error) {
-	return nil, nil
-}
-
-func (*reflinkFallbackSafetySyncManager) ExtractDomainFromURL(string) string {
-	return ""
-}
-
-func (*reflinkFallbackSafetySyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, nil
-}
-
-func (*reflinkFallbackSafetySyncManager) RenameTorrent(context.Context, int, string, string) error {
-	return nil
-}
-
-func (*reflinkFallbackSafetySyncManager) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (*reflinkFallbackSafetySyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (*reflinkFallbackSafetySyncManager) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (*reflinkFallbackSafetySyncManager) CreateCategory(context.Context, int, string, string) error {
-	return nil
 }
 
 type reflinkFallbackSafetyInstanceStore struct {
@@ -176,14 +109,12 @@ func TestProcessCrossSeedCandidate_ReflinkFallbackReEnablesSafetyChecks(t *testi
 		},
 	}
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+	})
+	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
 
 	candidate := CrossSeedCandidate{
@@ -194,7 +125,6 @@ func TestProcessCrossSeedCandidate_ReflinkFallbackReEnablesSafetyChecks(t *testi
 
 	req := &CrossSeedRequest{}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, req, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
 	require.False(t, result.Success)
 	require.Equal(t, "rejected", result.Status)
@@ -217,18 +147,16 @@ func TestProcessCrossSeedCandidate_ReflinkAddAllowsSizeMismatch(t *testing.T) {
 			matchedHash: {SavePath: "/downloads/movies"},
 		},
 	}
-	service := &Service{
-		syncManager: sync,
-		instanceStore: &reflinkFallbackSafetyInstanceStore{
+	service := testService(t, Parts{
+		Sync: sync,
+		Instances: &reflinkFallbackSafetyInstanceStore{
 			instances: map[int]*models.Instance{
 				instanceID: {ID: instanceID, UseReflinks: true, HasLocalFilesystemAccess: true},
 			},
 		},
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
+	})
+	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -243,12 +171,7 @@ func TestProcessCrossSeedCandidate_ReflinkAddAllowsSizeMismatch(t *testing.T) {
 	}
 	sourceFiles := qbt.TorrentFiles{{Name: "Movie.2024.mkv", Size: 1_000_001}}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, "feedfacefeedfacefeedfacefeedfacefeedface"), infohash.Hash{}, torrentName, &CrossSeedRequest{}, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
 
 	require.Equal(t, "reflink_error", result.Status)
-}
-
-func (*reflinkFallbackSafetySyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
 }

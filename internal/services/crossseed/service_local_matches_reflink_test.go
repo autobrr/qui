@@ -59,7 +59,7 @@ func TestFindCrossSeeds_ReflinkCandidates(t *testing.T) {
 			}
 			candidate := hardlinkTestCandidate(candidateDir)
 			candidate.Name = tt.candidateName
-			service := pairService(map[string]qbt.TorrentFiles{
+			service := pairService(t, map[string]qbt.TorrentFiles{
 				hlSourceHash:    {{Name: fileName, Size: 4}},
 				hlCandidateHash: {{Name: fileName, Size: 4}},
 			}, source, *candidate)
@@ -84,7 +84,7 @@ func TestLocalLinkedMatchType_HardlinkPrecedesReflink(t *testing.T) {
 	fileName := "shared.mkv"
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, true)
 	files := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	service := hardlinkTestService(map[string]qbt.TorrentFiles{
+	service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	})
@@ -138,7 +138,7 @@ func TestFindCrossSeeds_MetadataLessIsNotACrossSeed(t *testing.T) {
 			if !tt.candidateHasContent {
 				candidate.ContentPath = ""
 			}
-			service := pairService(map[string]qbt.TorrentFiles{
+			service := pairService(t, map[string]qbt.TorrentFiles{
 				hlSourceHash:    files,
 				hlCandidateHash: files,
 			}, source, *candidate)
@@ -222,7 +222,7 @@ func TestLocalLinkedMatchType_ConservativePairing(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			sourceDir, candidateDir := writeIndependentLocalMatchFiles(t, tt.sourceFiles, tt.candidateFiles)
-			service := hardlinkTestService(map[string]qbt.TorrentFiles{
+			service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 				hlSourceHash:    tt.sourceFiles,
 				hlCandidateHash: tt.candidateFiles,
 			})
@@ -256,7 +256,7 @@ func TestLocalLinkedMatchType_SkipsSamePhysicalFile(t *testing.T) {
 
 	sourceFiles := qbt.TorrentFiles{{Name: path.Join("Release", fileName), Size: 4}}
 	candidateFiles := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	service := hardlinkTestService(map[string]qbt.TorrentFiles{
+	service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    sourceFiles,
 		hlCandidateHash: candidateFiles,
 	})
@@ -291,7 +291,7 @@ func TestLocalLinkedMatchType_SkipsUnsafePaths(t *testing.T) {
 		t.Run(strings.ReplaceAll(unsafeName, "/", "_"), func(t *testing.T) {
 			sourceFiles := qbt.TorrentFiles{{Name: unsafeName, Size: 4}}
 			candidateFiles := qbt.TorrentFiles{{Name: unsafeName, Size: 4}}
-			service := hardlinkTestService(map[string]qbt.TorrentFiles{
+			service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 				hlSourceHash:    sourceFiles,
 				hlCandidateHash: candidateFiles,
 			})
@@ -318,7 +318,7 @@ func TestLocalLinkedMatchType_GatesAndErrors(t *testing.T) {
 	sourceDir, candidateDir := writeIndependentLocalMatchFiles(t, files, files)
 
 	t.Run("no filesystem access", func(t *testing.T) {
-		service := hardlinkTestService(map[string]qbt.TorrentFiles{
+		service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 			hlSourceHash:    files,
 			hlCandidateHash: files,
 		})
@@ -342,7 +342,7 @@ func TestLocalLinkedMatchType_GatesAndErrors(t *testing.T) {
 			{Name: "second.mkv", Size: 4},
 		}
 		sourceDir, candidateDir := writeIndependentLocalMatchFiles(t, files, files)
-		service := hardlinkTestService(map[string]qbt.TorrentFiles{
+		service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 			hlSourceHash:    files,
 			hlCandidateHash: files,
 		})
@@ -366,7 +366,7 @@ func TestLocalLinkedMatchType_GatesAndErrors(t *testing.T) {
 	})
 
 	t.Run("different volume result", func(t *testing.T) {
-		service := hardlinkTestService(map[string]qbt.TorrentFiles{
+		service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 			hlSourceHash:    files,
 			hlCandidateHash: files,
 		})
@@ -385,7 +385,7 @@ func TestLocalLinkedMatchType_GatesAndErrors(t *testing.T) {
 
 	t.Run("unexpected verification failure", func(t *testing.T) {
 		queryErr := errors.New("retrieval pointer failure")
-		service := hardlinkTestService(map[string]qbt.TorrentFiles{
+		service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 			hlSourceHash:    files,
 			hlCandidateHash: files,
 		})
@@ -419,7 +419,7 @@ func TestLocalLinkedMatchType_SkipsAllocationCheckOffLocal(t *testing.T) {
 		{name: "non-local candidate", sourceLocal: true, candidateLocal: false, wantType: ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			service := hardlinkTestService(map[string]qbt.TorrentFiles{
+			service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 				hlSourceHash:    files,
 				hlCandidateHash: files,
 			})
@@ -457,18 +457,17 @@ func (m *pairSyncManager) GetCachedInstanceTorrents(context.Context, int) ([]qbi
 	}, nil
 }
 
-func pairService(files map[string]qbt.TorrentFiles, source qbt.Torrent, candidate qbittorrent.CrossInstanceTorrentView) *Service {
-	service := &Service{
-		instanceStore: newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true}),
-		syncManager: &pairSyncManager{
-			files:     files,
-			source:    source,
-			candidate: candidate,
+func pairService(tb testing.TB, files map[string]qbt.TorrentFiles, source qbt.Torrent, candidate qbittorrent.CrossInstanceTorrentView) *Service {
+	instances := newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
+	return testService(tb, Parts{
+		Instances: instances,
+		Sync: &pairSyncManager{
+			localMatchSyncManager: localMatchSyncManager{files: files},
+			source:                source,
+			candidate:             candidate,
 		},
-		releaseCache: NewReleaseCache(),
-	}
-	service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
-	return service
+		BackendPool: fsops.NewPool(instances, local.NewBackend()),
+	})
 }
 
 func TestFindCrossSeeds_ReflinkVerificationError(t *testing.T) {
@@ -481,7 +480,7 @@ func TestFindCrossSeeds_ReflinkVerificationError(t *testing.T) {
 		SavePath:    sourceDir,
 		ContentPath: filepath.Join(sourceDir, fileName),
 	}
-	service := pairService(map[string]qbt.TorrentFiles{
+	service := pairService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	}, source, *hardlinkTestCandidate(candidateDir))
@@ -544,7 +543,7 @@ func TestLocalLinkedMatchTypeReFS(t *testing.T) {
 	require.NoError(t, err)
 
 	files := qbt.TorrentFiles{{Name: fileName, Size: int64(len(data))}}
-	service := hardlinkTestService(map[string]qbt.TorrentFiles{
+	service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	})

@@ -1115,12 +1115,7 @@ func TestAlignCrossSeed_RootlessSourceIntoMatchedFolderRenamesBasenameOnly(t *te
 		alignmentFailureSyncManager: &alignmentFailureSyncManager{},
 		files:                       qbt.TorrentFiles{{Name: sourcePath, Size: 4096}},
 	}
-	service := &Service{
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		aligner:          testAligner(sync),
-	}
+	service := testService(t, Parts{Sync: sync})
 
 	sourceFiles := qbt.TorrentFiles{{Name: sourcePath, Size: 4096}}
 	candidateFiles := qbt.TorrentFiles{{Name: candidateDir + "/" + targetName, Size: 4096}}

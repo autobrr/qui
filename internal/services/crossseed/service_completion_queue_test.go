@@ -21,11 +21,9 @@ import (
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func setupCompletionStoreForQueueTests(t *testing.T) *models.InstanceCrossSeedCompletionStore {
@@ -122,70 +120,6 @@ func (m *completionPollingSyncMock) hitCount(hash string) int {
 	return m.hits[hash]
 }
 
-func (m *completionPollingSyncMock) GetTorrentFilesBatch(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
-	return nil, nil
-}
-
-func (*completionPollingSyncMock) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", nil
-}
-
-func (*completionPollingSyncMock) HasTorrentByAnyHash(context.Context, int, []infohash.Hash) (*qbt.Torrent, bool, error) {
-	return nil, false, nil
-}
-
-func (*completionPollingSyncMock) GetTorrentProperties(context.Context, int, string) (*qbt.TorrentProperties, error) {
-	return &qbt.TorrentProperties{}, nil
-}
-
-func (*completionPollingSyncMock) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{}, nil
-}
-
-func (*completionPollingSyncMock) AddTorrent(context.Context, int, []byte, map[string]string) (*qbt.TorrentAddResponse, error) {
-	return nil, nil
-}
-
-func (*completionPollingSyncMock) BulkAction(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (*completionPollingSyncMock) GetCachedInstanceTorrents(context.Context, int) ([]internalqb.CrossInstanceTorrentView, error) {
-	return nil, nil
-}
-
-func (*completionPollingSyncMock) ExtractDomainFromURL(string) string {
-	return ""
-}
-
-func (*completionPollingSyncMock) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, nil
-}
-
-func (*completionPollingSyncMock) RenameTorrent(context.Context, int, string, string) error {
-	return nil
-}
-
-func (*completionPollingSyncMock) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (*completionPollingSyncMock) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (*completionPollingSyncMock) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (*completionPollingSyncMock) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (*completionPollingSyncMock) CreateCategory(context.Context, int, string, string) error {
-	return nil
-}
-
 func awaitLookup(t *testing.T, lookups <-chan string, hash string) {
 	t.Helper()
 	for {
@@ -248,14 +182,14 @@ func TestHandleTorrentCompletion_QueuesPerInstance(t *testing.T) {
 		}
 		return nil
 	})
-	svc := &Service{
-		completionStore: completionStore,
-		syncManager:     syncMock,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-		completionSearch: search,
+	svc := testService(t, Parts{
+		CompletionStore: completionStore,
+		Sync:            syncMock,
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
+	svc.completionSearch = search
 
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -356,14 +290,14 @@ func TestHandleTorrentCompletion_ContinuesPollingWhileSearchIsSerialized(t *test
 		}
 		return nil
 	})
-	svc := &Service{
-		completionStore: completionStore,
-		syncManager:     syncMock,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-		completionSearch: search,
+	svc := testService(t, Parts{
+		CompletionStore: completionStore,
+		Sync:            syncMock,
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
+	svc.completionSearch = search
 	setCompletionCheckingTimings(svc, 5*time.Millisecond, 200*time.Millisecond)
 
 	var wg sync.WaitGroup
@@ -429,7 +363,7 @@ func TestSnapshotCompletionWaits_CopiesSchedulingFields(t *testing.T) {
 	}
 	lane.waits["abc"] = wait
 
-	svc := &Service{}
+	svc := testService(t, Parts{})
 	snapshot := svc.snapshotCompletionWaits(lane)
 
 	lane.mu.Lock()
@@ -455,9 +389,9 @@ func TestHandleTorrentCompletion_DoesNotRetryRateLimitError(t *testing.T) {
 			RetryAt:     time.Now().Add(10 * time.Millisecond),
 		}
 	})
-	svc := &Service{
-		completionStore: completionStore,
-		syncManager: newCompletionPollingSyncMock(map[string][]qbt.Torrent{
+	svc := testService(t, Parts{
+		CompletionStore: completionStore,
+		Sync: newCompletionPollingSyncMock(map[string][]qbt.Torrent{
 			"cccccccccccccccccccccccccccccccccccccccc": {{
 				Hash:         "cccccccccccccccccccccccccccccccccccccccc",
 				Name:         "retry-me",
@@ -466,11 +400,11 @@ func TestHandleTorrentCompletion_DoesNotRetryRateLimitError(t *testing.T) {
 				CompletionOn: 125,
 			}},
 		}),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-		completionSearch: search,
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
+	svc.completionSearch = search
 
 	svc.HandleTorrentCompletion(context.Background(), 1, qbt.Torrent{
 		Hash:         "cccccccccccccccccccccccccccccccccccccccc",
@@ -506,17 +440,17 @@ func TestHandleTorrentCompletion_DefersWhileChecking(t *testing.T) {
 	})
 
 	invoked := make(chan qbt.Torrent, 1)
-	svc := &Service{
-		completionStore: completionStore,
-		syncManager:     syncMock,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-		completionSearch: newCompletionSearchStandIn(func(_ context.Context, torrent *qbt.Torrent) error {
-			invoked <- *torrent
-			return nil
-		}),
+	svc := testService(t, Parts{
+		CompletionStore: completionStore,
+		Sync:            syncMock,
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
+	svc.completionSearch = newCompletionSearchStandIn(func(_ context.Context, torrent *qbt.Torrent) error {
+		invoked <- *torrent
+		return nil
+	})
 	setCompletionCheckingTimings(svc, 5*time.Millisecond, 50*time.Millisecond)
 
 	svc.HandleTorrentCompletion(context.Background(), 1, qbt.Torrent{
@@ -567,17 +501,17 @@ func TestHandleTorrentCompletion_DefersWhileMoving(t *testing.T) {
 	})
 
 	invoked := make(chan qbt.Torrent, 1)
-	svc := &Service{
-		completionStore: completionStore,
-		syncManager:     syncMock,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-		completionSearch: newCompletionSearchStandIn(func(_ context.Context, torrent *qbt.Torrent) error {
-			invoked <- *torrent
-			return nil
-		}),
+	svc := testService(t, Parts{
+		CompletionStore: completionStore,
+		Sync:            syncMock,
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
+	svc.completionSearch = newCompletionSearchStandIn(func(_ context.Context, torrent *qbt.Torrent) error {
+		invoked <- *torrent
+		return nil
+	})
 	setCompletionCheckingTimings(svc, 5*time.Millisecond, 50*time.Millisecond)
 
 	svc.HandleTorrentCompletion(context.Background(), 1, qbt.Torrent{
@@ -630,13 +564,13 @@ func TestHandleTorrentCompletion_RetriesAfterCheckingTimeout(t *testing.T) {
 	}
 
 	search := newCompletionSearchStandIn(func(context.Context, *qbt.Torrent) error { return nil })
-	svc := &Service{
-		completionStore: setupCompletionStoreForQueueTests(t),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-		completionSearch: search,
+	svc := testService(t, Parts{
+		CompletionStore: setupCompletionStoreForQueueTests(t),
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
+	svc.completionSearch = search
 	svc.syncManager = &completionRetrySyncMock{lane: svc.getCompletionLane(1), checking: checking}
 	setCompletionCheckingTimings(svc, 10*time.Millisecond, 100*time.Millisecond)
 	setCompletionCheckingRetryPolicy(svc, 10*time.Millisecond, 2)
@@ -674,14 +608,14 @@ func TestHandleTorrentCompletion_RechecksSkipConditionsAfterWaiting(t *testing.T
 	})
 
 	search := newCompletionSearchStandIn(func(context.Context, *qbt.Torrent) error { return nil })
-	svc := &Service{
-		completionStore: completionStore,
-		syncManager:     syncMock,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-		completionSearch: search,
+	svc := testService(t, Parts{
+		CompletionStore: completionStore,
+		Sync:            syncMock,
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
+	svc.completionSearch = search
 	setCompletionCheckingTimings(svc, 5*time.Millisecond, 50*time.Millisecond)
 
 	svc.HandleTorrentCompletion(context.Background(), 1, qbt.Torrent{
@@ -716,7 +650,9 @@ func TestWaitForCompletionTorrentReady_ReturnsNotCompleteAfterChecking(t *testin
 				},
 			},
 		})
-		svc := &Service{syncManager: syncMock}
+		svc := testService(t, Parts{
+			Sync: syncMock,
+		})
 
 		_, err := svc.waitForCompletionTorrentReady(t.Context(), 1, qbt.Torrent{
 			Hash: hash,
@@ -747,7 +683,9 @@ func TestWaitForCompletionTorrentReady_ErroredSourceGoesOnToItsRefusal(t *testin
 				},
 			},
 		})
-		svc := &Service{syncManager: syncMock}
+		svc := testService(t, Parts{
+			Sync: syncMock,
+		})
 
 		ready, err := svc.waitForCompletionTorrentReady(t.Context(), 1, qbt.Torrent{
 			Hash: hash,
@@ -769,7 +707,10 @@ func TestWaitForCompletionTorrentReady_TimesOutWhileChecking(t *testing.T) {
 				State:    qbt.TorrentStateCheckingResumeData,
 			}},
 		})
-		svc := &Service{syncManager: syncMock, completionMaxAttempts: 1}
+		svc := testService(t, Parts{
+			Sync: syncMock,
+		})
+		svc.completionMaxAttempts = 1
 
 		start := time.Now()
 		_, err := svc.waitForCompletionTorrentReady(t.Context(), 1, qbt.Torrent{
@@ -801,7 +742,9 @@ func TestWaitForCompletionTorrentReady_DeduplicatesConcurrentWaiters(t *testing.
 				},
 			},
 		})
-		svc := &Service{syncManager: syncMock}
+		svc := testService(t, Parts{
+			Sync: syncMock,
+		})
 
 		start := make(chan struct{})
 		errs := make(chan error, 2)
@@ -838,7 +781,9 @@ func TestWaitForCompletionTorrentReady_TimesOutAfterCheckingRetries(t *testing.T
 				State:    qbt.TorrentStateCheckingResumeData,
 			}},
 		})
-		svc := &Service{syncManager: syncMock}
+		svc := testService(t, Parts{
+			Sync: syncMock,
+		})
 
 		start := time.Now()
 		_, err := svc.waitForCompletionTorrentReady(t.Context(), 1, qbt.Torrent{
@@ -866,7 +811,9 @@ func TestWaitForCompletionTorrentReady_DeduplicatesConcurrentWaitersDuringRetryB
 		syncMock := newCompletionPollingSyncMock(map[string][]qbt.Torrent{
 			hash: append(slices.Repeat([]qbt.Torrent{checking}, completionLookupsPerAttempt), ready),
 		})
-		svc := &Service{syncManager: syncMock}
+		svc := testService(t, Parts{
+			Sync: syncMock,
+		})
 
 		start := make(chan struct{})
 		errs := make(chan error, 2)
@@ -906,7 +853,9 @@ func (q *countingCompletionQuerier) QueryRowContext(ctx context.Context, query s
 
 func TestHandleTorrentCompletion_BurstReadsSettingsOncePerInstance(t *testing.T) {
 	q := &countingCompletionQuerier{Querier: testdb.NewMigratedSQLite(t, "completion-burst")}
-	svc := &Service{completionStore: models.NewInstanceCrossSeedCompletionStore(q)}
+	svc := testService(t, Parts{
+		CompletionStore: models.NewInstanceCrossSeedCompletionStore(q),
+	})
 
 	var wg sync.WaitGroup
 	for i := range 10_000 {
@@ -922,13 +871,11 @@ func TestHandleTorrentCompletion_BurstReadsSettingsOncePerInstance(t *testing.T)
 	assert.Equal(t, int64(2), q.settingsReads.Load())
 }
 
-func (*completionPollingSyncMock) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
-}
-
 func TestHandleTorrentCompletion_CompletionSearchOffWritesNoLog(t *testing.T) {
 	const instanceWithoutSettings = 2
-	svc := &Service{completionStore: setupCompletionStoreForQueueTests(t)}
+	svc := testService(t, Parts{
+		CompletionStore: setupCompletionStoreForQueueTests(t),
+	})
 
 	logbudget.AssertSilent(t, func() {
 		svc.HandleTorrentCompletion(t.Context(), instanceWithoutSettings, qbt.Torrent{Hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Name: "first", Progress: 1.0, CompletionOn: 123})

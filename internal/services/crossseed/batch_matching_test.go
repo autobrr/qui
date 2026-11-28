@@ -508,7 +508,7 @@ func TestBuildCrossMatchSets_HardlinkWithExtraFile(t *testing.T) {
 					crossMatchTorrent(1, "bbb", cmEpisode, candidateDir, candidateDir, nil).view,
 				}},
 			}
-			svc := hardlinkTestService(nil)
+			svc := hardlinkTestService(t, nil)
 			svc.syncManager = sm
 			svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
 
@@ -542,7 +542,7 @@ func TestBuildCrossMatchSets_LinkVerificationFailureIsUnknown(t *testing.T) {
 					crossMatchTorrent(1, "bbb", cmEpisode, candidateDir, candidateDir, nil).view,
 				}},
 			}
-			svc := hardlinkTestService(nil)
+			svc := hardlinkTestService(t, nil)
 			if backendFailure {
 				svc.backendPool = nil
 			}

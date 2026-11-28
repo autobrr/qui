@@ -133,10 +133,9 @@ func (b *slashBackend) Mkdir(_ context.Context, p string, _ fs.FileMode) error {
 	return nil
 }
 
-func slashBackendService(instance *models.Instance, backend fsops.Backend) *Service {
-	s := &Service{instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}}
-	s.backendPool = fsops.NewPool(s.instanceStore, backend)
-	return s
+func slashBackendService(tb testing.TB, instance *models.Instance, backend fsops.Backend) *Service {
+	instances := &mockInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}
+	return testService(tb, Parts{Instances: instances, BackendPool: fsops.NewPool(instances, backend)})
 }
 
 func TestPathDialect_LinkModePlan(t *testing.T) {
@@ -191,7 +190,7 @@ func TestPathDialect_LinkModePlan(t *testing.T) {
 				ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 				HardlinkBaseDir: tt.baseDir, HardlinkDirPreset: tt.preset,
 			}
-			s := slashBackendService(instance, backend)
+			s := slashBackendService(t, instance, backend)
 			s.syncManager = sync
 
 			files := qbt.TorrentFiles{{Name: tt.file, Size: 5}}
@@ -288,7 +287,7 @@ func TestPathDialect_ManualMatchPreview(t *testing.T) {
 		ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 		HardlinkBaseDir: "/links", HardlinkDirPreset: "by-tracker",
 	}
-	s := slashBackendService(instance, backend)
+	s := slashBackendService(t, instance, backend)
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	got, ok := s.linkSavePathPreview(t.Context(), backend, instance, nil,
@@ -306,7 +305,7 @@ func TestPathDialect_ManualMatchPreviewMapsTheRoute(t *testing.T) {
 		ID: 1, Name: "lib", HasLocalFilesystemAccess: true, UseHardlinks: true,
 		HardlinkBaseDir: "/links", HardlinkDirPreset: "by-instance",
 	}
-	s := slashBackendService(instance, backend)
+	s := slashBackendService(t, instance, backend)
 	route := &candidateRoute{
 		rows:      []models.CrossSeedRouteRow{{BaseDir: "/links", MappedPath: "/seeds-data"}},
 		crossSeed: &models.Instance{ID: 2, Name: "seeds"},
@@ -355,16 +354,17 @@ func TestApplySeasonPackWebhook_RetriesNextBaseDirAfterCrossDeviceError(t *testi
 			if tt.allFail {
 				crossDevice = append(crossDevice, second)
 			}
-			s := &Service{
-				instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				syncManager:              &seasonPackSyncManager{fakeSyncManager: baseSM},
-				releaseCache:             NewReleaseCache(),
-				automationSettingsLoader: defaultSettings(true, 0.75),
-				seasonPackRunStore:       &stubSeasonPackRunStore{},
-			}
-			s.settler = idleSettler(s.syncManager)
+			sync := &seasonPackSyncManager{fakeSyncManager: baseSM}
+			instances := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
+			s := testService(t, Parts{
+				Instances:      instances,
+				Sync:           sync,
+				SeasonPackRuns: &stubSeasonPackRunStore{},
+				Settler:        idleSettler(sync),
+				BackendPool:    fsops.NewPool(instances, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: crossDevice}),
+			})
+			s.automationSettingsLoader = defaultSettings(true, 0.75)
 			adds := withLinkAdder(s)
-			s.backendPool = fsops.NewPool(s.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: crossDevice})
 
 			if tt.manual {
 				resp, err := s.ApplyManualAssemble(t.Context(), &ManualAssembleRequest{
@@ -430,13 +430,9 @@ func TestPathDialect_SeasonPackPlan(t *testing.T) {
 			baseSM := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: torrents}, map[int]*models.Instance{inst.ID: inst})
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
-			s := &Service{
-				instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				syncManager:              sm,
-				releaseCache:             NewReleaseCache(),
-				automationSettingsLoader: defaultSettings(true, 0.75),
-			}
-			s.backendPool = fsops.NewPool(s.instanceStore, backend)
+			instances := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
+			s := testService(t, Parts{Instances: instances, Sync: sm, BackendPool: fsops.NewPool(instances, backend)})
+			s.automationSettingsLoader = defaultSettings(true, 0.75)
 
 			adds := withLinkAdder(s)
 			resp, err := s.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{
