@@ -213,7 +213,7 @@ func TestLinkModeWithoutPartialPoolCoordinatorAddsWithoutPool(t *testing.T) {
 		},
 	}
 	service.settler = idleSettler(sync)
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
+	service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 
 	candidate := CrossSeedCandidate{InstanceID: instanceID, InstanceName: "partial-pool"}
 	matched := &qbt.Torrent{Hash: fakeHash("source"), ContentPath: filepath.Dir(sourcePath)}
@@ -275,7 +275,7 @@ func TestLinkModePartialPoolAdmissionLeavesInitialRecheckToCoordinator(t *testin
 				settings:        service.GetAutomationSettings,
 				partialPoolWake: make(chan partialPoolWake, 1),
 			}
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()}))
+			service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 			candidate := CrossSeedCandidate{InstanceID: instanceID, InstanceName: "partial-pool"}
 			req := &CrossSeedRequest{}
@@ -494,7 +494,7 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 				},
 			}
 			service.partialPool = &partialPoolCoordinator{automationStore: store, syncManager: sync, settings: service.GetAutomationSettings}
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()}))
+			service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 			previousLogger := log.Logger
 			var logs bytes.Buffer

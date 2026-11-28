@@ -31,8 +31,10 @@ const (
 )
 
 func withAdder(svc *Service) {
-	svc.adder = NewAdder(svc.syncManager, svc.blocklistStore, svc.settler, svc.ResumeBudgetBytes, svc.RunExternalProgram)
-	svc.aligner = testAligner(svc.syncManager)
+	adds, _ := svc.syncManager.(adderSync)
+	svc.adder = NewAdder(adds, svc.blocklistStore, svc.settler, nil, svc.ResumeBudgetBytes, svc.RunExternalProgram)
+	renames, _ := svc.syncManager.(alignerSync)
+	svc.aligner = testAligner(renames)
 }
 
 type adderFake struct {
@@ -76,7 +78,7 @@ func linkCheck(t testing.TB, instanceID int, hashes ...string) PreAddCheck {
 
 func withLinkAdder(svc *Service) *adderFake {
 	sync := &adderFake{}
-	svc.adder = NewAdder(sync, svc.blocklistStore, svc.settler, svc.ResumeBudgetBytes, svc.RunExternalProgram)
+	svc.adder = NewAdder(sync, svc.blocklistStore, svc.settler, nil, svc.ResumeBudgetBytes, svc.RunExternalProgram)
 	return sync
 }
 
@@ -93,7 +95,7 @@ func newAdderRig(t *testing.T, sync *adderFake, blocklist *models.CrossSeedBlock
 	runProgram := func(_ context.Context, _ int, hashes []string) {
 		rig.programs = append(rig.programs, hashes)
 	}
-	rig.adder = NewAdder(sync, blocklist, rig.settler, func(context.Context) int64 { return adderBudget }, runProgram)
+	rig.adder = NewAdder(sync, blocklist, rig.settler, nil, func(context.Context) int64 { return adderBudget }, runProgram)
 	return rig
 }
 
@@ -670,7 +672,7 @@ func TestAdderCheck(t *testing.T) {
 			if tt.link != nil {
 				routes := adderRoutes(t, db, *tt.link)
 				if !tt.noRoutes {
-					rig.adder.SetCrossSeedRoutes(routes)
+					rig.adder.routes = routes
 				}
 			}
 			check, refusal := rig.adder.Check(t.Context(), 1, tt.facts, mustParseHash(t, adderV1), mustParseHash(t, adderV2))

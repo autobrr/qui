@@ -467,7 +467,7 @@ func pairService(files map[string]qbt.TorrentFiles, source qbt.Torrent, candidat
 		},
 		releaseCache: NewReleaseCache(),
 	}
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
+	service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 	return service
 }
 

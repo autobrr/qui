@@ -116,7 +116,7 @@ func sessionFixtures(t *testing.T, offline bool) (*Service, *countingSync, []str
 		instances = append(instances, &models.Instance{ID: 3, Name: "third", IsActive: true, HasLocalFilesystemAccess: true})
 	}
 	svc.instanceStore = newOrderedInstanceStore(instances...)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	counter := &countingSync{qbittorrentSync: &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 3}}
 	svc.syncManager = counter
 

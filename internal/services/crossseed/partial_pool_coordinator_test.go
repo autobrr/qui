@@ -27,6 +27,7 @@ import (
 )
 
 type recheckResumeSyncManager struct {
+	emptySync
 	bulkActions             []string
 	resumeFailuresRemaining int
 	filesByHash             map[string]qbt.TorrentFiles

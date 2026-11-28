@@ -102,7 +102,7 @@ func TestASearchFromATickedHelperTorrentFindsNoSource(t *testing.T) {
 	_, err := svc.AnalyzeTorrentForSearchAsync(t.Context(), instance.ID, mustParseHash(t, helper.Hash), false)
 	require.NoError(t, err, "the same torrent is a source while it is no Helper torrent")
 
-	svc.SetHelperTorrents(fakeHelpers{helper.Hash: true})
+	svc.helpers = fakeHelpers{helper.Hash: true}
 	_, err = svc.AnalyzeTorrentForSearchAsync(t.Context(), instance.ID, mustParseHash(t, helper.Hash), false)
 	require.ErrorIs(t, err, ErrTorrentNotFound, "analyze")
 	_, err = svc.SearchTorrentMatches(t.Context(), instance.ID, mustParseHash(t, helper.Hash), TorrentSearchOptions{})

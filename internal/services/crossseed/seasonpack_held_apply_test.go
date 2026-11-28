@@ -30,7 +30,7 @@ type packApplyService struct {
 
 func (r *packRig) applying(svc packService) *packApplyService {
 	apply := &packApplyService{packService: svc}
-	apply.SetBackendPool(fsops.NewPool(r.store, local.NewBackend()))
+	apply.backendPool = fsops.NewPool(r.store, local.NewBackend())
 	apply.adds = withLinkAdder(apply.Service)
 	return apply
 }
@@ -117,7 +117,7 @@ func TestSeasonPackApplyEndsAsWithTheFullScan(t *testing.T) {
 			r.linkTo(1)
 		}},
 		{name: "link failed", held: torrents, reason: "link_failed", set: func(_ *testing.T, r *packRig, svc *packApplyService) {
-			svc.SetBackendPool(fsops.NewPool(r.store, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("no space left")}))
+			svc.backendPool = fsops.NewPool(r.store, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("no space left")})
 		}},
 		{name: "skipped recheck", held: torrents[:3], reason: "skipped_recheck", set: func(_ *testing.T, r *packRig, _ *packApplyService) {
 			r.settings.SkipRecheck = true

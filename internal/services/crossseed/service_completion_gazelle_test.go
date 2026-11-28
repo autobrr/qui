@@ -90,6 +90,7 @@ func (s *staticInstanceStore) List(_ context.Context) ([]*models.Instance, error
 }
 
 type completionGazelleSyncMock struct {
+	emptySync
 	torrent         qbt.Torrent
 	getTorrentsHits int
 	exportHits      int

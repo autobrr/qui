@@ -28,6 +28,7 @@ import (
 )
 
 type discPolicySyncManager struct {
+	emptySync
 	files           map[string]qbt.TorrentFiles
 	props           map[string]*qbt.TorrentProperties
 	addedOptions    map[string]string
@@ -554,7 +555,7 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 			return settings, nil
 		},
 	}
-	service.SetBackendPool(fsops.NewPool(mockInstances, local.NewBackend()))
+	service.backendPool = fsops.NewPool(mockInstances, local.NewBackend())
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,

@@ -384,7 +384,7 @@ func TestProcessLinkMode_FailureKindRules(t *testing.T) {
 					FallbackToRegularMode: !tt.fallbackOff,
 				}
 				s := &Service{instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}}
-				s.SetBackendPool(fsops.NewPool(s.instanceStore, e.backend))
+				s.backendPool = fsops.NewPool(s.instanceStore, e.backend)
 				adds := withLinkAdder(s)
 				process := s.processHardlinkMode
 				if tt.mode == "reflink" {
@@ -437,7 +437,7 @@ func newLostLinkEnv(t *testing.T) (*linkFailureEnv, *Service, *adderFake) {
 		HardlinkBaseDir: e.linksA + "," + e.linksB, FallbackToRegularMode: true,
 	}
 	s := &Service{instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, e.backend))
+	s.backendPool = fsops.NewPool(s.instanceStore, e.backend)
 	return e, s, withLinkAdder(s)
 }
 

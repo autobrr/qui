@@ -378,7 +378,7 @@ func TestManualMatchProposalsEffectiveSavePathTracksValidation(t *testing.T) {
 		validated.Hash:   {{Name: incomingName + "/" + fileName, Size: size}},
 		zeroOverlap.Hash: {{Name: "Sakura.Grove.S02.2160p.WEB-DL.x265-KIRI/episode.mkv", Size: 9 << 20}},
 	})
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 	resp, err := svc.ManualMatchProposals(context.Background(), instanceID, torrentBytes, mustParseHash(t, zeroOverlap.Hash))
 	require.NoError(t, err)
@@ -595,7 +595,7 @@ func TestManualMatchPreviewShowsTheSavePathOfTheSingleAdd(t *testing.T) {
 			}
 			target := qbt.Torrent{Hash: "9999999999999999999999999999999999999999", Name: name, SavePath: downloads, Progress: 1, Size: meta.Info.TotalLength()}
 			svc := manualMatchTestService(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{target.Hash: meta.Files})
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 			resp, err := svc.ManualMatchProposals(t.Context(), instance.ID, torrentBytes, mustParseHash(t, target.Hash))
 			require.NoError(t, err)
@@ -665,7 +665,7 @@ func TestManualMatchPreviewKeepsTheDiskOfEachTarget(t *testing.T) {
 		HardlinkBaseDir: "/links/two,/links/one", HardlinkDirPreset: "flat",
 	}
 	svc := manualMatchTestService(instance, targets, files)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, backend))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
 
 	resp, err := svc.ManualMatchProposals(t.Context(), instance.ID, torrentBytes, infohash.Hash{})
 	require.NoError(t, err)

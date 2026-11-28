@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 )
@@ -173,7 +174,7 @@ func TestAutomationSettingsSaveClosesKeyRejectedNotice(t *testing.T) {
 			require.NoError(t, err)
 			notices := systemnotice.New(nil)
 			notices.Open(systemnotice.OrpheusKeyRejected, "rejected")
-			svc := crossseed.NewService(nil, nil, nil, store, nil, nil, nil, nil, nil, nil, nil, nil, notices, false, nil, nil, nil, nil)
+			svc := crossseed.NewService(crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store, SystemNotices: notices})
 			handler := &CrossSeedHandler{service: svc, gazelleBaseURL: server.URL}
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPatch, "/api/cross-seed/settings", strings.NewReader(tt.body))

@@ -118,7 +118,7 @@ func TestFindCrossSeeds_LstatError(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			service := localMatchesServiceForFiles(t, files, nil)
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, lstatErrorBackend{Backend: local.NewBackend(), err: tc.err}))
+			service.backendPool = fsops.NewPool(service.instanceStore, lstatErrorBackend{Backend: local.NewBackend(), err: tc.err})
 
 			response, err := service.FindCrossSeeds(t.Context(), 1, mustParseHash(t, hlSourceHash))
 			if tc.wantErr {

@@ -264,6 +264,7 @@ func TestFindBestCandidateMatch_RejectsSeasonPackAgainstEpisodeCandidate(t *test
 }
 
 type candidateSelectionSyncManager struct {
+	emptySync
 	files map[string]qbt.TorrentFiles
 }
 

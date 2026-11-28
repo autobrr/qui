@@ -18,6 +18,7 @@ import (
 )
 
 type localMatchSyncManager struct {
+	emptySync
 	files        map[string]qbt.TorrentFiles
 	errorOnFetch error
 }

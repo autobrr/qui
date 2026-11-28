@@ -544,7 +544,7 @@ func TestBuildCrossMatchSets_LinkVerificationFailureIsUnknown(t *testing.T) {
 			}
 			svc := hardlinkTestService(nil)
 			if backendFailure {
-				svc.SetBackendPool(nil)
+				svc.backendPool = nil
 			}
 			svc.syncManager = sm
 			svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})

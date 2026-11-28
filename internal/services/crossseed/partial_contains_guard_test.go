@@ -73,7 +73,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 			return models.DefaultCrossSeedAutomationSettings(), nil
 		},
 	}
-	service.SetBackendPool(pool)
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -155,7 +155,7 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 			return models.DefaultCrossSeedAutomationSettings(), nil
 		},
 	}
-	service.SetBackendPool(pool)
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -249,7 +249,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 		},
 	}
 	service.settler = idleSettler(service.syncManager)
-	service.SetBackendPool(pool)
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -333,7 +333,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 			return models.DefaultCrossSeedAutomationSettings(), nil
 		},
 	}
-	service.SetBackendPool(pool)
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,

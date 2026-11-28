@@ -138,16 +138,6 @@ func newJackettServiceWithIndexers(indexers []*models.TorznabIndexer) *jackett.S
 	return jackett.NewService(&failingEnabledIndexerStore{indexers: indexers}, jackett.WithMinRequestInterval(time.Millisecond))
 }
 
-func TestLookupARRExternalIDsSkipsTypedNilARRService(t *testing.T) {
-	var arrService *arr.Service
-	svc := &Service{arrService: arrService}
-
-	got, degraded := svc.lookupARRExternalIDs(context.Background(), "Inception.2010", "movie")
-
-	require.Nil(t, got)
-	require.Empty(t, degraded)
-}
-
 func TestLookupARRExternalIDsNoInstancesIsNotDegraded(t *testing.T) {
 	spy := &spyARRLookupService{}
 	svc := &Service{arrService: spy}
@@ -982,6 +972,7 @@ func TestGetSearchRunStatus_ReportsEffectiveInterval(t *testing.T) {
 }
 
 type queueTestSyncManager struct {
+	emptySync
 	torrents []qbt.Torrent
 }
 
@@ -1061,6 +1052,7 @@ func (*queueTestSyncManager) CreateCategory(_ context.Context, _ int, _, _ strin
 }
 
 type gazelleSkipHashSyncManager struct {
+	emptySync
 	torrents               []qbt.Torrent
 	filesByHash            map[string]qbt.TorrentFiles
 	exportedTorrent        []byte

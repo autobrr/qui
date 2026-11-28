@@ -46,7 +46,7 @@ func crossSeedsService(torrents ...crossMatchFixture) (*Service, *tierSyncManage
 		&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
 	)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	return svc, sm
 }
 
@@ -189,7 +189,7 @@ func TestFindCrossSeedsFindsSharedFilesOnOtherInstances(t *testing.T) {
 		&models.Instance{ID: 3, Name: "box", IsActive: true, SSHHost: "box.example.invalid", SSHKeyEncrypted: "enc-key",
 			SSHHostKeyEncrypted: "enc-hostkey", SSHTier: models.SSHTierExec},
 	)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 	for hash, want := range map[string]map[string]string{
 		crossA: {"2/" + crossD: matchTypeContentPath, "2/" + crossE: matchTypeContentPath, "2/" + crossJ: matchTypeContentPath, "3/" + crossI: matchTypeName},
@@ -313,7 +313,7 @@ func TestBuildCrossMatchSetsFindsSharedFilesOnOtherInstances(t *testing.T) {
 				instances = append(instances, tt.third)
 			}
 			svc.instanceStore = newOrderedInstanceStore(instances...)
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 			result := svc.BuildCrossMatchSets(t.Context(), 1, needs)
 			require.NoError(t, result.Err)
@@ -423,7 +423,7 @@ func TestFindDeleteMatchesFindsSharedFilesOnOtherInstances(t *testing.T) {
 			svc, sm := deleteMatchService(library...)
 			svc.syncManager = &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 4}
 			svc.instanceStore = newOrderedInstanceStore(slices.Concat(instances, tt.extra)...)
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 			response, err := svc.FindDeleteMatches(t.Context(), tt.selection)
 			require.NoError(t, err)

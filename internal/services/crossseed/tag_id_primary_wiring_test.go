@@ -124,7 +124,7 @@ func TestTagIDPrimaryMixedModeWithTitleRescue(t *testing.T) {
 			return models.DefaultCrossSeedAutomationSettings(), nil
 		},
 	}
-	svc.SetBackendPool(fsops.NewPool(instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(instanceStore, local.NewBackend())
 
 	resp, err := svc.searchTorrentMatches(ctx, instance.ID, mediaIDWiringSourceHash, TorrentSearchOptions{}, searchScope{torznabIndexerIDs: []int{1, 2}}, nil)
 	require.NoError(t, err)

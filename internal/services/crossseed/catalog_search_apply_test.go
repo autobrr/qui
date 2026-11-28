@@ -148,7 +148,7 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	}
 	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) { return settings, nil }
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, backend))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
 	withAdder(svc)
 	var query string
 	var downloads int

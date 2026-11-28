@@ -20,6 +20,7 @@ import (
 )
 
 type reflinkFallbackSafetySyncManager struct {
+	emptySync
 	files          map[string]qbt.TorrentFiles
 	props          map[string]*qbt.TorrentProperties
 	addTorrentOpts map[string]string

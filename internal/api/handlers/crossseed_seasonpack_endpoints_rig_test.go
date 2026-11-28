@@ -295,15 +295,16 @@ func newSeasonPackEndpointRig(t *testing.T, tc *seasonPackEndpointCase, held hel
 	runs := models.NewSeasonPackRunStore(r.db)
 	backends := fsops.NewPool(r.instances, local.NewBackend())
 
-	r.svc = crossseed.NewService(r.instances, r.sync.SyncManager, nil, nil, r.blocklist, nil, nil, nil, nil, nil, nil, nil, nil, false, runs, crossseed.NewSettler(r.sync.SyncManager, runs), nil, nil)
-	r.svc.SetBackendPool(backends)
 	routes := crossseedroute.NewService(r.routes, r.instances, clients, backends)
-	r.svc.SetCrossSeedRoutes(routes)
+	r.svc = crossseed.NewService(crossseed.Parts{
+		Instances: r.instances, Sync: r.sync.SyncManager, Blocklist: r.blocklist, SeasonPackRuns: runs,
+		Settler: crossseed.NewSettler(r.sync.SyncManager, runs), BackendPool: backends, CrossSeedRoutes: routes,
+	})
 	testutil.SetUnexportedField(t, r.svc, "metadataService", (*metadata.Service)(nil))
 	testutil.SetUnexportedField(t, r.svc, "arrService", r.arr)
 	testutil.SetUnexportedField(t, r.svc, "syncManager", r.sync)
 	r.settler = crossseed.NewSettler(r.sync, runs)
-	testutil.SetUnexportedField(t, r.svc, "adder", crossseed.NewAdder(r.sync, r.blocklist, r.settler, r.svc.ResumeBudgetBytes, r.svc.RunExternalProgram))
+	testutil.SetUnexportedField(t, r.svc, "adder", crossseed.NewAdder(r.sync, r.blocklist, r.settler, nil, r.svc.ResumeBudgetBytes, r.svc.RunExternalProgram))
 	testutil.SetUnexportedField(t, r.svc, "visibleRetryDelay", time.Nanosecond)
 	testutil.SetUnexportedField(t, r.svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
 		if r.settingsErr != nil {

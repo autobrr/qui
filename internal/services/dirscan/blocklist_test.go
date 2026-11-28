@@ -121,11 +121,12 @@ func TestTryMatchAndInject_PreAddCheck(t *testing.T) {
 			if tt.link != nil {
 				qbit.existingOn = 2
 			}
-			adder := crossseed.NewAdder(qbit, blocklist, nil,
-				func(context.Context) int64 { return 0 }, func(context.Context, int, []string) {})
+			var routes *crossseedroute.Service
 			if tt.link != nil {
-				adder.SetCrossSeedRoutes(dirScanRoutes(t, db, *tt.link))
+				routes = dirScanRoutes(t, db, *tt.link)
 			}
+			adder := crossseed.NewAdder(qbit, blocklist, nil, routes,
+				func(context.Context) int64 { return 0 }, func(context.Context, int, []string) {})
 			cacheDB := &cacheTouchDB{DB: db, done: make(chan struct{})}
 			svc := &Service{
 				store:          models.NewDirScanStore(db),

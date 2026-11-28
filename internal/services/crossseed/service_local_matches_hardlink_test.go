@@ -52,11 +52,11 @@ func hardlinkTestService(files map[string]qbt.TorrentFiles) *Service {
 		syncManager:      &localMatchSyncManager{files: files},
 		stringNormalizer: stringutils.NewDefaultNormalizer(),
 	}
-	svc.SetBackendPool(fsops.NewPool(&mockInstanceStore{
+	svc.backendPool = fsops.NewPool(&mockInstanceStore{
 		instances: map[int]*models.Instance{
 			1: {ID: 1, HasLocalFilesystemAccess: true},
 		},
-	}, local.NewBackend()))
+	}, local.NewBackend())
 	return svc
 }
 
@@ -259,7 +259,7 @@ func TestGetSourceFileIDs_BackendResolutionFailure_RecordedForStrictMode(t *test
 
 	files := qbt.TorrentFiles{{Name: fileName, Size: 4}}
 	svc := hardlinkTestService(map[string]qbt.TorrentFiles{hlSourceHash: files})
-	svc.SetBackendPool(fsops.NewPool(&mockInstanceStore{instances: map[int]*models.Instance{}}, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(&mockInstanceStore{instances: map[int]*models.Instance{}}, local.NewBackend())
 
 	matchCtx := hardlinkTestMatchCtx(svc, sourceDir)
 
@@ -302,7 +302,7 @@ func TestLocalLinkedMatchType_SourceBackendReresolveFailure_RecordedForStrictMod
 		failAfter: 2,
 		err:       backendErr,
 	}
-	svc.SetBackendPool(fsops.NewPool(store, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(store, local.NewBackend())
 	svc.filesShareAllocation = func(string, string) (bool, error) { return false, nil }
 
 	matchCtx := hardlinkTestMatchCtx(svc, sourceDir)
@@ -329,7 +329,7 @@ func TestFindCrossSeeds_BackendFailure_FailsTheCall(t *testing.T) {
 		hlCandidateHash: files,
 	}, source, *hardlinkTestCandidate(candidateDir))
 	backendErr := errors.New("backend pool offline")
-	svc.SetBackendPool(fsops.NewPool(&countingInstanceStore{err: backendErr}, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(&countingInstanceStore{err: backendErr}, local.NewBackend())
 
 	response, err := svc.FindCrossSeeds(t.Context(), 1, mustParseHash(t, source.Hash))
 
@@ -383,12 +383,12 @@ func TestLocalLinkedMatchType_DeleteDialogNeedsTrustedIdentity(t *testing.T) {
 		hlCandidateHash: torrentFiles,
 	})
 	remoteExec := &models.Instance{ID: 2, SSHHost: "box.example.invalid", SSHKeyEncrypted: "enc-key", SSHHostKeyEncrypted: "enc-hostkey", SSHTier: models.SSHTierExec}
-	svc.SetBackendPool(fsops.NewPoolWithRemote(&mockInstanceStore{
+	svc.backendPool = fsops.NewPoolWithRemote(&mockInstanceStore{
 		instances: map[int]*models.Instance{
 			1: {ID: 1, HasLocalFilesystemAccess: true},
 			2: remoteExec,
 		},
-	}, local.NewBackend(), func(*models.Instance) fsops.Backend { return local.NewBackend() }))
+	}, local.NewBackend(), func(*models.Instance) fsops.Backend { return local.NewBackend() })
 	candidate := hardlinkTestCandidate(candidateDir)
 	candidate.InstanceID = 2
 
@@ -425,8 +425,8 @@ func TestLocalLinkedMatchType_DeleteDialogRefusesAnInstanceThatLeftLocalMode(t *
 			left := *remoteExec
 			left.ID = tc.leftID
 			rows[tc.leftID] = &left
-			svc.SetBackendPool(fsops.NewPoolWithRemote(&mockInstanceStore{instances: rows},
-				local.NewBackend(), func(*models.Instance) fsops.Backend { return local.NewBackend() }))
+			svc.backendPool = fsops.NewPoolWithRemote(&mockInstanceStore{instances: rows},
+				local.NewBackend(), func(*models.Instance) fsops.Backend { return local.NewBackend() })
 			candidate := hardlinkTestCandidate(candidateDir)
 			candidate.InstanceID = 2
 

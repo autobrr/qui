@@ -70,6 +70,7 @@ func setupCompletionStoreForQueueTests(t *testing.T) *models.InstanceCrossSeedCo
 }
 
 type completionPollingSyncMock struct {
+	emptySync
 	mu        sync.Mutex
 	sequences map[string][]qbt.Torrent
 	hits      map[string]int

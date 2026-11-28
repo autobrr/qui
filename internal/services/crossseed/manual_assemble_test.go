@@ -91,7 +91,7 @@ func TestManualAssembleCheckAndApply(t *testing.T) {
 			packMeta, err := ParseTorrentMetadataWithInfo(packBytes)
 			require.NoError(t, err)
 			programs := runProgramAfterAdd(svc, qbt.Torrent{Hash: packMeta.HashV1.String()})
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: true}))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: true})
 			req := &ManualAssembleRequest{InstanceID: 1, TorrentData: torrentData, TargetHashes: []string{"e01", "e02", "e03"}, Category: "chosen", Tags: []string{"chosen"}}
 			preview, err := svc.CheckManualAssemble(t.Context(), req)
 			require.NoError(t, err)
@@ -176,7 +176,7 @@ func TestManualAssembleSeasonNumeralPack(t *testing.T) {
 	svc.stringNormalizer = stringutils.DefaultNormalizer
 	svc.syncManager = &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)}
 	svc.automationSettingsLoader = defaultSettings(false, 1)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 	preview, err := svc.CheckManualAssemble(t.Context(), &ManualAssembleRequest{
 		InstanceID:   1,
@@ -204,7 +204,7 @@ func TestManualAssembleSuggestionsAndValidation(t *testing.T) {
 	svc.stringNormalizer = stringutils.DefaultNormalizer
 	svc.syncManager = sm
 	svc.automationSettingsLoader = defaultSettings(false, 1)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	req := &ManualAssembleRequest{InstanceID: 1, TorrentData: fix.torrentData}
 	preview, err := svc.CheckManualAssemble(t.Context(), req)
 	require.NoError(t, err)

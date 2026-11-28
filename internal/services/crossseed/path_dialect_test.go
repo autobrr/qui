@@ -135,7 +135,7 @@ func (b *slashBackend) Mkdir(_ context.Context, p string, _ fs.FileMode) error {
 
 func slashBackendService(instance *models.Instance, backend fsops.Backend) *Service {
 	s := &Service{instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}}}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, backend))
+	s.backendPool = fsops.NewPool(s.instanceStore, backend)
 	return s
 }
 
@@ -364,7 +364,7 @@ func TestApplySeasonPackWebhook_RetriesNextBaseDirAfterCrossDeviceError(t *testi
 			}
 			s.settler = idleSettler(s.syncManager)
 			adds := withLinkAdder(s)
-			s.SetBackendPool(fsops.NewPool(s.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: crossDevice}))
+			s.backendPool = fsops.NewPool(s.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: crossDevice})
 
 			if tt.manual {
 				resp, err := s.ApplyManualAssemble(t.Context(), &ManualAssembleRequest{
@@ -436,7 +436,7 @@ func TestPathDialect_SeasonPackPlan(t *testing.T) {
 				releaseCache:             NewReleaseCache(),
 				automationSettingsLoader: defaultSettings(true, 0.75),
 			}
-			s.SetBackendPool(fsops.NewPool(s.instanceStore, backend))
+			s.backendPool = fsops.NewPool(s.instanceStore, backend)
 
 			adds := withLinkAdder(s)
 			resp, err := s.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{

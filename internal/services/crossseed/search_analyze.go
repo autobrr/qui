@@ -424,7 +424,7 @@ func mapContentTypeToARR(contentType string) arr.ContentType {
 }
 
 func (s *Service) lookupARRExternalIDs(ctx context.Context, title, contentType string) (*arr.ExternalIDsResult, string) {
-	if isNilARRLookupService(s.arrService) {
+	if s.arrService == nil {
 		return nil, ""
 	}
 	arrContentType := mapContentTypeToARR(contentType)

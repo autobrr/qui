@@ -123,7 +123,7 @@ func newBlockedPackFixture(t *testing.T, blocked bool) *blockedPackFixture {
 		f.svc.blocklistStore = blocklistWithPack(t, torrentData)
 	}
 	f.adds = withLinkAdder(f.svc)
-	f.svc.SetBackendPool(fsops.NewPool(f.svc.instanceStore, local.NewBackend()))
+	f.svc.backendPool = fsops.NewPool(f.svc.instanceStore, local.NewBackend())
 	return f
 }
 

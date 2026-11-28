@@ -234,7 +234,9 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 	require.NoError(t, err)
 	crossSeedStore, err := models.NewCrossSeedStore(db, encryptionKey)
 	require.NoError(t, err)
-	crossSeedService := crossseed.NewService(instanceStore, syncManager, nil, crossSeedStore, models.NewCrossSeedBlocklistStore(db), jackettService, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	crossSeedService := crossseed.NewService(crossseed.Parts{
+		Instances: instanceStore, Sync: syncManager, CrossSeedStore: crossSeedStore, Blocklist: models.NewCrossSeedBlocklistStore(db), Torznab: jackettService,
+	})
 	backendPool := fsops.NewPool(instanceStore, local.NewBackend())
 	transferService := transfer.NewService(t.Context(), transfer.Deps{
 		Store:     transfers,

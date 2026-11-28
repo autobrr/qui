@@ -224,10 +224,10 @@ func TestSeasonPackApply_Returns500ForFailedApplyResponse(t *testing.T) {
 
 	instanceStore := &seasonPackHandlerInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 	svc := &crossseed.Service{}
-	svc.SetBackendPool(fsops.NewPool(instanceStore, local.NewBackend()))
+	testutil.SetUnexportedField(t, svc, "backendPool", fsops.NewPool(instanceStore, local.NewBackend()))
 	testutil.SetUnexportedField(t, svc, "instanceStore", instanceStore)
 	testutil.SetUnexportedField(t, svc, "syncManager", syncManager)
-	testutil.SetUnexportedField(t, svc, "adder", crossseed.NewAdder(syncManager, nil, nil, nil, nil))
+	testutil.SetUnexportedField(t, svc, "adder", crossseed.NewAdder(syncManager, nil, nil, nil, nil, nil))
 	testutil.SetUnexportedField(t, svc, "releaseCache", crossseed.NewReleaseCache())
 	testutil.SetUnexportedField(t, svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
 		return &models.CrossSeedAutomationSettings{

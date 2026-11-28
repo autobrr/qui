@@ -74,7 +74,7 @@ func TestProcessHardlinkMode_CrossDeviceTriesNextBaseDir(t *testing.T) {
 		},
 		syncManager: &rootlessSavePathSyncManager{},
 	}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, crossDeviceBackend{local.NewBackend(), []string{dirA}}))
+	s.backendPool = fsops.NewPool(s.instanceStore, crossDeviceBackend{local.NewBackend(), []string{dirA}})
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	adds := withLinkAdder(s)
@@ -115,7 +115,7 @@ func TestProcessHardlinkMode_ByTrackerUsesTrackerCustomization(t *testing.T) {
 		}},
 		syncManager: &rootlessSavePathSyncManager{},
 	}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, local.NewBackend()))
+	s.backendPool = fsops.NewPool(s.instanceStore, local.NewBackend())
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	adds := withLinkAdder(s)
@@ -322,7 +322,7 @@ func TestProcessHardlinkMode_ExecutesExternalProgramAfterSuccessfulAdd(t *testin
 		},
 		syncManager: &rootlessSavePathSyncManager{},
 	}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, local.NewBackend()))
+	s.backendPool = fsops.NewPool(s.instanceStore, local.NewBackend())
 
 	synctest.Test(t, func(t *testing.T) {
 		withLinkAdder(s)
@@ -375,7 +375,7 @@ func TestProcessHardlinkMode_TitleRescueWaitsForFullRecheck(t *testing.T) {
 			return models.DefaultCrossSeedAutomationSettings(), nil
 		},
 	}
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
+	service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 	synctest.Test(t, func(t *testing.T) {
 		script := startSettleScript(t, service,
 			scripted(hash123, qbt.TorrentStateCheckingUp, 0.5, 0),
@@ -429,14 +429,14 @@ func TestProcessHardlinkMode_FailedRecheckIsQueued(t *testing.T) {
 					},
 				},
 				syncManager: &failingRecheckSyncManager{
-					qbittorrentSync: &rootlessSavePathSyncManager{},
-					recheckErr:      context.DeadlineExceeded,
+					serviceSync: &rootlessSavePathSyncManager{},
+					recheckErr:  context.DeadlineExceeded,
 				},
 				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
 					return models.DefaultCrossSeedAutomationSettings(), nil
 				},
 			}
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
+			service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 			stopped := scripted(hash123, qbt.TorrentStateStoppedUp, 1, 0)
 			synctest.Test(t, func(t *testing.T) {
 				script := startSettleScript(t, service, stopped, stopped)
@@ -501,7 +501,7 @@ func TestProcessHardlinkMode_RelaxedMatchWaitsForFullRecheck(t *testing.T) {
 				},
 			}
 
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
+			service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 			synctest.Test(t, func(t *testing.T) {
 				script := startSettleScript(t, service, verifyScript(hash123)...)
 
@@ -559,7 +559,7 @@ func TestProcessHardlinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 		syncManager: syncManager,
 	}
 
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
+	service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 
 	adds := withLinkAdder(service)
 	result := service.processHardlinkMode(
@@ -666,7 +666,7 @@ func TestProcessReflinkMode_RelaxedGroupWaitsForFullRecheck(t *testing.T) {
 		},
 	}
 
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()}))
+	service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 	synctest.Test(t, func(t *testing.T) {
 		script := startSettleScript(t, service, verifyScript(hash123)...)
 
@@ -723,7 +723,7 @@ func TestProcessReflinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 		syncManager: syncManager,
 	}
 
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()}))
+	service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 	adds := withLinkAdder(service)
 	result := service.processReflinkMode(
@@ -1418,8 +1418,8 @@ func TestProcessLinkMode_RollsBackPartialTreeUnderCancelledContext(t *testing.T)
 				instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
 				syncManager:   &rootlessSavePathSyncManager{},
 			}
-			s.adder = NewAdder(sync, nil, nil, s.ResumeBudgetBytes, s.RunExternalProgram)
-			s.SetBackendPool(fsops.NewPool(s.instanceStore, tt.backend))
+			s.adder = NewAdder(sync, nil, nil, nil, s.ResumeBudgetBytes, s.RunExternalProgram)
+			s.backendPool = fsops.NewPool(s.instanceStore, tt.backend)
 
 			files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 			used, success := tt.process(s, ctx,

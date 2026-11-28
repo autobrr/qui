@@ -179,7 +179,7 @@ func TestProcessCrossSeedCandidate_ExactLinkFullRecheckFallback(t *testing.T) {
 			candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 			newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 			service, sync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
+			service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 
 			req := &CrossSeedRequest{SkipRecheck: tt.skipRecheck}
 
@@ -289,7 +289,7 @@ func TestProcessCrossSeedCandidate_SkipRecheckStillSkipsNonRenameOnly(t *testing
 }
 
 type failingRecheckSyncManager struct {
-	qbittorrentSync
+	serviceSync
 	recheckErr error
 }
 
@@ -297,7 +297,7 @@ func (m *failingRecheckSyncManager) BulkAction(ctx context.Context, instanceID i
 	if action == "recheck" && m.recheckErr != nil {
 		return m.recheckErr
 	}
-	return m.qbittorrentSync.BulkAction(ctx, instanceID, hashes, action)
+	return m.serviceSync.BulkAction(ctx, instanceID, hashes, action)
 }
 
 func TestProcessCrossSeedCandidate_FailedRecheckIsQueued(t *testing.T) {
@@ -314,7 +314,7 @@ func TestProcessCrossSeedCandidate_FailedRecheckIsQueued(t *testing.T) {
 			candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 			newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 			service, renameSync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
-			service.syncManager = &failingRecheckSyncManager{qbittorrentSync: renameSync, recheckErr: recheckErr}
+			service.syncManager = &failingRecheckSyncManager{serviceSync: renameSync, recheckErr: recheckErr}
 			synctest.Test(t, func(t *testing.T) {
 				stopped := scripted(newHash, qbt.TorrentStateStoppedUp, 1, 0)
 				script := startSettleScript(t, service, stopped, stopped)
@@ -339,7 +339,7 @@ func TestProcessCrossSeedCandidate_FailedRecheckWithSkipAutoResumeIsRecheckedNot
 	candidateFiles := qbt.TorrentFiles{{Name: renameOnlyCandidateFile, Size: renameOnlySize}}
 	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	service, renameSync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlyCandidateFile, candidateFiles, newHash, sourceFiles)
-	service.syncManager = &failingRecheckSyncManager{qbittorrentSync: renameSync, recheckErr: context.DeadlineExceeded}
+	service.syncManager = &failingRecheckSyncManager{serviceSync: renameSync, recheckErr: context.DeadlineExceeded}
 	synctest.Test(t, func(t *testing.T) {
 		stopped := scripted(newHash, qbt.TorrentStateStoppedUp, 1, 0)
 		script := startSettleScript(t, service, stopped, stopped)

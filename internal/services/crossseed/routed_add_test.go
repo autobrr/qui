@@ -178,11 +178,10 @@ func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
 		},
 	}
 	r.svc.aligner = testAligner(r.sync)
-	r.svc.SetBackendPool(fsops.NewPool(r.instances, local.NewBackend()))
-	r.svc.SetCrossSeedRoutes(routes)
+	r.svc.backendPool = fsops.NewPool(r.instances, local.NewBackend())
+	r.svc.crossSeedRoutes = routes
 	r.svc.visibleRetryDelay = time.Nanosecond
-	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
-	r.svc.adder.SetCrossSeedRoutes(routes)
+	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, routes, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
 	return r
 }
 
@@ -359,7 +358,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		{
 			name: "Source instance left link mode",
 			setup: func(r *routedRig) {
-				r.svc.SetBackendPool(fsops.NewPool(leftLinkMode{r.instances}, local.NewBackend()))
+				r.svc.backendPool = fsops.NewPool(leftLinkMode{r.instances}, local.NewBackend())
 			},
 			wantStatus: crossSeedUnavailableStatus,
 			wantMsg:    "Cross-seed instance unavailable: lib must use hardlink or reflink mode to route its cross-seeds",
@@ -367,9 +366,9 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		{
 			name: "Source instance left local mode",
 			setup: func(r *routedRig) {
-				r.svc.SetBackendPool(fsops.NewPoolWithRemote(leftLocalMode{r.instances}, local.NewBackend(), func(*models.Instance) fsops.Backend {
+				r.svc.backendPool = fsops.NewPoolWithRemote(leftLocalMode{r.instances}, local.NewBackend(), func(*models.Instance) fsops.Backend {
 					return local.NewBackend()
-				}))
+				})
 			},
 			wantStatus: crossSeedUnavailableStatus,
 			wantMsg:    "Cross-seed instance unavailable: lib needs Local Filesystem Access to route its cross-seeds",
@@ -377,7 +376,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		{
 			name: "instance read fails",
 			setup: func(r *routedRig) {
-				r.svc.SetBackendPool(fsops.NewPool(failingInstances{}, local.NewBackend()))
+				r.svc.backendPool = fsops.NewPool(failingInstances{}, local.NewBackend())
 			},
 			wantStatus: "error",
 			wantMsg:    "Failed to read the Source instance: load instance 1: boom",
@@ -396,7 +395,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		{
 			name: "link error",
 			setup: func(r *routedRig) {
-				r.svc.SetBackendPool(fsops.NewPool(r.instances, crossDeviceBackend{local.NewBackend(), []string{r.links}}))
+				r.svc.backendPool = fsops.NewPool(r.instances, crossDeviceBackend{local.NewBackend(), []string{r.links}})
 			},
 			wantStatus: "hardlink_error",
 			wantMsg:    "Failed to create hardlink tree",
@@ -405,7 +404,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 			name: "unsupported filesystem",
 			setup: func(r *routedRig) {
 				r.updateSource(&models.InstanceUpdateParams{UseHardlinks: new(false), UseReflinks: new(true)})
-				r.svc.SetBackendPool(fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend()}))
+				r.svc.backendPool = fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend()})
 			},
 			wantStatus: "reflink_error",
 			wantMsg:    "reflink not supported: no clones here",

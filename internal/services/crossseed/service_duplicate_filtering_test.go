@@ -1274,6 +1274,7 @@ func (s *duplicateFilteringInstanceStore) List(context.Context) ([]*models.Insta
 }
 
 type duplicateFilteringSyncManager struct {
+	emptySync
 	torrents       map[int][]qbt.Torrent
 	files          map[string]qbt.TorrentFiles
 	existingByHash map[string]qbt.Torrent

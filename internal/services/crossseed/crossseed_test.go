@@ -1404,6 +1404,7 @@ func testTorrentRefs(torrents []qbt.Torrent) []*qbt.Torrent {
 }
 
 type fakeSyncManager struct {
+	emptySync
 	cached map[int][]internalqb.CrossInstanceTorrentView
 	all    map[int][]qbt.Torrent
 	files  map[string]qbt.TorrentFiles
@@ -1641,6 +1642,7 @@ func TestWrapCrossSeedSearchErrorDoesNotClassifyText(t *testing.T) {
 }
 
 type mockRecoverSyncManager struct {
+	emptySync
 	torrents                    map[string]*qbt.Torrent
 	calls                       []string
 	recheckCompletes            bool
@@ -1977,6 +1979,7 @@ func TestExtractTorrentURLForCommentMatch(t *testing.T) {
 }
 
 type infohashTestSyncManager struct {
+	emptySync
 	torrents    map[int][]qbt.Torrent
 	files       map[int]map[string]qbt.TorrentFiles
 	props       map[int]map[string]*qbt.TorrentProperties
@@ -2951,6 +2954,7 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 }
 
 type rssFilterTestSyncManager struct {
+	emptySync
 	torrents map[int][]qbt.Torrent
 	files    map[int]map[string]qbt.TorrentFiles
 	props    map[int]map[string]*qbt.TorrentProperties

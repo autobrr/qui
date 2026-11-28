@@ -21,6 +21,7 @@ import (
 )
 
 type rootlessSavePathSyncManager struct {
+	emptySync
 	files        map[string]qbt.TorrentFiles
 	props        map[string]*qbt.TorrentProperties
 	addedOptions map[string]string

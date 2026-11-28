@@ -236,6 +236,7 @@ func (f *episodeInstanceStore) List(_ context.Context) ([]*models.Instance, erro
 }
 
 type episodeSyncManager struct {
+	emptySync
 	torrents map[int][]qbt.Torrent
 	files    map[int]map[string]qbt.TorrentFiles
 	props    map[int]map[string]*qbt.TorrentProperties
