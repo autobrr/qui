@@ -31,7 +31,7 @@ export const ACTION_LABEL_KEYS: Record<ActionType, string> = {
   transferToInstance: "preferences.workflowDialog.actions.transferToInstance",
 }
 
-export function getRuleTagActions(rule: Automation) {
+export function getRuleTagActions(rule: Pick<Automation, "conditions">) {
   if (rule.conditions?.tags && rule.conditions.tags.length > 0) {
     return rule.conditions.tags
   }

@@ -994,3 +994,71 @@ describe("WorkflowDialog free space source", () => {
     client.clear()
   })
 })
+
+describe("WorkflowDialog live preview", () => {
+  const noActionError = "Preview requires a delete, category, or tag action to be enabled"
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(1100))
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mocks.preview.mockImplementation(async (_instanceId: number, payload: Automation) => {
+      if (!payload.conditions.tags?.some(tag => tag.enabled)) throw new Error(noActionError)
+      return { totalMatches: 0, examples: [] }
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function addBlankTagAction() {
+    const client = renderDialog(rule)
+    await settle()
+    fireEvent.keyDown(screen.getByText(key("actions.addAction")), { key: "ArrowDown" })
+    await settle()
+    fireEvent.click(screen.getByRole("option", { name: key("actions.tag") }))
+    await settle()
+    return client
+  }
+
+  it("asks for no preview and shows no error while the Tag action has no tag", async () => {
+    const client = await addBlankTagAction()
+
+    expect(mocks.preview).not.toHaveBeenCalled()
+    expect(screen.queryByText(noActionError)).toBeNull()
+    expect(screen.getByText(key("addConditionsToPreview"))).toBeTruthy()
+    client.clear()
+  })
+
+  it("asks for a preview of the tag action once the user picks a tag", async () => {
+    const client = await addBlankTagAction()
+    mocks.preview.mockClear()
+
+    fireEvent.click(screen.getByText(key("tag.selectTags")))
+    await settle()
+    fireEvent.change(screen.getByPlaceholderText("placeholders.search"), { target: { value: "sorted" } })
+    await settle()
+    fireEvent.click(screen.getByText(/actions\.create/))
+    await settle()
+
+    expect(mocks.preview).toHaveBeenCalledTimes(1)
+    expect(mocks.preview.mock.calls[0][1].conditions.tags).toEqual([expect.objectContaining({ enabled: true, tags: ["sorted"] })])
+    expect(screen.queryByText(noActionError)).toBeNull()
+    expect(screen.queryByText(key("addConditionsToPreview"))).toBeNull()
+    client.clear()
+  })
+
+  it("asks for a preview when the Tag action uses the tracker as a tag", async () => {
+    const client = await addBlankTagAction()
+    mocks.preview.mockClear()
+
+    fireEvent.click(screen.getByRole("switch", { name: key("tag.useTrackerName") }))
+    await settle()
+
+    expect(mocks.preview).toHaveBeenCalledTimes(1)
+    expect(mocks.preview.mock.calls[0][1].conditions.tags).toEqual([expect.objectContaining({ enabled: true, tags: [], useTrackerAsTag: true })])
+    expect(screen.queryByText(noActionError)).toBeNull()
+    expect(screen.queryByText(key("addConditionsToPreview"))).toBeNull()
+    client.clear()
+  })
+})
