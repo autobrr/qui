@@ -114,6 +114,7 @@ func TestBuildSeasonPackPlan_LinksOnlyVerifiedFiles(t *testing.T) {
 	}
 
 	build, err := matcher{}.buildSeasonPackPlan(
+		fsops.HostPaths,
 		qbt.TorrentFiles{
 			{Name: packDir + "Show.S01E01.1080p.WEB.x264-GRP.mkv", Size: 10},
 			{Name: packDir + "Show.S01E02.1080p.WEB.x264-GRP.mkv", Size: 10},
@@ -567,7 +568,7 @@ func TestSeasonPack_LinksSeededEpisodeRangeFile(t *testing.T) {
 				matched, packFiles, &packRelease, packName, settings, nil, nil)
 			require.NoError(t, err)
 
-			build, err := m.buildSeasonPackPlan(packFiles, localFiles)
+			build, err := m.buildSeasonPackPlan(fsops.HostPaths, packFiles, localFiles)
 			require.NoError(t, err)
 			require.Len(t, build.links, 1)
 			require.Contains(t, build.links[0].TorrentPath, episodes)

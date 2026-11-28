@@ -26,6 +26,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/linktree"
+	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
 )
@@ -628,7 +629,7 @@ func (s *Service) planSeasonPack(
 		}
 	}
 
-	planBuild, err := s.matcher().buildSeasonPackPlan(prep.meta.Files, localFiles)
+	planBuild, err := s.matcher().buildSeasonPackPlan(d, prep.meta.Files, localFiles)
 	if err != nil {
 		return nil, episodes, err
 	}
@@ -1378,7 +1379,7 @@ func firstMatchedEpisodeCategory(episodes map[episodeIdentity]episodeMatch) stri
 	return ""
 }
 
-func (m matcher) buildSeasonPackPlan(packFiles qbt.TorrentFiles, localFiles map[episodeIdentity]seasonPackLocalFile) (*seasonPackPlanBuild, error) {
+func (m matcher) buildSeasonPackPlan(d fsops.PathDialect, packFiles qbt.TorrentFiles, localFiles map[episodeIdentity]seasonPackLocalFile) (*seasonPackPlanBuild, error) {
 	build := &seasonPackPlanBuild{
 		materializedPaths: make(map[string]struct{}, len(packFiles)),
 		totalFiles:        len(packFiles),
@@ -1394,6 +1395,9 @@ func (m matcher) buildSeasonPackPlan(packFiles qbt.TorrentFiles, localFiles map[
 		localFile, ok := verified[pf.Name]
 		if !ok {
 			continue
+		}
+		if err := hardlinktree.ValidateRelativePath(d, pf.Name); err != nil {
+			return nil, fmt.Errorf("%w: invalid pack target path %q: %w", errLayoutMismatch, pf.Name, err)
 		}
 		build.links = append(build.links, linktree.Link{TorrentPath: pf.Name, SourcePath: localFile.sourcePath})
 		build.materializedPaths[pf.Name] = struct{}{}

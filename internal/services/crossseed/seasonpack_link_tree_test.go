@@ -176,3 +176,18 @@ func TestSeasonPackPlanErrorNamesTheMissingBaseDirOnlyForAWalkFailure(t *testing
 		require.EqualError(t, err, tt.want, "kind %d", tt.kind)
 	}
 }
+
+func TestBuildSeasonPackPlanRefusesAPackPathThatLeavesThePackFolder(t *testing.T) {
+	for _, name := range []string{
+		"Show.S01.1080p.WEB.x264-GRP/../Show.S01E01.1080p.WEB.x264-GRP.mkv",
+		"Show.S01.1080p.WEB.x264-GRP/../Other.S01.1080p.WEB.x264-GRP/Show.S01E01.1080p.WEB.x264-GRP.mkv",
+		"Show.S01.1080p.WEB.x264-GRP/../../Show.S01E01.1080p.WEB.x264-GRP.mkv",
+	} {
+		local := map[episodeIdentity]seasonPackLocalFile{
+			{series: 1, episode: 1}: {sourcePath: "/media/Show.S01E01.1080p.WEB.x264-GRP.mkv", size: 10, packFile: name},
+		}
+		_, err := matcher{}.buildSeasonPackPlan(fsops.SlashPaths, qbt.TorrentFiles{{Name: name, Size: 10}}, local)
+		require.ErrorIs(t, err, errLayoutMismatch, name)
+		require.ErrorContains(t, err, "layout_mismatch: invalid pack target path \""+name+"\": ", name)
+	}
+}
