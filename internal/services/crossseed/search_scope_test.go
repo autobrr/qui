@@ -20,7 +20,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestDecideSearchScope(t *testing.T) {
@@ -428,19 +427,16 @@ func TestSearchTorrentMatches_FailedIndexerDiscoveryAsksREDOPSAndReportsTorznabF
 
 	source := qbt.Torrent{Hash: sourceHash, Name: sourceName, Size: 123, Progress: 1, Tracker: "https://tracker.example.invalid/announce"}
 	settings := &models.CrossSeedAutomationSettings{GazelleEnabled: true, RedactedAPIKey: "red-key", OrpheusAPIKey: "ops-key"}
-	svc := &Service{
-		instanceStore:  &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
-		jackettService: jackett.NewService(&failingEnabledIndexerStore{err: errors.New("indexer store unavailable")}),
-		syncManager: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
+		Torznab:   jackett.NewService(&failingEnabledIndexerStore{err: errors.New("indexer store unavailable")}),
+		Sync: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
 			torrents:    []qbt.Torrent{source},
 			filesByHash: map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName + "/01 - Lumen Harbor - Quiet Tides.flac", Size: 123}}},
 		}},
-		releaseCache:      NewReleaseCache(),
-		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:  stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return settings, nil
-		},
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return settings, nil
 	}
 
 	resp, err := svc.SearchTorrentMatches(t.Context(), instanceID, mustParseHash(t, sourceHash), TorrentSearchOptions{})
@@ -467,7 +463,6 @@ func addMusicIndexer(svc *Service, instanceID int, hash, trackerURL string) {
 		Capabilities: []string{"search", "music-search", "audio-search"},
 		Categories:   []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 3000, CategoryName: "Audio"}},
 	}})
-	svc.asyncFilteringCache = ttlcache.New[string, *AsyncIndexerFilteringState]()
 	svc.asyncFilteringCache.Set(asyncFilteringCacheKey(instanceID, hash), &AsyncIndexerFilteringState{
 		CapabilitiesCompleted: true,
 		ContentCompleted:      true,
