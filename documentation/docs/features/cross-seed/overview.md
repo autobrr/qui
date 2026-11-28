@@ -200,7 +200,7 @@ Use the per-instance blocklist to stop qui from injecting specific infohashes ag
 - **Manage**: Cross-Seed page → Blocklist tab
 - **Quick add**: Delete dialog checkbox (appears only for torrents tagged `cross-seed`)
 
-Each entry shows the torrent name and tracker of the torrent when you blocked it, so you can see later what you blocked. qui reads them from its synced copy of the instance. When you block a search result for a torrent that the instance does not have, qui saves the result name and no tracker. A hash you add by hand for a torrent that the instance does not have shows only the hash. Select an entry to change its note.
+Each entry shows the torrent name and tracker of the torrent when you blocked it, so you can see later what you blocked. qui reads them from its synced copy of the instance. When you block a search result for a torrent that the instance does not have, qui saves the result name and no tracker. An entry shows only the hash when qui had no name for it: a hash you add by hand for a torrent that the instance does not have, a block before qui first synced the instance, or an entry from before qui saved names. Select an entry to change its note.
 
 The blocklist applies to these add paths:
 
