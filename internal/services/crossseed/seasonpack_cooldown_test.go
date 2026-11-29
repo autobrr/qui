@@ -184,11 +184,14 @@ func TestRSS_AfterADriftedPackOnlyTheSameReleaseWaits(t *testing.T) {
 	tests := []struct {
 		name      string
 		listing   string
+		hold      []string
 		grow      []string
 		age       time.Duration
 		wantTried bool
 	}{
 		{name: "a restyled listing of the same release waits", listing: restyled},
+		{name: "a REPACK is tried", listing: "Harbor.Lights.S02.REPACK.1080p.WEB.DDP5.1.H264-LUMA", hold: []string{"Harbor.Lights.S02E03.REPACK.1080p.WEB.DDP5.1.H264-LUMA"}, wantTried: true},
+		{name: "the same season from another group is tried", listing: "Harbor.Lights.S02.1080p.WEB.DDP5.1.H264-KESTREL", wantTried: true},
 		{name: "the release is tried again after 12 hours", listing: cooldownPack, age: 12*time.Hour + time.Minute, wantTried: true},
 		{name: "the release is tried again once more episodes are usable", listing: cooldownPack, grow: []string{"Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA"}, wantTried: true},
 	}
@@ -196,6 +199,7 @@ func TestRSS_AfterADriftedPackOnlyTheSameReleaseWaits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			r := newCooldownRig(t)
+			r.hold(tt.hold...)
 			first := r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
 			require.Equal(t, 1, r.tries(), first.message)
 			r.age(t, tt.age)
@@ -221,7 +225,7 @@ func TestRSS_AnotherFailedPackKeepsAWaitingPackWaiting(t *testing.T) {
 	r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
 	other := "Harbor.Lights.S02.1080p.WEB.DDP5.1.H264-KESTREL"
 	r.rss(t, other, cooldownPackTorrent(t, other, cooldownPiece), "")
-	require.Equal(t, 2, r.tries(), "another group of the release is tried")
+	require.Equal(t, 2, r.tries(), "the same season from another group is tried")
 
 	requireWaitedOut(t, r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, 2*cooldownPiece), ""), cooldownPack)
 	require.Equal(t, 2, r.tries(), "recording one failure keeps the cooldowns that have not ended")
