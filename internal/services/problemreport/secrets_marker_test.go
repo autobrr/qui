@@ -343,7 +343,35 @@ func TestSendRemovesASecretThatIsANumber(t *testing.T) {
 func TestSecretCheckFindsASecretThatIsANumber(t *testing.T) {
 	c := newCleaner(Secrets{Credentials: []string{"987654321"}})
 
-	part, err := c.partWithSecret([]byte(`{"browser":{"value":987654321,"width":1280}}`))
+	part, err := c.partWithSecret([]byte(`{"browser":{"value":987654321,"width":1280},"logs":{"scope":"none","lines":[]}}`))
 	require.NoError(t, err)
 	assert.Equal(t, "browser", part)
+}
+
+func TestSendKeepsTheLogFieldNamesWhenASecretMatchesThem(t *testing.T) {
+	rig := newMarkerRig(t, testdb.NewMigratedSQLite(t, "report-log-names"))
+	rig.cfg.DatabasePassword = "scope"
+	rig.cfg.OIDCClientSecret = "lines"
+
+	_, err := rig.service.Send(t.Context(), Report{
+		SubmissionID: "0b7c1a52-6f43-4d6e-9c7e-2f8a1d3b4c5e",
+		Text:         "Torrents stall",
+		StartedFrom:  StartedFromMenu,
+		Logs:         ReportLogs{Scope: LogScopeAll, Lines: []string{"sync finished"}},
+	}, nil, Sender{Anonymous: true})
+	require.NoError(t, err)
+
+	requests := rig.fake.Requests()
+	require.Len(t, requests, 1)
+	var body Report
+	require.NoError(t, json.Unmarshal(requests[0].Report, &body))
+	assert.Equal(t, ReportLogs{Scope: LogScopeAll, Lines: []string{"sync finished"}}, body.Logs)
+}
+
+func TestSecretCheckNamesTheLogsWhenALogLineHoldsASecret(t *testing.T) {
+	c := newCleaner(Secrets{Credentials: []string{"TEDxyz123"}})
+
+	part, err := c.partWithSecret([]byte(`{"text":"ok","logs":{"scope":"all","lines":["sync finished","REDACTEDxyz123"]}}`))
+	require.NoError(t, err)
+	assert.Equal(t, "logs", part)
 }

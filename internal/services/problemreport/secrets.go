@@ -200,18 +200,20 @@ func (c cleaner) cleanValue(value any) any {
 }
 
 func (c cleaner) partWithSecret(body []byte) (string, error) {
-	var report Report
-	if err := decodeNumbers(body, &report); err != nil {
-		return "", err
-	}
-	content, err := json.Marshal(withoutEnvelope(report))
-	if err != nil {
-		return "", fmt.Errorf("encode the report: %w", err)
-	}
 	var parts map[string]json.RawMessage
-	if err := json.Unmarshal(content, &parts); err != nil {
+	if err := json.Unmarshal(body, &parts); err != nil {
 		return "", fmt.Errorf("decode the report: %w", err)
 	}
+	var logs ReportLogs
+	if err := json.Unmarshal(parts["logs"], &logs); err != nil {
+		return "", fmt.Errorf("decode the report logs: %w", err)
+	}
+	if slices.ContainsFunc(logs.Lines, c.textHoldsSecret) {
+		return "logs", nil
+	}
+	delete(parts, "submissionId")
+	delete(parts, "startedFrom")
+	delete(parts, "logs")
 	for _, name := range slices.Sorted(maps.Keys(parts)) {
 		found, err := c.holdsSecret(parts[name])
 		if err != nil || found {
