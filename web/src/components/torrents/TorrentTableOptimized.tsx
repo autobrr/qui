@@ -1111,7 +1111,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
           <TorrentDropZone
             ref={parentRef}
             {...themeArea("torrent-table")}
-            className="relative flex-1 overflow-auto scrollbar-thin select-none will-change-transform contain-paint"
+            className="relative flex-1 overflow-auto overscroll-y-none scrollbar-thin select-none will-change-transform contain-paint"
             role="grid"
             aria-label={t("tableView.tableAriaLabel")}
             aria-rowcount={copyGroupsReady ? -1 : totalCount}

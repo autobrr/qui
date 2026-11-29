@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
@@ -169,62 +169,57 @@ export const TrackersTable = memo(function TrackersTable({
   }
 
   return (
-    <ScrollArea className="h-full">
-      <div className="w-max min-w-full">
-        <table className="text-xs">
-          <thead className="sticky top-0 z-10 bg-background border-b">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    className={cn(
-                      "px-3 py-2 text-left font-medium text-muted-foreground select-none whitespace-nowrap",
-                      header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
-                    )}
-                    style={getColumnStyle(header.column.columnDef.meta, header.column.columnDef.size ? header.getSize() : undefined)}
-                    onClick={header.column.getToggleSortingHandler()}
-                  >
-                    <div className="flex items-center gap-1">
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                      {header.column.getCanSort() && (
-                        <SortIcon sorted={header.column.getIsSorted()} />
-                      )}
-                    </div>
-                  </th>
-                ))}
-              </tr>
+    <Table stickyHeader containerClassName="h-full scrollbar-thin" className="w-max min-w-full text-xs">
+      <TableHeader>
+        {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id} className="hover:bg-transparent">
+            {headerGroup.headers.map((header) => (
+              <TableHead
+                key={header.id}
+                className={cn(
+                  "h-auto px-3 py-2 text-muted-foreground select-none",
+                  header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
+                )}
+                style={getColumnStyle(header.column.columnDef.meta, header.column.columnDef.size ? header.getSize() : undefined)}
+                onClick={header.column.getToggleSortingHandler()}
+              >
+                <div className="flex items-center gap-1">
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                  {header.column.getCanSort() && (
+                    <SortIcon sorted={header.column.getIsSorted()} />
+                  )}
+                </div>
+              </TableHead>
             ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => {
-              const tracker = row.original
+          </TableRow>
+        ))}
+      </TableHeader>
+      <TableBody>
+        {table.getRowModel().rows.map((row) => {
+          const tracker = row.original
 
-              return (
-                <TrackerContextMenu
-                  key={row.id}
-                  tracker={tracker}
-                  onEditTracker={onEditTracker}
-                  supportsTrackerEditing={supportsTrackerEditing}
-                >
-                  <tr className="border-b border-border/50 hover:bg-muted/30">
-                    {row.getAllCells().map((cell) => (
-                      <td
-                        key={cell.id}
-                        className="px-3 py-2"
-                        style={getColumnStyle(cell.column.columnDef.meta, cell.column.columnDef.size ? cell.column.getSize() : undefined)}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                </TrackerContextMenu>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      <ScrollBar orientation="horizontal" />
-    </ScrollArea>
+          return (
+            <TrackerContextMenu
+              key={row.id}
+              tracker={tracker}
+              onEditTracker={onEditTracker}
+              supportsTrackerEditing={supportsTrackerEditing}
+            >
+              <TableRow className="border-border/50 hover:bg-muted/30">
+                {row.getAllCells().map((cell) => (
+                  <TableCell
+                    key={cell.id}
+                    className="px-3 py-2 whitespace-normal"
+                    style={getColumnStyle(cell.column.columnDef.meta, cell.column.columnDef.size ? cell.column.getSize() : undefined)}
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TrackerContextMenu>
+          )
+        })}
+      </TableBody>
+    </Table>
   )
 })
