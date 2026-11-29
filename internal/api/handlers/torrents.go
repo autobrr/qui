@@ -1421,7 +1421,6 @@ func (h *TorrentsHandler) GetDeleteCrossSeeds(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	hideMatchPasskeys(r, response.Matches)
 	RespondJSON(w, r, http.StatusOK, response)
 }
 

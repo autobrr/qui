@@ -263,6 +263,14 @@ func TestReadKeyGetsNoTrackerPasskey(t *testing.T) {
 		require.NotContains(t, body, pathPasskey)
 		require.Contains(t, body, pathOrigin)
 
+		writeKey := rig.key(t,
+			models.Permission{Area: models.AreaBackups, Level: models.LevelWrite},
+			models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite},
+		)
+		status, body = rig.fetch(t, http.MethodPost, path, writeKey, dryRun, nil)
+		require.Equal(t, http.StatusOK, status, body)
+		require.Contains(t, body, pathPasskey)
+
 		status, body = rig.fetch(t, http.MethodPost, path, "", dryRun, rig.cookie)
 		require.Equal(t, http.StatusOK, status, body)
 		require.Contains(t, body, pathPasskey)
