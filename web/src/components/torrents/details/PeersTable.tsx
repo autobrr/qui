@@ -5,7 +5,7 @@
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Progress } from "@/components/ui/progress"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
 import { canBanPeer } from "@/lib/torrent-peer-address"
@@ -229,75 +229,71 @@ export const PeersTable = memo(function PeersTable({
   }
 
   return (
-    <ScrollArea className="h-full">
-      <div className="min-w-[700px]">
-        <table className="w-full text-xs">
-          <thead className="sticky top-0 z-10 bg-background border-b">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    className={cn(
-                      "px-2 py-2 text-left font-medium text-muted-foreground select-none",
-                      header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
-                    )}
-                    style={{ width: header.getSize() }}
-                    onClick={header.column.getToggleSortingHandler()}
-                  >
-                    <div className="flex items-center gap-1">
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                      {header.column.getCanSort() && (
-                        <SortIcon sorted={header.column.getIsSorted()} />
-                      )}
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <ContextMenu key={row.id}>
-                <ContextMenuTrigger asChild>
-                  <tr className="border-b border-border/50 hover:bg-muted/30 cursor-default">
-                    {row.getAllCells().map((cell) => (
-                      <td
-                        key={cell.id}
-                        className="px-2 py-1.5"
-                        style={{ width: cell.column.getSize() }}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                </ContextMenuTrigger>
-                <ContextMenuContent>
-                  <ContextMenuItem
-                    onClick={() => handleCopyAddress(row.original)}
-                    disabled={incognito.on}
-                  >
-                    <Copy className="h-3.5 w-3.5 mr-2" />
-                    {t("peersTable.copyIpAddress")}
-                  </ContextMenuItem>
-                  {onBanPeer && canBanPeer(row.original) && (
-                    <>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem
-                        onClick={() => onBanPeer(row.original)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Ban className="h-3.5 w-3.5 mr-2" />
-                        {t("peersTable.banPeer")}
-                      </ContextMenuItem>
-                    </>
+    <Table stickyHeader containerClassName="h-full scrollbar-thin" className="min-w-[700px] text-xs">
+      <TableHeader>
+        {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id} className="hover:bg-transparent">
+            {headerGroup.headers.map((header) => (
+              <TableHead
+                key={header.id}
+                className={cn(
+                  "h-auto px-2 py-2 text-muted-foreground select-none",
+                  header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
+                )}
+                style={{ width: header.getSize() }}
+                onClick={header.column.getToggleSortingHandler()}
+              >
+                <div className="flex items-center gap-1">
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                  {header.column.getCanSort() && (
+                    <SortIcon sorted={header.column.getIsSorted()} />
                   )}
-                </ContextMenuContent>
-              </ContextMenu>
+                </div>
+              </TableHead>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </ScrollArea>
+          </TableRow>
+        ))}
+      </TableHeader>
+      <TableBody>
+        {table.getRowModel().rows.map((row) => (
+          <ContextMenu key={row.id}>
+            <ContextMenuTrigger asChild>
+              <TableRow className="border-border/50 hover:bg-muted/30 cursor-default">
+                {row.getAllCells().map((cell) => (
+                  <TableCell
+                    key={cell.id}
+                    className="px-2 py-1.5 whitespace-normal"
+                    style={{ width: cell.column.getSize() }}
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+              <ContextMenuItem
+                onClick={() => handleCopyAddress(row.original)}
+                disabled={incognito.on}
+              >
+                <Copy className="h-3.5 w-3.5 mr-2" />
+                {t("peersTable.copyIpAddress")}
+              </ContextMenuItem>
+              {onBanPeer && canBanPeer(row.original) && (
+                <>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    onClick={() => onBanPeer(row.original)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Ban className="h-3.5 w-3.5 mr-2" />
+                    {t("peersTable.banPeer")}
+                  </ContextMenuItem>
+                </>
+              )}
+            </ContextMenuContent>
+          </ContextMenu>
+        ))}
+      </TableBody>
+    </Table>
   )
 })
