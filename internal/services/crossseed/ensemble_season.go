@@ -227,23 +227,9 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 			continue
 		}
 		normName := canonicalReleaseNameKey(res.Title)
-		if _, dup := attemptedNames[normName]; dup {
+		if s.ensembleListingSkipped(ctx, state.opts.InstanceID, res, attemptedNames, normName) {
 			continue
 		}
-		hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2)
-		if len(hashes) > 0 {
-			if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, state.opts.InstanceID, hashes); hashErr == nil && exists {
-				attemptedNames[normName] = struct{}{}
-				continue
-			}
-		}
-		if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{state.opts.InstanceID})); waits {
-			if hold.scope == models.SeasonPackCooldownRelease {
-				attemptedNames[normName] = struct{}{}
-			}
-			continue
-		}
-		attemptedNames[normName] = struct{}{}
 
 		admitted++
 		if admitted > ensembleMaxApplyAttempts {
@@ -302,6 +288,26 @@ var releaseNameKeyRe = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 
 func canonicalReleaseNameKey(name string) string {
 	return releaseNameKeyRe.ReplaceAllString(strings.ToLower(name), "")
+}
+
+func (s *Service) ensembleListingSkipped(ctx context.Context, instanceID int, res jackett.SearchResult, attemptedNames map[string]struct{}, normName string) bool {
+	if _, dup := attemptedNames[normName]; dup {
+		return true
+	}
+	if hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2); len(hashes) > 0 {
+		if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, hashes); hashErr == nil && exists {
+			attemptedNames[normName] = struct{}{}
+			return true
+		}
+	}
+	if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{instanceID})); waits {
+		if hold.scope == models.SeasonPackCooldownRelease {
+			attemptedNames[normName] = struct{}{}
+		}
+		return true
+	}
+	attemptedNames[normName] = struct{}{}
+	return false
 }
 
 func (s *Service) ensemblePackAdmissible(title string, key ensembleGroupKey) bool {
