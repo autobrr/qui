@@ -1326,7 +1326,7 @@ func applyCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 		corpusFiles(row.candidate, row.candidateSize, row.candidateFiles), req.SearchDecision.admitted())
 	resp, err := svc.FindCandidates(t.Context(), req)
 	require.NoError(t, err)
-	if resp.seasonPackEpisodeCandidates {
+	if resp.seasonPackUsableEpisodes > 0 {
 		return corpusMatch
 	}
 	for _, candidate := range resp.Candidates {

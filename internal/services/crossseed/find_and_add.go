@@ -174,6 +174,13 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 
 	packTitles := m.appendNormalizedReleaseTitles(nil, seasonedTarget, targetSide.rawName)
 	packAliasTitles := slices.Concat(searchDecision.SourceTitles, searchDecision.CandidateTitles)
+	var packSettings *models.CrossSeedAutomationSettings
+	if isTVSeasonPack(seasonedTarget) {
+		var err error
+		if packSettings, err = s.savedAutomationSettings(ctx); err != nil {
+			log.Warn().Err(err).Str("targetTitle", req.TorrentName).Msg("[CROSSSEED] Season pack usable episodes not counted")
+		}
+	}
 
 	sourceTorrentInfo := &TorrentInfo{
 		Name: req.TorrentName,
@@ -264,6 +271,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		structureRelaxedHash := ""
 
 		var sourceTitleBuf [16]string
+		var sameSeason []*qbt.Torrent
 		for _, torrent := range torrents {
 			if s.sourceGate().check(torrent, req.sourceFilter) != sourcePass {
 				continue
@@ -283,10 +291,10 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 				sourceSide = s.matcher().readName(torrent.Name)
 			}
 
-			if !response.seasonPackEpisodeCandidates && isTVSeasonPack(seasonedTarget) &&
+			if packSettings != nil &&
 				isTVEpisode(sourceSide.release) && sourceSide.release.Series == seasonedTarget.Series &&
 				titleSetsMatch(m.appendNormalizedReleaseTitles(sourceTitleBuf[:0], sourceSide.release, sourceSide.rawName), packTitles, nil, packAliasTitles) {
-				response.seasonPackEpisodeCandidates = true
+				sameSeason = append(sameSeason, torrent)
 			}
 
 			if reject, _ := rejectSeasonPackFromEpisode(targetRelease, sourceSide.release); reject {
@@ -319,6 +327,11 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 
 			torrentByHash[hashKey] = torrent
 			candidateHashes = append(candidateHashes, hashKey)
+		}
+
+		if len(sameSeason) > 0 {
+			usable := s.usableEpisodes(seasonedSide, sameSeason, packSettings, packAliasTitles)
+			response.seasonPackUsableEpisodes = max(response.seasonPackUsableEpisodes, usable)
 		}
 
 		if len(candidateHashes) == 0 {
@@ -550,7 +563,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 		}
 	}
 
-	if !response.Success && candidatesResp.seasonPackEpisodeCandidates &&
+	if !response.Success && candidatesResp.seasonPackUsableEpisodes > 0 &&
 		!requestRequiresSearchVerification(req) && !req.SearchDecision.catalog() {
 		s.maybeDivertSeasonPack(ctx, req, meta.Name, response)
 	}

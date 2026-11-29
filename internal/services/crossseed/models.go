@@ -113,9 +113,9 @@ type FindCandidatesRequest struct {
 }
 
 type FindCandidatesResponse struct {
-	SourceTorrent               *TorrentInfo         `json:"source_torrent"`
-	Candidates                  []CrossSeedCandidate `json:"candidates"`
-	seasonPackEpisodeCandidates bool
+	SourceTorrent            *TorrentInfo         `json:"source_torrent"`
+	Candidates               []CrossSeedCandidate `json:"candidates"`
+	seasonPackUsableEpisodes int
 }
 
 type FindCandidatesResponseV2 struct {

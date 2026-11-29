@@ -1027,6 +1027,18 @@ func (s *Service) matchEpisodeTorrents(
 	packEpisodes map[episodeIdentity]packEpisodeOrigin,
 	settings *models.CrossSeedAutomationSettings,
 	aliasTitles []string,
+) (map[episodeIdentity][]episodeMatch, bool) {
+	return s.matchEpisodesUnder(seasonPackPolicy(settings), torrents, packName, packRelease, packEpisodes, settings, aliasTitles)
+}
+
+func (s *Service) matchEpisodesUnder(
+	policy matchPolicy,
+	torrents iter.Seq2[*qbt.Torrent, []string],
+	packName string,
+	packRelease *rls.Release,
+	packEpisodes map[episodeIdentity]packEpisodeOrigin,
+	settings *models.CrossSeedAutomationSettings,
+	aliasTitles []string,
 ) (candidates map[episodeIdentity][]episodeMatch, sourceFiltered bool) {
 	candidates = make(map[episodeIdentity][]episodeMatch)
 	m := s.matcher()
@@ -1048,7 +1060,6 @@ func (s *Service) matchEpisodeTorrents(
 			Str("reason", reason)
 	}
 
-	policy := seasonPackPolicy(settings)
 	policy.SkipSizeCheck = true
 	packEpisodeReleases := make(map[int]*rls.Release)
 	gate := s.sourceGate()
