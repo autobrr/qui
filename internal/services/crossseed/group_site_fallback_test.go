@@ -550,7 +550,7 @@ func TestFindCandidates_DerivesBoundPackBeforeEpisodeShapeGate(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
 		"apply must derive the bound pack before it rejects pack-from-episode pairings")
-	require.False(t, response.seasonPackEpisodeCandidates,
+	require.Zero(t, response.seasonPackUsableEpisodes,
 		"the derived pack must not trigger the episode-based assembly diversion")
 
 	result := svc.processCrossSeedCandidate(

@@ -36,7 +36,7 @@ qui also assembles season packs without autobrr webhooks. To turn this on, enabl
 If the switch is on, qui diverts a season pack into the assembly pipeline when all of these conditions are true:
 
 - RSS automation, an autobrr cross-seed action, or a manual apply sends the season pack to cross-seed
-- You seed episodes of the same show and season
+- You seed at least one episode of that season that matches the pack under the matching settings, such as the same resolution and group, and that the webhook source filters allow
 - No direct cross-seed match applies
 
 The diverted pack then goes through the same steps as a webhook apply: qui computes coverage, links the matched episodes, and lets qBittorrent download the rest.

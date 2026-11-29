@@ -35,7 +35,7 @@ func TestFindCandidates_SeasonPackHintReadsHeldAliasTitles(t *testing.T) {
 				}.bindSource(corpusInstanceID, mustParseHash(t, "c0a5000000000000000000000000000000000009")),
 			})
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, resp.seasonPackEpisodeCandidates)
+			assert.Equal(t, tt.want, resp.seasonPackUsableEpisodes > 0)
 		})
 	}
 }

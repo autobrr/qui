@@ -632,7 +632,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 	candidateCount := len(candidatesResp.Candidates)
 	var boundMatches []boundAnnouncementMatch
-	seasonPackDivertible := candidatesResp.seasonPackEpisodeCandidates && settings.SeasonPackAutomationEnabled
+	seasonPackDivertible := candidatesResp.seasonPackUsableEpisodes > 0 && settings.SeasonPackAutomationEnabled
 	if candidateCount == 0 && seasonPackDivertible && s.seasonPackFailCooldownActive(ctx, result.Title, minSearchCooldownMinutes*time.Minute) {
 		run.CandidatesSkipped++
 		run.Results = append(run.Results, models.CrossSeedRunResult{
@@ -1139,6 +1139,10 @@ func boundRSSPrecheckCandidates(matches []boundAnnouncementMatch) []CrossSeedCan
 func (s *Service) automationCacheKey(name string, findIndividual bool) string {
 	if s == nil {
 		return ""
+	}
+
+	if isTVSeasonPack(s.matcher().parseSeasonPackName(name)) {
+		return fmt.Sprintf("pack|%s|%t", name, findIndividual)
 	}
 
 	release := s.releaseCache.Parse(name)
