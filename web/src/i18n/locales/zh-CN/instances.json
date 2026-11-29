@@ -815,6 +815,7 @@
       "close": "关闭",
       "deleteItems": "删除",
       "remoteDeleteUnavailable": "此扫描无法删除，因为远程实例不提供文件标识，或扫描未能读取每个文件的标识。请导出列表，然后自行在服务器上删除这些文件。",
+      "localDeleteUnavailable": "此扫描无法删除，因为扫描未能读取每个文件的标识（例如，存在无法读取的文件夹或权限问题）。请导出列表，或修复文件夹权限后重新扫描。",
       "statusLabels": {
         "pending": "等待中",
         "deleted": "已删除",

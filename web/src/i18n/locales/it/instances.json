@@ -844,6 +844,7 @@
       "close": "Chiudi",
       "deleteItems": "Elimina",
       "remoteDeleteUnavailable": "Questa scansione non può eliminare, perché l'istanza remota non fornisce l'identità dei file o la scansione non è riuscita a leggerla per ogni file. Esporta l'elenco per rimuovere tu stesso i file sul server.",
+      "localDeleteUnavailable": "Questa scansione non può eliminare, perché non è riuscita a leggere l'identità di ogni file (ad esempio, per cartelle illeggibili o permessi). Esporta l'elenco oppure correggi i permessi delle cartelle ed esegui una nuova scansione.",
       "toast": {
         "deletionStarted": "Eliminazione avviata",
         "deletionDescription": "I file orfani e le cartelle abbandonate sono in fase di rimozione",

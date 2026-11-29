@@ -844,6 +844,7 @@
       "close": "Fechar",
       "deleteItems": "Excluir",
       "remoteDeleteUnavailable": "Esta varredura não pode excluir, porque a instância remota não informa a identidade dos arquivos ou a varredura não conseguiu lê-la para todos os arquivos. Exporte a lista para remover você mesmo os arquivos no servidor.",
+      "localDeleteUnavailable": "Esta varredura não pode excluir, porque não conseguiu ler a identidade de todos os arquivos (por exemplo, por pastas ilegíveis ou permissões). Exporte a lista ou corrija as permissões das pastas e execute uma nova varredura.",
       "statusLabels": {
         "pending": "Pendente",
         "deleted": "Excluído",

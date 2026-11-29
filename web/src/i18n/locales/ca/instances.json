@@ -1531,6 +1531,7 @@
       "itemsCount_other": "{{count}} elements · {{size}}",
       "deleteItems": "Elimina",
       "remoteDeleteUnavailable": "Aquesta exploració no pot suprimir, perquè la instància remota no informa de la identitat dels fitxers o l'exploració no l'ha pogut llegir per a tots els fitxers. Exporta la llista per suprimir tu mateix els fitxers al servidor.",
+      "localDeleteUnavailable": "Aquesta exploració no pot suprimir, perquè no ha pogut llegir la identitat de tots els fitxers (per exemple, per carpetes il·legibles o per permisos). Exporta la llista o corregeix els permisos de les carpetes i fes una exploració nova.",
       "directory": "Directori",
       "noItems": "No hi ha res per mostrar."
     },
