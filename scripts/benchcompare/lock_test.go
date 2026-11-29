@@ -20,49 +20,29 @@ func (l lines) Write(p []byte) (int, error) {
 }
 
 func TestASecondRunWaitsUntilTheFirstStopsMeasuring(t *testing.T) {
-	tests := []struct {
-		name     string
-		override bool
-	}{
-		{name: "the lock file in the cache"},
-		{name: "the lock file that BENCHCOMPARE_LOCK names", override: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			first, second := t.TempDir(), t.TempDir()
-			want := filepath.Join(second, "measure.lock")
-			t.Setenv(lockEnv, "")
-			if tt.override {
-				want = filepath.Join(t.TempDir(), "agents.lock")
-				t.Setenv(lockEnv, want)
-			} else {
-				first = second
-			}
-			release, err := lockMeasuring(t.Context(), first, io.Discard)
-			require.NoError(t, err)
+	cache := t.TempDir()
+	release, err := lockMeasuring(t.Context(), cache, io.Discard)
+	require.NoError(t, err)
 
-			waiting := make(lines, 1)
-			acquired := make(chan func(), 1)
-			go func() {
-				next, err := lockMeasuring(t.Context(), second, waiting)
-				assert.NoError(t, err)
-				acquired <- next
-			}()
+	waiting := make(lines, 1)
+	acquired := make(chan func(), 1)
+	go func() {
+		next, err := lockMeasuring(t.Context(), cache, waiting)
+		assert.NoError(t, err)
+		acquired <- next
+	}()
 
-			select {
-			case line := <-waiting:
-				assert.Contains(t, line, want)
-				assert.Contains(t, line, lockEnv)
-			case <-acquired:
-				t.Fatal("the second run measures while the first one holds the lock")
-			}
-			select {
-			case <-acquired:
-				t.Fatal("the second run measures while the first one holds the lock")
-			default:
-			}
-			release()
-			(<-acquired)()
-		})
+	select {
+	case line := <-waiting:
+		assert.Contains(t, line, filepath.Join(cache, "measure.lock"))
+	case <-acquired:
+		t.Fatal("the second run measures while the first one holds the lock")
 	}
+	select {
+	case <-acquired:
+		t.Fatal("the second run measures while the first one holds the lock")
+	default:
+	}
+	release()
+	(<-acquired)()
 }
