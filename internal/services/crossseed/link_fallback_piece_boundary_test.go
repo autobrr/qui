@@ -35,11 +35,9 @@ func newLinkFallbackBoundaryService(tb testing.TB, sync *discPolicySyncManager, 
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settings := models.DefaultCrossSeedAutomationSettings()
-		settings.SkipPieceBoundarySafetyCheck = true
-		return settings, nil
-	}
+	settings := models.DefaultCrossSeedAutomationSettings()
+	settings.SkipPieceBoundarySafetyCheck = true
+	svc.settingsSource = fixedSettings{settings: settings}
 	return svc
 }
 

@@ -96,9 +96,7 @@ func (l *bigHeldLibrary) fullScan(tb testing.TB, releases *ReleaseCache) *Servic
 	})
 	svc.releaseCache = releases
 	svc.torrentFilesCache = l.files
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	return svc
 }
 

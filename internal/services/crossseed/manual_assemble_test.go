@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"bytes"
-	"context"
 	"encoding/base64"
 	"fmt"
 	"os"
@@ -82,13 +81,11 @@ func TestManualAssembleCheckAndApply(t *testing.T) {
 				Blocklist:      blocklistWithPack(t, torrentData),
 			})
 			svc.stringNormalizer = stringutils.DefaultNormalizer
-			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{
-					SeasonPackCoverageThreshold: 1, SkipRecheck: true,
-					SeasonPackCategory: "automatic", SeasonPackTags: []string{"automatic"},
-					WebhookSourceCategories: []string{"other"},
-				}, nil
-			}
+			svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+				SeasonPackCoverageThreshold: 1, SkipRecheck: true,
+				SeasonPackCategory: "automatic", SeasonPackTags: []string{"automatic"},
+				WebhookSourceCategories: []string{"other"},
+			}}
 			packMeta, err := ParseTorrentMetadataWithInfo(packBytes)
 			require.NoError(t, err)
 			programs := runProgramAfterAdd(svc, qbt.Torrent{Hash: packMeta.HashV1.String()})
@@ -175,7 +172,7 @@ func TestManualAssembleSeasonNumeralPack(t *testing.T) {
 	}
 	svc := manualMatchServiceOn(t, inst, &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)})
 	svc.stringNormalizer = stringutils.DefaultNormalizer
-	svc.automationSettingsLoader = defaultSettings(false, 1)
+	svc.settingsSource = defaultSettings(false, 1)
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 	preview, err := svc.CheckManualAssemble(t.Context(), &ManualAssembleRequest{
@@ -202,7 +199,7 @@ func TestManualAssembleSuggestionsAndValidation(t *testing.T) {
 	sm := &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)}
 	svc := manualMatchServiceOn(t, inst, sm)
 	svc.stringNormalizer = stringutils.DefaultNormalizer
-	svc.automationSettingsLoader = defaultSettings(false, 1)
+	svc.settingsSource = defaultSettings(false, 1)
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	req := &ManualAssembleRequest{InstanceID: 1, TorrentData: fix.torrentData}
 	preview, err := svc.CheckManualAssemble(t.Context(), req)

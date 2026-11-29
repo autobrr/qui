@@ -176,13 +176,11 @@ func torrentContentPaths(torrents []qbt.Torrent) []string {
 	return paths
 }
 
-func defaultSettings(enabled bool, threshold float64) func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-	return func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			SeasonPackEnabled:           enabled,
-			SeasonPackCoverageThreshold: threshold,
-		}, nil
-	}
+func defaultSettings(enabled bool, threshold float64) fixedSettings {
+	return fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		SeasonPackEnabled:           enabled,
+		SeasonPackCoverageThreshold: threshold,
+	}}
 }
 
 func seasonPackSourcePath(t *testing.T, name string) string {
@@ -240,7 +238,7 @@ func TestCheckSeasonPackWebhook_ReturnsReadyWhenCoveragePasses(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -293,7 +291,7 @@ func TestCheckSeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 			SeasonPackRuns: &stubSeasonPackRunStore{},
 			Arr:            arrSvc,
 		})
-		svc.automationSettingsLoader = defaultSettings(true, 0.75)
+		svc.settingsSource = defaultSettings(true, 0.75)
 		return svc
 	}
 
@@ -342,7 +340,7 @@ func TestCheckSeasonPackWebhook_SingleSeasonLookupPerPrepare(t *testing.T) {
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 		Arr:            spy,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	_, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -389,7 +387,7 @@ func TestCheckSeasonPackWebhook_MatchesSeasonlessAbsoluteAnimeEpisodes(t *testin
 		),
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -434,7 +432,7 @@ func TestCheckSeasonPackWebhook_RejectsAbsoluteLocalsAgainstSxxExxPack(t *testin
 		),
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -478,7 +476,7 @@ func TestCheckSeasonPackWebhook_RejectsSxxExxLocalsAgainstAbsolutePack(t *testin
 		),
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -524,7 +522,7 @@ func TestFixC_CRCollection_CheckAndApplyBothReject(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -578,7 +576,7 @@ func TestFixC_CRCollection_CheckAndApplyBothAccept(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -810,7 +808,7 @@ func TestCheckSeasonPackWebhook_ReturnsNotFoundBelowThreshold(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -867,7 +865,7 @@ func TestCheckSeasonPackWebhook_SkipsInstancesWithoutLocalAccessOrLinkMode(t *te
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -918,7 +916,7 @@ func TestCheckSeasonPackWebhook_IgnoresExtrasAndDeduplicatesEpisodeCount(t *test
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -970,7 +968,7 @@ func TestCheckSeasonPackWebhook_IgnoresSampleVideoFiles(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 1.0)
+	svc.settingsSource = defaultSettings(true, 1.0)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -1014,7 +1012,7 @@ func TestCheckSeasonPackWebhook_UsesSeasonTotalLookupWhenAvailable(t *testing.T)
 		Sync:      sm,
 		Arr:       &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: 6}},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -1060,13 +1058,11 @@ func TestCheckSeasonPackWebhook_UsesWebhookSourceFilters(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			SeasonPackEnabled:           true,
-			SeasonPackCoverageThreshold: 0.75,
-			WebhookSourceCategories:     []string{"movies"},
-		}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		SeasonPackEnabled:           true,
+		SeasonPackCoverageThreshold: 0.75,
+		WebhookSourceCategories:     []string{"movies"},
+	}}
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -1106,7 +1102,7 @@ func TestCheckSeasonPackWebhook_IgnoresIncompleteEpisodeTorrents(t *testing.T) {
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 1.0)
+	svc.settingsSource = defaultSettings(true, 1.0)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -1155,7 +1151,7 @@ func TestCheckSeasonPackWebhook_CountsUnsettledEpisodeAsMissing(t *testing.T) {
 				),
 				RecoverErroredTorrents: tt.recoverErrored,
 			})
-			svc.automationSettingsLoader = defaultSettings(true, 1.0)
+			svc.settingsSource = defaultSettings(true, 1.0)
 
 			resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{
 				TorrentName: fix.packName,
@@ -1207,7 +1203,7 @@ func TestCheckSeasonPackWebhook_RejectsMismatchedEpisodeVariants(t *testing.T) {
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -1265,7 +1261,7 @@ func testApplySeasonPackAlreadyExists(t *testing.T, linked bool, wantMessage str
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	sync := withLinkAdder(svc)
@@ -1319,6 +1315,7 @@ func TestApplySeasonPackWebhook_LoadsPersistedAutomationSettingsWithoutLoader(t 
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:           sm,
 		CrossSeedStore: automationStore,
+		Settings:       automationStore,
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 	})
 
@@ -1378,7 +1375,7 @@ func TestApplySeasonPackWebhook_SelectsDeterministicWinner(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
@@ -1429,7 +1426,7 @@ func TestApplySeasonPackWebhook_HardFailsWhenCoverageDrifts(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
@@ -1486,7 +1483,7 @@ func TestApplySeasonPackWebhook_UsesHardlinkMode(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
@@ -1566,7 +1563,7 @@ func TestApplySeasonPackWebhook_SavePathHonorsDirPreset(t *testing.T) {
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 				Sync:      sm,
 			})
-			svc.automationSettingsLoader = defaultSettings(true, 0.75)
+			svc.settingsSource = defaultSettings(true, 0.75)
 
 			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
@@ -1619,7 +1616,7 @@ func TestApplySeasonPackWebhook_UsesReflinkMode(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: true})
 	adds := withLinkAdder(svc)
@@ -1752,9 +1749,7 @@ func TestApplySeasonPackWebhook_UsesResolvedCategory(t *testing.T) {
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 				Sync:      sm,
 			})
-			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return tt.settings, nil
-			}
+			svc.settingsSource = fixedSettings{settings: tt.settings}
 
 			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
@@ -1806,7 +1801,7 @@ func TestApplySeasonPackWebhook_DemotesSizeMismatchedEpisodeToMissing(t *testing
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 	svc.settler = idleSettler(svc.syncManager)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
@@ -1867,7 +1862,7 @@ func TestApplySeasonPackWebhook_PieceBoundaryVetoesDemotionOnUnalignedPack(t *te
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
@@ -1915,7 +1910,7 @@ func TestApplySeasonPackWebhook_DriftsWhenDemotionDropsCoverageBelowThreshold(t 
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 1.0)
+	svc.settingsSource = defaultSettings(true, 1.0)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
@@ -1973,7 +1968,7 @@ func TestApplySeasonPackWebhook_TriesNextEpisodeCandidateAfterValidationFailure(
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 1.0)
+	svc.settingsSource = defaultSettings(true, 1.0)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
@@ -2037,13 +2032,11 @@ func TestApplySeasonPackWebhook_RejectsUnsafePieceBoundariesInHardlinkMode(t *te
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 				Sync:      sm,
 			})
-			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{
-					SeasonPackEnabled:           true,
-					SeasonPackCoverageThreshold: 0.75,
-					SkipRecheck:                 tt.skipRecheck,
-				}, nil
-			}
+			svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+				SeasonPackEnabled:           true,
+				SeasonPackCoverageThreshold: 0.75,
+				SkipRecheck:                 tt.skipRecheck,
+			}}
 
 			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
@@ -2101,13 +2094,11 @@ func TestApplySeasonPackWebhook_RespectsSkipPieceBoundarySafetyCheck(t *testing.
 			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 			Sync:      sm,
 		})
-		svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{
-				SeasonPackEnabled:            true,
-				SeasonPackCoverageThreshold:  0.75,
-				SkipPieceBoundarySafetyCheck: true,
-			}, nil
-		}
+		svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+			SeasonPackEnabled:            true,
+			SeasonPackCoverageThreshold:  0.75,
+			SkipPieceBoundarySafetyCheck: true,
+		}}
 
 		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		script := startSettleScript(t, svc,
@@ -2161,7 +2152,7 @@ func TestApplySeasonPackWebhook_RejectsInstanceWithoutLinkMode(t *testing.T) {
 		Sync:           sm,
 		SeasonPackRuns: store,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
@@ -2227,7 +2218,7 @@ func TestApplySeasonPackWebhook_AllowsPartialPackAndQueuesRecheck(t *testing.T) 
 			Sync:           sm,
 			SeasonPackRuns: store,
 		})
-		svc.automationSettingsLoader = defaultSettings(true, 0.75)
+		svc.settingsSource = defaultSettings(true, 0.75)
 
 		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		script := startSettleScript(t, svc,
@@ -2337,7 +2328,7 @@ func TestApplySeasonPackWebhook_PausesForSafeExtrasAndQueuesRecheck(t *testing.T
 					Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 					Sync:      sm,
 				})
-				svc.automationSettingsLoader = defaultSettings(true, 0.75)
+				svc.settingsSource = defaultSettings(true, 0.75)
 				svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 				script := startSettleScript(t, svc, tt.polls...)
@@ -2402,7 +2393,7 @@ func TestApplySeasonPackWebhook_ResolvesEpisodeFileFromDirectoryContentPath(t *t
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 		Sync:      sm,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 1.0)
+	svc.settingsSource = defaultSettings(true, 1.0)
 
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
@@ -2445,7 +2436,7 @@ func TestCheckSeasonPackWebhook_NoTorrentData_WithMetadata_ThresholdWorks(t *tes
 		SeasonPackRuns: store,
 		Arr:            &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: 4}},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2488,7 +2479,7 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NoMetadata_ReturnsReadyIfMatchesEx
 		SeasonPackRuns: store,
 		Arr:            &spyARRLookupService{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2530,7 +2521,7 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NoMetadata_NoMatches_ReturnsNotRea
 		SeasonPackRuns: store,
 		Arr:            &spyARRLookupService{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2570,7 +2561,7 @@ func TestCheckSeasonPackWebhook_NoTorrentData_BelowThreshold_ReturnsNotReady(t *
 		SeasonPackRuns: store,
 		Arr:            &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: 10}},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2612,7 +2603,7 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NilPackEpisodes_DeduplicatesByIden
 		SeasonPackRuns: store,
 		Arr:            &spyARRLookupService{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2657,7 +2648,7 @@ func TestCheckSeasonPackWebhook_RejectsRelativeNumberedPackAgainstOtherSeasonLoc
 		),
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -2701,7 +2692,7 @@ func TestCheckSeasonPackWebhook_MatchesRelativeNumberedPackAgainstSeasonedLocals
 		),
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -2751,7 +2742,7 @@ func TestCheckSeasonPackWebhook_KeepsAliasesWhenSeasonTotalUnavailable(t *testin
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 		Arr:            spy,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -2826,7 +2817,7 @@ func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 		SeasonPackRuns: &stubSeasonPackRunStore{},
 		Arr:            spy,
 	})
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},

@@ -76,9 +76,7 @@ func newRenameOnlyService(t *testing.T, instance *models.Instance, matchedHash, 
 		Instances: &reflinkFallbackSafetyInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		Settler:   idleSettler(sync),
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instance.ID,

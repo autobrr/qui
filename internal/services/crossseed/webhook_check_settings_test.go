@@ -34,6 +34,21 @@ func settingsCheckService(t *testing.T) *Service {
 	})
 }
 
+type gatedSettings struct {
+	reads   atomic.Int32
+	release <-chan struct{}
+}
+
+func (g *gatedSettings) GetSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
+	g.reads.Add(1)
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-g.release:
+		return &models.CrossSeedAutomationSettings{}, nil
+	}
+}
+
 func checkSettingsName(t *testing.T, svc *Service) *WebhookCheckResponse {
 	t.Helper()
 	resp, err := checkOnHeld(t, svc, &WebhookCheckRequest{InstanceIDs: []int{localReadsInstance.ID}, TorrentName: settingsCheckName, Size: 4 << 30})
@@ -43,27 +58,22 @@ func checkSettingsName(t *testing.T, svc *Service) *WebhookCheckResponse {
 
 func TestCheckWebhookLoadsSettingsOnce(t *testing.T) {
 	svc := settingsCheckService(t)
-	loads := 0
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		loads++
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	settings := &countedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	svc.settingsSource = settings
 
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
-	afterFirst := loads
+	afterFirst := settings.reads.Load()
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
-	require.Equal(t, afterFirst, loads, "a second check loads no settings")
+	require.Equal(t, afterFirst, settings.reads.Load(), "a second check loads no settings")
 }
 
 func TestCheckWebhookLoadsSettingsAgainAfterFailedLoad(t *testing.T) {
 	svc := settingsCheckService(t)
-	svc.automationSettingsLoader = failingSettings
+	svc.settingsSource = failingSettings
 	_, err := checkOnHeld(t, svc, &WebhookCheckRequest{InstanceIDs: []int{localReadsInstance.ID}, TorrentName: settingsCheckName})
 	require.ErrorIs(t, err, errSettingsUnavailable)
 
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
 }
 
@@ -71,7 +81,7 @@ func TestCheckWebhookUsesSavedSettings(t *testing.T) {
 	store, err := models.NewCrossSeedStore(testdb.NewMigratedSQLite(t, "webhook-check-settings"), make([]byte, 32))
 	require.NoError(t, err)
 	svc := settingsCheckService(t)
-	svc.automationStore = store
+	svc.automationStore, svc.settingsSource = store, store
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
 
 	settings := models.DefaultCrossSeedAutomationSettings()
@@ -89,7 +99,7 @@ func TestCheckWebhookReloadsSettingsAfterFailedSave(t *testing.T) {
 	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 	require.NoError(t, err)
 	svc := settingsCheckService(t)
-	svc.automationStore = store
+	svc.automationStore, svc.settingsSource = store, store
 	_, err = svc.UpdateAutomationSettings(t.Context(), models.DefaultCrossSeedAutomationSettings())
 	require.NoError(t, err)
 	require.True(t, checkSettingsName(t, svc).CanCrossSeed)
@@ -113,12 +123,8 @@ func TestCheckWebhookReloadsSettingsAfterFailedSave(t *testing.T) {
 func TestCheckWebhookSharesOneSettingsLoadDuringOutage(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		svc := settingsCheckService(t)
-		var loads atomic.Int32
-		svc.automationSettingsLoader = func(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
-			loads.Add(1)
-			<-ctx.Done()
-			return nil, ctx.Err()
-		}
+		settings := &gatedSettings{}
+		svc.settingsSource = settings
 
 		start := time.Now()
 		var wg sync.WaitGroup
@@ -130,7 +136,7 @@ func TestCheckWebhookSharesOneSettingsLoadDuringOutage(t *testing.T) {
 			})
 		}
 		wg.Wait()
-		require.Equal(t, int32(1), loads.Load())
+		require.Equal(t, int32(1), settings.reads.Load())
 	})
 }
 
@@ -138,10 +144,7 @@ func TestCheckWebhookStopsWaitingForSettingsWhenCancelled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		svc := settingsCheckService(t)
 		release := make(chan struct{})
-		svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			<-release
-			return &models.CrossSeedAutomationSettings{}, nil
-		}
+		svc.settingsSource = &gatedSettings{release: release}
 		first := make(chan *models.CrossSeedAutomationSettings)
 		go func() {
 			settings, _ := svc.savedAutomationSettings(t.Context())

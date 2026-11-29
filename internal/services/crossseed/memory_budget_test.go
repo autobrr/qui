@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -38,9 +37,7 @@ func TestMemoryBudget_WebhookCheck(t *testing.T) {
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		Sync:      syncs,
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	svc.StartHeldTitles(t.Context(), syncs, pool, nil)
 	require.Eventually(t, func() bool { return svc.heldTitles.ready(t.Context(), []int{instance.ID}) }, time.Minute, time.Millisecond)
 	req := &WebhookCheckRequest{

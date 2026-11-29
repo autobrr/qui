@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -229,9 +228,7 @@ func TestSearchTorrentMatches_DialogSendsTypedQuery(t *testing.T) {
 			sourceHash: {{Name: sourceName + ".mkv", Size: 1000}},
 		}),
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	_, err := svc.SearchTorrentMatches(t.Context(), instance.ID, mustParseHash(t, sourceHash), TorrentSearchOptions{Query: "  typed words  "})
 	require.NoError(t, err)

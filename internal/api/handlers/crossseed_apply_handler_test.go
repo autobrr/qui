@@ -50,10 +50,16 @@ func (s *seasonPackHandlerSyncManager) AddTorrent(ctx context.Context, instanceI
 }
 
 type applyHandlerRig struct {
-	svc      *crossseed.Service
-	sync     *seasonPackHandlerSyncManager
-	stub     *qbtstub.Server
-	instance *models.Instance
+	svc         *crossseed.Service
+	sync        *seasonPackHandlerSyncManager
+	stub        *qbtstub.Server
+	instance    *models.Instance
+	settings    *models.CrossSeedAutomationSettings
+	settingsErr error
+}
+
+func (r *applyHandlerRig) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	return r.settings, r.settingsErr
 }
 
 func newApplyHandlerRig(t *testing.T, params *models.InstanceUpdateParams) *applyHandlerRig {
@@ -70,14 +76,20 @@ func newApplyHandlerRig(t *testing.T, params *models.InstanceUpdateParams) *appl
 	clients, err := internalqb.NewClientPool(instances, models.NewInstanceErrorStore(db), time.Minute)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clients.Close() })
-	sync := &seasonPackHandlerSyncManager{SyncManager: internalqb.NewSyncManager(clients, nil)}
-	svc := newCrossSeedService(t, crossseed.Parts{
+	rig := &applyHandlerRig{
+		sync:     &seasonPackHandlerSyncManager{SyncManager: internalqb.NewSyncManager(clients, nil)},
+		stub:     stub,
+		instance: instance,
+		settings: models.DefaultCrossSeedAutomationSettings(),
+	}
+	rig.svc = newCrossSeedService(t, crossseed.Parts{
 		Instances:   instances,
-		Sync:        sync,
+		Sync:        rig.sync,
+		Settings:    rig,
 		BackendPool: fsops.NewPool(instances, local.NewBackend()),
 	})
-	testutil.SetUnexportedField(t, svc, "metadataService", (*metadata.Service)(nil))
-	return &applyHandlerRig{svc: svc, sync: sync, stub: stub, instance: instance}
+	testutil.SetUnexportedField(t, rig.svc, "metadataService", (*metadata.Service)(nil))
+	return rig
 }
 
 func createSeasonPackHandlerTorrent(t *testing.T, rootName string, files []string) string {
@@ -138,12 +150,10 @@ func TestSeasonPackApply_Returns500ForFailedApplyResponse(t *testing.T) {
 
 	svc := rig.svc
 	syncManager := rig.sync
-	testutil.SetUnexportedField(t, svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			SeasonPackEnabled:           true,
-			SeasonPackCoverageThreshold: 1,
-		}, nil
-	})
+	rig.settings = &models.CrossSeedAutomationSettings{
+		SeasonPackEnabled:           true,
+		SeasonPackCoverageThreshold: 1,
+	}
 
 	handler := &CrossSeedHandler{service: svc}
 
@@ -168,9 +178,7 @@ func TestSeasonPackApply_Returns500ForFailedApplyResponse(t *testing.T) {
 func TestAutobrrApplyAcceptsOptionalAnnouncementName(t *testing.T) {
 	rig := newApplyHandlerRig(t, &models.InstanceUpdateParams{})
 	instance, svc := rig.instance, rig.svc
-	testutil.SetUnexportedField(t, svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	})
+	rig.settings = &models.CrossSeedAutomationSettings{}
 
 	body, err := json.Marshal(map[string]any{
 		"torrentData": createSeasonPackHandlerTorrent(t, "Downloaded.Name.2025.1080p.WEB-DL.H.265-LUMA", []string{"movie.mkv"}),
@@ -190,9 +198,7 @@ func TestAutobrrApplyAcceptsOptionalAnnouncementName(t *testing.T) {
 func TestManualMatchApplyFailsWhenSettingsReadFails(t *testing.T) {
 	rig := newApplyHandlerRig(t, &models.InstanceUpdateParams{})
 	instance, svc, syncManager := rig.instance, rig.svc, rig.sync
-	testutil.SetUnexportedField(t, svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return nil, errors.New("settings unavailable")
-	})
+	rig.settingsErr = errors.New("settings unavailable")
 
 	body, err := json.Marshal(ManualMatchApplyRequest{
 		InstanceID:  instance.ID,
