@@ -105,96 +105,42 @@ func (h *TorrentsHandler) respondIfHeld(ctx context.Context, w http.ResponseWrit
 }
 
 func (h *TorrentsHandler) checkHeld(ctx context.Context, instanceID int, hashes []string) (heldErr, verifyErr error) {
-	parsed := make([]infohash.Hash, 0, len(hashes))
+	var raws []string
 	for _, list := range hashes {
-		for raw := range strings.SplitSeq(list, "|") {
-			hash, parseErr := infohash.Parse(raw)
-			if parseErr != nil {
-				continue
-			}
-			if err := h.held.Hold(instanceID, hash); err != nil {
-				return err, nil
-			}
-			parsed = append(parsed, hash)
-		}
+		raws = slices.AppendSeq(raws, strings.SplitSeq(list, "|"))
 	}
-	if len(parsed) == 0 || h.contentResolver == nil {
-		return nil, nil
+	requested := infohash.Unique(raws)
+	if err := h.holdAny(instanceID, requested); err != nil || len(requested) == 0 || h.contentResolver == nil {
+		return err, nil
 	}
 
-	filter := qbittorrent.TorrentRefFilter{Hashes: parsed, WithHelperTorrents: true}
+	filter := qbittorrent.TorrentRefFilter{Hashes: requested, WithHelperTorrents: true}
 	torrents, err := h.contentResolver.GetTorrentRefs(ctx, instanceID, filter)
 	if err == nil {
-		if holdErr := h.torrentsHeldError(instanceID, torrents); holdErr != nil {
+		found := qbittorrent.TorrentHashes(torrents)
+		if holdErr := h.holdAny(instanceID, found.Hashes()); holdErr != nil {
 			return holdErr, nil
 		}
-		parsed = unresolvedInfohashes(parsed, torrents)
-		if len(parsed) == 0 {
+		filter.Hashes = slices.DeleteFunc(requested, found.Has)
+		if len(filter.Hashes) == 0 {
 			return nil, nil
 		}
 	}
-
-	if h.syncManager != nil {
-		fresh, freshErr := h.syncManager.GetTorrentRefsFresh(ctx, instanceID, qbittorrent.TorrentRefFilter{
-			Hashes:             parsed,
-			WithHelperTorrents: true,
-		})
-		if freshErr != nil {
-			return nil, freshErr
-		}
-		if holdErr := h.torrentsHeldError(instanceID, fresh); holdErr != nil {
-			return holdErr, nil
-		}
-		parsed = unresolvedInfohashes(parsed, fresh)
-		err = nil
+	if h.syncManager == nil {
+		return nil, err
 	}
+
+	fresh, err := h.syncManager.GetTorrentRefsFresh(ctx, instanceID, filter)
 	if err != nil {
 		return nil, err
 	}
-	if len(parsed) > 0 {
-		return nil, errors.New("requested torrent hash could not be resolved")
-	}
-	return nil, nil
+	return h.holdAny(instanceID, qbittorrent.TorrentHashes(fresh).Hashes()), nil
 }
 
-func (h *TorrentsHandler) torrentsHeldError(instanceID int, torrents []*qbt.Torrent) error {
-	for _, torrent := range torrents {
-		if err := h.torrentHeldError(instanceID, torrent); err != nil {
+func (h *TorrentsHandler) holdAny(instanceID int, hashes []infohash.Hash) error {
+	for _, hash := range hashes {
+		if err := h.held.Hold(instanceID, hash); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-func unresolvedInfohashes(requested []infohash.Hash, resolved []*qbt.Torrent) []infohash.Hash {
-	var missing []infohash.Hash
-	for _, hash := range requested {
-		if !slices.ContainsFunc(resolved, func(t *qbt.Torrent) bool { return torrentHasHash(t, hash) }) {
-			missing = append(missing, hash)
-		}
-	}
-	return missing
-}
-
-func torrentHasHash(t *qbt.Torrent, hash infohash.Hash) bool {
-	if t == nil {
-		return false
-	}
-	return hash.Is(t.Hash) || hash.Is(t.InfohashV1) || hash.Is(t.InfohashV2)
-}
-
-func (h *TorrentsHandler) torrentHeldError(instanceID int, torrent *qbt.Torrent) error {
-	if torrent == nil {
-		return nil
-	}
-	for _, raw := range [3]string{torrent.Hash, torrent.InfohashV1, torrent.InfohashV2} {
-		if raw == "" {
-			continue
-		}
-		if candidate, parseErr := infohash.Parse(raw); parseErr == nil {
-			if holdErr := h.held.Hold(instanceID, candidate); holdErr != nil {
-				return holdErr
-			}
 		}
 	}
 	return nil

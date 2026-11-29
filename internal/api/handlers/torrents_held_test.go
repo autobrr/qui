@@ -162,6 +162,20 @@ func newHybridHeldHandler(t *testing.T) (*TorrentsHandler, int, *[]string) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clientPool.Close() })
 
+	torrents := []qbt.Torrent{
+		{Name: "ClaimedV1", Hash: claimedV1, InfohashV1: claimedV1, InfohashV2: claimedV2},
+		{Name: "HelperV1", Hash: helperV1, InfohashV1: helperV1, InfohashV2: helperV2},
+		{Name: "RevClaim", Hash: revClaim1, InfohashV1: revClaim1, InfohashV2: revClaim2},
+		{Name: "RevHelp", Hash: revHelp1, InfohashV1: revHelp1, InfohashV2: revHelp2},
+		{Name: "Free", Hash: freeHash},
+	}
+	byHash := make(map[string]qbt.Torrent, len(torrents))
+	for _, torrent := range torrents {
+		byHash[torrent.Hash] = torrent
+	}
+	maindata, err := json.Marshal(map[string]any{"rid": 1, "full_update": true, "torrents": byHash})
+	require.NoError(t, err)
+
 	var mu sync.Mutex
 	var mutated []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -170,7 +184,7 @@ func newHybridHeldHandler(t *testing.T) (*TorrentsHandler, int, *[]string) {
 			_, _ = w.Write([]byte("2.9.3"))
 			return
 		case "/api/v2/sync/maindata":
-			_, _ = w.Write([]byte(`{"rid":1,"full_update":true}`))
+			_, _ = w.Write(maindata)
 			return
 		default:
 			if strings.HasPrefix(r.URL.Path, "/api/v2/torrents/") {
@@ -186,13 +200,7 @@ func newHybridHeldHandler(t *testing.T) (*TorrentsHandler, int, *[]string) {
 	instance, err := instanceStore.Create(t.Context(), "alpha", srv.URL, "user", "pass", nil, nil, false, nil)
 	require.NoError(t, err)
 
-	client := newStaleCachedClient(t, srv.URL, []qbt.Torrent{
-		{Name: "ClaimedV1", Hash: claimedV1, InfohashV1: claimedV1, InfohashV2: claimedV2},
-		{Name: "HelperV1", Hash: helperV1, InfohashV1: helperV1, InfohashV2: helperV2},
-		{Name: "RevClaim", Hash: revClaim1, InfohashV1: revClaim1, InfohashV2: revClaim2},
-		{Name: "RevHelp", Hash: revHelp1, InfohashV1: revHelp1, InfohashV2: revHelp2},
-		{Name: "Free", Hash: freeHash},
-	})
+	client := newStaleCachedClient(t, srv.URL, torrents)
 	testutil.SetUnexportedField(t, clientPool, "clients", map[int]*qbittorrent.Client{instance.ID: client})
 
 	store, err := transfer.NewStore(t.Context(), db)
@@ -290,7 +298,7 @@ func TestRenameRefusesHeldHybridTorrentsByOtherHash(t *testing.T) {
 	}
 }
 
-func TestRespondIfHeld_RefreshesEmptySnapshotOrStopsUnresolvedAliases(t *testing.T) {
+func TestRespondIfHeld_RefreshesAStaleSnapshotOrFailsClosedWhenTheSyncFails(t *testing.T) {
 	t.Parallel()
 
 	const (
@@ -352,32 +360,71 @@ func TestRespondIfHeld_RefreshesEmptySnapshotOrStopsUnresolvedAliases(t *testing
 		require.Empty(t, deleted)
 	})
 
-	t.Run("unresolved alias fails closed before downstream retries", func(t *testing.T) {
+	t.Run("a failed sync answers 503 and changes nothing", func(t *testing.T) {
 		t.Parallel()
 
-		db := testdb.NewMigratedSQLite(t, "torrents-hybrid-unresolved")
+		db := testdb.NewMigratedSQLite(t, "torrents-hybrid-sync-fails")
+		instanceStore, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+		require.NoError(t, err)
+		clientPool, err := qbittorrent.NewClientPool(instanceStore, models.NewInstanceErrorStore(db), 60*time.Second)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = clientPool.Close() })
+
+		var mu sync.Mutex
+		var deleted []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v2/sync/maindata":
+				http.Error(w, "down", http.StatusInternalServerError)
+				return
+			case "/api/v2/torrents/delete":
+				mu.Lock()
+				deleted = append(deleted, r.URL.Path)
+				mu.Unlock()
+			}
+			_, _ = w.Write([]byte("Ok."))
+		}))
+		t.Cleanup(srv.Close)
+
+		instance, err := instanceStore.Create(t.Context(), "alpha", srv.URL, "user", "pass", nil, nil, false, nil)
+		require.NoError(t, err)
+		testutil.SetUnexportedField(t, clientPool, "clients", map[int]*qbittorrent.Client{
+			instance.ID: newStaleCachedClient(t, srv.URL, nil),
+		})
+
 		store, err := transfer.NewStore(t.Context(), db)
 		require.NoError(t, err)
 		require.NoError(t, store.Create(t.Context(), &transfer.Record{
 			Kind: transfer.KindTransfer, State: "copying", StartedBy: transfer.StartedByUser,
-			SourceInstanceID: 1, TargetInstanceID: 2,
-			Members: []transfer.Member{{Hash: heldHash(t, claimedV1), SourceSavePath: "/src", TargetInstanceID: 2}},
+			SourceInstanceID: instance.ID, TargetInstanceID: instance.ID + 1,
+			Members: []transfer.Member{{Hash: heldHash(t, claimedV1), SourceSavePath: "/src", TargetInstanceID: instance.ID + 1}},
 		}))
 
-		deleter := &recordingDeleter{}
-		handler := &TorrentsHandler{
-			deleter:         deleter,
-			contentResolver: &mockContentResolver{},
-		}
+		handler := NewTorrentsHandler(qbittorrent.NewSyncManager(clientPool, nil), nil, instanceStore, nil)
 		handler.SetHeldTorrents(store)
 
 		rec := httptest.NewRecorder()
-		handler.BulkAction(rec, newTorrentFieldRequest(t, 1, map[string]any{
+		handler.BulkAction(rec, newTorrentFieldRequest(t, instance.ID, map[string]any{
 			"action": "delete",
 			"hashes": []string{claimedV2},
 		}))
 
 		require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
-		require.Empty(t, deleter.deleteFiles)
+		require.Empty(t, deleted)
 	})
+}
+
+func TestBulkAction_MovesTheRestWhenOneTorrentIsGoneFromQBittorrent(t *testing.T) {
+	t.Parallel()
+	handler, instanceID, mutated := newHybridHeldHandler(t)
+
+	rec := httptest.NewRecorder()
+	handler.BulkAction(rec, newTorrentFieldRequest(t, instanceID, map[string]any{
+		"action":   "setLocation",
+		"location": "/data/elsewhere",
+		"hashes":   []string{"9999999999999999999999999999999999999999", "7777777777777777777777777777777777777777"},
+	}))
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, []string{"/api/v2/torrents/setLocation"}, *mutated)
 }

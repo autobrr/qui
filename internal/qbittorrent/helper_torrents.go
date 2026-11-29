@@ -34,95 +34,46 @@ func (sm *SyncManager) helpers() HelperTorrents {
 
 func (sm *SyncManager) RefuseHelperFiles(ctx context.Context, instanceID int, hashes []string) error {
 	helpers := sm.helpers()
-	if helpers == nil || helpers.HelperKinds(instanceID) == nil {
+	if helpers == nil {
 		return nil
-	}
-	allTorrents := len(hashes) == 1 && hashes[0] == "all"
-	if allTorrents {
-		torrents, err := sm.GetTorrentRefsFresh(ctx, instanceID, TorrentRefFilter{WithHelperTorrents: true})
-		if err != nil {
-			return fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
-		}
-		kinds := helpers.HelperKinds(instanceID)
-		return refuseHelperTargets(kinds, torrents)
 	}
 	kinds := helpers.HelperKinds(instanceID)
 	if len(kinds) == 0 {
 		return nil
 	}
-	parsed := make([]infohash.Hash, 0, len(hashes))
-	for _, raw := range hashes {
-		id, err := infohash.Parse(raw)
+	if len(hashes) == 1 && hashes[0] == "all" {
+		torrents, err := sm.GetTorrentRefsFresh(ctx, instanceID, TorrentRefFilter{WithHelperTorrents: true})
 		if err != nil {
-			continue
+			return fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
 		}
-		if kinds[id.String()] != "" {
-			return fmt.Errorf("%w: %s", ErrHelperTorrentFiles, raw)
-		}
-		parsed = append(parsed, id)
+		return refuseHelperHashes(kinds, TorrentHashes(torrents))
 	}
-	if len(parsed) == 0 {
-		return nil
+	requested := infohash.Unique(hashes)
+	if err := refuseHelperHashes(kinds, infohash.NewSet(requested...)); err != nil || len(requested) == 0 {
+		return err
 	}
-	torrents, err := sm.GetTorrentRefs(ctx, instanceID, TorrentRefFilter{
-		Hashes:             parsed,
-		WithHelperTorrents: true,
-	})
-	if err == nil {
-		if herr := refuseHelperTargets(kinds, torrents); herr != nil {
-			return herr
+	filter := TorrentRefFilter{Hashes: requested, WithHelperTorrents: true}
+	if torrents, err := sm.GetTorrentRefs(ctx, instanceID, filter); err == nil {
+		found := TorrentHashes(torrents)
+		if err := refuseHelperHashes(kinds, found); err != nil {
+			return err
 		}
-		parsed = unresolvedHelperHashes(parsed, torrents)
-		if len(parsed) == 0 {
+		filter.Hashes = slices.DeleteFunc(requested, found.Has)
+		if len(filter.Hashes) == 0 {
 			return nil
 		}
 	}
-	fresh, freshErr := sm.GetTorrentRefsFresh(ctx, instanceID, TorrentRefFilter{
-		Hashes:             parsed,
-		WithHelperTorrents: true,
-	})
-	if freshErr != nil {
-		return fmt.Errorf("read the torrents of instance %d: %w", instanceID, freshErr)
+	fresh, err := sm.GetTorrentRefsFresh(ctx, instanceID, filter)
+	if err != nil {
+		return fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
 	}
-	return refuseHelperTargets(kinds, fresh)
+	return refuseHelperHashes(kinds, TorrentHashes(fresh))
 }
 
-func unresolvedHelperHashes(requested []infohash.Hash, resolved []*qbt.Torrent) []infohash.Hash {
-	seen := infohash.NewSet()
-	for _, t := range resolved {
-		if t == nil {
-			continue
-		}
-		for _, raw := range [3]string{t.Hash, t.InfohashV1, t.InfohashV2} {
-			if id, err := infohash.Parse(raw); err == nil {
-				seen.Add(id)
-			}
-		}
-	}
-	var missing []infohash.Hash
-	for _, id := range requested {
-		if !seen.Has(id) {
-			missing = append(missing, id)
-		}
-	}
-	return missing
-}
-
-func refuseHelperTargets(kinds map[string]string, targets []*qbt.Torrent) error {
-	if len(kinds) == 0 {
-		return nil
-	}
-	for _, torrent := range targets {
-		if torrent == nil {
-			continue
-		}
-		for _, raw := range [3]string{torrent.Hash, torrent.InfohashV1, torrent.InfohashV2} {
-			if raw == "" {
-				continue
-			}
-			if id, err := infohash.Parse(raw); err == nil && kinds[id.String()] != "" {
-				return fmt.Errorf("%w: %s", ErrHelperTorrentFiles, torrent.Hash)
-			}
+func refuseHelperHashes(kinds map[string]string, hashes *infohash.Set) error {
+	for raw := range kinds {
+		if hash, _ := infohash.Parse(raw); hashes.Has(hash) {
+			return fmt.Errorf("%w: %s", ErrHelperTorrentFiles, raw)
 		}
 	}
 	return nil
