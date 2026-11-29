@@ -196,7 +196,7 @@ func (m matcher) matchVerdict(source, candidate namedRelease, evidence matchEvid
 	ignoreSizeCheck := policy.IndividualEpisodes &&
 		isTVSeasonPack(source.release) && isTVEpisode(candidate.release)
 
-	stopAtFirst := (sourceSize <= 0 || candidateSize <= 0) && !policy.AllowMissingCandidateGroup && !policy.UnsizedWebSourceRelabel
+	stopAtFirst := (sourceSize <= 0 || candidateSize <= 0) && !policy.AllowMissingCandidateGroup
 	strict := m.compareReleases(source, candidate, evidence.SourceTitles, evidence.CandidateTitles, policy.IndividualEpisodes, stopAtFirst)
 	if policy.AllowMissingCandidateGroup {
 		strict.differences = strict.differences.without(differenceGroupMissing)
