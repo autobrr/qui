@@ -20,9 +20,18 @@ vi.mock("@/lib/api", () => ({
   api: { getInstances: () => Promise.resolve([{ id: 1, name: "lib" }, { id: 2, name: "seeds" }]) },
 }))
 
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => {
+  const off: [boolean, (value: boolean) => void] = [false, () => {}]
+  const on: [boolean, (value: boolean) => void] = [true, () => {}]
+  return { useIncognitoMode: () => incognitoState.on ? on : off }
+})
+
+import { planted, plantedValuesIn } from "@/test/planted"
 import { SeasonPackRunsPanel } from "../SeasonPackRunsPanel"
 
 afterEach(() => {
+  incognitoState.on = false
   cleanup()
   vi.unstubAllGlobals()
   localStorage.clear()
@@ -67,5 +76,13 @@ describe("SeasonPackRunsPanel instances", () => {
 
     expect(screen.getByText("· crossseed:routeStatus.unavailable")).toBeTruthy()
     expect(await screen.findByText("crossseed:route.foundOnRoutedTo:lib->seeds")).toBeTruthy()
+  })
+
+  it("shows no planted torrent name or message in incognito mode", async () => {
+    incognitoState.on = true
+    renderPanel(makeRun({ torrentName: planted.name, message: planted.message, instanceId: 1, addedInstanceId: 1 }))
+
+    expect(await screen.findByText("lib")).toBeTruthy()
+    expect(plantedValuesIn(document.body.textContent)).toEqual([])
   })
 })
