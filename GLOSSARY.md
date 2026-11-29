@@ -25,7 +25,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 ## Torrent filtering
 
 - **Sidebar filters**: Torrent conditions shown in the filter sidebar, including status, category, tag, tracker, and Expression filters. _Avoid_: All filters when referring only to sidebar filters.
-- **Filter view**: A saved preset of Sidebar filters and Column filters that the user can reapply with one click; distinct from Torrent view (the live query). _Avoid_: saved view, filter preset.
+- **Filter view**: A saved preset of Sidebar filters that the user can reapply with one click; distinct from Torrent view (the live query). _Avoid_: saved view, filter preset.
 - **Expression filter**: A custom query expression in the sidebar that filters torrents using fields, operators, and logic beyond the fixed sidebar buckets. _Avoid_: raw filter, query string.
 - **Column filters**: Torrent conditions set through table column controls, such as a ratio below 1. _Avoid_: Column sorting.
 - **Torrent search**: A query entered in the torrent search box to select matching torrents. _Avoid_: Global filter.
@@ -214,7 +214,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Alignment**: The renames after an add that make the file and folder names of a torrent match the files that are already on disk. _Avoid_: content path alignment, rename alignment.
 - **Add plan**: The chosen Existing torrent, file mapping, and Alignment needed to satisfy an incoming cross-seed. _Avoid_: Add verdict (that decides whether and how to add it).
 - **Add verdict**: The decision for one cross-seed add. It is one of these: refuse with a status, add running, or add paused for Settle. _Avoid_: Add plan (the chosen match), add policy.
-- **Skip recheck**: An option that refuses any add requiring a qBittorrent recheck, allowing only exact in-place or rename-only matches and disabling Title rescue. _Avoid_: no-recheck, fast add.
+- **Skip recheck**: An option that refuses adds requiring a qBittorrent recheck, allowing only exact in-place or rename-only matches and disabling Title rescue. Manual Season pack assembly is exempt and can still require a recheck. _Avoid_: no-recheck, fast add.
 - **Disc layout**: A torrent containing `BDMV` or `VIDEO_TS` folders, which requires a full recheck and cannot use Skip recheck. _Avoid_: full disc, ISO layout.
 - **Result class**: What one cross-seed result means for its reader: added, exists, skipped, stranded, or failed. _Avoid_: outcome, status.
 - **Stranded**: The Result class of an add that qBittorrent holds but qui could not finish. _Avoid_: added_failed.
