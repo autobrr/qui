@@ -119,9 +119,7 @@ func TestTagIDPrimaryMixedModeWithTitleRescue(t *testing.T) {
 	svc.analyzeMediaFile = func(context.Context, string) (mediainfo.Report, error) {
 		return generalReport(mediainfo.Field{Name: "IMDB", Value: "tt0118884"}), nil
 	}
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	resp, err := svc.searchTorrentMatches(ctx, instance.ID, mediaIDWiringSourceHash, TorrentSearchOptions{}, searchScope{torznabIndexerIDs: []int{1, 2}}, nil)
 	require.NoError(t, err)

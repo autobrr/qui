@@ -104,11 +104,9 @@ func TestTriggerDefaultsRequest(t *testing.T) {
 
 var errSettingsUnavailable = errors.New("settings unavailable")
 
-func failingSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
-	return nil, errSettingsUnavailable
-}
+var failingSettings = fixedSettings{err: errSettingsUnavailable}
 
-func newInteractiveApplyService(t *testing.T, loader func(context.Context) (*models.CrossSeedAutomationSettings, error)) (*Service, *[]*CrossSeedRequest) {
+func newInteractiveApplyService(t *testing.T, settings settingsSource) (*Service, *[]*CrossSeedRequest) {
 	t.Helper()
 	rig := newFilesCacheRig(t, qbtstub.Torrent{Hash: fakeHash("source"), Name: "Harbor.Signal.2026.1080p.WEB-DL.H.264-LUMA"})
 	require.Equal(t, 1, rig.instanceID)
@@ -118,7 +116,7 @@ func newInteractiveApplyService(t *testing.T, loader func(context.Context) (*mod
 		Sync:    rig.sm,
 		Torznab: torznab.jackett,
 	})
-	service.automationSettingsLoader = loader
+	service.settingsSource = settings
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = append(captured, req)
 		return &CrossSeedResponse{Success: true}, nil
@@ -146,7 +144,7 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 		service := testService(t, Parts{
 			Notifier: notifier,
 		})
-		service.automationSettingsLoader = failingSettings
+		service.settingsSource = failingSettings
 		service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 			captured = req
 			return &CrossSeedResponse{Success: true}, nil
@@ -162,7 +160,7 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 
 	t.Run("webhook check", func(t *testing.T) {
 		service := testService(t, Parts{})
-		service.automationSettingsLoader = failingSettings
+		service.settingsSource = failingSettings
 
 		_, err := service.CheckWebhook(t.Context(), &WebhookCheckRequest{TorrentName: "Harbor.Signal.2026.1080p.WEB-DL.H.264-LUMA"})
 		require.ErrorIs(t, err, errSettingsUnavailable)
@@ -178,9 +176,7 @@ func TestSettingsReadFailureAddsNothing(t *testing.T) {
 }
 
 func TestInteractiveApplyOverrides(t *testing.T) {
-	loader := func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{SeededSearchTags: []string{"seeded"}}, nil
-	}
+	settings := fixedSettings{settings: &models.CrossSeedAutomationSettings{SeededSearchTags: []string{"seeded"}}}
 
 	tests := []struct {
 		name            string
@@ -193,7 +189,7 @@ func TestInteractiveApplyOverrides(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service, captured := newInteractiveApplyService(t, loader)
+			service, captured := newInteractiveApplyService(t, settings)
 
 			_, err := service.ApplyTorrentSearchResults(t.Context(), 1, mustParseHash(t, fakeHash("source")), tt.req)
 			require.NoError(t, err)
@@ -220,9 +216,7 @@ func TestWebhookCategoryAndStartPausedDefaults(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var captured *CrossSeedRequest
 			service := testService(t, Parts{})
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{}, nil
-			}
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 			service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 				captured = req
 				return &CrossSeedResponse{Success: true}, nil

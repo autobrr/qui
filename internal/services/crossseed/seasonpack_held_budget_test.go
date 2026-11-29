@@ -27,7 +27,7 @@ func packBudgetCases(tb testing.TB) map[string]*SeasonPackCheckRequest {
 
 func (l *bigHeldLibrary) checksPacks(svc *Service) *Service {
 	l.instance.HasLocalFilesystemAccess, l.instance.UseHardlinks, l.instance.HardlinkBaseDir = true, true, "/links"
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 	return svc
 }
 

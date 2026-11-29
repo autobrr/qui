@@ -70,22 +70,25 @@ func (l *listsAddedTorrent) HasTorrentByAnyHash(ctx context.Context, instanceID 
 	return l.qbittorrentSync.HasTorrentByAnyHash(ctx, instanceID, hashes)
 }
 
+type runsTestProgram struct{ settingsSource }
+
+func (r runsTestProgram) GetSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
+	loaded, err := r.settingsSource.GetSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings := models.DefaultCrossSeedAutomationSettings()
+	if loaded != nil {
+		settings = new(*loaded)
+	}
+	settings.RunExternalProgramID = new(testProgramID)
+	return settings, nil
+}
+
 func runProgramAfterAdd(svc *Service, added qbt.Torrent) *programRecorder {
 	recorder := &programRecorder{}
 	svc.programRunner = recorder
-	load := svc.automationSettingsLoader
-	svc.automationSettingsLoader = func(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settings := models.DefaultCrossSeedAutomationSettings()
-		if load != nil {
-			loaded, err := load(ctx)
-			if err != nil {
-				return nil, err
-			}
-			settings = new(*loaded)
-		}
-		settings.RunExternalProgramID = new(testProgramID)
-		return settings, nil
-	}
+	svc.settingsSource = runsTestProgram{settingsSource: svc.settingsSource}
 	svc.syncManager = &listsAddedTorrent{qbittorrentSync: svc.syncManager, svc: svc, torrent: added}
 	return recorder
 }

@@ -782,6 +782,7 @@ func (app *Application) runServer() {
 		Sync:                   syncManager,
 		FilesManager:           filesManagerService,
 		CrossSeedStore:         crossSeedStore,
+		Settings:               crossSeedStore,
 		Blocklist:              crossSeedBlocklistStore,
 		Torznab:                jackettService,
 		Arr:                    arrService,

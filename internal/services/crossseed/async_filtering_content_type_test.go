@@ -75,9 +75,7 @@ func newCachedFilteringSearchService(t *testing.T, filterCache *ttlcache.Cache[s
 	})
 	svc.asyncFilteringCache.Close()
 	svc.asyncFilteringCache = filterCache
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return settings, nil
-	}
+	svc.settingsSource = fixedSettings{settings: settings}
 	return svc, &searchRequests
 }
 

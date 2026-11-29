@@ -263,6 +263,13 @@ type seasonPackEndpointRig struct {
 	settler     *crossseed.Settler
 }
 
+func (r *seasonPackEndpointRig) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	if r.settingsErr != nil {
+		return nil, r.settingsErr
+	}
+	return r.settings, nil
+}
+
 func newSeasonPackEndpointRig(t *testing.T, tc *seasonPackEndpointCase, held heldTitlesState) *seasonPackEndpointRig {
 	t.Helper()
 	root := t.TempDir()
@@ -299,18 +306,12 @@ func newSeasonPackEndpointRig(t *testing.T, tc *seasonPackEndpointCase, held hel
 	r.settler = crossseed.NewSettler(r.sync, runs)
 	r.svc = newCrossSeedService(t, crossseed.Parts{
 		Instances: r.instances, Sync: r.sync, Arr: r.arr, Blocklist: r.blocklist, SeasonPackRuns: runs,
-		Settler: r.settler, BackendPool: backends, CrossSeedRoutes: routes,
+		Settler: r.settler, BackendPool: backends, CrossSeedRoutes: routes, Settings: r,
 		MetadataCredsRevision: func(context.Context) (time.Time, error) { return time.Time{}, nil },
 		MetadataCredentials:   func(context.Context) (string, string, error) { return "", "", nil },
 	})
 	testutil.SetUnexportedField(t, r.svc, "metadataService", (*metadata.Service)(nil))
 	testutil.SetUnexportedField(t, r.svc, "visibleRetryDelay", time.Nanosecond)
-	testutil.SetUnexportedField(t, r.svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		if r.settingsErr != nil {
-			return nil, r.settingsErr
-		}
-		return r.settings, nil
-	})
 
 	handler := NewCrossSeedHandler(r.svc, nil, r.instances, runs, routes, nil)
 	open := func(next http.Handler) http.Handler { return next }

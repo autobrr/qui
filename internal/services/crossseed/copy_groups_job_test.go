@@ -148,6 +148,12 @@ func cgTest(t *testing.T, instanceIDs []int, body func(t *testing.T, h *cgHarnes
 	})
 }
 
+func (h *cgHarness) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	h.settingsMu.Lock()
+	defer h.settingsMu.Unlock()
+	return models.DefaultCrossSeedAutomationSettings(), h.settingsErr
+}
+
 func newCGHarness(t *testing.T, svc *Service, updates *syncsnap.Source, instanceIDs ...int) *cgHarness {
 	t.Helper()
 	h := &cgHarness{
@@ -166,11 +172,7 @@ func newCGHarness(t *testing.T, svc *Service, updates *syncsnap.Source, instance
 	}
 	h.svc = svc
 	h.svc.instanceStore = h.instances
-	h.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		h.settingsMu.Lock()
-		defer h.settingsMu.Unlock()
-		return models.DefaultCrossSeedAutomationSettings(), h.settingsErr
-	}
+	h.svc.settingsSource = h
 	h.job = newCopyGroupsJob(h.svc, h.sync)
 	h.svc.copyGroups = h.job
 	return h

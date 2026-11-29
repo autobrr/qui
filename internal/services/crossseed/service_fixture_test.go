@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,6 +30,9 @@ func testService(tb testing.TB, p Parts) *Service {
 	}
 	if p.Sync == nil {
 		p.Sync = emptySync{}
+	}
+	if p.Settings == nil {
+		p.Settings = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	}
 	if p.Torznab == nil {
 		p.Torznab = jackett.NewService(noIndexers{})
@@ -167,6 +171,25 @@ func stubTorrent(hash, name string, files qbt.TorrentFiles) qbtstub.Torrent {
 		torrent.Sizes = append(torrent.Sizes, file.Size)
 	}
 	return torrent
+}
+
+type fixedSettings struct {
+	settings *models.CrossSeedAutomationSettings
+	err      error
+}
+
+func (f fixedSettings) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	return f.settings, f.err
+}
+
+type countedSettings struct {
+	fixedSettings
+	reads atomic.Int32
+}
+
+func (c *countedSettings) GetSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error) {
+	c.reads.Add(1)
+	return c.fixedSettings.GetSettings(ctx)
 }
 
 type noInstances struct{}
