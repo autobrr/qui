@@ -56,7 +56,7 @@ func tagCondition(tag string) *models.RuleCondition {
 type stepActivityView struct {
 	Action  models.ActivityAction
 	Details string
-	Items   []ActivityRunTorrent
+	Items   []models.ActivityTorrent
 }
 
 func viewActivities(t *testing.T, svc *Service, instanceID int, activities []*models.AutomationActivity) []stepActivityView {
@@ -64,7 +64,7 @@ func viewActivities(t *testing.T, svc *Service, instanceID int, activities []*mo
 	views := make([]stepActivityView, 0, len(activities))
 	for _, activity := range activities {
 		view := stepActivityView{Action: activity.Action, Details: string(activity.Details)}
-		if run, err := svc.GetActivityRun(instanceID, activity.ID, 100, 0); err == nil {
+		if run, err := svc.GetActivityRun(t.Context(), instanceID, activity.ID, 100, 0); err == nil {
 			view.Items = run.Items
 		}
 		views = append(views, view)

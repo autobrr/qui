@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/assert"
@@ -1556,7 +1555,6 @@ func TestRecordDryRunActivities_Resumes(t *testing.T) {
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1661,7 +1659,6 @@ func TestRecordDryRunActivities_NoMatches_LogsSummary(t *testing.T) {
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1689,7 +1686,6 @@ func TestRecordDryRunActivities_CategoryUnknownGroupID_DoesNotPanicAndSkips(t *t
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1735,7 +1731,6 @@ func TestRecordDryRunActivities_MoveGroupRequiresAllMembersMatchCondition(t *tes
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1813,7 +1808,6 @@ func TestRecordDryRunActivities_MoveGroupSkipsGroupMissingSharedFilePeer(t *test
 			mockDB := &mockQuerier{activities: make([]*models.AutomationActivity, 0)}
 			s := &Service{
 				activityStore: models.NewAutomationActivityStore(mockDB),
-				activityRuns:  newActivityRunStore(24*time.Hour, 10),
 				syncManager:   qbittorrent.NewSyncManager(nil, nil),
 			}
 			torrents := []qbt.Torrent{
@@ -1853,7 +1847,6 @@ func TestRecordDryRunActivities_NoMatches_DoesNotLogSummaryWhenDisabled(t *testi
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1929,7 +1922,7 @@ func (m *mockQuerier) QueryRowContext(_ context.Context, _ string, _ ...any) *sq
 }
 
 func (m *mockQuerier) ExecContext(_ context.Context, query string, args ...any) (sql.Result, error) {
-	if len(args) >= 10 && strings.Contains(query, "automation_activity") {
+	if len(args) >= 10 && strings.Contains(query, "automation_activity") && !strings.Contains(query, "automation_activity_torrents") {
 		activity := &models.AutomationActivity{
 			InstanceID:  args[0].(int),
 			Hash:        args[1].(string),
@@ -1952,8 +1945,13 @@ func (m *mockQuerier) QueryContext(_ context.Context, _ string, _ ...any) (*sql.
 }
 
 func (m *mockQuerier) BeginTx(_ context.Context, _ *sql.TxOptions) (dbinterface.TxQuerier, error) {
-	return nil, nil
+	return mockTx{m}, nil
 }
+
+type mockTx struct{ *mockQuerier }
+
+func (mockTx) Commit() error   { return nil }
+func (mockTx) Rollback() error { return nil }
 
 type mockResult struct{}
 

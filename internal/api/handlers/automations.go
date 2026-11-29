@@ -540,13 +540,13 @@ func (h *AutomationHandler) GetActivityRun(w http.ResponseWriter, r *http.Reques
 	}
 
 	if h.service == nil {
-		RespondError(w, http.StatusNotFound, "Run details not available (in-memory only)")
+		RespondError(w, http.StatusNotFound, "Run details not available")
 		return
 	}
 
-	run, err := h.service.GetActivityRun(instanceID, activityID, limit, offset)
+	run, err := h.service.GetActivityRun(r.Context(), instanceID, activityID, limit, offset)
 	if errors.Is(err, automations.ErrActivityRunNotFound) {
-		RespondError(w, http.StatusNotFound, "Run details not available (in-memory only)")
+		RespondError(w, http.StatusNotFound, "Run details not available")
 		return
 	}
 	if err != nil {

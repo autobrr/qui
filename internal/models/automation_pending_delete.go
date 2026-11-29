@@ -29,7 +29,7 @@ type PendingDelete struct {
 type PendingDeleteChange struct {
 	Put        []PendingDelete
 	Remove     []PendingDelete
-	Activities []*AutomationActivity
+	Activities []ActivityWithTorrents
 }
 
 var ErrPendingDeleteRuleChanged = errors.New("a rule of the pending deletes no longer keeps them")
@@ -92,16 +92,16 @@ func (s *PendingDeleteStore) ApplyPendingDeletes(ctx context.Context, instanceID
 		return err
 	}
 	ids := make([]int, len(change.Activities))
-	for i, activity := range change.Activities {
-		if ids[i], err = insertActivity(ctx, tx, activity); err != nil {
+	for i, entry := range change.Activities {
+		if ids[i], err = insertActivity(ctx, tx, entry.Activity, entry.Torrents); err != nil {
 			return fmt.Errorf("record activity: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit transaction: %w", err)
 	}
-	for i, activity := range change.Activities {
-		activity.ID = ids[i]
+	for i, entry := range change.Activities {
+		entry.Activity.ID = ids[i]
 	}
 	return nil
 }
