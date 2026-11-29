@@ -530,10 +530,15 @@
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
-      "count": 3
+      "count": 2
     },
     "shadcn/no-restyle": {
       "count": 2
+    }
+  },
+  "src/components/problem-reports/ReportSubject.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
     }
   },
   "src/components/problem-reports/SenderMenu.tsx": {

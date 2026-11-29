@@ -500,7 +500,7 @@ describe("Draft", () => {
     localStorage.setItem("qui-problem-report-draft", JSON.stringify({
       text: "Torrents vanish",
       logScope: "none",
-      attempt: { submissionId, text: "Torrents vanish", logScope: "none" },
+      attempt: { submissionId, text: "Torrents vanish", logScope: "none", subjectKey: "menu" },
     }))
     serve()
     const { reports } = serveSend()

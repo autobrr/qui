@@ -39,8 +39,20 @@
   },
   "problemReports": {
     "reportProblem": "回報問題",
+    "reportThis": "回報此問題",
     "subtitle": "你的回報會傳送給 qui 維護者。",
     "textLabel": "你的回報",
+    "subject": {
+      "notice": "系統通知",
+      "noticeNote": "即上方的通知。如要回報其他問題，請將其排除。",
+      "search": "{{name}} 的輔種搜尋",
+      "searchSummary": "結果：{{results}}，符合：{{matches}}",
+      "lookupSummary": "RED/OPS 查詢：{{lookups}}"
+    },
+    "breakdown": {
+      "title": "搜尋詳情",
+      "note": "來自上方的搜尋，每個原因最多包含 5 個被拒絕的發行名稱。"
+    },
     "placeholders": {
       "menu": "發生了什麼？你原本預期是什麼結果？",
       "notice": "發生這件事時你正在做什麼？",
@@ -73,6 +85,23 @@
       "torrentCount_other": "{{count}} 個種子",
       "notices": "系統通知",
       "openCount_other": "{{count}} 則未關閉",
+      "matchPolicy": "比對規則",
+      "sizeTolerance": "大小容差 {{percent}}%",
+      "searchScope": "搜尋範圍",
+      "scopeCounts": "索引器：{{indexers}}，RED/OPS 站點：{{sites}}",
+      "skipped": "已略過",
+      "gazelleOff": "未查詢: RED/OPS 已關閉",
+      "gazelleNoKey": "未查詢: 沒有 API 金鑰",
+      "policy": {
+        "titleRescue": "挽救標題不匹配的結果",
+        "individualEpisodes": "尋找單集",
+        "allowMissingCandidateGroup": "無發佈組也比對",
+        "skipSizeCheck": "略過大小檢查",
+        "skipRepackCompare": "忽略 REPACK/PROPER 差異",
+        "simplifyHdrCompare": "簡化 HDR 匹配",
+        "simplifyWebCompare": "簡化 WEB 來源匹配",
+        "skipYearCompare": "忽略年份差異"
+      },
       "page": "頁面",
       "browser": "瀏覽器",
       "screen": "{{width}} × {{height}}，像素比 {{ratio}}",
@@ -95,7 +124,8 @@
         "none": "回報中不包含日誌行。"
       },
       "empty": "沒有日誌行。",
-      "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。"
+      "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。",
+      "debugMissingSearch": "目前日誌級別為 {{level}}，因此 qui 不會記錄此搜尋的除錯日誌。請在 設定 > 日誌 中將日誌級別設為 DEBUG，重新搜尋後再回報此搜尋。"
     },
     "privacy": {
       "anonymous": "匿名：無姓名，無帳號。brrbin 不保留 IP 位址。",

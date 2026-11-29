@@ -818,6 +818,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} dalších se stejným důvodem",
       "copyReport": "Kopírovat report",
+      "reportSearch": "Nahlásit toto hledání",
       "copied": "Report zkopírován do schránky",
       "copyFailed": "Report se nepodařilo zkopírovat",
       "rejectedCount_one": "Odmítnutí kandidáti: {{count}}",

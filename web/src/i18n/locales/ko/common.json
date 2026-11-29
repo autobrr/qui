@@ -39,8 +39,20 @@
   },
   "problemReports": {
     "reportProblem": "문제 신고",
+    "reportThis": "신고",
     "subtitle": "신고 내용은 qui 관리자에게 전달됩니다.",
     "textLabel": "신고 내용",
+    "subject": {
+      "notice": "시스템 알림",
+      "noticeNote": "위의 알림입니다. 다른 내용을 신고하려면 제외하세요.",
+      "search": "{{name}}의 크로스 시드 검색",
+      "searchSummary": "결과: {{results}}, 일치: {{matches}}",
+      "lookupSummary": "RED/OPS 조회: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "검색 상세",
+      "note": "위 검색의 내용이며, 사유마다 거부된 릴리스 이름을 최대 5개까지 포함합니다."
+    },
     "placeholders": {
       "menu": "무슨 일이 일어났고 어떤 결과를 기대했나요?",
       "notice": "이 문제가 생겼을 때 무엇을 하고 있었나요?",
@@ -73,6 +85,23 @@
       "torrentCount_other": "토렌트 {{count}}개",
       "notices": "시스템 알림",
       "openCount_other": "{{count}}개 열림",
+      "matchPolicy": "일치 규칙",
+      "sizeTolerance": "크기 허용 오차 {{percent}}%",
+      "searchScope": "검색 범위",
+      "scopeCounts": "인덱서: {{indexers}}, RED/OPS 사이트: {{sites}}",
+      "skipped": "건너뜀",
+      "gazelleOff": "조회 안 함: RED/OPS가 꺼져 있음",
+      "gazelleNoKey": "조회 안 함: API 키 없음",
+      "policy": {
+        "titleRescue": "제목 불일치 복구",
+        "individualEpisodes": "개별 에피소드 찾기",
+        "allowMissingCandidateGroup": "릴리스 그룹 없이 일치",
+        "skipSizeCheck": "크기 검사 건너뛰기",
+        "skipRepackCompare": "REPACK/PROPER 차이 무시",
+        "simplifyHdrCompare": "HDR 일치 단순화",
+        "simplifyWebCompare": "WEB 소스 일치 단순화",
+        "skipYearCompare": "연도 차이 무시"
+      },
       "page": "페이지",
       "browser": "브라우저",
       "screen": "{{width}} × {{height}}, 픽셀 비율 {{ratio}}",
@@ -95,7 +124,8 @@
         "none": "신고에 로그 줄을 포함하지 않습니다."
       },
       "empty": "로그 줄이 없습니다.",
-      "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요."
+      "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요.",
+      "debugMissingSearch": "로그 수준이 {{level}}이므로 qui가 이 검색의 디버그 줄을 기록하지 않습니다. 설정 > 로그에서 로그 수준을 DEBUG로 바꾸고 다시 검색한 뒤 검색을 신고하세요."
     },
     "privacy": {
       "anonymous": "익명: 이름도 계정도 없습니다. brrbin은 IP 주소를 보관하지 않습니다.",
