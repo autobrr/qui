@@ -462,9 +462,9 @@ func pairService(tb testing.TB, files map[string]qbt.TorrentFiles, source qbt.To
 	return testService(tb, Parts{
 		Instances: instances,
 		Sync: &pairSyncManager{
-			localMatchSyncManager: localMatchSyncManager{files: files},
-			source:                source,
-			candidate:             candidate,
+			files:     files,
+			source:    source,
+			candidate: candidate,
 		},
 		BackendPool: fsops.NewPool(instances, local.NewBackend()),
 	})
