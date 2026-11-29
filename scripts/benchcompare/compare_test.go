@@ -60,6 +60,7 @@ func TestCompareNamesTheFailureOfABenchmark(t *testing.T) {
 
 func compared(ctx context.Context, t *testing.T, r testRepo, o options) string {
 	t.Helper()
+	t.Setenv(lockEnv, "")
 	var report string
 	require.NoError(t, withBuilder(ctx, r.repo, o, func(b *builder) (err error) {
 		report, err = compare(ctx, b, "main")
