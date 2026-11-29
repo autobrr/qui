@@ -4,6 +4,7 @@
  */
 
 import type { FilesystemMode } from "./instances"
+import type { FilePath } from "./sensitive"
 
 export type OrphanScanRunStatus =
   | "pending"
@@ -75,7 +76,7 @@ export interface OrphanScanRun {
 export interface OrphanScanFile {
   id: number
   runId: number
-  filePath: string
+  filePath: FilePath
   fileSize: number
   isAbandonedDir: boolean
   modifiedAt?: string | null

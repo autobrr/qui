@@ -40,8 +40,20 @@
   },
   "problemReports": {
     "reportProblem": "Report a problem",
+    "reportThis": "Report this",
     "subtitle": "Your report goes to the qui maintainers.",
     "textLabel": "Your report",
+    "subject": {
+      "notice": "System notice",
+      "noticeNote": "The notice above. Leave it out to report something else.",
+      "search": "Cross-seed search for {{name}}",
+      "searchSummary": "Results: {{results}}, matches: {{matches}}",
+      "lookupSummary": "RED/OPS lookups: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Search details",
+      "note": "From the search above, with up to 5 rejected release names for each reason."
+    },
     "placeholders": {
       "menu": "What happened, and what did you expect?",
       "notice": "What were you doing when this happened?",
@@ -77,6 +89,23 @@
       "notices": "System notices",
       "openCount_one": "{{count}} open",
       "openCount_other": "{{count}} open",
+      "matchPolicy": "Match policy",
+      "sizeTolerance": "Size tolerance {{percent}}%",
+      "searchScope": "Search scope",
+      "scopeCounts": "Indexers: {{indexers}}, RED/OPS sites: {{sites}}",
+      "skipped": "skipped",
+      "gazelleOff": "not asked: RED/OPS is off",
+      "gazelleNoKey": "not asked: no API key",
+      "policy": {
+        "titleRescue": "Rescue title mismatches",
+        "individualEpisodes": "Find individual episodes",
+        "allowMissingCandidateGroup": "Match without a release group",
+        "skipSizeCheck": "Skip the size check",
+        "skipRepackCompare": "Ignore REPACK/PROPER differences",
+        "simplifyHdrCompare": "Simplify HDR matching",
+        "simplifyWebCompare": "Simplify WEB source matching",
+        "skipYearCompare": "Ignore year differences"
+      },
       "page": "Page",
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, pixel ratio {{ratio}}",
@@ -102,7 +131,8 @@
         "none": "No log lines go with your report."
       },
       "empty": "No log lines.",
-      "debugMissing": "Log level is {{level}}, so qui does not record debug lines. To include them, set Log level to DEBUG in Settings > Logs, reproduce the problem, then report again."
+      "debugMissing": "Log level is {{level}}, so qui does not record debug lines. To include them, set Log level to DEBUG in Settings > Logs, reproduce the problem, then report again.",
+      "debugMissingSearch": "Log level is {{level}}, so qui does not record debug lines about this search. Set Log level to DEBUG in Settings > Logs, search again, then report the search."
     },
     "privacy": {
       "anonymous": "Anonymous: no name, no account. brrbin keeps no IP address.",

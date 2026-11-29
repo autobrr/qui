@@ -4,7 +4,7 @@
  */
 
 import { apiRequest } from "@/lib/api"
-import type { TransferAfter, TransferWayChoice } from "@/types"
+import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TransferAfter, TransferWayChoice } from "@/types"
 
 export type TransferKind = "transfer" | "export"
 export type TransferWay = "sftp" | "local" | "none" | "bittorrent"
@@ -33,8 +33,8 @@ export interface TransferRow {
   ruleName: string
   sourceInstanceId: number
   targetInstanceId: number
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
   torrents: number
   size: number
   after: TransferAfter
@@ -61,12 +61,12 @@ export interface TransferList {
 }
 
 export interface TransferMember {
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
   targetInstanceId: number
-  savePath: string
-  category: string
-  tags: string[]
+  savePath: SavePath
+  category: TorrentCategory
+  tags: TorrentTag[]
 }
 
 export interface TransferStep {

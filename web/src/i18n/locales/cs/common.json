@@ -41,8 +41,20 @@
   },
   "problemReports": {
     "reportProblem": "Nahlásit problém",
+    "reportThis": "Nahlásit",
     "subtitle": "Vaše hlášení dostanou správci qui.",
     "textLabel": "Vaše hlášení",
+    "subject": {
+      "notice": "Systémové upozornění",
+      "noticeNote": "Upozornění výše. Vynechte ho, pokud chcete nahlásit něco jiného.",
+      "search": "Hledání cross-seedu pro {{name}}",
+      "searchSummary": "Výsledky: {{results}}, shody: {{matches}}",
+      "lookupSummary": "Dotazy na RED/OPS: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Podrobnosti hledání",
+      "note": "Z hledání výše, s nejvýše 5 odmítnutými názvy vydání pro každý důvod."
+    },
     "placeholders": {
       "menu": "Co se stalo a co jste očekávali?",
       "notice": "Co jste dělali, když se to stalo?",
@@ -81,6 +93,23 @@
       "openCount_one": "{{count}} otevřené",
       "openCount_few": "{{count}} otevřená",
       "openCount_other": "{{count}} otevřených",
+      "matchPolicy": "Pravidla shody",
+      "sizeTolerance": "Tolerance velikosti {{percent}} %",
+      "searchScope": "Rozsah hledání",
+      "scopeCounts": "Indexery: {{indexers}}, weby RED/OPS: {{sites}}",
+      "skipped": "přeskočeno",
+      "gazelleOff": "nedotázán: RED/OPS je vypnuté",
+      "gazelleNoKey": "nedotázán: chybí klíč API",
+      "policy": {
+        "titleRescue": "Zachránit neshody názvů",
+        "individualEpisodes": "Hledat jednotlivé epizody",
+        "allowMissingCandidateGroup": "Shoda bez skupiny vydání",
+        "skipSizeCheck": "Přeskočit kontrolu velikosti",
+        "skipRepackCompare": "Ignorovat rozdíly REPACK/PROPER",
+        "simplifyHdrCompare": "Zjednodušit shodování HDR",
+        "simplifyWebCompare": "Zjednodušit shodování WEB",
+        "skipYearCompare": "Ignorovat rozdíly v roce"
+      },
       "page": "Stránka",
       "browser": "Prohlížeč",
       "screen": "{{width}} × {{height}}, poměr pixelů {{ratio}}",
@@ -109,7 +138,8 @@
         "none": "K hlášení se nepřiloží žádné řádky logu."
       },
       "empty": "Žádné řádky logu.",
-      "debugMissing": "Úroveň logu je {{level}}, takže qui nezapisuje ladicí řádky. Chcete-li je přiložit, nastavte Úroveň logu na DEBUG v Nastavení > Logy, zopakujte problém a nahlaste ho znovu."
+      "debugMissing": "Úroveň logu je {{level}}, takže qui nezapisuje ladicí řádky. Chcete-li je přiložit, nastavte Úroveň logu na DEBUG v Nastavení > Logy, zopakujte problém a nahlaste ho znovu.",
+      "debugMissingSearch": "Úroveň logu je {{level}}, takže qui nezapisuje ladicí řádky o tomto hledání. Nastavte Úroveň logu na DEBUG v Nastavení > Logy, hledejte znovu a pak hledání nahlaste."
     },
     "privacy": {
       "anonymous": "Anonymně: bez jména a účtu. brrbin neukládá IP adresu.",

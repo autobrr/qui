@@ -99,7 +99,7 @@ export function PendingDeletesDialog({ open, onOpenChange, ruleName, torrents }:
                           {name ? (
                             <TruncatedText className="block">{name}</TruncatedText>
                           ) : (
-                            <TruncatedText className="block font-mono text-xs text-muted-foreground">{torrent.hash}</TruncatedText>
+                            <TruncatedText className="block font-mono text-xs text-muted-foreground">{incognito.hash(torrent.hash)}</TruncatedText>
                           )}
                         </td>
                         <td className="p-2 max-w-[280px]">
