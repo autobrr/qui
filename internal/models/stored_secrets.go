@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/rs/zerolog/log"
+
 	"github.com/autobrr/qui/internal/dbinterface"
 )
 
@@ -158,6 +160,7 @@ func (r *StoredSecretReader) read(ctx context.Context, column SecretColumn) ([]s
 		if aad != nil {
 			plain, err := r.cipher.Decrypt(value.String, aad(id))
 			if err != nil {
+				log.Warn().Str("table", column.Table).Str("column", column.Column).Msg("problem reports cannot remove a stored secret that qui cannot decrypt")
 				continue
 			}
 			value.String = plain

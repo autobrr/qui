@@ -4,6 +4,7 @@
 package problemreport
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/domain"
+	"github.com/autobrr/qui/internal/models"
 )
 
 const plainConfigKeysFile = "testdata/plain_config_keys.txt"
@@ -85,4 +87,19 @@ func TestConfigSecretsTakeEveryHostFromTheDSN(t *testing.T) {
 	secrets := configSecrets(&domain.Config{DatabaseDSN: "host=db1.example.invalid,db2.example.invalid user=qui password=dsn-password-123 dbname=qui"})
 	assert.Contains(t, secrets.Addresses, "db1.example.invalid")
 	assert.Contains(t, secrets.Addresses, "db2.example.invalid")
+}
+
+type fixedStoredSecrets models.StoredSecrets
+
+func (f fixedStoredSecrets) Read(context.Context) (models.StoredSecrets, error) {
+	return models.StoredSecrets(f), nil
+}
+
+func TestReportSecretsRemoveAShortNotificationPassword(t *testing.T) {
+	stored := fixedStoredSecrets{NotificationURLs: []string{"gotify://alert:hunt2@gotify.example.invalid/AbCdEf123456"}}
+	secrets, err := StoreSecrets{Stored: stored}.ReportSecrets(t.Context())
+	require.NoError(t, err)
+
+	c := newCleaner(secrets)
+	assert.Equal(t, "the password REDACTED failed, hunter2 stays", c.clean("the password hunt2 failed, hunter2 stays"))
 }

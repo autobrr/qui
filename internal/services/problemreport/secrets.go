@@ -67,7 +67,9 @@ func (s StoreSecrets) ReportSecrets(ctx context.Context) (Secrets, error) {
 		add(addressForms(address)...)
 	}
 	for _, target := range stored.NotificationURLs {
-		add(notificationURLSecrets(target)...)
+		values, password := notificationURLSecrets(target)
+		add(values...)
+		keep(&secrets.Credentials, password)
 	}
 	for _, hash := range stored.KeyHashes {
 		secrets.KeyHashes[hash] = struct{}{}
@@ -79,15 +81,15 @@ var hostCredentialSchemes = map[string]bool{
 	"notifiarr": true, "notifiarrapi": true, "pushover": true, "pushbullet": true, "ifttt": true, "wecom": true,
 }
 
-func notificationURLSecrets(raw string) []string {
-	secrets := []string{raw}
+func notificationURLSecrets(raw string) (secrets []string, password string) {
+	secrets = []string{raw}
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
-		return secrets
+		return secrets, ""
 	}
 	if parsed.User != nil {
-		password, _ := parsed.User.Password()
-		secrets = append(secrets, parsed.User.Username(), password)
+		password, _ = parsed.User.Password()
+		secrets = append(secrets, parsed.User.Username())
 	}
 	if hostCredentialSchemes[parsed.Scheme] {
 		secrets = append(secrets, parsed.Host)
@@ -97,7 +99,7 @@ func notificationURLSecrets(raw string) []string {
 			secrets = append(secrets, segment)
 		}
 	}
-	return secrets
+	return secrets, password
 }
 
 var urlStructureWords = map[string]bool{

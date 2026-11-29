@@ -68,3 +68,23 @@ func checkEveryColumnIsMarked(t *testing.T, db *database.DB, listColumns string)
 		assert.True(t, columns[name], "%s in %s is not a column of the migrated database: delete it there", name, where)
 	}
 }
+
+func TestStoredSecretsSkipAValueThatCannotBeDecrypted(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "secret-undecryptable")
+	key := []byte(strings.Repeat("k", 32))
+	arr, err := models.NewArrInstanceStore(db, key)
+	require.NoError(t, err)
+	_, err = arr.Create(t.Context(), models.ArrInstanceTypeSonarr, "sonarr", "http://sonarr.example.invalid:8989", "readable-api-key", nil, nil, true, 1, 5)
+	require.NoError(t, err)
+	broken, err := arr.Create(t.Context(), models.ArrInstanceTypeRadarr, "radarr", "http://radarr.example.invalid:7878", "other-api-key", nil, nil, true, 1, 5)
+	require.NoError(t, err)
+	_, err = db.Conn().ExecContext(t.Context(), `UPDATE arr_instances SET api_key_encrypted = 'qui2:bm90IGEgc2VhbGVkIHZhbHVl' WHERE id = ?`, broken.ID)
+	require.NoError(t, err)
+
+	reader, err := models.NewStoredSecretReader(db, key)
+	require.NoError(t, err)
+	secrets, err := reader.Read(t.Context())
+	require.NoError(t, err)
+	assert.Contains(t, secrets.Values, "readable-api-key")
+	assert.NotContains(t, secrets.Values, "other-api-key")
+}
