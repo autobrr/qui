@@ -14,6 +14,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatBytes } from "@/lib/utils"
 import type { AutomationActivity, AutomationActivityRunItem } from "@/types"
@@ -53,6 +54,9 @@ const ACTION_LABEL_KEYS: Record<AutomationActivity["action"], string> = {
   exported_to_instance: "preferences.activityRunDialog.actionLabels.exported_to_instance",
   transferred_to_instance: "preferences.activityRunDialog.actionLabels.transferred_to_instance",
   dry_run_no_match: "preferences.activityRunDialog.actionLabels.dry_run_no_match",
+  delete_waiting: "preferences.activityRunDialog.actionLabels.delete_waiting",
+  unregistered_wait_started: "preferences.activityRunDialog.actionLabels.unregistered_wait_started",
+  unregistered_wait_ended: "preferences.activityRunDialog.actionLabels.unregistered_wait_ended",
   rule_skipped: "preferences.activityRunDialog.actionLabels.rule_skipped",
 }
 
@@ -76,6 +80,7 @@ export function AutomationActivityRunDialog({
   const { formatTimestamp, formatISOTimestamp } = useDateTimeFormatters()
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
+  const incognito = useIncognito()
 
   const domainToCustomization = useMemo(() => {
     const map = new Map<string, { displayName: string; domains: string[] }>()
@@ -91,6 +96,10 @@ export function AutomationActivityRunDialog({
   }, [trackerCustomizations])
 
   const getTrackerDisplay = useCallback((domain: string): { displayName: string; iconDomain: string; isCustomized: boolean } => {
+    if (incognito.on) {
+      const fake = incognito.tracker(domain)
+      return { displayName: fake, iconDomain: fake, isCustomized: false }
+    }
     const customization = domainToCustomization.get(domain.toLowerCase())
     if (customization) {
       return {
@@ -104,7 +113,7 @@ export function AutomationActivityRunDialog({
       iconDomain: domain,
       isCustomized: false,
     }
-  }, [domainToCustomization, trackerIcons])
+  }, [domainToCustomization, incognito, trackerIcons])
 
   const runQuery = useQuery({
     queryKey: ["automation-activity-run", instanceId, activity.id, offset],
@@ -181,12 +190,12 @@ export function AutomationActivityRunDialog({
                   <tr key={item.hash} className="border-b last:border-0 hover:bg-muted/30">
                     <td className="p-2 max-w-[320px]">
                       <TruncatedText className="block max-w-[320px]">
-                        {item.name || item.hash}
+                        {incognito.torrentName(item) || incognito.hash(item.hash)}
                       </TruncatedText>
                     </td>
                     <td className="p-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs">{item.hash?.substring(0, 7)}</span>
+                        <span className="font-mono text-xs">{incognito.hash(item.hash).substring(0, 7)}</span>
                         <CopyButton value={item.hash} label={t("preferences.activityRunDialog.hash")} className="size-5 text-muted-foreground hover:text-foreground" iconClassName="h-3 w-3" />
                       </div>
                     </td>
@@ -202,7 +211,7 @@ export function AutomationActivityRunDialog({
                                   <span className="text-xs font-medium cursor-default">{tracker.displayName}</span>
                                 </TooltipTrigger>
                                 <TooltipContent>
-                                  <p className="text-xs">{t("preferences.activityRunDialog.original", { domain: item.trackerDomain })}</p>
+                                  <p className="text-xs">{t("preferences.activityRunDialog.original", { domain: incognito.tracker(item.trackerDomain) })}</p>
                                 </TooltipContent>
                               </Tooltip>
                             ) : (
@@ -216,8 +225,8 @@ export function AutomationActivityRunDialog({
                       {item.tagsAdded && item.tagsAdded.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
                           {item.tagsAdded.map((tag) => (
-                            <Badge key={`add-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                              +{tag}
+                            <Badge key={`add-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
+                              +{incognito.tag(tag)}
                             </Badge>
                           ))}
                         </div>
@@ -229,8 +238,8 @@ export function AutomationActivityRunDialog({
                       {item.tagsRemoved && item.tagsRemoved.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
                           {item.tagsRemoved.map((tag) => (
-                            <Badge key={`rm-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-red-500/10 text-red-500 border-red-500/20">
-                              -{tag}
+                            <Badge key={`rm-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-5/10 border-chart-5/20">
+                              -{incognito.tag(tag)}
                             </Badge>
                           ))}
                         </div>

@@ -7,7 +7,8 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { canBanPeer, getPeerDisplayAddress } from "@/lib/torrent-peer-address"
+import { useIncognito } from "@/lib/incognito"
+import { canBanPeer } from "@/lib/torrent-peer-address"
 import { matchPeerClient } from "@/lib/peer-client-icons"
 import { getPeerFlagDetails } from "@/lib/torrent-peer-flags"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
@@ -33,7 +34,6 @@ interface PeersTableProps {
   loading: boolean
   speedUnit: SpeedUnit
   showFlags: boolean
-  incognitoMode: boolean
   onBanPeer?: (peer: SortedPeer) => void
 }
 
@@ -52,10 +52,10 @@ export const PeersTable = memo(function PeersTable({
   loading,
   speedUnit,
   showFlags,
-  incognitoMode,
   onBanPeer,
 }: PeersTableProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [sorting, setSorting] = useState<SortingState>([{ id: "progress", desc: true }])
 
   const columns = useMemo(() => columnHelper.columns([
@@ -83,7 +83,7 @@ export const PeersTable = memo(function PeersTable({
       header: t("peersTable.address"),
       cell: (info) => (
         <span className="font-mono text-xs">
-          {getPeerDisplayAddress(info.row.original, incognitoMode)}
+          {incognito.peerAddress(info.row.original.key)}
         </span>
       ),
       size: 150,
@@ -124,7 +124,7 @@ export const PeersTable = memo(function PeersTable({
     columnHelper.accessor("dl_speed", {
       header: t("peersTable.downSpeed"),
       cell: (info) => (
-        <span className="tabular-nums text-green-500">
+        <span className="tabular-nums text-chart-text-2">
           {formatSpeedWithUnit(info.getValue() || 0, speedUnit)}
         </span>
       ),
@@ -135,7 +135,7 @@ export const PeersTable = memo(function PeersTable({
     columnHelper.accessor("up_speed", {
       header: t("peersTable.upSpeed"),
       cell: (info) => (
-        <span className="tabular-nums text-blue-500">
+        <span className="tabular-nums text-chart-text-3">
           {formatSpeedWithUnit(info.getValue() || 0, speedUnit)}
         </span>
       ),
@@ -194,7 +194,7 @@ export const PeersTable = memo(function PeersTable({
         size: 60,
       }),
     ] : []),
-  ]), [speedUnit, showFlags, incognitoMode, t])
+  ]), [speedUnit, showFlags, incognito, t])
 
   const data = useMemo(() => peers || [], [peers])
 
@@ -207,7 +207,7 @@ export const PeersTable = memo(function PeersTable({
   })
 
   const handleCopyAddress = (peer: SortedPeer) => {
-    if (incognitoMode) return
+    if (incognito.on) return
     copyTextToClipboard(peer.key)
     toast.success(t("peersTable.toast.ipCopied"))
   }
@@ -275,7 +275,7 @@ export const PeersTable = memo(function PeersTable({
                 <ContextMenuContent>
                   <ContextMenuItem
                     onClick={() => handleCopyAddress(row.original)}
-                    disabled={incognitoMode}
+                    disabled={incognito.on}
                   >
                     <Copy className="h-3.5 w-3.5 mr-2" />
                     {t("peersTable.copyIpAddress")}

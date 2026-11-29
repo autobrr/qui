@@ -39,8 +39,20 @@
   },
   "problemReports": {
     "reportProblem": "문제 신고",
+    "reportThis": "신고",
     "subtitle": "신고 내용은 qui 관리자에게 전달됩니다.",
     "textLabel": "신고 내용",
+    "subject": {
+      "notice": "시스템 알림",
+      "noticeNote": "위의 알림입니다. 다른 내용을 신고하려면 제외하세요.",
+      "search": "{{name}}의 크로스 시드 검색",
+      "searchSummary": "결과: {{results}}, 일치: {{matches}}",
+      "lookupSummary": "RED/OPS 조회: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "검색 상세",
+      "note": "위 검색의 내용이며, 사유마다 거부된 릴리스 이름을 최대 5개까지 포함합니다."
+    },
     "placeholders": {
       "menu": "무슨 일이 일어났고 어떤 결과를 기대했나요?",
       "notice": "이 문제가 생겼을 때 무엇을 하고 있었나요?",
@@ -73,6 +85,23 @@
       "torrentCount_other": "토렌트 {{count}}개",
       "notices": "시스템 알림",
       "openCount_other": "{{count}}개 열림",
+      "matchPolicy": "일치 규칙",
+      "sizeTolerance": "크기 허용 오차 {{percent}}%",
+      "searchScope": "검색 범위",
+      "scopeCounts": "인덱서: {{indexers}}, RED/OPS 사이트: {{sites}}",
+      "skipped": "건너뜀",
+      "gazelleOff": "조회 안 함: RED/OPS가 꺼져 있음",
+      "gazelleNoKey": "조회 안 함: API 키 없음",
+      "policy": {
+        "titleRescue": "제목 불일치 복구",
+        "individualEpisodes": "개별 에피소드 찾기",
+        "allowMissingCandidateGroup": "릴리스 그룹 없이 일치",
+        "skipSizeCheck": "크기 검사 건너뛰기",
+        "skipRepackCompare": "REPACK/PROPER 차이 무시",
+        "simplifyHdrCompare": "HDR 일치 단순화",
+        "simplifyWebCompare": "WEB 소스 일치 단순화",
+        "skipYearCompare": "연도 차이 무시"
+      },
       "page": "페이지",
       "browser": "브라우저",
       "screen": "{{width}} × {{height}}, 픽셀 비율 {{ratio}}",
@@ -90,12 +119,13 @@
         "none": "제외"
       },
       "notes": {
-        "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 키와 비밀 값을 제거합니다.",
-        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 키와 비밀 값을 제거합니다.",
+        "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
+        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
         "none": "신고에 로그 줄을 포함하지 않습니다."
       },
       "empty": "로그 줄이 없습니다.",
-      "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요."
+      "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요.",
+      "debugMissingSearch": "로그 수준이 {{level}}이므로 qui가 이 검색의 디버그 줄을 기록하지 않습니다. 설정 > 로그에서 로그 수준을 DEBUG로 바꾸고 다시 검색한 뒤 검색을 신고하세요."
     },
     "privacy": {
       "anonymous": "익명: 이름도 계정도 없습니다. brrbin은 IP 주소를 보관하지 않습니다.",
@@ -138,6 +168,7 @@
       "tooLarge": "신고가 너무 큽니다. 로그 줄을 줄이거나 더 작은 이미지를 고르세요.",
       "tokenRejected": "로그인이 끝났습니다. 다시 로그인한 뒤 보내세요.",
       "unavailable": "brrbin이 지금은 신고를 받을 수 없습니다. 나중에 다시 시도하세요.",
+      "secretFound": "qui가 키를 제거한 뒤에도 비밀 값이 남아 있어 이 신고를 보내지 않았습니다. qui의 버그입니다.",
       "sendFailed": "신고를 보내지 못했습니다: {{message}}"
     },
     "sentReports": {
@@ -179,6 +210,8 @@
     "smartSearchTitle": "스마트 검색 기능:",
     "smartSearchGlob": "Glob 패턴:",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "일치 항목 숨기기:",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "유사 일치:",
     "smartSearchFuzzyExample": "\"breaking bad\"로 \"Breaking.Bad\"를 찾습니다",
     "smartSearchDots": "점, 밑줄, 대괄호를 처리합니다",
@@ -380,9 +413,13 @@
         "menuFix": "라이브러리 스캔 설정 확인",
         "action": "라이브러리 스캔 설정 열기",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "라이브러리 스캔 설정에서 Torznab이 꺼져 있고, RED 또는 OPS API 키가 설정되어 있지 않습니다. Torznab을 켜거나 Gazelle (OPS/RED) 설정에 RED 또는 OPS 키를 추가하세요. qui는 매시간 다시 시도합니다.",
-            "menuFix": "Torznab을 켜거나 RED 또는 OPS 키 추가"
+          "torznab_pick_no_indexer": {
+            "fix": "라이브러리 스캔 설정에서 Torznab 인덱서만 선택했고, 활성화된 Torznab 인덱서가 없습니다. Torznab 인덱서를 활성화하거나 라이브러리 스캔 설정에서 다른 사이트를 선택하세요. qui는 매시간 다시 시도합니다.",
+            "menuFix": "Torznab 인덱서 활성화"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "라이브러리 스캔 설정에서 RED 또는 OPS만 선택했고, 선택한 사이트에 API 키가 없습니다. Gazelle (OPS/RED) 설정에 키를 추가하거나 라이브러리 스캔 설정에서 다른 사이트를 선택하세요. qui는 매시간 다시 시도합니다.",
+            "menuFix": "RED 또는 OPS 키 추가"
           },
           "no_indexer": {
             "fix": "활성화된 인덱서가 없습니다. Torznab 인덱서를 활성화하거나 Gazelle (OPS/RED) 설정에 RED 또는 OPS 키를 추가하세요. qui는 매시간 다시 시도합니다.",

@@ -23,10 +23,12 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
+	"github.com/autobrr/qui/internal/services/automations/verdict"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
 )
 
@@ -46,7 +48,7 @@ const freeSpaceDeleteCooldown = 5 * time.Minute
 
 const logMsgRemoveTorrentWithFiles = "automations: removing torrent with files"
 
-var automationActionLabels = map[string]string{
+var automationActionLabels = map[models.ActivityAction]string{
 	models.ActivityActionDeletedRatio:        "Deleted torrent (ratio rule)",
 	models.ActivityActionDeletedSeeding:      "Deleted torrent (seeding rule)",
 	models.ActivityActionDeletedUnregistered: "Deleted torrent (unregistered)",
@@ -66,13 +68,14 @@ var automationActionLabels = map[string]string{
 	models.ActivityActionDryRunNoMatch:       "Dry-run: no matches",
 
 	models.ActivityActionTransferredToInstance: "Transfer to instance",
+	models.ActivityActionDeleteWaiting:         "Waiting to delete",
 }
 
 type automationSummary struct {
 	applied          int
 	failed           int
-	appliedByAction  map[string]int
-	failedByAction   map[string]int
+	appliedByAction  map[models.ActivityAction]int
+	failedByAction   map[models.ActivityAction]int
 	rules            map[string]*automationRuleSummary
 	tagAddedByName   map[string]int
 	tagRemovedByName map[string]int
@@ -82,6 +85,7 @@ type automationSummary struct {
 	sampleSeen       map[string]struct{}
 	tagSampleSeen    map[string]struct{}
 	activities       []*models.AutomationActivity
+	waitingTorrents  map[string]waitingTorrent
 }
 
 type automationRuleSummary struct {
@@ -89,7 +93,9 @@ type automationRuleSummary struct {
 	ruleName string
 	applied  int
 	failed   int
-	actions  map[string]*automationActionCounts
+	actions  map[models.ActivityAction]*automationActionCounts
+	wait     time.Duration
+	waiting  []string
 }
 
 type automationActionCounts struct {
@@ -99,17 +105,18 @@ type automationActionCounts struct {
 
 func newAutomationSummary() *automationSummary {
 	return &automationSummary{
-		appliedByAction:  make(map[string]int),
-		failedByAction:   make(map[string]int),
+		appliedByAction:  make(map[models.ActivityAction]int),
+		failedByAction:   make(map[models.ActivityAction]int),
 		rules:            make(map[string]*automationRuleSummary),
 		tagAddedByName:   make(map[string]int),
 		tagRemovedByName: make(map[string]int),
 		sampleSeen:       make(map[string]struct{}),
 		tagSampleSeen:    make(map[string]struct{}),
+		waitingTorrents:  make(map[string]waitingTorrent),
 	}
 }
 
-func (s *automationSummary) add(action, outcome string, count int) {
+func (s *automationSummary) add(action models.ActivityAction, outcome models.ActivityOutcome, count int) {
 	if s == nil || count <= 0 {
 		return
 	}
@@ -120,6 +127,7 @@ func (s *automationSummary) add(action, outcome string, count int) {
 	case models.ActivityOutcomeFailed:
 		s.failed += count
 		s.failedByAction[action] += count
+	case models.ActivityOutcomeDryRun, models.ActivityOutcomeSkipped:
 	}
 }
 
@@ -127,7 +135,7 @@ func (s *automationSummary) hasActivity() bool {
 	if s == nil {
 		return false
 	}
-	return s.applied > 0 || s.failed > 0
+	return s.applied > 0 || s.failed > 0 || len(s.waitingTorrents) > 0
 }
 
 func (s *automationSummary) message() string {
@@ -138,6 +146,7 @@ func (s *automationSummary) message() string {
 	if s.failed > 0 {
 		lines = append(lines, fmt.Sprintf("Failed: %d", s.failed))
 	}
+	lines = append(lines, s.waitingLines()...)
 	if formatted := formatActionCounts(s.appliedByAction, 3); formatted != "" {
 		lines = append(lines, "Top actions: "+formatted)
 	}
@@ -204,31 +213,16 @@ func (s *automationSummary) addRuleAction(activity *models.AutomationActivity, c
 		return
 	}
 
-	ruleName := normalizeRuleName(activity.RuleID, activity.RuleName)
 	ruleID := 0
 	if activity.RuleID != nil {
 		ruleID = *activity.RuleID
 	}
-	if ruleID <= 0 && ruleName == "" {
+	rule := s.ruleSummary(ruleID, activity.RuleName)
+	if rule == nil {
 		return
 	}
 
-	key := ruleName
-	if ruleID > 0 {
-		key = fmt.Sprintf("%d:%s", ruleID, ruleName)
-	}
-
-	rule, ok := s.rules[key]
-	if !ok {
-		rule = &automationRuleSummary{
-			ruleID:   ruleID,
-			ruleName: ruleName,
-			actions:  make(map[string]*automationActionCounts),
-		}
-		s.rules[key] = rule
-	}
-
-	action := strings.TrimSpace(activity.Action)
+	action := models.ActivityAction(strings.TrimSpace(string(activity.Action)))
 	if action == "" {
 		action = "unknown"
 	}
@@ -246,7 +240,31 @@ func (s *automationSummary) addRuleAction(activity *models.AutomationActivity, c
 	case models.ActivityOutcomeFailed:
 		rule.failed += count
 		counts.failed += count
+	case models.ActivityOutcomeDryRun, models.ActivityOutcomeSkipped:
 	}
+}
+
+func (s *automationSummary) ruleSummary(ruleID int, ruleName string) *automationRuleSummary {
+	ruleName = normalizeRuleName(intPtrForRule(ruleID), ruleName)
+	if ruleID <= 0 && ruleName == "" {
+		return nil
+	}
+
+	key := ruleName
+	if ruleID > 0 {
+		key = fmt.Sprintf("%d:%s", ruleID, ruleName)
+	}
+
+	rule, ok := s.rules[key]
+	if !ok {
+		rule = &automationRuleSummary{
+			ruleID:   ruleID,
+			ruleName: ruleName,
+			actions:  make(map[models.ActivityAction]*automationActionCounts),
+		}
+		s.rules[key] = rule
+	}
+	return rule
 }
 
 func (s *automationSummary) ruleTotalsByName() map[string]int {
@@ -260,7 +278,7 @@ func (s *automationSummary) ruleTotalsByName() map[string]int {
 			continue
 		}
 		name := normalizeRuleName(intPtrForRule(rule.ruleID), rule.ruleName)
-		if name == "" {
+		if name == "" || len(rule.actions) == 0 {
 			continue
 		}
 		out[name] += rule.applied + rule.failed
@@ -268,7 +286,7 @@ func (s *automationSummary) ruleTotalsByName() map[string]int {
 	return out
 }
 
-func (s *automationSummary) recordRuleCounts(action string, outcome string, counts map[ruleRef]int) {
+func (s *automationSummary) recordRuleCounts(action models.ActivityAction, outcome models.ActivityOutcome, counts map[ruleRef]int) {
 	if s == nil || len(counts) == 0 {
 		return
 	}
@@ -349,19 +367,19 @@ func (s *automationSummary) addSample(list *[]string, value string, limit int) {
 	*list = append(*list, trimmed)
 }
 
-type countItem struct {
-	key   string
+type countItem[K ~string] struct {
+	key   K
 	count int
 }
 
-func sortedCountItems(counts map[string]int) []countItem {
+func sortedCountItems[K ~string](counts map[K]int) []countItem[K] {
 	if len(counts) == 0 {
 		return nil
 	}
 
-	items := make([]countItem, 0, len(counts))
+	items := make([]countItem[K], 0, len(counts))
 	for key, count := range counts {
-		items = append(items, countItem{key: key, count: count})
+		items = append(items, countItem[K]{key: key, count: count})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		if items[i].count == items[j].count {
@@ -372,23 +390,8 @@ func sortedCountItems(counts map[string]int) []countItem {
 	return items
 }
 
-func formatActionCounts(counts map[string]int, limit int) string {
-	items := sortedCountItems(counts)
-	if len(items) == 0 {
-		return ""
-	}
-
-	maxItems := limit
-	if maxItems <= 0 || maxItems > len(items) {
-		maxItems = len(items)
-	}
-
-	parts := make([]string, 0, maxItems)
-	for i := 0; i < maxItems; i++ {
-		label := automationActionLabel(items[i].key)
-		parts = append(parts, fmt.Sprintf("%s=%d", label, items[i].count))
-	}
-	return strings.Join(parts, "; ")
+func formatActionCounts(counts map[models.ActivityAction]int, limit int) string {
+	return formatCounts(counts, limit, automationActionLabel)
 }
 
 func formatRuleCounts(counts map[string]int, limit int) string {
@@ -429,11 +432,11 @@ func formatTagCounts(added map[string]int, removed map[string]int, limit int) st
 	return strings.Join(parts, "; ")
 }
 
-func automationActionLabel(action string) string {
+func automationActionLabel(action models.ActivityAction) string {
 	if label, ok := automationActionLabels[action]; ok {
 		return label
 	}
-	return strings.ReplaceAll(action, "_", " ")
+	return strings.ReplaceAll(string(action), "_", " ")
 }
 
 func normalizeRuleName(ruleID *int, ruleName string) string {
@@ -648,6 +651,8 @@ type Service struct {
 	transferRunner    transferRunner
 	transferHolds     map[string]time.Time
 	clock             func() time.Time
+	trackerHealth     trackerHealthSource
+	pendingDeletes    pendingDeleteStore
 }
 
 func NewService(cfg Config, instanceStore *models.InstanceStore, ruleStore *models.AutomationStore, activityStore *models.AutomationActivityStore, trackerCustomizationStore *models.TrackerCustomizationStore, syncManager *qbittorrent.SyncManager, notifier notifications.Notifier, externalProgramService *externalprograms.Service, crossMatcher CrossMatcher, backendPool *fsops.Pool) *Service {
@@ -838,7 +843,11 @@ func (s *Service) ApplyRuleNow(ctx context.Context, instanceID int, rule *models
 
 	liveRule := *rule
 	liveRule.Enabled = true
-	activities, err := s.applyRulesForInstance(context.WithoutCancel(ctx), instanceID, true, []*models.Automation{&liveRule}, false)
+	kind := runRecorded
+	if !rule.Enabled {
+		kind = runUnrecorded
+	}
+	activities, err := s.applyRules(context.WithoutCancel(ctx), instanceID, []*models.Automation{&liveRule}, true, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -910,6 +919,7 @@ func prepareRuleForDryRun(rule *models.Automation, instanceID int) *models.Autom
 
 type PreviewResult struct {
 	TotalMatches   int              `json:"totalMatches"`
+	WaitingCount   int              `json:"waitingCount,omitzero"`
 	CrossSeedCount int              `json:"crossSeedCount,omitempty"`
 	Examples       []PreviewTorrent `json:"examples"`
 	Skipped        *RuleSkip        `json:"skipped,omitempty"`
@@ -946,6 +956,7 @@ type PreviewTorrent struct {
 	HardlinkScope      string   `json:"hardlinkScope,omitempty"`
 	HardlinkCrossScope string   `json:"hardlinkCrossScope,omitempty"`
 	Score              *float64 `json:"score,omitempty"`
+	WaitsUntil         int64    `json:"waitsUntil,omitzero"`
 }
 
 func buildPreviewTorrent(torrent *qbt.Torrent, tracker string, evalCtx *EvalContext, isCrossSeed, isHardlinkCopy bool, score *float64) PreviewTorrent {
@@ -979,7 +990,7 @@ func buildPreviewTorrent(torrent *qbt.Torrent, tracker string, evalCtx *EvalCont
 	}
 
 	if evalCtx != nil {
-		pt.IsUnregistered = evalCtx.TrackerHealth.Health(torrent.Hash) == qbittorrent.TrackerHealthUnregistered
+		pt.IsUnregistered = evalCtx.health.Is(torrent.Hash, qbittorrent.TrackerHealthUnregistered)
 		if evalCtx.HardlinkScopeByHash != nil {
 			pt.HardlinkScope = evalCtx.HardlinkScopeByHash[torrent.Hash]
 		}
@@ -1013,8 +1024,9 @@ func (s *Service) buildEvalContext(ctx context.Context, instanceID int, instance
 
 	evalCtx.CategoryIndex, evalCtx.CategoryNames = BuildCategoryIndex(torrents)
 
-	if s.syncManager != nil {
-		evalCtx.TrackerHealth = s.syncManager.GetTrackerHealthSnapshot(instanceID)
+	if health := s.trackerHealthSource(); health != nil {
+		evalCtx.waited = verdict.ForDelete(health.GetTrackerHealthSnapshot(instanceID), s.now())
+		evalCtx.health = evalCtx.waited.Raw()
 	}
 
 	var hardlinkIndex *HardlinkIndex
@@ -1133,7 +1145,9 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 	}
 	enterRule(evalCtx, rule, torrents, scope)
 
+	deleteWaitOf(rule, evalCtx.waited).read(evalCtx)
 	scoreByHash := buildPreviewScoreMap(torrents, rule, evalCtx)
+	evalCtx.health = evalCtx.waited.Raw()
 
 	crossSeeds := buildCrossSeedGroups(torrents, evalCtx)
 	if ruleNeedsCrossSeedFiles(rule) {
@@ -1153,6 +1167,9 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 	})
 	if err := selection.failedRules[rule.ID]; err != nil {
 		return nil, err
+	}
+	if len(selection.notLoaded) > 0 {
+		return nil, ErrUnregisteredSinceNotLoaded
 	}
 	return buildDeletePreviewResult(torrents, selection, evalCtx, cfg, rule, scoreByHash, scope), nil
 }
@@ -1311,6 +1328,7 @@ func buildDeletePreviewResult(
 		result.Examples = append(result.Examples, buildPreviewTorrent(torrent, scope.tracker(torrent), evalCtx, isCrossSeed, selected.hardlinkCopy, score))
 	}
 
+	addWaitingPreviewRows(result, torrents, selection, evalCtx, cfg, rule, scoreByHash, scope, matchIndex)
 	return result
 }
 
@@ -1553,7 +1571,7 @@ func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bo
 	return nil
 }
 
-var actionRunOrder = []string{
+var ActionRunOrder = []string{
 	"speedLimits",
 	"shareLimits",
 	"pause",
@@ -1570,7 +1588,24 @@ var actionRunOrder = []string{
 	"transferToInstance",
 }
 
+type runKind uint8
+
+const (
+	runRecorded runKind = iota
+	runUnrecorded
+	runDry
+)
+
 func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, force bool, rules []*models.Automation, dryRun bool) ([]*models.AutomationActivity, error) {
+	kind := runRecorded
+	if dryRun {
+		kind = runDry
+	}
+	return s.applyRules(ctx, instanceID, rules, force, kind)
+}
+
+func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*models.Automation, force bool, kind runKind) ([]*models.AutomationActivity, error) {
+	dryRun := kind == runDry
 	if len(rules) == 0 {
 		return nil, nil
 	}
@@ -1646,6 +1681,9 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 	eligibleRules, skipped := s.skipRulesWithUnknownFields(ctx, instanceID, eligibleRules, now)
 	skipActivities := s.recordRuleSkips(ctx, instanceID, skipped, force, dryRun)
 	if len(torrents) == 0 || len(eligibleRules) == 0 {
+		if kind == runRecorded {
+			skipActivities = append(skipActivities, s.recordPendingDeletes(ctx, instanceID, pendingCompare{rules: eligibleRules, waited: s.waitedNow(instanceID)})...)
+		}
 		return skipActivities, nil
 	}
 
@@ -1718,10 +1756,15 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 		crossSeeds: crossSeeds,
 		scope:      scope,
 		stats:      ruleStats,
+		live:       !dryRun,
 	})
 	for ruleID, err := range deletions.failedRules {
 		log.Warn().Err(err).Int("instanceID", instanceID).Int("ruleID", ruleID).Str("ruleName", ruleByID[ruleID].Name).
 			Msg("automations: skipping free-space delete rule")
+	}
+	for _, ruleID := range deletions.notLoaded {
+		log.Debug().Int("instanceID", instanceID).Int("ruleID", ruleID).Str("ruleName", ruleByID[ruleID].Name).
+			Msg("automations: skipping delete rule, the unregistered times are not loaded yet")
 	}
 
 	states := make(map[string]*torrentDesiredState)
@@ -1795,7 +1838,7 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 
 	for _, hash := range deletions.order {
 		pending := deletions.byHash[hash]
-		log.Info().Str("hash", hash).Str("name", torrentByHash[hash].Name).Bool("isTrigger", pending.trigger).Str("reason", "condition matched").Bool("filesKept", pending.filesKept()).Msg(pending.logMsg)
+		log.Info().Str("hash", hash).Str("name", torrentByHash[hash].Name).Bool("isTrigger", pending.trigger).Str("reason", "condition matched").Bool("filesKept", pending.filesKept()).Func(pending.logUnregistered).Msg(pending.logMsg)
 	}
 	if !dryRun {
 		s.startSkipWindow(instanceID, deletions.order, now)
@@ -1857,12 +1900,16 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 
 	exportResults := s.executeExportToInstance(ctx, instanceID, s.reserveExports(plan.exports))
 
-	deleteActivity := func(hash string, pending selectedDeletion, action, outcome, reason string) *models.AutomationActivity {
-		detailsJSON, _ := json.Marshal(struct { //nolint:errchkjson // string and bool fields cannot fail to encode
-			DeleteMode string `json:"deleteMode"`
-			FilesKept  bool   `json:"filesKept"`
-			IsTrigger  bool   `json:"isTrigger"`
-		}{pending.deleteMode, pending.filesKept(), pending.trigger})
+	deleteActivity := func(hash string, pending selectedDeletion, action models.ActivityAction, outcome models.ActivityOutcome, reason string) *models.AutomationActivity {
+		detailsJSON, err := json.Marshal(struct {
+			DeleteMode   string             `json:"deleteMode"`
+			FilesKept    bool               `json:"filesKept"`
+			IsTrigger    bool               `json:"isTrigger"`
+			Unregistered *unregisteredFacts `json:"unregistered,omitempty"`
+		}{pending.deleteMode, pending.filesKept(), pending.trigger, pending.unregistered})
+		if err != nil {
+			log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Msg("automations: could not encode the delete details")
+		}
 		torrent := torrentByHash[hash]
 		return &models.AutomationActivity{
 			InstanceID:    instanceID,
@@ -1877,6 +1924,7 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 			Details:       detailsJSON,
 		}
 	}
+	undeleted := infohash.NewSet()
 	for _, group := range deletes {
 		actor := qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorAutomation, RuleName: group.rule.name}
 		deleteFiles, modeErr := deleteFilesForMode(group.mode)
@@ -1889,6 +1937,9 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 				log.Warn().Err(err).Int("instanceID", instanceID).Str("action", group.mode).Int("count", len(batch)).Strs("hashes", batch).Msg("automations: delete failed")
 
 				for _, hash := range batch {
+					if parsed, err := infohash.Parse(hash); err == nil {
+						undeleted.Add(parsed)
+					}
 					if pending, ok := deletions.byHash[hash]; ok {
 						activity := deleteActivity(hash, pending, models.ActivityActionDeleteFailed, models.ActivityOutcomeFailed, err.Error())
 						summary.recordActivity(activity, 1)
@@ -1937,6 +1988,11 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 				}
 			}
 		}
+	}
+
+	var waitActivities []*models.AutomationActivity
+	if kind == runRecorded {
+		waitActivities = s.recordPendingDeletes(ctx, instanceID, pendingCompare{rules: eligibleRules, selection: deletions, undeleted: undeleted, torrentByHash: torrentByHash, scope: scope, waited: evalCtx.waited, summary: summary})
 	}
 
 	if len(plan.transfers) > 0 {
@@ -2006,7 +2062,7 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 		defer cancel()
 	}
 	s.notifyAutomationSummary(notifyCtx, instanceID, summary, eligibleRules)
-	return append(summary.activities, skipActivities...), nil
+	return slices.Concat(summary.activities, skipActivities, waitActivities), nil
 }
 
 func (s *Service) notifyAutomationSummary(ctx context.Context, instanceID int, summary *automationSummary, rules []*models.Automation) {
@@ -2037,6 +2093,7 @@ func (s *Service) notifyAutomationSummary(ctx context.Context, instanceID int, s
 		Automations: &notifications.AutomationsEventData{
 			Applied: notifiedSummary.applied,
 			Failed:  notifiedSummary.failed,
+			Waiting: len(notifiedSummary.waitingTorrents),
 			Rules:   buildAutomationRuleSummaries(notifiedSummary),
 			Samples: append([]string(nil), notifiedSummary.sampleTorrents...),
 		},
@@ -2085,7 +2142,7 @@ func buildAutomationRuleSummaries(summary *automationSummary) []notifications.Au
 		items = append(items, ruleItem{
 			key:   key,
 			rule:  rule,
-			total: rule.applied + rule.failed,
+			total: rule.applied + rule.failed + len(rule.waiting),
 		})
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -2108,7 +2165,7 @@ func buildAutomationRuleSummaries(summary *automationSummary) []notifications.Au
 				continue
 			}
 			actions = append(actions, notifications.AutomationActionSummary{
-				Action:  action,
+				Action:  string(action),
 				Label:   automationActionLabel(action),
 				Applied: counts.applied,
 				Failed:  counts.failed,
@@ -2128,6 +2185,7 @@ func buildAutomationRuleSummaries(summary *automationSummary) []notifications.Au
 			RuleName: normalizeRuleName(intPtrForRule(rule.ruleID), rule.ruleName),
 			Applied:  rule.applied,
 			Failed:   rule.failed,
+			Waiting:  len(rule.waiting),
 			Actions:  actions,
 		})
 	}
@@ -2202,25 +2260,37 @@ func buildNotifiedAutomationSummary(summary *automationSummary, rules []*models.
 	}
 
 	filtered := newAutomationSummary()
-	totalRules := 0
+	actionRules := 0
 	notifiedRules := 0
+	notifiedActionRules := 0
 
 	for key, rule := range summary.rules {
 		if rule == nil {
 			continue
 		}
-		totalRules++
+		hasActions := len(rule.actions) > 0
+		if hasActions {
+			actionRules++
+		}
 		if !notifyByRuleID[rule.ruleID] {
 			continue
 		}
 		notifiedRules++
+		if hasActions {
+			notifiedActionRules++
+		}
 
 		clonedRule := &automationRuleSummary{
 			ruleID:   rule.ruleID,
 			ruleName: rule.ruleName,
 			applied:  rule.applied,
 			failed:   rule.failed,
-			actions:  make(map[string]*automationActionCounts, len(rule.actions)),
+			actions:  make(map[models.ActivityAction]*automationActionCounts, len(rule.actions)),
+			wait:     rule.wait,
+			waiting:  rule.waiting,
+		}
+		for _, hash := range rule.waiting {
+			filtered.waitingTorrents[hash] = summary.waitingTorrents[hash]
 		}
 
 		for action, counts := range rule.actions {
@@ -2244,7 +2314,7 @@ func buildNotifiedAutomationSummary(summary *automationSummary, rules []*models.
 		return nil
 	}
 
-	if notifiedRules == totalRules {
+	if notifiedActionRules == actionRules {
 		filtered.sampleTorrents = append([]string(nil), summary.sampleTorrents...)
 		filtered.sampleErrors = append([]string(nil), summary.sampleErrors...)
 		filtered.tagSamples = append([]string(nil), summary.tagSamples...)
@@ -3210,7 +3280,7 @@ func (s *Service) recordDryRunActivities(
 
 	r := &stepRun{s: s, instanceID: instanceID, torrentByHash: torrentByHash, scope: scope, dryRun: true}
 	r.runSteps(ctx, &plan)
-	createActivity := func(action string, details map[string]any, buildItems func() []ActivityRunTorrent) {
+	createActivity := func(action models.ActivityAction, details map[string]any, buildItems func() []ActivityRunTorrent) {
 		r.record(ctx, stepActivity{action: action, details: details, items: buildItems})
 	}
 
@@ -3222,9 +3292,9 @@ func (s *Service) recordDryRunActivities(
 			hashesByProgram[exec.programID] = append(hashesByProgram[exec.programID], exec.hash)
 		}
 		for programID, hashes := range hashesByProgram {
-			uniqueHashes := dedupeHashes(hashes)
-			createActivity(externalprograms.ActivityActionExternalProgram, map[string]any{"programId": programID, "count": len(uniqueHashes)}, func() []ActivityRunTorrent {
-				return buildRunItemsFromHashes(uniqueHashes, torrentByHash, scope)
+			unique := infohash.UniqueStrings(hashes)
+			createActivity(models.ActivityActionExternalProgram, map[string]any{"programId": programID, "count": len(unique)}, func() []ActivityRunTorrent {
+				return buildRunItemsFromHashes(unique, torrentByHash, scope)
 			})
 		}
 	}
@@ -3244,21 +3314,21 @@ func (s *Service) recordDryRunActivities(
 			}
 		}
 		for targetID, hashes := range successByTarget {
-			uniqueHashes := dedupeHashes(hashes)
-			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(uniqueHashes)}, func() []ActivityRunTorrent {
-				return buildRunItemsFromHashes(uniqueHashes, torrentByHash, scope)
+			unique := infohash.UniqueStrings(hashes)
+			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique)}, func() []ActivityRunTorrent {
+				return buildRunItemsFromHashes(unique, torrentByHash, scope)
 			})
 		}
 		for targetID, hashes := range existsByTarget {
-			uniqueHashes := dedupeHashes(hashes)
-			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(uniqueHashes), "alreadyOnTarget": true}, func() []ActivityRunTorrent {
-				return buildRunItemsFromHashes(uniqueHashes, torrentByHash, scope)
+			unique := infohash.UniqueStrings(hashes)
+			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique), "alreadyOnTarget": true}, func() []ActivityRunTorrent {
+				return buildRunItemsFromHashes(unique, torrentByHash, scope)
 			})
 		}
 		for targetID, hashes := range failedByTarget {
-			uniqueHashes := dedupeHashes(hashes)
-			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(uniqueHashes), "preflightFailed": true}, func() []ActivityRunTorrent {
-				return buildRunItemsFromHashes(uniqueHashes, torrentByHash, scope)
+			unique := infohash.UniqueStrings(hashes)
+			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique), "preflightFailed": true}, func() []ActivityRunTorrent {
+				return buildRunItemsFromHashes(unique, torrentByHash, scope)
 			})
 		}
 	}
@@ -3272,6 +3342,12 @@ func (s *Service) recordDryRunActivities(
 
 	if len(plan.transfers) > 0 {
 		s.recordDryRunTransfers(ctx, r, plan.transfers)
+	}
+
+	if waiting := plan.deletions.waitingHashes(); len(waiting) > 0 {
+		r.record(ctx, stepActivity{action: models.ActivityActionDeleteWaiting, details: waitingDetails{Count: len(waiting)}, items: func() []ActivityRunTorrent {
+			return buildRunItemsFromHashes(waiting, torrentByHash, scope)
+		}})
 	}
 
 	if recordNoMatch && len(r.activities) == 0 {
@@ -3501,22 +3577,6 @@ func collectManagedTagsForClientReset(rules []*models.Automation) []string {
 	return tags
 }
 
-func dedupeHashes(hashes []string) []string {
-	seen := make(map[string]struct{})
-	result := make([]string, 0, len(hashes))
-	for _, hash := range hashes {
-		if hash == "" {
-			continue
-		}
-		if _, ok := seen[hash]; ok {
-			continue
-		}
-		seen[hash] = struct{}{}
-		result = append(result, hash)
-	}
-	return result
-}
-
 type pendingProgramExec struct {
 	hash      string
 	torrent   qbt.Torrent
@@ -3543,7 +3603,7 @@ func (s *Service) executeExternalProgramsFromAutomation(_ context.Context, insta
 					InstanceID:  instanceID,
 					Hash:        exec.hash,
 					TorrentName: exec.torrent.Name,
-					Action:      externalprograms.ActivityActionExternalProgram,
+					Action:      models.ActivityActionExternalProgram,
 					RuleID:      &ruleID,
 					RuleName:    exec.ruleName,
 					Outcome:     models.ActivityOutcomeFailed,

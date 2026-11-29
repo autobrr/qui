@@ -16,7 +16,7 @@ import type {
   ProblemReportProvider,
   ProblemReportSender,
   ProblemReportSignInState,
-  ProblemReportStartedFrom,
+  ProblemReportSubject,
   SentProblemReport,
   AppPreferences,
   PreferenceField,
@@ -29,6 +29,7 @@ import type {
   AutomationInput,
   AutomationPreviewInput,
   AutomationPreviewResult,
+  PendingDeleteList,
   BackupManifest,
   BackupRun,
   BackupRunsResponse,
@@ -124,6 +125,7 @@ import type {
   SearchHistoryResponse,
   SetRSSFeedURLRequest,
   SetRSSRuleRequest,
+  SitePick,
   SortedPeersResponse,
   TorrentCreationParams,
   TorrentCreationTask,
@@ -133,6 +135,7 @@ import type {
   TorrentFilters,
   TorrentProperties,
   TorrentResponse,
+  TorrentSelection,
   TorrentTracker,
   TorznabIndexer,
   TorznabIndexerFormData,
@@ -151,6 +154,7 @@ import type {
   ThemeSlot,
   ThemeSlots,
   UncheckedInstance,
+  UnregisteredDeleteWarning,
   User,
   VersionInfo,
   SystemNotice,
@@ -1364,17 +1368,16 @@ class ApiClient {
     return toLocalCrossSeedMatches(raw)
   }
 
+  async getUnregisteredDeleteWarning(instanceId: number, selection: TorrentSelection, signal?: AbortSignal): Promise<UnregisteredDeleteWarning> {
+    return this.request<UnregisteredDeleteWarning>(
+      `/instances/${instanceId}/torrents/unregistered-warning`,
+      { method: "POST", body: JSON.stringify({ ...selection, filters: serializeFilters(selection.filters) }), signal }
+    )
+  }
+
   async getDeleteCrossSeeds(
     instanceId: number,
-    selection: {
-      targets?: Array<{ instanceId: number; hash: string }>
-      selectAll?: boolean
-      filters?: TorrentFilters
-      search?: string
-      excludeHashes?: string[]
-      excludeTargets?: Array<{ instanceId: number; hash: string }>
-      instanceIds?: number[]
-    },
+    selection: TorrentSelection,
     signal?: AbortSignal
   ): Promise<{ matches: LocalCrossSeedMatch[]; uncheckedInstances: UncheckedInstance[] }> {
     const raw = await this.request<RawLocalMatchesResponse & {
@@ -1809,7 +1812,7 @@ class ApiClient {
     return this.request<CrossSeedBlocklistEntry[]>(`/cross-seed/blocklist${suffix}`)
   }
 
-  async addCrossSeedBlocklist(payload: { instanceId: number; infoHash: string; note?: string }): Promise<CrossSeedBlocklistEntry> {
+  async addCrossSeedBlocklist(payload: { instanceId: number; infoHash: string; note?: string; torrentName?: string }): Promise<CrossSeedBlocklistEntry> {
     return this.request<CrossSeedBlocklistEntry>("/cross-seed/blocklist", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -1864,15 +1867,13 @@ class ApiClient {
     return this.request<CrossSeedSearchStatus>("/cross-seed/search/status")
   }
 
-  async startCrossSeedSearchRun(payload: {
+  async startCrossSeedSearchRun(payload: SitePick & {
     instanceId: number
     categories: string[]
     tags: string[]
     excludeCategories: string[]
     excludeTags: string[]
     intervalSeconds: number
-    indexerIds: number[]
-    disableTorznab?: boolean
     cooldownMinutes: number
     skipIndividualEpisodes?: boolean
     maxAddedAgeDays?: number
@@ -2194,6 +2195,10 @@ class ApiClient {
     return this.request<AutomationActivity[]>(`/instances/${instanceId}/automations/activity${query}`)
   }
 
+  async getPendingDeletes(instanceId: number): Promise<PendingDeleteList> {
+    return this.request<PendingDeleteList>(`/instances/${instanceId}/automations/pending-deletes`)
+  }
+
   async getAutomationActivityRun(
     instanceId: number,
     activityId: number,
@@ -2416,8 +2421,17 @@ class ApiClient {
     return this.request<ApplicationInfo>("/application/info")
   }
 
-  async getProblemReportFacts(startedFrom: ProblemReportStartedFrom): Promise<ProblemReportFacts> {
-    return this.request<ProblemReportFacts>(`/problem-reports/facts?startedFrom=${startedFrom}`)
+  async getProblemReportFacts(subject: ProblemReportSubject): Promise<ProblemReportFacts> {
+    const params = new URLSearchParams({ startedFrom: subject.startedFrom })
+    if (subject.startedFrom === "search") {
+      const { search } = subject
+      params.set("instanceId", String(search.instanceId))
+      params.set("hash", search.hash)
+      params.set("indexerIds", search.pick.indexerIds.join(","))
+      params.set("gazelleSites", search.pick.gazelleSites.join(","))
+      params.set("findIndividualEpisodes", String(search.findIndividualEpisodes))
+    }
+    return this.request<ProblemReportFacts>(`/problem-reports/facts?${params}`)
   }
 
   async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender): Promise<SentProblemReport> {

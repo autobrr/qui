@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/biglib"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestMemoryBudget_WebhookCheck(t *testing.T) {
@@ -34,15 +32,14 @@ func TestMemoryBudget_WebhookCheck(t *testing.T) {
 	t.Cleanup(func() { _ = pool.Close() })
 	testutil.SetUnexportedField(t, pool, "clients", map[int]*qbittorrent.Client{instance.ID: client})
 
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      qbittorrent.NewSyncManager(pool, nil),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
-	}
+	syncs := qbittorrent.NewSyncManager(pool, nil)
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      syncs,
+	})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	svc.StartHeldTitles(t.Context(), syncs, pool, nil)
+	require.Eventually(t, func() bool { return svc.heldTitles.ready(t.Context(), []int{instance.ID}) }, time.Minute, time.Millisecond)
 	req := &WebhookCheckRequest{
 		InstanceIDs: []int{instance.ID},
 		TorrentName: "Amber.Signal.Vale.101.S02E11.1080p.WEB-DL.DDP5.1.H.264-GRP1",

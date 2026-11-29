@@ -8,17 +8,25 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type CrossSeedBlocklistEntry struct {
-	InstanceID int       `json:"instanceId"`
-	InfoHash   string    `json:"infoHash"`
-	Note       string    `json:"note,omitempty"`
-	CreatedAt  time.Time `json:"createdAt"`
+	InstanceID int    `json:"instanceId"`
+	InfoHash   string `json:"infoHash"`
+	Note       string `json:"note,omitempty"`
+	BlockedTorrent
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type BlockedTorrent struct {
+	Name    string `json:"torrentName,omitempty"`
+	Tracker string `json:"tracker,omitempty"`
 }
 
 type CrossSeedBlocklistStore struct {
@@ -31,7 +39,7 @@ func NewCrossSeedBlocklistStore(db dbinterface.Querier) *CrossSeedBlocklistStore
 
 func (s *CrossSeedBlocklistStore) List(ctx context.Context, instanceID int) ([]*CrossSeedBlocklistEntry, error) {
 	query := `
-		SELECT instance_id, infohash, note, created_at
+		SELECT instance_id, infohash, note, torrent_name, tracker, created_at
 		FROM cross_seed_blocklist
 	`
 	args := []any{}
@@ -50,7 +58,7 @@ func (s *CrossSeedBlocklistStore) List(ctx context.Context, instanceID int) ([]*
 	var entries []*CrossSeedBlocklistEntry
 	for rows.Next() {
 		var entry CrossSeedBlocklistEntry
-		if err := rows.Scan(&entry.InstanceID, &entry.InfoHash, &entry.Note, &entry.CreatedAt); err != nil {
+		if err := rows.Scan(&entry.InstanceID, &entry.InfoHash, &entry.Note, &entry.Name, &entry.Tracker, &entry.CreatedAt); err != nil {
 			return nil, err
 		}
 		entries = append(entries, &entry)
@@ -62,58 +70,55 @@ func (s *CrossSeedBlocklistStore) List(ctx context.Context, instanceID int) ([]*
 	return entries, nil
 }
 
-func (s *CrossSeedBlocklistStore) Get(ctx context.Context, instanceID int, infoHash string) (*CrossSeedBlocklistEntry, error) {
+func (s *CrossSeedBlocklistStore) Get(ctx context.Context, instanceID int, hash infohash.Hash) (*CrossSeedBlocklistEntry, error) {
 	row := s.db.QueryRowContext(ctx, `
-		SELECT instance_id, infohash, note, created_at
+		SELECT instance_id, infohash, note, torrent_name, tracker, created_at
 		FROM cross_seed_blocklist
 		WHERE instance_id = ? AND infohash = ?
-	`, instanceID, normalizeInfoHash(infoHash))
+	`, instanceID, hash.String())
 
 	var entry CrossSeedBlocklistEntry
-	if err := row.Scan(&entry.InstanceID, &entry.InfoHash, &entry.Note, &entry.CreatedAt); err != nil {
+	if err := row.Scan(&entry.InstanceID, &entry.InfoHash, &entry.Note, &entry.Name, &entry.Tracker, &entry.CreatedAt); err != nil {
 		return nil, err
 	}
 
 	return &entry, nil
 }
 
-func (s *CrossSeedBlocklistStore) Upsert(ctx context.Context, entry *CrossSeedBlocklistEntry) (*CrossSeedBlocklistEntry, error) {
-	if entry == nil {
-		return nil, errors.New("entry is nil")
-	}
-	if entry.InstanceID <= 0 {
+func (s *CrossSeedBlocklistStore) Upsert(ctx context.Context, instanceID int, hash infohash.Hash, note string, torrent BlockedTorrent) (*CrossSeedBlocklistEntry, error) {
+	if instanceID <= 0 {
 		return nil, errors.New("instanceID must be positive")
 	}
-
-	normalized := normalizeInfoHash(entry.InfoHash)
-	if normalized == "" {
+	if hash.IsZero() {
 		return nil, errors.New("infohash is required")
 	}
-	note := strings.TrimSpace(entry.Note)
+	note = strings.TrimSpace(note)
 
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO cross_seed_blocklist (instance_id, infohash, note)
-		VALUES (?, ?, ?)
+		INSERT INTO cross_seed_blocklist (instance_id, infohash, note, torrent_name, tracker)
+		VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(instance_id, infohash)
-		DO UPDATE SET note = excluded.note
-	`, entry.InstanceID, normalized, note)
+		DO UPDATE SET
+			note = excluded.note,
+			torrent_name = CASE WHEN excluded.torrent_name <> '' THEN excluded.torrent_name ELSE cross_seed_blocklist.torrent_name END,
+			tracker = CASE WHEN excluded.tracker <> '' THEN excluded.tracker ELSE cross_seed_blocklist.tracker END
+	`, instanceID, hash.String(), note, strings.TrimSpace(torrent.Name), strings.TrimSpace(torrent.Tracker))
 	if err != nil {
 		return nil, err
 	}
 
-	return s.Get(ctx, entry.InstanceID, normalized)
+	return s.Get(ctx, instanceID, hash)
 }
 
-func (s *CrossSeedBlocklistStore) Delete(ctx context.Context, instanceID int, infoHash string) error {
-	normalized := normalizeInfoHash(infoHash)
-	if normalized == "" {
+func (s *CrossSeedBlocklistStore) Delete(ctx context.Context, instanceID int, hash infohash.Hash) error {
+	if hash.IsZero() {
 		return errors.New("infohash is required")
 	}
 
 	res, err := s.db.ExecContext(ctx, `
 		DELETE FROM cross_seed_blocklist
 		WHERE instance_id = ? AND infohash = ?
-	`, instanceID, normalized)
+	`, instanceID, hash.String())
 	if err != nil {
 		return err
 	}
@@ -129,17 +134,13 @@ func (s *CrossSeedBlocklistStore) Delete(ctx context.Context, instanceID int, in
 	return nil
 }
 
-func (s *CrossSeedBlocklistStore) FindBlocked(ctx context.Context, instanceID int, hashes []string) (string, bool, error) {
+func (s *CrossSeedBlocklistStore) FindBlocked(ctx context.Context, instanceID int, hashes []infohash.Hash) (infohash.Hash, bool, error) {
+	hashes = slices.DeleteFunc(slices.Clone(hashes), infohash.Hash.IsZero)
 	if instanceID <= 0 || len(hashes) == 0 {
-		return "", false, nil
+		return infohash.Hash{}, false, nil
 	}
 
-	normalized := normalizeInfoHashList(hashes)
-	if len(normalized) == 0 {
-		return "", false, nil
-	}
-
-	placeholders := buildPlaceholders(len(normalized))
+	placeholders := buildPlaceholders(len(hashes))
 	query := fmt.Sprintf(`
 		SELECT infohash
 		FROM cross_seed_blocklist
@@ -147,42 +148,25 @@ func (s *CrossSeedBlocklistStore) FindBlocked(ctx context.Context, instanceID in
 		LIMIT 1
 	`, placeholders)
 
-	args := make([]any, 0, len(normalized)+1)
+	args := make([]any, 0, len(hashes)+1)
 	args = append(args, instanceID)
-	for _, h := range normalized {
-		args = append(args, h)
+	for _, h := range hashes {
+		args = append(args, h.String())
 	}
 
-	var infohash string
-	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&infohash); err != nil {
+	var stored string
+	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&stored); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", false, nil
+			return infohash.Hash{}, false, nil
 		}
-		return "", false, err
+		return infohash.Hash{}, false, err
 	}
 
-	return infohash, true, nil
-}
-
-func normalizeInfoHash(value string) string {
-	return normalizeLowerTrim(value)
-}
-
-func normalizeInfoHashList(values []string) []string {
-	seen := make(map[string]struct{})
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		normalized := normalizeInfoHash(value)
-		if normalized == "" {
-			continue
-		}
-		if _, exists := seen[normalized]; exists {
-			continue
-		}
-		seen[normalized] = struct{}{}
-		out = append(out, normalized)
+	blocked, err := infohash.Parse(stored)
+	if err != nil {
+		return infohash.Hash{}, false, fmt.Errorf("blocklist row %q: %w", stored, err)
 	}
-	return out
+	return blocked, true, nil
 }
 
 func buildPlaceholders(count int) string {

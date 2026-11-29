@@ -7,6 +7,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
+import { useIncognito } from "@/lib/incognito"
 import { containsLinks, renderTextWithLinks } from "@/lib/linkUtils"
 import { getTrackerStatusBadge } from "@/lib/tracker-utils"
 import { cn } from "@/lib/utils"
@@ -27,7 +28,6 @@ import { TrackerContextMenu } from "./TrackerContextMenu"
 interface TrackersTableProps {
   trackers: TorrentTracker[] | undefined
   loading: boolean
-  incognitoMode: boolean
   onEditTracker?: (tracker: TorrentTracker) => void
   supportsTrackerEditing?: boolean
 }
@@ -48,11 +48,11 @@ function getColumnStyle(meta: unknown, size?: number) {
 export const TrackersTable = memo(function TrackersTable({
   trackers,
   loading,
-  incognitoMode,
   onEditTracker,
   supportsTrackerEditing = false,
 }: TrackersTableProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [sorting, setSorting] = useState<SortingState>([{ id: "status", desc: false }])
   const { data: trackerIcons } = useTrackerIcons()
 
@@ -72,21 +72,15 @@ export const TrackersTable = memo(function TrackersTable({
     columnHelper.accessor("url", {
       header: t("trackersTable.tracker"),
       cell: (info) => {
-        const url = info.getValue()
-        const fullUrl = incognitoMode ? "https://tracker.example.com/announce" : url
+        const fullUrl = incognito.tracker(info.getValue())
 
         let hostname: string
         let isValidUrl = false
-        if (incognitoMode) {
-          hostname = "tracker.example.com"
+        try {
+          hostname = new URL(fullUrl).hostname
           isValidUrl = true
-        } else {
-          try {
-            hostname = new URL(url).hostname
-            isValidUrl = true
-          } catch {
-            hostname = url
-          }
+        } catch {
+          hostname = fullUrl
         }
 
         return (
@@ -114,7 +108,7 @@ export const TrackersTable = memo(function TrackersTable({
       header: t("trackersTable.message"),
       meta: { fullWidth: true },
       cell: (info) => {
-        const msg = info.getValue()
+        const msg = incognito.trackerMessage(info.getValue())
         if (!msg) return <span className="text-muted-foreground">-</span>
 
         const hasLinks = containsLinks(msg)
@@ -146,7 +140,7 @@ export const TrackersTable = memo(function TrackersTable({
       cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
       size: 60,
     }),
-  ]), [incognitoMode, t, trackerIcons])
+  ]), [incognito, t, trackerIcons])
 
   const data = useMemo(() => trackers || [], [trackers])
 

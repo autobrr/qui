@@ -20,6 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type completionLane struct {
@@ -208,7 +209,7 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 		settings = models.DefaultCrossSeedAutomationSettings()
 	}
 
-	err = s.invokeCompletionSearch(ctx, instanceID, readyTorrent, settings, completionSettings)
+	err = s.completionSearch.executeCompletionSearch(ctx, instanceID, readyTorrent, settings, completionSettings)
 	if err != nil {
 		log.Warn().
 			Err(err).
@@ -309,7 +310,7 @@ func (s *Service) registerCompletionWaitLocked(
 		lane.waits = make(map[string]*completionWaitState)
 	}
 
-	hash := normalizeHash(eventTorrent.Hash)
+	hash := eventTorrent.Hash
 	timeout := s.getCompletionTimeout()
 	now := time.Now()
 	deadline := now.Add(timeout)
@@ -671,7 +672,7 @@ func (s *Service) getCompletionTorrent(ctx context.Context, instanceID int, hash
 		return nil, err
 	}
 
-	torrent, ok := torrents[normalizeHash(hash)]
+	torrent, ok := torrents[hash]
 	if !ok {
 		return nil, fmt.Errorf("%w: torrent %s not found in instance %d", ErrTorrentNotFound, hash, instanceID)
 	}
@@ -682,30 +683,17 @@ func (s *Service) getCompletionTorrents(ctx context.Context, instanceID int, has
 	apiCtx, cancel := context.WithTimeout(ctx, recheckAPITimeout)
 	defer cancel()
 
-	torrents, err := s.syncManager.GetTorrentRefs(apiCtx, instanceID, qbittorrent.TorrentRefFilter{Hashes: hashes})
+	torrents, err := s.syncManager.GetTorrentRefs(apiCtx, instanceID, qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll(hashes)})
 	if err != nil {
 		return nil, fmt.Errorf("load torrents: %w", err)
 	}
 
 	result := make(map[string]*qbt.Torrent, len(torrents))
 	for _, torrent := range torrents {
-		result[normalizeHash(torrent.Hash)] = torrent
+		result[torrent.Hash] = torrent
 	}
 
 	return result, nil
-}
-
-func (s *Service) invokeCompletionSearch(
-	ctx context.Context,
-	instanceID int,
-	torrent *qbt.Torrent,
-	settings *models.CrossSeedAutomationSettings,
-	completionSettings *models.InstanceCrossSeedCompletionSettings,
-) error {
-	if s.completionSearchInvoker != nil {
-		return s.completionSearchInvoker(ctx, instanceID, torrent, settings, completionSettings)
-	}
-	return s.executeCompletionSearch(ctx, instanceID, torrent, settings, completionSettings)
 }
 
 func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, torrent *qbt.Torrent, settings *models.CrossSeedAutomationSettings, completionSettings *models.InstanceCrossSeedCompletionSettings) error {
@@ -716,30 +704,25 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 	if settings == nil {
 		settings = models.DefaultCrossSeedAutomationSettings()
 	}
-	if s.syncManager == nil {
-		return errors.New("qbittorrent sync manager not configured")
-	}
-
 	startedAt := time.Now().UTC()
 
 	gazelleClients, gazelleErr := s.buildGazelleClientSet(ctx, settings)
 	if gazelleErr != nil {
 		log.Warn().Err(gazelleErr).Msg("[CROSSSEED-COMPLETION] Failed to initialize Gazelle clients; continuing without Gazelle")
 	}
-	var requestedIndexerIDs []int
+	var pick models.SitePick
 	cacheMode := ""
 	if completionSettings != nil {
-		requestedIndexerIDs = completionSettings.IndexerIDs
+		pick = completionSettings.SitePick
 		if completionSettings.BypassTorznabCache {
 			cacheMode = jackett.CacheModeBypass
 		}
 	}
-	scope := s.collectSearchScope(ctx, instanceID, torrent, searchScopeFacts{
-		requestedIndexerIDs: requestedIndexerIDs,
-		picked:              len(uniquePositiveInts(requestedIndexerIDs)) > 0,
-		gazelleOff:          gazelleClients.disabled(),
-		gazelleKeys:         gazelleClients.hosts(),
-	}, true)
+	sites := s.resolveSitePick(ctx, pick, gazelleClients.hosts())
+	scope := s.collectSearchScope(ctx, instanceID, torrent, sites, searchScopeFacts{
+		gazelleOff:  gazelleClients.disabled(),
+		gazelleKeys: gazelleClients.hosts(),
+	})
 	if scope.err != nil {
 		return scope.err
 	}
@@ -815,7 +798,7 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 
 	logCompletionSearchSummary(instanceID, torrent, counts.added, counts.failed, counts.skipped)
 
-	if s.notifier != nil && (counts.added > 0 || counts.failed > 0) {
+	if counts.added > 0 || counts.failed > 0 {
 		completedAt := time.Now().UTC()
 		eventType := notifications.EventCrossSeedCompletionSucceeded
 		if counts.failed > 0 {

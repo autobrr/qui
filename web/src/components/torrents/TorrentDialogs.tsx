@@ -32,6 +32,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import {
   buildTagEditorItems,
   buildTagUpdatePlan,
@@ -1520,6 +1521,9 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   isConverting = false,
 }: EditTrackerDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
+  const shownTracker = incognito.tracker(tracker)
+  const maskOldURL = incognito.on && trackerURLs.length === 1
   const [oldURL, setOldURL] = useState("")
   const [newURL, setNewURL] = useState("")
   const wasOpen = useRef(false)
@@ -1577,9 +1581,9 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-xl">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("dialogs.editTracker.title")} - {tracker}</AlertDialogTitle>
+          <AlertDialogTitle>{t("dialogs.editTracker.title")} - {shownTracker}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("dialogs.editTracker.description", { tracker })}
+            {t("dialogs.editTracker.description", { tracker: shownTracker })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-4 py-4">
@@ -1599,7 +1603,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
                   <option value="">{t("dialogs.editTracker.selectTrackerUrl")}</option>
                   {trackerURLs.map((url) => (
                     <option key={url} value={url}>
-                      {url}
+                      {incognito.tracker(url)}
                     </option>
                   ))}
                 </select>
@@ -1611,9 +1615,10 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
               <>
                 <Input
                   id="oldURL"
-                  value={oldURL}
+                  value={maskOldURL ? incognito.tracker(oldURL) : oldURL}
                   onChange={(e) => setOldURL(e.target.value)}
-                  placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker }) : ""}
+                  readOnly={maskOldURL}
+                  placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
                   className="font-mono text-sm"
                 />
                 {trackerURLs.length === 0 && (
@@ -1635,7 +1640,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
               id="newURL"
               value={newURL}
               onChange={(e) => setNewURL(e.target.value)}
-              placeholder={t("dialogs.editTracker.newUrlPlaceholder", { tracker })}
+              placeholder={t("dialogs.editTracker.newUrlPlaceholder", { tracker: shownTracker })}
               className="font-mono text-sm"
             />
             <p className="text-xs text-muted-foreground">

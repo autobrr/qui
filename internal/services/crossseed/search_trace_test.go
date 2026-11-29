@@ -15,7 +15,6 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -127,18 +126,17 @@ func TestSearchTorrentMatches_TraceCountsRawCandidates(t *testing.T) {
 
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	source := qbt.Torrent{Hash: sourceHash, Name: sourceName, Size: 123, Progress: 1}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{ID: 1, Name: "Tracker One", BaseURL: server.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5, Enabled: true},
 		}),
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 			sourceHash: {{Name: sourceName + ".mkv", Size: source.Size}},
 		}),
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-	}
+	})
+	service.asyncFilteringCache.Close()
+	service.asyncFilteringCache = filterCache
 
 	resp, err := service.searchTorrentMatches(context.Background(), instanceID, sourceHash, TorrentSearchOptions{}, searchScope{torznabIndexerIDs: []int{1}}, nil)
 	require.NoError(t, err)

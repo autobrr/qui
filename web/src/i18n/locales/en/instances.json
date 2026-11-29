@@ -509,6 +509,10 @@
       "original": "Original: {{domain}}",
       "programLabel": "Program: {{name}}",
       "ruleLabel": "Rule: {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Stopped: {{count}}",
+        "trackerWorks": "Tracker works again or trackers edited: {{count}}"
+      },
       "trackers": "{{count}} tracker",
       "trackers_other": "{{count}} trackers",
       "limit": "Limit",
@@ -558,7 +562,10 @@
         "dryRun": "Dry-run",
         "exportToInstance": "Export to instance",
         "transferToInstance": "Transfer to instance",
-        "ruleSkipped": "Rule not run"
+        "ruleSkipped": "Rule not run",
+        "deleteWaiting": "Waiting to delete",
+        "unregisteredWaitStarted": "Wait started",
+        "unregisteredWaitEnded": "Wait ended"
       },
       "shareLimit": {
         "global": "Global",
@@ -613,7 +620,13 @@
         "exportFailed_one": "{{count}} torrent failed to export",
         "exportFailed_other": "{{count}} torrents failed to export",
         "transferredDryRun_one": "{{count}} torrent would be transferred",
-        "transferredDryRun_other": "{{count}} torrents would be transferred"
+        "transferredDryRun_other": "{{count}} torrents would be transferred",
+        "deleteWaiting_one": "{{count}} torrent would wait to be deleted",
+        "deleteWaiting_other": "{{count}} torrents would wait to be deleted",
+        "unregisteredWaitStarted_one": "{{count}} torrent started waiting to be deleted",
+        "unregisteredWaitStarted_other": "{{count}} torrents started waiting to be deleted",
+        "unregisteredWaitEnded_one": "{{count}} torrent no longer waits to be deleted",
+        "unregisteredWaitEnded_other": "{{count}} torrents no longer wait to be deleted"
       },
       "deleteDialog": {
         "title": "Delete Rule",
@@ -730,7 +743,21 @@
       "exportCSV": "Export CSV",
       "saveWithoutPreview": "Save without preview",
       "previewFailed": "Preview failed: {{error}}",
-      "skipPreviewHint": "The rule still acts on every matching torrent on its next run. You can save without waiting for the preview."
+      "skipPreviewHint": "The rule still acts on every matching torrent on its next run. You can save without waiting for the preview.",
+      "deletes": "Deletes",
+      "deletesNow": "Now",
+      "waitsUntil": "After {{time}}",
+      "waitsForTracker": "When the tracker answers unregistered"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} waiting",
+      "count_other": "{{count}} waiting",
+      "title": "Waiting to delete: {{name}}",
+      "description": "This rule deletes each torrent when its time is up, unless a tracker works again or the torrent is stopped.",
+      "message": "Tracker message",
+      "unregisteredSince": "Unregistered since",
+      "nextRun": "On the next run",
+      "empty": "No torrents wait for this rule."
     },
     "orphanScanOverview": {
       "title": "Orphan Scan",
@@ -933,6 +960,11 @@
         "saveFailed": "Failed to save settings"
       }
     },
+    "unregisteredDeleteFacts": {
+      "since": "Unregistered since {{time}}",
+      "tracker": "Tracker: {{host}}",
+      "message": "Message: {{message}}"
+    },
     "activityRunDialog": {
       "run": "run",
       "dryRunNote": "Dry run: no changes were applied.",
@@ -975,7 +1007,10 @@
         "dry_run_no_match": "Dry-run (no match)",
         "exported_to_instance": "Export to instance",
         "transferred_to_instance": "Transfer to instance",
-        "rule_skipped": "Rule not run"
+        "rule_skipped": "Rule not run",
+        "delete_waiting": "Dry-run (waiting to delete)",
+        "unregistered_wait_started": "Started waiting to delete",
+        "unregistered_wait_ended": "No longer waiting to delete"
       }
     },
     "reannounceOverview": {
@@ -1275,7 +1310,12 @@
         "includeHardlinkedCopies": "Include hardlinked copies",
         "includeHardlinkedCopiesDescription": "Also delete torrents that share the same underlying files via hardlinks. Only includes hardlinks fully inside qBittorrent; never follows hardlinks outside.",
         "localAccessRequired": "Requires \"Local Filesystem Access\" to be enabled in instance settings.",
-        "remoteNotAvailable": "Not available on remote instances"
+        "remoteNotAvailable": "Not available on remote instances",
+        "wait": "Unregistered for at least",
+        "waitHelp": "The rule deletes a torrent only once it has been unregistered this long. 0 deletes it on the first match.",
+        "rawTrackerHint": "This condition deletes on the first match. Only the Unregistered condition waits before it deletes.",
+        "waitLocked": "To set another time, change the condition to Unregistered.",
+        "waitUnit": "Unregistered time unit"
       },
       "move": {
         "newSavePath": "New save path",
@@ -1392,7 +1432,9 @@
         "state": "State",
         "addedOn": "Added On",
         "path": "Path",
-        "score": "Score"
+        "score": "Score",
+        "deletes": "Deletes",
+        "deletesNow": "Now"
       },
       "footer": {
         "enabled": "Enabled",
@@ -1416,7 +1458,9 @@
         "and": "and",
         "crossSeeds": "{{count}} cross-seed",
         "crossSeeds_other": "{{count}} cross-seeds",
-        "toCategory": "to category"
+        "toCategory": "to category",
+        "waitingSummary_one": "{{count}} torrent has not been unregistered long enough, so this rule does not delete it yet.",
+        "waitingSummary_other": "{{count}} torrents have not been unregistered long enough, so this rule does not delete them yet."
       },
       "enableDryRunPrompt": {
         "title": "Enable dry run?",
@@ -1472,7 +1516,8 @@
           "noMatches": "No matches",
           "exportedToInstance": "Export to instance",
           "transferredToInstance": "Transfer to instance",
-          "ruleSkipped": "Rule not run"
+          "ruleSkipped": "Rule not run",
+          "deleteWaiting": "Waiting to delete"
         },
         "actionFallback": "Unknown action ({{action}})",
         "summary": {
@@ -1491,7 +1536,9 @@
           "noMatches": "No torrents matched this dry-run",
           "impacted": "{{count}} torrent impacted",
           "impacted_other": "{{count}} torrents impacted",
-          "completed": "Dry-run completed"
+          "completed": "Dry-run completed",
+          "deleteWaiting_one": "{{count}} torrent would wait to be deleted",
+          "deleteWaiting_other": "{{count}} torrents would wait to be deleted"
         }
       },
       "toast": {

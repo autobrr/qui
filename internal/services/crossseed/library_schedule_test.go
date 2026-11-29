@@ -25,10 +25,11 @@ import (
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const emptyTorznabFeed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel></channel></rss>`
@@ -116,15 +117,15 @@ func newScheduledRunFixture(t *testing.T, dbName string, torrents []qbt.Torrent,
 	}
 	instanceStore, err := models.NewInstanceStore(env.db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
-	return &scheduledRunFixture{t: t, env: env, svc: &Service{
-		instanceStore:       instanceStore,
-		automationStore:     env.store,
-		syncManager:         &hashFilteringSyncManager{gazelleSkipHashSyncManager{torrents: torrents, filesByHash: files}},
-		jackettService:      newJackettServiceWithIndexers(indexers),
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-	}}
+	svc := testService(t, Parts{
+		Instances:      instanceStore,
+		CrossSeedStore: env.store,
+		Settings:       env.store,
+		Sync:           &hashFilteringSyncManager{gazelleSkipHashSyncManager{torrents: torrents, filesByHash: files}},
+		Torznab:        newJackettServiceWithIndexers(indexers),
+	})
+	svc.asyncFilteringCache = filterCache
+	return &scheduledRunFixture{t: t, env: env, svc: svc}
 }
 
 func (f *scheduledRunFixture) run(maxSearches, cooldownMinutes int) *searchRunState {
@@ -218,7 +219,7 @@ func TestScheduledSearchRun_WaitingTorrentsGoFirst(t *testing.T) {
 
 func TestScheduledSearchQueue_SeasonGroupDatedByNewestEpisode(t *testing.T) {
 	t.Parallel()
-	service := &Service{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
+	service := testService(t, Parts{})
 	now := time.Now()
 	episode := func(name string, days int) qbt.Torrent {
 		return qbt.Torrent{Hash: name, Name: name, Progress: 1.0, AddedOn: now.Add(-time.Duration(days) * 24 * time.Hour).Unix()}
@@ -259,7 +260,6 @@ func TestExecuteCompletionSearch_NextScheduledRunAsksOnlyFailedIndexer(t *testin
 			source.TotalSize = source.Size
 			torrents = append(torrents, source)
 			f := newScheduledRunFixture(t, "crossseed-completion-then-schedule", torrents, nil, answering, failing)
-			f.svc.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 
 			_ = f.svc.executeCompletionSearch(t.Context(), f.env.instanceID, &source, models.DefaultCrossSeedAutomationSettings(), &models.InstanceCrossSeedCompletionSettings{
 				InstanceID: f.env.instanceID, Enabled: true, IndexerIDs: f.env.indexerIDs,
@@ -362,23 +362,21 @@ func newScheduleFixture(t *testing.T, dbName, indexerURL string, torrents ...qbt
 		}, ttlcache.DefaultTTL)
 	}
 	f.qbt.torrents, f.qbt.filesByHash = torrents, files
-	f.svc = &Service{
-		asyncFilteringCache: filterCache,
-		instanceStore:       instanceStore,
-		automationStore:     store,
-		syncManager:         f.qbt,
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{{
+	f.svc = testService(t, Parts{
+		Instances:      instanceStore,
+		CrossSeedStore: store,
+		Settings:       store,
+		Sync:           f.qbt,
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{{
 			ID: 1, Name: "Indexer", Enabled: true, BaseURL: indexerURL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,
 			Capabilities: []string{"search", "movie-search"},
 			Categories:   []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 2000, CategoryName: "Movies"}},
 		}}),
-		releaseCache:      NewReleaseCache(),
-		stringNormalizer:  stringutils.NewDefaultNormalizer(),
-		notifier:          f.notifier,
-		systemNotices:     f.notices,
-		activityPublisher: f.activity,
-		scheduleWake:      make(chan struct{}, 1),
-	}
+		Notifier:      f.notifier,
+		SystemNotices: f.notices,
+		Activity:      f.activity,
+	})
+	f.svc.asyncFilteringCache = filterCache
 	return f
 }
 
@@ -502,7 +500,8 @@ func TestLibrarySchedule(t *testing.T) {
 
 	f.qbt.offline.Store(false)
 	jackettService := f.svc.jackettService
-	f.svc.jackettService = nil
+	f.svc.jackettService = jackett.NewService(noIndexers{})
+	t.Cleanup(f.svc.jackettService.Close)
 	f.svc.librarySettingsSaved()
 	f.drainWake()
 	require.Equal(t, libraryScheduleRetryDelay, f.svc.libraryScheduleTick(ctx))
@@ -677,7 +676,7 @@ func TestProcessEnsembleSeasonCandidate_FailedSearchCountsAsSent(t *testing.T) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 	}))
 	t.Cleanup(tracker.Close)
-	service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-failed-search-sent", nil, true)
+	service, state, _ := newEnsembleSearchState(t, nil, true)
 	service.jackettService = newJackettServiceWithIndexers([]*models.TorznabIndexer{{
 		ID: 1, Name: "TV Indexer", Enabled: true, BaseURL: tracker.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,
 		Capabilities: []string{"search", "tv-search", "tv-search-q", "tv-search-season"},
@@ -691,33 +690,30 @@ func TestProcessEnsembleSeasonCandidate_FailedSearchCountsAsSent(t *testing.T) {
 	require.True(t, sent)
 }
 
-func scheduledEnsembleState(t *testing.T, dbName string, episodes []qbt.Torrent) (*Service, *searchRunState, int) {
+func scheduledEnsembleState(t *testing.T, episodes []qbtstub.Torrent) (*Service, *searchRunState, int) {
 	t.Helper()
-	service, state, instanceID := newEnsembleSearchState(t, dbName, episodes, true)
-	files := make(map[string]qbt.TorrentFiles, len(episodes))
-	for _, episode := range episodes {
-		files[strings.ToLower(episode.Hash)] = qbt.TorrentFiles{{Name: episode.Name + ".mkv", Size: episode.Size}}
-	}
-	service.syncManager.(*episodeSyncManager).files[instanceID] = files
+	service, state, instanceID := newEnsembleSearchState(t, episodes, true)
 	state.opts.Kind = models.CrossSeedSearchRunKindScheduled
 	state.opts.ScheduleMaxAgeDays = 14
 	state.opts.SkipIndividualEpisodes = true
 	return service, state, instanceID
 }
 
-func episodeAddedDaysAgo(hash, name string, days int) qbt.Torrent {
-	return qbt.Torrent{Hash: hash, Name: name, Progress: 1.0, Size: 1 << 30, AddedOn: time.Now().Add(-time.Duration(days) * 24 * time.Hour).Unix()}
+func episodeAddedDaysAgo(hash, name string, days int) qbtstub.Torrent {
+	torrent := stubTorrent(fakeHash(hash), name, qbt.TorrentFiles{{Name: name + ".mkv", Size: 1 << 30}})
+	torrent.AddedOn = time.Now().Add(-time.Duration(days) * 24 * time.Hour).Unix()
+	return torrent
 }
 
 func TestScheduledSearchRun_SeasonGroupDatedByNewestCopy(t *testing.T) {
 	t.Parallel()
-	episodes := []qbt.Torrent{
+	episodes := []qbtstub.Torrent{
 		episodeAddedDaysAgo("ep1", "Azure.Compass.S01E01.1080p.WEB.H264-KIRI", 30),
 		episodeAddedDaysAgo("ep2", "Azure.Compass.S01E02.1080p.WEB.H264-KIRI", 30),
 		episodeAddedDaysAgo("ep3", "Azure.Compass.S01E03.1080p.WEB.H264-KIRI", 30),
 		episodeAddedDaysAgo("ep3copy", "Azure.Compass.S01E03.1080p.WEB.H264-KIRI", 1),
 	}
-	service, state, _ := scheduledEnsembleState(t, "crossseed-scheduled-season-new-copy", episodes)
+	service, state, _ := scheduledEnsembleState(t, episodes)
 
 	require.NoError(t, service.refreshSearchQueue(t.Context(), state))
 	require.Len(t, state.queue, 1)
@@ -726,7 +722,7 @@ func TestScheduledSearchRun_SeasonGroupDatedByNewestCopy(t *testing.T) {
 
 func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
 	t.Parallel()
-	episodes := []qbt.Torrent{
+	episodes := []qbtstub.Torrent{
 		episodeAddedDaysAgo("a1", "Azure.Compass.S01E01.1080p.WEB.H264-KIRI", 1),
 		episodeAddedDaysAgo("a2", "Azure.Compass.S01E02.1080p.WEB.H264-KIRI", 1),
 		episodeAddedDaysAgo("a3", "Azure.Compass.S01E03.1080p.WEB.H264-KIRI", 1),
@@ -734,7 +730,7 @@ func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
 		episodeAddedDaysAgo("b2", "Brass.Lantern.S01E02.1080p.WEB.H264-KIRI", 5),
 		episodeAddedDaysAgo("b3", "Brass.Lantern.S01E03.1080p.WEB.H264-KIRI", 5),
 	}
-	service, state, instanceID := scheduledEnsembleState(t, "crossseed-scheduled-season-unsearched-first", episodes)
+	service, state, instanceID := scheduledEnsembleState(t, episodes)
 	require.NoError(t, service.automationStore.UpsertSearchHistory(t.Context(), instanceID, "season:azure compass:s01", time.Now().UTC().Add(-24*time.Hour)))
 
 	require.NoError(t, service.refreshSearchQueue(t.Context(), state))
@@ -748,7 +744,9 @@ func TestScheduledSearchRun_UnsearchedSeasonGroupGoesFirst(t *testing.T) {
 func TestNotifySearchRun_ScheduledRunWithError(t *testing.T) {
 	t.Parallel()
 	notifier := &recordingNotifier{}
-	service := &Service{notifier: notifier}
+	service := testService(t, Parts{
+		Notifier: notifier,
+	})
 	errorMessage := "torznab failed, only RED/OPS searched: load torznab indexers: database is locked"
 	service.notifySearchRun(t.Context(), &searchRunState{run: &models.CrossSeedSearchRun{
 		Kind:         models.CrossSeedSearchRunKindScheduled,
