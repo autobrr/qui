@@ -19,6 +19,7 @@ import type {
   TransferAfter,
   TransferWayChoice
 } from "./closed-sets.generated"
+import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TorrentTags, TrackerAddress, TrackerMessage } from "./sensitive"
 
 export interface RuleCondition {
   clientId?: string
@@ -256,9 +257,9 @@ export interface AutomationDryRunResult {
 export interface AutomationActivity {
   id: number
   instanceId: number
-  hash: string
-  torrentName?: string
-  trackerDomain?: string
+  hash: TorrentHash
+  torrentName?: TorrentName
+  trackerDomain?: TrackerAddress
   action: AutomationActivityAction
   ruleId?: number
   ruleName?: string
@@ -292,19 +293,19 @@ export interface AutomationActivity {
 
 export interface AutomationUnregisteredFacts {
   since?: string
-  host?: string
+  host?: TrackerAddress
   status?: number
-  message?: string
+  message?: TrackerMessage
 }
 
 export interface AutomationActivityRunItem {
-  hash: string
-  name: string
-  trackerDomain?: string
-  tagsAdded?: string[]
-  tagsRemoved?: string[]
-  category?: string
-  movePath?: string
+  hash: TorrentHash
+  name: TorrentName
+  trackerDomain?: TrackerAddress
+  tagsAdded?: TorrentTag[]
+  tagsRemoved?: TorrentTag[]
+  category?: TorrentCategory
+  movePath?: SavePath
   size?: number
   ratio?: number
   addedOn?: number
@@ -320,19 +321,19 @@ export interface AutomationActivityRun {
 }
 
 export interface AutomationPreviewTorrent {
-  name: string
-  hash: string
+  name: TorrentName
+  hash: TorrentHash
   size: number
   ratio: number
   seedingTime: number
-  tracker: string
-  category: string
-  tags: string
+  tracker: TrackerAddress
+  category: TorrentCategory
+  tags: TorrentTags
   state: string
   addedOn: number
   uploaded: number
   downloaded: number
-  contentPath?: string
+  contentPath?: SavePath
   isUnregistered?: boolean
   isCrossSeed?: boolean
   isHardlinkCopy?: boolean
@@ -367,10 +368,10 @@ export interface AutomationPreviewResult {
 }
 
 export interface PendingDeleteTorrent {
-  hash: string
-  name: string
-  tracker: string
-  message: string
+  hash: TorrentHash
+  name: TorrentName
+  tracker: TrackerAddress
+  message: TrackerMessage
   unregisteredSince: number
   deletesAt: number
   awaitsTracker: boolean

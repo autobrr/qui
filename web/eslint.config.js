@@ -12,6 +12,7 @@ import tseslint from 'typescript-eslint'
 import { disableReason } from './scripts/disable-reason-rule.mjs'
 import { effectHookShape } from './scripts/effect-hook-shape-rule.mjs'
 import { entryFiles } from './scripts/entry-files-rule.mjs'
+import { incognitoScreen } from './scripts/incognito-screen-rule.mjs'
 import { layerOrder } from './scripts/layer-order-rule.mjs'
 import { noComments } from './scripts/no-comments-rule.mjs'
 import { noDirectEffect } from './scripts/no-direct-effect-rule.mjs'
@@ -405,7 +406,7 @@ export default tseslint.config([
     },
   },
   {
-    plugins: { qui: { rules: { 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle } } },
+    plugins: { qui: { rules: { 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'incognito-screen': incognitoScreen, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle } } },
     rules: {
       'qui/disable-reason': 'error',
       'qui/no-comments': 'error',
@@ -439,6 +440,16 @@ export default tseslint.config([
       '@typescript-eslint/no-non-null-assertion': 'error',
       'qui/entry-files': ['error', { root: path.join(import.meta.dirname, 'src'), features: 'components' }],
       'qui/layer-order': ['error', { root: path.join(import.meta.dirname, 'src'), layers }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      'qui/incognito-screen': 'error',
     },
   },
   {

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import type { Automation, AutomationActivity, PendingDeleteList } from "@/types"
+import type { Automation, AutomationActivity, AutomationActivityRun, PendingDeleteList } from "@/types"
 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   trackerData: { data: undefined },
   rules: [] as Automation[],
   activity: [] as AutomationActivity[],
+  run: { total: 0, items: [] } as AutomationActivityRun,
   pendingDeletes: { rules: [] } as PendingDeleteList,
   incognitoMode: [false, () => {}] as [boolean, () => void],
   nextPendingDeletes: null as Promise<PendingDeleteList> | null,
@@ -38,6 +39,7 @@ vi.mock("@/lib/api", () => ({
       return Promise.resolve(mocks.rules)
     },
     getAutomationActivity: () => Promise.resolve(mocks.activity),
+    getAutomationActivityRun: () => Promise.resolve(mocks.run),
     getPendingDeletes: () => mocks.nextPendingDeletes ?? Promise.resolve(mocks.pendingDeletes),
     updateAutomation: () => {
       mocks.updates++
@@ -51,6 +53,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   mocks.rules = []
   mocks.activity = []
+  mocks.run = { total: 0, items: [] }
   mocks.pendingDeletes = { rules: [] }
   mocks.incognitoMode = [false, () => {}]
   mocks.nextPendingDeletes = null
@@ -167,6 +170,34 @@ describe("WorkflowsOverview", () => {
     expect(dialog.textContent).not.toContain("cccc3333")
     expect(dialog.textContent).not.toContain("tracker.example.invalid")
     expect(dialog.querySelectorAll("tbody td")[2].textContent).toBe("Tracker message hidden in incognito mode")
+  })
+
+  it("shows no planted torrent name, hash, tracker, tag, category or path on the activity list and in the run dialog in incognito mode", async () => {
+    const planted = ["Planted.Show.S01.1080p-GRP", "0123456", "planted-tracker.example.invalid", "Planted tracker message", "planted-tag", "planted-category", "/data/planted-path"]
+    mocks.incognitoMode = [true, () => {}]
+    mocks.activity = [
+      transferActivity({ id: 1, hash: "0123456789abcdef0123456789abcdef01234567", torrentName: "Planted.Show.S01.1080p-GRP", trackerDomain: "planted-tracker.example.invalid",
+        action: "deleted_condition", details: { deleteMode: "delete", filesKept: true, unregistered: {
+          host: "planted-tracker.example.invalid", status: 4, message: "Planted tracker message",
+        } } }),
+      transferActivity({ id: 2, action: "tags_changed", details: { added: { "planted-tag": 1 }, removed: { "planted-tag": 1 } } }),
+      transferActivity({ id: 3, action: "category_changed", details: { categories: { "planted-category": 1 } } }),
+      transferActivity({ id: 4, action: "moved", details: { paths: { "/data/planted-path": 1 } } }),
+    ]
+    mocks.run = { total: 1, items: [{
+      hash: "0123456789abcdef0123456789abcdef01234567", name: "Planted.Show.S01.1080p-GRP", trackerDomain: "planted-tracker.example.invalid",
+      tagsAdded: ["planted-tag"], tagsRemoved: ["planted-tag"],
+    }] }
+    await renderOverview()
+
+    const list = (await screen.findByText(/^Tracker: /)).closest(".divide-y")
+    expect(list?.querySelectorAll(":scope > [role], :scope > div")).toHaveLength(4)
+    for (const value of planted) expect(list?.textContent).not.toContain(value)
+
+    fireEvent.click(screen.getByText("+1 tagged, -1 untagged"))
+    const dialog = await screen.findByRole("dialog")
+    await waitFor(() => expect(dialog.querySelectorAll("tbody tr")).toHaveLength(1))
+    for (const value of planted) expect(dialog.textContent).not.toContain(value)
   })
 
   it("shows whether each torrent of a live Transfer started", async () => {

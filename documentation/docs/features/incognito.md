@@ -9,7 +9,7 @@ description: Disguise torrent names, trackers, and save paths for screen sharing
 
 Incognito mode disguises your torrent data so you can share your screen. qui replaces torrent names with Linux ISO names. It also replaces categories, tags, trackers, and save paths with matching fake values.
 
-The disguise is display-only. qui does not change any data in qBittorrent. While the page stays open, each real value gets the same fake value on every screen (table, details, cross-seed tab, Statistics, and sidebar). Two real values never share a fake value. When the fake names run out, qui reuses names from the start of the list with a number, for example `linuxtracker-2.org`. Fake values can differ after a page reload.
+The disguise is display-only. qui does not change any data in qBittorrent. While the page stays open, each real value gets the same fake value on every screen (table, details, cross-seed tab, Statistics, Workflows, and sidebar). Two real values never share a fake value. When the fake names run out, qui reuses names from the start of the list with a number, for example `linuxtracker-2.org`. Fake values can differ after a page reload.
 
 ## Turn it on
 
