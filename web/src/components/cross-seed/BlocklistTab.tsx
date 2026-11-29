@@ -78,7 +78,7 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
       void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist"] })
     },
     onError: (error: Error) => {
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -142,7 +142,7 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
             const { name, tracker, trackerName } = describe(entry)
             const isDeleting = pendingDelete?.instanceId === entry.instanceId && pendingDelete.infoHash === entry.infoHash
             return {
-              title: name || entry.infoHash,
+              title: name || incognito.hash(entry.infoHash),
               icon: tracker ? <TrackerIconImage tracker={tracker} trackerIcons={trackerIcons} /> : Ban,
               meta: [
                 ...(trackerName ? [trackerName] : []),
@@ -160,7 +160,7 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
                   onSelect: () => deleteMutation.mutateAsync(entry),
                   confirm: {
                     title: t("blocklist.removeDialog.title"),
-                    description: t("blocklist.removeDialog.description", { name: name || entry.infoHash, instance: instanceName }),
+                    description: t("blocklist.removeDialog.description", { name: name || incognito.hash(entry.infoHash), instance: instanceName }),
                     confirmLabel: t("blocklist.remove"),
                   },
                 },
@@ -181,7 +181,7 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
         defaultInstanceId={instanceId}
         entryName={editor.mode === "edit" ? describe(editor.entry).name : ""}
         pending={saveMutation.isPending}
-        error={saveMutation.error?.message}
+        error={saveMutation.error ? incognito.reason(saveMutation.error.message) : undefined}
         onClose={() => setEditor({ mode: "closed" })}
         onSave={(payload) => saveMutation.mutate(payload)}
       />
@@ -202,6 +202,7 @@ interface BlocklistEditorProps {
 
 function BlocklistEditor({ state, instances, defaultInstanceId, entryName, pending, error, onClose, onSave }: BlocklistEditorProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const entry = state.mode === "edit" ? state.entry : null
   const [instanceId, setInstanceId] = useState(entry?.instanceId ?? defaultInstanceId)
   const [infoHash, setInfoHash] = useState(entry?.infoHash ?? "")
@@ -226,7 +227,7 @@ function BlocklistEditor({ state, instances, defaultInstanceId, entryName, pendi
       description={entry ? (
         <span className="block space-y-0.5 [overflow-wrap:anywhere]">
           {entryName && <span className="block">{entryName}</span>}
-          <span className="block font-mono text-xs">{entry.infoHash}</span>
+          <span className="block font-mono text-xs">{incognito.hash(entry.infoHash)}</span>
         </span>
       ) : t("blocklist.addDialog.description")}
       submitLabel={t(entry ? "blocklist.editDialog.save" : "blocklist.addDialog.submit")}
