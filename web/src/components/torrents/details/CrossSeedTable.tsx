@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Progress } from "@/components/ui/progress"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { SortIcon } from "@/components/ui/sort-icon"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
@@ -325,63 +325,59 @@ export const CrossSeedTable = memo(function CrossSeedTable({
         </div>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0">
-        <div className="min-w-[800px]">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 z-10 bg-background border-b">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      className={cn(
-                        "px-2 py-1.5 text-left font-medium text-muted-foreground select-none whitespace-nowrap",
-                        header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
-                      )}
-                      style={{ width: header.getSize() }}
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      <div className="flex items-center gap-1">
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        {header.column.getCanSort() && (
-                          <SortIcon sorted={header.column.getIsSorted()} />
-                        )}
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {table.getRowModel().rows.map((row) => (
-                <tr
-                  key={row.id}
+      <Table stickyHeader containerClassName="flex-1 min-h-0 scrollbar-thin" className="min-w-[800px] text-xs">
+        <TableHeader>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id} className="hover:bg-transparent">
+              {headerGroup.headers.map((header) => (
+                <TableHead
+                  key={header.id}
                   className={cn(
-                    "border-b border-border/50 hover:bg-muted/30",
-                    onNavigateToTorrent && "cursor-pointer"
+                    "h-auto px-2 py-1.5 text-muted-foreground select-none",
+                    header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
                   )}
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("button, [role=\"checkbox\"]")) return
-                    if (onNavigateToTorrent) {
-                      onNavigateToTorrent(row.original.instanceId, row.original.hash)
-                    }
-                  }}
+                  style={{ width: header.getSize() }}
+                  onClick={header.column.getToggleSortingHandler()}
                 >
-                  {row.getAllCells().map((cell) => (
-                    <td
-                      key={cell.id}
-                      className="px-2 py-1.5"
-                      style={{ width: cell.column.getSize() }}
-                    >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                </tr>
+                  <div className="flex items-center gap-1">
+                    {flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.column.getCanSort() && (
+                      <SortIcon sorted={header.column.getIsSorted()} />
+                    )}
+                  </div>
+                </TableHead>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </ScrollArea>
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TableRow
+              key={row.id}
+              className={cn(
+                "border-border/50 hover:bg-muted/30",
+                onNavigateToTorrent && "cursor-pointer"
+              )}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("button, [role=\"checkbox\"]")) return
+                if (onNavigateToTorrent) {
+                  onNavigateToTorrent(row.original.instanceId, row.original.hash)
+                }
+              }}
+            >
+              {row.getAllCells().map((cell) => (
+                <TableCell
+                  key={cell.id}
+                  className="px-2 py-1.5 whitespace-normal"
+                  style={{ width: cell.column.getSize() }}
+                >
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   )
 })

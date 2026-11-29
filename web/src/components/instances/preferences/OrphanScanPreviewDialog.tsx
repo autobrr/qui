@@ -6,6 +6,7 @@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { PathCell } from "@/components/ui/path-cell"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useConfirmOrphanScanDeletion, useOrphanScanRun } from "@/hooks/useOrphanScan"
 import { api } from "@/lib/api"
@@ -150,66 +151,64 @@ export function OrphanScanPreviewDialog({
         )}
 
         <div className="flex-1 min-h-0 overflow-hidden border rounded-lg">
-          <div className="overflow-auto max-h-[50vh]">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead className="sticky top-0">
-                <tr className="border-b">
-                  <th className="text-left p-2 font-medium bg-muted">{t("preferences.orphanScanPreview.path")}</th>
-                  <th className="text-right p-2 font-medium bg-muted">{t("preferences.orphanScanPreview.size")}</th>
-                  <th className="text-right p-2 font-medium bg-muted">{t("preferences.orphanScanPreview.modified")}</th>
-                  <th className="text-left p-2 font-medium bg-muted whitespace-nowrap">{t("preferences.orphanScanPreview.status")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {files.map((f) => (
-                  <tr key={f.id} className="border-b last:border-0 hover:bg-muted/30">
-                    <td className="p-2 w-full max-w-0">
-                      <div className="flex items-center gap-1.5">
-                        {f.isAbandonedDir && (
-                          <Folder
-                            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                            aria-label={t("preferences.orphanScanPreview.directory")}
-                          />
-                        )}
-                        <PathCell path={f.filePath} />
-                      </div>
-                    </td>
-                    <td className="p-2 text-right font-mono text-muted-foreground whitespace-nowrap">
-                      {f.isAbandonedDir ? "-" : formatBytes(f.fileSize)}
-                    </td>
-                    <td className="p-2 text-right font-mono text-muted-foreground whitespace-nowrap">
-                      {f.modifiedAt ? formatISOTimestamp(f.modifiedAt) : "-"}
-                    </td>
-                    <td className="p-2">
-                      <div className="text-xs font-mono text-muted-foreground whitespace-nowrap">
-                        {t(`preferences.orphanScanPreview.statusLabels.${f.status}`, f.status)}
-                        {f.errorMessage ? (
-                          <div className="mt-1 text-[11px] text-muted-foreground/80 whitespace-pre-wrap break-all">
-                            {f.errorMessage}
-                          </div>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {runQuery.isLoading && files.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="p-6 text-center text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin inline-block mr-2" />
-                      {t("preferences.orphanScanPreview.loadingFiles")}
-                    </td>
-                  </tr>
-                )}
-                {!runQuery.isLoading && files.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="p-6 text-center text-muted-foreground">
-                      {t("preferences.orphanScanPreview.noItems")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <Table stickyHeader containerClassName="max-h-[50vh]" className="min-w-[640px]">
+            <TableHeader className="bg-muted">
+              <TableRow className="hover:bg-transparent">
+                <TableHead>{t("preferences.orphanScanPreview.path")}</TableHead>
+                <TableHead className="text-right">{t("preferences.orphanScanPreview.size")}</TableHead>
+                <TableHead className="text-right">{t("preferences.orphanScanPreview.modified")}</TableHead>
+                <TableHead>{t("preferences.orphanScanPreview.status")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {files.map((f) => (
+                <TableRow key={f.id} className="hover:bg-muted/30">
+                  <TableCell className="w-full max-w-0">
+                    <div className="flex items-center gap-1.5">
+                      {f.isAbandonedDir && (
+                        <Folder
+                          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                          aria-label={t("preferences.orphanScanPreview.directory")}
+                        />
+                      )}
+                      <PathCell path={f.filePath} />
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-muted-foreground">
+                    {f.isAbandonedDir ? "-" : formatBytes(f.fileSize)}
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-muted-foreground">
+                    {f.modifiedAt ? formatISOTimestamp(f.modifiedAt) : "-"}
+                  </TableCell>
+                  <TableCell>
+                    <div className="text-xs font-mono text-muted-foreground whitespace-nowrap">
+                      {t(`preferences.orphanScanPreview.statusLabels.${f.status}`, f.status)}
+                      {f.errorMessage ? (
+                        <div className="mt-1 text-[11px] text-muted-foreground/80 whitespace-pre-wrap break-all">
+                          {f.errorMessage}
+                        </div>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {runQuery.isLoading && files.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="p-6 text-center text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin inline-block mr-2" />
+                    {t("preferences.orphanScanPreview.loadingFiles")}
+                  </TableCell>
+                </TableRow>
+              )}
+              {!runQuery.isLoading && files.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="p-6 text-center text-muted-foreground">
+                    {t("preferences.orphanScanPreview.noItems")}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
           {hasMore && (
             <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
               <span>{t("preferences.orphanScanPreview.showing", { shown: files.length, total: totalItems })}</span>

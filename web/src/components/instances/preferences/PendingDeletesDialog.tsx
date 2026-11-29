@@ -5,6 +5,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
@@ -67,52 +68,50 @@ export function PendingDeletesDialog({ open, onOpenChange, ruleName, torrents }:
           <p className="text-sm text-muted-foreground">{t("preferences.pendingDeletes.empty")}</p>
         ) : (
           <div className="flex-1 min-h-0 overflow-hidden border rounded-lg">
-            <div className="overflow-auto max-h-[60vh]">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0">
-                  <tr className="border-b">
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.workflowPreview.tracker")}</th>
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.workflowPreview.name")}</th>
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.pendingDeletes.message")}</th>
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.pendingDeletes.unregisteredSince")}</th>
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.workflowPreview.deletes")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((torrent) => {
-                    const tracker = incognito.tracker(torrent.tracker)
-                    const name = incognito.torrentName(torrent)
-                    const displayName = incognito.on ? undefined : displayNames.get(tracker.toLowerCase())
-                    return (
-                      <tr key={torrent.hash} className="border-b last:border-0 hover:bg-muted/30">
-                        <td className="p-2">
-                          {tracker ? (
-                            <div className="flex items-center gap-1.5">
-                              <TrackerIconImage tracker={tracker} trackerIcons={trackerIcons} />
-                              <TruncatedText className="max-w-[120px]" tooltipContent={displayName ? tracker : undefined}>
-                                {displayName ?? tracker}
-                              </TruncatedText>
-                            </div>
-                          ) : <span className="text-muted-foreground">-</span>}
-                        </td>
-                        <td className="p-2 max-w-[280px]">
-                          {name ? (
-                            <TruncatedText className="block">{name}</TruncatedText>
-                          ) : (
-                            <TruncatedText className="block font-mono text-xs text-muted-foreground">{incognito.hash(torrent.hash)}</TruncatedText>
-                          )}
-                        </td>
-                        <td className="p-2 max-w-[280px]">
-                          <TruncatedText className="block text-muted-foreground">{incognito.trackerMessage(torrent.message) || "-"}</TruncatedText>
-                        </td>
-                        <td className="p-2 text-muted-foreground whitespace-nowrap">{formatTimestamp(torrent.unregisteredSince)}</td>
-                        <td className="p-2"><PendingDeleteWhen torrent={torrent} /></td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <Table stickyHeader containerClassName="max-h-[60vh]">
+              <TableHeader className="bg-muted">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>{t("preferences.workflowPreview.tracker")}</TableHead>
+                  <TableHead>{t("preferences.workflowPreview.name")}</TableHead>
+                  <TableHead>{t("preferences.pendingDeletes.message")}</TableHead>
+                  <TableHead>{t("preferences.pendingDeletes.unregisteredSince")}</TableHead>
+                  <TableHead>{t("preferences.workflowPreview.deletes")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shown.map((torrent) => {
+                  const tracker = incognito.tracker(torrent.tracker)
+                  const name = incognito.torrentName(torrent)
+                  const displayName = incognito.on ? undefined : displayNames.get(tracker.toLowerCase())
+                  return (
+                    <TableRow key={torrent.hash} className="hover:bg-muted/30">
+                      <TableCell>
+                        {tracker ? (
+                          <div className="flex items-center gap-1.5">
+                            <TrackerIconImage tracker={tracker} trackerIcons={trackerIcons} />
+                            <TruncatedText className="max-w-[120px]" tooltipContent={displayName ? tracker : undefined}>
+                              {displayName ?? tracker}
+                            </TruncatedText>
+                          </div>
+                        ) : <span className="text-muted-foreground">-</span>}
+                      </TableCell>
+                      <TableCell className="max-w-[280px]">
+                        {name ? (
+                          <TruncatedText className="block">{name}</TruncatedText>
+                        ) : (
+                          <TruncatedText className="block font-mono text-xs text-muted-foreground">{incognito.hash(torrent.hash)}</TruncatedText>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-[280px]">
+                        <TruncatedText className="block text-muted-foreground">{incognito.trackerMessage(torrent.message) || "-"}</TruncatedText>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{formatTimestamp(torrent.unregisteredSince)}</TableCell>
+                      <TableCell><PendingDeleteWhen torrent={torrent} /></TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
             {torrents.length > shown.length && (
               <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
                 <span>{t("preferences.workflowPreview.andMoreTorrents", { count: torrents.length - shown.length })}</span>
