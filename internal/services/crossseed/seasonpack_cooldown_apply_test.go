@@ -65,3 +65,39 @@ func TestASeasonPackApplyThatDriftsStartsACooldownForRSS(t *testing.T) {
 		})
 	}
 }
+
+func TestASeasonPackApplyHoldsATorrentForGoodOnlyWhenItsOwnNameReadsNoEpisode(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		submitted   string
+		pack        func(t *testing.T) string
+		wantForGood bool
+	}{
+		{name: "a name of another season", submitted: "Amber.Quay.S02.1080p.WEB.x264-GRP9", pack: func(t *testing.T) string {
+			return packOf(t, packShow, packShowEpisode, 1, 2, 3, 4)
+		}},
+		{name: "a torrent with no episode files", submitted: packShow, pack: func(t *testing.T) string {
+			return base64.StdEncoding.EncodeToString(createTestTorrent(t, packShow, []string{packShow + ".nfo", "Sample/sample.mkv"}, 16384))
+		}, wantForGood: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			rig := newPackRig(t, root, packLibraryOnDisk(t, root, packTorrents('1', packShowEpisode, 1, 2)))
+			rig.settings.SeasonPackAutomationEnabled = true
+			rig.settings.TargetInstanceIDs = []int{1}
+			svc := rig.applying(rig.held())
+			store, err := models.NewCrossSeedStore(rig.db, make([]byte, 32))
+			require.NoError(t, err)
+			svc.automationStore = store
+			pack := tt.pack(t)
+
+			require.Equal(t, seasonPackNoEpisodeFiles, svc.apply(t, tt.submitted, pack).Message)
+
+			data, err := base64.StdEncoding.DecodeString(pack)
+			require.NoError(t, err)
+			cooldown, found, err := store.GetSeasonPackCooldown(t.Context(), models.SeasonPackCooldownTorrent, torrentHashOf(t, data))
+			require.NoError(t, err)
+			require.Equal(t, tt.wantForGood, found && cooldown.HeldForGood)
+		})
+	}
+}

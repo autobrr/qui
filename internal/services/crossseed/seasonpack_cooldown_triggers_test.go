@@ -251,37 +251,3 @@ func TestLibraryScanSourceTriesASeasonNamedByARomanNumeralAgainOnceMoreEpisodesA
 	search(4 * cooldownPiece)
 	require.Equal(t, 2, r.tries(), "more Usable episodes end the wait")
 }
-
-func TestASeasonPackApplyHoldsATorrentForGoodOnlyWhenItsOwnNameReadsNoEpisode(t *testing.T) {
-	t.Parallel()
-	for _, tt := range []struct {
-		name      string
-		submitted string
-		files     func(t *testing.T) []byte
-		wantTries int
-	}{
-		{name: "a name of another season", submitted: "Harbor.Lights.S03.1080p.WEB.DDP5.1.H264-LUMA", files: func(t *testing.T) []byte {
-			return cooldownPackTorrent(t, cooldownPack, cooldownPiece)
-		}, wantTries: 1},
-		{name: "a torrent with no episode files", submitted: cooldownPack, files: func(t *testing.T) []byte {
-			return createTestTorrent(t, cooldownPack, []string{cooldownPack + ".nfo", "Sample/sample.mkv"}, cooldownPiece)
-		}},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			r := newCooldownRig(t)
-			r.settings.SeasonPackEnabled = true
-			pack := tt.files(t)
-			resp, err := r.svc.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{
-				TorrentName: tt.submitted,
-				TorrentData: base64.StdEncoding.EncodeToString(pack),
-				InstanceIDs: []int{r.instance.ID},
-			})
-			require.NoError(t, err)
-			require.Equal(t, seasonPackNoEpisodeFiles, resp.Message)
-
-			r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
-			require.Equal(t, tt.wantTries, r.tries())
-		})
-	}
-}
