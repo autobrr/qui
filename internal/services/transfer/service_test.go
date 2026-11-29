@@ -206,7 +206,11 @@ func (r *diskRoot) OpenWrite(ctx context.Context, name string, offset int64) (fs
 	if err != nil {
 		return nil, err
 	}
-	return r.d.opened(&diskWriter{FileWriter: w, d: r.d, name: name, at: offset}), nil
+	dw := r.d.opened(&diskWriter{FileWriter: w, d: r.d, name: name, at: offset})
+	if stream, ok := w.(fsops.StreamWriter); ok {
+		return &diskStream{diskWriter: dw, stream: stream}, nil
+	}
+	return dw, nil
 }
 
 type diskWriter struct {
@@ -253,6 +257,48 @@ func (w *diskWriter) Write(p []byte) (int, error) {
 	w.at += int64(n)
 	return n, err
 }
+
+type diskStream struct {
+	*diskWriter
+	stream fsops.StreamWriter
+}
+
+func (w *diskStream) WriteFrom(r io.Reader) (int64, error) {
+	if w.d.onWrite != nil {
+		w.d.onWrite(w.name)
+	}
+	var flips []int64
+	for final, offset := range w.d.damage {
+		if strings.HasPrefix(w.name, final+".qui-transfer-") && offset >= w.at {
+			flips = append(flips, offset)
+		}
+	}
+	n, err := w.stream.WriteFrom(&damagedReader{r: r, at: w.at, flips: flips})
+	w.d.mu.Lock()
+	w.d.writes = append(w.d.writes, diskWrite{name: w.name, at: w.at, n: n})
+	w.d.mu.Unlock()
+	w.at += n
+	return n, err
+}
+
+type damagedReader struct {
+	r     io.Reader
+	at    int64
+	flips []int64
+}
+
+func (d *damagedReader) Read(p []byte) (int, error) {
+	n, err := d.r.Read(p)
+	for _, offset := range d.flips {
+		if offset >= d.at && offset < d.at+int64(n) {
+			p[offset-d.at] ^= 0xff
+		}
+	}
+	d.at += int64(n)
+	return n, err
+}
+
+func (d *damagedReader) Len() int { return d.r.(interface{ Len() int }).Len() }
 
 func (w *diskWriter) Flush() (bool, error) {
 	confirmed, err := w.FileWriter.Flush()

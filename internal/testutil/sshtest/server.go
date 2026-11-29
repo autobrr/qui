@@ -60,6 +60,7 @@ const (
 	SFTPRefuseRemove
 	SFTPStatVFS
 	SFTPRefuseLinkAndLstat
+	SFTPHoldNextWrite
 )
 
 const (
@@ -740,8 +741,14 @@ func (t *requestCutter) Read(p []byte) (int, error) {
 		if p[0] == fxpRead {
 			t.server.read(t.conn, p[:n])
 		}
-		if t.mode() == SFTPHoldNextMutation {
+		switch t.mode() {
+		case SFTPHoldNextMutation:
 			t.holdMutation(p[0])
+		case SFTPHoldNextWrite:
+			if p[0] == fxpWrite {
+				t.hold()
+			}
+		default:
 		}
 	}
 	return n, err
@@ -770,7 +777,10 @@ type readKey struct {
 	handle string
 }
 
-const fxpRead = 5
+const (
+	fxpRead  = 5
+	fxpWrite = 6
+)
 
 func (s *Server) ReadRanges() []ReadRange {
 	s.mu.Lock()
@@ -923,6 +933,10 @@ func (t *requestCutter) holdMutation(requestType byte) {
 	default:
 		return
 	}
+	t.hold()
+}
+
+func (t *requestCutter) hold() {
 	s := t.server
 	s.mu.Lock()
 	s.sftpMode = SFTPServe
