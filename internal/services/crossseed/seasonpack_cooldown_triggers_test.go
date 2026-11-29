@@ -119,8 +119,8 @@ func (r *cooldownRig) seasonGroupSearch(t *testing.T, results []jackett.SearchRe
 		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
-	opts := SearchRunOptions{InstanceID: r.instance.ID, CooldownMinutes: 720, EnsembleSeasonSearch: true}
-	opts.triggerDefaults = defaultsFor(triggerSeededSearch, r.settings)
+	opts := SearchRunOptions{InstanceID: r.instance.ID, CooldownMinutes: 720, EnsembleSeasonSearch: true,
+		triggerDefaults: defaultsFor(triggerSeededSearch, r.settings)}
 	state := &searchRunState{run: run, opts: opts, resolvedTorznabIndexerIDs: []int{10}}
 	key := ensembleGroupKey{normalizedTitle: stringutils.NewDefaultNormalizer().Normalize("Harbor Lights"), season: 2}
 	group := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(key), Name: "Harbor Lights S02", Progress: 1}
@@ -174,12 +174,14 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 			if tt.listsHash {
 				listingHash = torrentHashOf(t, cooled)
 			}
-			results := []jackett.SearchResult{r.groupListing(t, cooldownPack, "cooled", cooled, listingHash)}
-			for i, name := range []string{
+			fresh := []string{
 				"Harbor.Lights.S02.720p.WEB.H264-ALDER",
 				"Harbor.Lights.S02.2160p.WEB.H265-BIRCH",
 				"Harbor.Lights.S02.1080p.BluRay.x264-CEDAR",
-			} {
+			}
+			results := make([]jackett.SearchResult, 0, 1+len(fresh))
+			results = append(results, r.groupListing(t, cooldownPack, "cooled", cooled, listingHash))
+			for i, name := range fresh {
 				guid := fmt.Sprintf("fresh-%c", 'a'+i)
 				results = append(results, r.groupListing(t, name, guid, cooldownPackTorrent(t, name, cooldownPiece), ""))
 			}
