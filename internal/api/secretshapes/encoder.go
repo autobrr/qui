@@ -3,6 +3,13 @@
 
 package secretshapes
 
-import "github.com/autobrr/qui/internal/secrets"
+import (
+	"slices"
 
-var Encoder = secrets.NewEncoder()
+	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/secrets"
+)
+
+var Encoder = secrets.NewEncoder(slices.Concat(
+	models.SecretShapes(),
+)...)
