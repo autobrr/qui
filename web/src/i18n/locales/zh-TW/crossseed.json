@@ -94,7 +94,7 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "篩選當 autobrr 呼叫 /apply Webhook 端點時需要檢查的本機種子。",
+    "description": "下方篩選器決定當 autobrr 呼叫 /check 和 /apply 時，qui 會匹配您的哪些本機種子。它們也決定哪些單集會計入季度包。",
     "emptyFiltersNote": "空篩選器表示檢查所有種子。如果同時配置了分類和標籤篩選器，種子必須同時匹配兩者。"
   },
   "completion": {

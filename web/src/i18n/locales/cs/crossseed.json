@@ -94,7 +94,7 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtrování torrentů, které jsou považovány za lokální, když autobrr volá webhook /apply.",
+    "description": "Filtry níže určují, které z vašich lokálních torrentů qui porovnává, když autobrr volá /check a /apply. Rozhodují také o tom, které epizody se počítají do celých sezón.",
     "emptyFiltersNote": "Prázdné filtry znamenají, že jsou kontrolovány všechny torrenty. Pokud nastavíte obě filtry kategorie a štítku, torrenty musí odpovídat oběma."
   },
   "completion": {

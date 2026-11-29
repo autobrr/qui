@@ -94,7 +94,7 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtrez les torrents locaux pris en compte lorsqu'autobrr appelle le point de terminaison webhook /apply.",
+    "description": "Les filtres ci-dessous choisissent lesquels de vos torrents locaux sont pris en compte par qui lorsqu'autobrr appelle /check et /apply. Ils décident aussi quels épisodes comptent pour les packs de saison.",
     "emptyFiltersNote": "Des filtres vides signifient que tous les torrents sont vérifiés. Si vous configurez à la fois des filtres de catégories et de tags, les torrents doivent correspondre aux deux."
   },
   "completion": {

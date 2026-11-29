@@ -94,7 +94,7 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "筛选当 autobrr 调用 /apply Webhook 端点时需要检查的本地种子。",
+    "description": "下方筛选器决定当 autobrr 调用 /check 和 /apply 时，qui 会匹配你的哪些本地种子。它们也决定哪些单集会计入季度包。",
     "emptyFiltersNote": "空筛选器表示检查所有种子。如果同时配置了分类和标签筛选器，种子必须同时匹配两者。"
   },
   "completion": {

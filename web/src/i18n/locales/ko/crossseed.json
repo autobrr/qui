@@ -94,7 +94,7 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "autobrr가 /apply 웹훅 엔드포인트를 호출할 때 고려되는 로컬 토렌트를 필터링합니다.",
+    "description": "아래 필터는 autobrr가 /check 및 /apply를 호출할 때 qui가 대조할 로컬 토렌트를 선택합니다. 시즌 팩에 포함되는 에피소드도 이 필터가 결정합니다.",
     "emptyFiltersNote": "필터가 비어 있으면 모든 토렌트가 확인됩니다. 카테고리와 태그 필터를 모두 구성하면 토렌트가 둘 다 일치해야 합니다."
   },
   "completion": {

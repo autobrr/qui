@@ -94,7 +94,7 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtra quins torrents locals es tenen en compte quan autobrr crida el punt final /apply del webhook.",
+    "description": "Els filtres de sota trien quins dels teus torrents locals fa coincidir qui quan autobrr crida /check i /apply. També decideixen quins episodis compten per als packs de temporada.",
     "emptyFiltersNote": "Si els filtres són buits, es comproven tots els torrents. Si configures filtres de categoria i d'etiqueta alhora, els torrents han de coincidir amb tots dos."
   },
   "completion": {

@@ -94,7 +94,7 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtere, welche lokalen Torrents berücksichtigt werden, wenn autobrr den /apply-Webhook-Endpunkt aufruft.",
+    "description": "Die Filter unten legen fest, welche deiner lokalen Torrents qui abgleicht, wenn autobrr /check und /apply aufruft. Sie bestimmen auch, welche Episoden für Season Packs zählen.",
     "emptyFiltersNote": "Leere Filter bedeuten, dass alle Torrents geprüft werden. Wenn du sowohl Kategorie- als auch Tag-Filter konfigurierst, müssen Torrents beide erfüllen."
   },
   "completion": {

@@ -94,7 +94,7 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtre quais torrents locais são considerados quando o autobrr chama o endpoint webhook /apply.",
+    "description": "Os filtros abaixo escolhem com quais dos seus torrents locais o qui faz correspondência quando o autobrr chama /check e /apply. Eles também decidem quais episódios contam para pacotes de temporada.",
     "emptyFiltersNote": "Filtros vazios significam que todos os torrents são verificados. Se você configurar filtros de categoria e tag, os torrents devem corresponder a ambos."
   },
   "completion": {

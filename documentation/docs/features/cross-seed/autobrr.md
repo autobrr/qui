@@ -245,12 +245,20 @@ If the autobrr **Test** button shows `status 404 (expected 200)` and the body ha
 
 ## Webhook Source Filters
 
-By default, the webhook endpoint matches against **all** torrents on your instances. You can configure filters to exclude categories or tags from the match:
+By default, qui matches against **all** local torrents on your instances when autobrr calls `/check` and `/apply`. Source filters do not filter the announced release. They choose which of your own torrents qui matches against:
 
-- **Exclude Categories:** Skip torrents in specific categories (for example `cross-seed-link`)
-- **Exclude Tags:** Skip torrents with specific tags (for example `no-cross-seed`)
-- **Include Categories:** Match only torrents in these categories (leave empty for all)
-- **Include Tags:** Match only torrents with these tags (leave empty for all)
+- **Exclude categories:** Skip torrents in specific categories (for example `cross-seed-link`)
+- **Exclude tags:** Skip torrents with specific tags (for example `no-cross-seed`)
+- **Include categories:** Match only torrents in these categories (leave empty for all)
+- **Include tags:** Match only torrents with these tags (leave empty for all)
+
+The same filters also decide which of your episode torrents count when qui builds a season pack from local episodes (season pack assembly). This applies to every way qui assembles a season pack, not only autobrr. qui skips an excluded episode without writing a log line.
+
+:::warning
+Do not exclude the tag or category of your single episodes to stop single-episode cross-seeds. That also stops season pack assembly for those episodes.
+:::
+
+qui has no setting that skips single-episode announces from autobrr. To drop them in your autobrr filter instead, turn on **Use regex** and set **Except releases** to `S\d+E\d+`. Season packs do not match that pattern and still reach qui. This pattern is not a title list, so it does not conflict with the advice above to avoid title lists.
 
 Use these filters when:
 
