@@ -24,7 +24,9 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Torrent filtering
 
-- **Sidebar filters**: Torrent conditions shown in the filter sidebar, including status, category, tag, tracker, and custom expression filters. _Avoid_: All filters when referring only to sidebar filters.
+- **Sidebar filters**: Torrent conditions shown in the filter sidebar, including status, category, tag, tracker, and Expression filters. _Avoid_: All filters when referring only to sidebar filters.
+- **Filter view**: A saved preset of Sidebar filters and Column filters that the user can reapply with one click; distinct from Torrent view (the live query). _Avoid_: saved view, filter preset.
+- **Expression filter**: A custom query expression in the sidebar that filters torrents using fields, operators, and logic beyond the fixed sidebar buckets. _Avoid_: raw filter, query string.
 - **Column filters**: Torrent conditions set through table column controls, such as a ratio below 1. _Avoid_: Column sorting.
 - **Torrent search**: A query entered in the torrent search box to select matching torrents. _Avoid_: Global filter.
 - **Excluded term**: A word in a Torrent search that starts with `-` or `!`. It hides each torrent whose name, category, or tag it matches. _Avoid_: Exclusion (a torrent unticked in Select all mode), negative search, NOT term.
@@ -50,10 +52,12 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Stopped**: A torrent in a paused or stopped state. Running is the opposite. _Avoid_: Paused, as a separate meaning.
 - **Seeding**: A torrent in an upload state, whether or not it sends data. Dashboard "active" counts only those that send data. _Avoid_: Uploading, in user text.
 - **Trackers**: The tracker domains that a torrent belongs to. A torrent with none is in No tracker. _Avoid_: Tracker membership, and the Tracker column for the full set.
-- **Tracker group**: The one tracker that the bytes of a torrent count toward: a tracker customization, one tracker domain, Public, or No tracker. Public holds every torrent that is not private. _Avoid_: tracker bucket.
+- **Tracker customization**: A user-defined display name that renames one tracker domain or merges multiple domains into a single sidebar filter and Tracker group. _Avoid_: tracker alias, merged tracker (when referring to the saved rule).
+- **Tracker group**: The one tracker that the bytes of a torrent count toward: a Tracker customization, one tracker domain, Public, or No tracker. Public holds every torrent that is not private. _Avoid_: tracker bucket.
 - **Stalled view**: A torrent view on an open stream that got no data for 2 minutes. It polls qui until data comes again. The other views on the same connection are not affected. A server error is not a stall. _Avoid_: dead stream, stale connection (that is when the whole connection stops, and the browser reconnects).
 - **Sync snapshot**: The torrents of one instance as one sync left them. Every reader of that sync shares it, and no reader changes it. _Avoid_: copy, sync cache, snapshot alone (a backup run is also a snapshot).
-- **Infohash**: The hash that names a torrent: 40 hex characters for v1, 64 for v2. A hybrid torrent has both. qBittorrent keys a torrent by its torrent ID: the v1 hash, or the first 40 characters of the v2 hash for a v2-only torrent and, on libtorrent 2, for a hybrid. qui finds a torrent by any of its hashes, in any case. _Avoid_: torrent hash, when the v1 or v2 form matters.
+- **Infohash**: The BitTorrent hash that identifies a torrent: 40 hex characters for v1, 64 for v2, or both for a hybrid. qui finds a torrent by any of its hashes, in any case. _Avoid_: Torrent hash (when the v1 or v2 form matters).
+- **Torrent hash**: The 40-character key qBittorrent uses for a torrent: the v1 Infohash, or the first 40 hex characters of the v2 Infohash for v2-only torrents (and hybrids on libtorrent 2). _Avoid_: torrent ID (that is a tracker's numeric ID for a torrent).
 
 ## Torrent details
 
