@@ -437,6 +437,7 @@ func recordInUse(ctx context.Context, root string, protected *protectedPaths, ba
 		IgnoreDirNames:        ignoredOrphanDirNames,
 		IgnoreDirNamePrefixes: ignoredOrphanDirNamePrefixes,
 		WantFileID:            true,
+		EmitStatErrors:        true,
 		FollowRoot:            true,
 	})
 	if err != nil {

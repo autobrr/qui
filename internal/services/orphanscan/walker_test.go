@@ -1087,6 +1087,24 @@ func TestScanWalker_FileWithoutAKeyMarksIdentityIncomplete(t *testing.T) {
 		}
 	})
 
+	t.Run("torrent file recordInUse cannot stat marks identity incomplete", func(t *testing.T) {
+		t.Parallel()
+
+		tfm := NewTorrentFileMap(fsops.HostPaths)
+		tfm.Add(inUse)
+		keys := newFileKeys()
+		backend := &fakeWalkBackend{
+			Backend: local.NewBackend(),
+			entries: []fsops.WalkEntry{{Path: inUse, StatErr: fs.ErrPermission}},
+		}
+		if err := recordInUse(t.Context(), root, newTestProtected(t, fsops.HostPaths, nil, tfm), backend, instance, keys); err != nil {
+			t.Fatalf("recordInUse: %v", err)
+		}
+		if !keys.incomplete {
+			t.Fatal("a torrent file recordInUse cannot stat must mark identity incomplete")
+		}
+	})
+
 	t.Run("unreadable child folder in walkScanRootWithUnitFilter marks identity incomplete", func(t *testing.T) {
 		t.Parallel()
 
