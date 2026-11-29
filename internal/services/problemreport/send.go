@@ -28,6 +28,7 @@ const (
 	ReasonAnonymousFull  = "anonymous_full"
 	ReasonSignInRequired = "sign_in_required"
 	ReasonAccountLimit   = "account_limit"
+	ReasonRateLimited    = "rate_limited"
 	ReasonReporterFull   = "reporter_full"
 	ReasonTooLarge       = "too_large"
 	ReasonTokenRejected  = "token_rejected"
@@ -367,6 +368,8 @@ func refusal(status int, reason string) *RefusalError {
 	case status == http.StatusTooManyRequests && reason == ReasonAnonymousFull,
 		status == http.StatusTooManyRequests && reason == ReasonAccountLimit:
 		return &RefusalError{Status: http.StatusTooManyRequests, Reason: reason}
+	case status == http.StatusTooManyRequests:
+		return &RefusalError{Status: http.StatusTooManyRequests, Reason: ReasonRateLimited}
 	case status == http.StatusForbidden && reason == ReasonSignInRequired:
 		return &RefusalError{Status: http.StatusForbidden, Reason: reason}
 	case status == http.StatusConflict && reason == ReasonReporterFull:

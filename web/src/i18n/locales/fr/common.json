@@ -155,6 +155,7 @@
         "expired": "La connexion a expiré. Reconnectez-vous.",
         "popupBlocked": "Votre navigateur a bloqué la fenêtre de connexion. Autorisez les fenêtres pop-up pour qui, puis reconnectez-vous.",
         "unavailable": "brrbin ne peut pas vous connecter pour le moment. Réessayez plus tard.",
+        "rateLimited": "Trop de tentatives depuis votre réseau. Attendez une minute, puis reconnectez-vous.",
         "startFailed": "Impossible de démarrer la connexion : {{message}}",
         "signOutFailed": "Impossible de vous déconnecter : {{message}}"
       }
@@ -171,6 +172,7 @@
       },
       "signInRequired": "Connectez-vous pour envoyer ce rapport. Votre texte reste ici en brouillon.",
       "accountLimit": "Vous avez envoyé beaucoup de rapports dans la dernière heure. Réessayez plus tard.",
+      "rateLimited": "Trop de tentatives depuis votre réseau. Attendez une minute, puis renvoyez. Votre texte reste ici en brouillon.",
       "reporterFull": "Vos rapports occupent toute la place que brrbin donne à une personne. Supprimez un ancien rapport dans Rapports envoyés, puis renvoyez.",
       "tooLarge": "Le rapport est trop volumineux. Choisissez moins de lignes de journal ou une image plus petite.",
       "tokenRejected": "Votre connexion a pris fin. Reconnectez-vous, puis envoyez.",
