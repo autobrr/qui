@@ -258,7 +258,7 @@ The same filters also decide which of your episode torrents count when qui build
 Do not exclude the tag or category of your single episodes to stop single-episode cross-seeds. That also stops season pack assembly for those episodes.
 :::
 
-qui has no setting that skips single-episode announces from autobrr. To drop them in your autobrr filter instead, turn on **Use regex** and set **Except releases** to `S\d+E\d+`. Season packs do not match that pattern and still reach qui. This pattern is not a title list, so it does not conflict with the advice above to avoid title lists.
+qui has no setting that skips single-episode announces from autobrr. To drop them in your autobrr filter instead, turn on **Use regex** and set **Except releases** to `S\d+E\d+[^\dE-]`. Season packs, including episode ranges such as `S01E01-E10`, do not match that pattern and still reach qui. The pattern misses episodes named another way, such as `1x05` or an anime episode number. This pattern is not a title list, so it does not conflict with the advice above to avoid title lists.
 
 Use these filters when:
 
