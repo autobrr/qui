@@ -313,6 +313,8 @@ type TorrentResponse struct {
 	InstanceMeta           *InstanceMeta              `json:"instanceMeta,omitempty"`
 	WebAPIVersions         map[int]string             `json:"webAPIVersions,omitempty"`
 	CopyGroupsReady        *bool                      `json:"copyGroupsReady,omitempty"`
+
+	rowsHidden bool
 }
 
 type TorrentStats struct {
@@ -4172,7 +4174,7 @@ func (sm *SyncManager) ToggleAlternativeSpeedLimits(ctx context.Context, instanc
 	return nil
 }
 
-func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (map[string]string, error) {
+func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (ActiveTrackers, error) {
 	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return nil, err

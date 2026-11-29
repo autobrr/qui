@@ -234,6 +234,9 @@ linters:
         - pattern: ^models\.NotificationTarget\.URL$
           pkg: ^github\.com/autobrr/qui/internal/models$
           msg: a handler does not read the URL of a notification target, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^qbittorrent\.(TorrentTracker\.(Url|Message)|WebSeed\.URL|TorrentCreationTask\.(Trackers|URLSeeds))$
+          pkg: ^github\.com/autobrr/go-qbittorrent$
+          msg: a handler does not read the link of a tracker or a web seed, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^crossseed\.LocalMatch\.Tracker$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: a handler does not read the tracker of a cross-seed match, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
@@ -321,6 +324,15 @@ linters:
         linters:
           - forbidigo
         text: a handler does not read the URL of a notification target
+      # A handler package reads no tracker or web seed link. The delta file of the stream compares rows before they leave.
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the link of a tracker or a web seed
+      - path: ^internal/api/sse/delta\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the link of a tracker or a web seed
       - path-except: ^internal/api/(handlers|sse)/
         linters:
           - forbidigo
