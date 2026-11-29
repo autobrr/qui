@@ -6,7 +6,6 @@ package qbittorrent
 import (
 	"testing"
 
-	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,30 +26,6 @@ func TestTrackerOrigin(t *testing.T) {
 			require.Equal(t, tc.want, TrackerOrigin(tc.in))
 		})
 	}
-}
-
-func TestWithoutTrackerPasskeysKeepsTheCachedRows(t *testing.T) {
-	t.Parallel()
-	const full = "https://tracker.example.invalid/abc/announce"
-	const origin = "https://tracker.example.invalid"
-	cached := func() *qbt.Torrent {
-		return &qbt.Torrent{Tracker: full, Trackers: []qbt.TorrentTracker{{Url: full}}}
-	}
-	single, cross := cached(), cached()
-	response := &TorrentResponse{
-		Torrents:              []TorrentView{{Torrent: single}},
-		CrossInstanceTorrents: []CrossInstanceTorrentView{{TorrentView: &TorrentView{Torrent: cross}, InstanceID: 1}},
-	}
-
-	hidden := response.withoutTrackerPasskeys()
-
-	want := &qbt.Torrent{Tracker: origin, Trackers: []qbt.TorrentTracker{{Url: origin}}}
-	require.Equal(t, want, hidden.Torrents[0].Torrent)
-	require.Equal(t, want, hidden.CrossInstanceTorrents[0].Torrent)
-	require.Equal(t, cached(), single)
-	require.Equal(t, cached(), cross)
-	require.Same(t, single, response.Torrents[0].Torrent)
-	require.Same(t, cross, response.CrossInstanceTorrents[0].Torrent)
 }
 
 func TestCleanTrackerMessageRemovesEveryPassKeyForm(t *testing.T) {

@@ -27,27 +27,3 @@ func trackersWithoutPasskeys(trackers []qbt.TorrentTracker) []qbt.TorrentTracker
 	}
 	return hidden
 }
-
-func torrentWithoutPasskeys(t *qbt.Torrent) qbt.Torrent {
-	hidden := *t
-	hidden.Tracker = TrackerOrigin(t.Tracker)
-	hidden.Trackers = trackersWithoutPasskeys(t.Trackers)
-	return hidden
-}
-
-func (r *TorrentResponse) withoutTrackerPasskeys() *TorrentResponse {
-	hidden := *r
-	hidden.rowsHidden = true
-	hidden.Torrents = slices.Clone(r.Torrents)
-	for i := range hidden.Torrents {
-		hidden.Torrents[i].Torrent = new(torrentWithoutPasskeys(hidden.Torrents[i].Torrent))
-	}
-	hidden.CrossInstanceTorrents = slices.Clone(r.CrossInstanceTorrents)
-	for i := range hidden.CrossInstanceTorrents {
-		row := &hidden.CrossInstanceTorrents[i]
-		view := *row.TorrentView
-		view.Torrent = new(torrentWithoutPasskeys(view.Torrent))
-		row.TorrentView = &view
-	}
-	return &hidden
-}

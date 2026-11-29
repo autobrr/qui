@@ -4,6 +4,8 @@
 package qbittorrent
 
 import (
+	"slices"
+
 	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/secrets"
@@ -12,6 +14,26 @@ import (
 type ActiveTrackers map[string]string
 
 var (
+	torrentPlain = []string{"Category", "Comment", "CreatedBy", "ContentPath", "DownloadPath", "Hash", "InfohashV1", "InfohashV2", "Name", "SavePath", "ShareLimitAction", "ShareLimitsMode", "Tags"}
+	rowPlain     = slices.Concat(torrentPlain, []string{"QuiHelper", "CopyGroup.ID", "CopyGroup.FirstSorted.Hash"})
+
+	torrentShape = secrets.NewShape(secrets.TrackerPasskey, func(t qbt.Torrent) qbt.Torrent {
+		t.Tracker = secrets.Origin(t.Tracker)
+		t.Trackers = trackersShape.Hidden(secrets.Audience{}, t.Trackers)
+		t.MagnetURI = ""
+		return t
+	}, torrentPlain...)
+
+	torrentViewShape = secrets.NewShape(secrets.TrackerPasskey, func(row TorrentView) TorrentView {
+		row.Torrent = new(torrentShape.Hidden(secrets.Audience{}, *row.Torrent))
+		return row
+	}, rowPlain...)
+
+	crossInstanceTorrentViewShape = secrets.NewShape(secrets.TrackerPasskey, func(row CrossInstanceTorrentView) CrossInstanceTorrentView {
+		row.TorrentView = new(torrentViewShape.Hidden(secrets.Audience{}, *row.TorrentView))
+		return row
+	}, slices.Concat(rowPlain, []string{"InstanceName"})...)
+
 	trackersShape = secrets.NewShape(secrets.TrackerPasskey, trackersWithoutPasskeys)
 
 	webSeedShape = secrets.NewShape(secrets.TrackerPasskey, func(seed qbt.WebSeed) qbt.WebSeed {
@@ -37,12 +59,18 @@ var (
 	})
 
 	torrentResponseShape = secrets.NewSealedShape(secrets.TrackerPasskey, func(r TorrentResponse) (secrets.Audience, bool) {
-		return secrets.Audience{}, r.rowsHidden
+		return r.rowsHiddenFor, r.rowsHidden
 	})
 )
 
 func SecretShapes() []secrets.AnyShape {
-	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, torrentResponseShape}
+	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape}
+}
+
+func (r *TorrentResponse) hideRowsFor(a secrets.Audience) {
+	r.Torrents = torrentViewShape.HiddenAll(a, r.Torrents)
+	r.CrossInstanceTorrents = crossInstanceTorrentViewShape.HiddenAll(a, r.CrossInstanceTorrents)
+	r.rowsHidden, r.rowsHiddenFor = true, a
 }
 
 func origins(urls []string) []string {
