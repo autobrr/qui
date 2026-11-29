@@ -9,17 +9,23 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => {
   const query = { data: undefined as unknown, isLoading: false, isError: false }
-  const mutation = { mutate: () => undefined, mutateAsync: () => Promise.resolve(), isPending: false }
+  const mutation = { mutate: (_: unknown, options?: { onError?: (error: Error) => void }) => { if (failing.error) options?.onError?.(failing.error) }, mutateAsync: () => Promise.resolve(), isPending: false }
   return { query, mutation, directories: { data: [] as unknown[], isLoading: false }, runs: query, injections: query }
 })
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({
-    t: (key: string, opts?: Record<string, unknown> | string) => typeof opts === "object" && "category" in opts ? `${key}:${String(opts.category)}` : key,
+    t: (key: string, opts?: Record<string, unknown> | string) => {
+      if (typeof opts !== "object") return key
+      if ("category" in opts) return `${key}:${String(opts.category)}`
+      if ("error" in opts) return `${key}:${String(opts.error)}`
+      return key
+    },
   }),
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+const failing = vi.hoisted(() => ({ error: null as Error | null }))
 const incognitoState = vi.hoisted(() => ({ on: false }))
 vi.mock("@/lib/incognito/mode", () => {
   const off: [boolean, (value: boolean) => void] = [false, () => {}]
@@ -56,6 +62,7 @@ vi.mock("@/hooks/useDirScan", async (importOriginal) => ({
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { toast } from "sonner"
 import { planted, plantedValuesIn } from "@/test/planted"
 import type { DirScanDirectory, DirScanRun, DirScanRunInjection, InstanceResponse } from "@/types"
 import { DirScanTab } from "../DirScanTab"
@@ -63,6 +70,7 @@ import { DirScanTab } from "../DirScanTab"
 afterEach(() => {
   cleanup()
   incognitoState.on = false
+  failing.error = null
   mocks.directories = { data: [], isLoading: false }
   mocks.runs = mocks.query
   mocks.injections = mocks.query
@@ -138,5 +146,23 @@ describe("DirScanTab incognito", () => {
 
     expect(screen.getByText("dirScan.table.release")).toBeTruthy()
     expect(plantedValuesIn(view.container.textContent)).toEqual([])
+  })
+
+  it("hides the backend error of a scan that fails to start", () => {
+    incognitoState.on = true
+    failing.error = new Error(`directory ${planted.path} is not readable`)
+    const directory: DirScanDirectory = {
+      id: 1, path: planted.path, tags: [], allowedDownloadClients: [], enabled: true,
+      targetInstanceId: 1, scanIntervalMinutes: 60, skipIndividualEpisodes: false, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+    }
+    mocks.directories = { data: [directory], isLoading: false }
+    render(<TooltipProvider><DirScanTab instances={[local]} /></TooltipProvider>)
+
+    const start = document.querySelector(".lucide-play")?.closest("button")
+    if (!start) throw new Error("no start button")
+    fireEvent.click(start)
+
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(plantedValuesIn(JSON.stringify(vi.mocked(toast.error).mock.calls))).toEqual([])
   })
 })

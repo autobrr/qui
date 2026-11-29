@@ -148,6 +148,7 @@ function RunFilesBadge({ run }: { run: DirScanRun }) {
 
 export function DirScanTab({ instances }: DirScanTabProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { formatISOTimestamp } = useDateTimeFormatters()
   const [selectedDirectoryId, setSelectedDirectoryId] = useState<number | null>(null)
   const [showSettingsDialog, setShowSettingsDialog] = useState(false)
@@ -173,12 +174,12 @@ export function DirScanTab({ instances }: DirScanTabProps) {
             toast.success(enabled ? t("dirScan.toast.scannerEnabled") : t("dirScan.toast.scannerDisabled"))
           },
           onError: (error) => {
-            toast.error(t("dirScan.toast.failedToUpdateSettings", { error: error.message }))
+            toast.error(t("dirScan.toast.failedToUpdateSettings", { error: incognito.reason(error.message) }))
           },
         }
       )
     },
-    [t, updateSettings]
+    [t, incognito, updateSettings]
   )
 
   const handleAddDirectory = useCallback(() => {
@@ -356,16 +357,16 @@ function DirectoryCard({
   const handleTrigger = useCallback(() => {
     triggerScan.mutate(undefined, {
       onSuccess: () => toast.success(t("dirScan.toast.scanStarted")),
-      onError: (error) => toast.error(t("dirScan.toast.scanStartFailed", { error: error.message })),
+      onError: (error) => toast.error(t("dirScan.toast.scanStartFailed", { error: incognito.reason(error.message) })),
     })
-  }, [t, triggerScan])
+  }, [t, incognito, triggerScan])
 
   const handleCancel = useCallback(() => {
     cancelScan.mutate(undefined, {
       onSuccess: () => toast.success(t("dirScan.toast.scanCanceled")),
-      onError: (error) => toast.error(t("dirScan.toast.scanCancelFailed", { error: error.message })),
+      onError: (error) => toast.error(t("dirScan.toast.scanCancelFailed", { error: incognito.reason(error.message) })),
     })
-  }, [t, cancelScan])
+  }, [t, incognito, cancelScan])
 
   return (
     <div
@@ -649,6 +650,7 @@ function RunRow({
 
 function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: DirectoryDetailsProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { data: runs = [], isLoading } = useDirScanRuns(directoryId, { limit: 10 })
   const resetFiles = useResetDirScanFiles(directoryId)
   const requeueNoMatch = useRequeueDirScanNoMatch(directoryId)
@@ -662,10 +664,10 @@ function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: D
         setShowResetDialog(false)
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.resetFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.resetFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, resetFiles])
+  }, [t, incognito, resetFiles])
 
   const handleRequeueNoMatch = useCallback(() => {
     requeueNoMatch.mutate(undefined, {
@@ -673,10 +675,10 @@ function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: D
         toast.success(t("dirScan.requeueNoMatchSuccess", { count: response.requeued }))
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.requeueFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.requeueFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, requeueNoMatch])
+  }, [t, incognito, requeueNoMatch])
 
   if (isLoading) {
     return (
@@ -823,6 +825,7 @@ function buildSettingsFormState(settings: SettingsDialogProps["settings"]) {
 
 function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDialogProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { formatDate } = useDateTimeFormatters()
   const updateSettings = useUpdateDirScanSettings()
   const [form, setForm] = useState(() => buildSettingsFormState(settings))
@@ -921,10 +924,10 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
         onOpenChange(false)
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.settingsSaveFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.settingsSaveFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, form, updateSettings, onOpenChange])
+  }, [t, incognito, form, updateSettings, onOpenChange])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1209,6 +1212,7 @@ interface DirectoryDialogProps {
 
 function DirectoryDialog({ open, onOpenChange, directory, instances }: DirectoryDialogProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const createDirectory = useCreateDirScanDirectory()
   const updateDirectory = useUpdateDirScanDirectory(directory?.id ?? 0)
   const isEditing = directory !== null
@@ -1296,7 +1300,7 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(t("dirScan.toast.directoryUpdateFailed", { error: error.message }))
+          toast.error(t("dirScan.toast.directoryUpdateFailed", { error: incognito.reason(error.message) }))
         },
       })
     } else {
@@ -1306,11 +1310,11 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(t("dirScan.toast.directoryCreateFailed", { error: error.message }))
+          toast.error(t("dirScan.toast.directoryCreateFailed", { error: incognito.reason(error.message) }))
         },
       })
     }
-  }, [t, isEditing, form, createDirectory, updateDirectory, onOpenChange])
+  }, [t, incognito, isEditing, form, createDirectory, updateDirectory, onOpenChange])
 
   const isPending = createDirectory.isPending || updateDirectory.isPending
 
@@ -1558,6 +1562,7 @@ interface DeleteDirectoryDialogProps {
 
 function DeleteDirectoryDialog({ directoryId, onOpenChange }: DeleteDirectoryDialogProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const deleteDirectory = useDeleteDirScanDirectory()
 
   const handleDelete = useCallback(() => {
@@ -1568,10 +1573,10 @@ function DeleteDirectoryDialog({ directoryId, onOpenChange }: DeleteDirectoryDia
         onOpenChange(false)
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.directoryDeleteFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.directoryDeleteFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, directoryId, deleteDirectory, onOpenChange])
+  }, [t, incognito, directoryId, deleteDirectory, onOpenChange])
 
   return (
     <AlertDialog open={directoryId !== null} onOpenChange={onOpenChange}>

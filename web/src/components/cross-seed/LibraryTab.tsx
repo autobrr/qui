@@ -197,7 +197,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       void refetchSearchStatus()
     },
     onError: (error: Error) => {
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
       void queryClient.invalidateQueries({ queryKey: CROSS_SEED_SEARCH_SETTINGS_KEY })
       void queryClient.invalidateQueries({ queryKey: CROSS_SEED_SETTINGS_KEY })
     },
@@ -214,7 +214,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       if (handleIndexerError(error, t("scan.searchNeedsTorznabUnlessGazelle"))) {
         return
       }
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -231,7 +231,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
         void refetchSearchStatus()
         return
       }
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -243,7 +243,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       refetchSearchRuns()
     },
     onError: (error: Error) => {
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 

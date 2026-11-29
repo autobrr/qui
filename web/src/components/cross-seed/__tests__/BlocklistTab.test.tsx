@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -40,9 +40,11 @@ vi.mock("@/lib/api", () => ({
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { api } from "@/lib/api"
 import { useIncognito } from "@/lib/incognito"
 import { planted, plantedValuesIn } from "@/test/planted"
 import type { Instance } from "@/types"
+import { toast } from "sonner"
 import { BlocklistTab } from "../BlocklistTab"
 
 afterEach(() => {
@@ -187,5 +189,28 @@ describe("BlocklistTab incognito", () => {
 
     expect(confirm.textContent).toContain(fake.hash(planted.hash))
     expect(plantedValuesIn(confirm.textContent)).toEqual([])
+  })
+
+  it("hides the backend error of a failed removal", async () => {
+    incognitoState.on = true
+    mocks.listBlocklist.mockImplementationOnce(() => Promise.resolve([{ instanceId: 1, infoHash: planted.hash, createdAt: "2026-11-28T19:59:57Z" }] as never[]))
+    vi.mocked(api.deleteCrossSeedBlocklist).mockRejectedValueOnce(new Error(`torrent ${planted.hash} not found`))
+    const fake = renderHook(() => useIncognito()).result.current
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <BlocklistTab instances={[alpha]} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    await screen.findByText(fake.hash(planted.hash))
+    fireEvent.click(screen.getByRole("button", { name: "blocklist.remove" }))
+    const confirm = await screen.findByRole("alertdialog")
+    fireEvent.click(within(confirm).getByRole("button", { name: "blocklist.remove" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(plantedValuesIn(JSON.stringify(vi.mocked(toast.error).mock.calls))).toEqual([])
   })
 })

@@ -303,7 +303,7 @@ export function ManualCrossSeedDialog({
           )}
           {activeFile && proposalsQuery.isError && (
             <p className="text-sm text-destructive">
-              {proposalsQuery.error instanceof Error ? proposalsQuery.error.message : t("manualCrossSeed.proposalsFailed")}
+              {proposalsQuery.error instanceof Error ? incognito.reason(proposalsQuery.error.message) : t("manualCrossSeed.proposalsFailed")}
             </p>
           )}
 

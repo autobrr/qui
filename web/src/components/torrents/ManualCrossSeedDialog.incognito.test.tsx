@@ -93,3 +93,11 @@ it("shows no planted torrent name or path on one match, nor its failure message 
   await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
   expect(plantedValuesIn(toastText())).toEqual([])
 })
+
+it("hides the backend error when the proposals fail to load", async () => {
+  vi.mocked(api.getManualCrossSeedProposals).mockRejectedValue(new Error(`torrent ${planted.hash} not found`))
+  openDialog()
+
+  expect(await screen.findByText("Hidden in incognito mode")).toBeTruthy()
+  expect(plantedValuesIn(document.body.textContent)).toEqual([])
+})

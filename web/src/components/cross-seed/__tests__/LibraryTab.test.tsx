@@ -5,7 +5,7 @@
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -103,6 +103,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }))
 
 import { APIError } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedAutomationSettings } from "@/types"
 import { toast } from "sonner"
@@ -584,5 +585,28 @@ describe("LibraryTab run results", () => {
     expect(await screen.findByText("scan.failed")).toBeTruthy()
     expect(screen.getByText("scan.skippedLabel")).toBeTruthy()
     expect(plantedValuesIn(document.body.textContent)).toEqual([])
+  })
+
+  it("shows a fake name for each picked indexer", async () => {
+    incognitoState.on = true
+    mocks.indexers = [{ id: 1, indexer_id: "planted", name: planted.indexer, base_url: "https://planted.example.invalid", enabled: true }]
+    mocks.searchSettings.indexerIds = [1]
+    const fake = renderHook(() => useIncognito()).result.current
+    renderTab()
+
+    expect(await screen.findByText(fake.tracker(planted.indexer))).toBeTruthy()
+    expect(plantedValuesIn(document.body.textContent)).toEqual([])
+  })
+
+  it("hides the backend error of a failed save", async () => {
+    incognitoState.on = true
+    mocks.patchSearch.mockRejectedValue(new Error(planted.message))
+    mocks.patchSettings.mockResolvedValue(mocks.settings)
+    renderTab()
+
+    fireEvent.click(await screen.findByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(plantedValuesIn(JSON.stringify(vi.mocked(toast.error).mock.calls))).toEqual([])
   })
 })

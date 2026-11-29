@@ -78,7 +78,7 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
       void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist"] })
     },
     onError: (error: Error) => {
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -181,7 +181,7 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
         defaultInstanceId={instanceId}
         entryName={editor.mode === "edit" ? describe(editor.entry).name : ""}
         pending={saveMutation.isPending}
-        error={saveMutation.error?.message}
+        error={saveMutation.error ? incognito.reason(saveMutation.error.message) : undefined}
         onClose={() => setEditor({ mode: "closed" })}
         onSave={(payload) => saveMutation.mutate(payload)}
       />
