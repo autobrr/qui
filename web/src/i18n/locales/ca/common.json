@@ -155,6 +155,7 @@
         "expired": "L'inici de sessió ha caducat. Torna a iniciar la sessió.",
         "popupBlocked": "El teu navegador ha bloquejat la finestra d'inici de sessió. Permet les finestres emergents per a qui i torna a iniciar la sessió.",
         "unavailable": "brrbin no pot iniciar la sessió ara mateix. Torna-ho a provar més tard.",
+        "rateLimited": "Massa intents des de la teva xarxa. Espera un minut i torna a iniciar la sessió.",
         "startFailed": "No s'ha pogut iniciar la sessió: {{message}}",
         "signOutFailed": "No s'ha pogut tancar la sessió: {{message}}"
       }
@@ -171,6 +172,7 @@
       },
       "signInRequired": "Inicia la sessió per enviar aquest informe. El teu text queda aquí com a esborrany.",
       "accountLimit": "Has enviat molts informes en l'última hora. Torna-ho a provar més tard.",
+      "rateLimited": "Massa intents des de la teva xarxa. Espera un minut i torna a enviar-ho. El teu text queda aquí com a esborrany.",
       "reporterFull": "Els teus informes ocupen tot l'espai que brrbin dona a una persona. Esborra un informe antic a Informes enviats i torna a enviar.",
       "tooLarge": "L'informe és massa gran. Tria menys línies de registre o una imatge més petita.",
       "tokenRejected": "La sessió ha acabat. Torna a iniciar la sessió i envia.",
