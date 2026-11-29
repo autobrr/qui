@@ -68,12 +68,14 @@ describe("TagPicker in incognito mode", () => {
     expect(text).toContain(view.tag("planted-other"))
   })
 
-  it("picks the real tag behind the fake one", () => {
+  it("finds a tag by the fake name it shows and picks the real one", () => {
     const view = fake()
     const onChange = vi.fn()
-    render(<TagPicker availableTags={["planted-tag"]} value={[]} onChange={onChange} />)
+    render(<TagPicker availableTags={["planted-tag", "planted-other"]} value={[]} onChange={onChange} />)
     fireEvent.click(screen.getByRole("button", { name: /addTorrentDialog\.options\.addTags/ }))
-    fireEvent.click(screen.getByText(view.tag("planted-tag")))
+    fireEvent.change(screen.getByPlaceholderText("addTorrentDialog.options.tagsPlaceholder"), { target: { value: view.tag("planted-tag") } })
+    expect(screen.queryByText(view.tag("planted-other"))).toBeNull()
+    fireEvent.click(screen.getByRole("option", { name: view.tag("planted-tag") }))
 
     expect(onChange).toHaveBeenCalledWith(["planted-tag"])
   })
