@@ -4256,7 +4256,8 @@ paths:
         each preference that this qBittorrent sent and that qui shows, in display order.
         A preference is left out when its libtorrent or platform gate does not match the
         qBittorrent build. The view never holds the qBittorrent API key. A password field
-        always has an empty value.
+        always has an empty value. An API key without `Torrents: write` gets each line of
+        `add_trackers`, `add_trackers_url`, and `add_trackers_url_list` as its scheme and host.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       responses:
@@ -4268,6 +4269,11 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PreferenceField'
+        '500':
+          description: |
+            Reading the preferences from qBittorrent failed, and the body is plain text. Or, for an
+            API key without `Torrents: write`, qui could not hide a tracker line, and the body is
+            `{"error":"Failed to encode response"}`.
     patch:
       tags:
         - Instances
@@ -4278,7 +4284,9 @@ paths:
         value has the wrong type. It does not check ranges. The server accepts a key that the
         GET view leaves out because qBittorrent did not send it, or because its libtorrent
         or platform gate does not match. qBittorrent ignores or stores that value, and the
-        value has no effect. An empty password field keeps the saved password.
+        value has no effect. An empty password field keeps the saved password. A patch that
+        holds `add_trackers` or `add_trackers_url` needs an API key with `Torrents: write`,
+        because those lines can hold tracker passkeys.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       requestBody:
@@ -4300,8 +4308,13 @@ paths:
                   $ref: '#/components/schemas/PreferenceField'
         '400':
           description: The patch has a rejected key or value. The body names the key and the reason.
+        '403':
+          description: 'The patch holds `add_trackers` or `add_trackers_url`, and the API key needs `Torrents: write`. qui checks this before it checks the values, and saves nothing.'
         '500':
-          description: The save failed in qBittorrent.
+          description: |
+            The save failed in qBittorrent, or reading the new preferences failed, and the body is
+            plain text. Or, for an API key without `Torrents: write`, qui could not hide a tracker
+            line of the new view, and the body is `{"error":"Failed to encode response"}`.
 
   /api/instances/{instanceID}/preferences/test-email:
     post:

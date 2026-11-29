@@ -968,7 +968,6 @@
     "activityRunDialog": {
       "run": "Lauf",
       "dryRunNote": "Probelauf: Es wurden keine Änderungen angewendet.",
-      "storedInMemory": "temporär im Arbeitsspeicher gehalten",
       "name": "Name",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -979,7 +978,7 @@
       "added": "Hinzugefügt",
       "original": "Original: {{domain}}",
       "loading": "Wird geladen...",
-      "notAvailable": "Lauf-Details nicht verfügbar (nur im Arbeitsspeicher).",
+      "noActivityTorrents": "Für diesen Eintrag wurde keine Torrent-Liste gespeichert.",
       "failedToLoad": "Laden der Lauf-Details fehlgeschlagen.",
       "noTorrents": "Keine Torrents für diesen Lauf erfasst.",
       "torrentCount": "{{count}} Torrent",

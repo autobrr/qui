@@ -23,9 +23,14 @@ export function RecentlyUnregisteredWarning({ warning, total }: RecentlyUnregist
   const incognito = useIncognito()
   if (!warning) return null
 
+  const since = formatRelativeTime(warning.since)
   const summary = warning.count >= total
-    ? t("unregisteredWarning.all", { count: total })
-    : t("unregisteredWarning.some", { count: total, matched: warning.count })
+    ? total === 1
+      ? t("unregisteredWarning.single", { since })
+      : t("unregisteredWarning.all", { count: total, since })
+    : warning.count === 1
+      ? t("unregisteredWarning.someOne", { count: total, since })
+      : t("unregisteredWarning.some", { count: total, matched: warning.count, since })
 
   return (
     <Alert variant="warning">
@@ -33,7 +38,6 @@ export function RecentlyUnregisteredWarning({ warning, total }: RecentlyUnregist
       <AlertTitle>{t("unregisteredWarning.title")}</AlertTitle>
       <AlertDescription className="space-y-1">
         <p>{summary}</p>
-        <p>{t("unregisteredWarning.earliest", { since: formatRelativeTime(warning.since) })}</p>
         <ul className="list-disc pl-4">
           {warning.trackers.slice(0, SHOWN_TRACKERS).map(tracker => (
             <li key={tracker.host}>

@@ -84,7 +84,7 @@ func exportActivity(sourceInstanceID int, exec pendingExportToInstance, trackerD
 
 func (s *Service) sendExportActivity(ctx context.Context, ch chan<- *models.AutomationActivity, activity *models.AutomationActivity) {
 	if s.activityStore != nil {
-		if err := s.activityStore.Create(ctx, activity); err != nil {
+		if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 			log.Warn().Err(err).Str("hash", activity.Hash).Msg("automations: failed to log export activity")
 		}
 	}

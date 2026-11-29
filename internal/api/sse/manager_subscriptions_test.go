@@ -21,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/api/ctxkeys"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/secrets"
 )
 
 type changeStream struct {
@@ -309,18 +310,18 @@ func TestSubscriptionChangeBeforeSessionSubscribes(t *testing.T) {
 	})
 }
 
-func TestStreamFrameReadsTheCacheWithThePasskeyAccessOfItsSubscriber(t *testing.T) {
+func TestStreamFrameReadsTheCacheWithTheAudienceOfItsSubscriber(t *testing.T) {
 	torrentsRead := &models.APIKey{ID: 8, Permissions: []models.Permission{{Area: models.AreaTorrents, Level: models.LevelRead}}}
 	torrentsWrite := &models.APIKey{ID: 9, Permissions: []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}}
 
 	for _, tc := range []struct {
-		name     string
-		key      *models.APIKey
-		wantFull bool
+		name         string
+		key          *models.APIKey
+		wantAudience secrets.Audience
 	}{
-		{"a browser session", nil, true},
-		{"a key with Torrents: read", torrentsRead, false},
-		{"a key with Torrents: write", torrentsWrite, true},
+		{"a browser session", nil, secrets.Full()},
+		{"a key with Torrents: read", torrentsRead, secrets.Audience{}},
+		{"a key with Torrents: write", torrentsWrite, secrets.NewAudience(secrets.TrackerPasskey)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -335,14 +336,14 @@ func TestStreamFrameReadsTheCacheWithThePasskeyAccessOfItsSubscriber(t *testing.
 					return provider.torrentsView
 				}
 				require.True(t, frameView().CacheOnly, "the init frame")
-				require.Equal(t, tc.wantFull, frameView().FullPasskeyAccess, "the init frame")
+				require.Equal(t, tc.wantAudience, frameView().Audience, "the init frame")
 				builds := provider.torrentsCallCount()
 
 				manager.HandleSyncUpdate(1, qbt.SyncUpdate{})
 				require.NotEmpty(t, stream.dataFrames(t, time.Second)["main"])
 				require.Greater(t, provider.torrentsCallCount(), builds)
 				require.True(t, frameView().CacheOnly, "the tick frame")
-				require.Equal(t, tc.wantFull, frameView().FullPasskeyAccess, "the tick frame")
+				require.Equal(t, tc.wantAudience, frameView().Audience, "the tick frame")
 			})
 		})
 	}

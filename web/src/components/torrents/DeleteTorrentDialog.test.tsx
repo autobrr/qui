@@ -186,8 +186,8 @@ describe("DeleteTorrentDialog", () => {
     })
 
     expect(screen.getByText("Recently unregistered")).not.toBeNull()
-    expect(screen.getByText("qui first saw 312 of the 340 torrents as unregistered less than 2 days ago.")).not.toBeNull()
-    expect(screen.getByText("Earliest: 3 hours ago")).not.toBeNull()
+    expect(screen.getByText("312 of 340 torrents were first seen unregistered within the last 2 days (oldest: 3 hours ago).")).not.toBeNull()
+    expect(screen.queryByText(/^Earliest:/)).toBeNull()
     expect(screen.getByText("tracker.example.invalid: 300 torrents")).not.toBeNull()
     expect(screen.getByText("other.example.invalid: 9 torrents")).not.toBeNull()
     expect(screen.getByText("third.example.invalid: 1 torrent")).not.toBeNull()
@@ -196,11 +196,48 @@ describe("DeleteTorrentDialog", () => {
     expect(screen.getByRole("button", { name: "Delete 340 torrents" }).hasAttribute("disabled")).toBe(false)
   })
 
-  it("says all when every torrent of the selection is recent", () => {
-    renderDialog({ count: 1, unregisteredWarning: { count: 1, since: new Date().toISOString(), trackers: [{ host: "tracker.example.invalid", count: 1 }] } })
+  it("names the exact time without an oldest label for a single torrent", () => {
+    renderDialog({
+      count: 1,
+      unregisteredWarning: {
+        count: 1,
+        since: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        trackers: [{ host: "tracker.example.invalid", count: 1 }],
+      },
+    })
 
-    expect(screen.getByText("qui first saw this torrent as unregistered less than 2 days ago.")).not.toBeNull()
+    expect(screen.getByText("First seen unregistered 1 day ago.")).not.toBeNull()
+    expect(screen.queryByText(/oldest/i)).toBeNull()
     expect(screen.getByRole("button", { name: "Delete" }).hasAttribute("disabled")).toBe(false)
+  })
+
+  it("names the exact time when one of several selected torrents is recent", () => {
+    renderDialog({
+      count: 3,
+      previewTorrents: torrents,
+      unregisteredWarning: {
+        count: 1,
+        since: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+        trackers: [{ host: "tracker.example.invalid", count: 1 }],
+      },
+    })
+
+    expect(screen.getByText("1 of 3 torrents was first seen unregistered 3 hours ago.")).not.toBeNull()
+    expect(screen.queryByText(/oldest/i)).toBeNull()
+  })
+
+  it("says all when every torrent of a multi-torrent selection is recent", () => {
+    renderDialog({
+      count: 2,
+      previewTorrents: torrents.slice(0, 2),
+      unregisteredWarning: {
+        count: 2,
+        since: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+        trackers: [{ host: "tracker.example.invalid", count: 2 }],
+      },
+    })
+
+    expect(screen.getByText("All 2 torrents were first seen unregistered within the last 2 days (oldest: 3 hours ago).")).not.toBeNull()
   })
 
   it("shows no warning without an answer", () => {

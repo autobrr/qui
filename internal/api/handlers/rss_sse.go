@@ -105,9 +105,12 @@ func (h *RSSSSEHandler) HandleSSE(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.sendEvent(w, flusher, rssSSEEvent{
 		Type: rssEventConnected,
-		Data: map[string]any{
-			"instanceId": instanceID,
-			"timestamp":  time.Now().Unix(),
+		Data: struct {
+			InstanceID int   `json:"instanceId"`
+			Timestamp  int64 `json:"timestamp"`
+		}{
+			InstanceID: instanceID,
+			Timestamp:  time.Now().Unix(),
 		},
 	}); err != nil {
 		log.Debug().Err(err).Int("instanceID", instanceID).Msg("RSS SSE failed to send connected event")

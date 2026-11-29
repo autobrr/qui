@@ -234,6 +234,30 @@ linters:
         - pattern: ^models\.NotificationTarget\.URL$
           pkg: ^github\.com/autobrr/qui/internal/models$
           msg: a handler does not read the URL of a notification target, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^qbittorrent\.(TorrentTracker\.(Url|Message)|WebSeed\.URL|TorrentCreationTask\.(Trackers|URLSeeds))$
+          pkg: ^github\.com/autobrr/go-qbittorrent$
+          msg: a handler does not read the link of a tracker or a web seed, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^qbittorrent\.Torrent\.(MagnetURI|Tracker|Trackers)$
+          pkg: ^github\.com/autobrr/go-qbittorrent$
+          msg: a handler does not read a secret field of a torrent, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^qbittorrent\.(TorrentView|CrossInstanceTorrentView)\.(MagnetURI|Tracker|Trackers)$
+          pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
+          msg: a handler does not read a secret field of a torrent row, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^crossseed\.LocalMatch\.Tracker$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: a handler does not read the tracker of a cross-seed match, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^backups\.LiveTorrent\.TrackerURLs$
+          pkg: ^github\.com/autobrr/qui/internal/backups$
+          msg: a handler does not read the tracker URLs of a torrent in a restore plan, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^jackett\.SearchResult\.(DownloadURL|InfoURL|GUID)$
+          pkg: ^github\.com/autobrr/qui/internal/services/jackett$
+          msg: a handler does not read a link of a search result, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^crossseed\.TorrentSearchResult\.(DownloadURL|InfoURL|GUID)$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: a handler does not read a link of a cross-seed search result, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^prefcatalog\.Field\.Value$
+          pkg: ^github\.com/autobrr/qui/internal/qbittorrent/prefcatalog$
+          msg: a handler does not read the value of a qBittorrent preference, it returns the field and internal/secrets hides the tracker lines (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^.+\.([Uu]nique|[Dd]istinct|[Dd]edupe?)(Hashes|HashStrings)$
           pkg: ^github\.com/autobrr/qui/
           msg: dedupe torrent hashes with infohash.Unique or infohash.UniqueStrings, and keep a set of them in an infohash.Set
@@ -278,7 +302,7 @@ linters:
         linters:
           - forbidigo
         text: a handler writes JSON with RespondJSON
-      - path: _test\.go$|^internal/api/handlers/(preferences|rss|rss_links|rss_sse)\.go$|^internal/api/sse/manager\.go$
+      - path: _test\.go$|^internal/api/handlers/(rss|rss_links|rss_sse)\.go$
         linters:
           - forbidigo
         text: a handler writes JSON with RespondJSON
@@ -303,7 +327,7 @@ linters:
           - forbidigo
         text: a Secret shape is declared in the secret_shapes\.go
       # The files that still ask the old Permission question. Each migration step takes its files off.
-      - path: ^internal/api/handlers/(backups|crossseed|preferences|rss|rss_links|rss_paths|rss_sse|search_links|torrents)\.go$|^internal/api/middleware/auth\.go$|^internal/api/sse/manager\.go$|_test\.go$
+      - path: ^internal/api/handlers/(rss|rss_links|rss_paths|rss_sse)\.go$|^internal/api/middleware/auth\.go$|_test\.go$
         linters:
           - forbidigo
         text: only the files that the migration has not reached ask the old Permission question
@@ -315,6 +339,64 @@ linters:
         linters:
           - forbidigo
         text: a handler does not read the URL of a notification target
+      # A handler package reads no tracker or web seed link. The delta file of the stream compares rows before they leave.
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the link of a tracker or a web seed
+      - path: ^internal/api/sse/delta\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the link of a tracker or a web seed
+      # The delta file of the stream compares the rows of the torrent list before they leave.
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read a secret field of a torrent( row)?,
+      - path: ^internal/api/sse/delta\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read a secret field of a torrent( row)?,
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the tracker of a cross-seed match
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the tracker of a cross-seed match
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the tracker URLs of a torrent in a restore plan
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the tracker URLs of a torrent in a restore plan
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a search result
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a search result
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a cross-seed search result
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a cross-seed search result
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the value of a qBittorrent preference
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the value of a qBittorrent preference
 
       - path: ^internal/api/handlers/crossseed_manual\.go$|_test\.go$
         linters:

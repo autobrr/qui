@@ -536,7 +536,7 @@ func (s *Service) logActivity(
 		Details:     details,
 	}
 
-	if err := s.activityStore.Create(ctx, activity); err != nil {
+	if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 		log.Warn().Err(err).Msg("failed to log external program activity")
 	}
 }
