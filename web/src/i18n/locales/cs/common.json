@@ -132,6 +132,7 @@
         "expired": "Přihlášení vypršelo. Přihlaste se znovu.",
         "popupBlocked": "Váš prohlížeč zablokoval přihlašovací okno. Povolte vyskakovací okna pro qui a pak se přihlaste znovu.",
         "unavailable": "brrbin vás teď nemůže přihlásit. Zkuste to později.",
+        "rateLimited": "Příliš mnoho pokusů z vaší sítě. Počkejte minutu a přihlaste se znovu.",
         "startFailed": "Přihlášení se nepodařilo spustit: {{message}}",
         "signOutFailed": "Nepodařilo se odhlásit: {{message}}"
       }
@@ -148,6 +149,7 @@
       },
       "signInRequired": "Pro odeslání tohoto hlášení se přihlaste. Váš text tu zůstane jako koncept.",
       "accountLimit": "Za poslední hodinu jste odeslali mnoho hlášení. Zkuste to později.",
+      "rateLimited": "Příliš mnoho pokusů z vaší sítě. Počkejte minutu a odešlete to znovu. Váš text tu zůstane jako koncept.",
       "reporterFull": "Vaše hlášení zabírají všechno místo, které brrbin dává jedné osobě. Smažte staré hlášení v Odeslaných hlášeních a odešlete znovu.",
       "tooLarge": "Hlášení je příliš velké. Vyberte méně řádků logu nebo menší obrázek.",
       "tokenRejected": "Vaše přihlášení skončilo. Přihlaste se znovu a pak odešlete.",

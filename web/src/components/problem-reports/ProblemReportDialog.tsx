@@ -584,6 +584,8 @@ function refusalMessage(t: TFunction<"common">, error: Error): { title?: string;
       return { body: t("problemReports.errors.signInRequired") }
     case "account_limit":
       return { body: t("problemReports.errors.accountLimit") }
+    case "rate_limited":
+      return { body: t("problemReports.errors.rateLimited") }
     case "reporter_full":
       return { body: t("problemReports.errors.reporterFull") }
     case "too_large":

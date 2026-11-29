@@ -118,6 +118,7 @@
         "expired": "登入已過期。請重新登入。",
         "popupBlocked": "你的瀏覽器封鎖了登入視窗。請允許 qui 開啟彈出式視窗，然後重新登入。",
         "unavailable": "brrbin 現在無法為你登入。請稍後再試。",
+        "rateLimited": "來自你網路的嘗試次數過多。請等待一分鐘後重新登入。",
         "startFailed": "無法開始登入：{{message}}",
         "signOutFailed": "無法登出：{{message}}"
       }
@@ -134,6 +135,7 @@
       },
       "signInRequired": "請登入後傳送此回報。你輸入的內容會作為草稿保留在這裡。",
       "accountLimit": "你在過去一小時內傳送了很多回報。請稍後再試。",
+      "rateLimited": "來自你網路的嘗試次數過多。請等待一分鐘後再傳送。你輸入的內容會作為草稿保留在這裡。",
       "reporterFull": "你的回報已用完 brrbin 給每個人的全部空間。請在已傳送的回報中刪除一則舊回報，然後再傳送。",
       "tooLarge": "回報太大。請選擇較少的日誌行或較小的圖片。",
       "tokenRejected": "你的登入已結束。請重新登入後再傳送。",

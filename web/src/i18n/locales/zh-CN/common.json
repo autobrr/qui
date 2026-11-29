@@ -118,6 +118,7 @@
         "expired": "登录已过期。请重新登录。",
         "popupBlocked": "你的浏览器阻止了登录窗口。请允许 qui 打开弹出窗口，然后重新登录。",
         "unavailable": "brrbin 现在无法为你登录。请稍后再试。",
+        "rateLimited": "来自你网络的尝试次数过多。请等待一分钟后重新登录。",
         "startFailed": "无法开始登录：{{message}}",
         "signOutFailed": "无法退出登录：{{message}}"
       }
@@ -134,6 +135,7 @@
       },
       "signInRequired": "请登录后发送此报告。你输入的内容会作为草稿保留在这里。",
       "accountLimit": "你在过去一小时内发送了很多报告。请稍后再试。",
+      "rateLimited": "来自你网络的尝试次数过多。请等待一分钟后再发送。你输入的内容会作为草稿保留在这里。",
       "reporterFull": "你的报告已用完 brrbin 给每个人的全部空间。请在已发送的报告中删除一份旧报告，然后再发送。",
       "tooLarge": "报告太大。请选择更少的日志行或更小的图片。",
       "tokenRejected": "你的登录已结束。请重新登录后再发送。",

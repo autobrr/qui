@@ -125,6 +125,7 @@
         "expired": "Anmeldung abgelaufen. Melde dich erneut an.",
         "popupBlocked": "Dein Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups für qui und melde dich dann erneut an.",
         "unavailable": "brrbin kann dich gerade nicht anmelden. Versuche es später erneut.",
+        "rateLimited": "Zu viele Versuche aus deinem Netzwerk. Warte eine Minute und melde dich dann erneut an.",
         "startFailed": "Die Anmeldung konnte nicht gestartet werden: {{message}}",
         "signOutFailed": "Abmelden fehlgeschlagen: {{message}}"
       }
@@ -141,6 +142,7 @@
       },
       "signInRequired": "Melde dich an, um diese Meldung zu senden. Dein Text bleibt hier als Entwurf.",
       "accountLimit": "Du hast in der letzten Stunde viele Meldungen gesendet. Versuche es später erneut.",
+      "rateLimited": "Zu viele Versuche aus deinem Netzwerk. Warte eine Minute und sende dann erneut. Dein Text bleibt hier als Entwurf.",
       "reporterFull": "Deine Meldungen belegen den ganzen Platz, den brrbin einer Person gibt. Lösche eine alte Meldung unter Gesendete Meldungen und sende dann erneut.",
       "tooLarge": "Die Meldung ist zu groß. Wähle weniger Logzeilen oder ein kleineres Bild.",
       "tokenRejected": "Deine Anmeldung ist abgelaufen. Melde dich erneut an und sende dann.",

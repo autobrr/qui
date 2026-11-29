@@ -125,6 +125,7 @@
         "expired": "Sign-in expired. Sign in again.",
         "popupBlocked": "Your browser blocked the sign-in window. Allow pop-ups for qui, then sign in again.",
         "unavailable": "brrbin cannot sign you in right now. Try again later.",
+        "rateLimited": "Too many tries from your network. Wait a minute, then sign in again.",
         "startFailed": "Could not start sign-in: {{message}}",
         "signOutFailed": "Could not sign out: {{message}}"
       }
@@ -141,6 +142,7 @@
       },
       "signInRequired": "Sign in to send this report. Your text stays here as a draft.",
       "accountLimit": "You sent many reports in the last hour. Try again later.",
+      "rateLimited": "Too many tries from your network. Wait a minute, then send again. Your text stays here as a draft.",
       "reporterFull": "Your reports use all the room brrbin gives one person. Delete an old report in Sent reports, then send again.",
       "tooLarge": "The report is too large. Pick fewer log lines or a smaller image.",
       "tokenRejected": "Your sign-in ended. Sign in again, then send.",
