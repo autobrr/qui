@@ -9,9 +9,11 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/secrets"
+	"github.com/autobrr/qui/internal/services/jackett"
 )
 
 var Encoder = secrets.NewEncoder(slices.Concat(
 	models.SecretShapes(),
 	qbittorrent.SecretShapes(),
+	jackett.SecretShapes(),
 )...)

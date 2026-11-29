@@ -12,21 +12,6 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
-func searchResponseFor(r *http.Request, response *jackett.SearchResponse) *jackett.SearchResponse {
-	if middleware.CanReadTrackerPasskeys(r) {
-		return response
-	}
-	hidden := *response
-	hidden.Results = make([]jackett.SearchResult, len(response.Results))
-	for i, result := range response.Results {
-		result.GUID = jackett.HiddenGUID(result.IndexerID, result.GUID, result.DownloadURL)
-		result.DownloadURL = ""
-		result.InfoURL = qbittorrent.TrackerOrigin(result.InfoURL)
-		hidden.Results[i] = result
-	}
-	return &hidden
-}
-
 func torrentSearchResponseFor(r *http.Request, response *crossseed.TorrentSearchResponse) *crossseed.TorrentSearchResponse {
 	if middleware.CanReadTrackerPasskeys(r) {
 		return response

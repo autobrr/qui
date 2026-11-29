@@ -237,6 +237,9 @@ linters:
         - pattern: ^qbittorrent\.(TorrentTracker\.(Url|Message)|WebSeed\.URL|TorrentCreationTask\.(Trackers|URLSeeds))$
           pkg: ^github\.com/autobrr/go-qbittorrent$
           msg: a handler does not read the link of a tracker or a web seed, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^jackett\.SearchResult\.(DownloadURL|InfoURL|GUID)$
+          pkg: ^github\.com/autobrr/qui/internal/services/jackett$
+          msg: a handler does not read a link of a search result, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^.+\.([Uu]nique|[Dd]istinct|[Dd]edupe?)(Hashes|HashStrings)$
           pkg: ^github\.com/autobrr/qui/
           msg: dedupe torrent hashes with infohash.Unique or infohash.UniqueStrings, and keep a set of them in an infohash.Set
@@ -327,6 +330,14 @@ linters:
         linters:
           - forbidigo
         text: a handler does not read the link of a tracker or a web seed
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a search result
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a search result
 
       - path: ^internal/api/handlers/crossseed_manual\.go$|_test\.go$
         linters:
