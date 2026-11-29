@@ -307,8 +307,6 @@ func isIdempotentMethod(method string) bool {
 	switch strings.ToUpper(method) {
 	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace:
 		return true
-	case http.MethodPut, http.MethodDelete:
-		return false
 	default:
 		return false
 	}
