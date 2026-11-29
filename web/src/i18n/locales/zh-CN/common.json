@@ -90,8 +90,8 @@
         "none": "不包含"
       },
       "notes": {
-        "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除密钥和机密信息。",
-        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除密钥和机密信息。",
+        "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
+        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
         "none": "报告中不包含日志行。"
       },
       "empty": "没有日志行。",
@@ -138,6 +138,7 @@
       "tooLarge": "报告太大。请选择更少的日志行或更小的图片。",
       "tokenRejected": "你的登录已结束。请重新登录后再发送。",
       "unavailable": "brrbin 现在无法接收报告。请稍后再试。",
+      "secretFound": "qui 没有发送此报告，因为移除密钥后其中仍有机密信息。这是 qui 的错误。",
       "sendFailed": "无法发送报告：{{message}}"
     },
     "sentReports": {

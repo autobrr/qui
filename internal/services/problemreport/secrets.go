@@ -4,19 +4,21 @@
 package problemreport
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgconn"
-
-	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/pkg/redact"
@@ -27,187 +29,46 @@ type Secrets struct {
 	KeyHashes map[string]struct{}
 }
 
-type StoreSecrets struct {
-	Instances     *models.InstanceStore
-	Indexers      *models.TorznabIndexerStore
-	Arr           *models.ArrInstanceStore
-	CrossSeed     *models.CrossSeedStore
-	APIKeys       *models.APIKeyStore
-	ClientAPIKeys *models.ClientAPIKeyStore
-	Notifications *models.NotificationTargetStore
-	Licenses      *database.LicenseRepo
-	Config        func() []string
+type StoredSecretReader interface {
+	Read(ctx context.Context) (models.StoredSecrets, error)
 }
 
-func ConfigSecrets(cfg *domain.Config) []string {
-	secrets := []string{cfg.SessionSecret, cfg.DatabasePassword, cfg.OIDCClientSecret}
-	if dsn := strings.TrimSpace(cfg.DatabaseDSN); dsn != "" {
-		if parsed, err := pgconn.ParseConfig(dsn); err == nil {
-			secrets = append(secrets, parsed.Password)
-		}
-	}
-	return secrets
+type StoreSecrets struct {
+	Stored StoredSecretReader
+	Config func() *domain.Config
 }
 
 func (s StoreSecrets) ReportSecrets(ctx context.Context) (Secrets, error) {
-	c := &secretCollector{secrets: Secrets{KeyHashes: map[string]struct{}{}}}
+	secrets := Secrets{KeyHashes: map[string]struct{}{}}
+	add := func(values ...string) {
+		for _, value := range values {
+			if value = strings.TrimSpace(value); value != "" {
+				secrets.Values = append(secrets.Values, value)
+			}
+		}
+	}
 	if s.Config != nil {
-		c.add(s.Config()...)
-	}
-	for _, read := range []func(context.Context, *secretCollector) error{
-		s.instanceSecrets, s.indexerSecrets, s.arrSecrets, s.crossSeedSecrets, s.keyHashes, s.notificationSecrets, s.licenseSecrets,
-	} {
-		if err := read(ctx, c); err != nil {
-			return Secrets{}, err
+		config := configSecrets(s.Config())
+		add(config.Values...)
+		for _, address := range config.Addresses {
+			add(addressForms(address)...)
 		}
 	}
-	return c.secrets, nil
-}
-
-type secretCollector struct {
-	secrets Secrets
-}
-
-func (c *secretCollector) add(values ...string) {
-	for _, value := range values {
-		if value = strings.TrimSpace(value); value != "" {
-			c.secrets.Values = append(c.secrets.Values, value)
-		}
-	}
-}
-
-func (c *secretCollector) decrypted(value string, err error) {
-	if err == nil {
-		c.add(value)
-	}
-}
-
-func (s StoreSecrets) instanceSecrets(ctx context.Context, c *secretCollector) error {
-	if s.Instances == nil {
-		return nil
-	}
-	instances, err := s.Instances.List(ctx)
+	stored, err := s.Stored.Read(ctx)
 	if err != nil {
-		return fmt.Errorf("list instances: %w", err)
+		return Secrets{}, fmt.Errorf("read the stored secrets: %w", err)
 	}
-	for _, instance := range instances {
-		c.decrypted(s.Instances.GetDecryptedPassword(instance))
-		if instance.APIKeyEncrypted != "" {
-			c.decrypted(s.Instances.GetDecryptedAPIKey(instance))
-		}
-		if password, err := s.Instances.GetDecryptedBasicPassword(instance); err == nil && password != nil {
-			c.add(*password)
-		}
-		c.add(instanceAddress(instance.Host)...)
-		c.add(instance.Username)
-		if instance.BasicUsername != nil {
-			c.add(*instance.BasicUsername)
-		}
-		c.decrypted(s.Instances.GetDecryptedSSHKey(instance))
-		c.add(instanceAddress(instance.SSHHost)...)
-		c.add(instance.SSHUsername)
-		c.add(instanceAddress(instance.PublicPeerAddress)...)
+	add(stored.Values...)
+	for _, address := range stored.Addresses {
+		add(addressForms(address)...)
 	}
-	return nil
-}
-
-func (s StoreSecrets) indexerSecrets(ctx context.Context, c *secretCollector) error {
-	if s.Indexers == nil {
-		return nil
+	for _, target := range stored.NotificationURLs {
+		add(notificationURLSecrets(target)...)
 	}
-	indexers, err := s.Indexers.List(ctx)
-	if err != nil {
-		return fmt.Errorf("list indexers: %w", err)
+	for _, hash := range stored.KeyHashes {
+		secrets.KeyHashes[hash] = struct{}{}
 	}
-	for _, indexer := range indexers {
-		c.decrypted(s.Indexers.GetDecryptedAPIKey(indexer))
-		c.decrypted(s.Indexers.GetDecryptedBasicPassword(indexer))
-	}
-	return nil
-}
-
-func (s StoreSecrets) arrSecrets(ctx context.Context, c *secretCollector) error {
-	if s.Arr == nil {
-		return nil
-	}
-	instances, err := s.Arr.List(ctx)
-	if err != nil {
-		return fmt.Errorf("list arr instances: %w", err)
-	}
-	for _, instance := range instances {
-		c.decrypted(s.Arr.GetDecryptedAPIKey(instance))
-		c.decrypted(s.Arr.GetDecryptedBasicPassword(instance))
-	}
-	return nil
-}
-
-func (s StoreSecrets) crossSeedSecrets(ctx context.Context, c *secretCollector) error {
-	if s.CrossSeed == nil {
-		return nil
-	}
-	keys, err := s.CrossSeed.GetStoredGazelleAPIKeys(ctx)
-	if err != nil {
-		return fmt.Errorf("read RED/OPS keys: %w", err)
-	}
-	for _, key := range keys.Keys {
-		c.add(key)
-	}
-	apiKey, pin, err := s.CrossSeed.GetDecryptedSeasonPackTVDBCredentials(ctx)
-	if err != nil && !errors.Is(err, models.ErrUndecryptableCredential) {
-		return fmt.Errorf("read TVDB credentials: %w", err)
-	}
-	c.add(apiKey, pin)
-	return nil
-}
-
-func (s StoreSecrets) keyHashes(ctx context.Context, c *secretCollector) error {
-	if s.APIKeys != nil {
-		keys, err := s.APIKeys.List(ctx)
-		if err != nil {
-			return fmt.Errorf("list API keys: %w", err)
-		}
-		for _, key := range keys {
-			c.secrets.KeyHashes[key.KeyHash] = struct{}{}
-		}
-	}
-	if s.ClientAPIKeys != nil {
-		keys, err := s.ClientAPIKeys.GetAll(ctx)
-		if err != nil {
-			return fmt.Errorf("list client API keys: %w", err)
-		}
-		for _, key := range keys {
-			c.secrets.KeyHashes[key.KeyHash] = struct{}{}
-		}
-	}
-	return nil
-}
-
-func (s StoreSecrets) notificationSecrets(ctx context.Context, c *secretCollector) error {
-	if s.Notifications == nil {
-		return nil
-	}
-	targets, err := s.Notifications.List(ctx)
-	if err != nil {
-		return fmt.Errorf("list notification targets: %w", err)
-	}
-	for _, target := range targets {
-		c.add(notificationURLSecrets(target.URL)...)
-	}
-	return nil
-}
-
-func (s StoreSecrets) licenseSecrets(ctx context.Context, c *secretCollector) error {
-	if s.Licenses == nil {
-		return nil
-	}
-	licenses, err := s.Licenses.GetAllLicenses(ctx)
-	if err != nil {
-		return fmt.Errorf("list licenses: %w", err)
-	}
-	for _, license := range licenses {
-		c.add(license.LicenseKey)
-	}
-	return nil
+	return secrets, nil
 }
 
 var hostCredentialSchemes = map[string]bool{
@@ -239,7 +100,7 @@ var urlStructureWords = map[string]bool{
 	"webhook": true, "webhooks": true, "message": true, "messages": true, "services": true, "notify": true,
 }
 
-func instanceAddress(host string) []string {
+func addressForms(host string) []string {
 	host = strings.TrimSpace(host)
 	if host == "" {
 		return nil
@@ -291,8 +152,7 @@ func (c cleaner) clean(text string) string {
 	}
 	if len(c.keyHashes) > 0 {
 		text = apiKeyRegex.ReplaceAllStringFunc(text, func(match string) string {
-			sum := sha256.Sum256([]byte(match))
-			if _, ok := c.keyHashes[hex.EncodeToString(sum[:])]; ok {
+			if c.isAPIKey(match) {
 				return "REDACTED"
 			}
 			return match
@@ -305,14 +165,6 @@ func (c cleaner) clean(text string) string {
 		return "/api/license/REDACTED"
 	})
 	return redact.Text(text)
-}
-
-func (c cleaner) cleanAll(lines []string) []string {
-	cleaned := make([]string, len(lines))
-	for i, line := range lines {
-		cleaned[i] = c.clean(line)
-	}
-	return cleaned
 }
 
 func (c cleaner) cleanValue(value any) any {
@@ -333,4 +185,47 @@ func (c cleaner) cleanValue(value any) any {
 	default:
 		return value
 	}
+}
+
+func (c cleaner) partWithSecret(body []byte) (string, error) {
+	var parts map[string]json.RawMessage
+	if err := json.Unmarshal(body, &parts); err != nil {
+		return "", fmt.Errorf("decode the report: %w", err)
+	}
+	for _, name := range slices.Sorted(maps.Keys(parts)) {
+		found, err := c.holdsSecret(parts[name])
+		if err != nil || found {
+			return name, err
+		}
+	}
+	return "", nil
+}
+
+func (c cleaner) holdsSecret(part json.RawMessage) (bool, error) {
+	decoder := json.NewDecoder(bytes.NewReader(part))
+	for {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("decode the report: %w", err)
+		}
+		if text, ok := token.(string); ok && c.textHoldsSecret(text) {
+			return true, nil
+		}
+	}
+}
+
+func (c cleaner) textHoldsSecret(text string) bool {
+	if c.values != nil && c.values.Replace(text) != text {
+		return true
+	}
+	return slices.ContainsFunc(apiKeyRegex.FindAllString(text, -1), c.isAPIKey)
+}
+
+func (c cleaner) isAPIKey(candidate string) bool {
+	sum := sha256.Sum256([]byte(candidate))
+	_, ok := c.keyHashes[hex.EncodeToString(sum[:])]
+	return ok
 }

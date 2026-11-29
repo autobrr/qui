@@ -592,6 +592,8 @@ function refusalMessage(t: TFunction<"common">, error: Error): { title?: string;
       return { body: t("problemReports.errors.tokenRejected") }
     case "unavailable":
       return { body: t("problemReports.errors.unavailable") }
+    case "secret_found":
+      return { body: t("problemReports.errors.secretFound") }
     default:
       return { body: t("problemReports.errors.sendFailed", { message: error.message }) }
   }

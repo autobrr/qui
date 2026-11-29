@@ -95,10 +95,10 @@
         "none": "Escludi"
       },
       "notes": {
-        "warnings_one": "{{count}} avviso o errore recente. qui rimuove chiavi e segreti.",
-        "warnings_other": "{{count}} avvisi ed errori recenti. qui rimuove chiavi e segreti.",
-        "all_one": "{{count}} riga recente al livello di log {{level}}. qui rimuove chiavi e segreti.",
-        "all_other": "{{count}} righe recenti al livello di log {{level}}. qui rimuove chiavi e segreti.",
+        "warnings_one": "{{count}} avviso o errore recente. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "warnings_other": "{{count}} avvisi ed errori recenti. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "all_one": "{{count}} riga recente al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "all_other": "{{count}} righe recenti al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
         "none": "Nessuna riga di log accompagna la tua segnalazione."
       },
       "empty": "Nessuna riga di log.",
@@ -145,6 +145,7 @@
       "tooLarge": "La segnalazione è troppo grande. Scegli meno righe di log o un'immagine più piccola.",
       "tokenRejected": "Il tuo accesso è scaduto. Accedi di nuovo, poi invia.",
       "unavailable": "brrbin non può ricevere segnalazioni in questo momento. Riprova più tardi.",
+      "secretFound": "qui non ha inviato questa segnalazione, perché dopo la rimozione delle chiavi conteneva ancora un segreto. È un bug di qui.",
       "sendFailed": "Impossibile inviare la segnalazione: {{message}}"
     },
     "sentReports": {

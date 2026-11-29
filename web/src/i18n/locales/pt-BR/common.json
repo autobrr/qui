@@ -95,10 +95,10 @@
         "none": "Deixar de fora"
       },
       "notes": {
-        "warnings_one": "{{count}} aviso ou erro recente. O qui remove chaves e segredos.",
-        "warnings_other": "{{count}} avisos e erros recentes. O qui remove chaves e segredos.",
-        "all_one": "{{count}} linha recente no nível de log {{level}}. O qui remove chaves e segredos.",
-        "all_other": "{{count}} linhas recentes no nível de log {{level}}. O qui remove chaves e segredos.",
+        "warnings_one": "{{count}} aviso ou erro recente. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "warnings_other": "{{count}} avisos e erros recentes. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "all_one": "{{count}} linha recente no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "all_other": "{{count}} linhas recentes no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
         "none": "Nenhuma linha de log vai com o seu relato."
       },
       "empty": "Nenhuma linha de log.",
@@ -145,6 +145,7 @@
       "tooLarge": "O relato é grande demais. Escolha menos linhas de log ou uma imagem menor.",
       "tokenRejected": "Sua sessão terminou. Entre de novo e envie.",
       "unavailable": "O brrbin não pode receber relatos agora. Tente de novo mais tarde.",
+      "secretFound": "O qui não enviou este relato, porque ainda havia um segredo nele depois que o qui removeu as chaves. Isso é um bug do qui.",
       "sendFailed": "Não foi possível enviar o relato: {{message}}"
     },
     "sentReports": {
