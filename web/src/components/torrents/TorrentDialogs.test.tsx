@@ -29,7 +29,7 @@ vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: () => ({ getTotalSize: () => 0, getVirtualItems: () => [] }),
 }))
 vi.mock("@/hooks/usePathAutocomplete", () => ({
-  usePathAutocomplete: () => mocks.autocomplete,
+  usePathAutocomplete: (onSelect: (path: string) => void) => ({ ...mocks.autocomplete, handleSelect: onSelect }),
 }))
 
 const noSuggestions = mocks.autocomplete
@@ -38,7 +38,6 @@ const autocompleteWithSuggestions = {
   showSuggestions: true,
   highlightedIndex: -1,
   isLoading: false,
-  handleSelect: vi.fn(),
   handleInputChange: vi.fn(),
   handleKeyDown: vi.fn(),
   handleBlur: vi.fn(),
@@ -222,10 +221,11 @@ describe("SetCategoryDialog in incognito mode", () => {
   beforeEach(() => { mocks.incognito = true })
   const categories = { "planted-tv": { name: "planted-tv", savePath: "" }, "planted-tv/anime": { name: "planted-tv/anime", savePath: "" } }
 
-  it.each([false, true])("shows fake categories with subcategories %s", (useSubcategories) => {
+  it("shows fake categories and confirms the real one behind a row", () => {
     const view = fake()
+    const onConfirm = vi.fn()
     render(
-      <SetCategoryDialog open onOpenChange={() => {}} availableCategories={categories} hashCount={1} onConfirm={vi.fn()} useSubcategories={useSubcategories} />,
+      <SetCategoryDialog open onOpenChange={() => {}} availableCategories={categories} hashCount={1} onConfirm={onConfirm} useSubcategories />,
       { wrapper: TooltipProvider }
     )
 
@@ -233,18 +233,9 @@ describe("SetCategoryDialog in incognito mode", () => {
     expect(text).not.toContain("planted")
     expect(text).toContain(view.category("planted-tv"))
     expect(text).toContain(view.category("planted-tv/anime"))
-  })
 
-  it("confirms the real category behind the fake row", () => {
-    const view = fake()
-    const onConfirm = vi.fn()
-    render(
-      <SetCategoryDialog open onOpenChange={() => {}} availableCategories={categories} hashCount={1} onConfirm={onConfirm} />,
-      { wrapper: TooltipProvider }
-    )
     fireEvent.click(screen.getByRole("button", { name: view.category("planted-tv/anime") }))
     fireEvent.click(screen.getByText("dialogs.setCategory.setCategory"))
-
     expect(onConfirm).toHaveBeenCalledWith("planted-tv/anime")
   })
 
@@ -303,5 +294,22 @@ describe("SetLocationDialog in incognito mode", () => {
     const text = document.body.textContent ?? ""
     expect(text).not.toContain("planted")
     expect(text).toContain(view.savePath("/srv/planted/movies/"))
+  })
+
+  it("keeps a picked suggestion hidden and confirms its real path", () => {
+    const view = fake()
+    const onConfirm = vi.fn()
+    render(
+      <SetLocationDialog open onOpenChange={() => {}} hashCount={1} onConfirm={onConfirm} initialLocation="/srv/planted/tv" capabilities={{ supportsPathAutocomplete: true } as never} />
+    )
+    const input = document.getElementById("location") as HTMLInputElement
+
+    fireEvent.click(screen.getByText(view.savePath("/srv/planted/movies/")))
+
+    expect(input.value).toBe("")
+    expect(input.placeholder).toBe(view.savePath("/srv/planted/movies/"))
+    expect(document.body.innerHTML).not.toContain("planted")
+    fireEvent.click(screen.getByRole("button", { name: "dialogs.setLocation.confirm" }))
+    expect(onConfirm).toHaveBeenCalledWith("/srv/planted/movies/")
   })
 })

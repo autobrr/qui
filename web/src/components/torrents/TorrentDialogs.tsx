@@ -522,7 +522,13 @@ export const SetLocationDialog = memo(function SetLocationDialog({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const [location, setLocation] = useState("")
+  const [picked, setPicked] = useState("")
   const wasOpen = useRef(false)
+  const pickLocation = useCallback((path: string) => {
+    setLocation(path)
+    setPicked(path)
+  }, [])
+  const hidePicked = incognito.on && location !== "" && location === picked
 
   const supportsPathAutocomplete = capabilities?.supportsPathAutocomplete ?? false
 
@@ -536,7 +542,7 @@ export const SetLocationDialog = memo(function SetLocationDialog({
     showSuggestions,
     inputRef: autocompleteInputRef,
     listRef: suggestionListRef,
-  } = usePathAutocomplete(setLocation, instanceId)
+  } = usePathAutocomplete(pickLocation, instanceId)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const effectiveInputRef = supportsPathAutocomplete ? autocompleteInputRef : inputRef
@@ -593,7 +599,7 @@ export const SetLocationDialog = memo(function SetLocationDialog({
               type="text"
               autoComplete="off"
               spellCheck={false}
-              value={location}
+              value={hidePicked ? "" : location}
               onChange={(e: ChangeEvent<HTMLInputElement>) => {
                 setLocation(e.target.value)
                 if (supportsPathAutocomplete) {
@@ -602,7 +608,7 @@ export const SetLocationDialog = memo(function SetLocationDialog({
               }}
               onKeyDown={handleKeyDown}
               onBlur={supportsPathAutocomplete ? handleAutocompleteBlur : undefined}
-              placeholder={incognito.on && initialLocation ? incognito.savePath(initialLocation) : t("dialogs.setLocation.placeholder")}
+              placeholder={hidePicked ? incognito.savePath(location) : incognito.on && initialLocation ? incognito.savePath(initialLocation) : t("dialogs.setLocation.placeholder")}
               disabled={isPending}
             />
             {supportsPathAutocomplete && showSuggestions && suggestions.length > 0 && (

@@ -651,13 +651,20 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
     if (pristine("startPaused")) form.setFieldValue("startPaused", preferenceDefaults.startPaused, opts)
   }, [form, addTorrentPreferences.loaded, preferenceDefaults])
 
+  const [pickedPaths, setPickedPaths] = useState({ savePath: "", tempPath: "" })
+
   const setSavePath = useCallback((path: string) => {
     form.setFieldValue("savePath", path)
+    setPickedPaths(picked => ({ ...picked, savePath: path }))
   }, [form])
 
   const setTempPath = useCallback((path: string) => {
     form.setFieldValue("tempPath", path)
+    setPickedPaths(picked => ({ ...picked, tempPath: path }))
   }, [form])
+
+  const hiddenPath = (name: "savePath" | "tempPath", value: string, isDirty: boolean) =>
+    incognito.on && value !== "" && (value === pickedPaths[name] || (!isDirty && value === preferenceDefaults[name]))
 
   const {
     suggestions: saveSuggestions,
@@ -1236,12 +1243,12 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                               <Input
                                 id="savePath"
                                 ref={supportsPathAutocomplete ? savePathInputRef : undefined}
-                                placeholder={incognito.savePath(preferenceDefaults.savePath) || t("addTorrentDialog.options.savePathPlaceholder")}
+                                placeholder={incognito.savePath(hiddenPath("savePath", field.state.value, field.state.meta.isDirty) ? field.state.value : preferenceDefaults.savePath) || t("addTorrentDialog.options.savePathPlaceholder")}
                                 autoComplete="off"
                                 autoCapitalize="off"
                                 autoCorrect="off"
                                 spellCheck={false}
-                                value={incognito.on && field.state.value === preferenceDefaults.savePath ? "" : field.state.value}
+                                value={hiddenPath("savePath", field.state.value, field.state.meta.isDirty) ? "" : field.state.value}
                                 onBlur={field.handleBlur}
                                 onKeyDown={supportsPathAutocomplete ? handleSaveKeyDown : undefined}
                                 onChange={(e) => {
@@ -1286,12 +1293,12 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                                       <Input
                                         id="tempPath"
                                         ref={supportsPathAutocomplete ? tempPathInputRef : undefined}
-                                        placeholder={incognito.savePath(preferenceDefaults.tempPath) || t("addTorrentDialog.options.tempPathPlaceholder")}
+                                        placeholder={incognito.savePath(hiddenPath("tempPath", field.state.value, field.state.meta.isDirty) ? field.state.value : preferenceDefaults.tempPath) || t("addTorrentDialog.options.tempPathPlaceholder")}
                                         autoComplete="off"
                                         autoCapitalize="off"
                                         autoCorrect="off"
                                         spellCheck={false}
-                                        value={incognito.on && field.state.value === preferenceDefaults.tempPath ? "" : field.state.value}
+                                        value={hiddenPath("tempPath", field.state.value, field.state.meta.isDirty) ? "" : field.state.value}
                                         onBlur={field.handleBlur}
                                         onKeyDown={supportsPathAutocomplete ? handleTempKeyDown : undefined}
                                         onChange={(e) => {

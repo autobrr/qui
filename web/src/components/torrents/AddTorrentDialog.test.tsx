@@ -12,9 +12,10 @@ import { cleanup, fireEvent, render, renderHook, waitFor } from "@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog"
 
-const { metadataResult, incognito } = vi.hoisted(() => ({
+const { metadataResult, incognito, pathSuggestions } = vi.hoisted(() => ({
   metadataResult: { data: undefined as { categories: Record<string, never>; tags: string[] } | undefined },
   incognito: { on: false, showValues: false },
+  pathSuggestions: { entries: [] as string[] },
 }))
 vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
@@ -24,7 +25,19 @@ vi.mock("@/lib/api", () => ({ api: {
   getInstancePreferenceView: vi.fn(),
 } }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({ useInstanceMetadata: () => metadataResult }))
-vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => ({ data: { supportsTorrentTmpPath: true, supportsPathAutocomplete: false } }) }))
+vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => ({ data: { supportsTorrentTmpPath: true, supportsPathAutocomplete: pathSuggestions.entries.length > 0 } }) }))
+vi.mock("@/hooks/usePathAutocomplete", () => ({
+  usePathAutocomplete: (onSelect: (path: string) => void) => ({
+    suggestions: pathSuggestions.entries,
+    showSuggestions: pathSuggestions.entries.length > 0,
+    highlightedIndex: -1,
+    handleSelect: onSelect,
+    handleInputChange: () => {},
+    handleKeyDown: () => {},
+    inputRef: { current: null },
+    listRef: { current: null },
+  }),
+}))
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => incognito.showValues && values ? [key, ...Object.values(values)].join(" ") : key }),
 }))
@@ -39,6 +52,7 @@ afterEach(() => {
   metadataResult.data = undefined
   incognito.on = false
   incognito.showValues = false
+  pathSuggestions.entries = []
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
@@ -324,6 +338,47 @@ it("shows fake default paths in incognito mode and still adds to the real ones",
   fireEvent.click(ui.getByRole("button", { name: "addTorrentDialog.footer.add" }))
   await waitFor(() => expect(api.addTorrent).toHaveBeenCalled())
   expect(vi.mocked(api.addTorrent).mock.calls[0][1]).toMatchObject({ savePath: "/data/complete" })
+})
+
+it("keeps a typed path that starts with the default path in incognito mode", async () => {
+  incognito.on = true
+  const ui = renderColdDialog()
+  ui.resolvePreferences(preferences)
+  ui.openMoreOptions()
+
+  const savePath = await waitFor(() => ui.getByLabelText("addTorrentDialog.options.savePath") as HTMLInputElement)
+  const tempPath = ui.getByLabelText("addTorrentDialog.options.tempPath") as HTMLInputElement
+  for (const input of [savePath, tempPath]) {
+    for (const char of "/data/complete/planted") fireEvent.change(input, { target: { value: input.value + char } })
+  }
+  expect(savePath.value).toBe("/data/complete/planted")
+  expect(tempPath.value).toBe("/data/complete/planted")
+
+  fireEvent.click(ui.getByRole("button", { name: "addTorrentDialog.footer.add" }))
+  await waitFor(() => expect(api.addTorrent).toHaveBeenCalled())
+  expect(vi.mocked(api.addTorrent).mock.calls[0][1]).toMatchObject({ savePath: "/data/complete/planted" })
+})
+
+it("keeps a picked path suggestion hidden in incognito mode and adds to its real path", async () => {
+  incognito.on = true
+  pathSuggestions.entries = ["/srv/planted/movies/"]
+  const fake = renderHook(() => useIncognito()).result.current
+  const ui = renderColdDialog()
+  ui.resolvePreferences(preferences)
+  ui.openMoreOptions()
+
+  const savePath = await waitFor(() => ui.getByLabelText("addTorrentDialog.options.savePath") as HTMLInputElement)
+  const tempPath = ui.getByLabelText("addTorrentDialog.options.tempPath") as HTMLInputElement
+  for (const suggestion of ui.getAllByText(fake.savePath("/srv/planted/movies/"))) fireEvent.click(suggestion)
+  for (const input of [savePath, tempPath]) {
+    expect(input.value).toBe("")
+    expect(input.placeholder).toBe(fake.savePath("/srv/planted/movies/"))
+  }
+  expect(document.body.innerHTML).not.toContain("planted")
+
+  fireEvent.click(ui.getByRole("button", { name: "addTorrentDialog.footer.add" }))
+  await waitFor(() => expect(api.addTorrent).toHaveBeenCalled())
+  expect(vi.mocked(api.addTorrent).mock.calls[0][1]).toMatchObject({ savePath: "/srv/planted/movies/", downloadPath: "/srv/planted/movies/" })
 })
 
 it("shows the fake save path of a category in incognito mode", async () => {
