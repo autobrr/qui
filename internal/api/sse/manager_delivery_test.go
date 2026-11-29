@@ -207,7 +207,7 @@ func TestInitBuildUsesBaselinePublishedWhileMaterializing(t *testing.T) {
 
 	opts := StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 1, Limit: 300}}
 	group := &subscriptionGroup{
-		key:     streamOptionsKey(opts),
+		key:     streamGroupKey(opts),
 		options: opts,
 		version: StreamVersion{Major: 11},
 	}

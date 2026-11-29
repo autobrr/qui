@@ -248,7 +248,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		CopyGroups:         groupCopiesParam(r),
 		UniqueSize:         uniqueSizeParam(r),
 		CacheOnly:          preferCached,
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -405,7 +405,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 					continue
 				}
 
-				value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI)
+				value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
 				if shouldIncludeTorrentFieldValue(req.Field, value) {
 					values = append(values, value)
 					resolvedCount++
@@ -435,7 +435,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 
 	values := make([]string, 0, len(torrents))
 	for _, torrent := range torrents {
-		value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.Torrent.MagnetURI)
+		value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.Torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
 		if shouldIncludeTorrentFieldValue(req.Field, value) {
 			values = append(values, value)
 		}
@@ -1104,7 +1104,7 @@ func (h *TorrentsHandler) selectAllTorrents(r *http.Request, cacheOnly bool, sco
 		Search:             search,
 		Filters:            filters,
 		CacheOnly:          cacheOnly,
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	}
 	var torrents []qbittorrent.CrossInstanceTorrentView
@@ -2636,7 +2636,7 @@ func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *ht
 		Filters:            filters,
 		SidebarCounts:      true,
 		CopyGroups:         groupCopiesParam(r),
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {

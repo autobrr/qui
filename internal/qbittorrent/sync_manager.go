@@ -314,7 +314,8 @@ type TorrentResponse struct {
 	WebAPIVersions         map[int]string             `json:"webAPIVersions,omitempty"`
 	CopyGroupsReady        *bool                      `json:"copyGroupsReady,omitempty"`
 
-	rowsHidden bool
+	rowsHidden    bool
+	rowsHiddenFor secrets.Audience
 }
 
 type TorrentStats struct {
@@ -1408,7 +1409,7 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 	}
 
 	if filters.Expr != "" {
-		filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, !view.FullPasskeyAccess)
+		filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience)
 	}
 
 	if view.Search != "" {
@@ -1614,7 +1615,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		Filters:            view.Filters,
 		SidebarCounts:      view.SidebarCounts,
 		CacheOnly:          view.CacheOnly,
-		FullPasskeyAccess:  view.FullPasskeyAccess,
+		Audience:           view.Audience,
 		WithHelperTorrents: view.WithHelperTorrents,
 	}
 	var requestInstanceIDs []int
@@ -3020,7 +3021,7 @@ func (sm *SyncManager) trackerSources(client *Client, mainData *qbt.MainData) tr
 	return src
 }
 
-func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, hidePasskeys bool) []*qbt.Torrent {
+func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience) []*qbt.Torrent {
 	program, ok := sm.exprCache.Get(expression)
 	if !ok {
 		var err error
@@ -3038,11 +3039,7 @@ func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression 
 	failures := 0
 	var matched []int
 	for i := range torrents {
-		env := *torrents[i]
-		if hidePasskeys {
-			env = torrentWithoutPasskeys(torrents[i])
-			env.MagnetURI = ""
-		}
+		env := torrentShape.Hidden(audience, *torrents[i])
 		result, err := expr.Run(program, env)
 		if err != nil {
 			runErr = cmp.Or(runErr, err)

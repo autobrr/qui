@@ -33,7 +33,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Torrent list
 
-- **Torrent view**: One live reading of the torrent list—its instances, page, sort, search, filters, and resulting rows, counts, Copy groups, and Unique size. The main table, Dashboard cards, and details panel each hold one. _Avoid_: list request, list query.
+- **Torrent view**: One live reading of the torrent list—its instances, page, sort, search, filters, Audience, and resulting rows, Sidebar counts, Copy groups, and Unique size. The main table, Dashboard cards, and details panel each hold one. _Avoid_: list request, list query.
 - **Unified view**: One torrent list built from every active instance, or from the instances the user picks. A subset of instances is still the Unified view. Its totals add up torrents, so a torrent cross-seeded on two instances counts twice. _Avoid_: Cross-instance view, all-instances view.
 - **View parity**: The guarantee that the Unified view matches an instance's own rows, order, fields, and totals when scoped to one instance, and keeps per-instance order across multiple instances except where a Copy group moves to its first-sorted member. _Avoid_: Consistency, sync.
 - **Copy group**: Torrents that the Batch matcher links and that have equal file sizes. The torrent list shows them as one entry, and the Unique size counts them one time. _Avoid_: parent and children, Shared-file group, Duplicate group.

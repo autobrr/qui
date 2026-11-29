@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/secrets"
 )
 
 func TestInitPhaseWritesDirectlyToSocket(t *testing.T) {
@@ -187,7 +188,7 @@ func TestWritePayloadToSessionFlushesHTTPFlusher(t *testing.T) {
 	t.Cleanup(func() { _ = manager.Shutdown(context.Background()) })
 	rec := httptest.NewRecorder()
 
-	ok := manager.writePayloadToSession(rec, &StreamPayload{
+	ok := manager.writePayloadToSession(rec, secrets.Audience{}, &StreamPayload{
 		Type: streamEventHeartbeat,
 		Meta: &StreamMeta{Timestamp: time.Now()},
 	})

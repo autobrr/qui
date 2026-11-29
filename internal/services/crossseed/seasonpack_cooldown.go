@@ -41,18 +41,56 @@ func (s *Service) seasonPackFailCooldownActive(ctx context.Context, torrentName 
 	return found && time.Since(last) < cooldown
 }
 
-func (s *Service) recordSeasonPackFailCooldown(ctx context.Context, torrentName string, response *CrossSeedResponse) {
-	key := seasonPackFailKey(torrentName)
-	if s.automationStore == nil || key == "" {
+func (s *Service) hasActiveSeasonPackFailCooldown(ctx context.Context, cooldown time.Duration, names ...string) bool {
+	for _, name := range names {
+		if s.seasonPackFailCooldownActive(ctx, name, cooldown) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) resolveSeasonPackCooldownInstanceID(ctx context.Context, req *CrossSeedRequest, response *CrossSeedResponse) int {
+	for i := range response.Results {
+		if response.Results[i].InstanceID > 0 {
+			return response.Results[i].InstanceID
+		}
+	}
+	for _, id := range req.TargetInstanceIDs {
+		if id > 0 {
+			return id
+		}
+	}
+	if instances, err := s.instanceStore.List(ctx); err == nil {
+		for _, inst := range instances {
+			if inst != nil && inst.ID > 0 {
+				return inst.ID
+			}
+		}
+	}
+	return 0
+}
+
+func (s *Service) recordSeasonPackFailCooldown(ctx context.Context, req *CrossSeedRequest, torrentName string, response *CrossSeedResponse) {
+	if s.automationStore == nil {
 		return
 	}
-	for i := range response.Results {
-		if response.Results[i].InstanceID <= 0 {
+	instanceID := s.resolveSeasonPackCooldownInstanceID(ctx, req, response)
+	if instanceID <= 0 {
+		return
+	}
+
+	now := time.Now().UTC()
+	keys := []string{seasonPackFailKey(torrentName)}
+	if sourceKey := seasonPackFailKey(req.sourceTitle); sourceKey != keys[0] {
+		keys = append(keys, sourceKey)
+	}
+	for _, key := range keys {
+		if key == "" {
 			continue
 		}
-		if err := s.automationStore.UpsertSearchHistory(ctx, response.Results[i].InstanceID, key, time.Now().UTC()); err != nil {
-			log.Debug().Err(err).Str("torrentName", torrentName).Msg("failed to record season pack failure cooldown")
+		if err := s.automationStore.UpsertSearchHistory(ctx, instanceID, key, now); err != nil {
+			log.Debug().Err(err).Str("torrentName", torrentName).Str("sourceTitle", req.sourceTitle).Msg("failed to record season pack failure cooldown")
 		}
-		return
 	}
 }
