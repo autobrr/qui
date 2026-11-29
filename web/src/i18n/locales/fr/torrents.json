@@ -1518,8 +1518,6 @@
     "clear": "Effacer",
     "loadMore": "Charger Plus",
     "more": "Plus",
-    "enableTmmMixed": "Activer TMM (Mixte)",
-    "disableTmmMixed": "Désactiver TMM (Mixte)",
     "incognito": "Incognito",
     "add": "Ajouter",
     "tasks": "Tâches",
@@ -1530,7 +1528,72 @@
       "allSelectedCount": "Tous les {{count}} sélectionnés"
     },
     "ratio": "Ratio :",
-    "added": "Ajouté {{time}}"
+    "added": "Ajouté {{time}}",
+    "actionsSheet": {
+      "description": "Choisissez une action pour les torrents sélectionnés",
+      "back": "Retour",
+      "groups": {
+        "control": "Contrôle et options",
+        "limits": "Limites et emplacement",
+        "transfer": "Transfert, partage et export"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} mixte",
+        "flagsMixed_other": "{{count}} mixtes",
+        "flagsOn": "{{flags}} activé",
+        "flagsAllOff": "Tout désactivé",
+        "queue": "Haut · Monter · Descendre · Bas",
+        "singleTorrentOnly": "1 torrent seulement",
+        "limits": "Partage · Vitesse · Chemin",
+        "actionsCount_one": "{{count}} action",
+        "actionsCount_other": "{{count}} actions",
+        "toolsCount_one": "{{count}} outil",
+        "toolsCount_other": "{{count}} outils"
+      },
+      "flags": {
+        "sequentialDownload": "Téléchargement séquentiel",
+        "autoTmm": "TMM automatique",
+        "on": "Activé",
+        "off": "Désactivé",
+        "mixedShort": "Mix",
+        "enableAll": "Tout activer",
+        "disableAll": "Tout désactiver",
+        "flagMixedPrompt": "{{label}} est mixte",
+        "shortForce": "Forcé",
+        "shortSeq": "Séq.",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Épinglées · {{count}} / {{max}}",
+        "edit": "Modifier",
+        "done": "Terminé",
+        "pinAction": "Épingler {{action}}",
+        "unpinAction": "Désépingler {{action}}",
+        "maxReached": "Jusqu'à {{max}} actions épinglées — désépinglez-en une d'abord",
+        "hint": "Touchez l'icône d'épingle d'une action pour l'ajouter à la barre rapide (jusqu'à {{max}}).",
+        "singleOnlyHint": "Disponible uniquement lorsqu'un seul torrent est sélectionné."
+      },
+      "shortLabels": {
+        "recheck": "Vérifier",
+        "reannounce": "Réannoncer",
+        "forceStart": "Forcer",
+        "sequentialDownload": "Séquentiel",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Haut",
+        "increasePriority": "Monter",
+        "decreasePriority": "Descendre",
+        "bottomPriority": "Bas",
+        "filterCrossSeeds": "Filtrer CS",
+        "searchCrossSeeds": "Chercher CS",
+        "manualCrossSeed": "CS manuel",
+        "setShareLimit": "Partage",
+        "setSpeedLimits": "Vitesse",
+        "setLocation": "Dossier",
+        "transfer": "Transférer",
+        "share": "Partager",
+        "export": "Exporter"
+      }
+    }
   },
   "tableView": {
     "ascending": "croissant",

@@ -649,13 +649,6 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/TorrentCardsMobile.tsx#TorrentCardsMobile": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/TorrentCreatorDialog.tsx#TorrentCreatorDialog": {
       "routes": [
         "/_authenticated",
@@ -802,6 +795,16 @@
         "/_authenticated"
       ],
       "steps": []
+    },
+    "web/src/components/torrents/mobile-actions/MobileTorrentActionsSheet.tsx#MobileTorrentActionsSheet": {
+      "routes": [
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId"
+      ],
+      "steps": [
+        "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar.",
+        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly."
+      ]
     },
     "web/src/components/transfers/TransferDetailsDialog.tsx#TransferDetailsDialog": {
       "routes": [
