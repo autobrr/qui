@@ -546,7 +546,7 @@ func TestApplyRuleDryRun_MatchesPreview(t *testing.T) {
 				require.Equal(t, models.ActivityActionDryRunNoMatch, activities[0].Action)
 			} else {
 				require.Equal(t, wantAction, activities[0].Action)
-				run, err := svc.GetActivityRun(instanceID, activities[0].ID, 100, 0)
+				run, err := svc.GetActivityRun(t.Context(), instanceID, activities[0].ID, 100, 0)
 				require.NoError(t, err)
 				for _, item := range run.Items {
 					dryRunHashes = append(dryRunHashes, item.Hash)

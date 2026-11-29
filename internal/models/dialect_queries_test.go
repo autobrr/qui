@@ -36,6 +36,9 @@ func runDialectQueryTests(t *testing.T, open func(testing.TB, string) *database.
 		{"automations that run an external program", checkAutomationsOfAnExternalProgram},
 		{"clearing an external program from its automations", checkClearExternalProgramAction},
 		{"automation activity gets the id of its row", checkAutomationActivityIDs},
+		{"activity torrents page in the order they were written", checkActivityTorrentsPageInOrder},
+		{"activity torrents are not saved without their entry", checkActivityTorrentsSaveWithTheirEntry},
+		{"clearing activity history deletes the torrents of its entries", checkClearActivityHistoryDeletesTorrents},
 		{"dir scan run history keeps the newest finished runs", checkDirScanRunHistoryPrune},
 		{"instances sort by name without case", checkInstancesSortByNameWithoutCase},
 		{"log exclusions start with one default row", checkLogExclusionsDefault},
@@ -116,9 +119,9 @@ func checkAutomationActivityIDs(t *testing.T, db *database.DB) {
 
 	first := &models.AutomationActivity{InstanceID: instanceID, Hash: strings.Repeat("a", 40), Action: models.ActivityActionDeletedRatio, Outcome: models.ActivityOutcomeSuccess}
 	second := &models.AutomationActivity{InstanceID: instanceID, Hash: strings.Repeat("b", 40), Action: models.ActivityActionDeletedSeeding, Outcome: models.ActivityOutcomeFailed}
-	require.NoError(t, store.Create(ctx, first))
-	secondID, err := store.CreateWithID(ctx, second)
-	require.NoError(t, err)
+	require.NoError(t, store.Create(ctx, first, nil))
+	require.NoError(t, store.Create(ctx, second, nil))
+	secondID := second.ID
 
 	listed, err := store.ListByInstance(ctx, instanceID, 10)
 	require.NoError(t, err)

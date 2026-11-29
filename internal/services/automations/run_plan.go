@@ -135,12 +135,10 @@ func (s *Service) recordRuleSkips(ctx context.Context, instanceID int, rules []s
 			Details:    details,
 			CreatedAt:  time.Now().UTC(),
 		}
-		id, err := s.activityStore.CreateWithID(ctx, activity)
-		if err != nil {
+		if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Int("ruleID", skipped.rule.id).Msg("automations: failed to record a skipped rule")
 			continue
 		}
-		activity.ID = id
 		activities = append(activities, activity)
 		s.mu.Lock()
 		s.reportedSkips[key] = skipped.RuleSkip

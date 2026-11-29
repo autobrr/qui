@@ -150,7 +150,7 @@ func TestPendingDeletesReportEachTorrentOnceWhenItStartsAndLeavesTheWait(t *test
 		waitOldHash:   waitTestNow.Add(-8 * 24 * time.Hour),
 		waitDownHash:  waitTestNow.Add(-8 * 24 * time.Hour),
 	}, rig.rows())
-	items, err := rig.svc.GetActivityRun(rig.instanceID, lines[0].ID, 10, 0)
+	items, err := rig.svc.GetActivityRun(t.Context(), rig.instanceID, lines[0].ID, 10, 0)
 	require.NoError(t, err)
 	require.Equal(t, 3, items.Total, "the line lists the torrents behind it")
 
@@ -195,6 +195,27 @@ func TestPendingDeletesReportEachTorrentOnceWhenItStartsAndLeavesTheWait(t *test
 	require.NotContains(t, rig.rows(), waitFreshHash)
 	require.Len(t, rig.rows(), 2)
 	require.Empty(t, rig.run(rule))
+}
+
+func TestPendingDeletesKeepTheTorrentsOfAWaitLineThroughARestart(t *testing.T) {
+	rig := newPendingRig(t, waitRunTorrents)
+	rule := rig.createRule(waitDeleteRule(0, new(pendingYear), unregisteredIs("true")))
+	lines := rig.run(rule)
+	require.Len(t, lines, 1)
+
+	rig.restart()
+	page, err := rig.svc.GetActivityRun(t.Context(), rig.instanceID, lines[0].ID, 10, 0)
+	require.NoError(t, err)
+	byHash := make(map[string]models.ActivityTorrent, len(page.Items))
+	for _, item := range page.Items {
+		byHash[item.Hash] = item
+	}
+	require.Equal(t, map[string]models.ActivityTorrent{
+		waitFreshHash: {Hash: waitFreshHash, Name: "Some.Show.S01E01.1080p.WEB-GRP", Size: new(int64(0)), Ratio: new(0.5), AddedOn: new(int64(1))},
+		waitOldHash:   {Hash: waitOldHash, Name: "Other.Film.2024.2160p.BluRay-GRP", Size: new(int64(0)), Ratio: new(0.5), AddedOn: new(int64(2))},
+		waitDownHash:  {Hash: waitDownHash, Name: "Third.Show.S02E03.720p.HDTV-GRP", Size: new(int64(0)), Ratio: new(0.5), AddedOn: new(int64(3))},
+	}, byHash)
+	require.Equal(t, 3, page.Total)
 }
 
 func TestPendingDeletesGiveStoppedAsTheCauseForAStoppedTorrent(t *testing.T) {

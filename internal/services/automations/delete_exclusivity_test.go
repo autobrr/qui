@@ -120,7 +120,7 @@ func dryRunActivityHashes(t *testing.T, svc *Service, instanceID int, activities
 		if !ok {
 			continue
 		}
-		page, err := svc.GetActivityRun(instanceID, activity.ID, 100, 0)
+		page, err := svc.GetActivityRun(t.Context(), instanceID, activity.ID, 100, 0)
 		require.NoError(t, err)
 		for _, item := range page.Items {
 			out[action] = append(out[action], item.Hash)

@@ -78,44 +78,36 @@ func NewAutomationActivityStore(db dbinterface.Querier) *AutomationActivityStore
 	return &AutomationActivityStore{db: db}
 }
 
-func (s *AutomationActivityStore) Create(ctx context.Context, activity *AutomationActivity) error {
-	if activity == nil {
-		return nil
+func (s *AutomationActivityStore) Create(ctx context.Context, activity *AutomationActivity, torrents []ActivityTorrent) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
 	}
+	defer func() { _ = tx.Rollback() }()
 
-	id, err := s.insert(ctx, activity)
+	id, err := insertActivity(ctx, tx, activity, torrents)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
 	activity.ID = id
-	return err
+	return nil
 }
 
-func (s *AutomationActivityStore) CreateWithID(ctx context.Context, activity *AutomationActivity) (int, error) {
-	if activity == nil {
-		return 0, nil
-	}
-
-	id, err := s.insert(ctx, activity)
+func insertActivity(ctx context.Context, tx dbinterface.TxQuerier, activity *AutomationActivity, torrents []ActivityTorrent) (int, error) {
+	id, err := insertActivityRow(ctx, tx, activity)
 	if err != nil {
 		return 0, err
 	}
-
-	activity.ID = id
+	if err := insertActivityTorrents(ctx, tx, id, torrents); err != nil {
+		return 0, err
+	}
 	return id, nil
 }
 
-func (s *AutomationActivityStore) insert(ctx context.Context, activity *AutomationActivity) (int, error) {
-	if s == nil || s.db == nil || activity == nil {
-		return 0, nil
-	}
-	return insertActivity(ctx, s.db, activity)
-}
-
-type activityWriter interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-	dbinterface.DialectProvider
-}
-
-func insertActivity(ctx context.Context, db activityWriter, activity *AutomationActivity) (int, error) {
+func insertActivityRow(ctx context.Context, db dbinterface.TxQuerier, activity *AutomationActivity) (int, error) {
 	var detailsStr sql.NullString
 	if len(activity.Details) > 0 {
 		detailsStr = sql.NullString{String: string(activity.Details), Valid: true}

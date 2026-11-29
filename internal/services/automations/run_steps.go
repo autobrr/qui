@@ -84,7 +84,7 @@ type stepActivity struct {
 	count   int
 	rules   map[ruleRef]int
 	hashes  []string
-	items   func() []ActivityRunTorrent
+	items   func() []models.ActivityTorrent
 }
 
 func (r *stepRun) record(ctx context.Context, a stepActivity) {
@@ -118,19 +118,16 @@ func (r *stepRun) record(ctx context.Context, a stepActivity) {
 	if r.s.activityStore == nil {
 		return
 	}
-	activityID, err := r.s.activityStore.CreateWithID(ctx, activity)
-	if err != nil {
+	var torrents []models.ActivityTorrent
+	if a.items != nil {
+		torrents = a.items()
+	}
+	if err := r.s.activityStore.Create(ctx, activity, torrents); err != nil {
 		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", string(a.action)).Msg("automations: failed to record activity")
 		return
 	}
 	if r.dryRun {
 		r.activities = append(r.activities, activity)
-	}
-	if r.s.activityRuns == nil || a.items == nil {
-		return
-	}
-	if items := a.items(); len(items) > 0 {
-		r.s.activityRuns.Put(activityID, r.instanceID, items)
 	}
 }
 
@@ -144,7 +141,7 @@ func (r *stepRun) recordCount(ctx context.Context, action models.ActivityAction,
 		count:   len(hashes),
 		rules:   buildRuleCountsFromHashes(hashes, rules),
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildRunItemsFromHashes(hashes, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildRunItemsFromHashes(hashes, r.torrentByHash, r.scope) },
 	})
 }
 
@@ -178,7 +175,7 @@ func (r *stepRun) speedLimits(ctx context.Context, plan *runPlan) {
 		count:   uploadWrites + downloadWrites,
 		rules:   rules,
 		hashes:  slices.Concat(uploadHashes, downloadHashes),
-		items: func() []ActivityRunTorrent {
+		items: func() []models.ActivityTorrent {
 			return buildSpeedLimitRunItems(upload, download, r.torrentByHash, r.scope)
 		},
 	})
@@ -256,7 +253,7 @@ func (r *stepRun) shareLimits(ctx context.Context, plan *runPlan) {
 		count:   writes,
 		rules:   buildRuleCountsFromHashMaps(hashes, ruleMaps...),
 		hashes:  hashes,
-		items: func() []ActivityRunTorrent {
+		items: func() []models.ActivityTorrent {
 			return buildShareLimitRunItems(accepted, r.torrentByHash, r.scope)
 		},
 	})
@@ -335,7 +332,7 @@ func (r *stepRun) tags(ctx context.Context, plan *runPlan) {
 		count:   len(accepted),
 		rules:   rules,
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildTagRunItems(accepted, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildTagRunItems(accepted, r.torrentByHash, r.scope) },
 	})
 	if !r.dryRun {
 		r.summary.addTagCounts(added, removed)
@@ -369,7 +366,7 @@ func (r *stepRun) category(ctx context.Context, plan *runPlan) {
 		count:   writes,
 		rules:   buildRuleCountsFromHashes(hashes, plan.category.rules),
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildCategoryRunItems(accepted, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildCategoryRunItems(accepted, r.torrentByHash, r.scope) },
 	})
 }
 
@@ -399,7 +396,7 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 			count:   writes,
 			rules:   buildRuleCountsFromHashes(hashes, plan.move.rules),
 			hashes:  hashes,
-			items:   func() []ActivityRunTorrent { return buildMoveRunItems(accepted, r.torrentByHash, r.scope) },
+			items:   func() []models.ActivityTorrent { return buildMoveRunItems(accepted, r.torrentByHash, r.scope) },
 		})
 	}
 	if len(refused) > 0 {
