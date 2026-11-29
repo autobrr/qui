@@ -289,7 +289,6 @@ func TestExecuteCompletionSearch_OPSSourceAsksREDThroughTheAPIAndTorznab(t *test
 		CrossSeedStore: store,
 	})
 	service.asyncFilteringCache = filterCache
-	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
 		return settings, nil
 	}

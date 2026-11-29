@@ -142,7 +142,6 @@ func TestSearchRunLoop_GazelleDeniedTorznabSearchDecidesStatus(t *testing.T) {
 			require.NoError(t, err)
 			state.gazelleClients = &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"orpheus.network": client}}
 			state.resolvedTorznabIndexerIDs = []int{1}
-			svc.asyncFilteringCache = ttlcache.New[string, *AsyncIndexerFilteringState]()
 			svc.asyncFilteringCache.Set(asyncFilteringCacheKey(state.opts.InstanceID, torrent.Hash), &AsyncIndexerFilteringState{
 				CapabilitiesCompleted: true,
 				ContentCompleted:      true,

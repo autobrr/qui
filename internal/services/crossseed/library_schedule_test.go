@@ -259,7 +259,6 @@ func TestExecuteCompletionSearch_NextScheduledRunAsksOnlyFailedIndexer(t *testin
 			source.TotalSize = source.Size
 			torrents = append(torrents, source)
 			f := newScheduledRunFixture(t, "crossseed-completion-then-schedule", torrents, nil, answering, failing)
-			f.svc.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 
 			_ = f.svc.executeCompletionSearch(t.Context(), f.env.instanceID, &source, models.DefaultCrossSeedAutomationSettings(), &models.InstanceCrossSeedCompletionSettings{
 				InstanceID: f.env.instanceID, Enabled: true, IndexerIDs: f.env.indexerIDs,

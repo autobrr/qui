@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
@@ -102,7 +101,6 @@ func TestApplyTorrentSearchResultsPropagatesEpisodeFlag(t *testing.T) {
 		Sync:    rig.sm,
 		Torznab: torznab.jackett,
 	})
-	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
 		settings := models.DefaultCrossSeedAutomationSettings()
 		return settings, nil
@@ -168,7 +166,6 @@ func TestCacheSearchResultsEmptyResultsOverwritePrevious(t *testing.T) {
 	t.Parallel()
 
 	service := testService(t, Parts{})
-	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 
 	const (
 		instanceID = 3

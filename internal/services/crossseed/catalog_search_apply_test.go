@@ -21,7 +21,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/bencode"
 	"github.com/stretchr/testify/require"
@@ -143,7 +142,6 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	sync := &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes}
 	svc.settler = idleSettler(sync)
 	useCatalogReplaySync(svc, sync)
-	svc.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.GazelleEnabled = true
 	if host == "redacted.sh" {

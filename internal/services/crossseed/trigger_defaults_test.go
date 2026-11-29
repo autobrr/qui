@@ -8,7 +8,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -119,7 +118,6 @@ func newInteractiveApplyService(t *testing.T, loader func(context.Context) (*mod
 		Sync:    rig.sm,
 		Torznab: torznab.jackett,
 	})
-	service.searchResultCache = ttlcache.New[string, cachedTorrentSearchResults]()
 	service.automationSettingsLoader = loader
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = append(captured, req)

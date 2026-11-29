@@ -606,7 +606,6 @@ func TestBuildTorrentSearchResultsDropsEpisodeOfPackSearchThatInstanceSeeds(t *t
 		files: map[string]qbt.TorrentFiles{pack.hash: pack.files, episode.hash: episode.files},
 	}
 	svc := newDuplicateFilteringContentFilterService(t, sync)
-	svc.asyncFilteringCache = ttlcache.New[string, *AsyncIndexerFilteringState]()
 	indexerInfo := map[int]jackett.EnabledIndexerInfo{
 		seededTrackerIndexerB: {ID: seededTrackerIndexerB, Name: "Tracker B", Domain: "tracker-b.example"},
 	}
