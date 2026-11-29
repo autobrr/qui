@@ -1683,11 +1683,6 @@ func (h *TorrentsHandler) GetActiveTrackers(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for domain, trackerURL := range trackers {
-			trackers[domain] = qbittorrent.TrackerOrigin(trackerURL)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
@@ -1808,9 +1803,6 @@ func (h *TorrentsHandler) GetTorrentTrackers(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		trackers = qbittorrent.TrackersWithoutPasskeys(trackers)
-	}
 	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
@@ -1837,11 +1829,6 @@ func (h *TorrentsHandler) GetTorrentWebSeeds(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for i := range webseeds {
-			webseeds[i].URL = qbittorrent.TrackerOrigin(webseeds[i].URL)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, webseeds)
 }
 
@@ -2469,12 +2456,6 @@ func (h *TorrentsHandler) GetTorrentCreationStatus(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for i := range tasks {
-			qbittorrent.HideTrackerURLs(tasks[i].Trackers)
-			qbittorrent.HideTrackerURLs(tasks[i].URLSeeds)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, tasks)
 }
 

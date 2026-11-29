@@ -7,9 +7,11 @@ import (
 	"slices"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/secrets"
 )
 
 var Encoder = secrets.NewEncoder(slices.Concat(
 	models.SecretShapes(),
+	qbittorrent.SecretShapes(),
 )...)
