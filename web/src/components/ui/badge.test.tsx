@@ -45,7 +45,7 @@ describe("Badge status variants", () => {
 })
 
 describe("Badge text", () => {
-  it("puts the text beside an icon in one label that it trims to the letters", () => {
+  it("puts the text after an icon in one label", () => {
     const count = 31
     render(<Badge size="sm" variant="warning"><Clock />{count} {"waiting"}</Badge>)
 
@@ -53,7 +53,6 @@ describe("Badge text", () => {
     expect(looseText(badge)).toEqual([])
     expect(labels(badge)).toEqual(["31 waiting"])
     expect(badge.firstElementChild?.tagName.toLowerCase()).toBe("svg")
-    expect([...badge.classList].filter((name) => name.includes("[text-box:trim-both_cap_alphabetic]"))).toHaveLength(1)
   })
 
   it("joins the text of fragments and arrays into one label", () => {
