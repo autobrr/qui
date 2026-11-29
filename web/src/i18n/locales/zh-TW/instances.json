@@ -603,8 +603,7 @@
         "exportFailed_other": "{{count}} 個種子匯出失敗",
         "transferredDryRun_other": "將傳輸 {{count}} 個種子",
         "deleteWaiting_other": "{{count}} 個種子將等待刪除",
-        "unregisteredWaitStarted_other": "{{count}} 個種子開始等待刪除",
-        "unregisteredWaitEnded_other": "{{count}} 個種子不再等待刪除"
+        "torrents_other": "{{count}} 個種子"
       },
       "deleteDialog": {
         "title": "刪除規則",

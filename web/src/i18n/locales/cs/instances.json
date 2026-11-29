@@ -643,12 +643,9 @@
         "deleteWaiting_one": "{{count}} torrent by čekal na smazání",
         "deleteWaiting_few": "{{count}} torrenty by čekaly na smazání",
         "deleteWaiting_other": "{{count}} torrentů by čekalo na smazání",
-        "unregisteredWaitStarted_one": "{{count}} torrent začal čekat na smazání",
-        "unregisteredWaitStarted_few": "{{count}} torrenty začaly čekat na smazání",
-        "unregisteredWaitStarted_other": "{{count}} torrentů začalo čekat na smazání",
-        "unregisteredWaitEnded_one": "{{count}} torrent už nečeká na smazání",
-        "unregisteredWaitEnded_few": "{{count}} torrenty už nečekají na smazání",
-        "unregisteredWaitEnded_other": "{{count}} torrentů už nečeká na smazání"
+        "torrents_one": "{{count}} torrent",
+        "torrents_few": "{{count}} torrenty",
+        "torrents_other": "{{count}} torrentů"
       },
       "deleteDialog": {
         "title": "Smazat pravidlo",

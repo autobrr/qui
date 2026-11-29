@@ -623,10 +623,8 @@
         "transferredDryRun_other": "{{count}} Torrents würden übertragen",
         "deleteWaiting_one": "{{count}} Torrent würde auf die Löschung warten",
         "deleteWaiting_other": "{{count}} Torrents würden auf die Löschung warten",
-        "unregisteredWaitStarted_one": "{{count}} Torrent wartet jetzt auf die Löschung",
-        "unregisteredWaitStarted_other": "{{count}} Torrents warten jetzt auf die Löschung",
-        "unregisteredWaitEnded_one": "{{count}} Torrent wartet nicht mehr auf die Löschung",
-        "unregisteredWaitEnded_other": "{{count}} Torrents warten nicht mehr auf die Löschung"
+        "torrents_one": "{{count}} Torrent",
+        "torrents_other": "{{count}} Torrents"
       },
       "deleteDialog": {
         "title": "Regel löschen",

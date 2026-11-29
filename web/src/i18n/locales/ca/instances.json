@@ -672,10 +672,8 @@
         "transferredDryRun_other": "{{count}} torrents es transferirien",
         "deleteWaiting_one": "{{count}} torrent esperaria a ser eliminat",
         "deleteWaiting_other": "{{count}} torrents esperarien a ser eliminats",
-        "unregisteredWaitStarted_one": "{{count}} torrent ha començat a esperar per ser eliminat",
-        "unregisteredWaitStarted_other": "{{count}} torrents han començat a esperar per ser eliminats",
-        "unregisteredWaitEnded_one": "{{count}} torrent ja no espera per ser eliminat",
-        "unregisteredWaitEnded_other": "{{count}} torrents ja no esperen per ser eliminats"
+        "torrents_one": "{{count}} torrent",
+        "torrents_other": "{{count}} torrents"
       },
       "deleteDialog": {
         "title": "Elimina la regla",

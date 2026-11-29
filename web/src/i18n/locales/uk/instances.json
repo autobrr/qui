@@ -663,14 +663,10 @@
         "deleteWaiting_few": "{{count}} торенти очікували б видалення",
         "deleteWaiting_many": "{{count}} торентів очікували б видалення",
         "deleteWaiting_other": "{{count}} торента очікували б видалення",
-        "unregisteredWaitStarted_one": "{{count}} торент почав очікувати видалення",
-        "unregisteredWaitStarted_few": "{{count}} торенти почали очікувати видалення",
-        "unregisteredWaitStarted_many": "{{count}} торентів почали очікувати видалення",
-        "unregisteredWaitStarted_other": "{{count}} торента почали очікувати видалення",
-        "unregisteredWaitEnded_one": "{{count}} торент більше не очікує видалення",
-        "unregisteredWaitEnded_few": "{{count}} торенти більше не очікують видалення",
-        "unregisteredWaitEnded_many": "{{count}} торентів більше не очікують видалення",
-        "unregisteredWaitEnded_other": "{{count}} торента більше не очікують видалення"
+        "torrents_one": "{{count}} торент",
+        "torrents_few": "{{count}} торенти",
+        "torrents_many": "{{count}} торентів",
+        "torrents_other": "{{count}} торента"
       },
       "deleteDialog": {
         "title": "Видалити правило",

@@ -617,10 +617,8 @@
         "transferredDryRun_other": "{{count}} torrents seraient transférés",
         "deleteWaiting_one": "{{count}} torrent attendrait sa suppression",
         "deleteWaiting_other": "{{count}} torrents attendraient leur suppression",
-        "unregisteredWaitStarted_one": "{{count}} torrent attend désormais sa suppression",
-        "unregisteredWaitStarted_other": "{{count}} torrents attendent désormais leur suppression",
-        "unregisteredWaitEnded_one": "{{count}} torrent n'attend plus sa suppression",
-        "unregisteredWaitEnded_other": "{{count}} torrents n'attendent plus leur suppression"
+        "torrents_one": "{{count}} torrent",
+        "torrents_other": "{{count}} torrents"
       },
       "deleteDialog": {
         "title": "Supprimer la règle",
