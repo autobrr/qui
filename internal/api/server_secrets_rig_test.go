@@ -193,7 +193,7 @@ const (
 		`<searching><search available="yes" supportedParams="q"/><tv-search available="yes" supportedParams="q,season,ep"/>` +
 		`<movie-search available="yes" supportedParams="q"/></searching>` +
 		`<categories><category id="5000" name="TV"/><category id="2000" name="Movies"/></categories></caps>`
-	stubReleaseName = "Show.S01.1080p.WEB-DL-GRP"
+	stubReleaseName   = "Show.S01.1080p.WEB-DL-GRP"
 	stubNoResultQuery = "Nothing"
 )
 
