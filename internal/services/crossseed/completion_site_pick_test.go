@@ -18,7 +18,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 type sitePickAsks struct {
@@ -127,24 +126,21 @@ func newCompletionSitePickRig(t *testing.T, asks *sitePickAsks) (*Service, *qbt.
 		contentType:           "music",
 	}, ttlcache.DefaultTTL)
 
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{ID: 7, Name: "Music Indexer", BaseURL: musicIndexer.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5, Enabled: true},
 			{ID: 8, Name: "Redacted", BaseURL: redTorznab.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5, Enabled: true},
 		}),
-		syncManager: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
+		Sync: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
 			torrents:    []qbt.Torrent{source},
 			filesByHash: map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName + "/01 - Velvet Orchard - Paper Lanterns.flac", Size: 123}}},
 		}},
-		automationStore:     store,
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		searchResultCache:   ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return settings, nil
-		},
+		CrossSeedStore: store,
+	})
+	service.asyncFilteringCache = filterCache
+	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return settings, nil
 	}
 	return service, &source, settings
 }

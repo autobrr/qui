@@ -111,10 +111,7 @@ type torrentLabels interface {
 }
 
 func (s *Service) blockedTorrent(ctx context.Context, instanceID int, hash infohash.Hash, name string) models.BlockedTorrent {
-	var label qbittorrent.TorrentLabel
-	if s.torrentLabels != nil {
-		label = s.torrentLabels.TorrentLabel(ctx, instanceID, hash)
-	}
+	label := s.torrentLabels.TorrentLabel(ctx, instanceID, hash)
 	return models.BlockedTorrent{Name: cmp.Or(label.Name, name), Tracker: label.TrackerDomain}
 }
 

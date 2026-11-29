@@ -36,12 +36,14 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/dbshrink"
 	"github.com/autobrr/qui/internal/services/dirscan"
 	"github.com/autobrr/qui/internal/services/discscan"
+	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/license"
 	"github.com/autobrr/qui/internal/services/livesamples"
@@ -234,7 +236,12 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 	require.NoError(t, err)
 	crossSeedStore, err := models.NewCrossSeedStore(db, encryptionKey)
 	require.NoError(t, err)
-	crossSeedService := crossseed.NewService(instanceStore, syncManager, nil, crossSeedStore, models.NewCrossSeedBlocklistStore(db), jackettService, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	crossSeedService := crossseed.NewService(crossseed.Parts{
+		Instances: instanceStore, Sync: syncManager, CrossSeedStore: crossSeedStore, Blocklist: models.NewCrossSeedBlocklistStore(db), Torznab: jackettService,
+		ProgramRunner: externalprograms.NewService(models.NewExternalProgramStore(db), nil, nil), Notifier: notificationService, SystemNotices: systemNotices,
+		MetadataCredsRevision: crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt, MetadataCredentials: crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
+		HelperTorrents: transfers, Activity: activity.NopPublisher{},
+	})
 	backendPool := fsops.NewPool(instanceStore, local.NewBackend())
 	transferService := transfer.NewService(t.Context(), transfer.Deps{
 		Store:     transfers,

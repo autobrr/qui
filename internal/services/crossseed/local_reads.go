@@ -95,7 +95,7 @@ func (s *Service) requestLocalReads(ctx context.Context, instanceID int, torrent
 
 	memo := &s.localReadMemo
 	pending := &pendingLocalReads{memo: memo, instanceID: instanceID, reads: make(localReads)}
-	if len(needed) == 0 || s.syncManager == nil {
+	if len(needed) == 0 {
 		return pending
 	}
 

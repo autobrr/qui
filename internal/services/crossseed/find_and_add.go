@@ -652,10 +652,7 @@ func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownlo
 		return client.DownloadTorrent(ctx, torrentID)
 	}
 
-	if s.jackettService != nil {
-		return s.jackettService.DownloadTorrent(ctx, req)
-	}
-	return nil, errors.New("torznab search is not configured")
+	return s.jackettService.DownloadTorrent(ctx, req)
 }
 
 func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequest) (CrossSeedCandidate, bool) {
@@ -1287,7 +1284,7 @@ func matchTypePriority(matchType string) int {
 }
 
 func (s *Service) batchLoadCandidateFiles(ctx context.Context, instanceID int, torrents []*qbt.Torrent) map[string]qbt.TorrentFiles {
-	if len(torrents) == 0 || s.syncManager == nil {
+	if len(torrents) == 0 {
 		return nil
 	}
 

@@ -285,9 +285,6 @@ func (r resolvedSitePick) asksGazelle(keys []string) bool {
 }
 
 func (s *Service) runIndexerIDs(ctx context.Context, r resolvedSitePick, gazelleKeys []string) ([]int, error) {
-	if s.jackettService == nil {
-		return nil, nil
-	}
 	ids := withoutGazelleTorznabIndexers(r.indexerIDs, r.gazelleTorznabIndexers, gazelleKeys)
 	if r.torznabErr != nil || len(ids) == 0 || r.pick.Every() {
 		return ids, r.torznabErr
@@ -407,23 +404,18 @@ type gazelleLocalResult struct {
 
 func (s *Service) cachedGazelleLocalFacts(ctx context.Context, instanceID int, torrent *qbt.Torrent, hosts []string, reuse bool) ([]string, []byte) {
 	key := asyncFilteringCacheKey(instanceID, torrent.Hash)
-	if reuse && s.gazelleLocalCache != nil {
+	if reuse {
 		if hit, ok := s.gazelleLocalCache.Get(key); ok && !slices.ContainsFunc(hosts, func(host string) bool { return !slices.Contains(hit.checked, host) }) {
 			seeded := slices.DeleteFunc(slices.Clone(hit.seeded), func(host string) bool { return !slices.Contains(hosts, host) })
 			return seeded, hit.exported
 		}
 	}
 	seeded, exported := s.gazelleLocalFacts(ctx, instanceID, torrent, hosts)
-	if s.gazelleLocalCache != nil {
-		s.gazelleLocalCache.Set(key, gazelleLocalResult{checked: slices.Clone(hosts), seeded: seeded, exported: exported}, ttlcache.DefaultTTL)
-	}
+	s.gazelleLocalCache.Set(key, gazelleLocalResult{checked: slices.Clone(hosts), seeded: seeded, exported: exported}, ttlcache.DefaultTTL)
 	return seeded, exported
 }
 
 func (s *Service) gazelleLocalFacts(ctx context.Context, instanceID int, torrent *qbt.Torrent, hosts []string) ([]string, []byte) {
-	if s.syncManager == nil {
-		return nil, nil
-	}
 	var seeded []string
 	instanceTorrents, err := s.syncManager.GetCachedInstanceTorrents(ctx, instanceID)
 	if err != nil {
@@ -521,7 +513,7 @@ func withoutGazelleTorznabIndexers(ids []int, gazelleIndexers map[int]string, ga
 
 func (s *Service) resolveTorznabIndexerIDs(ctx context.Context, requested []int) ([]int, error) {
 	requested = uniquePositiveInts(requested)
-	if len(requested) > 0 || s.jackettService == nil {
+	if len(requested) > 0 {
 		return requested, nil
 	}
 	info, err := s.jackettService.GetEnabledIndexersInfo(ctx)
@@ -532,9 +524,6 @@ func (s *Service) resolveTorznabIndexerIDs(ctx context.Context, requested []int)
 }
 
 func (s *Service) gazelleTorznabIndexers(ctx context.Context) map[int]string {
-	if s.jackettService == nil {
-		return nil
-	}
 	resp, err := s.jackettService.GetIndexers(ctx)
 	if err != nil || resp == nil {
 		return nil

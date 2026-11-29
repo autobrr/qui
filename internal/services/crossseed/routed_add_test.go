@@ -31,7 +31,6 @@ import (
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/pathutil"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -167,22 +166,19 @@ func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
 	r.writeDownloads(r.files)
 
 	r.settler = NewSettler(&settleFake{}, nil)
-	r.svc = &Service{
-		instanceStore:    r.instances,
-		syncManager:      r.sync,
-		blocklistStore:   models.NewCrossSeedBlocklistStore(r.db),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		releaseCache:     NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
+	r.svc = testService(t, Parts{
+		Instances:       r.instances,
+		Sync:            r.sync,
+		Blocklist:       models.NewCrossSeedBlocklistStore(r.db),
+		Settler:         r.settler,
+		BackendPool:     fsops.NewPool(r.instances, local.NewBackend()),
+		CrossSeedRoutes: routes,
+	})
+	r.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
-	r.svc.aligner = testAligner(r.sync)
-	r.svc.SetBackendPool(fsops.NewPool(r.instances, local.NewBackend()))
-	r.svc.SetCrossSeedRoutes(routes)
 	r.svc.visibleRetryDelay = time.Nanosecond
-	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
-	r.svc.adder.SetCrossSeedRoutes(routes)
+	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, routes, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
 	return r
 }
 
@@ -359,7 +355,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		{
 			name: "Source instance left link mode",
 			setup: func(r *routedRig) {
-				r.svc.SetBackendPool(fsops.NewPool(leftLinkMode{r.instances}, local.NewBackend()))
+				r.svc.backendPool = fsops.NewPool(leftLinkMode{r.instances}, local.NewBackend())
 			},
 			wantStatus: crossSeedUnavailableStatus,
 			wantMsg:    "Cross-seed instance unavailable: lib must use hardlink or reflink mode to route its cross-seeds",
@@ -367,9 +363,9 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		{
 			name: "Source instance left local mode",
 			setup: func(r *routedRig) {
-				r.svc.SetBackendPool(fsops.NewPoolWithRemote(leftLocalMode{r.instances}, local.NewBackend(), func(*models.Instance) fsops.Backend {
+				r.svc.backendPool = fsops.NewPoolWithRemote(leftLocalMode{r.instances}, local.NewBackend(), func(*models.Instance) fsops.Backend {
 					return local.NewBackend()
-				}))
+				})
 			},
 			wantStatus: crossSeedUnavailableStatus,
 			wantMsg:    "Cross-seed instance unavailable: lib needs Local Filesystem Access to route its cross-seeds",
@@ -377,7 +373,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		{
 			name: "instance read fails",
 			setup: func(r *routedRig) {
-				r.svc.SetBackendPool(fsops.NewPool(failingInstances{}, local.NewBackend()))
+				r.svc.backendPool = fsops.NewPool(failingInstances{}, local.NewBackend())
 			},
 			wantStatus: "error",
 			wantMsg:    "Failed to read the Source instance: load instance 1: boom",
@@ -396,7 +392,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 		{
 			name: "link error",
 			setup: func(r *routedRig) {
-				r.svc.SetBackendPool(fsops.NewPool(r.instances, crossDeviceBackend{local.NewBackend(), []string{r.links}}))
+				r.svc.backendPool = fsops.NewPool(r.instances, crossDeviceBackend{local.NewBackend(), []string{r.links}})
 			},
 			wantStatus: "hardlink_error",
 			wantMsg:    "Failed to create hardlink tree",
@@ -405,7 +401,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 			name: "unsupported filesystem",
 			setup: func(r *routedRig) {
 				r.updateSource(&models.InstanceUpdateParams{UseHardlinks: new(false), UseReflinks: new(true)})
-				r.svc.SetBackendPool(fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend()}))
+				r.svc.backendPool = fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend()})
 			},
 			wantStatus: "reflink_error",
 			wantMsg:    "reflink not supported: no clones here",
@@ -727,7 +723,7 @@ func TestWebhookNotificationCountsRoutedFailures(t *testing.T) {
 		t.Run(failed.Status, func(t *testing.T) {
 			t.Parallel()
 			notifier := &recordingNotifier{}
-			s := &Service{notifier: notifier}
+			s := testService(t, Parts{Notifier: notifier})
 			resp := &CrossSeedResponse{Results: []InstanceCrossSeedResult{failed}}
 
 			s.notifyWebhookApply(t.Context(), &AutobrrApplyRequest{TorrentName: routedName}, resp, nil, time.Now())
@@ -873,8 +869,8 @@ func TestLibraryScanNeedsTheCrossSeedInstance(t *testing.T) {
 		wantErr     string
 		wantInvalid bool
 	}{
-		{name: "available", wantErr: "torznab search is not configured"},
-		{name: "no route", noRoute: true, off: true, wantErr: "torznab search is not configured"},
+		{name: "available", wantErr: ErrNoIndexersConfigured.Error()},
+		{name: "no route", noRoute: true, off: true, wantErr: ErrNoIndexersConfigured.Error()},
 		{name: "offline", down: true, wantErr: "Cross-seed instance unavailable: seeds: ", wantInvalid: true},
 		{name: "disabled in qui", off: true, wantErr: "Cross-seed instance unavailable: seeds: qBittorrent instance is disabled", wantInvalid: true},
 	}

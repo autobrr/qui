@@ -119,7 +119,10 @@ func newFloorRig(t *testing.T) *floorRig {
 		Categories:   []models.TorznabIndexerCategory{{IndexerID: floorIndexerID, CategoryID: 2000, CategoryName: "Movies"}},
 	}})
 
-	svc := NewService(instances, syncManager, nil, store, models.NewCrossSeedBlocklistStore(db), torznab, nil, nil, nil, completion, nil, nil, nil, false, nil, NewSettler(syncManager, nil), nil, nil)
+	svc := testService(t, Parts{
+		Instances: instances, Sync: syncManager, CrossSeedStore: store, Blocklist: models.NewCrossSeedBlocklistStore(db),
+		Torznab: torznab, CompletionStore: completion, Settler: NewSettler(syncManager, nil),
+	})
 	return &floorRig{
 		svc: svc, stub: stub, completion: completion, instanceID: instance.ID,
 		sourceHash: sourceHash, crossSeed: crossSeed, wantHash: meta.HashV1.String(),

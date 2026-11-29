@@ -94,7 +94,7 @@ func (s *Service) SearchReportFacts(ctx context.Context, instanceID int, hash st
 		GazelleSites:      reportGazelleSites(search.scope),
 	}
 	skipped := skippedTorznabIndexers(search.scope.facts, search.scope.torznabIndexerIDs, search.scope.skipReason)
-	if len(search.scope.torznabIndexerIDs)+len(skipped) > 0 && s.jackettService != nil {
+	if len(search.scope.torznabIndexerIDs)+len(skipped) > 0 {
 		indexers, err := s.jackettService.GetIndexers(ctx)
 		if err != nil {
 			return nil, err

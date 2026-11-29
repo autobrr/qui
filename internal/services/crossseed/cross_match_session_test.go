@@ -102,7 +102,7 @@ func sessionFixtures(t *testing.T, offline bool) (*Service, *countingSync, []str
 	add(2, "ff02", shared, dir("shared"), dir("shared", shared+".mkv"), sharedFiles, 0)
 	add(1, "gg01", "Lone.Pier.2024.1080p.BluRay.x264-GRP", dir("lone"), dir("lone", "pier.mkv"), qbt.TorrentFiles{{Name: "pier.mkv", Size: 77}}, 0)
 
-	svc, sm := deleteMatchService(lib...)
+	svc, sm := deleteMatchService(t, lib...)
 	for _, f := range lib {
 		if f.files == nil {
 			delete(sm.files, f.view.Hash)
@@ -116,7 +116,7 @@ func sessionFixtures(t *testing.T, offline bool) (*Service, *countingSync, []str
 		instances = append(instances, &models.Instance{ID: 3, Name: "third", IsActive: true, HasLocalFilesystemAccess: true})
 	}
 	svc.instanceStore = newOrderedInstanceStore(instances...)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	counter := &countingSync{qbittorrentSync: &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 3}}
 	svc.syncManager = counter
 
@@ -299,7 +299,7 @@ func TestCrossMatchSession_FactAskReadsNoClosure(t *testing.T) {
 
 func TestCrossMatchSession_LocalReadsFillTheLibrary(t *testing.T) {
 	t.Parallel()
-	svc, sm := deleteMatchService(
+	svc, sm := deleteMatchService(t,
 		crossMatchTorrent(1, "aaaa", "Lone.Pier.2024.1080p.BluRay.x264-GRP", "/d/a", "/d/a/a.mkv", qbt.TorrentFiles{{Name: "a.mkv", Size: 1}}),
 		crossMatchTorrent(1, "bbbb", "Season 1", "/d/b", "/d/b/Season 1", qbt.TorrentFiles{{Name: "Season 1/Show.S01E01.mkv", Size: 2}}),
 		crossMatchTorrent(1, "cccc", "Season 2", "/d/c", "/d/c/Season 2", qbt.TorrentFiles{{Name: "Season 2/Show.S02E01.mkv", Size: 3}}),

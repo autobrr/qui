@@ -51,6 +51,7 @@ type Torrent struct {
 	Layout       Layout
 	Tags         []string
 	Files        []string
+	Sizes        []int64
 	InfohashV1   string
 	InfohashV2   string
 	Popularity   float64
@@ -392,6 +393,9 @@ func (s *Server) apiFiles(t *Torrent) []map[string]any {
 	out := make([]map[string]any, 0, len(names))
 	for i, name := range names {
 		size, priority := int64(1), 1
+		if i < len(t.Sizes) {
+			size = t.Sizes[i]
+		}
 		if t.add != nil {
 			size, priority = t.add.sizes[i], t.add.priorities[i]
 		}

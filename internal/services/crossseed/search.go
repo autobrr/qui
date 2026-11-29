@@ -195,7 +195,7 @@ func (s *Service) searchSourceMatches(ctx context.Context, instance *models.Inst
 	}
 	tolerancePercent := defaultSizeMismatchTolerancePercent
 
-	if len(scope.torznabIndexerIDs) == 0 || s.jackettService == nil {
+	if len(scope.torznabIndexerIDs) == 0 {
 		log.Trace().
 			Str("torrentName", sourceTorrent.Name).
 			Str("reason", scope.skipReason).
@@ -624,7 +624,7 @@ func applyContentFilterSnapshot(info *TorrentInfo, snapshot *AsyncIndexerFilteri
 }
 
 func (s *Service) completedAsyncContentFilterSnapshot(instanceID int, hash string) (*AsyncIndexerFilteringState, string, bool) {
-	if s == nil || s.asyncFilteringCache == nil {
+	if s == nil {
 		return nil, "", false
 	}
 
@@ -701,7 +701,7 @@ func (s *Service) buildTorrentSearchResults(ctx context.Context, instanceID int,
 	for _, item := range scored {
 		res := item.result
 		hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2)
-		if len(hashes) > 0 && s.syncManager != nil {
+		if len(hashes) > 0 {
 			existing, exists, err := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, hashes)
 			if err != nil {
 				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {

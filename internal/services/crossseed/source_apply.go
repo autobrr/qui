@@ -211,7 +211,7 @@ func addTorrentSearchResultHashes(hashes map[infohash.Hash]struct{}, result Torr
 
 func (s *Service) titleRescueResultExists(ctx context.Context, instanceID int, result TorrentSearchResult) (bool, error) {
 	hashes := torrentSearchResultInfoHashes(result.InfoHashV1, result.InfoHashV2)
-	if len(hashes) == 0 || s.syncManager == nil {
+	if len(hashes) == 0 {
 		return false, nil
 	}
 	_, exists, err := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, hashes)
