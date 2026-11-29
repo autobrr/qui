@@ -246,7 +246,7 @@ func (s *Service) checkSeasonPack(ctx context.Context, req seasonPackRequest) (*
 	defer lookup.refreshStale()
 	if seasonPackNotHeld(ctx, lookup) {
 		log.Trace().Str("torrentName", req.name).Msg("season pack: check found no held episode")
-		return buildCheckResponse(nil, nil, 0, prep.threshold), nil
+		return buildCheckResponse(nil, nil, 0, prep.threshold, 0), nil
 	}
 	return s.checkPreparedSeasonPack(ctx, prep, lookup)
 }
@@ -262,12 +262,16 @@ func (s *Service) checkPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	if err != nil {
 		return nil, err
 	}
+	excluded := 0
+	if len(matches) == 0 {
+		excluded = s.episodesOutsideSourceFilters(ctx, prep, lookup)
+	}
 
 	if prep.totalEpisodes == -1 {
-		return s.checkSeasonPackNoThreshold(ctx, prep.packName, matches), nil
+		return s.checkSeasonPackNoThreshold(ctx, prep.packName, matches, excluded), nil
 	}
 	passing := prep.passing(matches)
-	resp := buildCheckResponse(passing, matches, prep.totalEpisodes, prep.threshold)
+	resp := buildCheckResponse(passing, matches, prep.totalEpisodes, prep.threshold, excluded)
 	s.recordCheckRun(ctx, prep.packName, resp, prep.totalEpisodes)
 	return resp, nil
 }
@@ -285,7 +289,7 @@ func (prep *seasonPackPrep) passing(matches []seasonPackCoverage) []seasonPackCo
 	return passing
 }
 
-func (s *Service) checkSeasonPackNoThreshold(ctx context.Context, torrentName string, matches []seasonPackCoverage) *seasonPackCheckResult {
+func (s *Service) checkSeasonPackNoThreshold(ctx context.Context, torrentName string, matches []seasonPackCoverage, excluded int) *seasonPackCheckResult {
 	if len(matches) > 0 {
 		best := matches[0]
 		for i := range matches[1:] {
@@ -304,11 +308,8 @@ func (s *Service) checkSeasonPackNoThreshold(ctx context.Context, torrentName st
 		return resp
 	}
 
-	resp := &seasonPackCheckResult{
-		reason:           "no_matches",
-		message:          "no matching episodes found on any instance",
-		thresholdSkipped: true,
-	}
+	resp := noMatchesResult(excluded)
+	resp.thresholdSkipped = true
 	s.recordCheckRun(ctx, torrentName, resp, 0)
 	return resp
 }
@@ -1495,6 +1496,7 @@ func buildCheckResponse(
 	allMatches []seasonPackCoverage,
 	totalEpisodes int,
 	threshold float64,
+	excluded int,
 ) *seasonPackCheckResult {
 	if len(passing) > 0 {
 		return &seasonPackCheckResult{
@@ -1519,10 +1521,7 @@ func buildCheckResponse(
 		}
 	}
 
-	return &seasonPackCheckResult{
-		reason:  "no_matches",
-		message: "no matching episodes found on any instance",
-	}
+	return noMatchesResult(excluded)
 }
 
 func (s *Service) recordCheckRun(
