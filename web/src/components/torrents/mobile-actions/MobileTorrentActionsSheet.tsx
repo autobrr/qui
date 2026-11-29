@@ -359,7 +359,8 @@ export function MobileTorrentActionsSheet({
               </div>
 
               <MobilePinnedActionsTray
-                visiblePinned={visiblePinned}
+                pinnedActions={pinnedActions}
+                isOffered={isOffered}
                 effectiveSelectionCount={effectiveSelectionCount}
                 flagStates={flagStates}
                 editingPins={editingPins}

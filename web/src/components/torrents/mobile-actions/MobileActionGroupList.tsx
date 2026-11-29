@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { Pin } from "lucide-react"
+import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
 import { actionLabel, flagBulkAction, renderActionIcon } from "./mobile-actions-meta"
@@ -81,6 +82,7 @@ export function MobileActionGroupList({
   onTogglePin,
 }: MobileActionGroupListProps) {
   const { t } = useTranslation("torrents")
+  const idPrefix = useId()
 
   return (
     <div className="flex flex-col gap-3">
@@ -95,27 +97,34 @@ export function MobileActionGroupList({
 
           if (isMobileFlagActionId(id)) {
             const state = flagStates[id]
+            const labelId = `${idPrefix}-${id}-label`
+            const onId = `${idPrefix}-${id}-on`
+            const offId = `${idPrefix}-${id}-off`
             return (
               <div key={id} className="flex items-stretch">
                 {state.mixed ? (
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2.5">
                     <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
                       {renderActionIcon(id, "h-4 w-4 shrink-0 text-muted-foreground")}
-                      <span className="truncate">{label}</span>
+                      <span id={labelId} className="truncate">{label}</span>
                     </span>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div role="group" aria-labelledby={labelId} className="flex shrink-0 items-center gap-1.5">
                       <Button
+                        id={onId}
                         type="button"
                         variant="outline"
                         size="xs"
+                        aria-labelledby={`${labelId} ${onId}`}
                         onClick={() => onRunBulk(flagBulkAction(id, true))}
                       >
                         {t("mobileCards.actionsSheet.flags.on")}
                       </Button>
                       <Button
+                        id={offId}
                         type="button"
                         variant="outline"
                         size="xs"
+                        aria-labelledby={`${labelId} ${offId}`}
                         onClick={() => onRunBulk(flagBulkAction(id, false))}
                       >
                         {t("mobileCards.actionsSheet.flags.off")}

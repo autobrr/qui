@@ -146,14 +146,69 @@ describe("MobileTorrentActionsSheet", () => {
     fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.flags.autoTmm" }))
     expect(sheet.getByText(/mobileCards\.actionsSheet\.flags\.flagMixedPrompt/)).toBeTruthy()
 
-    fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.flags.disableAll" }))
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.flags\.flagMixedPrompt.*mobileCards\.actionsSheet\.flags\.disableAll/ }))
     expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "toggleAutoTMM", enable: false })
 
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.control/ }))
-    const onButtons = sheet.getAllByRole("button", { name: "mobileCards.actionsSheet.flags.on" })
-    expect(onButtons).toHaveLength(2)
-    fireEvent.click(onButtons[0])
+    const forceStartGroup = sheet.getByRole("group", { name: "contextMenu.forceStart" })
+    const autoTmmGroup = sheet.getByRole("group", { name: "mobileCards.actionsSheet.flags.autoTmm" })
+    expect(forceStartGroup).toBeTruthy()
+    expect(autoTmmGroup).toBeTruthy()
+
+    const forceStartOn = sheet.getByRole("button", { name: "contextMenu.forceStart mobileCards.actionsSheet.flags.on" })
+    const forceStartOff = sheet.getByRole("button", { name: "contextMenu.forceStart mobileCards.actionsSheet.flags.off" })
+    const autoTmmOn = sheet.getByRole("button", { name: "mobileCards.actionsSheet.flags.autoTmm mobileCards.actionsSheet.flags.on" })
+    const autoTmmOff = sheet.getByRole("button", { name: "mobileCards.actionsSheet.flags.autoTmm mobileCards.actionsSheet.flags.off" })
+    expect(forceStartOff).toBeTruthy()
+    expect(autoTmmOn).toBeTruthy()
+    expect(autoTmmOff).toBeTruthy()
+
+    fireEvent.click(forceStartOn)
     expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "forceStart", enable: true })
+
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.control/ }))
+    fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.flags.autoTmm mobileCards.actionsSheet.flags.off" }))
+    expect(props.onPickBulkAction).toHaveBeenLastCalledWith({ action: "toggleAutoTMM", enable: false })
+  })
+
+  it("keeps unavailable pins reachable in Edit mode so users can replace them", () => {
+    localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["transfer", "share", "filterCrossSeeds"]))
+
+    const { dialog } = renderSheet({
+      offer: { transfer: false, share: false },
+      canFilterCrossSeeds: false,
+    })
+    const sheet = dialog()
+
+    expect(sheet.getByText(/mobileCards\.actionsSheet\.pinned\.title.*"count":3.*"max":3/)).toBeTruthy()
+    expect(sheet.queryByRole("button", { name: "contextMenu.transferToInstance" })).toBeNull()
+
+    fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.pinned.edit" }))
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.pinned\.unpinAction.*contextMenu\.transferToInstance/ }))
+    expect(readClientSetting(MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING)).toEqual([
+      "share",
+      "filterCrossSeeds",
+    ])
+
+    fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.pinned.done" }))
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.control/ }))
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.pinned\.pinAction.*managementBar\.forceRecheck/ }))
+    expect(toastInfo).not.toHaveBeenCalled()
+    expect(readClientSetting(MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING)).toEqual([
+      "share",
+      "filterCrossSeeds",
+      "recheck",
+    ])
+
+    fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.back" }))
+    expect(sheet.getByText(/mobileCards\.actionsSheet\.pinned\.title.*"count":3.*"max":3/)).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "managementBar.forceRecheck" })).toBeTruthy()
+    expect(sheet.queryByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeNull()
+
+    fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.pinned.edit" }))
+    expect(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.pinned\.unpinAction.*contextMenu\.shareWithSomeone/ })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.pinned\.unpinAction.*contextMenu\.filterCrossSeeds/ })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.pinned\.unpinAction.*managementBar\.forceRecheck/ })).toBeTruthy()
   })
 
   it("omits groups with zero offered actions and disables pin controls until client settings settle", () => {
