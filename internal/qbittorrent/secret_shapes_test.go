@@ -5,6 +5,7 @@ package qbittorrent
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -105,11 +106,24 @@ func TestTorrentListResponseHidesItsRowsOnce(t *testing.T) {
 	require.NotContains(t, out, shapeTestPasskey)
 	require.Contains(t, out, `"trackers":[{"url":"`+shapeTestZonedAt+`"`)
 
-	built := &TorrentResponse{Torrents: []TorrentView{{Torrent: &qbt.Torrent{
-		Hash: shapeTestHash, Trackers: []qbt.TorrentTracker{{Url: shapeTestZoned, Message: "key " + shapeTestPasskey + " unknown"}},
-	}}}}
+	planted := func() *qbt.Torrent {
+		return &qbt.Torrent{
+			Hash: shapeTestHash, Tracker: shapeTestZoned, MagnetURI: "magnet:?xt=urn:btih:" + shapeTestHash + "&tr=" + shapeTestZoned,
+			Trackers: []qbt.TorrentTracker{{Url: shapeTestZoned, Message: "key " + shapeTestPasskey + " unknown"}},
+		}
+	}
+	built := &TorrentResponse{
+		Torrents:              []TorrentView{{Torrent: planted()}},
+		CrossInstanceTorrents: []CrossInstanceTorrentView{{TorrentView: &TorrentView{Torrent: planted()}, InstanceID: 1}},
+	}
 	out = encodeFor(t, secrets.Audience{}, built)
 	require.NotContains(t, out, shapeTestPasskey)
-	require.Contains(t, out, `"trackers":[{"url":"`+shapeTestZonedAt+`"`)
+	require.Equal(t, 2, strings.Count(out, `"tracker":"`+shapeTestZonedAt+`"`), out)
+	require.Equal(t, 2, strings.Count(out, `"trackers":[{"url":"`+shapeTestZonedAt+`"`), out)
 	require.Contains(t, encodeFor(t, secrets.Full(), built), shapeTestZoned)
+
+	torrent := encodeFor(t, secrets.Audience{}, planted())
+	require.NotContains(t, torrent, shapeTestPasskey)
+	require.Contains(t, torrent, `"magnet_uri":""`)
+	require.Contains(t, torrent, `"tracker":"`+shapeTestZonedAt+`"`)
 }
