@@ -1,6 +1,6 @@
 # Test standards
 
-- Go tests live beside the code as `*_test.go`. Prefer table-driven tests and existing fixtures.
+- Prefer table-driven tests and existing fixtures.
 - A test writes files with `os.WriteFile(..., 0o600)`. gosec reports a broader mode as G306. When the test needs one, for example for a script that it runs, give the reason in `//nolint:gosec // G306: <reason>`.
 - A row that shows the bug or the new behavior must fail against the code before the change. A row that expects no output can pass for the wrong reason, so the table also needs a case that does produce output.
 - In API route tests run by Windows CI, wire the dependencies each enabled handler uses and check the expected response. If the route walk allows several outcomes, reject the recovery middleware's panic response. Recovered nil dereferences in route fixtures have triggered Go runtime crashes on Windows (#4060).

@@ -1,7 +1,5 @@
 # Linting Notes
 
-Internal reference for lint policy and interpretation. Read this when lint output is unclear, when deciding whether to fix or report a lint issue, or when changing lint-related tooling. The actual lint configuration and tool output remain the source of truth.
-
 ## Commands
 
 - `make precommit`: `check-mojibake` and `generate`, then fmt + gofix on changed files, then `make lint`, `make lint-ratchet`, `make typecheck-frontend`, `make check-i18n`, `make check-feature-map`, and `make test-frontend-changed`.
@@ -10,16 +8,8 @@ Internal reference for lint policy and interpretation. Read this when lint outpu
 - `make lint-ratchet`: run the linters in `scripts/ratchet/golangci.yml` and compare the problems in each file with `scripts/ratchet/allowlist.json`. The target first lowers each entry above the count of its file (rule 2): commit that change to `allowlist.json`. CI runs the same check on each pull request, without the lowering. The target compares with the allowlist at the merge base of `origin/develop` and your branch, so a count that `develop` lowered after your branch started is not growth. In a shallow clone without that merge base, the target compares with `origin/develop`. If a merge is not committed yet, or your `origin/develop` is behind, the target reports growth that is not real. Commit the merge first, or run `git fetch origin develop`.
 - `make typecheck-frontend`: `tsc -b` in `web/`, the type check that the frontend build runs first. ESLint and Vitest do not report type errors.
 - `make test-frontend-changed`: the whole Vitest suite, when the branch changes a file that the frontend reads since the `origin/develop` merge-base, an uncommitted or untracked file included. Those files are each file under `web/`, and each file outside `web/` that a file under `web/src` names by a relative path, for example the theme files in `internal/themes/assets/`. The target finds only a path that is one string and starts with `../`. CI runs the suite on each pull request that changes code. Without `origin/develop`, the suite always runs.
-- `make lint-json`: write lint output to `lint-report.json`.
-- `make fmt`: gofmt + frontend eslint fix on changed files.
-- `make gofix-changed`: apply `go fix` on changed Go files only.
-- `make gofix-check-changed`: check `go fix` drift on changed Go files only.
 
 Frontend lint covers `web/src`, the config files at the web root except `web/vite.config.ts`, and `web/scripts/**/*.mjs`. The scripts run under Node, so they get the recommended rules and Node globals, not the React or stylistic rules.
-
-## Linter Intent
-
-The project uses golangci-lint v2.
 
 ## Version Pin
 
@@ -206,5 +196,4 @@ The workflow runs the script of the base branch and reads the files of the pull 
 
 ## Policy
 
-- Prefer `make precommit` during implementation for fast feedback.
 - If a lint finding is outside task scope or appears to be existing unrelated debt, report it instead of broadening the change.

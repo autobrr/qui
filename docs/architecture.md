@@ -1,7 +1,5 @@
 # Architecture Notes
 
-Internal reference for agents and maintainers.
-
 ## Module Map
 
 - `cmd/qui/main.go`: CLI entrypoint for serve, config generation, user creation, and other commands. A new service is built in `serve` there (a consumer of sync events joins with `clientPool.AddSyncEventSink`), goes into `api.Dependencies` in `internal/api/server.go`, and `Server.Handler` registers its routes. `ClientPool.SyncedSpeeds` gives the speeds of each instance from its last sync, with no request to qBittorrent.
