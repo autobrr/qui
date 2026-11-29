@@ -1812,7 +1812,7 @@ function SortableRulePreview({
   }
 
   return (
-    <div ref={setNodeRef} style={style} className={cn(isDragging && "opacity-70")}>
+    <div ref={setNodeRef} style={style} className={cn("@container", isDragging && "opacity-70")}>
       <RulePreview
         rule={rule}
         otherInstances={otherInstances}
@@ -1889,7 +1889,7 @@ function RulePreview({
 
   return (
     <div className={cn(
-      "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_1fr_auto] items-center gap-3",
+      "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] @xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2",
       !rule.enabled && "opacity-60"
     )}>
       {dragHandle ?? <div className="h-7 w-7" />}
@@ -1907,7 +1907,7 @@ function RulePreview({
           {rule.name}
         </TruncatedText>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="col-span-full order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end">
         {isAllTrackers ? (
           <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
             {t("preferences.workflows.allTrackers")}
@@ -2015,11 +2015,13 @@ function RulePreview({
             {t("preferences.workflowsOverview.program")}
           </Badge>
         )}
+      </div>
+      <div className="flex items-center gap-1.5">
         <Button
           variant="ghost"
           size="icon"
           onClick={onEdit}
-          className="h-7 w-7 ml-1"
+          className="h-7 w-7"
         >
           <Pencil className="h-3.5 w-3.5" />
         </Button>
