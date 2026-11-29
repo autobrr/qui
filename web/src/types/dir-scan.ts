@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { FilePath, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
+import type { FailureReason, FilePath, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
 
 export type DirScanMatchMode = "strict" | "flexible"
 
@@ -59,10 +59,10 @@ export interface DirScanSettingsUpdate {
 
 export interface DirScanDirectory {
   id: number
-  path: string
-  qbitPathPrefix?: string
-  category?: string
-  tags: string[]
+  path: SavePath
+  qbitPathPrefix?: SavePath
+  category?: TorrentCategory
+  tags: TorrentTag[]
   allowedDownloadClients: string[]
   enabled: boolean
   arrInstanceId?: number
@@ -110,7 +110,7 @@ export interface DirScanRun {
   filesSkipped: number
   matchesFound: number
   torrentsAdded: number
-  errorMessage?: string
+  errorMessage?: FailureReason
   startedAt: string
   completedAt?: string
 }
@@ -141,14 +141,14 @@ export interface DirScanRunInjection {
   torrentName: TorrentName
   infoHash: TorrentHash
   contentType: string
-  indexerName?: string
+  indexerName?: TrackerAddress
   trackerDomain?: TrackerAddress
-  trackerDisplayName?: string
+  trackerDisplayName?: TrackerAddress
   linkMode?: string
   savePath?: SavePath
   category?: TorrentCategory
   tags: TorrentTag[]
-  errorMessage?: string
+  errorMessage?: FailureReason
   createdAt: string
 }
 

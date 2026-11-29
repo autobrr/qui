@@ -8,16 +8,24 @@ import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => {
-  const query = { data: undefined, isLoading: false, isError: false }
+  const query = { data: undefined as unknown, isLoading: false, isError: false }
   const mutation = { mutate: () => undefined, mutateAsync: () => Promise.resolve(), isPending: false }
-  return { query, mutation, directories: { data: [], isLoading: false } }
+  return { query, mutation, directories: { data: [] as unknown[], isLoading: false }, runs: query, injections: query }
 })
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, opts?: Record<string, unknown> | string) => typeof opts === "object" && "category" in opts ? `${key}:${String(opts.category)}` : key,
+  }),
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => {
+  const off: [boolean, (value: boolean) => void] = [false, () => {}]
+  const on: [boolean, (value: boolean) => void] = [true, () => {}]
+  return { useIncognitoMode: () => incognitoState.on ? on : off }
+})
 vi.mock("@/components/ui/field-help", () => ({
   FieldHelp: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
@@ -30,13 +38,14 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...await importOriginal<typeof import("@tanstack/react-query")>(),
   useQueries: () => [],
 }))
-vi.mock("@/hooks/useDirScan", () => ({
+vi.mock("@/hooks/useDirScan", async (importOriginal) => ({
+  isRunActive: (await importOriginal<typeof import("@/hooks/useDirScan")>()).isRunActive,
   useCancelDirScan: () => mocks.mutation,
   useCreateDirScanDirectory: () => mocks.mutation,
   useDeleteDirScanDirectory: () => mocks.mutation,
   useDirScanDirectories: () => mocks.directories,
-  useDirScanRunInjections: () => mocks.query,
-  useDirScanRuns: () => mocks.query,
+  useDirScanRunInjections: () => mocks.injections,
+  useDirScanRuns: () => mocks.runs,
   useDirScanSettings: () => mocks.query,
   useDirScanStatus: () => mocks.query,
   useRequeueDirScanNoMatch: () => mocks.mutation,
@@ -46,10 +55,18 @@ vi.mock("@/hooks/useDirScan", () => ({
   useUpdateDirScanSettings: () => mocks.mutation,
 }))
 
-import type { InstanceResponse } from "@/types"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { planted, plantedValuesIn } from "@/test/planted"
+import type { DirScanDirectory, DirScanRun, DirScanRunInjection, InstanceResponse } from "@/types"
 import { DirScanTab } from "../DirScanTab"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  incognitoState.on = false
+  mocks.directories = { data: [], isLoading: false }
+  mocks.runs = mocks.query
+  mocks.injections = mocks.query
+})
 
 const caps = (read: boolean, identity: boolean) => ({ read, identity, trustedIdentity: false, write: read, content: false })
 const instance = (id: number, name: string, read: boolean, identity: boolean, local = false) =>
@@ -90,5 +107,36 @@ describe("DirScanTab scan targets", () => {
     fireEvent.click(addButton())
 
     expect(screen.queryByText(note) !== null).toBe(wantNote)
+  })
+})
+
+describe("DirScanTab incognito", () => {
+  it("shows no planted path, category, torrent name, hash, tracker or message on a directory and its runs", () => {
+    incognitoState.on = true
+    const directory: DirScanDirectory = {
+      id: 1, path: planted.path, category: planted.category, tags: [planted.tag], allowedDownloadClients: [], enabled: true,
+      targetInstanceId: 1, scanIntervalMinutes: 60, skipIndividualEpisodes: false, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+    }
+    const run: DirScanRun = {
+      id: 1, directoryId: 1, status: "failed", triggeredBy: "manual", filesFound: 1, filesSkipped: 0, matchesFound: 1, torrentsAdded: 0,
+      errorMessage: planted.message, startedAt: "2026-01-01T00:00:00Z",
+    }
+    const injection: DirScanRunInjection = {
+      id: 1, runId: 1, directoryId: 1, status: "failed", searcheeName: planted.name, torrentName: planted.name, infoHash: planted.hash,
+      contentType: "tv", indexerName: planted.indexer, trackerDomain: planted.tracker, trackerDisplayName: planted.indexer,
+      savePath: planted.path, category: planted.category, tags: [planted.tag], errorMessage: planted.message, createdAt: "2026-01-01T00:00:00Z",
+    }
+    mocks.directories = { data: [directory], isLoading: false }
+    mocks.runs = { ...mocks.query, data: [run] }
+    mocks.injections = { ...mocks.query, data: [injection] }
+    const view = render(<TooltipProvider><DirScanTab instances={[local]} /></TooltipProvider>)
+
+    fireEvent.click(screen.getByText("dirScan.interval"))
+    const [expand] = screen.getAllByRole("button").filter(button => button.closest("tr"))
+    fireEvent.click(expand)
+    fireEvent.click(screen.getByText("dirScan.showError"))
+
+    expect(screen.getByText("dirScan.table.release")).toBeTruthy()
+    expect(plantedValuesIn(view.container.textContent)).toEqual([])
   })
 })

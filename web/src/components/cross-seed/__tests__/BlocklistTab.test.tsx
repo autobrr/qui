@@ -15,7 +15,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, opts?: { name?: string }) => opts?.name === undefined ? key : `${key}:${opts.name}`,
+  }),
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock("@/hooks/useDateTimeFormatters", () => ({
@@ -39,6 +41,7 @@ vi.mock("@/lib/api", () => ({
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
+import { planted, plantedValuesIn } from "@/test/planted"
 import type { Instance } from "@/types"
 import { BlocklistTab } from "../BlocklistTab"
 
@@ -140,5 +143,49 @@ describe("BlocklistTab incognito", () => {
     expect(shown).toContain(fake.tracker(entry.tracker))
     expect(shown).not.toContain("Amber.Coast")
     expect(shown).not.toContain("planted")
+  })
+
+  it("shows the fake name and hash of a blocked torrent in its editor", async () => {
+    incognitoState.on = true
+    const entry = { instanceId: 1, infoHash: planted.hash, torrentName: planted.name, tracker: planted.tracker, createdAt: "2026-11-28T19:59:57Z" }
+    mocks.listBlocklist.mockImplementationOnce(() => Promise.resolve([entry] as never[]))
+    const fake = renderHook(() => useIncognito()).result.current
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <BlocklistTab instances={[alpha]} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(await screen.findByText(fake.torrentName({ hash: entry.infoHash, name: entry.torrentName })))
+    const dialog = await screen.findByRole("dialog")
+
+    expect(dialog.textContent).toContain(fake.hash(entry.infoHash))
+    expect(plantedValuesIn(dialog.textContent)).toEqual([])
+  })
+
+  it("shows the fake hash of a blocked torrent without a name", async () => {
+    incognitoState.on = true
+    mocks.listBlocklist.mockImplementationOnce(() => Promise.resolve([{ instanceId: 1, infoHash: planted.hash, createdAt: "2026-11-28T19:59:57Z" }] as never[]))
+    const fake = renderHook(() => useIncognito()).result.current
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <BlocklistTab instances={[alpha]} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    await screen.findByText(fake.hash(planted.hash))
+    expect(plantedValuesIn(view.container.textContent)).toEqual([])
+
+    fireEvent.click(screen.getByRole("button", { name: "blocklist.remove" }))
+    const confirm = await screen.findByRole("alertdialog")
+
+    expect(confirm.textContent).toContain(fake.hash(planted.hash))
+    expect(plantedValuesIn(confirm.textContent)).toEqual([])
   })
 })

@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { api } from "@/lib/api"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
+import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
 import { SearchScopeEntries, type ScopeEntry } from "@/components/torrents/SearchScopeEntries"
@@ -173,6 +174,7 @@ const CrossSeedDialogComponent = ({
   reportSearch,
 }: CrossSeedDialogProps) => {
   const { t } = useTranslation(["torrents", "settings", "crossseed"])
+  const incognito = useIncognito()
   const { formatISOTimestamp } = useDateTimeFormatters()
   const lookupText = useGazelleLookupText()
   const isMobile = useIsPhone()
@@ -213,7 +215,7 @@ const CrossSeedDialogComponent = ({
       const picked = isPicked(option.id)
       const entry: ScopeEntry = {
         key: `torznab-${option.id}`,
-        name: option.name,
+        name: incognito.tracker(option.name),
         status: picked ? "will_ask" : "not_asked",
         picked,
         onToggle: () => onToggleIndexer(option.id),
@@ -233,7 +235,7 @@ const CrossSeedDialogComponent = ({
     })
 
     const gazelle = gazelleEntries.filter(entry => entry.reason !== "not_music").map((entry): ScopeEntry => {
-      const base = { key: entry.site, name: entry.name, status: entry.status }
+      const base = { key: entry.site, name: incognito.tracker(entry.name), status: entry.status }
       if (!selectableGazelleIds.includes(entry.indexerId)) {
         return { ...base, picked: null, note: lookupText(entry) }
       }
@@ -253,7 +255,7 @@ const CrossSeedDialogComponent = ({
 
     const alreadySeeded = alreadySeededIndexers.map((option): ScopeEntry => ({
       key: `seeded-${option.id}`,
-      name: option.name,
+      name: incognito.tracker(option.name),
       status: "not_asked",
       picked: null,
       note: t("crossSeedDialog.scope.alreadySeeded"),
@@ -267,6 +269,7 @@ const CrossSeedDialogComponent = ({
     decisionTrace?.indexers,
     gazelleEntries,
     gazelleKeysMissing,
+    incognito,
     indexerOptions,
     isPicked,
     lookupText,
@@ -292,29 +295,33 @@ const CrossSeedDialogComponent = ({
   const allAdded = applyOutcomes.size > 0 && selectionCount === 0
   const unsupportedNames = useMemo(
     () => [
-      ...unsupportedIndexers.map(option => option.name),
-      ...gazelleEntries.filter(entry => entry.reason === "not_music").map(entry => entry.name),
+      ...unsupportedIndexers.map(option => incognito.tracker(option.name)),
+      ...gazelleEntries.filter(entry => entry.reason === "not_music").map(entry => incognito.tracker(entry.name)),
     ],
-    [gazelleEntries, unsupportedIndexers]
+    [gazelleEntries, incognito, unsupportedIndexers]
   )
 
   const problems = useMemo(() => {
     const torznab = (decisionTrace?.indexers ?? [])
       .filter(outcome => outcome.status === "error" || outcome.status === "not_covered")
       .map(outcome => {
-        const name = indexerNameMap[outcome.indexerId] ?? `Indexer ${outcome.indexerId}`
+        const indexerName = indexerNameMap[outcome.indexerId]
+        const name = indexerName ? incognito.tracker(indexerName) : `Indexer ${outcome.indexerId}`
         const status = t(`crossSeedDialog.trace.status.${outcome.status === "not_covered" ? "notCovered" : "error"}`)
         return {
           key: `torznab-${outcome.indexerId}`,
           name,
-          text: outcome.detail ? t("crossSeedDialog.problemDetail", { name, status, detail: outcome.detail }) : t("crossSeedDialog.problem", { name, status }),
+          text: outcome.detail ? t("crossSeedDialog.problemDetail", { name, status, detail: incognito.reason(outcome.detail) }) : t("crossSeedDialog.problem", { name, status }),
         }
       })
     const gazelle = (lastLookups ?? [])
       .filter(entry => entry.status === "failed")
-      .map(entry => ({ key: entry.site, name: entry.name, text: t("crossSeedDialog.problem", { name: entry.name, status: lookupText(entry) }) }))
+      .map(entry => {
+        const name = incognito.tracker(entry.name)
+        return { key: entry.site, name, text: t("crossSeedDialog.problem", { name, status: lookupText(entry) }) }
+      })
     return [...torznab, ...gazelle].sort((a, b) => a.name.localeCompare(b.name))
-  }, [decisionTrace?.indexers, indexerNameMap, lastLookups, lookupText, t])
+  }, [decisionTrace?.indexers, incognito, indexerNameMap, lastLookups, lookupText, t])
 
   const traceReasonGroups = useMemo(
     () => (decisionTrace ? groupTraceReasons(decisionTrace) : []),
@@ -380,7 +387,7 @@ const CrossSeedDialogComponent = ({
     const instances = outcome.instanceResults ?? []
     return (
       <div className="space-y-1 pt-0.5 text-xs">
-        {outcome.error && <p className="break-words text-destructive">{outcome.error}</p>}
+        {outcome.error && <p className="break-words text-destructive">{incognito.reason(outcome.error)}</p>}
         {instances.length === 0 ? (
           <Badge variant={outcome.success ? "outline" : "destructive"}>
             {outcome.success ? t("crossSeedDialog.status.queued") : t("crossSeedDialog.status.check")}
@@ -406,7 +413,7 @@ const CrossSeedDialogComponent = ({
               )}
               {instance.message && instance.message !== instance.status && (
                 <span className={cn("min-w-0 break-words", instance.success ? "text-muted-foreground" : "text-destructive/80")}>
-                  {instance.message}
+                  {incognito.reason(instance.message)}
                 </span>
               )}
               {infoHash && (
@@ -429,10 +436,11 @@ const CrossSeedDialogComponent = ({
     )
   }
 
-  const sourceName = sourceTorrent?.name ?? torrent?.name
+  const source = sourceTorrent ?? torrent
+  const sourceName = source ? incognito.torrentName({ hash: source.hash ?? "", name: source.name }) : undefined
   const metaParts = [
     sourceTorrent?.contentType ? t([`common:contentTypeLabels.${sourceTorrent.contentType}`, "common:contentTypeLabels.unknown"]) : null,
-    sourceTorrent?.category || null,
+    sourceTorrent?.category ? incognito.category(sourceTorrent.category) : null,
     sourceTorrent?.size !== undefined ? formatBytes(sourceTorrent.size) : null,
   ].filter(Boolean)
   const allSelected = results.length > 0 && selectionCount === results.length
@@ -633,13 +641,13 @@ const CrossSeedDialogComponent = ({
                           <Checkbox
                             checked={checked}
                             onCheckedChange={() => onToggleSelection(result, index)}
-                            aria-label={`${t("crossSeedDialog.select")} ${result.title}`}
+                            aria-label={`${t("crossSeedDialog.select")} ${incognito.torrentName({ hash: result.infoHashV1 ?? "", name: result.title })}`}
                             className="mt-0.5 shrink-0"
                           />
                           <div className="min-w-0 flex-1 space-y-1">
-                            <p className="text-sm font-medium leading-snug break-words">{result.title}</p>
+                            <p className="text-sm font-medium leading-snug break-words">{incognito.torrentName({ hash: result.infoHashV1 ?? "", name: result.title })}</p>
                             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
-                              <span className="shrink-0 font-medium text-foreground/80">{result.indexer}</span>
+                              <span className="shrink-0 font-medium text-foreground/80">{incognito.tracker(result.indexer)}</span>
                               <span className="shrink-0">{formatBytes(result.size)}</span>
                               <span className="shrink-0">{t("crossSeedDialog.seeders", { count: result.seeders })}</span>
                               <span className="shrink-0">{formatISOTimestamp(result.publishDate)}</span>
@@ -652,7 +660,7 @@ const CrossSeedDialogComponent = ({
                               href={result.infoUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              aria-label={t("crossSeedDialog.openOnIndexer", { indexer: result.indexer })}
+                              aria-label={t("crossSeedDialog.openOnIndexer", { indexer: incognito.tracker(result.indexer) })}
                               className="-my-2 -mr-2 shrink-0 rounded-md p-3.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:-my-1 sm:-mr-1.5 sm:p-2 sideways:-my-2 sideways:-mr-2 sideways:p-3.5"
                             >
                               <ExternalLink className="h-4 w-4" />
@@ -747,8 +755,8 @@ const CrossSeedDialogComponent = ({
                               <ul className="ml-3 space-y-0.5">
                                 {group.candidates.map((candidate, index) => (
                                   <li key={`${group.reason}-${index}`} className="min-w-0 break-words">
-                                    {candidate.title}
-                                    <span className="text-muted-foreground">{` · ${candidate.indexer} · ${formatBytes(candidate.size)}`}</span>
+                                    {incognito.torrentName({ hash: "", name: candidate.title })}
+                                    <span className="text-muted-foreground">{` · ${incognito.tracker(candidate.indexer)} · ${formatBytes(candidate.size)}`}</span>
                                   </li>
                                 ))}
                                 {group.count > group.candidates.length && (
