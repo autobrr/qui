@@ -6,7 +6,7 @@
 import type { TFunction } from "i18next"
 
 import { gazelleLookupTextKey } from "@/lib/gazelle-lookup"
-import type { ProblemReportFacts, ProblemReportMatchPolicy, ProblemReportNoticeFacts, ProblemReportPayload, ProblemReportSearchScope, ProblemReportSubject, SystemNotice } from "@/types"
+import type { ProblemReportFacts, ProblemReportMatchPolicy, ProblemReportNoticeFacts, ProblemReportPayload, ProblemReportSearchScope, ProblemReportSearchSubject, ProblemReportSubject, SystemNotice } from "@/types"
 
 // i18n-namespace: common
 
@@ -27,7 +27,7 @@ export function subjectReport(subject: ProblemReportSubject, kept: boolean, fact
     case "notice":
       return kept
         ? { startedFrom: "notice", notices: subjectFirst(facts.notices, subject.notice) }
-        : { startedFrom: "menu", notices: facts.notices }
+        : { startedFrom: "menu", notices: facts.notices.filter((notice) => notice.kind !== subject.notice.kind) }
     case "search":
       return {
         startedFrom: "search",
@@ -51,8 +51,17 @@ export function subjectKey(subject: ProblemReportSubject, kept: boolean): string
     case "notice":
       return kept ? `notice:${subject.notice.kind}` : "menu"
     case "search":
-      return `search:${subject.search.instanceId}:${subject.search.hash}:${kept}`
+      return `search:${searchSnapshot(subject.search)}:${kept}`
   }
+}
+
+function searchSnapshot({ instanceId, hash, pick, findIndividualEpisodes, report }: ProblemReportSearchSubject): string {
+  const text = JSON.stringify({ instanceId, hash, pick, findIndividualEpisodes, report })
+  let sum = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    sum = Math.imul(sum ^ text.charCodeAt(i), 0x01000193)
+  }
+  return (sum >>> 0).toString(16)
 }
 
 function policyKeys({ seasonPack, ...policy }: ProblemReportMatchPolicy): string[] {

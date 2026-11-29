@@ -470,12 +470,13 @@ function rowsText(rows: FactRow[]): string {
   ]).join("\n")
 }
 
-function useFactRows({ facts, browser, failed }: Report): FactRow[] {
+function useFactRows({ facts, browser, failed, keep: { subject, kept } }: Report): FactRow[] {
   const { t } = useTranslation("common")
   const { formatISOTimestamp } = useDateTimeFormatters()
   return useMemo(() => {
     if (!facts) return []
     const { qui } = facts
+    const { notices } = subjectReport(subject, kept, facts)
     const none = t("problemReports.facts.none")
 
     return [
@@ -507,8 +508,8 @@ function useFactRows({ facts, browser, failed }: Report): FactRow[] {
       })),
       {
         label: t("problemReports.facts.notices"),
-        value: facts.notices.length > 0 ? t("problemReports.facts.openCount", { count: facts.notices.length }) : none,
-        lines: facts.notices.map((notice) => [
+        value: notices.length > 0 ? t("problemReports.facts.openCount", { count: notices.length }) : none,
+        lines: notices.map((notice) => [
           t([`systemNotice.kinds.${notice.kind}.title`, "systemNotice.unknown.title"]),
           formatISOTimestamp(notice.openedAt),
           notice.cause,
@@ -533,7 +534,7 @@ function useFactRows({ facts, browser, failed }: Report): FactRow[] {
         ].join(" · ")),
       },
     ]
-  }, [facts, browser, failed, t, formatISOTimestamp])
+  }, [facts, subject, kept, browser, failed, t, formatISOTimestamp])
 }
 
 function factsSearchKey(subject: ProblemReportSubject) {

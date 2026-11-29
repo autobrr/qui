@@ -96,13 +96,13 @@ function mount(notice?: SystemNotice) {
   )
 }
 
-function openSearchReport(withTrace = true) {
+function openSearchReport(withTrace = true, searchTrace = trace) {
   const lookups = [{ site: "redacted.sh", name: "Redacted (API)", shortName: "Redacted", indexerId: -1001, status: "no_match" as const }]
   act(() => openProblemReport({
     startedFrom: "search",
     search: searchSubject({
       ...searchInputs,
-      trace: withTrace ? trace : undefined,
+      trace: withTrace ? searchTrace : undefined,
       torrentName: "Example.Show.S01.1080p.WEB-DL-GRP",
       indexerNameMap: { 7: "Example Indexer" },
       gazelleLookups: lookups,
@@ -169,10 +169,12 @@ describe("Report this on a System notice", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "System notice" }))
 
     expect(placeholder()).toBe("What happened, and what did you expect?")
+    fireEvent.click(screen.getByRole("button", { name: "Details" }))
+    expect(screen.getByRole("dialog").textContent).toContain("5% free")
     expect(screen.getByRole("dialog").textContent).not.toContain("disk full at <path>")
     await send("Something else broke")
     expect(reports[0].startedFrom).toBe("menu")
-    expect(reports[0].notices.map((notice) => notice.kind)).toEqual(["low_disk", "recording_stopped"])
+    expect(reports[0].notices.map((notice) => notice.kind)).toEqual(["low_disk"])
   })
 })
 
@@ -230,6 +232,41 @@ describe("Report this search", () => {
 
     expect(reports.map((report) => report.startedFrom)).toEqual(["menu", "search"])
     expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+  })
+
+  it("gives a new submission id to a different search of the same torrent after a lost answer", async () => {
+    const { reports } = serve(searchFacts, [HttpResponse.json({ error: "unavailable" }, { status: 502 })])
+    mount()
+
+    openSearchReport()
+    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "No match found" } })
+    fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
+    await screen.findByText("brrbin cannot take reports right now. Try again later.")
+    act(() => closeProblemReport())
+
+    openSearchReport(true, { ...trace, totalResults: 9 })
+    await screen.findByRole("checkbox", { name: "Search details" })
+    await send("No match found")
+
+    expect(reports[1].search?.trace?.totalResults).toBe(9)
+    expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+  })
+
+  it("keeps the submission id when the user reports the same search again", async () => {
+    const { reports } = serve(searchFacts, [HttpResponse.json({ error: "unavailable" }, { status: 502 })])
+    mount()
+
+    openSearchReport()
+    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "No match found" } })
+    fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
+    await screen.findByText("brrbin cannot take reports right now. Try again later.")
+    act(() => closeProblemReport())
+
+    openSearchReport()
+    await screen.findByRole("checkbox", { name: "Search details" })
+    await send("No match found")
+
+    expect(reports[1].submissionId).toBe(reports[0].submissionId)
   })
 
   it("removes the search part from the request body when the user leaves the breakdown out", async () => {
