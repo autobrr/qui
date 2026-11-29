@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtry níže určují, které z vašich lokálních torrentů qui porovnává, když autobrr volá /check a /apply. Rozhodují také o tom, které epizody se počítají do celých sezón.",
-    "emptyFiltersNote": "Prázdné filtry znamenají, že jsou kontrolovány všechny torrenty. Pokud nastavíte obě filtry kategorie a štítku, torrenty musí odpovídat oběma."
+    "description": "autobrr volá /check, aby se zeptal qui, zda máte shodu pro oznámení, a /apply pro přidání cross-seedu.",
+    "filters": {
+      "heading": "Filtry lokálních torrentů",
+      "description": "Tyto filtry se vztahují na vaše lokální torrenty, nikoli na oznámený release. Prázdné filtry kontrolují všechny torrenty, a pokud nastavíte filtry kategorií i štítků, torrent musí odpovídat oběma."
+    },
+    "seasonPacksOnly": {
+      "title": "Přeskakujte jednotlivé epizody v autobrr",
+      "description": "Pokud epizody vyloučíte zde, qui z nich nemůže sestavit celé sezóny. Místo toho ve svém filtru autobrr pro qui nastavte Episodes na 0. Nechte Seasons prázdné, protože filmy nemají sezónu a jakákoli hodnota v Seasons je vyřadí."
+    }
   },
   "completion": {
     "title": "Po dokončení",
@@ -361,7 +368,6 @@
       "title": "Chování po vložení",
       "description": "Kontrolujte, co se stane po úspěšném vložení křížového sdílení torrentů.",
       "seededSearchDescription": "Obnovit hledání seedovaných torrentů a manuálně vložených torrentů automaticky",
-      "webhookDescription": "Obnovit /apply webhook torrentů automaticky",
       "pooledPartialCompletion": "Automaticky sdružovat torrenty s dodatečnými daty",
       "pooledPartialCompletionDescription": "Používá stávající maximální hodnotu stahování pro automatické spuštění a koordinuje jedno stahování pro každý související fond cross-seedů, aby zpracoval dodatečné soubory v cross-seedech.",
       "maxAutoResumeDownload": "Maximální stažení při automatickém spuštění (MiB)",

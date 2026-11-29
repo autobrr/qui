@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Die Filter unten legen fest, welche deiner lokalen Torrents qui abgleicht, wenn autobrr /check und /apply aufruft. Sie bestimmen auch, welche Episoden für Season Packs zählen.",
-    "emptyFiltersNote": "Leere Filter bedeuten, dass alle Torrents geprüft werden. Wenn du sowohl Kategorie- als auch Tag-Filter konfigurierst, müssen Torrents beide erfüllen."
+    "description": "autobrr ruft /check auf, um qui zu fragen, ob du einen Treffer für ein Announce hast, und /apply, um den Cross-Seed hinzuzufügen.",
+    "filters": {
+      "heading": "Filter für lokale Torrents",
+      "description": "Diese Filter gelten für deine lokalen Torrents, nicht für das angekündigte Release. Leere Filter prüfen alle Torrents, und wenn du sowohl Kategorie- als auch Tag-Filter setzt, muss ein Torrent beide erfüllen."
+    },
+    "seasonPacksOnly": {
+      "title": "Einzelepisoden in autobrr überspringen",
+      "description": "Wenn du Episoden hier ausschließt, kann qui daraus keine Season Packs zusammenstellen. Setze stattdessen in deinem autobrr-Filter für qui Episodes auf 0. Lasse Seasons leer, weil Filme keine Staffel haben und jeder Wert in Seasons sie ausschließt."
+    }
   },
   "completion": {
     "title": "Bei Abschluss",
@@ -357,7 +364,6 @@
       "title": "Verhalten nach der Injektion",
       "description": "Steuere, was nach der erfolgreichen Injektion von Cross-Seed-Torrents passiert.",
       "seededSearchDescription": "Seeded-Search- und dialoginjizierte Torrents automatisch fortsetzen",
-      "webhookDescription": "/apply-Webhook-Torrents automatisch fortsetzen",
       "pooledPartialCompletion": "Torrents mit zusätzlichen Daten automatisch gruppieren",
       "pooledPartialCompletionDescription": "Verwendet den vorhandenen maximalen Autostart-Download und koordiniert einen Downloader pro zusammengehörigem Cross-Seed-Pool, um zusätzliche Dateien in Cross-Seeds zu verarbeiten.",
       "maxAutoResumeDownload": "Maximaler Download beim Autostart (MiB)",

@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "下方篩選器決定當 autobrr 呼叫 /check 和 /apply 時，qui 會匹配您的哪些本機種子。它們也決定哪些單集會計入季度包。",
-    "emptyFiltersNote": "空篩選器表示檢查所有種子。如果同時配置了分類和標籤篩選器，種子必須同時匹配兩者。"
+    "description": "autobrr 透過 /check 詢問 qui 您是否有與公告匹配的種子，並透過 /apply 新增輔種。",
+    "filters": {
+      "heading": "本機種子篩選器",
+      "description": "這些篩選器針對您的本機種子，而非公告中的釋出。篩選器為空時會檢查所有種子，如果同時設定了分類和標籤篩選器，種子必須同時匹配兩者。"
+    },
+    "seasonPacksOnly": {
+      "title": "在 autobrr 中跳過單集",
+      "description": "如果您在這裡排除單集，qui 就無法用它們組裝季度包。改為在用於 qui 的 autobrr 篩選器中將 Episodes 設為 0。將 Seasons 留空，因為電影沒有季數，填寫任何值都會過濾掉電影。"
+    }
   },
   "completion": {
     "title": "完成時",
@@ -354,7 +361,6 @@
       "title": "注入後行為",
       "description": "控制輔種成功注入後的操作。",
       "seededSearchDescription": "自動繼續做種搜尋和對話方塊注入的種子",
-      "webhookDescription": "自動繼續 /apply Webhook 種子",
       "pooledPartialCompletion": "自動彙集包含額外資料的種子",
       "pooledPartialCompletionDescription": "使用現有的自動開始最大下載量，並為每個相關輔種池協調一個下載任務，以處理輔種中的額外檔案。",
       "maxAutoResumeDownload": "自動開始的最大下載量（MiB）",

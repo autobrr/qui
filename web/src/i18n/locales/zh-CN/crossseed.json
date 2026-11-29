@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "下方筛选器决定当 autobrr 调用 /check 和 /apply 时，qui 会匹配你的哪些本地种子。它们也决定哪些单集会计入季度包。",
-    "emptyFiltersNote": "空筛选器表示检查所有种子。如果同时配置了分类和标签筛选器，种子必须同时匹配两者。"
+    "description": "autobrr 通过 /check 询问 qui 你是否有与公告匹配的种子，并通过 /apply 添加辅种。",
+    "filters": {
+      "heading": "本地种子筛选器",
+      "description": "这些筛选器针对你的本地种子，而非公告中的发布。筛选器为空时会检查所有种子，如果同时设置了分类和标签筛选器，种子必须同时匹配两者。"
+    },
+    "seasonPacksOnly": {
+      "title": "在 autobrr 中跳过单集",
+      "description": "如果你在这里排除单集，qui 就无法用它们组装季度包。改为在用于 qui 的 autobrr 筛选器中将 Episodes 设为 0。将 Seasons 留空，因为电影没有季数，填写任何值都会过滤掉电影。"
+    }
   },
   "completion": {
     "title": "完成时",
@@ -354,7 +361,6 @@
       "title": "注入后行为",
       "description": "控制辅种成功注入后的操作。",
       "seededSearchDescription": "自动继续做种搜索和对话框注入的种子",
-      "webhookDescription": "自动继续 /apply Webhook 种子",
       "pooledPartialCompletion": "自动汇集包含额外数据的种子",
       "pooledPartialCompletionDescription": "使用现有的自动开始最大下载量，并为每个相关辅种池协调一个下载任务，以处理辅种中的额外文件。",
       "maxAutoResumeDownload": "自动开始的最大下载量（MiB）",

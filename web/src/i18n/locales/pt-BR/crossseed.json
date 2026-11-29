@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Os filtros abaixo escolhem com quais dos seus torrents locais o qui faz correspondência quando o autobrr chama /check e /apply. Eles também decidem quais episódios contam para pacotes de temporada.",
-    "emptyFiltersNote": "Filtros vazios significam que todos os torrents são verificados. Se você configurar filtros de categoria e tag, os torrents devem corresponder a ambos."
+    "description": "O autobrr chama /check para perguntar ao qui se você tem uma correspondência para um anúncio, e /apply para adicionar o cross-seed.",
+    "filters": {
+      "heading": "Filtros de torrents locais",
+      "description": "Estes filtros se aplicam aos seus torrents locais, não ao lançamento anunciado. Filtros vazios verificam todos os torrents, e se você definir filtros de categoria e de tag, o torrent precisa corresponder a ambos."
+    },
+    "seasonPacksOnly": {
+      "title": "Ignorar episódios avulsos no autobrr",
+      "description": "Se você excluir episódios aqui, o qui não pode usá-los para montar pacotes de temporada. Em vez disso, defina Episodes como 0 no seu filtro do autobrr para o qui. Deixe Seasons vazio, porque filmes não têm temporada e qualquer valor em Seasons os descarta."
+    }
   },
   "completion": {
     "title": "Ao concluir",
@@ -357,7 +364,6 @@
       "title": "Comportamento Pós-Injeção",
       "description": "Controle o que acontece após os torrents de cross-seed serem injetados com sucesso.",
       "seededSearchDescription": "Retomar torrents injetados por diálogo e busca semeada automaticamente",
-      "webhookDescription": "Retomar torrents do webhook /apply automaticamente",
       "pooledPartialCompletion": "Agrupar automaticamente torrents com dados extras",
       "pooledPartialCompletionDescription": "Usa o valor máximo de download para início automático existente e coordena um downloader por pool de cross-seeds relacionados para lidar com arquivos extras nos cross-seeds.",
       "maxAutoResumeDownload": "Download máximo para início automático (MiB)",

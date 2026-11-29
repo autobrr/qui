@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "The filters below choose which of your local torrents qui matches when autobrr calls /check and /apply. They also decide which episodes count toward season packs.",
-    "emptyFiltersNote": "Empty filters mean all torrents are checked. If you configure both category and tag filters, torrents must match both."
+    "description": "autobrr calls /check to ask qui whether you have a match for an announce, and /apply to add the cross-seed.",
+    "filters": {
+      "heading": "Local torrent filters",
+      "description": "These filters apply to your local torrents, not the announced release. Empty filters check every torrent, and if you set both category and tag filters, a torrent must match both."
+    },
+    "seasonPacksOnly": {
+      "title": "Skip single episodes in autobrr",
+      "description": "If you exclude episodes here, qui cannot use them to build season packs. Set Episodes to 0 in your autobrr filter for qui instead. Leave Seasons empty, because movies have no season and any value there drops them."
+    }
   },
   "completion": {
     "title": "On completion",
@@ -357,7 +364,6 @@
       "title": "Post-injection behavior",
       "description": "Control what happens after cross-seed torrents are successfully injected.",
       "seededSearchDescription": "Resume seeded search and dialog-injected torrents automatically",
-      "webhookDescription": "Resume /apply webhook torrents automatically",
       "pooledPartialCompletion": "Automatically pool torrents with extra data",
       "pooledPartialCompletionDescription": "Uses the existing maximum auto-start download value, and coordinates one downloader per related cross-seed pool for handling extra files in cross-seeds.",
       "maxAutoResumeDownload": "Max auto-start download (MiB)",
