@@ -10,7 +10,7 @@ import (
 )
 
 func TestShortSecretsReplacerRemovesOnlyWholeWords(t *testing.T) {
-	replacer := ShortSecretsReplacer([]string{"p4ss!", "admin", "abc", "longer-secret", `q"ui1`, "pässw"})
+	replacer := ShortSecretsReplacer([]string{"p4ss!", "admin", "abc", "root", "sixchr", "longer-secret", `q"ui1`, "pässw"})
 	for _, tc := range []struct{ in, want string }{
 		{"admin", "REDACTED"},
 		{"user admin logged in", "user REDACTED logged in"},
@@ -22,6 +22,8 @@ func TestShortSecretsReplacerRemovesOnlyWholeWords(t *testing.T) {
 		{"admin2", "admin2"},
 		{"xadmin admin", "xadmin REDACTED"},
 		{"the abc team", "the abc team"},
+		{"/root/downloads", "/REDACTED/downloads"},
+		{"the sixchr word", "the sixchr word"},
 		{"longer-secret", "longer-secret"},
 		{`{"password":"q\"ui1"}`, `{"password":"REDACTED"}`},
 		{"pässw", "REDACTED"},

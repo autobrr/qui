@@ -175,7 +175,7 @@ func (rig *markerRig) plantColumns() {
 		marker := fmt.Sprintf("qui-marker-%02d-%s", i, strings.ReplaceAll(column.Column, "_", "-"))
 		stored := marker
 		switch column.Meaning {
-		case models.SecretValue:
+		case models.SecretValue, models.SecretUserName:
 			rig.markers = append(rig.markers, marker)
 		case models.SecretAddress:
 			stored = "https://" + marker + ".example.invalid:9443/path"
