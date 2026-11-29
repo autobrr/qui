@@ -9,6 +9,7 @@ import { globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+import { clientSettingGuard } from './scripts/client-settings-guard.mjs'
 import { disableReason } from './scripts/disable-reason-rule.mjs'
 import { effectHookShape } from './scripts/effect-hook-shape-rule.mjs'
 import { entryFiles } from './scripts/entry-files-rule.mjs'
@@ -167,23 +168,6 @@ const bottomBarAllowlist = {
   'src/components/torrents/TorrentCardsMobile.tsx': 'The torrent list on a phone has its own selection mode, over a list that loads its rows while the user scrolls.',
   'src/components/support/SupportDialog.tsx': 'On a phone, the checkout button of the support dialog stays in view.',
 }
-
-const clientSettingMessage = 'Read and write a UI preference with useClientSetting (or readClientSetting outside React) from "@/lib/client-settings". It maps the key to the active Display profile. A direct localStorage call skips that, so every profile shares the value.'
-
-const clientSettingInternals = { regex: '(^|/)client-settings/', message: clientSettingMessage }
-
-const clientSettingAllowlist = [
-  'src/lib/client-settings/**',
-  'src/lib/theme-storage.ts',
-  'src/hooks/useThemeSettingsSync.ts',
-  'src/lib/protocol-handler.ts',
-  'src/i18n/index.ts',
-  'src/hooks/useClientSettingsSync.ts',
-  'src/lib/dateTimeUtils.ts',
-  'src/hooks/usePersistedDeleteFiles.ts',
-  'src/hooks/usePersistedThemeVariation.ts',
-  'src/components/problem-reports/draft.ts',
-]
 
 const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 'components', 'layouts', 'pages', 'routes']
 
@@ -384,24 +368,7 @@ export default tseslint.config([
       ],
     },
   },
-  {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/lib/client-settings/**'],
-    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [clientSettingInternals] }] },
-  },
-  {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', ...clientSettingAllowlist],
-    rules: {
-      'no-restricted-globals': ['error', {
-        globals: [{ name: 'localStorage', message: clientSettingMessage }],
-        checkGlobalObject: true,
-      }],
-      '@typescript-eslint/no-restricted-imports': ['error', {
-        patterns: [{ regex: '(^|/)client-settings$', importNames: ['readRaw', 'writeRaw'], message: clientSettingMessage }, clientSettingInternals],
-      }],
-    },
-  },
+  ...clientSettingGuard,
   {
     files: ['scripts/**/*.mjs'],
     extends: [js.configs.recommended],
