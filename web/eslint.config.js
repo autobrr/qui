@@ -169,8 +169,10 @@ const bottomBarAllowlist = {
 
 const clientSettingMessage = 'Read and write a UI preference with useClientSetting (or readClientSetting outside React) from "@/lib/client-settings". It maps the key to the active Display profile. A direct localStorage call skips that, so every profile shares the value.'
 
+const clientSettingInternalsPattern = { regex: '(^|/)client-settings/', message: clientSettingMessage }
+
 const clientSettingAllowlist = [
-  'src/lib/client-settings.ts',
+  'src/lib/client-settings/**',
   'src/lib/theme-storage.ts',
   'src/hooks/useThemeSettingsSync.ts',
   'src/lib/protocol-handler.ts',
@@ -383,6 +385,13 @@ export default tseslint.config([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/client-settings/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [clientSettingInternalsPattern] }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', ...clientSettingAllowlist],
     rules: {
       'no-restricted-globals': ['error', {
@@ -394,7 +403,7 @@ export default tseslint.config([
           regex: '(^|/)client-settings$',
           importNames: ['readRaw', 'writeRaw'],
           message: clientSettingMessage,
-        }],
+        }, clientSettingInternalsPattern],
       }],
     },
   },

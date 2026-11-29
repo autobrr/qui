@@ -1871,11 +1871,31 @@
       "count": 1
     }
   },
-  "src/lib/client-settings.ts": {
+  "src/lib/client-settings/local-store.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 5
+      "count": 1
+    }
+  },
+  "src/lib/client-settings/profile-mapping.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "src/lib/client-settings/react-bindings.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
     },
     "qui/no-direct-effect": {
+      "count": 1
+    }
+  },
+  "src/lib/client-settings/save-queue.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "src/lib/client-settings/server-snapshot.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
