@@ -158,9 +158,10 @@
   },
   "unregisteredWarning": {
     "title": "最近才未注册",
-    "all_other": "qui 在不到 2 天前首次发现全部 {{count}} 个种子未注册。",
-    "some_other": "qui 在不到 2 天前首次发现 {{count}} 个种子中有 {{matched}} 个未注册。",
-    "earliest": "最早：{{since}}",
+    "single": "首次发现未注册：{{since}}。",
+    "all_other": "全部 {{count}} 个种子均在最近 2 天内首次发现未注册（最早：{{since}}）。",
+    "someOne_other": "{{count}} 个种子中有 1 个首次发现未注册（{{since}}）。",
+    "some_other": "{{count}} 个种子中有 {{matched}} 个在最近 2 天内首次发现未注册（最早：{{since}}）。",
     "tracker_other": "{{host}}：{{count}} 个种子",
     "moreTrackers_other": "以及另外 {{count}} 个 Tracker"
   },

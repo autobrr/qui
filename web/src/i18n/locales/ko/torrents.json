@@ -158,9 +158,10 @@
   },
   "unregisteredWarning": {
     "title": "최근 등록되지 않음",
-    "all_other": "qui가 토렌트 {{count}}개 모두를 2일 이내에 처음으로 등록되지 않음으로 확인했습니다.",
-    "some_other": "qui가 토렌트 {{count}}개 중 {{matched}}개를 2일 이내에 처음으로 등록되지 않음으로 확인했습니다.",
-    "earliest": "가장 이른 시각: {{since}}",
+    "single": "처음으로 등록되지 않음으로 확인됨: {{since}}.",
+    "all_other": "토렌트 {{count}}개 모두 최근 2일 이내에 처음으로 등록되지 않음으로 확인되었습니다(가장 오래됨: {{since}}).",
+    "someOne_other": "토렌트 {{count}}개 중 1개가 처음으로 등록되지 않음으로 확인되었습니다({{since}}).",
+    "some_other": "토렌트 {{count}}개 중 {{matched}}개가 최근 2일 이내에 처음으로 등록되지 않음으로 확인되었습니다(가장 오래됨: {{since}}).",
     "tracker_other": "{{host}}: 토렌트 {{count}}개",
     "moreTrackers_other": "외 트래커 {{count}}개"
   },
