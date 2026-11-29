@@ -382,6 +382,7 @@ describe("ProblemReportDialog", () => {
     [409, "reporter_full", "Your reports use all the room brrbin gives one person. Delete an old report in Sent reports, then send again."],
     [413, "too_large", "The report is too large. Pick fewer log lines or a smaller image."],
     [502, "unavailable", "brrbin cannot take reports right now. Try again later."],
+    [500, "secret_found", "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui."],
   ])("for a %i %s refusal, shows its message and keeps the text", async (status, reason, message) => {
     serve()
     serveSend([HttpResponse.json({ error: reason }, { status })])

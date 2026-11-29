@@ -7624,8 +7624,8 @@ paths:
         - Problem Reports
       summary: Send a Problem report
       description: >-
-        Sends one Problem report to brrbin. qui cleans every text part again, cuts the oldest log lines when the report
-        is over 4 MiB, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
+        Sends one Problem report to brrbin. qui cleans the whole report again in one pass, cuts the oldest log lines
+        when the report is over 4 MiB, checks that no stored secret is left in it, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
         row when brrbin takes the report. A second Send with the same submissionId stores no second row. Only a
         report whose sender part names the sign-in can attach an image. It answers 404 while the problemReports
         Experimental feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser
@@ -7701,7 +7701,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: Failed to build or store the report
+          description: >-
+            Failed to build or store the report, or a stored secret or a qui API key was still in the report after qui
+            removed keys (secret_found). With secret_found, qui sends nothing to brrbin and stores no Sent reports row.
           content:
             application/json:
               schema:

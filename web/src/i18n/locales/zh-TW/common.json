@@ -90,8 +90,8 @@
         "none": "不包含"
       },
       "notes": {
-        "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除金鑰與機密資訊。",
-        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除金鑰與機密資訊。",
+        "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
+        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
         "none": "回報中不包含日誌行。"
       },
       "empty": "沒有日誌行。",
@@ -138,6 +138,7 @@
       "tooLarge": "回報太大。請選擇較少的日誌行或較小的圖片。",
       "tokenRejected": "你的登入已結束。請重新登入後再傳送。",
       "unavailable": "brrbin 現在無法接收回報。請稍後再試。",
+      "secretFound": "qui 沒有傳送此回報，因為移除金鑰後其中仍有機密資訊。這是 qui 的錯誤。",
       "sendFailed": "無法傳送回報：{{message}}"
     },
     "sentReports": {

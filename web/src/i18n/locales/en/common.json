@@ -95,10 +95,10 @@
         "none": "Leave out"
       },
       "notes": {
-        "warnings_one": "{{count}} recent warning or error. qui removes keys and secrets.",
-        "warnings_other": "{{count}} recent warnings and errors. qui removes keys and secrets.",
-        "all_one": "{{count}} recent line at log level {{level}}. qui removes keys and secrets.",
-        "all_other": "{{count}} recent lines at log level {{level}}. qui removes keys and secrets.",
+        "warnings_one": "{{count}} recent warning or error. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
+        "warnings_other": "{{count}} recent warnings and errors. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
+        "all_one": "{{count}} recent line at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
+        "all_other": "{{count}} recent lines at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
         "none": "No log lines go with your report."
       },
       "empty": "No log lines.",
@@ -145,6 +145,7 @@
       "tooLarge": "The report is too large. Pick fewer log lines or a smaller image.",
       "tokenRejected": "Your sign-in ended. Sign in again, then send.",
       "unavailable": "brrbin cannot take reports right now. Try again later.",
+      "secretFound": "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui.",
       "sendFailed": "Could not send the report: {{message}}"
     },
     "sentReports": {

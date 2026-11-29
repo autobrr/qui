@@ -95,10 +95,10 @@
         "none": "Weglassen"
       },
       "notes": {
-        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt Schlüssel und Geheimnisse.",
-        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt Schlüssel und Geheimnisse.",
-        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt Schlüssel und Geheimnisse.",
-        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt Schlüssel und Geheimnisse.",
+        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
         "none": "Es werden keine Logzeilen mit deiner Meldung gesendet."
       },
       "empty": "Keine Logzeilen.",
@@ -145,6 +145,7 @@
       "tooLarge": "Die Meldung ist zu groß. Wähle weniger Logzeilen oder ein kleineres Bild.",
       "tokenRejected": "Deine Anmeldung ist abgelaufen. Melde dich erneut an und sende dann.",
       "unavailable": "brrbin kann gerade keine Meldungen annehmen. Versuche es später erneut.",
+      "secretFound": "qui hat diese Meldung nicht gesendet, weil nach dem Entfernen der Schlüssel noch ein Geheimnis darin stand. Das ist ein Fehler in qui.",
       "sendFailed": "Die Meldung konnte nicht gesendet werden: {{message}}"
     },
     "sentReports": {

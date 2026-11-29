@@ -100,12 +100,12 @@
         "none": "Vynechat"
       },
       "notes": {
-        "warnings_one": "{{count}} nedávné varování nebo chyba. qui odstraňuje klíče a tajné údaje.",
-        "warnings_few": "{{count}} nedávná varování a chyby. qui odstraňuje klíče a tajné údaje.",
-        "warnings_other": "{{count}} nedávných varování a chyb. qui odstraňuje klíče a tajné údaje.",
-        "all_one": "{{count}} nedávný řádek na úrovni logu {{level}}. qui odstraňuje klíče a tajné údaje.",
-        "all_few": "{{count}} nedávné řádky na úrovni logu {{level}}. qui odstraňuje klíče a tajné údaje.",
-        "all_other": "{{count}} nedávných řádků na úrovni logu {{level}}. qui odstraňuje klíče a tajné údaje.",
+        "warnings_one": "{{count}} nedávné varování nebo chyba. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "warnings_few": "{{count}} nedávná varování a chyby. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "warnings_other": "{{count}} nedávných varování a chyb. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "all_one": "{{count}} nedávný řádek na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "all_few": "{{count}} nedávné řádky na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "all_other": "{{count}} nedávných řádků na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
         "none": "K hlášení se nepřiloží žádné řádky logu."
       },
       "empty": "Žádné řádky logu.",
@@ -152,6 +152,7 @@
       "tooLarge": "Hlášení je příliš velké. Vyberte méně řádků logu nebo menší obrázek.",
       "tokenRejected": "Vaše přihlášení skončilo. Přihlaste se znovu a pak odešlete.",
       "unavailable": "brrbin teď nemůže přijímat hlášení. Zkuste to později.",
+      "secretFound": "qui toto hlášení neodeslal, protože v něm po odstranění klíčů zůstal tajný údaj. Jde o chybu v qui.",
       "sendFailed": "Hlášení se nepodařilo odeslat: {{message}}"
     },
     "sentReports": {

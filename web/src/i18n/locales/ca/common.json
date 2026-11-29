@@ -95,10 +95,10 @@
         "none": "Omet"
       },
       "notes": {
-        "warnings_one": "{{count}} avís o error recent. qui elimina claus i secrets.",
-        "warnings_other": "{{count}} avisos i errors recents. qui elimina claus i secrets.",
-        "all_one": "{{count}} línia recent al nivell de registre {{level}}. qui elimina claus i secrets.",
-        "all_other": "{{count}} línies recents al nivell de registre {{level}}. qui elimina claus i secrets.",
+        "warnings_one": "{{count}} avís o error recent. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
+        "warnings_other": "{{count}} avisos i errors recents. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
+        "all_one": "{{count}} línia recent al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
+        "all_other": "{{count}} línies recents al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
         "none": "No s'inclou cap línia de registre a l'informe."
       },
       "empty": "No hi ha línies de registre.",
@@ -145,6 +145,7 @@
       "tooLarge": "L'informe és massa gran. Tria menys línies de registre o una imatge més petita.",
       "tokenRejected": "La sessió ha acabat. Torna a iniciar la sessió i envia.",
       "unavailable": "brrbin no pot rebre informes ara mateix. Torna-ho a provar més tard.",
+      "secretFound": "qui no ha enviat aquest informe, perquè encara hi quedava un secret després que qui eliminés les claus. És un error de qui.",
       "sendFailed": "No s'ha pogut enviar l'informe: {{message}}"
     },
     "sentReports": {

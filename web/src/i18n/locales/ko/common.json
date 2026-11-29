@@ -90,8 +90,8 @@
         "none": "제외"
       },
       "notes": {
-        "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 키와 비밀 값을 제거합니다.",
-        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 키와 비밀 값을 제거합니다.",
+        "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
+        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
         "none": "신고에 로그 줄을 포함하지 않습니다."
       },
       "empty": "로그 줄이 없습니다.",
@@ -138,6 +138,7 @@
       "tooLarge": "신고가 너무 큽니다. 로그 줄을 줄이거나 더 작은 이미지를 고르세요.",
       "tokenRejected": "로그인이 끝났습니다. 다시 로그인한 뒤 보내세요.",
       "unavailable": "brrbin이 지금은 신고를 받을 수 없습니다. 나중에 다시 시도하세요.",
+      "secretFound": "qui가 키를 제거한 뒤에도 비밀 값이 남아 있어 이 신고를 보내지 않았습니다. qui의 버그입니다.",
       "sendFailed": "신고를 보내지 못했습니다: {{message}}"
     },
     "sentReports": {

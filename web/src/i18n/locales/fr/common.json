@@ -95,10 +95,10 @@
         "none": "Exclure"
       },
       "notes": {
-        "warnings_one": "{{count}} avertissement ou erreur récent. qui retire les clés et les secrets.",
-        "warnings_other": "{{count}} avertissements et erreurs récents. qui retire les clés et les secrets.",
-        "all_one": "{{count}} ligne récente au niveau de log {{level}}. qui retire les clés et les secrets.",
-        "all_other": "{{count}} lignes récentes au niveau de log {{level}}. qui retire les clés et les secrets.",
+        "warnings_one": "{{count}} avertissement ou erreur récent. qui retire les mots de passe, les clés et les adresses qu'il enregistre, ainsi que le texte qui ressemble à une clé.",
+        "warnings_other": "{{count}} avertissements et erreurs récents. qui retire les mots de passe, les clés et les adresses qu'il enregistre, ainsi que le texte qui ressemble à une clé.",
+        "all_one": "{{count}} ligne récente au niveau de log {{level}}. qui retire les mots de passe, les clés et les adresses qu'il enregistre, ainsi que le texte qui ressemble à une clé.",
+        "all_other": "{{count}} lignes récentes au niveau de log {{level}}. qui retire les mots de passe, les clés et les adresses qu'il enregistre, ainsi que le texte qui ressemble à une clé.",
         "none": "Aucune ligne de journal n'accompagne votre rapport."
       },
       "empty": "Aucune ligne de journal.",
@@ -145,6 +145,7 @@
       "tooLarge": "Le rapport est trop volumineux. Choisissez moins de lignes de journal ou une image plus petite.",
       "tokenRejected": "Votre connexion a pris fin. Reconnectez-vous, puis envoyez.",
       "unavailable": "brrbin ne peut pas recevoir de rapports pour le moment. Réessayez plus tard.",
+      "secretFound": "qui n'a pas envoyé ce rapport, car un secret y restait après le retrait des clés. C'est un bug de qui.",
       "sendFailed": "Impossible d'envoyer le rapport : {{message}}"
     },
     "sentReports": {

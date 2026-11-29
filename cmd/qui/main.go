@@ -644,6 +644,10 @@ func (app *Application) runServer() {
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize problem report store")
 	}
+	storedSecrets, err := models.NewStoredSecretReader(db, encryptionKey, legacyEncryptionKey)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to initialize the stored secret reader")
+	}
 	externalProgramStore := models.NewExternalProgramStore(db)
 	arrInstanceStore, err := models.NewArrInstanceStore(db, encryptionKey, legacyEncryptionKey)
 	if err != nil {
@@ -990,17 +994,8 @@ func (app *Application) runServer() {
 		Releases:  updateService,
 		Search:    crossSeedService,
 		Secrets: problemreport.StoreSecrets{
-			Instances:     instanceStore,
-			Indexers:      torznabIndexerStore,
-			Arr:           arrInstanceStore,
-			CrossSeed:     crossSeedStore,
-			APIKeys:       models.NewAPIKeyStore(db),
-			ClientAPIKeys: clientAPIKeyStore,
-			Notifications: notificationTargetStore,
-			Licenses:      licenseRepo,
-			Config: func() []string {
-				return problemreport.ConfigSecrets(cfg.Config)
-			},
+			Stored: storedSecrets,
+			Config: func() *domain.Config { return cfg.Config.Live() },
 		},
 	})
 
