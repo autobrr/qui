@@ -54,27 +54,47 @@ func TestMaybeDivertSeasonPack_RecordsCooldownWithoutResultInstanceIDAndTracksSo
 func TestMaybeDivertSeasonPack_RespectsActiveCooldownWhenRequested(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-	service, _, instanceID := newEnsembleSearchState(t, nil, true)
-	settings := models.DefaultCrossSeedAutomationSettings()
-	settings.SeasonPackAutomationEnabled = true
-	service.settingsSource = fixedSettings{settings: settings}
-
-	rssTitle := "Show.Title.S01.1080p.WEB.H264-GRP"
-	require.NoError(t, service.automationStore.UpsertSearchHistory(
-		ctx, instanceID, seasonPackFailKey(rssTitle), time.Now().UTC().Add(-10*time.Minute)))
-
-	seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-		return &seasonPackApplyResult{applied: false, reason: "drifted"}, nil
-	})
-	service.seasonPackAdd = seasonPackAdd
-
-	req := &CrossSeedRequest{
-		sourceTitle:               rssTitle,
-		respectSeasonPackCooldown: true,
+	tests := []struct {
+		name         string
+		stamped      bool
+		respect      bool
+		wantRequests int
+	}{
+		{name: "an RSS request waits out the cooldown", stamped: true, respect: true, wantRequests: 0},
+		{name: "an RSS request with no cooldown applies", stamped: false, respect: true, wantRequests: 1},
+		{name: "a request that does not wait applies during the cooldown", stamped: true, respect: false, wantRequests: 1},
 	}
-	service.maybeDivertSeasonPack(ctx, req, "Other.Internal.Pack.Name", &CrossSeedResponse{})
-	require.Empty(t, seasonPackAdd.Requests(), "cooldown must prevent re-applying when respectSeasonPackCooldown is set")
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := context.Background()
+			service, _, instanceID := newEnsembleSearchState(t, nil, true)
+			settings := models.DefaultCrossSeedAutomationSettings()
+			settings.SeasonPackAutomationEnabled = true
+			service.settingsSource = fixedSettings{settings: settings}
+
+			rssTitle := "Show.Title.S01.1080p.WEB.H264-GRP"
+			if tt.stamped {
+				require.NoError(t, service.automationStore.UpsertSearchHistory(
+					ctx, instanceID, seasonPackFailKey(rssTitle), time.Now().UTC().Add(-10*time.Minute)))
+			}
+
+			seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
+				return &seasonPackApplyResult{applied: false, reason: "drifted"}, nil
+			})
+			service.seasonPackAdd = seasonPackAdd
+
+			req := &CrossSeedRequest{
+				TargetInstanceIDs:         []int{instanceID},
+				sourceTitle:               rssTitle,
+				respectSeasonPackCooldown: tt.respect,
+			}
+			service.maybeDivertSeasonPack(ctx, req, "Other.Internal.Pack.Name", &CrossSeedResponse{})
+			require.Len(t, seasonPackAdd.Requests(), tt.wantRequests)
+		})
+	}
 }
 
 func TestProcessAutomationCandidate_InvalidTorrentMarksFeedItemProcessed(t *testing.T) {

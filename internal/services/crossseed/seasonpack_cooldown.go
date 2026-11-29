@@ -43,7 +43,7 @@ func (s *Service) seasonPackFailCooldownActive(ctx context.Context, torrentName 
 
 func (s *Service) hasActiveSeasonPackFailCooldown(ctx context.Context, cooldown time.Duration, names ...string) bool {
 	for _, name := range names {
-		if name != "" && s.seasonPackFailCooldownActive(ctx, name, cooldown) {
+		if s.seasonPackFailCooldownActive(ctx, name, cooldown) {
 			return true
 		}
 	}
@@ -51,26 +51,20 @@ func (s *Service) hasActiveSeasonPackFailCooldown(ctx context.Context, cooldown 
 }
 
 func (s *Service) resolveSeasonPackCooldownInstanceID(ctx context.Context, req *CrossSeedRequest, response *CrossSeedResponse) int {
-	if response != nil {
-		for i := range response.Results {
-			if response.Results[i].InstanceID > 0 {
-				return response.Results[i].InstanceID
-			}
+	for i := range response.Results {
+		if response.Results[i].InstanceID > 0 {
+			return response.Results[i].InstanceID
 		}
 	}
-	if req != nil {
-		for _, id := range req.TargetInstanceIDs {
-			if id > 0 {
-				return id
-			}
+	for _, id := range req.TargetInstanceIDs {
+		if id > 0 {
+			return id
 		}
 	}
-	if s.instanceStore != nil {
-		if instances, err := s.instanceStore.List(ctx); err == nil {
-			for _, inst := range instances {
-				if inst != nil && inst.ID > 0 {
-					return inst.ID
-				}
+	if instances, err := s.instanceStore.List(ctx); err == nil {
+		for _, inst := range instances {
+			if inst != nil && inst.ID > 0 {
+				return inst.ID
 			}
 		}
 	}
@@ -87,19 +81,16 @@ func (s *Service) recordSeasonPackFailCooldown(ctx context.Context, req *CrossSe
 	}
 
 	now := time.Now().UTC()
-	primaryKey := seasonPackFailKey(torrentName)
-	if primaryKey != "" {
-		if err := s.automationStore.UpsertSearchHistory(ctx, instanceID, primaryKey, now); err != nil {
-			log.Debug().Err(err).Str("torrentName", torrentName).Msg("failed to record season pack failure cooldown")
-		}
+	keys := []string{seasonPackFailKey(torrentName)}
+	if sourceKey := seasonPackFailKey(req.sourceTitle); sourceKey != keys[0] {
+		keys = append(keys, sourceKey)
 	}
-
-	if req != nil && req.sourceTitle != "" {
-		sourceKey := seasonPackFailKey(req.sourceTitle)
-		if sourceKey != "" && sourceKey != primaryKey {
-			if err := s.automationStore.UpsertSearchHistory(ctx, instanceID, sourceKey, now); err != nil {
-				log.Debug().Err(err).Str("sourceTitle", req.sourceTitle).Msg("failed to record season pack failure cooldown")
-			}
+	for _, key := range keys {
+		if key == "" {
+			continue
+		}
+		if err := s.automationStore.UpsertSearchHistory(ctx, instanceID, key, now); err != nil {
+			log.Debug().Err(err).Str("torrentName", torrentName).Str("sourceTitle", req.sourceTitle).Msg("failed to record season pack failure cooldown")
 		}
 	}
 }

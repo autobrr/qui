@@ -909,7 +909,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	case itemHasFailure:
 		itemStatus = models.CrossSeedFeedItemStatusFailed
 		run.CandidatesFailed++
-	case itemHadExisting || (resp != nil && resp.seasonPackPermanentFail):
+	case itemHadExisting || resp.seasonPackPermanentFail:
 		itemStatus = models.CrossSeedFeedItemStatusProcessed
 		run.CandidatesSkipped++
 	default:

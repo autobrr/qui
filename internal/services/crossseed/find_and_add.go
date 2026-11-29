@@ -574,12 +574,8 @@ func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReque
 	if err != nil || settings == nil || !settings.SeasonPackAutomationEnabled {
 		return
 	}
-	var sourceTitle string
-	if req != nil {
-		sourceTitle = req.sourceTitle
-		if req.respectSeasonPackCooldown && s.hasActiveSeasonPackFailCooldown(ctx, minSearchCooldownMinutes*time.Minute, torrentName, sourceTitle) {
-			return
-		}
+	if req.respectSeasonPackCooldown && s.hasActiveSeasonPackFailCooldown(ctx, minSearchCooldownMinutes*time.Minute, torrentName, req.sourceTitle) {
+		return
 	}
 
 	response.seasonPackTried = true
