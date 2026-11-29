@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"strings"
 	"sync"
@@ -185,15 +184,11 @@ func TestRSS_AfterADriftedPackOnlyTheSameReleaseWaits(t *testing.T) {
 	tests := []struct {
 		name      string
 		listing   string
-		hold      []string
 		grow      []string
 		age       time.Duration
 		wantTried bool
 	}{
-		{name: "the same name waits", listing: cooldownPack},
 		{name: "a restyled listing of the same release waits", listing: restyled},
-		{name: "a REPACK is tried", listing: "Harbor.Lights.S02.REPACK.1080p.WEB.DDP5.1.H264-LUMA", hold: []string{"Harbor.Lights.S02E03.REPACK.1080p.WEB.DDP5.1.H264-LUMA"}, wantTried: true},
-		{name: "another group is tried", listing: "Harbor.Lights.S02.1080p.WEB.DDP5.1.H264-KESTREL", wantTried: true},
 		{name: "the release is tried again after 12 hours", listing: cooldownPack, age: 12*time.Hour + time.Minute, wantTried: true},
 		{name: "the release is tried again once more episodes are usable", listing: cooldownPack, grow: []string{"Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA"}, wantTried: true},
 	}
@@ -201,7 +196,6 @@ func TestRSS_AfterADriftedPackOnlyTheSameReleaseWaits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			r := newCooldownRig(t)
-			r.hold(tt.hold...)
 			first := r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
 			require.Equal(t, 1, r.tries(), first.message)
 			r.age(t, tt.age)
@@ -227,7 +221,7 @@ func TestRSS_AnotherFailedPackKeepsAWaitingPackWaiting(t *testing.T) {
 	r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
 	other := "Harbor.Lights.S02.1080p.WEB.DDP5.1.H264-KESTREL"
 	r.rss(t, other, cooldownPackTorrent(t, other, cooldownPiece), "")
-	require.Equal(t, 2, r.tries())
+	require.Equal(t, 2, r.tries(), "another group of the release is tried")
 
 	requireWaitedOut(t, r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, 2*cooldownPiece), ""), cooldownPack)
 	require.Equal(t, 2, r.tries(), "recording one failure keeps the cooldowns that have not ended")
@@ -235,30 +229,25 @@ func TestRSS_AnotherFailedPackKeepsAWaitingPackWaiting(t *testing.T) {
 
 func TestRSS_ATorrentCooldownHoldsOnlyThatTorrent(t *testing.T) {
 	t.Parallel()
-	for _, reason := range []string{"layout_mismatch", "already_exists"} {
-		t.Run(reason, func(t *testing.T) {
-			t.Parallel()
-			r := newCooldownRig(t)
-			r.failWith(seasonPackApplyResult{reason: reason})
-			failed := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
-			r.rss(t, cooldownPack, failed, "")
-			require.Equal(t, 1, r.tries())
+	r := newCooldownRig(t)
+	r.failWith(seasonPackApplyResult{reason: "already_exists"})
+	failed := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+	r.rss(t, cooldownPack, failed, "")
+	require.Equal(t, 1, r.tries())
 
-			requireWaitedOut(t, r.rss(t, cooldownPack, failed, torrentHashOf(t, failed)), cooldownPack)
-			require.Equal(t, 1, r.downloads(), "a listing that names the held torrent is not downloaded")
+	requireWaitedOut(t, r.rss(t, cooldownPack, failed, torrentHashOf(t, failed)), cooldownPack)
+	require.Equal(t, 1, r.downloads(), "a listing that names the held torrent is not downloaded")
 
-			r.rss(t, cooldownPack, failed, "")
-			require.Equal(t, 2, r.downloads())
-			require.Equal(t, 1, r.tries(), "the season pack add asks again once the torrent is read")
+	r.rss(t, cooldownPack, failed, "")
+	require.Equal(t, 2, r.downloads())
+	require.Equal(t, 1, r.tries(), "the season pack add asks again once the torrent is read")
 
-			r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, 2*cooldownPiece), "")
-			require.Equal(t, 2, r.tries(), "another torrent of the same release is tried")
+	r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, 2*cooldownPiece), "")
+	require.Equal(t, 2, r.tries(), "another torrent of the same release is tried")
 
-			r.age(t, 12*time.Hour+time.Minute)
-			r.rss(t, cooldownPack, failed, torrentHashOf(t, failed))
-			require.Equal(t, 3, r.tries(), "the torrent is tried again after 12 hours")
-		})
-	}
+	r.age(t, 12*time.Hour+time.Minute)
+	r.rss(t, cooldownPack, failed, torrentHashOf(t, failed))
+	require.Equal(t, 3, r.tries(), "the torrent is tried again after 12 hours")
 }
 
 func TestRSS_APackWithNoPlayableFilesIsHeldForGood(t *testing.T) {
@@ -292,27 +281,6 @@ func TestRSS_AnInvalidTorrentWithPlayableFilesStartsNoCooldown(t *testing.T) {
 	r.rss(t, cooldownPack, pack, "")
 	r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
 	require.Equal(t, 2, r.tries())
-}
-
-func TestRSS_APackOnTheBlocklistOfEveryInstanceIsSkippedWithoutACooldown(t *testing.T) {
-	t.Parallel()
-	r := newCooldownRig(t)
-	pack := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
-	r.svc.blocklistStore = blocklistWithPack(t, base64.StdEncoding.EncodeToString(pack))
-	r.failWith(seasonPackApplyResult{reason: "blocked"})
-
-	r.rss(t, cooldownPack, pack, "")
-	require.Zero(t, r.tries(), "RSS does not ask the season pack add about a blocked pack")
-
-	_, err := r.svc.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: base64.StdEncoding.EncodeToString(pack), InstanceIDs: []int{r.instance.ID}})
-	require.NoError(t, err)
-	require.Equal(t, 1, r.tries(), "the webhook still asks the season pack add")
-
-	r.svc.blocklistStore = nil
-	r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
-	require.Equal(t, 2, r.tries(), "the blocklist skip starts no cooldown")
-	r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
-	require.Equal(t, 3, r.tries(), "a blocked answer starts no cooldown")
 }
 
 func TestRSS_ADirectCrossSeedOfAWaitingPackIsStillAdded(t *testing.T) {

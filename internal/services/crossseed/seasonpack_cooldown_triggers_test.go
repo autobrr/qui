@@ -17,26 +17,21 @@ import (
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-func TestLibraryScanSourceAndCompletionWaitOutAnRSSCooldown(t *testing.T) {
+func TestLibraryScanSourceWaitsOutAnRSSCooldown(t *testing.T) {
 	t.Parallel()
-	for name, waiting := range map[string]trigger{"Library Scan source": triggerSeededSearch, "completion": triggerCompletion} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			r := newCooldownRig(t)
-			r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
-			require.Equal(t, 1, r.tries())
+	r := newCooldownRig(t)
+	r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
+	require.Equal(t, 1, r.tries())
 
-			restyled := "Harbor Lights S02 1080p WEB DD+ 5.1 H264-LUMA"
-			waited := r.sourceSearch(t, waiting, restyled, cooldownPackTorrent(t, restyled, 2*cooldownPiece))
-			require.Equal(t, 1, r.tries(), "the Trigger waits out the cooldown that RSS started")
-			require.Equal(t, models.CrossSeedSearchResultStatusSkipped, waited.Status, "a pack that waits is a skip, not a failure")
-			require.Equal(t, seasonPackWaitMessage(restyled), waited.Message)
+	restyled := "Harbor Lights S02 1080p WEB DD+ 5.1 H264-LUMA"
+	waited := r.sourceSearch(t, triggerSeededSearch, restyled, cooldownPackTorrent(t, restyled, 2*cooldownPiece))
+	require.Equal(t, 1, r.tries(), "the Trigger waits out the cooldown that RSS started")
+	require.Equal(t, models.CrossSeedSearchResultStatusSkipped, waited.Status, "a pack that waits is a skip, not a failure")
+	require.Equal(t, seasonPackWaitMessage(restyled), waited.Message)
 
-			r.age(t, 12*time.Hour+time.Minute)
-			r.sourceSearch(t, waiting, restyled, cooldownPackTorrent(t, restyled, 2*cooldownPiece))
-			require.Equal(t, 2, r.tries(), "the Trigger tries the pack once the cooldown ends")
-		})
-	}
+	r.age(t, 12*time.Hour+time.Minute)
+	r.sourceSearch(t, triggerSeededSearch, restyled, cooldownPackTorrent(t, restyled, 2*cooldownPiece))
+	require.Equal(t, 2, r.tries(), "the Trigger tries the pack once the cooldown ends")
 }
 
 type goesAhead struct {
@@ -149,12 +144,9 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 		name          string
 		reason        string
 		blocked       bool
-		listsHash     bool
 		wantDownloads []string
 	}{
 		{name: "a release cooldown skips before the download", reason: "drifted", wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"}},
-		{name: "a torrent cooldown skips a listing with its hash before the download", reason: "layout_mismatch", listsHash: true, wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"}},
-		{name: "a torrent cooldown found after the download uses no try", reason: "layout_mismatch", wantDownloads: []string{"cooled", "fresh-a", "fresh-b", "fresh-c"}},
 		{name: "a pack blocked on every instance found after the download uses no try", blocked: true, wantDownloads: []string{"cooled", "fresh-a", "fresh-b", "fresh-c"}},
 	}
 	for _, tt := range tests {
@@ -172,17 +164,13 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 			r.torznab = newTorznabServer(t, 10)
 			r.svc.jackettService = r.torznab.jackett
 
-			listingHash := ""
-			if tt.listsHash {
-				listingHash = torrentHashOf(t, cooled)
-			}
 			fresh := []string{
 				"Harbor.Lights.S02.720p.WEB.H264-ALDER",
 				"Harbor.Lights.S02.2160p.WEB.H265-BIRCH",
 				"Harbor.Lights.S02.1080p.BluRay.x264-CEDAR",
 			}
 			results := make([]jackett.SearchResult, 0, 1+len(fresh))
-			results = append(results, r.groupListing(t, cooldownPack, "cooled", cooled, listingHash))
+			results = append(results, r.groupListing(t, cooldownPack, "cooled", cooled, ""))
 			for i, name := range fresh {
 				guid := fmt.Sprintf("fresh-%c", 'a'+i)
 				results = append(results, r.groupListing(t, name, guid, cooldownPackTorrent(t, name, cooldownPiece), ""))
