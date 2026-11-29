@@ -935,7 +935,6 @@
     "activityRunDialog": {
       "run": "运行",
       "dryRunNote": "模拟运行：未应用任何更改。",
-      "storedInMemory": "临时存储在内存中",
       "name": "名称",
       "hash": "哈希",
       "tracker": "Tracker",
@@ -946,7 +945,7 @@
       "added": "添加时间",
       "original": "原始：{{domain}}",
       "loading": "加载中...",
-      "notAvailable": "运行详情不可用（仅存于内存中）。",
+      "noActivityTorrents": "此条目未保存种子列表。",
       "failedToLoad": "加载运行详情失败。",
       "noTorrents": "此次运行无种子记录。",
       "torrentCount": "{{count}} 个种子",

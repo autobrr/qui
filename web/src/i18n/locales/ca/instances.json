@@ -1388,7 +1388,6 @@
     "activityRunDialog": {
       "run": "execució",
       "dryRunNote": "Execució de prova: no s'ha aplicat cap canvi.",
-      "storedInMemory": "desat temporalment a la memòria",
       "name": "Nom",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -1399,7 +1398,7 @@
       "added": "Afegit",
       "original": "Original: {{domain}}",
       "loading": "S'està carregant...",
-      "notAvailable": "Els detalls de l'execució no estan disponibles (només hi són a la memòria).",
+      "noActivityTorrents": "No s'ha desat cap llista de torrents per a aquesta entrada.",
       "failedToLoad": "No s'han pogut carregar els detalls de l'execució.",
       "noTorrents": "No s'ha registrat cap torrent en aquesta execució.",
       "torrentCount": "{{count}} torrent",
