@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { TorrentHash, TorrentName } from "./sensitive"
+
 export type TransferHistoryBucket = "hour" | "day" | "total"
 
 export type TransferHistoryWidth = TransferHistoryBucket | "year"
@@ -23,7 +25,7 @@ export interface TransferHistoryRow extends TransferHistoryBytes {
 }
 
 export interface TransferHistoryTorrent {
-  name: string
+  name: TorrentName
   trackerGroup: string
   size: number
   deleted: boolean
@@ -83,8 +85,8 @@ export interface TransferHistoryDeleteCause {
 
 export interface TransferHistoryDeleteEvent {
   time: string
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
   trackerGroup: string
   uploaded: number
   downloaded: number
