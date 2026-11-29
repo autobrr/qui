@@ -3,6 +3,9 @@
 
 package secretshapes
 
-import "github.com/autobrr/qui/internal/secrets"
+import (
+	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/secrets"
+)
 
-var Encoder = secrets.NewEncoder()
+var Encoder = secrets.NewEncoder(qbittorrent.SecretShapes()...)
