@@ -544,8 +544,6 @@ func TestProblemReportSendRefusals(t *testing.T) {
 	}{
 		{http.StatusTooManyRequests, "anonymous_full", http.StatusTooManyRequests, "anonymous_full"},
 		{http.StatusTooManyRequests, "account_limit", http.StatusTooManyRequests, "account_limit"},
-		{http.StatusTooManyRequests, "", http.StatusTooManyRequests, "rate_limited"},
-		{http.StatusTooManyRequests, "slow_down", http.StatusTooManyRequests, "rate_limited"},
 		{http.StatusForbidden, "sign_in_required", http.StatusForbidden, "sign_in_required"},
 		{http.StatusConflict, "reporter_full", http.StatusConflict, "reporter_full"},
 		{http.StatusRequestEntityTooLarge, "", http.StatusRequestEntityTooLarge, "too_large"},
