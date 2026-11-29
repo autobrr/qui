@@ -81,7 +81,7 @@ For a missing fact, name the action in qui that sends it:
 
 - The body is the agent brief in "Agent brief" in `docs/agents/triage.md`, with its brief rules.
 - In **Logs:**, write `Problem report <id>: read it with brrbin reports fetch <id>`. Add each Paste link that the report text names, as the reporter wrote it.
-- Pick `ready-for-agent` or `ready-for-human` with the design check in `docs/agents/triage.md`. Add `anime` and `rls` by the rules in that file, with the rls-review mention on the issue. Add the area labels that fit. The state labels are the role names in `docs/agents/triage-labels.md`. The other labels are in "Labels" in `docs/agents/triage.md`.
+- Pick `ready-for-agent` or `ready-for-human` with the design check in `docs/agents/triage.md`. Add `anime` and `rls` by the rules in that file, with the rls-review mention on the issue. Add the area labels that fit. The other labels are in "Labels" in `docs/agents/triage.md`.
 
 ## Privacy
 

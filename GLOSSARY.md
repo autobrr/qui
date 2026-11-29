@@ -128,7 +128,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Mixed mode**: One search fan-out where ID-capable indexers receive an ID-only query and the rest receive the title query. An ID-only query carries no year. Lives in the jackett layer; callers opt in with the `OmitQueryForIDs` flag on an ID-carrying movie or TV request. _Avoid_: Hybrid search, dual query.
 - **Arr IDs**: External IDs (imdb/tvdb/tmdb/tvmaze) supplied by a Sonarr/Radarr lookup or its cache. The highest-trust ID source.
 - **Tag-sourced IDs**: External IDs read from the source itself rather than from a resolver: Matroska tags on the source file, or a TRaSH-style ID in a Dir Scan folder or file name. The searcher queries with them without pre-validation, and result filtering catches wrong IDs. _Avoid_: MediaInfo IDs (ambiguous with the library name), embedded IDs.
-- **Per-indexer retry**: A retry pass that re-queries only the indexers holding no usable result, leaving satisfied indexers untouched. Success is per tracker, so one indexer's match never blocks another's retry. The yearless retry is a whole-search retry, not a per-indexer one. _Avoid_: Fallback search, retry-all, rescue pass.
+- **Per-indexer retry**: A retry pass that re-queries only the indexers holding no usable result, leaving satisfied indexers untouched. Success is per tracker, so one indexer's match never blocks another's retry. _Avoid_: Fallback search, retry-all, rescue pass.
 - **Yearless retry**: A whole-search retry. When no indexer returns a usable result, the indexers that searched by title are searched again without the year. An indexer that searched by ID takes no part, because its query carries no year. _Avoid_: Year fallback, per-indexer yearless retry.
 - **Year retry**: A per-indexer retry of a TV search. It re-queries each indexer that searched by title without the year and holds no usable result, adding the source year. An indexer that searched by ID takes no part. _Avoid_: Year fallback.
 - **Title rescue**: A matching rule, not a search pass. A candidate whose title differs from the source is still accepted when the reported total size is exactly equal and every other release attribute matches. A search applies it only when the setting is on, and Skip recheck turns it off. The Batch matcher always applies it. _Avoid_: Rescue pass, fuzzy match.
@@ -141,7 +141,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Numbering scheme**: How a TV release names its episode: seasoned (`S04E15`) or absolute (`- 81`, no season). A pair of releases that use the same scheme compare episode numbers directly. _Avoid_: anime numbering, episode format.
 - **Episode map**: The Sonarr-sourced triple (season, episode, absolute) for one release name. It lets one seasoned and one absolute release count as the same episode. Exists only when Sonarr names exactly one episode and that episode has an absolute number; otherwise there is no map and the pair falls back to size evidence. _Avoid_: Sonarr mapping, episode translation, absolute lookup.
 - **Search scope**: The Torznab indexers and the RED/OPS sites that one search asks for one torrent and its duplicate copies. For each RED/OPS site with an API key that it does not ask, and when it asks no Torznab indexer, it holds the reason. A RED/OPS site with no API key is not in the scope, and neither site is when RED/OPS is off. Every Trigger reads the same Search scope. A scope with no Torznab indexers is not a Gazelle-only run. _Avoid_: allowed indexers, indexer set.
-- **Site pick**: The sites that the user lets one Trigger ask: a list of Torznab indexers and a list of RED/OPS sites. Both lists empty means every site the Trigger can ask; otherwise a search asks exactly the listed sites. RSS picks only Torznab indexers. A pick that lists RED/OPS sites and no Torznab indexer is RED/OPS-only. A search reads its Site pick whole into its Search scope (ADR 0098). _Avoid_: indexer selection, indexer IDs (that is one half).
+- **Site pick**: The sites that the user lets one Trigger ask: a list of Torznab indexers and a list of RED/OPS sites. Both lists empty means every site the Trigger can ask; otherwise a search asks exactly the listed sites. RSS picks only Torznab indexers. A pick that lists RED/OPS sites and no Torznab indexer is RED/OPS-only. _Avoid_: indexer selection, indexer IDs (that is one half).
 - **Seeded tracker**: For one source torrent, a tracker from which the instance already seeds the same release: the source torrent itself, or another torrent of the same release that holds every file of the source. A torrent that holds only part of the source never counts: one episode, or every episode as single torrents, does not stand for the season pack. A season pack does not stand for one of its episodes either. A search does not ask a Seeded tracker. _Avoid_: excluded indexer, smart filtering, content prefilter.
 - **RED/OPS lookup**: The request that one search sends to one RED/OPS site through its API, and its outcome: a match, no match, not asked with a reason, or failed with a reason. Only a site with an API key gets a lookup, and no site gets one when RED/OPS is off. Every Trigger reports the lookups of its search. _Avoid_: Gazelle search, pre-search.
 - **Gazelle-only run**: A library search whose resolved Site pick asks no Torznab indexer; candidates come only from the OPS/RED APIs. Reached by a RED/OPS-only Site pick, or when no Torznab indexer is available for the pick. It may wait 5 seconds between torrents and starts no season pack search. Needs a Gazelle key for a picked site. _Avoid_: Torznab-disabled run, forced Gazelle-only, Torznab switch.
@@ -270,7 +270,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Experimental features
 
-- **Experimental feature**: A feature that is merged before it is finished. It stays off unless the user puts its name in `experimentalFeatures`. The ticket that opens the feature to all users deletes the name. _Avoid_: feature flag, toggle, beta.
+- **Experimental feature**: A feature that is merged before it is finished. It stays off unless the user puts its name in `experimentalFeatures`. _Avoid_: feature flag, toggle, beta.
 
 ## Problem reports
 
@@ -298,7 +298,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 ## UI primitives
 
 - **UI primitive**: A component in the primitives folder of the frontend, such as Button, Badge, or Label. It owns its look, and a page picks a look by an option. _Avoid_: shared part (a Shared part is files that torrents share), base component.
-- **Option** (of a UI primitive): A named look of a UI primitive that a page selects with a prop, a variant or a size. A new option needs the word of a maintainer. _Avoid_: style, preset.
+- **Option** (of a UI primitive): A named look of a UI primitive that a page selects with a prop, a variant or a size. _Avoid_: style, preset.
 
 ## Transfer and Share
 
