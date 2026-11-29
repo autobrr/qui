@@ -6,12 +6,16 @@ package secretshapes
 import (
 	"slices"
 
+	"github.com/autobrr/qui/internal/backups"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/secrets"
+	"github.com/autobrr/qui/internal/services/crossseed"
 )
 
 var Encoder = secrets.NewEncoder(slices.Concat(
 	models.SecretShapes(),
 	qbittorrent.SecretShapes(),
+	crossseed.SecretShapes(),
+	backups.SecretShapes(),
 )...)
