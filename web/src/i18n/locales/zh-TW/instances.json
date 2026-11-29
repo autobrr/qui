@@ -935,7 +935,6 @@
     "activityRunDialog": {
       "run": "執行",
       "dryRunNote": "模擬執行：未應用任何更改。",
-      "storedInMemory": "臨時儲存在記憶體中",
       "name": "名稱",
       "hash": "雜湊",
       "tracker": "Tracker",
@@ -946,7 +945,7 @@
       "added": "新增時間",
       "original": "原始：{{domain}}",
       "loading": "載入中...",
-      "notAvailable": "執行詳情不可用（僅存於記憶體中）。",
+      "noActivityTorrents": "此項目未儲存種子清單。",
       "failedToLoad": "載入執行詳情失敗。",
       "noTorrents": "此次執行無種子記錄。",
       "torrentCount": "{{count}} 個種子",

@@ -968,7 +968,6 @@
     "activityRunDialog": {
       "run": "run",
       "dryRunNote": "Dry run: no changes were applied.",
-      "storedInMemory": "stored temporarily in memory",
       "name": "Name",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -979,7 +978,7 @@
       "added": "Added",
       "original": "Original: {{domain}}",
       "loading": "Loading...",
-      "notAvailable": "Run details not available (in-memory only).",
+      "noActivityTorrents": "No torrent list was saved for this entry.",
       "failedToLoad": "Failed to load run details.",
       "noTorrents": "No torrents recorded for this run.",
       "torrentCount": "{{count}} torrent",

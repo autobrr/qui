@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   rules: [] as Automation[],
   activity: [] as AutomationActivity[],
   run: { total: 0, items: [] } as AutomationActivityRun,
+  runError: null as Error | null,
   pendingDeletes: { rules: [] } as PendingDeleteList,
   incognitoMode: [false, () => {}] as [boolean, () => void],
   nextPendingDeletes: null as Promise<PendingDeleteList> | null,
@@ -39,7 +40,7 @@ vi.mock("@/lib/api", () => ({
       return Promise.resolve(mocks.rules)
     },
     getAutomationActivity: () => Promise.resolve(mocks.activity),
-    getAutomationActivityRun: () => Promise.resolve(mocks.run),
+    getAutomationActivityRun: () => mocks.runError ? Promise.reject(mocks.runError) : Promise.resolve(mocks.run),
     getPendingDeletes: () => mocks.nextPendingDeletes ?? Promise.resolve(mocks.pendingDeletes),
     updateAutomation: () => {
       mocks.updates++
@@ -54,6 +55,7 @@ afterEach(() => {
   mocks.rules = []
   mocks.activity = []
   mocks.run = { total: 0, items: [] }
+  mocks.runError = null
   mocks.pendingDeletes = { rules: [] }
   mocks.incognitoMode = [false, () => {}]
   mocks.nextPendingDeletes = null
@@ -199,6 +201,28 @@ describe("WorkflowsOverview", () => {
     const dialog = await screen.findByRole("dialog")
     await waitFor(() => expect(dialog.querySelectorAll("tbody tr")).toHaveLength(1))
     for (const value of planted) expect(dialog.textContent).not.toContain(value)
+  })
+
+  it("shows the time and the torrent count in the header of the run dialog, with no note about memory", async () => {
+    mocks.activity = [transferActivity({ action: "tags_changed", details: { added: { "keep": 2 } } })]
+    mocks.run = { total: 2, items: [{ hash: "aaaa1111", name: "Show.S01.1080p-GRP" }, { hash: "bbbb2222", name: "Film.2020.1080p-GRP" }] }
+    await renderOverview()
+
+    fireEvent.click(await screen.findByText("+2 tagged"))
+    const dialog = await screen.findByRole("dialog")
+    await waitFor(() => expect(dialog.querySelectorAll("tbody tr")).toHaveLength(2))
+    const header = dialog.querySelector("[data-slot=dialog-description]")
+    expect(header?.textContent).toMatch(/^\S.* - 2 torrents$/)
+  })
+
+  it("says that no torrent list was saved when the server has none for the entry", async () => {
+    mocks.activity = [transferActivity({ action: "tags_changed", details: { added: { "keep": 31 } } })]
+    mocks.runError = new Error("Run details not available")
+    await renderOverview()
+
+    fireEvent.click(await screen.findByText("+31 tagged"))
+    const dialog = await screen.findByRole("dialog")
+    await waitFor(() => expect(dialog.querySelector("tbody")?.textContent).toBe("No torrent list was saved for this entry."))
   })
 
   it("shows whether each torrent of a live Transfer started", async () => {
