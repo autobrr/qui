@@ -1,25 +1,15 @@
 # Linting Notes
 
-Internal reference for lint policy and interpretation. Read this when lint output is unclear, when deciding whether to fix or report a lint issue, or when changing lint-related tooling. The actual lint configuration and tool output remain the source of truth.
-
 ## Commands
 
-- `make precommit`: `check-mojibake` and `generate`, then fmt + gofix on changed files, then `make lint`, `make lint-ratchet`, `make typecheck-frontend`, `make check-i18n`, and `make test-frontend-changed`.
+- `make precommit`: `check-mojibake` and `generate`, then fmt + gofix on changed files, then `make lint`, `make lint-ratchet`, `make typecheck-frontend`, `make check-i18n`, `make check-feature-map`, and `make test-frontend-changed`.
 - `make prepush`: the checks before a push, picked from the files that the branch changes since the `origin/develop` merge-base, an uncommitted or untracked file included. `scripts/prepush.sh` lists them.
 - `make lint`: golangci-lint on Go issues that are new since the `origin/develop` merge-base, then the `unused` linter on the whole repo, then the full `pnpm lint`. A change can make unchanged code unused, so the `unused` run does not stop at changed lines. A frontend lint error in any file fails it, not only an error in a changed file. `pnpm lint` also fails on a warning, so each frontend rule is `error` or off. CI runs the same full `pnpm lint` when a pull request changes a file under `web/`.
 - `make lint-ratchet`: run the linters in `scripts/ratchet/golangci.yml` and compare the problems in each file with `scripts/ratchet/allowlist.json`. The target first lowers each entry above the count of its file (rule 2): commit that change to `allowlist.json`. CI runs the same check on each pull request, without the lowering. The target compares with the allowlist at the merge base of `origin/develop` and your branch, so a count that `develop` lowered after your branch started is not growth. In a shallow clone without that merge base, the target compares with `origin/develop`. If a merge is not committed yet, or your `origin/develop` is behind, the target reports growth that is not real. Commit the merge first, or run `git fetch origin develop`.
 - `make typecheck-frontend`: `tsc -b` in `web/`, the type check that the frontend build runs first. ESLint and Vitest do not report type errors.
 - `make test-frontend-changed`: the whole Vitest suite, when the branch changes a file that the frontend reads since the `origin/develop` merge-base, an uncommitted or untracked file included. Those files are each file under `web/`, and each file outside `web/` that a file under `web/src` names by a relative path, for example the theme files in `internal/themes/assets/`. The target finds only a path that is one string and starts with `../`. CI runs the suite on each pull request that changes code. Without `origin/develop`, the suite always runs.
-- `make lint-json`: write lint output to `lint-report.json`.
-- `make fmt`: gofmt + frontend eslint fix on changed files.
-- `make gofix-changed`: apply `go fix` on changed Go files only.
-- `make gofix-check-changed`: check `go fix` drift on changed Go files only.
 
 Frontend lint covers `web/src`, the config files at the web root except `web/vite.config.ts`, and `web/scripts/**/*.mjs`. The scripts run under Node, so they get the recommended rules and Node globals, not the React or stylistic rules.
-
-## Linter Intent
-
-The project uses golangci-lint v2. `.golangci.yml` lists the enabled linters and their settings.
 
 ## Version Pin
 
@@ -39,13 +29,13 @@ To prove that a new forbidigo or depguard rule fires, add a temporary violation 
 
 ## Ratchet
 
-The linters in `scripts/ratchet/golangci.yml` are rules that existing code does not pass yet. `scripts/ratchet/allowlist.json` records the number of problems in each file that broke a rule when the rule was added. The total of a linter can only go down. `go run ./scripts/ratchet` applies eight rules:
+The linters in `scripts/ratchet/golangci.yml` are rules that existing code does not pass yet. `scripts/ratchet/allowlist.json` records the number of problems in each file that broke a rule when the rule was added. `go run ./scripts/ratchet` applies eight rules:
 
 1. A file reports no more problems than its entry allows. A file without an entry must have no problems.
 2. An entry is not higher than the number that the file reports, and an entry at 0 is deleted. `make lint-ratchet` writes both changes.
 3. The total of a linter is not higher than its total on the base branch. A linter that the allowlist of the base does not list is a new rule, which starts with the count of each file.
-4. No `nolint` comment hides `gocognit`. Split the function.
-5. A `nolint` comment names only linters that `.golangci.yml` or `scripts/ratchet/golangci.yml` runs. A name of a linter that is off hides nothing: delete it.
+4. No `nolint` comment hides `gocognit`.
+5. A `nolint` comment names only linters that `.golangci.yml` or `scripts/ratchet/golangci.yml` runs.
 6. `web/eslint-suppressions.json` has entries only for the rules in `suppressedRules` of `scripts/ratchet/comments.go`, each of those rules has an entry, and the total of each rule does not grow. See "Suppressed ESLint Rules" below.
 7. No code file crosses the size limit in `.file-size.json`, and that file does not get looser. See "File Size" below.
 8. No Go file has a comment. See "Comments" below.
@@ -74,35 +64,35 @@ A line counts when its level is DEBUG or INFO, and one of these is true:
 - A message literal says `disabled`, `not enabled`, `not configured`, `turned off`, or `is off`.
 - The line is in the body of an `if` that tests an off switch: `!x.Enabled`, `x.Disabled`, `disabled()`, a name that ends in `Off`, or the `else` of `if x.Enabled`. A name that ends in `Active` or `Configured` counts like `Enabled`. With `&&` and `||`, the line counts only when the condition proves that the switch is off: `!x.Enabled && y` does, and `x.Disabled || y` does not.
 
-When a file has more lines than its entry allows, the command prints the position of each counted line in that file. Delete the line, or write it at TRACE. A warning or an error never counts, so this rule has no `nolint` marker.
+When a file has more lines than its entry allows, the command prints the position of each counted line in that file. A warning or an error never counts, so this rule has no `nolint` marker.
 
-The counter reads only the syntax tree. It cannot read the text of a message that a variable holds, and it does not take a `switch` case for a test of an off switch, so a line there counts only by the other rule. It does not see a line that a helper function writes, or a notification. The silence test that `docs/standards/logging.md` asks for is the first guard, and the counter is the second.
+The counter reads only the syntax tree. It cannot read the text of a message that a variable holds, and it does not take a `switch` case for a test of an off switch, so a line there counts only by the other rule. It does not see a line that a helper function writes, or a notification.
 
 ### Maps of Any
 
-Go code uses a struct, not a `map[string]any` or a `map[string]interface{}`. The `mapany` key of `allowlist.json` holds the maps from before the rule, also the ones that decode JSON of an unknown shape on purpose. Like `offlog`, it is not a golangci-lint linter: `scripts/ratchet/mapany.go` counts each such map type in each tracked Go file. It skips `_test.go` files. Rules 1 to 3 apply to it as to each linter. ADR 0080 has the reason.
+The `mapany` key of `allowlist.json` holds the maps from before the rule, also the ones that decode JSON of an unknown shape on purpose. Like `offlog`, it is not a golangci-lint linter: `scripts/ratchet/mapany.go` counts each such map type in each tracked Go file. It skips `_test.go` files. Rules 1 to 3 apply to it as to each linter. ADR 0080 has the reason.
 
 ### Sets of Hashes
 
-`pkg/infohash` owns each set and dedupe of torrent hashes: `infohash.Set`, `infohash.Unique`, and `infohash.UniqueStrings`. The `hashset` key of `allowlist.json` holds the sets from before the rule. Like `mapany`, it is not a golangci-lint linter: `scripts/ratchet/hashset.go` counts each `map[infohash.Hash]struct{}` and `map[infohash.Hash]bool` in each tracked Go file outside `pkg/infohash`. It skips `_test.go` files. Rules 1 to 3 apply to it as to each linter. A forbidigo rule in `.golangci.yml` also reports a call of a function named like a hash dedupe helper, such as `uniqueHashes` or `distinctHashes`.
+The `hashset` key of `allowlist.json` holds the sets from before the rule. Like `mapany`, it is not a golangci-lint linter: `scripts/ratchet/hashset.go` counts each `map[infohash.Hash]struct{}` and `map[infohash.Hash]bool` in each tracked Go file outside `pkg/infohash`. It skips `_test.go` files. Rules 1 to 3 apply to it as to each linter.
 
 ### Case of Hashes
 
-A torrent hash is an `infohash.Hash`, parsed where it enters qui, so code compares hashes as values and folds no case itself. The `hashcase` check in `scripts/ratchet/hashcase.go` counts each call that folds case when one of its arguments names a hash: a call of `strings.ToLower`, `strings.ToUpper`, `strings.EqualFold`, `stringutils.DefaultNormalizer.Normalize`, or a function or method named `normalizeLowerTrim`, with an argument that holds an identifier whose name contains `hash` in any case. It skips `_test.go` files and `pkg/infohash`, and `allowlist.json` has no entries for it, so each such call fails, and it has no `nolint` marker. Parse the hash with `infohash.Parse` and compare `infohash.Hash` values. A forbidigo rule in `.golangci.yml` also reports a call of `SyncSnapshot.Torrent`: look a torrent up through `qbittorrent.HashIndex`, which finds v1, v2, and hybrid torrents by any hash.
+The `hashcase` check in `scripts/ratchet/hashcase.go` counts each call that folds case when one of its arguments names a hash: a call of `strings.ToLower`, `strings.ToUpper`, `strings.EqualFold`, `stringutils.DefaultNormalizer.Normalize`, or a function or method named `normalizeLowerTrim`, with an argument that holds an identifier whose name contains `hash` in any case. It skips `_test.go` files and `pkg/infohash`, and `allowlist.json` has no entries for it, so each such call fails, and it has no `nolint` marker. Parse the hash with `infohash.Parse` and compare `infohash.Hash` values.
 
 ### Sleeps in Tests
 
-`docs/standards/tests.md` bans a real `time.Sleep` in a test, because it makes the test slow, and the test fails at random on a slow CI runner. The `testsleep` key of `allowlist.json` holds the sleeps from before the rule. Like `offlog`, it is not a golangci-lint linter: `scripts/ratchet/testsleep.go` counts each `time.Sleep` in each tracked `_test.go` file. A sleep does not count in the function that a test passes to `synctest.Test`, or in a function that calls `synctest.Wait`, because `synctest.Wait` works only in a bubble. A sleep in code that runs while Go evaluates the arguments of `synctest.Test`, for example in a function that builds the test function, still counts. Rules 1 to 3 apply to it as to each linter, and it has no `nolint` marker.
+The `testsleep` key of `allowlist.json` holds the sleeps from before the rule. Like `offlog`, it is not a golangci-lint linter: `scripts/ratchet/testsleep.go` counts each `time.Sleep` in each tracked `_test.go` file. A sleep does not count in the function that a test passes to `synctest.Test`, or in a function that calls `synctest.Wait`, because `synctest.Wait` works only in a bubble. A sleep in code that runs while Go evaluates the arguments of `synctest.Test`, for example in a function that builds the test function, still counts. Rules 1 to 3 apply to it as to each linter, and it has no `nolint` marker.
 
 The counter reads one file at a time. It counts a sleep in a function that runs in a bubble but does not call `synctest.Wait`, for example a body that a helper passes to `synctest.Test`. Call `synctest.Wait` after the sleep. It returns once every other goroutine of the bubble has ended or is blocked, for example on a channel or on a timer that has not fired yet. A goroutine can block before its work is done, so a test that checks the result of that work also waits for the result on a channel. The counter does not see a sleep in a file that is not a `_test.go` file.
 
 ### Site Picks
 
-A search asks the whole Site pick of its Trigger (ADR 0098). The `sitepick` check in `scripts/ratchet/sitepick.go` counts a literal of `models.SitePick`, or of a type that embeds it, that sets one of `IndexerIDs` and `GazelleSites` without the other. Outside `internal/services/crossseed/search_scope.go`, it also counts a `searchScopeFacts` literal that sets `sites`, and any `resolvedSitePick` literal. It skips `_test.go` files, and `allowlist.json` has no entries for it. forbidigo covers the reads and writes of those fields outside `search_scope.go`, and a read or write of one half of a pick (`IndexerIDs` or `GazelleSites` of `models.SitePick` or of a setting that embeds it) outside `search_scope.go` and `internal/models/`.
+The `sitepick` check in `scripts/ratchet/sitepick.go` counts a literal of `models.SitePick`, or of a type that embeds it, that sets one of `IndexerIDs` and `GazelleSites` without the other. Outside `internal/services/crossseed/search_scope.go`, it also counts a `searchScopeFacts` literal that sets `sites`, and any `resolvedSitePick` literal. It skips `_test.go` files, and `allowlist.json` has no entries for it. forbidigo covers the reads and writes of those fields outside `search_scope.go`, and a read or write of one half of a pick (`IndexerIDs` or `GazelleSites` of `models.SitePick` or of a setting that embeds it) outside `search_scope.go` and `internal/models/`.
 
 ### Test-Only Hooks
 
-Production code has no branch on a function field that only tests set, because a test that sets the field runs a path that no user runs (#4632). A step that tests replace is a part that the constructor always fills, and no code checks it for nil. The `testhook` key of `allowlist.json` holds the hooks from before the rule. Like `mapany`, it is not a golangci-lint linter: `scripts/ratchet/testhook.go` reads the non-test files of each package directory and counts each `== nil` or `!= nil` on a struct field of function type that no non-test code sets. It also counts the check on a local that holds a copy of such a field, as in `run := s.hook; if run == nil` or `if run := s.hook; run != nil`. Rules 1 to 3 apply to it as to each linter, and it has no `nolint` marker. The daily ratchet workflow does not take its entries, because the removal of a hook is not a mechanical fix.
+Production code has no branch on a function field that only tests set, because a test that sets the field runs a path that no user runs (#4632). The `testhook` key of `allowlist.json` holds the hooks from before the rule. Like `mapany`, it is not a golangci-lint linter: `scripts/ratchet/testhook.go` reads the non-test files of each package directory and counts each `== nil` or `!= nil` on a struct field of function type that no non-test code sets. It also counts the check on a local that holds a copy of such a field, as in `run := s.hook; if run == nil` or `if run := s.hook; run != nil`. Rules 1 to 3 apply to it as to each linter, and it has no `nolint` marker.
 
 - A field counts as set when non-test code of its package assigns it (`x.hook = fn`) or names it as a key of a composite literal, for example in the constructor or a setter. An exported field also counts as set when non-test code of another package sets it.
 - The counter reads the syntax tree and matches fields by name, so a field of the same name on another struct of the package that non-test code sets hides a hook. A function type counts when it is a `func` type literal or a type of the package declared as one.
@@ -110,24 +100,33 @@ Production code has no branch on a function field that only tests set, because a
 
 ### Suppressed ESLint Rules
 
-`web/eslint-suppressions.json` records the number of reports that each file had when a rule was added. ESLint fails a file that has more reports of the rule, or fewer. Twelve rules have entries:
+`web/eslint-suppressions.json` records the number of reports that each file had when a rule was added. ESLint fails a file that has more reports of the rule, or fewer. Thirteen rules have entries:
 
-- `@typescript-eslint/consistent-type-assertions` reports each type cast (`value as Type`) outside the tests and `src/test`. `as const` and `satisfies` pass. Get the type from a type guard, a zod schema, or a type on the source of the value. ADR 0089 has the reason.
+- `@typescript-eslint/consistent-type-assertions` reports each type cast (`value as Type`) outside the tests and `src/test`. `as const` and `satisfies` pass. ADR 0089 has the reason.
 - `@typescript-eslint/no-non-null-assertion` reports each `value!` outside the tests and `src/test`. Check the value, or give its source a type without `null` and `undefined`. ADR 0089 has the reason.
 - `qui/disable-reason` reports an `eslint-disable` comment that gives no reason. See "Exceptions" below.
 - `qui/entry-files` reports an import into a subfolder of a feature folder, such as `components/instances/marks`, from a file outside that feature. The files at the root of a feature folder are its entry files, and the tests are outside the rule. ADR 0081 has the reason.
+- `qui/incognito-screen` reports a value that Incognito mode hides when it reaches the screen without the incognito module. See "Incognito Mode" below.
 - `qui/layer-order` reports an import from a folder of `web/src` that comes later in the folder order than the folder of the file. `layers` in `web/eslint.config.js` holds the order, and the tests are outside the rule. ADR 0076 has the reason.
 - `qui/no-direct-effect` reports each call of `useEffect`, `useLayoutEffect`, or `useInsertionEffect` outside the tests and outside the hooks in `effectHooks` of `web/eslint.config.js`. ADR 0073 has the reason.
 - `react-hooks/exhaustive-deps` reports a hook whose dependency list does not match the values that the hook reads.
 - `react-refresh/only-export-components` reports a file that exports a component and another value, because fast refresh then reloads the whole file.
 - `shadcn/no-arbitrary-values` reports an arbitrary value in a class outside layout, such as `text-[11px]`, outside the tests, `src/test`, `src/components/ui`, and `src/components/kit`. Use a class from the scale or a theme token. ADR 0090 has the reason.
-- `shadcn/no-raw-colors` reports a color from the Tailwind palette, such as `text-yellow-500`, a color class that the theme does not define, and a raw color in an SVG attribute such as `fill`, outside the tests and `src/test`. Use a status color (`success`, `warning`, `info`), `destructive`, or another theme color. ADR 0090 has the reason.
-- `shadcn/no-restyle` reports a class on a Button, a Badge, or a Label that is not layout, such as `text-xs`, `px-2`, or `text-muted-foreground`, outside the tests, `src/test`, `src/components/ui`, and `src/components/kit`. Use an option of the primitive. ADR 0090 has the reason.
+- `shadcn/no-raw-colors` reports a color from the Tailwind palette, such as `text-yellow-500`, a color class that the theme does not define, and a raw color in an SVG attribute such as `fill`, outside the tests and `src/test`. ADR 0090 has the reason.
+- `shadcn/no-restyle` reports a class on a Button, a Badge, or a Label that is not layout, such as `text-xs`, `px-2`, or `text-muted-foreground`, outside the tests, `src/test`, `src/components/ui`, and `src/components/kit`. ADR 0090 has the reason.
 - `shadcn/require-static-classes` reports a dynamically built `className` on a UI primitive that `@shadcn/lint` cannot read, outside the tests, `src/test`, `src/components/ui`, and `src/components/kit`. ADR 0090 has the reason.
 
-After you fix a report of one of these rules, run `pnpm exec eslint --prune-suppressions <file>` in `web/`. Do not add to the file with `--suppress-rule`. Rule 6 compares the total of each rule with the total on the base branch, so code that moves to another file with its count does not fail the check. When the last entry of a rule goes, delete the rule from `suppressedRules` in the same change, or rule 6 fails. A rule that is not in that list may have no entries, so its reports cannot come back.
+After you fix a report of one of these rules, run `pnpm exec eslint --prune-suppressions <file>` in `web/`. Do not add to the file with `--suppress-rule`. Rule 6 compares the total of each rule with the total on the base branch, so code that moves to another file with its count does not fail the check. A rule that is not in that list may have no entries, so its reports cannot come back.
 
 A new rule that old code breaks starts the same way: add its name to `suppressedRules`, and write its reports to the file one time with `pnpm exec eslint --suppress-rule <rule>` and the paths of the `lint` script in `web/package.json`.
+
+### Incognito Mode
+
+`qui/incognito-screen` (`web/scripts/incognito-screen-rule.mjs`) is the one rule of the frontend lint that reads types (ADR 0103). A rule that reads only the syntax cannot tell a torrent name from an instance name, so it would report every `{x.name}`. With types, it reports only a value whose type comes from `web/src/types/sensitive.ts`, such as `TorrentName` or `TrackerAddress`. Only its config block in `web/eslint.config.js` sets `parserOptions.projectService`, and it covers the source files that ship, not the tests. Type information makes `pnpm lint` take 10 to 25 seconds longer, depending on the machine.
+
+- **What it reports:** a value of a sensitive type in a JSX child, in a JSX attribute that shows text (`title`, `label`, `description`, `placeholder`, `tooltipContent`, and the others in `textAttributes` of the rule), or in an argument of a `toast` call. It follows the value into a template literal, a `+` concatenation, the interpolation values of a `t()` call, both branches of `? :`, both sides of `||` and `??`, the right side of `&&`, the text of a string method such as `slice`, and the new text of `replace` or `padStart`. The message names the function of `useIncognito` from `web/src/lib/incognito` to show it through.
+- **What it passes:** a value that a function of `useIncognito` returns, a value that goes to the clipboard, a file, a `key`, or a `value`, and a value that code sorts, filters, or compares.
+- **What it does not see:** a value that a variable or a prop typed as `string` holds, a value built from a sensitive one by other code, such as a `join`, and the keys of a `Record`. A new sensitive field of an API response gets its type from `web/src/types/sensitive.ts` in the type of the response, or the rule cannot see it.
 
 ### UI Primitive Styling (`@shadcn/lint`)
 
@@ -150,7 +149,7 @@ A new rule that old code breaks starts the same way: add its name to `suppressed
   - A value or a condition that it cannot read counts as equal when its source text and the definitions that it uses in that file are equal. Check a definition in another file by hand.
   - It tries an option that it cannot read without a value and with each value that the base has. It does not try `null`, or a value that only the new side has. A spread can already carry such a value, because TypeScript does not check the extra keys of a spread. Check a spread by hand when the change adds an option or a value.
 - **Arbitrary values:** `shadcn/no-arbitrary-values` lets layout classes through (`allow: ["layout"]`): margin, width, height, position, and the like. An arbitrary padding, gap, font size, radius, ring, or transition fails. It does not see a class that code picks with a computed key or gets from a function, such as the size tables in `TrackerIcon.tsx`. Text in 11 px or 9 px has no name on purpose: the existing places stay held, and a new one uses `text-10` or `text-xs`, and a badge uses its `size`.
-- **Raw colors:** `shadcn/no-raw-colors` reports a class with a color from the Tailwind palette (`text-yellow-500`, `bg-red-500/10`), a color class that the theme does not define, and a raw color in an SVG attribute (`fill`, `stroke`, `stopColor`, and the like). In a class, `white`, `black`, `transparent`, and `current` pass. In an SVG attribute, `currentColor`, `none`, `transparent`, and a theme variable such as `var(--primary)` pass, and `white` and `black` fail. A status takes `success`, `warning`, or `info`, an error takes `destructive`, and a color with no status takes a theme color such as `muted-foreground` or `chart-1`. The rule holds the existing findings by count, such as the group colors of the query builder and the levels of the log viewer. An override in `web/eslint.config.js` turns the rule off for `Logo.tsx` and `AnimatedLogo.tsx`: their 8 fills and strokes take the primary color of the theme with `oklch(from var(--primary) ...)`, which the rule reads as a raw color, and the plugin has no allow list for attributes. The override covers the whole of both files, so a review checks each color added there. A new override needs a color that comes from the theme.
+- **Raw colors:** `shadcn/no-raw-colors` reports a class with a color from the Tailwind palette (`text-yellow-500`, `bg-red-500/10`), a color class that the theme does not define, and a raw color in an SVG attribute (`fill`, `stroke`, `stopColor`, and the like). In a class, `white`, `black`, `transparent`, and `current` pass. In an SVG attribute, `currentColor`, `none`, `transparent`, and a theme variable such as `var(--primary)` pass, and `white` and `black` fail. The rule holds the existing findings by count, such as the group colors of the query builder and the levels of the log viewer. An override in `web/eslint.config.js` turns the rule off for `Logo.tsx` and `AnimatedLogo.tsx`: their 8 fills and strokes take the primary color of the theme with `oklch(from var(--primary) ...)`, which the rule reads as a raw color, and the plugin has no allow list for attributes. The override covers the whole of both files, so a review checks each color added there. A new override needs a color that comes from the theme.
 - **Classes that generate no CSS:** `shadcn/no-unknown-classes` reports a class that Tailwind cannot generate. It holds no findings: correct the spelling, or delete the class. Its allow list in `web/eslint.config.js` has three entries for classes from a stylesheet that the plugin cannot see: `ss-*` (`web/src/spreadsheet-chrome.css`), `fi` (the `flag-icons` CSS), and `animated-logo-element` (a `<style>` block in `AnimatedLogo.tsx`). The fourth, `toaster`, names the toaster in `sonner.tsx` and has no CSS of its own. A new entry needs a stylesheet that defines the class. The rule does not see a color that the theme does not define, such as `text-danger`, which `shadcn/no-raw-colors` reports. It also does not see a class that code picks with a computed key or gets from a function.
 - **Known limit of held counts:** `web/eslint-suppressions.json` holds one count per rule per file, so in a file that already holds findings, a new finding can replace a fixed one without raising the count. Reviewers read the touched lines of files with held findings.
 - **Degraded-load guard:** `@shadcn/lint` writes a `[@shadcn/lint]` warning to stderr when configuration cannot be read or (for rules that load the stylesheet) when Tailwind or the theme stylesheet fails to load and the plugin falls back to its bundled grammar. The `Lint frontend` step in `.github/workflows/lint.yml` fails if stderr contains `[@shadcn/lint]`.
@@ -181,7 +180,7 @@ An agent reads a whole file into its context, so a large file leaves less room f
 
 The ratchet command fails a file that crosses the limit, and a new file that starts over it. A file that is over the limit on the base branch can still grow, and a rename of such a file passes.
 
-When the check fails, move code out of the file. The message of the check gives the five rules for the move. If the moved code has ratchet problems, move their counts in `allowlist.json` in the same change (rule 3).
+The message of the check gives the five rules for the move.
 
 Only a maintainer makes `.file-size.json` looser: a higher `max_bytes`, a new `skip` entry, or one extension less. The command fails on such a change, also when a maintainer makes it, and the maintainer merges it past the failed check. If a file is generated, or a move needs a new folder or a new exported name, stop and ask the maintainer.
 
@@ -192,20 +191,18 @@ Only a maintainer makes `.file-size.json` looser: a higher `max_bytes`, a new `s
 - `pnpm feature-map` in `web/` writes the list again and keeps the steps. Run it after you add, remove, rename, or move a route or a dialog, then write the steps of each new entry.
 - A step is one action of a user, with the address or the name of the control. Follow the steps on a running qui before you commit them.
 - A rename or a move of a dialog gives it a new id. Copy its steps from the old id before you run `pnpm feature-map`.
-- `node web/scripts/feature-map.mjs --where <file>` prints the routes that load a file, with their steps.
 
 ## Exceptions
 
 An exception is a comment that hides the report of a check on its line: `//nolint`, `#nosec`, `//gosec:disable`, and `//exhaustive:ignore` in Go, and `eslint-disable`, `@ts-expect-error`, `@ts-ignore`, and `@ts-nocheck` in the frontend. Two rules apply, and ADR 0079 has the reason.
 
-- **An exception gives its reason on the line.** golangci-lint demands `//nolint:<linter> // reason`. ESLint demands `eslint-disable-next-line <rule> -- <reason>` with the rule `qui/disable-reason`, and a description after `@ts-expect-error`. The 13 `eslint-disable` comments from before the rule are held as a suppressed ESLint rule. `qui/disable-reason` cannot report `/* eslint-disable */` without a rule name, because that comment turns the rule off too. The check below counts that comment.
+- **An exception gives its reason on the line.** ESLint demands `eslint-disable-next-line <rule> -- <reason>` with the rule `qui/disable-reason`, and a description after `@ts-expect-error`. The 13 `eslint-disable` comments from before the rule are held as a suppressed ESLint rule. `qui/disable-reason` cannot report `/* eslint-disable */` without a rule name, because that comment turns the rule off too. The check below counts that comment.
 - **A pull request that adds a new exception needs the approval of a maintainer.** `.github/workflows/exceptions.yml` runs `.github/scripts/count_exceptions.py` on each pull request. The script reads each changed Go, TypeScript, and JavaScript file whole, as it is before and after the pull request, finds its comments with the Go and TypeScript parsers, and compares the exceptions of the two sides. An exception is new when the pull request removes no comment with the same text. So an exception that moves with its code, in its file or to another file, is not new. An exception with a changed text is new, and so is one that takes the place of another exception. When the pull request adds a new exception, the check fails and lists the new ones. The check passes when a maintainer sets the label `exceptions-approved`.
 
-When the check fails, fix the report that each new exception hides, and delete the exception. If the code is right on purpose, keep the exception with its reason, and ask a maintainer for the label. Only a maintainer sets the label, also on a pull request of their own. A coding agent never sets it.
+If the code is right on purpose, keep the exception with its reason, and ask a maintainer for the label. Only a maintainer sets the label, also on a pull request of their own. A coding agent never sets it.
 
 The workflow runs the script of the base branch and reads the files of the pull request only as text, so a pull request cannot change its own check. A change to the script or the workflow takes effect after it merges.
 
 ## Policy
 
-- Prefer `make precommit` during implementation for fast feedback.
 - If a lint finding is outside task scope or appears to be existing unrelated debt, report it instead of broadening the change.

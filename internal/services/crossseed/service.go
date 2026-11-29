@@ -147,17 +147,17 @@ type Service struct {
 
 	sizeMismatchWarned sync.Map
 
-	automationStore          *models.CrossSeedStore
-	blocklistStore           *models.CrossSeedBlocklistStore
-	automationSettingsLoader func(context.Context) (*models.CrossSeedAutomationSettings, error)
-	automationSettings       atomic.Pointer[models.CrossSeedAutomationSettings]
-	automationSettingsLoad   singleflight.Group
-	jackettService           *jackett.Service
-	arrService               arrLookupService
-	notifier                 notifications.Notifier
-	systemNotices            *systemnotice.Module
-	gazelleNoticeMu          sync.Mutex
-	gazelleKeyGens           map[string]uint64
+	automationStore        *models.CrossSeedStore
+	blocklistStore         *models.CrossSeedBlocklistStore
+	settingsSource         settingsSource
+	automationSettings     atomic.Pointer[models.CrossSeedAutomationSettings]
+	automationSettingsLoad singleflight.Group
+	jackettService         *jackett.Service
+	arrService             arrLookupService
+	notifier               notifications.Notifier
+	systemNotices          *systemnotice.Module
+	gazelleNoticeMu        sync.Mutex
+	gazelleKeyGens         map[string]uint64
 
 	externalProgramStore *models.ExternalProgramStore
 	programRunner        programRunner
@@ -241,11 +241,16 @@ type serviceSync interface {
 
 var _ serviceSync = (*qbittorrent.SyncManager)(nil)
 
+type settingsSource interface {
+	GetSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error)
+}
+
 type Parts struct {
 	Instances              instanceProvider
 	Sync                   serviceSync
 	FilesManager           *filesmanager.Service
 	CrossSeedStore         *models.CrossSeedStore
+	Settings               settingsSource
 	Blocklist              *models.CrossSeedBlocklistStore
 	Torznab                *jackett.Service
 	Arr                    arrLookupService
@@ -290,6 +295,7 @@ func NewService(p Parts) *Service {
 			ttlcache.SetDefaultTTL(indexerDomainCacheTTL)),
 		stringNormalizer:              stringutils.NewDefaultNormalizer(),
 		automationStore:               p.CrossSeedStore,
+		settingsSource:                p.Settings,
 		blocklistStore:                p.Blocklist,
 		jackettService:                p.Torznab,
 		arrService:                    p.Arr,
@@ -413,22 +419,6 @@ func (s *Service) getBackendForInstance(ctx context.Context, instanceID int, cap
 	}
 	backend, _, err := pool.Require(ctx, instanceID, capability)
 	return backend, err
-}
-
-func (s *Service) HealthCheck(ctx context.Context) error {
-	_, err := s.instanceStore.List(ctx)
-	if err != nil {
-		return fmt.Errorf("instance store health check failed: %w", err)
-	}
-
-	if s.automationSettingsLoader != nil {
-		_, err := s.automationSettingsLoader(ctx)
-		if err != nil {
-			return fmt.Errorf("automation settings loader failed: %w", err)
-		}
-	}
-
-	return nil
 }
 
 func activeInstancesOnly(instances []*models.Instance) []*models.Instance {

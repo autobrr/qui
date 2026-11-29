@@ -694,6 +694,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "還有 {{count}} 個相同原因的候選",
       "copyReport": "複製報告",
+      "reportSearch": "回報此搜尋",
       "copied": "報告已複製到剪貼簿",
       "copyFailed": "無法複製報告",
       "rejectedCount_other": "拒絕了 {{count}} 個候選",

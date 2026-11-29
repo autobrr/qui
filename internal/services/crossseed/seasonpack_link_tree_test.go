@@ -63,7 +63,7 @@ func TestApplySeasonPack_TakenFolderNameGivesTheHashedFolder(t *testing.T) {
 			Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
 			SeasonPackRuns: &stubSeasonPackRunStore{},
 		})
-		svc.automationSettingsLoader = defaultSettings(true, 1.0)
+		svc.settingsSource = defaultSettings(true, 1.0)
 		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		adds := withLinkAdder(svc)
 		result, err := svc.applySeasonPack(t.Context(), seasonPackRequest{
@@ -134,7 +134,7 @@ func TestSeasonPackAddFailureLogsOnlyAFailedRollback(t *testing.T) {
 				Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
 				SeasonPackRuns: &stubSeasonPackRunStore{},
 			})
-			svc.automationSettingsLoader = defaultSettings(true, 1.0)
+			svc.settingsSource = defaultSettings(true, 1.0)
 			svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), removeTreeErr: tt.removeTreeErr})
 			withLinkAdder(svc).addErr = errors.New("add rejected")
 			previousLogger := log.Logger

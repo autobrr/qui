@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"bytes"
-	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -39,7 +38,7 @@ func newSeasonPackRig(t *testing.T, crossSeedDown bool) *seasonPackRig {
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.SeasonPackEnabled = true
 	settings.SeasonPackCoverageThreshold = 1
-	r.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) { return settings, nil }
+	r.svc.settingsSource = fixedSettings{settings: settings}
 	r.svc.seasonPackRunStore = r.runs
 	r.settler.runs = r.runs
 

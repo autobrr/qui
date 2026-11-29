@@ -919,9 +919,7 @@ func TestProcessAutomationCandidateWaitsForMovingSource(t *testing.T) {
 				Torznab:   torznab.jackett,
 				Settler:   idleSettler(sync),
 			})
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return models.DefaultCrossSeedAutomationSettings(), nil
-			}
+			service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 			settings := &models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instanceID}}
 			item := jackett.SearchResult{
@@ -998,6 +996,7 @@ func TestAutomationRunRetriesStrandedAddOnNextPoll(t *testing.T) {
 			lower.Hash: {{Name: lower.Name + ".mkv", Size: size}},
 		}),
 		CrossSeedStore: store,
+		Settings:       store,
 		Torznab: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
 		}}, jackett.WithMinRequestInterval(time.Millisecond)),

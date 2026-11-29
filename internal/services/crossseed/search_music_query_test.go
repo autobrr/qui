@@ -99,9 +99,7 @@ func TestSearchTorrentMatches_ForcedMusicBuildsMusicQuery(t *testing.T) {
 					},
 				},
 			})
-			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return settings, nil
-			}
+			svc.settingsSource = fixedSettings{settings: settings}
 
 			sourceRelease := svc.releaseCache.Parse(tt.sourceName)
 			require.True(t, sourceRelease.Series > 0 || sourceRelease.Episode > 0,

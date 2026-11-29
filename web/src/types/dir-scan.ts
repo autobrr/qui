@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { FilePath, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
+
 export type DirScanMatchMode = "strict" | "flexible"
 
 export type DirScanFileStatus =
@@ -135,17 +137,17 @@ export interface DirScanRunInjection {
   runId: number
   directoryId: number
   status: DirScanRunInjectionStatus
-  searcheeName: string
-  torrentName: string
-  infoHash: string
+  searcheeName: TorrentName
+  torrentName: TorrentName
+  infoHash: TorrentHash
   contentType: string
   indexerName?: string
-  trackerDomain?: string
+  trackerDomain?: TrackerAddress
   trackerDisplayName?: string
   linkMode?: string
-  savePath?: string
-  category?: string
-  tags: string[]
+  savePath?: SavePath
+  category?: TorrentCategory
+  tags: TorrentTag[]
   errorMessage?: string
   createdAt: string
 }
@@ -153,11 +155,11 @@ export interface DirScanRunInjection {
 export interface DirScanFile {
   id: number
   directoryId: number
-  filePath: string
+  filePath: FilePath
   fileSize: number
   fileModTime: string
   status: DirScanFileStatus
-  matchedTorrentHash?: string
+  matchedTorrentHash?: TorrentHash
   matchedIndexerId?: number
   lastProcessedAt?: string
 }

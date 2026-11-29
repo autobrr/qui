@@ -97,9 +97,7 @@ func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
 		}),
 	})
 	service.asyncFilteringCache = filterCache
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return settings, nil
-	}
+	service.settingsSource = fixedSettings{settings: settings}
 	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = request
 		return &CrossSeedResponse{Success: true}, nil

@@ -1500,6 +1500,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} més amb aquest motiu",
       "copyReport": "Copia l'informe",
+      "reportSearch": "Informa d'aquesta cerca",
       "copied": "S'ha copiat l'informe al porta-retalls",
       "copyFailed": "No s'ha pogut copiar l'informe",
       "rejectedCount_one": "{{count}} candidat rebutjat",

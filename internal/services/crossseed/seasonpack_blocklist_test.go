@@ -108,13 +108,11 @@ func newBlockedPackFixture(t *testing.T, blocked bool) *blockedPackFixture {
 		Sync:           f.sm,
 		SeasonPackRuns: f.runs,
 	})
-	f.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			SeasonPackEnabled:           true,
-			SeasonPackAutomationEnabled: true,
-			SeasonPackCoverageThreshold: 0.75,
-		}, nil
-	}
+	f.svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		SeasonPackEnabled:           true,
+		SeasonPackAutomationEnabled: true,
+		SeasonPackCoverageThreshold: 0.75,
+	}}
 	if blocked {
 		f.svc.blocklistStore = blocklistWithPack(t, torrentData)
 	}

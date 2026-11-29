@@ -154,9 +154,7 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{1: instance}},
 				Sync:      newFakeSyncManager(instance, tt.libraryTorrents, tt.libraryFiles),
 			})
-			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return settings, nil
-			}
+			svc.settingsSource = fixedSettings{settings: settings}
 			svc.seasonPackAdd = seasonPackAdd
 
 			withLinkAdder(svc)
@@ -209,9 +207,7 @@ func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 			1: {ID: 1, Name: "main"},
 		}},
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return settings, nil
-	}
+	svc.settingsSource = fixedSettings{settings: settings}
 	svc.seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{
@@ -255,9 +251,7 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 			2: {ID: 2, Name: "seedbox"},
 		}},
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return settings, nil
-	}
+	svc.settingsSource = fixedSettings{settings: settings}
 	svc.seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Status: "no_match"}}}
@@ -394,9 +388,7 @@ func TestMaybeDivertSeasonPack_RecordsFailCooldown(t *testing.T) {
 
 			settings := models.DefaultCrossSeedAutomationSettings()
 			settings.SeasonPackAutomationEnabled = true
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return settings, nil
-			}
+			service.settingsSource = fixedSettings{settings: settings}
 			seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
 				return &seasonPackApplyResult{applied: tt.applied, reason: tt.reason, instanceID: instanceID}, nil
 			})
@@ -529,9 +521,7 @@ func TestPrepareSeasonPack_AutonomousGating(t *testing.T) {
 			settings.SeasonPackAutomationEnabled = tt.automationEnabled
 
 			svc := testService(t, Parts{})
-			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return settings, nil
-			}
+			svc.settingsSource = fixedSettings{settings: settings}
 
 			prep, reason, _, err := svc.prepareSeasonPackLocally(context.Background(), "", "", nil, tt.autonomous, true)
 			require.NoError(t, err)

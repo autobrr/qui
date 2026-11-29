@@ -229,6 +229,11 @@ func (r *heldRig) sync(instanceID int) {
 	require.NoError(r.t, r.clients[instanceID].SyncOwner().Sync(r.t.Context()))
 }
 
+func (r *heldRig) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	settings := r.settings
+	return &settings, nil
+}
+
 func (r *heldRig) fullScan() (*Service, *spyARRLookupService) {
 	spy := &spyARRLookupService{}
 	svc := testService(r.t, Parts{
@@ -236,10 +241,7 @@ func (r *heldRig) fullScan() (*Service, *spyARRLookupService) {
 		Sync:      r.syncs,
 		Arr:       spy,
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settings := r.settings
-		return &settings, nil
-	}
+	svc.settingsSource = r
 	return svc, spy
 }
 

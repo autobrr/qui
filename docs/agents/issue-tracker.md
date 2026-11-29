@@ -20,8 +20,6 @@ Use the `gh` CLI for all operations. GitHub shares one number space across discu
   Reasons: `RESOLVED`, `OUTDATED`, `DUPLICATE`.
 - **Promote to issue** (`bug` only): do the four steps in "Issue for a confirmed bug" in `docs/agents/triage.md`. Outside the workflow, step 1 is `gh issue create --title "..." --label <ready-for-agent|ready-for-human> --body "..."` with `From discussion #<number>` as the last line of the body.
 
-In the triage workflow, `./.github/scripts/discussion-write.sh` wraps these writes and binds them to the discussion under triage. The playbook in `docs/agents/triage.md` is the process.
-
 ## Issues
 
 - **Create**: `gh issue create --title "..." --body "..."`. Use a heredoc for a multi-line body.

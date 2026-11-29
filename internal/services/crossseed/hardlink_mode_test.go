@@ -372,9 +372,7 @@ func TestProcessHardlinkMode_TitleRescueWaitsForFullRecheck(t *testing.T) {
 			},
 			Sync: syncManager,
 		})
-		service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		}
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 		service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 		script := startSettleScript(t, service,
 			scripted(hash123, qbt.TorrentStateCheckingUp, 0.5, 0),
@@ -433,9 +431,7 @@ func TestProcessHardlinkMode_FailedRecheckIsQueued(t *testing.T) {
 						recheckErr:  context.DeadlineExceeded,
 					},
 				})
-				service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return models.DefaultCrossSeedAutomationSettings(), nil
-				}
+				service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 				service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 				stopped := scripted(hash123, qbt.TorrentStateStoppedUp, 1, 0)
 				script := startSettleScript(t, service, stopped, stopped)
@@ -497,9 +493,7 @@ func TestProcessHardlinkMode_RelaxedMatchWaitsForFullRecheck(t *testing.T) {
 					},
 					Sync: syncManager,
 				})
-				service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return models.DefaultCrossSeedAutomationSettings(), nil
-				}
+				service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 				service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 				script := startSettleScript(t, service, verifyScript(hash123)...)
@@ -662,9 +656,7 @@ func TestProcessReflinkMode_RelaxedGroupWaitsForFullRecheck(t *testing.T) {
 			},
 			Sync: syncManager,
 		})
-		service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		}
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 		service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 		script := startSettleScript(t, service, verifyScript(hash123)...)
@@ -967,14 +959,9 @@ func TestResumeBudgetBytes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := testService(t, Parts{})
-			s.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				if tt.loaderErr != nil {
-					return nil, tt.loaderErr
-				}
-				settings := models.DefaultCrossSeedAutomationSettings()
-				settings.AutoResumeMaxDownloadMB = tt.settingsMB
-				return settings, nil
-			}
+			settings := models.DefaultCrossSeedAutomationSettings()
+			settings.AutoResumeMaxDownloadMB = tt.settingsMB
+			s.settingsSource = fixedSettings{settings: settings, err: tt.loaderErr}
 
 			assert.Equal(t, tt.want, s.ResumeBudgetBytes(context.Background()))
 		})

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { closeProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { api } from "@/lib/api"
 import type { CrossSeedGazelleLookup, CrossSeedInstanceResult, CrossSeedSearchDecisionTrace } from "@/types"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
@@ -24,6 +25,7 @@ vi.mock("@/hooks/useMediaQuery", async importOriginal => ({
 
 afterEach(() => {
   mobile = false
+  closeProblemReport()
   cleanup()
   vi.clearAllMocks()
   vi.restoreAllMocks()
@@ -503,5 +505,41 @@ describe("CrossSeedDialog routed adds", () => {
     fireEvent.click(getByRole("button", { name: `crossSeedDialog.blockFor ${name}` }))
 
     await waitFor(() => expect(block).toHaveBeenCalledWith({ instanceId, infoHash: "abc", torrentName: "Cedar.Harbor.S01E01" }))
+  })
+})
+
+describe("CrossSeedDialog Report this search", () => {
+  const trace: CrossSeedSearchDecisionTrace = {
+    sourceSize: 0, tolerancePercent: 0, totalResults: 2, sizeFiltered: 0, releaseFiltered: 2,
+    lateContentFiltered: 0, duplicateFiltered: 0, finalMatches: 0,
+  }
+  const reportSearch = { instanceId: 3, hash: "h", pick: { indexerIds: [], gazelleSites: [] }, findIndividualEpisodes: false }
+
+  it("shows Report this search next to Copy report only when problem reports are available", () => {
+    const { getByText, queryByText, rerender } = render(<CrossSeedDialog {...baseProps} hasSearched decisionTrace={trace} />)
+    fireEvent.click(getByText("crossSeedDialog.trace.title"))
+    expect(getByText("crossSeedDialog.trace.copyReport")).toBeTruthy()
+    expect(queryByText("crossSeedDialog.trace.reportSearch")).toBeNull()
+
+    rerender(<CrossSeedDialog {...baseProps} hasSearched decisionTrace={trace} reportSearch={reportSearch} />)
+    expect(getByText("crossSeedDialog.trace.reportSearch")).toBeTruthy()
+  })
+
+  it("opens the Problem report dialog with the search as its subject", () => {
+    const { getByText } = render(<CrossSeedDialog {...baseProps} hasSearched decisionTrace={trace} reportSearch={reportSearch} />)
+    fireEvent.click(getByText("crossSeedDialog.trace.title"))
+    fireEvent.click(getByText("crossSeedDialog.trace.reportSearch"))
+
+    expect(readProblemReportOpenState()).toMatchObject({
+      open: true,
+      subject: {
+        startedFrom: "search",
+        search: {
+          ...reportSearch,
+          breakdown: buildCrossSeedTraceReport(trace, "src", {}, []),
+          report: { trace, torrentName: "src", indexerNames: [], gazelleLookups: [] },
+        },
+      },
+    })
   })
 })

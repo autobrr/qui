@@ -694,6 +694,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "같은 이유의 후보 {{count}}개 더 있음",
       "copyReport": "보고서 복사",
+      "reportSearch": "이 검색 신고",
       "copied": "보고서가 클립보드에 복사되었습니다",
       "copyFailed": "보고서를 복사할 수 없습니다",
       "rejectedCount_other": "후보 {{count}}개 거부됨",

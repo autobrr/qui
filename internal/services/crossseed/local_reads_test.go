@@ -54,9 +54,7 @@ func localReadsService(t *testing.T, torrents []qbt.Torrent, files map[string]qb
 		Instances: &fakeInstanceStore{instances: instances},
 		Sync:      recorder,
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	startHeldTitlesOnFake(t, svc)
 	return svc, recorder
 }
@@ -131,7 +129,7 @@ func TestCheckWebhookDropsReadsOfFillDuringSettingsSave(t *testing.T) {
 	require.NoError(t, err)
 	folder := seasonFolderTorrent(readsFolderHash)
 	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
-	svc.automationStore = store
+	svc.automationStore, svc.settingsSource = store, store
 	started, release := make(chan struct{}), make(chan struct{})
 	recorder.serve = func(context.Context, []string) (map[string]qbt.TorrentFiles, error) {
 		if started != nil {
@@ -166,7 +164,7 @@ func TestCheckWebhookKeepsReadsAfterSettingsSaveWithSameRules(t *testing.T) {
 	require.NoError(t, err)
 	folder := seasonFolderTorrent(readsFolderHash)
 	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
-	svc.automationStore = store
+	svc.automationStore, svc.settingsSource = store, store
 	checkPack(t, svc)
 
 	settings := models.DefaultCrossSeedAutomationSettings()
@@ -215,9 +213,7 @@ func TestBatchMatcherReadsTorrentsOutsideWebhookFilter(t *testing.T) {
 		outside.Hash:  seasonFolderFiles(),
 		pack.Hash:     seasonFolderFiles(),
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{WebhookSourceCategories: []string{"tv"}}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceCategories: []string{"tv"}}}
 
 	require.True(t, checkPack(t, svc).CanCrossSeed)
 	result := svc.BuildCrossMatchSets(t.Context(), localReadsInstance.ID, CrossMatchNeeds{SameExists: true})

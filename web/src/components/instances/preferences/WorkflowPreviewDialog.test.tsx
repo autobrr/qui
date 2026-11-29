@@ -25,10 +25,16 @@ vi.mock("@/lib/utils", async (importOriginal) => ({
   formatBytes: (bytes: number) => `${bytes} B`,
 }))
 vi.mock("@/hooks/useDateTimeFormatters", () => ({ useDateTimeFormatters: () => formatters }))
+const incognito = vi.hoisted(() => ({ mode: [false, () => {}] as [boolean, () => void] }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => incognito.mode }))
 
 import { WorkflowPreviewDialog } from "@/components/instances/preferences/WorkflowPreviewDialog"
+import { TooltipProvider } from "@/components/ui/tooltip"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  incognito.mode = [false, () => {}]
+})
 
 const baseProps = {
   open: true,
@@ -98,6 +104,18 @@ describe("WorkflowPreviewDialog", () => {
     ])
     expect(screen.getByText("preferences.workflowPreview.andMoreTorrents")).toBeTruthy()
     expect(screen.getByText("preferences.workflowPreview.exportCSV")).toBeTruthy()
+  })
+
+  it("shows no planted torrent name, tracker, category or path in incognito mode", () => {
+    incognito.mode = [true, () => {}]
+    const planted = { ...row("0123456789abcdef0123456789abcdef01234567"), name: "Planted.Show.S01.1080p-GRP", tracker: "planted-tracker.example.invalid", category: "planted-category", contentPath: "/data/planted-path" }
+    render(<TooltipProvider><WorkflowPreviewDialog {...baseProps} onConfirm={() => {}} preview={{ totalMatches: 1, examples: [planted] }} /></TooltipProvider>)
+
+    const table = screen.getByRole("table")
+    expect(within(table).getAllByRole("row")).toHaveLength(2)
+    for (const value of ["Planted.Show.S01.1080p-GRP", "planted-tracker.example.invalid", "planted-category", "/data/planted-path"]) {
+      expect(table.textContent).not.toContain(value)
+    }
   })
 
   it("shows no deletes column when no torrent waits", () => {

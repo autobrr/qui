@@ -756,6 +756,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} altri con questo motivo",
       "copyReport": "Copia report",
+      "reportSearch": "Segnala questa ricerca",
       "copied": "Report copiato negli appunti",
       "copyFailed": "Impossibile copiare il report",
       "rejectedCount_one": "{{count}} candidato rifiutato",

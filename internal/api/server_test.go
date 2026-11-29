@@ -237,7 +237,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 	crossSeedStore, err := models.NewCrossSeedStore(db, encryptionKey)
 	require.NoError(t, err)
 	crossSeedService := crossseed.NewService(crossseed.Parts{
-		Instances: instanceStore, Sync: syncManager, CrossSeedStore: crossSeedStore, Blocklist: models.NewCrossSeedBlocklistStore(db), Torznab: jackettService,
+		Instances: instanceStore, Sync: syncManager, CrossSeedStore: crossSeedStore, Settings: crossSeedStore, Blocklist: models.NewCrossSeedBlocklistStore(db), Torznab: jackettService,
 		ProgramRunner: externalprograms.NewService(models.NewExternalProgramStore(db), nil, nil), Notifier: notificationService, SystemNotices: systemNotices,
 		MetadataCredsRevision: crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt, MetadataCredentials: crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
 		HelperTorrents: transfers, Activity: activity.NopPublisher{},
