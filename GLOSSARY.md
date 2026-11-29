@@ -2,7 +2,7 @@
 
 qui manages torrent-client state and workflows for a self-hosted installation.
 
-## Language
+## External programs
 
 - **External Program**: A user-configured executable that qui may invoke with data about one torrent. _Avoid_: Hook, script.
 - **Execution Request**: A request to run an External Program for one torrent. _Avoid_: Job, task.
@@ -99,14 +99,17 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Client settings
 
-- **Client setting**: A UI preference that qui stores for the user on the server, so it follows the user to every browser and tab, for example the language and the date format. A Display setting follows the Display profile of the browser instead, and so do the Sort and filters of a profile that keeps its own. _Avoid_: local setting.
-- **Display settings**: The Client settings that can differ from screen to screen: the Column setup, row density, which sidebars and filter sidebar sections are open, collapsed category trees, whether empty filters show, and which instance rows of the Dashboard are open. Each Display profile keeps its own. _Avoid_: device settings, layout settings.
-- **Display profile**: A named set of Display settings that qui keeps on the server. Each browser uses one profile, and a browser that never picked one uses Default. A profile can also keep its own Sort and filters. _Avoid_: device profile, layout, workspace.
-- **Column setup**: Which columns of the torrent table show, their order and widths, and Name stretch. A Display profile keeps one for each instance, or one for every instance. _Avoid_: column layout.
-- **Sort and filters**: The Client settings that every Display profile shares with the others, unless the profile keeps its own: the sort, the column filters, the sidebar filters, the instances that the Unified view shows, Group copies, the last open tab of the details panel, and the instance that the Backups and RSS pages show. Default always shares them. _Avoid_: view state.
-- **Incognito mode**: A Client setting that shows fake values in place of torrent names, hashes, trackers, tracker messages, save paths, file names, categories, tags, comments, created-by and peer addresses, so that a screenshot of qui is safe to share. A real value gets the same fake value on every screen, and two real values never share one. Incognito mode covers only what qui shows on screen, toasts included: a copied value and an exported file keep the real values. Instance names and speeds show as they are. _Avoid_: privacy mode, screenshot mode, streamer mode.
-- **System notice**: A message about a fault in qui that needs an action from the user, shown where qui shows the update notice. It says what qui does while the fault lasts and how to fix it. An available update is not a System notice. _Avoid_: banner, alert.
-- **Feature notice**: A one-time bubble that points at a control and tells the user about a feature. It goes away for good when the user dismisses it, opens the control, or uses the feature. _Avoid_: banner, tip, tour, announcement.
+- **Client setting**: A UI preference stored on the server so it follows the user across browsers and tabs (such as language or date format). Display settings follow the browser's Display profile instead. _Avoid_: local setting.
+- **Display settings**: The per-screen Client settings kept by each Display profile, such as Column setup, row density, sidebar state, and collapsed sections. _Avoid_: device settings, layout settings.
+- **Display profile**: A named set of Display settings stored on the server; each browser uses one (Default until another is picked) and can optionally keep its own Sort and filters. _Avoid_: device profile, layout, workspace.
+- **Column setup**: Which torrent table columns show, their order and widths, and Name stretch, kept per instance or shared across all instances in a Display profile. _Avoid_: column layout.
+- **Sort and filters**: The Client settings shared across Display profiles unless a profile keeps its own, covering sort order, filters, Unified view instances, and open tabs. _Avoid_: view state.
+- **Incognito mode**: A Client setting that replaces identifying torrent, tracker, path, and peer data on screen (including toasts) with consistent fake values for safe screenshots; copied values, exports, instance names, and speeds stay real. _Avoid_: privacy mode, screenshot mode, streamer mode.
+
+## Notices
+
+- **System notice**: A notice in the update-notice area about a fault in qui that requires user action, explaining the impact and fix; an available update is not a System notice. _Avoid_: banner, alert.
+- **Feature notice**: A one-time callout pointing at a control to introduce a feature, dismissed permanently once closed or used. _Avoid_: banner, tip, tour, announcement.
 
 ## Orphan scan
 
@@ -187,6 +190,9 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Library Scan schedule**: The setting that starts a Library Scan run every few hours with the saved Library settings. It searches only recently added torrents, up to a set number of searches. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
 - **Scheduled run**: A Library Scan run that the Library Scan schedule starts, also from "Run schedule now". _Avoid_: automatic run.
 - **Manual run**: A Library Scan run that the user starts with Start, with the values on the card. _Avoid_: on-demand run.
+- **Search candidate**: The unit of work in a Library Scan run: an Existing torrent, or a season group formed by season pack automation. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
+- **Due candidate**: A Search candidate that still needs a search. _Avoid_: Total torrents, pending, remaining.
+- **Cross-seed added**: One successful apply into the client. One Search candidate can produce several. _Avoid_: Match, torrent added.
 - **Searchee**: A top-level folder or file in a Dir Scan directory that Dir Scan tries to match to a release.
 - **Searchee outcome**: The status that one Dir Scan run gives each file of a Searchee, with the indexers that count as searched for that file. _Avoid_: final status, file result.
 - **Work item**: One search that Dir Scan runs for a Searchee: the whole Searchee, one season of a TV folder, or one episode. _Avoid_: sub-searchee, search unit.
@@ -256,9 +262,6 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Disc**: A Blu-ray as one unit: the folder that holds `BDMV`, or one `.iso`. The unit a BDInfo scan reads. One torrent can hold several Discs. _Avoid_: Blu-ray folder, disc torrent.
 - **Disc scan**: One queued or running BDInfo job on one Disc. _Avoid_: BDInfo job, bdinfo run.
 - **Disc report**: The cached BDInfo text for one Disc on one instance. _Avoid_: disc info, BDInfo output.
-- **Search candidate**: The unit of work in a Library Scan run: a source torrent, or a season group formed by season pack automation. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
-- **Cross-seed added**: One successful apply into the client. One Search candidate can produce several. _Avoid_: Match, torrent added.
-- **Due candidate**: A Search candidate that still needs a search. _Avoid_: Total torrents, pending, remaining.
 
 ## Licenses
 
