@@ -15,12 +15,6 @@ func TrackerOrigin(announceURL string) string {
 	return secrets.Origin(announceURL)
 }
 
-func HideTrackerURLs(urls []string) {
-	for i, announceURL := range urls {
-		urls[i] = TrackerOrigin(announceURL)
-	}
-}
-
 func trackersWithoutPasskeys(trackers []qbt.TorrentTracker) []qbt.TorrentTracker {
 	urls := make([]string, len(trackers))
 	for i := range trackers {

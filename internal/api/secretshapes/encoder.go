@@ -9,6 +9,7 @@ import (
 	"github.com/autobrr/qui/internal/backups"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/qbittorrent/prefcatalog"
 	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -20,4 +21,5 @@ var Encoder = secrets.NewEncoder(slices.Concat(
 	crossseed.SecretShapes(),
 	backups.SecretShapes(),
 	jackett.SecretShapes(),
+	prefcatalog.SecretShapes(),
 )...)
