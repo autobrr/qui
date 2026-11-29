@@ -149,7 +149,7 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	} else {
 		settings.OrpheusAPIKey = "test-key"
 	}
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) { return settings, nil }
+	svc.settingsSource = fixedSettings{settings: settings}
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
 	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
 	var query string

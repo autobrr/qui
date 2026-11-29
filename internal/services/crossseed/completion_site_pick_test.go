@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -139,8 +138,6 @@ func newCompletionSitePickRig(t *testing.T, asks *sitePickAsks) (*Service, *qbt.
 		CrossSeedStore: store,
 	})
 	service.asyncFilteringCache = filterCache
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return settings, nil
-	}
+	service.settingsSource = fixedSettings{settings: settings}
 	return service, &source, settings
 }

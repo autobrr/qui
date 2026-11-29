@@ -120,6 +120,7 @@ func newScheduledRunFixture(t *testing.T, dbName string, torrents []qbt.Torrent,
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: env.store,
+		Settings:       env.store,
 		Sync:           &hashFilteringSyncManager{gazelleSkipHashSyncManager{torrents: torrents, filesByHash: files}},
 		Torznab:        newJackettServiceWithIndexers(indexers),
 	})
@@ -364,6 +365,7 @@ func newScheduleFixture(t *testing.T, dbName, indexerURL string, torrents ...qbt
 	f.svc = testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		Settings:       store,
 		Sync:           f.qbt,
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{{
 			ID: 1, Name: "Indexer", Enabled: true, BaseURL: indexerURL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,

@@ -216,9 +216,7 @@ func TestLinkModePartialPoolAdmissionLeavesInitialRecheckToCoordinator(t *testin
 				CrossSeedStore: store,
 				Sync:           sync,
 			})
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}, nil
-			}
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}}
 			service.partialPool = &partialPoolCoordinator{
 				automationStore: store,
 				syncManager:     sync,
@@ -440,9 +438,7 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 				CrossSeedStore: store,
 				Sync:           sync,
 			})
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}, nil
-			}
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}}
 			service.partialPool = &partialPoolCoordinator{automationStore: store, syncManager: sync, settings: service.GetAutomationSettings}
 			service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 

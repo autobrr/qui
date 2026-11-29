@@ -1695,9 +1695,7 @@ func TestApplyTorrentSearchResultsLimitsTitleRescueAttemptsPerSearch(t *testing.
 		}, nil),
 		Torznab: torznab.jackett,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		return &CrossSeedResponse{Success: true}, nil
 	})
@@ -1775,9 +1773,7 @@ func TestApplyTorrentSearchResultsBlocksTitleRescueWhenSkipRecheck(t *testing.T)
 		}, nil),
 		Torznab: torznab.jackett,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return settings, nil
-	}
+	service.settingsSource = fixedSettings{settings: settings}
 	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		return &CrossSeedResponse{Success: true}, nil
 	})
@@ -1807,7 +1803,7 @@ func TestApplyTorrentSearchResultsBlocksTitleRescueWhenSkipRecheck(t *testing.T)
 	require.Equal(t, skippedRecheckMessage, blocked.Results[0].Error)
 	require.Empty(t, torznab.downloads())
 
-	settings = models.DefaultCrossSeedAutomationSettings()
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	allowed, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{
 		Selections: []TorrentSearchSelection{selection, selection, selection},
 	})

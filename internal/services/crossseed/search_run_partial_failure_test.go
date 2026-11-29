@@ -85,6 +85,7 @@ func newSearchRunLoopFixture(t *testing.T, dbName string, syncManager *hashFilte
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		Settings:       store,
 		Sync:           syncManager,
 	})
 	svc.searchMu.Lock()
@@ -248,6 +249,7 @@ func TestPersistSearchRun_FlushesResultsEveryN(t *testing.T) {
 
 	svc := testService(t, Parts{
 		CrossSeedStore: store,
+		Settings:       store,
 	})
 	state := &searchRunState{run: run}
 	svc.searchState = state
@@ -306,6 +308,7 @@ func TestProcessSearchCandidate_IndexerListingFailureStampsNoIndexer(t *testing.
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: env.store,
+		Settings:       env.store,
 		Torznab:        jackett.NewService(&listFailingIndexerStore{}),
 		Sync: &hashFilteringSyncManager{
 			torrents: []qbt.Torrent{torrent},

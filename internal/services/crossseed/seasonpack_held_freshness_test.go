@@ -27,7 +27,7 @@ func freshPackCase(t *testing.T, count int, run func(*freshPackRig)) {
 		for _, instance := range rig.svc.instanceStore.(*fakeInstanceStore).instances {
 			instance.HasLocalFilesystemAccess, instance.UseHardlinks, instance.HardlinkBaseDir = true, true, "/links"
 		}
-		rig.svc.automationSettingsLoader = defaultSettings(true, 1)
+		rig.svc.settingsSource = defaultSettings(true, 1)
 		sonarr := &spyARRLookupService{}
 		rig.svc.arrService = sonarr
 		run(&freshPackRig{freshRig: rig, packService: newPackService(rig.svc, sonarr)})

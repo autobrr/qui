@@ -41,11 +41,9 @@ func TestAutobrrApplyNotifiesAfterAddingTorrent(t *testing.T) {
 		})},
 		Notifier: notifier,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settings := models.DefaultCrossSeedAutomationSettings()
-		settings.SkipPieceBoundarySafetyCheck = true
-		return settings, nil
-	}
+	settings := models.DefaultCrossSeedAutomationSettings()
+	settings.SkipPieceBoundarySafetyCheck = true
+	service.settingsSource = fixedSettings{settings: settings}
 
 	response, err := service.AutobrrApply(context.Background(), &AutobrrApplyRequest{
 		TorrentData: base64.StdEncoding.EncodeToString(torrentData),
@@ -128,11 +126,9 @@ func TestAutobrrApplyNotifiesWhenAddFails(t *testing.T) {
 		})}},
 		Notifier: notifier,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settings := models.DefaultCrossSeedAutomationSettings()
-		settings.SkipPieceBoundarySafetyCheck = true
-		return settings, nil
-	}
+	settings := models.DefaultCrossSeedAutomationSettings()
+	settings.SkipPieceBoundarySafetyCheck = true
+	service.settingsSource = fixedSettings{settings: settings}
 
 	response, err := service.AutobrrApply(context.Background(), &AutobrrApplyRequest{
 		TorrentData: base64.StdEncoding.EncodeToString(torrentData),
@@ -323,11 +319,9 @@ func TestAutobrrApplyDefaultsToAutomationSetting(t *testing.T) {
 	ctx := context.Background()
 
 	service := testService(t, Parts{})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			FindIndividualEpisodes: true,
-		}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		FindIndividualEpisodes: true,
+	}}
 
 	var captured *CrossSeedRequest
 	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -352,9 +346,7 @@ func TestAutobrrApplyHonorsRequestOverride(t *testing.T) {
 	ctx := context.Background()
 
 	service := testService(t, Parts{})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{FindIndividualEpisodes: true}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{FindIndividualEpisodes: true}}
 
 	var captured *CrossSeedRequest
 	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -562,9 +554,7 @@ func TestAutobrrApply_RespectsWebhookSourceFilters(t *testing.T) {
 			t.Parallel()
 
 			service := testService(t, Parts{})
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return tt.settings, nil
-			}
+			service.settingsSource = fixedSettings{settings: tt.settings}
 
 			var captured *CrossSeedRequest
 			service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -606,9 +596,7 @@ func TestAutobrrApplyBindsAnnouncementDecision(t *testing.T) {
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, nil),
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
 	var captured *CrossSeedRequest
 	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -645,9 +633,7 @@ func TestAutobrrApplyRejectsAnnouncementActualSizeMismatch(t *testing.T) {
 			Hash: "source", Name: "Falling.Comet.2025.1080p.WEB-DL.H.265-LUMA", Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 		}}, nil),
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		t.Fatal("actual size mismatch must not invoke CrossSeed")
 		return nil, nil
@@ -682,9 +668,7 @@ func TestAutobrrApplyTriesLaterBoundSource(t *testing.T) {
 			{Hash: fallback, Name: downloadedName, Size: actualSize, TotalSize: actualSize, Progress: 1},
 		}, nil),
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
 	var sourceHashes []string
 	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -746,9 +730,7 @@ func TestAutobrrApplyNonexactAnnouncementCheapGate(t *testing.T) {
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 				Sync:      sync,
 			})
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{}, nil
-			}
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 			invocations := 0
 			service.injection = newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
 				invocations++
@@ -818,9 +800,7 @@ func TestAutobrrApplyUsesARRAlternateTitles(t *testing.T) {
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 				Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: meta.Files}),
 			})
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{}, nil
-			}
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 			if tt.spy != nil {
 				service.arrService = tt.spy
 			}
@@ -870,9 +850,7 @@ func TestAutobrrApplyRetainsPartialSuccess(t *testing.T) {
 		}},
 		Sync: sync,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
 		if request.TargetInstanceIDs[0] == instanceB.ID {
 			return nil, errors.New("beta unavailable")
@@ -910,9 +888,7 @@ func TestAutobrrApplyReadsSeasonFolderFromFiles(t *testing.T) {
 		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: files}),
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	injection := newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
 		return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: "added"}}}, nil
 	})
@@ -969,9 +945,7 @@ func TestAutobrrApplySkipsSourceThatIsNotSettled(t *testing.T) {
 				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
 				Sync:      newFakeSyncManager(instance, tt.torrents, nil),
 			})
-			service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{}, nil
-			}
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 			var sources []string
 			service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
 				sources = append(sources, request.SearchDecision.SourceHash.String())
@@ -1006,9 +980,7 @@ func TestAutobrrApplySharesTheFailedRouteFoldersOfOneWebhook(t *testing.T) {
 			{Hash: fakeHash("fallback"), Name: downloadedName, Size: actualSize, TotalSize: actualSize, Progress: 1},
 		}, nil),
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	var runs []any
 	service.injection = newInjectionStandIn(func(ctx context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
 		runs = append(runs, ctx.Value(failedRouteDirsKey{}))
@@ -1085,9 +1057,7 @@ func TestAutobrrApplyNotifiesStrandedAddBeforeLaterSource(t *testing.T) {
 		}, nil),
 		Notifier: notifier,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
 	calls := 0
 	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {

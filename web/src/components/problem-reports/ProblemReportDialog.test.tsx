@@ -380,6 +380,7 @@ describe("ProblemReportDialog", () => {
     [429, "anonymous_full", "Anonymous reports are full for todaySign in to send now, or try again tomorrow. Your text stays here as a draft."],
     [403, "sign_in_required", "Sign in to send this report. Your text stays here as a draft."],
     [429, "account_limit", "You sent many reports in the last hour. Try again later."],
+    [429, "rate_limited", "Too many tries from your network. Wait a minute, then send again. Your text stays here as a draft."],
     [409, "reporter_full", "Your reports use all the room brrbin gives one person. Delete an old report in Sent reports, then send again."],
     [413, "too_large", "The report is too large. Pick fewer log lines or a smaller image."],
     [502, "unavailable", "brrbin cannot take reports right now. Try again later."],
@@ -744,6 +745,21 @@ describe("Sender", () => {
     expect(popup.close).toHaveBeenCalledTimes(1)
     expect(popup.location.href).toBe("")
     expect(signIn.reads).toBe(0)
+    expect(screen.getByRole("button", { name: "Anonymous" })).not.toBeNull()
+  })
+
+  it("closes the popup and says to wait when a rate limit blocks the sign-in start", async () => {
+    serve()
+    serveSignIn([], () => HttpResponse.json({ error: "rate_limited" }, { status: 429 }))
+    const { popup } = stubPopup()
+    mount()
+
+    await openDialog()
+    openSenderMenu("Anonymous")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with GitHub" }))
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Too many tries from your network. Wait a minute, then sign in again.")
+    expect(popup.close).toHaveBeenCalledTimes(1)
     expect(screen.getByRole("button", { name: "Anonymous" })).not.toBeNull()
   })
 

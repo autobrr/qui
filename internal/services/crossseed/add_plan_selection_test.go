@@ -112,9 +112,7 @@ func TestProcessCrossSeedCandidate_AlignmentFailureBeatsLinkFallbackRecheckSucce
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -173,9 +171,7 @@ func TestProcessCrossSeedCandidate_AlignmentFailureReturnsPauseError(t *testing.
 		Sync:      sync,
 		Instances: instanceStore,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	startPaused := false
 	req := &CrossSeedRequest{StartPaused: &startPaused}

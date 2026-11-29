@@ -2624,9 +2624,7 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 				Instances: store,
 				Sync:      newFakeSyncManager(instance, tt.existingTorrents, nil),
 			})
-			svc.automationSettingsLoader = func(_ context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return tt.settings, nil
-			}
+			svc.settingsSource = fixedSettings{settings: tt.settings}
 
 			resp, err := checkOnHeld(t, svc, tt.request)
 			require.NoError(t, err)

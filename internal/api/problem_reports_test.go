@@ -564,6 +564,19 @@ func TestProblemReportSendRefusals(t *testing.T) {
 	}
 }
 
+func TestProblemReportSendBlockedByAPlainTextRateLimit(t *testing.T) {
+	rig := newReportRig(t, reportRigOptions{})
+	_, facts := rig.facts("startedFrom=menu")
+	rig.fake.RateLimit(true)
+
+	status, answer := rig.send(menuReport("text", facts, "none", nil), nil)
+	assert.Equal(t, http.StatusTooManyRequests, status)
+	assert.Equal(t, map[string]any{"error": "rate_limited"}, answer)
+	reports, err := rig.store.SentReports(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, reports)
+}
+
 func TestProblemReportSendTimeoutIsUnavailable(t *testing.T) {
 	rig := newReportRig(t, reportRigOptions{client: &http.Client{Timeout: time.Second}})
 	_, facts := rig.facts("startedFrom=menu")
