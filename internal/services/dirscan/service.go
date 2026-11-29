@@ -857,9 +857,8 @@ func (s *Service) validateDirectory(ctx context.Context, directoryID int, runID 
 	}
 
 	if err != nil {
-		errMsg := "target instance does not have local filesystem access"
-		l.Error().Msg("dirscan: " + errMsg)
-		s.markRunFailed(ctx, runID, errMsg, dir.TargetInstanceID, l)
+		l.Error().Msg("dirscan: target instance has no filesystem access")
+		s.markRunFailed(ctx, runID, NoFilesystemAccessMessage, dir.TargetInstanceID, l)
 		return nil, nil, false
 	}
 

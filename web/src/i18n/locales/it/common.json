@@ -40,8 +40,20 @@
   },
   "problemReports": {
     "reportProblem": "Segnala un problema",
+    "reportThis": "Segnala",
     "subtitle": "La tua segnalazione va ai maintainer di qui.",
     "textLabel": "La tua segnalazione",
+    "subject": {
+      "notice": "Avviso di sistema",
+      "noticeNote": "L'avviso qui sopra. Escludilo per segnalare altro.",
+      "search": "Ricerca cross-seed per {{name}}",
+      "searchSummary": "Risultati: {{results}}, corrispondenze: {{matches}}",
+      "lookupSummary": "Ricerche su RED/OPS: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Dettagli della ricerca",
+      "note": "Dalla ricerca qui sopra, con fino a 5 nomi di release scartati per ogni motivo."
+    },
     "placeholders": {
       "menu": "Cosa è successo e cosa ti aspettavi?",
       "notice": "Cosa stavi facendo quando è successo?",
@@ -77,6 +89,23 @@
       "notices": "Avvisi di sistema",
       "openCount_one": "{{count}} aperto",
       "openCount_other": "{{count}} aperti",
+      "matchPolicy": "Regole di corrispondenza",
+      "sizeTolerance": "Tolleranza dimensione {{percent}}%",
+      "searchScope": "Ambito della ricerca",
+      "scopeCounts": "Indexer: {{indexers}}, siti RED/OPS: {{sites}}",
+      "skipped": "saltato",
+      "gazelleOff": "non interrogato: RED/OPS è disattivato",
+      "gazelleNoKey": "non interrogato: nessuna chiave API",
+      "policy": {
+        "titleRescue": "Recupera titoli non corrispondenti",
+        "individualEpisodes": "Cerca singoli episodi",
+        "allowMissingCandidateGroup": "Corrispondenza senza gruppo di release",
+        "skipSizeCheck": "Salta il controllo della dimensione",
+        "skipRepackCompare": "Ignora le differenze REPACK/PROPER",
+        "simplifyHdrCompare": "Semplifica la corrispondenza HDR",
+        "simplifyWebCompare": "Semplifica la corrispondenza della sorgente WEB",
+        "skipYearCompare": "Ignora le differenze di anno"
+      },
       "page": "Pagina",
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, rapporto pixel {{ratio}}",
@@ -95,14 +124,15 @@
         "none": "Escludi"
       },
       "notes": {
-        "warnings_one": "{{count}} avviso o errore recente. qui rimuove chiavi e segreti.",
-        "warnings_other": "{{count}} avvisi ed errori recenti. qui rimuove chiavi e segreti.",
-        "all_one": "{{count}} riga recente al livello di log {{level}}. qui rimuove chiavi e segreti.",
-        "all_other": "{{count}} righe recenti al livello di log {{level}}. qui rimuove chiavi e segreti.",
+        "warnings_one": "{{count}} avviso o errore recente. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "warnings_other": "{{count}} avvisi ed errori recenti. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "all_one": "{{count}} riga recente al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "all_other": "{{count}} righe recenti al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
         "none": "Nessuna riga di log accompagna la tua segnalazione."
       },
       "empty": "Nessuna riga di log.",
-      "debugMissing": "Il livello di log è {{level}}, quindi qui non registra le righe di debug. Per includerle, imposta Livello di log su DEBUG in Impostazioni > Log, riproduci il problema e invia di nuovo."
+      "debugMissing": "Il livello di log è {{level}}, quindi qui non registra le righe di debug. Per includerle, imposta Livello di log su DEBUG in Impostazioni > Log, riproduci il problema e invia di nuovo.",
+      "debugMissingSearch": "Il livello di log è {{level}}, quindi qui non registra le righe di debug di questa ricerca. Imposta Livello di log su DEBUG in Impostazioni > Log, ripeti la ricerca e poi segnalala."
     },
     "privacy": {
       "anonymous": "Anonimo: nessun nome, nessun account. brrbin non conserva alcun indirizzo IP.",
@@ -125,6 +155,7 @@
         "expired": "Accesso scaduto. Accedi di nuovo.",
         "popupBlocked": "Il tuo browser ha bloccato la finestra di accesso. Consenti i pop-up per qui, poi accedi di nuovo.",
         "unavailable": "brrbin non può farti accedere in questo momento. Riprova più tardi.",
+        "rateLimited": "Troppi tentativi dalla tua rete. Attendi un minuto, poi accedi di nuovo.",
         "startFailed": "Impossibile avviare l'accesso: {{message}}",
         "signOutFailed": "Impossibile uscire: {{message}}"
       }
@@ -141,10 +172,12 @@
       },
       "signInRequired": "Accedi per inviare questa segnalazione. Il tuo testo resta qui come bozza.",
       "accountLimit": "Hai inviato molte segnalazioni nell'ultima ora. Riprova più tardi.",
+      "rateLimited": "Troppi tentativi dalla tua rete. Attendi un minuto, poi invia di nuovo. Il tuo testo resta qui come bozza.",
       "reporterFull": "Le tue segnalazioni occupano tutto lo spazio che brrbin dà a una persona. Elimina una vecchia segnalazione in Segnalazioni inviate, poi invia di nuovo.",
       "tooLarge": "La segnalazione è troppo grande. Scegli meno righe di log o un'immagine più piccola.",
       "tokenRejected": "Il tuo accesso è scaduto. Accedi di nuovo, poi invia.",
       "unavailable": "brrbin non può ricevere segnalazioni in questo momento. Riprova più tardi.",
+      "secretFound": "qui non ha inviato questa segnalazione, perché dopo la rimozione delle chiavi conteneva ancora un segreto. È un bug di qui.",
       "sendFailed": "Impossibile inviare la segnalazione: {{message}}"
     },
     "sentReports": {

@@ -143,7 +143,7 @@ func (h *JackettHandler) CrossSeedSearch(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, searchResponseFor(r, response))
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func respondRateLimitError(w http.ResponseWriter, err error, message string) bool {
@@ -222,7 +222,7 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, searchResponseFor(r, response))
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *JackettHandler) ListRecentSearches(w http.ResponseWriter, r *http.Request) {

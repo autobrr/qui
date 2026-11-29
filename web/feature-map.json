@@ -410,6 +410,16 @@
       ],
       "steps": []
     },
+    "web/src/components/instances/preferences/PendingDeletesDialog.tsx#PendingDeletesDialog": {
+      "routes": [
+        "/_authenticated/automations"
+      ],
+      "steps": [
+        "Open /automations?tab=workflows and click the name of an instance.",
+        "On an enabled delete rule with the condition \"Unregistered is true\" whose torrents wait, click the \"N waiting\" badge in the row of the rule.",
+        "The dialog lists each waiting torrent with its tracker, the message of the tracker, Unregistered since, and when the rule deletes it. Close it with the X or Escape."
+      ]
+    },
     "web/src/components/instances/preferences/ReannounceEnableWarning.tsx#ReannounceEnableWarningDialog": {
       "routes": [
         "/_authenticated/automations"
@@ -454,6 +464,7 @@
     },
     "web/src/components/kit/ConfirmDialog.tsx#ConfirmDialog": {
       "routes": [
+        "/_authenticated/cross-seed",
         "/_authenticated/search",
         "/_authenticated/settings",
         "/_authenticated/transfers"
@@ -462,6 +473,7 @@
     },
     "web/src/components/kit/Editor.tsx#Editor": {
       "routes": [
+        "/_authenticated/cross-seed",
         "/_authenticated/settings"
       ],
       "steps": []
@@ -637,13 +649,6 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/TorrentCardsMobile.tsx#TorrentCardsMobile": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/TorrentCreatorDialog.tsx#TorrentCreatorDialog": {
       "routes": [
         "/_authenticated",
@@ -790,6 +795,16 @@
         "/_authenticated"
       ],
       "steps": []
+    },
+    "web/src/components/torrents/mobile-actions/MobileTorrentActionsSheet.tsx#MobileTorrentActionsSheet": {
+      "routes": [
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId"
+      ],
+      "steps": [
+        "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar.",
+        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly."
+      ]
     },
     "web/src/components/transfers/TransferDetailsDialog.tsx#TransferDetailsDialog": {
       "routes": [

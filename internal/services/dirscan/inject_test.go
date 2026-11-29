@@ -77,7 +77,7 @@ func testAdder(manager torrentAdder, settler *crossseed.Settler, runExternalProg
 	if runExternalProgram == nil {
 		runExternalProgram = func(context.Context, int, []string) {}
 	}
-	return crossseed.NewAdder(adderQbit{torrentAdder: manager}, nil, settler, func(context.Context) int64 { return 0 }, runExternalProgram)
+	return crossseed.NewAdder(adderQbit{torrentAdder: manager}, nil, settler, nil, func(context.Context) int64 { return 0 }, runExternalProgram)
 }
 
 func inject(ctx context.Context, t *testing.T, injector *Injector, req *InjectRequest) (*InjectResult, error) {

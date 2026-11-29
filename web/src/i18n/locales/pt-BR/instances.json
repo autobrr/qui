@@ -509,6 +509,10 @@
       "original": "Original: {{domain}}",
       "programLabel": "Programa: {{name}}",
       "ruleLabel": "Regra: {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Parado: {{count}}",
+        "trackerWorks": "Tracker voltou a funcionar ou trackers editados: {{count}}"
+      },
       "trackers": "{{count}} tracker",
       "trackers_other": "{{count}} trackers",
       "limit": "Limite",
@@ -558,7 +562,10 @@
         "dryRun": "Simulação (Dry-run)",
         "exportToInstance": "Exportar",
         "transferToInstance": "Transferir para instância",
-        "ruleSkipped": "Regra não executada"
+        "ruleSkipped": "Regra não executada",
+        "deleteWaiting": "Aguardando exclusão",
+        "unregisteredWaitStarted": "Espera iniciada",
+        "unregisteredWaitEnded": "Espera encerrada"
       },
       "shareLimit": {
         "global": "Global",
@@ -613,7 +620,13 @@
         "exportFailed_one": "{{count}} falha ao exportar",
         "exportFailed_other": "{{count}} falhas ao exportar",
         "transferredDryRun_one": "{{count}} torrent seria transferido",
-        "transferredDryRun_other": "{{count}} torrents seriam transferidos"
+        "transferredDryRun_other": "{{count}} torrents seriam transferidos",
+        "deleteWaiting_one": "{{count}} torrent aguardaria a exclusão",
+        "deleteWaiting_other": "{{count}} torrents aguardariam a exclusão",
+        "unregisteredWaitStarted_one": "{{count}} torrent começou a aguardar a exclusão",
+        "unregisteredWaitStarted_other": "{{count}} torrents começaram a aguardar a exclusão",
+        "unregisteredWaitEnded_one": "{{count}} torrent não aguarda mais a exclusão",
+        "unregisteredWaitEnded_other": "{{count}} torrents não aguardam mais a exclusão"
       },
       "deleteDialog": {
         "title": "Excluir Regra",
@@ -730,7 +743,21 @@
       "exportCSV": "Exportar CSV",
       "saveWithoutPreview": "Salvar sem pré-visualização",
       "previewFailed": "Falha na pré-visualização: {{error}}",
-      "skipPreviewHint": "A regra ainda age em todos os torrents correspondentes na próxima execução. Você pode salvar sem esperar pela pré-visualização."
+      "skipPreviewHint": "A regra ainda age em todos os torrents correspondentes na próxima execução. Você pode salvar sem esperar pela pré-visualização.",
+      "deletes": "Exclusão",
+      "deletesNow": "Agora",
+      "waitsUntil": "Após {{time}}",
+      "waitsForTracker": "Quando o tracker responder não registrado de novo"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} aguardando",
+      "count_other": "{{count}} aguardando",
+      "title": "Aguardando exclusão: {{name}}",
+      "description": "Esta regra exclui cada torrent quando o tempo dele acaba, a menos que um tracker volte a funcionar ou o torrent seja parado.",
+      "message": "Mensagem do tracker",
+      "unregisteredSince": "Não registrado desde",
+      "nextRun": "Na próxima execução",
+      "empty": "Nenhum torrent aguarda esta regra."
     },
     "orphanScanOverview": {
       "title": "Varredura de Órfãos",
@@ -817,6 +844,7 @@
       "close": "Fechar",
       "deleteItems": "Excluir",
       "remoteDeleteUnavailable": "Esta varredura não pode excluir, porque a instância remota não informa a identidade dos arquivos ou a varredura não conseguiu lê-la para todos os arquivos. Exporte a lista para remover você mesmo os arquivos no servidor.",
+      "localDeleteUnavailable": "Esta varredura não pode excluir, porque não conseguiu ler a identidade de todos os arquivos (por exemplo, por pastas ilegíveis ou permissões). Exporte a lista ou corrija as permissões das pastas e execute uma nova varredura.",
       "statusLabels": {
         "pending": "Pendente",
         "deleted": "Excluído",
@@ -932,10 +960,14 @@
         "saveFailed": "Falha ao salvar as configurações"
       }
     },
+    "unregisteredDeleteFacts": {
+      "since": "Não registrado desde {{time}}",
+      "tracker": "Tracker: {{host}}",
+      "message": "Mensagem: {{message}}"
+    },
     "activityRunDialog": {
       "run": "execução",
       "dryRunNote": "Simulação: nenhuma alteração foi realizada.",
-      "storedInMemory": "salvo na memória RAM temporariamente",
       "name": "Nome",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -946,7 +978,7 @@
       "added": "Adicionado",
       "original": "Original: {{domain}}",
       "loading": "Carregando...",
-      "notAvailable": "Detalhes indisponíveis (apenas mantido em memória).",
+      "noActivityTorrents": "Nenhuma lista de torrents foi salva para esta entrada.",
       "failedToLoad": "Falha ao carregar detalhes.",
       "noTorrents": "Nenhum torrent envolvido na execução.",
       "torrentCount": "{{count}} torrent",
@@ -974,7 +1006,10 @@
         "dry_run_no_match": "Simulação (Sem correspondência)",
         "exported_to_instance": "Exportado",
         "transferred_to_instance": "Transferir para instância",
-        "rule_skipped": "Regra não executada"
+        "rule_skipped": "Regra não executada",
+        "delete_waiting": "Simulação (aguardando exclusão)",
+        "unregistered_wait_started": "Começou a aguardar exclusão",
+        "unregistered_wait_ended": "Não aguarda mais exclusão"
       }
     },
     "reannounceOverview": {
@@ -1274,7 +1309,12 @@
         "includeHardlinkedCopies": "Incluir cópias com hardlink",
         "includeHardlinkedCopiesDescription": "Também exclui torrents que compartilham os mesmos arquivos via hardlinks. Considera apenas hardlinks totalmente dentro do qBittorrent; nunca segue hardlinks externos.",
         "localAccessRequired": "Requer que \"Acesso ao Sistema de Arquivos Local\" esteja ativado nas configurações da instância.",
-        "remoteNotAvailable": "Indisponível em instâncias remotas"
+        "remoteNotAvailable": "Indisponível em instâncias remotas",
+        "wait": "Não registrado há pelo menos",
+        "waitHelp": "A regra só exclui um torrent quando ele está não registrado há esse tempo. 0 exclui na primeira correspondência.",
+        "rawTrackerHint": "Esta condição exclui na primeira correspondência. Só a condição Não Registrado espera antes de excluir.",
+        "waitLocked": "Para definir outro tempo, mude a condição para Não Registrado.",
+        "waitUnit": "Unidade do tempo sem registro"
       },
       "move": {
         "newSavePath": "Aonde salvar o arquivo agora?",
@@ -1391,7 +1431,9 @@
         "state": "Status",
         "addedOn": "Adicionado",
         "path": "Caminho",
-        "score": "Pts"
+        "score": "Pts",
+        "deletes": "Exclusão",
+        "deletesNow": "Agora"
       },
       "footer": {
         "enabled": "Ativado",
@@ -1415,7 +1457,9 @@
         "and": "+",
         "crossSeeds": "{{count}} cross-seed atrelado",
         "crossSeeds_other": "{{count}} cross-seeds atrelados",
-        "toCategory": "em direção à categoria"
+        "toCategory": "em direção à categoria",
+        "waitingSummary_one": "{{count}} torrent ainda não está não registrado há tempo suficiente, então esta regra ainda não o exclui.",
+        "waitingSummary_other": "{{count}} torrents ainda não estão não registrados há tempo suficiente, então esta regra ainda não os exclui."
       },
       "enableDryRunPrompt": {
         "title": "Ativar simulação?",
@@ -1471,7 +1515,8 @@
           "noMatches": "Nenhuma correspondência",
           "exportedToInstance": "Exportar",
           "transferredToInstance": "Transferir para instância",
-          "ruleSkipped": "Regra não executada"
+          "ruleSkipped": "Regra não executada",
+          "deleteWaiting": "Aguardando exclusão"
         },
         "actionFallback": "Ação desconhecida ({{action}})",
         "summary": {
@@ -1490,7 +1535,9 @@
           "noMatches": "0 resultados afetados.",
           "impacted": "{{count}} sofreu impacto",
           "impacted_other": "{{count}} sofreram impacto",
-          "completed": "Simulação Pronta"
+          "completed": "Simulação Pronta",
+          "deleteWaiting_one": "{{count}} torrent aguardaria a exclusão",
+          "deleteWaiting_other": "{{count}} torrents aguardariam a exclusão"
         }
       },
       "toast": {

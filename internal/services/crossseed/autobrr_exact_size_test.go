@@ -15,7 +15,6 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestCheckWebhookReportedSizeFallback(t *testing.T) {
@@ -72,15 +71,11 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager:      newFakeSyncManager(instance, []qbt.Torrent{tt.source}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync:      newFakeSyncManager(instance, []qbt.Torrent{tt.source}, nil),
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
 			response, err := checkOnHeld(t, service, tt.request)
 			require.NoError(t, err)
@@ -138,21 +133,17 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{{
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
 					Hash: fakeHash("unknown-" + tt.name), Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 				}}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}, nil
-				},
-				injection: newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-					t.Fatal("webhook check must not invoke CrossSeed")
-					return nil, nil
-				}),
-			}
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}}
+			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+				t.Fatal("webhook check must not invoke CrossSeed")
+				return nil, nil
+			})
 
 			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement,
@@ -212,17 +203,13 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var logs bytes.Buffer
 			log.Logger = zerolog.New(&logs).Level(zerolog.DebugLevel)
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{{
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
 					Hash: fakeHash("near-miss"), Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 				}}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}, nil
-				},
-			}
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}}
 
 			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement,
@@ -258,19 +245,15 @@ func TestCheckWebhookMatchesAlternateTitlesWithoutAnArrCall(t *testing.T) {
 			source := qbt.Torrent{Hash: fakeHash("frieren-source"), Name: sourceName, Size: size, TotalSize: size, Progress: 1}
 			unrelated := qbt.Torrent{Hash: fakeHash("unrelated-source"), Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA", Size: size, TotalSize: size, Progress: 1}
 			spy := &spyARRLookupService{result: &arr.ExternalIDsResult{Titles: []string{"Sousou no Frieren"}, TitlesKnown: true}}
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
 					source.Hash:    {{Name: source.Name, Size: size}},
 					unrelated.Hash: {{Name: unrelated.Name + ".mkv", Size: size}},
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				arrService:       spy,
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
+				Arr: spy,
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 			startHeldTitlesOnFake(t, service, tt.sources...)
 			requireCaughtUpOn(t, service, "tv")
 
@@ -339,15 +322,11 @@ func TestCheckWebhookAnnouncementCheapGate(t *testing.T) {
 			sync := &announcementLookupCountingSyncManager{fakeSyncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 				source.Hash: {{Name: source.Name + ".mkv", Size: sourceSize}},
 			})}
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager:      sync,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync:      sync,
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
 			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement, Size: tt.size,

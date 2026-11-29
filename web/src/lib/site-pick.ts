@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useCallback, useMemo } from "react"
 
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import type { SitePick, TorznabIndexer } from "@/types"
 
 export type SitePickTrigger = "manual" | "completion" | "library" | "rss"
@@ -141,9 +142,10 @@ export function useSitePickSources(trigger: SitePickTrigger) {
 export function useSitePickOptions(trigger: SitePickTrigger) {
   const sources = useSitePickSources(trigger)
   const { allIndexers, sites } = sources
+  const incognito = useIncognito()
   const optionsFor = useCallback(
-    (pick: SitePick) => sitePickOptions(trigger, allIndexers, sites, { pick }),
-    [trigger, allIndexers, sites]
+    (pick: SitePick) => sitePickOptions(trigger, allIndexers, sites, { pick }).map(option => ({ ...option, label: incognito.tracker(option.label) })),
+    [trigger, allIndexers, sites, incognito]
   )
   const options = useMemo(() => optionsFor(EVERY_SITE), [optionsFor])
   return { ...sources, options, optionsFor }

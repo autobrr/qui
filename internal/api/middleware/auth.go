@@ -118,11 +118,6 @@ func CanReadTrackerPasskeys(r *http.Request) bool {
 	return !ok || key.Allows(models.AreaTorrents, models.LevelWrite)
 }
 
-func CanReadNotificationURLs(r *http.Request) bool {
-	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
-	return !ok || key.Allows(models.AreaNotifications, models.LevelWrite)
-}
-
 func HasPermission(w http.ResponseWriter, r *http.Request, area models.PermissionArea, level models.PermissionLevel) bool {
 	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
 	if !ok || key.Allows(area, level) {

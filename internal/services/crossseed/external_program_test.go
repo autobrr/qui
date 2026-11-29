@@ -50,7 +50,9 @@ func TestFindAddedTorrent_WaitsForSyncAndUsesQbitHash(t *testing.T) {
 		torrent:                     qbt.Torrent{Hash: listedAs, InfohashV1: v1, InfohashV2: v2},
 		misses:                      2,
 	}
-	s := &Service{syncManager: sm}
+	s := testService(t, Parts{
+		Sync: sm,
+	})
 
 	got, found, err := s.findAddedTorrent(t.Context(), 1, []string{v1, v2})
 	require.NoError(t, err)

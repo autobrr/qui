@@ -4,7 +4,6 @@
  */
 
 import { FILE_PRIORITY, foldFolderPriority, normalizeFilePriority, type FolderPriority } from "@/lib/file-priority"
-import { getLinuxFileName, getLinuxFolderName } from "@/lib/incognito"
 import type { TorrentFile } from "@/types"
 
 export interface FileTreeNode {
@@ -66,8 +65,7 @@ export function sortFileTree(nodes: FileTreeNode[], sort: FileSort): FileTreeNod
 
 export function buildFileTree(
   files: TorrentFile[],
-  incognitoMode: boolean,
-  torrentHash: string
+  displayPath: (path: string) => string
 ): { nodes: FileTreeNode[]; folderIds: Set<string> } {
   const nodeMap = new Map<string, FileTreeNode>()
   const roots: FileTreeNode[] = []
@@ -75,6 +73,7 @@ export function buildFileTree(
 
   for (const file of files) {
     const segments = file.name.split("/").filter(Boolean)
+    const shownSegments = displayPath(segments.join("/")).split("/")
     let parentPath = ""
 
     for (let i = 0; i < segments.length; i++) {
@@ -83,14 +82,9 @@ export function buildFileTree(
       const isLeaf = i === segments.length - 1
 
       if (!nodeMap.has(currentPath)) {
-        let displayName = segment
-        if (incognitoMode) {
-          displayName = isLeaf? getLinuxFileName(torrentHash, file.index).split("/").pop() || segment: getLinuxFolderName(torrentHash, i)
-        }
-
         const node: FileTreeNode = {
           id: currentPath,
-          name: displayName,
+          name: shownSegments[i],
           kind: isLeaf ? "file" : "folder",
           file: isLeaf ? file : undefined,
           children: isLeaf ? undefined : [],

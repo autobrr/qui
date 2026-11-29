@@ -15,7 +15,6 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const localReadsPack = "Kaiju Squad (2020) S02 (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP)"
@@ -51,15 +50,11 @@ func localReadsService(t *testing.T, torrents []qbt.Torrent, files map[string]qb
 		instances[m.instance.ID] = m.instance
 		recorder.cached[m.instance.ID] = buildCrossInstanceViews(m.instance, m.torrents)
 	}
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: instances},
-		syncManager:      recorder,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: instances},
+		Sync:      recorder,
+	})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	startHeldTitlesOnFake(t, svc)
 	return svc, recorder
 }
@@ -134,7 +129,7 @@ func TestCheckWebhookDropsReadsOfFillDuringSettingsSave(t *testing.T) {
 	require.NoError(t, err)
 	folder := seasonFolderTorrent(readsFolderHash)
 	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
-	svc.automationStore = store
+	svc.automationStore, svc.settingsSource = store, store
 	started, release := make(chan struct{}), make(chan struct{})
 	recorder.serve = func(context.Context, []string) (map[string]qbt.TorrentFiles, error) {
 		if started != nil {
@@ -169,7 +164,7 @@ func TestCheckWebhookKeepsReadsAfterSettingsSaveWithSameRules(t *testing.T) {
 	require.NoError(t, err)
 	folder := seasonFolderTorrent(readsFolderHash)
 	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
-	svc.automationStore = store
+	svc.automationStore, svc.settingsSource = store, store
 	checkPack(t, svc)
 
 	settings := models.DefaultCrossSeedAutomationSettings()
@@ -218,9 +213,7 @@ func TestBatchMatcherReadsTorrentsOutsideWebhookFilter(t *testing.T) {
 		outside.Hash:  seasonFolderFiles(),
 		pack.Hash:     seasonFolderFiles(),
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{WebhookSourceCategories: []string{"tv"}}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceCategories: []string{"tv"}}}
 
 	require.True(t, checkPack(t, svc).CanCrossSeed)
 	result := svc.BuildCrossMatchSets(t.Context(), localReadsInstance.ID, CrossMatchNeeds{SameExists: true})

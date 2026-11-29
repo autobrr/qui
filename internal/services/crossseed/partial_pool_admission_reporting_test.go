@@ -24,7 +24,6 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -184,56 +183,6 @@ func TestRegisterPartialPoolAdmissionFetchHashPrecedence(t *testing.T) {
 	}
 }
 
-func TestLinkModeWithoutPartialPoolCoordinatorAddsWithoutPool(t *testing.T) {
-	store, instanceID := newPartialPoolFilesystemStore(t)
-	torrentBytes, memberKey, descriptors := syntheticPartialPoolTorrent(t)
-	responseID := fakeHash("add-response")
-	tempDir := t.TempDir()
-	downloadsDir := filepath.Join(tempDir, "downloads")
-	sourcePath := filepath.Join(downloadsDir, "Matched", "video.mkv")
-	require.NoError(t, os.MkdirAll(filepath.Dir(sourcePath), 0o755))
-	require.NoError(t, os.WriteFile(sourcePath, bytes.Repeat([]byte("x"), 1000), 0o600))
-	sync := &partialPoolAdmissionSync{
-		rootlessSavePathSyncManager: &rootlessSavePathSyncManager{
-			files: map[string]qbt.TorrentFiles{responseID: partialPoolFetchedFiles(descriptors)},
-		},
-		addResponse: &qbt.TorrentAddResponse{AddedTorrentIds: []string{responseID}},
-		store:       store,
-		memberKey:   memberKey,
-	}
-	instance := &models.Instance{
-		ID: instanceID, Name: "partial-pool", HasLocalFilesystemAccess: true,
-		HardlinkBaseDir: filepath.Join(tempDir, "hardlink"), UseHardlinks: true,
-	}
-	service := &Service{
-		instanceStore:   &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		automationStore: store,
-		syncManager:     sync,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}, nil
-		},
-	}
-	service.settler = idleSettler(sync)
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
-
-	candidate := CrossSeedCandidate{InstanceID: instanceID, InstanceName: "partial-pool"}
-	matched := &qbt.Torrent{Hash: fakeHash("source"), ContentPath: filepath.Dir(sourcePath)}
-	sourceFiles := qbt.TorrentFiles{{Name: descriptors[0].RelativePath, Size: 1000}, {Name: descriptors[1].RelativePath, Size: 10}}
-	candidateFiles := qbt.TorrentFiles{{Name: "Matched/video.mkv", Size: 1000}}
-	props := &qbt.TorrentProperties{SavePath: downloadsDir}
-
-	adds := withLinkAdder(service)
-	adds.addedIDs = []string{responseID}
-	result := service.processHardlinkMode(t.Context(), linkCheck(t, instanceID, memberKey), candidate, torrentBytes, memberKey, "Synthetic.Release", &CrossSeedRequest{}, matched, "partial-in-pack", sourceFiles, candidateFiles, props, "", "").Result
-
-	require.True(t, result.Success, result.Message)
-	require.False(t, result.partialPoolPending)
-	require.NotContains(t, result.Message, "pooled completion pending")
-	_, member, err := store.ResolvePartialPoolMember(t.Context(), instanceID, memberKey)
-	require.NoError(t, err)
-	require.Nil(t, member, "an add without a coordinator must not join a pool")
-}
-
 func TestLinkModePartialPoolAdmissionLeavesInitialRecheckToCoordinator(t *testing.T) {
 	for _, mode := range []string{models.CrossSeedPartialPoolModeHardlink, models.CrossSeedPartialPoolModeReflink} {
 		t.Run(mode, func(t *testing.T) {
@@ -262,21 +211,19 @@ func TestLinkModePartialPoolAdmissionLeavesInitialRecheckToCoordinator(t *testin
 			} else {
 				instance.UseReflinks = true
 			}
-			service := &Service{
-				instanceStore:   &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				automationStore: store,
-				syncManager:     sync,
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}, nil
-				},
-			}
+			service := testService(t, Parts{
+				Instances:      &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				CrossSeedStore: store,
+				Sync:           sync,
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}}
 			service.partialPool = &partialPoolCoordinator{
 				automationStore: store,
 				syncManager:     sync,
 				settings:        service.GetAutomationSettings,
 				partialPoolWake: make(chan partialPoolWake, 1),
 			}
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()}))
+			service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 			candidate := CrossSeedCandidate{InstanceID: instanceID, InstanceName: "partial-pool"}
 			req := &CrossSeedRequest{}
@@ -486,20 +433,14 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 			} else {
 				instance.UseReflinks = true
 			}
-			hookCalls := 0
-			service := &Service{
-				instanceStore:   &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				automationStore: store,
-				syncManager:     sync,
-				postInjectionHook: func(context.Context, int, []string) {
-					hookCalls++
-				},
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}, nil
-				},
-			}
+			service := testService(t, Parts{
+				Instances:      &mockInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				CrossSeedStore: store,
+				Sync:           sync,
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{PooledPartialCompletionEnabled: true}}
 			service.partialPool = &partialPoolCoordinator{automationStore: store, syncManager: sync, settings: service.GetAutomationSettings}
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()}))
+			service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 			previousLogger := log.Logger
 			var logs bytes.Buffer
@@ -515,6 +456,7 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 
 			adds := withLinkAdder(service)
 			adds.addedIDs = []string{fakeHash("accepted-hash")}
+			programs := runProgramAfterAdd(service, qbt.Torrent{Hash: memberKey})
 			var result InstanceCrossSeedResult
 			if mode == models.CrossSeedPartialPoolModeHardlink {
 				modeResult := service.processHardlinkMode(t.Context(), linkCheck(t, instanceID, memberKey), candidate, torrentBytes, memberKey, "Synthetic.Release", req, matched, "partial-in-pack", sourceFiles, candidateFiles, props, "", "")
@@ -533,7 +475,7 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 			require.Contains(t, result.Message, "pooled registration failed")
 			require.Contains(t, result.Message, "remains stopped for manual intervention")
 			require.Contains(t, result.Message, fetchErr.Error())
-			require.Zero(t, hookCalls, "a failed add runs no External Program")
+			require.Empty(t, programs.ran(), "a failed add runs no External Program")
 			require.Len(t, adds.added, 1, "qBittorrent add must remain intact")
 			require.Empty(t, adds.actions, "terminal registration failure must not recheck or resume")
 			_, statErr := os.Stat(filepath.Join(adds.added[0]["savepath"], descriptors[0].RelativePath))
@@ -550,27 +492,26 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 }
 
 func TestExecuteCrossSeedSearchAttemptPreservesPooledSuccessfulDetail(t *testing.T) {
-	service := &Service{
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			return []byte("torrent"), nil
-		},
-		injection: newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-			return &CrossSeedResponse{
-				Success:         true,
-				titleRescueUsed: true,
-				Results: []InstanceCrossSeedResult{
-					{Success: false, Message: "failed detail"},
-					{Success: true, Message: "ordinary add detail"},
-					{Success: true, Message: "Added via hardlink mode - pooled completion pending", partialPoolPending: true},
-				},
-			}, nil
-		}),
-	}
+	torznab := newTorznabServer(t, 1)
+	service := testService(t, Parts{
+		Torznab: torznab.jackett,
+	})
+	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+		return &CrossSeedResponse{
+			Success:         true,
+			titleRescueUsed: true,
+			Results: []InstanceCrossSeedResult{
+				{Success: false, Message: "failed detail"},
+				{Success: true, Message: "ordinary add detail"},
+				{Success: true, Message: "Added via hardlink mode - pooled completion pending", partialPoolPending: true},
+			},
+		}, nil
+	})
 
 	result, err := service.executeCrossSeedSearchAttempt(
 		t.Context(), 1, triggerDefaults{},
 		&qbt.Torrent{Hash: fakeHash("source"), Name: "source"},
-		TorrentSearchResult{Indexer: "Indexer", DownloadURL: "https://example.invalid/synthetic.torrent"},
+		TorrentSearchResult{Indexer: "Indexer", IndexerID: 1, DownloadURL: torznab.url("synthetic.torrent")},
 		time.Now(),
 	)
 
@@ -590,23 +531,22 @@ func TestExtractSuccessMessageFallbackAndFailureClassification(t *testing.T) {
 func TestBoundAnnouncementStopsAfterPartialPoolRegistrationFailure(t *testing.T) {
 	manual := "qBittorrent added torrent, but pooled registration failed; torrent remains stopped for manual intervention"
 	calls := 0
-	service := &Service{
-		injection: newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-			calls++
-			if calls == 1 {
-				return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{
-					InstanceID: 1,
-					Status:     "partial_pool_registration_error",
-					Message:    manual,
-				}}}, nil
-			}
+	service := testService(t, Parts{})
+	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+		calls++
+		if calls == 1 {
 			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{
 				InstanceID: 1,
-				Status:     "exists",
-				Message:    "torrent already exists",
+				Status:     "partial_pool_registration_error",
+				Message:    manual,
 			}}}, nil
-		}),
-	}
+		}
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{
+			InstanceID: 1,
+			Status:     "exists",
+			Message:    "torrent already exists",
+		}}}, nil
+	})
 
 	response, err := service.invokeBoundAnnouncementMatches(t.Context(), []boundAnnouncementMatch{
 		{instanceID: 1, instanceName: "synthetic", torrent: &qbt.Torrent{Hash: "source-one"}},

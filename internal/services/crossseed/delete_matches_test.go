@@ -30,7 +30,7 @@ const (
 	crossK = "5555555555555555555555555555555555555555"
 )
 
-func deleteMatchService(torrents ...crossMatchFixture) (*Service, *tierSyncManager) {
+func deleteMatchService(tb testing.TB, torrents ...crossMatchFixture) (*Service, *tierSyncManager) {
 	sm := &tierSyncManager{
 		files:      make(map[string]qbt.TorrentFiles),
 		candidates: make(map[int][]qbittorrent.CrossInstanceTorrentView),
@@ -39,7 +39,7 @@ func deleteMatchService(torrents ...crossMatchFixture) (*Service, *tierSyncManag
 		sm.files[torrent.view.Hash] = torrent.files
 		sm.candidates[torrent.view.InstanceID] = append(sm.candidates[torrent.view.InstanceID], torrent.view)
 	}
-	svc := hardlinkTestService(nil)
+	svc := hardlinkTestService(tb, nil)
 	svc.syncManager = sm
 	svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
 	return svc, sm
@@ -74,7 +74,7 @@ func TestFindDeleteMatchesSharedPath(t *testing.T) {
 	unrelated := crossMatchTorrent(1, crossE, "Other.Show.S01.1080p.WEB.h264-GRP", "/data", "/data/Other.Show.S01",
 		qbt.TorrentFiles{{Name: "Other.Show.S01/Other.Show.S01E01.mkv", Size: 100}})
 
-	svc, _ := deleteMatchService(selected, selectedToo, sharer, copyElsewhere, unrelated)
+	svc, _ := deleteMatchService(t, selected, selectedToo, sharer, copyElsewhere, unrelated)
 	matches, err := findDeleteMatches(t, svc, strings.ToUpper(crossA), crossB)
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{crossC: matchTypeContentPath}, matchedTiers(matches))
@@ -96,7 +96,7 @@ func TestFindDeleteMatchesHardlinkWithPairedSizes(t *testing.T) {
 	source := crossMatchTorrent(1, crossA, name, sourceDir, filepath.Join(sourceDir, name+".mkv"), files)
 	linked := crossMatchTorrent(1, crossB, name, candidateDir, filepath.Join(candidateDir, name+".mkv"), files)
 
-	svc, _ := deleteMatchService(source, linked)
+	svc, _ := deleteMatchService(t, source, linked)
 	matches, err := findDeleteMatches(t, svc, crossA)
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{crossB: matchTypeHardlink}, matchedTiers(matches))
@@ -110,7 +110,7 @@ func TestFindDeleteMatchesFailsWhenFilesCannotBeRead(t *testing.T) {
 	selected := crossMatchTorrent(1, crossA, name, "/data", "/data/"+name, files)
 	sharer := crossMatchTorrent(1, crossC, "Harbor Watch S01", "/data", "/data/"+name, files)
 
-	svc, sm := deleteMatchService(selected, sharer)
+	svc, sm := deleteMatchService(t, selected, sharer)
 	sm.failHashes = map[string]bool{crossC: true}
 	_, err := findDeleteMatches(t, svc, crossA)
 	require.ErrorContains(t, err, "read the file list of torrent cccc")
@@ -125,7 +125,7 @@ func TestFindDeleteMatchesSelectsHybridByV1Hash(t *testing.T) {
 	selected.view.InfohashV1 = "9999999999999999999999999999999999999999"
 	sharer := crossMatchTorrent(1, crossC, "Harbor Watch S01", "/data", "/data/"+name, files)
 
-	svc, _ := deleteMatchService(selected, sharer)
+	svc, _ := deleteMatchService(t, selected, sharer)
 	matches, err := findDeleteMatches(t, svc, "9999999999999999999999999999999999999999")
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{crossC: matchTypeContentPath}, matchedTiers(matches))
@@ -147,7 +147,7 @@ func TestFindDeleteMatchesSharedPathOutranksLink(t *testing.T) {
 	linkedSource := crossMatchTorrent(1, crossB, name, linkDir, filepath.Join(linkDir, name+".mkv"), files)
 	sharer := crossMatchTorrent(1, crossC, name, linkDir, filepath.Join(linkDir, name+".mkv"), files)
 
-	svc, _ := deleteMatchService(source, linkedSource, sharer)
+	svc, _ := deleteMatchService(t, source, linkedSource, sharer)
 	matches, err := findDeleteMatches(t, svc, crossA, crossB)
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{crossC: matchTypeContentPath}, matchedTiers(matches))
@@ -192,7 +192,7 @@ func TestFindDeleteMatchesLinkedCopyInSizeGroup(t *testing.T) {
 			linked := withTotalSize(crossMatchTorrent(1, crossB, tt.copy, copyDir, filepath.Join(copyDir, tt.copied),
 				qbt.TorrentFiles{{Name: tt.copied, Size: 4}}))
 
-			svc, _ := deleteMatchService(source, linked)
+			svc, _ := deleteMatchService(t, source, linked)
 			matches, err := findDeleteMatches(t, svc, crossA)
 			require.NoError(t, err)
 			require.Equal(t, map[string]string{crossB: matchTypeHardlink}, matchedTiers(matches))

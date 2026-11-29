@@ -540,13 +540,13 @@ func (h *AutomationHandler) GetActivityRun(w http.ResponseWriter, r *http.Reques
 	}
 
 	if h.service == nil {
-		RespondError(w, http.StatusNotFound, "Run details not available (in-memory only)")
+		RespondError(w, http.StatusNotFound, "Run details not available")
 		return
 	}
 
-	run, err := h.service.GetActivityRun(instanceID, activityID, limit, offset)
+	run, err := h.service.GetActivityRun(r.Context(), instanceID, activityID, limit, offset)
 	if errors.Is(err, automations.ErrActivityRunNotFound) {
-		RespondError(w, http.StatusNotFound, "Run details not available (in-memory only)")
+		RespondError(w, http.StatusNotFound, "Run details not available")
 		return
 	}
 	if err != nil {
@@ -593,7 +593,7 @@ const (
 	previewActionDelete
 	previewActionCategory
 	previewActionTag
-	previewActionBoth
+	previewActionDeleteAndCategory
 )
 
 func detectPreviewAction(conditions *models.ActionConditions) previewActionType {
@@ -609,7 +609,7 @@ func detectPreviewAction(conditions *models.ActionConditions) previewActionType 
 
 	switch {
 	case hasDelete && hasCategory:
-		return previewActionBoth
+		return previewActionDeleteAndCategory
 	case hasCategory:
 		return previewActionCategory
 	case hasDelete:
@@ -641,7 +641,7 @@ func (h *AutomationHandler) PreviewDeleteRule(w http.ResponseWriter, r *http.Req
 
 	action := detectPreviewAction(payload.Conditions)
 	switch action {
-	case previewActionBoth:
+	case previewActionDeleteAndCategory:
 		RespondError(w, http.StatusBadRequest, "Cannot preview rule with both delete and category actions enabled")
 		return
 	case previewActionNone:
@@ -701,6 +701,10 @@ func (h *AutomationHandler) handleDeletePreview(w http.ResponseWriter, r *http.R
 		previewView = "needed"
 	}
 	result, err := h.service.PreviewDeleteRule(r.Context(), instanceID, automation, limit, offset, previewView)
+	if errors.Is(err, automations.ErrUnregisteredSinceNotLoaded) {
+		RespondError(w, http.StatusServiceUnavailable, err.Error()+". Try again in a minute.")
+		return
+	}
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to preview delete rule")
 		RespondError(w, http.StatusInternalServerError, "Failed to preview automation")

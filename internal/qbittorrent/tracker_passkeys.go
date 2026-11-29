@@ -21,10 +21,15 @@ func HideTrackerURLs(urls []string) {
 	}
 }
 
-func TrackersWithoutPasskeys(trackers []qbt.TorrentTracker) []qbt.TorrentTracker {
+func trackersWithoutPasskeys(trackers []qbt.TorrentTracker) []qbt.TorrentTracker {
+	urls := make([]string, len(trackers))
+	for i := range trackers {
+		urls[i] = trackers[i].Url
+	}
 	hidden := slices.Clone(trackers)
 	for i := range hidden {
 		hidden[i].Url = TrackerOrigin(hidden[i].Url)
+		hidden[i].Message = CleanTrackerMessage(hidden[i].Message, urls)
 	}
 	return hidden
 }
@@ -32,12 +37,13 @@ func TrackersWithoutPasskeys(trackers []qbt.TorrentTracker) []qbt.TorrentTracker
 func torrentWithoutPasskeys(t *qbt.Torrent) qbt.Torrent {
 	hidden := *t
 	hidden.Tracker = TrackerOrigin(t.Tracker)
-	hidden.Trackers = TrackersWithoutPasskeys(t.Trackers)
+	hidden.Trackers = trackersWithoutPasskeys(t.Trackers)
 	return hidden
 }
 
 func (r *TorrentResponse) withoutTrackerPasskeys() *TorrentResponse {
 	hidden := *r
+	hidden.rowsHidden = true
 	hidden.Torrents = slices.Clone(r.Torrents)
 	for i := range hidden.Torrents {
 		hidden.Torrents[i].Torrent = new(torrentWithoutPasskeys(hidden.Torrents[i].Torrent))

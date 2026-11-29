@@ -17,7 +17,7 @@ The qBittorrent sync manager stays one concrete type. A package that needs to fa
 
 ## Consequences
 
-- Prior art that already follows this: the SSE stream manager's `syncProvider` (4 methods) and the backup service's `backupReader` (5). The cross-seed `qbittorrentSync` (17) is over the cap and is a separate decision.
+- Prior art that already follows this: the SSE stream manager's `syncProvider` (4 methods) and the backup service's `backupReader` (5). The cross-seed Service reads through an interface of the methods it calls, over the cap, as the ADR on the cross-seed constructor (#4633) says.
 - The settle module reads and sends through `settleSync` (4 methods): the torrent list, the bulk actions, and the file list and piece states for the linked-file check.
 - The orphan scan service reads through `syncReader`, `clientReadiness`, `instanceLister`, and `lastRunReader`. The automations hardlink, missing-files, skipped-files, season pack, and file overlap checks read through `filesReader`. The torrents handler adds, downloads, and resolves content through `torrentAdder`, `torrentDownloader`, and `torrentContentResolver`.
 - A change that adds a sixth method to one of these, adds an interface without a test fake, or adds a nil-check forwarder reverses this decision and needs a new ADR.

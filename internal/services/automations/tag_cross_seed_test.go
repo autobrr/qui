@@ -8,7 +8,6 @@ import (
 	"maps"
 	"slices"
 	"testing"
-	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/assert"
@@ -540,7 +539,6 @@ func TestRecordDryRunActivities_Tags_IncludeCrossSeeds_CountsSiblings(t *testing
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 

@@ -70,6 +70,7 @@ type TorrentsHandler struct {
 	archiveExporter   torrentArchiveExporter
 	deleteMatches     deleteMatchFinder
 	deleter           torrentDeleter
+	unregistered      unregisteredSource
 	installPaths      installPaths
 	held              heldTorrents
 }
@@ -147,6 +148,7 @@ func NewTorrentsHandler(syncManager *qbittorrent.SyncManager, jackettService *ja
 		archiveExporter: syncManager,
 		deleteMatches:   crossSeedService,
 		deleter:         syncManager,
+		unregistered:    syncUnregisteredSource{syncManager: syncManager},
 	}
 	if jackettService != nil {
 		h.torrentDownloader = jackettService
@@ -1404,29 +1406,7 @@ func (h *TorrentsHandler) resolveTorrentSelection(w http.ResponseWriter, r *http
 }
 
 func (h *TorrentsHandler) GetDeleteCrossSeeds(w http.ResponseWriter, r *http.Request) {
-	instanceID, err := strconv.Atoi(chi.URLParam(r, "instanceID"))
-	if err != nil {
-		RespondError(w, http.StatusBadRequest, "Invalid instance ID")
-		return
-	}
-
-	var req BulkActionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		RespondError(w, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-	normalizedInstanceIDs, instanceIDsErr := normalizeInstanceIDs(req.InstanceIDs)
-	if instanceIDsErr != nil {
-		RespondError(w, http.StatusBadRequest, instanceIDsErr.Error())
-		return
-	}
-	req.InstanceIDs = normalizedInstanceIDs
-	if message := torrentSelectionError(instanceID, req); message != "" {
-		RespondError(w, http.StatusBadRequest, message)
-		return
-	}
-
-	targetsByInstance, ok := h.resolveTorrentSelection(w, r, instanceID, req)
+	instanceID, targetsByInstance, ok := h.decodeTorrentSelection(w, r)
 	if !ok {
 		return
 	}
@@ -1441,7 +1421,6 @@ func (h *TorrentsHandler) GetDeleteCrossSeeds(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	hideMatchPasskeys(r, response.Matches)
 	RespondJSON(w, r, http.StatusOK, response)
 }
 
@@ -1703,11 +1682,6 @@ func (h *TorrentsHandler) GetActiveTrackers(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for domain, trackerURL := range trackers {
-			trackers[domain] = qbittorrent.TrackerOrigin(trackerURL)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
@@ -1828,9 +1802,6 @@ func (h *TorrentsHandler) GetTorrentTrackers(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		trackers = qbittorrent.TrackersWithoutPasskeys(trackers)
-	}
 	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
@@ -1857,11 +1828,6 @@ func (h *TorrentsHandler) GetTorrentWebSeeds(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for i := range webseeds {
-			webseeds[i].URL = qbittorrent.TrackerOrigin(webseeds[i].URL)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, webseeds)
 }
 
@@ -2489,12 +2455,6 @@ func (h *TorrentsHandler) GetTorrentCreationStatus(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for i := range tasks {
-			qbittorrent.HideTrackerURLs(tasks[i].Trackers)
-			qbittorrent.HideTrackerURLs(tasks[i].URLSeeds)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, tasks)
 }
 

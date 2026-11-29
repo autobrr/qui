@@ -178,6 +178,9 @@ linters:
         - pattern: ^\(?\*?handlers\.CrossSeedHandler\)?\.(SeasonPackCheck|SeasonPackApply)$
           pkg: ^github\.com/autobrr/qui/internal/api/handlers$
           msg: the season pack endpoints are a frozen adapter; put season pack work in the webhook check and apply in internal/services/crossseed/webhook_season_pack.go and seasonpack.go (ADR 0094)
+        - pattern: ^fsops\.Backend\.(HardlinkTree|ReflinkTree|RemoveTree)$
+          pkg: ^github\.com/autobrr/qui/internal/fsops$
+          msg: build and remove link trees through the link tree module in internal/services/linktree
         - pattern: ^\(?\*?crossseed\.Service\)?\.CrossSeed$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
           msg: a Trigger reaches the Injection through the required part Service.injection, which the constructor fills (ADR 0099)
@@ -225,12 +228,33 @@ linters:
         - pattern: ^secrets\.(NewShape|NewRawShape|NewSealedShape)$
           pkg: ^github\.com/autobrr/qui/internal/secrets$
           msg: a Secret shape is declared in the secret_shapes.go of the package that owns the type (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
-        - pattern: ^middleware\.(CanReadTrackerPasskeys|CanReadNotificationURLs)$
+        - pattern: ^middleware\.CanReadTrackerPasskeys$
           pkg: ^github\.com/autobrr/qui/internal/api/middleware$
           msg: return the full value and let a Secret shape in internal/secrets hide it; only the files that the migration has not reached ask the old Permission question (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^models\.NotificationTarget\.URL$
+          pkg: ^github\.com/autobrr/qui/internal/models$
+          msg: a handler does not read the URL of a notification target, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^qbittorrent\.(TorrentTracker\.(Url|Message)|WebSeed\.URL|TorrentCreationTask\.(Trackers|URLSeeds))$
+          pkg: ^github\.com/autobrr/go-qbittorrent$
+          msg: a handler does not read the link of a tracker or a web seed, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^crossseed\.LocalMatch\.Tracker$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: a handler does not read the tracker of a cross-seed match, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^backups\.LiveTorrent\.TrackerURLs$
+          pkg: ^github\.com/autobrr/qui/internal/backups$
+          msg: a handler does not read the tracker URLs of a torrent in a restore plan, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^jackett\.SearchResult\.(DownloadURL|InfoURL|GUID)$
+          pkg: ^github\.com/autobrr/qui/internal/services/jackett$
+          msg: a handler does not read a link of a search result, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+        - pattern: ^crossseed\.TorrentSearchResult\.(DownloadURL|InfoURL|GUID)$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
+          msg: a handler does not read a link of a cross-seed search result, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^.+\.([Uu]nique|[Dd]istinct|[Dd]edupe?)(Hashes|HashStrings)$
           pkg: ^github\.com/autobrr/qui/
           msg: dedupe torrent hashes with infohash.Unique or infohash.UniqueStrings, and keep a set of them in an infohash.Set
+        - pattern: ^\(?\*?qbittorrent\.TrackerHealthSnapshot\)?\.(Health|UnregisteredSince|UnregisteredSinceLoaded|UnregisteredBy)$
+          pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
+          msg: under automations, read tracker health through internal/services/automations/verdict, which gives a delete the waited verdict (ADR 0100)
 
     exhaustive:
       # A switch with a default has handled the rest by definition, and the repo
@@ -294,15 +318,69 @@ linters:
           - forbidigo
         text: a Secret shape is declared in the secret_shapes\.go
       # The files that still ask the old Permission question. Each migration step takes its files off.
-      - path: ^internal/api/handlers/(backups|crossseed|notifications|preferences|rss|rss_links|rss_paths|rss_sse|search_links|torrents)\.go$|^internal/api/middleware/auth\.go$|^internal/api/sse/manager\.go$|_test\.go$
+      - path: ^internal/api/handlers/(preferences|rss|rss_links|rss_paths|rss_sse|torrents)\.go$|^internal/api/middleware/auth\.go$|^internal/api/sse/manager\.go$|_test\.go$
         linters:
           - forbidigo
         text: only the files that the migration has not reached ask the old Permission question
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the URL of a notification target
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the URL of a notification target
+      # A handler package reads no tracker or web seed link. The delta file of the stream compares rows before they leave.
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the link of a tracker or a web seed
+      - path: ^internal/api/sse/delta\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the link of a tracker or a web seed
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the tracker of a cross-seed match
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the tracker of a cross-seed match
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read the tracker URLs of a torrent in a restore plan
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read the tracker URLs of a torrent in a restore plan
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a search result
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a search result
+      - path-except: ^internal/api/(handlers|sse)/
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a cross-seed search result
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: a handler does not read a link of a cross-seed search result
 
       - path: ^internal/api/handlers/crossseed_manual\.go$|_test\.go$
         linters:
           - forbidigo
         text: a Trigger reaches the Injection through the required part
+
+      - path: ^internal/services/linktree/|^internal/services/transfer/local\.go$
+        linters:
+          - forbidigo
+        text: build and remove link trees through the link tree module
 
       # The local backend owns the read of link count and file identity.
       - path: internal/fsops/local/identity_
@@ -353,6 +431,17 @@ linters:
         linters:
           - forbidigo
         text: the sync object of go-qbittorrent
+
+      # The waited verdict package is the only automations code that reads
+      # tracker health from the snapshot.
+      - path-except: ^internal/services/automations/
+        linters:
+          - forbidigo
+        text: ADR 0100
+      - path: ^internal/services/automations/verdict/|_test\.go
+        linters:
+          - forbidigo
+        text: ADR 0100
 
       # The one-parser rule binds only the cross-seed production code.
       - path-except: ^internal/services/crossseed/

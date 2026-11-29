@@ -4,13 +4,14 @@
  */
 
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import { DELETES_PAGE, DeletedTorrents } from "@/components/statistics/DeletedTorrents"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useIncognito } from "@/lib/incognito"
 import { server } from "@/test/msw/server"
 import { stubPhone } from "@/test/stubPhone"
 import type { TransferHistoryCauseKind, TransferHistoryDeleteEvent, TransferHistoryInstance } from "@/types"
@@ -33,10 +34,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerIcons }))
 vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => ({ data: [] }) }))
-vi.mock("@/lib/incognito", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => mocks.incognitoMode,
-}))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => mocks.incognitoMode }))
 
 const OTHER_KINDS: TransferHistoryCauseKind[] = ["backupRestore", "clientProxy", "outside"]
 
@@ -494,8 +492,9 @@ describe("DeletedTorrents", () => {
     deletesOf.set(1, [event(1, 0, 5_000, "user")])
     renderTable([instance(1, "Seedbox")])
 
+    const fake = renderHook(() => useIncognito()).result.current.torrentName({ hash: "1-0", name: "Built.Name.1.0-GRP" })
     await vi.waitFor(() => expect(shownNames()).toHaveLength(1))
-    expect(shownNames()[0]).not.toBe("Built.Name.1.0-GRP")
+    expect(shownNames()[0]).toBe(fake)
     expect(document.body.textContent).not.toContain("Built.Name.1.0-GRP")
   })
 })

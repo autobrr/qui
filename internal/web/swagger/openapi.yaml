@@ -3164,6 +3164,110 @@ paths:
           description: A file list or a link check could not be read
         '503':
           description: Not all instances of the unified scope could be read
+  /api/instances/{instanceID}/torrents/unregistered-warning:
+    post:
+      tags:
+        - Torrents
+      summary: Count the selected torrents that turned unregistered in the last 2 days
+      description: Counts the torrents of the selection that the tracker reports as unregistered now and that qui first saw as unregistered less than 2 days ago (Unregistered since). The delete dialog shows a warning when the count is above 0. The 2 days are fixed. The time is when qui first saw the verdict, not when the tracker removed the torrent, so after an upgrade it starts at the first run of the version that keeps it. An unregistered torrent with no stored time counts as seen now. An instance adds nothing until qui has loaded its stored times, about a minute after a start. The request takes the selection of a bulk action, so a selectAll request counts every torrent of the filter in one call. In the unified scope (instanceID 0), `targets` is required when addressing torrents by hash. The route only reads, and a delete does not need it.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hashes:
+                  type: array
+                  items:
+                    type: string
+                  description: Specific torrent hashes to count. In the unified scope, hashes without targets are rejected.
+                targets:
+                  type: array
+                  description: Explicit instance and hash pairs.
+                  items:
+                    type: object
+                    required:
+                      - instanceId
+                      - hash
+                    properties:
+                      instanceId:
+                        type: integer
+                      hash:
+                        type: string
+                selectAll:
+                  type: boolean
+                  description: Count all torrents that match the filters, search, and exclusions.
+                instanceIds:
+                  type: array
+                  items:
+                    type: integer
+                  description: Instances of the unified scope.
+                filters:
+                  type: object
+                  description: Filter criteria used when selectAll is true.
+                search:
+                  type: string
+                  description: Search query used when selectAll is true.
+                excludeHashes:
+                  type: array
+                  items:
+                    type: string
+                  description: Hashes to exclude when selectAll is true.
+                excludeTargets:
+                  type: array
+                  description: Instance and hash pairs to exclude when selectAll is true.
+                  items:
+                    type: object
+                    required:
+                      - instanceId
+                      - hash
+                    properties:
+                      instanceId:
+                        type: integer
+                      hash:
+                        type: string
+      responses:
+        '200':
+          description: The torrents of the selection that turned unregistered in the last 2 days.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    description: Number of selected torrents that are unregistered now and that qui first saw as unregistered less than 2 days ago.
+                  since:
+                    type: string
+                    format: date-time
+                    description: The earliest time at which qui first saw one of these torrents as unregistered. Absent when count is 0.
+                  trackers:
+                    type: array
+                    description: The tracker that reported each counted torrent as unregistered, by host, with the most torrents first.
+                    items:
+                      type: object
+                      required:
+                        - host
+                        - count
+                      properties:
+                        host:
+                          type: string
+                        count:
+                          type: integer
+                required:
+                  - count
+                  - trackers
+        '400':
+          description: Invalid selection
+        '409':
+          description: Instance is disabled
+        '500':
+          description: The torrents of the selection could not be read
+        '503':
+          description: Not all instances of the unified scope could be read
   /api/instances/{instanceID}/torrents/add-peers:
     post:
       tags:
@@ -3978,6 +4082,94 @@ paths:
           description: Invalid instanceId or before
         '500':
           description: Failed to delete transfer history
+
+  /api/instances/{instanceID}/automations/pending-deletes:
+    get:
+      tags:
+        - Instances
+      summary: List the torrents that wait for a delete
+      description: |
+        Lists the Pending deletes of the instance, grouped by Automation rule, in the order of the rules. A Pending delete is a torrent that the delete condition of an enabled rule matches through the Unregistered verdict, and that the rule does not delete yet because the torrent has not been unregistered for the Unregistered wait of its Delete action. The live run of each rule stores these torrents. Between two runs, the list leaves out a stored torrent that has left the wait: a tracker works again, the torrent stopped, or it is gone.
+        The name, the tracker, and the message come from the live data of the instance. They are empty until qui has loaded the torrent and its tracker health after a restart. The message is cleaned: it holds no URL and no part of an announce URL of the torrent.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      responses:
+        '200':
+          description: The torrents that wait for a delete, by Automation rule
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - rules
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - ruleId
+                        - ruleName
+                        - torrents
+                      properties:
+                        ruleId:
+                          type: integer
+                        ruleName:
+                          type: string
+                        torrents:
+                          type: array
+                          description: The torrents of the rule, the first delete first.
+                          items:
+                            type: object
+                            required:
+                              - hash
+                              - name
+                              - tracker
+                              - message
+                              - unregisteredSince
+                              - deletesAt
+                              - awaitsTracker
+                            properties:
+                              hash:
+                                type: string
+                              name:
+                                type: string
+                                description: Empty until qui has loaded the torrent.
+                              tracker:
+                                type: string
+                                description: Host of the tracker that reported the torrent as unregistered, or of the current tracker of the torrent. Empty until qui has loaded the torrent and its tracker health.
+                              message:
+                                type: string
+                                description: The cleaned message of the tracker that reported the torrent as unregistered. Empty while no tracker reports it.
+                              unregisteredSince:
+                                type: integer
+                                format: int64
+                                description: Unix time from which qui has seen the torrent as unregistered. Until qui has loaded the tracker health after a restart, this is the time that the last run stored.
+                              deletesAt:
+                                type: integer
+                                format: int64
+                                description: Unix time at which the Unregistered wait of the rule ends.
+                              awaitsTracker:
+                                type: boolean
+                                description: True when no tracker reports the torrent as unregistered now. Once deletesAt has passed, the rule deletes the torrent only when a tracker reports it as unregistered again.
+        '400':
+          description: Invalid instance ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The torrents that wait for a delete could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/instances/{instanceID}/automations/{ruleID}/apply:
     post:
@@ -7432,8 +7624,8 @@ paths:
         - Problem Reports
       summary: Send a Problem report
       description: >-
-        Sends one Problem report to brrbin. qui cleans every text part again, cuts the oldest log lines when the report
-        is over 4 MiB, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
+        Sends one Problem report to brrbin. qui cleans the whole report again in one pass, cuts the oldest log lines
+        when the report is over 4 MiB, checks that no stored secret is left in it, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
         row when brrbin takes the report. A second Send with the same submissionId stores no second row. Only a
         report whose sender part names the sign-in can attach an image. It answers 404 while the problemReports
         Experimental feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser
@@ -7503,13 +7695,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '429':
-          description: brrbin takes no more reports for now (anonymous_full or account_limit)
+          description: >-
+            brrbin takes no more reports for now (anonymous_full or account_limit), or a rate limit in front of brrbin
+            blocked the request (rate_limited). qui stores no Sent reports row.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: Failed to build or store the report
+          description: >-
+            Failed to build or store the report, or a stored secret or a qui API key was still in the report after qui
+            removed keys (secret_found). With secret_found, qui sends nothing to brrbin and stores no Sent reports row.
           content:
             application/json:
               schema:
@@ -7685,6 +7881,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
+        '429':
+          description: A rate limit in front of brrbin blocked the sign-in start (rate_limited)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to read or make the Install key
           content:
@@ -8493,7 +8695,7 @@ paths:
       tags:
         - Orphan Scan
       summary: Trigger orphan scan
-      description: Start a manual orphan file scan for an instance. Returns immediately with the run ID. A preview_ready run from a scan of a remote instance that did not read every file's identity (`identityComplete` false) cannot be confirmed, so the new scan cancels it instead of returning 409.
+      description: Start a manual orphan file scan for an instance. Returns immediately with the run ID. A preview_ready run that did not read every file's identity (`identityComplete` false) cannot be confirmed, so the new scan cancels it instead of returning 409.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       responses:
@@ -8649,7 +8851,7 @@ paths:
         '400':
           description: Run is not in preview_ready status
         '409':
-          description: A scan or deletion is already in progress for this instance. Also returned when the run scanned a remote instance that does not report file identity, or whose scan did not read it for every file, where the run stays preview_ready. And when the instance's filesystem access or SSH endpoint changed since the scan, which marks the run failed.
+          description: A scan or deletion is already in progress for this instance. Also returned when the scan did not read a file identity for every file, or scanned a remote instance that does not report file identity, where the run stays preview_ready. And when the instance's filesystem access or SSH endpoint changed since the scan, which marks the run failed.
         '403':
           description: Instance has no filesystem access, local or over SSH
         '404':
@@ -9119,6 +9321,15 @@ paths:
                   status:
                     type: string
                     example: "ok"
+    head:
+      tags:
+        - System
+      summary: Health check (headers only)
+      description: Check if the API is healthy and responding without returning a body
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
 
   /healthz/readiness:
     get:
@@ -9132,6 +9343,17 @@ paths:
           description: Service ready
         '503':
           description: Service not ready
+    head:
+      tags:
+        - System
+      summary: Readiness probe (headers only)
+      description: Check if the service and its dependencies are ready to receive traffic without returning a body
+      security: []
+      responses:
+        '200':
+          description: Service ready
+        '503':
+          description: Service not ready
 
   /healthz/liveness:
     get:
@@ -9139,6 +9361,15 @@ paths:
         - System
       summary: Liveness probe
       description: Simple liveness check to confirm the service is running
+      security: []
+      responses:
+        '200':
+          description: Service is alive
+    head:
+      tags:
+        - System
+      summary: Liveness probe (headers only)
+      description: Simple liveness check to confirm the service is running without returning a body
       security: []
       responses:
         '200':
@@ -11674,6 +11905,12 @@ components:
           type: string
         note:
           type: string
+        torrentName:
+          type: string
+          description: Name of the torrent in qBittorrent when it was blocked
+        tracker:
+          type: string
+          description: Tracker domain of the torrent when it was blocked
         createdAt:
           type: string
           format: date-time
@@ -11690,6 +11927,9 @@ components:
           type: string
         note:
           type: string
+        torrentName:
+          type: string
+          description: Name to save when the instance does not have the torrent
 
     CrossSeedRouteRow:
       type: object
@@ -13537,10 +13777,10 @@ components:
         filesystemMode:
           type: string
           enum: [none, local, remote]
-          description: How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, and for `remote` runs without `identityComplete` or whose SSH endpoint changed since the scan.
+          description: How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, for runs without `identityComplete`, or for `remote` runs whose SSH endpoint changed since the scan.
         identityComplete:
           type: boolean
-          description: True when the scan read a file identity for every regular file it listed or protected. A `remote` run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan.
+          description: True when the scan read a file identity for every regular file it listed or protected. A run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan.
         errorMessage:
           type: string
           nullable: true

@@ -509,6 +509,10 @@
       "original": "Original: {{domain}}",
       "programLabel": "Programm: {{name}}",
       "ruleLabel": "Regel: {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Gestoppt: {{count}}",
+        "trackerWorks": "Tracker funktioniert wieder oder Tracker bearbeitet: {{count}}"
+      },
       "trackers": "{{count}} Tracker",
       "trackers_other": "{{count}} Tracker",
       "limit": "Limit",
@@ -558,7 +562,10 @@
         "dryRun": "Probelauf",
         "exportToInstance": "In Instanz exportieren",
         "transferToInstance": "An Instanz übertragen",
-        "ruleSkipped": "Regel nicht ausgeführt"
+        "ruleSkipped": "Regel nicht ausgeführt",
+        "deleteWaiting": "Wartet auf Löschung",
+        "unregisteredWaitStarted": "Wartezeit begonnen",
+        "unregisteredWaitEnded": "Wartezeit beendet"
       },
       "shareLimit": {
         "global": "Global",
@@ -613,7 +620,13 @@
         "exportFailed_one": "{{count}} Torrent konnte nicht exportiert werden",
         "exportFailed_other": "{{count}} Torrents konnten nicht exportiert werden",
         "transferredDryRun_one": "{{count}} Torrent würde übertragen",
-        "transferredDryRun_other": "{{count}} Torrents würden übertragen"
+        "transferredDryRun_other": "{{count}} Torrents würden übertragen",
+        "deleteWaiting_one": "{{count}} Torrent würde auf die Löschung warten",
+        "deleteWaiting_other": "{{count}} Torrents würden auf die Löschung warten",
+        "unregisteredWaitStarted_one": "{{count}} Torrent wartet jetzt auf die Löschung",
+        "unregisteredWaitStarted_other": "{{count}} Torrents warten jetzt auf die Löschung",
+        "unregisteredWaitEnded_one": "{{count}} Torrent wartet nicht mehr auf die Löschung",
+        "unregisteredWaitEnded_other": "{{count}} Torrents warten nicht mehr auf die Löschung"
       },
       "deleteDialog": {
         "title": "Regel löschen",
@@ -730,7 +743,21 @@
       "exportCSV": "CSV exportieren",
       "saveWithoutPreview": "Ohne Vorschau speichern",
       "previewFailed": "Vorschau fehlgeschlagen: {{error}}",
-      "skipPreviewHint": "Die Regel wirkt beim nächsten Lauf trotzdem auf jeden passenden Torrent. Du kannst speichern, ohne auf die Vorschau zu warten."
+      "skipPreviewHint": "Die Regel wirkt beim nächsten Lauf trotzdem auf jeden passenden Torrent. Du kannst speichern, ohne auf die Vorschau zu warten.",
+      "deletes": "Löschen",
+      "deletesNow": "Jetzt",
+      "waitsUntil": "Nach {{time}}",
+      "waitsForTracker": "Wenn der Tracker wieder „nicht registriert“ meldet"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} wartet",
+      "count_other": "{{count}} warten",
+      "title": "Wartet auf Löschen: {{name}}",
+      "description": "Diese Regel löscht jeden Torrent, wenn seine Zeit abgelaufen ist, außer ein Tracker funktioniert wieder oder der Torrent wird gestoppt.",
+      "message": "Tracker-Meldung",
+      "unregisteredSince": "Nicht registriert seit",
+      "nextRun": "Beim nächsten Lauf",
+      "empty": "Für diese Regel wartet kein Torrent."
     },
     "orphanScanOverview": {
       "title": "Orphan-Scan",
@@ -817,6 +844,7 @@
       "close": "Schließen",
       "deleteItems": "Löschen",
       "remoteDeleteUnavailable": "Dieser Scan kann nicht löschen, weil die Remote-Instanz keine Dateiidentität meldet oder der Scan sie nicht für jede Datei lesen konnte. Exportiere die Liste, um die Dateien selbst auf dem Server zu entfernen.",
+      "localDeleteUnavailable": "Dieser Scan kann nicht löschen, weil er die Dateiidentität nicht für jede Datei lesen konnte (zum Beispiel wegen nicht lesbarer Ordner oder fehlender Berechtigungen). Exportiere die Liste oder korrigiere die Ordnerberechtigungen und starte einen neuen Scan.",
       "statusLabels": {
         "pending": "Ausstehend",
         "deleted": "Gelöscht",
@@ -932,10 +960,14 @@
         "saveFailed": "Einstellungen konnten nicht gespeichert werden"
       }
     },
+    "unregisteredDeleteFacts": {
+      "since": "Unregistriert seit {{time}}",
+      "tracker": "Tracker: {{host}}",
+      "message": "Meldung: {{message}}"
+    },
     "activityRunDialog": {
       "run": "Lauf",
       "dryRunNote": "Probelauf: Es wurden keine Änderungen angewendet.",
-      "storedInMemory": "temporär im Arbeitsspeicher gehalten",
       "name": "Name",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -946,7 +978,7 @@
       "added": "Hinzugefügt",
       "original": "Original: {{domain}}",
       "loading": "Wird geladen...",
-      "notAvailable": "Lauf-Details nicht verfügbar (nur im Arbeitsspeicher).",
+      "noActivityTorrents": "Für diesen Eintrag wurde keine Torrent-Liste gespeichert.",
       "failedToLoad": "Laden der Lauf-Details fehlgeschlagen.",
       "noTorrents": "Keine Torrents für diesen Lauf erfasst.",
       "torrentCount": "{{count}} Torrent",
@@ -974,7 +1006,10 @@
         "dry_run_no_match": "Probelauf (keine Übereinstimmung)",
         "exported_to_instance": "Export zur Instanz",
         "transferred_to_instance": "An Instanz übertragen",
-        "rule_skipped": "Regel nicht ausgeführt"
+        "rule_skipped": "Regel nicht ausgeführt",
+        "delete_waiting": "Probelauf (wartet auf Löschung)",
+        "unregistered_wait_started": "Wartet jetzt auf Löschung",
+        "unregistered_wait_ended": "Wartet nicht mehr auf Löschung"
       }
     },
     "reannounceOverview": {
@@ -1274,7 +1309,12 @@
         "includeHardlinkedCopies": "Per Hardlink verknüpfte Kopien einbeziehen",
         "includeHardlinkedCopiesDescription": "Löscht auch Torrents, die sich dieselben zugrunde liegenden Dateien per Hardlink teilen. Bezieht nur Hardlinks vollständig innerhalb von qBittorrent ein; folgt niemals Hardlinks nach außen.",
         "localAccessRequired": "Erfordert, dass \"Local Filesystem Access\" in den Instanz-Einstellungen aktiviert ist.",
-        "remoteNotAvailable": "Nicht verfügbar auf Remote-Instanzen"
+        "remoteNotAvailable": "Nicht verfügbar auf Remote-Instanzen",
+        "wait": "Nicht registriert für mindestens",
+        "waitHelp": "Die Regel löscht einen Torrent erst, wenn er so lange nicht registriert ist. 0 löscht ihn beim ersten Treffer.",
+        "rawTrackerHint": "Diese Bedingung löscht beim ersten Treffer. Nur die Bedingung Unregistriert wartet vor dem Löschen.",
+        "waitLocked": "Um eine andere Dauer festzulegen, ändere die Bedingung auf Unregistriert.",
+        "waitUnit": "Einheit der Dauer ohne Registrierung"
       },
       "move": {
         "newSavePath": "Neuer Speicherpfad",
@@ -1391,7 +1431,9 @@
         "state": "Status",
         "addedOn": "Hinzugefügt am",
         "path": "Pfad",
-        "score": "Score"
+        "score": "Score",
+        "deletes": "Löschen",
+        "deletesNow": "Jetzt"
       },
       "footer": {
         "enabled": "Aktiviert",
@@ -1415,7 +1457,9 @@
         "and": "und",
         "crossSeeds": "{{count}} Cross-Seed",
         "crossSeeds_other": "{{count}} Cross-Seeds",
-        "toCategory": "in Kategorie"
+        "toCategory": "in Kategorie",
+        "waitingSummary_one": "{{count}} Torrent ist noch nicht lange genug nicht registriert, daher löscht diese Regel ihn noch nicht.",
+        "waitingSummary_other": "{{count}} Torrents sind noch nicht lange genug nicht registriert, daher löscht diese Regel sie noch nicht."
       },
       "enableDryRunPrompt": {
         "title": "Probelauf aktivieren?",
@@ -1471,7 +1515,8 @@
           "noMatches": "Keine Treffer",
           "exportedToInstance": "In Instanz exportieren",
           "transferredToInstance": "An Instanz übertragen",
-          "ruleSkipped": "Regel nicht ausgeführt"
+          "ruleSkipped": "Regel nicht ausgeführt",
+          "deleteWaiting": "Wartet auf Löschung"
         },
         "actionFallback": "Unbekannte Aktion ({{action}})",
         "summary": {
@@ -1490,7 +1535,9 @@
           "noMatches": "Keine Torrents entsprachen diesem Probelauf",
           "impacted": "{{count}} Torrent betroffen",
           "impacted_other": "{{count}} Torrents betroffen",
-          "completed": "Probelauf abgeschlossen"
+          "completed": "Probelauf abgeschlossen",
+          "deleteWaiting_one": "{{count}} Torrent würde auf die Löschung warten",
+          "deleteWaiting_other": "{{count}} Torrents würden auf die Löschung warten"
         }
       },
       "toast": {

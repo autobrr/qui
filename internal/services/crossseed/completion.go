@@ -209,7 +209,7 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 		settings = models.DefaultCrossSeedAutomationSettings()
 	}
 
-	err = s.invokeCompletionSearch(ctx, instanceID, readyTorrent, settings, completionSettings)
+	err = s.completionSearch.executeCompletionSearch(ctx, instanceID, readyTorrent, settings, completionSettings)
 	if err != nil {
 		log.Warn().
 			Err(err).
@@ -696,19 +696,6 @@ func (s *Service) getCompletionTorrents(ctx context.Context, instanceID int, has
 	return result, nil
 }
 
-func (s *Service) invokeCompletionSearch(
-	ctx context.Context,
-	instanceID int,
-	torrent *qbt.Torrent,
-	settings *models.CrossSeedAutomationSettings,
-	completionSettings *models.InstanceCrossSeedCompletionSettings,
-) error {
-	if s.completionSearchInvoker != nil {
-		return s.completionSearchInvoker(ctx, instanceID, torrent, settings, completionSettings)
-	}
-	return s.executeCompletionSearch(ctx, instanceID, torrent, settings, completionSettings)
-}
-
 func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, torrent *qbt.Torrent, settings *models.CrossSeedAutomationSettings, completionSettings *models.InstanceCrossSeedCompletionSettings) error {
 	if torrent == nil {
 		return nil
@@ -717,10 +704,6 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 	if settings == nil {
 		settings = models.DefaultCrossSeedAutomationSettings()
 	}
-	if s.syncManager == nil {
-		return errors.New("qbittorrent sync manager not configured")
-	}
-
 	startedAt := time.Now().UTC()
 
 	gazelleClients, gazelleErr := s.buildGazelleClientSet(ctx, settings)
@@ -815,7 +798,7 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 
 	logCompletionSearchSummary(instanceID, torrent, counts.added, counts.failed, counts.skipped)
 
-	if s.notifier != nil && (counts.added > 0 || counts.failed > 0) {
+	if counts.added > 0 || counts.failed > 0 {
 		completedAt := time.Now().UTC()
 		eventType := notifications.EventCrossSeedCompletionSucceeded
 		if counts.failed > 0 {

@@ -325,9 +325,7 @@ func (b *batchFiles) prefetch(ctx context.Context, sourceInstanceID int, sources
 		for hash, files := range filesByHash {
 			key := cacheKeyForTorrentFiles(instanceID, hash)
 			b.fetched[key] = files
-			if b.svc.torrentFilesCache != nil {
-				b.svc.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
-			}
+			b.svc.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
 		}
 	}
 }

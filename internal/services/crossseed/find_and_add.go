@@ -583,7 +583,7 @@ func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReque
 	}
 
 	response.seasonPackTried = true
-	resp, err := s.invokeSeasonPackApply(ctx, seasonPackRequest{
+	resp, err := s.seasonPackAdd.applySeasonPack(ctx, seasonPackRequest{
 		name:        torrentName,
 		torrentData: req.TorrentData,
 		instanceIDs: req.TargetInstanceIDs,
@@ -643,13 +643,6 @@ func (s *Service) seasonPackAddedResult(ctx context.Context, torrentName string,
 	return added
 }
 
-func (s *Service) invokeSeasonPackApply(ctx context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
-	if s.seasonPackApplier != nil {
-		return s.seasonPackApplier(ctx, req)
-	}
-	return s.applySeasonPack(ctx, req)
-}
-
 func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownloadRequest) ([]byte, error) {
 	if gazellemusic.IsDownloadURL(req.DownloadURL) {
 		host, torrentID, ok := gazellemusic.ParseDownloadURL(req.DownloadURL)
@@ -671,13 +664,7 @@ func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownlo
 		return client.DownloadTorrent(ctx, torrentID)
 	}
 
-	if s.jackettService != nil {
-		return s.jackettService.DownloadTorrent(ctx, req)
-	}
-	if s.torrentDownloadFunc != nil {
-		return s.torrentDownloadFunc(ctx, req)
-	}
-	return nil, errors.New("torznab search is not configured")
+	return s.jackettService.DownloadTorrent(ctx, req)
 }
 
 func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequest) (CrossSeedCandidate, bool) {
@@ -1309,7 +1296,7 @@ func matchTypePriority(matchType string) int {
 }
 
 func (s *Service) batchLoadCandidateFiles(ctx context.Context, instanceID int, torrents []*qbt.Torrent) map[string]qbt.TorrentFiles {
-	if len(torrents) == 0 || s.syncManager == nil {
+	if len(torrents) == 0 {
 		return nil
 	}
 

@@ -52,10 +52,7 @@ vi.mock("sonner", async (importOriginal) => ({
   toast: { error: mocks.toastError },
 }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerIcons }))
-vi.mock("@/lib/incognito", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => mocks.incognitoMode,
-}))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => mocks.incognitoMode }))
 
 const HOUR = 3_600_000
 const GiB = 1024 ** 3

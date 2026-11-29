@@ -509,6 +509,10 @@
       "original": "Originale: {{domain}}",
       "programLabel": "Programma: {{name}}",
       "ruleLabel": "Regola: {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Fermato: {{count}}",
+        "trackerWorks": "Tracker di nuovo funzionante o tracker modificati: {{count}}"
+      },
       "trackers": "{{count}} tracker",
       "trackers_other": "{{count}} tracker",
       "limit": "Limite",
@@ -558,7 +562,10 @@
         "dryRun": "Dry run",
         "exportToInstance": "Esporta nell'istanza",
         "transferToInstance": "Trasferisci a un'istanza",
-        "ruleSkipped": "Regola non eseguita"
+        "ruleSkipped": "Regola non eseguita",
+        "deleteWaiting": "In attesa di eliminazione",
+        "unregisteredWaitStarted": "Attesa iniziata",
+        "unregisteredWaitEnded": "Attesa terminata"
       },
       "shareLimit": {
         "global": "Globale",
@@ -613,7 +620,13 @@
         "exportFailed_one": "Esportazione di {{count}} torrent non riuscita",
         "exportFailed_other": "Esportazione di {{count}} torrent non riuscita",
         "transferredDryRun_one": "{{count}} torrent verrebbe trasferito",
-        "transferredDryRun_other": "{{count}} torrent verrebbero trasferiti"
+        "transferredDryRun_other": "{{count}} torrent verrebbero trasferiti",
+        "deleteWaiting_one": "{{count}} torrent attenderebbe l'eliminazione",
+        "deleteWaiting_other": "{{count}} torrent attenderebbero l'eliminazione",
+        "unregisteredWaitStarted_one": "{{count}} torrent ha iniziato ad attendere l'eliminazione",
+        "unregisteredWaitStarted_other": "{{count}} torrent hanno iniziato ad attendere l'eliminazione",
+        "unregisteredWaitEnded_one": "{{count}} torrent non attende più l'eliminazione",
+        "unregisteredWaitEnded_other": "{{count}} torrent non attendono più l'eliminazione"
       },
       "deleteDialog": {
         "title": "Elimina regola",
@@ -730,7 +743,21 @@
       "exportCSV": "Esporta CSV",
       "saveWithoutPreview": "Salva senza anteprima",
       "previewFailed": "Anteprima non riuscita: {{error}}",
-      "skipPreviewHint": "La regola agirà comunque su ogni torrent corrispondente alla prossima esecuzione. Puoi salvare senza attendere l'anteprima."
+      "skipPreviewHint": "La regola agirà comunque su ogni torrent corrispondente alla prossima esecuzione. Puoi salvare senza attendere l'anteprima.",
+      "deletes": "Eliminazione",
+      "deletesNow": "Ora",
+      "waitsUntil": "Dopo {{time}}",
+      "waitsForTracker": "Quando il tracker risponde di nuovo non registrato"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} in attesa",
+      "count_other": "{{count}} in attesa",
+      "title": "In attesa di eliminazione: {{name}}",
+      "description": "Questa regola elimina ogni torrent allo scadere del suo tempo, a meno che un tracker torni a funzionare o il torrent venga fermato.",
+      "message": "Messaggio del tracker",
+      "unregisteredSince": "Non registrato dal",
+      "nextRun": "Alla prossima esecuzione",
+      "empty": "Nessun torrent è in attesa per questa regola."
     },
     "orphanScanOverview": {
       "title": "Scansione orfani",
@@ -817,6 +844,7 @@
       "close": "Chiudi",
       "deleteItems": "Elimina",
       "remoteDeleteUnavailable": "Questa scansione non può eliminare, perché l'istanza remota non fornisce l'identità dei file o la scansione non è riuscita a leggerla per ogni file. Esporta l'elenco per rimuovere tu stesso i file sul server.",
+      "localDeleteUnavailable": "Questa scansione non può eliminare, perché non è riuscita a leggere l'identità di ogni file (ad esempio, per cartelle illeggibili o permessi). Esporta l'elenco oppure correggi i permessi delle cartelle ed esegui una nuova scansione.",
       "toast": {
         "deletionStarted": "Eliminazione avviata",
         "deletionDescription": "I file orfani e le cartelle abbandonate sono in fase di rimozione",
@@ -932,10 +960,14 @@
         "saveFailed": "Impossibile salvare le impostazioni"
       }
     },
+    "unregisteredDeleteFacts": {
+      "since": "Non registrato dal {{time}}",
+      "tracker": "Tracker: {{host}}",
+      "message": "Messaggio: {{message}}"
+    },
     "activityRunDialog": {
       "run": "esecuzione",
       "dryRunNote": "Simulazione: nessuna modifica applicata.",
-      "storedInMemory": "memorizzato temporaneamente in memoria",
       "name": "Nome",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -946,7 +978,7 @@
       "added": "Aggiunto",
       "original": "Originale: {{domain}}",
       "loading": "Caricamento...",
-      "notAvailable": "Dettagli dell'esecuzione non disponibili (solo in memoria).",
+      "noActivityTorrents": "Per questa voce non è stato salvato alcun elenco di torrent.",
       "failedToLoad": "Impossibile caricare i dettagli dell'esecuzione.",
       "noTorrents": "Nessun torrent registrato per questa esecuzione.",
       "torrentCount": "{{count}} torrent",
@@ -974,7 +1006,10 @@
         "dry_run_no_match": "Simulazione (nessuna corrispondenza)",
         "exported_to_instance": "Esporta verso l'istanza",
         "transferred_to_instance": "Trasferisci a un'istanza",
-        "rule_skipped": "Regola non eseguita"
+        "rule_skipped": "Regola non eseguita",
+        "delete_waiting": "Simulazione (in attesa di eliminazione)",
+        "unregistered_wait_started": "Attesa di eliminazione iniziata",
+        "unregistered_wait_ended": "Non più in attesa di eliminazione"
       }
     },
     "reannounceOverview": {
@@ -1274,7 +1309,12 @@
         "includeHardlinkedCopies": "Includi le copie con hardlink",
         "includeHardlinkedCopiesDescription": "Elimina anche i torrent che condividono gli stessi file sottostanti tramite hardlink. Include solo gli hardlink completamente interni a qBittorrent; non segue mai gli hardlink esterni.",
         "localAccessRequired": "Richiede che l'\"Accesso al filesystem locale\" sia abilitato nelle impostazioni dell'istanza.",
-        "remoteNotAvailable": "Non disponibile sulle istanze remote"
+        "remoteNotAvailable": "Non disponibile sulle istanze remote",
+        "wait": "Non registrato da almeno",
+        "waitHelp": "La regola elimina un torrent solo quando risulta non registrato da questo tempo. 0 lo elimina alla prima corrispondenza.",
+        "rawTrackerHint": "Questa condizione elimina alla prima corrispondenza. Solo la condizione Non registrato attende prima di eliminare.",
+        "waitLocked": "Per impostare un altro tempo, cambia la condizione in Non registrato.",
+        "waitUnit": "Unità del tempo senza registrazione"
       },
       "move": {
         "newSavePath": "Nuovo percorso di salvataggio",
@@ -1391,7 +1431,9 @@
         "state": "Stato",
         "addedOn": "Aggiunto il",
         "path": "Percorso",
-        "score": "Punteggio"
+        "score": "Punteggio",
+        "deletes": "Eliminazione",
+        "deletesNow": "Ora"
       },
       "footer": {
         "enabled": "Abilitato",
@@ -1415,7 +1457,9 @@
         "and": "e",
         "crossSeeds": "{{count}} cross-seed",
         "crossSeeds_other": "{{count}} cross-seed",
-        "toCategory": "nella categoria"
+        "toCategory": "nella categoria",
+        "waitingSummary_one": "{{count}} torrent non risulta ancora non registrato da abbastanza tempo, quindi questa regola non lo elimina ancora.",
+        "waitingSummary_other": "{{count}} torrent non risultano ancora non registrati da abbastanza tempo, quindi questa regola non li elimina ancora."
       },
       "enableDryRunPrompt": {
         "title": "Abilitare la simulazione (dry run)?",
@@ -1471,7 +1515,8 @@
           "noMatches": "Nessuna corrispondenza",
           "exportedToInstance": "Esporta verso istanza",
           "transferredToInstance": "Trasferisci a un'istanza",
-          "ruleSkipped": "Regola non eseguita"
+          "ruleSkipped": "Regola non eseguita",
+          "deleteWaiting": "In attesa di eliminazione"
         },
         "actionFallback": "Azione sconosciuta ({{action}})",
         "summary": {
@@ -1490,7 +1535,9 @@
           "noMatches": "Nessun torrent ha corrisposto a questa simulazione",
           "impacted": "{{count}} torrent interessato",
           "impacted_other": "{{count}} torrent interessati",
-          "completed": "Simulazione completata"
+          "completed": "Simulazione completata",
+          "deleteWaiting_one": "{{count}} torrent attenderebbe l'eliminazione",
+          "deleteWaiting_other": "{{count}} torrent attenderebbero l'eliminazione"
         }
       },
       "toast": {

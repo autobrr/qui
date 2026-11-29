@@ -4,14 +4,16 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render as rtlRender, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render as rtlRender, renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactElement } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useIncognito } from "@/lib/incognito"
 import type { OrphanScanRun } from "@/types"
 
-const { getOrphanScanRun } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn() }))
+const { getOrphanScanRun, incognito } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn(), incognito: { on: false } }))
 vi.mock("@/lib/api", () => ({ api: { getOrphanScanRun } }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 function render(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -57,6 +59,7 @@ function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
 afterEach(() => {
   cleanup()
   getOrphanScanRun.mockReset()
+  incognito.on = false
   vi.useRealTimers()
 })
 
@@ -87,6 +90,20 @@ describe("OrphanScanRunItem", () => {
     await vi.advanceTimersByTimeAsync(5_000)
     expect(getOrphanScanRun).toHaveBeenCalledTimes(1)
     expect(getOrphanScanRun).toHaveBeenCalledWith(1, 1, { limit: 1 })
+  })
+
+  it("shows fake scan paths and hides the error text of a failed run in incognito mode", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const run = makeRun({ status: "failed", scanPathCount: 1, errorMessage: "walk /srv/planted: permission denied" })
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths: ["/srv/planted"], files: [] })
+    const { container } = render(<OrphanScanRunItem run={run} />)
+
+    fireEvent.click(container.querySelector("button")!)
+
+    await waitFor(() => expect(container.textContent).toContain(fake.savePath("/srv/planted")))
+    expect(container.textContent).toContain(fake.reason(run.errorMessage ?? ""))
+    expect(container.textContent).not.toContain("planted")
   })
 
   it("shows an error line when the scan paths fail to load", async () => {

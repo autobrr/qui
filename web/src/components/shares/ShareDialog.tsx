@@ -4,13 +4,13 @@
  */
 
 import { ShareOptionFields } from "@/components/shares/ShareOptionFields"
-import { useIncognitoDisplay } from "@/components/transfers/use-incognito-display"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { APIError } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import {
   getShareSettings,
   shareSettingsQueryKey,
@@ -43,7 +43,7 @@ interface ShareDialogProps {
 
 export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareDialogProps) {
   const { t } = useTranslation("shares")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const settingsQuery = useQuery({ queryKey: shareSettingsQueryKey, queryFn: getShareSettings, enabled: open })
 
   return (
@@ -51,7 +51,7 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></DialogTitle>
-          <DialogDescription>{t("dialog.description", { count: torrents.length, name: torrents[0] ? display.name(torrents[0]) : "" })}</DialogDescription>
+          <DialogDescription>{t("dialog.description", { count: torrents.length, name: torrents[0] ? incognito.torrentName(torrents[0]) : "" })}</DialogDescription>
         </DialogHeader>
         {settingsQuery.isPending && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
         {settingsQuery.isError && <p className="text-sm text-destructive">{t("settings.loadFailed")}</p>}
@@ -77,7 +77,7 @@ interface ShareFlowProps {
 
 function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) {
   const { t } = useTranslation("shares")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
   const [days, setDays] = useState(String(settings.defaults.days))
   const [endAtFirstDownload, setEndAtFirstDownload] = useState(settings.defaults.endAtFirstDownload)
@@ -125,7 +125,7 @@ function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) 
         {mutation.isError && (
           <Alert variant="destructive">
             <AlertDescription>
-              {display.text(mutation.error.message)}
+              {incognito.reason(mutation.error.message)}
               {Array.isArray(refused) && refused.length > 1 && <RefusedList refused={refused} torrents={torrents} />}
             </AlertDescription>
           </Alert>
@@ -147,14 +147,14 @@ function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) 
 
 function TrackerInUse({ settings, onClose }: { settings: ShareSettings; onClose: () => void }) {
   const { t } = useTranslation("shares")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   let text: string
   switch (settings.trackerInUse) {
     case "own":
-      text = t("dialog.tracker.own", { address: display.tracker(settings.publicAddress) })
+      text = t("dialog.tracker.own", { address: incognito.tracker(settings.publicAddress) })
       break
     case "outside":
-      text = t("dialog.tracker.outside", { url: display.tracker(settings.trackerUrl) })
+      text = t("dialog.tracker.outside", { url: incognito.tracker(settings.trackerUrl) })
       break
     default:
       text = t("settings.inUse.none")
@@ -174,13 +174,13 @@ function TrackerInUse({ settings, onClose }: { settings: ShareSettings; onClose:
 
 function RefusedList({ refused, torrents }: { refused: StartSharesResponse["refused"]; torrents: ShareDialogTorrent[] }) {
   const { t } = useTranslation("shares")
-  const display = useIncognitoDisplay()
-  const nameOf = (hash: string) => display.name(torrents.find((torrent) => torrent.hash === hash) ?? { hash, name: hash })
+  const incognito = useIncognito()
+  const nameOf = (hash: string) => incognito.torrentName(torrents.find((torrent) => torrent.hash === hash) ?? { hash, name: hash })
   return (
     <ul aria-label={t("dialog.refused")} className="mt-2 list-disc space-y-1 pl-5">
       {refused.map((entry) => (
         <li key={entry.hash} className="break-words">
-          {t("dialog.refusedEntry", { name: nameOf(entry.hash), reason: display.text(entry.reason) })}
+          {t("dialog.refusedEntry", { name: nameOf(entry.hash), reason: incognito.reason(entry.reason) })}
         </li>
       ))}
     </ul>
@@ -213,7 +213,7 @@ function ShareResult({ response, torrents, onClose }: { response: StartSharesRes
 function ShareResultRow({ share }: { share: Share }) {
   const { t } = useTranslation("shares")
   const { formatDate } = useDateTimeFormatters()
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
 
   const copyMessage = async () => {
     try {
@@ -227,7 +227,7 @@ function ShareResultRow({ share }: { share: Share }) {
 
   return (
     <li className="space-y-2 rounded-md border p-3">
-      <p className="text-sm font-medium break-all">{display.name(share)}</p>
+      <p className="text-sm font-medium break-all">{incognito.torrentName(share)}</p>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline" size="sm">
           <a href={shareTorrentUrl(share.id)} download>
