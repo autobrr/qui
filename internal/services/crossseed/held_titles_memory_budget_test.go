@@ -22,7 +22,6 @@ import (
 	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/biglib"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -90,17 +89,17 @@ func newBigHeldLibrary(tb testing.TB, size int) *bigHeldLibrary {
 	return library
 }
 
-func (l *bigHeldLibrary) fullScan(releases *ReleaseCache) *Service {
-	return &Service{
-		instanceStore:     &fakeInstanceStore{instances: map[int]*models.Instance{l.instance.ID: l.instance}},
-		syncManager:       l.syncs,
-		releaseCache:      releases,
-		stringNormalizer:  stringutils.NewDefaultNormalizer(),
-		torrentFilesCache: l.files,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
+func (l *bigHeldLibrary) fullScan(tb testing.TB, releases *ReleaseCache) *Service {
+	svc := testService(tb, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{l.instance.ID: l.instance}},
+		Sync:      l.syncs,
+	})
+	svc.releaseCache = releases
+	svc.torrentFilesCache = l.files
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return &models.CrossSeedAutomationSettings{}, nil
 	}
+	return svc
 }
 
 func (l *bigHeldLibrary) forgetNames() {
@@ -115,7 +114,7 @@ func (noSinks) AddSyncEventSink(qbittorrent.SyncEventSink) {}
 
 func (l *bigHeldLibrary) heldTitles(ctx context.Context, tb testing.TB, releases *ReleaseCache, sources ...AlternateTitleSource) *Service {
 	tb.Helper()
-	svc := l.fullScan(releases)
+	svc := l.fullScan(tb, releases)
 	svc.StartHeldTitles(ctx, l.syncs, noSinks{}, sources)
 	require.Eventually(tb, func() bool { return svc.heldTitles.ready(ctx, []int{l.instance.ID}) }, time.Minute, time.Millisecond)
 	return svc
@@ -230,7 +229,7 @@ func BenchmarkWebhookCheck(b *testing.B) {
 		b.Run(fmt.Sprintf("%d torrents", size), func(b *testing.B) {
 			library := newBigHeldLibrary(b, size)
 			releases, source := library.releases, countedAlternateTitles(3)
-			fullScan, heldTitles := library.fullScan(releases), library.heldTitles(b.Context(), b, releases, source)
+			fullScan, heldTitles := library.fullScan(b, releases), library.heldTitles(b.Context(), b, releases, source)
 			waitForAlternateTitles(b, heldTitles)
 			for _, name := range []string{"no match", "held title", "held show"} {
 				req := library.announces()[name]

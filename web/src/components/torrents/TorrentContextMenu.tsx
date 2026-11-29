@@ -16,7 +16,6 @@ import {
 import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import { useInstancesSupport, type CapabilityFlag } from "@/hooks/useInstanceCapabilities"
 import { api } from "@/lib/api"
-import { getLinuxIsoName, getLinuxSavePath, useIncognitoMode } from "@/lib/incognito"
 import { buildTorrentActionTargets, getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import type { TorrentFieldName, TorrentFieldSelection } from "@/lib/torrent-field-request"
 import { actionTargetInstanceIds, type ActionTarget } from "@/lib/torrent-selection"
@@ -106,7 +105,6 @@ export const TorrentContextMenu = memo(function TorrentContextMenu({
   onFetchTorrentField,
 }: TorrentContextMenuProps) {
   const { t } = useTranslation("torrents")
-  const [incognitoMode] = useIncognitoMode()
 
   const isAllSelected = actionTarget.kind === "selectAll"
   const effectiveSelectionCount = actionTarget.count
@@ -155,16 +153,9 @@ export const TorrentContextMenu = memo(function TorrentContextMenu({
   const handleCopyNames = useCallback(async () => {
     if (isAllSelected && onFetchTorrentField && torrents.length < effectiveSelectionCount) {
       try {
-        if (incognitoMode) {
-          const hashes = await onFetchTorrentField("hash")
-          const values = hashes.map(h => getLinuxIsoName(h)).filter(Boolean)
-          if (values.length === 0) { toast.error(t("contextMenu.toast.nameNotAvailable")); return }
-          void copyToClipboard(values.join("\n"), "name", values.length)
-        } else {
-          const values = await onFetchTorrentField("name")
-          if (values.length === 0) { toast.error(t("contextMenu.toast.nameNotAvailable")); return }
-          void copyToClipboard(values.join("\n"), "name", values.length)
-        }
+        const values = await onFetchTorrentField("name")
+        if (values.length === 0) { toast.error(t("contextMenu.toast.nameNotAvailable")); return }
+        void copyToClipboard(values.join("\n"), "name", values.length)
       } catch (error) {
         console.error("Failed to fetch torrent names:", error)
         toast.error(t("contextMenu.toast.failedToFetchNames"))
@@ -173,8 +164,7 @@ export const TorrentContextMenu = memo(function TorrentContextMenu({
     }
 
     const values = torrents
-      .map(t => incognitoMode ? getLinuxIsoName(t.hash) : t.name)
-      .map(value => (value ?? "").trim())
+      .map(t => (t.name ?? "").trim())
       .filter(Boolean)
 
     if (values.length === 0) {
@@ -183,7 +173,7 @@ export const TorrentContextMenu = memo(function TorrentContextMenu({
     }
 
     void copyToClipboard(values.join("\n"), "name", values.length)
-  }, [copyToClipboard, incognitoMode, torrents, isAllSelected, effectiveSelectionCount, onFetchTorrentField, t])
+  }, [copyToClipboard, torrents, isAllSelected, effectiveSelectionCount, onFetchTorrentField, t])
 
   const handleCopyHashes = useCallback(async () => {
     if (isAllSelected && onFetchTorrentField && torrents.length < effectiveSelectionCount) {
@@ -213,18 +203,9 @@ export const TorrentContextMenu = memo(function TorrentContextMenu({
   const handleCopyFullPaths = useCallback(async () => {
     if (isAllSelected && onFetchTorrentField && torrents.length < effectiveSelectionCount) {
       try {
-        if (incognitoMode) {
-          const hashes = await onFetchTorrentField("hash")
-          const values = hashes
-            .map(h => `${getLinuxSavePath(h)}/${getLinuxIsoName(h)}`)
-            .filter(Boolean)
-          if (values.length === 0) { toast.error(t("contextMenu.toast.fullPathNotAvailable")); return }
-          void copyToClipboard(values.join("\n"), "full path", values.length)
-        } else {
-          const values = await onFetchTorrentField("full_path")
-          if (values.length === 0) { toast.error(t("contextMenu.toast.fullPathNotAvailable")); return }
-          void copyToClipboard(values.join("\n"), "full path", values.length)
-        }
+        const values = await onFetchTorrentField("full_path")
+        if (values.length === 0) { toast.error(t("contextMenu.toast.fullPathNotAvailable")); return }
+        void copyToClipboard(values.join("\n"), "full path", values.length)
       } catch (error) {
         console.error("Failed to fetch torrent paths:", error)
         toast.error(t("contextMenu.toast.failedToFetchPaths"))
@@ -232,7 +213,7 @@ export const TorrentContextMenu = memo(function TorrentContextMenu({
       return
     }
 
-    const values = getTorrentFullPaths(torrents, incognitoMode)
+    const values = getTorrentFullPaths(torrents)
 
     if (values.length === 0) {
       toast.error(t("contextMenu.toast.fullPathNotAvailable"))
@@ -240,7 +221,7 @@ export const TorrentContextMenu = memo(function TorrentContextMenu({
     }
 
     void copyToClipboard(values.join("\n"), "full path", values.length)
-  }, [copyToClipboard, incognitoMode, torrents, isAllSelected, effectiveSelectionCount, onFetchTorrentField, t])
+  }, [copyToClipboard, torrents, isAllSelected, effectiveSelectionCount, onFetchTorrentField, t])
 
   const handleCopyMagnetLinks = useCallback(async () => {
     if (!onFetchTorrentField) {

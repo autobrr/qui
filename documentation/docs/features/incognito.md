@@ -9,7 +9,7 @@ description: Disguise torrent names, trackers, and save paths for screen sharing
 
 Incognito mode disguises your torrent data so you can share your screen. qui replaces torrent names with Linux ISO names. It also replaces categories, tags, trackers, and save paths with matching fake values.
 
-The disguise is display-only. qui does not change any data in qBittorrent. Each torrent maps to the same fake values every time, based on its info hash. The pool of fake names is small, so two torrents can show the same fake name.
+The disguise is display-only. qui does not change any data in qBittorrent. While the page stays open, each real value gets the same fake value on every screen (table, details, cross-seed tab, Statistics, Workflows, and sidebar). Two real values never share a fake value. When the fake names run out, qui reuses names from the start of the list with a number, for example `linuxtracker-2.org`. Fake values can differ after a page reload.
 
 ## Turn it on
 
@@ -35,7 +35,9 @@ qui saves the toggle with your client settings and syncs it to the server. The s
 | Release groups on the Statistics page | Linux release teams, for example `Debian CD Images Team` |
 | Peer addresses | `192.168.x.x` with masked ports |
 | Instance hosts and external IP addresses on the Dashboard | `••••••` |
-| Ratios and sidebar filter counts | Deterministic fake numbers |
+| Ratios | Fake numbers |
+
+The filter sidebar shows the real counts. Its categories, tags, and trackers are your real ones with fake names, so clicking one filters the list as usual.
 
 qui blurs some values instead of replacing them:
 
@@ -45,10 +47,10 @@ qui blurs some values instead of replacing them:
 
 ## What it does not hide
 
-Sizes, speeds, progress, states, and dates stay real. Incognito mode is a visual disguise for casual viewers, not a privacy control.
+Sizes, speeds, progress, states, dates, and instance names stay real. Incognito mode is a visual disguise for casual viewers, not a privacy control.
 
 :::warning
-If you export a `.torrent` file while incognito mode is on, qui renames the downloaded file with the fake name. The file still contains the real torrent data. Do not share exported files as if they were disguised.
+Copied values and exported `.torrent` files keep the real values. Copy actions (for example, **Copy names** and **Copy full paths**) copy the real names and paths, and an exported `.torrent` file keeps its real file name. Do not paste copied values into a shared screen or share exported files.
 :::
 
 ## Spreadsheet disguise themes

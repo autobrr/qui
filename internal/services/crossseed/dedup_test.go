@@ -9,15 +9,10 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
-
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestService_deduplicateSourceTorrents_PreservesEpisodesAlongsideSeasonPacks(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	seasonPack := qbt.Torrent{
 		Hash:    "hash-pack",
@@ -72,11 +67,9 @@ func TestService_deduplicateSourceTorrents_PrefersRootFolders(t *testing.T) {
 		},
 	}
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		syncManager:      &fakeSyncManager{files: files},
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Sync: &fakeSyncManager{files: files},
+	})
 
 	torrents := []qbt.Torrent{
 		{Hash: "hash-flat", Name: "Generic.Show.2025.S01E01.1080p.WEB-DL", AddedOn: 1},
@@ -106,11 +99,9 @@ func TestService_deduplicateSourceTorrents_FetchesFilesForGroupMembersOnly(t *te
 	}
 
 	sync := &countingFilesSyncManager{files: files}
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		syncManager:      sync,
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Sync: sync,
+	})
 
 	torrents := []qbt.Torrent{
 		{Hash: "hash-flat", Name: "Generic.Show.2025.S01E01.1080p.WEB-DL", AddedOn: 1},

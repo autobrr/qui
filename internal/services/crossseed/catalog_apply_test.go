@@ -84,8 +84,7 @@ func TestCatalogApplyObligations(t *testing.T) {
 				require.True(t, p.Relaxed.has(differenceGroup), "actual discovery must record the parsed group difference")
 			}
 			sync := &catalogReplaySync{renameOnlySyncManager: base, source: source}
-			svc.syncManager = sync
-			withAdder(svc)
+			useCatalogReplaySync(svc, sync)
 			r := &CrossSeedRequest{TorrentData: base64.StdEncoding.EncodeToString(data), TargetInstanceIDs: []int{1}, SearchDecision: p}
 			if tt.mutate != nil {
 				tt.mutate(sync, r)
@@ -168,8 +167,7 @@ func TestCatalogFileOrderUsesPathAndSize(t *testing.T) {
 			p, err := svc.gazelleDecision(1, source, current, &gazellemusic.Match{Kind: gazellemusic.MatchHash, Host: "orpheus.network", TorrentID: 7, Size: 6, Title: "Tracker listing", TargetHash: targetMeta.HashV1, QueriedHash: targetMeta.HashV1})
 			require.NoError(t, err)
 			sync := &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes}
-			svc.syncManager = sync
-			withAdder(svc)
+			useCatalogReplaySync(svc, sync)
 			response, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{TorrentData: base64.StdEncoding.EncodeToString(targetBytes), TargetInstanceIDs: []int{1}, SearchDecision: p, SkipRecheck: tt.skip, StartPaused: new(false)})
 			require.NoError(t, err)
 
@@ -229,8 +227,7 @@ func TestCatalogMappedAlignmentStartsPaused(t *testing.T) {
 				p, err := svc.gazelleDecision(1, source, current, &gazellemusic.Match{Kind: gazellemusic.MatchHash, Host: "orpheus.network", TorrentID: 7, Size: total, Title: "Listing", TargetHash: targetMeta.HashV1, QueriedHash: targetMeta.HashV1})
 				require.NoError(t, err)
 				sync := &catalogReplaySync{renameOnlySyncManager: base, source: source}
-				svc.syncManager = sync
-				withAdder(svc)
+				useCatalogReplaySync(svc, sync)
 				response, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{TorrentData: base64.StdEncoding.EncodeToString(targetBytes), TargetInstanceIDs: []int{1}, SearchDecision: p, SkipRecheck: skip, StartPaused: new(false)})
 				require.NoError(t, err)
 				require.True(t, response.Success, "%+v", response.Results)

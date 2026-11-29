@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { openProblemReport } from "@/components/problem-reports/open"
+import { searchSubject } from "@/components/problem-reports/search-subject"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -35,9 +37,10 @@ import type {
   CrossSeedSearchDecisionTrace,
   CrossSeedSearchRejectedCandidate,
   CrossSeedTorrentSearchResponse,
+  ProblemReportSearchInputs,
   Torrent
 } from "@/types"
-import { AlertTriangle, ChevronDown, ChevronRight, Copy, ExternalLink, ListTree, Loader2, RefreshCw } from "lucide-react"
+import { AlertTriangle, ChevronDown, ChevronRight, Copy, ExternalLink, ListTree, Loader2, MessageSquareWarning, RefreshCw } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useIsPhone } from "@/hooks/useMediaQuery"
@@ -109,6 +112,7 @@ export interface CrossSeedDialogProps {
   refreshCooldownUntil?: number
   onForceRefresh?: () => void
   crossSeedInstanceName?: string
+  reportSearch?: ProblemReportSearchInputs
 }
 
 const queryDegradedMessageKeys: Record<string, string> = {
@@ -166,6 +170,7 @@ const CrossSeedDialogComponent = ({
   refreshCooldownUntil = 0,
   onForceRefresh,
   crossSeedInstanceName,
+  reportSearch,
 }: CrossSeedDialogProps) => {
   const { t } = useTranslation(["torrents", "settings", "crossseed"])
   const { formatISOTimestamp } = useDateTimeFormatters()
@@ -341,6 +346,13 @@ const CrossSeedDialogComponent = ({
       toast.error(t("crossSeedDialog.trace.copyFailed"), { position: toastPosition })
     }
   }, [decisionTrace, sourceTorrent?.name, torrent?.name, indexerNameMap, gazelleLookups, t, toastPosition])
+
+  const handleReportSearch = useCallback(() => {
+    if (!reportSearch) return
+    const torrentName = sourceTorrent?.name ?? torrent?.name ?? ""
+    const breakdown = buildCrossSeedTraceReport(decisionTrace, torrentName, indexerNameMap, gazelleLookups)
+    openProblemReport({ startedFrom: "search", search: searchSubject({ ...reportSearch, trace: decisionTrace, torrentName, indexerNameMap, gazelleLookups, breakdown }) })
+  }, [reportSearch, decisionTrace, sourceTorrent?.name, torrent?.name, indexerNameMap, gazelleLookups])
 
   const handleBlockInfoHash = useCallback(async (instanceId: number, infoHash: string, torrentName: string) => {
     if (instanceId <= 0) {
@@ -749,18 +761,34 @@ const CrossSeedDialogComponent = ({
                           ))}
                         </div>
                       )}
-                      <Button type="button" variant="outline" size="sm" onClick={handleCopyTraceReport} className="h-11 sm:h-8 sideways:h-11">
-                        <Copy className="h-3.5 w-3.5" />
-                        {t("crossSeedDialog.trace.copyReport")}
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={handleCopyTraceReport} className="h-11 sm:h-8 sideways:h-11">
+                          <Copy className="h-3.5 w-3.5" />
+                          {t("crossSeedDialog.trace.copyReport")}
+                        </Button>
+                        {reportSearch && (
+                          <Button type="button" variant="outline" size="sm" onClick={handleReportSearch} className="h-11 sm:h-8 sideways:h-11">
+                            <MessageSquareWarning className="h-3.5 w-3.5" />
+                            {t("crossSeedDialog.trace.reportSearch")}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </CollapsibleContent>
                 </Collapsible>
               ) : (decisionTrace || gazelleLookups.length > 0) && (
-                <Button type="button" variant="ghost" size="sm" onClick={handleCopyTraceReport} className="-ml-2 h-11 px-2 text-xs text-muted-foreground sm:h-8 sideways:h-11">
-                  <Copy className="h-3.5 w-3.5" />
-                  {t("crossSeedDialog.trace.copyReport")}
-                </Button>
+                <div className="flex flex-wrap items-center text-muted-foreground">
+                  <Button type="button" variant="ghost" size="sm" onClick={handleCopyTraceReport} className="-ml-2 h-11 px-2 text-xs text-muted-foreground sm:h-8 sideways:h-11">
+                    <Copy className="h-3.5 w-3.5" />
+                    {t("crossSeedDialog.trace.copyReport")}
+                  </Button>
+                  {reportSearch && (
+                    <Button type="button" variant="ghost" size="xs" onClick={handleReportSearch} className="h-11 sm:h-8 sideways:h-11">
+                      <MessageSquareWarning className="h-3.5 w-3.5" />
+                      {t("crossSeedDialog.trace.reportSearch")}
+                    </Button>
+                  )}
+                </div>
               )}
             </section>
           ) : null}

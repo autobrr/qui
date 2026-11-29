@@ -593,7 +593,7 @@ const (
 	previewActionDelete
 	previewActionCategory
 	previewActionTag
-	previewActionBoth
+	previewActionDeleteAndCategory
 )
 
 func detectPreviewAction(conditions *models.ActionConditions) previewActionType {
@@ -609,7 +609,7 @@ func detectPreviewAction(conditions *models.ActionConditions) previewActionType 
 
 	switch {
 	case hasDelete && hasCategory:
-		return previewActionBoth
+		return previewActionDeleteAndCategory
 	case hasCategory:
 		return previewActionCategory
 	case hasDelete:
@@ -641,7 +641,7 @@ func (h *AutomationHandler) PreviewDeleteRule(w http.ResponseWriter, r *http.Req
 
 	action := detectPreviewAction(payload.Conditions)
 	switch action {
-	case previewActionBoth:
+	case previewActionDeleteAndCategory:
 		RespondError(w, http.StatusBadRequest, "Cannot preview rule with both delete and category actions enabled")
 		return
 	case previewActionNone:

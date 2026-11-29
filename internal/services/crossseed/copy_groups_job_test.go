@@ -139,7 +139,7 @@ type cgHarness struct {
 
 func cgTest(t *testing.T, instanceIDs []int, body func(t *testing.T, h *cgHarness)) {
 	t.Helper()
-	svc := newTestService()
+	svc := newTestService(t)
 	updates := syncsnap.NewSource()
 	synctest.Test(t, func(t *testing.T) {
 		h := newCGHarness(t, svc, updates, instanceIDs...)
@@ -1039,7 +1039,7 @@ func TestCopyGroupsJob_SlicesReadASharedPathGroupOnce(t *testing.T) {
 	}
 	torrents, files := copyGroupInput(fixtures...)
 	var asked []string
-	job := &copyGroupsJob{svc: newTestService(), key: copyGroupTestKey, sliceFrom: 2}
+	job := &copyGroupsJob{svc: newTestService(t), key: copyGroupTestKey, sliceFrom: 2}
 
 	_, _, err := job.findInSlices(t.Context(), torrents, heldCopyGroupFiles(files, &asked), nil, nil, func() {})
 

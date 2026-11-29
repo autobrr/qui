@@ -50,4 +50,8 @@ func (n *Normalizer[K, V]) Clear(key K) {
 	n.cache.Delete(key)
 }
 
+func (n *Normalizer[K, V]) Close() {
+	n.cache.Close()
+}
+
 var DefaultNormalizer = NewDefaultNormalizer()

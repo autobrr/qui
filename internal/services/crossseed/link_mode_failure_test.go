@@ -27,19 +27,20 @@ import (
 )
 
 type faultyLinkBackend struct {
-	fsops.Backend
-	otherDisk   []string
-	lost        []string
-	lostLink    []string
-	denied      []string
-	deniedLink  []string
-	crossDevice []string
-	createErr   error
-	removeErr   error
-	reflink     bool
+	*local.Backend
+	otherDisk     []string
+	lost          []string
+	lostLink      []string
+	denied        []string
+	deniedLink    []string
+	crossDevice   []string
+	createErr     error
+	removeErr     error
+	removeTreeErr error
+	reflink       bool
 }
 
-func closedRemote() fsops.Backend {
+func closedRemote() *remote.Backend {
 	pool := sshpool.NewPool(sshpool.NewDialer(nil))
 	pool.Close()
 	return remote.New(pool, &models.Instance{ID: 1})
@@ -92,6 +93,13 @@ func (b *faultyLinkBackend) Remove(ctx context.Context, p string, opts fsops.Rem
 		return b.removeErr
 	}
 	return b.Backend.Remove(ctx, p, opts)
+}
+
+func (b *faultyLinkBackend) RemoveTree(ctx context.Context, created *fsops.TreeCreateResult) error {
+	if b.removeTreeErr != nil {
+		return b.removeTreeErr
+	}
+	return b.Backend.RemoveTree(ctx, created)
 }
 
 func (b *faultyLinkBackend) SupportsReflink(context.Context, string) (bool, string, error) {
@@ -375,8 +383,10 @@ func TestProcessLinkMode_FailureKindRules(t *testing.T) {
 					HardlinkBaseDir:       e.linksA + "," + e.linksB,
 					FallbackToRegularMode: !tt.fallbackOff,
 				}
-				s := &Service{instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}}
-				s.SetBackendPool(fsops.NewPool(s.instanceStore, e.backend))
+				s := testService(t, Parts{
+					Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
+				})
+				s.backendPool = fsops.NewPool(s.instanceStore, e.backend)
 				adds := withLinkAdder(s)
 				process := s.processHardlinkMode
 				if tt.mode == "reflink" {
@@ -428,8 +438,10 @@ func newLostLinkEnv(t *testing.T) (*linkFailureEnv, *Service, *adderFake) {
 		ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 		HardlinkBaseDir: e.linksA + "," + e.linksB, FallbackToRegularMode: true,
 	}
-	s := &Service{instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, e.backend))
+	s := testService(t, Parts{
+		Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
+	})
+	s.backendPool = fsops.NewPool(s.instanceStore, e.backend)
 	return e, s, withLinkAdder(s)
 }
 
@@ -476,7 +488,9 @@ func TestProcessLinkMode_RouteWithoutRowLeavesNoTree(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(downloads, "Movie"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(downloads, "Movie", "movie.mkv"), []byte("movie"), 0o600))
 	instance := &models.Instance{ID: 1, Name: "lib", HasLocalFilesystemAccess: true, UseHardlinks: true, HardlinkBaseDir: links}
-	s := &Service{instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}}}
+	s := testService(t, Parts{
+		Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
+	})
 	adds := withLinkAdder(s)
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	candidate := CrossSeedCandidate{InstanceID: 1, InstanceName: "lib", route: &candidateRoute{

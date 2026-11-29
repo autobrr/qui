@@ -80,7 +80,7 @@ func BenchmarkSeasonPackCheck(b *testing.B) {
 	for _, size := range []int{6_200, 50_000} {
 		library := newBigHeldLibrary(b, size)
 		source := countedAlternateTitles(3)
-		fullScan := library.checksPacks(library.fullScan(library.releases))
+		fullScan := library.checksPacks(library.fullScan(b, library.releases))
 		heldTitles := library.checksPacks(library.heldTitles(b.Context(), b, library.releases, source))
 		waitForAlternateTitles(b, heldTitles)
 		for name, req := range packBudgetCases(b) {

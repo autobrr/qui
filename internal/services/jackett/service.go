@@ -286,6 +286,11 @@ func newService(indexerStore IndexerStore, releaseParser *releases.Parser, opts 
 	return s
 }
 
+func (s *Service) Close() {
+	s.searchScheduler.Stop()
+	s.releaseParser.Close()
+}
+
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
 	if s == nil || publisher == nil {
 		return

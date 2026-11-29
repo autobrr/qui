@@ -50,7 +50,7 @@ func TestCrossSeedReportsTheHashOfTheTorrentVersion(t *testing.T) {
 				require.False(t, meta.Info.HasV1())
 				want = meta.HashV2
 			}
-			svc := manualMatchTestService(&models.Instance{ID: 1, Name: "main"}, nil, nil)
+			svc := manualMatchTestService(t, &models.Instance{ID: 1, Name: "main"}, nil, nil)
 			resp, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{
 				TorrentData:       base64.StdEncoding.EncodeToString(tt.data),
 				TargetInstanceIDs: []int{1},

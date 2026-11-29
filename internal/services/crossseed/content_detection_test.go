@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestAnalyzeTorrentForSearchAsync_RejectsUnrelatedLargestFile(t *testing.T) {
@@ -36,12 +35,10 @@ func TestAnalyzeTorrentForSearchAsync_RejectsUnrelatedLargestFile(t *testing.T) 
 		},
 	}
 
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{movieTorrent}, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{movieTorrent}, files),
+	})
 
 	result, err := service.AnalyzeTorrentForSearchAsync(ctx, instance.ID, mustParseHash(t, movieTorrent.Hash), false)
 	require.NoError(t, err)
@@ -74,12 +71,10 @@ func TestAnalyzeTorrentForSearchAsync_UsesLargestFileWhenTitlesAlign(t *testing.
 		},
 	}
 
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{tvTorrent}, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{tvTorrent}, files),
+	})
 
 	result, err := service.AnalyzeTorrentForSearchAsync(ctx, instance.ID, mustParseHash(t, tvTorrent.Hash), false)
 	require.NoError(t, err)
@@ -116,12 +111,10 @@ func TestAnalyzeTorrentForSearchAsync_TrustFileEpisodeMarkers_Miniseries(t *test
 		},
 	}
 
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{torrent}, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{torrent}, files),
+	})
 
 	result, err := service.AnalyzeTorrentForSearchAsync(ctx, instance.ID, mustParseHash(t, torrent.Hash), false)
 	require.NoError(t, err)
@@ -162,12 +155,10 @@ func TestAnalyzeTorrentForSearchAsync_TrustFileEpisodeMarkers_Anime(t *testing.T
 		},
 	}
 
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{torrent}, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{torrent}, files),
+	})
 
 	result, err := service.AnalyzeTorrentForSearchAsync(ctx, instance.ID, mustParseHash(t, torrent.Hash), false)
 	require.NoError(t, err)

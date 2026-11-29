@@ -232,7 +232,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		}
 		attemptedNames[normName] = struct{}{}
 		hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2)
-		if len(hashes) > 0 && s.syncManager != nil {
+		if len(hashes) > 0 {
 			if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, state.opts.InstanceID, hashes); hashErr == nil && exists {
 				continue
 			}

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { getLinuxTrackerDomain, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { UnregisteredDeleteWarning } from "@/types"
 
 const SHOWN_TRACKERS = 3
@@ -20,7 +20,7 @@ interface RecentlyUnregisteredWarningProps {
 
 export function RecentlyUnregisteredWarning({ warning, total }: RecentlyUnregisteredWarningProps) {
   const { t } = useTranslation("torrents")
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   if (!warning) return null
 
   const summary = warning.count >= total
@@ -37,7 +37,7 @@ export function RecentlyUnregisteredWarning({ warning, total }: RecentlyUnregist
         <ul className="list-disc pl-4">
           {warning.trackers.slice(0, SHOWN_TRACKERS).map(tracker => (
             <li key={tracker.host}>
-              {t("unregisteredWarning.tracker", { host: incognitoMode ? getLinuxTrackerDomain(tracker.host) : tracker.host, count: tracker.count })}
+              {t("unregisteredWarning.tracker", { host: incognito.tracker(tracker.host), count: tracker.count })}
             </li>
           ))}
           {warning.trackers.length > SHOWN_TRACKERS && (

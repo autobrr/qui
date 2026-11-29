@@ -11,15 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@/components/ui/tooltip"
-import {
-  getLinuxCategory,
-  getLinuxHash,
-  getLinuxIsoName,
-  getLinuxRatio,
-  getLinuxSavePath,
-  getLinuxTags,
-  getLinuxTracker
-} from "@/lib/incognito"
+import type { IncognitoView } from "@/lib/incognito"
 import { formatTimestamp as formatStoredTimestamp, isNeverCompletedTimestamp } from "@/lib/dateTimeUtils"
 import { formatSpeedWithUnit, type SpeedUnit } from "@/lib/speedUnits"
 import { formatReannounceIn, getStateLabel } from "@/lib/torrent-state-utils"
@@ -280,7 +272,7 @@ const compareTrackerAwareStatus = (torrentA: Torrent, torrentB: Torrent, support
 export type TableViewMode = "normal" | "dense" | "compact"
 
 interface CreateColumnsParams {
-  incognitoMode: boolean
+  incognito: IncognitoView
   selection?: {
     onSelectAll: () => void
     isAllChecked: boolean
@@ -300,7 +292,7 @@ interface CreateColumnsParams {
 }
 
 export const createColumns = ({
-  incognitoMode,
+  incognito,
   selection,
   speedUnit = "bytes",
   trackerIcons,
@@ -416,7 +408,7 @@ export const createColumns = ({
       accessorKey: "name",
       header: t("tableColumns.name"),
       cell: ({ row }) => {
-        const displayName = incognitoMode ? getLinuxIsoName(row.original.hash) : row.original.name
+        const displayName = incognito.torrentName(row.original)
         const helper = row.original.qui_helper
         return (
           <div className="flex min-w-0 items-center text-sm">
@@ -592,7 +584,7 @@ export const createColumns = ({
       accessorKey: "ratio",
       header: t("tableColumns.ratio"),
       cell: ({ row }) => {
-        const ratio = incognitoMode ? getLinuxRatio(row.original.hash) : row.original.ratio
+        const ratio = incognito.ratio(row.original)
         const displayRatio = ratio === -1 ? "∞" : ratio.toFixed(2)
         const colorVar = getRatioColor(ratio)
 
@@ -606,8 +598,8 @@ export const createColumns = ({
         )
       },
       sortFn: (rowA, rowB) => {
-        const ratioA = incognitoMode ? getLinuxRatio(rowA.original.hash) : rowA.original.ratio
-        const ratioB = incognitoMode ? getLinuxRatio(rowB.original.hash) : rowB.original.ratio
+        const ratioA = incognito.ratio(rowA.original)
+        const ratioB = incognito.ratio(rowB.original)
 
         if (ratioA === -1 && ratioB === -1) return 0
         if (ratioA === -1) return 1
@@ -633,7 +625,7 @@ export const createColumns = ({
       accessorKey: "category",
       header: t("tableColumns.category"),
       cell: ({ row }) => {
-        const displayCategory = incognitoMode ? getLinuxCategory(row.original.hash) : row.original.category
+        const displayCategory = incognito.category(row.original.category)
         return <CellText className="text-sm">{displayCategory}</CellText>
       },
       size: 150,
@@ -642,8 +634,7 @@ export const createColumns = ({
       accessorKey: "tags",
       header: t("tableColumns.tags"),
       cell: ({ row }) => {
-        const tags = incognitoMode ? getLinuxTags(row.original.hash) : row.original.tags
-        const displayTags = Array.isArray(tags) ? tags.join(", ") : tags || ""
+        const displayTags = incognito.tags(row.original.tags)
         return <CellText className="text-sm">{displayTags}</CellText>
       },
       size: 200,
@@ -700,7 +691,7 @@ export const createColumns = ({
         headerString: trackerIconLabel,
       },
       cell: ({ row }) => {
-        const tracker = incognitoMode ? getLinuxTracker(row.original.hash) : row.original.tracker
+        const tracker = incognito.tracker(row.original.tracker)
         const { host, fallback, title } = getTrackerDisplayMeta(tracker)
         const trackerDisplayInfo = trackerCustomizationLookup ? resolveTrackerDisplay(host, trackerCustomizationLookup) : null
         const iconDomain = trackerDisplayInfo?.primaryDomain || host
@@ -724,7 +715,7 @@ export const createColumns = ({
       accessorKey: "tracker",
       header: t("tableColumns.trackerUrl"),
       accessorFn: trackerCustomizationLookup ? (torrent) => {
-        const tracker = incognitoMode ? getLinuxTracker(torrent.hash) : torrent.tracker
+        const tracker = incognito.tracker(torrent.tracker)
         const host = extractTrackerHost(tracker)
         if (!host || host === "unknown") {
           return undefined
@@ -734,7 +725,7 @@ export const createColumns = ({
       } : undefined,
       sortUndefined: "last",
       cell: ({ row }) => {
-        const tracker = incognitoMode ? getLinuxTracker(row.original.hash) : row.original.tracker
+        const tracker = incognito.tracker(row.original.tracker)
         const host = extractTrackerHost(tracker)
         const displayInfo = trackerCustomizationLookup ? resolveTrackerDisplay(host, trackerCustomizationLookup) : { displayName: host, primaryDomain: host, isCustomized: false }
 
@@ -870,7 +861,7 @@ export const createColumns = ({
       accessorKey: "save_path",
       header: t("tableColumns.savePath"),
       cell: ({ row }) => {
-        const displayPath = incognitoMode ? getLinuxSavePath(row.original.hash) : row.original.save_path
+        const displayPath = incognito.savePath(row.original.save_path)
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
             {displayPath}
@@ -948,9 +939,7 @@ export const createColumns = ({
       accessorKey: "infohash_v1",
       header: t("tableColumns.infohashV1"),
       cell: ({ row }) => {
-        const original = row.original.infohash_v1
-        const maskBase = row.original.hash || row.original.infohash_v1 || row.original.infohash_v2 || row.id
-        const infoHash = incognitoMode && original ? getLinuxHash(maskBase || "") : original
+        const infoHash = incognito.hash(row.original.infohash_v1)
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
             {infoHash || "-"}
@@ -963,9 +952,7 @@ export const createColumns = ({
       accessorKey: "infohash_v2",
       header: t("tableColumns.infohashV2"),
       cell: ({ row }) => {
-        const original = row.original.infohash_v2
-        const maskBase = row.original.hash || row.original.infohash_v1 || row.original.infohash_v2 || row.id
-        const infoHash = incognitoMode && original ? getLinuxHash(maskBase || "") : original
+        const infoHash = incognito.hash(row.original.infohash_v2)
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
             {infoHash || "-"}

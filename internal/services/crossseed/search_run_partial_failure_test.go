@@ -14,8 +14,6 @@ import (
 	"github.com/autobrr/go-torrent/bencode"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/pkg/stringutils"
-
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -84,13 +82,11 @@ func newSearchRunLoopFixture(t *testing.T, dbName string, syncManager *hashFilte
 	}
 	state.gazelleClients = clients
 
-	svc := &Service{
-		instanceStore:    instanceStore,
-		automationStore:  store,
-		syncManager:      syncManager,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Instances:      instanceStore,
+		CrossSeedStore: store,
+		Sync:           syncManager,
+	})
 	svc.searchMu.Lock()
 	svc.searchState = state
 	svc.searchMu.Unlock()
@@ -250,7 +246,9 @@ func TestPersistSearchRun_FlushesResultsEveryN(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	svc := &Service{automationStore: store}
+	svc := testService(t, Parts{
+		CrossSeedStore: store,
+	})
 	state := &searchRunState{run: run}
 	svc.searchState = state
 
@@ -305,19 +303,17 @@ func TestProcessSearchCandidate_IndexerListingFailureStampsNoIndexer(t *testing.
 		Size:     123,
 		Tracker:  "https://flacsfor.me/announce",
 	}
-	svc := &Service{
-		instanceStore:   instanceStore,
-		automationStore: env.store,
-		jackettService:  jackett.NewService(&listFailingIndexerStore{}),
-		syncManager: &hashFilteringSyncManager{
+	svc := testService(t, Parts{
+		Instances:      instanceStore,
+		CrossSeedStore: env.store,
+		Torznab:        jackett.NewService(&listFailingIndexerStore{}),
+		Sync: &hashFilteringSyncManager{
 			torrents: []qbt.Torrent{torrent},
 			filesByHash: map[string]qbt.TorrentFiles{
 				torznabGazelleSourceHash: {{Name: "During - LMK (2024 WF)/01 - Track.flac", Size: 123}},
 			},
 		},
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 	state := &searchRunState{
 		run:                       &models.CrossSeedSearchRun{},
 		opts:                      SearchRunOptions{InstanceID: env.instanceID},

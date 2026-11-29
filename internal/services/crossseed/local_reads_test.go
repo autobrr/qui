@@ -15,7 +15,6 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const localReadsPack = "Kaiju Squad (2020) S02 (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP)"
@@ -51,14 +50,12 @@ func localReadsService(t *testing.T, torrents []qbt.Torrent, files map[string]qb
 		instances[m.instance.ID] = m.instance
 		recorder.cached[m.instance.ID] = buildCrossInstanceViews(m.instance, m.torrents)
 	}
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: instances},
-		syncManager:      recorder,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: instances},
+		Sync:      recorder,
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return &models.CrossSeedAutomationSettings{}, nil
 	}
 	startHeldTitlesOnFake(t, svc)
 	return svc, recorder

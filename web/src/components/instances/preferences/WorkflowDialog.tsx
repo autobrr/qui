@@ -63,6 +63,7 @@ import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { withBasePath } from "@/lib/base-url"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
 import { type CsvColumn, downloadBlob, toCsv } from "@/lib/csv-export"
@@ -600,6 +601,7 @@ const EXPORT_PATH_DOCS_URL = "https://getqui.com/docs/features/automations/#save
 
 export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess }: WorkflowDialogProps) {
   const { t } = useTranslation("instances")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
   const scoreMultiplierDisabledFields = useMemo(() => {
     const reason = t("preferences.workflowDialog.priority.notSupportedForScoreMultiplier")
@@ -2521,7 +2523,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                             <div className="space-y-1">
                               {livePreviewResult.examples.filter(example => example.waitsUntil === undefined).map((example) => (
                                 <div key={example.hash} className="text-xs text-foreground/90 truncate">
-                                  {example.name}
+                                  {incognito.torrentName(example)}
                                 </div>
                               ))}
                             </div>

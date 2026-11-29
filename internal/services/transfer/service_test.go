@@ -357,8 +357,7 @@ func wire(t *testing.T, db *database.DB, d *disk, now func() time.Time) (transfe
 	})
 	store, err := transfer.NewStore(t.Context(), db)
 	require.NoError(t, err)
-	groups := crossseed.NewService(instances, syncManager, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
-	groups.SetBackendPool(files)
+	groups := crossseed.NewService(crossseed.Parts{Instances: instances, Sync: syncManager, BackendPool: files})
 	return transfer.Deps{
 		Store:     store,
 		Instances: instances,

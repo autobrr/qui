@@ -251,7 +251,7 @@ func TestFindCandidatesRejectsPackDownloadForStoredEpisodeVerdict(t *testing.T) 
 	)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: episodeName, Size: size, TotalSize: size, Progress: 1}
-	service := manualMatchTestService(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := manualMatchTestService(t, instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 		sourceHash: {{Name: episodeName + ".mkv", Size: size}},
 	})
 
@@ -287,7 +287,7 @@ func TestFindCandidatesRelabelNeedsTheStoredVerdict(t *testing.T) {
 	)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: localName, Size: size, TotalSize: size, Progress: 1}
-	service := manualMatchTestService(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := manualMatchTestService(t, instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 		sourceHash: {{Name: localName + ".mkv", Size: size}},
 	})
 
