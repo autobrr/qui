@@ -633,16 +633,21 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	candidateCount := len(candidatesResp.Candidates)
 	var boundMatches []boundAnnouncementMatch
 	seasonPackDivertible := candidatesResp.seasonPackUsableEpisodes > 0 && settings.SeasonPackAutomationEnabled
-	if candidateCount == 0 && seasonPackDivertible && s.seasonPackFailCooldownActive(ctx, result.Title, minSearchCooldownMinutes*time.Minute) {
-		run.CandidatesSkipped++
-		run.Results = append(run.Results, models.CrossSeedRunResult{
-			InstanceName: result.Indexer,
-			IndexerName:  result.Indexer,
-			Success:      false,
-			Status:       "skipped",
-			Message:      "Season pack diversion recently failed for " + result.Title + "; waiting out cooldown",
-		})
-		return models.CrossSeedFeedItemStatusSkipped, nil, nil
+	if candidateCount == 0 && seasonPackDivertible {
+		if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, result.Title, result.InfoHashV1, result.InfoHashV2, settings.TargetInstanceIDs)); waits {
+			run.CandidatesSkipped++
+			run.Results = append(run.Results, models.CrossSeedRunResult{
+				InstanceName: result.Indexer,
+				IndexerName:  result.Indexer,
+				Success:      false,
+				Status:       "skipped",
+				Message:      seasonPackWaitMessage(result.Title),
+			})
+			if hold.forGood {
+				return models.CrossSeedFeedItemStatusProcessed, nil, nil
+			}
+			return models.CrossSeedFeedItemStatusSkipped, nil, nil
+		}
 	}
 	if candidateCount == 0 && !seasonPackDivertible {
 		boundMatches, err = s.findRSSAnnouncementMatches(ctx, result, settings, autoCtx)
@@ -831,14 +836,14 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		invokeErr error
 	)
 	if len(boundMatches) == 0 {
-		resp, invokeErr = s.injection.CrossSeed(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, result.Title, settings))
+		resp, invokeErr = s.injection.CrossSeed(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
 		if invokeErr != nil {
 			run.CandidatesFailed++
 			return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("cross-seed request: %w", invokeErr)
 		}
 	} else {
 		resp, invokeErr = s.invokeBoundAnnouncementMatches(ctx, boundMatches, func(source boundAnnouncementMatch) *CrossSeedRequest {
-			req := s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, result.Title, settings)
+			req := s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings)
 			req.TargetInstanceIDs = []int{source.instanceID}
 			req.SearchDecision = source.decision
 			return req
@@ -858,7 +863,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 	if len(resp.Results) == 0 {
 		run.CandidatesSkipped++
-		if resp.seasonPackPermanentFail {
+		if resp.seasonPackHeldForGood {
 			itemStatus = models.CrossSeedFeedItemStatusProcessed
 		}
 		run.Results = append(run.Results, models.CrossSeedRunResult{
@@ -909,7 +914,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	case itemHasFailure:
 		itemStatus = models.CrossSeedFeedItemStatusFailed
 		run.CandidatesFailed++
-	case itemHadExisting || resp.seasonPackPermanentFail:
+	case itemHadExisting || resp.seasonPackHeldForGood:
 		itemStatus = models.CrossSeedFeedItemStatusProcessed
 		run.CandidatesSkipped++
 	default:
@@ -1113,11 +1118,9 @@ func (s *Service) findRSSAnnouncementMatches(ctx context.Context, result jackett
 	return matches, nil
 }
 
-func (s *Service) newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, sourceTitle string, settings *models.CrossSeedAutomationSettings) *CrossSeedRequest {
+func (s *Service) newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer string, settings *models.CrossSeedAutomationSettings) *CrossSeedRequest {
 	req := defaultsFor(triggerRSS, settings).request(encodedTorrent, sourceIndexer)
 	req.TargetInstanceIDs = append([]int(nil), settings.TargetInstanceIDs...)
-	req.sourceTitle = sourceTitle
-	req.respectSeasonPackCooldown = true
 	return req
 }
 

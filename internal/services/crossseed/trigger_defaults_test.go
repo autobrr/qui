@@ -56,20 +56,22 @@ func TestDefaultsFor(t *testing.T) {
 			addTags:        []string{"rss"},
 			skipAutoResume: true,
 			sourceFilter:   sourceFilter{[]string{"rss-in"}, []string{"rss-tag"}, []string{"rss-out"}, []string{"rss-no"}},
+
+			waitsOutSeasonPackCooldown: true,
 		})},
 		{triggerWebhook, settings, shared(triggerDefaults{
 			addTags:        []string{"webhook"},
 			skipAutoResume: true,
 			sourceFilter:   sourceFilter{[]string{"hook-in"}, []string{"hook-tag"}, []string{"hook-out"}, []string{"hook-no"}},
 		})},
-		{triggerSeededSearch, settings, shared(triggerDefaults{addTags: []string{"seeded"}})},
-		{triggerCompletion, settings, shared(triggerDefaults{addTags: []string{"completion"}})},
+		{triggerSeededSearch, settings, shared(triggerDefaults{addTags: []string{"seeded"}, waitsOutSeasonPackCooldown: true})},
+		{triggerCompletion, settings, shared(triggerDefaults{addTags: []string{"completion"}, waitsOutSeasonPackCooldown: true})},
 		{triggerInteractiveApply, settings, shared(triggerDefaults{})},
 
-		{triggerRSS, sharedOff, triggerDefaults{skipAutoResume: true}},
+		{triggerRSS, sharedOff, triggerDefaults{skipAutoResume: true, waitsOutSeasonPackCooldown: true}},
 		{triggerWebhook, sharedOff, triggerDefaults{}},
-		{triggerSeededSearch, sharedOff, triggerDefaults{skipAutoResume: true}},
-		{triggerCompletion, sharedOff, triggerDefaults{}},
+		{triggerSeededSearch, sharedOff, triggerDefaults{skipAutoResume: true, waitsOutSeasonPackCooldown: true}},
+		{triggerCompletion, sharedOff, triggerDefaults{waitsOutSeasonPackCooldown: true}},
 		{triggerInteractiveApply, sharedOff, triggerDefaults{skipAutoResume: true}},
 	}
 	for _, tt := range tests {

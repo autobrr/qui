@@ -43,6 +43,8 @@ The diverted pack then goes through the same steps as a webhook apply: qui compu
 
 Automatic assembly uses the same settings as the webhook flow: the coverage threshold, the matching settings, category routing, tags, and metadata providers. qui records each attempt in the [Activity](#activity) panel.
 
+When an automatic attempt fails, RSS, library search runs, and completion skip that pack for 12 hours, or until you seed more of its episodes, and record no new run. A pack with no playable episode files is skipped for good, while autobrr and a manual apply can still try it.
+
 :::note
 Automatic assembly also extends library search runs. If a show has three or more seeded episodes of one season and no seeded pack, the search run queries your Torznab indexers for the season pack and assembles a match through the same pipeline. A run that picks only OPS/RED sites skips this search, because it asks no Torznab indexer. If you want to search for season packs without single-episode searches, enable **Skip individual episodes** in the Library Scan form.
 :::

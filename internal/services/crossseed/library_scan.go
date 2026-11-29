@@ -1407,6 +1407,11 @@ func (s *Service) reportIndexerOutcomes(jobID uint64, indexerAdds, indexerFails 
 }
 
 func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*models.CrossSeedSearchResult, error) {
+	result, _, err := s.crossSeedSearchAttempt(ctx, instanceID, defaults, torrent, match, processedAt)
+	return result, err
+}
+
+func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*models.CrossSeedSearchResult, *CrossSeedResponse, error) {
 	result := &models.CrossSeedSearchResult{
 		TorrentHash:  torrent.Hash,
 		TorrentName:  torrent.Name,
@@ -1417,7 +1422,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 	if !match.SearchDecision.matchesSource(instanceID, parseHash(torrent.Hash)) {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = "file-evidence source binding mismatch"
-		return result, errors.New(result.Message)
+		return result, nil, errors.New(result.Message)
 	}
 
 	if rejection, rejected := s.contentPrefilterRejectionForHashes(instanceID, torrent.Hash, match.IndexerID, torrentSearchResultInfoHashes(match.InfoHashV1, match.InfoHashV2)); rejected {
@@ -1433,7 +1438,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 			Str("matchTitle", match.Title).
 			Str("rejectionReason", rejection.Reason).
 			Msg("[CROSSSEED-SEARCH-AUTO] Search result failed due to prior content prefilter rejection")
-		return result, nil
+		return result, nil, nil
 	}
 
 	data, err := s.downloadTorrent(ctx, jackett.TorrentDownloadRequest{
@@ -1446,7 +1451,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 	if err != nil {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = fmt.Sprintf("download failed: %v", err)
-		return result, fmt.Errorf("download failed: %w", err)
+		return result, nil, fmt.Errorf("download failed: %w", err)
 	}
 
 	request := defaults.request(base64.StdEncoding.EncodeToString(data), match.Indexer)
@@ -1456,7 +1461,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 	if err != nil {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = fmt.Sprintf("cross-seed failed: %v", err)
-		return result, fmt.Errorf("cross-seed failed: %w", err)
+		return result, nil, fmt.Errorf("cross-seed failed: %w", err)
 	}
 	for _, instanceResult := range resp.Results {
 		if instanceResult.CrossSeedInstanceID != 0 {
@@ -1471,7 +1476,12 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 		if resp.titleRescueUsed {
 			result.Message += "; verification pending"
 		}
-		return result, nil
+		return result, resp, nil
+	}
+	if resp.seasonPackSkip != "" {
+		result.Status = models.CrossSeedSearchResultStatusSkipped
+		result.Message = resp.seasonPackSkip
+		return result, resp, nil
 	}
 
 	if rejection, rejected := s.contentPrefilterRejectionForCrossSeedResponse(instanceID, torrent.Hash, match.IndexerID, resp); rejected {
@@ -1487,12 +1497,12 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 			Str("matchTitle", match.Title).
 			Str("rejectionReason", rejection.Reason).
 			Msg("[CROSSSEED-SEARCH-AUTO] Existing search result failed due to prior content prefilter rejection")
-		return result, nil
+		return result, resp, nil
 	}
 
 	result.Message = extractFailureMessage(resp.Results, match.Indexer)
 	result.Status = classifyFailedCrossSeedSearchResult(resp.Results)
-	return result, nil
+	return result, resp, nil
 }
 
 func extractSuccessMessage(results []InstanceCrossSeedResult, indexer string) string {

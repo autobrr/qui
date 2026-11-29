@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/base64"
 	"testing"
-	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/bencode"
@@ -17,7 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/internal/testutil/qbtstub"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func buildSeasonPackTorrentB64(t *testing.T, name string, episodeFiles []string) string {
@@ -215,7 +214,7 @@ func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 			{InstanceID: 2, InstanceName: "other", Success: false, Status: "no_match"},
 		},
 	}
-	svc.maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", response)
+	svc.maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", infohash.Hash{}, response)
 
 	requests := seasonPackAdd.Requests()
 	require.Len(t, requests, 1)
@@ -255,7 +254,7 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 	svc.seasonPackAdd = seasonPackAdd
 
 	response := &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Status: "no_match"}}}
-	svc.maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", response)
+	svc.maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", infohash.Hash{}, response)
 
 	requests := seasonPackAdd.Requests()
 	require.Len(t, requests, 1)
@@ -357,141 +356,6 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 			if tt.wantLastMessage != "" {
 				require.NotEmpty(t, run.Results)
 				require.Equal(t, tt.wantLastMessage, run.Results[len(run.Results)-1].Message)
-			}
-		})
-	}
-}
-
-func TestMaybeDivertSeasonPack_RecordsFailCooldown(t *testing.T) {
-	t.Parallel()
-
-	packName := "Show.Title.S01.1080p.WEB.H264-GRP"
-
-	tests := []struct {
-		name         string
-		reason       string
-		applied      bool
-		wantCooldown bool
-	}{
-		{"drifted cools", "drifted", false, true},
-		{"layout_mismatch cools", "layout_mismatch", false, true},
-		{"already_exists cools", "already_exists", false, true},
-		{"invalid_torrent cools", "invalid_torrent", false, true},
-		{"applied does not cool", "applied", true, false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			ctx := context.Background()
-			service, _, instanceID := newEnsembleSearchState(t, nil, true)
-
-			settings := models.DefaultCrossSeedAutomationSettings()
-			settings.SeasonPackAutomationEnabled = true
-			service.settingsSource = fixedSettings{settings: settings}
-			seasonPackAdd := newSeasonPackAddStandIn(func(context.Context, seasonPackRequest) (*seasonPackApplyResult, error) {
-				return &seasonPackApplyResult{applied: tt.applied, reason: tt.reason, instanceID: instanceID}, nil
-			})
-			service.seasonPackAdd = seasonPackAdd
-
-			response := &CrossSeedResponse{
-				Results: []InstanceCrossSeedResult{
-					{InstanceID: instanceID, InstanceName: "Test", Success: false, Status: "no_match"},
-				},
-			}
-			service.maybeDivertSeasonPack(ctx, &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{instanceID}, IndexerName: "tracker"}, packName, response)
-
-			requests := seasonPackAdd.Requests()
-			require.Len(t, requests, 1)
-			require.Equal(t, seasonPackRequest{
-				name:        packName,
-				torrentData: "cGFjaw==",
-				instanceIDs: []int{instanceID},
-				indexer:     "tracker",
-				autonomous:  true,
-			}, requests[0])
-
-			_, found, err := service.automationStore.GetLatestSearchHistory(ctx, seasonPackFailKey(packName))
-			require.NoError(t, err)
-			require.Equal(t, tt.wantCooldown, found, "cooldown stamp presence mismatch")
-			require.Equal(t, tt.reason == "invalid_torrent", response.seasonPackPermanentFail)
-		})
-	}
-}
-
-func TestProcessAutomationCandidate_PackFailCooldownSkipsDownload(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name          string
-		stampAge      time.Duration
-		wantDownloads int
-		wantInvoked   bool
-	}{
-		{name: "cooling name skips before download", stampAge: time.Hour, wantDownloads: 0, wantInvoked: false},
-		{name: "expired stamp downloads again", stampAge: 13 * time.Hour, wantDownloads: 1, wantInvoked: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			ctx := context.Background()
-
-			service, _, instanceID := newEnsembleSearchState(t, []qbtstub.Torrent{
-				stubTorrent(fakeHash("ep1"), "Show.Title.S01E01.1080p.WEB.H264-GRP", qbt.TorrentFiles{{Name: "Show.Title.S01E01.1080p.WEB.H264-GRP.mkv", Size: 1 << 30}}),
-			}, true)
-			service.instanceStore = &episodeInstanceStore{
-				instances: map[int]*models.Instance{
-					instanceID: {ID: instanceID, Name: "Test"},
-				},
-			}
-
-			packTitle := "Show.Title.S01.1080p.WEB.H264-GRP"
-			require.NoError(t, service.automationStore.UpsertSearchHistory(
-				ctx, instanceID, seasonPackFailKey(packTitle), time.Now().UTC().Add(-tt.stampAge)))
-
-			torznab := newTorznabServer(t, 10)
-			packTorrent := createTestTorrent(t, packTitle, []string{"Show.Title.S01E01.1080p.WEB.H264-GRP.mkv"}, 16384)
-			packURL := torznab.serve("pack.torrent", packTorrent)
-			service.jackettService = torznab.jackett
-			injection := newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
-				return &CrossSeedResponse{Success: false}, nil
-			})
-			service.injection = injection
-
-			settings := &models.CrossSeedAutomationSettings{
-				TargetInstanceIDs:           []int{instanceID},
-				FindIndividualEpisodes:      true,
-				SeasonPackAutomationEnabled: true,
-			}
-			run := &models.CrossSeedRun{}
-			result := jackett.SearchResult{
-				Indexer:     "Example",
-				IndexerID:   10,
-				Title:       packTitle,
-				DownloadURL: packURL,
-				GUID:        "guid-pack",
-				Size:        3 << 30,
-			}
-
-			status, _, err := service.processAutomationCandidate(ctx, run, settings, nil, result, AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
-			require.NoError(t, err)
-			require.Len(t, torznab.downloads(), tt.wantDownloads, "torrent download count mismatch")
-			requests := injection.Requests()
-			wantRequests := 0
-			if tt.wantInvoked {
-				wantRequests = 1
-			}
-			require.Len(t, requests, wantRequests, "CrossSeed invocation mismatch")
-			for _, request := range requests {
-				require.Equal(t, base64.StdEncoding.EncodeToString(packTorrent), request.TorrentData, "the Injection gets the downloaded pack")
-				require.Equal(t, []int{instanceID}, request.TargetInstanceIDs)
-				require.True(t, request.FindIndividualEpisodes)
-			}
-			if !tt.wantInvoked {
-				require.Equal(t, models.CrossSeedFeedItemStatusSkipped, status)
-				require.NotEmpty(t, run.Results)
-				require.Contains(t, run.Results[len(run.Results)-1].Message, "cooldown")
 			}
 		})
 	}

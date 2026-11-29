@@ -80,12 +80,14 @@ func (s *Service) webhookSeasonPackApply(ctx context.Context, input webhookCheck
 	prep.skipAutoResume = request.SkipAutoResume
 	if problem := s.readSeasonPackTorrent(prep, request.TorrentData); problem != "" {
 		s.recordApplyRun(ctx, prep.packName, "invalid_torrent", problem, 0, 0, 0, 0, 0, "")
+		s.recordPreparedSeasonPackOutcome(ctx, prep, &seasonPackApplyResult{reason: "invalid_torrent", message: problem})
 		return response, nil
 	}
 	result, err := s.applyPreparedSeasonPack(ctx, prep, request.IndexerName)
 	if err != nil {
 		return nil, err
 	}
+	s.recordPreparedSeasonPackOutcome(ctx, prep, result)
 	response.Success = result.applied
 	if result.applied {
 		response.Results = append(response.Results, s.seasonPackAddedResult(ctx, prep.packName, result))
