@@ -286,6 +286,11 @@ func newService(indexerStore IndexerStore, releaseParser *releases.Parser, opts 
 	return s
 }
 
+func (s *Service) Close() {
+	s.searchScheduler.Stop()
+	s.releaseParser.Close()
+}
+
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
 	if s == nil || publisher == nil {
 		return
@@ -610,7 +615,7 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 					return nil
 				}
 				cachedPortion = portion
-				cachedResults = append([]SearchResult(nil), portion.results...)
+				cachedResults = append([]SearchResult{}, portion.results...)
 				cachedIndexerCoverage = append([]int(nil), portion.indexerIDs...)
 			}
 		}

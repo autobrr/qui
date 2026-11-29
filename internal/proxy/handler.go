@@ -32,6 +32,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/internal/services/reannounce"
 	"github.com/autobrr/qui/pkg/httphelpers"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -1224,7 +1225,7 @@ func (h *Handler) handleTorrentsInfo(w http.ResponseWriter, r *http.Request) {
 		Sort:               sort,
 		Order:              order,
 		Filters:            filters,
-		FullPasskeyAccess:  true,
+		Audience:           secrets.Full(),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -1310,10 +1311,6 @@ func (h *Handler) handleTorrentSearch(w http.ResponseWriter, r *http.Request) {
 		order = "desc"
 	}
 
-	if limit == 0 {
-		limit = 100000
-	}
-
 	log.Trace().
 		Int("instanceId", instanceID).
 		Str("client", clientAPIKey.ClientName).
@@ -1342,7 +1339,7 @@ func (h *Handler) handleTorrentSearch(w http.ResponseWriter, r *http.Request) {
 		Search:             search,
 		Filters:            filters,
 		SidebarCounts:      true,
-		FullPasskeyAccess:  true,
+		Audience:           secrets.Full(),
 		WithHelperTorrents: true,
 	})
 	if err != nil {

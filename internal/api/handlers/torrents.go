@@ -70,6 +70,7 @@ type TorrentsHandler struct {
 	archiveExporter   torrentArchiveExporter
 	deleteMatches     deleteMatchFinder
 	deleter           torrentDeleter
+	unregistered      unregisteredSource
 	installPaths      installPaths
 	held              heldTorrents
 }
@@ -243,6 +244,7 @@ func NewTorrentsHandler(syncManager *qbittorrent.SyncManager, jackettService *ja
 		archiveExporter: syncManager,
 		deleteMatches:   crossSeedService,
 		deleter:         syncManager,
+		unregistered:    syncUnregisteredSource{syncManager: syncManager},
 	}
 	if jackettService != nil {
 		h.torrentDownloader = jackettService
@@ -342,7 +344,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		CopyGroups:         groupCopiesParam(r),
 		UniqueSize:         uniqueSizeParam(r),
 		CacheOnly:          preferCached,
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -499,7 +501,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 					continue
 				}
 
-				value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI)
+				value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
 				if shouldIncludeTorrentFieldValue(req.Field, value) {
 					values = append(values, value)
 					resolvedCount++
@@ -529,7 +531,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 
 	values := make([]string, 0, len(torrents))
 	for _, torrent := range torrents {
-		value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.Torrent.MagnetURI)
+		value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.Torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
 		if shouldIncludeTorrentFieldValue(req.Field, value) {
 			values = append(values, value)
 		}
@@ -1198,7 +1200,7 @@ func (h *TorrentsHandler) selectAllTorrents(r *http.Request, cacheOnly bool, sco
 		Search:             search,
 		Filters:            filters,
 		CacheOnly:          cacheOnly,
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	}
 	var torrents []qbittorrent.CrossInstanceTorrentView
@@ -1500,29 +1502,7 @@ func (h *TorrentsHandler) resolveTorrentSelection(w http.ResponseWriter, r *http
 }
 
 func (h *TorrentsHandler) GetDeleteCrossSeeds(w http.ResponseWriter, r *http.Request) {
-	instanceID, err := strconv.Atoi(chi.URLParam(r, "instanceID"))
-	if err != nil {
-		RespondError(w, http.StatusBadRequest, "Invalid instance ID")
-		return
-	}
-
-	var req BulkActionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		RespondError(w, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-	normalizedInstanceIDs, instanceIDsErr := normalizeInstanceIDs(req.InstanceIDs)
-	if instanceIDsErr != nil {
-		RespondError(w, http.StatusBadRequest, instanceIDsErr.Error())
-		return
-	}
-	req.InstanceIDs = normalizedInstanceIDs
-	if message := torrentSelectionError(instanceID, req); message != "" {
-		RespondError(w, http.StatusBadRequest, message)
-		return
-	}
-
-	targetsByInstance, ok := h.resolveTorrentSelection(w, r, instanceID, req)
+	instanceID, targetsByInstance, ok := h.decodeTorrentSelection(w, r)
 	if !ok {
 		return
 	}
@@ -1537,7 +1517,6 @@ func (h *TorrentsHandler) GetDeleteCrossSeeds(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	hideMatchPasskeys(r, response.Matches)
 	RespondJSON(w, r, http.StatusOK, response)
 }
 
@@ -1799,11 +1778,6 @@ func (h *TorrentsHandler) GetActiveTrackers(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for domain, trackerURL := range trackers {
-			trackers[domain] = qbittorrent.TrackerOrigin(trackerURL)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
@@ -1924,9 +1898,6 @@ func (h *TorrentsHandler) GetTorrentTrackers(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		trackers = qbittorrent.TrackersWithoutPasskeys(trackers)
-	}
 	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
@@ -1953,11 +1924,6 @@ func (h *TorrentsHandler) GetTorrentWebSeeds(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for i := range webseeds {
-			webseeds[i].URL = qbittorrent.TrackerOrigin(webseeds[i].URL)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, webseeds)
 }
 
@@ -2585,12 +2551,6 @@ func (h *TorrentsHandler) GetTorrentCreationStatus(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for i := range tasks {
-			qbittorrent.HideTrackerURLs(tasks[i].Trackers)
-			qbittorrent.HideTrackerURLs(tasks[i].URLSeeds)
-		}
-	}
 	RespondJSON(w, r, http.StatusOK, tasks)
 }
 
@@ -2772,7 +2732,7 @@ func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *ht
 		Filters:            filters,
 		SidebarCounts:      true,
 		CopyGroups:         groupCopiesParam(r),
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {

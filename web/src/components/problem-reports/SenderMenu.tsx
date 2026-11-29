@@ -89,6 +89,17 @@ export function SignInNote({ signIn }: { signIn: SignInView }) {
   return <p role="alert" className="text-xs text-destructive">{message}</p>
 }
 
+function startFailedMessage(t: TFunction<"common">, error: Error): string {
+  switch (error instanceof APIError ? error.message : undefined) {
+    case "unavailable":
+      return t("problemReports.sender.errors.unavailable")
+    case "rate_limited":
+      return t("problemReports.sender.errors.rateLimited")
+    default:
+      return t("problemReports.sender.errors.startFailed", { message: error.message })
+  }
+}
+
 function signInMessage(t: TFunction<"common">, signIn: SignInView): string | undefined {
   switch (signIn.phase) {
     case "refused":
@@ -100,9 +111,7 @@ function signInMessage(t: TFunction<"common">, signIn: SignInView): string | und
     case "popupBlocked":
       return t("problemReports.sender.errors.popupBlocked")
     case "failed":
-      return signIn.error instanceof APIError && signIn.error.message === "unavailable"
-        ? t("problemReports.sender.errors.unavailable")
-        : t("problemReports.sender.errors.startFailed", { message: signIn.error.message })
+      return startFailedMessage(t, signIn.error)
     default:
       return undefined
   }

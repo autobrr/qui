@@ -1252,7 +1252,7 @@ func (row corpusRow) candidateTorrent() qbt.Torrent {
 	return corpusTorrent(corpusCandidateHash, "candidate", row.candidate, row.candidateSize)
 }
 
-func (row corpusRow) corpusService(withCandidate bool) *Service {
+func (row corpusRow) corpusService(tb testing.TB, withCandidate bool) *Service {
 	torrents := []qbt.Torrent{row.sourceTorrent()}
 	files := map[string]qbt.TorrentFiles{
 		corpusSourceHash: corpusFiles(row.source, row.sourceSize, row.sourceFiles),
@@ -1261,7 +1261,7 @@ func (row corpusRow) corpusService(withCandidate bool) *Service {
 		torrents = append(torrents, row.candidateTorrent())
 		files[corpusCandidateHash] = corpusFiles(row.candidate, row.candidateSize, row.candidateFiles)
 	}
-	return manualMatchTestService(corpusInstance, torrents, files)
+	return manualMatchTestService(tb, corpusInstance, torrents, files)
 }
 
 func corpusVerdictOf(matched bool) corpusVerdict {
@@ -1289,26 +1289,26 @@ func (row corpusRow) searchInput(t *testing.T, svc *Service) searchCandidateInpu
 
 func searchCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	t.Helper()
-	svc := row.corpusService(false)
+	svc := row.corpusService(t, false)
 	return corpusVerdictOf(svc.matcher().classifySearchCandidate(row.searchInput(t, svc)).Accepted)
 }
 
 func retryCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	t.Helper()
-	svc := row.corpusService(false)
+	svc := row.corpusService(t, false)
 	usable := svc.searchUsablePredicate(row.searchInput(t, svc))
 	return corpusVerdictOf(usable(jackett.SearchResult{Title: row.candidate, Size: row.candidateSize}))
 }
 
 func applyCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	t.Helper()
-	svc := row.corpusService(false)
+	svc := row.corpusService(t, false)
 	input := row.searchInput(t, svc)
 	boundHash := corpusSourceHash
 	if row.searchSource != "" {
 		compared := corpusTorrent(corpusSearchSourceHash, "compared", row.searchSource, row.candidateSize)
 		comparedFiles := corpusFiles(row.searchSource, row.candidateSize, row.candidateFiles)
-		svc = manualMatchTestService(corpusInstance, []qbt.Torrent{row.sourceTorrent(), compared}, map[string]qbt.TorrentFiles{
+		svc = manualMatchTestService(t, corpusInstance, []qbt.Torrent{row.sourceTorrent(), compared}, map[string]qbt.TorrentFiles{
 			corpusSourceHash:       corpusFiles(row.source, row.sourceSize, row.sourceFiles),
 			corpusSearchSourceHash: comparedFiles,
 		})
@@ -1326,7 +1326,7 @@ func applyCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 		corpusFiles(row.candidate, row.candidateSize, row.candidateFiles), req.SearchDecision.admitted())
 	resp, err := svc.FindCandidates(t.Context(), req)
 	require.NoError(t, err)
-	if resp.seasonPackEpisodeCandidates {
+	if resp.seasonPackUsableEpisodes > 0 {
 		return corpusMatch
 	}
 	for _, candidate := range resp.Candidates {
@@ -1339,7 +1339,7 @@ func applyCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 
 func seasonPackCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	t.Helper()
-	svc := row.corpusService(false)
+	svc := row.corpusService(t, false)
 	pack := svc.matcher().parseSeasonPackName(row.candidate)
 	if !isTVEpisode(svc.releaseCache.Parse(row.source)) || isTVEpisode(pack) {
 		return corpusSkip
@@ -1370,7 +1370,7 @@ func seasonPackCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 
 func crossSeedTabCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	t.Helper()
-	svc := row.corpusService(true)
+	svc := row.corpusService(t, true)
 	resp, err := svc.FindCrossSeeds(t.Context(), corpusInstanceID, mustParseHash(t, corpusSourceHash))
 	require.NoError(t, err)
 	return corpusVerdictOf(slices.ContainsFunc(resp.Matches, func(match LocalMatch) bool { return match.Hash == corpusCandidateHash }))
@@ -1378,7 +1378,7 @@ func crossSeedTabCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 
 func prefilterCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	t.Helper()
-	svc := row.corpusService(true)
+	svc := row.corpusService(t, true)
 	source := row.sourceTorrent()
 	views := buildCrossInstanceViews(corpusInstance, []qbt.Torrent{source, row.candidateTorrent()})
 	matched, _, _, err := svc.findLayoutAwareContentPrefilterMatches(t.Context(), corpusInstanceID, corpusSourceHash,
@@ -1391,7 +1391,7 @@ func prefilterCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 
 func crossMatchCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	t.Helper()
-	svc := row.corpusService(true)
+	svc := row.corpusService(t, true)
 	result := svc.BuildCrossMatchSets(t.Context(), corpusInstanceID, CrossMatchNeeds{SameExists: true})
 	_, matched := result.SameInstanceExists[corpusSourceHash]
 	return corpusVerdictOf(matched)
@@ -1399,7 +1399,7 @@ func crossMatchCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 
 func dedupCorpusVerdict(t *testing.T, row corpusRow) corpusVerdict {
 	t.Helper()
-	svc := row.corpusService(true)
+	svc := row.corpusService(t, true)
 	deduped, _ := svc.deduplicateSourceTorrents(t.Context(), corpusInstanceID, []*qbt.Torrent{new(row.sourceTorrent()), new(row.candidateTorrent())})
 	return corpusVerdictOf(len(deduped) == 1)
 }

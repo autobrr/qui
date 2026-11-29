@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtrování torrentů, které jsou považovány za lokální, když autobrr volá webhook /apply.",
-    "emptyFiltersNote": "Prázdné filtry znamenají, že jsou kontrolovány všechny torrenty. Pokud nastavíte obě filtry kategorie a štítku, torrenty musí odpovídat oběma."
+    "description": "autobrr volá /check, aby se zeptal qui, zda máte shodu pro oznámení, a /apply pro přidání cross-seedu.",
+    "filters": {
+      "heading": "Filtry lokálních torrentů",
+      "description": "Tyto filtry se vztahují na vaše lokální torrenty, nikoli na oznámený release. Prázdné filtry kontrolují všechny torrenty, a pokud nastavíte filtry kategorií i štítků, torrent musí odpovídat oběma."
+    },
+    "seasonPacksOnly": {
+      "title": "Přeskakujte jednotlivé epizody v autobrr",
+      "description": "Pokud epizody vyloučíte zde, qui z nich nemůže sestavit celé sezóny. Místo toho ve svém filtru autobrr pro qui nastavte Episodes na 0. Nechte Seasons prázdné, protože filmy nemají sezónu a jakákoli hodnota v Seasons je vyřadí."
+    }
   },
   "completion": {
     "title": "Po dokončení",
@@ -361,7 +368,6 @@
       "title": "Chování po vložení",
       "description": "Kontrolujte, co se stane po úspěšném vložení křížového sdílení torrentů.",
       "seededSearchDescription": "Obnovit hledání seedovaných torrentů a manuálně vložených torrentů automaticky",
-      "webhookDescription": "Obnovit /apply webhook torrentů automaticky",
       "pooledPartialCompletion": "Automaticky sdružovat torrenty s dodatečnými daty",
       "pooledPartialCompletionDescription": "Používá stávající maximální hodnotu stahování pro automatické spuštění a koordinuje jedno stahování pro každý související fond cross-seedů, aby zpracoval dodatečné soubory v cross-seedech.",
       "maxAutoResumeDownload": "Maximální stažení při automatickém spuštění (MiB)",
@@ -513,28 +519,39 @@
     "atLeast": "Musí být alespoň {{min}}"
   },
   "blocklist": {
-    "title": "Blokované hashe křížového sdílení",
     "noInstancesDescription": "Přidejte instance pro správu blokovaných křížových sdílení hashů.",
-    "description": "Zabránět konkrétním hashům křížového sdílení v injekci na základě instance.",
     "instanceLabel": "Instance",
-    "selectInstance": "Vybrat instanci",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "např. 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "Poznámka (volitelné)",
     "notePlaceholder": "Proč je tento hash blokován?",
-    "add": "Přidat",
-    "blockedHashes": "Blokované hashe",
-    "blockedHashesDescription": "Blokované hashe se použijí pouze pro vybranou instanci.",
-    "noBlockedInfohashes": "Žádné blokované hashe.",
-    "tableInfohash": "Infohash",
-    "tableNote": "Poznámka",
-    "tableAdded": "Přidáno",
-    "removeAriaLabel": "Odstranit {{hash}} z blokovaných hashů",
+    "sectionTitle": "Blokované torrenty",
+    "sectionDescription": "Cross-seed tyto torrenty do této instance nikdy nepřidá.",
+    "blockHash": "Blokovat hash",
+    "emptyTitle": "Žádné blokované torrenty",
+    "emptyDescription": "Zablokujte cross-seed z výsledků hledání nebo z dialogu mazání, nebo sem přidejte hash.",
+    "blockedAt": "Blokováno {{date}}",
+    "copyHash": "Kopírovat hash",
+    "remove": "Odebrat",
+    "removeDialog": {
+      "title": "Odebrat z blokovaného seznamu?",
+      "description": "Cross-seed může {{name}} znovu přidat do {{instance}}."
+    },
+    "addDialog": {
+      "title": "Blokovat hash",
+      "description": "Cross-seed torrent s tímto hashem do instance nikdy nepřidá.",
+      "submit": "Blokovat"
+    },
+    "editDialog": {
+      "title": "Upravit poznámku",
+      "save": "Uložit"
+    },
     "toast": {
       "addedToBlocklist": "Přidáno do blokovaných hashů",
       "removedFromBlocklist": "Odstraněno z blokovaných hashů",
-      "selectAnInstance": "Vybrat instanci",
-      "invalidInfohash": "Infohash musí být 40 nebo 64 hex znaků"
+      "invalidInfohash": "Infohash musí být 40 nebo 64 hex znaků",
+      "noteSaved": "Poznámka uložena",
+      "hashCopied": "Hash zkopírován"
     }
   },
   "routeConfirm": {

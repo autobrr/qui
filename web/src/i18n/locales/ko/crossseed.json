@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "autobrr가 /apply 웹훅 엔드포인트를 호출할 때 고려되는 로컬 토렌트를 필터링합니다.",
-    "emptyFiltersNote": "필터가 비어 있으면 모든 토렌트가 확인됩니다. 카테고리와 태그 필터를 모두 구성하면 토렌트가 둘 다 일치해야 합니다."
+    "description": "autobrr는 /check로 qui에 공지와 일치하는 항목이 있는지 묻고, /apply로 크로스 시드를 추가합니다.",
+    "filters": {
+      "heading": "로컬 토렌트 필터",
+      "description": "이 필터는 공지된 릴리스가 아니라 로컬 토렌트에 적용됩니다. 필터가 비어 있으면 모든 토렌트를 확인하고, 카테고리와 태그 필터를 모두 설정하면 토렌트가 둘 다 일치해야 합니다."
+    },
+    "seasonPacksOnly": {
+      "title": "autobrr에서 개별 에피소드 건너뛰기",
+      "description": "여기서 에피소드를 제외하면 qui가 해당 에피소드로 시즌 팩을 조립할 수 없습니다. 대신 qui용 autobrr 필터에서 Episodes를 0으로 설정하세요. 영화에는 시즌이 없어 값을 입력하면 영화가 제외되므로 Seasons는 비워 두세요."
+    }
   },
   "completion": {
     "title": "완료 시",
@@ -354,7 +361,6 @@
       "title": "주입 후 동작",
       "description": "cross-seed 토렌트가 성공적으로 주입된 후의 동작을 제어합니다.",
       "seededSearchDescription": "시드 검색 및 대화 상자로 주입된 토렌트를 자동으로 재개",
-      "webhookDescription": "/apply 웹훅 토렌트를 자동으로 재개",
       "pooledPartialCompletion": "추가 데이터가 있는 토렌트 자동 풀링",
       "pooledPartialCompletionDescription": "기존 자동 시작 최대 다운로드 값을 사용하고 교차 시드의 추가 파일을 처리하기 위해 관련 교차 시드 풀마다 하나의 다운로드 작업을 조정합니다.",
       "maxAutoResumeDownload": "자동 시작 최대 다운로드(MiB)",
@@ -494,28 +500,39 @@
     "atLeast": "최소 {{min}} 이상이어야 합니다"
   },
   "blocklist": {
-    "title": "Cross-Seed 차단 목록",
     "noInstancesDescription": "차단된 cross-seed infohash를 관리하려면 인스턴스를 추가하세요.",
-    "description": "인스턴스별로 특정 infohash가 주입되지 않도록 방지합니다.",
     "instanceLabel": "인스턴스",
-    "selectInstance": "인스턴스 선택",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "예: 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "메모(선택 사항)",
     "notePlaceholder": "이 해시가 차단된 이유는 무엇인가요?",
-    "add": "추가",
-    "blockedHashes": "차단된 해시",
-    "blockedHashesDescription": "항목은 선택한 인스턴스에만 적용됩니다.",
-    "noBlockedInfohashes": "차단된 infohash가 없습니다.",
-    "tableInfohash": "Infohash",
-    "tableNote": "메모",
-    "tableAdded": "추가됨",
-    "removeAriaLabel": "차단 목록에서 {{hash}} 제거",
+    "sectionTitle": "차단된 토렌트",
+    "sectionDescription": "크로스 시드는 이 토렌트들을 이 인스턴스에 추가하지 않습니다.",
+    "blockHash": "해시 차단",
+    "emptyTitle": "차단된 토렌트 없음",
+    "emptyDescription": "검색 결과나 삭제 대화 상자에서 크로스 시드를 차단하거나, 여기에서 해시를 추가하세요.",
+    "blockedAt": "{{date}}에 차단됨",
+    "copyHash": "해시 복사",
+    "remove": "제거",
+    "removeDialog": {
+      "title": "차단 목록에서 제거할까요?",
+      "description": "크로스 시드가 {{name}}을(를) {{instance}}에 다시 추가할 수 있습니다."
+    },
+    "addDialog": {
+      "title": "해시 차단",
+      "description": "크로스 시드는 이 해시의 토렌트를 인스턴스에 추가하지 않습니다.",
+      "submit": "차단"
+    },
+    "editDialog": {
+      "title": "메모 편집",
+      "save": "저장"
+    },
     "toast": {
       "addedToBlocklist": "차단 목록에 추가됨",
       "removedFromBlocklist": "차단 목록에서 제거됨",
-      "selectAnInstance": "인스턴스 선택",
-      "invalidInfohash": "Infohash는 16진수 40자 또는 64자여야 합니다"
+      "invalidInfohash": "Infohash는 16진수 40자 또는 64자여야 합니다",
+      "noteSaved": "메모 저장됨",
+      "hashCopied": "해시 복사됨"
     }
   },
   "routeConfirm": {

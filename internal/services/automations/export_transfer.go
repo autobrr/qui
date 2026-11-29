@@ -62,7 +62,7 @@ func (s *Service) exportOnTransfers(ctx context.Context, sourceInstanceID int, e
 	s.sendExportActivity(ctx, ch, exportActivity(sourceInstanceID, exec, cmp.Or(res.TrackerDomain, exec.trackerDomain), outcome, res.Failure))
 }
 
-func exportActivity(sourceInstanceID int, exec pendingExportToInstance, trackerDomain, outcome, reason string) *models.AutomationActivity {
+func exportActivity(sourceInstanceID int, exec pendingExportToInstance, trackerDomain string, outcome models.ActivityOutcome, reason string) *models.AutomationActivity {
 	details, _ := json.Marshal(struct { //nolint:errchkjson // int and string fields cannot fail to encode
 		Count            int    `json:"count"`
 		SavePath         string `json:"savePath"`
@@ -84,7 +84,7 @@ func exportActivity(sourceInstanceID int, exec pendingExportToInstance, trackerD
 
 func (s *Service) sendExportActivity(ctx context.Context, ch chan<- *models.AutomationActivity, activity *models.AutomationActivity) {
 	if s.activityStore != nil {
-		if err := s.activityStore.Create(ctx, activity); err != nil {
+		if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 			log.Warn().Err(err).Str("hash", activity.Hash).Msg("automations: failed to log export activity")
 		}
 	}

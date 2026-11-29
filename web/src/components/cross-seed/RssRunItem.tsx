@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
+import { useIncognito } from "@/lib/incognito"
 import type { CrossSeedRun, CrossSeedRunResult } from "@/types"
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Loader2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -18,6 +19,7 @@ interface RSSRunItemProps {
 
 export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const instanceLabel = (result: CrossSeedRunResult) => result.crossSeedInstanceName ? crossSeedRouteText(t, result.instanceName, result.crossSeedInstanceName, result.success) : result.instanceName
   const instanceBadgeSize = (result: CrossSeedRunResult) => result.crossSeedInstanceName ? "shrink min-w-0 max-w-64" : "shrink-0 w-20"
   const hasResults = run.results && run.results.length > 0
@@ -37,7 +39,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
             <span className="text-xs text-muted-foreground">{t("automation.items", { count: run.totalFeedItems })}</span>
             {run.errorMessage && (
               <TruncatedText className="min-w-0 text-xs text-muted-foreground">
-                {t("automation.runError", { message: run.errorMessage })}
+                {t("automation.runError", { message: incognito.reason(run.errorMessage) })}
               </TruncatedText>
             )}
           </div>
@@ -58,9 +60,9 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
               <div key={`${result.instanceId}-${i}`} className="flex items-center gap-2 text-xs">
                 <Badge variant="default" size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{instanceLabel(result)}</TruncatedText></Badge>
                 {result.indexerName && (
-                  <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName}</TruncatedText></Badge>
+                  <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
                 )}
-                <span className="truncate text-muted-foreground">{result.matchedTorrentName}</span>
+                <span className="truncate text-muted-foreground">{result.matchedTorrentName && incognito.torrentName({ hash: result.matchedTorrentHash ?? "", name: result.matchedTorrentName })}</span>
               </div>
             ))}
             {successResults.length === 0 && failedResults.length === 0 && run.results && run.results.length > 0 && (
@@ -76,11 +78,11 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
                       <div className="flex items-center gap-2">
                         <Badge variant="destructive" size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{instanceLabel(result)}</TruncatedText></Badge>
                         {result.indexerName && (
-                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName}</TruncatedText></Badge>
+                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
                         )}
                       </div>
                       {routeStatusKey && <span className="font-medium pl-1">{t(routeStatusKey)}</span>}
-                      <span className="text-muted-foreground pl-1">{result.message}</span>
+                      <span className="text-muted-foreground pl-1">{result.message && incognito.reason(result.message)}</span>
                     </div>
                   )
                 })}

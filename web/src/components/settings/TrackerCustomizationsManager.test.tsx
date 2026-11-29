@@ -27,7 +27,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => ({ instances: mocks.instances }) }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => ({ data: {} }) }))
-vi.mock("@/lib/incognito", () => ({ useIncognitoMode: () => [false], getLinuxTrackerDomain: (d: string) => d }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [false, () => {}] }))
 vi.mock("@/lib/api", () => ({
   api: {
     getActiveTrackers: () => Promise.resolve(mocks.activeTrackers),

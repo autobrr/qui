@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog"
@@ -129,11 +128,7 @@ func (f *alignerFake) names() []string {
 
 func testAligner(sync alignerSync) *Aligner {
 	a := NewAligner(sync)
-	a.filesWait = 50 * time.Millisecond
-	a.verifyWait = 20 * time.Millisecond
-	a.pollEvery = time.Millisecond
-	a.retryDelay = time.Millisecond
-	a.timeout = 5 * time.Second
+	shortenAlignerWaits(a)
 	return a
 }
 

@@ -15,7 +15,7 @@ import (
 func TestScopeContentPrefilterRejectionsKeepsOnlyRealIndexers(t *testing.T) {
 	hash := mustParseHash(t, fakeHash("rejected"))
 	rejection := contentPrefilterRejectedTorrent{Hash: hash.String(), Reason: "Size mismatch", trackerDomains: []string{"tracker.example"}}
-	svc := &Service{}
+	svc := testService(t, Parts{})
 
 	scoped := svc.scopeContentPrefilterRejectionsByIndexer(
 		map[infohash.Hash]contentPrefilterRejectedTorrent{hash: rejection},

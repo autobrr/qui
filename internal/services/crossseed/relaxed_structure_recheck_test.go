@@ -84,7 +84,6 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 		t.Helper()
 		instance := &models.Instance{ID: 1}
 		service, sync, candidate := newRenameOnlyService(t, instance, "c0de000000000000000000000000000000000002", renameOnlySourceFile, files(), newHash, files())
-		withAdder(service)
 		result := service.processCrossSeedCandidate(
 			context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{},
 			renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), files(), nil, nil,
@@ -205,7 +204,6 @@ func TestProcessCrossSeedCandidate_StrictAlternativeDoesNotSpendBoundRelaxation(
 			sync.props[strictHash] = &qbt.TorrentProperties{SavePath: downloadsDir}
 
 			startPaused := false
-			withAdder(service)
 			result := service.processCrossSeedCandidate(
 				context.Background(),
 				candidate,

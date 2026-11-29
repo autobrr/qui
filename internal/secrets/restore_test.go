@@ -41,6 +41,7 @@ func TestRestore(t *testing.T) {
 		{name: "the Stand-in of two saved values", audience: hidden, sent: secrets.StandIn(sameCodeA), saved: saved, wantErr: secrets.ErrAmbiguous, wantRead: 1},
 		{name: "a saved name that is the Stand-in of another saved value", audience: hidden, sent: secrets.StandIn(feed), saved: []string{feed, secrets.StandIn(feed)}, wantErr: secrets.ErrAmbiguous, wantRead: 1},
 		{name: "a Stand-in of no saved value", audience: hidden, sent: "https://tracker.example#00000000", saved: saved, wantErr: secrets.ErrNoMatch, wantRead: 1},
+		{name: "a Stand-in when nothing is saved", audience: hidden, sent: secrets.StandIn(feed), wantErr: secrets.ErrNoMatch, wantRead: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -72,4 +73,35 @@ func TestRestoreAsksTheKindOfItsCall(t *testing.T) {
 	got, err = secrets.Restore(secrets.NewAudience(secrets.NotificationToken), secrets.NotificationToken, secrets.StandIn(feed), saved)
 	require.NoError(t, err)
 	assert.Equal(t, secrets.StandIn(feed), got)
+}
+
+func TestRestorerReadsTheSavedValuesOnceAndGivesEachValueTheAnswerOfRestore(t *testing.T) {
+	t.Parallel()
+	const feed = "https://tracker.example/rss/made-up-key/feed.xml"
+	const sameCodeA, sameCodeB = "https://rss.example.invalid/feed/61522.xml", "https://rss.example.invalid/feed/135103.xml"
+	saved := []string{feed, sameCodeA, sameCodeB, feed, "https://other.example#0123abcd"}
+	sent := []string{secrets.StandIn(feed), "https://new.example/feed.xml", secrets.StandIn(sameCodeA), "https://other.example#0123abcd", "https://tracker.example#00000000", secrets.StandIn(feed)}
+
+	reads := 0
+	restore := secrets.Restorer(secrets.Audience{}, secrets.TrackerPasskey, func() ([]string, error) {
+		reads++
+		return saved, nil
+	})
+	for _, value := range sent {
+		got, err := restore(value)
+		want, wantErr := secrets.Restore(secrets.Audience{}, secrets.TrackerPasskey, value, func() ([]string, error) { return saved, nil })
+		assert.Equal(t, want, got, value)
+		assert.Equal(t, wantErr, err, value)
+	}
+	assert.Equal(t, 1, reads)
+
+	reads = 0
+	plain := secrets.Restorer(secrets.Audience{}, secrets.TrackerPasskey, func() ([]string, error) {
+		reads++
+		return saved, nil
+	})
+	got, err := plain("https://new.example/feed.xml")
+	require.NoError(t, err)
+	assert.Equal(t, "https://new.example/feed.xml", got)
+	assert.Equal(t, 0, reads)
 }

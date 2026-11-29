@@ -31,6 +31,7 @@ import {
 } from "@/hooks/useCrossSeedSettings"
 import { APIError, api } from "@/lib/api"
 import { crossSeedRouteText, normalizeStringList, parseNonNegativeInt } from "@/lib/cross-seed-utils"
+import { useIncognito } from "@/lib/incognito"
 import { libraryRunState } from "@/lib/run-state"
 import { redOpsOnlyPick, redOpsPickWithoutKey, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
 import type {
@@ -64,13 +65,14 @@ const gazelleReasonKeys: Partial<Record<CrossSeedGazelleLookupReason, string>> =
 
 function GazelleRunSummary({ summary }: { summary: CrossSeedGazelleSiteSummary[] }) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const sites = summary.map(site => {
     const notAsked = Object.entries(site.notAsked ?? {}) as Array<[CrossSeedGazelleLookupReason, number]>
     const notAskedTotal = notAsked.reduce((total, [, count]) => total + count, 0)
     const reasons = notAsked
       .map(([reason, count]) => t("scan.gazelleSummary.reasonCount", { count, reason: t(gazelleReasonKeys[reason] ?? "scan.gazelleSummary.reasons.other") }))
       .join(", ")
-    const counts = t("scan.gazelleSummary.site", { name: site.name, asked: site.asked, matched: site.matched, failed: site.failed })
+    const counts = t("scan.gazelleSummary.site", { name: incognito.tracker(site.name), asked: site.asked, matched: site.matched, failed: site.failed })
     return notAskedTotal > 0 ? t("scan.gazelleSummary.siteWithNotAsked", { counts, notAsked: notAskedTotal, reasons }) : counts
   })
   return <p className="px-2 pt-0.5 text-[11px] text-muted-foreground">{t("scan.gazelleSummary.line", { sites: sites.join("; ") })}</p>
@@ -78,9 +80,10 @@ function GazelleRunSummary({ summary }: { summary: CrossSeedGazelleSiteSummary[]
 
 function RunFiltersLine({ filters }: { filters: CrossSeedSearchFilters }) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const describe = (categories?: string[] | null, tags?: string[] | null) => [
-    ...(categories?.length ? [t("scan.runFilters.categories", { list: categories.join(", ") })] : []),
-    ...(tags?.length ? [t("scan.runFilters.tags", { list: tags.join(", ") })] : []),
+    ...(categories?.length ? [t("scan.runFilters.categories", { list: categories.map(incognito.category).join(", ") })] : []),
+    ...(tags?.length ? [t("scan.runFilters.tags", { list: tags.map(incognito.tag).join(", ") })] : []),
   ].join("; ")
   const include = describe(filters.categories, filters.tags)
   const exclude = describe(filters.excludeCategories, filters.excludeTags)
@@ -124,6 +127,7 @@ interface LibraryCardProps {
 
 function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
   const formatDateValue = useFormatDateValue()
   const { handleIndexerError } = useMissingIndexersToast()
@@ -193,7 +197,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       void refetchSearchStatus()
     },
     onError: (error: Error) => {
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
       void queryClient.invalidateQueries({ queryKey: CROSS_SEED_SEARCH_SETTINGS_KEY })
       void queryClient.invalidateQueries({ queryKey: CROSS_SEED_SETTINGS_KEY })
     },
@@ -210,7 +214,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       if (handleIndexerError(error, t("scan.searchNeedsTorznabUnlessGazelle"))) {
         return
       }
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -227,7 +231,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
         void refetchSearchStatus()
         return
       }
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -239,7 +243,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       refetchSearchRuns()
     },
     onError: (error: Error) => {
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -615,7 +619,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
             {searchStatus?.currentTorrent && (
               <div className="text-xs">
                 <span className="text-muted-foreground">{t("scan.currentlyProcessing")}</span>{" "}
-                <span className="font-medium">{searchStatus.currentTorrent.torrentName}</span>
+                <span className="font-medium">{incognito.torrentName({ hash: searchStatus.currentTorrent.torrentHash, name: searchStatus.currentTorrent.torrentName })}</span>
               </div>
             )}
             <div className="grid gap-2 text-xs">
@@ -704,7 +708,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                                 </span>
                                 {run.errorMessage && (
                                   <TruncatedText className="min-w-0 text-xs text-muted-foreground">
-                                    {t("scan.runError", { message: run.errorMessage })}
+                                    {t("scan.runError", { message: incognito.reason(run.errorMessage) })}
                                   </TruncatedText>
                                 )}
                               </div>
@@ -730,8 +734,8 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                               <div className="pl-5 pr-2 py-2 space-y-1 border-l-2 border-muted ml-1.5 mt-1 max-h-48 overflow-y-auto">
                                 {successResults.map((result, i) => (
                                   <div key={`success-${result.torrentHash}-${i}`} className="flex items-center gap-2 text-xs">
-                                    <Badge variant="default" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName || t("common:status.unknown")}</TruncatedText></Badge>
-                                    <span className="truncate text-muted-foreground">{result.torrentName}</span>
+                                    <Badge variant="default" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
+                                    <span className="truncate text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</span>
                                     {routeLabel(result)}
                                   </div>
                                 ))}
@@ -744,12 +748,12 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                                     {skippedResults.map((result, i) => (
                                       <div key={`skipped-${result.torrentHash}-${i}`} className="flex flex-col gap-0.5 text-xs">
                                         <div className="flex items-center gap-2">
-                                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName || t("common:status.unknown")}</TruncatedText></Badge>
-                                          <span className="truncate text-muted-foreground">{result.torrentName}</span>
+                                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
+                                          <span className="truncate text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</span>
                                           {routeLabel(result)}
                                         </div>
                                         {result.message && (
-                                          <span className="text-muted-foreground/70 pl-[104px] text-10">{result.message}</span>
+                                          <span className="text-muted-foreground/70 pl-[104px] text-10">{incognito.reason(result.message)}</span>
                                         )}
                                       </div>
                                     ))}
@@ -761,11 +765,11 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                                     {failedResults.map((result, i) => (
                                       <div key={`failed-${result.torrentHash}-${i}`} className="flex flex-col gap-0.5 text-xs">
                                         <div className="flex items-center gap-2">
-                                          <Badge variant="destructive" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName || t("common:status.unknown")}</TruncatedText></Badge>
-                                          <span className="truncate text-muted-foreground">{result.torrentName}</span>
+                                          <Badge variant="destructive" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
+                                          <span className="truncate text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</span>
                                           {routeLabel(result)}
                                         </div>
-                                        <span className="text-muted-foreground/70 pl-[104px] text-10">{result.message || t("scan.noMessageProvided")}</span>
+                                        <span className="text-muted-foreground/70 pl-[104px] text-10">{result.message ? incognito.reason(result.message) : t("scan.noMessageProvided")}</span>
                                       </div>
                                     ))}
                                   </div>

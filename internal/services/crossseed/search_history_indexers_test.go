@@ -80,7 +80,10 @@ func TestIndexerSearchHistoryRoundTrip(t *testing.T) {
 
 func TestStaleSearchWork(t *testing.T) {
 	ctx, env := newSearchHistoryTestEnv(t, "crossseed-stale-work", 2)
-	service := &Service{automationStore: env.store}
+	service := testService(t, Parts{
+		CrossSeedStore: env.store,
+		Settings:       env.store,
+	})
 
 	freshHash := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	expiredHash := "cccccccccccccccccccccccccccccccccccccccc"
@@ -243,7 +246,10 @@ func TestStaleSearchWork(t *testing.T) {
 
 func TestShouldSkipCandidatePseudoKeyKeepsWholeEntryGate(t *testing.T) {
 	ctx, env := newSearchHistoryTestEnv(t, "crossseed-pseudo-gate", 1)
-	service := &Service{automationStore: env.store}
+	service := testService(t, Parts{
+		CrossSeedStore: env.store,
+		Settings:       env.store,
+	})
 
 	pseudo := "season:some show:s01"
 	require.NoError(t, env.store.UpsertSearchHistory(ctx, env.instanceID, pseudo, time.Now().UTC()))
@@ -283,7 +289,10 @@ func TestIntSetHelpers(t *testing.T) {
 
 func TestPropagateDuplicateIndexerSearchHistory(t *testing.T) {
 	ctx, env := newSearchHistoryTestEnv(t, "crossseed-dup-indexer", 2)
-	service := &Service{automationStore: env.store}
+	service := testService(t, Parts{
+		CrossSeedStore: env.store,
+		Settings:       env.store,
+	})
 
 	state := &searchRunState{
 		opts: SearchRunOptions{InstanceID: env.instanceID},

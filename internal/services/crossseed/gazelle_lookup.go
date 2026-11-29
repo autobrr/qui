@@ -140,9 +140,6 @@ func (s *Service) gazelleKeyGensNow() map[string]uint64 {
 }
 
 func (s *Service) setKeyRejectedNotice(site gazellemusic.Site, gen uint64, open bool, cause string) {
-	if s.systemNotices == nil {
-		return
-	}
 	s.gazelleNoticeMu.Lock()
 	defer s.gazelleNoticeMu.Unlock()
 	if s.gazelleKeyGens[site.Host] != gen {
@@ -177,16 +174,13 @@ func (s *Service) GazelleKeysSaved(settings *models.CrossSeedAutomationSettings,
 			}
 			s.gazelleKeyGens[site.Host]++
 		}
-		if s.systemNotices != nil && (!settings.GazelleEnabled || key == "" || slices.Contains(checked, site.Host)) {
+		if !settings.GazelleEnabled || key == "" || slices.Contains(checked, site.Host) {
 			s.systemNotices.Close(keyRejectedNotice(site))
 		}
 	}
 }
 
 func (s *Service) keyRejectedOpen(site gazellemusic.Site) bool {
-	if s.systemNotices == nil {
-		return false
-	}
 	kind := keyRejectedNotice(site)
 	return slices.ContainsFunc(s.systemNotices.List(), func(n systemnotice.Notice) bool { return n.Kind == kind })
 }

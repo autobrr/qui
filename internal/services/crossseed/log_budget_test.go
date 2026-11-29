@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"cmp"
-	"context"
 	"fmt"
 	"path"
 	"testing"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/logbudget"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestWebhookCheckLogBudget(t *testing.T) {
@@ -90,15 +88,11 @@ func TestWebhookCheckLogBudgetWithSourceFilter(t *testing.T) {
 				})
 			}
 		}
-		service := &Service{
-			instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-			syncManager:      newFakeSyncManager(instance, torrents, nil),
-			releaseCache:     NewReleaseCache(),
-			stringNormalizer: stringutils.NewDefaultNormalizer(),
-			automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: []string{"skipped"}}, nil
-			},
-		}
+		service := testService(t, Parts{
+			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+			Sync:      newFakeSyncManager(instance, torrents, nil),
+		})
+		service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: []string{"skipped"}}}
 		startHeldTitlesOnFake(t, service)
 		return logbudget.Count(t, func() {
 			_, err := service.CheckWebhook(t.Context(), announce)
@@ -167,13 +161,12 @@ func TestSeasonPackCheckWritesNoDebugLineWithoutMatch(t *testing.T) {
 		{Hash: "o01", Name: "Quiet.Field.S03E01.1080p.WEB.x264-OTHER", Progress: 1},
 		{Hash: "o02", Name: "Quiet.Field.S03E02.1080p.WEB.x264-OTHER", Progress: 1},
 	}
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: other}, map[int]*models.Instance{inst.ID: inst}),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: other}, map[int]*models.Instance{inst.ID: inst}),
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 	check := func() {
 		resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{TorrentName: fix.packName, InstanceIDs: []int{inst.ID}})
 		require.NoError(t, err)

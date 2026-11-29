@@ -5,7 +5,7 @@
 
 import { api } from "@/lib/api"
 import { BYTES_PER_UNIT } from "@/lib/unit-format"
-import type { Automation, AutomationInput, ActionConditions, FreeSpaceSource, RuleCondition, SortingConfig } from "@/types"
+import { ACTION_RUN_ORDER as GENERATED_ACTION_RUN_ORDER, type Automation, type AutomationInput, type ActionConditions, type FreeSpaceSource, type RuleCondition, type SortingConfig } from "@/types"
 import type { QueryClient } from "@tanstack/react-query"
 
 // i18n-namespace: instances
@@ -31,7 +31,7 @@ export const ACTION_LABEL_KEYS: Record<ActionType, string> = {
   transferToInstance: "preferences.workflowDialog.actions.transferToInstance",
 }
 
-export function getRuleTagActions(rule: Automation) {
+export function getRuleTagActions(rule: Pick<Automation, "conditions">) {
   if (rule.conditions?.tags && rule.conditions.tags.length > 0) {
     return rule.conditions.tags
   }
@@ -97,22 +97,7 @@ export interface WorkflowExport {
 
 export type WorkflowImport = WorkflowExport & Record<string, unknown>
 
-export const ACTION_RUN_ORDER = [
-  "speedLimits",
-  "shareLimits",
-  "pause",
-  "resume",
-  "recheck",
-  "reannounce",
-  "autoManagement",
-  "tag",
-  "category",
-  "move",
-  "externalProgram",
-  "exportToInstance",
-  "delete",
-  "transferToInstance",
-] as const satisfies readonly ActionType[]
+export const ACTION_RUN_ORDER = GENERATED_ACTION_RUN_ORDER satisfies readonly ActionType[]
 
 const DEFAULT_INTERVAL_SECONDS = 900
 
@@ -163,6 +148,15 @@ export function getTrackerMatchMode(tokens: string[]): TrackerMatchMode {
   const hasInclude = tokens.some((token) => !token.startsWith("!"))
   if (hasExclude && hasInclude) return "mixed"
   return hasExclude ? "exclude" : "include"
+}
+
+export function pendingDeletesQueryKey(instanceId: number) {
+  return ["automation-activity", instanceId, "pending-deletes"] as const
+}
+
+export function invalidateWorkflows(queryClient: QueryClient, instanceId: number) {
+  void queryClient.invalidateQueries({ queryKey: ["automations", instanceId] })
+  void queryClient.invalidateQueries({ queryKey: pendingDeletesQueryKey(instanceId) })
 }
 
 export async function loadWorkflowNames(queryClient: QueryClient, instanceId: number): Promise<string[]> {

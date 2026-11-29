@@ -15,6 +15,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useInstances } from "@/hooks/useInstances"
+import { useIncognito } from "@/lib/incognito"
 import {
   useCancelOrphanScanRun,
   useOrphanScanRunPaths,
@@ -67,6 +68,7 @@ function getStatusBadge(run: OrphanScanRun, t: (key: string) => string) {
 
 export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
   const { t } = useTranslation("instances")
+  const incognito = useIncognito()
   const statusBadge = getStatusBadge(run, t)
   const hasError = !!run.errorMessage
   const hasScanPaths = run.scanPathCount > 0
@@ -74,7 +76,7 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
   const [opened, setOpened] = useState(false)
   const pathsQuery = useOrphanScanRunPaths(run.instanceId, run.id, opened && hasScanPaths)
   const pathsBox = pathsQuery.data
-    ? { className: "font-mono", text: pathsQuery.data.join("\n") }
+    ? { className: "font-mono", text: pathsQuery.data.map(incognito.savePath).join("\n") }
     : pathsQuery.isError
       ? { className: "text-destructive", text: t("preferences.orphanScanOverview.scanPathsLoadFailed") }
       : { className: "text-muted-foreground", text: t("preferences.orphanScanOverview.scanPathsLoading") }
@@ -143,7 +145,7 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
               run.status === "failed"? "bg-destructive/10 text-destructive border border-destructive/20": "bg-warning/10 text-warning border border-warning/20"
             )}>
               <CopyButton value={run.errorMessage ?? ""} label={t("preferences.orphanScanOverview.errorMessage")} className="absolute top-1 right-1 h-7 w-7 opacity-60 hover:opacity-100" />
-              {run.errorMessage}
+              {incognito.reason(run.errorMessage ?? "")}
             </div>
           )}
           {hasScanPaths && (
@@ -153,7 +155,7 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
                   {t("preferences.orphanScanOverview.scannedPaths", { total: run.scanPathCount })}
                 </p>
                 {pathsQuery.data && (
-                  <CopyButton value={pathsBox.text} label={t("preferences.orphanScanOverview.scanPaths")} className="h-7 w-7 opacity-60 hover:opacity-100" />
+                  <CopyButton value={pathsQuery.data.join("\n")} label={t("preferences.orphanScanOverview.scanPaths")} className="h-7 w-7 opacity-60 hover:opacity-100" />
                 )}
               </div>
               <div className={cn("p-3 rounded-md border bg-muted/40 text-xs whitespace-pre-wrap break-all max-h-48 overflow-y-auto", pathsBox.className)}>

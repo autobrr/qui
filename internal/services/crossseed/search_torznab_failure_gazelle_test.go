@@ -18,8 +18,6 @@ import (
 	"github.com/autobrr/go-torrent/bencode"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/pkg/stringutils"
-
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -96,9 +94,9 @@ func newTorznabGazelleFixture(t *testing.T, dbName, trackerURL string) (*Service
 		findGazelleMatch = prevFindMatch
 	})
 
-	svc := &Service{
-		instanceStore: instanceStore,
-		jackettService: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
+	svc := testService(t, Parts{
+		Instances: instanceStore,
+		Torznab: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
 			{
 				ID:           1,
 				Name:         "Generic Indexer",
@@ -109,16 +107,14 @@ func newTorznabGazelleFixture(t *testing.T, dbName, trackerURL string) (*Service
 				Categories:   []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 3000, CategoryName: "Audio"}},
 			},
 		}}}, jackett.WithMinRequestInterval(time.Millisecond)),
-		syncManager: &hashFilteringSyncManager{
+		Sync: &hashFilteringSyncManager{
 			torrents: []qbt.Torrent{sourceTorrent},
 			filesByHash: map[string]qbt.TorrentFiles{
 				strings.ToLower(torznabGazelleSourceHash): sourceFiles,
 			},
 			exportedTorrent: torrentBytes,
 		},
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 	return svc, instance.ID, clients
 }
 

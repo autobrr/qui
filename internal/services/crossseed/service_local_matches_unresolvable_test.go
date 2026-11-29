@@ -34,7 +34,7 @@ func localMatchesServiceForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) *
 	}
 	candidate := *hardlinkTestCandidate(candidateDir)
 	candidate.ContentPath = candidateDir
-	return pairService(map[string]qbt.TorrentFiles{
+	return pairService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash:    files,
 		hlCandidateHash: files,
 	}, source, candidate)
@@ -71,7 +71,7 @@ func TestFindCrossSeeds_UnresolvableCandidateName_FailsClosed(t *testing.T) {
 				ContentPath: sourceDir,
 			}
 			candidate := *hardlinkTestCandidate(candidateDir)
-			service := pairService(map[string]qbt.TorrentFiles{
+			service := pairService(t, map[string]qbt.TorrentFiles{
 				hlSourceHash:    {{Name: fileName, Size: 4}},
 				hlCandidateHash: {{Name: candidateName, Size: 4}},
 			}, source, candidate)
@@ -118,7 +118,7 @@ func TestFindCrossSeeds_LstatError(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			service := localMatchesServiceForFiles(t, files, nil)
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, lstatErrorBackend{Backend: local.NewBackend(), err: tc.err}))
+			service.backendPool = fsops.NewPool(service.instanceStore, lstatErrorBackend{Backend: local.NewBackend(), err: tc.err})
 
 			response, err := service.FindCrossSeeds(t.Context(), 1, mustParseHash(t, hlSourceHash))
 			if tc.wantErr {

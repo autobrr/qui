@@ -22,7 +22,6 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func newCachedFilteringSearchService(t *testing.T, filterCache *ttlcache.Cache[string, *AsyncIndexerFilteringState]) (*Service, *atomic.Int32) {
@@ -58,9 +57,9 @@ func newCachedFilteringSearchService(t *testing.T, filterCache *ttlcache.Cache[s
 	}
 	settings := models.DefaultCrossSeedAutomationSettings()
 
-	return &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{cachedFilteringInstanceID: instance}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{cachedFilteringInstanceID: instance}},
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{
 				ID:             cachedFilteringIndexerID,
 				Name:           "Movie Indexer",
@@ -70,17 +69,14 @@ func newCachedFilteringSearchService(t *testing.T, filterCache *ttlcache.Cache[s
 				Enabled:        true,
 			},
 		}),
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 			cachedFilteringSourceHash: {{Name: cachedFilteringSourceName + ".mkv", Size: 1000}},
 		}),
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		searchResultCache:   ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return settings, nil
-		},
-	}, &searchRequests
+	})
+	svc.asyncFilteringCache.Close()
+	svc.asyncFilteringCache = filterCache
+	svc.settingsSource = fixedSettings{settings: settings}
+	return svc, &searchRequests
 }
 
 const (
@@ -161,9 +157,7 @@ func TestFinishedWorkerCannotRestoreReplacedCacheEntry(t *testing.T) {
 	hash := strings.Repeat("b", 40)
 	key := asyncFilteringCacheKey(instanceID, hash)
 
-	svc := &Service{
-		asyncFilteringCache: ttlcache.New[string, *AsyncIndexerFilteringState](),
-	}
+	svc := testService(t, Parts{})
 
 	stateA := &AsyncIndexerFilteringState{
 		CapabilitiesCompleted: true,
@@ -212,18 +206,17 @@ func TestAnalyzeAsyncDoesNotCacheFailedIndexerDiscovery(t *testing.T) {
 	cache := ttlcache.New[string, *AsyncIndexerFilteringState]()
 	cache.Set(asyncFilteringCacheKey(instanceID, hash), staleState, ttlcache.DefaultTTL)
 
-	svc := &Service{
-		instanceStore:  &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		jackettService: jackett.NewService(&failingListIndexerStore{failingEnabledIndexerStore{err: errors.New("temporarily unreachable")}}),
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{{
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Torznab:   jackett.NewService(&failingListIndexerStore{failingEnabledIndexerStore{err: errors.New("temporarily unreachable")}}),
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{{
 			Hash: hash, Name: movieName, Progress: 1, Size: 1000,
 		}}, map[string]qbt.TorrentFiles{
 			hash: {{Name: movieName + ".mkv", Size: 1000}},
 		}),
-		asyncFilteringCache: cache,
-		releaseCache:        NewReleaseCache(),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-	}
+	})
+	svc.asyncFilteringCache.Close()
+	svc.asyncFilteringCache = cache
 
 	result, err := svc.AnalyzeTorrentForSearchAsync(context.Background(), instanceID, mustParseHash(t, hash), true)
 	require.NoError(t, err)
@@ -252,17 +245,17 @@ func TestAnalyzeAsyncReusesOnlyMatchingContentType(t *testing.T) {
 		}
 		cache := ttlcache.New[string, *AsyncIndexerFilteringState]()
 		cache.Set(asyncFilteringCacheKey(instanceID, hash), cachedState, ttlcache.DefaultTTL)
-		return &Service{
-			instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-			syncManager: newFakeSyncManager(instance, []qbt.Torrent{{
+		svc := testService(t, Parts{
+			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+			Sync: newFakeSyncManager(instance, []qbt.Torrent{{
 				Hash: hash, InfohashV2: strings.ToLower(requested), Name: movieName, Progress: 1, Size: 1000,
 			}}, map[string]qbt.TorrentFiles{
 				hash: {{Name: movieName + ".mkv", Size: 1000}},
 			}),
-			asyncFilteringCache: cache,
-			releaseCache:        NewReleaseCache(),
-			stringNormalizer:    stringutils.NewDefaultNormalizer(),
-		}, cachedState
+		})
+		svc.asyncFilteringCache.Close()
+		svc.asyncFilteringCache = cache
+		return svc, cachedState
 	}
 
 	svc, cachedState := newService("movie")

@@ -1,0 +1,1777 @@
+[
+  {
+    "title": "The Matrix",
+    "originalTitle": "The Matrix",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1,
+        "title": "เพาะพันธุ์มนุษย์เหนือโลก",
+        "id": 1
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1,
+        "title": "Μάτριξ",
+        "id": 2
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1,
+        "title": "매트릭스",
+        "id": 3
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1,
+        "title": "廿二世紀殺人網絡",
+        "id": 4
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1,
+        "title": "駭客任務",
+        "id": 5
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1,
+        "title": "Մատրիցա",
+        "id": 6
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1,
+        "title": "Матрыца",
+        "id": 7
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 1,
+        "title": "The Matrix 1",
+        "id": 8
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix",
+    "status": "released",
+    "overview": "Set in the 22nd century, The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.",
+    "inCinemas": "1999-03-31T00:00:00Z",
+    "physicalRelease": "1999-11-25T00:00:00Z",
+    "digitalRelease": "2001-03-19T00:00:00Z",
+    "releaseDate": "1999-11-25T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/1/poster.jpg?h=340a5ffa546ac99b1ece",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCover/1/fanart.jpg?h=b5e2693ff477100dabb9",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      }
+    ],
+    "website": "http://www.warnerbros.com/matrix",
+    "remotePoster": "https://image.tmdb.org/t/p/original/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg",
+    "year": 1999,
+    "youTubeTrailerId": "FVI84Dfx2-I",
+    "studio": "Village Roadshow Pictures",
+    "path": "/data/movies/The Matrix (1999)",
+    "qualityProfileId": 1,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "released",
+    "isAvailable": true,
+    "folderName": "/data/movies/The Matrix (1999)",
+    "runtime": 136,
+    "cleanTitle": "thematrix",
+    "imdbId": "tt0133093",
+    "tmdbId": 603,
+    "titleSlug": "603",
+    "folder": "The Matrix (1999)",
+    "certification": "R",
+    "genres": [
+      "Action",
+      "Science Fiction"
+    ],
+    "keywords": [
+      "allegory",
+      "artificial intelligence (a.i.)",
+      "chosen one",
+      "christ allegory",
+      "christ figure",
+      "christian allegory",
+      "cyberpunk",
+      "dystopia",
+      "fortune teller",
+      "gnosticism",
+      "insurgence",
+      "man vs machine",
+      "martial arts",
+      "messiah",
+      "philosophy",
+      "prophecy",
+      "saving the world",
+      "simulated reality "
+    ],
+    "tags": [],
+    "added": "2000-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 2296580,
+        "value": 8.7,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 29364,
+        "value": 8.265,
+        "type": "user"
+      },
+      "metacritic": {
+        "votes": 0,
+        "value": 73,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 54916,
+        "value": 8.78249,
+        "type": "user"
+      }
+    },
+    "collection": {
+      "title": "The Matrix Collection",
+      "tmdbId": 2344
+    },
+    "popularity": 40.6599,
+    "id": 1
+  },
+  {
+    "title": "The Matrix Reloaded",
+    "originalTitle": "The Matrix Reloaded",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix 2"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix Reloaded: The IMAX Experience"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix Recargado"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Матрица: Перезагрузка"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "黑客帝国2"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix 2"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Μάτριξ 2"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "매트릭스 2: 리로디드"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "22世紀殺人網絡2：決戰未來"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "廿二世紀殺人網絡2：決戰未來"
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix reloaded",
+    "status": "released",
+    "overview": "The Resistance builds in numbers as humans are freed from the Matrix and brought to the city of Zion. Neo discovers his superpowers, including the ability to see the code inside the Matrix. With machine sentinels digging to Zion in 72 hours, Neo, Morpheus and Trinity must find the Keymaker to ultimately reach the Source.",
+    "inCinemas": "2003-05-15T00:00:00Z",
+    "physicalRelease": "2003-10-10T00:00:00Z",
+    "digitalRelease": "2003-05-16T00:00:00Z",
+    "releaseDate": "2003-05-15T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/01b39206f64ecffbfa35e6552cc143d9e573861d420ffd6bf6374c8e011df577/8xEVAe84zlL9rkfYT6dZXero4KK.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/8xEVAe84zlL9rkfYT6dZXero4KK.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/a1af350b473f2558866e3b9df5b134c828a9a05e6d69b4d31db05b2d1dc86e5c/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg"
+      }
+    ],
+    "website": "https://www.warnerbros.com/movies/matrix-reloaded",
+    "remotePoster": "https://image.tmdb.org/t/p/original/8xEVAe84zlL9rkfYT6dZXero4KK.jpg",
+    "year": 2003,
+    "youTubeTrailerId": "zmYE3tg26Qc",
+    "studio": "Village Roadshow Pictures",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 138,
+    "cleanTitle": "thematrixreloaded",
+    "imdbId": "tt0234215",
+    "tmdbId": 604,
+    "titleSlug": "604",
+    "folder": "The Matrix Reloaded (2003)",
+    "certification": "R",
+    "genres": [
+      "Action",
+      "Thriller",
+      "Science Fiction"
+    ],
+    "keywords": [
+      "action hero",
+      "aftercreditsstinger",
+      "allegory",
+      "artificial intelligence (a.i.)",
+      "car crash",
+      "christ allegory",
+      "christ figure",
+      "christian allegory",
+      "christianity",
+      "computer",
+      "computer virus",
+      "cyberpunk",
+      "defiant",
+      "dreams",
+      "dying and death",
+      "dystopia",
+      "faith",
+      "fight",
+      "fortune teller",
+      "future",
+      "gnosticism",
+      "grand",
+      "hero",
+      "key",
+      "kung fu",
+      "man vs machine",
+      "martial arts",
+      "mission",
+      "oracle",
+      "plato",
+      "precognition",
+      "prophecy",
+      "rave",
+      "sardonic",
+      "saving the world",
+      "sequel",
+      "simulation",
+      "truth",
+      "underground world",
+      "virtual reality",
+      "woman director"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 679155,
+        "value": 7.2,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 12522,
+        "value": 7.087,
+        "type": "user"
+      },
+      "metacritic": {
+        "votes": 0,
+        "value": 62,
+        "type": "user"
+      },
+      "rottenTomatoes": {
+        "votes": 0,
+        "value": 74,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 24439,
+        "value": 7.55767,
+        "type": "user"
+      }
+    },
+    "collection": {
+      "title": "The Matrix Collection",
+      "tmdbId": 2344
+    },
+    "popularity": 15.5403
+  },
+  {
+    "title": "The Matrix Revolutions",
+    "originalTitle": "The Matrix Revolutions",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix 3"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix Revolutions: The IMAX Experience"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Матрица: Революция"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "黑客帝国3"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix 3"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Μάτριξ 3"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "매트릭스 3: 레볼루션"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "22世紀殺人網絡3：驚變世紀"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "22世紀殺人網絡：驚變世紀"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "廿二世紀殺人網絡3：驚變世紀"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix Revolutions"
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix revolutions",
+    "status": "released",
+    "overview": "The human city of Zion defends itself against the massive invasion of the machines as Neo fights to end the war at another front while also opposing the rogue Agent Smith.",
+    "inCinemas": "2003-11-05T00:00:00Z",
+    "physicalRelease": "2004-04-02T00:00:00Z",
+    "digitalRelease": "2003-11-05T00:00:00Z",
+    "releaseDate": "2003-11-05T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/04ff9795c359ffa8d605c87290a642b03a98c0f1c7b9cb9e6ab04254ae13cf55/qEWiBXJGXK28jGBAm8oFKKTB0WD.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/qEWiBXJGXK28jGBAm8oFKKTB0WD.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/143f2d4991f42b014bcd5c53089d1b9dab18483c7f193143a7e333cc6ed2ca66/533xAMhhVyjTy8hwMUFEt5TuDfR.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/533xAMhhVyjTy8hwMUFEt5TuDfR.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/qEWiBXJGXK28jGBAm8oFKKTB0WD.jpg",
+    "year": 2003,
+    "youTubeTrailerId": "hMbexEPAOQI",
+    "studio": "Village Roadshow Pictures",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 129,
+    "cleanTitle": "thematrixrevolutions",
+    "imdbId": "tt0242653",
+    "tmdbId": 605,
+    "titleSlug": "605",
+    "folder": "The Matrix Revolutions (2003)",
+    "certification": "R",
+    "genres": [
+      "Action",
+      "Thriller",
+      "Science Fiction"
+    ],
+    "keywords": [
+      "action hero",
+      "allegory",
+      "artificial intelligence (a.i.)",
+      "christ allegory",
+      "christ figure",
+      "christian allegory",
+      "christianity",
+      "computer",
+      "computer virus",
+      "cyberpunk",
+      "dreams",
+      "dying and death",
+      "dystopia",
+      "excited",
+      "faith",
+      "fight",
+      "flying",
+      "fortune teller",
+      "future",
+      "gnosticism",
+      "hero",
+      "key",
+      "killer robot",
+      "kung fu",
+      "machine town",
+      "man vs machine",
+      "martial arts",
+      "mission",
+      "philosophical",
+      "philosophy",
+      "precognition",
+      "rescue",
+      "saving the world",
+      "sequel",
+      "subway",
+      "sun",
+      "sunlight",
+      "super computer",
+      "temple",
+      "truth",
+      "underground world",
+      "virtual reality",
+      "woman director",
+      "ying yang"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 582845,
+        "value": 6.8,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 11360,
+        "value": 6.764,
+        "type": "user"
+      },
+      "metacritic": {
+        "votes": 0,
+        "value": 47,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 20870,
+        "value": 7.16703,
+        "type": "user"
+      }
+    },
+    "collection": {
+      "title": "The Matrix Collection",
+      "tmdbId": 2344
+    },
+    "popularity": 11.575
+  },
+  {
+    "title": "The Matrix Resurrections",
+    "originalTitle": "The Matrix Resurrections",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix 4"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Матриця 4"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "매트릭스: 리저렉션"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix 4"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Матрицата: Възкресения"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "駭客任務：復活"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix 4 Resurrections"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "黑客帝国：矩阵重启"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Mátrix - Feltámadások"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "22 世紀殺人網絡 復活次元"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix: Ανάσταση"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Матрица: Воскрешение"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix IV: Resurrections"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Project Ice Cream"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "マトリックス レザレクションズ：2021"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "22世紀殺人網絡 復活次元"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "22世紀殺人網絡4 復活次元"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "黑客帝国4"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "廿二世紀殺人網絡4：復活次元"
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix resurrections",
+    "status": "released",
+    "overview": "Plagued by strange memories, Neo's life takes an unexpected turn when he finds himself back inside the Matrix.",
+    "inCinemas": "2021-12-16T00:00:00Z",
+    "physicalRelease": "2022-03-08T00:00:00Z",
+    "digitalRelease": "2021-12-22T00:00:00Z",
+    "releaseDate": "2021-12-16T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/291e64d855b38c2afe34b0ba70aa7a2b405390f47124717f20ee37f3852970fa/8c4a8kE7PizaGQQnditMmI1xbRp.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/8c4a8kE7PizaGQQnditMmI1xbRp.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/feabce939cd98401d83981b29d8150a5f8a1a7e67c96adf8ea127f1caa405589/eNI7PtK6DEYgZmHWP9gQNuff8pv.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/eNI7PtK6DEYgZmHWP9gQNuff8pv.jpg"
+      }
+    ],
+    "website": "https://www.whatisthematrix.com",
+    "remotePoster": "https://image.tmdb.org/t/p/original/8c4a8kE7PizaGQQnditMmI1xbRp.jpg",
+    "year": 2021,
+    "youTubeTrailerId": "nNpvWBuTfrc",
+    "studio": "Warner Bros. Pictures",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 148,
+    "cleanTitle": "thematrixresurrections",
+    "imdbId": "tt10838180",
+    "tmdbId": 624860,
+    "titleSlug": "624860",
+    "folder": "The Matrix Resurrections (2021)",
+    "certification": "R",
+    "genres": [
+      "Science Fiction",
+      "Action",
+      "Adventure"
+    ],
+    "keywords": [
+      "aftercreditsstinger",
+      "artificial intelligence (a.i.)",
+      "computer",
+      "cyberpunk",
+      "dream world",
+      "dystopia",
+      "future",
+      "gnosticism",
+      "grand",
+      "man vs machine",
+      "prophecy",
+      "sequel",
+      "underground world",
+      "virtual reality",
+      "woman director"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 308752,
+        "value": 5.6,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 6874,
+        "value": 6.3,
+        "type": "user"
+      },
+      "metacritic": {
+        "votes": 0,
+        "value": 63,
+        "type": "user"
+      },
+      "rottenTomatoes": {
+        "votes": 0,
+        "value": 63,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 20332,
+        "value": 6.12271,
+        "type": "user"
+      }
+    },
+    "collection": {
+      "title": "The Matrix Collection",
+      "tmdbId": 2344
+    },
+    "popularity": 9.5445
+  },
+  {
+    "title": "The Matrix Revisited",
+    "originalTitle": "The Matrix Revisited",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix - Os Segredos da Produção"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix Revisited"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix Revisited"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix Revisited"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix: Descubre lo increíble"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Возвращаясь к матрице"
+      },
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Matrix. Rückblicke, Einblicke, Ausblicke"
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix revisited",
+    "status": "released",
+    "overview": "The film goes behind the scenes of the 1999 sci-fi movie The Matrix.",
+    "physicalRelease": "2001-11-19T00:00:00Z",
+    "releaseDate": "2001-11-19T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/0747eed9c2f95d058b534e1b4c6a7152e1047a86995f781436df84b22bb2c5aa/fNG2JOskhQnttmAaj2knM5h59Io.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/fNG2JOskhQnttmAaj2knM5h59Io.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/e2c2d73dd585c629519be5a8e6300f67f1ce901a7ec653650ea2af1873168b03/lBdXACywnLwKUZmZkZ87djDQBeV.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/lBdXACywnLwKUZmZkZ87djDQBeV.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/fNG2JOskhQnttmAaj2knM5h59Io.jpg",
+    "year": 2001,
+    "youTubeTrailerId": "52GlGQkt3NM",
+    "studio": "Warner Bros. Pictures",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 123,
+    "cleanTitle": "thematrixrevisited",
+    "imdbId": "tt0295432",
+    "tmdbId": 14543,
+    "titleSlug": "14543",
+    "folder": "The Matrix Revisited (2001)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [
+      "behind the scenes",
+      "fan culture",
+      "making of",
+      "visual effect"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 4248,
+        "value": 7.4,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 215,
+        "value": 6.9,
+        "type": "user"
+      },
+      "rottenTomatoes": {
+        "votes": 0,
+        "value": 71,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 352,
+        "value": 7.50852,
+        "type": "user"
+      }
+    },
+    "popularity": 1.1385
+  },
+  {
+    "title": "Making \"The Matrix\"",
+    "originalTitle": "Making \"The Matrix\"",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "making the matrix",
+    "status": "released",
+    "overview": "A promotional making-of documentary for the film The Matrix (1999) that devotes its time to explaining the digital and practical effects contained in the film. This is very interesting, seeing as how they're giving away the cinematic secrets that they created solely for the this movie, that have now been spoofed and referenced in countless other films.",
+    "physicalRelease": "1999-09-21T00:00:00Z",
+    "releaseDate": "1999-09-21T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/693e887acc20165b6508ea4f0bcad343a889d1fbe04b59099fbd4d05de6868fd/m2yIfRJYwpCgHON1Ig1pNKMWTxp.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/m2yIfRJYwpCgHON1Ig1pNKMWTxp.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/9ace19ad321877b7646d7703cf265b0f896c685d3ba254e2de7cdd85bf3b1054/4FuxMYW1E1LHqSkWov2YwaziID3.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/4FuxMYW1E1LHqSkWov2YwaziID3.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/m2yIfRJYwpCgHON1Ig1pNKMWTxp.jpg",
+    "year": 1999,
+    "youTubeTrailerId": "",
+    "studio": "Eric Matthies Productions",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 26,
+    "cleanTitle": "makingmatrix",
+    "imdbId": "tt0365467",
+    "tmdbId": 684431,
+    "titleSlug": "684431",
+    "folder": "Making The Matrix (1999)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 14461,
+        "value": 8.6,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 59,
+        "value": 7.441,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 93,
+        "value": 7.94624,
+        "type": "user"
+      }
+    },
+    "popularity": 0.7983
+  },
+  {
+    "title": "The Matrix Recalibrated",
+    "originalTitle": "The Matrix Recalibrated",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix recalibrated",
+    "status": "released",
+    "overview": "The making of Matrix Revolutions, The (2003) is briefly touched on here in this documentary. Interviews with various cast and crew members inform us how they were affected by the deaths of Gloria Foster and Aaliyah, and also delve into the making of the visual effects that takes up a lot of screen time. Written by Rhyl Donnelly",
+    "physicalRelease": "2004-04-06T00:00:00Z",
+    "releaseDate": "2004-04-06T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/6bad84f57773fa72035add2adde5afe50b616c43ecbf43e32ea2aca6d910f8c6/gRni1Q651AZPnLqZczmahiIxG0s.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/gRni1Q651AZPnLqZczmahiIxG0s.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/gRni1Q651AZPnLqZczmahiIxG0s.jpg",
+    "year": 2004,
+    "youTubeTrailerId": "",
+    "studio": "Warner Bros. Pictures",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 27,
+    "cleanTitle": "thematrixrecalibrated",
+    "imdbId": "tt0410519",
+    "tmdbId": 221495,
+    "titleSlug": "221495",
+    "folder": "The Matrix Recalibrated (2004)",
+    "certification": "NR",
+    "genres": [
+      "Documentary",
+      "Science Fiction"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 5055,
+        "value": 7.5,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 61,
+        "value": 6.9,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 45,
+        "value": 7.42222,
+        "type": "user"
+      }
+    },
+    "popularity": 0.8868
+  },
+  {
+    "title": "The Matrix: Generation",
+    "originalTitle": "Matrix génération",
+    "originalLanguage": {
+      "id": 2,
+      "name": "French"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix generation",
+    "status": "released",
+    "overview": "After the 1999 premiere of the first Matrix movie, it became a pop culture phenomenon. A special documentary about the Matrix saga and its prophetic aspects.",
+    "digitalRelease": "2023-12-13T00:00:00Z",
+    "releaseDate": "2023-12-13T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/2cd4bddf04810fd38f232b03f91c364b6339e548f12df97f93bb8ff73624a2bf/53McB8R9RUBxfINRxWaPwUMtL5Q.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/53McB8R9RUBxfINRxWaPwUMtL5Q.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/4e74e332b1b0feff942e840ad5b774a441573ec6ef8710791c420b6e46c197d2/2P3FyI9ZTe9duRIGpGPiDC3mQMf.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/2P3FyI9ZTe9duRIGpGPiDC3mQMf.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/53McB8R9RUBxfINRxWaPwUMtL5Q.jpg",
+    "year": 2023,
+    "youTubeTrailerId": "",
+    "studio": "Bellota Films",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 52,
+    "cleanTitle": "thematrixgeneration",
+    "imdbId": "tt30849138",
+    "tmdbId": 1217455,
+    "titleSlug": "1217455",
+    "folder": "The Matrix - Generation (2023)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [
+      "based on movie",
+      "cultural change",
+      "cultural identity",
+      "cultural revolution",
+      "movie fan",
+      "observational documentary",
+      "phenomenon",
+      "pop culture",
+      "social & cultural documentary",
+      "social control",
+      "social critique",
+      "social issues"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 379,
+        "value": 6.3,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 26,
+        "value": 6.9,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 39,
+        "value": 6.74359,
+        "type": "user"
+      }
+    },
+    "popularity": 2.4286
+  },
+  {
+    "title": "Sex and the Matrix",
+    "originalTitle": "Sex and the Matrix",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "sex and the matrix",
+    "status": "released",
+    "overview": "A spoof created for the 2000 MTV Movie Awards, combining The Matrix and \"Sex in the City\".",
+    "inCinemas": "2000-06-03T00:00:00Z",
+    "releaseDate": "2000-06-03T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/10aabcdb38a40023d69deff8ecf76b8330dc6bd927c95d47ed4571f65aeb009f/oCYKLcutQzMIeeonk8xhXxlDmq.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/oCYKLcutQzMIeeonk8xhXxlDmq.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/26c905a2f89784d99ebc68e627d54deefa7b3d1b160bb7e6765ccdb5490002b8/kYZhvlmKHUuAhXPBzTkZy42oZ3h.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/kYZhvlmKHUuAhXPBzTkZy42oZ3h.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/oCYKLcutQzMIeeonk8xhXxlDmq.jpg",
+    "year": 2000,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 6,
+    "cleanTitle": "sexmatrix",
+    "imdbId": "tt0274085",
+    "tmdbId": 344225,
+    "titleSlug": "344225",
+    "folder": "Sex and the Matrix (2000)",
+    "genres": [
+      "Comedy"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 835,
+        "value": 7.1,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 9,
+        "value": 6.7,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 6,
+        "value": 5.33333,
+        "type": "user"
+      }
+    },
+    "popularity": 1.1402
+  },
+  {
+    "title": "The Matrix",
+    "originalTitle": "The Matrix",
+    "originalLanguage": {
+      "id": 2,
+      "name": "French"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix",
+    "status": "released",
+    "overview": "A large electronics store welcomes vendors and customers. Cameras are there to show that the company’s slogans are not lies. A manipulation transforms the recordings and instils doubt.",
+    "inCinemas": "2004-12-27T00:00:00Z",
+    "releaseDate": "2004-12-27T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/80bf958eb41f32485267c64b7dda94e1d40b338228518f5b64d895ca5548eb71/u9Mt7yFDTEqtZ9R6O5Cu3ECSiBV.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/u9Mt7yFDTEqtZ9R6O5Cu3ECSiBV.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/u9Mt7yFDTEqtZ9R6O5Cu3ECSiBV.jpg",
+    "year": 2004,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 4,
+    "cleanTitle": "thematrix",
+    "tmdbId": 1386216,
+    "titleSlug": "1386216",
+    "folder": "The Matrix (2004)",
+    "genres": [],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "tmdb": {
+        "votes": 0,
+        "value": 0,
+        "type": "user"
+      }
+    },
+    "popularity": 0.0897
+  },
+  {
+    "title": "Exit the matrix",
+    "originalTitle": "Exit the matrix",
+    "originalLanguage": {
+      "id": 3,
+      "name": "Spanish"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "exit the matrix",
+    "status": "released",
+    "overview": "",
+    "digitalRelease": "2026-06-15T00:00:00Z",
+    "releaseDate": "2026-06-15T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/6e4f3f6bc837e0593ad9fd2b4666d154a6538e813e9a229a8904ab33d6b5a5e5/fVgzuNUOmsJUYpCmvmMQjNtL3ZZ.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/fVgzuNUOmsJUYpCmvmMQjNtL3ZZ.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/504e8f6902419d72f43de32c308c9204b87e7ef5160a6fd91bedf13765a5a973/oIfSEQveCEk8W7FZPiGigwYM6Vh.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/oIfSEQveCEk8W7FZPiGigwYM6Vh.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/fVgzuNUOmsJUYpCmvmMQjNtL3ZZ.jpg",
+    "year": 2026,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 1,
+    "cleanTitle": "exitmatrix",
+    "tmdbId": 1712133,
+    "titleSlug": "1712133",
+    "folder": "Exit the matrix (2026)",
+    "genres": [
+      "Science Fiction"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "tmdb": {
+        "votes": 1,
+        "value": 5,
+        "type": "user"
+      }
+    },
+    "popularity": 0.471
+  },
+  {
+    "title": "The Matrix Reloaded Revisited",
+    "originalTitle": "The Matrix Reloaded Revisited",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "The Matrix Reloaded Revisited"
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix reloaded revisited",
+    "status": "released",
+    "overview": "The making of The Matrix Reloaded:  Go to the middle movie's furthest reaches via five documentary paths revealing 21 featurettes.",
+    "physicalRelease": "2004-12-07T00:00:00Z",
+    "releaseDate": "2004-12-07T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/5419616a0af927f3bc26f6b48b1acd302fde8fade7d6af76910ac1234d7207b7/gb7C4oRzYWXWCuZMR1cwtHa53Pz.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/gb7C4oRzYWXWCuZMR1cwtHa53Pz.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/gb7C4oRzYWXWCuZMR1cwtHa53Pz.jpg",
+    "year": 2004,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 138,
+    "cleanTitle": "thematrixreloadedrevisited",
+    "imdbId": "tt1830850",
+    "tmdbId": 591955,
+    "titleSlug": "591955",
+    "folder": "The Matrix Reloaded Revisited (2004)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 486,
+        "value": 7.7,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 31,
+        "value": 6.952,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 32,
+        "value": 7.5625,
+        "type": "user"
+      }
+    },
+    "popularity": 0.7316
+  },
+  {
+    "title": "The Matrix Revolutions Revisited",
+    "originalTitle": "The Matrix Revolutions Revisited",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix revolutions revisited",
+    "status": "released",
+    "overview": "The making of The Matrix Revolutions:  The cataclysmic final confrontation chronicled through six documentary pods revealing 28 featurettes",
+    "physicalRelease": "2004-12-07T00:00:00Z",
+    "releaseDate": "2004-12-07T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/0eb0a1b60ed2bb73e8ee17c029c181fa6a8b9a9b2a9832e064e7a877d8cde370/61ASnmqvzpuz9VEfFElo3e2nIft.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/61ASnmqvzpuz9VEfFElo3e2nIft.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/61ASnmqvzpuz9VEfFElo3e2nIft.jpg",
+    "year": 2004,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 176,
+    "cleanTitle": "thematrixrevolutionsrevisited",
+    "imdbId": "tt1830851",
+    "tmdbId": 503880,
+    "titleSlug": "503880",
+    "folder": "The Matrix Revolutions Revisited (2004)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 56,
+        "value": 6.9,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 31,
+        "value": 7.177,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 26,
+        "value": 6.88462,
+        "type": "user"
+      }
+    },
+    "popularity": 0.7751
+  },
+  {
+    "title": "Making 'Enter the Matrix'",
+    "originalTitle": "Making 'Enter the Matrix'",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "making enter the matrix",
+    "status": "released",
+    "overview": "A look at Enter the Matrix: The game's story picks up just before The Matrix Reloaded and runs parallel to that of the film. Bend the rules of the Matrix with martial arts, pilot the fastest hovercraft in the fleet, or just fight with lots of guns.",
+    "physicalRelease": "2003-10-14T00:00:00Z",
+    "releaseDate": "2003-10-14T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/c696e90d911397d15dd1e8484caa9bffda8f7bb8d4938a43cc76221eb5eaa5e0/9dYkNzrjfVpgABgssYUReQTXGsz.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/9dYkNzrjfVpgABgssYUReQTXGsz.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/390c85bbe49a89f90c4b50e25d938e5e85e964516a9c109fff467413b44f9473/zLNBAxQ4gVNk5sFfeiqbzI1hWyy.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/zLNBAxQ4gVNk5sFfeiqbzI1hWyy.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/9dYkNzrjfVpgABgssYUReQTXGsz.jpg",
+    "year": 2003,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 28,
+    "cleanTitle": "makingentermatrix",
+    "imdbId": "tt0391319",
+    "tmdbId": 684735,
+    "titleSlug": "684735",
+    "folder": "Making 'Enter the Matrix' (2003)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 96,
+        "value": 7.1,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 9,
+        "value": 6.1,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 4,
+        "value": 6.75,
+        "type": "user"
+      }
+    },
+    "popularity": 1.2383
+  },
+  {
+    "title": "A Glitch in the Matrix",
+    "originalTitle": "A Glitch in the Matrix",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "Un fallo en Matrix"
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "glitch in the matrix",
+    "status": "released",
+    "overview": "Are we in fact living in a simulation? This is the question postulated, wrestled with, and ultimately argued for through archival footage, compelling interviews with real people shrouded in digital avatars, and a collection of cases from some of our most iconoclastic figures in contemporary culture.",
+    "inCinemas": "2021-02-05T00:00:00Z",
+    "digitalRelease": "2021-02-05T00:00:00Z",
+    "releaseDate": "2021-02-05T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/85316c8b9a120dbe1a9f34f06ceb09ec9dd085eb4bc630f1d0368cd3e7190ecf/bn0BLVadmvzq6MmJ0n97MLxGpNQ.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/bn0BLVadmvzq6MmJ0n97MLxGpNQ.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/72226e9f718e659d3380dab7f163502f5afc8cd8c65e9a45b80a0e0134c33cb5/5nxDn3mrdmeUHJOZi1Wfqya8Vji.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/5nxDn3mrdmeUHJOZi1Wfqya8Vji.jpg"
+      }
+    ],
+    "website": "https://www.aglitchinthematrixfilm.com/",
+    "remotePoster": "https://image.tmdb.org/t/p/original/bn0BLVadmvzq6MmJ0n97MLxGpNQ.jpg",
+    "year": 2021,
+    "youTubeTrailerId": "au8eT79WUJ0",
+    "studio": "Campfire Studios",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 108,
+    "cleanTitle": "aglitchinmatrix",
+    "imdbId": "tt9847360",
+    "tmdbId": 696109,
+    "titleSlug": "696109",
+    "folder": "A Glitch in the Matrix (2021)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 2409,
+        "value": 5.3,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 49,
+        "value": 5.5,
+        "type": "user"
+      },
+      "metacritic": {
+        "votes": 0,
+        "value": 62,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 262,
+        "value": 5.69084,
+        "type": "user"
+      }
+    },
+    "popularity": 1.5169
+  },
+  {
+    "title": "The Matrix",
+    "originalTitle": "A Matriz",
+    "originalLanguage": {
+      "id": 18,
+      "name": "Portuguese"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix",
+    "status": "announced",
+    "overview": "\"A Matriz\" is a short documentary about Praça da Matriz, an important square in Porto Alegre. Through images, stories, and reflections, it explores the place’s history, architecture, and role in everyday life.",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/dbee673baf830f26c38132c864f16845b4f072d2432eb1673ba5eab661ddd7ac/6MYvRQnzeiTFoa628YC9IPEZBIv.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/6MYvRQnzeiTFoa628YC9IPEZBIv.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/6MYvRQnzeiTFoa628YC9IPEZBIv.jpg",
+    "year": 0,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 4,
+    "cleanTitle": "thematrix",
+    "tmdbId": 1502836,
+    "titleSlug": "1502836",
+    "folder": "The Matrix ()",
+    "genres": [
+      "Documentary",
+      "History"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "tmdb": {
+        "votes": 0,
+        "value": 0,
+        "type": "user"
+      }
+    },
+    "popularity": 0.1041
+  },
+  {
+    "title": "The Religion Matrix",
+    "originalTitle": "The Religion Matrix",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "religion matrix",
+    "status": "released",
+    "overview": "Explores the various ways humanity is striving to find salvation. Take a journey through the various religions of the world and you will look at your life with a clearer vision.",
+    "inCinemas": "2021-01-01T00:00:00Z",
+    "releaseDate": "2021-01-01T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/5e2f49e1d1bb5eb8a586d40af51d163dbcf839d1d0d52d2ac56a2c21b10b6287/leFJDPvLoJKuzWY8iXFgHuyazgN.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/leFJDPvLoJKuzWY8iXFgHuyazgN.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/leFJDPvLoJKuzWY8iXFgHuyazgN.jpg",
+    "year": 2021,
+    "youTubeTrailerId": "",
+    "studio": "FilmHub",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 59,
+    "cleanTitle": "thereligionmatrix",
+    "tmdbId": 1128583,
+    "titleSlug": "1128583",
+    "folder": "The Religion Matrix (2021)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "tmdb": {
+        "votes": 0,
+        "value": 0,
+        "type": "user"
+      }
+    },
+    "popularity": 0.058
+  },
+  {
+    "title": "The Living Matrix",
+    "originalTitle": "The Living Matrix",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "living matrix",
+    "status": "released",
+    "overview": "Becker's documentary presents the arguments of the new-age practice of \"bio-energetic medicine.\"  Presented as a medical documentary, The Living Matrix, promotes healing through energy reading and manipulation.  Director Greg Becker presents his arguments through anecdotal patient stories, and interviews with parapsychology professionals.",
+    "inCinemas": "2009-10-22T00:00:00Z",
+    "releaseDate": "2009-10-22T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/094dda804cbed836083f9a8cef3356d6590aa2afbb67e3ff1ff2ccadfabf6cd6/ydEBvI3tAp719EbHvhBDUcU3k3V.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/ydEBvI3tAp719EbHvhBDUcU3k3V.jpg"
+      }
+    ],
+    "website": "http://www.thelivingmatrixmovie.com/",
+    "remotePoster": "https://image.tmdb.org/t/p/original/ydEBvI3tAp719EbHvhBDUcU3k3V.jpg",
+    "year": 2009,
+    "youTubeTrailerId": "ne-I7JTXCbo",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 84,
+    "cleanTitle": "thelivingmatrix",
+    "imdbId": "tt1499960",
+    "tmdbId": 119742,
+    "titleSlug": "119742",
+    "folder": "The Living Matrix (2009)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "imdb": {
+        "votes": 196,
+        "value": 6.6,
+        "type": "user"
+      },
+      "tmdb": {
+        "votes": 6,
+        "value": 6,
+        "type": "user"
+      },
+      "trakt": {
+        "votes": 10,
+        "value": 7.2,
+        "type": "user"
+      }
+    },
+    "popularity": 0.4937
+  },
+  {
+    "title": "A Glitch in the Matrix",
+    "originalTitle": "A Glitch in the Matrix",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [
+      {
+        "sourceType": "tmdb",
+        "movieMetadataId": 0,
+        "title": "\"A Glitch in the Matrix\" - Jordan Peterson, the Intellectual Dark Web & the Mainstream Media"
+      }
+    ],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "glitch in the matrix",
+    "status": "released",
+    "overview": "In 'A Glitch in the Matrix', journalist David Fuller analyzes and assesses Dr. Jordan B Peterson's recent viral interview with Cathy Newman, unpacking the deeper political, psychological and archetypal levels of the clash.",
+    "digitalRelease": "2018-02-17T00:00:00Z",
+    "releaseDate": "2018-02-17T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/f99d4d05eb8252894b965df78e400803d6b3bbaba7d05fc8d74a2655af85d28f/qtbYBuXIYKRaajfrjTR3zp4TuBf.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/qtbYBuXIYKRaajfrjTR3zp4TuBf.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/b642a05f6991e3674fe66d0e8dc4d63d506f640ff6198a2f24a89d3374f4d1e5/htYaLEQ41N2Ls7mhWvgP8JD21E3.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/htYaLEQ41N2Ls7mhWvgP8JD21E3.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/qtbYBuXIYKRaajfrjTR3zp4TuBf.jpg",
+    "year": 2018,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 54,
+    "cleanTitle": "aglitchinmatrix",
+    "tmdbId": 505806,
+    "titleSlug": "505806",
+    "folder": "A Glitch in the Matrix (2018)",
+    "genres": [
+      "Documentary"
+    ],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "tmdb": {
+        "votes": 3,
+        "value": 7.3,
+        "type": "user"
+      }
+    },
+    "popularity": 0.6447
+  },
+  {
+    "title": "The Matrix REdeZIONized",
+    "originalTitle": "The Matrix REdeZIONized",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "matrix redezionized",
+    "status": "released",
+    "overview": "This combines Matrix Reloaded and Matrix Revolutions to one improved movie, leaving out all scenes on and about Zion.  A worthy sequel to a masterpiece.",
+    "inCinemas": "2022-01-01T00:00:00Z",
+    "releaseDate": "2022-01-01T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/6f6454482dd454a2c9345e7ec975c276024fac159460502ebf2024544b1c744f/6MA2V52jvL89cFE1kjkw4B2gdTx.jpg",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/6MA2V52jvL89cFE1kjkw4B2gdTx.jpg"
+      }
+    ],
+    "website": "",
+    "remotePoster": "https://image.tmdb.org/t/p/original/6MA2V52jvL89cFE1kjkw4B2gdTx.jpg",
+    "year": 2022,
+    "youTubeTrailerId": "",
+    "studio": "",
+    "qualityProfileId": 0,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "tba",
+    "isAvailable": true,
+    "folderName": "",
+    "runtime": 167,
+    "cleanTitle": "thematrixredezionized",
+    "tmdbId": 1568732,
+    "titleSlug": "1568732",
+    "folder": "The Matrix REdeZIONized (2022)",
+    "genres": [],
+    "keywords": [],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "tmdb": {
+        "votes": 0,
+        "value": 0,
+        "type": "user"
+      }
+    },
+    "popularity": 0
+  }
+]

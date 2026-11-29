@@ -5,6 +5,7 @@
 
 import { createColumns, type TableViewMode } from "@/components/torrents/TorrentTableColumns"
 import type { TorrentTableColumnDef } from "@/components/torrents/tanstackTableFeatures"
+import type { IncognitoView } from "@/lib/incognito"
 import type { SpeedUnit } from "@/lib/speedUnits"
 import type { TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import type { Torrent } from "@/types"
@@ -18,7 +19,7 @@ export interface UseTorrentTableColumnsParams {
   isTorrentSelected: (torrent: Torrent) => boolean
   handleCheckboxPointerDown: (event: React.PointerEvent<HTMLElement>) => void
   handleCheckboxChange: (torrent: Torrent, rowId: string, checked: boolean) => void
-  incognitoMode: boolean
+  incognito: IncognitoView
   speedUnit: SpeedUnit
   trackerIcons?: Record<string, string>
   formatTimestamp: (timestamp: number, relative?: boolean) => string
@@ -45,7 +46,7 @@ export function useTorrentTableColumns({
   isTorrentSelected,
   handleCheckboxPointerDown,
   handleCheckboxChange,
-  incognitoMode,
+  incognito,
   speedUnit,
   trackerIcons,
   formatTimestamp,
@@ -61,7 +62,7 @@ export function useTorrentTableColumns({
 }: UseTorrentTableColumnsParams): TorrentTableColumns {
   const columns = useMemo(
     () => createColumns({
-      incognitoMode,
+      incognito,
       selection: isReadOnly ? undefined : {
         onSelectAll: handleSelectAll,
         isAllChecked: isSelectAllChecked,
@@ -79,7 +80,7 @@ export function useTorrentTableColumns({
       viewMode: desktopViewMode as TableViewMode,
       trackerCustomizationLookup,
     }, t),
-    [incognitoMode, speedUnit, trackerIcons, formatTimestamp, handleSelectAll, isSelectAllChecked, isSelectAllIndeterminate, isTorrentSelected, handleCheckboxPointerDown, handleCheckboxChange, instanceMaxRatio, supportsTrackerHealth, isUnifiedView, isCrossInstanceEndpoint, desktopViewMode, trackerCustomizationLookup, isReadOnly, t]
+    [incognito, speedUnit, trackerIcons, formatTimestamp, handleSelectAll, isSelectAllChecked, isSelectAllIndeterminate, isTorrentSelected, handleCheckboxPointerDown, handleCheckboxChange, instanceMaxRatio, supportsTrackerHealth, isUnifiedView, isCrossInstanceEndpoint, desktopViewMode, trackerCustomizationLookup, isReadOnly, t]
   )
 
   const torrentIdentityCounts = useMemo(() => {

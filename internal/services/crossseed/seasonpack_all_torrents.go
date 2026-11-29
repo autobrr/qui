@@ -44,5 +44,6 @@ func (s *Service) matchEpisodeCandidatesDetailed(
 	settings *models.CrossSeedAutomationSettings,
 	aliasTitles []string,
 ) map[episodeIdentity][]episodeMatch {
-	return s.matchEpisodeTorrents(listedTorrents(cached, nil), packName, packRelease, packEpisodes, settings, aliasTitles)
+	candidates, _ := s.matchEpisodeTorrents(listedTorrents(cached, nil), packName, packRelease, packEpisodes, settings, aliasTitles)
+	return candidates
 }

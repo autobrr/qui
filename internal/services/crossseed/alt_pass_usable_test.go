@@ -10,11 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestSearchUsablePredicate(t *testing.T) {
-	s := &Service{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
+	s := testService(t, Parts{})
 
 	const (
 		webripDotted  = "Law.and.Order.Special.Victims.Unit.S05.1080p.AMZN.WEBRip.DD2.0.x264-NTb"
@@ -111,10 +110,7 @@ func TestSearchUsablePredicate(t *testing.T) {
 }
 
 func TestIndexersWithoutUsableResults(t *testing.T) {
-	s := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	s := testService(t, Parts{})
 
 	const (
 		sourceName = "Law.and.Order.Special.Victims.Unit.S05.1080p.AMZN.WEB-DL.DD+2.0.x264-NTb"

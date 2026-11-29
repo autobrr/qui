@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Field } from "@/components/kit/Field"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
 import { MultiSelect } from "@/components/ui/multi-select"
@@ -155,10 +156,10 @@ interface FilterPickerProps {
 
 function FilterPicker({ label, options, selected, onChange, placeholder, summary, disabled }: FilterPickerProps) {
   return (
-    <div className="space-y-3">
-      <Label>{label}</Label>
-      <MultiSelect options={options} selected={selected} onChange={onChange} placeholder={placeholder} creatable disabled={disabled} />
-      <p className="text-xs text-muted-foreground">{summary}</p>
-    </div>
+    <Field label={label} description={summary}>
+      {control => (
+        <MultiSelect id={control.id} options={options} selected={selected} onChange={onChange} placeholder={placeholder} creatable disabled={disabled} />
+      )}
+    </Field>
   )
 }

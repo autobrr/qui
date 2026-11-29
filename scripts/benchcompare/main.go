@@ -63,17 +63,16 @@ func measureFlags(name string, limit time.Duration) (*flag.FlagSet, *options) {
 	return flags, o
 }
 
-func (o *options) start(ctx context.Context) (context.Context, context.CancelFunc, error) {
+func (o *options) prepare() error {
 	if o.rounds < 10 {
-		return nil, nil, errors.New("-count must be 10 or more")
+		return errors.New("-count must be 10 or more")
 	}
 	cache, err := os.UserCacheDir()
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
 	o.cache = filepath.Join(cache, "benchcompare")
-	limited, cancel := context.WithTimeout(ctx, o.limit)
-	return limited, cancel, nil
+	return nil
 }
 
 func compareCommand(ctx context.Context, r repo, args []string) error {
@@ -82,13 +81,11 @@ func compareCommand(ctx context.Context, r repo, args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	limited, cancel, err := o.start(ctx)
-	if err != nil {
+	if err := o.prepare(); err != nil {
 		return err
 	}
-	defer cancel()
 	return withBuilder(ctx, r, *o, func(b *builder) error {
-		report, err := compare(limited, b, *baseRef)
+		report, err := compare(ctx, b, *baseRef)
 		if err == nil {
 			fmt.Print(report)
 		}
@@ -113,10 +110,10 @@ func driftCommand(ctx context.Context, r repo, args []string) error {
 	if err != nil {
 		return err
 	}
-	limited, cancel, err := o.start(ctx)
-	if err != nil {
+	if err := o.prepare(); err != nil {
 		return err
 	}
+	limited, cancel := context.WithTimeout(ctx, o.limit)
 	defer cancel()
 	return withBuilder(ctx, r, *o, func(b *builder) error {
 		report, err := drift(limited, b, before, b.measure)

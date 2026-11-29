@@ -11,7 +11,6 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
@@ -20,7 +19,6 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/testutil/logbudget"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -52,19 +50,15 @@ func newGazelleSeamService(t *testing.T, tracker string, settings *models.CrossS
 	})
 
 	source := qbt.Torrent{Hash: gazelleSeamHash, Name: gazelleSeamName, Size: 123, Progress: 1, Tracker: tracker}
-	return &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{gazelleSeamInstanceID: {ID: gazelleSeamInstanceID, Name: "music"}}},
-		syncManager: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{gazelleSeamInstanceID: {ID: gazelleSeamInstanceID, Name: "music"}}},
+		Sync: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
 			torrents:    []qbt.Torrent{source},
 			filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: {{Name: gazelleSeamName + "/01 - Lumen Harbor - Quiet Tides.flac", Size: 123}}},
 		}},
-		releaseCache:      NewReleaseCache(),
-		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:  stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return settings, nil
-		},
-	}
+	})
+	svc.settingsSource = fixedSettings{settings: settings}
+	return svc
 }
 
 func bothGazelleKeys() *models.CrossSeedAutomationSettings {
@@ -259,7 +253,7 @@ func TestGazelleKeysSavedClosesNotices(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := &Service{systemNotices: systemnotice.New(nil)}
+			svc := testService(t, Parts{})
 			svc.systemNotices.Open(systemnotice.RedactedKeyRejected, "rejected")
 			svc.systemNotices.Open(systemnotice.OrpheusKeyRejected, "rejected")
 
@@ -328,12 +322,10 @@ func TestSkippedRejectedSiteDoesNotReopenNotice(t *testing.T) {
 	source := &qbt.Torrent{Hash: gazelleSeamHash, Name: gazelleSeamName, Size: 123, Progress: 1, Tracker: redTracker}
 	files := qbt.TorrentFiles{{Name: gazelleSeamName + "/01 - Track.flac", Size: 123}}
 	notifier := &recordingNotifier{}
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		syncManager:      &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
-		systemNotices:    systemnotice.New(notifier),
-	}
+	svc := testService(t, Parts{
+		Sync:          &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
+		SystemNotices: systemnotice.New(notifier),
+	})
 	clients, err := gazelleClientsForTest()
 	require.NoError(t, err)
 
@@ -355,12 +347,9 @@ func TestOldClientRejectionAfterSaveOpensNoNotice(t *testing.T) {
 	stubGazelleMatchLookupError(t, fmt.Errorf("%w: invalid token", gazellemusic.ErrAccessDenied))
 	source := &qbt.Torrent{Hash: gazelleSeamHash, Name: gazelleSeamName, Size: 123, Progress: 1, Tracker: redTracker}
 	files := qbt.TorrentFiles{{Name: gazelleSeamName + "/01 - Track.flac", Size: 123}}
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		syncManager:      &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
-		systemNotices:    systemnotice.New(nil),
-	}
+	svc := testService(t, Parts{
+		Sync: &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
+	})
 	clients, err := gazelleClientsForTest()
 	require.NoError(t, err)
 
@@ -375,12 +364,9 @@ func TestUnrelatedSaveKeepsRejectionNotice(t *testing.T) {
 	stubGazelleMatchLookupError(t, fmt.Errorf("%w: invalid token", gazellemusic.ErrAccessDenied))
 	source := &qbt.Torrent{Hash: gazelleSeamHash, Name: gazelleSeamName, Size: 123, Progress: 1, Tracker: redTracker}
 	files := qbt.TorrentFiles{{Name: gazelleSeamName + "/01 - Track.flac", Size: 123}}
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		syncManager:      &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
-		systemNotices:    systemnotice.New(nil),
-	}
+	svc := testService(t, Parts{
+		Sync: &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
+	})
 	clients, err := gazelleClientsForTest()
 	require.NoError(t, err)
 
@@ -394,12 +380,9 @@ func TestOldClientAnswerKeepsNewKeyNotice(t *testing.T) {
 	stubGazelleMatchLookup(t)
 	source := &qbt.Torrent{Hash: gazelleSeamHash, Name: gazelleSeamName, Size: 123, Progress: 1, Tracker: redTracker}
 	files := qbt.TorrentFiles{{Name: gazelleSeamName + "/01 - Track.flac", Size: 123}}
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		syncManager:      &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
-		systemNotices:    systemnotice.New(nil),
-	}
+	svc := testService(t, Parts{
+		Sync: &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
+	})
 	oldClients, err := gazelleClientsForTest()
 	require.NoError(t, err)
 	svc.GazelleKeysSaved(&models.CrossSeedAutomationSettings{GazelleEnabled: true, OrpheusAPIKey: "new-key"}, nil)
@@ -415,11 +398,9 @@ func TestOldClientAnswerKeepsNewKeyNotice(t *testing.T) {
 func TestUnreadableKeySendsNoRequest(t *testing.T) {
 	source := &qbt.Torrent{Hash: gazelleSeamHash, Name: gazelleSeamName, Size: 123, Progress: 1, Tracker: redTracker}
 	files := qbt.TorrentFiles{{Name: gazelleSeamName + "/01 - Track.flac", Size: 123}}
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		syncManager:      &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
-	}
+	svc := testService(t, Parts{
+		Sync: &gazelleSkipHashSyncManager{torrents: []qbt.Torrent{*source}, filesByHash: map[string]qbt.TorrentFiles{gazelleSeamHash: files}},
+	})
 	clients := &gazelleClientSet{byHost: map[string]*gazellemusic.Client{}, keyErrs: map[string]error{"orpheus.network": errors.New("cipher: message authentication failed")}}
 
 	lookups := lookupGazelleForTest(t, svc, source, files, clients)
@@ -430,7 +411,6 @@ func TestUnreadableKeySendsNoRequest(t *testing.T) {
 
 func TestSearchAfterPlanReusesLocalChecks(t *testing.T) {
 	svc := newGazelleSeamService(t, redTracker, bothGazelleKeys(), nil)
-	svc.gazelleLocalCache = ttlcache.New[string, gazelleLocalResult]()
 	syncManager := svc.syncManager.(*hashFilteringSyncManager)
 	syncManager.exportedTorrent = []byte("d4:infod4:name3:abcee")
 	clients, err := svc.buildGazelleClientSet(t.Context(), nil)

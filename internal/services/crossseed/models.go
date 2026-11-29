@@ -35,16 +35,19 @@ type CrossSeedRequest struct {
 	SkipPieceBoundarySafetyCheck bool     `json:"skip_piece_boundary_safety_check,omitempty"`
 	ManualTargetHash             string   `json:"manual_target_hash,omitempty"`
 
-	sourceFilter   sourceFilter
-	SearchDecision searchDecisionProvenance `json:"-"`
+	sourceFilter               sourceFilter
+	SearchDecision             searchDecisionProvenance `json:"-"`
+	waitsOutSeasonPackCooldown bool
 }
 
 type CrossSeedResponse struct {
-	Success         bool                      `json:"success"`
-	Results         []InstanceCrossSeedResult `json:"results"`
-	TorrentInfo     *TorrentInfo              `json:"torrent_info,omitempty"`
-	titleRescueUsed bool
-	seasonPackTried bool
+	Success               bool                      `json:"success"`
+	Results               []InstanceCrossSeedResult `json:"results"`
+	TorrentInfo           *TorrentInfo              `json:"torrent_info,omitempty"`
+	titleRescueUsed       bool
+	seasonPackTried       bool
+	seasonPackSkip        string
+	seasonPackHeldForGood bool
 }
 
 type InstanceCrossSeedResult struct {
@@ -110,9 +113,9 @@ type FindCandidatesRequest struct {
 }
 
 type FindCandidatesResponse struct {
-	SourceTorrent               *TorrentInfo         `json:"source_torrent"`
-	Candidates                  []CrossSeedCandidate `json:"candidates"`
-	seasonPackEpisodeCandidates bool
+	SourceTorrent            *TorrentInfo         `json:"source_torrent"`
+	Candidates               []CrossSeedCandidate `json:"candidates"`
+	seasonPackUsableEpisodes int
 }
 
 type FindCandidatesResponseV2 struct {

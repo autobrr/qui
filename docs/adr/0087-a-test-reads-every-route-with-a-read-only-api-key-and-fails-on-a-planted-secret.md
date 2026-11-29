@@ -11,7 +11,7 @@ ADR 0040 keeps credentials and tracker passkeys from an API key that holds only 
 
 A route that the key reaches must answer with a 2xx status. A route that cannot do so in the rig has a row in `walkCannotAnswer` with the reason. So a new route either runs in the walk or shows in review as a new row.
 
-With `CanReadTrackerPasskeys` changed to allow every key, the test fails on 14 routes, the torrent stream and the three search routes included. With the mask of the cross-seed keys removed, it fails on `GET /api/cross-seed/settings` and `GET /api/cross-seed/status`.
+With the tracker passkey check of that time changed to allow every key, the test fails on 14 routes, the torrent stream and the three search routes included. With the mask of the cross-seed keys removed, it fails on `GET /api/cross-seed/settings` and `GET /api/cross-seed/status`.
 
 ## Consequences
 
