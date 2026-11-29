@@ -65,7 +65,8 @@ func (s *Service) usableEpisodes(pack namedRelease, held []*qbt.Torrent, setting
 	}
 	policy := seasonPackPolicy(settings)
 	policy.UnsizedWebSourceRelabel = true
-	return len(s.matchEpisodesUnder(policy, torrents, pack.rawName, pack.release, nil, settings, aliasTitles))
+	matched, _ := s.matchEpisodesUnder(policy, torrents, pack.rawName, pack.release, nil, settings, aliasTitles)
+	return len(matched)
 }
 
 func (s *Service) heldUsableEpisodes(ctx context.Context, name string, eligible []*models.Instance) int {

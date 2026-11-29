@@ -17,3 +17,9 @@ Two checks hold the freeze. The contract test compares each outcome of both rout
 - A matching fix that changes an answer changes the fixtures in the same pull request, with the reason in its body.
 - The lint rule cannot see an edit inside the adapter files, so a new field there can pass it. The contract test catches a changed answer, and the review catches the rest.
 - Without Held titles, only these endpoints find season packs, with the full torrent list. The webhook check does not.
+
+## Amendment 2026-11-29: the run follows the season pack step
+
+The freeze covers the answer that autobrr reads: the status, the field names, the reason strings, and the message formats. The Season pack run is not part of it. The user reads the run in Season pack activity, and autobrr never reads it, so the run of an endpoint call follows the season pack step like the run of a webhook check.
+
+The first new outcome is `source_filtered`: the webhook source filters excluded every local episode that would have matched the pack. The run shows that reason without a count: the step stops at the first excluded episode that matches, because a count would match every excluded episode a second time. The check endpoint maps it back to `no_matches` with the old message, so its answer does not change. A new outcome of the season pack step gets the same mapping in the adapter. Issue #4742.

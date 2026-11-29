@@ -245,12 +245,25 @@ If the autobrr **Test** button shows `status 404 (expected 200)` and the body ha
 
 ## Webhook Source Filters
 
-By default, the webhook endpoint matches against **all** torrents on your instances. You can configure filters to exclude categories or tags from the match:
+By default, qui matches against **all** local torrents on your instances when autobrr calls `/check` and `/apply`. Source filters do not filter the announced release. They choose which of your own local torrents qui matches:
 
-- **Exclude Categories:** Skip torrents in specific categories (for example `cross-seed-link`)
-- **Exclude Tags:** Skip torrents with specific tags (for example `no-cross-seed`)
-- **Include Categories:** Match only torrents in these categories (leave empty for all)
-- **Include Tags:** Match only torrents with these tags (leave empty for all)
+- **Exclude categories:** Skip torrents in specific categories (for example `cross-seed-link`)
+- **Exclude tags:** Skip torrents with specific tags (for example `no-cross-seed`)
+- **Include categories:** Match only torrents in these categories (leave empty for all)
+- **Include tags:** Match only torrents with these tags (leave empty for all)
+
+The same filters also decide which of your local episode torrents count when qui builds a season pack from local episodes. This holds for season packs from autobrr and for season packs that RSS automation finds.
+
+:::warning
+Do not exclude the tag or category of your single episodes to stop single-episode cross-seeds. That also stops those episodes from counting toward season packs.
+:::
+
+**Cross-seed only season packs**
+
+To skip single-episode announces, configure your autobrr filter dedicated to qui:
+
+1. Open the **Movies and TV** section and set **Episodes** to `0`. autobrr then passes only releases with no episode number: season packs and movies. It drops `S02E05`, `1x05`, anime episodes such as `Show - 81`, and episode ranges such as `S02E01-E03`.
+2. Leave **Seasons** empty. Any value there drops every movie, because a movie has no season. autobrr's docs example for "only season packs" also sets **Seasons** to `1-99`. That example is for a TV-only filter, so do not copy it into your qui filter.
 
 Use these filters when:
 

@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "autobrr가 /apply 웹훅 엔드포인트를 호출할 때 고려되는 로컬 토렌트를 필터링합니다.",
-    "emptyFiltersNote": "필터가 비어 있으면 모든 토렌트가 확인됩니다. 카테고리와 태그 필터를 모두 구성하면 토렌트가 둘 다 일치해야 합니다."
+    "description": "autobrr는 /check로 qui에 공지와 일치하는 항목이 있는지 묻고, /apply로 크로스 시드를 추가합니다.",
+    "filters": {
+      "heading": "로컬 토렌트 필터",
+      "description": "이 필터는 공지된 릴리스가 아니라 로컬 토렌트에 적용됩니다. 필터가 비어 있으면 모든 토렌트를 확인하고, 카테고리와 태그 필터를 모두 설정하면 토렌트가 둘 다 일치해야 합니다."
+    },
+    "seasonPacksOnly": {
+      "title": "autobrr에서 개별 에피소드 건너뛰기",
+      "description": "여기서 에피소드를 제외하면 qui가 해당 에피소드로 시즌 팩을 조립할 수 없습니다. 대신 qui용 autobrr 필터에서 Episodes를 0으로 설정하세요. 영화에는 시즌이 없어 값을 입력하면 영화가 제외되므로 Seasons는 비워 두세요."
+    }
   },
   "completion": {
     "title": "완료 시",
@@ -354,7 +361,6 @@
       "title": "주입 후 동작",
       "description": "cross-seed 토렌트가 성공적으로 주입된 후의 동작을 제어합니다.",
       "seededSearchDescription": "시드 검색 및 대화 상자로 주입된 토렌트를 자동으로 재개",
-      "webhookDescription": "/apply 웹훅 토렌트를 자동으로 재개",
       "pooledPartialCompletion": "추가 데이터가 있는 토렌트 자동 풀링",
       "pooledPartialCompletionDescription": "기존 자동 시작 최대 다운로드 값을 사용하고 교차 시드의 추가 파일을 처리하기 위해 관련 교차 시드 풀마다 하나의 다운로드 작업을 조정합니다.",
       "maxAutoResumeDownload": "자동 시작 최대 다운로드(MiB)",

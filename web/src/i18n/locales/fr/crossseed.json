@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtrez les torrents locaux pris en compte lorsqu'autobrr appelle le point de terminaison webhook /apply.",
-    "emptyFiltersNote": "Des filtres vides signifient que tous les torrents sont vérifiés. Si vous configurez à la fois des filtres de catégories et de tags, les torrents doivent correspondre aux deux."
+    "description": "autobrr appelle /check pour demander à qui si vous avez une correspondance pour une annonce, et /apply pour ajouter le cross-seed.",
+    "filters": {
+      "heading": "Filtres de torrents locaux",
+      "description": "Ces filtres s'appliquent à vos torrents locaux, pas à la release annoncée. Des filtres vides vérifient tous les torrents, et si vous définissez des filtres de catégories et de tags, un torrent doit correspondre aux deux."
+    },
+    "seasonPacksOnly": {
+      "title": "Ignorer les épisodes individuels dans autobrr",
+      "description": "Si vous excluez des épisodes ici, qui ne peut pas les utiliser pour assembler des packs de saison. Définissez plutôt Episodes sur 0 dans votre filtre autobrr pour qui. Laissez Seasons vide, car les films n'ont pas de saison et toute valeur dans Seasons les exclut."
+    }
   },
   "completion": {
     "title": "À la fin du téléchargement",
@@ -357,7 +364,6 @@
       "title": "Comportement post-injection",
       "description": "Contrôlez ce qui se passe après l'injection réussie de torrents cross-seed.",
       "seededSearchDescription": "Reprendre automatiquement la recherche en seed et les torrents injectés par boîte de dialogue",
-      "webhookDescription": "Reprendre automatiquement les torrents du webhook /apply",
       "pooledPartialCompletion": "Regrouper automatiquement les torrents contenant des données supplémentaires",
       "pooledPartialCompletionDescription": "Utilise la limite de téléchargement existante pour le démarrage automatique et coordonne un seul téléchargement par groupe de cross-seeds associés afin de gérer les fichiers supplémentaires dans les cross-seeds.",
       "maxAutoResumeDownload": "Téléchargement maximal au démarrage automatique (MiB)",

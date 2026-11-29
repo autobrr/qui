@@ -61,6 +61,9 @@ func (s *Service) CheckSeasonPackWebhook(ctx context.Context, req *SeasonPackChe
 		Message:          result.message,
 		ThresholdSkipped: result.thresholdSkipped,
 	}
+	if result.reason == seasonPackSourceFilteredReason {
+		resp.Reason, resp.Message = seasonPackNoMatchesReason, seasonPackNoMatchesMessage
+	}
 	for _, match := range result.matches {
 		resp.Matches = append(resp.Matches, SeasonPackCheckMatch{
 			InstanceID:      match.instanceID,
