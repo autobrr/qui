@@ -1072,9 +1072,6 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
     },
-    "qui/incognito-screen": {
-      "count": 1
-    },
     "qui/no-direct-effect": {
       "count": 6
     },
@@ -1201,9 +1198,6 @@
     }
   },
   "src/components/torrents/details/MobileDetails.tsx": {
-    "qui/incognito-screen": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 1
     },
@@ -2147,9 +2141,6 @@
   "src/pages/Torrents.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 7
-    },
-    "qui/incognito-screen": {
-      "count": 1
     },
     "qui/no-direct-effect": {
       "count": 7

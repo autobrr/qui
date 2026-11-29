@@ -39,6 +39,8 @@ qui saves the toggle with your client settings and syncs it to the server. The s
 
 The filter sidebar shows the real counts. Its categories, tags, and trackers are your real ones with fake names, so clicking one filters the list as usual.
 
+The path fields of the **Add torrent** and **Set location** dialogs start empty and show the fake current path as a hint. A path you pick from the suggestions also shows as a fake hint, and a path you type shows as you type it. Error messages in the orphan scan preview and in the runs of the orphan scan overview can name a path, so they read **Hidden in incognito mode**.
+
 qui blurs some values instead of replacing them:
 
 - Instance hosts in the list under **Settings > Instances**

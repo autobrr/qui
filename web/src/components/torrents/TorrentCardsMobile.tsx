@@ -28,7 +28,7 @@ import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { useClientSetting } from "@/lib/client-settings"
 import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
-import { buildTrackerCustomizationLookup, extractTrackerHost, getTrackerCustomizationsCacheKey, resolveTrackerDisplay, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
+import { buildTrackerCustomizationLookup, extractTrackerHost, getTrackerCustomizationsCacheKey, resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { actionTargetInstanceIds, buildActionTarget, EMPTY_ACTION_TARGET, getSelectionIdentity as selectionIdentity, hasSelection, rememberTickedTorrents, selectAllButtonEvent, selectionReducer, type ActionTargetScope } from "@/lib/torrent-selection"
@@ -340,14 +340,11 @@ function SwipeableCard({
     () => getStatusBadgeProps(torrent, supportsTrackerHealth, t),
     [torrent, supportsTrackerHealth, t]
   )
-  const trackerValue = incognito.tracker(torrent.tracker)
-  const trackerMeta = useMemo(() => getTrackerDisplayMeta(trackerValue), [trackerValue])
-  const trackerDisplayInfo = useMemo(() => {
-    if (!trackerCustomizationLookup || trackerCustomizationLookup.size === 0) {
-      return { displayName: trackerMeta.host, primaryDomain: trackerMeta.host, isCustomized: false }
-    }
-    return resolveTrackerDisplay(trackerMeta.host, trackerCustomizationLookup)
-  }, [trackerMeta.host, trackerCustomizationLookup])
+  const trackerDisplayInfo = useMemo(
+    () => resolveShownTracker(torrent.tracker, trackerCustomizationLookup, incognito),
+    [torrent.tracker, trackerCustomizationLookup, incognito]
+  )
+  const trackerMeta = getTrackerDisplayMeta(trackerDisplayInfo.host)
   const iconDomain = trackerDisplayInfo.primaryDomain || trackerMeta.host
   const trackerIconSrc = resolveTrackerIconSrc(trackerIcons, iconDomain, trackerMeta.host)
   const trackerDisplayName = trackerDisplayInfo.displayName || trackerMeta.title

@@ -22,7 +22,7 @@ import { navigateWithSearch } from "@/lib/router-search"
 import { combineFilterExpr, isCrossSeedExpr } from "@/lib/torrent-filters"
 import { EMPTY_SELECTION } from "@/lib/torrent-selection"
 import { getStateLabel } from "@/lib/torrent-state-utils"
-import { buildTrackerCustomizationLookup, extractTrackerHost, resolveTrackerDisplay } from "@/lib/tracker-customizations"
+import { buildTrackerCustomizationLookup, resolveShownTracker } from "@/lib/tracker-customizations"
 import { formatBytes } from "@/lib/utils"
 import type { CrossInstanceTorrent, TorrentFilters } from "@/types"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -139,7 +139,7 @@ export function useTorrentResults(query: string, close: () => void): TorrentResu
   const torrents: PaletteEntry[] = buildVisibleRows(rows, COLLAPSED_COPY_GROUPS).map((torrent) => {
     const listPath = `/instances/${torrent.instanceId}`
     const staysOnList = onUnifiedList || pathname === listPath
-    const tracker = resolveTrackerDisplay(incognito.tracker(extractTrackerHost(torrent.tracker)), trackerNames).displayName
+    const tracker = resolveShownTracker(torrent.tracker, trackerNames, incognito).displayName
     return {
       id: `torrent.${torrentKey(torrent)}`,
       label: incognito.torrentName(torrent),

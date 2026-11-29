@@ -176,7 +176,7 @@ export function MobileTrackerList({ trackers, onEditTracker, supportsTrackerEdit
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-muted-foreground">
           {pseudo.map(({ tracker, index }) => (
             <span key={index} className="flex items-center gap-1.5">
-              {tracker.url.replace(/[*[\] ]/g, "")}
+              {incognito.tracker(tracker.url).replace(/[*[\] ]/g, "")}
               {getTrackerStatusBadge(tracker.status, true)}
             </span>
           ))}

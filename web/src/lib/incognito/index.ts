@@ -67,8 +67,9 @@ function fakeView(flavor: IncognitoFlavor, t: TFunction): IncognitoView {
     torrentName: torrent => fakeValue(flavor, "torrentName", torrent.hash.toLowerCase() || torrent.name),
     hash: hash => hash ? fakeHash(hash.toLowerCase()) : hash,
     tracker: tracker => {
+      if (!tracker.trim() || PEER_SOURCE_ROW.test(tracker)) return tracker
       const host = extractTrackerHost(tracker)
-      if (!host || PEER_SOURCE_ROW.test(tracker)) return tracker
+      if (!host) return fakeValue(flavor, "tracker", tracker.trim().toLowerCase())
       return tracker.includes("://") ? fakeTrackerUrl(flavor, host, tracker.trim()) : fakeValue(flavor, "tracker", host)
     },
     trackerMessage: message => message ? t("torrents:detailsPanel.trackerMessageHidden") : message,
