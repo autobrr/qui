@@ -71,7 +71,7 @@ func (s *Service) usableEpisodes(pack namedRelease, held []*qbt.Torrent, setting
 
 func (s *Service) heldUsableEpisodes(ctx context.Context, name string, eligible []*models.Instance) int {
 	m := s.matcher()
-	pack := m.readName(name).seasoned()
+	pack := namedRelease{release: m.parseSeasonPackName(name), rawName: name}
 	if len(eligible) == 0 || !isTVSeasonPack(pack.release) {
 		return 0
 	}

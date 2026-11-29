@@ -111,6 +111,9 @@ func (s *Service) recordSubmittedSeasonPackOutcome(ctx context.Context, req seas
 	var hash infohash.Hash
 	if torrentBytes, err := s.decodeTorrentData(req.torrentData); err == nil {
 		if meta, err := ParseTorrentMetadataWithInfo(torrentBytes); err == nil {
+			if seasonPackHeldForGood(result) && s.ownNameReadsEpisodes(meta) {
+				return
+			}
 			hash = primaryTorrentHash(meta)
 		}
 	}
@@ -118,10 +121,15 @@ func (s *Service) recordSubmittedSeasonPackOutcome(ctx context.Context, req seas
 }
 
 func (s *Service) recordPreparedSeasonPackOutcome(ctx context.Context, prep *seasonPackPrep, result *seasonPackApplyResult) {
-	if result.applied {
+	if result.applied || seasonPackHeldForGood(result) && s.ownNameReadsEpisodes(prep.meta) {
 		return
 	}
 	s.recordSeasonPackOutcome(ctx, s.seasonPackIdentity(prep.packName, primaryTorrentHash(prep.meta), prep.eligible), result)
+}
+
+func (s *Service) ownNameReadsEpisodes(meta TorrentMetadata) bool {
+	m := s.matcher()
+	return len(m.extractPackEpisodes(meta.Files, m.parseSeasonPackName(meta.Name))) > 0
 }
 
 func seasonPackCooldownOf(pack seasonPackIdentity, result *seasonPackApplyResult) (models.SeasonPackCooldown, bool) {

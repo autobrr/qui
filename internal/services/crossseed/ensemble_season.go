@@ -230,16 +230,20 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		if _, dup := attemptedNames[normName]; dup {
 			continue
 		}
-		attemptedNames[normName] = struct{}{}
 		hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2)
 		if len(hashes) > 0 {
 			if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, state.opts.InstanceID, hashes); hashErr == nil && exists {
+				attemptedNames[normName] = struct{}{}
 				continue
 			}
 		}
-		if _, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{state.opts.InstanceID})); waits {
+		if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{state.opts.InstanceID})); waits {
+			if hold.scope == models.SeasonPackCooldownRelease {
+				attemptedNames[normName] = struct{}{}
+			}
 			continue
 		}
+		attemptedNames[normName] = struct{}{}
 
 		admitted++
 		if admitted > ensembleMaxApplyAttempts {
@@ -249,6 +253,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
 		attemptResult, attemptResp, attemptErr := s.crossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
 		if attemptResp != nil && attemptResp.seasonPackSkip != "" {
+			delete(attemptedNames, normName)
 			admitted--
 			continue
 		}

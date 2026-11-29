@@ -106,9 +106,11 @@ func (r *cooldownRig) seasonGroupSearch(t *testing.T, results []jackett.SearchRe
 	t.Helper()
 	instances, err := models.NewInstanceStore(r.db, make([]byte, 32))
 	require.NoError(t, err)
-	stored, err := instances.Create(t.Context(), r.instance.Name, "http://127.0.0.1:8080", "user", "pass", nil, nil, false, nil)
-	require.NoError(t, err)
-	require.Equal(t, r.instance.ID, stored.ID)
+	if _, err := instances.Get(t.Context(), r.instance.ID); err != nil {
+		stored, err := instances.Create(t.Context(), r.instance.Name, "http://127.0.0.1:8080", "user", "pass", nil, nil, false, nil)
+		require.NoError(t, err)
+		require.Equal(t, r.instance.ID, stored.ID)
+	}
 	run, err := r.store.CreateSearchRun(t.Context(), &models.CrossSeedSearchRun{
 		InstanceID:      r.instance.ID,
 		Status:          models.CrossSeedSearchRunStatusRunning,
@@ -189,6 +191,97 @@ func TestLibraryScanSeasonGroupSearchSkipsAWaitingPackWithoutUsingATry(t *testin
 
 			require.Equal(t, tt.wantDownloads, r.torznab.downloads())
 			require.Equal(t, tries, r.tries(), "the waiting pack never reaches the season pack add")
+		})
+	}
+}
+
+func TestLibraryScanSeasonGroupSearchTriesAnotherCopyOfAHeldTorrent(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name          string
+		listsHash     bool
+		wantDownloads []string
+	}{
+		{name: "a listing with the held hash", listsHash: true, wantDownloads: []string{"other"}},
+		{name: "a held torrent found after the download", wantDownloads: []string{"cooled", "other"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := newCooldownRig(t)
+			r.failWith(seasonPackApplyResult{reason: "layout_mismatch"})
+			cooled := cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+			r.rss(t, cooldownPack, cooled, "")
+			tries := r.tries()
+			r.torznab = newTorznabServer(t, 10)
+			r.svc.jackettService = r.torznab.jackett
+
+			listingHash := ""
+			if tt.listsHash {
+				listingHash = torrentHashOf(t, cooled)
+			}
+			r.seasonGroupSearch(t, []jackett.SearchResult{
+				r.groupListing(t, cooldownPack, "cooled", cooled, listingHash),
+				r.groupListing(t, cooldownPack, "other", cooldownPackTorrent(t, cooldownPack, 2*cooldownPiece), ""),
+			})
+
+			require.Equal(t, tt.wantDownloads, r.torznab.downloads())
+			require.Equal(t, tries+1, r.tries(), "a torrent hold lets another torrent of the release be tried")
+		})
+	}
+}
+
+func TestLibraryScanSourceTriesASeasonNamedByARomanNumeralAgainOnceMoreEpisodesAreUsable(t *testing.T) {
+	t.Parallel()
+	const listing = "Harbor.Lights.II.1080p.WEB.DDP5.1.H264-LUMA"
+	files := make([]string, 0, 10)
+	for episode := 1; episode <= 10; episode++ {
+		files = append(files, fmt.Sprintf("Harbor.Lights.S02E%02d.1080p.WEB.DDP5.1.H264-LUMA.mkv", episode))
+	}
+	r := newCooldownRig(t)
+	search := func(pieceLength int64) models.CrossSeedSearchResult {
+		return r.sourceSearch(t, triggerSeededSearch, listing, createTestTorrent(t, listing, files, pieceLength))
+	}
+
+	search(cooldownPiece)
+	require.Equal(t, 1, r.tries())
+	require.Equal(t, seasonPackWaitMessage(listing), search(2*cooldownPiece).Message)
+	require.Equal(t, 1, r.tries())
+
+	r.hold("Harbor.Lights.S02E04.1080p.WEB.DDP5.1.H264-LUMA")
+	search(4 * cooldownPiece)
+	require.Equal(t, 2, r.tries(), "more Usable episodes end the wait")
+}
+
+func TestASeasonPackApplyHoldsATorrentForGoodOnlyWhenItsOwnNameReadsNoEpisode(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name      string
+		submitted string
+		files     func(t *testing.T) []byte
+		wantTries int
+	}{
+		{name: "a name of another season", submitted: "Harbor.Lights.S03.1080p.WEB.DDP5.1.H264-LUMA", files: func(t *testing.T) []byte {
+			return cooldownPackTorrent(t, cooldownPack, cooldownPiece)
+		}, wantTries: 1},
+		{name: "a torrent with no episode files", submitted: cooldownPack, files: func(t *testing.T) []byte {
+			return createTestTorrent(t, cooldownPack, []string{cooldownPack + ".nfo", "Sample/sample.mkv"}, cooldownPiece)
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := newCooldownRig(t)
+			r.settings.SeasonPackEnabled = true
+			pack := tt.files(t)
+			resp, err := r.svc.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{
+				TorrentName: tt.submitted,
+				TorrentData: base64.StdEncoding.EncodeToString(pack),
+				InstanceIDs: []int{r.instance.ID},
+			})
+			require.NoError(t, err)
+			require.Equal(t, seasonPackNoEpisodeFiles, resp.Message)
+
+			r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
+			require.Equal(t, tt.wantTries, r.tries())
 		})
 	}
 }
