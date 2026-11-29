@@ -237,7 +237,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 				continue
 			}
 		}
-		if s.seasonPackFailCooldownActive(ctx, res.Title, time.Duration(state.opts.CooldownMinutes)*time.Minute) {
+		if _, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{state.opts.InstanceID})); waits {
 			continue
 		}
 
@@ -247,7 +247,11 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		}
 
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
-		attemptResult, attemptErr := s.executeCrossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		attemptResult, attemptResp, attemptErr := s.crossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		if attemptResp != nil && attemptResp.seasonPackSkip != "" {
+			admitted--
+			continue
+		}
 		if attemptResult != nil {
 			switch attemptResult.Status {
 			case models.CrossSeedSearchResultStatusAdded:
@@ -287,6 +291,12 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		return
 	}
 	s.finishSearchCandidate(state, successCount, failedAttempt)
+}
+
+var releaseNameKeyRe = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+
+func canonicalReleaseNameKey(name string) string {
+	return releaseNameKeyRe.ReplaceAllString(strings.ToLower(name), "")
 }
 
 func (s *Service) ensemblePackAdmissible(title string, key ensembleGroupKey) bool {

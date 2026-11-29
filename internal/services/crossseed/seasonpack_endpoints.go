@@ -73,15 +73,17 @@ func (s *Service) CheckSeasonPackWebhook(ctx context.Context, req *SeasonPackChe
 }
 
 func (s *Service) ApplySeasonPackWebhook(ctx context.Context, req *SeasonPackApplyRequest) (*SeasonPackApplyResponse, error) {
-	result, err := s.applySeasonPack(ctx, seasonPackRequest{
+	packReq := seasonPackRequest{
 		name:        req.TorrentName,
 		torrentData: req.TorrentData,
 		instanceIDs: req.InstanceIDs,
 		indexer:     req.Indexer,
-	})
+	}
+	result, err := s.applySeasonPack(ctx, packReq)
 	if err != nil {
 		return nil, err
 	}
+	s.recordSubmittedSeasonPackOutcome(ctx, packReq, result)
 	return &SeasonPackApplyResponse{
 		Applied:         result.applied,
 		Reason:          result.reason,

@@ -144,6 +144,8 @@ type seasonPackPrep struct {
 
 const seasonPackNoEligibleInstances = "no instances with hardlink/reflink mode and filesystem write access (Local Filesystem Access, or SSH access, in instance settings)"
 
+const seasonPackNoEpisodeFiles = "no playable episode files found in torrent"
+
 func (s *Service) prepareSeasonPackLocally(ctx context.Context, torrentName, torrentData string, instanceIDs []int, autonomous, needsTorrent bool) (*seasonPackPrep, string, string, error) {
 	settings, err := s.GetAutomationSettings(ctx)
 	if err != nil {
@@ -217,7 +219,7 @@ func (s *Service) readSeasonPackTorrent(prep *seasonPackPrep, torrentData string
 	prep.torrentBytes, prep.meta = torrentBytes, meta
 	prep.packEpisodes = s.matcher().extractPackEpisodes(meta.Files, prep.packRelease)
 	if len(prep.packEpisodes) == 0 {
-		return "no playable episode files found in torrent"
+		return seasonPackNoEpisodeFiles
 	}
 	return ""
 }
@@ -1488,6 +1490,13 @@ func determineLinkMode(instances []*models.Instance, instanceID int) string {
 		}
 	}
 	return ""
+}
+
+func primaryTorrentHash(meta TorrentMetadata) infohash.Hash {
+	if meta.Info != nil && !meta.Info.HasV1() && !meta.HashV2.IsZero() {
+		return meta.HashV2
+	}
+	return meta.HashV1
 }
 
 func collectHashes(meta TorrentMetadata) []infohash.Hash {

@@ -116,7 +116,8 @@ func mergeCrossSeedResponses(destination, source *CrossSeedResponse) {
 	destination.Success = destination.Success || source.Success
 	destination.titleRescueUsed = destination.titleRescueUsed || source.titleRescueUsed
 	destination.seasonPackTried = destination.seasonPackTried || source.seasonPackTried
-	destination.seasonPackPermanentFail = destination.seasonPackPermanentFail || source.seasonPackPermanentFail
+	destination.seasonPackSkip = cmp.Or(destination.seasonPackSkip, source.seasonPackSkip)
+	destination.seasonPackHeldForGood = destination.seasonPackHeldForGood || source.seasonPackHeldForGood
 	if destination.TorrentInfo == nil && source.TorrentInfo != nil {
 		destination.TorrentInfo = source.TorrentInfo
 	}
@@ -162,14 +163,8 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		targetSide = s.matcher().readName(req.TorrentName)
 	}
 	targetRelease := targetSide.release
-	seasonedTarget := targetRelease
-	if targetSide.seasonNumeral > 0 {
-		withSeason := *targetRelease
-		withSeason.Series = targetSide.seasonNumeral
-		seasonedTarget = &withSeason
-	}
-	seasonedSide := targetSide
-	seasonedSide.release = seasonedTarget
+	seasonedSide := targetSide.seasoned()
+	seasonedTarget := seasonedSide.release
 	searchDecision := req.SearchDecision
 
 	packTitles := m.appendNormalizedReleaseTitles(nil, seasonedTarget, targetSide.rawName)
@@ -291,9 +286,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 				sourceSide = s.matcher().readName(torrent.Name)
 			}
 
-			if packSettings != nil &&
-				isTVEpisode(sourceSide.release) && sourceSide.release.Series == seasonedTarget.Series &&
-				titleSetsMatch(m.appendNormalizedReleaseTitles(sourceTitleBuf[:0], sourceSide.release, sourceSide.rawName), packTitles, nil, packAliasTitles) {
+			if packSettings != nil && m.heldEpisodeOfSeason(sourceSide, seasonedTarget.Series, packTitles, packAliasTitles, sourceTitleBuf[:0]) {
 				sameSeason = append(sameSeason, torrent)
 			}
 
@@ -446,10 +439,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse torrent: %w", err)
 	}
-	torrentHash := meta.HashV1
-	if meta.Info != nil && !meta.Info.HasV1() && !meta.HashV2.IsZero() {
-		torrentHash = meta.HashV2
-	}
+	torrentHash := primaryTorrentHash(meta)
 	sourceView := s.readApplyTarget(meta.Name, meta.Files, requestHasSearchDecision(req))
 	if req.SearchDecision.catalog() {
 		if meta.Info == nil || !meta.Info.HasV1() {
@@ -565,7 +555,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 
 	if !response.Success && candidatesResp.seasonPackUsableEpisodes > 0 &&
 		!requestRequiresSearchVerification(req) && !req.SearchDecision.catalog() {
-		s.maybeDivertSeasonPack(ctx, req, meta.Name, response)
+		s.maybeDivertSeasonPack(ctx, req, meta.Name, torrentHash, response)
 	}
 
 	return response, nil
@@ -582,12 +572,13 @@ func requestHasSearchDecision(req *CrossSeedRequest) bool {
 	return req != nil && req.SearchDecision.admitted()
 }
 
-func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedRequest, torrentName string, response *CrossSeedResponse) {
+func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedRequest, torrentName string, torrentHash infohash.Hash, response *CrossSeedResponse) {
 	settings, err := s.GetAutomationSettings(ctx)
 	if err != nil || settings == nil || !settings.SeasonPackAutomationEnabled {
 		return
 	}
-	if req.respectSeasonPackCooldown && s.hasActiveSeasonPackFailCooldown(ctx, minSearchCooldownMinutes*time.Minute, torrentName, req.sourceTitle) {
+	pack := s.seasonPackIdentity(torrentName, torrentHash, s.linkEligibleInstances(ctx, req.TargetInstanceIDs))
+	if req.waitsOutSeasonPackCooldown && s.seasonPackWaits(ctx, pack, response) {
 		return
 	}
 
@@ -603,19 +594,14 @@ func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReque
 		log.Warn().Err(err).Str("torrentName", torrentName).Msg("Season pack diversion failed")
 		return
 	}
+	s.recordSeasonPackOutcome(ctx, pack, resp)
 	if resp == nil || !resp.applied {
 		if resp != nil {
 			log.Debug().
 				Str("torrentName", torrentName).
 				Str("reason", resp.reason).
 				Msg("Season pack diversion did not apply")
-			switch resp.reason {
-			case "drifted", "layout_mismatch", "already_exists":
-				s.recordSeasonPackFailCooldown(ctx, req, torrentName, response)
-			case "invalid_torrent":
-				response.seasonPackPermanentFail = true
-				s.recordSeasonPackFailCooldown(ctx, req, torrentName, response)
-			}
+			response.seasonPackHeldForGood = seasonPackHeldForGood(resp)
 		}
 		return
 	}

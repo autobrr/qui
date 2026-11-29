@@ -1679,27 +1679,6 @@ func (s *CrossSeedStore) GetSearchHistory(ctx context.Context, instanceID int, t
 	return last, true, nil
 }
 
-func (s *CrossSeedStore) GetLatestSearchHistory(ctx context.Context, torrentHash string) (time.Time, bool, error) {
-	const query = `
-		SELECT last_searched_at
-		FROM cross_seed_search_history
-		WHERE torrent_hash = ?
-		ORDER BY last_searched_at DESC
-		LIMIT 1
-	`
-
-	var last time.Time
-	err := s.db.QueryRowContext(ctx, query, torrentHash).Scan(&last)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return time.Time{}, false, nil
-		}
-		return time.Time{}, false, fmt.Errorf("get latest search history: %w", err)
-	}
-
-	return last, true, nil
-}
-
 func (s *CrossSeedStore) UpsertIndexerSearchHistory(ctx context.Context, instanceID int, torrentHash string, indexerIDs []int, searchedAt time.Time) error {
 	if instanceID <= 0 || strings.TrimSpace(torrentHash) == "" {
 		return errors.New("invalid search history parameters")

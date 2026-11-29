@@ -594,12 +594,8 @@ func TestCanonicalReleaseNameKey(t *testing.T) {
 		canonicalReleaseNameKey("Show.Title.S01.1080p.WEB.H264-GRP"),
 		canonicalReleaseNameKey("Show.Title.S01.1080p.WEB.H264-OTHER"))
 	require.Equal(t, canonicalReleaseNameKey("ab-c"), canonicalReleaseNameKey("a-bc"))
-	require.Equal(t, "packfail:showtitles011080pwebh264grp", seasonPackFailKey("Show.Title.S01.1080p.WEB.H264-GRP"))
 
 	require.NotEqual(t, canonicalReleaseNameKey("進撃の巨人"), canonicalReleaseNameKey("鬼滅の刃"))
-
-	require.Empty(t, seasonPackFailKey("!!!"))
-	require.Empty(t, seasonPackFailKey("???"))
 }
 
 func TestIsSeasonRangePack(t *testing.T) {
@@ -621,57 +617,5 @@ func TestIsSeasonRangePack(t *testing.T) {
 	}
 	for _, tt := range tests {
 		require.Equal(t, tt.want, isSeasonRangePack(tt.name), "name: %s", tt.name)
-	}
-}
-
-func TestApplyEnsembleSearchResults_PackFailCooldown(t *testing.T) {
-	t.Parallel()
-
-	key := ensembleGroupKey{normalizedTitle: stringutils.NewDefaultNormalizer().Normalize("Show Title"), season: 1}
-	cooledTitle := "Show.Title.S01.1080p.WEB.H264-GRP"
-
-	tests := []struct {
-		name          string
-		stampAge      time.Duration
-		wantDownloads []string
-	}{
-		{
-			name:          "cooling name is skipped without consuming a cap slot",
-			stampAge:      time.Hour,
-			wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"},
-		},
-		{
-			name:          "expired stamp retries the name",
-			stampAge:      13 * time.Hour,
-			wantDownloads: []string{"cooled", "fresh-a", "fresh-b"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			ctx := context.Background()
-			service, state, instanceID := newEnsembleSearchState(t, nil, true)
-
-			require.NoError(t, service.automationStore.UpsertSearchHistory(
-				ctx, instanceID, seasonPackFailKey(cooledTitle), time.Now().UTC().Add(-tt.stampAge)))
-
-			torznab := newTorznabServer(t, 10)
-			service.jackettService = torznab.jackett
-			service.injection = newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
-				return &CrossSeedResponse{Success: false}, nil
-			})
-
-			results := []jackett.SearchResult{
-				packSearchResult(cooledTitle, "cooled"),
-				packSearchResult("Show.Title.S01.720p.WEB.H264-A", "fresh-a"),
-				packSearchResult("Show.Title.S01.2160p.WEB.H265-B", "fresh-b"),
-				packSearchResult("Show.Title.S01.1080p.BluRay.x264-C", "fresh-c"),
-			}
-			torrent := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(key), Name: "Show Title S01", Progress: 1.0}
-			service.applyEnsembleSearchResults(ctx, state, torrent, key, "query", &jackett.SearchResponse{Results: torznab.downloadFromGUIDs(results)}, time.Now().UTC())
-
-			require.Equal(t, tt.wantDownloads, torznab.downloads())
-		})
 	}
 }
