@@ -64,6 +64,7 @@ const SYNCED_KEYS = new Set<string>([
   "qui-support-reminder-due",
   "qui-problem-reports-seen-at",
   "qui-search-type",
+  "qui-mobile-pinned-actions",
 ])
 const SYNCED_PREFIXES = [
   "qui-cross-seed-blocklist-",

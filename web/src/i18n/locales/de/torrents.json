@@ -1517,8 +1517,6 @@
     "clear": "Zurücksetzen",
     "loadMore": "Mehr laden",
     "more": "Mehr",
-    "enableTmmMixed": "TMM aktivieren (gemischt)",
-    "disableTmmMixed": "TMM deaktivieren (gemischt)",
     "incognito": "Incognito",
     "add": "Hinzufügen",
     "tasks": "Aufgaben",
@@ -1529,7 +1527,72 @@
       "allSelectedCount": "Alle {{count}} ausgewählt"
     },
     "ratio": "Ratio:",
-    "added": "Hinzugefügt {{time}}"
+    "added": "Hinzugefügt {{time}}",
+    "actionsSheet": {
+      "description": "Wähle eine Aktion für die ausgewählten Torrents",
+      "back": "Zurück",
+      "groups": {
+        "control": "Steuerung & Flags",
+        "limits": "Limits & Speicherort",
+        "transfer": "Übertragen, Teilen & Export"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} gemischt",
+        "flagsMixed_other": "{{count}} gemischt",
+        "flagsOn": "{{flags}} an",
+        "flagsAllOff": "Alle aus",
+        "queue": "Oben · Hoch · Runter · Unten",
+        "singleTorrentOnly": "Nur 1 Torrent",
+        "limits": "Teilen · Tempo · Pfad",
+        "actionsCount_one": "{{count}} Aktion",
+        "actionsCount_other": "{{count}} Aktionen",
+        "toolsCount_one": "{{count}} Werkzeug",
+        "toolsCount_other": "{{count}} Werkzeuge"
+      },
+      "flags": {
+        "sequentialDownload": "Sequenzieller Download",
+        "autoTmm": "Auto-TMM",
+        "on": "An",
+        "off": "Aus",
+        "mixedShort": "Mix",
+        "enableAll": "Alle aktivieren",
+        "disableAll": "Alle deaktivieren",
+        "flagMixedPrompt": "{{label}} ist gemischt",
+        "shortForce": "Erzw.",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Angepinnt · {{count}} / {{max}}",
+        "edit": "Bearbeiten",
+        "done": "Fertig",
+        "pinAction": "{{action}} anpinnen",
+        "unpinAction": "{{action}} lösen",
+        "maxReached": "Maximal {{max}} Aktionen anpinnbar — löse zuerst eine",
+        "hint": "Tippe auf das Pin-Symbol einer Aktion, um sie der Schnellleiste hinzuzufügen (bis zu {{max}}).",
+        "singleOnlyHint": "Nur verfügbar, wenn ein einzelner Torrent ausgewählt ist."
+      },
+      "shortLabels": {
+        "recheck": "Prüfen",
+        "reannounce": "Neu melden",
+        "forceStart": "Erzwingen",
+        "sequentialDownload": "Sequenziell",
+        "autoTmm": "Auto-TMM",
+        "topPriority": "Oben",
+        "increasePriority": "Höher",
+        "decreasePriority": "Niedriger",
+        "bottomPriority": "Unten",
+        "filterCrossSeeds": "CS filtern",
+        "searchCrossSeeds": "CS suchen",
+        "manualCrossSeed": "CS manuell",
+        "setShareLimit": "Share-Limit",
+        "setSpeedLimits": "Tempo-Limit",
+        "setLocation": "Speicherort",
+        "transfer": "Übertragen",
+        "share": "Teilen",
+        "export": "Export"
+      }
+    }
   },
   "tableView": {
     "ascending": "aufsteigend",

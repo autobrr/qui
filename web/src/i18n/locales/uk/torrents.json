@@ -1685,8 +1685,6 @@
     "clear": "Очистити",
     "loadMore": "Завантажити більше",
     "more": "більше",
-    "enableTmmMixed": "Увімкнути TMM (змішаний)",
-    "disableTmmMixed": "Вимкнути TMM (змішаний)",
     "incognito": "Інкогніто",
     "add": "Додати",
     "tasks": "Завдання",
@@ -1697,7 +1695,78 @@
       "allSelectedCount": "Вибрано усі {{count}}"
     },
     "ratio": "Співвідношення:",
-    "added": "Додано {{time}}"
+    "added": "Додано {{time}}",
+    "actionsSheet": {
+      "description": "Виберіть дію для вибраних торентів",
+      "back": "Назад",
+      "groups": {
+        "control": "Керування та прапорці",
+        "limits": "Обмеження та розташування",
+        "transfer": "Перенесення, спільний доступ та експорт"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} змішаний",
+        "flagsMixed_few": "{{count}} змішані",
+        "flagsMixed_many": "{{count}} змішаних",
+        "flagsMixed_other": "{{count}} змішаних",
+        "flagsOn": "{{flags}} увімк.",
+        "flagsAllOff": "Усе вимк.",
+        "queue": "Вгору · Вище · Нижче · Вниз",
+        "singleTorrentOnly": "Лише 1 торент",
+        "limits": "Роздача · Швидкість · Шлях",
+        "actionsCount_one": "{{count}} дія",
+        "actionsCount_few": "{{count}} дії",
+        "actionsCount_many": "{{count}} дій",
+        "actionsCount_other": "{{count}} дій",
+        "toolsCount_one": "{{count}} інструмент",
+        "toolsCount_few": "{{count}} інструменти",
+        "toolsCount_many": "{{count}} інструментів",
+        "toolsCount_other": "{{count}} інструментів"
+      },
+      "flags": {
+        "sequentialDownload": "Послідовне завантаження",
+        "autoTmm": "Авто TMM",
+        "on": "Увімк.",
+        "off": "Вимк.",
+        "mixedShort": "Зміш.",
+        "enableAll": "Увімкнути всі",
+        "disableAll": "Вимкнути всі",
+        "flagMixedPrompt": "{{label}} має змішаний стан",
+        "shortForce": "Примус.",
+        "shortSeq": "Посл.",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Закріплені · {{count}} / {{max}}",
+        "edit": "Змінити",
+        "done": "Готово",
+        "pinAction": "Закріпити {{action}}",
+        "unpinAction": "Відкріпити {{action}}",
+        "maxReached": "Можна закріпити до {{max}} дій — спершу відкріпіть одну",
+        "hint": "Натисніть значок шпильки біля будь-якої дії, щоб додати її на швидку панель (до {{max}}).",
+        "singleOnlyHint": "Доступно лише коли вибрано один торент."
+      },
+      "shortLabels": {
+        "recheck": "Перевірити",
+        "reannounce": "Оголосити",
+        "forceStart": "Примусово",
+        "sequentialDownload": "Послідовно",
+        "autoTmm": "Авто TMM",
+        "topPriority": "Найвищий",
+        "increasePriority": "Вище",
+        "decreasePriority": "Нижче",
+        "bottomPriority": "Найнижчий",
+        "filterCrossSeeds": "Фільтр CS",
+        "searchCrossSeeds": "Пошук CS",
+        "manualCrossSeed": "CS вручну",
+        "setShareLimit": "Ліміт розд.",
+        "setSpeedLimits": "Швидкість",
+        "setLocation": "Шлях",
+        "transfer": "Перенести",
+        "share": "Поділитися",
+        "export": "Експорт"
+      }
+    }
   },
   "tableView": {
     "ascending": "висхідний",

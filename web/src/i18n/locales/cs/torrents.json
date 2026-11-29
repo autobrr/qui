@@ -1597,8 +1597,6 @@
     "clear": "Vymazat",
     "loadMore": "Načíst více",
     "more": "Více",
-    "enableTmmMixed": "Povolit TMM (smíšené)",
-    "disableTmmMixed": "Vypnout TMM (smíšené)",
     "incognito": "Anonymní",
     "add": "Přidat",
     "tasks": "Úlohy",
@@ -1609,7 +1607,75 @@
       "allSelectedCount": "Všechny {{count}} vybrány(o)"
     },
     "ratio": "Poměr:",
-    "added": "Přidáno {{time}}"
+    "added": "Přidáno {{time}}",
+    "actionsSheet": {
+      "description": "Vyberte akci pro vybrané torrenty",
+      "back": "Zpět",
+      "groups": {
+        "control": "Ovládání a příznaky",
+        "limits": "Limity a umístění",
+        "transfer": "Přenos, sdílení a export"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} smíšený",
+        "flagsMixed_few": "{{count}} smíšené",
+        "flagsMixed_other": "{{count}} smíšených",
+        "flagsOn": "{{flags}} zap.",
+        "flagsAllOff": "Vše vypnuto",
+        "queue": "Nahoru · Výš · Níž · Dolů",
+        "singleTorrentOnly": "Jen 1 torrent",
+        "limits": "Sdílení · Rychlost · Cesta",
+        "actionsCount_one": "{{count}} akce",
+        "actionsCount_few": "{{count}} akce",
+        "actionsCount_other": "{{count}} akcí",
+        "toolsCount_one": "{{count}} nástroj",
+        "toolsCount_few": "{{count}} nástroje",
+        "toolsCount_other": "{{count}} nástrojů"
+      },
+      "flags": {
+        "sequentialDownload": "Sekvenční stahování",
+        "autoTmm": "Auto TMM",
+        "on": "Zap.",
+        "off": "Vyp.",
+        "mixedShort": "Mix",
+        "enableAll": "Zapnout vše",
+        "disableAll": "Vypnout vše",
+        "flagMixedPrompt": "{{label}} má smíšený stav",
+        "shortForce": "Vynutit",
+        "shortSeq": "Sekv.",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Připnuté · {{count}} / {{max}}",
+        "edit": "Upravit",
+        "done": "Hotovo",
+        "pinAction": "Připnout {{action}}",
+        "unpinAction": "Odepnout {{action}}",
+        "maxReached": "Lze připnout nejvýše {{max}} akcí — nejprve jednu odepněte",
+        "hint": "Klepnutím na špendlík u libovolné akce ji přidáte do rychlé lišty (až {{max}}).",
+        "singleOnlyHint": "Dostupné pouze při výběru jednoho torrentu."
+      },
+      "shortLabels": {
+        "recheck": "Zkontrolovat",
+        "reannounce": "Znovu ohlásit",
+        "forceStart": "Vynutit",
+        "sequentialDownload": "Sekvenční",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Nejvyšší",
+        "increasePriority": "Zvýšit",
+        "decreasePriority": "Snížit",
+        "bottomPriority": "Nejnižší",
+        "filterCrossSeeds": "Filtr CS",
+        "searchCrossSeeds": "Hledat CS",
+        "manualCrossSeed": "Ruční CS",
+        "setShareLimit": "Limit sdíl.",
+        "setSpeedLimits": "Rychlost",
+        "setLocation": "Umístění",
+        "transfer": "Přenést",
+        "share": "Sdílet",
+        "export": "Export"
+      }
+    }
   },
   "tableView": {
     "ascending": "vzestupně",
