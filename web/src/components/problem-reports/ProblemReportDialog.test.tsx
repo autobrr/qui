@@ -11,6 +11,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
 import { closeProblemReport } from "@/components/problem-reports/open"
 import { ProblemReportButton, ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
+import { reportKey, subjectReport } from "@/components/problem-reports/subject"
 import { SENDER_KEY } from "@/components/problem-reports/sender"
 import { SENT_REPORTS_KEY } from "@/components/problem-reports/sent-reports"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -500,7 +501,7 @@ describe("Draft", () => {
     localStorage.setItem("qui-problem-report-draft", JSON.stringify({
       text: "Torrents vanish",
       logScope: "none",
-      attempt: { submissionId, text: "Torrents vanish", logScope: "none", subjectKey: "menu" },
+      attempt: { submissionId, text: "Torrents vanish", logScope: "none", reportKey: reportKey(subjectReport({ startedFrom: "menu" }, true, baseFacts)) },
     }))
     serve()
     const { reports } = serveSend()

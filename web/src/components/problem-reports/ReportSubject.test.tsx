@@ -176,6 +176,26 @@ describe("Report this on a System notice", () => {
     expect(reports[0].startedFrom).toBe("menu")
     expect(reports[0].notices.map((notice) => notice.kind)).toEqual(["low_disk"])
   })
+  it("gives a new submission id to a later occurrence of the same notice after a report could not send", async () => {
+    const { reports } = serve(facts, [HttpResponse.json({ error: "unavailable" }, { status: 502 })])
+    mount(recording)
+
+    fireEvent.click(await screen.findByRole("button", { name: "Report this" }))
+    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "Recording stops every night" } })
+    fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
+    await screen.findByText("brrbin cannot take reports right now. Try again later.")
+    act(() => closeProblemReport())
+
+    const later = { ...recording, cause: "disk full at /data2", openedAt: "2026-11-20T08:30:00Z" }
+    server.use(http.get("*/api/problem-reports/facts", () => HttpResponse.json({ ...facts, notices: [lowDisk, { ...later, cause: "disk full at <path>2" }] })))
+    act(() => openProblemReport({ startedFrom: "notice", notice: later }))
+    await screen.findByText("disk full at <path>2")
+    await send("Recording stops every night")
+
+    expect(reports[1].notices[0].openedAt).toBe(later.openedAt)
+    expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+  })
+
   it("gives a new submission id to a left-out notice after a menu report could not send", async () => {
     const { reports } = serve(facts, [HttpResponse.json({ error: "unavailable" }, { status: 502 })])
     mount(recording)

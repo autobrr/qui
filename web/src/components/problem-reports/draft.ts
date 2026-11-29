@@ -11,7 +11,7 @@ export interface ProblemReportAttempt {
   submissionId: string
   text: string
   logScope: ProblemReportLogScope
-  subjectKey: string
+  reportKey: string
 }
 
 export interface ProblemReportDraft {
@@ -69,10 +69,10 @@ export function clearProblemReportDraft() {
   writeDraft(EMPTY_DRAFT)
 }
 
-export function startProblemReportDraftSend(newSubmissionId: () => string, subjectKey: string): ProblemReportAttempt {
+export function startProblemReportDraftSend(newSubmissionId: () => string, reportKey: string): ProblemReportAttempt {
   const draft = readProblemReportDraft()
-  if (draft.attempt && attemptMatches(draft, draft.attempt) && draft.attempt.subjectKey === subjectKey) return draft.attempt
-  const attempt = { submissionId: newSubmissionId(), text: draft.text, logScope: draft.logScope, subjectKey }
+  if (draft.attempt && attemptMatches(draft, draft.attempt) && draft.attempt.reportKey === reportKey) return draft.attempt
+  const attempt = { submissionId: newSubmissionId(), text: draft.text, logScope: draft.logScope, reportKey }
   writeDraft({ ...draft, attempt })
   return attempt
 }

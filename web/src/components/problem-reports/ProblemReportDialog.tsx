@@ -23,7 +23,7 @@ import { SENDER_KEY, useSender, type SenderControls } from "@/components/problem
 import { SenderMenu, SignInNote } from "@/components/problem-reports/SenderMenu"
 import { SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
 import { SentReportsEntry, SentReportsView } from "@/components/problem-reports/SentReports"
-import { searchFactRows, subjectKey, subjectReport, type FactRow } from "@/components/problem-reports/subject"
+import { reportKey, searchFactRows, subjectReport, type FactRow } from "@/components/problem-reports/subject"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -145,7 +145,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const facts = factsQuery.data
   const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending
   const send = () => {
-    if (canSend) sendMutation.mutate({ facts, sent: startProblemReportDraftSend(newSubmissionId, subjectKey(subject, subjectKept)) }, { onSuccess: closeProblemReport })
+    if (canSend) sendMutation.mutate({ facts, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts))) }, { onSuccess: closeProblemReport })
   }
 
   const wasHidden = useRef(hidden)
