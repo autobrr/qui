@@ -48,7 +48,11 @@ func TestSeasonPackRunNamesTheEpisodesThatTheSourceFiltersExclude(t *testing.T) 
 				require.True(t, got.Ready)
 				return
 			}
-			require.Equal(t, &SeasonPackCheckResponse{Reason: "no_matches", Message: "no matching episodes found on any instance", ThresholdSkipped: tt.thresholdSkipped}, got)
+			require.False(t, got.Ready)
+			require.Empty(t, got.Matches)
+			require.Equal(t, "no_matches", got.Reason)
+			require.Equal(t, "no matching episodes found on any instance", got.Message)
+			require.Equal(t, tt.thresholdSkipped, got.ThresholdSkipped)
 			require.Equal(t, "skipped", runs[0].Status)
 			require.Equal(t, tt.wantReason, runs[0].Reason)
 			require.Equal(t, tt.wantMessage, runs[0].Message)
