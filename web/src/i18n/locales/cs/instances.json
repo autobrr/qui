@@ -879,6 +879,7 @@
       "close": "Zavřít",
       "deleteItems": "Smazat",
       "remoteDeleteUnavailable": "Toto vyhledávání nemůže mazat, protože vzdálená instance nehlásí identitu souborů nebo ji vyhledávání nedokázalo přečíst u všech souborů. Exportujte seznam a soubory na serveru odstraňte sami.",
+      "localDeleteUnavailable": "Toto vyhledávání nemůže mazat, protože nedokázalo přečíst identitu všech souborů (například kvůli nečitelným složkám nebo oprávněním). Exportujte seznam nebo opravte oprávnění složek a spusťte nové vyhledávání.",
       "toast": {
         "deletionStarted": "Smazání spuštěno",
         "deletionDescription": "Nepárové soubory a opuštěné adresáře jsou odstraňovány",
