@@ -23,7 +23,7 @@ import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
 import { useInstances } from "@/hooks/useInstances"
 import { useCreateTrackerCustomization, useDeleteTrackerCustomization, useTrackerCustomizations, useUpdateTrackerCustomization } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
-import { getLinuxTrackerDomain, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import {
   buildTrackerRows,
   exportTrackerCustomizations,
@@ -40,7 +40,7 @@ type CustomizeMode = "edit" | "rename" | "merge"
 export function TrackerCustomizationsManager() {
   const { t } = useTranslation("settings")
   const { data: trackerIcons } = useTrackerIcons()
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const { instances } = useInstances()
 
   const customizationsQuery = useTrackerCustomizations()
@@ -207,10 +207,10 @@ export function TrackerCustomizationsManager() {
 
   const resourceRow = (row: TrackerRow): ResourceRow => {
     const { domain, displayName, domains, customizationId } = row
-    const shownDomains = incognitoMode ? domains.map(getLinuxTrackerDomain) : domains
+    const shownDomains = domains.map(incognito.tracker)
     const base: ResourceRow = {
-      title: incognitoMode ? getLinuxTrackerDomain(displayName) : displayName,
-      icon: <TrackerIconImage tracker={incognitoMode ? getLinuxTrackerDomain(domain) : domain} trackerIcons={trackerIcons} />,
+      title: incognito.tracker(displayName),
+      icon: <TrackerIconImage tracker={incognito.on ? incognito.tracker(displayName) : domain} trackerIcons={trackerIcons} />,
       meta: domains.length > 1
         ? [t("trackerCustomizations.mergedFrom", { domains: shownDomains.join(", ") })]
         : customizationId !== undefined && displayName !== domain ? [t("trackerCustomizations.original", { domain: shownDomains[0] })] : undefined,
@@ -316,7 +316,6 @@ export function TrackerCustomizationsManager() {
           mode={customizeMode}
           initialName={editingCustomization?.displayName ?? ""}
           domains={editingCustomization ? editingCustomization.domains : Array.from(selectedDomains)}
-          incognitoMode={incognitoMode}
           saving={saving}
           onRemoveDomain={handleRemoveDomainFromDialog}
           onSave={handleSaveCustomization}
@@ -340,15 +339,15 @@ interface CustomizeEditorProps {
   mode: CustomizeMode
   initialName: string
   domains: string[]
-  incognitoMode: boolean
   saving: boolean
   onRemoveDomain: (domain: string) => void
   onSave: (displayName: string) => void
   onClose: () => void
 }
 
-function CustomizeEditor({ mode, initialName, domains, incognitoMode, saving, onRemoveDomain, onSave, onClose }: CustomizeEditorProps) {
+function CustomizeEditor({ mode, initialName, domains, saving, onRemoveDomain, onSave, onClose }: CustomizeEditorProps) {
   const { t } = useTranslation("settings")
+  const incognito = useIncognito()
   const domainsLabelId = useId()
   const [displayName, setDisplayName] = useState(initialName)
   const [submitted, setSubmitted] = useState(false)
@@ -384,7 +383,7 @@ function CustomizeEditor({ mode, initialName, domains, incognitoMode, saving, on
         </p>
         <ul className="divide-y rounded-lg border">
           {domains.map((domain, index) => {
-            const shownDomain = incognitoMode ? getLinuxTrackerDomain(domain) : domain
+            const shownDomain = incognito.tracker(domain)
             return (
               <li key={domain} className="flex min-h-11 items-center gap-2 py-1 pr-1 pl-3">
                 <span className={cn("min-w-0 flex-1 text-sm [overflow-wrap:anywhere]", index === 0 && "font-medium")}>{shownDomain}</span>
@@ -479,7 +478,7 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
   const summaryParts = [
     newCount > 0 && t("trackerCustomizations.importDialog.newCount", { count: newCount }),
     conflicts.length > 0 && (
-      <span key="conflicts" className="text-amber-600 dark:text-amber-500">
+      <span key="conflicts" className="text-warning">
         {t("trackerCustomizations.importDialog.conflictCount", { count: conflicts.length })}
       </span>
     ),
@@ -525,7 +524,7 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium [overflow-wrap:anywhere]">{entry.displayName}</p>
                     <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{entry.domains.join(", ")}</p>
-                    <p className="mt-0.5 text-xs text-amber-600 dark:text-amber-500 [overflow-wrap:anywhere]">
+                    <p className="mt-0.5 text-xs text-warning [overflow-wrap:anywhere]">
                       {t("trackerCustomizations.importDialog.conflictsWith", { name: entry.conflict?.displayName })}
                     </p>
                   </div>

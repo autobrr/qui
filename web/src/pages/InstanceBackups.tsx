@@ -795,7 +795,7 @@ export function InstanceBackups() {
               <span className="truncate">{inst.name}</span>
               <span
                 className={`ml-auto h-2 w-2 rounded-full flex-shrink-0 ${
-                  inst.connected ? "bg-green-500" : "bg-red-500"
+                  inst.connected ? "bg-success" : "bg-destructive"
                 }`}
               />
             </div>
@@ -913,7 +913,7 @@ export function InstanceBackups() {
                 {SETTING_TOGGLES.map(({ field, key }) => (
                   <div key={field} className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-1.5">
-                      <Label htmlFor={`backup-${field}`} className="font-medium">{t(`backups.settings.${key}`)}</Label>
+                      <Label htmlFor={`backup-${field}`}>{t(`backups.settings.${key}`)}</Label>
                       <FieldHelp>{t(`backups.settings.${key}Description`)}</FieldHelp>
                     </div>
                     <Switch id={`backup-${field}`} checked={formState[field]} onCheckedChange={handleToggle(field)} />
@@ -932,7 +932,7 @@ export function InstanceBackups() {
                   {SCHEDULE_CADENCES.map(({ kind, enabled, keep }) => (
                     <div key={kind} className="flex items-center gap-3">
                       <div className="flex flex-1 items-center gap-1.5">
-                        <Label htmlFor={`backup-${enabled}`} className="font-medium">{t(`backups.settings.schedule.${kind}`)}</Label>
+                        <Label htmlFor={`backup-${enabled}`}>{t(`backups.settings.schedule.${kind}`)}</Label>
                         <FieldHelp>
                           {t(`backups.settings.schedule.${kind}Tooltip`)} {t(`backups.settings.schedule.${kind}Description`)}
                         </FieldHelp>
@@ -1464,7 +1464,7 @@ export function InstanceBackups() {
                 )}
 
                 {restoreUnsupportedChanges.length > 0 && (
-                  <div className="rounded-md border border-amber-200 bg-amber-50 p-3 space-y-2 text-sm text-amber-900">
+                  <div className="rounded-md border border-warning/30 bg-warning/10 p-3 space-y-2 text-sm text-warning">
                     <p className="font-medium">{t("backups.restore.manualFollowUpRequired")}</p>
                     <ul className="list-disc pl-5 space-y-1">
                       {restoreUnsupportedChanges.map(({ hash, change }, index) => (
@@ -1486,7 +1486,7 @@ export function InstanceBackups() {
             <div className="rounded-md border p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold">{t("backups.restore.lastExecution")}</h4>
-                <Badge variant={restoreResult.dryRun ? "outline" : "default"} className="text-xs">
+                <Badge variant={restoreResult.dryRun ? "outline" : "default"}>
                   {restoreResult.dryRun ? t("backups.restore.dryRun") : t("backups.restore.applied")}
                 </Badge>
               </div>
@@ -1512,7 +1512,7 @@ export function InstanceBackups() {
                 </div>
               </div>
               {restoreResult.warnings?.length ? (
-                <div className="rounded-md border border-amber-200 bg-amber-50 p-3 space-y-1 text-sm text-amber-900">
+                <div className="rounded-md border border-warning/30 bg-warning/10 p-3 space-y-1 text-sm text-warning">
                   <p className="font-medium">{t("backups.restore.warnings")}</p>
                   <ul className="list-disc pl-5 space-y-1">
                     {restoreResult.warnings.map((warning, index) => (
@@ -1920,52 +1920,50 @@ export function InstanceBackups() {
                   aria-label={t("backups.manifest.searchAria")}
                 />
               </div>
-              <div className="flex-1 overflow-auto pr-1">
-                <Table className="min-w-[640px] w-full">
-                  <TableHeader className="sticky top-0 z-10 bg-background">
-                    <TableRow>
-                      <TableHead>{t("backups.manifest.table.name")}</TableHead>
-                      <TableHead>{t("backups.manifest.table.category")}</TableHead>
-                      <TableHead>{t("backups.manifest.table.tags")}</TableHead>
-                      <TableHead className="text-right">{t("backups.manifest.table.size")}</TableHead>
-                      <TableHead className="text-right">{t("backups.manifest.table.cachedTorrent")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredManifestItems.length > 0 ? (
-                      filteredManifestItems.map(item => (
-                        <TableRow key={item.hash}>
-                          <TableCell className="font-medium !max-w-md truncate">{item.name}</TableCell>
-                          <TableCell>{item.category ?? "—"}</TableCell>
-                          <TableCell className="max-w-sm truncate">{item.tags && item.tags.length > 0 ? item.tags.join(", ") : "—"}</TableCell>
-                          <TableCell className="text-right">{formatBytes(item.sizeBytes)}</TableCell>
-                          <TableCell className="text-right">
-                            {item.torrentBlob && manifestRunId ? (
-                              <Button variant="ghost" size="icon" asChild>
-                                <a
-                                  href={api.getBackupTorrentDownloadUrl(instanceId!, manifestRunId, item.hash)}
-                                  download
-                                  aria-label={t("backups.manifest.downloadTorrentAria", { name: item.name })}
-                                >
-                                  <Download className="h-4 w-4" />
-                                </a>
-                              </Button>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                          {manifestSearch ? t("backups.manifest.noResultsForSearch", { query: manifestSearch }) : t("backups.manifest.noTorrentsFound")}
+              <Table stickyHeader containerClassName="flex-1 min-h-0 pr-1" className="min-w-[640px]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("backups.manifest.table.name")}</TableHead>
+                    <TableHead>{t("backups.manifest.table.category")}</TableHead>
+                    <TableHead>{t("backups.manifest.table.tags")}</TableHead>
+                    <TableHead className="text-right">{t("backups.manifest.table.size")}</TableHead>
+                    <TableHead className="text-right">{t("backups.manifest.table.cachedTorrent")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredManifestItems.length > 0 ? (
+                    filteredManifestItems.map(item => (
+                      <TableRow key={item.hash}>
+                        <TableCell className="font-medium !max-w-md truncate">{item.name}</TableCell>
+                        <TableCell>{item.category ?? "—"}</TableCell>
+                        <TableCell className="max-w-sm truncate">{item.tags && item.tags.length > 0 ? item.tags.join(", ") : "—"}</TableCell>
+                        <TableCell className="text-right">{formatBytes(item.sizeBytes)}</TableCell>
+                        <TableCell className="text-right">
+                          {item.torrentBlob && manifestRunId ? (
+                            <Button variant="ghost" size="icon" asChild>
+                              <a
+                                href={api.getBackupTorrentDownloadUrl(instanceId!, manifestRunId, item.hash)}
+                                download
+                                aria-label={t("backups.manifest.downloadTorrentAria", { name: item.name })}
+                              >
+                                <Download className="h-4 w-4" />
+                              </a>
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                       </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                        {manifestSearch ? t("backups.manifest.noResultsForSearch", { query: manifestSearch }) : t("backups.manifest.noTorrentsFound")}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">{t("backups.manifest.unavailable")}</p>

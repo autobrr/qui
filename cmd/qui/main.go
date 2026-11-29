@@ -644,6 +644,10 @@ func (app *Application) runServer() {
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize problem report store")
 	}
+	storedSecrets, err := models.NewStoredSecretReader(db, encryptionKey, legacyEncryptionKey)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to initialize the stored secret reader")
+	}
 	externalProgramStore := models.NewExternalProgramStore(db)
 	arrInstanceStore, err := models.NewArrInstanceStore(db, encryptionKey, legacyEncryptionKey)
 	if err != nil {
@@ -667,6 +671,7 @@ func (app *Application) runServer() {
 	defer clientPool.Close()
 
 	syncManager := qbittorrent.NewSyncManager(clientPool, trackerCustomizationStore)
+	syncManager.SetUnregisteredSinceStore(models.NewUnregisteredSinceStore(db))
 	transfers, err := transfer.NewStore(context.Background(), db)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to load the Transfer records")
@@ -686,7 +691,6 @@ func (app *Application) runServer() {
 	go lowdisk.New(db, systemNotices).Run(lowDiskCtx)
 	transferHistory := transferhistory.New(db, trackerCustomizationStore, systemNotices)
 	transferHistoryAdapter := transferhistory.NewAdapter(transferHistory, syncManager)
-	transferHistoryAdapter.SetHelperTorrents(transfers)
 	clientPool.AddSyncEventSink(transferHistoryAdapter)
 	syncManager.SetDeleteNoter(transferHistoryAdapter)
 	liveSamples := livesamples.New(clientPool)
@@ -768,46 +772,46 @@ func (app *Application) runServer() {
 	settleCtx, settleCancel := context.WithCancel(context.Background())
 	defer settleCancel()
 	settler.Start(settleCtx)
-	crossSeedService := crossseed.NewService(
-		instanceStore,
-		syncManager,
-		filesManagerService,
-		crossSeedStore,
-		crossSeedBlocklistStore,
-		jackettService,
-		arrService,
-		externalProgramStore,
-		externalProgramService,
-		instanceCrossSeedCompletionStore,
-		trackerCustomizationStore,
-		notificationService,
-		systemNotices,
-		cfg.Config.CrossSeedRecoverErroredTorrents,
-		seasonPackRunStore,
-		settler,
-		crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt,
-		crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
-	)
-	crossSeedService.SetActivityPublisher(activityHub)
-	crossSeedService.SetHelperTorrents(transfers)
-	crossSeedService.SetMediaIDCacheStore(models.NewMediaIDCacheStore(db))
-	reannounceService := reannounce.NewService(reannounce.DefaultConfig(), instanceStore, instanceReannounceStore, reannounceSettingsCache, clientPool, syncManager)
-	reannounceService.SetActivityPublisher(activityHub)
-	reannounceService.SetHelperTorrents(transfers)
-
 	sshPool := sshpool.NewPool(sshpool.NewDialer(instanceStore))
 	backendPool := fsops.NewPoolWithRemote(instanceStore, localbackend.NewBackend(), func(inst *models.Instance) fsops.Backend {
 		return remotebackend.New(sshPool, inst)
 	})
-	crossSeedService.SetBackendPool(backendPool)
 	crossSeedRoutes := crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instanceStore, clientPool, backendPool)
-	crossSeedService.SetCrossSeedRoutes(crossSeedRoutes)
-	crossSeedService.Adder().SetCrossSeedRoutes(crossSeedRoutes)
+	crossSeedService := crossseed.NewService(crossseed.Parts{
+		Instances:              instanceStore,
+		Sync:                   syncManager,
+		FilesManager:           filesManagerService,
+		CrossSeedStore:         crossSeedStore,
+		Settings:               crossSeedStore,
+		Blocklist:              crossSeedBlocklistStore,
+		Torznab:                jackettService,
+		Arr:                    arrService,
+		ExternalProgramStore:   externalProgramStore,
+		ProgramRunner:          externalProgramService,
+		CompletionStore:        instanceCrossSeedCompletionStore,
+		TrackerCustomizations:  trackerCustomizationStore,
+		Notifier:               notificationService,
+		SystemNotices:          systemNotices,
+		RecoverErroredTorrents: cfg.Config.CrossSeedRecoverErroredTorrents,
+		SeasonPackRuns:         seasonPackRunStore,
+		Settler:                settler,
+		MetadataCredsRevision:  crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt,
+		MetadataCredentials:    crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
+		HelperTorrents:         transfers,
+		MediaIDCache:           models.NewMediaIDCacheStore(db),
+		BackendPool:            backendPool,
+		CrossSeedRoutes:        crossSeedRoutes,
+		Activity:               activityHub,
+	})
+	reannounceService := reannounce.NewService(reannounce.DefaultConfig(), instanceStore, instanceReannounceStore, reannounceSettingsCache, clientPool, syncManager)
+	reannounceService.SetActivityPublisher(activityHub)
+	reannounceService.SetHelperTorrents(transfers)
 
 	automationService := automations.NewService(automations.DefaultConfig(), instanceStore, automationStore, automationActivityStore, trackerCustomizationStore, syncManager, notificationService, externalProgramService, crossSeedService, backendPool)
 	automationService.SetActivityPublisher(activityHub)
 	automationService.SetCrossSeedRoutes(crossSeedRoutes)
-	automationService.SetHeldTorrents(transfers)
+	automationService.SetClaimedTorrents(transfers)
+	automationService.SetPendingDeleteStore(models.NewPendingDeleteStore(db))
 
 	orphanScanStore := models.NewOrphanScanStore(db)
 	orphanScanService := orphanscan.NewService(orphanscan.DefaultConfig(), instanceStore, orphanScanStore, syncManager, notificationService, backendPool)
@@ -860,11 +864,11 @@ func (app *Application) runServer() {
 	go shareService.Run(shareCtx)
 
 	syncManager.SetTorrentCompletionHandler(func(ctx context.Context, instanceID int, torrent qbt.Torrent) {
-		notifyTorrentCompleted(ctx, syncManager, notificationService, transfers, instanceID, torrent)
+		notificationService.Notify(ctx, buildTorrentCompletedEvent(syncManager, instanceID, torrent))
 	}, crossSeedService.HandleTorrentCompletion)
 
 	syncManager.SetTorrentAddedHandler(func(ctx context.Context, instanceID int, torrents []*qbt.Torrent) {
-		notifyTorrentsAddedAfter(ctx, syncManager, notificationService, transfers, instanceID, torrents, torrentAddedNotificationDelay)
+		notifyTorrentsAddedAfter(ctx, syncManager, notificationService, instanceID, torrents, torrentAddedNotificationDelay)
 	})
 
 	automationCtx, automationCancel := context.WithCancel(context.Background())
@@ -901,7 +905,6 @@ func (app *Application) runServer() {
 	backupStore := models.NewBackupStore(db)
 	backupService := backups.NewService(backupStore, syncManager, backups.Config{DataDir: cfg.GetDataDir(), BackupDir: cfg.GetBackupDir()}, notificationService)
 	backupService.SetActivityPublisher(activityHub)
-	backupService.SetHelperTorrents(transfers)
 	backupService.Start(context.Background())
 	defer backupService.Stop()
 
@@ -992,17 +995,8 @@ func (app *Application) runServer() {
 		Releases:  updateService,
 		Search:    crossSeedService,
 		Secrets: problemreport.StoreSecrets{
-			Instances:     instanceStore,
-			Indexers:      torznabIndexerStore,
-			Arr:           arrInstanceStore,
-			CrossSeed:     crossSeedStore,
-			APIKeys:       models.NewAPIKeyStore(db),
-			ClientAPIKeys: clientAPIKeyStore,
-			Notifications: notificationTargetStore,
-			Licenses:      licenseRepo,
-			Config: func() []string {
-				return problemreport.ConfigSecrets(cfg.Config)
-			},
+			Stored: storedSecrets,
+			Config: func() *domain.Config { return cfg.Config.Live() },
 		},
 	})
 
@@ -1071,7 +1065,7 @@ func (app *Application) runServer() {
 	reconcileCtx, reconcileCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer reconcileCancel()
 	crossSeedService.ReconcileInterruptedRuns(reconcileCtx)
-	crossSeedService.StartHeldTitles(automationCtx, experimentalFeatures, syncManager, clientPool, crossseed.NewArrAlternateTitles(arrService))
+	crossSeedService.StartHeldTitles(automationCtx, syncManager, clientPool, crossseed.NewArrAlternateTitles(arrService))
 
 	errorChannel := make(chan error)
 	serverReady := make(chan struct{}, 1)
@@ -1204,7 +1198,7 @@ type torrentHashAdapter struct {
 }
 
 func (a *torrentHashAdapter) GetAllTorrentHashes(ctx context.Context, instanceID int) ([]string, error) {
-	torrents, err := a.syncManager.GetAllTorrentRefs(ctx, instanceID)
+	torrents, err := a.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
 	if err != nil {
 		return nil, fmt.Errorf("get torrents: %w", err)
 	}

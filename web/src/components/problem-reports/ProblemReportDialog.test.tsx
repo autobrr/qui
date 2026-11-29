@@ -11,6 +11,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
 import { closeProblemReport } from "@/components/problem-reports/open"
 import { ProblemReportButton, ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
+import { reportKey, subjectReport } from "@/components/problem-reports/subject"
 import { SENDER_KEY } from "@/components/problem-reports/sender"
 import { SENT_REPORTS_KEY } from "@/components/problem-reports/sent-reports"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -379,9 +380,11 @@ describe("ProblemReportDialog", () => {
     [429, "anonymous_full", "Anonymous reports are full for todaySign in to send now, or try again tomorrow. Your text stays here as a draft."],
     [403, "sign_in_required", "Sign in to send this report. Your text stays here as a draft."],
     [429, "account_limit", "You sent many reports in the last hour. Try again later."],
+    [429, "rate_limited", "Too many tries from your network. Wait a minute, then send again. Your text stays here as a draft."],
     [409, "reporter_full", "Your reports use all the room brrbin gives one person. Delete an old report in Sent reports, then send again."],
     [413, "too_large", "The report is too large. Pick fewer log lines or a smaller image."],
     [502, "unavailable", "brrbin cannot take reports right now. Try again later."],
+    [500, "secret_found", "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui."],
   ])("for a %i %s refusal, shows its message and keeps the text", async (status, reason, message) => {
     serve()
     serveSend([HttpResponse.json({ error: reason }, { status })])
@@ -500,7 +503,7 @@ describe("Draft", () => {
     localStorage.setItem("qui-problem-report-draft", JSON.stringify({
       text: "Torrents vanish",
       logScope: "none",
-      attempt: { submissionId, text: "Torrents vanish", logScope: "none" },
+      attempt: { submissionId, text: "Torrents vanish", logScope: "none", reportKey: reportKey(subjectReport({ startedFrom: "menu" }, true, baseFacts)) },
     }))
     serve()
     const { reports } = serveSend()
@@ -742,6 +745,21 @@ describe("Sender", () => {
     expect(popup.close).toHaveBeenCalledTimes(1)
     expect(popup.location.href).toBe("")
     expect(signIn.reads).toBe(0)
+    expect(screen.getByRole("button", { name: "Anonymous" })).not.toBeNull()
+  })
+
+  it("closes the popup and says to wait when a rate limit blocks the sign-in start", async () => {
+    serve()
+    serveSignIn([], () => HttpResponse.json({ error: "rate_limited" }, { status: 429 }))
+    const { popup } = stubPopup()
+    mount()
+
+    await openDialog()
+    openSenderMenu("Anonymous")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with GitHub" }))
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Too many tries from your network. Wait a minute, then sign in again.")
+    expect(popup.close).toHaveBeenCalledTimes(1)
     expect(screen.getByRole("button", { name: "Anonymous" })).not.toBeNull()
   })
 

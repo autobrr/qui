@@ -18,10 +18,13 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { PathCell } from "@/components/ui/path-cell"
 import { Switch } from "@/components/ui/switch"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
+import { previewRowCount } from "@/lib/delete-wait"
+import { useIncognito } from "@/lib/incognito"
 import { getStateLabel } from "@/lib/torrent-state-utils"
 import { formatBytes, formatDurationCompact, getRatioColor } from "@/lib/utils"
 import type { AutomationPreviewResult, AutomationPreviewTorrent, PreviewView, RuleCondition } from "@/types"
@@ -31,6 +34,7 @@ import { useTranslation } from "react-i18next"
 import { AnimatedLogo } from "@/components/ui/AnimatedLogo"
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { DeleteWhenCell } from "./DeletePreviewCounts"
 
 interface WorkflowPreviewDialogProps {
   open: boolean
@@ -276,7 +280,10 @@ export function WorkflowPreviewDialog({
   const { t: tTorrents } = useTranslation("torrents")
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
-  const hasMore = !!preview && preview.examples.length < preview.totalMatches
+  const incognito = useIncognito()
+  const rowCount = preview ? previewRowCount(preview) : 0
+  const hasMore = !!preview && preview.examples.length < rowCount
+  const showDeleteWhen = !!preview?.waitingCount
   const showScoreColumn = showScore && !!preview?.examples.some(t => t.score !== undefined && t.score !== null)
   const dynamicColumns = useMemo(
     () => createDynamicColumns(
@@ -294,7 +301,8 @@ export function WorkflowPreviewDialog({
     )
   }, [condition, dynamicColumns])
 
-  const confirmClassName = destructive? "bg-destructive text-destructive-foreground hover:bg-destructive/90": warning? "bg-amber-600 text-white hover:bg-amber-700": ""
+  const confirmVariant = destructive ? "destructive" : "default"
+  const confirmClassName = !destructive && warning ? "bg-warning text-background hover:bg-warning/90" : undefined
 
   const dryRunToggle = onDryRunChange && <DryRunToggle checked={dryRun} onCheckedChange={onDryRunChange} />
 
@@ -310,7 +318,7 @@ export function WorkflowPreviewDialog({
           {dryRunToggle}
           <AlertDialogFooter>
             <AlertDialogCancel>{t("preferences.workflowPreview.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={onConfirm} disabled={isConfirming} className={confirmClassName}>
+            <AlertDialogAction onClick={onConfirm} disabled={isConfirming} variant={confirmVariant} className={confirmClassName}>
               {isConfirming && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {t("preferences.workflowPreview.saveWithoutPreview")}
             </AlertDialogAction>
@@ -359,7 +367,7 @@ export function WorkflowPreviewDialog({
         </AlertDialogHeader>
 
         {preview?.skipped && (
-          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-500">
+          <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
             {getRuleSkipReason(preview.skipped, t)}
           </p>
         )}
@@ -371,99 +379,103 @@ export function WorkflowPreviewDialog({
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
             )}
-            <div className="overflow-auto max-h-[50vh]">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0">
-                  <tr className="border-b">
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.workflowPreview.tracker")}</th>
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.workflowPreview.name")}</th>
-                    <th className="text-right p-2 font-medium bg-muted">{t("preferences.workflowPreview.size")}</th>
-                    <th className="text-right p-2 font-medium bg-muted">{t("preferences.workflowPreview.ratio")}</th>
-                    <th className="text-right p-2 font-medium bg-muted">{t("preferences.workflowPreview.seedTime")}</th>
-                    {showScoreColumn && <th className="text-right p-2 font-medium bg-muted">{t("preferences.workflowPreview.score")}</th>}
-                    {visibleDynamicColumns.map(col => (
-                      <th
-                        key={col.key}
-                        className={`p-2 font-medium bg-muted text-${col.align}`}
-                      >
-                        {col.header}
-                      </th>
-                    ))}
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.workflowPreview.category")}</th>
-                    <th className="text-left p-2 font-medium bg-muted">{t("preferences.workflowPreview.path")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.examples.map((torrent) => {
-                    const trackerCustom = trackerCustomizations?.find(c =>
-                      c.domains.some(d => d.toLowerCase() === torrent.tracker.toLowerCase())
-                    )
-                    return (
-                      <tr key={torrent.hash} className="border-b last:border-0 hover:bg-muted/30">
-                        <td className="p-2">
-                          <div className="flex items-center gap-1.5">
-                            <TrackerIconImage
-                              tracker={torrent.tracker}
-                              trackerIcons={trackerIcons}
-                            />
-                            <TruncatedText className="max-w-[100px]" tooltipContent={trackerCustom?.displayName ? torrent.tracker : undefined}>
-                              {trackerCustom?.displayName ?? torrent.tracker}
-                            </TruncatedText>
-                          </div>
-                        </td>
-                        <td className="p-2 max-w-[280px]">
-                          <div className="flex items-center gap-1.5">
-                            <TruncatedText className="block flex-1 min-w-0">
-                              {torrent.name}
-                            </TruncatedText>
-                            {(torrent.isCrossSeed || torrent.isHardlinkCopy) && (
-                              <span className={`shrink-0 text-10 px-1.5 py-0.5 rounded ${
-                                torrent.isHardlinkCopy? "bg-violet-500/10 text-violet-600": "bg-blue-500/10 text-blue-600"
-                              }`}>
-                                {torrent.isHardlinkCopy ? t("preferences.workflowPreview.crossSeedHardlinked") : t("preferences.workflowPreview.crossSeedSameFiles")}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-2 text-right font-mono text-muted-foreground whitespace-nowrap">
-                          {formatBytes(torrent.size)}
-                        </td>
-                        <td
-                          className="p-2 text-right font-mono whitespace-nowrap font-medium"
-                          style={{ color: getRatioColor(torrent.ratio) }}
-                        >
-                          {torrent.ratio === -1 ? "∞" : torrent.ratio.toFixed(2)}
-                        </td>
-                        <td className="p-2 text-right font-mono text-muted-foreground whitespace-nowrap">
-                          {formatDurationCompact(torrent.seedingTime)}
-                        </td>
-                        {showScoreColumn && (
-                          <td className="p-2 text-right font-mono text-muted-foreground whitespace-nowrap">
-                            {torrent.score !== undefined && torrent.score !== null ? torrent.score.toFixed(2) : "-"}
-                          </td>
-                        )}
-                        {visibleDynamicColumns.map(col => (
-                          <td key={col.key} className={`p-2 text-${col.align}`}>
-                            {col.render(torrent)}
-                          </td>
-                        ))}
-                        <td className="p-2">
-                          <TruncatedText className="block max-w-[80px] text-muted-foreground">
-                            {torrent.category || "-"}
+            <Table stickyHeader containerClassName="max-h-[50vh]">
+              <TableHeader className="bg-muted">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>{t("preferences.workflowPreview.tracker")}</TableHead>
+                  <TableHead>{t("preferences.workflowPreview.name")}</TableHead>
+                  <TableHead className="text-right">{t("preferences.workflowPreview.size")}</TableHead>
+                  <TableHead className="text-right">{t("preferences.workflowPreview.ratio")}</TableHead>
+                  <TableHead className="text-right">{t("preferences.workflowPreview.seedTime")}</TableHead>
+                  {showDeleteWhen && <TableHead>{t("preferences.workflowPreview.deletes")}</TableHead>}
+                  {showScoreColumn && <TableHead className="text-right">{t("preferences.workflowPreview.score")}</TableHead>}
+                  {visibleDynamicColumns.map(col => (
+                    <TableHead
+                      key={col.key}
+                      className={col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"}
+                    >
+                      {col.header}
+                    </TableHead>
+                  ))}
+                  <TableHead>{t("preferences.workflowPreview.category")}</TableHead>
+                  <TableHead>{t("preferences.workflowPreview.path")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {preview.examples.map((torrent) => {
+                  const tracker = incognito.tracker(torrent.tracker)
+                  const trackerCustom = incognito.on ? undefined : trackerCustomizations?.find(c =>
+                    c.domains.some(d => d.toLowerCase() === torrent.tracker.toLowerCase())
+                  )
+                  return (
+                    <TableRow key={torrent.hash} className="hover:bg-muted/30">
+                      <TableCell>
+                        <div className="flex items-center gap-1.5">
+                          <TrackerIconImage
+                            tracker={tracker}
+                            trackerIcons={trackerIcons}
+                          />
+                          <TruncatedText className="max-w-[100px]" tooltipContent={trackerCustom?.displayName ? tracker : undefined}>
+                            {trackerCustom?.displayName ?? tracker}
                           </TruncatedText>
-                        </td>
-                        <td className="p-2 max-w-[200px]">
-                          <PathCell path={torrent.contentPath} />
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-[280px]">
+                        <div className="flex items-center gap-1.5">
+                          <TruncatedText className="block flex-1 min-w-0">
+                            {incognito.torrentName(torrent)}
+                          </TruncatedText>
+                          {(torrent.isCrossSeed || torrent.isHardlinkCopy) && (
+                            <span className={`shrink-0 text-10 px-1.5 py-0.5 rounded ${
+                              torrent.isHardlinkCopy? "bg-chart-2/10": "bg-chart-4/10"
+                            }`}>
+                              {torrent.isHardlinkCopy ? t("preferences.workflowPreview.crossSeedHardlinked") : t("preferences.workflowPreview.crossSeedSameFiles")}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-muted-foreground">
+                        {formatBytes(torrent.size)}
+                      </TableCell>
+                      <TableCell
+                        className="text-right font-mono font-medium"
+                        style={{ color: getRatioColor(torrent.ratio) }}
+                      >
+                        {torrent.ratio === -1 ? "∞" : torrent.ratio.toFixed(2)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-muted-foreground">
+                        {formatDurationCompact(torrent.seedingTime)}
+                      </TableCell>
+                      {showDeleteWhen && <TableCell><DeleteWhenCell waitsUntil={torrent.waitsUntil} /></TableCell>}
+                      {showScoreColumn && (
+                        <TableCell className="text-right font-mono text-muted-foreground">
+                          {torrent.score !== undefined && torrent.score !== null ? torrent.score.toFixed(2) : "-"}
+                        </TableCell>
+                      )}
+                      {visibleDynamicColumns.map(col => (
+                        <TableCell
+                          key={col.key}
+                          className={col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"}
+                        >
+                          {col.render(torrent)}
+                        </TableCell>
+                      ))}
+                      <TableCell>
+                        <TruncatedText className="block max-w-[80px] text-muted-foreground">
+                          {incognito.category(torrent.category) || "-"}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell className="max-w-[200px]">
+                        <PathCell path={torrent.contentPath} shownPath={torrent.contentPath ? incognito.savePath(torrent.contentPath) : undefined} />
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
             {hasMore && (
               <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
-                <span>{t("preferences.workflowPreview.andMoreTorrents", { count: preview.totalMatches - preview.examples.length })}</span>
+                <span>{t("preferences.workflowPreview.andMoreTorrents", { count: rowCount - preview.examples.length })}</span>
                 {onLoadMore && (
                   <Button
                     size="sm"
@@ -484,7 +496,7 @@ export function WorkflowPreviewDialog({
 
         <AlertDialogFooter className="mt-4 sm:justify-between">
           <div>
-            {onExport && preview && preview.totalMatches > 0 && (
+            {onExport && rowCount > 0 && (
               <Button
                 type="button"
                 variant="outline"
@@ -503,7 +515,7 @@ export function WorkflowPreviewDialog({
           </div>
           <div className="flex gap-2">
             <AlertDialogCancel>{t("preferences.workflowPreview.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={onConfirm} disabled={isConfirming} className={confirmClassName}>
+            <AlertDialogAction onClick={onConfirm} disabled={isConfirming} variant={confirmVariant} className={confirmClassName}>
               {isConfirming && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {confirmLabel}
             </AlertDialogAction>

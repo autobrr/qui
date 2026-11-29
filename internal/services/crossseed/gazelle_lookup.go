@@ -62,14 +62,18 @@ func (l GazelleLookup) failed(reason GazelleLookupReason, detail string) Gazelle
 }
 
 func gazelleCooldownDue(lookups []GazelleLookup, keyMissing bool) bool {
-	lookedUp := false
+	lookedUp, picked := false, false
 	for _, l := range lookups {
-		if l.Status == GazelleFailed || l.Reason == GazelleReasonCooldown || l.Reason == GazelleReasonNotSelected {
+		if l.Reason == GazelleReasonNotSelected {
+			continue
+		}
+		if l.Status == GazelleFailed || l.Reason == GazelleReasonCooldown {
 			return false
 		}
+		picked = true
 		lookedUp = lookedUp || !l.seededByCopy
 	}
-	return lookedUp || (len(lookups) > 0 && !keyMissing)
+	return lookedUp || (picked && !keyMissing)
 }
 
 func gazelleRequestsSent(lookups []GazelleLookup) bool {
@@ -136,9 +140,6 @@ func (s *Service) gazelleKeyGensNow() map[string]uint64 {
 }
 
 func (s *Service) setKeyRejectedNotice(site gazellemusic.Site, gen uint64, open bool, cause string) {
-	if s.systemNotices == nil {
-		return
-	}
 	s.gazelleNoticeMu.Lock()
 	defer s.gazelleNoticeMu.Unlock()
 	if s.gazelleKeyGens[site.Host] != gen {
@@ -173,16 +174,13 @@ func (s *Service) GazelleKeysSaved(settings *models.CrossSeedAutomationSettings,
 			}
 			s.gazelleKeyGens[site.Host]++
 		}
-		if s.systemNotices != nil && (!settings.GazelleEnabled || key == "" || slices.Contains(checked, site.Host)) {
+		if !settings.GazelleEnabled || key == "" || slices.Contains(checked, site.Host) {
 			s.systemNotices.Close(keyRejectedNotice(site))
 		}
 	}
 }
 
 func (s *Service) keyRejectedOpen(site gazellemusic.Site) bool {
-	if s.systemNotices == nil {
-		return false
-	}
 	kind := keyRejectedNotice(site)
 	return slices.ContainsFunc(s.systemNotices.List(), func(n systemnotice.Notice) bool { return n.Kind == kind })
 }

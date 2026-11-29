@@ -36,14 +36,11 @@ func TestCrossSeedGameArchiveVolumes(t *testing.T) {
 			require.NoError(t, meta.Write(&torrentBytes))
 
 			instance := &models.Instance{ID: 1, Name: "test"}
-			torrent := qbt.Torrent{Hash: "source", Name: name, Progress: 1, Size: 4096}
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{1: instance}},
-				syncManager:      &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{"source": files})},
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
-			withAdder(service)
+			torrent := qbt.Torrent{Hash: "c0de000000000000000000000000000000000001", Name: name, Progress: 1, Size: 4096}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{1: instance}},
+				Sync:      &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{"c0de000000000000000000000000000000000001": files})},
+			})
 			response, err := service.CrossSeed(t.Context(), &CrossSeedRequest{
 				TorrentData:                  base64.StdEncoding.EncodeToString(torrentBytes.Bytes()),
 				TargetInstanceIDs:            []int{1},
@@ -51,7 +48,7 @@ func TestCrossSeedGameArchiveVolumes(t *testing.T) {
 				StartPaused:                  new(true),
 				SkipAutoResume:               true,
 				SkipPieceBoundarySafetyCheck: true,
-				SearchDecision:               searchDecisionProvenance{Class: searchCandidateClassStrict, SearchCandidateName: name, SourceInstanceID: 1, SourceHash: "source"},
+				SearchDecision:               searchDecisionProvenance{Class: searchCandidateClassStrict, SearchCandidateName: name, SourceInstanceID: 1, SourceHash: mustParseHash(t, "c0de000000000000000000000000000000000001")},
 			})
 			require.NoError(t, err)
 			require.True(t, response.Success, "identical complete game files must apply: %+v", response.Results)
@@ -60,11 +57,11 @@ func TestCrossSeedGameArchiveVolumes(t *testing.T) {
 }
 
 func TestParseFileReleasePreservesTVStructure(t *testing.T) {
-	service := &Service{releaseCache: NewReleaseCache()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	for _, name := range []string{"Example.Show.S03E02-GRP.s01", "Example.Show.S03E02-GRP.mkv"} {
-		parsed := service.matcher().parseFileRelease(name)
+		parsed := m.parseFileRelease(name)
 		require.Equal(t, 3, parsed.Series, name)
 		require.Equal(t, 2, parsed.Episode, name)
 	}
-	require.Equal(t, 1, service.matcher().parseReleaseName("Example.Show.S01").Series)
+	require.Equal(t, 1, m.parseReleaseName("Example.Show.S01").Series)
 }

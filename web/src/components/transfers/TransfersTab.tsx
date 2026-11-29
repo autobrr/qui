@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TorrentName } from "@/components/ui/torrent-name"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { useIncognito } from "@/lib/incognito"
 import { transferListQuery, transferPageSize, transfersApi, type TransferBulkAction, type TransferBulkRequest, type TransferBulkResult, type TransferFilter, type TransferRow } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -28,7 +29,6 @@ import { TransferDetailsDialog } from "./TransferDetailsDialog"
 import { TransferHints } from "./TransferHints"
 import { TransferSelectionBar } from "./TransferSelectionBar"
 import { StartedBy, StateDetail, StateLabel } from "./TransferState"
-import { useIncognitoDisplay } from "./use-incognito-display"
 import { useInstanceName } from "./use-instance-name"
 
 const chips: readonly TransferFilter[] = ["all", "active", "waiting", "finished", "failed"]
@@ -59,8 +59,8 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
   })
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["transfers"] })
-  const display = useIncognitoDisplay()
-  const onError = (error: Error) => toast.error(t("actions.failed", { message: display.text(error.message) }))
+  const incognito = useIncognito()
+  const onError = (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) }))
   const retry = useMutation({
     mutationKey: retryKey,
     mutationFn: transfersApi.retry,
@@ -90,7 +90,7 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
     onError,
   })
   const reportBulk = (action: TransferBulkAction, { done, skipped, failed, reasons }: TransferBulkResult) => {
-    const why = reasons.map(reason => display.text(reason)).join(" ")
+    const why = reasons.map(reason => incognito.reason(reason)).join(" ")
     const more = [
       skipped > 0 && t("bulk.skipped", { count: skipped }),
       failed > 0 && (why ? t("bulk.failedBecause", { count: failed, reasons: why }) : t("bulk.failed", { count: failed })),
@@ -253,7 +253,7 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
           open={cancelling.open}
           onOpenChange={open => setCancelling(prev => prev && { ...prev, open })}
           title={t("cancelDialog.title")}
-          description={t("cancelDialog.description", { name: display.name(cancelling.row) })}
+          description={t("cancelDialog.description", { name: incognito.torrentName(cancelling.row) })}
           confirmLabel={t("cancelDialog.confirm")}
           cancelLabel={t("cancelDialog.keep")}
           onConfirm={() => cancel.mutateAsync(cancelling.row.id)}
@@ -290,7 +290,7 @@ interface TransferTableRowProps {
 function TransferTableRow({ row, picked, stale, onTick, running, onDetails, onRetry, onCancel, onRemove }: TransferTableRowProps) {
   const { t } = useTranslation("transfers")
   const instanceName = useInstanceName()
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const nameId = useId()
   const started = formatRelativeTime(row.createdAt)
   const step = (name: RowStep, label: string, icon: LucideIcon, onSelect: () => void, destructive = false): RowAction =>
@@ -328,7 +328,7 @@ function TransferTableRow({ row, picked, stale, onTick, running, onDetails, onRe
         />
       </TableCell>
       <TableCell className="w-full max-w-0 align-top whitespace-normal">
-        <div id={nameId} className="font-medium"><TorrentName name={display.name(row)} className="pointer-fine:line-clamp-2" /></div>
+        <div id={nameId} className="font-medium"><TorrentName name={incognito.torrentName(row)} className="pointer-fine:line-clamp-2" /></div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           {row.size > 0 && (
             <span className="flex items-center gap-x-1.5 @xl:hidden">
@@ -358,7 +358,7 @@ function TransferTableRow({ row, picked, stale, onTick, running, onDetails, onRe
         <div className="@lg:hidden">
           <StateDetail row={row} />
         </div>
-        {row.failureReason && <p className="mt-1 text-xs text-destructive [overflow-wrap:anywhere]">{display.text(row.failureReason)}</p>}
+        {row.failureReason && <p className="mt-1 text-xs text-destructive [overflow-wrap:anywhere]">{incognito.reason(row.failureReason)}</p>}
         {row.way === "bittorrent" && row.hints.length > 0 && <div className="mt-1"><TransferHints hints={row.hints} /></div>}
       </TableCell>
       <TableCell className="hidden text-right align-top tabular-nums @xl:table-cell">

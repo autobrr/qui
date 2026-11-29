@@ -1,0 +1,153 @@
+{
+  "title": "Breaking Bad",
+  "alternateTitles": [],
+  "sortTitle": "breaking bad",
+  "status": "ended",
+  "ended": true,
+  "overview": "When Walter White, a chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of two years left to live, he chooses to enter a dangerous world of drugs and crime with the intent to secure his family's financial security.",
+  "network": "AMC",
+  "airTime": "21:00",
+  "images": [
+    {
+      "coverType": "banner",
+      "url": "/MediaCover/1/banner.jpg?lastWrite=639314991299119987",
+      "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/81189-g21.jpg"
+    },
+    {
+      "coverType": "poster",
+      "url": "/MediaCover/1/poster.jpg?lastWrite=639314991299419997",
+      "remoteUrl": "https://artworks.thetvdb.com/banners/posters/81189-10.jpg"
+    },
+    {
+      "coverType": "fanart",
+      "url": "/MediaCover/1/fanart.jpg?lastWrite=639314991299740008",
+      "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/81189-21.jpg"
+    },
+    {
+      "coverType": "clearlogo",
+      "url": "/MediaCover/1/clearlogo.png?lastWrite=639314991299897569",
+      "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/81189/clearlogo/611b4df33bac5.png"
+    }
+  ],
+  "originalLanguage": {
+    "id": 1,
+    "name": "English"
+  },
+  "seasons": [
+    {
+      "seasonNumber": 0,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 18,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    },
+    {
+      "seasonNumber": 1,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 7,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    },
+    {
+      "seasonNumber": 2,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 13,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    },
+    {
+      "seasonNumber": 3,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 13,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    },
+    {
+      "seasonNumber": 4,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 13,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    },
+    {
+      "seasonNumber": 5,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 16,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    }
+  ],
+  "year": 2008,
+  "path": "/data/tv/Breaking Bad",
+  "qualityProfileId": 1,
+  "seasonFolder": true,
+  "monitored": false,
+  "monitorNewItems": "all",
+  "useSceneNumbering": false,
+  "runtime": 48,
+  "tvdbId": 81189,
+  "tvRageId": 18164,
+  "tvMazeId": 169,
+  "tmdbId": 1396,
+  "firstAired": "2008-01-20T00:00:00Z",
+  "lastAired": "2013-09-29T00:00:00Z",
+  "seriesType": "standard",
+  "cleanTitle": "breakingbad",
+  "imdbId": "tt0903747",
+  "titleSlug": "breaking-bad",
+  "rootFolderPath": "/data/tv",
+  "certification": "TV-MA",
+  "genres": [
+    "Crime",
+    "Drama",
+    "Thriller",
+    "Western"
+  ],
+  "tags": [],
+  "added": "2000-01-01T00:00:00Z",
+  "ratings": {
+    "votes": 2709592,
+    "value": 9.5
+  },
+  "statistics": {
+    "seasonCount": 5,
+    "episodeFileCount": 0,
+    "episodeCount": 0,
+    "totalEpisodeCount": 80,
+    "sizeOnDisk": 0,
+    "releaseGroups": [],
+    "percentOfEpisodes": 0
+  },
+  "languageProfileId": 1,
+  "id": 1
+}

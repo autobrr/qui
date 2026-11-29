@@ -1,0 +1,260 @@
+{
+  "indexerUrls": [
+    "http://torznab:9117"
+  ],
+  "legacyUrls": [],
+  "definitionName": "Torznab",
+  "description": "A Newznab-like api for torrents.",
+  "language": "en-US",
+  "encoding": "Unicode (UTF-8)",
+  "enable": true,
+  "redirect": false,
+  "supportsRss": true,
+  "supportsSearch": true,
+  "supportsRedirect": true,
+  "supportsPagination": true,
+  "appProfileId": 1,
+  "protocol": "torrent",
+  "privacy": "private",
+  "capabilities": {
+    "limitsMax": 100,
+    "limitsDefault": 100,
+    "categories": [
+      {
+        "id": 2000,
+        "name": "Movies",
+        "subCategories": [
+          {
+            "id": 2040,
+            "name": "Movies/HD",
+            "subCategories": []
+          }
+        ]
+      },
+      {
+        "id": 102040,
+        "name": "Movies/Movies/HD",
+        "subCategories": []
+      },
+      {
+        "id": 102000,
+        "name": "Movies",
+        "subCategories": []
+      },
+      {
+        "id": 5000,
+        "name": "TV",
+        "subCategories": [
+          {
+            "id": 5040,
+            "name": "TV/HD",
+            "subCategories": []
+          }
+        ]
+      },
+      {
+        "id": 105040,
+        "name": "TV/TV/HD",
+        "subCategories": []
+      },
+      {
+        "id": 105000,
+        "name": "TV",
+        "subCategories": []
+      }
+    ],
+    "supportsRawSearch": false,
+    "searchParams": [
+      "q"
+    ],
+    "tvSearchParams": [
+      "q",
+      "season",
+      "ep",
+      "tvdbId",
+      "imdbId"
+    ],
+    "movieSearchParams": [
+      "q",
+      "imdbId",
+      "tmdbId"
+    ],
+    "musicSearchParams": [],
+    "bookSearchParams": []
+  },
+  "priority": 25,
+  "downloadClientId": 0,
+  "added": "2000-01-01T00:00:00Z",
+  "sortName": "capture torznab",
+  "name": "Capture Torznab",
+  "fields": [
+    {
+      "order": 0,
+      "name": "baseUrl",
+      "label": "Url",
+      "value": "http://torznab:9117",
+      "type": "textbox",
+      "advanced": false,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 1,
+      "name": "apiPath",
+      "label": "API Path",
+      "helpText": "Path to the api, usually /api",
+      "value": "/api",
+      "type": "textbox",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 2,
+      "name": "apiKey",
+      "label": "API Key",
+      "helpText": "Site API Key",
+      "value": "********",
+      "type": "textbox",
+      "advanced": false,
+      "privacy": "apiKey",
+      "isFloat": false
+    },
+    {
+      "order": 3,
+      "name": "torrentBaseSettings.appMinimumSeeders",
+      "label": "Apps Minimum Seeders",
+      "helpText": "Minimum seeders required by the Applications for the indexer to grab, empty is Sync profile's default",
+      "type": "number",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 4,
+      "name": "torrentBaseSettings.seedRatio",
+      "label": "Seed Ratio",
+      "helpText": "The ratio a torrent should reach before stopping, empty uses the download client's default. Ratio should be at least 1.0 and follow the indexers rules",
+      "type": "number",
+      "advanced": false,
+      "privacy": "normal",
+      "isFloat": true
+    },
+    {
+      "order": 5,
+      "name": "torrentBaseSettings.seedTime",
+      "label": "Seed Time",
+      "unit": "minutes",
+      "helpText": "The time a torrent should be seeded before stopping, empty uses the download client's default",
+      "type": "number",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 6,
+      "name": "torrentBaseSettings.packSeedTime",
+      "label": "Pack Seed Time",
+      "unit": "minutes",
+      "helpText": "The time a pack (season or discography) torrent should be seeded before stopping, empty is app's default",
+      "type": "number",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 7,
+      "name": "torrentBaseSettings.preferMagnetUrl",
+      "label": "Prefer Magnet URL",
+      "helpText": "When enabled, this indexer will prefer the use of magnet URLs for grabs with fallback to torrent links",
+      "value": false,
+      "type": "checkbox",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 8,
+      "name": "additionalParameters",
+      "label": "Additional Parameters",
+      "helpText": "Additional Newznab parameters",
+      "type": "textbox",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 9,
+      "name": "vipExpiration",
+      "label": "VIP Expiration",
+      "helpText": "Enter date (yyyy-mm-dd) for VIP Expiration or blank, Prowlarr will notify 1 week from expiration of VIP",
+      "value": "",
+      "type": "textbox",
+      "advanced": false,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 10,
+      "name": "baseSettings.queryLimit",
+      "label": "Query Limit",
+      "helpText": "The number of max queries as specified by the respective unit that Prowlarr will allow to the site",
+      "type": "number",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 11,
+      "name": "baseSettings.grabLimit",
+      "label": "Grab Limit",
+      "helpText": "The number of max grabs as specified by the respective unit that Prowlarr will allow to the site",
+      "type": "number",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 12,
+      "name": "baseSettings.limitsUnit",
+      "label": "Limits Unit",
+      "helpText": "The unit of time for counting limits per indexer",
+      "value": 0,
+      "type": "select",
+      "advanced": true,
+      "selectOptions": [
+        {
+          "value": 0,
+          "name": "Day",
+          "order": 0,
+          "hint": "(0)"
+        },
+        {
+          "value": 1,
+          "name": "Hour",
+          "order": 1,
+          "hint": "(1)"
+        }
+      ],
+      "privacy": "normal",
+      "isFloat": false
+    },
+    {
+      "order": 13,
+      "name": "baseSettings.queryTimeout",
+      "label": "Query Timeout",
+      "unit": "seconds",
+      "helpText": "How long to wait for a response from this indexer before giving up. Leave empty to use the default (100 seconds)",
+      "type": "number",
+      "advanced": true,
+      "privacy": "normal",
+      "isFloat": false
+    }
+  ],
+  "implementationName": "Torznab",
+  "implementation": "Torznab",
+  "configContract": "TorznabSettings",
+  "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers#torznab",
+  "tags": [],
+  "id": 1
+}

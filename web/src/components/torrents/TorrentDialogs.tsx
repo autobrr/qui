@@ -32,6 +32,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import {
   buildTagEditorItems,
   buildTagUpdatePlan,
@@ -52,7 +53,7 @@ import type { ChangeEvent, KeyboardEvent, ReactNode } from "react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import { buildCategoryTree, type CategoryNode } from "./CategoryTree"
+import { listCategoryChoices } from "./category-choices"
 import {
   buildShareLimitFormState,
   buildSpeedLimitFormState,
@@ -104,6 +105,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
   isLoadingTags = false,
 }: TagEditorDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [items, setItems] = useState<TagEditorItem[]>([])
   const [newTag, setNewTag] = useState("")
   const [selectionTagValues, setSelectionTagValues] = useState<string[]>([])
@@ -339,7 +341,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
             className="pointer-events-none"
           />
           <span className={cn("truncate text-sm font-medium", isNew && "text-primary italic")}>
-            {item.tag}
+            {incognito.tag(item.tag)}
           </span>
           {isNew && <span className="text-xs text-muted-foreground">{t("dialogs.tagEditor.new")}</span>}
         </div>
@@ -348,7 +350,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
         </span>
       </button>
     )
-  }, [knownTagSet, toggleTag, t])
+  }, [knownTagSet, toggleTag, incognito, t])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -463,10 +465,10 @@ export const TagEditorDialog = memo(function TagEditorDialog({
           {hasChanges ? (
             <div className="text-sm text-muted-foreground wrap-anywhere">
               {updatePlan.add.length > 0 && (
-                <div>{t("dialogs.tagEditor.addEverywhere", { tags: updatePlan.add.join(", ") })}</div>
+                <div>{t("dialogs.tagEditor.addEverywhere", { tags: updatePlan.add.map(incognito.tag).join(", ") })}</div>
               )}
               {updatePlan.remove.length > 0 && (
-                <div>{t("dialogs.tagEditor.removeEverywhere", { tags: updatePlan.remove.join(", ") })}</div>
+                <div>{t("dialogs.tagEditor.removeEverywhere", { tags: updatePlan.remove.map(incognito.tag).join(", ") })}</div>
               )}
             </div>
           ) : (
@@ -518,8 +520,15 @@ export const SetLocationDialog = memo(function SetLocationDialog({
   capabilities,
 }: SetLocationDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [location, setLocation] = useState("")
+  const [picked, setPicked] = useState("")
   const wasOpen = useRef(false)
+  const pickLocation = useCallback((path: string) => {
+    setLocation(path)
+    setPicked(path)
+  }, [])
+  const hidePicked = incognito.on && location !== "" && location === picked
 
   const supportsPathAutocomplete = capabilities?.supportsPathAutocomplete ?? false
 
@@ -533,21 +542,22 @@ export const SetLocationDialog = memo(function SetLocationDialog({
     showSuggestions,
     inputRef: autocompleteInputRef,
     listRef: suggestionListRef,
-  } = usePathAutocomplete(setLocation, instanceId)
+  } = usePathAutocomplete(pickLocation, instanceId)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const effectiveInputRef = supportsPathAutocomplete ? autocompleteInputRef : inputRef
 
   useEffect(() => {
     if (open && !wasOpen.current) {
-      setLocation(initialLocation)
+      const prefill = incognito.on ? "" : initialLocation
+      setLocation(prefill)
       if (supportsPathAutocomplete) {
-        handleAutocompleteChange(initialLocation)
+        handleAutocompleteChange(prefill)
       }
       setTimeout(() => effectiveInputRef.current?.focus(), 0)
     }
     wasOpen.current = open
-  }, [open, initialLocation, supportsPathAutocomplete, handleAutocompleteChange, effectiveInputRef])
+  }, [open, initialLocation, incognito.on, supportsPathAutocomplete, handleAutocompleteChange, effectiveInputRef])
 
   const handleConfirm = useCallback(() => {
     if (location.trim()) {
@@ -589,16 +599,17 @@ export const SetLocationDialog = memo(function SetLocationDialog({
               type="text"
               autoComplete="off"
               spellCheck={false}
-              value={location}
+              value={hidePicked ? "" : location}
               onChange={(e: ChangeEvent<HTMLInputElement>) => {
                 setLocation(e.target.value)
+                setPicked("")
                 if (supportsPathAutocomplete) {
                   handleAutocompleteChange(e.target.value)
                 }
               }}
               onKeyDown={handleKeyDown}
               onBlur={supportsPathAutocomplete ? handleAutocompleteBlur : undefined}
-              placeholder={t("dialogs.setLocation.placeholder")}
+              placeholder={hidePicked ? incognito.savePath(location) : incognito.on && initialLocation ? incognito.savePath(initialLocation) : t("dialogs.setLocation.placeholder")}
               disabled={isPending}
             />
             {supportsPathAutocomplete && showSuggestions && suggestions.length > 0 && (
@@ -616,7 +627,7 @@ export const SetLocationDialog = memo(function SetLocationDialog({
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => handleSelect(entry)}
                       >
-                        <TruncatedText className="block text-left" openOnTap={false}>{entry}</TruncatedText>
+                        <TruncatedText className="block text-left" openOnTap={false}>{incognito.savePath(entry)}</TruncatedText>
                       </button>
                     ))}
                   </div>
@@ -945,7 +956,7 @@ export const RenameTorrentFileDialog = memo(function RenameTorrentFileDialog({
             <>
               {folderPath && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">{t("dialogs.renameFile.location")}</Label>
+                  <Label size="sm" className="text-muted-foreground">{t("dialogs.renameFile.location")}</Label>
                   <div className="text-xs font-mono text-muted-foreground bg-muted/50 rounded px-2.5 py-1.5 break-all">
                     {folderPath}/
                   </div>
@@ -1125,7 +1136,7 @@ export const RenameTorrentFolderDialog = memo(function RenameTorrentFolderDialog
 
               {parentPath && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">{t("dialogs.renameFolder.location")}</Label>
+                  <Label size="sm" className="text-muted-foreground">{t("dialogs.renameFolder.location")}</Label>
                   <div className="text-xs font-mono text-muted-foreground bg-muted/50 rounded px-2.5 py-1.5 break-all">
                     {parentPath}/
                   </div>
@@ -1187,6 +1198,7 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
   useSubcategories = false,
 }: SetCategoryDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [choice, setChoice] = useState<{ source: "list" | "typed"; category: string }>({ source: "list", category: "" })
   const [searchQuery, setSearchQuery] = useState("")
   const [dialogCategories, setDialogCategories] = useState<Record<string, Category>>({})
@@ -1224,69 +1236,14 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
     onOpenChange(false)
   }, [onOpenChange])
 
-  const categoryList = useMemo(() => Object.keys(dialogCategories).sort(), [dialogCategories])
-
-  const filteredCategories = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-
-    if (dialogUseSubcategories) {
-      const tree = buildCategoryTree(dialogCategories, {})
-      const shouldIncludeCache = new Map<CategoryNode, boolean>()
-
-      const shouldIncludeNode = (node: CategoryNode): boolean => {
-        const cached = shouldIncludeCache.get(node)
-        if (cached !== undefined) {
-          return cached
-        }
-
-        const nodeMatches = query === "" || node.name.toLowerCase().includes(query)
-        if (nodeMatches) {
-          shouldIncludeCache.set(node, true)
-          return true
-        }
-
-        for (const child of node.children) {
-          if (shouldIncludeNode(child)) {
-            shouldIncludeCache.set(node, true)
-            return true
-          }
-        }
-
-        shouldIncludeCache.set(node, false)
-        return false
-      }
-
-      const flattened: Array<{ name: string; displayName: string; level: number }> = []
-
-      const visitNodes = (nodes: CategoryNode[]) => {
-        for (const node of nodes) {
-          if (shouldIncludeNode(node)) {
-            flattened.push({
-              name: node.name,
-              displayName: node.displayName,
-              level: node.level,
-            })
-            visitNodes(node.children)
-          }
-        }
-      }
-
-      visitNodes(tree)
-      return flattened
-    }
-
-    const names = categoryList
-    const namesFiltered = query ? names.filter(cat => cat.toLowerCase().includes(query)) : names
-
-    return namesFiltered.map((name) => ({
-      name,
-      displayName: name,
-      level: 0,
-    }))
-  }, [categoryList, dialogCategories, dialogUseSubcategories, searchQuery])
+  const filteredCategories = useMemo(
+    () => listCategoryChoices(dialogCategories, dialogUseSubcategories, searchQuery, incognito),
+    [dialogCategories, dialogUseSubcategories, searchQuery, incognito]
+  )
 
   const showLoadingCategories = isLoadingCategories && dialogCategoryCount === 0
-  const showSearch = !showLoadingCategories && categoryList.length > 10
+  const showSearch = !showLoadingCategories && dialogCategoryCount > 10
+  const hiddenUnlistedCategory = incognito.on && choice.source === "list" && choice.category !== "" && !Object.hasOwn(dialogCategories, choice.category)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1339,7 +1296,7 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
 
                   <div>
                     {filteredCategories.map((category) => (
-                      <Tooltip key={category.name} disabled={category.name === category.displayName}>
+                      <Tooltip key={category.name} disabled={category.fullName === category.displayName}>
                         <TooltipTrigger asChild openOnTap>
                           <button
                             type="button"
@@ -1356,7 +1313,7 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
                             </span>
                           </button>
                         </TooltipTrigger>
-                        <TooltipContent>{category.name}</TooltipContent>
+                        <TooltipContent>{category.fullName}</TooltipContent>
                       </Tooltip>
                     ))}
                   </div>
@@ -1375,8 +1332,8 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
             <Label htmlFor="newCategory">{t("dialogs.setCategory.createNew")}</Label>
             <Input
               id="newCategory"
-              placeholder={t("dialogs.setCategory.createPlaceholder")}
-              value={choice.source === "typed" || !Object.hasOwn(dialogCategories, choice.category) ? choice.category : ""}
+              placeholder={hiddenUnlistedCategory ? incognito.category(choice.category) : t("dialogs.setCategory.createPlaceholder")}
+              value={!hiddenUnlistedCategory && (choice.source === "typed" || !Object.hasOwn(dialogCategories, choice.category)) ? choice.category : ""}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setChoice({ source: e.target.value ? "typed" : "list", category: e.target.value })}
               onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
                 if (e.key === "Enter") {
@@ -1520,6 +1477,9 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   isConverting = false,
 }: EditTrackerDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
+  const shownTracker = incognito.tracker(tracker)
+  const maskOldURL = incognito.on && trackerURLs.length === 1
   const [oldURL, setOldURL] = useState("")
   const [newURL, setNewURL] = useState("")
   const wasOpen = useRef(false)
@@ -1577,9 +1537,9 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-xl">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("dialogs.editTracker.title")} - {tracker}</AlertDialogTitle>
+          <AlertDialogTitle>{t("dialogs.editTracker.title")} - {shownTracker}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("dialogs.editTracker.description", { tracker })}
+            {t("dialogs.editTracker.description", { tracker: shownTracker })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-4 py-4">
@@ -1599,7 +1559,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
                   <option value="">{t("dialogs.editTracker.selectTrackerUrl")}</option>
                   {trackerURLs.map((url) => (
                     <option key={url} value={url}>
-                      {url}
+                      {incognito.tracker(url)}
                     </option>
                   ))}
                 </select>
@@ -1611,9 +1571,10 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
               <>
                 <Input
                   id="oldURL"
-                  value={oldURL}
+                  value={maskOldURL ? incognito.tracker(oldURL) : oldURL}
                   onChange={(e) => setOldURL(e.target.value)}
-                  placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker }) : ""}
+                  readOnly={maskOldURL}
+                  placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
                   className="font-mono text-sm"
                 />
                 {trackerURLs.length === 0 && (
@@ -1635,7 +1596,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
               id="newURL"
               value={newURL}
               onChange={(e) => setNewURL(e.target.value)}
-              placeholder={t("dialogs.editTracker.newUrlPlaceholder", { tracker })}
+              placeholder={t("dialogs.editTracker.newUrlPlaceholder", { tracker: shownTracker })}
               className="font-mono text-sm"
             />
             <p className="text-xs text-muted-foreground">
@@ -1719,7 +1680,7 @@ function LimitSheet({ open, onOpenChange, title, description, headerAction, unre
         </DrawerHeader>
         <div className="min-h-0 flex-1 divide-y overflow-y-auto px-4">{children}</div>
         <div className="shrink-0 space-y-2 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {unresolvedMessage && <p className="text-xs text-yellow-600">{unresolvedMessage}</p>}
+          {unresolvedMessage && <p className="text-xs text-warning">{unresolvedMessage}</p>}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)}>{cancelLabel}</Button>
             <Button className="h-11" disabled={confirmDisabled} onClick={onConfirm}>{confirmLabel}</Button>
@@ -1826,7 +1787,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
           value={isUnresolvedMixed(form[key]) ? "" : form[key].value}
           onValueChange={(value: string) => updateField(key, { value, touched: true })}
         >
-          <SelectTrigger className={cn("h-10 w-full", isUnresolvedMixed(form[key]) && "border-yellow-600")}>
+          <SelectTrigger className={cn("h-10 w-full", isUnresolvedMixed(form[key]) && "border-warning")}>
             <SelectValue placeholder={t("shareLimits.selectValue")} />
           </SelectTrigger>
           <SelectContent>{items}</SelectContent>
@@ -1867,7 +1828,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
                   value={unresolved ? "" : field.mode}
                   onValueChange={(value: ShareLimitMode) => updateField(key, { mode: value, touched: true })}
                 >
-                  <SelectTrigger className={cn("h-10 w-[150px] shrink-0", unresolved && "border-yellow-600")}>
+                  <SelectTrigger className={cn("h-10 w-[150px] shrink-0", unresolved && "border-warning")}>
                     <SelectValue placeholder={t("dialogs.shareLimit.selectValue")} />
                   </SelectTrigger>
                   <SelectContent>{modeItems}</SelectContent>
@@ -2079,7 +2040,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
         </div>
         <DialogFooter className="flex-col sm:flex-row gap-2">
           {hasUnresolvedMixed && (
-            <p className="text-xs text-yellow-600 text-left sm:flex-1">
+            <p className="text-xs text-warning text-left sm:flex-1">
               {t("dialogs.shareLimit.unresolvedMixed")}
             </p>
           )}
@@ -2158,7 +2119,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
                 <div className="min-w-0">
                   <Label htmlFor={`${key}EnabledSheet`} className="text-sm font-medium">{t(labelKey)}</Label>
                   {isUnresolvedMixed(field) && (
-                    <p className="text-xs text-yellow-600">{t("dialogs.speedLimits.selectValue")}</p>
+                    <p className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</p>
                   )}
                   {field.isMixed && field.touched && (
                     <p className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</p>
@@ -2209,7 +2170,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
                 <Label htmlFor="uploadEnabled">{t("dialogs.speedLimits.uploadLimit")}</Label>
               </div>
               {isUnresolvedMixed(form.upload) && (
-                <span className="text-xs text-yellow-600">{t("dialogs.speedLimits.selectValue")}</span>
+                <span className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</span>
               )}
               {form.upload.isMixed && form.upload.touched && (
                 <span className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</span>
@@ -2236,7 +2197,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
                 <Label htmlFor="downloadEnabled">{t("dialogs.speedLimits.downloadLimit")}</Label>
               </div>
               {isUnresolvedMixed(form.download) && (
-                <span className="text-xs text-yellow-600">{t("dialogs.speedLimits.selectValue")}</span>
+                <span className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</span>
               )}
               {form.download.isMixed && form.download.touched && (
                 <span className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</span>
@@ -2254,7 +2215,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
         </div>
         <DialogFooter className="flex-col sm:flex-row gap-2">
           {hasUnresolvedMixed && (
-            <p className="text-xs text-yellow-600 text-left sm:flex-1">
+            <p className="text-xs text-warning text-left sm:flex-1">
               {t("dialogs.speedLimits.unresolvedMixed")}
             </p>
           )}

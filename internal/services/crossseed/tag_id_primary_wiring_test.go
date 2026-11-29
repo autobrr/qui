@@ -25,7 +25,6 @@ import (
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const mediaIDWiringSourceHash = "14a238e56ab06fed600c38d5068998d95e9338c2"
@@ -85,10 +84,10 @@ func TestTagIDPrimaryMixedModeWithTitleRescue(t *testing.T) {
 	require.NoError(t, err)
 
 	movieCategories := []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 2000, CategoryName: "Movies"}}
-	svc := &Service{
-		instanceStore: instanceStore,
-		arrService:    &spyARRLookupService{result: &arr.ExternalIDsResult{}},
-		jackettService: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
+	svc := testService(t, Parts{
+		Instances: instanceStore,
+		Arr:       &spyARRLookupService{result: &arr.ExternalIDsResult{}},
+		Torznab: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
 			{
 				ID:           1,
 				Name:         "ID Capable Indexer",
@@ -108,23 +107,19 @@ func TestTagIDPrimaryMixedModeWithTitleRescue(t *testing.T) {
 				Categories:   movieCategories,
 			},
 		}}}, jackett.WithMinRequestInterval(time.Millisecond)),
-		syncManager: &gazelleSkipHashSyncManager{
+		Sync: &gazelleSkipHashSyncManager{
 			torrents: []qbt.Torrent{sourceTorrent},
 			filesByHash: map[string]qbt.TorrentFiles{
 				mediaIDWiringSourceHash: sourceFiles,
 			},
 		},
-		releaseCache:      NewReleaseCache(),
-		stringNormalizer:  stringutils.NewDefaultNormalizer(),
-		mediaIDCacheStore: newFakeMediaIDCache(),
-		analyzeMediaFile: func(context.Context, string) (mediainfo.Report, error) {
-			return generalReport(mediainfo.Field{Name: "IMDB", Value: "tt0118884"}), nil
-		},
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
+		MediaIDCache: newFakeMediaIDCache(),
+		BackendPool:  fsops.NewPool(instanceStore, local.NewBackend()),
+	})
+	svc.analyzeMediaFile = func(context.Context, string) (mediainfo.Report, error) {
+		return generalReport(mediainfo.Field{Name: "IMDB", Value: "tt0118884"}), nil
 	}
-	svc.SetBackendPool(fsops.NewPool(instanceStore, local.NewBackend()))
+	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	resp, err := svc.searchTorrentMatches(ctx, instance.ID, mediaIDWiringSourceHash, TorrentSearchOptions{}, searchScope{torznabIndexerIDs: []int{1, 2}}, nil)
 	require.NoError(t, err)

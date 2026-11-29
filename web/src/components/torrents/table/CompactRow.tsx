@@ -5,11 +5,11 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { getLinuxCategory, getLinuxIsoName, getLinuxRatio, getLinuxTags, getLinuxTracker } from "@/lib/incognito"
+import type { IncognitoView } from "@/lib/incognito"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { getRowBackgroundClass, getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
-import { extractTrackerHost, resolveTrackerDisplay, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
+import { resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { cn, formatBytes, getRatioColor } from "@/lib/utils"
 import type { Torrent } from "@/types"
@@ -32,7 +32,7 @@ interface CompactRowProps {
   onContextMenu: () => void
   onCheckboxPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void
   onCheckboxChange: (torrent: Torrent, rowId: string, checked: boolean) => void
-  incognitoMode: boolean
+  incognito: IncognitoView
   speedUnit: "bytes" | "bits"
   supportsTrackerHealth: boolean
   trackerIcons?: Record<string, string>
@@ -54,7 +54,7 @@ export function CompactRow({
   onContextMenu,
   onCheckboxPointerDown,
   onCheckboxChange,
-  incognitoMode,
+  incognito,
   speedUnit,
   supportsTrackerHealth,
   trackerIcons,
@@ -62,22 +62,21 @@ export function CompactRow({
   style,
 }: CompactRowProps) {
   const { t } = useTranslation("torrents")
-  const displayName = incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name
-  const displayCategory = incognitoMode ? getLinuxCategory(torrent.hash) : torrent.category
-  const displayTags = incognitoMode ? getLinuxTags(torrent.hash) : torrent.tags
-  const displayRatio = incognitoMode ? getLinuxRatio(torrent.hash) : torrent.ratio
+  const displayName = incognito.torrentName(torrent)
+  const displayCategory = incognito.category(torrent.category)
+  const displayTags = incognito.tags(torrent.tags)
+  const displayRatio = incognito.ratio(torrent)
 
   const { variant: statusBadgeVariant, label: statusBadgeLabel, className: statusBadgeClass } = useMemo(
     () => getStatusBadgeProps(torrent, supportsTrackerHealth, t),
     [torrent, supportsTrackerHealth, t]
   )
 
-  const trackerRaw = incognitoMode ? getLinuxTracker(torrent.hash) : torrent.tracker
-  const trackerHost = useMemo(() => extractTrackerHost(trackerRaw), [trackerRaw])
   const trackerDisplayInfo = useMemo(
-    () => resolveTrackerDisplay(trackerHost, trackerCustomizationLookup),
-    [trackerHost, trackerCustomizationLookup]
+    () => resolveShownTracker(torrent.tracker, trackerCustomizationLookup, incognito),
+    [torrent.tracker, trackerCustomizationLookup, incognito]
   )
+  const trackerHost = trackerDisplayInfo.host
   const trackerLabel = trackerDisplayInfo.displayName || ""
   const trackerIconSrc = resolveTrackerIconSrc(trackerIcons, trackerDisplayInfo.primaryDomain, trackerHost)
   const trackerTitle = trackerDisplayInfo.isCustomized ? `${trackerDisplayInfo.displayName} (${trackerHost})` : trackerHost
@@ -135,7 +134,7 @@ export function CompactRow({
           {displayName}
         </h3>
         {groupPill}
-        <Badge variant={statusBadgeVariant} className={cn("text-xs flex-shrink-0", statusBadgeClass)}>
+        <Badge variant={statusBadgeVariant} className={cn("flex-shrink-0", statusBadgeClass)}>
           {statusBadgeLabel}
         </Badge>
       </div>
@@ -167,7 +166,7 @@ export function CompactRow({
             <div className="flex items-center gap-1 min-w-0 overflow-hidden">
               <Tag className="h-3 w-3 flex-shrink-0" />
               <span className="truncate">
-                {Array.isArray(displayTags) ? displayTags.join(", ") : displayTags}
+                {displayTags}
               </span>
             </div>
           )}
@@ -184,12 +183,12 @@ export function CompactRow({
           {(torrent.dlspeed > 0 || torrent.upspeed > 0) && (
             <div className="flex items-center gap-1">
               {torrent.dlspeed > 0 && (
-                <span className="text-chart-2 font-medium">
+                <span className="text-chart-text-2 font-medium">
                   ↓{formatSpeedWithUnit(torrent.dlspeed, speedUnit)}
                 </span>
               )}
               {torrent.upspeed > 0 && (
-                <span className="text-chart-3 font-medium">
+                <span className="text-chart-text-3 font-medium">
                   ↑{formatSpeedWithUnit(torrent.upspeed, speedUnit)}
                 </span>
               )}

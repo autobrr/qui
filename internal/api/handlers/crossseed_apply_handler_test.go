@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/bencode"
@@ -27,128 +28,68 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/metadata"
 	"github.com/autobrr/qui/internal/testutil"
-	"github.com/autobrr/qui/pkg/hardlinktree"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
+	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
-type seasonPackHandlerInstanceStore struct {
-	instances map[int]*models.Instance
-}
-
-func (s *seasonPackHandlerInstanceStore) Get(_ context.Context, id int) (*models.Instance, error) {
-	inst, ok := s.instances[id]
-	if !ok {
-		return nil, fmt.Errorf("instance %d not found", id)
-	}
-	return inst, nil
-}
-
-func (s *seasonPackHandlerInstanceStore) List(context.Context) ([]*models.Instance, error) {
-	instances := make([]*models.Instance, 0, len(s.instances))
-	for _, inst := range s.instances {
-		instances = append(instances, inst)
-	}
-	return instances, nil
-}
-
 type seasonPackHandlerSyncManager struct {
-	torrents map[int][]qbt.Torrent
-	files    map[string]qbt.TorrentFiles
+	*internalqb.SyncManager
 	addErr   error
 	addCalls int
 }
 
-func (s *seasonPackHandlerSyncManager) GetTorrentRefs(_ context.Context, instanceID int, _ internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
-	torrents := s.torrents[instanceID]
-	refs := make([]*qbt.Torrent, len(torrents))
-	for i := range torrents {
-		refs[i] = new(torrents[i])
-	}
-	return refs, nil
-}
-
-func (s *seasonPackHandlerSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
-	result := make(map[string]qbt.TorrentFiles, len(hashes))
-	for _, hash := range hashes {
-		if files, ok := s.files[hash]; ok {
-			copied := make(qbt.TorrentFiles, len(files))
-			copy(copied, files)
-			result[hash] = copied
-		}
-	}
-	return result, nil
-}
-
-func (*seasonPackHandlerSyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", errors.New("not implemented")
-}
-
-func (*seasonPackHandlerSyncManager) HasTorrentByAnyHash(context.Context, int, []string) (*qbt.Torrent, bool, error) {
-	return nil, false, nil
-}
-
-func (*seasonPackHandlerSyncManager) GetTorrentProperties(context.Context, int, string) (*qbt.TorrentProperties, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (*seasonPackHandlerSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{TorrentContentLayout: "Original"}, nil
-}
-
-func (s *seasonPackHandlerSyncManager) AddTorrent(context.Context, int, []byte, map[string]string) (*qbt.TorrentAddResponse, error) {
+func (s *seasonPackHandlerSyncManager) AddTorrent(ctx context.Context, instanceID int, fileContent []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
 	s.addCalls++
-	return nil, s.addErr
-}
-
-func (*seasonPackHandlerSyncManager) BulkAction(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (s *seasonPackHandlerSyncManager) GetCachedInstanceTorrents(_ context.Context, instanceID int) ([]internalqb.CrossInstanceTorrentView, error) {
-	torrents := s.torrents[instanceID]
-	views := make([]internalqb.CrossInstanceTorrentView, 0, len(torrents))
-	for i := range torrents {
-		torrent := torrents[i]
-		views = append(views, internalqb.CrossInstanceTorrentView{
-			TorrentView: &internalqb.TorrentView{Torrent: &torrent},
-			InstanceID:  instanceID,
-		})
+	if s.addErr != nil {
+		return nil, s.addErr
 	}
-	return views, nil
+	return s.SyncManager.AddTorrent(ctx, instanceID, fileContent, options)
 }
 
-func (*seasonPackHandlerSyncManager) ExtractDomainFromURL(string) string {
-	return ""
+type applyHandlerRig struct {
+	svc         *crossseed.Service
+	sync        *seasonPackHandlerSyncManager
+	stub        *qbtstub.Server
+	instance    *models.Instance
+	settings    *models.CrossSeedAutomationSettings
+	settingsErr error
 }
 
-func (*seasonPackHandlerSyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, errors.New("not implemented")
+func (r *applyHandlerRig) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	return r.settings, r.settingsErr
 }
 
-func (*seasonPackHandlerSyncManager) RenameTorrent(context.Context, int, string, string) error {
-	return errors.New("not implemented")
-}
+func newApplyHandlerRig(t *testing.T, params *models.InstanceUpdateParams) *applyHandlerRig {
+	t.Helper()
+	stub := qbtstub.New(t, t.TempDir())
+	db := testdb.NewMigratedSQLite(t, t.Name())
+	instances, err := models.NewInstanceStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	instance, err := instances.Create(t.Context(), "primary", stub.URL, "", "", nil, nil, false, params.HasLocalFilesystemAccess)
+	require.NoError(t, err)
+	instance, err = instances.Update(t.Context(), instance.ID, instance.Name, instance.Host, "", "", nil, nil, params)
+	require.NoError(t, err)
 
-func (*seasonPackHandlerSyncManager) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return errors.New("not implemented")
-}
-
-func (*seasonPackHandlerSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return errors.New("not implemented")
-}
-
-func (*seasonPackHandlerSyncManager) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (*seasonPackHandlerSyncManager) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (*seasonPackHandlerSyncManager) CreateCategory(context.Context, int, string, string) error {
-	return nil
+	clients, err := internalqb.NewClientPool(instances, models.NewInstanceErrorStore(db), time.Minute)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = clients.Close() })
+	rig := &applyHandlerRig{
+		sync:     &seasonPackHandlerSyncManager{SyncManager: internalqb.NewSyncManager(clients, nil)},
+		stub:     stub,
+		instance: instance,
+		settings: models.DefaultCrossSeedAutomationSettings(),
+	}
+	rig.svc = newCrossSeedService(t, crossseed.Parts{
+		Instances:   instances,
+		Sync:        rig.sync,
+		Settings:    rig,
+		BackendPool: fsops.NewPool(instances, local.NewBackend()),
+	})
+	testutil.SetUnexportedField(t, rig.svc, "metadataService", (*metadata.Service)(nil))
+	return rig
 }
 
 func createSeasonPackHandlerTorrent(t *testing.T, rootName string, files []string) string {
@@ -192,52 +133,27 @@ func TestSeasonPackApply_Returns500ForFailedApplyResponse(t *testing.T) {
 	meta, err := crossseed.ParseTorrentMetadataWithInfo(metaBytes)
 	require.NoError(t, err)
 
-	inst := &models.Instance{
-		ID:                       1,
-		Name:                     "Test",
-		IsActive:                 true,
-		HasLocalFilesystemAccess: true,
-		UseHardlinks:             true,
-		HardlinkBaseDir:          t.TempDir(),
-	}
-
-	episodePath := filepath.Join(t.TempDir(), "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv")
-	require.NoError(t, os.WriteFile(episodePath, make([]byte, meta.Files[0].Size), 0o600))
-
-	syncManager := &seasonPackHandlerSyncManager{
-		torrents: map[int][]qbt.Torrent{
-			inst.ID: {{
-				Hash:        "e01",
-				Name:        "Cool.Show.S01E01.1080p.WEB.x264-GRP",
-				ContentPath: episodePath,
-				Progress:    1.0,
-			}},
-		},
-		files: map[string]qbt.TorrentFiles{
-			"e01": {{
-				Name: packFile,
-				Size: meta.Files[0].Size,
-			}},
-		},
-		addErr: errors.New("qb add failed"),
-	}
-
-	instanceStore := &seasonPackHandlerInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
-	svc := &crossseed.Service{}
-	svc.SetBackendPool(fsops.NewPool(instanceStore, local.NewBackend()))
-	testutil.SetUnexportedField(t, svc, "instanceStore", instanceStore)
-	testutil.SetUnexportedField(t, svc, "syncManager", syncManager)
-	testutil.SetUnexportedField(t, svc, "adder", crossseed.NewAdder(syncManager, nil, nil, nil, nil))
-	testutil.SetUnexportedField(t, svc, "releaseCache", crossseed.NewReleaseCache())
-	testutil.SetUnexportedField(t, svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			SeasonPackEnabled:           true,
-			SeasonPackCoverageThreshold: 1,
-		}, nil
+	rig := newApplyHandlerRig(t, &models.InstanceUpdateParams{
+		HasLocalFilesystemAccess: new(true),
+		UseHardlinks:             new(true),
+		HardlinkBaseDir:          new(t.TempDir()),
 	})
-	testutil.SetUnexportedField(t, svc, "seasonPackLinkCreator", func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-		return &fsops.TreeCreateResult{}, nil
-	})
+	inst := rig.instance
+
+	episodeName := "Cool.Show.S01E01.1080p.WEB.x264-GRP"
+	downloads := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(downloads, episodeName), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(downloads, episodeName, packFile), make([]byte, meta.Files[0].Size), 0o600))
+	episode, _ := qbtstub.NewTorrentFile(t, episodeName, qbtstub.TorrentFile{Path: packFile, Size: meta.Files[0].Size})
+	rig.stub.Seed(episode, downloads)
+	rig.sync.addErr = errors.New("qb add failed")
+
+	svc := rig.svc
+	syncManager := rig.sync
+	rig.settings = &models.CrossSeedAutomationSettings{
+		SeasonPackEnabled:           true,
+		SeasonPackCoverageThreshold: 1,
+	}
 
 	handler := &CrossSeedHandler{service: svc}
 
@@ -260,14 +176,9 @@ func TestSeasonPackApply_Returns500ForFailedApplyResponse(t *testing.T) {
 }
 
 func TestAutobrrApplyAcceptsOptionalAnnouncementName(t *testing.T) {
-	instance := &models.Instance{ID: 8, Name: "primary", IsActive: true}
-	svc := &crossseed.Service{}
-	testutil.SetUnexportedField(t, svc, "instanceStore", &seasonPackHandlerInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}})
-	testutil.SetUnexportedField(t, svc, "syncManager", &seasonPackHandlerSyncManager{torrents: map[int][]qbt.Torrent{instance.ID: {}}})
-	testutil.SetUnexportedField(t, svc, "releaseCache", crossseed.NewReleaseCache())
-	testutil.SetUnexportedField(t, svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	})
+	rig := newApplyHandlerRig(t, &models.InstanceUpdateParams{})
+	instance, svc := rig.instance, rig.svc
+	rig.settings = &models.CrossSeedAutomationSettings{}
 
 	body, err := json.Marshal(map[string]any{
 		"torrentData": createSeasonPackHandlerTorrent(t, "Downloaded.Name.2025.1080p.WEB-DL.H.265-LUMA", []string{"movie.mkv"}),
@@ -285,15 +196,9 @@ func TestAutobrrApplyAcceptsOptionalAnnouncementName(t *testing.T) {
 }
 
 func TestManualMatchApplyFailsWhenSettingsReadFails(t *testing.T) {
-	instance := &models.Instance{ID: 8, Name: "primary", IsActive: true}
-	syncManager := &seasonPackHandlerSyncManager{torrents: map[int][]qbt.Torrent{instance.ID: {}}}
-	svc := &crossseed.Service{}
-	testutil.SetUnexportedField(t, svc, "instanceStore", &seasonPackHandlerInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}})
-	testutil.SetUnexportedField(t, svc, "syncManager", syncManager)
-	testutil.SetUnexportedField(t, svc, "releaseCache", crossseed.NewReleaseCache())
-	testutil.SetUnexportedField(t, svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return nil, errors.New("settings unavailable")
-	})
+	rig := newApplyHandlerRig(t, &models.InstanceUpdateParams{})
+	instance, svc, syncManager := rig.instance, rig.svc, rig.sync
+	rig.settingsErr = errors.New("settings unavailable")
 
 	body, err := json.Marshal(ManualMatchApplyRequest{
 		InstanceID:  instance.ID,
@@ -310,8 +215,4 @@ func TestManualMatchApplyFailsWhenSettingsReadFails(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, resp.Code)
 	require.Contains(t, resp.Body.String(), "Failed to load cross-seed settings")
 	require.Zero(t, syncManager.addCalls)
-}
-
-func (*seasonPackHandlerSyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
 }

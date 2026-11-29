@@ -11,6 +11,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { useIncognito } from "@/lib/incognito"
 import { transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -21,7 +22,6 @@ import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
 import { emptyTransferForm, transferRequestOf, type TransferFormValue } from "./transfer-form-value"
 import { TransferHints } from "./TransferHints"
-import { useIncognitoDisplay } from "./use-incognito-display"
 import { useInstanceName } from "./use-instance-name"
 
 interface TransferDialogProps {
@@ -41,9 +41,9 @@ const fadeBelow = "[mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem)
 
 export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId, hash, name }: TransferDialogProps) {
   const { t } = useTranslation("transfers")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const instanceName = useInstanceName()
-  const shownName = display.name({ hash, name })
+  const shownName = incognito.torrentName({ hash, name })
   const queryClient = useQueryClient()
   const stacked = useMediaQuery(STACKED_QUERY)
   const { instances } = useInstances()
@@ -66,7 +66,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
       toast.success(t("dialog.started", { name: shownName }))
       void queryClient.invalidateQueries({ queryKey: ["transfers", "list"] })
     },
-    onError: (error: Error) => toast.error(t("actions.failed", { message: display.text(error.message) })),
+    onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
   })
 
   const closeAfterStart = () => {
@@ -81,7 +81,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
 
   let state: SummaryState
   if (request === null) state = { kind: "pickTarget" }
-  else if (summary.isError) state = { kind: "refused", message: display.text(summary.error.message) }
+  else if (summary.isError) state = { kind: "refused", message: incognito.reason(summary.error.message) }
   else if (summary.data) state = { kind: "summary", summary: summary.data.summary, current, targetInstanceId: summary.data.request.targetInstanceId }
   else state = { kind: "loading" }
 
@@ -176,7 +176,7 @@ function useFigures(state: SummaryState): FigureItem[] {
 
 const loadingOf = (state: SummaryState) => state.kind === "loading" || (state.kind === "summary" && !state.current)
 const dimOf = (state: SummaryState) => state.kind === "summary" && !state.current && "opacity-50"
-const warningTone = "text-amber-600 dark:text-amber-400"
+const warningTone = "text-warning"
 
 function SummaryPanel({ state, hash, className }: { state: SummaryState; hash: string; className?: string }) {
   const { t } = useTranslation("transfers")
@@ -313,12 +313,12 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
 function MemberList({ summary, hash, targetInstanceId }: { summary: TransferSummary; hash: string; targetInstanceId: number }) {
   const { t } = useTranslation("transfers")
   const instanceName = useInstanceName()
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   return (
     <ul className="space-y-1.5 text-sm">
       {summary.members.map(member => (
         <li key={member.hash} className="flex items-start gap-2">
-          <span className="min-w-0 flex-1 text-xs leading-5 [overflow-wrap:anywhere]">{display.name(member)}</span>
+          <span className="min-w-0 flex-1 text-xs leading-5 [overflow-wrap:anywhere]">{incognito.torrentName(member)}</span>
           {member.targetInstanceId !== targetInstanceId ? (
             <Badge variant="outline" className="shrink-0 font-normal">{t("summary.crossSeedInstance", { instance: instanceName(member.targetInstanceId) })}</Badge>
           ) : member.hash !== hash && (

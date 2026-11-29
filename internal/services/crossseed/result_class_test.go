@@ -18,7 +18,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -94,10 +93,11 @@ type crossSeedResponder func(context.Context, *CrossSeedRequest) (*CrossSeedResp
 func readSourceLoop(t *testing.T, respond crossSeedResponder) bool {
 	t.Helper()
 	calls := 0
-	service := &Service{crossSeedInvoker: func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service := testService(t, Parts{})
+	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		calls++
 		return respond(ctx, req)
-	}}
+	})
 	_, err := service.invokeBoundAnnouncementMatches(t.Context(), []boundAnnouncementMatch{
 		{instanceID: 1, instanceName: "main", torrent: &qbt.Torrent{Hash: "source-one"}},
 		{instanceID: 1, instanceName: "main", torrent: &qbt.Torrent{Hash: "source-two"}},
@@ -111,22 +111,19 @@ func readRSS(t *testing.T, respond crossSeedResponder) string {
 	const name = "Quiet.Meridian.2025.1080p.WEB-DL.H.264-LUMA"
 	instance := &models.Instance{ID: 1, Name: "main", IsActive: true}
 	local := qbt.Torrent{Hash: "local", Name: name, Size: 1024, TotalSize: 1024, Progress: 1}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{local}, map[string]qbt.TorrentFiles{
+	torznab := newTorznabServer(t, 10)
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{local}, map[string]qbt.TorrentFiles{
 			local.Hash: {{Name: name + ".mkv", Size: 1024}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			return []byte("torrent"), nil
-		},
-		crossSeedInvoker: respond,
-	}
+		Torznab: torznab.jackett,
+	})
+	service.injection = newInjectionStandIn(respond)
 	run := &models.CrossSeedRun{}
 	status, _, err := service.processAutomationCandidate(t.Context(), run,
 		&models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instance.ID}}, nil,
-		jackett.SearchResult{Indexer: "Indexer", IndexerID: 10, Title: name, DownloadURL: "https://example.invalid/item.torrent", GUID: "guid", Size: 1024},
+		jackett.SearchResult{Indexer: "Indexer", IndexerID: 10, Title: name, DownloadURL: torznab.url("item.torrent"), GUID: "guid", Size: 1024},
 		AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
 	require.NoError(t, err)
 
@@ -146,15 +143,14 @@ func readRSS(t *testing.T, respond crossSeedResponder) string {
 
 func readSearchRun(t *testing.T, respond crossSeedResponder) models.CrossSeedSearchResultStatus {
 	t.Helper()
-	service := &Service{
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			return []byte("torrent"), nil
-		},
-		crossSeedInvoker: respond,
-	}
+	torznab := newTorznabServer(t, 1)
+	service := testService(t, Parts{
+		Torznab: torznab.jackett,
+	})
+	service.injection = newInjectionStandIn(respond)
 	result, err := service.executeCrossSeedSearchAttempt(t.Context(), 1, triggerDefaults{},
-		&qbt.Torrent{Hash: "source", Name: "source"},
-		TorrentSearchResult{Indexer: "Indexer", DownloadURL: "https://example.invalid/item.torrent"},
+		&qbt.Torrent{Hash: fakeHash("source"), Name: "source"},
+		TorrentSearchResult{Indexer: "Indexer", IndexerID: 1, DownloadURL: torznab.url("item.torrent")},
 		time.Now())
 	require.NoError(t, err)
 	return result.Status
@@ -163,7 +159,10 @@ func readSearchRun(t *testing.T, respond crossSeedResponder) models.CrossSeedSea
 func readWebhook(t *testing.T, respond crossSeedResponder) string {
 	t.Helper()
 	notifier := &recordingNotifier{}
-	service := &Service{notifier: notifier, crossSeedInvoker: respond}
+	service := testService(t, Parts{
+		Notifier: notifier,
+	})
+	service.injection = newInjectionStandIn(respond)
 	_, err := service.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: "ZGF0YQ=="})
 	require.NoError(t, err)
 
@@ -231,9 +230,12 @@ func TestWebhookNotificationCountsOnlyFailures(t *testing.T) {
 				results = append(results, InstanceCrossSeedResult{InstanceID: i + 1, InstanceName: status, Status: status})
 			}
 			notifier := &recordingNotifier{}
-			service := &Service{notifier: notifier, crossSeedInvoker: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+			service := testService(t, Parts{
+				Notifier: notifier,
+			})
+			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 				return &CrossSeedResponse{Results: results}, nil
-			}}
+			})
 			_, err := service.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: "ZGF0YQ=="})
 			require.NoError(t, err)
 

@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
+	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/logstream"
 	"github.com/autobrr/qui/internal/models"
@@ -118,6 +119,8 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 
 	rig.store, err = models.NewProblemReportStore(db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
+	storedSecrets, err := models.NewStoredSecretReader(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
 	crossSeed, err := models.NewCrossSeedStore(db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
 	_, err = crossSeed.UpsertSettings(t.Context(), &models.CrossSeedAutomationSettings{GazelleEnabled: false, RedactedAPIKey: reportREDKey})
@@ -154,15 +157,8 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 		Releases:  rig.releases,
 		Search:    deps.CrossSeedService,
 		Secrets: problemreport.StoreSecrets{
-			Instances:     deps.InstanceStore,
-			Indexers:      deps.TorznabIndexerStore,
-			Arr:           deps.ArrInstanceStore,
-			CrossSeed:     crossSeed,
-			APIKeys:       models.NewAPIKeyStore(db),
-			ClientAPIKeys: deps.ClientAPIKeyStore,
-			Notifications: deps.NotificationTargetStore,
-			Licenses:      database.NewLicenseRepo(db),
-			Config:        func() []string { return []string{"session-secret-value"} },
+			Stored: storedSecrets,
+			Config: func() *domain.Config { return &domain.Config{SessionSecret: "session-secret-value"} },
 		},
 	})
 
@@ -566,6 +562,19 @@ func TestProblemReportSendRefusals(t *testing.T) {
 			assert.Empty(t, reports)
 		})
 	}
+}
+
+func TestProblemReportSendBlockedByAPlainTextRateLimit(t *testing.T) {
+	rig := newReportRig(t, reportRigOptions{})
+	_, facts := rig.facts("startedFrom=menu")
+	rig.fake.RateLimit(true)
+
+	status, answer := rig.send(menuReport("text", facts, "none", nil), nil)
+	assert.Equal(t, http.StatusTooManyRequests, status)
+	assert.Equal(t, map[string]any{"error": "rate_limited"}, answer)
+	reports, err := rig.store.SentReports(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, reports)
 }
 
 func TestProblemReportSendTimeoutIsUnavailable(t *testing.T) {

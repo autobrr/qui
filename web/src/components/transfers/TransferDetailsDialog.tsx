@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { SIDEWAYS_PHONE_QUERY, useIsMobile, useMediaQuery } from "@/hooks/useMediaQuery"
+import { useIncognito } from "@/lib/incognito"
 import { formatDateOnly, formatISOTimestamp, formatRelativeTime, formatTimeOnly } from "@/lib/dateTimeUtils"
 import { transfersApi, type TransferDetail, type TransferMember, type TransferState, type TransferStep } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
@@ -22,7 +23,6 @@ import { useTranslation } from "react-i18next"
 import { shownSteps, stepKey } from "./transfer-display"
 import { TransferHints } from "./TransferHints"
 import { StartedBy, StateDetail, StateLabel } from "./TransferState"
-import { useIncognitoDisplay } from "./use-incognito-display"
 import { useInstanceName } from "./use-instance-name"
 
 const tabs = ["overview", "torrents", "steps", "log"] as const
@@ -36,7 +36,7 @@ interface TransferDetailsDialogProps {
 export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDialogProps) {
   const { t } = useTranslation("transfers")
   const instanceName = useInstanceName()
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const mobile = useIsMobile()
   const sideways = useMediaQuery(SIDEWAYS_PHONE_QUERY)
   const phone = mobile || sideways
@@ -67,7 +67,7 @@ export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDi
         <DialogHeader className="space-y-0 border-b px-6 pt-5 pb-4 pr-12 text-left max-md:px-4 max-md:pr-12">
           <DialogTitle>{t(data?.kind === "export" ? "details.exportTitle" : "details.title")}</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">
-            <TruncatedText wrap className="line-clamp-2">{data ? display.name(data) : t("details.loading")}</TruncatedText>
+            <TruncatedText wrap className="line-clamp-2">{data ? incognito.torrentName(data) : t("details.loading")}</TruncatedText>
           </DialogDescription>
           {data && (
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1 text-xs text-muted-foreground">
@@ -79,9 +79,9 @@ export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDi
         </DialogHeader>
 
         {data && detail.isRefetchError && (
-          <p role="status" className="flex shrink-0 items-start gap-1.5 border-b bg-amber-500/10 px-6 py-2 text-xs text-amber-700 max-md:px-4 dark:text-amber-400">
+          <p role="status" className="flex shrink-0 items-start gap-1.5 border-b bg-warning/10 px-6 py-2 text-xs text-warning max-md:px-4">
             <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            <span className="[overflow-wrap:anywhere]">{t("details.stale", { message: display.text(detail.error.message) })}</span>
+            <span className="[overflow-wrap:anywhere]">{t("details.stale", { message: incognito.reason(detail.error.message) })}</span>
           </p>
         )}
 
@@ -120,7 +120,7 @@ export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDi
         ) : (
           <div className="min-h-0 flex-1 px-6 py-5 max-md:px-4">
             {detail.isError ? (
-              <p role="alert" className="text-sm text-destructive">{t("details.error", { message: display.text(detail.error.message) })}</p>
+              <p role="alert" className="text-sm text-destructive">{t("details.error", { message: incognito.reason(detail.error.message) })}</p>
             ) : (
               <div className="space-y-3" aria-hidden="true">
                 <span className="block h-4 w-2/3 animate-pulse rounded bg-muted" />
@@ -139,7 +139,7 @@ const panelClass = "min-h-0 min-w-0 overflow-y-auto px-6 py-5 max-md:px-4 max-md
 
 function Overview({ data }: { data: TransferDetail }) {
   const { t } = useTranslation("transfers")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const facts: Fact[] = []
   if (data.progress || (data.state === "failed" && data.finishedAt === null && data.retryAt)) {
     facts.push({ label: t("columns.progress"), value: <StateDetail row={data} /> })
@@ -169,7 +169,7 @@ function Overview({ data }: { data: TransferDetail }) {
           <CircleX className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
           <div className="min-w-0 space-y-0.5">
             <p className="font-medium">{t("details.failure")}</p>
-            <p className="text-muted-foreground [overflow-wrap:anywhere]">{display.text(data.failureReason)}</p>
+            <p className="text-muted-foreground [overflow-wrap:anywhere]">{incognito.reason(data.failureReason)}</p>
           </div>
         </div>
       )}
@@ -190,10 +190,10 @@ function Torrents({ data }: { data: TransferDetail }) {
 function TorrentRow({ member, crossSeed }: { member: TransferMember; crossSeed: boolean }) {
   const { t } = useTranslation("transfers")
   const instanceName = useInstanceName()
-  const display = useIncognitoDisplay()
-  const name = display.name(member)
-  const path = display.savePath(member.hash, member.savePath)
-  const labels = display.incognito ? [] : [member.category, ...member.tags].filter(Boolean)
+  const incognito = useIncognito()
+  const name = incognito.torrentName(member)
+  const path = incognito.savePath(member.savePath)
+  const labels = incognito.on ? [] : [member.category, ...member.tags].filter(Boolean)
 
   return (
     <li className="space-y-1.5 px-4 py-3">
@@ -229,7 +229,7 @@ function TorrentRow({ member, crossSeed }: { member: TransferMember; crossSeed: 
 
 const lastDots: Partial<Record<TransferState, string>> = {
   waiting: "bg-muted-foreground",
-  done: "bg-emerald-500",
+  done: "bg-success",
   failed: "bg-destructive",
   cancelled: "bg-muted-foreground",
 }
@@ -238,12 +238,12 @@ const torrentSteps = new Set(["add", "added"])
 
 function Steps({ data }: { data: TransferDetail }) {
   const { t } = useTranslation("transfers")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const steps = shownSteps(data.steps)
   const subject = (step: TransferStep) => {
     if (!torrentSteps.has(step.name)) return null
     const member = data.members.find(m => m.hash === step.detail)
-    return member ? display.name(member) : null
+    return member ? incognito.torrentName(member) : null
   }
   const lastDot = lastDots[data.state] ?? "bg-primary motion-safe:animate-pulse"
   const days = dayBreaks(steps.map(step => step.at))
@@ -271,9 +271,9 @@ function Steps({ data }: { data: TransferDetail }) {
 
 function Log({ data }: { data: TransferDetail }) {
   const { t } = useTranslation("transfers")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   if (data.log.length === 0) return <EmptyTile title={t("details.noLog")} />
-  if (display.incognito) return <EmptyTile title={t("incognitoHidden")} />
+  if (incognito.on) return <EmptyTile title={t("incognitoHidden")} />
   const days = dayBreaks(data.log.map(line => line.at))
   return (
     <ol className="divide-y overflow-hidden rounded-lg border bg-muted/20 font-mono text-xs">

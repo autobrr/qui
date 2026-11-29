@@ -6,12 +6,12 @@
 import { EmptyTile } from "@/components/kit/EmptyTile"
 import { Section } from "@/components/kit/Section"
 import { RowActions, type RowAction } from "@/components/transfers/RowActions"
-import { useIncognitoDisplay } from "@/components/transfers/use-incognito-display"
 import { Progress } from "@/components/ui/progress"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TorrentName } from "@/components/ui/torrent-name"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstances } from "@/hooks/useInstances"
+import { useIncognito } from "@/lib/incognito"
 import { listShares, removeShare, sharesQueryKey, shareTorrentUrl, stopShare, unlockShare, type Share, type ShareState } from "@/lib/shares-api"
 import { cn, formatBytes } from "@/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -23,7 +23,7 @@ import { toast } from "sonner"
 const REFRESH_MS = 15_000
 
 const stateIcons: Record<ShareState, { icon: LucideIcon; className: string }> = {
-  active: { icon: Radio, className: "text-emerald-500" },
+  active: { icon: Radio, className: "text-success" },
   ending: { icon: Loader2, className: "motion-safe:animate-spin" },
   ended: { icon: CircleSlash, className: "text-muted-foreground" },
 }
@@ -70,12 +70,12 @@ function ShareRow({ share, instanceName }: { share: Share; instanceName: string 
   const { t, i18n } = useTranslation("shares")
   const { formatDate } = useDateTimeFormatters()
   const queryClient = useQueryClient()
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const nameId = useId()
   const action = useMutation({
     mutationFn: (run: (id: number) => Promise<void>) => run(share.id),
     onSettled: () => queryClient.invalidateQueries({ queryKey: sharesQueryKey }),
-    onError: (error) => toast.error(display.text(error.message)),
+    onError: (error) => toast.error(incognito.reason(error.message)),
   })
   const percent = new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language, { style: "percent", maximumFractionDigits: 0 })
   const outside = share.tracker === "outside"
@@ -112,7 +112,7 @@ function ShareRow({ share, instanceName }: { share: Share; instanceName: string 
   return (
     <TableRow data-share-id={share.id}>
       <TableCell className="w-full max-w-0 pl-6 align-top whitespace-normal max-sm:pl-4">
-        <div id={nameId} className="font-medium"><TorrentName name={display.name(share)} className="pointer-fine:line-clamp-2" /></div>
+        <div id={nameId} className="font-medium"><TorrentName name={incognito.torrentName(share)} className="pointer-fine:line-clamp-2" /></div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
           <span>{instanceName}</span>
           <span aria-hidden="true">·</span>
@@ -126,7 +126,7 @@ function ShareRow({ share, instanceName }: { share: Share; instanceName: string 
           <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {translatedEndReasons.has(share.endReasonCode)
               ? t(`tab.endReason.${share.endReasonCode}`)
-              : display.text(share.endReason)}
+              : incognito.reason(share.endReason)}
           </p>
         )}
         <div className="mt-2 text-xs">
@@ -137,7 +137,7 @@ function ShareRow({ share, instanceName }: { share: Share; instanceName: string 
             <ul className="mt-0.5 space-y-0.5">
               {share.peers.map((peer) => (
                 <li key={peer.address} className="flex gap-3 font-mono">
-                  <span className="[overflow-wrap:anywhere]">{display.peerAddress(peer.address)}</span>
+                  <span className="[overflow-wrap:anywhere]">{incognito.peerAddress(peer.address)}</span>
                   <span className="text-muted-foreground tabular-nums">{percent.format(peer.progress)}</span>
                 </li>
               ))}

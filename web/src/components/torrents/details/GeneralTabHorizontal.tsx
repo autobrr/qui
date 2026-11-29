@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useTorrentDetailTab } from "@/hooks/useTorrentDetailTab"
+import { useIncognito } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { formatSpeedWithUnit, type SpeedUnit } from "@/lib/speedUnits"
 import { formatBytes, formatDuration, getRatioColor } from "@/lib/utils"
@@ -16,6 +17,7 @@ import type { Torrent, TorrentProperties } from "@/types"
 import { Loader2 } from "lucide-react"
 import { memo, useMemo } from "react"
 import { useTranslation } from "react-i18next"
+import { CategoryTagBadges } from "./CategoryTagBadges"
 import { PieceBar } from "./PieceBar"
 import { StatRow } from "./StatRow"
 
@@ -27,14 +29,9 @@ interface GeneralTabHorizontalProps {
   speedUnit: SpeedUnit
   downloadLimit: number
   uploadLimit: number
-  displayName?: string
-  displaySavePath: string
-  displayTempPath?: string
   tempPathEnabled: boolean
-  displayInfohashV1: string
-  displayInfohashV2?: string
-  displayComment?: string
-  displayCreatedBy?: string
+  infohashV1: string
+  infohashV2?: string
   queueingEnabled?: boolean
   reannounceIn?: string
 }
@@ -47,19 +44,24 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
   speedUnit,
   downloadLimit,
   uploadLimit,
-  displayName,
-  displaySavePath,
-  displayTempPath,
   tempPathEnabled,
-  displayInfohashV1,
-  displayInfohashV2,
-  displayComment,
-  displayCreatedBy,
+  infohashV1,
+  infohashV2,
   queueingEnabled,
   reannounceIn,
 }: GeneralTabHorizontalProps) {
   const { t } = useTranslation("torrents")
   const { formatTimestamp } = useDateTimeFormatters()
+  const incognito = useIncognito()
+  const savePath = properties?.save_path ?? ""
+  const tempPath = properties?.download_path ?? ""
+  const displayName = incognito.torrentName(torrent)
+  const displaySavePath = incognito.savePath(savePath)
+  const displayTempPath = incognito.savePath(tempPath)
+  const displayInfohashV1 = incognito.hash(infohashV1)
+  const displayInfohashV2 = incognito.hash(infohashV2 ?? "")
+  const displayComment = incognito.comment(properties?.comment ?? "")
+  const displayCreatedBy = incognito.createdBy(properties?.created_by ?? "")
 
   const isDownloading = torrent.progress < 1
   const isChecking = torrent.state?.includes("checking") ?? false
@@ -121,6 +123,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
   return (
     <ScrollArea className="h-full">
       <div className="p-3">
+        <CategoryTagBadges torrent={torrent} className="mb-2 flex flex-wrap gap-1.5" />
         <div className="grid grid-cols-2 gap-6 h-5">
           <div className="flex items-start gap-2 min-w-0">
             <span className="text-10 font-semibold uppercase tracking-wider text-muted-foreground shrink-0 whitespace-nowrap">
@@ -130,7 +133,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               {displayName || t("generalTab.na")}
             </TruncatedText>
             {displayName && (
-              <CopyButton value={displayName} label={t("detailsPanel.labels.torrentName")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={torrent.name} label={t("detailsPanel.labels.torrentName")} className="h-5 w-5" iconClassName="h-4 w-4" />
             )}
           </div>
           <div className="flex items-start gap-2 min-w-0">
@@ -152,7 +155,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               {displayInfohashV1 || t("generalTab.na")}
             </TruncatedText>
             {displayInfohashV1 && (
-              <CopyButton value={displayInfohashV1} label={t("detailsPanel.labels.infoHashV1")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={infohashV1} label={t("detailsPanel.labels.infoHashV1")} className="h-5 w-5" iconClassName="h-4 w-4" />
             )}
           </div>
           {displayInfohashV2 && (
@@ -163,7 +166,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               <TruncatedText className="text-xs font-mono text-muted-foreground">
                 {displayInfohashV2}
               </TruncatedText>
-              <CopyButton value={displayInfohashV2} label={t("detailsPanel.labels.infoHashV2")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={infohashV2 ?? ""} label={t("detailsPanel.labels.infoHashV2")} className="h-5 w-5" iconClassName="h-4 w-4" />
             </div>
           )}
         </div>
@@ -177,7 +180,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               {displaySavePath || t("generalTab.na")}
             </TruncatedText>
             {displaySavePath && (
-              <CopyButton value={displaySavePath} label={t("detailsPanel.labels.savePath")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={savePath} label={t("detailsPanel.labels.savePath")} className="h-5 w-5" iconClassName="h-4 w-4" />
             )}
           </div>
           {tempPathEnabled && displayTempPath ? (
@@ -188,7 +191,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               <TruncatedText className="text-xs font-mono text-muted-foreground">
                 {displayTempPath}
               </TruncatedText>
-              <CopyButton value={displayTempPath} label={t("detailsPanel.labels.downloadPath")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={tempPath} label={t("detailsPanel.labels.downloadPath")} className="h-5 w-5" iconClassName="h-4 w-4" />
             </div>
           ) : null}
         </div>
@@ -240,12 +243,12 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
             <StatRow
               label="DL"
               value={`${formatSpeedWithUnit(properties.dl_speed || 0, speedUnit)} - (${formatSpeedWithUnit(properties.dl_speed_avg || 0, speedUnit)} avg.)`}
-              highlight="green"
+              valueClassName="text-chart-text-2"
             />
             <StatRow
               label="UL"
               value={`${formatSpeedWithUnit(properties.up_speed || 0, speedUnit)} - (${formatSpeedWithUnit(properties.up_speed_avg || 0, speedUnit)} avg.)`}
-              highlight="blue"
+              valueClassName="text-chart-text-3"
             />
             <StatRow
               label={t("generalTab.seeds")}

@@ -16,6 +16,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type stepRun struct {
@@ -75,21 +76,21 @@ func (r *stepRun) write(hashes []string, send func(batch []string) error) []stri
 }
 
 type stepActivity struct {
-	action  string
-	outcome string
+	action  models.ActivityAction
+	outcome models.ActivityOutcome
 	hash    string
 	reason  string
 	details any
 	count   int
 	rules   map[ruleRef]int
 	hashes  []string
-	items   func() []ActivityRunTorrent
+	items   func() []models.ActivityTorrent
 }
 
 func (r *stepRun) record(ctx context.Context, a stepActivity) {
 	detailsJSON, err := json.Marshal(a.details)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", a.action).Msg("automations: failed to marshal activity details")
+		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", string(a.action)).Msg("automations: failed to marshal activity details")
 		return
 	}
 	outcome := a.outcome
@@ -117,23 +118,20 @@ func (r *stepRun) record(ctx context.Context, a stepActivity) {
 	if r.s.activityStore == nil {
 		return
 	}
-	activityID, err := r.s.activityStore.CreateWithID(ctx, activity)
-	if err != nil {
-		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", a.action).Msg("automations: failed to record activity")
+	var torrents []models.ActivityTorrent
+	if a.items != nil {
+		torrents = a.items()
+	}
+	if err := r.s.activityStore.Create(ctx, activity, torrents); err != nil {
+		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", string(a.action)).Msg("automations: failed to record activity")
 		return
 	}
 	if r.dryRun {
 		r.activities = append(r.activities, activity)
 	}
-	if r.s.activityRuns == nil || a.items == nil {
-		return
-	}
-	if items := a.items(); len(items) > 0 {
-		r.s.activityRuns.Put(activityID, r.instanceID, items)
-	}
 }
 
-func (r *stepRun) recordCount(ctx context.Context, action string, hashes []string, rules map[string]ruleRef) {
+func (r *stepRun) recordCount(ctx context.Context, action models.ActivityAction, hashes []string, rules map[string]ruleRef) {
 	if len(hashes) == 0 {
 		return
 	}
@@ -143,7 +141,7 @@ func (r *stepRun) recordCount(ctx context.Context, action string, hashes []strin
 		count:   len(hashes),
 		rules:   buildRuleCountsFromHashes(hashes, rules),
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildRunItemsFromHashes(hashes, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildRunItemsFromHashes(hashes, r.torrentByHash, r.scope) },
 	})
 }
 
@@ -177,7 +175,7 @@ func (r *stepRun) speedLimits(ctx context.Context, plan *runPlan) {
 		count:   uploadWrites + downloadWrites,
 		rules:   rules,
 		hashes:  slices.Concat(uploadHashes, downloadHashes),
-		items: func() []ActivityRunTorrent {
+		items: func() []models.ActivityTorrent {
 			return buildSpeedLimitRunItems(upload, download, r.torrentByHash, r.scope)
 		},
 	})
@@ -255,13 +253,13 @@ func (r *stepRun) shareLimits(ctx context.Context, plan *runPlan) {
 		count:   writes,
 		rules:   buildRuleCountsFromHashMaps(hashes, ruleMaps...),
 		hashes:  hashes,
-		items: func() []ActivityRunTorrent {
+		items: func() []models.ActivityTorrent {
 			return buildShareLimitRunItems(accepted, r.torrentByHash, r.scope)
 		},
 	})
 }
 
-func (r *stepRun) bulk(ctx context.Context, action, done, activityAction string, planned plannedTorrents) {
+func (r *stepRun) bulk(ctx context.Context, action, done string, activityAction models.ActivityAction, planned plannedTorrents) {
 	accepted := r.write(planned.hashes, func(batch []string) error {
 		err := r.s.syncManager.BulkAction(ctx, r.instanceID, batch, action)
 		if err != nil {
@@ -334,7 +332,7 @@ func (r *stepRun) tags(ctx context.Context, plan *runPlan) {
 		count:   len(accepted),
 		rules:   rules,
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildTagRunItems(accepted, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildTagRunItems(accepted, r.torrentByHash, r.scope) },
 	})
 	if !r.dryRun {
 		r.summary.addTagCounts(added, removed)
@@ -368,7 +366,7 @@ func (r *stepRun) category(ctx context.Context, plan *runPlan) {
 		count:   writes,
 		rules:   buildRuleCountsFromHashes(hashes, plan.category.rules),
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildCategoryRunItems(accepted, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildCategoryRunItems(accepted, r.torrentByHash, r.scope) },
 	})
 }
 
@@ -398,7 +396,7 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 			count:   writes,
 			rules:   buildRuleCountsFromHashes(hashes, plan.move.rules),
 			hashes:  hashes,
-			items:   func() []ActivityRunTorrent { return buildMoveRunItems(accepted, r.torrentByHash, r.scope) },
+			items:   func() []models.ActivityTorrent { return buildMoveRunItems(accepted, r.torrentByHash, r.scope) },
 		})
 	}
 	if len(refused) > 0 {
@@ -419,7 +417,7 @@ func flattenHashes[K comparable](byTarget map[K][]string) (unique []string, writ
 	for _, hashes := range byTarget {
 		all = append(all, hashes...)
 	}
-	return dedupeHashes(all), len(all)
+	return infohash.UniqueStrings(all), len(all)
 }
 
 func countByTarget(byTarget map[string][]string) map[string]int {

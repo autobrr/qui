@@ -1,0 +1,109 @@
+{
+  "title": "Cowboy Bebop",
+  "alternateTitles": [],
+  "sortTitle": "cowboy bebop",
+  "status": "ended",
+  "ended": true,
+  "overview": "In the year 2071 humanity has colonized the entire Solar System through the use of \"Phase Difference Space Gates\". A catastrophic accident occurred during the development of the Gates, damaging both the Earth and the Moon, heavily irradiating the surface, and forcing most of mankind to evacuate to other planets of the Solar System.\r\n\r\nWherever humanity goes, so goes its criminal element, and thus the need for those who hunt criminals. The newly formed solar system police reinstated the bounty scheme of the Wild West. Cowboy Bebop is the story of the four inhabitants of the spaceship Bebop, and the living they barely make at bounty hunting.",
+  "network": "WOWOW",
+  "airTime": "17:00",
+  "images": [
+    {
+      "coverType": "banner",
+      "url": "/MediaCover/2/banner.jpg?lastWrite=639314991320170697",
+      "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/76885-g2.jpg"
+    },
+    {
+      "coverType": "poster",
+      "url": "/MediaCover/2/poster.jpg?lastWrite=639314991320350703",
+      "remoteUrl": "https://artworks.thetvdb.com/banners/posters/76885-3.jpg"
+    },
+    {
+      "coverType": "fanart",
+      "url": "/MediaCover/2/fanart.jpg?lastWrite=639314991320540710",
+      "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/76885-20.jpg"
+    },
+    {
+      "coverType": "clearlogo",
+      "url": "/MediaCover/2/clearlogo.png?lastWrite=639314991320690715",
+      "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/76885/clearlogo/611b7facc3918.png"
+    }
+  ],
+  "originalLanguage": {
+    "id": 8,
+    "name": "Japanese"
+  },
+  "seasons": [
+    {
+      "seasonNumber": 0,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 4,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    },
+    {
+      "seasonNumber": 1,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 26,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    }
+  ],
+  "year": 1998,
+  "path": "/data/tv/Cowboy Bebop",
+  "qualityProfileId": 1,
+  "seasonFolder": true,
+  "monitored": false,
+  "monitorNewItems": "all",
+  "useSceneNumbering": false,
+  "runtime": 25,
+  "tvdbId": 76885,
+  "tvRageId": 3157,
+  "tvMazeId": 1121,
+  "tmdbId": 30991,
+  "firstAired": "1998-04-03T00:00:00Z",
+  "lastAired": "1999-04-23T00:00:00Z",
+  "seriesType": "anime",
+  "cleanTitle": "cowboybebop",
+  "imdbId": "tt0213338",
+  "titleSlug": "cowboy-bebop",
+  "rootFolderPath": "/data/tv",
+  "certification": "TV-MA",
+  "genres": [
+    "Action",
+    "Adventure",
+    "Animation",
+    "Anime",
+    "Comedy",
+    "Drama",
+    "Science Fiction",
+    "Western"
+  ],
+  "tags": [],
+  "added": "2000-01-01T00:00:00Z",
+  "ratings": {
+    "votes": 175570,
+    "value": 8.9
+  },
+  "statistics": {
+    "seasonCount": 1,
+    "episodeFileCount": 0,
+    "episodeCount": 0,
+    "totalEpisodeCount": 30,
+    "sizeOnDisk": 0,
+    "releaseGroups": [],
+    "percentOfEpisodes": 0
+  },
+  "languageProfileId": 1,
+  "id": 2
+}
