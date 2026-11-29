@@ -110,12 +110,13 @@ Production code has no branch on a function field that only tests set, because a
 
 ### Suppressed ESLint Rules
 
-`web/eslint-suppressions.json` records the number of reports that each file had when a rule was added. ESLint fails a file that has more reports of the rule, or fewer. Twelve rules have entries:
+`web/eslint-suppressions.json` records the number of reports that each file had when a rule was added. ESLint fails a file that has more reports of the rule, or fewer. Thirteen rules have entries:
 
 - `@typescript-eslint/consistent-type-assertions` reports each type cast (`value as Type`) outside the tests and `src/test`. `as const` and `satisfies` pass. Get the type from a type guard, a zod schema, or a type on the source of the value. ADR 0089 has the reason.
 - `@typescript-eslint/no-non-null-assertion` reports each `value!` outside the tests and `src/test`. Check the value, or give its source a type without `null` and `undefined`. ADR 0089 has the reason.
 - `qui/disable-reason` reports an `eslint-disable` comment that gives no reason. See "Exceptions" below.
 - `qui/entry-files` reports an import into a subfolder of a feature folder, such as `components/instances/marks`, from a file outside that feature. The files at the root of a feature folder are its entry files, and the tests are outside the rule. ADR 0081 has the reason.
+- `qui/incognito-screen` reports a value that Incognito mode hides when it reaches the screen without the incognito module. See "Incognito Mode" below.
 - `qui/layer-order` reports an import from a folder of `web/src` that comes later in the folder order than the folder of the file. `layers` in `web/eslint.config.js` holds the order, and the tests are outside the rule. ADR 0076 has the reason.
 - `qui/no-direct-effect` reports each call of `useEffect`, `useLayoutEffect`, or `useInsertionEffect` outside the tests and outside the hooks in `effectHooks` of `web/eslint.config.js`. ADR 0073 has the reason.
 - `react-hooks/exhaustive-deps` reports a hook whose dependency list does not match the values that the hook reads.
@@ -128,6 +129,14 @@ Production code has no branch on a function field that only tests set, because a
 After you fix a report of one of these rules, run `pnpm exec eslint --prune-suppressions <file>` in `web/`. Do not add to the file with `--suppress-rule`. Rule 6 compares the total of each rule with the total on the base branch, so code that moves to another file with its count does not fail the check. When the last entry of a rule goes, delete the rule from `suppressedRules` in the same change, or rule 6 fails. A rule that is not in that list may have no entries, so its reports cannot come back.
 
 A new rule that old code breaks starts the same way: add its name to `suppressedRules`, and write its reports to the file one time with `pnpm exec eslint --suppress-rule <rule>` and the paths of the `lint` script in `web/package.json`.
+
+### Incognito Mode
+
+`qui/incognito-screen` (`web/scripts/incognito-screen-rule.mjs`) is the one rule of the frontend lint that reads types (ADR 0103). A rule that reads only the syntax cannot tell a torrent name from an instance name, so it would report every `{x.name}`. With types, it reports only a value whose type comes from `web/src/types/sensitive.ts`, such as `TorrentName` or `TrackerAddress`. Only its config block in `web/eslint.config.js` sets `parserOptions.projectService`, and it covers the source files that ship, not the tests. Type information makes `pnpm lint` take 10 to 25 seconds longer, depending on the machine.
+
+- **What it reports:** a value of a sensitive type in a JSX child, in a JSX attribute that shows text (`title`, `label`, `description`, `placeholder`, `tooltipContent`, and the others in `textAttributes` of the rule), or in an argument of a `toast` call. It follows the value into a template literal, a `+` concatenation, the interpolation values of a `t()` call, both branches of `? :`, both sides of `||` and `??`, the right side of `&&`, the text of a string method such as `slice`, and the new text of `replace` or `padStart`. The message names the function of `useIncognito` from `web/src/lib/incognito` to show it through.
+- **What it passes:** a value that a function of `useIncognito` returns, a value that goes to the clipboard, a file, a `key`, or a `value`, and a value that code sorts, filters, or compares.
+- **What it does not see:** a value that a variable or a prop typed as `string` holds, a value built from a sensitive one by other code, such as a `join`, and the keys of a `Record`. A new sensitive field of an API response gets its type from `web/src/types/sensitive.ts` in the type of the response, or the rule cannot see it.
 
 ### UI Primitive Styling (`@shadcn/lint`)
 
