@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Progress } from "@/components/ui/progress"
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useMobileScroll, useRegisterMobileScrollContainer } from "@/contexts/MobileScrollContext"
@@ -33,41 +32,28 @@ import { buildTrackerCustomizationLookup, extractTrackerHost, getTrackerCustomiz
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { actionTargetInstanceIds, buildActionTarget, EMPTY_ACTION_TARGET, getSelectionIdentity as selectionIdentity, hasSelection, rememberTickedTorrents, selectAllButtonEvent, selectionReducer, type ActionTargetScope } from "@/lib/torrent-selection"
-import { getToggleSelectionState, getTotalSize } from "@/lib/torrent-utils"
+import { getTotalSize } from "@/lib/torrent-utils"
 import { isAllInstancesScope } from "@/lib/instances"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import {
-  ArrowRightLeft,
   ArrowUpDown,
-  Blocks,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
-  Download,
   Eye,
   EyeOff,
-  FastForward,
   FileEdit,
-  FileUp,
   Filter,
   Folder,
-  FolderOpen,
-  Gauge,
-  GitBranch,
   ListTodo,
   Loader2,
   MoreVertical,
   Pause,
   Play,
   Plus,
-  Radio,
   Search,
-  Settings2,
-  Share2,
-  Sprout,
   Tag,
   Trash2,
   X
@@ -75,6 +61,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { AddTorrentDialog } from "./AddTorrentDialog"
+import { MobileTorrentActionsSheet } from "./mobile-actions/MobileTorrentActionsSheet"
 import type { BulkActionPick } from "./bulk-actions/bulk-action-state"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
 import { TorrentListEmptyState } from "./TorrentListEmptyState"
@@ -1339,296 +1326,26 @@ export function TorrentCardsMobile({
         </div>
       )}
 
-      <Sheet open={showActionsSheet} onOpenChange={setShowActionsSheet}>
-        <SheetContent side="bottom" className="max-h-[85dvh] pb-8">
-          <SheetHeader>
-            <SheetTitle>
-              {isAllSelected? t("mobileCards.actionsForAll", { count: effectiveSelectionCount }): t("mobileCards.actionsForCount", { count: effectiveSelectionCount })}
-            </SheetTitle>
-          </SheetHeader>
-          <div className="grid gap-2 py-4 px-4 min-h-0 overflow-y-auto">
-            {(() => {
-              const { allEnabled: allForceStarted, mixed: forceStartMixed } = getToggleSelectionState(selectedTorrents.map(t => t.force_start), stateUnknownForSelection)
-
-              if (forceStartMixed) {
-                return (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "forceStart", enable: true })}
-                      className="justify-start"
-                    >
-                      <FastForward className="mr-2 h-4 w-4" />
-                      {t("contextMenu.forceStart")} {t("contextMenu.mixed")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "forceStart", enable: false })}
-                      className="justify-start"
-                    >
-                      <FastForward className="mr-2 h-4 w-4" />
-                      {t("contextMenu.disableForceStart")} {t("contextMenu.mixed")}
-                    </Button>
-                  </>
-                )
-              }
-
-              return (
-                <Button
-                  variant="outline"
-                  onClick={() => pickBulkAction({ action: "forceStart", enable: !allForceStarted })}
-                  className="justify-start"
-                >
-                  <FastForward className="mr-2 h-4 w-4" />
-                  {allForceStarted ? t("contextMenu.disableForceStart") : t("contextMenu.forceStart")}
-                </Button>
-              )
-            })()}
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "recheck" })}
-              className="justify-start"
-            >
-              <CheckCircle2 className="mr-2 h-4 w-4" />
-              {t("managementBar.forceRecheck")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "reannounce" })}
-              className="justify-start"
-            >
-              <Radio className="mr-2 h-4 w-4" />
-              {t("managementBar.reannounce")}
-            </Button>
-            {offer.transfer && (
-              <Button
-                variant="outline"
-                onClick={() => pickBulkAction({ action: "transfer" })}
-                className="justify-start"
-              >
-                <ArrowRightLeft className="mr-2 h-4 w-4" />
-                {t("contextMenu.transferToInstance")}
-              </Button>
-            )}
-            {offer.share && (
-              <Button
-                variant="outline"
-                onClick={() => pickBulkAction({ action: "share" })}
-                className="justify-start"
-              >
-                <Share2 className="mr-2 h-4 w-4" />
-                {t("contextMenu.shareWithSomeone")}
-              </Button>
-            )}
-            {(() => {
-              const { allEnabled: allSeqDlEnabled, mixed: seqDlMixed } = getToggleSelectionState(selectedTorrents.map(t => t.seq_dl), stateUnknownForSelection)
-
-              if (seqDlMixed) {
-                return (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "toggleSequentialDownload", enable: true })}
-                      className="justify-start"
-                    >
-                      <Blocks className="mr-2 h-4 w-4" />
-                      {t("managementBar.sequentialDownload.enable")} {t("contextMenu.mixed")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "toggleSequentialDownload", enable: false })}
-                      className="justify-start"
-                    >
-                      <Blocks className="mr-2 h-4 w-4" />
-                      {t("managementBar.sequentialDownload.disable")} {t("contextMenu.mixed")}
-                    </Button>
-                  </>
-                )
-              }
-
-              return (
-                <Button
-                  variant="outline"
-                  onClick={() => pickBulkAction({ action: "toggleSequentialDownload", enable: !allSeqDlEnabled })}
-                  className="justify-start"
-                >
-                  <Blocks className="mr-2 h-4 w-4" />
-                  {allSeqDlEnabled ? t("managementBar.sequentialDownload.disable") : t("managementBar.sequentialDownload.enable")}
-                </Button>
-              )
-            })()}
-            {onFilterChange && !isAllInstancesView && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  filterCrossSeeds(selectedTorrents)
-                  setShowActionsSheet(false)
-                }}
-                disabled={isFilteringCrossSeeds || selectedTorrents.length !== 1}
-                className="justify-start"
-              >
-                <GitBranch className="mr-2 h-4 w-4" />
-                {t("contextMenu.filterCrossSeeds")}
-              </Button>
-            )}
-            {canCrossSeedSearch && onCrossSeedSearch && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (!singleSelectedTorrent) {
-                    return
-                  }
-                  onCrossSeedSearch(singleSelectedTorrent)
-                  setShowActionsSheet(false)
-                }}
-                disabled={effectiveSelectionCount !== 1 || !singleSelectedTorrent || isCrossSeedSearching}
-                className="justify-start"
-              >
-                <Search className="mr-2 h-4 w-4" />
-                {t("contextMenu.searchCrossSeeds")}
-              </Button>
-            )}
-            {onManualCrossSeed && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (!singleSelectedTorrent) {
-                    return
-                  }
-                  onManualCrossSeed(singleSelectedTorrent)
-                  setShowActionsSheet(false)
-                }}
-                disabled={effectiveSelectionCount !== 1 || !singleSelectedTorrent || singleSelectedTorrent.progress < 1}
-                className="justify-start"
-              >
-                <FileUp className="mr-2 h-4 w-4" />
-                {t("contextMenu.manualCrossSeed")}
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "increasePriority" })}
-              className="justify-start"
-            >
-              <ChevronUp className="mr-2 h-4 w-4" />
-              {t("managementBar.increasePriority")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "decreasePriority" })}
-              className="justify-start"
-            >
-              <ChevronDown className="mr-2 h-4 w-4" />
-              {t("managementBar.decreasePriority")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "topPriority" })}
-              className="justify-start"
-            >
-              <ChevronUp className="mr-2 h-4 w-4" />
-              {t("managementBar.topPriority")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "bottomPriority" })}
-              className="justify-start"
-            >
-              <ChevronDown className="mr-2 h-4 w-4" />
-              {t("managementBar.bottomPriority")}
-            </Button>
-            {(() => {
-              const { allEnabled, mixed } = getToggleSelectionState(selectedTorrents.map(t => t.auto_tmm), stateUnknownForSelection)
-
-              if (mixed) {
-                return (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "toggleAutoTMM", enable: true })}
-                      className="justify-start"
-                    >
-                      <Settings2 className="mr-2 h-4 w-4" />
-                      {t("mobileCards.enableTmmMixed")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "toggleAutoTMM", enable: false })}
-                      className="justify-start"
-                    >
-                      <Settings2 className="mr-2 h-4 w-4" />
-                      {t("mobileCards.disableTmmMixed")}
-                    </Button>
-                  </>
-                )
-              }
-
-              return (
-                <Button
-                  variant="outline"
-                  onClick={() => pickBulkAction({ action: "toggleAutoTMM", enable: !allEnabled })}
-                  className="justify-start"
-                >
-                  {allEnabled ? (
-                    <>
-                      <Settings2 className="mr-2 h-4 w-4" />
-                      {t("managementBar.tmm.disable")}
-                    </>
-                  ) : (
-                    <>
-                      <Settings2 className="mr-2 h-4 w-4" />
-                      {t("managementBar.tmm.enable")}
-                    </>
-                  )}
-                </Button>
-              )
-            })()}
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "setShareLimit" })}
-              className="justify-start"
-            >
-              <Sprout className="mr-2 h-4 w-4" />
-              {t("contextMenu.setShareLimits")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "setSpeedLimits" })}
-              className="justify-start"
-            >
-              <Gauge className="mr-2 h-4 w-4" />
-              {t("contextMenu.setSpeedLimits")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "setLocation" })}
-              className="justify-start"
-            >
-              <FolderOpen className="mr-2 h-4 w-4" />
-              {t("managementBar.setLocation")}
-            </Button>
-            {supportsTorrentExport && (
-              <Button
-                variant="outline"
-                onClick={() => pickBulkAction({ action: "export" })}
-                disabled={isExporting}
-                className="justify-start"
-              >
-                <Download className="mr-2 h-4 w-4" />
-                {effectiveSelectionCount > 1 ? t("contextMenu.exportTorrents", { count: effectiveSelectionCount }) : t("contextMenu.exportTorrent")}
-              </Button>
-            )}
-            <Button
-              variant="destructive"
-              onClick={() => pickBulkAction({ action: "delete" })}
-              className="justify-start !bg-destructive !text-destructive-foreground"
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("managementBar.delete")}
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
+      <MobileTorrentActionsSheet
+        open={showActionsSheet}
+        onOpenChange={setShowActionsSheet}
+        isAllSelected={isAllSelected}
+        effectiveSelectionCount={effectiveSelectionCount}
+        selectedTorrents={selectedTorrents}
+        singleSelectedTorrent={singleSelectedTorrent}
+        stateUnknownForSelection={stateUnknownForSelection}
+        offer={offer}
+        canFilterCrossSeeds={Boolean(onFilterChange && !isAllInstancesView)}
+        isFilteringCrossSeeds={isFilteringCrossSeeds}
+        onFilterCrossSeeds={() => filterCrossSeeds(selectedTorrents)}
+        canCrossSeedSearch={Boolean(canCrossSeedSearch)}
+        isCrossSeedSearching={Boolean(isCrossSeedSearching)}
+        onCrossSeedSearch={onCrossSeedSearch}
+        onManualCrossSeed={onManualCrossSeed}
+        supportsTorrentExport={supportsTorrentExport}
+        isExporting={isExporting}
+        onPickBulkAction={pickBulkAction}
+      />
 
       <DisplayProfileSheet open={showProfileSheet} onOpenChange={setShowProfileSheet} returnFocusRef={sortButtonRef} />
 

@@ -1430,8 +1430,6 @@
     "clear": "지우기",
     "loadMore": "더 불러오기",
     "more": "더 보기",
-    "enableTmmMixed": "TMM 활성화(혼합)",
-    "disableTmmMixed": "TMM 비활성화(혼합)",
     "incognito": "시크릿",
     "add": "추가",
     "tasks": "작업",
@@ -1442,7 +1440,69 @@
       "allSelectedCount": "전체 {{count}}개 선택됨"
     },
     "ratio": "비율:",
-    "added": "{{time}} 추가됨"
+    "added": "{{time}} 추가됨",
+    "actionsSheet": {
+      "description": "선택한 토렌트에 실행할 작업을 선택하세요",
+      "back": "뒤로",
+      "groups": {
+        "control": "제어 및 플래그",
+        "limits": "제한 및 경로",
+        "transfer": "전송, 공유 및 내보내기"
+      },
+      "summaries": {
+        "flagsMixed_other": "{{count}}개 혼합",
+        "flagsOn": "{{flags}} 켜짐",
+        "flagsAllOff": "모두 꺼짐",
+        "queue": "최상위 · 높임 · 낮춤 · 최하위",
+        "singleTorrentOnly": "토렌트 1개만",
+        "limits": "공유 · 속도 · 경로",
+        "actionsCount_other": "작업 {{count}}개",
+        "toolsCount_other": "도구 {{count}}개"
+      },
+      "flags": {
+        "sequentialDownload": "순차 다운로드",
+        "autoTmm": "자동 TMM",
+        "on": "켜짐",
+        "off": "꺼짐",
+        "mixedShort": "혼합",
+        "enableAll": "모두 켜기",
+        "disableAll": "모두 끄기",
+        "flagMixedPrompt": "{{label}} 상태가 혼합됨",
+        "shortForce": "강제",
+        "shortSeq": "순차",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "고정됨 · {{count}} / {{max}}",
+        "edit": "편집",
+        "done": "완료",
+        "pinAction": "{{action}} 고정",
+        "unpinAction": "{{action}} 고정 해제",
+        "maxReached": "최대 {{max}}개까지 고정할 수 있습니다 — 먼저 하나를 해제하세요",
+        "hint": "원하는 작업의 핀 아이콘을 눌러 빠른 트레이에 추가하세요 (최대 {{max}}개).",
+        "singleOnlyHint": "토렌트를 1개만 선택했을 때 사용할 수 있습니다."
+      },
+      "shortLabels": {
+        "recheck": "재검사",
+        "reannounce": "재알림",
+        "forceStart": "강제 시작",
+        "sequentialDownload": "순차",
+        "autoTmm": "자동 TMM",
+        "topPriority": "최상위",
+        "increasePriority": "우선순위 +",
+        "decreasePriority": "우선순위 -",
+        "bottomPriority": "최하위",
+        "filterCrossSeeds": "CS 필터",
+        "searchCrossSeeds": "CS 검색",
+        "manualCrossSeed": "CS 수동",
+        "setShareLimit": "공유 제한",
+        "setSpeedLimits": "속도 제한",
+        "setLocation": "경로",
+        "transfer": "전송",
+        "share": "공유",
+        "export": "내보내기"
+      }
+    }
   },
   "tableView": {
     "ascending": "오름차순",

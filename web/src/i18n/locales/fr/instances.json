@@ -838,6 +838,7 @@
       "close": "Fermer",
       "deleteItems": "Supprimer",
       "remoteDeleteUnavailable": "Cette analyse ne peut pas supprimer, car l'instance distante ne fournit pas l'identité des fichiers ou l'analyse n'a pas pu la lire pour chaque fichier. Exportez la liste pour supprimer vous-même les fichiers sur le serveur.",
+      "localDeleteUnavailable": "Cette analyse ne peut pas supprimer, car elle n'a pas pu lire l'identité de chaque fichier (par exemple, à cause de dossiers illisibles ou de permissions). Exportez la liste ou corrigez les permissions des dossiers et lancez une nouvelle analyse.",
       "statusLabels": {
         "pending": "En attente",
         "deleted": "Supprimé",
