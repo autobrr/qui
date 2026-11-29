@@ -114,7 +114,7 @@ export const incognitoScreen = {
           }
           if (isStringTransform(node)) {
             check(node.callee.object)
-            node.arguments.forEach(check)
+            node.arguments.slice(1).forEach(check)
             return
           }
       }

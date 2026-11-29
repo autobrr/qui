@@ -45,6 +45,7 @@ tester.run("incognito-screen", incognitoScreen, {
     valid("const view = <Row key={torrent.name} value={torrent.name} />"),
     valid("const sorted = [torrent.name].sort((a, b) => a.localeCompare(b))"),
     valid("const view = <span>{incognito.torrentName(torrent).slice(0, 20)}</span>"),
+    valid("const view = <span>{t(\"torrent.title\").replace(torrent.name, \"\")}</span>"),
     valid("const view = <div>{torrent.name && <span>{incognito.torrentName(torrent)}</span>}</div>"),
   ],
   invalid: [

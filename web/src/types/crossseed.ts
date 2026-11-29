@@ -105,8 +105,8 @@ export interface CrossSeedTorrentSearchResult {
   downloadVolumeFactor: number
   uploadVolumeFactor: number
   guid: string
-  infoHashV1?: string
-  infoHashV2?: string
+  infoHashV1?: TorrentHash
+  infoHashV2?: TorrentHash
   imdbId?: string
   tvdbId?: string
   matchReason?: string
@@ -442,7 +442,7 @@ export interface CrossSeedSearchResult {
   torrentHash: TorrentHash
   torrentName: TorrentName
   indexerName: string
-  releaseTitle: string
+  releaseTitle: TorrentName
   status: CrossSeedSearchResultStatus
   message?: string
   processedAt: string
