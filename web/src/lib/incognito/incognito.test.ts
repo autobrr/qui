@@ -72,6 +72,14 @@ describe("useIncognito", () => {
     expect(view().tracker("** [Planted Tracker] **")).not.toContain("Planted")
   })
 
+  it("hides a tracker name that has no host", () => {
+    for (const name of [":Planted Tracker", "/Planted Tracker"]) {
+      expect(view().tracker(name).toLowerCase()).not.toContain("planted")
+      expect(view().tracker(name)).toBe(view().tracker(` ${name.toLowerCase()} `))
+    }
+    expect(view().tracker("")).toBe("")
+  })
+
   it("hides every kind of peer address", () => {
     expect(view().peerAddress("exampledestination.b32.i2p")).toBe("192.168.x.x:xxxxx")
   })

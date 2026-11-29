@@ -23,6 +23,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { previewRowCount } from "@/lib/delete-wait"
+import { useIncognito } from "@/lib/incognito"
 import { getStateLabel } from "@/lib/torrent-state-utils"
 import { formatBytes, formatDurationCompact, getRatioColor } from "@/lib/utils"
 import type { AutomationPreviewResult, AutomationPreviewTorrent, PreviewView, RuleCondition } from "@/types"
@@ -278,6 +279,7 @@ export function WorkflowPreviewDialog({
   const { t: tTorrents } = useTranslation("torrents")
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
+  const incognito = useIncognito()
   const rowCount = preview ? previewRowCount(preview) : 0
   const hasMore = !!preview && preview.examples.length < rowCount
   const showDeleteWhen = !!preview?.waitingCount
@@ -401,7 +403,8 @@ export function WorkflowPreviewDialog({
                 </thead>
                 <tbody>
                   {preview.examples.map((torrent) => {
-                    const trackerCustom = trackerCustomizations?.find(c =>
+                    const tracker = incognito.tracker(torrent.tracker)
+                    const trackerCustom = incognito.on ? undefined : trackerCustomizations?.find(c =>
                       c.domains.some(d => d.toLowerCase() === torrent.tracker.toLowerCase())
                     )
                     return (
@@ -409,18 +412,18 @@ export function WorkflowPreviewDialog({
                         <td className="p-2">
                           <div className="flex items-center gap-1.5">
                             <TrackerIconImage
-                              tracker={torrent.tracker}
+                              tracker={tracker}
                               trackerIcons={trackerIcons}
                             />
-                            <TruncatedText className="max-w-[100px]" tooltipContent={trackerCustom?.displayName ? torrent.tracker : undefined}>
-                              {trackerCustom?.displayName ?? torrent.tracker}
+                            <TruncatedText className="max-w-[100px]" tooltipContent={trackerCustom?.displayName ? tracker : undefined}>
+                              {trackerCustom?.displayName ?? tracker}
                             </TruncatedText>
                           </div>
                         </td>
                         <td className="p-2 max-w-[280px]">
                           <div className="flex items-center gap-1.5">
                             <TruncatedText className="block flex-1 min-w-0">
-                              {torrent.name}
+                              {incognito.torrentName(torrent)}
                             </TruncatedText>
                             {(torrent.isCrossSeed || torrent.isHardlinkCopy) && (
                               <span className={`shrink-0 text-10 px-1.5 py-0.5 rounded ${
@@ -456,11 +459,11 @@ export function WorkflowPreviewDialog({
                         ))}
                         <td className="p-2">
                           <TruncatedText className="block max-w-[80px] text-muted-foreground">
-                            {torrent.category || "-"}
+                            {incognito.category(torrent.category) || "-"}
                           </TruncatedText>
                         </td>
                         <td className="p-2 max-w-[200px]">
-                          <PathCell path={torrent.contentPath} />
+                          <PathCell path={torrent.contentPath} shownPath={torrent.contentPath ? incognito.savePath(torrent.contentPath) : undefined} />
                         </td>
                       </tr>
                     )

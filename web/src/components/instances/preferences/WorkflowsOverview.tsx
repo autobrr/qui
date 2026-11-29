@@ -51,6 +51,7 @@ import { useInstances } from "@/hooks/useInstances"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { previewRowCount } from "@/lib/delete-wait"
 import { downloadBlob, toCsv, type CsvColumn } from "@/lib/csv-export"
@@ -418,6 +419,7 @@ export function WorkflowsOverview() {
 
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
+  const incognito = useIncognito()
 
   const domainToCustomization = useMemo(() => {
     const map = new Map<string, { displayName: string; domains: string[] }>()
@@ -433,6 +435,10 @@ export function WorkflowsOverview() {
   }, [trackerCustomizations])
 
   const getTrackerDisplay = useCallback((domain: string): { displayName: string; iconDomain: string; isCustomized: boolean } => {
+    if (incognito.on) {
+      const fake = incognito.tracker(domain)
+      return { displayName: fake, iconDomain: fake, isCustomized: false }
+    }
     const customization = domainToCustomization.get(domain.toLowerCase())
     if (customization) {
       return {
@@ -446,7 +452,7 @@ export function WorkflowsOverview() {
       iconDomain: domain,
       isCustomized: false,
     }
-  }, [domainToCustomization, trackerIcons])
+  }, [domainToCustomization, incognito, trackerIcons])
 
   const deleteRule = useMutation({
     mutationFn: ({ instanceId, ruleId }: { instanceId: number; ruleId: number }) =>
@@ -1300,7 +1306,7 @@ export function WorkflowsOverview() {
                                           </span>
                                         ) : (
                                           <TruncatedText className="font-medium text-sm block cursor-default">
-                                            {event.torrentName || event.hash}
+                                            {incognito.torrentName({ hash: event.hash, name: event.torrentName ?? "" }) || incognito.hash(event.hash)}
                                           </TruncatedText>
                                         )}
                                       </div>
@@ -1331,7 +1337,7 @@ export function WorkflowsOverview() {
                                     <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                                       {event.hash && (
                                         <div className="flex items-center gap-1 bg-muted/60 px-1.5 py-0.5 rounded">
-                                          <span className="font-mono">{event.hash.substring(0, 7)}</span>
+                                          <span className="font-mono">{incognito.hash(event.hash).substring(0, 7)}</span>
                                           <CopyButton value={event.hash} label={t("preferences.activityRunDialog.hash")} className="size-5 text-muted-foreground hover:text-foreground" iconClassName="h-3 w-3" />
                                         </div>
                                       )}
@@ -1348,7 +1354,7 @@ export function WorkflowsOverview() {
                                                     <span className="text-xs font-medium cursor-default">{tracker.displayName}</span>
                                                   </TooltipTrigger>
                                                   <TooltipContent>
-                                                    <p className="text-xs">{t("preferences.workflowsOverview.original", { domain: event.trackerDomain })}</p>
+                                                    <p className="text-xs">{t("preferences.workflowsOverview.original", { domain: incognito.tracker(event.trackerDomain) })}</p>
                                                   </TooltipContent>
                                                 </Tooltip>
                                               ) : (
@@ -1366,7 +1372,7 @@ export function WorkflowsOverview() {
 
                                     {event.reason && event.outcome === "failed" && (
                                       <div className="text-xs bg-muted/40 p-2 rounded">
-                                        <span>{event.reason}</span>
+                                        <span>{incognito.reason(event.reason)}</span>
                                       </div>
                                     )}
 
@@ -1439,12 +1445,12 @@ export function WorkflowsOverview() {
                                             <div className="flex flex-wrap gap-1.5">
                                               {addedTags.map(([tag, count]) => (
                                                 <Badge key={`add-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
-                                                  +{tag} ({count})
+                                                  +{incognito.tag(tag)} ({count})
                                                 </Badge>
                                               ))}
                                               {removedTags.map(([tag, count]) => (
                                                 <Badge key={`rm-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-5/10 border-chart-5/20">
-                                                  -{tag} ({count})
+                                                  -{incognito.tag(tag)} ({count})
                                                 </Badge>
                                               ))}
                                             </div>
@@ -1476,7 +1482,7 @@ export function WorkflowsOverview() {
                                             <div className="flex flex-wrap gap-1.5">
                                               {categories.map(([category, count]) => (
                                                 <Badge key={category} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
-                                                  {category} ({count})
+                                                  {incognito.category(category)} ({count})
                                                 </Badge>
                                               ))}
                                             </div>
@@ -1536,7 +1542,7 @@ export function WorkflowsOverview() {
                                             <div className="flex flex-wrap gap-1.5">
                                               {paths.map(([path, count]) => (
                                                 <Badge key={path} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-2/10 border-chart-2/20">
-                                                  {path} ({count})
+                                                  {incognito.savePath(path)} ({count})
                                                 </Badge>
                                               ))}
                                             </div>
@@ -1812,7 +1818,7 @@ function SortableRulePreview({
   }
 
   return (
-    <div ref={setNodeRef} style={style} className={cn(isDragging && "opacity-70")}>
+    <div ref={setNodeRef} style={style} className={cn("@container", isDragging && "opacity-70")}>
       <RulePreview
         rule={rule}
         otherInstances={otherInstances}
@@ -1889,7 +1895,7 @@ function RulePreview({
 
   return (
     <div className={cn(
-      "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_1fr_auto] items-center gap-3",
+      "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] @xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2",
       !rule.enabled && "opacity-60"
     )}>
       {dragHandle ?? <div className="h-7 w-7" />}
@@ -1907,7 +1913,7 @@ function RulePreview({
           {rule.name}
         </TruncatedText>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="col-span-full order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end">
         {isAllTrackers ? (
           <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
             {t("preferences.workflows.allTrackers")}
@@ -2015,11 +2021,13 @@ function RulePreview({
             {t("preferences.workflowsOverview.program")}
           </Badge>
         )}
+      </div>
+      <div className="flex items-center gap-1.5">
         <Button
           variant="ghost"
           size="icon"
           onClick={onEdit}
-          className="h-7 w-7 ml-1"
+          className="h-7 w-7"
         >
           <Pencil className="h-3.5 w-3.5" />
         </Button>

@@ -694,6 +694,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "还有 {{count}} 个相同原因的候选",
       "copyReport": "复制报告",
+      "reportSearch": "报告此搜索",
       "copied": "报告已复制到剪贴板",
       "copyFailed": "无法复制报告",
       "rejectedCount_other": "拒绝了 {{count}} 个候选",
@@ -1429,8 +1430,6 @@
     "clear": "清除",
     "loadMore": "加载更多",
     "more": "更多",
-    "enableTmmMixed": "启用自动种子管理（混合）",
-    "disableTmmMixed": "禁用自动种子管理（混合）",
     "incognito": "隐身模式",
     "add": "添加",
     "tasks": "任务",
@@ -1441,7 +1440,69 @@
       "allSelectedCount": "全部 {{count}} 个已选"
     },
     "ratio": "分享率：",
-    "added": "添加于{{time}}"
+    "added": "添加于{{time}}",
+    "actionsSheet": {
+      "description": "选择要对所选种子执行的操作",
+      "back": "返回",
+      "groups": {
+        "control": "控制与选项",
+        "limits": "限制与路径",
+        "transfer": "传输、分享与导出"
+      },
+      "summaries": {
+        "flagsMixed_other": "{{count}} 项混合",
+        "flagsOn": "{{flags}} 已开启",
+        "flagsAllOff": "全部关闭",
+        "queue": "置顶 · 提高 · 降低 · 置底",
+        "singleTorrentOnly": "仅限单个种子",
+        "limits": "做种 · 限速 · 路径",
+        "actionsCount_other": "{{count}} 项操作",
+        "toolsCount_other": "{{count}} 项工具"
+      },
+      "flags": {
+        "sequentialDownload": "按顺序下载",
+        "autoTmm": "自动种子管理",
+        "on": "开启",
+        "off": "关闭",
+        "mixedShort": "混合",
+        "enableAll": "全部开启",
+        "disableAll": "全部关闭",
+        "flagMixedPrompt": "{{label}}状态混合",
+        "shortForce": "强制",
+        "shortSeq": "顺序",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "已固定 · {{count}} / {{max}}",
+        "edit": "编辑",
+        "done": "完成",
+        "pinAction": "固定{{action}}",
+        "unpinAction": "取消固定{{action}}",
+        "maxReached": "最多可固定 {{max}} 项操作，请先取消固定一项",
+        "hint": "轻点任意操作旁的图钉图标，即可将其添加到快捷栏（最多 {{max}} 项）。",
+        "singleOnlyHint": "仅在选中单个种子时可用。"
+      },
+      "shortLabels": {
+        "recheck": "重新校验",
+        "reannounce": "重新汇报",
+        "forceStart": "强制继续",
+        "sequentialDownload": "顺序下载",
+        "autoTmm": "自动 TMM",
+        "topPriority": "置顶",
+        "increasePriority": "提高",
+        "decreasePriority": "降低",
+        "bottomPriority": "置底",
+        "filterCrossSeeds": "筛选辅种",
+        "searchCrossSeeds": "搜索辅种",
+        "manualCrossSeed": "手动辅种",
+        "setShareLimit": "做种限制",
+        "setSpeedLimits": "速度限制",
+        "setLocation": "保存路径",
+        "transfer": "传输",
+        "share": "分享",
+        "export": "导出"
+      }
+    }
   },
   "tableView": {
     "ascending": "升序",

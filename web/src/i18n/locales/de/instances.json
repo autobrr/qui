@@ -844,6 +844,7 @@
       "close": "Schließen",
       "deleteItems": "Löschen",
       "remoteDeleteUnavailable": "Dieser Scan kann nicht löschen, weil die Remote-Instanz keine Dateiidentität meldet oder der Scan sie nicht für jede Datei lesen konnte. Exportiere die Liste, um die Dateien selbst auf dem Server zu entfernen.",
+      "localDeleteUnavailable": "Dieser Scan kann nicht löschen, weil er die Dateiidentität nicht für jede Datei lesen konnte (zum Beispiel wegen nicht lesbarer Ordner oder fehlender Berechtigungen). Exportiere die Liste oder korrigiere die Ordnerberechtigungen und starte einen neuen Scan.",
       "statusLabels": {
         "pending": "Ausstehend",
         "deleted": "Gelöscht",

@@ -1,6 +1,6 @@
 # Triage labels
 
-The skills use six triage roles. In this repo, each label name is the same as its role name. The triage rules are in `docs/agents/triage.md`.
+The skills use six triage roles.
 
 | Role | Label | Meaning |
 | --- | --- | --- |

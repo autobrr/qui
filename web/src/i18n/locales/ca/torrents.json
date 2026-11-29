@@ -679,8 +679,6 @@
     "clear": "Neteja",
     "loadMore": "Carrega'n més",
     "more": "Més",
-    "enableTmmMixed": "Activa el TMM (mixt)",
-    "disableTmmMixed": "Desactiva el TMM (mixt)",
     "incognito": "Incògnit",
     "add": "Afegeix",
     "tasks": "Tasques",
@@ -691,7 +689,72 @@
       "allSelectedCount": "Tots {{count}} seleccionats"
     },
     "ratio": "Ràtio:",
-    "added": "Afegit {{time}}"
+    "added": "Afegit {{time}}",
+    "actionsSheet": {
+      "description": "Trieu una acció per als torrents seleccionats",
+      "back": "Enrere",
+      "groups": {
+        "control": "Control i opcions",
+        "limits": "Límits i ubicació",
+        "transfer": "Transfereix, comparteix i exporta"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} mixt",
+        "flagsMixed_other": "{{count}} mixtos",
+        "flagsOn": "{{flags}} activat",
+        "flagsAllOff": "Tot desactivat",
+        "queue": "Dalt · Puja · Baixa · Fons",
+        "singleTorrentOnly": "Només 1 torrent",
+        "limits": "Compartició · Velocitat · Camí",
+        "actionsCount_one": "{{count}} acció",
+        "actionsCount_other": "{{count}} accions",
+        "toolsCount_one": "{{count}} eina",
+        "toolsCount_other": "{{count}} eines"
+      },
+      "flags": {
+        "sequentialDownload": "Baixada seqüencial",
+        "autoTmm": "Auto TMM",
+        "on": "Activat",
+        "off": "Desactivat",
+        "mixedShort": "Mixt",
+        "enableAll": "Activa tots",
+        "disableAll": "Desactiva tots",
+        "flagMixedPrompt": "{{label}} és mixt",
+        "shortForce": "Força",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Fixades · {{count}} / {{max}}",
+        "edit": "Edita",
+        "done": "Fet",
+        "pinAction": "Fixa {{action}}",
+        "unpinAction": "Desfixa {{action}}",
+        "maxReached": "Es poden fixar fins a {{max}} accions — desfixeu-ne una primer",
+        "hint": "Toqueu la icona de xinxeta de qualsevol acció per afegir-la a la barra ràpida (fins a {{max}}).",
+        "singleOnlyHint": "Només disponible quan hi ha un sol torrent seleccionat."
+      },
+      "shortLabels": {
+        "recheck": "Reverifica",
+        "reannounce": "Reanuncia",
+        "forceStart": "Força inici",
+        "sequentialDownload": "Seqüencial",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Dalt",
+        "increasePriority": "Puja",
+        "decreasePriority": "Baixa",
+        "bottomPriority": "Fons",
+        "filterCrossSeeds": "Filtra CS",
+        "searchCrossSeeds": "Cerca CS",
+        "manualCrossSeed": "CS manual",
+        "setShareLimit": "Límit share",
+        "setSpeedLimits": "Velocitat",
+        "setLocation": "Ubicació",
+        "transfer": "Transfereix",
+        "share": "Comparteix",
+        "export": "Exporta"
+      }
+    }
   },
   "crossSeedTable": {
     "name": "Nom",
@@ -1437,6 +1500,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} més amb aquest motiu",
       "copyReport": "Copia l'informe",
+      "reportSearch": "Informa d'aquesta cerca",
       "copied": "S'ha copiat l'informe al porta-retalls",
       "copyFailed": "No s'ha pogut copiar l'informe",
       "rejectedCount_one": "{{count}} candidat rebutjat",

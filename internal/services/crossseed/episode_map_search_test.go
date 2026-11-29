@@ -81,9 +81,7 @@ func TestEpisodeMapSearchSendsSeasonedPairOnIDPath(t *testing.T) {
 					filesByHash: map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName, Size: episodeMapSize, Progress: 1}}},
 				},
 			})
-			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return models.DefaultCrossSeedAutomationSettings(), nil
-			}
+			svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 			_, err := svc.searchTorrentMatches(ctx, instance.ID, sourceHash, TorrentSearchOptions{Query: tt.query}, searchScope{torznabIndexerIDs: []int{1, 2}}, nil)
 			require.NoError(t, err)

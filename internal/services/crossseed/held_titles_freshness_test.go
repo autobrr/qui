@@ -173,9 +173,7 @@ func freshCase(t *testing.T, fullScan bool, count int, run func(*freshRig)) {
 			Instances: store,
 			Sync:      syncs,
 		})
-		rig.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		}
+		rig.svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 		rig.t = t
 		if !fullScan {
 			rig.svc.StartHeldTitles(t.Context(), syncs, syncs, nil)

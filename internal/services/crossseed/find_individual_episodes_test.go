@@ -101,10 +101,6 @@ func TestApplyTorrentSearchResultsPropagatesEpisodeFlag(t *testing.T) {
 		Sync:    rig.sm,
 		Torznab: torznab.jackett,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settings := models.DefaultCrossSeedAutomationSettings()
-		return settings, nil
-	}
 
 	cached := TorrentSearchResult{
 		Indexer:     "Indexer",

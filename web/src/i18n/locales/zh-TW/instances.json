@@ -815,6 +815,7 @@
       "close": "關閉",
       "deleteItems": "刪除",
       "remoteDeleteUnavailable": "此掃描無法刪除，因為遠端實例不提供檔案識別資訊，或掃描未能讀取每個檔案的識別資訊。請匯出清單，然後自行在伺服器上刪除這些檔案。",
+      "localDeleteUnavailable": "此掃描無法刪除，因為掃描未能讀取每個檔案的識別資訊（例如，存在無法讀取的資料夾或權限問題）。請匯出清單，或修正資料夾權限後重新掃描。",
       "statusLabels": {
         "pending": "等待中",
         "deleted": "已刪除",

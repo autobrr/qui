@@ -40,8 +40,20 @@
   },
   "problemReports": {
     "reportProblem": "Problem melden",
+    "reportThis": "Melden",
     "subtitle": "Deine Meldung geht an die qui-Maintainer.",
     "textLabel": "Deine Meldung",
+    "subject": {
+      "notice": "Systemhinweis",
+      "noticeNote": "Der Hinweis oben. Lass ihn weg, um etwas anderes zu melden.",
+      "search": "Cross-Seed-Suche nach {{name}}",
+      "searchSummary": "Ergebnisse: {{results}}, Treffer: {{matches}}",
+      "lookupSummary": "RED/OPS-Abfragen: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Suchdetails",
+      "note": "Aus der Suche oben, mit bis zu 5 abgelehnten Release-Namen je Grund."
+    },
     "placeholders": {
       "menu": "Was ist passiert und was hast du erwartet?",
       "notice": "Was hast du getan, als das passiert ist?",
@@ -77,6 +89,23 @@
       "notices": "Systemhinweise",
       "openCount_one": "{{count}} offen",
       "openCount_other": "{{count}} offen",
+      "matchPolicy": "Abgleichregeln",
+      "sizeTolerance": "Größentoleranz {{percent}} %",
+      "searchScope": "Suchumfang",
+      "scopeCounts": "Indexer: {{indexers}}, RED/OPS-Seiten: {{sites}}",
+      "skipped": "übersprungen",
+      "gazelleOff": "nicht angefragt: RED/OPS ist aus",
+      "gazelleNoKey": "nicht angefragt: kein API-Schlüssel",
+      "policy": {
+        "titleRescue": "Abweichende Titel retten",
+        "individualEpisodes": "Einzelne Episoden suchen",
+        "allowMissingCandidateGroup": "Ohne Release-Gruppe abgleichen",
+        "skipSizeCheck": "Größenprüfung überspringen",
+        "skipRepackCompare": "REPACK-/PROPER-Unterschiede ignorieren",
+        "simplifyHdrCompare": "HDR-Matching vereinfachen",
+        "simplifyWebCompare": "WEB-Quellen-Matching vereinfachen",
+        "skipYearCompare": "Jahresunterschiede ignorieren"
+      },
       "page": "Seite",
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, Pixelverhältnis {{ratio}}",
@@ -95,14 +124,15 @@
         "none": "Weglassen"
       },
       "notes": {
-        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt Schlüssel und Geheimnisse.",
-        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt Schlüssel und Geheimnisse.",
-        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt Schlüssel und Geheimnisse.",
-        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt Schlüssel und Geheimnisse.",
+        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
         "none": "Es werden keine Logzeilen mit deiner Meldung gesendet."
       },
       "empty": "Keine Logzeilen.",
-      "debugMissing": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen auf. Um sie einzuschließen, setze Log-Level unter Einstellungen > Protokolle auf DEBUG, stelle das Problem nach und melde es erneut."
+      "debugMissing": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen auf. Um sie einzuschließen, setze Log-Level unter Einstellungen > Protokolle auf DEBUG, stelle das Problem nach und melde es erneut.",
+      "debugMissingSearch": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen zu dieser Suche auf. Setze Log-Level unter Einstellungen > Protokolle auf DEBUG, suche erneut und melde dann die Suche."
     },
     "privacy": {
       "anonymous": "Anonym: kein Name, kein Konto. brrbin speichert keine IP-Adresse.",
@@ -125,6 +155,7 @@
         "expired": "Anmeldung abgelaufen. Melde dich erneut an.",
         "popupBlocked": "Dein Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups für qui und melde dich dann erneut an.",
         "unavailable": "brrbin kann dich gerade nicht anmelden. Versuche es später erneut.",
+        "rateLimited": "Zu viele Versuche aus deinem Netzwerk. Warte eine Minute und melde dich dann erneut an.",
         "startFailed": "Die Anmeldung konnte nicht gestartet werden: {{message}}",
         "signOutFailed": "Abmelden fehlgeschlagen: {{message}}"
       }
@@ -141,10 +172,12 @@
       },
       "signInRequired": "Melde dich an, um diese Meldung zu senden. Dein Text bleibt hier als Entwurf.",
       "accountLimit": "Du hast in der letzten Stunde viele Meldungen gesendet. Versuche es später erneut.",
+      "rateLimited": "Zu viele Versuche aus deinem Netzwerk. Warte eine Minute und sende dann erneut. Dein Text bleibt hier als Entwurf.",
       "reporterFull": "Deine Meldungen belegen den ganzen Platz, den brrbin einer Person gibt. Lösche eine alte Meldung unter Gesendete Meldungen und sende dann erneut.",
       "tooLarge": "Die Meldung ist zu groß. Wähle weniger Logzeilen oder ein kleineres Bild.",
       "tokenRejected": "Deine Anmeldung ist abgelaufen. Melde dich erneut an und sende dann.",
       "unavailable": "brrbin kann gerade keine Meldungen annehmen. Versuche es später erneut.",
+      "secretFound": "qui hat diese Meldung nicht gesendet, weil nach dem Entfernen der Schlüssel noch ein Geheimnis darin stand. Das ist ein Fehler in qui.",
       "sendFailed": "Die Meldung konnte nicht gesendet werden: {{message}}"
     },
     "sentReports": {

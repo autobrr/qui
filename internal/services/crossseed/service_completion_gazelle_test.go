@@ -190,12 +190,10 @@ func TestHandleTorrentCompletion_AllowsGazelleWhenJackettMissing(t *testing.T) {
 		Sync:            syncMock,
 		CompletionStore: completionStore,
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			GazelleEnabled: true,
-			OrpheusAPIKey:  "ops-key",
-		}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		GazelleEnabled: true,
+		OrpheusAPIKey:  "ops-key",
+	}}
 
 	svc.HandleTorrentCompletion(context.Background(), 1, src)
 
@@ -289,9 +287,7 @@ func TestExecuteCompletionSearch_OPSSourceAsksREDThroughTheAPIAndTorznab(t *test
 		CrossSeedStore: store,
 	})
 	service.asyncFilteringCache = filterCache
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return settings, nil
-	}
+	service.settingsSource = fixedSettings{settings: settings}
 
 	err = service.executeCompletionSearch(t.Context(), instanceID, &source, settings, &models.InstanceCrossSeedCompletionSettings{
 		InstanceID: instanceID,

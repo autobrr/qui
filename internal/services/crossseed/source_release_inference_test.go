@@ -198,13 +198,11 @@ func TestDeriveSearchSourceRelease_KeepsCategoryMappedView(t *testing.T) {
 			torrent.Hash: files,
 		}),
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			CategoryMappingRules: []models.CategoryMappingRule{
-				{Categories: []string{torrent.Category}, ContentType: "movie"},
-			},
-		}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		CategoryMappingRules: []models.CategoryMappingRule{
+			{Categories: []string{torrent.Category}, ContentType: "movie"},
+		},
+	}}
 
 	searchView, contentInfo := svc.readSearchSource(context.Background(), &torrent, files)
 	replayedView := svc.deriveSearchSourceRelease(context.Background(), instanceID, &torrent)
@@ -419,16 +417,13 @@ func TestReadLocalTorrentsReadsOnlyNamesThatNeedFiles(t *testing.T) {
 	recorder := &fileRequestRecorder{fakeSyncManager: newFakeSyncManager(instance, torrents, files)}
 	svc := manualMatchTestService(t, instance, nil, nil)
 	svc.syncManager = recorder
-	settingsLoads := 0
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settingsLoads++
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	settings := &countedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	svc.settingsSource = settings
 
 	reads := svc.readLocalTorrents(t.Context(), instance.ID, viewTorrents(buildCrossInstanceViews(instance, torrents)))
 
 	require.ElementsMatch(t, []string{"folder", "batch", "unread"}, recorder.requests())
-	require.Equal(t, 1, settingsLoads, "the batch loads the category mapping rules once")
+	require.Equal(t, int32(1), settings.reads.Load(), "the batch loads the category mapping rules once")
 	folder := reads.read(svc.matcher(), instance.ID, &torrents[0])
 	require.Equal(t, "Kaiju Squad", folder.release.Title)
 	require.Equal(t, 2, folder.release.Series)

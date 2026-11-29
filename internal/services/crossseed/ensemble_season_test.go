@@ -229,6 +229,7 @@ func newEnsembleSearchState(t *testing.T, torrents []qbtstub.Torrent, ensemble b
 	require.NoError(t, err)
 	service := testService(t, Parts{
 		CrossSeedStore: store,
+		Settings:       store,
 		Sync:           rig.sm,
 	})
 

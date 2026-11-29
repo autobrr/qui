@@ -363,7 +363,7 @@ func TestApplySeasonPackWebhook_RetriesNextBaseDirAfterCrossDeviceError(t *testi
 				Settler:        idleSettler(sync),
 				BackendPool:    fsops.NewPool(instances, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: crossDevice}),
 			})
-			s.automationSettingsLoader = defaultSettings(true, 0.75)
+			s.settingsSource = defaultSettings(true, 0.75)
 			adds := withLinkAdder(s)
 
 			if tt.manual {
@@ -432,7 +432,7 @@ func TestPathDialect_SeasonPackPlan(t *testing.T) {
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 			instances := &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
 			s := testService(t, Parts{Instances: instances, Sync: sm, BackendPool: fsops.NewPool(instances, backend)})
-			s.automationSettingsLoader = defaultSettings(true, 0.75)
+			s.settingsSource = defaultSettings(true, 0.75)
 
 			adds := withLinkAdder(s)
 			resp, err := s.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{

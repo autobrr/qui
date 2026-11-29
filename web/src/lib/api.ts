@@ -16,7 +16,7 @@ import type {
   ProblemReportProvider,
   ProblemReportSender,
   ProblemReportSignInState,
-  ProblemReportStartedFrom,
+  ProblemReportSubject,
   SentProblemReport,
   AppPreferences,
   PreferenceField,
@@ -2421,8 +2421,17 @@ class ApiClient {
     return this.request<ApplicationInfo>("/application/info")
   }
 
-  async getProblemReportFacts(startedFrom: ProblemReportStartedFrom): Promise<ProblemReportFacts> {
-    return this.request<ProblemReportFacts>(`/problem-reports/facts?startedFrom=${startedFrom}`)
+  async getProblemReportFacts(subject: ProblemReportSubject): Promise<ProblemReportFacts> {
+    const params = new URLSearchParams({ startedFrom: subject.startedFrom })
+    if (subject.startedFrom === "search") {
+      const { search } = subject
+      params.set("instanceId", String(search.instanceId))
+      params.set("hash", search.hash)
+      params.set("indexerIds", search.pick.indexerIds.join(","))
+      params.set("gazelleSites", search.pick.gazelleSites.join(","))
+      params.set("findIndividualEpisodes", String(search.findIndividualEpisodes))
+    }
+    return this.request<ProblemReportFacts>(`/problem-reports/facts?${params}`)
   }
 
   async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender): Promise<SentProblemReport> {

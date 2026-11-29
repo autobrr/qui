@@ -44,14 +44,7 @@ func (s *Service) GetAutomationSettings(ctx context.Context) (*models.CrossSeedA
 	ctx, cancel := context.WithTimeout(ctx, automationSettingsQueryTimeout)
 	defer cancel()
 
-	if s.automationSettingsLoader != nil {
-		return s.automationSettingsLoader(ctx)
-	}
-	if s.automationStore == nil {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
-
-	settings, err := s.automationStore.GetSettings(ctx)
+	settings, err := s.settingsSource.GetSettings(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load automation settings: %w", err)
 	}

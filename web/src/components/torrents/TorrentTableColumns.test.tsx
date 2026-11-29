@@ -6,6 +6,7 @@
 import { TooltipProvider } from "@/components/ui/tooltip"
 import i18n from "@/i18n"
 import { type IncognitoView, useIncognito } from "@/lib/incognito"
+import { buildTrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import type { Torrent } from "@/types"
 import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { ReactElement } from "react"
@@ -171,5 +172,43 @@ describe("cut-off cell text", () => {
     const fake = incognitoView(true).tags("seed, keep")
     expect(fake).not.toContain("seed")
     expect(focusCell("tags", fake, true)).toContain(fake)
+  })
+})
+
+describe("tracker column in incognito mode", () => {
+  afterEach(cleanup)
+
+  const lookup = buildTrackerCustomizationLookup([{ id: 1, displayName: "Planted Tracker", domains: ["tracker.planted.invalid"], createdAt: "", updatedAt: "" }])
+
+  function trackerCell(id: "tracker" | "tracker_icon", incognito: IncognitoView) {
+    const column = createColumns({ incognito, trackerCustomizationLookup: lookup }, i18n.getFixedT(null, "torrents"))
+      .find(col => col.id === id || ("accessorKey" in col && col.accessorKey === id))!
+    const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
+    const original = { hash: "9f8e7d6c5b4a3210", tracker: "https://tracker.planted.invalid/announce" } as Torrent
+    return render(cell({ row: { original } }), { wrapper: TooltipProvider }).container
+  }
+
+  it("shows the fake name that the sidebar shows for a customized tracker", () => {
+    const incognito = incognitoView(true)
+    const sidebarName = incognito.tracker("Planted Tracker")
+    expect(trackerCell("tracker", incognito).textContent).toBe(sidebarName)
+  })
+
+  it("labels the tracker icon with the fake host", () => {
+    const incognito = incognitoView(true)
+    const icon = trackerCell("tracker_icon", incognito).querySelector("[role=img]")
+    expect(icon?.getAttribute("aria-label")).toBe(incognito.tracker("tracker.planted.invalid"))
+  })
+
+  it("sorts by the fake name it shows", () => {
+    const incognito = incognitoView(true)
+    const column = createColumns({ incognito, trackerCustomizationLookup: lookup }, i18n.getFixedT(null, "torrents"))
+      .find(col => "accessorKey" in col && col.accessorKey === "tracker")!
+    const accessor = "accessorFn" in column ? column.accessorFn : undefined
+    expect(accessor?.({ tracker: "https://tracker.planted.invalid/announce" } as Torrent, 0)).toBe(incognito.tracker("Planted Tracker"))
+  })
+
+  it("shows the customized name with incognito mode off", () => {
+    expect(trackerCell("tracker", incognitoView()).textContent).toBe("Planted Tracker")
   })
 })

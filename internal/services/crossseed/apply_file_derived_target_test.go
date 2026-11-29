@@ -359,9 +359,7 @@ func TestProcessCrossSeedCandidate_FileDerivedMatchedPackUsesContentPath(t *test
 		Sync:    sync,
 		Settler: idleSettler(sync),
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	startPaused := true
 	result := service.processCrossSeedCandidate(
 		context.Background(),
@@ -444,9 +442,7 @@ func TestProcessCrossSeedCandidate_FileDerivedIncomingPackStillAlignsPackRoots(t
 		Sync:    sync,
 		Settler: idleSettler(sync),
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	incomingView := service.readApplyTarget(rawEpisode, incomingFiles, true)
 	require.True(t, isTVSeasonPack(incomingView.release), "fixture must derive the incoming pack from its files")
 
