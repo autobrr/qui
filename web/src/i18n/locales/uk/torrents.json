@@ -880,6 +880,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} ще з цієї причини",
       "copyReport": "Копіювати звіт",
+      "reportSearch": "Повідомити про цей пошук",
       "copied": "Звіт скопійовано в буфер обміну",
       "copyFailed": "Не вдалося скопіювати звіт",
       "rejectedCount_one": "Відхилені кандидати: {{count}}",

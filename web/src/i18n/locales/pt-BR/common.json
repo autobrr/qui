@@ -40,8 +40,20 @@
   },
   "problemReports": {
     "reportProblem": "Relatar um problema",
+    "reportThis": "Relatar",
     "subtitle": "Seu relato vai para os mantenedores do qui.",
     "textLabel": "Seu relato",
+    "subject": {
+      "notice": "Aviso do sistema",
+      "noticeNote": "O aviso acima. Deixe-o de fora para relatar outra coisa.",
+      "search": "Busca de cross-seed para {{name}}",
+      "searchSummary": "Resultados: {{results}}, correspondências: {{matches}}",
+      "lookupSummary": "Consultas ao RED/OPS: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Detalhes da busca",
+      "note": "Da busca acima, com até 5 nomes de release rejeitados para cada motivo."
+    },
     "placeholders": {
       "menu": "O que aconteceu e o que você esperava?",
       "notice": "O que você estava fazendo quando isso aconteceu?",
@@ -77,6 +89,23 @@
       "notices": "Avisos do sistema",
       "openCount_one": "{{count}} aberto",
       "openCount_other": "{{count}} abertos",
+      "matchPolicy": "Regras de correspondência",
+      "sizeTolerance": "Tolerância de tamanho {{percent}}%",
+      "searchScope": "Escopo da busca",
+      "scopeCounts": "Indexadores: {{indexers}}, sites RED/OPS: {{sites}}",
+      "skipped": "ignorado",
+      "gazelleOff": "não consultado: RED/OPS está desligado",
+      "gazelleNoKey": "não consultado: nenhuma chave de API",
+      "policy": {
+        "titleRescue": "Recuperar títulos divergentes",
+        "individualEpisodes": "Buscar episódios individuais",
+        "allowMissingCandidateGroup": "Corresponder sem grupo de release",
+        "skipSizeCheck": "Pular a verificação de tamanho",
+        "skipRepackCompare": "Ignorar diferenças de REPACK/PROPER",
+        "simplifyHdrCompare": "Simplificar correspondência HDR",
+        "simplifyWebCompare": "Simplificar correspondência de fontes WEB",
+        "skipYearCompare": "Ignorar diferenças de ano"
+      },
       "page": "Página",
       "browser": "Navegador",
       "screen": "{{width}} × {{height}}, proporção de pixels {{ratio}}",
@@ -102,7 +131,8 @@
         "none": "Nenhuma linha de log vai com o seu relato."
       },
       "empty": "Nenhuma linha de log.",
-      "debugMissing": "O nível de log é {{level}}, então o qui não registra linhas de depuração. Para incluí-las, defina Nível de log como DEBUG em Configurações > Logs, reproduza o problema e relate de novo."
+      "debugMissing": "O nível de log é {{level}}, então o qui não registra linhas de depuração. Para incluí-las, defina Nível de log como DEBUG em Configurações > Logs, reproduza o problema e relate de novo.",
+      "debugMissingSearch": "O nível de log é {{level}}, então o qui não registra linhas de depuração desta busca. Defina Nível de log como DEBUG em Configurações > Logs, busque de novo e relate a busca."
     },
     "privacy": {
       "anonymous": "Anônimo: sem nome, sem conta. O brrbin não guarda endereço IP.",

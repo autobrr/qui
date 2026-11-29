@@ -40,8 +40,20 @@
   },
   "problemReports": {
     "reportProblem": "Informa d'un problema",
+    "reportThis": "Informa d'això",
     "subtitle": "El teu informe va als mantenidors de qui.",
     "textLabel": "El teu informe",
+    "subject": {
+      "notice": "Avís del sistema",
+      "noticeNote": "L'avís de dalt. Deixa'l fora per informar d'una altra cosa.",
+      "search": "Cerca de cross-seed per a {{name}}",
+      "searchSummary": "Resultats: {{results}}, coincidències: {{matches}}",
+      "lookupSummary": "Consultes a RED/OPS: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Detalls de la cerca",
+      "note": "De la cerca de dalt, amb fins a 5 noms de llançament rebutjats per a cada motiu."
+    },
     "placeholders": {
       "menu": "Què ha passat i què esperaves?",
       "notice": "Què estaves fent quan ha passat això?",
@@ -77,6 +89,23 @@
       "notices": "Avisos del sistema",
       "openCount_one": "{{count}} obert",
       "openCount_other": "{{count}} oberts",
+      "matchPolicy": "Política de coincidència",
+      "sizeTolerance": "Tolerància de mida {{percent}}%",
+      "searchScope": "Abast de la cerca",
+      "scopeCounts": "Indexadors: {{indexers}}, llocs RED/OPS: {{sites}}",
+      "skipped": "omès",
+      "gazelleOff": "no consultat: RED/OPS està desactivat",
+      "gazelleNoKey": "no consultat: no hi ha clau d'API",
+      "policy": {
+        "titleRescue": "Rescata les discrepàncies de títol",
+        "individualEpisodes": "Cerca episodis individuals",
+        "allowMissingCandidateGroup": "Coincideix sense grup de llançament",
+        "skipSizeCheck": "Omet la comprovació de mida",
+        "skipRepackCompare": "Ignora les diferències de REPACK/PROPER",
+        "simplifyHdrCompare": "Simplifica la coincidència d'HDR",
+        "simplifyWebCompare": "Simplifica la coincidència de la font WEB",
+        "skipYearCompare": "Ignora les diferències d'any"
+      },
       "page": "Pàgina",
       "browser": "Navegador",
       "screen": "{{width}} × {{height}}, relació de píxels {{ratio}}",
@@ -102,7 +131,8 @@
         "none": "No s'inclou cap línia de registre a l'informe."
       },
       "empty": "No hi ha línies de registre.",
-      "debugMissing": "El nivell de registre és {{level}}, així que qui no desa línies de depuració. Per incloure-les, posa Nivell de registre a DEBUG a Configuració > Registres, reprodueix el problema i torna a informar."
+      "debugMissing": "El nivell de registre és {{level}}, així que qui no desa línies de depuració. Per incloure-les, posa Nivell de registre a DEBUG a Configuració > Registres, reprodueix el problema i torna a informar.",
+      "debugMissingSearch": "El nivell de registre és {{level}}, així que qui no desa línies de depuració d'aquesta cerca. Posa Nivell de registre a DEBUG a Configuració > Registres, torna a cercar i informa de la cerca."
     },
     "privacy": {
       "anonymous": "Anònim: sense nom ni compte. brrbin no guarda cap adreça IP.",

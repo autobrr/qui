@@ -40,8 +40,20 @@
   },
   "problemReports": {
     "reportProblem": "Signaler un problème",
+    "reportThis": "Signaler",
     "subtitle": "Votre rapport est envoyé aux mainteneurs de qui.",
     "textLabel": "Votre rapport",
+    "subject": {
+      "notice": "Avis système",
+      "noticeNote": "L'avis ci-dessus. Retirez-le pour signaler autre chose.",
+      "search": "Recherche cross-seed pour {{name}}",
+      "searchSummary": "Résultats : {{results}}, correspondances : {{matches}}",
+      "lookupSummary": "Requêtes RED/OPS : {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Détails de la recherche",
+      "note": "De la recherche ci-dessus, avec jusqu'à 5 noms de release rejetés pour chaque motif."
+    },
     "placeholders": {
       "menu": "Que s'est-il passé et qu'attendiez-vous ?",
       "notice": "Que faisiez-vous quand cela s'est produit ?",
@@ -77,6 +89,23 @@
       "notices": "Avis système",
       "openCount_one": "{{count}} ouvert",
       "openCount_other": "{{count}} ouverts",
+      "matchPolicy": "Règles de correspondance",
+      "sizeTolerance": "Tolérance de taille {{percent}} %",
+      "searchScope": "Portée de la recherche",
+      "scopeCounts": "Indexeurs : {{indexers}}, sites RED/OPS : {{sites}}",
+      "skipped": "ignoré",
+      "gazelleOff": "non interrogé: RED/OPS est désactivé",
+      "gazelleNoKey": "non interrogé: aucune clé d'API",
+      "policy": {
+        "titleRescue": "Récupérer les titres différents",
+        "individualEpisodes": "Chercher les épisodes individuels",
+        "allowMissingCandidateGroup": "Correspondance sans groupe de release",
+        "skipSizeCheck": "Ignorer la vérification de taille",
+        "skipRepackCompare": "Ignorer les différences REPACK/PROPER",
+        "simplifyHdrCompare": "Simplifier la correspondance HDR",
+        "simplifyWebCompare": "Simplifier la correspondance WEB",
+        "skipYearCompare": "Ignorer les différences d'année"
+      },
       "page": "Page",
       "browser": "Navigateur",
       "screen": "{{width}} × {{height}}, ratio de pixels {{ratio}}",
@@ -102,7 +131,8 @@
         "none": "Aucune ligne de journal n'accompagne votre rapport."
       },
       "empty": "Aucune ligne de journal.",
-      "debugMissing": "Le niveau de log est {{level}}, donc qui n'enregistre pas les lignes de débogage. Pour les inclure, réglez Niveau de log sur DEBUG dans Paramètres > Logs, reproduisez le problème, puis signalez-le à nouveau."
+      "debugMissing": "Le niveau de log est {{level}}, donc qui n'enregistre pas les lignes de débogage. Pour les inclure, réglez Niveau de log sur DEBUG dans Paramètres > Logs, reproduisez le problème, puis signalez-le à nouveau.",
+      "debugMissingSearch": "Le niveau de log est {{level}}, donc qui n'enregistre pas les lignes de débogage de cette recherche. Réglez Niveau de log sur DEBUG dans Paramètres > Logs, relancez la recherche, puis signalez-la."
     },
     "privacy": {
       "anonymous": "Anonyme : aucun nom, aucun compte. brrbin ne conserve aucune adresse IP.",
