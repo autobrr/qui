@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtra quins torrents locals es tenen en compte quan autobrr crida el punt final /apply del webhook.",
-    "emptyFiltersNote": "Si els filtres són buits, es comproven tots els torrents. Si configures filtres de categoria i d'etiqueta alhora, els torrents han de coincidir amb tots dos."
+    "description": "autobrr crida /check per preguntar a qui si tens una coincidència per a un anunci, i /apply per afegir el cross-seed.",
+    "filters": {
+      "heading": "Filtres de torrents locals",
+      "description": "Aquests filtres s'apliquen als teus torrents locals, no a la release anunciada. Els filtres buits comproven tots els torrents, i si configures filtres de categoria i d'etiqueta alhora, un torrent ha de coincidir amb tots dos."
+    },
+    "seasonPacksOnly": {
+      "title": "Omet els episodis individuals a autobrr",
+      "description": "Si exclous episodis aquí, qui no els pot fer servir per muntar packs de temporada. En lloc d'això, posa Episodes a 0 al teu filtre d'autobrr per a qui. Deixa Seasons buit, perquè les pel·lícules no tenen temporada i qualsevol valor a Seasons les descarta."
+    }
   },
   "completion": {
     "title": "En completar",
@@ -357,7 +364,6 @@
       "title": "Comportament posterior a la injecció",
       "description": "Controla què passa després d'injectar correctament els torrents de cross-seed.",
       "seededSearchDescription": "Reprèn automàticament els torrents de la cerca de sembrats i els injectats des del diàleg",
-      "webhookDescription": "Reprèn automàticament els torrents del webhook /apply",
       "pooledPartialCompletion": "Agrupa automàticament els torrents amb dades de més",
       "pooledPartialCompletionDescription": "Fa servir el valor màxim d'inici automàtic de baixada que ja hi ha, i coordina un únic baixador per cada grup de cross-seed relacionat per gestionar els fitxers de més dels cross-seed.",
       "maxAutoResumeDownload": "Màxim d'inici automàtic de baixada (MiB)",

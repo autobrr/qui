@@ -63,7 +63,8 @@ func (s *Service) usableEpisodes(pack namedRelease, held []*qbt.Torrent, setting
 	}
 	policy := seasonPackPolicy(settings)
 	policy.UnsizedWebSourceRelabel = true
-	return len(s.matchEpisodesUnder(policy, torrents, pack.rawName, pack.release, nil, settings, aliasTitles))
+	matched, _ := s.matchEpisodesUnder(policy, torrents, pack.rawName, pack.release, nil, settings, aliasTitles)
+	return len(matched)
 }
 
 func noSeasonPackTorrents(int) (iter.Seq2[*qbt.Torrent, []string], error) {
