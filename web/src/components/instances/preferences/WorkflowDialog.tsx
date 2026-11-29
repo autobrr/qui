@@ -50,10 +50,10 @@ import { Switch } from "@/components/ui/switch"
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger
 } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import { useIndexerTrackerDomains } from "@/hooks/useIndexerTrackerDomains"
@@ -63,13 +63,16 @@ import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { withBasePath } from "@/lib/base-url"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
 import { type CsvColumn, downloadBlob, toCsv } from "@/lib/csv-export"
 import { usableFreeSpaceSourceType } from "@/lib/free-space-source"
+import { conditionReadsStateUnregistered, conditionReadsVerdict, DEFAULT_DELETE_WAIT_SECONDS, previewRowCount, RAW_TRACKER_FIELDS } from "@/lib/delete-wait"
 import { isMovePathServerError, isVisiblyRelativeMovePath } from "@/lib/move-path"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
-import { ACTION_LABEL_KEYS, ACTION_RUN_ORDER, ALLOWANCE_DECIMAL_UNITS, allowanceInputOf, firstActionCondition, freeSpaceSourceOf, getSwitchedOffActions, getTrackerMatchMode, getTrackerTokens, hasMixedActionConditions, type ActionType, type SwitchedOffActions, type TrackerMatchMode } from "@/lib/workflow-utils"
+import { previewActionOf } from "@/lib/workflow-preview"
+import { ACTION_LABEL_KEYS, ACTION_RUN_ORDER, ALLOWANCE_DECIMAL_UNITS, allowanceInputOf, firstActionCondition, freeSpaceSourceOf, getSwitchedOffActions, getTrackerMatchMode, getTrackerTokens, hasMixedActionConditions, invalidateWorkflows, type ActionType, type SwitchedOffActions, type TrackerMatchMode } from "@/lib/workflow-utils"
 import { cn, formatBytes, normalizeTrackerDomains } from "@/lib/utils"
 import { BYTES_PER_UNIT, unitLabel } from "@/lib/unit-format"
 import type {
@@ -86,7 +89,18 @@ import type {
   RuleCondition,
   ScoreRule,
   ConditionField,
-  SortingConfig
+  ContentLayout,
+  DeleteMode,
+  FreeSpaceSourceType,
+  GroupAmbiguousPolicy,
+  GroupKey,
+  ScoreRuleType,
+  ShareLimitAction,
+  ShareLimitsMode,
+  SortDirection,
+  SortingConfig,
+  SortingType,
+  TagMode
 } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowDown, ArrowUp, Folder, Info, Loader2, Plus, X } from "lucide-react"
@@ -95,6 +109,8 @@ import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
+import { DeletePreviewCounts } from "./DeletePreviewCounts"
+import { DeleteWaitField } from "./DeleteWaitField"
 import { RunWorkflowNowDialog } from "./RunWorkflowNowDialog"
 import { DryRunToggle, WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
 import { EDITING, workflowSaveFlowReducer } from "@/lib/workflow-save-flow"
@@ -107,13 +123,10 @@ interface WorkflowDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   instanceId: number
-  /** Rule to edit, or null to create a new rule */
   rule: Automation | null
   onSuccess?: () => void
 }
 
-// qBittorrent stores these limits in KiB/s, so each value is that unit's size relative to KiB.
-// The value is never localized; the label is, and is built on call to follow a language switch.
 const SPEED_LIMIT_LADDER = ["KiB", "MiB"] as const
 
 const getSpeedLimitUnits = () =>
@@ -130,7 +143,6 @@ const CONTENT_LAYOUT_OPTIONS = [
 
 const CONTENT_LAYOUT_VALUES = CONTENT_LAYOUT_OPTIONS.map(o => o.value)
 
-// Actions that can be combined (Delete must be standalone)
 const COMBINABLE_ACTIONS: ActionType[] = ACTION_RUN_ORDER.filter(action => action !== "delete")
 
 const DRY_RUN_ACTION_LABEL_KEYS: Record<AutomationActivity["action"], string> = {
@@ -154,11 +166,12 @@ const DRY_RUN_ACTION_LABEL_KEYS: Record<AutomationActivity["action"], string> = 
   exported_to_instance: "preferences.workflowDialog.dryRun.actions.exportedToInstance",
   transferred_to_instance: "preferences.workflowDialog.dryRun.actions.transferredToInstance",
   dry_run_no_match: "preferences.workflowDialog.dryRun.actions.noMatches",
+  delete_waiting: "preferences.workflowDialog.dryRun.actions.deleteWaiting",
+  unregistered_wait_started: "preferences.activityRunDialog.actionLabels.unregistered_wait_started",
+  unregistered_wait_ended: "preferences.activityRunDialog.actionLabels.unregistered_wait_ended",
   rule_skipped: "preferences.workflowDialog.dryRun.actions.ruleSkipped",
 }
 
-// Outside the map: an action of this name would otherwise claim its own fallback.
-// The fallback shows the raw action name so the user can tell which action this build does not know.
 const DRY_RUN_ACTION_FALLBACK_KEY = "preferences.workflowDialog.dryRun.actionFallback"
 
 function sumDetailsRecord(values: Record<string, number> | undefined): number {
@@ -218,6 +231,8 @@ function formatDryRunEventSummary(
       return t("preferences.workflowDialog.dryRun.summary.noMatches")
     case "rule_skipped":
       return getRuleSkipReason(details, t)
+    case "delete_waiting":
+      return t("preferences.workflowDialog.dryRun.summary.deleteWaiting", { count: typeof details?.count === "number" ? details.count : 0 })
     case "paused":
     case "resumed":
     case "rechecked":
@@ -259,10 +274,6 @@ function isSupportedScoreMultiplierField(field: string): field is ConditionField
 
 
 
-/**
- * Recursively checks if a condition tree uses a specific field.
- * Used to validate that FREE_SPACE conditions aren't paired with keep-files mode.
- */
 function conditionUsesField(condition: RuleCondition | null | undefined, field: string): boolean {
   if (!condition) return false
   if (condition.field === field) return true
@@ -272,7 +283,6 @@ function conditionUsesField(condition: RuleCondition | null | undefined, field: 
   return false
 }
 
-/** The `freeSpaceSource` that a save of the form sends. Undefined for an allowance or a path that is not complete. */
 function formFreeSpaceSource(state: Pick<FormState, "exprFreeSpaceSourceType" | "exprFreeSpaceSourcePath" | "exprFreeSpaceAllowance" | "exprFreeSpaceAllowanceUnit">) {
   return freeSpaceSourceOf({
     type: state.exprFreeSpaceSourceType,
@@ -282,7 +292,6 @@ function formFreeSpaceSource(state: Pick<FormState, "exprFreeSpaceSourceType" | 
   })
 }
 
-/** Whether a run reads Free Space for this rule: in the action condition or in the sorting. The backend decides the same way. */
 function formUsesFreeSpace(state: Pick<FormState, "actionCondition" | "sortingType" | "simpleSortField" | "scoreRules">): boolean {
   if (conditionUsesField(state.actionCondition, "FREE_SPACE")) return true
   if (state.sortingType === "simple") return state.simpleSortField === "FREE_SPACE"
@@ -290,9 +299,10 @@ function formUsesFreeSpace(state: Pick<FormState, "actionCondition" | "sortingTy
     rule.fieldMultiplier?.field === "FREE_SPACE" || conditionUsesField(rule.conditional?.condition, "FREE_SPACE"))
 }
 
-/**
- * Available keys for custom group definitions
- */
+function formReadsVerdict(state: Pick<FormState, "actionCondition" | "sortingType" | "scoreRules">): boolean {
+  return conditionReadsVerdict(state.actionCondition) || (state.sortingType === "score" && state.scoreRules.some(rule => conditionReadsVerdict(rule.conditional?.condition)))
+}
+
 const AVAILABLE_GROUP_KEYS = [
   "contentPath",
   "savePath",
@@ -309,9 +319,6 @@ const AVAILABLE_GROUP_KEYS = [
   "hardlinkSignature",
 ] as const
 
-/**
- * Built-in group IDs with descriptions
- */
 const BUILTIN_GROUPS = [
   {
     id: "cross_seed_content_path",
@@ -342,10 +349,8 @@ const BUILTIN_GROUPS = [
 
 const AMBIGUOUS_POLICY_NONE_VALUE = "__none__"
 
-// Speed limit mode: no_change = omit, unlimited = 0, custom = user value (>0)
 type SpeedLimitMode = "no_change" | "unlimited" | "custom"
 
-// Local form types that allow strings for intermediate input states (e.g. during typing "-")
 interface FormFieldMultiplierScoreRule {
   field: ConditionField
   multiplier: number | string
@@ -356,8 +361,6 @@ interface FormConditionalScoreRule {
   score: number | string
 }
 
-type ScoreRuleType = "field_multiplier" | "conditional"
-
 interface FormScoreRule {
   id: number
   type: ScoreRuleType
@@ -367,7 +370,7 @@ interface FormScoreRule {
 
 type TagActionForm = {
   tags: string[]
-  mode: "full" | "add" | "remove"
+  mode: TagMode
   includeCrossSeeds: boolean
   deleteFromClient: boolean
   useTrackerAsTag: boolean
@@ -399,12 +402,9 @@ type FormState = {
   dryRun: boolean
   notify: boolean
   sortOrder?: number
-  intervalSeconds: number | null // null = use global default (15m)
-  // Shared condition for all actions
+  intervalSeconds: number | null
   actionCondition: RuleCondition | null
-  // Grouping settings (advanced)
   exprGrouping?: GroupingConfig
-  // Multi-action enabled flags
   speedLimitsEnabled: boolean
   shareLimitsEnabled: boolean
   pauseEnabled: boolean
@@ -418,51 +418,40 @@ type FormState = {
   categoryEnabled: boolean
   moveEnabled: boolean
   externalProgramEnabled: boolean
-  // Actions that the loaded rule switches off. The editor does not show them.
   switchedOffActions: SwitchedOffActions
-  // Speed limits settings (mode-based)
   exprUploadMode: SpeedLimitMode
-  exprUploadValue?: number // KiB/s, only used when mode is "custom"
+  exprUploadValue?: number
   exprDownloadMode: SpeedLimitMode
-  exprDownloadValue?: number // KiB/s, only used when mode is "custom"
-  // Share limits settings
+  exprDownloadValue?: number
   exprRatioLimitMode: "no_change" | "global" | "unlimited" | "custom"
   exprRatioLimitValue?: number
   exprSeedingTimeMode: "no_change" | "global" | "unlimited" | "custom"
   exprSeedingTimeValue?: number
-  exprShareLimitAction: string
-  exprShareLimitsMode: string
-  // Delete settings
-  exprDeleteMode: "delete" | "deleteWithFiles" | "deleteWithFilesPreserveCrossSeeds" | "deleteWithFilesIncludeCrossSeeds"
-  exprIncludeHardlinks: boolean // Only for deleteWithFilesIncludeCrossSeeds mode
+  exprShareLimitAction: ShareLimitAction | "default"
+  exprShareLimitsMode: ShareLimitsMode | "default"
+  exprDeleteMode: DeleteMode
+  exprIncludeHardlinks: boolean
   exprDeleteGroupId: string
   exprDeleteAtomic: "all" | ""
-  // Free space source settings (for FREE_SPACE conditions)
-  exprFreeSpaceSourceType: "qbittorrent" | "path" | "qbitPath" | "allowance"
+  exprDeleteWaitSeconds: number | null
+  exprFreeSpaceSourceType: FreeSpaceSourceType
   exprFreeSpaceSourcePath: string
   exprFreeSpaceAllowance: string
-  // Byte multiplier of the allowance figure.
   exprFreeSpaceAllowanceUnit: number
-  // Tag action settings
   exprTagActions: TagActionForm[]
-  // Category action settings
   exprCategory: string | undefined
   exprIncludeCrossSeeds: boolean
   exprCategoryGroupId: string
   exprBlockIfCrossSeedInCategories: string[]
-  // Sorting/Scoring
-  sortingType: "default" | "simple" | "score"
+  sortingType: "default" | SortingType
   simpleSortField: ConditionField
-  sortDirection: "ASC" | "DESC"
+  sortDirection: SortDirection
   scoreRules: FormScoreRule[]
-  // Move action settings
   exprMovePath: string
   exprMoveBlockIfCrossSeed: boolean
   exprMoveGroupId: string
   exprMoveAtomic: "all" | ""
-  // External program action settings
   exprExternalProgramId: number | null
-  // Export to instance action settings
   exportToInstanceEnabled: boolean
   exprExportTargetInstanceId: number | null
   exprExportSavePath: string
@@ -470,8 +459,7 @@ type FormState = {
   exprExportTags: string
   exprExportPaused: boolean
   exprExportSkipChecking: boolean
-  exprExportContentLayout: "" | "Original" | "Subfolder" | "NoSubfolder"
-  // Transfer to instance action settings
+  exprExportContentLayout: "" | ContentLayout
   transferToInstanceEnabled: boolean
   exprTransfer: TransferFormValue
 }
@@ -516,6 +504,7 @@ const emptyFormState: FormState = {
   exprIncludeHardlinks: false,
   exprDeleteGroupId: "",
   exprDeleteAtomic: "",
+  exprDeleteWaitSeconds: DEFAULT_DELETE_WAIT_SECONDS,
   exprFreeSpaceSourceType: "qbittorrent",
   exprFreeSpaceSourcePath: "",
   exprFreeSpaceAllowance: "",
@@ -546,12 +535,10 @@ const emptyFormState: FormState = {
   exprTransfer: emptyTransferForm,
 }
 
-// Helper to get enabled actions from form state
 function getEnabledActions(state: FormState): ActionType[] {
   return ACTION_RUN_ORDER.filter(action => state[`${action}Enabled`])
 }
 
-// Helper to set an action enabled/disabled
 function setActionEnabled(action: ActionType, enabled: boolean): Partial<FormState> {
   const key = `${action}Enabled` as keyof FormState
   return { [key]: enabled }
@@ -575,7 +562,6 @@ function validateTagActions(
   return null
 }
 
-// Hydration helpers for converting stored values to form state
 type SpeedLimitHydration = {
   mode: SpeedLimitMode
   value?: number
@@ -608,7 +594,6 @@ function hydrateShareLimit(storedValue: number | undefined): ShareLimitHydration
   return { mode: "custom", value: storedValue }
 }
 
-// Kept out of the locale strings: i18next would treat "{{ }}" as interpolation.
 const PATH_TEMPLATE_EXAMPLE = "/data/{{ .Category }}"
 
 const MOVE_PATH_DOCS_URL = "https://getqui.com/docs/features/automations/#move-path-templates"
@@ -616,6 +601,7 @@ const EXPORT_PATH_DOCS_URL = "https://getqui.com/docs/features/automations/#save
 
 export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess }: WorkflowDialogProps) {
   const { t } = useTranslation("instances")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
   const scoreMultiplierDisabledFields = useMemo(() => {
     const reason = t("preferences.workflowDialog.priority.notSupportedForScoreMultiplier")
@@ -641,9 +627,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   const [previewView, setPreviewView] = useState<PreviewView>("needed")
   const [isLoadingPreviewView, setIsLoadingPreviewView] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
-  // Speed limit units - track separately so they persist when value is cleared
-  const [uploadSpeedUnit, setUploadSpeedUnit] = useState(1024) // Default MiB/s
-  const [downloadSpeedUnit, setDownloadSpeedUnit] = useState(1024) // Default MiB/s
+  const [uploadSpeedUnit, setUploadSpeedUnit] = useState(1024)
+  const [downloadSpeedUnit, setDownloadSpeedUnit] = useState(1024)
   const [regexErrors, setRegexErrors] = useState<RegexValidationError[]>([])
   const [freeSpaceSourcePathError, setFreeSpaceSourcePathError] = useState<string | null>(null)
   const [movePathServerError, setMovePathServerError] = useState<string | null>(null)
@@ -651,13 +636,12 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   const movePathInputRef = useRef<HTMLInputElement>(null)
   const [showAddCustomGroup, setShowAddCustomGroup] = useState(false)
   const [newGroupId, setNewGroupId] = useState("")
-  const [newGroupKeys, setNewGroupKeys] = useState<string[]>([])
-  const [newGroupAmbiguousPolicy, setNewGroupAmbiguousPolicy] = useState<"verify_overlap" | "skip" | "">("")
+  const [newGroupKeys, setNewGroupKeys] = useState<GroupKey[]>([])
+  const [newGroupAmbiguousPolicy, setNewGroupAmbiguousPolicy] = useState<GroupAmbiguousPolicy | "">("")
   const [newGroupMinOverlap, setNewGroupMinOverlap] = useState("90")
   const previewPageSize = 25
   const livePreviewPageSize = 5
   const livePreviewRequestRef = useRef(0)
-  // Track whether we're in initial hydration to avoid noisy toasts when loading existing rules
   const isHydrating = useRef(true)
 
   const trackersQuery = useInstanceTrackers(instanceId, { enabled: open })
@@ -677,7 +661,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     queryFn: () => api.listExternalPrograms(),
     enabled: open,
   })
-  // Show enabled programs + the currently selected program (even if disabled) so users can see what's configured
   const externalPrograms = useMemo(() => {
     if (!allExternalPrograms) return undefined
     const selectedId = formState.exprExternalProgramId
@@ -691,22 +674,15 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   })
   const hasNotificationTargets = (notificationTargets ?? []).length > 0
 
-  // Undefined while the capabilities query is in flight. Only a definite false
-  // may rewrite a saved source; treating "not loaded yet" as unsupported would
-  // silently drop a stored qBittorrent path when the dialog opens.
   const supportsFreeSpaceAtPath = capabilities?.supportsFreeSpaceAtPath
   const supportsPathAutocomplete = capabilities?.supportsPathAutocomplete ?? false
   const ruleInstance = useMemo(() => instances?.find(i => i.id === instanceId), [instances, instanceId])
   const hasLocalFilesystemAccess = ruleInstance?.hasLocalFilesystemAccess ?? false
   const hasTrustedIdentity = ruleInstance?.capabilities.trustedIdentity ?? false
   const isRemoteInstance = ruleInstance?.filesystemMode === "remote"
-  // A Windows host refuses the path source only for an instance it reads locally.
-  // Only a definite false blocks: while the capabilities load, a block would
-  // switch a saved path or allowance source to the default.
   const pathSourceWindowsBlocked = hasLocalFilesystemAccess && capabilities?.supportsFreeSpacePathSource === false
   const canRead = ruleInstance?.capabilities.read ?? false
   const pathSourceAvailable = canRead && !pathSourceWindowsBlocked
-  // The allowance source measures the files itself, and it needs file identity to count a hardlinked file one time.
   const allowanceSourceAvailable = (ruleInstance?.capabilities.identity ?? false) && !pathSourceWindowsBlocked
 
   const fieldCapabilities = useMemo<Capabilities>(
@@ -720,8 +696,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }),
     [capabilities, canRead, hasTrustedIdentity]
   )
-  // A field the instance does not send cannot sort either. The first reason wins, so a field
-  // that cannot sort at all keeps the sort reason.
   const simpleSortDisabledFields = useMemo(() => {
     const reason = t("preferences.workflowDialog.priority.notSupportedForSimpleSort")
     return [
@@ -730,13 +704,11 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     ]
   }, [t, fieldCapabilities, isRemoteInstance])
 
-  // Callback for path autocomplete suggestion selection
   const handleFreeSpacePathSelect = useCallback((path: string) => {
     setFormState(prev => ({ ...prev, exprFreeSpaceSourcePath: path }))
     setFreeSpaceSourcePathError(null)
   }, [])
 
-  // Path autocomplete for free space source
   const {
     suggestions: freeSpaceSuggestions,
     handleInputChange: handleFreeSpacePathInputChange,
@@ -760,7 +732,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     </>
   )
 
-  // Container and position for autocomplete dropdown portal (inside dialog, outside scroll)
   const dropdownContainerRef = useRef<HTMLDivElement>(null)
   const [dropdownRect, setDropdownRect] = useState<{ top: number; left: number; width: number } | null>(null)
 
@@ -778,7 +749,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }
   }, [showFreeSpaceSuggestions, freeSpaceSuggestions.length, freeSpacePathInputRef])
 
-  // Build category options for the category action dropdown
   const categoryOptions = useMemo(() => {
     if (!metadata?.categories) return []
     const selected = [formState.exprCategory, ...formState.exprBlockIfCrossSeedInCategories].filter((category): category is string => !!category)
@@ -803,9 +773,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     [trackerCustomizations]
   )
 
-  // Process trackers to apply customizations (nicknames and merged domains)
-  // Also includes trackers from the current workflow being edited, so they remain
-  // visible even if no torrents currently use them
   const trackerOptions: Option[] = useMemo(() => {
     type TrackerOption = Option & { isCustom: boolean }
     const { domainToCustomization } = trackerCustomizationMaps
@@ -814,7 +781,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     const seenGroups = new Set<string>()
     const seenValues = new Set<string>()
 
-    // Helper to add a tracker option
     const addTracker = (tracker: string) => {
       const groupKey = trackerGroupKey(tracker, domainToCustomization)
       const customization = domainToCustomization.get(tracker.toLowerCase())
@@ -846,18 +812,14 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       }
     }
 
-    // Add trackers from current torrents
     for (const tracker of trackers) {
       addTracker(tracker)
     }
 
-    // Add trackers configured in qui's indexers, so they remain selectable even
-    // when no torrent on this instance currently uses them.
     for (const domain of indexerTrackerDomainsQuery.data ?? []) {
       addTracker(domain)
     }
 
-    // Add trackers from the workflow being edited (so they persist even if no torrents use them)
     if (rule && rule.trackerPattern !== "*") {
       const savedDomains = getTrackerTokens(rule).map(stripTrackerNegation).filter(Boolean)
       for (const domain of savedDomains) {
@@ -879,7 +841,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }))
   }, [trackersQuery.data, indexerTrackerDomainsQuery.data, trackerCustomizationMaps, trackerIcons, rule, t])
 
-  // Map individual domains to merged option values
   const mapDomainsToOptionValues = useMemo(() => {
     const { domainToCustomization } = trackerCustomizationMaps
     return (domains: string[]): string[] => {
@@ -937,14 +898,12 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
 
   const targetCategories = useMemo(() => {
     const cats = targetMetadata?.categories ? Object.keys(targetMetadata.categories) : []
-    // Include the current saved category so it remains selectable even if not on the target yet
     if (formState.exprExportCategory && !cats.includes(formState.exprExportCategory)) {
       cats.push(formState.exprExportCategory)
     }
     return cats.sort()
   }, [targetMetadata, formState.exprExportCategory])
 
-  // Initialize form state when dialog opens or rule changes
   useEffect(() => {
     let cancelled = false
 
@@ -956,7 +915,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         const mappedDomains = mapDomainsToOptionValues(rawDomains)
         const trackerMatchMode = isAllTrackers ? "include" : getTrackerMatchMode(trackerTokens)
 
-        // Parse existing conditions into form state
         const conditions = rule.conditions
         let actionCondition: RuleCondition | null = null
         let speedLimitsEnabled = false
@@ -979,8 +937,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         let exprRatioLimitValue: number | undefined
         let exprSeedingTimeMode: FormState["exprSeedingTimeMode"] = "no_change"
         let exprSeedingTimeValue: number | undefined
-        let exprShareLimitAction = "default"
-        let exprShareLimitsMode = "default"
+        let exprShareLimitAction: FormState["exprShareLimitAction"] = "default"
+        let exprShareLimitsMode: FormState["exprShareLimitsMode"] = "default"
         let exprDeleteMode: FormState["exprDeleteMode"] = "deleteWithFilesPreserveCrossSeeds"
         let exprIncludeHardlinks = false
         let exprFreeSpaceSourceType: FormState["exprFreeSpaceSourceType"] = "qbittorrent"
@@ -993,7 +951,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         let exprBlockIfCrossSeedInCategories: string[] = []
         let sortingType: FormState["sortingType"] = "default"
         let simpleSortField: ConditionField = "ADDED_ON"
-        let sortDirection: "ASC" | "DESC" = "ASC"
+        let sortDirection: SortDirection = "ASC"
         let scoreRules: FormScoreRule[] = []
         let exprMovePath = ""
         let exprMoveBlockIfCrossSeed = false
@@ -1001,6 +959,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         let exprGrouping: GroupingConfig | undefined
         let exprDeleteGroupId = ""
         let exprDeleteAtomic: FormState["exprDeleteAtomic"] = ""
+        let exprDeleteWaitSeconds: number | null = DEFAULT_DELETE_WAIT_SECONDS
         let exprCategoryGroupId = ""
         let exprMoveGroupId = ""
         let exprMoveAtomic: FormState["exprMoveAtomic"] = ""
@@ -1035,7 +994,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
           }
         }
 
-        // Hydrate freeSpaceSource from rule
         if (rule.freeSpaceSource) {
           exprFreeSpaceSourceType = rule.freeSpaceSource.type ?? "qbittorrent"
           if (rule.freeSpaceSource.type !== "qbittorrent") {
@@ -1075,9 +1033,9 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
             exprSeedingTimeValue = seedTime.value
 
             const rawAction = conditions.shareLimits.shareLimitAction
-            exprShareLimitAction = rawAction !== undefined && rawAction !== "" ? rawAction : "default"
+            exprShareLimitAction = rawAction || "default"
             const rawMode = conditions.shareLimits.shareLimitsMode
-            exprShareLimitsMode = rawMode !== undefined && rawMode !== "" ? rawMode : "default"
+            exprShareLimitsMode = rawMode || "default"
           }
           if (conditions.pause?.enabled) {
             pauseEnabled = true
@@ -1100,6 +1058,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
             exprIncludeHardlinks = conditions.delete.includeHardlinks ?? false
             exprDeleteGroupId = conditions.delete.groupId ?? ""
             exprDeleteAtomic = conditions.delete.atomic ?? ""
+            exprDeleteWaitSeconds = conditions.delete.unregisteredWaitSeconds ?? DEFAULT_DELETE_WAIT_SECONDS
           }
           const resolvedTagActions = (conditions.tags && conditions.tags.length > 0? conditions.tags: conditions.tag ? [conditions.tag] : [])
             .filter((action) => action && action.enabled)
@@ -1199,6 +1158,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
           exprIncludeHardlinks,
           exprDeleteGroupId,
           exprDeleteAtomic,
+          exprDeleteWaitSeconds,
           exprFreeSpaceSourceType,
           exprFreeSpaceSourcePath,
           exprFreeSpaceAllowance,
@@ -1233,15 +1193,12 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       } else {
         setFormState(emptyFormState)
       }
-      // Mark hydration complete after a microtask to ensure state is settled
-      // Use cancelled flag to avoid race condition if dialog closes before microtask runs
       queueMicrotask(() => {
         if (!cancelled) {
           isHydrating.current = false
         }
       })
     } else {
-      // Reset flags when dialog closes so they're ready for next open
       isHydrating.current = true
     }
 
@@ -1265,9 +1222,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }
   }, [open])
 
-  // Auto-switch delete mode from keep-files to deleteWithFiles when FREE_SPACE is used
-  // This prevents users from creating invalid combinations that the backend would reject
-  // Only toast on user edits, not during initial form hydration
   useEffect(() => {
     if (formState.deleteEnabled && formState.exprDeleteMode === "delete") {
       if (conditionUsesField(formState.actionCondition, "FREE_SPACE")) {
@@ -1279,22 +1233,16 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }
   }, [formState.actionCondition, formState.deleteEnabled, formState.exprDeleteMode, t])
 
-  // Auto-switch interval from 1 minute when FREE_SPACE delete condition is added
-  // The backend has a ~5 minute cooldown, so 1 minute intervals would be ineffective
-  // Only switch on user edits, not during initial hydration (respect saved config)
   useEffect(() => {
     if (isHydrating.current) return
     if (formState.deleteEnabled && formState.intervalSeconds === 60) {
       if (conditionUsesField(formState.actionCondition, "FREE_SPACE")) {
-        setFormState(prev => ({ ...prev, intervalSeconds: 300 })) // Switch to 5 minutes
+        setFormState(prev => ({ ...prev, intervalSeconds: 300 }))
         toast.info(t("preferences.workflowDialog.toast.switchedIntervalForFreeSpace"))
       }
     }
   }, [formState.actionCondition, formState.deleteEnabled, formState.intervalSeconds, t])
 
-  // Auto-switch free space source to "qbittorrent" on a Windows host with local access.
-  // This must run during hydration to handle legacy workflows opened on Windows.
-  // Only toast after hydration to avoid noise when opening dialogs.
   useEffect(() => {
     if (pathSourceWindowsBlocked && (formState.exprFreeSpaceSourceType === "path" || formState.exprFreeSpaceSourceType === "allowance")) {
       setFormState(prev => ({ ...prev, exprFreeSpaceSourceType: "qbittorrent" }))
@@ -1304,8 +1252,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }
   }, [pathSourceWindowsBlocked, formState.exprFreeSpaceSourceType, t])
 
-  // Instances older than qBittorrent 5.3 have no path endpoint, so fall back to the
-  // default directory instead of reading a path this server cannot answer for.
   useEffect(() => {
     const usable = usableFreeSpaceSourceType(formState.exprFreeSpaceSourceType, supportsFreeSpaceAtPath)
     if (usable !== formState.exprFreeSpaceSourceType) {
@@ -1324,8 +1270,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }
 
     if (state.exprFreeSpaceSourceType === "qbitPath") {
-      // qBittorrent reads this path on its own host, so neither local access nor the
-      // qui host's operating system matters here.
       if (supportsFreeSpaceAtPath === false) {
         setFreeSpaceSourcePathError(t("preferences.workflowDialog.freeSpace.errors.qbitPathUnsupported"))
         toast.error(t("preferences.workflowDialog.toast.switchFreeSpaceSourceDefault"))
@@ -1341,7 +1285,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }
     const allowance = state.exprFreeSpaceSourceType === "allowance"
 
-    // Reject if path source is selected but not supported (safety net for edge cases)
     if (pathSourceWindowsBlocked) {
       setFreeSpaceSourcePathError(t("preferences.workflowDialog.freeSpace.errors.unsupportedWindows"))
       toast.error(t("preferences.workflowDialog.toast.switchFreeSpaceSourceDefault"))
@@ -1409,7 +1352,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     return state.exprFreeSpaceSourcePath.trim() !== ""
   }, [allowanceSourceAvailable, pathSourceAvailable, supportsFreeSpaceAtPath])
 
-  // Build payload from form state (shared by preview and save)
   const buildPayload = useCallback((input: FormState): AutomationInput => {
     const { tags: switchedOffTags = [], ...switchedOffActions } = input.switchedOffActions
     const conditions: ActionConditions = { schemaVersion: "1", ...switchedOffActions }
@@ -1417,19 +1359,13 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       conditions.grouping = input.exprGrouping
     }
 
-    // Add all enabled actions
     if (input.speedLimitsEnabled) {
-      // Convert speed limit modes to API values:
-      // - no_change → undefined (omit from API call)
-      // - unlimited → 0 (qBittorrent treats per-torrent speed limit 0 as unlimited)
-      // - custom → the user-specified value (must be > 0)
       let uploadKiB: number | undefined
       if (input.exprUploadMode === "unlimited") {
         uploadKiB = 0
       } else if (input.exprUploadMode === "custom" && input.exprUploadValue !== undefined) {
         uploadKiB = input.exprUploadValue
       }
-      // "no_change" leaves uploadKiB as undefined
 
       let downloadKiB: number | undefined
       if (input.exprDownloadMode === "unlimited") {
@@ -1437,7 +1373,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       } else if (input.exprDownloadMode === "custom" && input.exprDownloadValue !== undefined) {
         downloadKiB = input.exprDownloadValue
       }
-      // "no_change" leaves downloadKiB as undefined
 
       conditions.speedLimits = {
         enabled: true,
@@ -1447,18 +1382,14 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       }
     }
     if (input.shareLimitsEnabled) {
-      // Convert mode/value to API format
-      // -2 = use global, -1 = unlimited, >= 0 = custom value
       let ratioLimit: number | undefined
       if (input.exprRatioLimitMode === "global") {
         ratioLimit = -2
       } else if (input.exprRatioLimitMode === "unlimited") {
         ratioLimit = -1
       } else if (input.exprRatioLimitMode === "custom" && input.exprRatioLimitValue !== undefined) {
-        // Normalize ratio to 2 decimal places to match qBittorrent/go-qbittorrent precision
         ratioLimit = Math.round(input.exprRatioLimitValue * 100) / 100
       }
-      // "no_change" leaves ratioLimit as undefined
 
       let seedingTimeMinutes: number | undefined
       if (input.exprSeedingTimeMode === "global") {
@@ -1468,7 +1399,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       } else if (input.exprSeedingTimeMode === "custom" && input.exprSeedingTimeValue !== undefined) {
         seedingTimeMinutes = input.exprSeedingTimeValue
       }
-      // "no_change" leaves seedingTimeMinutes as undefined
 
       conditions.shareLimits = {
         enabled: true,
@@ -1513,10 +1443,10 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       conditions.delete = {
         enabled: true,
         mode: input.exprDeleteMode,
-        // Only include includeHardlinks when using include cross-seeds mode
         includeHardlinks: input.exprDeleteMode === "deleteWithFilesIncludeCrossSeeds" ? input.exprIncludeHardlinks : undefined,
         groupId: input.exprDeleteGroupId || undefined,
         atomic: input.exprDeleteAtomic || undefined,
+        unregisteredWaitSeconds: formReadsVerdict(input) && input.exprDeleteWaitSeconds !== DEFAULT_DELETE_WAIT_SECONDS ? input.exprDeleteWaitSeconds ?? undefined : undefined,
         condition: input.actionCondition ?? undefined,
       }
     }
@@ -1532,11 +1462,9 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         useDisplayName: action.useDisplayName,
         condition: input.actionCondition ?? undefined,
       }))
-    // The server refuses a delete rule with any tag action, also a switched-off one.
     const tagActions = input.deleteEnabled ? formTagActions : [...formTagActions, ...switchedOffTags]
     if (tagActions.length > 0) {
       conditions.tags = tagActions
-      // Keep legacy single-tag payload for backward compatibility.
       conditions.tag = tagActions[0]
     }
     if (input.categoryEnabled && input.exprCategory !== undefined) {
@@ -1603,8 +1531,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       }
     }
 
-    // The source stays even if FREE_SPACE isn't currently in the condition
-    // (user might add it later, or just want to preserve the setting)
     const freeSpaceSource = formFreeSpaceSource(input)
 
     let sortingConfig: SortingConfig | undefined
@@ -1677,19 +1603,15 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }
   }, [])
 
-  // Delete, category and tag rules need previews
   const isDeleteRule = formState.deleteEnabled
   const isCategoryRule = formState.categoryEnabled
-  // Tag rules preview like category rules; delete/category take dispatch precedence (matches backend)
   const isTagRule = formState.tagEnabled && !formState.deleteEnabled && !formState.categoryEnabled
   const previewCategory = formState.exprCategory || t("preferences.workflowDialog.uncategorized")
 
-  // Check if condition uses FREE_SPACE field (for preview view toggle - only for delete rules)
   const conditionUsesFreeSpace = useMemo(() => {
     return conditionUsesField(formState.actionCondition, "FREE_SPACE")
   }, [formState.actionCondition])
   const deleteUsesFreeSpace = formState.deleteEnabled && conditionUsesFreeSpace
-  // The free space source UI shows when the condition or the sorting reads FREE_SPACE.
   const ruleUsesFreeSpace = formUsesFreeSpace(formState)
   const intervalOptions = useMemo(() => ([
     { value: "default", label: t("preferences.workflowDialog.interval.default") },
@@ -1705,7 +1627,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     { value: "86400", label: t("preferences.workflowDialog.interval.twentyFourHours") },
   ]), [deleteUsesFreeSpace, t])
 
-  // Count enabled actions
   const enabledActionsCount = [
     formState.speedLimitsEnabled,
     formState.shareLimitsEnabled,
@@ -1747,21 +1668,17 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       }
     },
     onSuccess: (result, { requestId }) => {
-      // Ignore results that arrive after the user saved without waiting.
       if (requestId !== previewRequestRef.current) return
       dispatchSaveFlow({ type: "previewLoaded", result })
     },
     onError: (error, { requestId }) => {
       if (requestId !== previewRequestRef.current) return
-      // Keep the dialog open: the user can still save without a preview.
       dispatchSaveFlow({ type: "previewFailed", error: error instanceof Error ? error.message : t("preferences.workflowDialog.toast.previewFailed") })
     },
   })
 
   const startPreview = useCallback((input: FormState) => {
-    // Reset preview view to "needed" when starting a new preview
     setPreviewView("needed")
-    // Open dialog immediately with loading state
     dispatchSaveFlow({ type: "previewStarted" })
     previewRequestRef.current += 1
     previewMutation.mutate({ input, view: "needed", requestId: previewRequestRef.current })
@@ -1797,11 +1714,9 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
 
   const movePathClientError = isVisiblyRelativeMovePath(formState.exprMovePath)? t("preferences.workflowDialog.move.errors.mustBeAbsolute"): null
   const movePathCheckError = formState.moveEnabled ? movePathClientError ?? movePathServerError : null
-  // Saving checks only an enabled rule, like the server; a dry run always runs the rule, so its error shows either way.
   const movePathError = formState.enabled || movePathDryRunAttempted ? movePathCheckError : null
   const movePathBlocksSave = formState.enabled && Boolean(movePathCheckError)
 
-  // Show the server's move path error under the field, not in a toast.
   const showMovePathServerError = (error: unknown): boolean => {
     if (!(error instanceof Error) || !isMovePathServerError(error.message)) {
       return false
@@ -1870,16 +1785,16 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
 
   const livePreviewPayloadKey = useMemo(() => {
     if (!open) return ""
-    if (!(isDeleteRule || isCategoryRule || isTagRule)) return ""
-    if (isDeleteRule && !formState.actionCondition) return ""
-    if (isCategoryRule && formState.exprCategory === undefined) return ""
+    if (formState.deleteEnabled && !formState.actionCondition) return ""
+    if (formState.categoryEnabled && formState.exprCategory === undefined) return ""
     if (!formState.applyToAllTrackers && normalizeTrackerDomains(formState.trackerDomains).length === 0) return ""
     if (!hasValidFreeSpaceSourceForLivePreview(formState)) return ""
 
     try {
+      const payload = buildPayload(formState)
+      if (!previewActionOf(payload)) return ""
       return JSON.stringify({
-        ...buildPayload(formState),
-        // The preview reads neither switch, so a flip of one sends no request.
+        ...payload,
         enabled: false,
         dryRun: false,
         previewLimit: livePreviewPageSize,
@@ -1893,9 +1808,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     buildPayload,
     formState,
     hasValidFreeSpaceSourceForLivePreview,
-    isCategoryRule,
-    isDeleteRule,
-    isTagRule,
     livePreviewPageSize,
     open,
   ])
@@ -1997,8 +1909,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       toast.error(t("preferences.workflowDialog.toast.selectTargetInstance"))
       return false
     }
-    // Only check existence when the instances list is available;
-    // if still loading/errored, allow the save — backend validates via instanceStore.Get()
     if (nonSelfInstances && !nonSelfInstances.some(i => i.id === state.exprExportTargetInstanceId)) {
       toast.error(t("preferences.workflowDialog.toast.targetInstanceMissing"))
       setFormState(prev => ({ ...prev, exprExportTargetInstanceId: null }))
@@ -2007,7 +1917,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     return true
   }, [nonSelfInstances, t])
 
-  // Handler for switching preview view - refetches with new view and resets pagination
   const handlePreviewViewChange = async (newView: PreviewView) => {
     if (!previewResult) return
     setPreviewView(newView)
@@ -2028,7 +1937,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }
   }
 
-  // CSV columns for automation preview export
   const csvColumns: CsvColumn<AutomationPreviewTorrent>[] = [
     { header: t("preferences.workflowDialog.csv.name"), accessor: t => t.name },
     { header: t("preferences.workflowDialog.csv.hash"), accessor: t => t.hash },
@@ -2042,6 +1950,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     { header: t("preferences.workflowDialog.csv.addedOn"), accessor: t => t.addedOn },
     { header: t("preferences.workflowDialog.csv.path"), accessor: t => t.contentPath ?? "" },
     { header: t("preferences.workflowDialog.csv.score"), accessor: t => (t.score !== null && t.score !== undefined) ? t.score.toFixed(2) : "" },
+    ...(isDeleteRule ? [{ header: t("preferences.workflowDialog.csv.deletes"), accessor: (item: AutomationPreviewTorrent) => item.waitsUntil ? new Date(item.waitsUntil * 1000).toISOString() : t("preferences.workflowDialog.csv.deletesNow") }] : []),
   ]
 
   const handleExport = async () => {
@@ -2052,7 +1961,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       const pageSize = 500
       const allItems: AutomationPreviewTorrent[] = []
       let offset = 0
-      const total = previewResult.totalMatches
+      const total = previewRowCount(previewResult)
 
       while (allItems.length < total) {
         const payload = {
@@ -2064,7 +1973,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         const result = await api.previewAutomation(instanceId, payload)
         allItems.push(...result.examples)
         offset += pageSize
-        // Safety check in case total changes
         if (result.examples.length === 0) break
       }
 
@@ -2090,7 +1998,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     onSuccess: () => {
       toast.success(t("preferences.workflowDialog.toast.workflowSaved", { action: rule ? "updated" : "created" }))
       onOpenChange(false)
-      void queryClient.invalidateQueries({ queryKey: ["automations", instanceId] })
+      invalidateWorkflows(queryClient, instanceId)
       onSuccess?.()
     },
     onError: (error) => {
@@ -2103,7 +2011,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    setRegexErrors([]) // Clear previous errors
+    setRegexErrors([])
 
     const submitState: FormState = { ...formState }
 
@@ -2126,20 +2034,17 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       return
     }
 
-    // At least one action must be enabled
     if (enabledActionsCount === 0) {
       toast.error(t("preferences.workflowDialog.toast.enableAction"))
       return
     }
 
-    // Validate score sorting configuration
     if (submitState.sortingType === "score") {
       if (submitState.scoreRules.length === 0) {
         toast.error(t("preferences.workflowDialog.toast.addScoreRule"))
         return
       }
 
-      // Validate individual rules for valid numeric inputs
       for (const rule of submitState.scoreRules) {
         if (rule.type === "field_multiplier") {
           if (!rule.fieldMultiplier) continue
@@ -2161,9 +2066,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       }
     }
 
-    // Action-specific validation for enabled actions
     if (submitState.speedLimitsEnabled) {
-      // At least one field must be set to something other than "no_change"
       const uploadIsSet = submitState.exprUploadMode !== "no_change" &&
         (submitState.exprUploadMode !== "custom" || (submitState.exprUploadValue !== undefined && submitState.exprUploadValue > 0))
       const downloadIsSet = submitState.exprDownloadMode !== "no_change" &&
@@ -2172,7 +2075,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         toast.error(t("preferences.workflowDialog.toast.setSpeedLimit"))
         return
       }
-      // Validate custom values are > 0
       if (submitState.exprUploadMode === "custom" && (submitState.exprUploadValue === undefined || submitState.exprUploadValue <= 0)) {
         toast.error(t("preferences.workflowDialog.toast.uploadSpeedInvalid"))
         return
@@ -2183,7 +2085,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       }
     }
     if (submitState.shareLimitsEnabled) {
-      // At least one of the limits must be set to something other than "no_change"
       const ratioIsSet = submitState.exprRatioLimitMode !== "no_change" &&
         (submitState.exprRatioLimitMode !== "custom" || submitState.exprRatioLimitValue !== undefined)
       const seedingTimeIsSet = submitState.exprSeedingTimeMode !== "no_change" &&
@@ -2218,23 +2119,16 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       return
     }
 
-    // Validate regex patterns before saving (only if enabling the workflow)
     const payload = buildPayload(submitState)
     if (submitState.enabled) {
       saveCheckRun.current += 1
       const checkRun = saveCheckRun.current
-      try {
-        const validation = await api.validateAutomationRegex(instanceId, payload)
-        if (!validation.valid && validation.errors.length > 0) {
-          setRegexErrors(validation.errors)
-          toast.error(t("preferences.workflowDialog.toast.invalidRegexPatternUnsupported"))
-          return
-        }
-      } catch {
-        // If validation endpoint fails, let the save attempt proceed
-        // The backend will still reject invalid regexes
+      const validation = await api.validateAutomationRegex(instanceId, payload).catch(() => null)
+      if (validation && !validation.valid && validation.errors.length > 0) {
+        setRegexErrors(validation.errors)
+        toast.error(t("preferences.workflowDialog.toast.invalidRegexPatternUnsupported"))
+        return
       }
-      // A newer Save or a close replaced this check, or the user edited the form. The next Save checks the new values.
       if (checkRun !== saveCheckRun.current || JSON.stringify(currentForm.current) !== JSON.stringify(submitState)) return
     }
 
@@ -2253,16 +2147,13 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-4xl lg:max-w-5xl max-h-[90dvh] flex flex-col p-2 sm:p-6">
-          {/* Container for portaled dropdowns - outside scroll area but inside dialog */}
           <div ref={dropdownContainerRef} className="absolute inset-0 pointer-events-none overflow-visible" style={{ zIndex: 100 }}>
-            {/* Dropdown portals render here */}
           </div>
           <DialogHeader>
             <DialogTitle>{rule ? t("preferences.workflowDialog.editWorkflow") : t("preferences.workflowDialog.addWorkflow")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
             <div className="flex-1 overflow-y-auto space-y-3 sm:pr-1">
-              {/* Header row: Name + All Trackers toggle */}
               <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
                 <div className="space-y-1.5">
                   <Label htmlFor="rule-name">{t("preferences.workflowDialog.nameLabel")}</Label>
@@ -2289,7 +2180,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                 </div>
               </div>
 
-              {/* Trackers */}
               {!formState.applyToAllTrackers && (
                 <div className="space-y-1.5">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -2337,25 +2227,22 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                 </div>
               )}
 
-              {/* Torrent Priority */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Label>{t("preferences.workflowDialog.priority.title")}</Label>
-                    <TooltipProvider delayDuration={300}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Info className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help transition-colors" />
-                        </TooltipTrigger>
-                        <TooltipContent side="right" className="max-w-[300px]">
-                          <p>{t("preferences.workflowDialog.priority.description")}</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Info className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help transition-colors" />
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="max-w-[300px]">
+                        <p>{t("preferences.workflowDialog.priority.description")}</p>
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                   <Select
                     value={formState.sortingType}
-                    onValueChange={(val: "default" | "simple" | "score") => setFormState(prev => ({ ...prev, sortingType: val }))}
+                    onValueChange={(val: FormState["sortingType"]) => setFormState(prev => ({ ...prev, sortingType: val }))}
                   >
                     <SelectTrigger className="w-[180px]">
                       <SelectValue />
@@ -2446,7 +2333,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                         </Button>
 
                         <div className="mb-2">
-                          <Badge variant="secondary" className="text-xs uppercase tracking-wider font-mono">
+                          <Badge variant="secondary" className="uppercase tracking-wider font-mono">
                             {rule.type === "field_multiplier" ? t("preferences.workflowDialog.priority.fieldMultiplier") : t("preferences.workflowDialog.priority.conditional")}
                           </Badge>
                         </div>
@@ -2570,25 +2457,24 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
 
               </div>
 
-              {/* Condition and Action */}
               <div className="space-y-3">
-                {/* Query Builder */}
                 <div className="space-y-1.5">
                   <Label>{t("preferences.workflowDialog.conditionsLabel")}</Label>
                   <QueryBuilder
                     condition={formState.actionCondition}
                     onChange={(condition) => {
                       setFormState(prev => ({ ...prev, actionCondition: condition }))
-                      setRegexErrors([]) // Clear errors when condition changes
+                      setRegexErrors([])
                     }}
                     allowEmpty
                     categoryOptions={categoryOptions}
                     disabledFields={getDisabledFields(fieldCapabilities, isRemoteInstance, t)}
                     disabledStateValues={getDisabledStateValues(fieldCapabilities, t)}
+                    fieldHints={isDeleteRule ? RAW_TRACKER_FIELDS.map(field => ({ field, hint: t("preferences.workflowDialog.delete.rawTrackerHint") })) : undefined}
                     groupOptions={groupedConditionOptions}
                   />
                   {mixedActionConditions && (
-                    <div className="rounded-md border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm">
+                    <div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">
                       <p>{t("preferences.workflowDialog.mixedActionConditions")}</p>
                     </div>
                   )}
@@ -2627,22 +2513,27 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           {t("preferences.workflowDialog.addConditionsToPreview")}
                         </p>
                       ) : livePreviewResult.skipped ? (
-                        <p className="text-xs text-amber-500">{getRuleSkipReason(livePreviewResult.skipped, t)}</p>
+                        <p className="text-xs text-warning">{getRuleSkipReason(livePreviewResult.skipped, t)}</p>
                       ) : (
                         <>
                           <p className="text-xs text-muted-foreground">
                             {(isCategoryRule || isTagRule) ? t("preferences.workflowDialog.torrentsImpactedWithCrossSeeds", { total: livePreviewResult.totalMatches, direct: (livePreviewResult.totalMatches) - (livePreviewResult.crossSeedCount ?? 0), crossSeeds: livePreviewResult.crossSeedCount ?? 0 }) : t("preferences.workflowDialog.torrentsImpacted", { total: livePreviewResult.totalMatches })}
                           </p>
-                          {livePreviewResult.examples.length > 0 ? (
+                          {livePreviewResult.examples.some(example => example.waitsUntil === undefined) ? (
                             <div className="space-y-1">
-                              {livePreviewResult.examples.map((example) => (
+                              {livePreviewResult.examples.filter(example => example.waitsUntil === undefined).map((example) => (
                                 <div key={example.hash} className="text-xs text-foreground/90 truncate">
-                                  {example.name}
+                                  {incognito.torrentName(example)}
                                 </div>
                               ))}
                             </div>
-                          ) : (
+                          ) : !livePreviewResult.waitingCount && (
                             <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.noCurrentMatches")}</p>
+                          )}
+                          {!!livePreviewResult.waitingCount && (
+                            <p className="text-xs text-muted-foreground">
+                              {t("preferences.workflowDialog.preview.waitingSummary", { count: livePreviewResult.waitingCount })}
+                            </p>
                           )}
                         </>
                       )}
@@ -2650,27 +2541,24 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                   )}
                 </div>
 
-                {/* Grouping Configuration - shown when GROUP_SIZE or IS_GROUPED is used */}
                 {(conditionUsesField(formState.actionCondition, "GROUP_SIZE") || conditionUsesField(formState.actionCondition, "IS_GROUPED")) && (
                   <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
                     <div className="flex items-center gap-2">
                       <Label className="text-sm font-medium">{t("preferences.workflowDialog.grouping.title")}</Label>
-                      <TooltipProvider delayDuration={150}>
-                        <Tooltip>
-                          <TooltipTrigger asChild openOnTap>
-                            <button
-                              type="button"
-                              className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                              aria-label={t("preferences.workflowDialog.grouping.aria")}
-                            >
-                              <Info className="h-3.5 w-3.5" />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent side="right" className="max-w-[340px]">
-                            <p>{t("preferences.workflowDialog.grouping.tooltip")}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild openOnTap>
+                          <button
+                            type="button"
+                            className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                            aria-label={t("preferences.workflowDialog.grouping.aria")}
+                          >
+                            <Info className="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-[340px]">
+                          <p>{t("preferences.workflowDialog.grouping.tooltip")}</p>
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
 
                     <p className="text-xs text-muted-foreground">
@@ -2689,7 +2577,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     </div>
 
-                    {/* Custom groups editor */}
                     {(formState.exprGrouping?.groups || []).length > 0 && (
                       <div className="space-y-2 border-t pt-3">
                         <p className="text-xs font-medium text-muted-foreground">
@@ -2726,7 +2613,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     )}
 
-                    {/* Add custom group button */}
                     <Button
                       type="button"
                       variant="outline"
@@ -2742,14 +2628,12 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                   </div>
                 )}
 
-                {/* Actions section */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <Label>
                       {t("preferences.workflowDialog.actions.title")}
                       <FieldHelp>{t("preferences.workflowDialog.actions.runOrderHelp")}</FieldHelp>
                     </Label>
-                    {/* Add action dropdown - only show if Delete is not enabled, at least one action exists, and there are available actions to add */}
                     {!formState.deleteEnabled && enabledActionsCount > 0 && (() => {
                       const enabledActions = getEnabledActions(formState)
                       const availableActions = COMBINABLE_ACTIONS.filter(a => !enabledActions.includes(a))
@@ -2781,13 +2665,11 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                     })()}
                   </div>
 
-                  {/* No actions selected - show selector */}
                   {enabledActionsCount === 0 && (
                     <Select
                       value=""
                       onValueChange={(action: ActionType) => {
                         if (action === "delete") {
-                          // Delete is standalone - clear all others and set delete
                           setFormState(prev => ({
                             ...prev,
                             speedLimitsEnabled: false,
@@ -2804,7 +2686,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                             externalProgramEnabled: false,
                             exportToInstanceEnabled: false,
                             transferToInstanceEnabled: false,
-                            // Safety: when selecting delete in "create new" mode, start disabled
                             enabled: !rule ? false : prev.enabled,
                           }))
                         } else {
@@ -2830,9 +2711,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                     </Select>
                   )}
 
-                  {/* Render enabled actions */}
                   <div className="space-y-3">
-                    {/* Speed limits */}
                     {formState.speedLimitsEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -2848,9 +2727,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           </Button>
                         </div>
                         <div className="space-y-3">
-                          {/* Upload limit */}
                           <div className="space-y-1.5">
-                            <Label className="text-xs">{t("preferences.workflowDialog.speedLimits.uploadLimit")}</Label>
+                            <Label size="sm">{t("preferences.workflowDialog.speedLimits.uploadLimit")}</Label>
                             <div className="flex gap-2">
                               <Select
                                 value={formState.exprUploadMode}
@@ -2922,9 +2800,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                               )}
                             </div>
                           </div>
-                          {/* Download limit */}
                           <div className="space-y-1.5">
-                            <Label className="text-xs">{t("preferences.workflowDialog.speedLimits.downloadLimit")}</Label>
+                            <Label size="sm">{t("preferences.workflowDialog.speedLimits.downloadLimit")}</Label>
                             <div className="flex gap-2">
                               <Select
                                 value={formState.exprDownloadMode}
@@ -3000,7 +2877,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     )}
 
-                    {/* Share limits */}
                     {formState.shareLimitsEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3016,9 +2892,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           </Button>
                         </div>
                         <div className="space-y-3">
-                          {/* Ratio limit */}
                           <div className="space-y-1.5">
-                            <Label className="text-xs">{t("preferences.workflowDialog.shareLimits.ratioLimit")}</Label>
+                            <Label size="sm">{t("preferences.workflowDialog.shareLimits.ratioLimit")}</Label>
                             <div className="flex gap-2">
                               <Select
                                 value={formState.exprRatioLimitMode}
@@ -3058,9 +2933,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                               )}
                             </div>
                           </div>
-                          {/* Seed time */}
                           <div className="space-y-1.5">
-                            <Label className="text-xs">{t("preferences.workflowDialog.shareLimits.seedTime")}</Label>
+                            <Label size="sm">{t("preferences.workflowDialog.shareLimits.seedTime")}</Label>
                             <div className="flex gap-2">
                               <Select
                                 value={formState.exprSeedingTimeMode}
@@ -3101,10 +2975,10 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           </div>
                           {capabilities?.supportsShareLimitsAction && (
                             <div className="space-y-1.5">
-                              <Label className="text-xs">{t("preferences.workflowDialog.shareLimitAction.label")}</Label>
+                              <Label size="sm">{t("preferences.workflowDialog.shareLimitAction.label")}</Label>
                               <Select
                                 value={formState.exprShareLimitAction}
-                                onValueChange={(value: string) => setFormState(prev => ({
+                                onValueChange={(value: FormState["exprShareLimitAction"]) => setFormState(prev => ({
                                   ...prev,
                                   exprShareLimitAction: value,
                                 }))}
@@ -3124,10 +2998,10 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           )}
                           {capabilities?.supportsShareLimitsMode && (
                             <div className="space-y-1.5">
-                              <Label className="text-xs">{t("preferences.workflowDialog.shareLimitsMode.label")}</Label>
+                              <Label size="sm">{t("preferences.workflowDialog.shareLimitsMode.label")}</Label>
                               <Select
                                 value={formState.exprShareLimitsMode}
-                                onValueChange={(value: string) => setFormState(prev => ({
+                                onValueChange={(value: FormState["exprShareLimitsMode"]) => setFormState(prev => ({
                                   ...prev,
                                   exprShareLimitsMode: value,
                                 }))}
@@ -3147,7 +3021,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     )}
 
-                    {/* Pause */}
                     {formState.pauseEnabled && (
                       <div className="rounded-lg border p-3">
                         <div className="flex items-center justify-between">
@@ -3164,7 +3037,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                         </div>
                       </div>
                     )}
-                    {/* Resume */}
                     {formState.resumeEnabled && (
                       <div className="rounded-lg border p-3">
                         <div className="flex items-center justify-between">
@@ -3181,7 +3053,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                         </div>
                       </div>
                     )}
-                    {/* Recheck */}
                     {formState.recheckEnabled && (
                       <div className="rounded-lg border p-3">
                         <div className="flex items-center justify-between">
@@ -3198,7 +3069,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                         </div>
                       </div>
                     )}
-                    {/* Reannounce */}
                     {formState.reannounceEnabled && (
                       <div className="rounded-lg border p-3">
                         <div className="flex items-center justify-between">
@@ -3215,7 +3085,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                         </div>
                       </div>
                     )}
-                    {/* Auto management */}
                     {formState.autoManagementEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3244,7 +3113,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                         </Select>
                       </div>
                     )}
-                    {/* Tag */}
                     {formState.tagEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3266,7 +3134,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           {formState.exprTagActions.map((tagAction, index) => (
                             <div key={`tag-action-${index}`} className="rounded-md border bg-muted/20 p-3 space-y-3">
                               <div className="flex items-center justify-between">
-                                <Label className="text-xs font-medium">{t("preferences.workflowDialog.tag.actionN", { count: index + 1 })}</Label>
+                                <Label size="sm">{t("preferences.workflowDialog.tag.actionN", { count: index + 1 })}</Label>
                                 {formState.exprTagActions.length > 1 && (
                                   <Button
                                     type="button"
@@ -3285,14 +3153,14 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                               <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3 items-start">
                                 {tagAction.useTrackerAsTag ? (
                                   <div className="space-y-1">
-                                    <Label className="text-xs text-muted-foreground">{t("preferences.workflowDialog.tag.tagsDerivedFromTracker")}</Label>
+                                    <Label size="sm" className="text-muted-foreground">{t("preferences.workflowDialog.tag.tagsDerivedFromTracker")}</Label>
                                     <div className="flex items-center gap-2 h-9 px-3 rounded-md border bg-muted/50 text-sm text-muted-foreground">
                                       {t("preferences.workflowDialog.tag.tagsDerivedDescription")}
                                     </div>
                                   </div>
                                 ) : (
                                   <div className="space-y-1">
-                                    <Label className="text-xs">{t("preferences.workflowDialog.tag.tags")}</Label>
+                                    <Label size="sm">{t("preferences.workflowDialog.tag.tags")}</Label>
                                     <MultiSelect
                                       options={tagOptions}
                                       selected={tagAction.tags}
@@ -3310,7 +3178,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                                   </div>
                                 )}
                                 <div className="space-y-1">
-                                  <Label className="text-xs">{t("preferences.workflowDialog.tag.actionMode")}</Label>
+                                  <Label size="sm">{t("preferences.workflowDialog.tag.actionMode")}</Label>
                                   <Select
                                     value={tagAction.mode}
                                     onValueChange={(value: TagActionForm["mode"]) => setFormState(prev => ({
@@ -3329,7 +3197,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                                   </Select>
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs">{t("preferences.workflowDialog.tag.strategy")}</Label>
+                                  <Label size="sm">{t("preferences.workflowDialog.tag.strategy")}</Label>
                                   <Select
                                     value={tagAction.deleteFromClient ? "replace" : "managed"}
                                     onValueChange={(value: "managed" | "replace") => {
@@ -3407,22 +3275,20 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                                     <Label htmlFor={`use-display-name-${index}`} className="text-sm cursor-pointer whitespace-nowrap">
                                       {t("preferences.workflowDialog.tag.useDisplayName")}
                                     </Label>
-                                    <TooltipProvider delayDuration={150}>
-                                      <Tooltip>
-                                        <TooltipTrigger asChild openOnTap>
-                                          <button
-                                            type="button"
-                                            className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                                            aria-label={t("preferences.workflowDialog.tag.aboutDisplayNames")}
-                                          >
-                                            <Info className="h-3.5 w-3.5" />
-                                          </button>
-                                        </TooltipTrigger>
-                                        <TooltipContent className="max-w-[280px]">
-                                          <p>{t("preferences.workflowDialog.tag.displayNameDescription")}</p>
-                                        </TooltipContent>
-                                      </Tooltip>
-                                    </TooltipProvider>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild openOnTap>
+                                        <button
+                                          type="button"
+                                          className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                                          aria-label={t("preferences.workflowDialog.tag.aboutDisplayNames")}
+                                        >
+                                          <Info className="h-3.5 w-3.5" />
+                                        </button>
+                                      </TooltipTrigger>
+                                      <TooltipContent className="max-w-[280px]">
+                                        <p>{t("preferences.workflowDialog.tag.displayNameDescription")}</p>
+                                      </TooltipContent>
+                                    </Tooltip>
                                   </div>
                                 )}
                                 {!tagAction.useTrackerAsTag && (
@@ -3460,7 +3326,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     )}
 
-                    {/* Category */}
                     {formState.categoryEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3477,7 +3342,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                         </div>
                         <div className="flex items-center gap-3">
                           <div className="space-y-1">
-                            <Label className="text-xs">{t("preferences.workflowDialog.category.moveToCategory")}</Label>
+                            <Label size="sm">{t("preferences.workflowDialog.category.moveToCategory")}</Label>
                             <Select
                               value={formState.exprCategory === "" ? CATEGORY_UNCATEGORIZED_VALUE : formState.exprCategory ?? ""}
                               onValueChange={(value) => setFormState(prev => ({
@@ -3518,7 +3383,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     )}
 
-                    {/* Move */}
                     {formState.moveEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3534,7 +3398,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           </Button>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">
+                          <Label size="sm">
                             {t("preferences.workflowDialog.move.newSavePath")}
                             <FieldHelp>{pathTemplateHelp(MOVE_PATH_DOCS_URL)}</FieldHelp>
                           </Label>
@@ -3568,28 +3432,25 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                             <Label htmlFor="block-if-cross-seed" className="text-sm cursor-pointer">
                               {t("preferences.workflowDialog.move.skipIfCrossSeedsDontMatch")}
                             </Label>
-                            <TooltipProvider delayDuration={150}>
-                              <Tooltip>
-                                <TooltipTrigger asChild openOnTap>
-                                  <button
-                                    type="button"
-                                    className="shrink-0 inline-flex items-center text-muted-foreground hover:text-foreground"
-                                    aria-label={t("preferences.workflowDialog.move.aboutSkipping")}
-                                  >
-                                    <Info className="h-3.5 w-3.5" />
-                                  </button>
-                                </TooltipTrigger>
-                                <TooltipContent className="max-w-[320px]">
-                                  <p>{t("preferences.workflowDialog.move.skipDescription")}</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild openOnTap>
+                                <button
+                                  type="button"
+                                  className="shrink-0 inline-flex items-center text-muted-foreground hover:text-foreground"
+                                  aria-label={t("preferences.workflowDialog.move.aboutSkipping")}
+                                >
+                                  <Info className="h-3.5 w-3.5" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-[320px]">
+                                <p>{t("preferences.workflowDialog.move.skipDescription")}</p>
+                              </TooltipContent>
+                            </Tooltip>
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {/* External Program */}
                     {formState.externalProgramEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3605,7 +3466,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           </Button>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("preferences.workflowDialog.externalProgram.program")}</Label>
+                          <Label size="sm">{t("preferences.workflowDialog.externalProgram.program")}</Label>
                           {externalProgramsLoading ? (
                             <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -3657,7 +3518,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     )}
 
-                    {/* Export to Instance */}
                     {formState.exportToInstanceEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3683,7 +3543,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           </Button>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("preferences.workflowDialog.export.targetInstance")}</Label>
+                          <Label size="sm">{t("preferences.workflowDialog.export.targetInstance")}</Label>
                           {instancesLoading ? (
                             <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -3720,7 +3580,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           )}
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">
+                          <Label size="sm">
                             {t("preferences.workflowDialog.export.savePathLabel")}
                             <FieldHelp>
                               {t("preferences.workflowDialog.export.savePathHelp")} {pathTemplateHelp(EXPORT_PATH_DOCS_URL)}
@@ -3734,7 +3594,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("preferences.workflowDialog.export.categoryLabel")}</Label>
+                          <Label size="sm">{t("preferences.workflowDialog.export.categoryLabel")}</Label>
                           {!formState.exprExportTargetInstanceId ? (
                             <Input
                               value={formState.exprExportCategory}
@@ -3776,7 +3636,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           )}
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("preferences.workflowDialog.export.tagsLabel")}</Label>
+                          <Label size="sm">{t("preferences.workflowDialog.export.tagsLabel")}</Label>
                           <Input
                             value={formState.exprExportTags}
                             onChange={(e) => setFormState(prev => ({ ...prev, exprExportTags: e.target.value }))}
@@ -3785,7 +3645,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("preferences.workflowDialog.export.contentLayoutLabel")}</Label>
+                          <Label size="sm">{t("preferences.workflowDialog.export.contentLayoutLabel")}</Label>
                           <Select
                             value={formState.exprExportContentLayout || "default"}
                             onValueChange={(value) => setFormState(prev => ({
@@ -3829,7 +3689,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     )}
 
-                    {/* Transfer to Instance */}
                     {formState.transferToInstanceEnabled && (
                       <div className="rounded-lg border p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3854,7 +3713,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       </div>
                     )}
 
-                    {/* Delete - standalone only */}
                     {formState.deleteEnabled && (
                       <div className="rounded-lg border border-destructive/50 p-3 space-y-3">
                         <div className="flex items-center justify-between">
@@ -3870,7 +3728,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           </Button>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("preferences.workflowDialog.delete.mode")}</Label>
+                          <Label size="sm">{t("preferences.workflowDialog.delete.mode")}</Label>
                           {(() => {
                             const usesFreeSpace = conditionUsesField(formState.actionCondition, "FREE_SPACE")
                             const keepFilesDisabled = usesFreeSpace
@@ -3883,26 +3741,24 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <TooltipProvider delayDuration={150}>
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <div>
-                                          <SelectItem
-                                            value="delete"
-                                            className="text-destructive focus:text-destructive"
-                                            disabled={keepFilesDisabled}
-                                          >
-                                            {t("preferences.workflowDialog.delete.keepFiles")}
-                                          </SelectItem>
-                                        </div>
-                                      </TooltipTrigger>
-                                      {keepFilesDisabled && (
-                                        <TooltipContent side="left" className="max-w-[280px]">
-                                          <p>{t("preferences.workflowDialog.delete.keepFilesDisabledReason")}</p>
-                                        </TooltipContent>
-                                      )}
-                                    </Tooltip>
-                                  </TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div>
+                                        <SelectItem
+                                          value="delete"
+                                          className="text-destructive focus:text-destructive"
+                                          disabled={keepFilesDisabled}
+                                        >
+                                          {t("preferences.workflowDialog.delete.keepFiles")}
+                                        </SelectItem>
+                                      </div>
+                                    </TooltipTrigger>
+                                    {keepFilesDisabled && (
+                                      <TooltipContent side="left" className="max-w-[280px]">
+                                        <p>{t("preferences.workflowDialog.delete.keepFilesDisabledReason")}</p>
+                                      </TooltipContent>
+                                    )}
+                                  </Tooltip>
                                   <SelectItem value="deleteWithFiles" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFiles")}</SelectItem>
                                   <SelectItem value="deleteWithFilesPreserveCrossSeeds" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFilesPreserveCrossSeeds")}</SelectItem>
                                   <SelectItem value="deleteWithFilesIncludeCrossSeeds" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFilesIncludeCrossSeeds")}</SelectItem>
@@ -3911,38 +3767,41 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                             )
                           })()}
                         </div>
-                        {/* Include Hardlinks checkbox - only for deleteWithFilesIncludeCrossSeeds mode */}
                         {formState.exprDeleteMode === "deleteWithFilesIncludeCrossSeeds" && (
                           <div className="flex items-center gap-2">
-                            <TooltipProvider delayDuration={150}>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <label className="flex items-center gap-1.5 text-xs cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={formState.exprIncludeHardlinks}
-                                      onChange={(e) => setFormState(prev => ({ ...prev, exprIncludeHardlinks: e.target.checked }))}
-                                      // A checked box stays clickable, so a workflow whose instance lost the option can clear it.
-                                      disabled={!hasTrustedIdentity && !formState.exprIncludeHardlinks}
-                                      className="h-3.5 w-3.5 rounded border-border disabled:pointer-events-none disabled:opacity-50"
-                                    />
-                                    <span className={!hasTrustedIdentity ? "opacity-50" : ""}>
-                                      {t("preferences.workflowDialog.delete.includeHardlinkedCopies")}
-                                    </span>
-                                  </label>
-                                </TooltipTrigger>
-                                <TooltipContent side="left" className="max-w-[320px]">
-                                  {hasTrustedIdentity ? (
-                                    <p>{t("preferences.workflowDialog.delete.includeHardlinkedCopiesDescription")}</p>
-                                  ) : isRemoteInstance ? (
-                                    <p>{t("preferences.workflowDialog.delete.remoteNotAvailable")}</p>
-                                  ) : (
-                                    <p>{t("preferences.workflowDialog.delete.localAccessRequired")}</p>
-                                  )}
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={formState.exprIncludeHardlinks}
+                                    onChange={(e) => setFormState(prev => ({ ...prev, exprIncludeHardlinks: e.target.checked }))}
+                                    disabled={!hasTrustedIdentity && !formState.exprIncludeHardlinks}
+                                    className="h-3.5 w-3.5 rounded border-border disabled:pointer-events-none disabled:opacity-50"
+                                  />
+                                  <span className={!hasTrustedIdentity ? "opacity-50" : ""}>
+                                    {t("preferences.workflowDialog.delete.includeHardlinkedCopies")}
+                                  </span>
+                                </label>
+                              </TooltipTrigger>
+                              <TooltipContent side="left" className="max-w-[320px]">
+                                {hasTrustedIdentity ? (
+                                  <p>{t("preferences.workflowDialog.delete.includeHardlinkedCopiesDescription")}</p>
+                                ) : isRemoteInstance ? (
+                                  <p>{t("preferences.workflowDialog.delete.remoteNotAvailable")}</p>
+                                ) : (
+                                  <p>{t("preferences.workflowDialog.delete.localAccessRequired")}</p>
+                                )}
+                              </TooltipContent>
+                            </Tooltip>
                           </div>
+                        )}
+                        {formReadsVerdict(formState) && (
+                          <DeleteWaitField
+                            seconds={formState.exprDeleteWaitSeconds}
+                            locked={conditionReadsStateUnregistered(formState.actionCondition)}
+                            onChange={exprDeleteWaitSeconds => setFormState(prev => ({ ...prev, exprDeleteWaitSeconds }))}
+                          />
                         )}
                       </div>
                     )}
@@ -3950,42 +3809,35 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                   </div>
                 </div>
 
-                {/* Free Space Source - shown whenever FREE_SPACE is used in the conditions or the sorting */}
                 {ruleUsesFreeSpace && (
                   <div className="rounded-lg border p-3 space-y-2">
                     <div className="flex items-center gap-1.5">
                       <Label className="text-sm font-medium">{t("preferences.workflowDialog.freeSpace.title")}</Label>
-                      <TooltipProvider delayDuration={150}>
-                        <Tooltip>
-                          <TooltipTrigger asChild openOnTap>
-                            <button
-                              type="button"
-                              className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                              aria-label={t("preferences.workflowDialog.freeSpace.aria")}
-                            >
-                              <Info className="h-3.5 w-3.5" />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent side="left" className="max-w-[320px]">
-                            <p>{t("preferences.workflowDialog.freeSpace.description")}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild openOnTap>
+                          <button
+                            type="button"
+                            className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                            aria-label={t("preferences.workflowDialog.freeSpace.aria")}
+                          >
+                            <Info className="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="left" className="max-w-[320px]">
+                          <p>{t("preferences.workflowDialog.freeSpace.description")}</p>
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
                     <Select
                       value={formState.exprFreeSpaceSourceType}
                       onValueChange={(value) => {
                         const nextType = value as FormState["exprFreeSpaceSourceType"]
-                        // Each source reads a different host, so a path entered for one
-                        // never carries over to another. Keeping it would save a qui-host
-                        // path as a qBittorrent-host path, or the reverse.
                         setFormState(prev => prev.exprFreeSpaceSourceType === nextType? prev: {
                           ...prev,
                           exprFreeSpaceSourceType: nextType,
                           exprFreeSpaceSourcePath: "",
                         })
                         setFreeSpaceSourcePathError(null)
-                        // Clear autocomplete state to prevent stale suggestions
                         handleFreeSpacePathInputChange("")
                       }}
                     >
@@ -4008,8 +3860,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                     {formState.exprFreeSpaceSourceType === "allowance" && !pathSourceWindowsBlocked && (
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-1.5">
-                          <Label htmlFor="free-space-allowance" className="text-xs">{t("preferences.workflowDialog.freeSpace.allowanceLabel")}</Label>
-                          <TooltipProvider delayDuration={150}><FieldHelp>{t("preferences.workflowDialog.freeSpace.allowanceHelp", { decimalUnit: t("preferences.workflowDialog.freeSpace.allowanceUnits.TB"), binaryUnit: unitLabel("TiB") })}</FieldHelp></TooltipProvider>
+                          <Label htmlFor="free-space-allowance" size="sm">{t("preferences.workflowDialog.freeSpace.allowanceLabel")}</Label>
+                          <FieldHelp>{t("preferences.workflowDialog.freeSpace.allowanceHelp", { decimalUnit: t("preferences.workflowDialog.freeSpace.allowanceUnits.TB"), binaryUnit: unitLabel("TiB") })}</FieldHelp>
                         </div>
                         <div className="flex gap-2">
                           <Input
@@ -4048,8 +3900,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                       <div className="flex flex-col gap-1">
                         {formState.exprFreeSpaceSourceType === "allowance" && (
                           <div className="flex items-center gap-1.5">
-                            <Label htmlFor="free-space-source-path" className="text-xs">{t("preferences.workflowDialog.freeSpace.allowancePathLabel")}</Label>
-                            <TooltipProvider delayDuration={150}><FieldHelp>{t("preferences.workflowDialog.freeSpace.allowancePathHelp")}</FieldHelp></TooltipProvider>
+                            <Label htmlFor="free-space-source-path" size="sm">{t("preferences.workflowDialog.freeSpace.allowancePathLabel")}</Label>
+                            <FieldHelp>{t("preferences.workflowDialog.freeSpace.allowancePathHelp")}</FieldHelp>
                           </div>
                         )}
                         <div className="relative">
@@ -4093,7 +3945,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                                 <button
                                   key={entry}
                                   type="button"
-                                  title={entry}
                                   className={cn(
                                     "w-full px-3 py-1.5 text-xs text-left",
                                     freeSpaceHighlightedIndex === idx ? "bg-accent text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground"
@@ -4101,7 +3952,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                                   onMouseDown={(e) => e.preventDefault()}
                                   onClick={() => handleFreeSpacePathSelectSuggestion(entry)}
                                 >
-                                  <span className="block truncate">{entry}</span>
+                                  <TruncatedText className="block" openOnTap={false}>{entry}</TruncatedText>
                                 </button>
                               ))}
                             </div>
@@ -4124,23 +3975,21 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                 {formState.categoryEnabled && (formState.exprIncludeCrossSeeds || formState.exprBlockIfCrossSeedInCategories.length > 0) && (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
-                      <Label className="text-xs">{t("preferences.workflowDialog.category.skipIfCrossSeedExists")}</Label>
-                      <TooltipProvider delayDuration={150}>
-                        <Tooltip>
-                          <TooltipTrigger asChild openOnTap>
-                            <button
-                              type="button"
-                              className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                              aria-label={t("preferences.workflowDialog.category.aboutSkipping")}
-                            >
-                              <Info className="h-3.5 w-3.5" />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-[320px]">
-                            <p>{t("preferences.workflowDialog.category.skipHelp")}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <Label size="sm">{t("preferences.workflowDialog.category.skipIfCrossSeedExists")}</Label>
+                      <Tooltip>
+                        <TooltipTrigger asChild openOnTap>
+                          <button
+                            type="button"
+                            className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                            aria-label={t("preferences.workflowDialog.category.aboutSkipping")}
+                          >
+                            <Info className="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-[320px]">
+                          <p>{t("preferences.workflowDialog.category.skipHelp")}</p>
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
                     <MultiSelect
                       options={categoryOptions}
@@ -4275,7 +4124,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                           {option.label}
                         </SelectItem>
                       ))}
-                      {/* Show custom option if current value is non-preset */}
                       {formState.intervalSeconds !== null &&
                         ![60, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400].includes(formState.intervalSeconds) && (
                         <SelectItem value={String(formState.intervalSeconds)}>
@@ -4285,25 +4133,23 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                     </SelectContent>
                   </Select>
                   {deleteUsesFreeSpace && (
-                    <TooltipProvider delayDuration={150}>
-                      <Tooltip>
-                        <TooltipTrigger asChild openOnTap>
-                          <button
-                            type="button"
-                            className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                            aria-label={t("preferences.workflowDialog.interval.cooldownAria")}
-                          >
-                            <Info className="h-3.5 w-3.5" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-[280px]">
-                          <p>{t("preferences.workflowDialog.interval.cooldownDescription")}</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild openOnTap>
+                        <button
+                          type="button"
+                          className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                          aria-label={t("preferences.workflowDialog.interval.cooldownAria")}
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-[280px]">
+                        <p>{t("preferences.workflowDialog.interval.cooldownDescription")}</p>
+                      </TooltipContent>
+                    </Tooltip>
                   )}
                   {deleteUsesFreeSpace && formState.intervalSeconds === 60 && (
-                    <span className="text-xs text-yellow-500">{t("preferences.workflowDialog.interval.cooldownWarning")}</span>
+                    <span className="text-xs text-warning">{t("preferences.workflowDialog.interval.cooldownWarning")}</span>
                   )}
                 </div>
               </div>
@@ -4346,7 +4192,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         open={preview !== null}
         onOpenChange={(open) => {
           if (!open) {
-            // Drop any preview still in flight, also when the user saves without it.
             previewRequestRef.current += 1
             previewMutation.reset()
             dispatchSaveFlow({ type: "closed" })
@@ -4358,23 +4203,12 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
           }): t("preferences.workflowDialog.preview.confirmTagChange")
         }
         description={
-          previewResult && previewResult.totalMatches > 0 ? (
+          previewResult && previewRowCount(previewResult) > 0 ? (
             isDeleteRule ? (
-              formState.enabled ? (
-                <>
-                  <p className="text-destructive font-medium">
-                    {t("preferences.workflowDialog.preview.deleteEnabledSummary", { count: previewResult.totalMatches })}
-                  </p>
-                  <p className="text-muted-foreground text-sm">{t("preferences.workflowDialog.confirmSaveAndEnable")}</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-muted-foreground">
-                    {t("preferences.workflowDialog.preview.deleteDisabledSummary", { count: previewResult.totalMatches })}
-                  </p>
-                  <p className="text-muted-foreground text-sm">{t("preferences.workflowDialog.confirmSave")}</p>
-                </>
-              )
+              <>
+                <DeletePreviewCounts preview={previewResult} enabled={formState.enabled} />
+                <p className="text-muted-foreground text-sm">{t(formState.enabled ? "preferences.workflowDialog.confirmSaveAndEnable" : "preferences.workflowDialog.confirmSave")}</p>
+              </>
             ) : isCategoryRule ? (
               <>
                 <p>
@@ -4521,7 +4355,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
               <Select
                 value={newGroupAmbiguousPolicy || AMBIGUOUS_POLICY_NONE_VALUE}
                 onValueChange={(value) => setNewGroupAmbiguousPolicy(
-                  value === AMBIGUOUS_POLICY_NONE_VALUE ? "" : value as "verify_overlap" | "skip"
+                  value === AMBIGUOUS_POLICY_NONE_VALUE ? "" : value as GroupAmbiguousPolicy
                 )}
               >
                 <SelectTrigger className="h-8 text-xs">
@@ -4559,7 +4393,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
             <Button
               type="button"
               onClick={() => {
-                // Validate
                 if (!newGroupId.trim()) {
                   toast.error(t("preferences.workflowDialog.toast.groupIdEmpty"))
                   return
@@ -4572,16 +4405,14 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                   toast.error(t("preferences.workflowDialog.toast.selectGroupKey"))
                   return
                 }
-                // Check for duplicates
                 if ((formState.exprGrouping?.groups || []).some(g => g.id === newGroupId)) {
                   toast.error(t("preferences.workflowDialog.toast.groupExists"))
                   return
                 }
 
-                // Add the group
                 const groupDef: GroupDefinition = {
                   id: newGroupId,
-                  keys: newGroupKeys as string[],
+                  keys: newGroupKeys,
                   ambiguousPolicy: newGroupAmbiguousPolicy || undefined,
                   minFileOverlapPercent: newGroupAmbiguousPolicy === "verify_overlap" ? parseInt(newGroupMinOverlap, 10) : undefined,
                 }
@@ -4594,7 +4425,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                   },
                 }))
 
-                // Reset form
                 setShowAddCustomGroup(false)
                 setNewGroupId("")
                 setNewGroupKeys([])

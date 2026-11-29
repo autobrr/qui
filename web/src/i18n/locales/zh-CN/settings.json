@@ -144,6 +144,37 @@
       "submit": "保存更改",
       "saving": "正在保存..."
     },
+    "templates": {
+      "title": "模板",
+      "help": "将下方权限替换为该工具所需的权限，并在需要时清除实例限制。之后您仍可更改任意复选框。",
+      "pick": "选择模板",
+      "items": {
+        "autobrr": {
+          "name": "autobrr",
+          "description": "辅种与季包 Webhook（不用于下载客户端）"
+        },
+        "dashbrr": {
+          "name": "dashbrr",
+          "description": "实例列表与传输总量（需 dashbrr 0.5.0 或更高版本）"
+        },
+        "homepage": {
+          "name": "Homepage",
+          "description": "qui 小组件。仅当小组件设置了 instance 时，才将密钥限制到该实例"
+        },
+        "arrDirScan": {
+          "name": "Sonarr、Radarr、Lidarr、Readarr",
+          "description": "仅用于目录扫描器 Webhook；下载客户端请使用客户端代理"
+        },
+        "quiExtension": {
+          "name": "qui-extension",
+          "description": "从浏览器添加种子的浏览器扩展"
+        },
+        "quiExtensionCrossSeed": {
+          "name": "qui-extension（辅种）",
+          "description": "添加种子、手动辅种匹配和季包组装"
+        }
+      }
+    },
     "permissions": {
       "title": "权限",
       "help": "写入包含读取和运行。运行不包含读取，因为设置中保存着凭据。",
@@ -1231,7 +1262,7 @@
   },
   "trackerCustomizations": {
     "cardTitle": "Tracker 自定义",
-    "cardDescription": "重命名 Tracker，并将同一 Tracker 的多个域名合并为一个条目。",
+    "cardDescription": "重命名 Tracker，并将同一 Tracker 的多个域名合并为一个条目。选择 Tracker 以重命名或合并。",
     "loading": "正在加载 Tracker…",
     "mergedFrom": "合并自：{{domains}}",
     "original": "原始：{{domain}}",
@@ -1292,9 +1323,8 @@
     "emptyDescription": "实例中有种子后，Tracker 会显示在这里。",
     "importButton": "导入",
     "exportButton": "导出",
-    "selectionHint": "选择 Tracker 以重命名或合并。",
+    "selectionLabel": "已选择的 Tracker",
     "selectedCount_other": "已选择 {{count}} 个",
-    "clearSelection": "清除选择",
     "deleteDialog": {
       "title": "删除自定义？",
       "description": "{{name}} 的 Tracker 将重新显示其原始域名。此操作无法撤销。"

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { TorrentName } from "./sensitive"
+
 export interface TorznabIndexer {
   id: number
   name: string
@@ -186,6 +188,7 @@ export interface TorznabSearchResponse {
   results: TorznabSearchResult[]
   total: number
   cache?: TorznabSearchCacheMetadata
+  partial?: boolean
 }
 
 export interface TorznabSearchCacheMetadata {
@@ -224,7 +227,7 @@ export interface TorznabRecentSearch {
 export interface TorznabSearchResult {
   indexer: string
   indexerId: number
-  title: string
+  title: TorrentName
   downloadUrl: string
   infoUrl?: string
   size: number

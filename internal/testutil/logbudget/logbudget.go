@@ -1,9 +1,6 @@
 // Copyright (c) 2025-2026, s0up and the autobrr contributors.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package logbudget counts the log lines of a call, so a test can show that
-// the lines at the default level do not grow with the size of the library.
-// A test that uses it swaps the global logger, so it cannot run in parallel.
 package logbudget
 
 import (
@@ -12,7 +9,10 @@ import (
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"io"
+	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -20,16 +20,13 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// Lines holds the number of log lines for each level and message.
 type Lines map[Line]int
 
-// Line is one log message at one level.
 type Line struct {
 	Level   string
 	Message string
 }
 
-// Message returns the number of lines with msg at every level.
 func (l Lines) Message(msg string) int {
 	total := 0
 	for line, n := range l {
@@ -40,48 +37,79 @@ func (l Lines) Message(msg string) int {
 	return total
 }
 
-// Count runs fn with the global logger at TRACE and returns the lines that fn
-// wrote, also from goroutines that end before fn returns.
 func Count(t testing.TB, fn func()) Lines {
 	t.Helper()
-	previousLogger, previousLevel := log.Logger, zerolog.GlobalLevel()
-	defer func() {
-		log.Logger = previousLogger
-		zerolog.SetGlobalLevel(previousLevel)
-	}()
+	return CountWhere(t, func(string) bool { return true }, fn)
+}
 
-	var out lockedBuffer
-	zerolog.SetGlobalLevel(zerolog.TraceLevel)
-	log.Logger = zerolog.New(&out).Level(zerolog.TraceLevel)
-	fn()
-
-	out.mu.Lock()
-	defer out.mu.Unlock()
+func CountWhere(t testing.TB, keep func(text string) bool, fn func()) Lines {
+	t.Helper()
 	lines := make(Lines)
-	scanner := bufio.NewScanner(&out.buf)
-	scanner.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
-	for scanner.Scan() {
-		var entry struct {
-			Level   string `json:"level"`
-			Message string `json:"message"`
+	for _, entry := range record(t, fn) {
+		if keep(entry.text) {
+			lines[Line{Level: entry.Level, Message: entry.Message}]++
 		}
-		// zerolog repeats a key when an event sets a field of its logger again.
-		if err := json.Unmarshal(scanner.Bytes(), &entry, jsontext.AllowDuplicateNames(true)); err != nil {
-			t.Fatalf("logbudget: read log line %q: %v", scanner.Text(), err)
-		}
-		lines[Line{Level: entry.Level, Message: entry.Message}]++
-	}
-	if err := scanner.Err(); err != nil {
-		t.Fatalf("logbudget: read log: %v", err)
 	}
 	return lines
 }
 
-// AssertFlat fails for each message at DEBUG or above that large writes more
-// often than small. Run the same work on a small and a large library: a line
-// that grows with the library belongs at TRACE. Make the small library bigger
-// than each cap on DEBUG lines, or a capped line looks like growth. AssertFlat
-// compares message text, so put a count in a field, not in the message.
+type entry struct {
+	Level   string `json:"level"`
+	Message string `json:"message"`
+	text    string
+}
+
+var output = &switchWriter{w: os.Stderr}
+
+func init() {
+	log.Logger = zerolog.New(output).With().Timestamp().Logger()
+}
+
+func record(t testing.TB, fn func()) []entry {
+	t.Helper()
+	var out bytes.Buffer
+	previousLevel := zerolog.GlobalLevel()
+	previous := output.swap(&out)
+	zerolog.SetGlobalLevel(zerolog.TraceLevel)
+	func() {
+		defer func() {
+			output.swap(previous)
+			zerolog.SetGlobalLevel(previousLevel)
+		}()
+		fn()
+	}()
+
+	var entries []entry
+	scanner := bufio.NewScanner(&out)
+	scanner.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
+	for scanner.Scan() {
+		line := entry{text: scanner.Text()}
+		if err := json.Unmarshal(scanner.Bytes(), &line, jsontext.AllowDuplicateNames(true)); err != nil {
+			t.Fatalf("logbudget: read log line %q: %v", scanner.Text(), err)
+		}
+		entries = append(entries, line)
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatalf("logbudget: read log: %v", err)
+	}
+	return entries
+}
+
+func AssertSilent(t testing.TB, fn func(), words ...string) {
+	t.Helper()
+	for _, line := range record(t, fn) {
+		level, err := zerolog.ParseLevel(line.Level)
+		if err != nil || level < zerolog.DebugLevel {
+			continue
+		}
+		text := strings.ToLower(line.text)
+		named := func(word string) bool { return strings.Contains(text, strings.ToLower(word)) }
+		if len(words) == 0 || slices.ContainsFunc(words, named) {
+			t.Errorf("logbudget: a line at %s that the path must not write: %s", line.Level, line.text)
+		}
+	}
+}
+
 func AssertFlat(t testing.TB, small, large Lines) {
 	t.Helper()
 	var grown []Line
@@ -101,13 +129,21 @@ func AssertFlat(t testing.TB, small, large Lines) {
 	}
 }
 
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
+type switchWriter struct {
+	mu sync.Mutex
+	w  io.Writer
 }
 
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
+func (s *switchWriter) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
+}
+
+func (s *switchWriter) swap(w io.Writer) io.Writer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := s.w
+	s.w = w
+	return previous
 }

@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
@@ -81,9 +80,9 @@ func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
 	}, ttlcache.DefaultTTL)
 
 	var captured *CrossSeedRequest
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{
 				ID:             indexerID,
 				Name:           "Completion Indexer",
@@ -93,27 +92,21 @@ func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
 				Enabled:        true,
 			},
 		}),
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 			sourceHash: {{Name: sourceName + ".mkv", Size: reportedSize}},
 		}),
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		searchResultCache:   ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return settings, nil
-		},
-		crossSeedInvoker: func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
-			captured = request
-			return &CrossSeedResponse{Success: true}, nil
-		},
-	}
+	})
+	service.asyncFilteringCache = filterCache
+	service.settingsSource = fixedSettings{settings: settings}
+	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
+		captured = request
+		return &CrossSeedResponse{Success: true}, nil
+	})
 
 	err := service.executeCompletionSearch(t.Context(), instanceID, &source, settings, &models.InstanceCrossSeedCompletionSettings{
-		InstanceID: instanceID,
-		Enabled:    true,
-		IndexerIDs: []int{indexerID},
-		// The completion source filters must reach the add request.
+		InstanceID:        instanceID,
+		Enabled:           true,
+		IndexerIDs:        []int{indexerID},
 		Categories:        []string{"tv"},
 		Tags:              []string{"keep"},
 		ExcludeCategories: []string{"cleanup"},
@@ -125,7 +118,7 @@ func TestExecuteCompletionSearchPropagatesExactSizeDecision(t *testing.T) {
 	require.NotNil(t, captured)
 	require.Equal(t, searchCandidateClassExactSizeFallback, captured.SearchDecision.Class)
 	require.Equal(t, instanceID, captured.SearchDecision.SourceInstanceID)
-	require.Equal(t, sourceHash, captured.SearchDecision.SourceHash)
+	require.Equal(t, mustParseHash(t, sourceHash), captured.SearchDecision.SourceHash)
 	require.Equal(t, differencesOf(differenceCodec), captured.SearchDecision.Relaxed)
 	require.Equal(t, candidateName, captured.SearchDecision.SearchCandidateName)
 	require.Equal(t, []string{"tv"}, captured.sourceFilter.categories)

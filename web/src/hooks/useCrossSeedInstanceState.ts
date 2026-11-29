@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 
 import { useActivityStream } from "@/contexts/SyncStreamContext"
+import { crossSeedSearchStatusQuery } from "@/hooks/useCrossSeedSettings"
 import { api } from "@/lib/api"
 
 export type CrossSeedInstanceState = Record<number, {
@@ -23,8 +24,6 @@ export type CrossSeedInstanceStateResult = {
 }
 
 export function useCrossSeedInstanceState(): CrossSeedInstanceStateResult {
-  // Keep the shared SSE connection open app-wide (this hook backs the Sidebar badge).
-  // Events invalidate ["cross-seed","status"] and ["cross-seed","search-status"].
   useActivityStream()
 
   const settingsQuery = useQuery({
@@ -44,11 +43,8 @@ export function useCrossSeedInstanceState(): CrossSeedInstanceStateResult {
     enabled: rssEnabled,
   })
 
-  // Poll frequently only while a search is actively running for smooth progress; rely on events otherwise
   const searchStatusQuery = useQuery({
-    queryKey: ["cross-seed", "search-status"],
-    queryFn: () => api.getCrossSeedSearchStatus(),
-    refetchInterval: (query) => query.state.data?.running ? 5_000 : false,
+    ...crossSeedSearchStatusQuery,
     staleTime: 3_000,
   })
 

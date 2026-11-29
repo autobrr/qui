@@ -12,23 +12,18 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// runShell runs command through the local sh, the way sshd hands it to the
-// login shell, against the same filesystem the sftp subsystem serves. It
-// records the words the shell will see, so a test can assert the quoting.
-func (s *Server) runShell(channel ssh.Channel, command string) uint32 {
+func (s *Server) runShell(channel ssh.Channel, request, script string) uint32 {
 	s.mu.Lock()
-	s.commands = append(s.commands, shellWords(command))
+	s.commands = append(s.commands, shellWords(script))
 	s.mu.Unlock()
 
-	// The command ends on its own: a client that gives up closes only the
-	// channel, which a command that writes nothing does not see.
-	//nolint:gosec // G204: a test server runs the commands its own test sent
-	cmd := exec.CommandContext(context.Background(), "sh", "-c", command)
+	cmd := exec.CommandContext(context.Background(), "sh", "-c", request)
+	cmd.Stdin = strings.NewReader(script)
 	cmd.Stdout = channel
 	cmd.Stderr = channel.Stderr()
 	err := cmd.Run()
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-		return uint32(exitErr.ExitCode()) //nolint:gosec // an exit code fits
+		return uint32(exitErr.ExitCode())
 	}
 	if err != nil {
 		return 127
@@ -36,17 +31,12 @@ func (s *Server) runShell(channel ssh.Channel, command string) uint32 {
 	return 0
 }
 
-// Commands returns the words of each command the server ran through the
-// shell, in order.
 func (s *Server) Commands() [][]string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([][]string(nil), s.commands...)
 }
 
-// shellWords splits a command line the way a POSIX shell splits words made of
-// bare text, single-quoted text and backslash escapes. It covers what the
-// client sends, not the whole shell grammar.
 func shellWords(line string) []string {
 	var words []string
 	var word strings.Builder
@@ -81,10 +71,6 @@ func shellWords(line string) []string {
 	return words
 }
 
-// quotedAny reports whether match holds for the text of any single-quoted part
-// of a command line, read the POSIX way, so a mode can model a shell that
-// reads that text differently. It knows only single quotes and backslash
-// escapes, not double quotes, which shellQuote never writes.
 func quotedAny(line string, match func(string) bool) bool {
 	for i := 0; i < len(line); i++ {
 		switch line[i] {

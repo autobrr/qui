@@ -6,7 +6,7 @@
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { Link } from "@tanstack/react-router"
 import { Check, ChevronUp, Plus, Settings2 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { markFeatureNoticeSeen } from "@/components/feature-notice/due-notice"
@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
 
@@ -28,7 +29,6 @@ import { useNamedDisplayProfiles } from "./display-profile-names"
 import { DisplayProfileGlyph, DisplayProfileTile } from "./DisplayProfileTile"
 import { NewDisplayProfileDialog } from "./NewDisplayProfileDialog"
 
-/** The Display profile of this browser in the status bar of the desktop torrent table, with a picker. */
 export function DisplayProfileChip() {
   const { t } = useTranslation("torrents")
   const { profiles, active, settled, pick } = useNamedDisplayProfiles()
@@ -38,25 +38,19 @@ export function DisplayProfileChip() {
   const activeRowRef = useRef<HTMLDivElement>(null)
   const chipRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (!menuOpen) return
-    // Radix focuses the menu, or its first row, when it opens. The row of this browser's profile comes after that.
-    const frame = requestAnimationFrame(() => activeRowRef.current?.focus())
-    return () => cancelAnimationFrame(frame)
-  }, [menuOpen])
-
   return (
     <>
       <DropdownMenu
         open={menuOpen}
         onOpenChange={(open) => {
           setMenuOpen(open)
-          if (open) markFeatureNoticeSeen("display-profiles")
+          if (!open) return
+          markFeatureNoticeSeen("display-profiles")
+          requestAnimationFrame(() => activeRowRef.current?.focus())
         }}
       >
         <Tooltip disableHoverableContent>
           <FeatureNotice id="display-profiles" side="top" onAction={() => setNewProfileOpen(true)}>
-            {/* Focus comes back to the chip after each pick, so only a hover shows the name. */}
             <TooltipTrigger asChild onFocus={(event) => event.preventDefault()}>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -100,7 +94,7 @@ export function DisplayProfileChip() {
                 className="flex h-8 cursor-default items-center gap-2 rounded-sm px-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:opacity-50 data-[state=checked]:font-medium"
               >
                 <DisplayProfileTile profile={profile} size="sm" />
-                <span className="min-w-0 flex-1 truncate" title={profile.name}>{profile.name}</span>
+                <TruncatedText className="min-w-0 flex-1" openOnTap={false}>{profile.name}</TruncatedText>
                 <DropdownMenuPrimitive.ItemIndicator className="flex size-4 shrink-0 items-center justify-center">
                   <Check aria-hidden="true" className="size-4" />
                 </DropdownMenuPrimitive.ItemIndicator>

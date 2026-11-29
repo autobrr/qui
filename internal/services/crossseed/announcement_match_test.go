@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 type announcementLookupCountingSyncManager struct {
@@ -26,9 +25,6 @@ func (m *announcementLookupCountingSyncManager) GetTorrentFilesBatch(ctx context
 	return m.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
 }
 
-// TestClassifyAnnouncementSourceKnownSize protects the announcement adapter
-// from drifting from the search classifier. The selected file is intentional:
-// announcement matching must reconstruct the same source view as search.
 func TestClassifyAnnouncementSourceKnownSize(t *testing.T) {
 	const (
 		instanceID = 1
@@ -46,11 +42,9 @@ func TestClassifyAnnouncementSourceKnownSize(t *testing.T) {
 	}
 	files := qbt.TorrentFiles{{Name: sourceName + ".mkv", Size: size}}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	svc := &Service{
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: files}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: files}),
+	})
 	expectedSourceView, _ := svc.readSearchSource(
 		context.Background(), &source, files,
 	)
@@ -113,11 +107,9 @@ func TestClassifyAnnouncementSourceKnownSizeUsesFileDerivedTVStructure(t *testin
 		{Name: sourceName + "/[smol] Sakura Trick - S01E02 (BD 1080p HEVC Opus) [DF06DEC1].mkv", Size: 2_367_374_748},
 	}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	svc := &Service{
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: files}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: files}),
+	})
 	candidate := namedRelease{release: svc.releaseCache.Parse(candidateName), rawName: candidateName}
 	expectedSourceView, _ := svc.readSearchSource(
 		context.Background(), &source, files,
@@ -142,10 +134,7 @@ func TestClassifyAnnouncementSourceKnownSizeUsesFileDerivedTVStructure(t *testin
 func TestClassifyAnnouncementSourceRejectsNegativeCandidateSize(t *testing.T) {
 	const sourceName = "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI"
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 	source := qbt.Torrent{Name: sourceName, Size: 1_000_000, Progress: 1}
 	candidate := namedRelease{release: svc.releaseCache.Parse(sourceName), rawName: sourceName}
 
@@ -161,10 +150,7 @@ func TestClassifyAnnouncementSourceRejectsNegativeCandidateSize(t *testing.T) {
 }
 
 func TestClassifyAnnouncementSourceUnknownSizePreflight(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	tests := []struct {
 		name        string
@@ -179,8 +165,6 @@ func TestClassifyAnnouncementSourceUnknownSizePreflight(t *testing.T) {
 		{"season", "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", "Azure.Compass.S02E05.1080p.WEB-DL.H.264-KIRI", false, false},
 		{"episode", "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", "Azure.Compass.S01E06.1080p.WEB-DL.H.264-KIRI", false, false},
 		{"missing announcement group", "Sample.Show.S08E11.Episode.Title.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb", "Sample Show S08E11 1080p WEB-DL DD+5.1 H.264", false, true},
-		// Without a resolution the pair cannot take the exact size class, so only
-		// a strict match or a web source relabel admits it.
 		{"missing announcement group without resolution", "Sample.Show.S08E11.WEB-DL.H.264-NTb", "Sample Show S08E11 WEB-DL H.264", false, true},
 		{"missing announcement group with web relabel", "Sample.Show.S08E11.WEBRip.H.264-NTb", "Sample Show S08E11 WEB-DL H.264", false, true},
 		{"missing announcement group with codec", "Sample.Show.S08E11.WEB-DL.H.264-NTb", "Sample Show S08E11 WEB-DL H.265", false, false},
@@ -209,10 +193,7 @@ func TestClassifyAnnouncementSourceUnknownSizePreflight(t *testing.T) {
 func TestClassifyWebhookAnnouncementSourceUnknownSizeRejectsUnrelatedTitleCheaply(t *testing.T) {
 	const sourceName = "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI"
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 	source := qbt.Torrent{Name: sourceName, Size: 1_000_000, TotalSize: 1_000_000, Progress: 1}
 	candidateName := "Different.Voyage.S01E05.1080p.WEB-DL.H.264-KIRI"
 	candidate := namedRelease{release: svc.releaseCache.Parse(candidateName), rawName: candidateName}
@@ -229,18 +210,13 @@ func TestClassifyWebhookAnnouncementSourceUnknownSizeRejectsUnrelatedTitleCheapl
 
 	require.False(t, got.decision.Accepted)
 	require.False(t, got.replayable)
-	// Unknown size adds one hard-identity check to the same title rejection.
-	// Collecting every relaxed difference adds substantially more work.
 	require.LessOrEqual(t, allocations, controlAllocations+6)
 }
 
 func TestClassifyWebhookAnnouncementSourceNonexactRequiresStrictMatch(t *testing.T) {
 	const sourceName = "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI"
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 	source := qbt.Torrent{Name: sourceName, Size: 1_000_000, TotalSize: 1_000_000, Progress: 1}
 	candidateName := "Azure.Compass.S01E05.1080p.WEBRip.H.264-KIRI"
 	candidate := namedRelease{release: svc.releaseCache.Parse(candidateName), rawName: candidateName}
@@ -258,11 +234,6 @@ func TestClassifyWebhookAnnouncementSourceNonexactRequiresStrictMatch(t *testing
 	require.True(t, got.replayable)
 }
 
-// TestClassifyWebhookAnnouncementSourceCandidateTitles protects the announce
-// classifier's ARR alias handling: alias titles attach to the announced
-// candidate only, recover exact-size and unknown-size matches that plain title
-// overlap rejects, and never widen an unrelated source torrent. Names follow
-// the scrubbed repro from issue #2492.
 func TestClassifyWebhookAnnouncementSourceCandidateTitles(t *testing.T) {
 	const (
 		instanceID = 1
@@ -278,7 +249,7 @@ func TestClassifyWebhookAnnouncementSourceCandidateTitles(t *testing.T) {
 
 	tests := []struct {
 		name            string
-		sourceName      string // empty means the seeded Frieren source
+		sourceName      string
 		candidateName   string
 		candidateSize   int64
 		candidateTitles []string
@@ -324,13 +295,11 @@ func TestClassifyWebhookAnnouncementSourceCandidateTitles(t *testing.T) {
 			name := cmp.Or(tt.sourceName, sourceName)
 			source := qbt.Torrent{Hash: sourceHash, Name: name, Size: size, TotalSize: size, Progress: 1}
 			instance := &models.Instance{ID: instanceID, Name: "main"}
-			svc := &Service{
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+			svc := testService(t, Parts{
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 					sourceHash: {{Name: name, Size: size}},
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			})
 			candidate := namedRelease{release: svc.releaseCache.Parse(tt.candidateName), rawName: tt.candidateName}
 
 			got := svc.classifyWebhookAnnouncementSource(context.Background(), instanceID, &source, candidate, tt.candidateSize, announcementMatchPolicy{
@@ -346,23 +315,16 @@ func TestClassifyWebhookAnnouncementSourceCandidateTitles(t *testing.T) {
 	}
 }
 
-// TestClassifyWebhookAnnouncementSourceIgnoresOneSidedChecksum: IRC announce
-// sizes are rounded, so only a strict match passes the webhook check. A CRC tag
-// on one name is no difference, so it does not veto that strict match. Two
-// tags that differ still do.
 func TestClassifyWebhookAnnouncementSourceIgnoresOneSidedChecksum(t *testing.T) {
 	const (
 		sourceName   = "[KiraSubs] Frieren S2 - 10 (1080p) [ABCD1234].mkv"
 		announceName = "Frieren: Beyond Journey's End S02E10 1080p CR WEB-DL AAC 2.0 H.264-KiraSubs"
 		size         = int64(1_468_228_504)
-		roundedSize  = int64(1_471_026_298) // 1.37 GiB: what the IRC announce advertises
+		roundedSize  = int64(1_471_026_298)
 	)
 	aliasTitles := []string{"Frieren: Beyond Journey's End", "Sousou no Frieren", "Frieren"}
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	tests := []struct {
 		name          string
@@ -413,8 +375,6 @@ func TestClassifyWebhookAnnouncementSourceIgnoresOneSidedChecksum(t *testing.T) 
 	}
 }
 
-// TestUnknownSizePreflightDecisionAllowlist catches a future classifier
-// relaxation becoming an unknown-size download recommendation by default.
 func TestUnknownSizePreflightDecisionAllowlist(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -516,11 +476,9 @@ func TestClassifyAnnouncementSourceAvoidsUnnecessaryFileLookups(t *testing.T) {
 			sync := &announcementLookupCountingSyncManager{fakeSyncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 				source.Hash: {{Name: source.Name + ".mkv", Size: size}},
 			})}
-			svc := &Service{
-				syncManager:      sync,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			svc := testService(t, Parts{
+				Sync: sync,
+			})
 			candidate := namedRelease{release: svc.releaseCache.Parse(tt.candidate), rawName: tt.candidate}
 
 			svc.classifyAnnouncementSource(context.Background(), instanceID, &source, candidate, tt.candidateSz, tt.policy)
@@ -530,14 +488,13 @@ func TestClassifyAnnouncementSourceAvoidsUnnecessaryFileLookups(t *testing.T) {
 	}
 }
 
-// TestAnnounceAliasTitlesBoundsLookup catches an announce-path alias lookup
-// without a deadline: a hung ARR instance would then stall every announce
-// check for the full per-instance HTTP timeouts.
 func TestAnnounceAliasTitlesBoundsLookup(t *testing.T) {
 	t.Parallel()
 
 	spy := &spyARRLookupService{}
-	svc := &Service{arrService: spy}
+	svc := testService(t, Parts{
+		Arr: spy,
+	})
 
 	svc.announceAliasTitles(context.Background(), "Sousou no Frieren S02E10 1080p WEB-DL AAC2.0 H.264-KiraSubs", "tv")
 
@@ -545,9 +502,6 @@ func TestAnnounceAliasTitlesBoundsLookup(t *testing.T) {
 	require.LessOrEqual(t, time.Until(spy.deadline), announceAliasLookupTimeout)
 }
 
-// TestClassifyWebhookAnnouncementSourceColonTitleAbsoluteEpisode: a Sonarr
-// announce keeps the series title's colon and S04E15; the file on disk cannot
-// hold a colon and carries the absolute number. Exact size admits the pair.
 func TestClassifyWebhookAnnouncementSourceColonTitleAbsoluteEpisode(t *testing.T) {
 	const (
 		sourceHash   = "colon-absolute-source"
@@ -557,13 +511,11 @@ func TestClassifyWebhookAnnouncementSourceColonTitleAbsoluteEpisode(t *testing.T
 	)
 	source := qbt.Torrent{Hash: sourceHash, Name: sourceName, Size: size, TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: 1, Name: "main"}
-	svc := &Service{
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+	svc := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 			sourceHash: {{Name: sourceName, Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 	candidate := namedRelease{release: svc.releaseCache.Parse(announceName), rawName: announceName}
 
 	got := svc.classifyWebhookAnnouncementSource(context.Background(), 1, &source, candidate, size, announcementMatchPolicy{
@@ -575,7 +527,7 @@ func TestClassifyWebhookAnnouncementSourceColonTitleAbsoluteEpisode(t *testing.T
 	require.Contains(t, got.decision.RelaxedDifferences, "episode")
 }
 
-func TestWebhookCandidate(t *testing.T) {
+func TestWebhookDecision(t *testing.T) {
 	const (
 		movie   = "The.Squad.of.Madame.K.1953.1080p.BluRay.x264-GRP"
 		episode = "Kaiju.Squad.S01E01.1080p.WEB.H264-GRP"
@@ -587,7 +539,6 @@ func TestWebhookCandidate(t *testing.T) {
 		source      string
 		announce    string
 		skipRecheck bool
-		// unknownSize leaves the local torrent without a reported size.
 		unknownSize bool
 		wantClass   searchCandidateClass
 		wantReason  string
@@ -603,19 +554,20 @@ func TestWebhookCandidate(t *testing.T) {
 			if tt.unknownSize {
 				row.sourceSize = 0
 			}
-			svc := row.corpusService(false)
+			svc := row.corpusService(t, false)
 			torrent := row.sourceTorrent()
 			announced := namedRelease{release: svc.releaseCache.Parse(tt.announce), rawName: tt.announce}
 
-			match, decision := svc.webhookCandidate(t.Context(), corpusInstance, &torrent, announced, uint64(size), announcementMatchPolicy{
+			decision := svc.webhookDecision(t.Context(), webhookCheckInput{announced: announced, size: uint64(size), policy: announcementMatchPolicy{
 				findIndividualEpisodes: true,
 				skipRecheck:            tt.skipRecheck,
-			})
+			}}, corpusInstance.ID, &torrent, nil)
 
 			require.Equal(t, tt.wantReason == "", decision.Accepted)
 			require.Equal(t, tt.wantReason, decision.RejectReason)
 			require.Equal(t, tt.wantClass, decision.Class)
 			if decision.Accepted {
+				match := svc.webhookMatch(corpusInstance, &torrent, announced, uint64(size))
 				require.Equal(t, corpusSourceHash, match.TorrentHash)
 				require.Equal(t, "exact", match.MatchType)
 			}

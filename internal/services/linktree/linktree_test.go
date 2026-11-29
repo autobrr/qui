@@ -84,7 +84,6 @@ func (s *stubBackend) HardlinkTree(ctx context.Context, plan *hardlinktree.TreeP
 	return s.Backend.HardlinkTree(ctx, plan)
 }
 
-// ReflinkTree hardlinks: a temporary folder seldom supports clones.
 func (s *stubBackend) ReflinkTree(ctx context.Context, plan *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
 	return s.HardlinkTree(ctx, plan)
 }
@@ -121,7 +120,7 @@ func (e *testEnv) request() Request {
 	return Request{
 		Backend: e.stub,
 		Config:  Config{BaseDirs: []string{e.baseA}, Preset: PresetFlat, Kind: Hardlink},
-		Torrent: Torrent{InfoHash: "DEADBEEFcafe", Name: "Show.S01", Files: []string{"Show.S01/e1.mkv", "Show.S01/e2.mkv"}},
+		Torrent: Torrent{InfoHash: "DEADBEEFcafe0000000000000000000000000000", Name: "Show.S01", Files: []string{"Show.S01/e1.mkv", "Show.S01/e2.mkv"}},
 		Links: []Link{
 			{TorrentPath: "Show.S01/e1.mkv", SourcePath: e.e1},
 			{TorrentPath: "Show.S01/e2.mkv", SourcePath: e.e2},
@@ -301,8 +300,9 @@ func TestLinkTree(t *testing.T) {
 			edit: func(t *testing.T, e *testEnv, _ *Request) {
 				require.NoError(t, os.MkdirAll(filepath.Join(e.baseA, "Show.S01"), 0o755))
 			},
-			check: func(t *testing.T, e *testEnv, _ *TreePlan, tree *Tree) {
+			check: func(t *testing.T, e *testEnv, plan *TreePlan, tree *Tree) {
 				hashed := filepath.Join(e.baseA, "Show.S01--deadbeef")
+				require.Equal(t, hashed, plan.SavePath, "the plan shows the folder that the create picks")
 				require.Equal(t, hashed, tree.SavePath)
 				requireLink(t, filepath.Join(hashed, "Show.S01", "e1.mkv"), e.e1)
 				requireMissing(t, filepath.Join(e.baseA, "Show.S01", "Show.S01"))
@@ -338,6 +338,20 @@ func TestLinkTree(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, "stranger", string(got))
 				requireMissing(t, filepath.Join(stranger, "e1.mkv"))
+			},
+		},
+		{
+			name: "a refusal in the first base dir stops the walk",
+			edit: func(t *testing.T, e *testEnv, req *Request) {
+				req.Config.BaseDirs = []string{e.baseA, e.baseB}
+				require.NoError(t, os.MkdirAll(filepath.Join(e.baseA, "Show.S01"), 0o755))
+				stranger := filepath.Join(e.baseA, "Show.S01--deadbeef", "Show.S01")
+				require.NoError(t, os.MkdirAll(stranger, 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(stranger, "e2.mkv"), []byte("stranger"), 0o600))
+			},
+			wantFail: TargetExists,
+			check: func(t *testing.T, e *testEnv, _ *TreePlan, _ *Tree) {
+				requireMissing(t, e.baseB)
 			},
 		},
 		{

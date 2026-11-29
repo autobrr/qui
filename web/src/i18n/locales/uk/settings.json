@@ -144,6 +144,37 @@
       "submit": "Зберегти зміни",
       "saving": "Збереження..."
     },
+    "templates": {
+      "title": "Шаблон",
+      "help": "Замінює дозволи нижче на потрібні для інструмента й за потреби очищає обмеження екземплярів. Потім ви можете змінити будь-який прапорець.",
+      "pick": "Вибрати шаблон",
+      "items": {
+        "autobrr": {
+          "name": "autobrr",
+          "description": "Вебхуки Cross-Seed і сезонних паків (не клієнт завантаження)"
+        },
+        "dashbrr": {
+          "name": "dashbrr",
+          "description": "Список екземплярів і підсумки передачі (dashbrr 0.5.0+)"
+        },
+        "homepage": {
+          "name": "Homepage",
+          "description": "Віджет qui. Обмежуйте ключ екземпляром, лише якщо у віджеті задано instance"
+        },
+        "arrDirScan": {
+          "name": "Sonarr, Radarr, Lidarr, Readarr",
+          "description": "Лише вебхук сканера директорій; клієнти через Клієнтський проксі"
+        },
+        "quiExtension": {
+          "name": "qui-extension",
+          "description": "Розширення браузера для додавання торрентів"
+        },
+        "quiExtensionCrossSeed": {
+          "name": "qui-extension (Cross-Seed)",
+          "description": "Додавання торрентів, ручний збіг і збирання сезонних паків"
+        }
+      }
+    },
     "permissions": {
       "title": "Дозволи",
       "help": "Запис включає читання та запуск. Запуск не включає читання, бо налаштування містять облікові дані.",
@@ -1258,7 +1289,7 @@
   },
   "trackerCustomizations": {
     "cardTitle": "Налаштування трекерів",
-    "cardDescription": "Перейменовуйте трекери та об'єднуйте домени одного трекера в один запис.",
+    "cardDescription": "Перейменовуйте трекери та об'єднуйте домени одного трекера в один запис. Виберіть трекери, щоб перейменувати або об'єднати їх.",
     "loading": "Завантаження трекерів…",
     "mergedFrom": "Об'єднано з: {{domains}}",
     "original": "Оригінал: {{domain}}",
@@ -1325,12 +1356,11 @@
     "emptyDescription": "Трекери з'являться тут, коли в екземплярі будуть торренти.",
     "importButton": "Імпортувати",
     "exportButton": "Експортувати",
-    "selectionHint": "Виберіть трекери, щоб перейменувати або об'єднати їх.",
+    "selectionLabel": "Вибрані трекери",
     "selectedCount_one": "Вибрано {{count}}",
     "selectedCount_few": "Вибрано {{count}}",
     "selectedCount_many": "Вибрано {{count}}",
     "selectedCount_other": "Вибрано {{count}}",
-    "clearSelection": "Скасувати вибір",
     "deleteDialog": {
       "title": "Видалити налаштування?",
       "description": "Трекери {{name}} знову показуватимуть власні домени. Цю дію не можна скасувати."

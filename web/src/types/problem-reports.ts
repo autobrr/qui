@@ -3,7 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { CrossSeedGazelleLookupReason, CrossSeedGazelleLookupStatus } from "./crossseed"
+import type { SystemNotice } from "./app"
+import type {
+  CrossSeedGazelleLookup,
+  CrossSeedGazelleLookupReason,
+  CrossSeedGazelleLookupStatus,
+  CrossSeedSearchDecisionTrace,
+  SitePick
+} from "./crossseed"
 
 export interface ProblemReportMatchPolicy {
   titleRescue: boolean
@@ -28,12 +35,34 @@ export interface ProblemReportIndexer {
 export interface ProblemReportSearchScope {
   torznabIndexers: ProblemReportIndexer[]
   torznabSkipped: ProblemReportIndexer[]
-  /** Why the search asks no Torznab indexer. */
   torznabSkipReason?: string
-  gazelleSites: { site: string; status: CrossSeedGazelleLookupStatus; reason?: CrossSeedGazelleLookupReason }[]
+  gazelleSites: { site: string; status: CrossSeedGazelleLookupStatus; reason?: CrossSeedGazelleLookupReason | "disabled" | "no_api_key" }[]
 }
 
 export type ProblemReportStartedFrom = "menu" | "notice" | "search"
+
+export interface ProblemReportSearch {
+  trace?: CrossSeedSearchDecisionTrace
+  torrentName: string
+  indexerNames: string[]
+  gazelleLookups: CrossSeedGazelleLookup[]
+}
+
+export interface ProblemReportSearchSubject {
+  instanceId: number
+  hash: string
+  pick: SitePick
+  findIndividualEpisodes: boolean
+  breakdown: string
+  report: ProblemReportSearch
+}
+
+export type ProblemReportSearchInputs = Pick<ProblemReportSearchSubject, "instanceId" | "hash" | "pick" | "findIndividualEpisodes">
+
+export type ProblemReportSubject =
+  | { startedFrom: "menu" }
+  | { startedFrom: "notice"; notice: SystemNotice }
+  | { startedFrom: "search"; search: ProblemReportSearchSubject }
 
 export type ProblemReportLogScope = "warnings" | "all" | "none"
 
@@ -92,10 +121,20 @@ export interface ProblemReportPayload {
   browser: ProblemReportBrowserFacts
   failedRequests: unknown[]
   logs: { scope: ProblemReportLogScope; lines: string[] }
-  search?: Record<string, unknown>
+  search?: ProblemReportSearch
   matchPolicy?: ProblemReportMatchPolicy
   searchScope?: ProblemReportSearchScope
 }
+
+export type ProblemReportProvider = "github" | "discord"
+
+export type ProblemReportSender =
+  | { anonymous: true }
+  | { anonymous: false; provider: ProblemReportProvider; name: string }
+
+export type ProblemReportSignInState =
+  | { state: "pending" | "done" | "expired" }
+  | { state: "refused"; reason?: string }
 
 export interface SentProblemReport {
   id: string
@@ -103,11 +142,9 @@ export interface SentProblemReport {
   title: string
   sentAt: string
   status: "received"
-  /** The text after the server removed secrets from it. */
   text: string
 }
 
-/** Where a Problem report stands, as brrbin last answered. */
 export type ProblemReportStatus = "received" | "issue" | "closed"
 
 export interface ListedProblemReport {
@@ -115,10 +152,7 @@ export interface ListedProblemReport {
   title: string
   sentAt: string
   status: ProblemReportStatus
-  /** Present while the status is issue. The URL is empty when brrbin sent no https URL. */
   issue?: { number: number; url: string; closed: boolean }
-  /** Can be present while the status is closed. */
   reason?: string
-  /** When qui last saw the status change. A new report has its sentAt. */
   statusChangedAt: string
 }

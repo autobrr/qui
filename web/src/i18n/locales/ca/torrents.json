@@ -160,6 +160,20 @@
     "hideAffected": "Amaga els torrents afectats",
     "more": "+ {{count}} més"
   },
+  "unregisteredWarning": {
+    "title": "No registrats fa poc",
+    "single": "Vist com a no registrat per primera vegada {{since}}.",
+    "all_one": "Tots {{count}} torrent es va veure com a no registrat per primera vegada en els últims 2 dies (el més antic: {{since}}).",
+    "all_other": "Tots {{count}} torrents es van veure com a no registrats per primera vegada en els últims 2 dies (el més antic: {{since}}).",
+    "someOne_one": "1 de {{count}} torrent es va veure com a no registrat per primera vegada {{since}}.",
+    "someOne_other": "1 de {{count}} torrents es va veure com a no registrat per primera vegada {{since}}.",
+    "some_one": "{{matched}} de {{count}} torrent es va veure com a no registrat per primera vegada en els últims 2 dies (el més antic: {{since}}).",
+    "some_other": "{{matched}} dels {{count}} torrents es van veure com a no registrats per primera vegada en els últims 2 dies (el més antic: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} torrent",
+    "tracker_other": "{{host}}: {{count}} torrents",
+    "moreTrackers_one": "i {{count}} tracker més",
+    "moreTrackers_other": "i {{count}} trackers més"
+  },
   "recheckDialog": {
     "title": "Vols forçar la comprovació de {{count}} torrent(s)?",
     "description": "Això forçarà qBittorrent a tornar a comprovar totes les peces dels torrents seleccionats. Aquest procés pot trigar una estona i aturarà els torrents temporalment.",
@@ -667,8 +681,6 @@
     "clear": "Neteja",
     "loadMore": "Carrega'n més",
     "more": "Més",
-    "enableTmmMixed": "Activa el TMM (mixt)",
-    "disableTmmMixed": "Desactiva el TMM (mixt)",
     "incognito": "Incògnit",
     "add": "Afegeix",
     "tasks": "Tasques",
@@ -679,7 +691,72 @@
       "allSelectedCount": "Tots {{count}} seleccionats"
     },
     "ratio": "Ràtio:",
-    "added": "Afegit {{time}}"
+    "added": "Afegit {{time}}",
+    "actionsSheet": {
+      "description": "Trieu una acció per als torrents seleccionats",
+      "back": "Enrere",
+      "groups": {
+        "control": "Control i opcions",
+        "limits": "Límits i ubicació",
+        "transfer": "Transfereix, comparteix i exporta"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} mixt",
+        "flagsMixed_other": "{{count}} mixtos",
+        "flagsOn": "{{flags}} activat",
+        "flagsAllOff": "Tot desactivat",
+        "queue": "Dalt · Puja · Baixa · Fons",
+        "singleTorrentOnly": "Només 1 torrent",
+        "limits": "Compartició · Velocitat · Camí",
+        "actionsCount_one": "{{count}} acció",
+        "actionsCount_other": "{{count}} accions",
+        "toolsCount_one": "{{count}} eina",
+        "toolsCount_other": "{{count}} eines"
+      },
+      "flags": {
+        "sequentialDownload": "Baixada seqüencial",
+        "autoTmm": "Auto TMM",
+        "on": "Activat",
+        "off": "Desactivat",
+        "mixedShort": "Mixt",
+        "enableAll": "Activa tots",
+        "disableAll": "Desactiva tots",
+        "flagMixedPrompt": "{{label}} és mixt",
+        "shortForce": "Força",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Fixades · {{count}} / {{max}}",
+        "edit": "Edita",
+        "done": "Fet",
+        "pinAction": "Fixa {{action}}",
+        "unpinAction": "Desfixa {{action}}",
+        "maxReached": "Es poden fixar fins a {{max}} accions — desfixeu-ne una primer",
+        "hint": "Toqueu la icona de xinxeta de qualsevol acció per afegir-la a la barra ràpida (fins a {{max}}).",
+        "singleOnlyHint": "Només disponible quan hi ha un sol torrent seleccionat."
+      },
+      "shortLabels": {
+        "recheck": "Reverifica",
+        "reannounce": "Reanuncia",
+        "forceStart": "Força inici",
+        "sequentialDownload": "Seqüencial",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Dalt",
+        "increasePriority": "Puja",
+        "decreasePriority": "Baixa",
+        "bottomPriority": "Fons",
+        "filterCrossSeeds": "Filtra CS",
+        "searchCrossSeeds": "Cerca CS",
+        "manualCrossSeed": "CS manual",
+        "setShareLimit": "Límit share",
+        "setSpeedLimits": "Velocitat",
+        "setLocation": "Ubicació",
+        "transfer": "Transfereix",
+        "share": "Comparteix",
+        "export": "Exporta"
+      }
+    }
   },
   "crossSeedTable": {
     "name": "Nom",
@@ -1393,36 +1470,18 @@
   "crossSeedDialog": {
     "title": "Cerca cross-seed",
     "torrentLabel": "Torrent",
-    "category": "Categoria: {{category}}",
-    "size": "Mida: {{size}}",
-    "servedFromCache": "Servit des de la memòria cau",
-    "freshSearch": "Cerca nova",
-    "cached": "A la memòria cau {{time}}",
-    "expires": "Caduca {{time}}",
-    "refreshFromIndexers": "Actualitza des dels indexadors",
     "partialResults": "Resultats parcials: hi ha indexadors que no han respost",
     "arrLookupFailed": "Ha fallat la cerca d'ID de metadades: s'ha cercat només pel títol i els resultats poden ser incomplets",
     "arrNoIds": "No s'ha trobat cap ID de metadades d'aquesta release: s'ha cercat només pel títol",
     "torznabFailed": "La cerca de Torznab ha fallat: només es mostren resultats de RED/OPS",
-    "searchScope": "Abast de la cerca",
     "noIndexers": "No hi ha cap indexador de Torznab disponible",
     "noIndexersHelp": "Afegeix o activa indexadors de Torznab a Configuració per cercar cross-seed.",
-    "capabilityNote": "Nota sobre les capacitats",
-    "capabilityDescription": "Aquests indexadors no tenen les capacitats o categories necessàries per a aquest torrent i el servidor els ometrà:",
-    "smartFilteringActive": "Filtratge intel·ligent actiu",
-    "indexersFiltered_one": "{{count}} indexador filtrat",
-    "indexersFiltered_other": "{{count}} indexadors filtrats",
-    "excludedDescription": "Ja sembres aquesta release des d'aquests trackers, així que queden exclosos de la cerca.",
     "searchingIndexers": "S'està cercant als indexadors…",
     "noMatchesFound": "No s'ha trobat cap coincidència a la teva cerca.",
-    "selectReleasesToAdd": "Selecciona les releases que vols afegir",
     "selectAll": "Selecciona-ho tot",
-    "clear": "Neteja",
     "tagAddedTorrents": "Etiqueta els torrents afegits",
     "startPaused": "Inicia'ls aturats",
-    "latestAddAttempt": "Últim intent d'addició",
     "close": "Tanca",
-    "addSelected": "Afegeix els seleccionats",
     "adding": "S'estan afegint…",
     "retry": "Torna-ho a provar",
     "seeders": "{{count}} llavors",
@@ -1434,38 +1493,48 @@
     "addedToBlocklist": "S'ha afegit a la llista de bloqueig",
     "missingInstance": "Falta la instància per a la llista de bloqueig",
     "trace": {
-      "title": "Desglossament de la cerca",
-      "summaryBadge": "{{total}} candidats, {{matches}} coincidències",
-      "summary": "S'han retornat {{total}} candidats. Rebutjats: {{release}} per release no coincident, {{size}} per mida no coincident, {{late}} pel filtre de contingut, {{duplicates}} duplicats. En queden {{matches}} de coincidents.",
-      "indexersHeading": "Indexadors",
+      "title": "Detalls de la cerca",
       "status": {
-        "searched": "cercat",
         "notCovered": "incomplet",
-        "error": "error",
-        "excluded": "exclòs"
+        "error": "error"
       },
-      "candidateCount": "{{count}} candidats",
       "rejectionsHeading": "Candidats rebutjats",
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} més amb aquest motiu",
       "copyReport": "Copia l'informe",
+      "reportSearch": "Informa d'aquesta cerca",
       "copied": "S'ha copiat l'informe al porta-retalls",
-      "copyFailed": "No s'ha pogut copiar l'informe"
+      "copyFailed": "No s'ha pogut copiar l'informe",
+      "rejectedCount_one": "{{count}} candidat rebutjat",
+      "rejectedCount_other": "{{count}} candidats rebutjats",
+      "stats": {
+        "returned": "Candidats de Torznab",
+        "release": "Llançament diferent",
+        "size": "Mida diferent",
+        "late": "Filtre de contingut",
+        "duplicates": "Duplicats",
+        "matches": "Coincidències de Torznab"
+      }
     },
     "scope": {
-      "allIndexers": "Tots els indexadors",
-      "selectCustom": "Selecció personalitzada",
-      "selectedCount": "{{count}} seleccionats",
-      "selectIndexers": "Selecciona els indexadors",
-      "availableIndexers": "Indexadors disponibles",
-      "selectAllIndexers": "Selecciona'ls tots",
-      "clearSelection": "Neteja la selecció",
       "search": "Cerca",
       "searching": "S'està cercant",
-      "noneSelected": "Cap de seleccionat",
-      "enabledIndexers": "{{count}} {{suffix}} activats",
-      "selectedOfTotal": "{{selected}} de {{total}} seleccionats",
-      "indexersForSearch": "{{count}} {{suffix}} per a la cerca"
+      "alreadySeeded": "no consultat: ja el comparteixes allà",
+      "heading": "Indexadors",
+      "searchCount_one": "Cerca a {{count}} indexador",
+      "searchCount_other": "Cerca a {{count}} indexadors",
+      "unsupported_one": "{{count}} indexador més no admet aquest tipus de contingut",
+      "unsupported_other": "{{count}} indexadors més no admeten aquest tipus de contingut",
+      "matchCount_one": "{{count}} coincidència",
+      "matchCount_other": "{{count}} coincidències",
+      "selectNone": "No en seleccionis cap",
+      "checking": "S'està comprovant quins indexadors s'ajusten a aquest torrent…",
+      "nothingLeft": "No queda cap indexador on cercar aquest torrent.",
+      "selectAll": "Selecciona-ho tot",
+      "change": "Canvia",
+      "searchAgain": "Torna a cercar",
+      "done": "Fet",
+      "nonePicked": "Cap indexador seleccionat"
     },
     "status": {
       "added": "Afegit",
@@ -1486,25 +1555,17 @@
       "belowThreshold": "Omès: per sota del llindar"
     },
     "rateLimitHelp": {
-      "why": "Per què passa això:",
-      "whyDescription": "Els trackers limiten la freqüència de peticions per evitar abusos i expulsions.",
-      "whatYouCanDo": "Què pots fer:",
-      "wait": "Espera 30-60 minuts abans de tornar-ho a provar",
-      "fewerIndexers": "Prova de cercar amb menys indexadors seleccionats",
-      "useRss": "Fes servir l'automatització d'RSS per al cross-seeding continu",
-      "checkIndexers": "Mira la pàgina d'indexadors per veure quins tenen límit de freqüència"
+      "wait": "Espera 30-60 minuts abans de tornar-ho a provar"
     },
     "routedTo": "Els cross-seed van a la instància de cross-seed {{instance}}.",
     "gazelle": {
-      "heading": "RED/OPS",
       "willAsk": "es consultarà",
       "willAskRejected": "es consultarà: l'última vegada el lloc va rebutjar la clau API",
       "match": "coincidència",
       "noMatch": "cap coincidència",
       "openSettings": "Obre la configuració",
+      "noApiKeys": "RED/OPS està activat, però no hi ha cap clau API configurada",
       "notAsked": {
-        "disabled": "no consultat: desactivat",
-        "noApiKey": "no consultat: sense clau API",
         "cooldown": "no consultat: cercat fa poc",
         "notSelected": "no consultat: no seleccionat",
         "sourceSite": "no consultat: el torrent ve de {{site}}",
@@ -1517,7 +1578,18 @@
         "timedOut": "error: temps esgotat",
         "other": "error: {{detail}}"
       }
-    }
+    },
+    "cachedAgo": "Resultats en memòria cau · {{time}}",
+    "refresh": "Actualitza",
+    "tag": "Etiqueta",
+    "selectedOfTotal": "{{selected}} de {{total}} seleccionats",
+    "resultsSelectedOfTotal": "{{selected}} de {{total}} coincidències seleccionades",
+    "addCount_one": "Afegeix {{count}} torrent",
+    "addCount_other": "Afegeix {{count}} torrents",
+    "openOnIndexer": "Obre a {{indexer}}",
+    "problem": "{{name}}: {{status}}",
+    "problemDetail": "{{name}}: {{status}} ({{detail}})",
+    "add": "Afegeix"
   },
   "manualCrossSeed": {
     "title": "Coincidència manual de cross-seed",
@@ -1685,6 +1757,7 @@
     },
     "footer": {
       "adding": "S'està afegint...",
+      "addingBatch": "S'està afegint el lot {{current}} de {{total}}...",
       "add": "Afegeix el torrent",
       "cancel": "Cancel·la",
       "addCount_one": "Afegeix {{count}} torrent",
@@ -1697,6 +1770,8 @@
       "addedMany": "S'han afegit {{count}} torrents correctament",
       "failedMany": "No s'han pogut afegir {{count}} torrent(s)",
       "partialSuccess": "Se n'han afegit {{added}} i {{failed}} han fallat",
+      "batchFailed": "S'han afegit {{added}} de {{total}} torrents",
+      "batchFailedDescription": "El lot {{batch}} de {{batches}} ha fallat: {{error}}. La resta queden a la llista per tornar-los a afegir.",
       "rejectedOne": "S'ha rebutjat 1 fitxer (no és un fitxer .torrent)",
       "rejectedMany": "S'han rebutjat {{count}} fitxers (no són fitxers .torrent)"
     }

@@ -31,12 +31,28 @@
     "rssEnabled": "辅种 RSS 已启用",
     "scanRunning": "扫描运行中",
     "collapseToIcons": "收起为图标",
-    "expandSidebar": "展开侧边栏"
+    "expandSidebar": "展开侧边栏",
+    "hideSidebar": "隐藏侧边栏",
+    "showSidebar": "显示侧边栏",
+    "keepOpen": "固定侧边栏",
+    "menu": "菜单"
   },
   "problemReports": {
     "reportProblem": "报告问题",
+    "reportThis": "报告此问题",
     "subtitle": "你的报告会发送给 qui 维护者。",
     "textLabel": "你的报告",
+    "subject": {
+      "notice": "系统通知",
+      "noticeNote": "即上方的通知。如要报告其他问题，请将其排除。",
+      "search": "{{name}} 的辅种搜索",
+      "searchSummary": "结果：{{results}}，匹配：{{matches}}",
+      "lookupSummary": "RED/OPS 查询：{{lookups}}"
+    },
+    "breakdown": {
+      "title": "搜索详情",
+      "note": "来自上方的搜索，每个原因最多包含 5 个被拒绝的发布名称。"
+    },
     "placeholders": {
       "menu": "发生了什么？你原本预期是什么结果？",
       "notice": "发生这件事时你正在做什么？",
@@ -69,6 +85,23 @@
       "torrentCount_other": "{{count}} 个种子",
       "notices": "系统通知",
       "openCount_other": "{{count}} 条未关闭",
+      "matchPolicy": "匹配规则",
+      "sizeTolerance": "大小容差 {{percent}}%",
+      "searchScope": "搜索范围",
+      "scopeCounts": "索引器：{{indexers}}，RED/OPS 站点：{{sites}}",
+      "skipped": "已跳过",
+      "gazelleOff": "未查询: RED/OPS 已关闭",
+      "gazelleNoKey": "未查询: 没有 API 密钥",
+      "policy": {
+        "titleRescue": "挽救标题不匹配的结果",
+        "individualEpisodes": "查找单集",
+        "allowMissingCandidateGroup": "无发布组也匹配",
+        "skipSizeCheck": "跳过大小检查",
+        "skipRepackCompare": "忽略 REPACK/PROPER 差异",
+        "simplifyHdrCompare": "简化 HDR 匹配",
+        "simplifyWebCompare": "简化 WEB 来源匹配",
+        "skipYearCompare": "忽略年份差异"
+      },
       "page": "页面",
       "browser": "浏览器",
       "screen": "{{width}} × {{height}}，像素比 {{ratio}}",
@@ -86,16 +119,39 @@
         "none": "不包含"
       },
       "notes": {
-        "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除密钥和机密信息。",
-        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除密钥和机密信息。",
+        "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
+        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
         "none": "报告中不包含日志行。"
       },
       "empty": "没有日志行。",
-      "debugMissing": "当前日志级别为 {{level}}，因此 qui 不会记录调试日志。如需包含，请在 设置 > 日志 中将日志级别设为 DEBUG，复现问题后再重新报告。"
+      "debugMissing": "当前日志级别为 {{level}}，因此 qui 不会记录调试日志。如需包含，请在 设置 > 日志 中将日志级别设为 DEBUG，复现问题后再重新报告。",
+      "debugMissingSearch": "当前日志级别为 {{level}}，因此 qui 不会记录此搜索的调试日志。请在 设置 > 日志 中将日志级别设为 DEBUG，重新搜索后再报告此搜索。"
     },
     "privacy": {
       "anonymous": "匿名：无姓名，无账号。brrbin 不保留 IP 地址。",
+      "signedIn": "维护者可以看到你的 {{provider}} 名称（{{name}}），并可能会联系你。",
       "link": "隐私政策"
+    },
+    "sender": {
+      "label": "发送身份",
+      "anonymous": "匿名",
+      "providers": {
+        "github": "GitHub",
+        "discord": "Discord"
+      },
+      "signInWith": "使用 {{provider}} 登录",
+      "signOut": "退出登录",
+      "waiting": "正在等待 {{provider}}",
+      "errors": {
+        "discordNotMember": "你的 Discord 账号不在 autobrr Discord 服务器中。请加入该服务器后重新登录，使用 GitHub 登录，或匿名发送。",
+        "refused": "登录被拒绝：{{reason}}",
+        "expired": "登录已过期。请重新登录。",
+        "popupBlocked": "你的浏览器阻止了登录窗口。请允许 qui 打开弹出窗口，然后重新登录。",
+        "unavailable": "brrbin 现在无法为你登录。请稍后再试。",
+        "rateLimited": "来自你网络的尝试次数过多。请等待一分钟后重新登录。",
+        "startFailed": "无法开始登录：{{message}}",
+        "signOutFailed": "无法退出登录：{{message}}"
+      }
     },
     "newerRelease": "当前运行 {{running}}。新版本 <release>{{newer}}</release> 已发布。",
     "send": "发送",
@@ -109,10 +165,12 @@
       },
       "signInRequired": "请登录后发送此报告。你输入的内容会作为草稿保留在这里。",
       "accountLimit": "你在过去一小时内发送了很多报告。请稍后再试。",
+      "rateLimited": "来自你网络的尝试次数过多。请等待一分钟后再发送。你输入的内容会作为草稿保留在这里。",
       "reporterFull": "你的报告已用完 brrbin 给每个人的全部空间。请在已发送的报告中删除一份旧报告，然后再发送。",
       "tooLarge": "报告太大。请选择更少的日志行或更小的图片。",
       "tokenRejected": "你的登录已结束。请重新登录后再发送。",
       "unavailable": "brrbin 现在无法接收报告。请稍后再试。",
+      "secretFound": "qui 没有发送此报告，因为移除密钥后其中仍有机密信息。这是 qui 的错误。",
       "sendFailed": "无法发送报告：{{message}}"
     },
     "sentReports": {
@@ -124,7 +182,8 @@
         "issue": "已转为 Issue #{{number}}",
         "issueClosed": "Issue #{{number}} 已关闭",
         "closed": "已关闭：{{reason}}",
-        "closedNoReason": "已关闭"
+        "closedNoReason": "已关闭",
+        "notSent": "未发送"
       },
       "delete": "删除报告",
       "deleteUnavailable": "brrbin 现在无法删除报告。请稍后再试。",
@@ -137,7 +196,6 @@
     "currentInstance": "当前实例：{{name}}。点击切换实例。",
     "connected": "已连接",
     "disconnected": "已断开",
-    "noActiveInstances": "没有活动的实例",
     "showFilters": "显示筛选器",
     "hideFilters": "隐藏筛选器",
     "addTorrent": "添加种子",
@@ -154,6 +212,8 @@
     "smartSearchTitle": "智能搜索功能：",
     "smartSearchGlob": "Glob 模式：",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "隐藏匹配项：",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "模糊匹配：",
     "smartSearchFuzzyExample": "\"breaking bad\" 可匹配 \"Breaking.Bad\"",
     "smartSearchDots": "自动处理点号、下划线和方括号",
@@ -208,7 +268,6 @@
     "settings": "设置",
     "qbittorrentClients": "qBittorrent 客户端",
     "instances": "实例",
-    "noActiveInstances": "没有活动的实例",
     "loading": "加载中...",
     "noActiveClients": "没有活动的客户端",
     "updateAvailable": "有可用更新",
@@ -356,9 +415,13 @@
         "menuFix": "检查做种库扫描设置",
         "action": "打开做种库扫描设置",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "做种库扫描设置中的 Torznab 已关闭，且未设置 RED 或 OPS API 密钥。请打开 Torznab，或在 Gazelle (OPS/RED) 设置中添加 RED 或 OPS 密钥。qui 会每小时重试一次。",
-            "menuFix": "打开 Torznab，或添加 RED 或 OPS 密钥"
+          "torznab_pick_no_indexer": {
+            "fix": "做种库扫描设置只选择了 Torznab 索引器，且没有启用的 Torznab 索引器。请启用一个 Torznab 索引器，或在做种库扫描设置中选择其他站点。qui 会每小时重试一次。",
+            "menuFix": "启用一个 Torznab 索引器"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "做种库扫描设置只选择了 RED 或 OPS，且所选站点都没有 API 密钥。请在 Gazelle (OPS/RED) 设置中添加密钥，或在做种库扫描设置中选择其他站点。qui 会每小时重试一次。",
+            "menuFix": "添加 RED 或 OPS 密钥"
           },
           "no_indexer": {
             "fix": "没有启用的索引器。请启用一个 Torznab 索引器，或在 Gazelle (OPS/RED) 设置中添加 RED 或 OPS 密钥。qui 会每小时重试一次。",
@@ -528,6 +591,7 @@
     "retry": "重试",
     "edit": "编辑",
     "moreActions": "更多操作",
-    "enabled": "已启用"
+    "enabled": "已启用",
+    "clearSelection": "清除选择"
   }
 }

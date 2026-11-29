@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"sync"
 	"time"
@@ -15,37 +16,41 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/api/middleware"
+	"github.com/autobrr/qui/internal/api/secretshapes"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/secrets"
 )
 
-// RSSSSEHandler manages Server-Sent Events for RSS updates
 type RSSSSEHandler struct {
 	getRSSItems func(context.Context, int, bool) (qbt.RSSItems, error)
 	shutdown    <-chan struct{}
 
-	// Client management
 	mu      sync.RWMutex
-	clients map[int]map[*rssSSEClient]struct{} // instanceID -> set of clients
+	clients map[int]map[*rssSSEClient]struct{}
 
-	// Polling management
 	pollerMu sync.Mutex
-	pollers  map[int]context.CancelFunc // instanceID -> cancel function
+	pollers  map[int]context.CancelFunc
 }
 
 type rssSSEClient struct {
 	instanceID int
-	events     chan rssSSEEvent
+	audience   secrets.Audience
+	events     chan rssSSEFrame
 	done       chan struct{}
 	closeOnce  sync.Once
 }
 
-// rssSSEEvent represents an SSE event
 type rssSSEEvent struct {
 	Type string `json:"type"`
 	Data any    `json:"data"`
 }
 
-// Event type constants
+type rssSSEFrame struct {
+	event string
+	data  []byte
+}
+
 const (
 	rssEventConnected   = "connected"
 	rssEventFeedsUpdate = "feeds_update"
@@ -53,14 +58,12 @@ const (
 	rssMaxPollInterval  = 5 * time.Minute
 )
 
-// FeedsUpdatePayload contains the full RSS items tree
 type FeedsUpdatePayload struct {
-	InstanceID int             `json:"instanceId"`
-	Items      json.RawMessage `json:"items"`
-	Timestamp  int64           `json:"timestamp"`
+	InstanceID int          `json:"instanceId"`
+	Items      qbt.RSSItems `json:"items"`
+	Timestamp  int64        `json:"timestamp"`
 }
 
-// NewRSSSSEHandler creates a new RSS SSE handler. Every stream ends when shutdown closes.
 func NewRSSSSEHandler(syncManager *qbittorrent.SyncManager, shutdown <-chan struct{}) *RSSSSEHandler {
 	return &RSSSSEHandler{
 		getRSSItems: syncManager.GetRSSItems,
@@ -70,22 +73,18 @@ func NewRSSSSEHandler(syncManager *qbittorrent.SyncManager, shutdown <-chan stru
 	}
 }
 
-// HandleSSE handles the SSE connection for RSS updates
 func (h *RSSSSEHandler) HandleSSE(w http.ResponseWriter, r *http.Request) {
 	instanceID, err := parseInstanceID(w, r)
 	if err != nil {
 		return
 	}
 
-	// Get flusher for streaming - check before setting SSE headers
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		RespondError(w, http.StatusInternalServerError, "Streaming not supported")
 		return
 	}
 
-	// Don't report SSE as "connected" until we know RSS polling can succeed at least once.
-	// This avoids a confusing "SSE Live" UI state when the instance is disabled or RSS fetch fails.
 	if _, err := h.getRSSItems(r.Context(), instanceID, false); err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "GetRSSItems") {
 			return
@@ -95,39 +94,42 @@ func (h *RSSSSEHandler) HandleSSE(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set SSE headers
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("X-Accel-Buffering", "no") // Disable nginx buffering
+	w.Header().Set("X-Accel-Buffering", "no")
 
-	// Create client
 	client := &rssSSEClient{
 		instanceID: instanceID,
-		events:     make(chan rssSSEEvent, 16),
+		audience:   middleware.AudienceOf(r),
+		events:     make(chan rssSSEFrame, 16),
 		done:       make(chan struct{}),
 	}
 
-	// Register client
 	h.addClient(instanceID, client)
 	defer h.removeClient(instanceID, client)
 
-	// Start poller for this instance if not running
 	h.ensurePoller(instanceID)
 
-	// Send connected event
-	if err := h.sendEvent(w, flusher, rssSSEEvent{
+	connected, err := secretshapes.Encoder.Marshal(secrets.Audience{}, rssSSEEvent{
 		Type: rssEventConnected,
-		Data: map[string]any{
-			"instanceId": instanceID,
-			"timestamp":  time.Now().Unix(),
+		Data: struct {
+			InstanceID int   `json:"instanceId"`
+			Timestamp  int64 `json:"timestamp"`
+		}{
+			InstanceID: instanceID,
+			Timestamp:  time.Now().Unix(),
 		},
-	}); err != nil {
+	})
+	if err != nil {
+		log.Error().Err(err).Int("instanceID", instanceID).Msg("RSS SSE failed to encode connected event")
+		return
+	}
+	if err := h.sendEvent(w, flusher, rssSSEFrame{event: rssEventConnected, data: connected}); err != nil {
 		log.Debug().Err(err).Int("instanceID", instanceID).Msg("RSS SSE failed to send connected event")
 		return
 	}
 
-	// Stream events
 	ctx := r.Context()
 	for {
 		select {
@@ -146,14 +148,8 @@ func (h *RSSSSEHandler) HandleSSE(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *RSSSSEHandler) sendEvent(w http.ResponseWriter, flusher http.Flusher, event rssSSEEvent) error {
-	data, err := json.Marshal(event)
-	if err != nil {
-		return err
-	}
-
-	// SSE format: "event: <type>\ndata: <json>\n\n"
-	_, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.Type, data)
+func (h *RSSSSEHandler) sendEvent(w http.ResponseWriter, flusher http.Flusher, frame rssSSEFrame) error {
+	_, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", frame.event, frame.data)
 	if err != nil {
 		return err
 	}
@@ -195,7 +191,6 @@ func (h *RSSSSEHandler) removeClient(instanceID int, client *rssSSEClient) {
 	}
 	h.mu.Unlock()
 
-	// Stop poller outside of h.mu: stopPoller takes h.mu under h.pollerMu.
 	if shouldStopPoller {
 		h.stopPoller(instanceID)
 	}
@@ -203,20 +198,34 @@ func (h *RSSSSEHandler) removeClient(instanceID int, client *rssSSEClient) {
 	log.Debug().Int("instanceID", instanceID).Msg("RSS SSE client disconnected")
 }
 
-func (h *RSSSSEHandler) broadcast(instanceID int, event rssSSEEvent) {
+func (h *RSSSSEHandler) broadcast(instanceID int, items qbt.RSSItems) {
 	h.mu.RLock()
-	// Copy clients while holding lock to avoid race during iteration
 	clientsCopy := make([]*rssSSEClient, 0, len(h.clients[instanceID]))
 	for client := range h.clients[instanceID] {
 		clientsCopy = append(clientsCopy, client)
 	}
 	h.mu.RUnlock()
 
+	event := rssSSEEvent{
+		Type: rssEventFeedsUpdate,
+		Data: FeedsUpdatePayload{InstanceID: instanceID, Items: items, Timestamp: time.Now().Unix()},
+	}
+	frames := make(map[secrets.Audience][]byte, 2)
 	for _, client := range clientsCopy {
+		data, encoded := frames[client.audience]
+		if !encoded {
+			var err error
+			if data, err = secretshapes.Encoder.Marshal(client.audience, event); err != nil {
+				log.Error().Err(err).Int("instanceID", instanceID).Msg("failed to encode RSS update")
+			}
+			frames[client.audience] = data
+		}
+		if data == nil {
+			continue
+		}
 		select {
-		case client.events <- event:
+		case client.events <- rssSSEFrame{event: rssEventFeedsUpdate, data: data}:
 		default:
-			// Client buffer full, skip
 			log.Debug().Int("instanceID", instanceID).Msg("RSS SSE client buffer full")
 		}
 	}
@@ -240,9 +249,6 @@ func (h *RSSSSEHandler) stopPoller(instanceID int) {
 	h.pollerMu.Lock()
 	defer h.pollerMu.Unlock()
 
-	// A viewer can join between removeClient dropping the last one and this
-	// stop; its ensurePoller saw the old poller, so keep it. Lock order is
-	// pollerMu, then mu.
 	h.mu.RLock()
 	hasClients := len(h.clients[instanceID]) > 0
 	h.mu.RUnlock()
@@ -260,7 +266,7 @@ func (h *RSSSSEHandler) stopPoller(instanceID int) {
 func (h *RSSSSEHandler) pollLoop(ctx context.Context, instanceID int) {
 	log.Debug().Int("instanceID", instanceID).Msg("RSS SSE poll loop started")
 
-	var lastItems []byte
+	var last *rssPoll
 	pollInterval := rssPollInterval
 	timer := time.NewTimer(pollInterval)
 	defer timer.Stop()
@@ -272,7 +278,7 @@ func (h *RSSSSEHandler) pollLoop(ctx context.Context, instanceID int) {
 			return
 		case <-timer.C:
 			var unchanged bool
-			lastItems, unchanged = h.pollAndBroadcast(ctx, instanceID, lastItems)
+			last, unchanged = h.pollAndBroadcast(ctx, instanceID, last)
 			pollInterval = nextRSSPollInterval(pollInterval, unchanged)
 			timer.Reset(pollInterval)
 		}
@@ -286,41 +292,32 @@ func nextRSSPollInterval(current time.Duration, unchanged bool) time.Duration {
 	return min(current*2, rssMaxPollInterval)
 }
 
-func (h *RSSSSEHandler) pollAndBroadcast(ctx context.Context, instanceID int, lastItems []byte) ([]byte, bool) {
+func (h *RSSSSEHandler) pollAndBroadcast(ctx context.Context, instanceID int, last *rssPoll) (*rssPoll, bool) {
 	items, err := h.getRSSItems(ctx, instanceID, true)
 	if err != nil {
-		// Context cancellation is expected during shutdown
 		if ctx.Err() != nil {
 			log.Debug().Int("instanceID", instanceID).Msg("RSS SSE poll cancelled")
-			return lastItems, false
+			return last, false
 		}
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("RSS SSE poll failed")
-		return lastItems, false
+		return last, false
 	}
 
-	// Serialize for comparison
-	currentItems, err := json.Marshal(items)
-	if err != nil {
-		log.Error().Err(err).Int("instanceID", instanceID).Msg("failed to marshal RSS items for SSE comparison")
-		return lastItems, false
-	}
-
-	// Check for changes
-	if bytes.Equal(currentItems, lastItems) {
-		return lastItems, true
+	if last != nil && sameRSSItems(last.items, items) {
+		return last, true
 	}
 
 	log.Debug().Int("instanceID", instanceID).Msg("RSS SSE broadcasting update")
 
-	// Broadcast update
-	h.broadcast(instanceID, rssSSEEvent{
-		Type: rssEventFeedsUpdate,
-		Data: FeedsUpdatePayload{
-			InstanceID: instanceID,
-			Items:      currentItems,
-			Timestamp:  time.Now().Unix(),
-		},
-	})
+	h.broadcast(instanceID, items)
 
-	return currentItems, false
+	return &rssPoll{items: items}, false
+}
+
+type rssPoll struct {
+	items qbt.RSSItems
+}
+
+func sameRSSItems(a, b qbt.RSSItems) bool {
+	return (a == nil) == (b == nil) && maps.EqualFunc(a, b, func(x, y json.RawMessage) bool { return bytes.Equal(x, y) })
 }

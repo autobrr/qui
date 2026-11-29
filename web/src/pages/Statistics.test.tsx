@@ -4,19 +4,21 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import { _resetClientSettingsForTests, applyServerSettings, readRaw, seedAndMarkReady, writeRaw } from "@/lib/client-settings"
+import { useIncognito } from "@/lib/incognito"
 import { Statistics, StatisticsRoute } from "@/pages/Statistics"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { server } from "@/test/msw/server"
 import { stubPhone } from "@/test/stubPhone"
 import type { StatisticsBar } from "@/lib/statistics"
 import type { EventDay } from "@/lib/statistics-events"
 import type { LibraryPoint } from "@/lib/statistics-library"
-import type { LiveTrackerGroup, TransferHistoryInstance, TransferHistoryLibraryRow, TransferHistoryRow, TransferHistoryTorrent } from "@/types"
+import type { LiveTrackerGroup, TrackerCustomization, TransferHistoryInstance, TransferHistoryLibraryRow, TransferHistoryRow, TransferHistoryTorrent } from "@/types"
 
 const mocks = vi.hoisted(() => {
   const t = (key: string, options?: Record<string, unknown>) => {
@@ -26,6 +28,7 @@ const mocks = vi.hoisted(() => {
   return {
     i18n: { t, i18n: { resolvedLanguage: "en", language: "en" } },
     incognitoMode: [false, () => {}] as [boolean, () => void],
+    trackerIcons: { data: undefined } as { data?: Record<string, string> },
     search: {} as { period?: string },
     navigate: vi.fn(),
   }
@@ -40,10 +43,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => mocks.i18n,
 }))
-vi.mock("@/lib/incognito", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => mocks.incognitoMode,
-}))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => mocks.incognitoMode }))
+vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerIcons }))
 vi.mock("@/components/statistics/TransferChart", () => ({
   TransferChart: ({ bars, groups, displayName }: { bars: StatisticsBar[]; groups: string[]; displayName: (group: string) => string }) => (
     <ul data-testid="chart" data-uploaded={bars.reduce((sum, bar) => sum + [...bar.bytes.values()].reduce((bytes, value) => bytes + value.uploaded, 0), 0)}>
@@ -82,10 +83,10 @@ interface TransferRequest {
 let statuses: TransferHistoryInstance[]
 let configuredIds: number[]
 let answer: (request: TransferRequest) => TransferHistoryRow[]
-// The answer of a query by torrent. The mock limits the rows to the group of a query for one torrent.
 let torrentAnswer: (request: TransferRequest) => TransferHistoryRow[]
 let requests: TransferRequest[]
 let liveGroups: (instanceId: number) => LiveTrackerGroup[]
+let customizations: TrackerCustomization[]
 let libraryAnswer: (instanceId: number) => TransferHistoryLibraryRow[]
 let hold: Promise<void> | undefined
 let holdBucket: string | undefined
@@ -98,7 +99,7 @@ function row(group: string, uploaded: number, downloaded: number, extra: Partial
 function torrentRow(hash: string, name: string, uploaded: number, torrent: Partial<TransferHistoryTorrent> = {}, extra: Partial<TransferHistoryRow> = {}): TransferHistoryRow {
   return row(hash, uploaded, 0, {
     width: "total",
-    torrent: { name, trackerGroup: "a.test", deleted: false, statisticsCrossSeed: false, uploadFirst24h: null, ...torrent },
+    torrent: { name, trackerGroup: "a.test", size: 1024, deleted: false, statisticsCrossSeed: false, uploadFirst24h: null, ...torrent },
     ...extra,
   })
 }
@@ -120,7 +121,9 @@ function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <Statistics />
+      <TooltipProvider>
+        <Statistics />
+      </TooltipProvider>
     </QueryClientProvider>
   )
   return { ...view, queryClient }
@@ -136,7 +139,7 @@ async function expectTile(label: string, expected: string) {
 
 function wideText(node: Element): string {
   const copy = node.cloneNode(true) as Element
-  copy.querySelectorAll("[data-narrow]").forEach(narrow => narrow.remove())
+  copy.querySelectorAll("[data-narrow], [aria-hidden=true]").forEach(narrow => narrow.remove())
   return copy.textContent ?? ""
 }
 
@@ -149,7 +152,6 @@ function expandedRows(table: HTMLElement): string[] {
   return [...table.querySelectorAll("button[aria-expanded=true]")].map(wideText)
 }
 
-// A full date shows in the date format of the settings, which is ISO when nothing is saved.
 function isoDay(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }
@@ -174,11 +176,6 @@ async function expectFact(label: string, expected: string) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  })
   mocks.incognitoMode = [false, () => {}]
   requests = []
   hold = undefined
@@ -189,11 +186,14 @@ beforeEach(() => {
   answer = () => []
   torrentAnswer = () => []
   liveGroups = () => []
+  customizations = []
+  mocks.trackerIcons = { data: undefined }
   libraryAnswer = () => []
   server.use(
     http.get("*/api/instances/:id/transfer-history/library", ({ params }) => HttpResponse.json({ rows: libraryAnswer(Number(params.id)) })),
     http.get("*/api/instances/:id/transfer-history/deletes", () => HttpResponse.json({ deletes: [], counts: { automation: 0, user: 0, other: 0 } })),
     http.get("*/api/instances/:id/tracker-groups", ({ params }) => HttpResponse.json({ groups: liveGroups(Number(params.id)) })),
+    http.get("*/api/tracker-customizations", () => HttpResponse.json(customizations)),
     http.get("*/api/transfer-history/status", () => HttpResponse.json({ instances: statuses })),
     http.get("*/api/instances", () => HttpResponse.json(configuredIds.map(id => ({ id, name: `instance ${id}`, isActive: true })))),
     http.get("*/api/instances/:id/transfer-history", async ({ params, request }) => {
@@ -222,7 +222,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  // A test that opens a Select or uses Show fewer stubs it, as jsdom has no layout.
+  vi.restoreAllMocks()
   delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
   localStorage.clear()
   _resetClientSettingsForTests()
@@ -238,7 +238,6 @@ function renderRoute() {
   )
 }
 
-// The two calls that useClientSettingsSync makes for the first server snapshot.
 function loadServerSnapshot(settings: Record<string, string> = {}) {
   act(() => {
     applyServerSettings(settings)
@@ -277,7 +276,6 @@ describe("Statistics period", () => {
     expect(selectedPeriod()).toBe("periods.24h")
   })
 
-  // regression: #4192
   it("moves to a preset that the server or another tab saves after the page opened", async () => {
     renderPage()
     await screen.findByText("periods.7d")
@@ -287,7 +285,6 @@ describe("Statistics period", () => {
     expect(selectedPeriod()).toBe("periods.7d")
   })
 
-  // regression: #4192
   it("waits for the saved period from the server before it shows the periods, so that a tap is not lost", async () => {
     renderRoute()
     expect(screen.queryByText("periods.30d")).toBeNull()
@@ -297,7 +294,6 @@ describe("Statistics period", () => {
     expect(selectedPeriod()).toBe("periods.7d")
   })
 
-  // regression: #4192
   it("keeps the period of the address over an older server value when the local copy already holds it", async () => {
     localStorage.setItem("qui-statistics-period", JSON.stringify("24h"))
     mocks.search = { period: "24h" }
@@ -359,7 +355,6 @@ describe("Statistics", () => {
     expect(await screen.findByText(/^customRange\.range from=/)).toBeTruthy()
   })
 
-  // regression: #4132
   it("does not keep the deleted torrents of a custom range when only its last day changes", async () => {
     let releaseSecond = () => {}
     const second = new Promise<void>(resolve => {
@@ -386,12 +381,12 @@ describe("Statistics", () => {
     renderPage()
     await screen.findByText("periods.custom")
     applyRange("2026-01-06")
-    await screen.findAllByTitle("First.Range-GRP")
+    await screen.findAllByText("First.Range-GRP")
 
     applyRange("2026-01-07")
-    await vi.waitFor(() => expect(screen.queryAllByTitle("First.Range-GRP")).toHaveLength(0))
+    await vi.waitFor(() => expect(screen.queryAllByText("First.Range-GRP")).toHaveLength(0))
     releaseSecond()
-    await screen.findAllByTitle("Second.Range-GRP")
+    await screen.findAllByText("Second.Range-GRP")
   })
 
   it("moves a preset period forward while the page stays open, and keeps the old numbers until the new ones load", async () => {
@@ -469,7 +464,6 @@ describe("Statistics", () => {
     }
   })
 
-  // regression: #4084
   it("does not show the numbers of other instances when the period moves while a new selection loads", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
     try {
@@ -478,7 +472,6 @@ describe("Statistics", () => {
       fireEvent.pointerDown(await screen.findByText("instances.all"), { button: 0, pointerType: "mouse" })
       fireEvent.click(await screen.findByText("Seedbox"))
       await expectTile("tiles.uploaded", "1 KiB | ")
-      // The period moves at the tick of minute 5, and next at the tick of minute 10.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(9 * 60_000 + 30_000)
       })
@@ -496,11 +489,9 @@ describe("Statistics", () => {
     }
   })
 
-  // regression: #4084
   it("keeps the totals and the change of one period until each query of the moved period loads", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
     try {
-      // The comparison ends at a whole hour, so only a move into the next hour gives it new queries.
       const nearTheHour = new Date()
       nearTheHour.setMinutes(57, 0, 0)
       vi.setSystemTime(nearTheHour)
@@ -551,7 +542,6 @@ describe("Statistics", () => {
     }
   })
 
-  // regression: #4084
   it("does not apply a custom range that starts after today", async () => {
     renderPage()
     fireEvent.click(await screen.findByText("periods.custom"))
@@ -597,7 +587,6 @@ describe("Statistics", () => {
       if (bucket === "day") {
         return [row("a.test", 4096, 1024, { width: "day" })]
       }
-      // The period ends at the start of the hour that still runs. The period before ends 30 days back.
       return to === runningHour ? [row("a.test", 3072, 1024, { width: "total" })] : [row("a.test", 2048, 2048, { width: "total" })]
     }
     renderPage()
@@ -622,7 +611,6 @@ describe("Statistics", () => {
     expect(screen.queryByText("chart.empty")).toBeNull()
   })
 
-  // regression: #4099
   it("shows the error in the table when the status fails", async () => {
     server.use(http.get("*/api/transfer-history/status", () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
     renderPage()
@@ -685,7 +673,25 @@ describe("Statistics", () => {
     expect(cells(table, "table.total").slice(0, 2)).toEqual(["table.total", "4 KiB"])
   })
 
-  // regression: #4099
+  it("shows the tracker icon of each Tracker group in the table, from a domain of the customizations that name the group", async () => {
+    mocks.trackerIcons = { data: { "a.test": "data:image/png;base64,YQ==", "b.test": "data:image/png;base64,Yg==" } }
+    customizations = [
+      { id: 1, displayName: "Bee ", domains: ["b.test"], createdAt: "", updatedAt: "" },
+      { id: 2, displayName: "Bee", domains: ["b-alt.test"], createdAt: "", updatedAt: "" },
+    ]
+    answer = ({ bucket }) => bucket === "day" ? ["a.test", "Bee", "c.test", "Public", "No tracker"].map(group => row(group, 1024, 0, { width: "day" })) : []
+    renderPage()
+
+    const table = await screen.findByRole("table")
+    const nameButton = (name: string) => within(table).getByText(name).closest("button")!
+    await vi.waitFor(() => expect(nameButton("Bee").querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,Yg=="))
+    expect(nameButton("a.test").querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,YQ==")
+    expect(nameButton("c.test").querySelector("img")).toBeNull()
+    expect(nameButton("c.test").querySelector("span[aria-hidden=true]")?.textContent).toBe("C")
+    expect(nameButton("groups.public").querySelector("img, span[aria-hidden=true]")).toBeNull()
+    expect(nameButton("groups.noTracker").querySelector("img, span[aria-hidden=true]")).toBeNull()
+  })
+
   it("keeps the live numbers of the instances that loaded when one instance fails", async () => {
     answer = ({ bucket }) => bucket === "day" ? [row("a.test", 1024, 0, { width: "day" })] : []
     liveGroups = () => [{ group: "a.test", torrents: 2, size: 2048, uploaded: 4096 }]
@@ -697,7 +703,6 @@ describe("Statistics", () => {
     expect(await screen.findByText(/^table\.liveError message=/)).toBeTruthy()
   })
 
-  // regression: #4099
   it("does not ask a disabled instance for its live numbers", async () => {
     server.use(http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "instance 1", isActive: true }, { id: 2, name: "instance 2", isActive: false }])))
     const liveRequests: string[] = []
@@ -885,7 +890,6 @@ describe("Statistics", () => {
     await expectFact("detail.share", "25% | detail.shareOf total=8 KiB")
   })
 
-  // regression: #4099
   it("leaves the days before the first recording out of the average of the detail band", async () => {
     const now = new Date()
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
@@ -897,7 +901,6 @@ describe("Statistics", () => {
     await expectFact("detail.averageDay", "1 KiB | ")
   })
 
-  // regression: #4114
   it("masks the release groups of the table in incognito mode", async () => {
     mocks.incognitoMode = [true, () => {}]
     answer = ({ bucket, groupBy }) => groupBy === "releaseGroup" && bucket === "total" ? [row("PRIVATEGRP", 1024, 0, { width: "total" }), row("", 512, 0, { width: "total" })] : []
@@ -918,16 +921,19 @@ describe("Statistics", () => {
       }
       return bucket === "day" ? [row("tracker.private.test", 1024, 0, { width: "day" })] : []
     }
+    mocks.trackerIcons = { data: { "tracker.private.test": "data:image/png;base64,cA==" } }
     renderPage()
     const table = await screen.findByRole("table")
     await vi.waitFor(() => expect(within(table).getAllByRole("row").length).toBeGreaterThan(2))
     expect(table.textContent).not.toContain("tracker.private.test")
+    expect(table.querySelector("img")).toBeNull()
 
     fireEvent.mouseDown(screen.getByText("table.groupings.category"), { button: 0 })
 
     await vi.waitFor(() => expect(within(screen.getByRole("table")).queryByText("table.groupings.category")).toBeTruthy())
     await vi.waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row").length).toBeGreaterThan(2))
     expect(screen.getByRole("table").textContent).not.toContain("private-category")
+    expect(within(screen.getByRole("table")).getByText(renderHook(() => useIncognito()).result.current.category("private-category"))).toBeTruthy()
   })
 
   it("lists the top torrents of the instances in the order of their upload, with a deleted torrent and its name", async () => {
@@ -944,11 +950,26 @@ describe("Statistics", () => {
     const table = await screen.findByRole("table")
     await vi.waitFor(() => expect(within(table).queryByText("Bravo")).toBeTruthy())
     const names = within(table).getAllByRole("button").map(button => button.textContent)
-    expect(names).toEqual(["Alpha", "CharlietopTorrents.crossSeed", "BravotopTorrents.deleted"])
-    expect(cells(table, "Alpha").slice(1)).toEqual(["a.test · Seedbox", "3 KiB", "0 B", "∞", "1 KiB"])
-    expect(within(table).getAllByTitle("a.test · Seedbox").length).toBeGreaterThan(0)
+    expect(names).toEqual(["Alpha", "Charlie", "Bravo"])
+    const marks = (name: string) => within(table).getByText(name).closest("td")?.querySelector("[role=img]")?.getAttribute("aria-label")
+    expect([marks("Alpha"), marks("Charlie"), marks("Bravo")]).toEqual([undefined, "topTorrents.crossSeed", "topTorrents.deleted"])
+    expect(cells(table, "Alpha").slice(1)).toEqual(["a.test · Seedbox", "3 KiB", "0 B", "∞", "table.seededValue value=3.00", "1 KiB"])
+    expect(within(table).getAllByText("a.test · Seedbox").length).toBeGreaterThan(0)
     const asked = requests.filter(request => request.groupBy === "torrent")
     expect(asked.map(request => [request.instanceId, request.bucket, request.limit, request.group])).toEqual([[1, "total", "10", null], [2, "total", "10", null]])
+  })
+
+  it("shows the tracker icon next to the tracker of each top torrent, the first letter for a tracker with no icon, and none for Public", async () => {
+    mocks.trackerIcons = { data: { "a.test": "data:image/png;base64,YQ==" } }
+    torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1
+      ? [torrentRow("h1", "Alpha", 3072), torrentRow("h2", "Bravo", 2048, { trackerGroup: "c.test" }), torrentRow("h3", "Charlie", 1024, { trackerGroup: "Public" })]
+      : []
+    renderPage()
+
+    const table = await screen.findByRole("table")
+    await vi.waitFor(() => expect(within(table).queryByText("Charlie")).toBeTruthy())
+    const trackerCells = [...table.querySelectorAll("tbody tr td:nth-child(2)")]
+    expect(trackerCells.map(cell => cell.querySelector("img")?.getAttribute("src") ?? cell.querySelector("span[aria-hidden=true]")?.textContent ?? null)).toEqual(["data:image/png;base64,YQ==", "C", null])
   })
 
   it("shows the upload of an open torrent for each day, from the rows of that torrent on its instance", async () => {
@@ -964,12 +985,10 @@ describe("Statistics", () => {
 
     await vi.waitFor(() => expect(screen.getByTestId("group-chart")).toBeTruthy())
     expect(requests.filter(request => request.groupBy === "torrent" && request.bucket === "day").map(request => [request.instanceId, request.group])).toEqual([[2, "h3"]])
-    // The 30 days of the period start at a local midnight, so they touch 30 or 31 UTC days.
     expect(Number(screen.getByTestId("group-chart").getAttribute("data-bars"))).toBeGreaterThanOrEqual(30)
     expect(screen.getByText("topTorrents.utcNote")).toBeTruthy()
   })
 
-  // regression: #4179
   it("puts the numbers of a top torrent that a narrow table has no column for below its name, without an empty First 24 hours", async () => {
     torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1 ? [torrentRow("h1", "Alpha", 3072, { uploadFirst24h: 1024 }, { downloaded: 1024 }), torrentRow("h2", "Bravo", 2048)] : []
     renderPage()
@@ -978,11 +997,113 @@ describe("Statistics", () => {
       return [...node.closest("td")?.querySelector("[data-narrow]")?.children ?? []].map(fact => fact.textContent)
     }
 
-    expect(await facts("Alpha")).toEqual(["table.columns.downloaded 1 KiB", "table.columns.ratio 3.00", "topTorrents.columns.first24h 1 KiB"])
-    expect(await facts("Bravo")).toEqual(["table.columns.downloaded 0 B", "table.columns.ratio ∞"])
+    expect(await facts("Alpha")).toEqual(["table.columns.size 1 KiB", "table.columns.downloaded 1 KiB", "table.columns.ratio 3.00", "topTorrents.columns.first24h 1 KiB"])
+    expect(await facts("Bravo")).toEqual(["table.columns.size 1 KiB", "table.columns.downloaded 0 B", "table.columns.ratio ∞"])
   })
 
-  // regression: #4179
+  it("shows the upload of a top torrent over its size as Seeded, a value for a cross-seed and none for a size of 0", async () => {
+    torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1
+      ? [torrentRow("h1", "Alpha", 3072, {}, { downloaded: 1024 }), torrentRow("h2", "Bravo", 2048, { statisticsCrossSeed: true, size: 4096 }), torrentRow("h3", "Charlie", 1024, { size: 0 })]
+      : []
+    renderPage()
+    const table = await screen.findByRole("table")
+    await within(table).findByText("Charlie")
+    const header = [...table.querySelectorAll("thead th")].map(cell => cell.textContent)
+    const seeded = (name: string) => cells(table, name)[header.indexOf("table.columns.seeded")]
+    const belowUpload = (name: string) => within(table).getByText(name).closest("tr")?.querySelectorAll("td")[header.indexOf("table.columns.uploaded")].querySelector("[data-narrow]")?.textContent
+
+    expect(header).toEqual(["topTorrents.columns.torrent", "table.columns.tracker", "table.columns.uploaded", "table.columns.downloaded", "table.columns.ratio", "table.columns.seeded", "topTorrents.columns.first24h"])
+    expect([seeded("Alpha"), seeded("Bravo"), seeded("Charlie")]).toEqual(["table.seededValue value=3.00", "table.seededValue value=0.50", "–"])
+    expect(cells(table, "Bravo")[header.indexOf("table.columns.ratio")]).toBe("∞")
+    expect([belowUpload("Alpha"), belowUpload("Bravo"), belowUpload("Charlie")]).toEqual(["table.seededValue value=3.00", "table.seededValue value=0.50", "–"])
+    expect(screen.getByText("topTorrents.seededNote")).toBeTruthy()
+  })
+
+  it("opens the tooltip of a mark on a tap, without opening the row", async () => {
+    const touchWindow = window as Window & { ontouchstart?: unknown }
+    touchWindow.ontouchstart = null
+    try {
+      torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1 ? [torrentRow("h1", "Alpha", 1024, { deleted: true })] : []
+      renderPage()
+      const table = await screen.findByRole("table")
+      const icon = (await within(table).findByText("Alpha")).closest("td")!.querySelector("[role=img]")!
+
+      fireEvent.pointerDown(icon, { pointerType: "touch" })
+      fireEvent.pointerUp(icon, { pointerType: "touch" })
+      fireEvent(icon, new PointerEvent("click", { bubbles: true, cancelable: true, pointerType: "mouse" }))
+
+      expect(screen.getByRole("tooltip").textContent).toContain("topTorrents.deleted")
+      expect(within(table).getByText("Alpha").closest("button")?.getAttribute("aria-expanded")).toBe("false")
+    } finally {
+      vi.unstubAllGlobals()
+      delete touchWindow.ontouchstart
+    }
+  })
+
+  it("shows a cut-off tracker on a tap, and the tap still opens the row", async () => {
+    const touchWindow = window as Window & { ontouchstart?: unknown }
+    touchWindow.ontouchstart = null
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(50)
+    try {
+      torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1 ? [torrentRow("h1", "Alpha", 1024)] : []
+      renderPage()
+      const table = await screen.findByRole("table")
+      const row = (await within(table).findByText("Alpha")).closest("tr")!
+      const tracker = row.querySelectorAll("td")[1].querySelector<HTMLElement>("[data-slot=truncated-text]")!
+
+      fireEvent.pointerDown(tracker, { pointerType: "touch" })
+      fireEvent.pointerUp(tracker, { pointerType: "touch" })
+      fireEvent.click(tracker)
+
+      expect(screen.getByRole("tooltip").textContent).toContain(tracker.textContent)
+      expect(within(table).getByText("Alpha").closest("button")?.getAttribute("aria-expanded")).toBe("true")
+    } finally {
+      vi.unstubAllGlobals()
+      delete touchWindow.ontouchstart
+    }
+  })
+
+  it("shows a cut-off tracker on a tap on a phone, where the tracker sits under the name, and the tap still opens the row", async () => {
+    const touchWindow = window as Window & { ontouchstart?: unknown }
+    touchWindow.ontouchstart = null
+    stubPhone("upright")
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(50)
+    try {
+      torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1 ? [torrentRow("h1", "Alpha", 1024)] : []
+      renderPage()
+      const table = await screen.findByRole("table")
+      const row = (await within(table).findByText("Alpha")).closest("tr")!
+      const [nameCell, trackerCell] = row.querySelectorAll("td")
+      const trackerText = trackerCell.querySelector("[data-slot=truncated-text]")!.textContent
+      const tracker = [...nameCell.querySelectorAll<HTMLElement>("[data-slot=truncated-text]")].find(element => element.textContent === trackerText)
+
+      expect(tracker).toBeDefined()
+      fireEvent.pointerDown(tracker!, { pointerType: "touch" })
+      fireEvent.pointerUp(tracker!, { pointerType: "touch" })
+      fireEvent.click(tracker!)
+
+      expect(screen.getByRole("tooltip").textContent).toContain(trackerText)
+      expect(within(table).getByText("Alpha").closest("button")?.getAttribute("aria-expanded")).toBe("true")
+    } finally {
+      delete touchWindow.ontouchstart
+    }
+  })
+
+  it("opens the tooltip of a mark when the keyboard focuses it, outside the button of the row", async () => {
+    torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1 ? [torrentRow("h1", "Alpha", 1024, { statisticsCrossSeed: true })] : []
+    renderPage()
+    const table = await screen.findByRole("table")
+    const icon = (await within(table).findByText("Alpha")).closest("td")!.querySelector<HTMLElement>("[role=img]")!
+
+    act(() => icon.focus())
+
+    expect(document.activeElement).toBe(icon)
+    expect(icon.closest("button")).toBeNull()
+    await vi.waitFor(() => expect(screen.getByRole("tooltip").textContent).toContain("topTorrents.crossSeed"))
+  })
+
   it("shows five top torrents on a phone, each after Show all, and five again after Show fewer", async () => {
     stubPhone("upright")
     torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1 ? Array.from({ length: 7 }, (_, index) => torrentRow(`h${index + 1}`, `Torrent ${index + 1}`, (7 - index) * 1024)) : []
@@ -1004,7 +1125,6 @@ describe("Statistics", () => {
     expect(scrollIntoView).toHaveBeenCalledOnce()
   })
 
-  // regression: #4179
   it("shows five top torrents on a phone turned sideways, which is wider than the phone layout", async () => {
     stubPhone("sideways")
     torrentAnswer = ({ instanceId, bucket }) => bucket === "total" && instanceId === 1 ? Array.from({ length: 7 }, (_, index) => torrentRow(`h${index + 1}`, `Torrent ${index + 1}`, (7 - index) * 1024)) : []
@@ -1014,7 +1134,6 @@ describe("Statistics", () => {
     expect(within(screen.getByRole("table")).queryByText("Torrent 6")).toBeNull()
   })
 
-  // regression: #4179
   it("shows ten group rows and five top torrents again on a phone after a return to an earlier period", async () => {
     stubPhone("upright")
     Element.prototype.scrollIntoView = vi.fn()
@@ -1043,7 +1162,6 @@ describe("Statistics", () => {
     expect(screen.getByText("table.shown shown=5 total=7")).toBeTruthy()
   })
 
-  // regression: #4179
   it("shows five top torrents again on a phone after another period", async () => {
     stubPhone("upright")
     Element.prototype.scrollIntoView = vi.fn()
@@ -1061,7 +1179,6 @@ describe("Statistics", () => {
     expect(screen.getByText("table.showAll")).toBeTruthy()
   })
 
-  // regression: #4113
   it("keeps the top torrents on the period of the other numbers while a moved period loads", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
     try {
@@ -1096,7 +1213,6 @@ describe("Statistics", () => {
     }
   })
 
-  // regression: #4113
   it("keeps the top torrents of an open row while a moved period loads", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
     try {
@@ -1125,7 +1241,6 @@ describe("Statistics", () => {
     }
   })
 
-  // regression: #4113
   it("keeps the daily chart of an open torrent on the period of the shown rows while a moved period loads", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
     try {
@@ -1258,7 +1373,6 @@ describe("Statistics", () => {
     await expectTile("tiles.unique", "– | tiles.uniqueNone")
   })
 
-  // regression: #4179
   it("keeps the description of the last grouping until the rows of the next grouping load", async () => {
     const now = new Date()
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
@@ -1278,7 +1392,6 @@ describe("Statistics", () => {
     expect(await screen.findByText("table.descriptionRelease")).toBeTruthy()
   })
 
-  // regression: #4179
   it("shows ten rows of the table again on a phone after another custom range", async () => {
     stubPhone("upright")
     const now = new Date()
@@ -1306,7 +1419,6 @@ describe("Statistics", () => {
     expect(within(screen.getByRole("table")).queryByText("t11.test")).toBeNull()
   })
 
-  // regression: #4179
   it("keeps the rows of the last grouping, dimmed, until the rows of the next grouping load", async () => {
     const now = new Date()
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
@@ -1327,7 +1439,6 @@ describe("Statistics", () => {
     expect(screen.getByRole("table").closest("[aria-busy]")?.getAttribute("aria-busy")).toBe("false")
   })
 
-  // regression: #4179
   it("puts the live numbers of a Tracker group in its detail band, for a narrow table that has no column for them", async () => {
     const now = new Date()
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
@@ -1344,7 +1455,6 @@ describe("Statistics", () => {
     expect(within(facts).getByText("table.columns.seeded").nextElementSibling?.textContent).toBe("table.seededValue value=2.00")
   })
 
-  // regression: #4179
   it("puts the Buffer of a group in its detail band, for a phone row that has no room for it", async () => {
     const now = new Date()
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
@@ -1356,7 +1466,6 @@ describe("Statistics", () => {
     expect(within(facts).getByText("table.columns.buffer").nextElementSibling?.textContent).toBe("+4 KiB")
   })
 
-  // regression: #4179
   it("shows no rows of the last period while the rows of another period load", async () => {
     const now = new Date()
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
@@ -1372,7 +1481,6 @@ describe("Statistics", () => {
     await within(await screen.findByRole("table")).findByText("a.test")
   })
 
-  // regression: #4179
   it("leaves the year of this year out of the custom range on a phone", async () => {
     stubPhone("upright")
     const year = new Date().getFullYear()
@@ -1386,7 +1494,6 @@ describe("Statistics", () => {
     expect(await screen.findByText(`customRange.range from=${day} to=${day}`)).toBeTruthy()
   })
 
-  // regression: #4179
   it("loads the rows of a grouping once when the pointer reaches its tab, and shows them at once on a click", async () => {
     const preloads = () => requests.filter(request => request.bucket === "total" && request.groupBy !== "tracker" && request.groupBy !== "torrent")
     answer = ({ bucket, groupBy }) => groupBy === "category" && bucket === "total" ? [row("tv", 1024, 0, { width: "total" })] : []
@@ -1404,18 +1511,15 @@ describe("Statistics", () => {
     fireEvent.pointerEnter(category)
     fireEvent.pointerEnter(screen.getByText("table.groupings.source"))
 
-    // A preload starts its request at once, so no running query means that each request reached the server.
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
     expect(preloads().map(request => request.groupBy).sort()).toEqual(["category", "category", "source", "source"])
 
     fireEvent.mouseDown(category, { button: 0 })
 
     expect(cells(screen.getByRole("table"), "tv")[1]).toBe("2 KiB")
-    // The table reads its cached rows again in the background. A request that lands after the test would count in the next one.
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
   })
 
-  // regression: #4179
   it("loads the rows of each other grouping when a phone opens the grouping picker, and shows them at once on a pick", async () => {
     stubPhone("upright")
     Element.prototype.scrollIntoView = vi.fn()
@@ -1429,7 +1533,6 @@ describe("Statistics", () => {
     fireEvent.keyDown(picker, { key: "Enter" })
 
     await vi.waitFor(() => expect(preloads()).toEqual(new Set(["category", "releaseGroup", "resolution", "source", "contentType"])))
-    // Ten preloads and the queries of the page take more than the 1 s default of waitFor.
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0), { timeout: 5000 })
 
     fireEvent.click(await screen.findByRole("option", { name: "table.groupings.resolution" }))
@@ -1438,7 +1541,6 @@ describe("Statistics", () => {
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
   })
 
-  // regression: #4179
   it("shows ten rows of the table on a phone, each row after Show all, and ten again after Show fewer", async () => {
     stubPhone("upright")
     const now = new Date()
@@ -1477,7 +1579,6 @@ describe("Statistics", () => {
     expect(within(table.querySelector("thead")!).queryAllByRole("button")).toEqual([])
   })
 
-  // regression: #4179
   it("keeps each row of the last grouping on a phone after Show all until the next grouping loads, then shows ten of it", async () => {
     stubPhone("upright")
     Element.prototype.scrollIntoView = vi.fn()
@@ -1619,7 +1720,6 @@ describe("Statistics year view", () => {
     fireEvent.click(await within(await screen.findByRole("table")).findByText("a.test"))
 
     expect(await screen.findByText("detail.chartWeek group=a.test")).toBeTruthy()
-    // 365 days touch 53 or 54 weeks from Monday on.
     await vi.waitFor(() => expect([53, 54]).toContain(Number(screen.getByTestId("group-chart").getAttribute("data-bars"))))
   })
 })

@@ -45,7 +45,6 @@ function updateManifestThemeColor(color: string): void {
   }
   themeColorMeta.setAttribute("content", color)
 
-  // Also update Apple-specific meta tags for better iOS support
   let appleStatusBarMeta = document.querySelector("meta[name=\"apple-mobile-web-app-status-bar-style\"]")
   if (!appleStatusBarMeta) {
     appleStatusBarMeta = document.createElement("meta")
@@ -55,6 +54,35 @@ function updateManifestThemeColor(color: string): void {
 
   const isDarkColor = isColorDark(color)
   appleStatusBarMeta.setAttribute("content", isDarkColor ? "light-content" : "dark-content")
+}
+
+let launchImageColor = ""
+
+function updateLaunchImage(): void {
+  if ((navigator as Navigator & { standalone?: boolean }).standalone !== false) return
+
+  const color = getComputedStyle(document.documentElement).getPropertyValue("--background").trim()
+  if (color === launchImageColor) return
+
+  const { width, height } = window.screen
+  const ratio = window.devicePixelRatio || 1
+  const canvas = document.createElement("canvas")
+  canvas.width = Math.round(width * ratio)
+  canvas.height = Math.round(height * ratio)
+  const context = canvas.getContext("2d")
+  if (!context) return
+  context.fillStyle = color
+  context.fillRect(0, 0, canvas.width, canvas.height)
+
+  let link = document.querySelector<HTMLLinkElement>("link[rel=\"apple-touch-startup-image\"]")
+  if (!link) {
+    link = document.createElement("link")
+    link.rel = "apple-touch-startup-image"
+    document.head.appendChild(link)
+  }
+  link.media = `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`
+  link.href = canvas.toDataURL("image/png")
+  launchImageColor = color
 }
 
 function isColorDark(color: string): boolean {
@@ -76,8 +104,6 @@ export function initializePWANativeTheme(): void {
 
       const isDark = document.documentElement.classList.contains("dark")
 
-      // Prefer stored critical vars to avoid forcing a style/layout recalculation.
-      // `theme.ts` writes `theme-critical-vars` on theme application.
       let backgroundColor = cachedBackground()
 
       if (!backgroundColor) {
@@ -85,7 +111,6 @@ export function initializePWANativeTheme(): void {
         backgroundColor = rootStyles.getPropertyValue("--background").trim()
       }
 
-      // Use background color for seamless status bar
       let themeColor = backgroundColor
 
       if (themeColor.includes("oklch")) {
@@ -97,12 +122,12 @@ export function initializePWANativeTheme(): void {
       }
 
       updateManifestThemeColor(themeColor)
+      updateLaunchImage()
     } catch (error) {
       console.warn("Failed to update PWA theme color:", error)
     }
   }
 
-  // Coalesce multiple rapid updates (theme application can trigger several mutations)
   let scheduled = false
   const scheduleUpdate = () => {
     if (scheduled) return

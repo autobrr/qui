@@ -8,8 +8,6 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-// ---- mocks -------------------------------------------------------------
-
 vi.mock("@/lib/api", () => ({
   api: {
     listTorznabIndexers: vi.fn(),
@@ -31,11 +29,6 @@ vi.mock("sonner", () => ({
   },
 }))
 
-// Near-identity translator: returns the raw key plus any counts it gets, so
-// assertions can target stable strings. When the hook interpolates the original error text via {{message}}
-// (rate-limit wrapping), we append it so the wrapped string still carries the
-// "rate limit"/"429" substrings the hook re-inspects for toast duration and for
-// preserving the error on close — matching real i18n output behavior.
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { message?: string; count?: number; added?: number; failed?: number; completedPart?: string; completedPrefix?: string }) => {
@@ -46,14 +39,15 @@ vi.mock("react-i18next", () => ({
   }),
 }))
 
-// The hook exposes its imperative search / refresh / close actions only through
-// the props of the `crossSeedDialog` React element it returns. renderHook does
-// not mount that element, so we read props directly off the element rather than
-// rendering the real (heavy) dialog. Mock it to a no-op so the import resolves
-// and is cheap.
 type DialogProps = Record<string, unknown>
 vi.mock("@/components/torrents/CrossSeedDialog", () => ({
   CrossSeedDialog: () => null,
+}))
+
+let phone = false
+vi.mock("@/hooks/useMediaQuery", async importOriginal => ({
+  ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(),
+  useIsPhone: () => phone,
 }))
 
 import { api } from "@/lib/api"
@@ -64,8 +58,6 @@ import type { CrossSeedGazelleLookup, CrossSeedInstanceResult, CrossSeedTorrentS
 
 const mockedApi = vi.mocked(api, true)
 const mockedToast = vi.mocked(toast, true)
-
-// ---- fixtures ----------------------------------------------------------
 
 const red = { site: "redacted.sh", name: "Redacted (API)", shortName: "Redacted", indexerId: -1001 }
 const ops = { site: "orpheus.network", name: "Orpheus (API)", shortName: "Orpheus", indexerId: -1002 }
@@ -134,25 +126,11 @@ function makeWrapper(queryClient?: QueryClient) {
 
 type HookResult = ReturnType<typeof useCrossSeedSearch>
 
-// NOTE ON COUPLING: Several tests reach into
-// `result.current.crossSeedDialog.props` (via the `dialogProps` helper) to
-// invoke imperative actions (onScopeSearch / onForceRefresh / onClose / onApply)
-// and to read view state (canForceRefresh / error / selectedKeys). This couples
-// the suite to the hook returning a React element whose props expose those
-// actions — an implementation detail, since CrossSeedDialog is mocked to
-// () => null and never actually rendered. This is a deliberate tradeoff for the
-// hook's current API. If the hook is later refactored to expose these imperative
-// actions on its plain return object instead of through a JSX element, prefer
-// reading them from the return value directly and delete this helper.
-// Read the latest dialog props off the element the hook returns.
 function dialogProps(result: { current: HookResult }): DialogProps {
   const element = result.current.crossSeedDialog as { props: DialogProps }
   return element.props
 }
 
-// Render the hook and let the two background queries (indexers + settings)
-// settle so canCrossSeedSearch / sortedEnabledIndexers reflect the data.
-// Pass a shared QueryClient to spy on cache invalidation.
 async function renderSettled(instanceId = 1, queryClient?: QueryClient) {
   const utils = renderHook(() => useCrossSeedSearch(instanceId), {
     wrapper: makeWrapper(queryClient),
@@ -164,14 +142,11 @@ async function renderSettled(instanceId = 1, queryClient?: QueryClient) {
     expect(mockedApi.listTorznabIndexers).toHaveBeenCalled()
     expect(mockedApi.getCrossSeedSettings).toHaveBeenCalled()
   })
-  // extra tick to flush query-cache state updates into the hook
   await act(async () => {
     await Promise.resolve()
   })
   return utils
 }
-
-// ---- tests -------------------------------------------------------------
 
 describe("useCrossSeedSearch", () => {
   beforeEach(() => {
@@ -189,6 +164,7 @@ describe("useCrossSeedSearch", () => {
   })
 
   afterEach(() => {
+    phone = false
     vi.useRealTimers()
     vi.clearAllMocks()
   })
@@ -241,7 +217,7 @@ describe("useCrossSeedSearch", () => {
       findIndividualEpisodes: false,
       gazelleEnabled: true,
     } as never)
-    const plan: CrossSeedGazelleLookup[] = [{ ...red, status: "will_ask" }, { ...ops, status: "not_asked", reason: "no_api_key" }]
+    const plan: CrossSeedGazelleLookup[] = [{ ...red, status: "will_ask" }]
     mockedApi.analyzeTorrentForCrossSeedSearch.mockResolvedValue({ name: "t", hash: "hash-gazelle", gazellePlan: plan } as never)
     const { result } = await renderSettled()
     expect(result.current.canCrossSeedSearch).toBe(true)
@@ -252,13 +228,28 @@ describe("useCrossSeedSearch", () => {
     })
     expect(mockedToast.error).not.toHaveBeenCalled()
     expect(dialogProps(result).selectableGazelleIds).toEqual([red.indexerId])
+    expect(dialogProps(result).gazelleKeysMissing).toBe(false)
 
     await act(async () => {
       ;(dialogProps(result).onScopeSearch as () => void)()
       await Promise.resolve()
     })
     expect(mockedApi.searchCrossSeedTorrent).toHaveBeenCalledTimes(1)
-    expect(mockedApi.searchCrossSeedTorrent.mock.calls[0][2]?.indexerIds).toBeUndefined()
+    expect(mockedApi.searchCrossSeedTorrent.mock.calls[0][2]).toMatchObject({ indexerIds: [], gazelleSites: [red.site] })
+  })
+
+  it("tells the dialog that RED/OPS is on and no site has an API key", async () => {
+    mockedApi.listTorznabIndexers.mockResolvedValue([])
+    mockedApi.getCrossSeedSettings.mockResolvedValue({ findIndividualEpisodes: false, gazelleEnabled: true } as never)
+    mockedApi.analyzeTorrentForCrossSeedSearch.mockResolvedValue({ name: "t", hash: "hash-no-keys", gazellePlan: [] } as never)
+    const { result } = await renderSettled()
+
+    await act(async () => {
+      result.current.openCrossSeedSearch(makeTorrent({ progress: 1, hash: "hash-no-keys" }))
+      await Promise.resolve()
+    })
+
+    expect(dialogProps(result).gazelleKeysMissing).toBe(true)
   })
 
   it("blocks when RED/OPS keys are set but RED/OPS is off and no indexer is enabled", async () => {
@@ -310,7 +301,6 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
 
-    // Trigger the scoped search through the dialog props.
     act(() => {
       ;(dialogProps(result).onScopeSearch as () => void)()
     })
@@ -327,7 +317,6 @@ describe("useCrossSeedSearch", () => {
     })
 
     expect(result.current.isCrossSeedSearching).toBe(false)
-    // all result keys selected by default (guid is the key)
     const selected = dialogProps(result).selectedKeys as Set<string>
     expect(selected.has("guid-a")).toBe(true)
     expect(selected.has("guid-b")).toBe(true)
@@ -481,11 +470,11 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
     await act(async () => {
-      resolveSearch(makeSearchResponse({ results: [] }))
+      resolveSearch(makeSearchResponse({ results: [makeResult({ guid: "guid-late" })] }))
       await Promise.resolve()
     })
 
-    expect(mockedToast.info).not.toHaveBeenCalledWith("hooks.search.noMatches")
+    expect(dialogProps(result).results).toEqual([])
   })
 
   it("forwards the partial flag from the search response to the dialog", async () => {
@@ -518,7 +507,6 @@ describe("useCrossSeedSearch", () => {
       makeIndexer({ id: 2, name: "alpha", enabled: true, priority: 5 }),
       makeIndexer({ id: 3, name: "charlie", enabled: true, priority: 1 }),
     ])
-    // analyze returns an excluded indexer (id 3) -> must be filtered out
     mockedApi.analyzeTorrentForCrossSeedSearch.mockResolvedValue({
       name: "t",
       hash: "hash-scope",
@@ -543,13 +531,11 @@ describe("useCrossSeedSearch", () => {
       mockedApi.searchCrossSeedTorrent.mock.calls[0]
     expect(calledInstanceId).toBe(1)
     expect(calledHash).toBe("hash-scope")
-    // priority desc (id 2 first), then name asc for ties (bravo before charlie),
-    // with excluded id 3 removed.
     expect(options?.indexerIds).toEqual([2, 1])
     expect(options?.findIndividualEpisodes).toBe(true)
   })
 
-  it("shows a no-matches toast when the search returns no results", async () => {
+  it("leaves an empty search to the dialog, with no toast", async () => {
     mockedApi.searchCrossSeedTorrent.mockResolvedValue(
       makeSearchResponse({ results: [] })
     )
@@ -566,10 +552,12 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
 
-    expect(mockedToast.info).toHaveBeenCalledWith("hooks.search.noMatches")
+    expect(dialogProps(result).hasSearched).toBe(true)
+    expect(dialogProps(result).results).toEqual([])
+    expect(mockedToast.info).not.toHaveBeenCalled()
   })
 
-  it("forwards a failed RED/OPS lookup instead of a no-matches toast", async () => {
+  it("forwards a failed RED/OPS lookup to the dialog", async () => {
     const lookups: CrossSeedGazelleLookup[] = [{ ...red, status: "no_match" }, { ...ops, status: "failed", reason: "timed_out" }]
     mockedApi.searchCrossSeedTorrent.mockResolvedValue(
       makeSearchResponse({ results: [], gazelleLookups: lookups })
@@ -588,10 +576,9 @@ describe("useCrossSeedSearch", () => {
     })
 
     expect(dialogProps(result).gazelleEntries).toEqual(lookups)
-    expect(mockedToast.info).not.toHaveBeenCalledWith("hooks.search.noMatches")
   })
 
-  it("forwards the Torznab failure note instead of a no-matches toast", async () => {
+  it("forwards the Torznab failure note to the dialog", async () => {
     mockedApi.searchCrossSeedTorrent.mockResolvedValue(
       makeSearchResponse({ results: [], torznabFailed: true })
     )
@@ -609,13 +596,10 @@ describe("useCrossSeedSearch", () => {
     })
 
     expect(dialogProps(result).torznabFailed).toBe(true)
-    expect(mockedToast.info).not.toHaveBeenCalledWith("hooks.search.noMatches")
   })
 
   it("applies a cooldown on force-refresh and recovers after 30s", async () => {
-    const { result, rerender } = await renderSettled()
-    // Switch to fake timers only after the background queries have settled so
-    // renderSettled's real-timer waitFor isn't starved.
+    const { result } = await renderSettled()
     vi.useFakeTimers()
     const torrent = makeTorrent({ progress: 1, hash: "hash-refresh" })
 
@@ -624,7 +608,6 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
 
-    // force refresh available before use
     expect(dialogProps(result).canForceRefresh).toBe(true)
 
     await act(async () => {
@@ -632,24 +615,17 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
 
-    // bypass cache requested
     const refreshCall = mockedApi.searchCrossSeedTorrent.mock.calls.at(-1)
     expect(refreshCall?.[2]?.cacheMode).toBe("bypass")
 
-    // cooldown engaged -> not available and a label is exposed
     expect(dialogProps(result).canForceRefresh).toBe(false)
-    expect(dialogProps(result).refreshCooldownLabel).toBe(
-      "hooks.search.refreshReadyIn"
-    )
+    expect(dialogProps(result).refreshCooldownUntil).toBeGreaterThan(0)
 
-    // after the cooldown elapses it becomes available again
-    // The hook reads the clock at render; the torrent list re-renders it.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000)
     })
-    rerender()
     expect(dialogProps(result).canForceRefresh).toBe(true)
-    expect(dialogProps(result).refreshCooldownLabel).toBeUndefined()
+    expect(dialogProps(result).refreshCooldownUntil).toBe(0)
   })
 
   it("wraps rate-limit search failures and preserves the error on close", async () => {
@@ -669,23 +645,42 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
 
-    // The raw error text is classified as rate-limited, wrapped via the
-    // rateLimitSearch key, and surfaced with the long (10s) toast duration.
-    expect(mockedToast.error).toHaveBeenCalledWith(
-      expect.stringContaining("hooks.search.rateLimitSearch"),
-      { duration: 10000 }
-    )
+    expect(dialogProps(result).error).toEqual(expect.stringContaining("hooks.search.rateLimitSearch"))
+    expect(mockedToast.error).not.toHaveBeenCalled()
     expect(result.current.isCrossSeedSearching).toBe(false)
-    // error surfaced on the dialog
     const errorBeforeClose = dialogProps(result).error
     expect(errorBeforeClose).toBeTruthy()
 
-    // closing preserves the rate-limit error (resetCrossSeedState(true))
     await act(async () => {
       ;(dialogProps(result).onClose as () => void)()
       await Promise.resolve()
     })
     expect(dialogProps(result).error).toBe(errorBeforeClose)
+  })
+
+  it("shows the add outcome in the drawer, not in a toast, on a phone", async () => {
+    phone = true
+    mockedApi.searchCrossSeedTorrent.mockResolvedValue(makeSearchResponse({ results: [makeResult({ guid: "guid-phone" })] }))
+    mockedApi.applyCrossSeedSearchResults.mockResolvedValue({
+      results: [{ title: "Some Release", indexer: "indexer-1", success: true, instanceResults: [{ instanceId: 1, instanceName: "inst", success: true, status: "added", class: "added" }] }],
+    } as never)
+
+    const { result } = await renderSettled()
+    await act(async () => {
+      result.current.openCrossSeedSearch(makeTorrent({ progress: 1, hash: "hash-phone" }))
+      await Promise.resolve()
+    })
+    await act(async () => {
+      ;(dialogProps(result).onScopeSearch as () => void)()
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await (dialogProps(result).onApply as () => Promise<void>)()
+    })
+
+    expect(mockedToast.success).not.toHaveBeenCalled()
+    expect((dialogProps(result).applyOutcomes as Map<string, unknown>).size).toBe(1)
+    expect(dialogProps(result).applySummary).toEqual({ level: "success", message: "hooks.search.applySuccess:1" })
   })
 
   it("applies selected results and invalidates torrent queries", async () => {
@@ -742,12 +737,11 @@ describe("useCrossSeedSearch", () => {
     expect(payload.selections).toHaveLength(1)
     expect(payload.selections[0].guid).toBe("guid-apply")
 
-    // class:"added" with no failures -> the addedCount success branch.
     expect(mockedToast.success).toHaveBeenCalledWith("hooks.search.applySuccess:1")
     expect(mockedToast.warning).not.toHaveBeenCalled()
     expect(mockedToast.error).not.toHaveBeenCalled()
+    expect(dialogProps(result).selectionCount).toBe(0)
 
-    // both torrent caches invalidated so the list/counts refresh after apply
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ["torrents-list", 1],
       exact: false,
@@ -839,6 +833,34 @@ describe("useCrossSeedSearch", () => {
     expect(mockedToast.success).not.toHaveBeenCalled()
   })
 
+  it("unticks each sent result and keeps its outcome, also for a failed add", async () => {
+    const results = [makeResult({ guid: "guid-landed", title: "Cedar Harbor A" }), makeResult({ guid: "guid-failed", title: "Cedar Harbor B" })]
+    mockedApi.searchCrossSeedTorrent.mockResolvedValue(makeSearchResponse({ results }))
+    mockedApi.applyCrossSeedSearchResults.mockResolvedValue({
+      results: [
+        { title: "Cedar Harbor A", indexer: "indexer-1", success: true, instanceResults: [{ instanceId: 1, instanceName: "a", success: true, status: "added", class: "added" }] },
+        { title: "Cedar Harbor B", indexer: "indexer-1", success: false, instanceResults: [{ instanceId: 1, instanceName: "a", success: false, status: "size_mismatch", class: "failed" }] },
+      ],
+    } as never)
+
+    const { result } = await renderSettled()
+    await act(async () => {
+      result.current.openCrossSeedSearch(makeTorrent({ progress: 1, hash: "hash-mixed" }))
+      await Promise.resolve()
+    })
+    await act(async () => {
+      ;(dialogProps(result).onScopeSearch as () => void)()
+      await Promise.resolve()
+    })
+    expect(dialogProps(result).selectionCount).toBe(2)
+    await act(async () => {
+      await (dialogProps(result).onApply as () => Promise<void>)()
+    })
+
+    expect(dialogProps(result).selectionCount).toBe(0)
+    expect([...(dialogProps(result).applyOutcomes as Map<string, unknown>).keys()]).toEqual(["guid-landed", "guid-failed"])
+  })
+
   it("maps an all-failed apply result to an error toast", async () => {
     const results = [makeResult({ guid: "guid-failed" })]
     mockedApi.searchCrossSeedTorrent.mockResolvedValue(
@@ -882,7 +904,6 @@ describe("useCrossSeedSearch", () => {
     expect(mockedToast.success).not.toHaveBeenCalled()
   })
 
-  // regression: #3826
   describe("apply toast", () => {
     const added: CrossSeedInstanceResult = { instanceId: 1, instanceName: "a", success: true, status: "added_hardlink", class: "added" }
     const exists: CrossSeedInstanceResult = { instanceId: 2, instanceName: "b", success: false, status: "exists", class: "exists" }
@@ -948,7 +969,6 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
 
-    // deselect the only result so the selection set is empty
     act(() => {
       ;(
         dialogProps(result).onClearSelection as () => void
@@ -987,7 +1007,7 @@ describe("useCrossSeedSearch", () => {
       await (dialogProps(result).onApply as () => Promise<void>)()
     })
 
-    expect(mockedToast.error).toHaveBeenCalledWith("apply boom")
+    expect(mockedToast.error).toHaveBeenCalledWith("apply boom", { position: undefined })
     expect(mockedToast.success).not.toHaveBeenCalled()
   })
 
@@ -1004,12 +1024,7 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
 
-    // analyze is the first network call on open; its rate-limited rejection is
-    // wrapped via the DISTINCT rateLimitAnalyze key with the long toast duration.
-    expect(mockedToast.error).toHaveBeenCalledWith(
-      expect.stringContaining("hooks.search.rateLimitAnalyze"),
-      { duration: 10000 }
-    )
+    expect(mockedToast.error).not.toHaveBeenCalled()
     expect(dialogProps(result).error).toBeTruthy()
     expect(dialogProps(result).error).toEqual(
       expect.stringContaining("hooks.search.rateLimitAnalyze")
@@ -1025,11 +1040,9 @@ describe("useCrossSeedSearch", () => {
       await Promise.resolve()
     })
 
-    // switch to custom indexer mode without selecting any indexer
+    const [only] = dialogProps(result).indexerOptions as Array<{ id: number }>
     act(() => {
-      ;(
-        dialogProps(result).onIndexerModeChange as (m: "all" | "custom") => void
-      )("custom")
+      ;(dialogProps(result).onToggleIndexer as (id: number) => void)(only.id)
     })
 
     await act(async () => {
@@ -1039,6 +1052,45 @@ describe("useCrossSeedSearch", () => {
 
     expect(mockedToast.warning).toHaveBeenCalledWith("hooks.search.selectTracker")
     expect(mockedApi.searchCrossSeedTorrent).not.toHaveBeenCalled()
+  })
+
+  it("asks every site when the user picks all before the Torznab indexers load", async () => {
+    mockedApi.listTorznabIndexers.mockReturnValue(new Promise(() => {}))
+    mockedApi.getCrossSeedSettings.mockResolvedValue({ findIndividualEpisodes: false, gazelleEnabled: true } as never)
+    const plan: CrossSeedGazelleLookup[] = [{ ...red, status: "will_ask" }]
+    mockedApi.analyzeTorrentForCrossSeedSearch.mockResolvedValue({ name: "t", hash: "hash-loading", gazellePlan: plan } as never)
+    const { result } = await renderSettled()
+
+    await act(async () => {
+      result.current.openCrossSeedSearch(makeTorrent({ progress: 1, hash: "hash-loading" }))
+      await Promise.resolve()
+    })
+    await act(async () => {
+      ;(dialogProps(result).onScopeSearch as () => void)()
+      await Promise.resolve()
+    })
+
+    expect(mockedApi.searchCrossSeedTorrent.mock.calls[0][2]).toMatchObject({ indexerIds: [], gazelleSites: [] })
+  })
+
+  it("asks every site again when a search finishes before the analysis of the torrent", async () => {
+    mockedApi.getCrossSeedSettings.mockResolvedValue({ findIndividualEpisodes: false, gazelleEnabled: true } as never)
+    mockedApi.analyzeTorrentForCrossSeedSearch.mockReturnValue(new Promise(() => {}))
+    const { result } = await renderSettled()
+
+    await act(async () => {
+      result.current.openCrossSeedSearch(makeTorrent({ progress: 1, hash: "hash-slow-analysis" }))
+      await Promise.resolve()
+    })
+    for (let run = 0; run < 2; run++) {
+      await act(async () => {
+        ;(dialogProps(result).onScopeSearch as () => void)()
+        await Promise.resolve()
+      })
+    }
+
+    expect(mockedApi.searchCrossSeedTorrent).toHaveBeenCalledTimes(2)
+    expect(mockedApi.searchCrossSeedTorrent.mock.calls[1][2]).toMatchObject({ indexerIds: [], gazelleSites: [] })
   })
 
   describe("RED/OPS entries", () => {
@@ -1062,14 +1114,19 @@ describe("useCrossSeedSearch", () => {
       return rendered.result
     }
 
-    async function searchCustom(result: { current: HookResult }, ids: number[]) {
+    function toggle(result: { current: HookResult }, id: number) {
       act(() => {
-        ;(dialogProps(result).onIndexerModeChange as (m: "all" | "custom") => void)("custom")
+        ;(dialogProps(result).onToggleIndexer as (id: number) => void)(id)
       })
-      for (const id of ids) {
-        act(() => {
-          ;(dialogProps(result).onToggleIndexer as (id: number) => void)(id)
-        })
+    }
+
+    async function searchCustom(result: { current: HookResult }, ids: number[]) {
+      const all = [
+        ...(dialogProps(result).indexerOptions as Array<{ id: number }>).map(option => option.id),
+        ...(dialogProps(result).selectableGazelleIds as number[]),
+      ]
+      for (const id of all.filter(id => !ids.includes(id))) {
+        toggle(result, id)
       }
       await act(async () => {
         ;(dialogProps(result).onScopeSearch as () => void)()
@@ -1095,13 +1152,84 @@ describe("useCrossSeedSearch", () => {
 
       const options = mockedApi.searchCrossSeedTorrent.mock.calls[0][2]
       expect(options?.indexerIds).toEqual([1])
-      expect(options?.gazelleSites).toBeUndefined()
+      expect(options?.gazelleSites).toEqual(plan.map(entry => entry.site))
+    })
+
+    it("picks the rest when the user takes one entry out, and all again when the user puts it back", async () => {
+      const result = await openWithPlan()
+
+      toggle(result, ops.indexerId)
+      expect(dialogProps(result).indexerMode).toBe("custom")
+      expect(dialogProps(result).selectedIndexerIds).toEqual([1])
+
+      toggle(result, ops.indexerId)
+      expect(dialogProps(result).indexerMode).toBe("all")
+      expect(dialogProps(result).selectedIndexerIds).toEqual([])
+    })
+
+    it("lists the indexers that the user already seeds from, without the ones that a site replaces", async () => {
+      mockedApi.listTorznabIndexers.mockResolvedValue([
+        makeIndexer({ id: 1, name: "generic" }),
+        makeIndexer({ id: 2, name: "seeded" }),
+        makeIndexer({ id: 3, name: "tv only" }),
+        makeIndexer({ id: 7, name: "Redacted" }),
+      ])
+      mockedApi.analyzeTorrentForCrossSeedSearch.mockResolvedValue({
+        name: "t", hash: "hash-plan", gazellePlan: plan, availableIndexers: [1, 2, 7], excludedIndexers: { 2: "seeded", 7: "Redacted" },
+      } as never)
+      const { result } = await renderSettled()
+      await act(async () => {
+        result.current.openCrossSeedSearch(makeTorrent({ progress: 1, hash: "hash-plan" }))
+        await Promise.resolve()
+      })
+
+      expect(dialogProps(result).alreadySeededIndexers).toEqual([{ id: 2, name: "seeded" }])
+      expect(dialogProps(result).unsupportedIndexers).toEqual([{ id: 3, name: "tv only" }])
+      expect((dialogProps(result).indexerOptions as Array<{ id: number }>).map(option => option.id)).toEqual([1])
+    })
+
+    it("keeps the analysis while a search runs", async () => {
+      mockedApi.listTorznabIndexers.mockResolvedValue([
+        makeIndexer({ id: 1, name: "generic" }),
+        makeIndexer({ id: 2, name: "seeded" }),
+        makeIndexer({ id: 3, name: "tv only" }),
+      ])
+      mockedApi.analyzeTorrentForCrossSeedSearch.mockResolvedValue({
+        name: "t", hash: "hash-keep", gazellePlan: plan, availableIndexers: [1, 2], excludedIndexers: { 2: "seeded" },
+      } as never)
+      mockedApi.searchCrossSeedTorrent.mockReturnValue(new Promise(() => {}) as never)
+      const { result } = await renderSettled()
+      await act(async () => {
+        result.current.openCrossSeedSearch(makeTorrent({ progress: 1, hash: "hash-keep" }))
+        await Promise.resolve()
+      })
+      await act(async () => {
+        ;(dialogProps(result).onScopeSearch as () => void)()
+        await Promise.resolve()
+      })
+
+      expect(dialogProps(result).isLoading).toBe(true)
+      expect(dialogProps(result).sourceTorrent).toMatchObject({ hash: "hash-keep" })
+      expect((dialogProps(result).indexerOptions as Array<{ id: number }>).map(option => option.id)).toEqual([1])
+      expect(dialogProps(result).alreadySeededIndexers).toEqual([{ id: 2, name: "seeded" }])
+    })
+
+    it("picks no entry, then each entry again, from the select controls", async () => {
+      const result = await openWithPlan()
+      act(() => (dialogProps(result).onSetAllIndexers as (picked: boolean) => void)(false))
+
+      expect(dialogProps(result).indexerMode).toBe("custom")
+      expect(dialogProps(result).selectedIndexerIds).toEqual([])
+
+      act(() => (dialogProps(result).onSetAllIndexers as (picked: boolean) => void)(true))
+
+      expect(dialogProps(result).indexerMode).toBe("all")
     })
 
     it("asks only RED/OPS when the user picks only a RED/OPS entry", async () => {
       const options = await searchCustom(await openWithPlan(), [ops.indexerId])
 
-      expect(options?.indexerIds).toBeUndefined()
+      expect(options?.indexerIds).toEqual([])
       expect(options?.gazelleSites).toEqual(["orpheus.network"])
     })
 
@@ -1125,15 +1253,12 @@ describe("useCrossSeedSearch", () => {
       expect(dialogProps(result).gazelleEntries).toEqual(lookups)
       expect(dialogProps(result).gazelleLookups).toEqual(lookups)
 
-      act(() => {
-        ;(dialogProps(result).onToggleIndexer as (id: number) => void)(ops.indexerId)
-      })
+      toggle(result, ops.indexerId)
 
       expect(dialogProps(result).gazelleEntries).toEqual(plan)
       expect(dialogProps(result).gazelleLookups).toEqual(lookups)
     })
 
-    // regression: #4126
     it("loads the plan again when the user retries after a failed analysis", async () => {
       mockedApi.analyzeTorrentForCrossSeedSearch.mockRejectedValueOnce(new Error("analyze failed"))
       const { result } = await renderSettled()

@@ -15,14 +15,9 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-// benchCrossMatchService builds one local instance with pairs of torrents that
-// match on name. With extraFile, the second torrent of each pair has an extra
-// file that search does not ignore, so its sizes do not pair and the hardlink
-// check runs. Its main file is a hardlink of the first torrent's file. With
-// sharedFolder, both torrents of a pair sit in the first torrent's folder and
-// read the same files, so addSharedPathPicks links them.
 func benchCrossMatchService(b *testing.B, pairs int, extraFile, sharedFolder bool) *Service {
 	b.Helper()
 	root := b.TempDir()
@@ -56,7 +51,7 @@ func benchCrossMatchService(b *testing.B, pairs int, extraFile, sharedFolder boo
 			crossMatchTorrent(1, candidateHash, name, candidateDir, candidateDir, nil).view,
 		)
 	}
-	svc := hardlinkTestService(nil)
+	svc := hardlinkTestService(b, nil)
 	svc.syncManager = sm
 	svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
 	return svc
@@ -92,9 +87,6 @@ func BenchmarkBuildCrossMatchSets(b *testing.B) {
 	}
 }
 
-// benchCopyGroupInput builds about 6,000 torrents and 40,000 files: releases
-// with three copies each, two in separate folders on instance 1 and one on
-// instance 2. A third of the releases are season packs of 15 episodes.
 func benchCopyGroupInput() (map[int][]qbittorrent.CrossInstanceTorrentView, map[int]map[string]qbt.TorrentFiles) {
 	torrents := make(map[int][]qbittorrent.CrossInstanceTorrentView)
 	files := map[int]map[string]qbt.TorrentFiles{1: {}, 2: {}}
@@ -140,7 +132,7 @@ func BenchmarkFindCopyGroups(b *testing.B) {
 		}
 	}
 	b.Run("warm parser", func(b *testing.B) {
-		svc := newTestService()
+		svc := newTestService(b)
 		run(b, svc)
 		b.ReportAllocs()
 		for b.Loop() {
@@ -148,9 +140,15 @@ func BenchmarkFindCopyGroups(b *testing.B) {
 		}
 	})
 	b.Run("cold parser", func(b *testing.B) {
+		svc := newTestService(b)
+		warmCache, warmNormalizer := svc.releaseCache, svc.stringNormalizer
 		b.ReportAllocs()
 		for b.Loop() {
-			run(b, newTestService())
+			svc.releaseCache, svc.stringNormalizer = NewReleaseCache(), stringutils.NewDefaultNormalizer()
+			run(b, svc)
+			svc.releaseCache.Close()
+			svc.stringNormalizer.Close()
 		}
+		svc.releaseCache, svc.stringNormalizer = warmCache, warmNormalizer
 	})
 }

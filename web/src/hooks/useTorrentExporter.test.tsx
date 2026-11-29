@@ -30,13 +30,12 @@ vi.mock("react-i18next", () => ({
   }),
 }))
 
-vi.mock("@/lib/incognito", () => ({
-  getLinuxIsoName: vi.fn((hash: string) => `linux-${hash}.iso`),
-  getLinuxCategory: vi.fn((hash: string) => `linux-category-${hash}`),
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({
+  useIncognitoMode: () => [incognito.on, () => {}],
 }))
 
 import { api } from "@/lib/api"
-import { getLinuxIsoName } from "@/lib/incognito"
 import { useTorrentExporter } from "@/hooks/useTorrentExporter"
 import { makeTorrent } from "@/test/mockTorrent"
 import { makeFilters } from "@/test/mockFilters"
@@ -49,8 +48,6 @@ const mockedToast = vi.mocked(toast, true)
 
 const INSTANCE_ID = 7
 
-// Records the `download` attribute of every anchor that gets clicked so we can
-// assert the filenames produced by buildDownloadName / ensureUniqueFilename.
 let clickedDownloads: string[]
 let clickSpy: ReturnType<typeof vi.spyOn>
 
@@ -61,7 +58,6 @@ function makeExportResult(filename: string | null) {
 beforeEach(() => {
   clickedDownloads = []
 
-  // jsdom does not implement these — stub them so triggerBrowserDownload runs.
   vi.stubGlobal("URL", {
     createObjectURL: vi.fn(() => "blob:mock-url"),
     revokeObjectURL: vi.fn(),
@@ -75,6 +71,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  incognito.on = false
   clickSpy.mockRestore()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
@@ -82,7 +79,6 @@ afterEach(() => {
 
 afterEach(cleanup)
 
-// The export arguments for a selection written as hashes and torrents, so each case reads as one line.
 function exportArgs({ hashes, torrents, isAllSelected, filters = makeFilters(), search = "", excludeHashes, sortField, sortOrder }: {
   hashes: string[]
   torrents: Torrent[]
@@ -97,9 +93,10 @@ function exportArgs({ hashes, torrents, isAllSelected, filters = makeFilters(), 
   return [target, sortField, sortOrder]
 }
 
-function setupHook(incognitoMode = false) {
+function setupHook(incognitoOn = false) {
+  incognito.on = incognitoOn
   return renderHook(() =>
-    useTorrentExporter({ instanceId: INSTANCE_ID, incognitoMode }))
+    useTorrentExporter({ instanceId: INSTANCE_ID }))
 }
 
 describe("useTorrentExporter", () => {
@@ -124,7 +121,6 @@ describe("useTorrentExporter", () => {
         }))
       })
 
-      // In-flight: the awaited export promise has not resolved yet.
       await waitFor(() => expect(result.current.isExporting).toBe(true))
 
       await act(async () => {
@@ -216,7 +212,7 @@ describe("useTorrentExporter", () => {
       expect(mockedApi.exportTorrentsArchive).not.toHaveBeenCalled()
     })
 
-    it("disguises archive filenames and categories in incognito mode", async () => {
+    it("exports archive entries with real categories and no fake filename in incognito mode", async () => {
       mockedApi.exportTorrentsArchive.mockResolvedValue(makeExportResult("qui-torrents.zip"))
       const torrents = Array.from({ length: 11 }, (_, index) =>
         makeTorrent({ hash: `hash-${index}`, category: "Secret" }))
@@ -234,8 +230,7 @@ describe("useTorrentExporter", () => {
         instanceId: INSTANCE_ID,
         instanceName: "",
         hash: torrent.hash,
-        category: `linux-category-${torrent.hash}`,
-        filename: `linux-${torrent.hash}.torrent`,
+        category: "Secret",
       })))
     })
 
@@ -251,7 +246,6 @@ describe("useTorrentExporter", () => {
       const { result } = setupHook()
       await act(async () => {
         await result.current.exportTorrents(...exportArgs({
-          // hash order requested differs from array order -> assert ordering
           hashes: ["aaa", "ccc"],
           torrents,
           isAllSelected: false,
@@ -368,7 +362,7 @@ describe("useTorrentExporter", () => {
       expect(clickedDownloads).toEqual(["named-torrent.torrent", "bbb.torrent"])
     })
 
-    it("uses getLinuxIsoName (stripping .iso) in incognito mode", async () => {
+    it("keeps the real file name in incognito mode", async () => {
       mockedApi.exportTorrent.mockResolvedValue(makeExportResult("real-name.torrent"))
 
       const { result } = setupHook(true)
@@ -380,9 +374,7 @@ describe("useTorrentExporter", () => {
         }))
       })
 
-      expect(getLinuxIsoName).toHaveBeenCalledWith("aaa")
-      // getLinuxIsoName mock returns "linux-aaa.iso"; .iso stripped, .torrent added.
-      expect(clickedDownloads).toEqual(["linux-aaa.torrent"])
+      expect(clickedDownloads).toEqual(["real-name.torrent"])
     })
   })
 
@@ -420,7 +412,6 @@ describe("useTorrentExporter", () => {
         } as never)
         .mockResolvedValueOnce({
           torrents: [
-            // h2 duplicate across pages -> deduped
             makeTorrent({ hash: "h2", name: "two" }),
             makeTorrent({ hash: "h3", name: "three" }),
           ],
@@ -464,10 +455,8 @@ describe("useTorrentExporter", () => {
     })
 
     it("falls back to length===limit when hasMore is undefined and skips excluded hashes", async () => {
-      // First page exactly fills the limit but hasMore is omitted -> fetch again.
       const fullPage = Array.from({ length: 300 }, (_, i) =>
         makeTorrent({ hash: `g${i}`, name: `iso-${i}` }))
-      // Mark one as excluded to verify excludeSet skip during fetch.
       fullPage[0] = makeTorrent({ hash: "excluded", name: "skip-me" })
 
       mockedApi.getTorrents

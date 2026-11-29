@@ -5,14 +5,14 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ShareDialog } from "@/components/shares/ShareDialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import { getLinuxIsoName } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { Share, ShareSettings, StartSharesRequest } from "@/lib/shares-api"
 import { server } from "@/test/msw/server"
 
@@ -31,11 +31,11 @@ vi.mock("@/lib/utils", async (importOriginal) => ({
 }))
 
 const incognito = vi.hoisted(() => ({ on: false }))
-vi.mock("@/lib/incognito", async importOriginal => {
-  const off: [boolean, (value: boolean) => void] = [false, () => {}]
-  const on: [boolean, (value: boolean) => void] = [true, () => {}]
-  return { ...await importOriginal<typeof import("@/lib/incognito")>(), useIncognitoMode: () => incognito.on ? on : off }
-})
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+
+function fakeName(hash: string): string {
+  return renderHook(() => useIncognito()).result.current.torrentName({ hash, name: "" })
+}
 
 const ownTracker: ShareSettings = {
   port: 6969,
@@ -180,7 +180,6 @@ describe("ShareDialog", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Create" }).disabled).toBe(true)
   })
 
-  // regression: #4242
   it("shows the error of a request that qui cannot read, and stays on the form", async () => {
     server.use(http.post("*/api/shares", () => HttpResponse.json({ error: "Invalid request body" }, { status: 400 })))
     renderDialog()
@@ -190,7 +189,6 @@ describe("ShareDialog", () => {
     expect(screen.getByRole("button", { name: "Create" })).not.toBeNull()
   })
 
-  // regression: #4242
   it("asks for a whole number of days, and creates the Share only with one", async () => {
     renderDialog()
     const days = await screen.findByLabelText("Days until a Share ends")
@@ -230,7 +228,6 @@ describe("ShareDialog", () => {
     expect(within(refused).getByText(/Example\.Show\.S01\.1080p\.WEB-DL-GRP/).textContent).toContain("Torrents with skipped files are unsupported")
   })
 
-  // regression: #4242
   it("shows made-up names, hides the tracker address, and hides the reasons of a refusal in incognito mode", async () => {
     incognito.on = true
     const other = { hash: "bbbb2222", name: "Example.Show.S01.1080p.WEB-DL-GRP" }
@@ -251,22 +248,20 @@ describe("ShareDialog", () => {
 
     await screen.findByRole("link", { name: ".torrent" })
     const text = dialog.textContent ?? ""
-    expect(text).toContain(getLinuxIsoName("aaaa1111"))
-    expect(text).toContain(`${getLinuxIsoName("bbbb2222")}: Hidden in incognito mode`)
+    expect(text).toContain(fakeName("aaaa1111"))
+    expect(text).toContain(`${fakeName("bbbb2222")}: Hidden in incognito mode`)
     expect(text).not.toContain("Example.Movie")
     expect(text).not.toContain("Example.Show")
   })
 
-  // regression: #4242
   it("names one torrent with a made-up name in incognito mode", async () => {
     incognito.on = true
     renderDialog()
     const dialog = await screen.findByRole("dialog")
-    expect(dialog.textContent).toContain(`Give the files of ${getLinuxIsoName("aaaa1111")} to someone`)
+    expect(dialog.textContent).toContain(`Give the files of ${fakeName("aaaa1111")} to someone`)
     expect(dialog.textContent).not.toContain("Example.Movie")
   })
 
-  // regression: #4242
   it("copies the message with the real name in incognito mode, because the friend gets the real .torrent", async () => {
     incognito.on = true
     renderDialog()

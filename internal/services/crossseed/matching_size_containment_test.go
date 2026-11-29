@@ -11,15 +11,11 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/pkg/releases"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-func newMatcherService() *Service {
-	return &Service{
-		releaseCache:     releases.NewDefaultParser(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+func newSizeContainmentMatcher() matcher {
+	return matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 }
 
 func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
@@ -82,10 +78,6 @@ func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
 			want:     "",
 		},
 		{
-			// Track names parse no release keys, so every name-aware tier fails,
-			// and the largest local file differs so the largest-file fallback
-			// stays out. The shared base name then breaks the same-size tie inside
-			// the size-only pairing.
 			name:         "same base name breaks the same-size tie",
 			localRelease: &albumPackRelease,
 			newRelease:   &albumRelease,
@@ -98,9 +90,6 @@ func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
 			want:     "size-partial-in-pack",
 		},
 		{
-			// The extra file keeps the totals inside the 5% tolerance, so the
-			// total-size tier would claim this pair. Containment must win when the
-			// file counts differ, or apply misses the episode-in-pack layout.
 			name:         "containment beats tolerant total-size when counts differ",
 			localRelease: &packRelease,
 			newRelease:   &episodeRelease,
@@ -125,7 +114,7 @@ func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc := newMatcherService().matcher()
+			svc := newSizeContainmentMatcher()
 			result := svc.getMatchTypeWithReason(tt.localRelease, tt.newRelease, tt.localFiles, tt.newFiles, 5.0)
 			if tt.want == "" {
 				require.Empty(t, result.MatchType)
@@ -140,28 +129,23 @@ func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
 func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) {
 	t.Parallel()
 
-	svc := newMatcherService()
-	svc.syncManager = &candidateSelectionSyncManager{
-		files: map[string]qbt.TorrentFiles{
-			"pack": {
-				{Name: "pack/first_renamed.mkv", Size: 1 << 30},
-				{Name: "pack/second_renamed.mkv", Size: 2 << 30},
-			},
+	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+		fakeHash("pack"): {
+			{Name: "pack/first_renamed.mkv", Size: 1 << 30},
+			{Name: "pack/second_renamed.mkv", Size: 2 << 30},
 		},
-	}
+	})
 
 	sourceRelease := rls.Release{Title: "Show", Series: 1, Episode: 1}
 	sourceFiles := qbt.TorrentFiles{{Name: "Show.S01E01.1080p.mkv", Size: 1 << 30}}
 
 	candidate := CrossSeedCandidate{
 		Torrents: []*qbt.Torrent{
-			// Same show and season as the source: the discovery gates only pass
-			// same-release packs, so the fixture must model one.
-			{Hash: "pack", Name: "Show.S01.1080p.WEB-DL", Progress: 1.0},
+			{Hash: fakeHash("pack"), Name: "Show.S01.1080p.WEB-DL", Progress: 1.0},
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(context.Background(), 1, candidate.Torrents)
+	filesByHash := svc.batchLoadCandidateFiles(context.Background(), instanceID, candidate.Torrents)
 	require.NotEmpty(t, filesByHash)
 
 	matched, matchedFiles, matchType, rejectReason := svc.findBestCandidateMatch(
@@ -169,8 +153,6 @@ func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) 
 	)
 	require.NotNil(t, matched, "expected a match, got reject reason: %s", rejectReason)
 	require.Len(t, matchedFiles, 2)
-	// The matcher runs with swapped sides at apply, so the swapped-back type must
-	// read as "the new torrent's files are inside the existing pack".
 	require.Equal(t, "size-partial-in-pack", matchType)
 }
 
@@ -190,7 +172,7 @@ func TestGetMatchTypeFromTitle_RenamedPackFallback(t *testing.T) {
 		{Name: "pack/Show.S01E03.mkv", Size: 2 << 30},
 	}
 
-	svc := newMatcherService().matcher()
+	svc := newSizeContainmentMatcher()
 
 	got := svc.getMatchTypeFromTitle(&episode, &pack, renamedFiles)
 	require.Equal(t, "release-match", got, "renamed same-season pack must pass discovery for the file-level matcher")

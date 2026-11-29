@@ -32,12 +32,28 @@
     "rssEnabled": "Cross-Seed-RSS aktiviert",
     "scanRunning": "Scan läuft",
     "collapseToIcons": "Auf Symbole reduzieren",
-    "expandSidebar": "Sidebar ausklappen"
+    "expandSidebar": "Sidebar ausklappen",
+    "hideSidebar": "Sidebar ausblenden",
+    "showSidebar": "Sidebar anzeigen",
+    "keepOpen": "Sidebar geöffnet lassen",
+    "menu": "Menü"
   },
   "problemReports": {
     "reportProblem": "Problem melden",
+    "reportThis": "Melden",
     "subtitle": "Deine Meldung geht an die qui-Maintainer.",
     "textLabel": "Deine Meldung",
+    "subject": {
+      "notice": "Systemhinweis",
+      "noticeNote": "Der Hinweis oben. Lass ihn weg, um etwas anderes zu melden.",
+      "search": "Cross-Seed-Suche nach {{name}}",
+      "searchSummary": "Ergebnisse: {{results}}, Treffer: {{matches}}",
+      "lookupSummary": "RED/OPS-Abfragen: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Suchdetails",
+      "note": "Aus der Suche oben, mit bis zu 5 abgelehnten Release-Namen je Grund."
+    },
     "placeholders": {
       "menu": "Was ist passiert und was hast du erwartet?",
       "notice": "Was hast du getan, als das passiert ist?",
@@ -73,6 +89,23 @@
       "notices": "Systemhinweise",
       "openCount_one": "{{count}} offen",
       "openCount_other": "{{count}} offen",
+      "matchPolicy": "Abgleichregeln",
+      "sizeTolerance": "Größentoleranz {{percent}} %",
+      "searchScope": "Suchumfang",
+      "scopeCounts": "Indexer: {{indexers}}, RED/OPS-Seiten: {{sites}}",
+      "skipped": "übersprungen",
+      "gazelleOff": "nicht angefragt: RED/OPS ist aus",
+      "gazelleNoKey": "nicht angefragt: kein API-Schlüssel",
+      "policy": {
+        "titleRescue": "Abweichende Titel retten",
+        "individualEpisodes": "Einzelne Episoden suchen",
+        "allowMissingCandidateGroup": "Ohne Release-Gruppe abgleichen",
+        "skipSizeCheck": "Größenprüfung überspringen",
+        "skipRepackCompare": "REPACK-/PROPER-Unterschiede ignorieren",
+        "simplifyHdrCompare": "HDR-Matching vereinfachen",
+        "simplifyWebCompare": "WEB-Quellen-Matching vereinfachen",
+        "skipYearCompare": "Jahresunterschiede ignorieren"
+      },
       "page": "Seite",
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, Pixelverhältnis {{ratio}}",
@@ -91,18 +124,41 @@
         "none": "Weglassen"
       },
       "notes": {
-        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt Schlüssel und Geheimnisse.",
-        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt Schlüssel und Geheimnisse.",
-        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt Schlüssel und Geheimnisse.",
-        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt Schlüssel und Geheimnisse.",
+        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
         "none": "Es werden keine Logzeilen mit deiner Meldung gesendet."
       },
       "empty": "Keine Logzeilen.",
-      "debugMissing": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen auf. Um sie einzuschließen, setze Log-Level unter Einstellungen > Protokolle auf DEBUG, stelle das Problem nach und melde es erneut."
+      "debugMissing": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen auf. Um sie einzuschließen, setze Log-Level unter Einstellungen > Protokolle auf DEBUG, stelle das Problem nach und melde es erneut.",
+      "debugMissingSearch": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen zu dieser Suche auf. Setze Log-Level unter Einstellungen > Protokolle auf DEBUG, suche erneut und melde dann die Suche."
     },
     "privacy": {
       "anonymous": "Anonym: kein Name, kein Konto. brrbin speichert keine IP-Adresse.",
+      "signedIn": "Die Maintainer sehen deinen {{provider}}-Namen ({{name}}) und können dich kontaktieren.",
       "link": "Datenschutz"
+    },
+    "sender": {
+      "label": "Senden als",
+      "anonymous": "Anonym",
+      "providers": {
+        "github": "GitHub",
+        "discord": "Discord"
+      },
+      "signInWith": "Mit {{provider}} anmelden",
+      "signOut": "Abmelden",
+      "waiting": "Warte auf {{provider}}",
+      "errors": {
+        "discordNotMember": "Dein Discord-Konto ist nicht auf dem autobrr-Discord-Server. Tritt dem Server bei und melde dich erneut an, melde dich mit GitHub an oder sende anonym.",
+        "refused": "Anmeldung abgelehnt: {{reason}}",
+        "expired": "Anmeldung abgelaufen. Melde dich erneut an.",
+        "popupBlocked": "Dein Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups für qui und melde dich dann erneut an.",
+        "unavailable": "brrbin kann dich gerade nicht anmelden. Versuche es später erneut.",
+        "rateLimited": "Zu viele Versuche aus deinem Netzwerk. Warte eine Minute und melde dich dann erneut an.",
+        "startFailed": "Die Anmeldung konnte nicht gestartet werden: {{message}}",
+        "signOutFailed": "Abmelden fehlgeschlagen: {{message}}"
+      }
     },
     "newerRelease": "Du nutzt {{running}}. <release>{{newer}}</release> ist verfügbar.",
     "send": "Senden",
@@ -116,10 +172,12 @@
       },
       "signInRequired": "Melde dich an, um diese Meldung zu senden. Dein Text bleibt hier als Entwurf.",
       "accountLimit": "Du hast in der letzten Stunde viele Meldungen gesendet. Versuche es später erneut.",
+      "rateLimited": "Zu viele Versuche aus deinem Netzwerk. Warte eine Minute und sende dann erneut. Dein Text bleibt hier als Entwurf.",
       "reporterFull": "Deine Meldungen belegen den ganzen Platz, den brrbin einer Person gibt. Lösche eine alte Meldung unter Gesendete Meldungen und sende dann erneut.",
       "tooLarge": "Die Meldung ist zu groß. Wähle weniger Logzeilen oder ein kleineres Bild.",
       "tokenRejected": "Deine Anmeldung ist abgelaufen. Melde dich erneut an und sende dann.",
       "unavailable": "brrbin kann gerade keine Meldungen annehmen. Versuche es später erneut.",
+      "secretFound": "qui hat diese Meldung nicht gesendet, weil nach dem Entfernen der Schlüssel noch ein Geheimnis darin stand. Das ist ein Fehler in qui.",
       "sendFailed": "Die Meldung konnte nicht gesendet werden: {{message}}"
     },
     "sentReports": {
@@ -132,7 +190,8 @@
         "issue": "Wurde zu Issue #{{number}}",
         "issueClosed": "Issue #{{number}} geschlossen",
         "closed": "Geschlossen: {{reason}}",
-        "closedNoReason": "Geschlossen"
+        "closedNoReason": "Geschlossen",
+        "notSent": "Nicht gesendet"
       },
       "delete": "Meldung löschen",
       "deleteUnavailable": "brrbin kann gerade keine Meldungen löschen. Versuche es später erneut.",
@@ -145,7 +204,6 @@
     "currentInstance": "Aktuelle Instanz: {{name}}. Zum Wechseln der Instanz klicken.",
     "connected": "Verbunden",
     "disconnected": "Getrennt",
-    "noActiveInstances": "Keine aktiven Instanzen",
     "showFilters": "Filter anzeigen",
     "hideFilters": "Filter ausblenden",
     "addTorrent": "Torrent hinzufügen",
@@ -162,6 +220,8 @@
     "smartSearchTitle": "Funktionen der intelligenten Suche:",
     "smartSearchGlob": "Glob-Muster:",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "Treffer ausblenden:",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "Unscharfe Suche:",
     "smartSearchFuzzyExample": "\"breaking bad\" findet \"Breaking.Bad\"",
     "smartSearchDots": "Verarbeitet Punkte, Unterstriche und Klammern",
@@ -217,7 +277,6 @@
     "settings": "Einstellungen",
     "qbittorrentClients": "qBittorrent-Clients",
     "instances": "Instanzen",
-    "noActiveInstances": "Keine aktiven Instanzen",
     "loading": "Wird geladen...",
     "noActiveClients": "Keine aktiven Clients",
     "updateAvailable": "Update verfügbar",
@@ -365,9 +424,13 @@
         "menuFix": "Einstellungen des Bibliotheks-Scans prüfen",
         "action": "Einstellungen des Bibliotheks-Scans öffnen",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "Torznab ist in den Einstellungen des Bibliotheks-Scans aus, und kein RED- oder OPS-API-Schlüssel ist gesetzt. Schalte Torznab ein, oder füge einen RED- oder OPS-Schlüssel in den Gazelle (OPS/RED)-Einstellungen hinzu. qui versucht es jede Stunde erneut.",
-            "menuFix": "Torznab einschalten oder RED- oder OPS-Schlüssel hinzufügen"
+          "torznab_pick_no_indexer": {
+            "fix": "Die Einstellungen des Bibliotheks-Scans wählen nur Torznab-Indexer, und kein Torznab-Indexer ist aktiviert. Aktiviere einen Torznab-Indexer, oder wähle andere Seiten in den Einstellungen des Bibliotheks-Scans. qui versucht es jede Stunde erneut.",
+            "menuFix": "Einen Torznab-Indexer aktivieren"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "Die Einstellungen des Bibliotheks-Scans wählen nur RED oder OPS, und keine gewählte Seite hat einen API-Schlüssel. Füge den Schlüssel in den Gazelle (OPS/RED)-Einstellungen hinzu, oder wähle andere Seiten in den Einstellungen des Bibliotheks-Scans. qui versucht es jede Stunde erneut.",
+            "menuFix": "RED- oder OPS-Schlüssel hinzufügen"
           },
           "no_indexer": {
             "fix": "Kein Indexer ist aktiviert. Aktiviere einen Torznab-Indexer, oder füge einen RED- oder OPS-Schlüssel in den Gazelle (OPS/RED)-Einstellungen hinzu. qui versucht es jede Stunde erneut.",
@@ -547,6 +610,7 @@
     "retry": "Erneut versuchen",
     "edit": "Bearbeiten",
     "moreActions": "Weitere Aktionen",
-    "enabled": "Aktiviert"
+    "enabled": "Aktiviert",
+    "clearSelection": "Auswahl aufheben"
   }
 }

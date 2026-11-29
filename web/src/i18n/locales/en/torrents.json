@@ -160,6 +160,20 @@
     "hideAffected": "Hide affected torrents",
     "more": "+ {{count}} more"
   },
+  "unregisteredWarning": {
+    "title": "Recently unregistered",
+    "single": "First seen unregistered {{since}}.",
+    "all_one": "All {{count}} torrent was first seen unregistered within the last 2 days (oldest: {{since}}).",
+    "all_other": "All {{count}} torrents were first seen unregistered within the last 2 days (oldest: {{since}}).",
+    "someOne_one": "1 of {{count}} torrent was first seen unregistered {{since}}.",
+    "someOne_other": "1 of {{count}} torrents was first seen unregistered {{since}}.",
+    "some_one": "{{matched}} of {{count}} torrent was first seen unregistered within the last 2 days (oldest: {{since}}).",
+    "some_other": "{{matched}} of {{count}} torrents were first seen unregistered within the last 2 days (oldest: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} torrent",
+    "tracker_other": "{{host}}: {{count}} torrents",
+    "moreTrackers_one": "and {{count}} more tracker",
+    "moreTrackers_other": "and {{count}} more trackers"
+  },
   "recheckDialog": {
     "title": "Force Recheck {{count}} torrent(s)?",
     "description": "This will force qBittorrent to recheck all pieces of the selected torrents. This process may take some time and will temporarily pause the torrents.",
@@ -712,36 +726,18 @@
   "crossSeedDialog": {
     "title": "Search Cross-Seeds",
     "torrentLabel": "Torrent",
-    "category": "Category: {{category}}",
-    "size": "Size: {{size}}",
-    "servedFromCache": "Served from cache",
-    "freshSearch": "Fresh search",
-    "cached": "Cached {{time}}",
-    "expires": "Expires {{time}}",
-    "refreshFromIndexers": "Refresh from indexers",
     "partialResults": "Partial results - some indexers did not respond",
     "arrLookupFailed": "Metadata ID lookup failed - searched by title only, results may be incomplete",
     "arrNoIds": "No metadata IDs found for this release - searched by title only",
     "torznabFailed": "Torznab search failed - showing RED/OPS results only",
-    "searchScope": "Search Scope",
     "noIndexers": "No Torznab indexers available",
     "noIndexersHelp": "Add or enable Torznab indexers in Settings to search for cross-seeds.",
-    "capabilityNote": "Capability note",
-    "capabilityDescription": "These indexers lack the required capabilities/categories for this torrent and will be skipped by the server:",
-    "smartFilteringActive": "Smart Filtering Active",
-    "indexersFiltered_one": "{{count}} indexer filtered",
-    "indexersFiltered_other": "{{count}} indexers filtered",
-    "excludedDescription": "You already seed this release from these trackers, so they're excluded from the search.",
     "searchingIndexers": "Searching indexers…",
     "noMatchesFound": "No matches found in your search.",
-    "selectReleasesToAdd": "Select the releases you want to add",
     "selectAll": "Select All",
-    "clear": "Clear",
     "tagAddedTorrents": "Tag added torrents",
     "startPaused": "Start paused",
-    "latestAddAttempt": "Latest add attempt",
     "close": "Close",
-    "addSelected": "Add Selected",
     "adding": "Adding…",
     "retry": "Retry",
     "seeders": "{{count}} seeders",
@@ -753,38 +749,48 @@
     "addedToBlocklist": "Added to blocklist",
     "missingInstance": "Missing instance for blocklist",
     "trace": {
-      "title": "Search breakdown",
-      "summaryBadge": "{{total}} candidates, {{matches}} matches",
-      "summary": "{{total}} candidates returned. Rejected: {{release}} release mismatch, {{size}} size mismatch, {{late}} content filter, {{duplicates}} duplicates. {{matches}} matches remain.",
-      "indexersHeading": "Indexers",
+      "title": "Search details",
       "status": {
-        "searched": "searched",
         "notCovered": "incomplete",
-        "error": "error",
-        "excluded": "excluded"
+        "error": "error"
       },
-      "candidateCount": "{{count}} candidates",
       "rejectionsHeading": "Rejected candidates",
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} more with this reason",
       "copyReport": "Copy report",
+      "reportSearch": "Report this search",
       "copied": "Report copied to clipboard",
-      "copyFailed": "Could not copy the report"
+      "copyFailed": "Could not copy the report",
+      "rejectedCount_one": "{{count}} candidate rejected",
+      "rejectedCount_other": "{{count}} candidates rejected",
+      "stats": {
+        "returned": "Torznab candidates",
+        "release": "Release mismatch",
+        "size": "Size mismatch",
+        "late": "Content filter",
+        "duplicates": "Duplicates",
+        "matches": "Torznab matches"
+      }
     },
     "scope": {
-      "allIndexers": "All indexers",
-      "selectCustom": "Select Custom",
-      "selectedCount": "{{count}} selected",
-      "selectIndexers": "Select indexers",
-      "availableIndexers": "Available Indexers",
-      "selectAllIndexers": "Select all",
-      "clearSelection": "Clear selection",
       "search": "Search",
       "searching": "Searching",
-      "noneSelected": "None selected",
-      "enabledIndexers": "{{count}} enabled {{suffix}}",
-      "selectedOfTotal": "{{selected}} of {{total}} selected",
-      "indexersForSearch": "{{count}} {{suffix}} for search"
+      "alreadySeeded": "not asked: you already seed it there",
+      "heading": "Indexers",
+      "searchCount_one": "Search {{count}} indexer",
+      "searchCount_other": "Search {{count}} indexers",
+      "unsupported_one": "{{count}} more indexer does not support this content type",
+      "unsupported_other": "{{count}} more indexers do not support this content type",
+      "matchCount_one": "{{count}} match",
+      "matchCount_other": "{{count}} matches",
+      "selectNone": "Select none",
+      "checking": "Checking which indexers fit this torrent…",
+      "nothingLeft": "No indexer is left to search for this torrent.",
+      "selectAll": "Select all",
+      "change": "Change",
+      "searchAgain": "Search again",
+      "done": "Done",
+      "nonePicked": "No indexer selected"
     },
     "status": {
       "added": "Added",
@@ -805,25 +811,17 @@
       "belowThreshold": "Skipped - below threshold"
     },
     "rateLimitHelp": {
-      "why": "Why this happens:",
-      "whyDescription": "Trackers limit request frequency to prevent abuse and bans.",
-      "whatYouCanDo": "What you can do:",
-      "wait": "Wait 30-60 minutes before trying again",
-      "fewerIndexers": "Try searching with fewer indexers selected",
-      "useRss": "Use the RSS automation feature for ongoing cross-seeding",
-      "checkIndexers": "Check the indexers page to see which ones are rate-limited"
+      "wait": "Wait 30-60 minutes before trying again"
     },
     "routedTo": "Cross-seeds go to the Cross-seed instance {{instance}}.",
     "gazelle": {
-      "heading": "RED/OPS",
       "willAsk": "will ask",
       "willAskRejected": "will ask: the site rejected the API key last time",
       "match": "match",
       "noMatch": "no match",
       "openSettings": "Open settings",
+      "noApiKeys": "RED/OPS is on, but no API key is set",
       "notAsked": {
-        "disabled": "not asked: off",
-        "noApiKey": "not asked: no API key",
         "cooldown": "not asked: searched recently",
         "notSelected": "not asked: not selected",
         "sourceSite": "not asked: the torrent comes from {{site}}",
@@ -836,7 +834,18 @@
         "timedOut": "failed: timed out",
         "other": "failed: {{detail}}"
       }
-    }
+    },
+    "cachedAgo": "Cached results · {{time}}",
+    "refresh": "Refresh",
+    "tag": "Tag",
+    "selectedOfTotal": "{{selected}} of {{total}} selected",
+    "resultsSelectedOfTotal": "{{selected}} of {{total}} matches selected",
+    "addCount_one": "Add {{count}} torrent",
+    "addCount_other": "Add {{count}} torrents",
+    "openOnIndexer": "Open on {{indexer}}",
+    "problem": "{{name}}: {{status}}",
+    "problemDetail": "{{name}}: {{status}} ({{detail}})",
+    "add": "Add"
   },
   "columnFilter": {
     "filterColumn": "Filter {{column}}",
@@ -1469,6 +1478,7 @@
     },
     "footer": {
       "adding": "Adding...",
+      "addingBatch": "Adding batch {{current}} of {{total}}...",
       "add": "Add Torrent",
       "cancel": "Cancel",
       "addCount_one": "Add {{count}} torrent",
@@ -1481,6 +1491,8 @@
       "addedMany": "{{count}} torrents added successfully",
       "failedMany": "Failed to add {{count}} torrent(s)",
       "partialSuccess": "Added {{added}}, failed {{failed}}",
+      "batchFailed": "Added {{added}} of {{total}} torrents",
+      "batchFailedDescription": "Batch {{batch}} of {{batches}} failed: {{error}}. The rest stay in the list, so you can add them again.",
       "rejectedOne": "1 file rejected (not a .torrent file)",
       "rejectedMany": "{{count}} files rejected (not .torrent files)"
     }
@@ -1508,8 +1520,6 @@
     "clear": "Clear",
     "loadMore": "Load More",
     "more": "More",
-    "enableTmmMixed": "Enable TMM (Mixed)",
-    "disableTmmMixed": "Disable TMM (Mixed)",
     "incognito": "Incognito",
     "add": "Add",
     "tasks": "Tasks",
@@ -1520,7 +1530,72 @@
       "allSelectedCount": "All {{count}} selected"
     },
     "ratio": "Ratio:",
-    "added": "Added {{time}}"
+    "added": "Added {{time}}",
+    "actionsSheet": {
+      "description": "Choose an action for the selected torrents",
+      "back": "Back",
+      "groups": {
+        "control": "Control & Flags",
+        "limits": "Limits & Location",
+        "transfer": "Transfer, Share & Export"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} mixed",
+        "flagsMixed_other": "{{count}} mixed",
+        "flagsOn": "{{flags}} on",
+        "flagsAllOff": "All off",
+        "queue": "Top · Up · Down · Bottom",
+        "singleTorrentOnly": "1 torrent only",
+        "limits": "Share · Speed · Path",
+        "actionsCount_one": "{{count}} action",
+        "actionsCount_other": "{{count}} actions",
+        "toolsCount_one": "{{count}} tool",
+        "toolsCount_other": "{{count}} tools"
+      },
+      "flags": {
+        "sequentialDownload": "Sequential Download",
+        "autoTmm": "Auto TMM",
+        "on": "On",
+        "off": "Off",
+        "mixedShort": "Mix",
+        "enableAll": "Enable all",
+        "disableAll": "Disable all",
+        "flagMixedPrompt": "{{label}} is mixed",
+        "shortForce": "Force",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Pinned · {{count}} / {{max}}",
+        "edit": "Edit",
+        "done": "Done",
+        "pinAction": "Pin {{action}}",
+        "unpinAction": "Unpin {{action}}",
+        "maxReached": "Up to {{max}} actions can be pinned — unpin one first",
+        "hint": "Tap the pin icon on any action to add it to your quick tray (up to {{max}}).",
+        "singleOnlyHint": "Only available when one torrent is selected."
+      },
+      "shortLabels": {
+        "recheck": "Recheck",
+        "reannounce": "Reannounce",
+        "forceStart": "Force Start",
+        "sequentialDownload": "Sequential",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Top",
+        "increasePriority": "Priority Up",
+        "decreasePriority": "Priority Down",
+        "bottomPriority": "Bottom",
+        "filterCrossSeeds": "Filter CS",
+        "searchCrossSeeds": "Search CS",
+        "manualCrossSeed": "Manual CS",
+        "setShareLimit": "Share Limit",
+        "setSpeedLimits": "Speed Limit",
+        "setLocation": "Location",
+        "transfer": "Transfer",
+        "share": "Share",
+        "export": "Export"
+      }
+    }
   },
   "tableView": {
     "ascending": "ascending",

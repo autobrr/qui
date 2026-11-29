@@ -13,7 +13,7 @@ import (
 func TestSizeMismatchLogLevel(t *testing.T) {
 	t.Parallel()
 
-	s := &Service{}
+	s := testService(t, Parts{})
 
 	require.Equal(t, zerolog.DebugLevel, s.sizeMismatchLogLevel("src-a", "match-1"), "first rejection of a pair logs at debug")
 	require.Equal(t, zerolog.TraceLevel, s.sizeMismatchLogLevel("src-a", "match-1"), "repeat of the same pair drops to trace")

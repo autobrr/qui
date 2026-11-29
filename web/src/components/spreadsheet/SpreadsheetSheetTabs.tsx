@@ -3,16 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstances } from "@/hooks/useInstances"
 import { cn } from "@/lib/utils"
 import { Link } from "@tanstack/react-router"
 
-// Disguise vocabulary, not UI copy: deliberately English and not translated.
 const ADD_SHEET_ARIA = "Add workbook"
 const ADD_SHEET_MARK = "+"
 
-// Sheet tabs = instances. The "+" adds a workbook, i.e. links to instance
-// management in settings.
 export function SpreadsheetSheetTabs({ currentInstanceId }: { currentInstanceId: number }) {
   const { instances } = useInstances()
   const activeInstances = instances?.filter((instance) => instance.isActive) ?? []
@@ -29,9 +27,8 @@ export function SpreadsheetSheetTabs({ currentInstanceId }: { currentInstanceId:
           to="/instances/$instanceId"
           params={{ instanceId: String(instance.id) }}
           className={cn("ss-sheet-tab", instance.id === currentInstanceId && "ss-sheet-tab-active")}
-          title={instance.name}
         >
-          {instance.name}
+          <TruncatedText className="min-w-0" openOnTap={false}>{instance.name}</TruncatedText>
         </Link>
       ))}
       <Link

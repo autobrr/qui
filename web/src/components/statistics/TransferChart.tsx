@@ -4,11 +4,15 @@
  */
 
 import { ChartContainer, ChartLegend, ChartTooltip, type ChartConfig } from "@/components/ui/chart"
+import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { byteTicks, foldOther, formatGapLength, labelledGaps, type BarWidth, type ChartUnit, type Metric, type StatisticsBar } from "@/lib/statistics"
+import { DayBands } from "@/components/statistics/DayBands"
+import { useHourAxis } from "@/components/statistics/useHourAxis"
 import { useBucketFormat } from "@/components/statistics/useBucketFormat"
 import { useTapTooltip } from "@/components/statistics/useTapTooltip"
 import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useSeriesColors } from "@/hooks/useSeriesColors"
+import { useTrackerGroupIcon } from "@/hooks/useTrackerGroupName"
 import { formatBytes } from "@/lib/utils"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -32,14 +36,14 @@ interface TransferChartProps {
   displayName: (group: string) => string
 }
 
-/** Stacked bars of the metric, one series for each of the top Tracker groups, and Other for the rest. */
 export function TransferChart({ bars, groups, metric, unit, displayName }: TransferChartProps) {
   const { t, i18n } = useTranslation("statistics")
   const locale = i18n.resolvedLanguage ?? i18n.language
-  const { formatStart, formatTick } = useBucketFormat(unit)
+  const { formatStart, formatTick, formatHour } = useBucketFormat()
   const colors = useSeriesColors()
   const tooltip = useTapTooltip()
   const narrow = useIsPhone()
+  const groupIcon = useTrackerGroupIcon()
 
   const config = useMemo<ChartConfig>(() => {
     const entries: ChartConfig = {}
@@ -66,6 +70,7 @@ export function TransferChart({ bars, groups, metric, unit, displayName }: Trans
 
   const widths = useMemo(() => new Map(rows.map(row => [row.start, row.width])), [rows])
   const gapLabels = useMemo(() => labelledGaps(rows.flatMap((row, index) => row.gapSeconds > 0 ? [index] : []), rows.length), [rows])
+  const hourAxis = useHourAxis(rows, unit)
   const ticks = useMemo(() => byteTicks(Math.max(0, ...rows.map(row => row.total))), [rows])
   const otherGroups = useMemo(() => {
     const totals = new Map<string, number>()
@@ -78,18 +83,28 @@ export function TransferChart({ bars, groups, metric, unit, displayName }: Trans
   }, [bars, groups, metric])
   const hasOther = otherGroups > 0
   const keys = [...groups.map((_, index) => `s${index}`), ...(hasOther ? [OTHER] : [])]
+  const icons = useMemo(() => new Map(groups.map((group, index) => [`s${index}`, groupIcon(group)])), [groups, groupIcon])
+  const iconOf = (key: string, keepWidth: boolean) => {
+    const icon = icons.get(key)
+    return icon ? <TrackerIconImage {...icon} /> : keepWidth && <span className="size-4 shrink-0" />
+  }
 
   return (
     <ChartContainer {...tooltip.wrapper} config={config} className="aspect-auto h-[260px] w-full sm:h-[300px] sideways:h-[220px]">
       <BarChart data={rows} margin={{ top: 16, right: narrow ? 4 : 24, bottom: 0, left: 0 }} barCategoryGap={rows.length > 60 ? 0.5 : "18%"}>
         <CartesianGrid vertical={false} />
-        <XAxis dataKey="start" tickLine={false} axisLine={false} minTickGap={48} tickFormatter={value => formatTick(Number(value), widths.get(Number(value)))} />
+        {hourAxis ? (
+          <XAxis dataKey="start" tickLine={false} axisLine={false} ticks={hourAxis.ticks} interval={0} tickFormatter={value => formatHour(Number(value))} />
+        ) : (
+          <XAxis dataKey="start" tickLine={false} axisLine={false} minTickGap={48} tickFormatter={value => formatTick(Number(value), widths.get(Number(value)))} />
+        )}
+        {hourAxis && <DayBands axis={hourAxis} />}
         <YAxis tickLine={false} axisLine={false} width={narrow ? "auto" : 72} ticks={ticks} domain={[0, ticks[ticks.length - 1]]} tickFormatter={value => formatBytes(Number(value))} />
         {rows.map((row, index) => row.gapSeconds > 0 && (
           <ReferenceLine
             key={row.start}
             x={row.start}
-            stroke="#eab308"
+            stroke="var(--warning)"
             strokeDasharray="2 3"
             label={gapLabels.has(index) ? { value: t("chart.gapLabel", { duration: formatGapLength(row.gapSeconds, locale) }), position: "top", fill: "var(--muted-foreground)", fontSize: 10 } : undefined}
           />
@@ -113,6 +128,7 @@ export function TransferChart({ bars, groups, metric, unit, displayName }: Trans
                   {keys.map(key => (
                     <div key={key} className="flex items-center gap-2">
                       <span className="size-2 shrink-0 rounded-[2px]" style={{ background: `var(--color-${key})` }} />
+                      {iconOf(key, true)}
                       <span className="min-w-0 truncate text-muted-foreground">{config[key]?.label}</span>
                       <span className="ml-auto shrink-0 whitespace-nowrap pl-4 font-medium tabular-nums">{formatBytes(row[key] as number)}</span>
                     </div>
@@ -122,7 +138,7 @@ export function TransferChart({ bars, groups, metric, unit, displayName }: Trans
                     <span className="ml-auto pl-4 font-medium tabular-nums">{formatBytes(row.total)}</span>
                   </div>
                   {row.gapSeconds > 0 && (
-                    <div className="pt-1 text-yellow-600 dark:text-yellow-500">{t("chart.gap", { duration: formatGapLength(row.gapSeconds, locale) })}</div>
+                    <div className="pt-1 text-warning">{t("chart.gap", { duration: formatGapLength(row.gapSeconds, locale) })}</div>
                   )}
                 </div>
               </div>
@@ -147,6 +163,7 @@ export function TransferChart({ bars, groups, metric, unit, displayName }: Trans
               {keys.map(key => (
                 <span key={key} className="inline-flex items-center gap-1.5">
                   <span className="size-2 shrink-0 rounded-[2px]" style={{ background: `var(--color-${key})`, opacity: key === OTHER ? 0.45 : 1 }} />
+                  {iconOf(key, false)}
                   {key === OTHER ? t("chart.otherCount", { groups: otherGroups }) : config[key]?.label}
                 </span>
               ))}

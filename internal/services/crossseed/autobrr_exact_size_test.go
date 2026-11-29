@@ -6,7 +6,6 @@ package crossseed
 import (
 	"bytes"
 	"context"
-	"errors"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -16,12 +15,8 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-// TestCheckWebhookReportedSizeFallback catches a check that applies relaxed
-// metadata matching without exact announced byte evidence, or labels a
-// tolerance-only strict match as exact.
 func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 	t.Parallel()
 
@@ -41,7 +36,7 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 				Size:        1_000_500,
 			},
 			source: qbt.Torrent{
-				Hash: "strict-tolerance", Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
+				Hash: fakeHash("strict-tolerance"), Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
 				Size: 1_000_000, TotalSize: 1_000_000, Progress: 1,
 			},
 			wantMatch: true, wantMatchType: "size",
@@ -54,7 +49,7 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 				Size:        2_000_000,
 			},
 			source: qbt.Torrent{
-				Hash: "codec-exact", Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
+				Hash: fakeHash("codec-exact"), Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
 				Size: 1_000_000, TotalSize: 2_000_000, Progress: 1,
 			},
 			wantMatch: true, wantMatchType: "exact",
@@ -67,7 +62,7 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 				Size:        2_000_500,
 			},
 			source: qbt.Torrent{
-				Hash: "codec-nonexact", Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
+				Hash: fakeHash("codec-nonexact"), Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
 				Size: 1_000_000, TotalSize: 2_000_000, Progress: 1,
 			},
 			wantMatch: false,
@@ -76,17 +71,13 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager:      newFakeSyncManager(instance, []qbt.Torrent{tt.source}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync:      newFakeSyncManager(instance, []qbt.Torrent{tt.source}, nil),
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
-			response, err := service.CheckWebhook(context.Background(), tt.request)
+			response, err := checkOnHeld(t, service, tt.request)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantMatch, response.CanCrossSeed)
 			if !tt.wantMatch {
@@ -99,8 +90,6 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 	}
 }
 
-// TestCheckWebhookUnknownSizePreflight catches an unknown-size check that
-// either rejects allowed descriptive drift or permits hard identity drift.
 func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 	t.Parallel()
 
@@ -144,23 +133,19 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{{
-					Hash: "unknown-" + tt.name, Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
+					Hash: fakeHash("unknown-" + tt.name), Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 				}}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}, nil
-				},
-				crossSeedInvoker: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-					t.Fatal("webhook check must not invoke CrossSeed")
-					return nil, nil
-				},
-			}
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}}
+			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+				t.Fatal("webhook check must not invoke CrossSeed")
+				return nil, nil
+			})
 
-			response, err := service.CheckWebhook(context.Background(), &WebhookCheckRequest{
+			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement,
 			})
 			require.NoError(t, err)
@@ -175,8 +160,6 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 	}
 }
 
-// TestCheckWebhookNearMissLog catches a near-miss log that skips a fansub
-// release, whose tag parses to the site, or that logs a torrent of another group.
 func TestCheckWebhookNearMissLog(t *testing.T) {
 	previousLogger := log.Logger
 	previousLevel := zerolog.GlobalLevel()
@@ -220,19 +203,15 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var logs bytes.Buffer
 			log.Logger = zerolog.New(&logs).Level(zerolog.DebugLevel)
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{{
-					Hash: "near-miss", Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
+					Hash: fakeHash("near-miss"), Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 				}}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}, nil
-				},
-			}
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}}
 
-			response, err := service.CheckWebhook(t.Context(), &WebhookCheckRequest{
+			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement,
 			})
 			require.NoError(t, err)
@@ -242,10 +221,7 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 	}
 }
 
-// TestCheckWebhookARRAlternateTitles catches a webhook check that ignores ARR
-// alternate titles the search path already uses, and a check that repeats the
-// ARR lookup for every scanned torrent instead of once per request.
-func TestCheckWebhookARRAlternateTitles(t *testing.T) {
+func TestCheckWebhookMatchesAlternateTitlesWithoutAnArrCall(t *testing.T) {
 	t.Parallel()
 
 	const (
@@ -253,54 +229,42 @@ func TestCheckWebhookARRAlternateTitles(t *testing.T) {
 		announceName = "Sousou no Frieren S02E10 1080p WEB-DL AAC2.0 H.264-KiraSubs"
 		size         = int64(1_500_000_000)
 	)
-	aliasResult := &arr.ExternalIDsResult{
-		Titles:      []string{"Frieren: Beyond Journey's End", "Sousou no Frieren", "Frieren"},
-		TitlesKnown: true,
-	}
 	instance := &models.Instance{ID: 14, Name: "primary", IsActive: true}
 
 	tests := []struct {
 		name      string
-		spy       *spyARRLookupService
+		sources   []AlternateTitleSource
 		wantMatch bool
-		wantCalls int
 	}{
-		{name: "aliases recover the match with one lookup", spy: &spyARRLookupService{result: aliasResult}, wantMatch: true, wantCalls: 1},
-		{name: "no arr service keeps rejecting", spy: nil},
-		{name: "lookup error keeps rejecting", spy: &spyARRLookupService{err: errors.New("arr down")}, wantCalls: 1},
+		{name: "alternate titles of the held release recover the match", sources: []AlternateTitleSource{corpusAlternateTitles{"Frieren: Beyond Journey's End", "Sousou no Frieren"}}, wantMatch: true},
+		{name: "no source keeps rejecting"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			source := qbt.Torrent{Hash: "frieren-source", Name: sourceName, Size: size, TotalSize: size, Progress: 1}
-			unrelated := qbt.Torrent{Hash: "unrelated-source", Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA", Size: size, TotalSize: size, Progress: 1}
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
+			source := qbt.Torrent{Hash: fakeHash("frieren-source"), Name: sourceName, Size: size, TotalSize: size, Progress: 1}
+			unrelated := qbt.Torrent{Hash: fakeHash("unrelated-source"), Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA", Size: size, TotalSize: size, Progress: 1}
+			spy := &spyARRLookupService{result: &arr.ExternalIDsResult{Titles: []string{"Sousou no Frieren"}, TitlesKnown: true}}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
 					source.Hash:    {{Name: source.Name, Size: size}},
 					unrelated.Hash: {{Name: unrelated.Name + ".mkv", Size: size}},
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
-			if tt.spy != nil {
-				service.arrService = tt.spy
-			}
+				Arr: spy,
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+			startHeldTitlesOnFake(t, service, tt.sources...)
+			requireCaughtUpOn(t, service, "tv")
 
-			response, err := service.CheckWebhook(context.Background(), &WebhookCheckRequest{
+			response, err := service.CheckWebhook(t.Context(), &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID},
 				TorrentName: announceName,
 				Size:        uint64(size),
 			})
 			require.NoError(t, err)
 			require.Equal(t, tt.wantMatch, response.CanCrossSeed)
-			if tt.spy != nil {
-				require.Equal(t, tt.wantCalls, tt.spy.calls)
-				require.Equal(t, announceName, tt.spy.title)
-			}
+			require.Zero(t, spy.calls, "the check asks Sonarr nothing about the announce")
 			if tt.wantMatch {
 				require.Len(t, response.Matches, 1)
 				require.Equal(t, "exact", response.Matches[0].MatchType)
@@ -311,10 +275,6 @@ func TestCheckWebhookARRAlternateTitles(t *testing.T) {
 	}
 }
 
-// TestCheckWebhookAnnouncementCheapGate catches positive nonexact checks that
-// fetch selected files even though only raw strict/tolerance matching can
-// survive. Exact byte evidence remains the sole path that earns file-aware
-// relaxed matching.
 func TestCheckWebhookAnnouncementCheapGate(t *testing.T) {
 	t.Parallel()
 
@@ -356,23 +316,19 @@ func TestCheckWebhookAnnouncementCheapGate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			source := qbt.Torrent{
-				Hash: "cheap-gate", Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA",
+				Hash: fakeHash("cheap-gate"), Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA",
 				Size: sourceSize - 10_000, TotalSize: sourceSize, Progress: 1,
 			}
 			sync := &announcementLookupCountingSyncManager{fakeSyncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 				source.Hash: {{Name: source.Name + ".mkv", Size: sourceSize}},
 			})}
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager:      sync,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync:      sync,
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
-			response, err := service.CheckWebhook(context.Background(), &WebhookCheckRequest{
+			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement, Size: tt.size,
 			})
 			require.NoError(t, err)

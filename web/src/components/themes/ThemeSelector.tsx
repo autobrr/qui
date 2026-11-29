@@ -9,6 +9,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { themes, getThemeById, type Theme } from "@/config/themes"
 import { useHasPremiumAccess } from "@/hooks/useLicense.ts"
 import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
@@ -100,38 +102,42 @@ function ThemeTile({ theme, palette, variations, isSelected, onSelect, customFil
   const { t } = useTranslation("settings")
   return (
     <li className="relative">
-      <button
-        type="button"
-        aria-pressed={isSelected}
-        title={theme.description}
-        onClick={onSelect}
-        className={cn(
-          "flex w-full flex-col gap-1.5 rounded-lg border bg-card p-1.5 text-left outline-none transition-colors hover:border-muted-foreground/50 focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          isSelected && "border-primary ring-1 ring-primary hover:border-primary"
-        )}
-      >
-        <span className="relative block">
-          <ThemeThumbnail palette={palette} className={cn(theme.locked && "opacity-60")} />
-          {variations.length > 1 && (
-            <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex -space-x-1">
-              {variations.slice(0, 3).map((v) => (
-                <span key={v.id} aria-hidden="true" className="size-2.5 rounded-full ring-2 ring-background/80" style={{ backgroundColor: v.color }} />
-              ))}
-              <span className="sr-only">{t("themes.selector.variationCount", { count: variations.length })}</span>
+      <Tooltip disabled={!theme.description}>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-pressed={isSelected}
+            onClick={onSelect}
+            className={cn(
+              "flex w-full flex-col gap-1.5 rounded-lg border bg-card p-1.5 text-left outline-none transition-colors hover:border-muted-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50",
+              isSelected && "border-primary ring-1 ring-primary hover:border-primary"
+            )}
+          >
+            <span className="relative block">
+              <ThemeThumbnail palette={palette} className={cn(theme.locked && "opacity-60")} />
+              {variations.length > 1 && (
+                <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex -space-x-1">
+                  {variations.slice(0, 3).map((v) => (
+                    <span key={v.id} aria-hidden="true" className="size-2.5 rounded-full ring-2 ring-background/80" style={{ backgroundColor: v.color }} />
+                  ))}
+                  <span className="sr-only">{t("themes.selector.variationCount", { count: variations.length })}</span>
+                </span>
+              )}
             </span>
-          )}
-        </span>
-        <span className={cn("flex min-w-0 items-center gap-1 px-0.5 text-xs font-medium", customFile && "pr-6")}>
-          <span className="line-clamp-2 break-words">{theme.name}</span>
-          {isSelected && <Check aria-hidden="true" className="size-3.5 shrink-0 text-primary" />}
-          {theme.locked && (
-            <>
-              <Lock aria-hidden="true" className="ml-auto size-3 shrink-0 text-muted-foreground" />
-              <span className="sr-only">{t("themes.selector.needsLicense")}</span>
-            </>
-          )}
-        </span>
-      </button>
+            <span className={cn("flex min-w-0 items-center gap-1 px-0.5 text-xs font-medium", customFile && "pr-6")}>
+              <span className="line-clamp-2 break-words">{theme.name}</span>
+              {isSelected && <Check aria-hidden="true" className="size-3.5 shrink-0 text-primary" />}
+              {theme.locked && (
+                <>
+                  <Lock aria-hidden="true" className="ml-auto size-3 shrink-0 text-muted-foreground" />
+                  <span className="sr-only">{t("themes.selector.needsLicense")}</span>
+                </>
+              )}
+            </span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{theme.description}</TooltipContent>
+      </Tooltip>
       {customFile && (
         <CustomThemeActions file={customFile} onEdit={onEdit} onRemove={onRemove} className="absolute right-1 bottom-1 max-sm:size-8 max-sm:-right-0.5 max-sm:-bottom-1" />
       )}
@@ -163,23 +169,26 @@ function CurrentTheme({ theme, palette, dark, variation, onVariationSelect }: Cu
         {variations.length > 0 && (
           <div role="group" aria-label={t("themes.current.colors")} className="flex flex-wrap gap-1 pt-1 max-sm:gap-0">
             {variations.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                aria-pressed={variation === v.id}
-                aria-label={v.id}
-                title={v.id}
-                onClick={() => onVariationSelect(v.id)}
-                className="grid size-7 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:size-11"
-              >
-                <span
-                  className={cn(
-                    "size-6 rounded-full ring-offset-2 ring-offset-card max-sm:size-8",
-                    variation === v.id ? "ring-2 ring-foreground" : "ring-1 ring-border"
-                  )}
-                  style={{ backgroundColor: v.color }}
-                />
-              </button>
+              <Tooltip key={v.id}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-pressed={variation === v.id}
+                    aria-label={v.id}
+                    onClick={() => onVariationSelect(v.id)}
+                    className="grid size-7 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:size-11"
+                  >
+                    <span
+                      className={cn(
+                        "size-6 rounded-full ring-offset-2 ring-offset-card max-sm:size-8",
+                        variation === v.id ? "ring-2 ring-foreground" : "ring-1 ring-border"
+                      )}
+                      style={{ backgroundColor: v.color }}
+                    />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{v.id}</TooltipContent>
+              </Tooltip>
             ))}
           </div>
         )}
@@ -189,7 +198,6 @@ function CurrentTheme({ theme, palette, dark, variation, onVariationSelect }: Cu
   )
 }
 
-/** The number of columns that a CSS grid lays out now, or null before the browser lays it out. */
 function useGridColumns(grid: HTMLElement | null): number | null {
   const [columns, setColumns] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -207,7 +215,6 @@ function useGridColumns(grid: HTMLElement | null): number | null {
 }
 
 const COLLAPSED_ROWS = 2
-// Before the first measure, the grid assumes this many columns, so it draws a few tiles too many instead of every theme.
 const UNMEASURED_COLUMNS = 8
 
 function editorKey(target: CustomThemeEditorTarget): string {
@@ -217,7 +224,6 @@ function editorKey(target: CustomThemeEditorTarget): string {
 type ThemeFilter = "all" | ThemeGroup
 
 interface ThemeSelectorProps {
-  /** Opens Choose menu themes once, for a link to the dialog. */
   openMenu?: boolean
   onMenuOpened?: () => void
 }
@@ -234,7 +240,6 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
     isError: customThemesError,
     refetch: refetchCustomThemes,
   } = useCustomThemes()
-  // Subscribe so the picker re-renders when the async theme registry lands.
   const builtins = useBuiltinThemes()
   const [visibility, setThemesShown, replaceThemeVisibility] = useThemeVisibility()
   const defaultThemeVisit = useDefaultThemeVisit()
@@ -242,7 +247,6 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<ThemeFilter>("all")
   const [editorTarget, setEditorTarget] = useState<CustomThemeEditorTarget | null>(null)
-  // The editor that is already open for this target stays, so its draft and a running save keep their session.
   const openEditor = (next: CustomThemeEditorTarget) =>
     setEditorTarget(current => (current && editorKey(current) === editorKey(next) ? current : next))
   const editorRequest = useRef(0)
@@ -258,7 +262,6 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
     onSuccess: async () => {
       setRemoveTarget(null)
       toast.success(t("themes.custom.removed"))
-      // A failed reload shows as the load error of the box.
       await refreshCustomThemes(queryClient).catch(() => undefined)
     },
     onError: (error) => {
@@ -280,7 +283,6 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
     const id = theme.id.slice(CUSTOM_THEME_PREFIX.length)
     return { id, label: theme.name, css: theme.rawCss }
   }
-  // Edit reads the file again, because it can have changed by hand on the server, and a save of an old copy would undo that change.
   const editTheme = async (file: CustomThemeFileRef) => {
     const request = ++editorRequest.current
     let fresh: CustomThemeFile[]
@@ -292,7 +294,6 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
       }
       return
     }
-    // A later New theme or Edit wins over this one.
     if (request !== editorRequest.current) return
     const current = fresh.find(theme => theme.id === file.id)
     openEditor({ kind: "edit", id: file.id, filename: current?.filename ?? `${file.id}.css`, css: current?.css ?? file.css })
@@ -302,15 +303,12 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
     openEditor({ kind: "new" })
   }
 
-  // The server is the authority: a premium theme without a license arrives as
-  // a locked stub with no CSS, so the locked flag is the gate.
   const isThemeUnlocked = (themeId: string) => !getThemeById(themeId)?.locked
 
   const premiumThemes = themes.filter(theme => theme.isPremium)
   const themeCatalog = buildThemeCatalog(themes, customThemes)
   const lockedCount = themeCatalog.filter(theme => theme.locked).length
   const paletteOf = (theme: Theme) => themeThumbnailPalette(theme, dark, getThemeVariation(theme.id))
-  // Before the theme lists load, the registry can lack the theme in use. The applied theme then stands in for it.
   const activeTheme = getThemeById(currentTheme) ?? appliedTheme
 
   const searching = query.trim() !== ""
@@ -319,7 +317,6 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
   const filters: ThemeFilter[] = customThemes.length > 0 ? ["all", "free", "licensed", "custom"] : ["all", "free", "licensed"]
   const activeFilter = filters.includes(filter) ? filter : "all"
   const shownThemes = activeFilter === "all" ? matches : matches.filter(theme => themeGroup(theme) === activeFilter)
-  // Two rows of tiles keep the cards below in reach. A search shows every match.
   const collapsedCount = (columns ?? UNMEASURED_COLUMNS) * COLLAPSED_ROWS
   const canCollapse = !searching && shownThemes.length > collapsedCount
   const visibleThemes = canCollapse && !expanded ? shownThemes.slice(0, collapsedCount) : shownThemes
@@ -332,7 +329,6 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
 
   const toggleExpanded = () => {
     setExpanded(!expanded)
-    // After a collapse the button moves up, so it stays in view.
     if (expanded) requestAnimationFrame(() => toggleRef.current?.scrollIntoView({ block: "nearest" }))
   }
 
@@ -365,7 +361,6 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
 
   if (isLoading) {
     return (
-      // Not a Section query: Section would show a failed license check as a load error, and this tab shows the themes then.
       <Section title={t("themes.selector.title")} description={t("themes.selector.loadingDescription")}>
         <div className="animate-pulse space-y-4">
           <div className="flex items-center gap-4">
@@ -427,7 +422,7 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
           />
 
           {isError && !hasPremiumAccess && (
-            <div className="flex items-center gap-2 p-3 rounded-md bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-200">
+            <div className="flex items-center gap-2 p-3 rounded-md bg-warning/10 border border-warning/30 text-warning">
               <WifiOff className="h-4 w-4 flex-shrink-0" />
               <p className="text-sm">
                 {t("themes.selector.verificationUnavailable")}
@@ -437,7 +432,7 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
 
           {builtins.isSuccess && premiumThemes.length === 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed p-3">
-              <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-600 dark:border-orange-800 dark:bg-orange-950/20 dark:text-orange-400">
+              <Badge variant="warning">
                 <AlertTriangle className="mr-1 h-3 w-3" />
                 {t("themes.selector.notLoaded")}
               </Badge>
@@ -477,7 +472,7 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
                         setExpanded(false)
                       }}
                       className={cn(
-                        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-9 max-sm:gap-1 max-sm:px-2",
+                        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:h-9 max-sm:gap-1 max-sm:px-2",
                         active
                           ? "border-primary/50 bg-primary/10 font-medium text-foreground"
                           : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -583,9 +578,9 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
                 {customThemesDirectory && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="min-w-0 truncate font-mono" title={customThemesDirectory}>
+                    <TruncatedText className="min-w-0 font-mono">
                       {customThemesDirectory}
-                    </span>
+                    </TruncatedText>
                     <CopyButton value={customThemesDirectory} label={t("themes.custom.folderLabel")} className="size-6 shrink-0 max-sm:size-9" />
                   </>
                 )}
@@ -617,9 +612,9 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
                   <ul className="space-y-0.5 text-xs">
                     {customThemeErrors.map((error) => (
                       <li key={error.filename} className="flex min-w-0 items-center justify-between gap-2">
-                        <span className="min-w-0 truncate font-mono text-foreground" title={error.filename}>
+                        <TruncatedText className="min-w-0 font-mono text-foreground">
                           {error.filename}
-                        </span>
+                        </TruncatedText>
                         <CustomThemeActions file={{ id: error.id, label: error.filename, css: error.css }} onEdit={editTheme} onRemove={setRemoveTarget} className="max-sm:-my-2.5 max-sm:size-11" />
                       </li>
                     ))}

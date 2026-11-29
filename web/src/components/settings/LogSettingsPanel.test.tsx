@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { _resetClientSettingsForTests, markClientSettingsUnavailable } from "@/lib/client-settings"
 import type { LogSettings } from "@/types"
 
@@ -51,7 +52,6 @@ beforeEach(() => {
   _resetClientSettingsForTests()
   FakeEventSource.instances = []
   vi.stubGlobal("EventSource", FakeEventSource)
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
   mocks.settings = { level: "INFO", path: "/config/logs/qui.log", maxSize: 50, maxBackups: 3 }
   mocks.updateLogSettings.mockReset().mockImplementation((update: Partial<LogSettings>) => Promise.resolve({ ...mocks.settings, ...update }))
@@ -65,13 +65,12 @@ afterEach(() => {
 
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}><LogSettingsPanel /></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><TooltipProvider><LogSettingsPanel /></TooltipProvider></QueryClientProvider>)
 }
 
 const save = () => fireEvent.click(screen.getByRole("button", { name: "logs.configuration.saveSettings" }))
 
 describe("LogSettingsPanel", () => {
-  // regression: #4233
   it("saves a level change while the environment locks the max size at 0", async () => {
     mocks.settings = { ...mocks.settings!, maxSize: 0, locked: { maxSize: "environment" } }
     renderPanel()
@@ -84,7 +83,6 @@ describe("LogSettingsPanel", () => {
     expect(screen.queryByText("logs.validation.maxSize")).toBeNull()
   })
 
-  // regression: #4233
   it("reads a max size in exponent form as the whole number", async () => {
     renderPanel()
 
@@ -94,20 +92,18 @@ describe("LogSettingsPanel", () => {
     await waitFor(() => expect(mocks.updateLogSettings).toHaveBeenCalledWith({ maxSize: 1000 }))
   })
 
-  // regression: #4233
   it("mutes an entry, and does not open it, on Enter on its level badge", async () => {
     const user = userEvent.setup()
     renderPanel()
     act(() => FakeEventSource.instances[0].onmessage?.({ data: JSON.stringify({ level: "info", time: "2026-01-02T03:04:05Z", message: "tick", n: 1 }) }))
 
-    screen.getByTitle("logs.viewer.muteSimilarEntries").focus()
+    screen.getByRole("button", { name: "info" }).focus()
     await user.keyboard("{Enter}")
 
     await waitFor(() => expect(mocks.updateLogExclusions).toHaveBeenCalledWith({ patterns: ["tick"] }))
     expect(screen.queryByText("logs.entryDialog.title")).toBeNull()
   })
 
-  // regression: #4233
   it("takes no level pick until the saved client settings load", async () => {
     renderPanel()
     fireEvent.click(screen.getByRole("button", { name: /logs\.viewer\.allLevels/ }))

@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import type { Category } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
@@ -36,7 +37,6 @@ export function CreateTagDialog({ open, onOpenChange, instanceId }: CreateTagDia
   const mutation = useMutation({
     mutationFn: (tags: string[]) => api.createTags(instanceId, tags),
     onSuccess: () => {
-      // Refetch instead of invalidate to keep showing stale data
       queryClient.refetchQueries({ queryKey: ["tags", instanceId] })
       queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
       toast.success(t("tagCategoryManagement.createTag.toast.success"))
@@ -102,12 +102,12 @@ interface DeleteTagDialogProps {
 
 export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteTagDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
     mutationFn: () => api.deleteTags(instanceId, [tag]),
     onSuccess: () => {
-      // Refetch instead of invalidate to keep showing stale data
       queryClient.refetchQueries({ queryKey: ["tags", instanceId] })
       queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
       toast.success(t("tagCategoryManagement.deleteTag.toast.success"))
@@ -126,7 +126,7 @@ export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteT
         <AlertDialogHeader>
           <AlertDialogTitle>{t("tagCategoryManagement.deleteTag.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("tagCategoryManagement.deleteTag.description", { tag })}
+            {t("tagCategoryManagement.deleteTag.description", { tag: incognito.tag(tag) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -134,7 +134,7 @@ export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteT
           <AlertDialogAction
             onClick={() => mutation.mutate()}
             disabled={mutation.isPending}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            variant="destructive"
           >
             {t("tagCategoryManagement.deleteTag.delete")}
           </AlertDialogAction>
@@ -153,27 +153,27 @@ interface CreateCategoryDialogProps {
 
 export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }: CreateCategoryDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
+  const hiddenParent = parent && incognito.on ? `${parent}/` : ""
   const [name, setName] = useState("")
   const [savePath, setSavePath] = useState("")
   const queryClient = useQueryClient()
 
-  // Pre-fill with parent path when dialog opens
   useEffect(() => {
     if (open) {
-      if (parent) {
+      if (parent && !incognito.on) {
         setName(parent + "/")
       } else {
         setName("")
       }
       setSavePath("")
     }
-  }, [open, parent])
+  }, [incognito.on, open, parent])
 
   const mutation = useMutation({
     mutationFn: ({ name, savePath }: { name: string; savePath?: string }) =>
       api.createCategory(instanceId, name, savePath),
     onSuccess: () => {
-      // Refetch instead of invalidate to keep showing stale data
       queryClient.refetchQueries({ queryKey: ["categories", instanceId] })
       queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
       toast.success(t("tagCategoryManagement.createCategory.toast.success"))
@@ -190,7 +190,7 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
 
   const handleCreate = () => {
     if (name.trim()) {
-      mutation.mutate({ name: name.trim(), savePath: savePath.trim() || undefined })
+      mutation.mutate({ name: hiddenParent + name.trim(), savePath: savePath.trim() || undefined })
     }
   }
 
@@ -200,7 +200,7 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
         <AlertDialogHeader>
           <AlertDialogTitle>{parent ? t("tagCategoryManagement.createCategory.createSubcategoryTitle") : t("tagCategoryManagement.createCategory.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {parent ? t("tagCategoryManagement.createCategory.subcategoryDescription", { parent }) : t("tagCategoryManagement.createCategory.description")}
+            {parent ? t("tagCategoryManagement.createCategory.subcategoryDescription", { parent: incognito.category(parent) }) : t("tagCategoryManagement.createCategory.description")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="py-4 space-y-4">
@@ -246,13 +246,13 @@ interface EditCategoryDialogProps {
 
 export function EditCategoryDialog({ open, onOpenChange, instanceId, category }: EditCategoryDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [newSavePath, setNewSavePath] = useState("")
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
     mutationFn: (savePath: string) => api.editCategory(instanceId, category.name, savePath),
     onSuccess: () => {
-      // Refetch instead of invalidate to keep showing stale data
       queryClient.refetchQueries({ queryKey: ["categories", instanceId] })
       queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
       toast.success(t("tagCategoryManagement.editCategory.toast.success"))
@@ -280,7 +280,7 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("tagCategoryManagement.editCategory.title", { name: category.name })}</AlertDialogTitle>
+          <AlertDialogTitle>{t("tagCategoryManagement.editCategory.title", { name: incognito.category(category.name) })}</AlertDialogTitle>
           <AlertDialogDescription>
             {t("tagCategoryManagement.editCategory.description")}
           </AlertDialogDescription>
@@ -289,7 +289,7 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
           <Label htmlFor="oldSavePath">{t("tagCategoryManagement.editCategory.currentSavePath")}</Label>
           <Input
             id="oldSavePath"
-            value={category.savePath || t("tagCategoryManagement.editCategory.noSavePath")}
+            value={incognito.savePath(category.savePath) || t("tagCategoryManagement.editCategory.noSavePath")}
             className={!category.savePath ? "text-muted-foreground italic" : ""}
             disabled={!category.savePath}
             readOnly
@@ -330,12 +330,12 @@ interface DeleteCategoryDialogProps {
 
 export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryName }: DeleteCategoryDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
     mutationFn: () => api.removeCategories(instanceId, [categoryName]),
     onSuccess: () => {
-      // Refetch instead of invalidate to keep showing stale data
       queryClient.refetchQueries({ queryKey: ["categories", instanceId] })
       queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
       toast.success(t("tagCategoryManagement.deleteCategory.toast.success"))
@@ -354,7 +354,7 @@ export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryN
         <AlertDialogHeader>
           <AlertDialogTitle>{t("tagCategoryManagement.deleteCategory.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("tagCategoryManagement.deleteCategory.description", { name: categoryName })}
+            {t("tagCategoryManagement.deleteCategory.description", { name: incognito.category(categoryName) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -362,7 +362,7 @@ export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryN
           <AlertDialogAction
             onClick={() => mutation.mutate()}
             disabled={mutation.isPending}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            variant="destructive"
           >
             {t("tagCategoryManagement.deleteCategory.delete")}
           </AlertDialogAction>
@@ -388,6 +388,7 @@ export function DeleteEmptyCategoriesDialog({
   torrentCounts = {},
 }: DeleteEmptyCategoriesDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
 
   const emptyCategories = Object.keys(categories).filter(categoryName => {
@@ -425,7 +426,7 @@ export function DeleteEmptyCategoriesDialog({
                   <div className="text-sm space-y-1">
                     {emptyCategories.map(categoryName => (
                       <div key={categoryName} className="text-muted-foreground">
-                        • {categoryName}
+                        • {incognito.category(categoryName)}
                       </div>
                     ))}
                   </div>
@@ -440,7 +441,7 @@ export function DeleteEmptyCategoriesDialog({
             <AlertDialogAction
               onClick={() => mutation.mutate()}
               disabled={mutation.isPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              variant="destructive"
             >
               {t("tagCategoryManagement.deleteEmptyCategories.remove", { count: emptyCategories.length })}
             </AlertDialogAction>
@@ -467,9 +468,9 @@ export function DeleteUnusedTagsDialog({
   torrentCounts = {},
 }: DeleteUnusedTagsDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
 
-  // Find unused tags (tags with 0 torrents)
   const unusedTags = tags.filter(tag => {
     const count = torrentCounts[`tag:${tag}`] || 0
     return count === 0
@@ -478,7 +479,6 @@ export function DeleteUnusedTagsDialog({
   const mutation = useMutation({
     mutationFn: () => api.deleteTags(instanceId, unusedTags),
     onSuccess: () => {
-      // Refetch instead of invalidate to keep showing stale data
       queryClient.refetchQueries({ queryKey: ["tags", instanceId] })
       queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
       toast.success(t("tagCategoryManagement.deleteUnusedTags.toast.success", { count: unusedTags.length }))
@@ -506,7 +506,7 @@ export function DeleteUnusedTagsDialog({
                   <div className="text-sm space-y-1">
                     {unusedTags.map(tag => (
                       <div key={tag} className="text-muted-foreground">
-                        • {tag}
+                        • {incognito.tag(tag)}
                       </div>
                     ))}
                   </div>
@@ -521,7 +521,7 @@ export function DeleteUnusedTagsDialog({
             <AlertDialogAction
               onClick={() => mutation.mutate()}
               disabled={mutation.isPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              variant="destructive"
             >
               {t("tagCategoryManagement.deleteUnusedTags.delete", { count: unusedTags.length })}
             </AlertDialogAction>

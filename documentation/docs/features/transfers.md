@@ -38,7 +38,7 @@ The dialog and the action have the same fields:
 | **Leave the torrent stopped on the target** | qui adds the torrent on the target and does not start it. |
 | **Way** | How the files go to the target. See [Ways](#ways). |
 
-qui runs one Transfer at a time for each source instance. The other Transfers of that source wait. Before a Transfer starts, qui checks the free space on the target, and reserves the space for each running Transfer to the same target.
+qui runs three Transfers at a time for each source instance. The other Transfers of that source wait. If two Transfers write at the same path on the target, they run one after the other, and the second Transfer uses the files of the first. Before a Transfer starts, qui checks the free space on the target, and reserves the space for each running Transfer to the same target.
 
 On qBittorrent 5.1 and 5.2 with no file access to the target, qBittorrent reports the free space only at its default save path. For another save path, the summary shows "Free space unknown".
 
@@ -150,7 +150,7 @@ If the target has a Cross-seed instance, the cross-seeds of a group go to that C
 
 - The torrent on the source continues to seed during the copy.
 - qui and its automations refuse to delete, move, or rename a torrent that a Transfer holds.
-- If the source torrent changes during the copy, for example a move, a rename, or a recheck, the Transfer fails.
+- If the source torrent changes during the copy, for example a move or a rename, the Transfer fails. If qBittorrent checks a torrent of the Transfer again, for example with **Recheck torrents on completion**, the Transfer waits for the check to end. It fails when the check of the source finds missing pieces. A check that runs for more than an hour is a temporary failure.
 - In one automation run, a Delete action wins over a Transfer. A Move action in the same run makes the Transfer wait.
 - If an instance is off, its Transfers wait. If you delete an instance, its Transfers fail.
 - If you change the URL, the SSH user, the host key, or the file access of an instance, qui stops its Transfers. You decide what happens next.

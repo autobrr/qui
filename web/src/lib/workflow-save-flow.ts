@@ -18,11 +18,9 @@ export type WorkflowSaveFlow =
 export type WorkflowSaveFlowEvent =
   | { type: "dryRunAsked" }
   | { type: "previewStarted" }
-  // The first page, or the first page of another preview view.
   | { type: "previewLoaded"; result: AutomationPreviewResult }
   | { type: "previewFailed"; error: string }
   | { type: "morePreviewLoaded"; result: AutomationPreviewResult }
-  // The user cancelled or confirmed, or the editor closed.
   | { type: "closed" }
 
 export const EDITING: WorkflowSaveFlow = { step: "editing" }
@@ -46,7 +44,7 @@ export function workflowSaveFlowReducer(state: WorkflowSaveFlow, event: Workflow
         step: "previewing",
         preview: {
           status: "loaded",
-          result: { ...result, examples: [...result.examples, ...event.result.examples], totalMatches: event.result.totalMatches },
+          result: { ...result, examples: [...result.examples, ...event.result.examples], totalMatches: event.result.totalMatches, waitingCount: event.result.waitingCount },
         },
       }
     }

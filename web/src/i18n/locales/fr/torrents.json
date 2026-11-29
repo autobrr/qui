@@ -160,6 +160,20 @@
     "hideAffected": "Masquer les torrents affectés",
     "more": "+ {{count}} de plus"
   },
+  "unregisteredWarning": {
+    "title": "Non enregistrés depuis peu",
+    "single": "Vu comme non enregistré pour la première fois {{since}}.",
+    "all_one": "L'ensemble du {{count}} torrent a été vu comme non enregistré pour la première fois au cours des 2 derniers jours (le plus ancien : {{since}}).",
+    "all_other": "Les {{count}} torrents ont été vus comme non enregistrés pour la première fois au cours des 2 derniers jours (le plus ancien : {{since}}).",
+    "someOne_one": "1 torrent sur {{count}} a été vu comme non enregistré pour la première fois {{since}}.",
+    "someOne_other": "1 des {{count}} torrents a été vu comme non enregistré pour la première fois {{since}}.",
+    "some_one": "{{matched}} torrent sur {{count}} a été vu comme non enregistré pour la première fois au cours des 2 derniers jours (le plus ancien : {{since}}).",
+    "some_other": "{{matched}} des {{count}} torrents ont été vus comme non enregistrés pour la première fois au cours des 2 derniers jours (le plus ancien : {{since}}).",
+    "tracker_one": "{{host}} : {{count}} torrent",
+    "tracker_other": "{{host}} : {{count}} torrents",
+    "moreTrackers_one": "et {{count}} autre tracker",
+    "moreTrackers_other": "et {{count}} autres trackers"
+  },
   "recheckDialog": {
     "title": "Forcer la revérification de {{count}} torrent(s) ?",
     "description": "Cela forcera qBittorrent à revérifier toutes les pièces des torrents sélectionnés. Ce processus peut prendre un certain temps et mettra temporairement les torrents en pause.",
@@ -712,36 +726,18 @@
   "crossSeedDialog": {
     "title": "Chercher des Cross-Seeds",
     "torrentLabel": "Torrent",
-    "category": "Catégorie : {{category}}",
-    "size": "Taille : {{size}}",
-    "servedFromCache": "Servi depuis le cache",
-    "freshSearch": "Nouvelle recherche",
-    "cached": "Mis en cache {{time}}",
-    "expires": "Expire {{time}}",
-    "refreshFromIndexers": "Rafraîchir depuis les indexeurs",
     "partialResults": "Résultats partiels - certains indexeurs n'ont pas répondu",
     "arrLookupFailed": "Échec de la recherche d'ID de métadonnées - recherche par titre uniquement, les résultats peuvent être incomplets",
     "arrNoIds": "Aucun ID de métadonnées trouvé pour cette release - recherche par titre uniquement",
     "torznabFailed": "La recherche Torznab a échoué - résultats RED/OPS uniquement",
-    "searchScope": "Portée de la recherche",
     "noIndexers": "Aucun indexeur Torznab disponible",
     "noIndexersHelp": "Ajoutez ou activez des indexeurs Torznab dans les paramètres pour chercher des cross-seeds.",
-    "capabilityNote": "Note sur les capacités",
-    "capabilityDescription": "Ces indexeurs n'ont pas les capacités/catégories requises pour ce torrent et seront ignorés par le serveur :",
-    "smartFilteringActive": "Filtrage intelligent actif",
-    "indexersFiltered_one": "{{count}} indexeur filtré",
-    "indexersFiltered_other": "{{count}} indexeurs filtrés",
-    "excludedDescription": "Vous seedez déjà cette release depuis ces trackers, ils sont donc exclus de la recherche.",
     "searchingIndexers": "Recherche sur les indexeurs...",
     "noMatchesFound": "Aucune correspondance trouvée.",
-    "selectReleasesToAdd": "Sélectionnez les releases à ajouter",
     "selectAll": "Tout sélectionner",
-    "clear": "Effacer",
     "tagAddedTorrents": "Ajouter des tags aux torrents",
     "startPaused": "Démarrer en pause",
-    "latestAddAttempt": "Dernière tentative d'ajout",
     "close": "Fermer",
-    "addSelected": "Ajouter la sélection",
     "adding": "Ajout en cours...",
     "retry": "Réessayer",
     "seeders": "{{count}} seeders",
@@ -753,38 +749,48 @@
     "addedToBlocklist": "Ajouté à la liste de blocage",
     "missingInstance": "Instance manquante pour la liste de blocage",
     "trace": {
-      "title": "Détail de la recherche",
-      "summaryBadge": "{{total}} candidats, {{matches}} correspondances",
-      "summary": "{{total}} candidats renvoyés. Rejetés : {{release}} release non conforme, {{size}} taille non conforme, {{late}} filtre de contenu, {{duplicates}} doublons. {{matches}} correspondances restantes.",
-      "indexersHeading": "Indexeurs",
+      "title": "Détails de la recherche",
       "status": {
-        "searched": "interrogé",
         "notCovered": "incomplet",
-        "error": "erreur",
-        "excluded": "exclu"
+        "error": "erreur"
       },
-      "candidateCount": "{{count}} candidats",
       "rejectionsHeading": "Candidats rejetés",
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} autres pour cette raison",
       "copyReport": "Copier le rapport",
+      "reportSearch": "Signaler cette recherche",
       "copied": "Rapport copié dans le presse-papiers",
-      "copyFailed": "Impossible de copier le rapport"
+      "copyFailed": "Impossible de copier le rapport",
+      "rejectedCount_one": "{{count}} candidat rejeté",
+      "rejectedCount_other": "{{count}} candidats rejetés",
+      "stats": {
+        "returned": "Candidats Torznab",
+        "release": "Release différente",
+        "size": "Taille différente",
+        "late": "Filtre de contenu",
+        "duplicates": "Doublons",
+        "matches": "Correspondances Torznab"
+      }
     },
     "scope": {
-      "allIndexers": "Tous les indexeurs",
-      "selectCustom": "Sélection personnalisée",
-      "selectedCount": "{{count}} sélectionné(s)",
-      "selectIndexers": "Sélectionner des indexeurs",
-      "availableIndexers": "Indexeurs disponibles",
-      "selectAllIndexers": "Tout sélectionner",
-      "clearSelection": "Effacer la sélection",
       "search": "Chercher",
       "searching": "Recherche en cours",
-      "noneSelected": "Aucun sélectionné",
-      "enabledIndexers": "{{count}} activé(s) {{suffix}}",
-      "selectedOfTotal": "{{selected}} sur {{total}} sélectionné(s)",
-      "indexersForSearch": "{{count}} {{suffix}} pour la recherche"
+      "alreadySeeded": "non interrogé : vous le partagez déjà là-bas",
+      "heading": "Indexeurs",
+      "searchCount_one": "Chercher sur {{count}} indexeur",
+      "searchCount_other": "Chercher sur {{count}} indexeurs",
+      "unsupported_one": "{{count}} autre indexeur ne prend pas en charge ce type de contenu",
+      "unsupported_other": "{{count}} autres indexeurs ne prennent pas en charge ce type de contenu",
+      "matchCount_one": "{{count}} correspondance",
+      "matchCount_other": "{{count}} correspondances",
+      "selectNone": "Ne rien sélectionner",
+      "checking": "Vérification des indexeurs adaptés à ce torrent…",
+      "nothingLeft": "Il ne reste aucun indexeur à interroger pour ce torrent.",
+      "selectAll": "Tout sélectionner",
+      "change": "Modifier",
+      "searchAgain": "Relancer la recherche",
+      "done": "Terminé",
+      "nonePicked": "Aucun indexeur sélectionné"
     },
     "status": {
       "added": "Ajouté",
@@ -805,25 +811,17 @@
       "belowThreshold": "Ignoré - sous le seuil"
     },
     "rateLimitHelp": {
-      "why": "Pourquoi cela arrive :",
-      "whyDescription": "Les trackers limitent la fréquence des requêtes pour éviter les abus et les bannissements.",
-      "whatYouCanDo": "Que faire :",
-      "wait": "Attendez 30-60 minutes avant de réessayer",
-      "fewerIndexers": "Essayez de rechercher avec moins d'indexeurs",
-      "useRss": "Utilisez l'automatisation RSS pour les cross-seeds réguliers",
-      "checkIndexers": "Vérifiez la page des indexeurs pour voir lesquels sont limités"
+      "wait": "Attendez 30-60 minutes avant de réessayer"
     },
     "routedTo": "Les cross-seeds vont à l'instance de cross-seed {{instance}}.",
     "gazelle": {
-      "heading": "RED/OPS",
       "willAsk": "sera interrogé",
       "willAskRejected": "sera interrogé : le site a refusé la clé API la dernière fois",
       "match": "correspondance",
       "noMatch": "aucune correspondance",
       "openSettings": "Ouvrir les paramètres",
+      "noApiKeys": "RED/OPS est activé, mais aucune clé API n'est définie",
       "notAsked": {
-        "disabled": "non interrogé : désactivé",
-        "noApiKey": "non interrogé : aucune clé API",
         "cooldown": "non interrogé : recherché récemment",
         "notSelected": "non interrogé : non sélectionné",
         "sourceSite": "non interrogé : le torrent provient de {{site}}",
@@ -836,7 +834,18 @@
         "timedOut": "échec : délai dépassé",
         "other": "échec : {{detail}}"
       }
-    }
+    },
+    "cachedAgo": "Résultats en cache · {{time}}",
+    "refresh": "Actualiser",
+    "tag": "Tag",
+    "selectedOfTotal": "{{selected}} sur {{total}} sélectionnés",
+    "resultsSelectedOfTotal": "{{selected}} correspondances sur {{total}} sélectionnées",
+    "addCount_one": "Ajouter {{count}} torrent",
+    "addCount_other": "Ajouter {{count}} torrents",
+    "openOnIndexer": "Ouvrir sur {{indexer}}",
+    "problem": "{{name}} : {{status}}",
+    "problemDetail": "{{name}} : {{status}} ({{detail}})",
+    "add": "Ajouter"
   },
   "columnFilter": {
     "filterColumn": "Filtrer {{column}}",
@@ -1469,6 +1478,7 @@
     },
     "footer": {
       "adding": "Ajout en cours...",
+      "addingBatch": "Ajout du lot {{current}} sur {{total}}...",
       "add": "Ajouter le torrent",
       "cancel": "Annuler",
       "addCount_one": "Ajouter {{count}} torrent",
@@ -1481,6 +1491,8 @@
       "addedMany": "{{count}} torrents ajoutés avec succès",
       "failedMany": "Échec de l'ajout de {{count}} torrent(s)",
       "partialSuccess": "{{added}} ajouté(s), {{failed}} en échec",
+      "batchFailed": "{{added}} torrents ajoutés sur {{total}}",
+      "batchFailedDescription": "Le lot {{batch}} sur {{batches}} a échoué : {{error}}. Le reste reste dans la liste pour un nouvel essai.",
       "rejectedOne": "1 fichier rejeté (n'est pas un fichier .torrent)",
       "rejectedMany": "{{count}} fichiers rejetés (ne sont pas des fichiers .torrent)"
     }
@@ -1508,8 +1520,6 @@
     "clear": "Effacer",
     "loadMore": "Charger Plus",
     "more": "Plus",
-    "enableTmmMixed": "Activer TMM (Mixte)",
-    "disableTmmMixed": "Désactiver TMM (Mixte)",
     "incognito": "Incognito",
     "add": "Ajouter",
     "tasks": "Tâches",
@@ -1520,7 +1530,72 @@
       "allSelectedCount": "Tous les {{count}} sélectionnés"
     },
     "ratio": "Ratio :",
-    "added": "Ajouté {{time}}"
+    "added": "Ajouté {{time}}",
+    "actionsSheet": {
+      "description": "Choisissez une action pour les torrents sélectionnés",
+      "back": "Retour",
+      "groups": {
+        "control": "Contrôle et options",
+        "limits": "Limites et emplacement",
+        "transfer": "Transfert, partage et export"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} mixte",
+        "flagsMixed_other": "{{count}} mixtes",
+        "flagsOn": "{{flags}} activé",
+        "flagsAllOff": "Tout désactivé",
+        "queue": "Haut · Monter · Descendre · Bas",
+        "singleTorrentOnly": "1 torrent seulement",
+        "limits": "Partage · Vitesse · Chemin",
+        "actionsCount_one": "{{count}} action",
+        "actionsCount_other": "{{count}} actions",
+        "toolsCount_one": "{{count}} outil",
+        "toolsCount_other": "{{count}} outils"
+      },
+      "flags": {
+        "sequentialDownload": "Téléchargement séquentiel",
+        "autoTmm": "TMM automatique",
+        "on": "Activé",
+        "off": "Désactivé",
+        "mixedShort": "Mix",
+        "enableAll": "Tout activer",
+        "disableAll": "Tout désactiver",
+        "flagMixedPrompt": "{{label}} est mixte",
+        "shortForce": "Forcé",
+        "shortSeq": "Séq.",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Épinglées · {{count}} / {{max}}",
+        "edit": "Modifier",
+        "done": "Terminé",
+        "pinAction": "Épingler {{action}}",
+        "unpinAction": "Désépingler {{action}}",
+        "maxReached": "Jusqu'à {{max}} actions épinglées — désépinglez-en une d'abord",
+        "hint": "Touchez l'icône d'épingle d'une action pour l'ajouter à la barre rapide (jusqu'à {{max}}).",
+        "singleOnlyHint": "Disponible uniquement lorsqu'un seul torrent est sélectionné."
+      },
+      "shortLabels": {
+        "recheck": "Vérifier",
+        "reannounce": "Réannoncer",
+        "forceStart": "Forcer",
+        "sequentialDownload": "Séquentiel",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Haut",
+        "increasePriority": "Monter",
+        "decreasePriority": "Descendre",
+        "bottomPriority": "Bas",
+        "filterCrossSeeds": "Filtrer CS",
+        "searchCrossSeeds": "Chercher CS",
+        "manualCrossSeed": "CS manuel",
+        "setShareLimit": "Partage",
+        "setSpeedLimits": "Vitesse",
+        "setLocation": "Dossier",
+        "transfer": "Transférer",
+        "share": "Partager",
+        "export": "Exporter"
+      }
+    }
   },
   "tableView": {
     "ascending": "croissant",

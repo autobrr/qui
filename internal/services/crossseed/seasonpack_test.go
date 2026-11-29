@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -26,10 +27,9 @@ import (
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/hardlinktree"
+	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-// stubSeasonPackRunStore satisfies the service's dependency without a real database.
 type stubSeasonPackRunStore struct {
 	runs []*models.SeasonPackRun
 }
@@ -46,7 +46,6 @@ type bulkActionRecord struct {
 	action     string
 }
 
-// seasonPackSyncManager wraps fakeSyncManager and records BulkAction calls.
 type seasonPackSyncManager struct {
 	*fakeSyncManager
 	bulkCalls []bulkActionRecord
@@ -59,7 +58,6 @@ func (s *seasonPackSyncManager) BulkAction(_ context.Context, instanceID int, ha
 	return s.bulkErr
 }
 
-// newMultiFakeSyncManager builds a fakeSyncManager that serves multiple instances.
 func newMultiFakeSyncManager(instanceTorrents map[int][]qbt.Torrent, instances map[int]*models.Instance) *fakeSyncManager {
 	cached := make(map[int][]internalqb.CrossInstanceTorrentView)
 	all := make(map[int][]qbt.Torrent)
@@ -81,7 +79,6 @@ func newMultiFakeSyncManager(instanceTorrents map[int][]qbt.Torrent, instances m
 	}
 }
 
-// seasonPackTestFixture bundles common test setup.
 type seasonPackTestFixture struct {
 	packName    string
 	packFiles   []string
@@ -109,9 +106,6 @@ func newSeasonPackFixture(t *testing.T) seasonPackTestFixture {
 	}
 }
 
-// alignedSeasonPackFixture builds a pack whose files are exactly one piece each,
-// so a demoted (pending) episode shares no pieces with linked neighbors and the
-// hardlink piece-boundary safety check passes.
 func alignedSeasonPackFixture(t *testing.T) seasonPackTestFixture {
 	t.Helper()
 
@@ -141,7 +135,7 @@ func seasonPackEpisodeFiles(t *testing.T, torrentData string, hashes ...string) 
 	files := make(map[string]qbt.TorrentFiles, len(hashes))
 	for i, hash := range hashes {
 		file := meta.Files[i]
-		files[normalizeHash(hash)] = qbt.TorrentFiles{
+		files[hash] = qbt.TorrentFiles{
 			{Name: filepath.Base(file.Name), Size: file.Size},
 		}
 	}
@@ -149,41 +143,55 @@ func seasonPackEpisodeFiles(t *testing.T, torrentData string, hashes ...string) 
 	return files
 }
 
-func defaultSettings(enabled bool, threshold float64) func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-	return func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{
-			SeasonPackEnabled:           enabled,
-			SeasonPackCoverageThreshold: threshold,
-		}, nil
+func writeEpisodeSources(t *testing.T, torrents []qbt.Torrent) {
+	t.Helper()
+	for _, torrent := range torrents {
+		require.NoError(t, os.MkdirAll(filepath.Dir(torrent.ContentPath), 0o755))
+		require.NoError(t, os.WriteFile(torrent.ContentPath, []byte("episode"), 0o600))
 	}
+}
+
+func linkedPackFiles(t *testing.T, packFolder string, sources ...string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(packFolder)
+	require.NoError(t, err)
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		link, err := os.Stat(filepath.Join(packFolder, entry.Name()))
+		require.NoError(t, err)
+		require.True(t, slices.ContainsFunc(sources, func(source string) bool {
+			info, err := os.Stat(source)
+			return err == nil && os.SameFile(info, link)
+		}), "%s is no link of a source", entry.Name())
+		names = append(names, entry.Name())
+	}
+	return names
+}
+
+func torrentContentPaths(torrents []qbt.Torrent) []string {
+	paths := make([]string, 0, len(torrents))
+	for _, torrent := range torrents {
+		paths = append(paths, torrent.ContentPath)
+	}
+	return paths
+}
+
+func defaultSettings(enabled bool, threshold float64) fixedSettings {
+	return fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		SeasonPackEnabled:           enabled,
+		SeasonPackCoverageThreshold: threshold,
+	}}
 }
 
 func seasonPackSourcePath(t *testing.T, name string) string {
 	t.Helper()
-	// Source and destination fixtures must share the temporary volume, not the checkout volume.
 	return filepath.Join(t.TempDir(), "media", name)
-}
-
-func TestSelectSeasonPackBaseDir_ValidatesSingleDirAgainstSources(t *testing.T) {
-	baseDir := filepath.Join(t.TempDir(), "not-a-directory")
-	require.NoError(t, os.WriteFile(baseDir, []byte("file"), 0o600))
-	sourcePath := filepath.Join(t.TempDir(), "episode.mkv")
-	require.NoError(t, os.WriteFile(sourcePath, []byte("episode"), 0o600))
-
-	localFiles := map[episodeIdentity]seasonPackLocalFile{
-		{series: 1, episode: 1}: {sourcePath: sourcePath},
-	}
-
-	selected, _, err := selectSeasonPackBaseDir(context.Background(), local.NewBackend(), baseDir, localFiles)
-
-	require.ErrorIs(t, err, errLayoutMismatch)
-	require.Empty(t, selected)
 }
 
 func TestSeasonPackMetadataTitles(t *testing.T) {
 	t.Parallel()
 
-	m := (&Service{releaseCache: NewReleaseCache()}).matcher()
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	tests := []struct {
 		name string
 		pack string
@@ -225,13 +233,12 @@ func TestCheckSeasonPackWebhook_ReturnsReadyWhenCoveragePasses(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -246,16 +253,12 @@ func TestCheckSeasonPackWebhook_ReturnsReadyWhenCoveragePasses(t *testing.T) {
 	require.Equal(t, 4, resp.Matches[0].TotalEpisodes)
 	require.InDelta(t, 1.0, resp.Matches[0].Coverage, 0.001)
 
-	// Verify run was recorded.
 	require.Len(t, store.runs, 1)
 	require.Equal(t, "check", store.runs[0].Phase)
 	require.Equal(t, "ready", store.runs[0].Status)
 }
 
 func TestCheckSeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.T) {
-	// The pack carries the romaji title; the local episodes carry the English title.
-	// Only the show's Sonarr alternate titles bridge the two, so this exercises the
-	// alias plumbing end to end: prepareSeasonPack -> computeCoverage -> matcher.
 	packName := "Jidou.Hanbaiki.S01.1080p.WEB.x264-GRP"
 	packFiles := []string{
 		"Jidou.Hanbaiki.S01E01.1080p.WEB.x264-GRP.mkv",
@@ -279,29 +282,26 @@ func TestCheckSeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 	}
 
 	newSvc := func(arrSvc arrLookupService) *Service {
-		return &Service{
-			instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-			syncManager: newMultiFakeSyncManager(
+		svc := testService(t, Parts{
+			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Sync: newMultiFakeSyncManager(
 				map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 				map[int]*models.Instance{inst.ID: inst},
 			),
-			releaseCache:             NewReleaseCache(),
-			automationSettingsLoader: defaultSettings(true, 0.75),
-			seasonPackRunStore:       &stubSeasonPackRunStore{},
-			arrService:               arrSvc,
-		}
+			SeasonPackRuns: &stubSeasonPackRunStore{},
+			Arr:            arrSvc,
+		})
+		svc.settingsSource = defaultSettings(true, 0.75)
+		return svc
 	}
 
 	req := &SeasonPackCheckRequest{TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID}}
 
-	// Without ARR aliases the two titles are disjoint and nothing matches.
 	respNoARR, err := newSvc(nil).CheckSeasonPackWebhook(context.Background(), req)
 	require.NoError(t, err)
 	require.False(t, respNoARR.Ready)
 	require.Equal(t, "no_matches", respNoARR.Reason)
 
-	// With Sonarr returning both the romaji and English titles (via the season lookup),
-	// coverage completes.
 	spy := &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{
 		TotalEpisodes: 4,
 		Titles:        []string{"Jidou Hanbaiki", "Reborn Vending Machine"},
@@ -314,9 +314,6 @@ func TestCheckSeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 }
 
 func TestCheckSeasonPackWebhook_SingleSeasonLookupPerPrepare(t *testing.T) {
-	// The season episode total and the alias titles come from the SAME
-	// LookupSeasonEpisodeTotal result. The lookup is uncached live Sonarr traffic
-	// (/parse + /episode per call), so a second call per webhook doubles it.
 	packName := "Jidou.Hanbaiki.S01.1080p.WEB.x264-GRP"
 	packFiles := []string{
 		"Jidou.Hanbaiki.S01E01.1080p.WEB.x264-GRP.mkv",
@@ -334,17 +331,16 @@ func TestCheckSeasonPackWebhook_SingleSeasonLookupPerPrepare(t *testing.T) {
 		TotalEpisodes: 2,
 		Titles:        []string{"Jidou Hanbaiki"},
 	}}
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager: newMultiFakeSyncManager(
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync: newMultiFakeSyncManager(
 			map[int][]qbt.Torrent{inst.ID: {}},
 			map[int]*models.Instance{inst.ID: inst},
 		),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-		arrService:               spy,
-	}
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+		Arr:            spy,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	_, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -361,12 +357,6 @@ func TestCheckSeasonPackWebhook_SingleSeasonLookupPerPrepare(t *testing.T) {
 }
 
 func TestCheckSeasonPackWebhook_MatchesSeasonlessAbsoluteAnimeEpisodes(t *testing.T) {
-	// A seasoned anime pack whose files use absolute numbering ("Cool Show - 25"),
-	// matched against local episodes that are also absolute-numbered and parse
-	// seasonless (Series 0). Both sides carry the same absolute number, so stamping the
-	// pack season onto the local identity unifies them without any metadata lookup.
-	// Without the stamp, the local ids are {0,25..28} and the pack ids {3,25..28}, so
-	// nothing matches (the current 0% behaviour) — which makes this assertion load-bearing.
 	packName := "Cool.Show.S03.1080p.WEB.x264-GRP"
 	packFiles := []string{
 		"Cool.Show.-.25.1080p.WEB.x264-GRP.mkv",
@@ -389,16 +379,15 @@ func TestCheckSeasonPackWebhook_MatchesSeasonlessAbsoluteAnimeEpisodes(t *testin
 		{Hash: "e28", Name: "Cool.Show.-.28.1080p.WEB.x264-GRP", Progress: 1.0},
 	}
 
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager: newMultiFakeSyncManager(
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync: newMultiFakeSyncManager(
 			map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 			map[int]*models.Instance{inst.ID: inst},
 		),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-	}
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -413,11 +402,6 @@ func TestCheckSeasonPackWebhook_MatchesSeasonlessAbsoluteAnimeEpisodes(t *testin
 }
 
 func TestCheckSeasonPackWebhook_RejectsAbsoluteLocalsAgainstSxxExxPack(t *testing.T) {
-	// A pack whose files use within-season SxxExx numbering must NOT match local
-	// episodes numbered by absolute number. Absolute episode 1 is S01E01, not S03E01,
-	// so equating them would inflate coverage and could hardlink the wrong episode.
-	// The pack season may only be stamped onto a seasonless local when the pack episode
-	// with that number was itself absolute-numbered.
 	packName := "Cool.Show.S03.1080p.WEB.x264-GRP"
 	packFiles := []string{
 		"Cool.Show.S03E01.1080p.WEB.x264-GRP.mkv",
@@ -433,7 +417,6 @@ func TestCheckSeasonPackWebhook_RejectsAbsoluteLocalsAgainstSxxExxPack(t *testin
 		UseHardlinks:             true,
 		HardlinkBaseDir:          t.TempDir(),
 	}
-	// Local episodes are absolute-numbered and parse seasonless (Series 0).
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.-.1.1080p.WEB.x264-GRP", Progress: 1.0},
 		{Hash: "e02", Name: "Cool.Show.-.2.1080p.WEB.x264-GRP", Progress: 1.0},
@@ -441,16 +424,15 @@ func TestCheckSeasonPackWebhook_RejectsAbsoluteLocalsAgainstSxxExxPack(t *testin
 		{Hash: "e04", Name: "Cool.Show.-.4.1080p.WEB.x264-GRP", Progress: 1.0},
 	}
 
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager: newMultiFakeSyncManager(
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync: newMultiFakeSyncManager(
 			map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 			map[int]*models.Instance{inst.ID: inst},
 		),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-	}
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -464,9 +446,6 @@ func TestCheckSeasonPackWebhook_RejectsAbsoluteLocalsAgainstSxxExxPack(t *testin
 }
 
 func TestCheckSeasonPackWebhook_RejectsSxxExxLocalsAgainstAbsolutePack(t *testing.T) {
-	// Reverse of the SxxExx-pack case: an absolute-numbered pack (files "Cool.Show - 13")
-	// must NOT match SxxExx locals. Absolute 13 is S02E01 when S01 had 12 episodes, not
-	// S02E13, so the numbering-space guard must reject in this direction too.
 	packName := "Cool.Show.S02.1080p.WEB.x264-GRP"
 	packFiles := []string{
 		"Cool.Show.-.13.1080p.WEB.x264-GRP.mkv",
@@ -489,16 +468,15 @@ func TestCheckSeasonPackWebhook_RejectsSxxExxLocalsAgainstAbsolutePack(t *testin
 		{Hash: "e16", Name: "Cool.Show.S02E16.1080p.WEB.x264-GRP", Progress: 1.0},
 	}
 
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager: newMultiFakeSyncManager(
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync: newMultiFakeSyncManager(
 			map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 			map[int]*models.Instance{inst.ID: inst},
 		),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-	}
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -511,10 +489,6 @@ func TestCheckSeasonPackWebhook_RejectsSxxExxLocalsAgainstAbsolutePack(t *testin
 	require.Equal(t, "no_matches", resp.Reason)
 }
 
-// TestFixC_CRCollection_CheckAndApplyBothReject pins the check/apply agreement
-// from fix C: a collection conflict must reject at BOTH stages, never pass at
-// check and fail at apply. Pack carries CR, locals carry AMZN: both stages must
-// reject the conflicting service tags.
 func TestFixC_CRCollection_CheckAndApplyBothReject(t *testing.T) {
 	packName := "Cool.Show.S03.1080p.CR.WEB-DL.x264-GRP"
 	packFiles := []string{
@@ -531,7 +505,6 @@ func TestFixC_CRCollection_CheckAndApplyBothReject(t *testing.T) {
 		UseHardlinks:             true,
 		HardlinkBaseDir:          t.TempDir(),
 	}
-	// Locals carry a conflicting AMZN collection tag.
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e25", Name: "Cool.Show.-.25.1080p.AMZN.WEB-DL.x264-GRP", ContentPath: seasonPackSourcePath(t, "Cool.Show.-.25.1080p.AMZN.WEB-DL.x264-GRP.mkv"), Progress: 1.0},
 		{Hash: "e26", Name: "Cool.Show.-.26.1080p.AMZN.WEB-DL.x264-GRP", ContentPath: seasonPackSourcePath(t, "Cool.Show.-.26.1080p.AMZN.WEB-DL.x264-GRP.mkv"), Progress: 1.0},
@@ -544,13 +517,12 @@ func TestFixC_CRCollection_CheckAndApplyBothReject(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -558,7 +530,7 @@ func TestFixC_CRCollection_CheckAndApplyBothReject(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, checkResp.Ready, "check must reject: pack has CR collection, locals have AMZN")
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	applyResp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -568,9 +540,6 @@ func TestFixC_CRCollection_CheckAndApplyBothReject(t *testing.T) {
 	require.Empty(t, adds.added)
 }
 
-// TestFixC_CRCollection_CheckAndApplyBothAccept is the positive control: same CR pack,
-// locals also carry CR. Check is ready and apply succeeds all the way through the
-// stamped pipeline (resolveSeasonPackLocalFilesForCandidates + buildSeasonPackPlan).
 func TestFixC_CRCollection_CheckAndApplyBothAccept(t *testing.T) {
 	mediaDir := t.TempDir()
 	packName := "Cool.Show.S03.1080p.CR.WEB-DL.x264-GRP"
@@ -594,6 +563,7 @@ func TestFixC_CRCollection_CheckAndApplyBothAccept(t *testing.T) {
 		{Hash: "e27", Name: "Cool.Show.-.27.1080p.CR.WEB-DL.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.-.27.1080p.CR.WEB-DL.x264-GRP.mkv"), Progress: 1.0},
 		{Hash: "e28", Name: "Cool.Show.-.28.1080p.CR.WEB-DL.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.-.28.1080p.CR.WEB-DL.x264-GRP.mkv"), Progress: 1.0},
 	}
+	writeEpisodeSources(t, episodeTorrents)
 
 	baseSM := newMultiFakeSyncManager(
 		map[int][]qbt.Torrent{inst.ID: episodeTorrents},
@@ -601,16 +571,12 @@ func TestFixC_CRCollection_CheckAndApplyBothAccept(t *testing.T) {
 	)
 	baseSM.files = seasonPackEpisodeFiles(t, torrentData, "e25", "e26", "e27", "e28")
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -618,7 +584,7 @@ func TestFixC_CRCollection_CheckAndApplyBothAccept(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, checkResp.Ready, "check must accept when collections agree")
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	applyResp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -628,9 +594,6 @@ func TestFixC_CRCollection_CheckAndApplyBothAccept(t *testing.T) {
 	require.Equal(t, 4, applyResp.MatchedEpisodes)
 }
 
-// TestFixC_MatchStoresStampedReleaseWithoutMutatingCache pins that episodeMatch.release
-// is the stamped clone (Series set to the pack season) and that the shared release
-// cache is not mutated by stamping.
 func TestFixC_MatchStoresStampedReleaseWithoutMutatingCache(t *testing.T) {
 	packName := "Cool.Show.S03.1080p.WEB.x264-GRP"
 	parsedPack := rls.ParseString(packName)
@@ -644,7 +607,7 @@ func TestFixC_MatchStoresStampedReleaseWithoutMutatingCache(t *testing.T) {
 	local := qbt.Torrent{Hash: "e25", Name: "Cool.Show.-.25.1080p.WEB.x264-GRP", Progress: 1.0}
 	cached := buildCrossInstanceViews(inst, []qbt.Torrent{local})
 
-	svc := &Service{releaseCache: NewReleaseCache()}
+	svc := testService(t, Parts{})
 	settings := &models.CrossSeedAutomationSettings{SeasonPackEnabled: true}
 
 	got := svc.matchEpisodeCandidatesDetailed(cached, "", packRelease, packEpisodes, settings, nil)
@@ -658,11 +621,6 @@ func TestFixC_MatchStoresStampedReleaseWithoutMutatingCache(t *testing.T) {
 	require.Equal(t, 0, cachedParse.Series, "cached release must not be mutated by stamping")
 }
 
-// TestLightCheck_CountsAbsoluteNumberedLocalsForKnownSeasonPack pins the deliberate
-// optimism of the no-torrent-data check (nil packEpisodes): seasonless absolute-numbered
-// locals count toward a known-season pack on release match alone. The apply re-verifies
-// against the real file list, so a false "ready" is self-correcting; filtering here would
-// silently disable the light webhook path for absolute-numbered anime libraries.
 func TestLightCheck_CountsAbsoluteNumberedLocalsForKnownSeasonPack(t *testing.T) {
 	packName := "Cool.Show.S03.1080p.WEB.x264-GRP"
 	parsedPack := rls.ParseString(packName)
@@ -675,7 +633,7 @@ func TestLightCheck_CountsAbsoluteNumberedLocalsForKnownSeasonPack(t *testing.T)
 	}
 	cached := buildCrossInstanceViews(inst, locals)
 
-	svc := &Service{releaseCache: NewReleaseCache()}
+	svc := testService(t, Parts{})
 	settings := &models.CrossSeedAutomationSettings{SeasonPackEnabled: true}
 
 	got := svc.matchEpisodeCandidatesDetailed(cached, "", packRelease, nil, settings, nil)
@@ -686,9 +644,6 @@ func TestLightCheck_CountsAbsoluteNumberedLocalsForKnownSeasonPack(t *testing.T)
 	require.True(t, ok, "absolute-numbered local must count without the pack file list")
 }
 
-// TestMatchEpisodeCandidates_ExcludesIncompleteEpisodes pins that an episode that
-// matches the pack in every respect but has not finished downloading does not count
-// as a candidate (the announce raced the episode's download).
 func TestMatchEpisodeCandidates_ExcludesIncompleteEpisodes(t *testing.T) {
 	packName := "Cool.Show.S03.1080p.WEB.x264-GRP"
 	parsedPack := rls.ParseString(packName)
@@ -701,7 +656,7 @@ func TestMatchEpisodeCandidates_ExcludesIncompleteEpisodes(t *testing.T) {
 	}
 	cached := buildCrossInstanceViews(inst, locals)
 
-	svc := &Service{releaseCache: NewReleaseCache()}
+	svc := testService(t, Parts{})
 	settings := &models.CrossSeedAutomationSettings{SeasonPackEnabled: true}
 
 	got := svc.matchEpisodeCandidatesDetailed(cached, "", packRelease, nil, settings, nil)
@@ -710,10 +665,6 @@ func TestMatchEpisodeCandidates_ExcludesIncompleteEpisodes(t *testing.T) {
 	require.True(t, ok, "complete episode must count")
 }
 
-// TestMatchEpisodeCandidates_IgnoresTorrentSizeOfNameMatch pins that the check
-// counts a local episode that matches by name, whatever the size of its torrent.
-// Extras can make the torrent larger than the pack file. The file check at apply
-// compares the exact file sizes.
 func TestMatchEpisodeCandidates_IgnoresTorrentSizeOfNameMatch(t *testing.T) {
 	parsedPack := rls.ParseString("Cool.Show.S03.1080p.WEB.x264-GRP")
 	packEpisodes := map[episodeIdentity]packEpisodeOrigin{
@@ -725,18 +676,14 @@ func TestMatchEpisodeCandidates_IgnoresTorrentSizeOfNameMatch(t *testing.T) {
 		{Hash: "e01", Name: "Cool.Show.S03E01.1080p.WEB.x264-GRP", Size: 2000, Progress: 1.0},
 	})
 
-	svc := &Service{releaseCache: NewReleaseCache()}
+	svc := testService(t, Parts{})
 	settings := &models.CrossSeedAutomationSettings{SeasonPackEnabled: true}
 
 	got := svc.matchEpisodeCandidatesDetailed(cached, "Cool.Show.S03.1080p.WEB.x264-GRP", &parsedPack, packEpisodes, settings, nil)
 	require.Len(t, got, 1)
 }
 
-// TestMatchEpisodeCandidates_FilterLogLevels pins the level split for filtered episode
-// candidates. The loop reads every cached episode, so a reason that means "belongs to
-// another show or another pack" must stay off the default level.
 func TestMatchEpisodeCandidates_FilterLogLevels(t *testing.T) {
-	// Run in a separate process so search goroutines cannot race with this test's logger.
 	if os.Getenv("QUI_TEST_FILTER_LOG_LEVELS_CHILD") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMatchEpisodeCandidates_FilterLogLevels$", "-test.timeout=30s")
 		cmd.Env = append(os.Environ(), "QUI_TEST_FILTER_LOG_LEVELS_CHILD=1")
@@ -761,23 +708,20 @@ func TestMatchEpisodeCandidates_FilterLogLevels(t *testing.T) {
 		want         []want
 	}{
 		{
-			// Light check: no torrent data, so the release match is the only gate.
 			name: "no pack episodes",
 			locals: []qbt.Torrent{
 				{Hash: "ok", Name: "Cool.Show.S03E01.1080p.WEB.x264-GRP", Progress: 1.0},
 				{Hash: "grp", Name: "Cool.Show.S03E02.1080p.WEB.x264-OTHER", Progress: 1.0},
+				{Hash: "grp-copy", Name: "Cool.Show.S03E02.1080p.WEB.x264-OTHER", Progress: 1.0},
 				{Hash: "other1", Name: "Other.Show.S03E01.1080p.WEB.x264-GRP", Progress: 1.0},
 				{Hash: "other2", Name: "Third.Show.S01E05.1080p.WEB.x264-GRP", Progress: 1.0},
 			},
 			want: []want{
-				{titleMismatchReason, "trace", 2},
-				{"group mismatch", "debug", 1},
+				{titleMismatchReason, "", 0},
+				{"group mismatch", "trace", 1},
 			},
 		},
 		{
-			// The path every real caller takes: the pack-episode gate runs first. 1140 is
-			// listed as seasoned, so the absolute-numbered local reaches the gate in-pack
-			// and only the scheme guard rejects it. That case is bounded by the pack size.
 			name: "pack episodes set",
 			packEpisodes: map[episodeIdentity]packEpisodeOrigin{
 				{series: 3, episode: 1}:    {seasoned: true},
@@ -789,10 +733,15 @@ func TestMatchEpisodeCandidates_FilterLogLevels(t *testing.T) {
 				{Hash: "away1", Name: "Third.Show.S01E05.1080p.WEB.x264-GRP", Progress: 1.0},
 				{Hash: "away2", Name: "Fourth.Show.S09E11.1080p.WEB.x264-GRP", Progress: 1.0},
 				{Hash: "absolute", Name: "Cool Show - 1140 [1080p][WEB][x264]-GRP", Progress: 1.0},
+				{Hash: "absolute-away", Name: "Other Show - 1140 [1080p][WEB][x264]-GRP", Progress: 1.0},
+				{Hash: "absolute-numeral", Name: "Cool Show III - 1140 [1080p][WEB][x264]-GRP", Progress: 1.0},
+				{Hash: "downloading", Name: "Cool.Show.S03E02.1080p.WEB.x264-GRP", Progress: 0.5},
+				{Hash: "downloading-copy", Name: "Cool.Show.S03E02.1080p.WEB.x264-GRP", Progress: 0.4},
 			},
 			want: []want{
-				{notInPackReason, "trace", 2},
-				{"episode numbering mismatch", "debug", 1},
+				{notInPackReason, "", 0},
+				{"episode numbering mismatch", "trace", 2},
+				{"source not settled", "trace", 1},
 			},
 		},
 	}
@@ -811,7 +760,7 @@ func TestMatchEpisodeCandidates_FilterLogLevels(t *testing.T) {
 
 			inst := &models.Instance{ID: 1, Name: "Test", IsActive: true}
 			cached := buildCrossInstanceViews(inst, tt.locals)
-			svc := &Service{releaseCache: NewReleaseCache()}
+			svc := testService(t, Parts{})
 			settings := &models.CrossSeedAutomationSettings{SeasonPackEnabled: true}
 
 			got := svc.matchEpisodeCandidatesDetailed(cached, "", packRelease, tt.packEpisodes, settings, nil)
@@ -844,7 +793,6 @@ func TestCheckSeasonPackWebhook_ReturnsNotFoundBelowThreshold(t *testing.T) {
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// Only 2 of 4 episodes = 50% coverage, below 75% threshold.
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1.0},
 		{Hash: "e02", Name: "Cool.Show.S01E02.1080p.WEB.x264-GRP", Progress: 1.0},
@@ -855,13 +803,12 @@ func TestCheckSeasonPackWebhook_ReturnsNotFoundBelowThreshold(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -884,14 +831,12 @@ func TestCheckSeasonPackWebhook_SkipsInstancesWithoutLocalAccessOrLinkMode(t *te
 	fix := newSeasonPackFixture(t)
 	store := &stubSeasonPackRunStore{}
 
-	// Instance without local access.
 	noLocal := &models.Instance{
 		ID: 1, Name: "NoLocal", IsActive: true,
 		HasLocalFilesystemAccess: false,
 		UseHardlinks:             true,
 	}
 
-	// Instance without hardlink or reflink.
 	noLink := &models.Instance{
 		ID: 2, Name: "NoLink", IsActive: true,
 		HasLocalFilesystemAccess: true,
@@ -915,13 +860,12 @@ func TestCheckSeasonPackWebhook_SkipsInstancesWithoutLocalAccessOrLinkMode(t *te
 	)
 
 	instances := map[int]*models.Instance{noLocal.ID: noLocal, noLink.ID: noLink}
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: instances},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: instances},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -938,7 +882,6 @@ func TestCheckSeasonPackWebhook_IgnoresExtrasAndDeduplicatesEpisodeCount(t *test
 	baseDir := t.TempDir()
 
 	packName := "Cool.Show.S01.1080p.WEB.x264-GRP"
-	// Include extras (nfo, srt) and duplicate episode via different names.
 	packFiles := []string{
 		"Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv",
 		"Cool.Show.S01E02.1080p.WEB.x264-GRP.mkv",
@@ -968,13 +911,12 @@ func TestCheckSeasonPackWebhook_IgnoresExtrasAndDeduplicatesEpisodeCount(t *test
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -983,7 +925,6 @@ func TestCheckSeasonPackWebhook_IgnoresExtrasAndDeduplicatesEpisodeCount(t *test
 	})
 
 	require.NoError(t, err)
-	// 3 video files in pack, 3 episodes matched = 100% coverage.
 	require.True(t, resp.Ready)
 	require.Equal(t, 3, resp.Matches[0].TotalEpisodes)
 	require.Equal(t, 3, resp.Matches[0].MatchedEpisodes)
@@ -1022,13 +963,12 @@ func TestCheckSeasonPackWebhook_IgnoresSampleVideoFiles(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 1.0)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -1067,15 +1007,12 @@ func TestCheckSeasonPackWebhook_UsesSeasonTotalLookupWhenAvailable(t *testing.T)
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackEpisodeTotalLookup: func(context.Context, string, *rls.Release) (int, []string, bool) {
-			return 6, nil, true
-		},
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+		Arr:       &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: 6}},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -1104,7 +1041,6 @@ func TestCheckSeasonPackWebhook_UsesWebhookSourceFilters(t *testing.T) {
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// Episodes are in "tv" category, but we'll filter to only "movies".
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1.0, Category: "tv"},
 		{Hash: "e02", Name: "Cool.Show.S01E02.1080p.WEB.x264-GRP", Progress: 1.0, Category: "tv"},
@@ -1117,19 +1053,16 @@ func TestCheckSeasonPackWebhook_UsesWebhookSourceFilters(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:   sm,
-		releaseCache:  NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{
-				SeasonPackEnabled:           true,
-				SeasonPackCoverageThreshold: 0.75,
-				WebhookSourceCategories:     []string{"movies"}, // Exclude "tv" category.
-			}, nil
-		},
-		seasonPackRunStore: store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		SeasonPackEnabled:           true,
+		SeasonPackCoverageThreshold: 0.75,
+		WebhookSourceCategories:     []string{"movies"},
+	}}
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -1139,7 +1072,6 @@ func TestCheckSeasonPackWebhook_UsesWebhookSourceFilters(t *testing.T) {
 
 	require.NoError(t, err)
 	require.False(t, resp.Ready)
-	// All torrents filtered out by category, so no matches at all.
 	require.Equal(t, "no_matches", resp.Reason)
 }
 
@@ -1166,12 +1098,11 @@ func TestCheckSeasonPackWebhook_IgnoresIncompleteEpisodeTorrents(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.settingsSource = defaultSettings(true, 1.0)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -1187,7 +1118,6 @@ func TestCheckSeasonPackWebhook_IgnoresIncompleteEpisodeTorrents(t *testing.T) {
 	require.InDelta(t, 0.75, resp.Matches[0].Coverage, 0.001)
 }
 
-// regression: #3626
 func TestCheckSeasonPackWebhook_CountsUnsettledEpisodeAsMissing(t *testing.T) {
 	tests := []struct {
 		name           string
@@ -1213,16 +1143,15 @@ func TestCheckSeasonPackWebhook_CountsUnsettledEpisodeAsMissing(t *testing.T) {
 				{Hash: "e03", Name: "Cool.Show.S01E03.1080p.WEB.x264-GRP", Progress: 1.0},
 				{Hash: "e04", Name: "Cool.Show.S01E04.1080p.WEB.x264-GRP", Progress: 1.0, State: tt.state},
 			}
-			svc := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				syncManager: newMultiFakeSyncManager(
+			svc := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Sync: newMultiFakeSyncManager(
 					map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 					map[int]*models.Instance{inst.ID: inst},
 				),
-				releaseCache:                  NewReleaseCache(),
-				automationSettingsLoader:      defaultSettings(true, 1.0),
-				recoverErroredTorrentsEnabled: tt.recoverErrored,
-			}
+				RecoverErroredTorrents: tt.recoverErrored,
+			})
+			svc.settingsSource = defaultSettings(true, 1.0)
 
 			resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{
 				TorrentName: fix.packName,
@@ -1270,12 +1199,11 @@ func TestCheckSeasonPackWebhook_RejectsMismatchedEpisodeVariants(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -1318,7 +1246,6 @@ func testApplySeasonPackAlreadyExists(t *testing.T, linked bool, wantMessage str
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// Decode the torrent to get its hash for the "already exists" check.
 	torrentBytes, err := base64.StdEncoding.DecodeString(fix.torrentData)
 	require.NoError(t, err)
 	meta, err := ParseTorrentMetadataWithInfo(torrentBytes)
@@ -1329,23 +1256,20 @@ func testApplySeasonPackAlreadyExists(t *testing.T, linked bool, wantMessage str
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
-	// The existing torrent on the instance has the same hash.
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	sync := withLinkAdder(svc)
-	sync.existing = &qbt.Torrent{Hash: meta.HashV1, Name: fix.packName, Progress: 1.0}
+	sync.existing = &qbt.Torrent{Hash: meta.HashV1.String(), Name: fix.packName, Progress: 1.0}
 	if linked {
-		// Only the Cross-seed instance of the instance has the torrent.
 		sync.existingOn = 2
 		_, db := adderBlocklist(t, "")
-		svc.adder.SetCrossSeedRoutes(adderRoutes(t, db, adderLink{}))
+		svc.adder.routes = adderRoutes(t, db, adderLink{})
 	}
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1387,13 +1311,13 @@ func TestApplySeasonPackWebhook_LoadsPersistedAutomationSettingsWithoutLoader(t 
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:        sm,
-		releaseCache:       NewReleaseCache(),
-		automationStore:    automationStore,
-		seasonPackRunStore: &stubSeasonPackRunStore{},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		CrossSeedStore: automationStore,
+		Settings:       automationStore,
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
 
 	var resp *SeasonPackApplyResponse
 	require.NotPanics(t, func() {
@@ -1427,14 +1351,13 @@ func TestApplySeasonPackWebhook_SelectsDeterministicWinner(t *testing.T) {
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// Both instances have all 4 episodes, so tie on coverage and matched count.
-	// Winner should be instance 1 (lowest ID).
 	allEpisodes := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 		{Hash: "e02", Name: "Cool.Show.S01E02.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E02.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 		{Hash: "e03", Name: "Cool.Show.S01E03.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E03.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 		{Hash: "e04", Name: "Cool.Show.S01E04.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E04.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 	}
+	writeEpisodeSources(t, allEpisodes)
 
 	baseSM := newMultiFakeSyncManager(
 		map[int][]qbt.Torrent{
@@ -1447,18 +1370,14 @@ func TestApplySeasonPackWebhook_SelectsDeterministicWinner(t *testing.T) {
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
 	instances := map[int]*models.Instance{inst1.ID: inst1, inst2.ID: inst2}
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: instances},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: instances},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1475,7 +1394,6 @@ func TestApplySeasonPackWebhook_SelectsDeterministicWinner(t *testing.T) {
 	require.Len(t, store.runs, 1)
 	require.Equal(t, "applied", store.runs[0].Status)
 
-	// Verify AddTorrent was called with correct options.
 	require.Len(t, adds.added, 1)
 	require.Equal(t, inst1.ID, adds.instanceIDs[0])
 	require.Equal(t, "true", adds.added[0]["skip_checking"])
@@ -1494,7 +1412,6 @@ func TestApplySeasonPackWebhook_HardFailsWhenCoverageDrifts(t *testing.T) {
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// Only 1 of 4 episodes = 25% coverage, below threshold.
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1.0},
 	}
@@ -1504,15 +1421,14 @@ func TestApplySeasonPackWebhook_HardFailsWhenCoverageDrifts(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1528,7 +1444,6 @@ func TestApplySeasonPackWebhook_HardFailsWhenCoverageDrifts(t *testing.T) {
 	require.Equal(t, "apply", store.runs[0].Phase)
 	require.Equal(t, "failed", store.runs[0].Status)
 	require.Equal(t, "drifted", store.runs[0].Reason)
-	// The run row must carry the real partial coverage, not a flat 0/N.
 	require.Equal(t, 1, store.runs[0].MatchedEpisodes)
 	require.InDelta(t, 0.25, store.runs[0].Coverage, 0.001)
 	require.NotNil(t, store.runs[0].InstanceID)
@@ -1561,21 +1476,16 @@ func TestApplySeasonPackWebhook_UsesHardlinkMode(t *testing.T) {
 	)
 	baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
+	writeEpisodeSources(t, episodeTorrents)
 
-	var capturedPlan *hardlinktree.TreePlan
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		seasonPackLinkCreator: func(_ context.Context, plan *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			capturedPlan = plan
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1588,31 +1498,16 @@ func TestApplySeasonPackWebhook_UsesHardlinkMode(t *testing.T) {
 	require.Equal(t, "hardlink", resp.LinkMode)
 	require.Equal(t, 4, resp.MatchedEpisodes)
 
-	// Verify the link tree plan was built correctly. RootDir is the PARENT dir so
-	// qBittorrent's Original layout adds the pack folder exactly once (#2082 / #2087).
-	require.NotNil(t, capturedPlan)
-	require.Equal(t, baseDir, capturedPlan.RootDir)
-	require.Len(t, capturedPlan.Files, 4)
+	require.Len(t, linkedPackFiles(t, filepath.Join(baseDir, fix.packName), torrentContentPaths(episodeTorrents)...), 4)
 
-	// Verify each file maps from source into a single pack folder (no double nesting).
-	for _, fp := range capturedPlan.Files {
-		require.Equal(t, mediaDir, filepath.Dir(fp.SourcePath))
-		require.Equal(t, filepath.Join(baseDir, fix.packName), filepath.Dir(fp.TargetPath))
-	}
-
-	// Verify AddTorrent was called with expected options.
 	require.Len(t, adds.added, 1)
 	require.Equal(t, "false", adds.added[0]["autoTMM"])
 	require.Equal(t, "Original", adds.added[0]["contentLayout"])
-	require.Equal(t, capturedPlan.RootDir, adds.added[0]["savepath"])
+	require.Equal(t, baseDir, adds.added[0]["savepath"])
 	require.Equal(t, "true", adds.added[0]["skip_checking"])
 }
 
 func TestApplySeasonPackWebhook_SavePathHonorsDirPreset(t *testing.T) {
-	// Regression for discussions #2082 / #2087: the season-pack save path must be the
-	// PARENT directory (so qBittorrent's "Original" content layout adds the pack root
-	// folder exactly once, not twice), and it must honor the instance's hardlink
-	// directory-organization preset just like the regular cross-seed apply path.
 	tests := []struct {
 		name        string
 		preset      string
@@ -1662,20 +1557,15 @@ func TestApplySeasonPackWebhook_SavePathHonorsDirPreset(t *testing.T) {
 			)
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
+			writeEpisodeSources(t, episodeTorrents)
 
-			var capturedPlan *hardlinktree.TreePlan
-			svc := &Service{
-				instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				syncManager:              sm,
-				releaseCache:             NewReleaseCache(),
-				automationSettingsLoader: defaultSettings(true, 0.75),
-				seasonPackLinkCreator: func(_ context.Context, plan *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-					capturedPlan = plan
-					return &fsops.TreeCreateResult{}, nil
-				},
-			}
+			svc := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Sync:      sm,
+			})
+			svc.settingsSource = defaultSettings(true, 0.75)
 
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
 			resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 				TorrentName: fix.packName,
@@ -1685,19 +1575,10 @@ func TestApplySeasonPackWebhook_SavePathHonorsDirPreset(t *testing.T) {
 
 			require.NoError(t, err)
 			require.True(t, resp.Applied)
-			require.NotNil(t, capturedPlan)
 
 			wantRoot := tt.wantRootDir(baseDir)
-			// Save path is the parent dir; qBittorrent's Original layout adds the pack folder.
-			require.Equal(t, wantRoot, capturedPlan.RootDir)
 			require.Equal(t, wantRoot, adds.added[0]["savepath"])
-
-			// Each file lands at <root>/<packName>/<file>, never <root>/<packName>/<packName>/...
-			packFolder := filepath.Join(wantRoot, fix.packName)
-			require.Len(t, capturedPlan.Files, 4)
-			for _, fp := range capturedPlan.Files {
-				require.Equal(t, packFolder, filepath.Dir(fp.TargetPath))
-			}
+			require.Len(t, linkedPackFiles(t, filepath.Join(wantRoot, fix.packName), torrentContentPaths(episodeTorrents)...), 4)
 		})
 	}
 }
@@ -1721,6 +1602,7 @@ func TestApplySeasonPackWebhook_UsesReflinkMode(t *testing.T) {
 		{Hash: "e03", Name: "Cool.Show.S01E03.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E03.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 		{Hash: "e04", Name: "Cool.Show.S01E04.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E04.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 	}
+	writeEpisodeSources(t, episodeTorrents)
 
 	baseSM := newMultiFakeSyncManager(
 		map[int][]qbt.Torrent{inst.ID: episodeTorrents},
@@ -1729,18 +1611,14 @@ func TestApplySeasonPackWebhook_UsesReflinkMode(t *testing.T) {
 	baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: true})
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1753,7 +1631,6 @@ func TestApplySeasonPackWebhook_UsesReflinkMode(t *testing.T) {
 	require.Equal(t, "reflink", resp.LinkMode)
 	require.Equal(t, 4, resp.MatchedEpisodes)
 
-	// Verify AddTorrent was called.
 	require.Len(t, adds.added, 1)
 	require.Equal(t, inst.ID, adds.instanceIDs[0])
 }
@@ -1859,6 +1736,7 @@ func TestApplySeasonPackWebhook_UsesResolvedCategory(t *testing.T) {
 				{Hash: "e03", Name: "Cool.Show.S01E03.1080p.WEB.x264-GRP", Category: tt.episodeCat, ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E03.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 				{Hash: "e04", Name: "Cool.Show.S01E04.1080p.WEB.x264-GRP", Category: tt.episodeCat, ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E04.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 			}
+			writeEpisodeSources(t, episodeTorrents)
 
 			baseSM := newMultiFakeSyncManager(
 				map[int][]qbt.Torrent{inst.ID: episodeTorrents},
@@ -1867,19 +1745,13 @@ func TestApplySeasonPackWebhook_UsesResolvedCategory(t *testing.T) {
 			baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
-			svc := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				syncManager:   sm,
-				releaseCache:  NewReleaseCache(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return tt.settings, nil
-				},
-				seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-					return &fsops.TreeCreateResult{}, nil
-				},
-			}
+			svc := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Sync:      sm,
+			})
+			svc.settingsSource = fixedSettings{settings: tt.settings}
 
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
 			resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 				TorrentName: fix.packName,
@@ -1896,9 +1768,6 @@ func TestApplySeasonPackWebhook_UsesResolvedCategory(t *testing.T) {
 	}
 }
 
-// A size-mismatched episode file is demoted to missing instead of failing the
-// whole pack (the Hotellet 18/20 case): the pack applies paused with the bad
-// episode left pending for download, and the mismatched file is never linked.
 func TestApplySeasonPackWebhook_DemotesSizeMismatchedEpisodeToMissing(t *testing.T) {
 	fix := alignedSeasonPackFixture(t)
 	baseDir := t.TempDir()
@@ -1925,22 +1794,17 @@ func TestApplySeasonPackWebhook_DemotesSizeMismatchedEpisodeToMissing(t *testing
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
 	sm.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
-	sm.files[normalizeHash("e03")][0].Size++
+	sm.files["e03"][0].Size++
+	writeEpisodeSources(t, episodeTorrents)
 
-	var capturedPlan *hardlinktree.TreePlan
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackLinkCreator: func(_ context.Context, plan *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			capturedPlan = plan
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 	svc.settler = idleSettler(svc.syncManager)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -1953,10 +1817,10 @@ func TestApplySeasonPackWebhook_DemotesSizeMismatchedEpisodeToMissing(t *testing
 	require.Equal(t, 3, resp.MatchedEpisodes)
 	require.InDelta(t, 0.75, resp.Coverage, 0.001)
 
-	require.NotNil(t, capturedPlan)
-	require.Len(t, capturedPlan.Files, 3)
-	for _, file := range capturedPlan.Files {
-		require.NotContains(t, file.TargetPath, "S01E03")
+	linked := linkedPackFiles(t, filepath.Join(baseDir, fix.packName), torrentContentPaths(episodeTorrents)...)
+	require.Len(t, linked, 3)
+	for _, name := range linked {
+		require.NotContains(t, name, "S01E03")
 	}
 
 	require.Len(t, adds.added, 1)
@@ -1965,11 +1829,8 @@ func TestApplySeasonPackWebhook_DemotesSizeMismatchedEpisodeToMissing(t *testing
 	require.Equal(t, "recheck", sm.bulkCalls[0].action)
 }
 
-// On an unaligned pack (files share pieces) in hardlink mode, the piece-boundary
-// safety check vetoes a demotion: downloading the pending file would write into
-// pieces shared with linked (hardlinked) neighbors and corrupt seeded data.
 func TestApplySeasonPackWebhook_PieceBoundaryVetoesDemotionOnUnalignedPack(t *testing.T) {
-	fix := newSeasonPackFixture(t) // files share the single 256 KiB piece
+	fix := newSeasonPackFixture(t)
 	baseDir := t.TempDir()
 	mediaDir := t.TempDir()
 
@@ -1986,6 +1847,7 @@ func TestApplySeasonPackWebhook_PieceBoundaryVetoesDemotionOnUnalignedPack(t *te
 		{Hash: "e03", Name: "Cool.Show.S01E03.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E03.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 		{Hash: "e04", Name: "Cool.Show.S01E04.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E04.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 	}
+	writeEpisodeSources(t, episodeTorrents)
 
 	baseSM := newMultiFakeSyncManager(
 		map[int][]qbt.Torrent{inst.ID: episodeTorrents},
@@ -1994,19 +1856,15 @@ func TestApplySeasonPackWebhook_PieceBoundaryVetoesDemotionOnUnalignedPack(t *te
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
 	sm.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
-	sm.files[normalizeHash("e03")][0].Size++
+	sm.files["e03"][0].Size++
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -2021,8 +1879,6 @@ func TestApplySeasonPackWebhook_PieceBoundaryVetoesDemotionOnUnalignedPack(t *te
 	require.Empty(t, adds.added)
 }
 
-// When demotions push resolved coverage below the threshold, the apply drifts
-// instead of linking a pack the instance can no longer cover.
 func TestApplySeasonPackWebhook_DriftsWhenDemotionDropsCoverageBelowThreshold(t *testing.T) {
 	fix := alignedSeasonPackFixture(t)
 	baseDir := t.TempDir()
@@ -2048,19 +1904,15 @@ func TestApplySeasonPackWebhook_DriftsWhenDemotionDropsCoverageBelowThreshold(t 
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
 	sm.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
-	sm.files[normalizeHash("e03")][0].Size++
+	sm.files["e03"][0].Size++
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.settingsSource = defaultSettings(true, 1.0)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -2107,22 +1959,18 @@ func TestApplySeasonPackWebhook_TriesNextEpisodeCandidateAfterValidationFailure(
 		map[int]*models.Instance{inst.ID: inst},
 	)
 	files := seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03bad", "e04")
-	files[normalizeHash("e03good")] = append(qbt.TorrentFiles(nil), files[normalizeHash("e03bad")]...)
-	files[normalizeHash("e03bad")][0].Size++
+	files["e03good"] = append(qbt.TorrentFiles(nil), files["e03bad"]...)
+	files["e03bad"][0].Size++
 	baseSM.files = files
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.settingsSource = defaultSettings(true, 1.0)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -2156,6 +2004,7 @@ func TestApplySeasonPackWebhook_RejectsUnsafePieceBoundariesInHardlinkMode(t *te
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 	}
+	writeEpisodeSources(t, episodeTorrents)
 
 	baseSM := newMultiFakeSyncManager(
 		map[int][]qbt.Torrent{inst.ID: episodeTorrents},
@@ -2163,7 +2012,7 @@ func TestApplySeasonPackWebhook_RejectsUnsafePieceBoundariesInHardlinkMode(t *te
 	)
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 	sm.files = map[string]qbt.TorrentFiles{
-		normalizeHash("e01"): {
+		"e01": {
 			{Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv", Size: int64(len(main))},
 		},
 	}
@@ -2179,23 +2028,17 @@ func TestApplySeasonPackWebhook_RejectsUnsafePieceBoundariesInHardlinkMode(t *te
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				syncManager:   sm,
-				releaseCache:  NewReleaseCache(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{
-						SeasonPackEnabled:           true,
-						SeasonPackCoverageThreshold: 0.75,
-						SkipRecheck:                 tt.skipRecheck,
-					}, nil
-				},
-				seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-					return &fsops.TreeCreateResult{}, nil
-				},
-			}
+			svc := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Sync:      sm,
+			})
+			svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+				SeasonPackEnabled:           true,
+				SeasonPackCoverageThreshold: 0.75,
+				SkipRecheck:                 tt.skipRecheck,
+			}}
 
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 			adds := withLinkAdder(svc)
 			resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 				TorrentName: packName,
@@ -2233,6 +2076,7 @@ func TestApplySeasonPackWebhook_RespectsSkipPieceBoundarySafetyCheck(t *testing.
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 	}
+	writeEpisodeSources(t, episodeTorrents)
 
 	baseSM := newMultiFakeSyncManager(
 		map[int][]qbt.Torrent{inst.ID: episodeTorrents},
@@ -2240,31 +2084,23 @@ func TestApplySeasonPackWebhook_RespectsSkipPieceBoundarySafetyCheck(t *testing.
 	)
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 	sm.files = map[string]qbt.TorrentFiles{
-		normalizeHash("e01"): {
+		"e01": {
 			{Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv", Size: int64(len(main))},
 		},
 	}
 
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:   sm,
-		releaseCache:  NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{
-				SeasonPackEnabled:            true,
-				SeasonPackCoverageThreshold:  0.75,
-				SkipPieceBoundarySafetyCheck: true,
-			}, nil
-		},
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
-
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
-	// The resume gate is the linked byte fraction with the slack. No bytes left
-	// keeps the linked-file check, which TestSettle covers, out of this test.
 	synctest.Test(t, func(t *testing.T) {
+		svc := testService(t, Parts{
+			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Sync:      sm,
+		})
+		svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+			SeasonPackEnabled:            true,
+			SeasonPackCoverageThreshold:  0.75,
+			SkipPieceBoundarySafetyCheck: true,
+		}}
+
+		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		script := startSettleScript(t, svc,
 			&qbt.Torrent{State: qbt.TorrentStateCheckingDl},
 			&qbt.Torrent{State: qbt.TorrentStatePausedDl, Progress: 53.0 / 64.0 * seasonPackResumeSlack},
@@ -2292,7 +2128,6 @@ func TestApplySeasonPackWebhook_RejectsInstanceWithoutLinkMode(t *testing.T) {
 	fix := newSeasonPackFixture(t)
 	store := &stubSeasonPackRunStore{}
 
-	// Instance has local access but neither hardlink nor reflink enabled.
 	inst := &models.Instance{
 		ID: 1, Name: "PlainInst", IsActive: true,
 		HasLocalFilesystemAccess: true,
@@ -2312,15 +2147,14 @@ func TestApplySeasonPackWebhook_RejectsInstanceWithoutLinkMode(t *testing.T) {
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -2360,39 +2194,33 @@ func TestApplySeasonPackWebhook_AllowsPartialPackAndQueuesRecheck(t *testing.T) 
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// Only 3 of 4 episodes on the instance, but coverage=75% meets threshold.
 	episodeTorrents := []qbt.Torrent{
-		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "ep01.mkv"), Progress: 1.0},
-		{Hash: "e02", Name: "Cool.Show.S01E02.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "ep02.mkv"), Progress: 1.0},
-		{Hash: "e03", Name: "Cool.Show.S01E03.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "ep03.mkv"), Progress: 1.0},
+		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, packFiles[0]), Progress: 1.0},
+		{Hash: "e02", Name: "Cool.Show.S01E02.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, packFiles[1]), Progress: 1.0},
+		{Hash: "e03", Name: "Cool.Show.S01E03.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, packFiles[2]), Progress: 1.0},
 	}
+	writeEpisodeSources(t, episodeTorrents)
 
 	baseSM := newMultiFakeSyncManager(
 		map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 		map[int]*models.Instance{inst.ID: inst},
 	)
 	baseSM.files = map[string]qbt.TorrentFiles{
-		normalizeHash("e01"): {{Name: packFiles[0], Size: 64}},
-		normalizeHash("e02"): {{Name: packFiles[1], Size: 64}},
-		normalizeHash("e03"): {{Name: packFiles[2], Size: 64}},
+		"e01": {{Name: packFiles[0], Size: 64}},
+		"e02": {{Name: packFiles[1], Size: 64}},
+		"e03": {{Name: packFiles[2], Size: 64}},
 	}
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
-
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
-	// The resume gate is the linked byte fraction with the slack. No bytes left
-	// keeps the linked-file check, which TestSettle covers, out of this test.
 	synctest.Test(t, func(t *testing.T) {
+		svc := testService(t, Parts{
+			Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Sync:           sm,
+			SeasonPackRuns: store,
+		})
+		svc.settingsSource = defaultSettings(true, 0.75)
+
+		svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 		script := startSettleScript(t, svc,
 			&qbt.Torrent{State: qbt.TorrentStateCheckingDl},
 			&qbt.Torrent{State: qbt.TorrentStatePausedDl, Progress: 0.75 * seasonPackResumeSlack},
@@ -2433,9 +2261,6 @@ func TestApplySeasonPackWebhook_PausesForSafeExtrasAndQueuesRecheck(t *testing.T
 		"zzz-extra.nfo": extra,
 	})
 	torrentData := base64.StdEncoding.EncodeToString(torrentBytes)
-	// The resume gate is the linked byte fraction (64-byte episode of a 75-byte
-	// pack) with the slack. No bytes left keeps the linked-file check, which
-	// TestSettle covers, out of this test.
 	gate := 64.0 / 75.0 * seasonPackResumeSlack
 	checking := &qbt.Torrent{State: qbt.TorrentStateCheckingDl}
 
@@ -2487,28 +2312,25 @@ func TestApplySeasonPackWebhook_PausesForSafeExtrasAndQueuesRecheck(t *testing.T
 			episodeTorrents := []qbt.Torrent{
 				{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", ContentPath: filepath.Join(mediaDir, "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv"), Progress: 1.0},
 			}
+			writeEpisodeSources(t, episodeTorrents)
 			baseSM := newMultiFakeSyncManager(
 				map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 				map[int]*models.Instance{inst.ID: inst},
 			)
 			sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 			sm.files = map[string]qbt.TorrentFiles{
-				normalizeHash("e01"): {
+				"e01": {
 					{Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv", Size: int64(len(main))},
 				},
 			}
-			svc := &Service{
-				instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-				syncManager:              sm,
-				releaseCache:             NewReleaseCache(),
-				automationSettingsLoader: defaultSettings(true, 0.75),
-				seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-					return &fsops.TreeCreateResult{}, nil
-				},
-			}
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
-
 			synctest.Test(t, func(t *testing.T) {
+				svc := testService(t, Parts{
+					Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+					Sync:      sm,
+				})
+				svc.settingsSource = defaultSettings(true, 0.75)
+				svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+
 				script := startSettleScript(t, svc, tt.polls...)
 				script.recheckFailures = tt.recheckFailures
 				adds := withLinkAdder(svc)
@@ -2558,26 +2380,22 @@ func TestApplySeasonPackWebhook_ResolvesEpisodeFileFromDirectoryContentPath(t *t
 		map[int]*models.Instance{inst.ID: inst},
 	)
 	baseSM.files = map[string]qbt.TorrentFiles{
-		normalizeHash("e01"): {
+		"e01": {
 			{Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP/Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv", Size: 64},
 			{Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP/Subs/Cool.Show.S01E01.1080p.WEB.x264-GRP.srt", Size: 12},
 		},
 	}
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
+	source := filepath.Join(contentDir, "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv")
+	writeEpisodeSources(t, []qbt.Torrent{{ContentPath: source}})
 
-	var capturedPlan *hardlinktree.TreePlan
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-		seasonPackLinkCreator: func(_ context.Context, plan *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			capturedPlan = plan
-			return &fsops.TreeCreateResult{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.settingsSource = defaultSettings(true, 1.0)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: packName,
@@ -2587,12 +2405,8 @@ func TestApplySeasonPackWebhook_ResolvesEpisodeFileFromDirectoryContentPath(t *t
 
 	require.NoError(t, err)
 	require.True(t, resp.Applied)
-	require.NotNil(t, capturedPlan)
-	require.Len(t, capturedPlan.Files, 1)
-	require.Equal(t, filepath.Join(contentDir, "Cool.Show.S01E01.1080p.WEB.x264-GRP.mkv"), capturedPlan.Files[0].SourcePath)
+	require.Equal(t, []string{packFile}, linkedPackFiles(t, filepath.Join(baseDir, packName), source))
 }
-
-// --- Light check tests (no torrentData) ---
 
 func TestCheckSeasonPackWebhook_NoTorrentData_WithMetadata_ThresholdWorks(t *testing.T) {
 	store := &stubSeasonPackRunStore{}
@@ -2616,26 +2430,21 @@ func TestCheckSeasonPackWebhook_NoTorrentData_WithMetadata_ThresholdWorks(t *tes
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		// Mock metadata lookup returns 4 total episodes.
-		seasonPackEpisodeTotalLookup: func(_ context.Context, _ string, _ *rls.Release) (int, []string, bool) {
-			return 4, nil, true
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+		Arr:            &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: 4}},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
-		TorrentData: "", // no torrent data
+		TorrentData: "",
 		InstanceIDs: []int{inst.ID},
 	})
 
 	require.NoError(t, err)
-	// 3/4 = 75%, meets threshold.
 	require.True(t, resp.Ready)
 	require.False(t, resp.ThresholdSkipped)
 	require.NotEmpty(t, resp.Matches)
@@ -2664,17 +2473,13 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NoMetadata_ReturnsReadyIfMatchesEx
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		// No metadata available.
-		seasonPackEpisodeTotalLookup: func(_ context.Context, _ string, _ *rls.Release) (int, []string, bool) {
-			return 0, nil, false
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+		Arr:            &spyARRLookupService{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2687,10 +2492,8 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NoMetadata_ReturnsReadyIfMatchesEx
 	require.True(t, resp.ThresholdSkipped)
 	require.NotEmpty(t, resp.Matches)
 	require.Equal(t, 2, resp.Matches[0].MatchedEpisodes)
-	// TotalEpisodes should be 0 when threshold is skipped.
 	require.Equal(t, 0, resp.Matches[0].TotalEpisodes)
 
-	// Verify run was recorded with ready_no_threshold.
 	require.Len(t, store.runs, 1)
 	require.Equal(t, "ready_no_threshold", store.runs[0].Status)
 	require.Equal(t, "no_episode_total", store.runs[0].Reason)
@@ -2707,22 +2510,18 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NoMetadata_NoMatches_ReturnsNotRea
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// No matching episodes on this instance.
 	sm := newMultiFakeSyncManager(
 		map[int][]qbt.Torrent{inst.ID: {}},
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		seasonPackEpisodeTotalLookup: func(_ context.Context, _ string, _ *rls.Release) (int, []string, bool) {
-			return 0, nil, false
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+		Arr:            &spyARRLookupService{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2747,7 +2546,6 @@ func TestCheckSeasonPackWebhook_NoTorrentData_BelowThreshold_ReturnsNotReady(t *
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// Only 1 of 10 episodes available - well below 75%.
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1.0},
 	}
@@ -2757,17 +2555,13 @@ func TestCheckSeasonPackWebhook_NoTorrentData_BelowThreshold_ReturnsNotReady(t *
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		// Metadata says 10 episodes total.
-		seasonPackEpisodeTotalLookup: func(_ context.Context, _ string, _ *rls.Release) (int, []string, bool) {
-			return 10, nil, true
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+		Arr:            &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: 10}},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2792,7 +2586,6 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NilPackEpisodes_DeduplicatesByIden
 		HardlinkBaseDir:          baseDir,
 	}
 
-	// Two torrents for the same episode should count as one.
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01a", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1.0},
 		{Hash: "e01b", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1.0},
@@ -2804,16 +2597,13 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NilPackEpisodes_DeduplicatesByIden
 		map[int]*models.Instance{inst.ID: inst},
 	)
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-		seasonPackEpisodeTotalLookup: func(_ context.Context, _ string, _ *rls.Release) (int, []string, bool) {
-			return 0, nil, false
-		},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+		Arr:            &spyARRLookupService{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: "Cool.Show.S01.1080p.WEB.x264-GRP",
@@ -2824,16 +2614,9 @@ func TestCheckSeasonPackWebhook_NoTorrentData_NilPackEpisodes_DeduplicatesByIden
 	require.NoError(t, err)
 	require.True(t, resp.Ready)
 	require.True(t, resp.ThresholdSkipped)
-	// Should be 2 unique episodes, not 3.
 	require.Equal(t, 2, resp.Matches[0].MatchedEpisodes)
 }
 
-// TestCheckSeasonPackWebhook_RejectsRelativeNumberedPackAgainstOtherSeasonLocals pins
-// the seasonless-numbering heuristic: an S02 pack whose seasonless files start at
-// episode 1 is per-season relative-numbered (absolute episode 1 exists only in season
-// 1), so absolute-numbered locals carrying the same raw numbers (another season's
-// episodes) must not satisfy it. Tagging those files absolute reported 100% coverage
-// of season-1 episodes for a season-2 pack.
 func TestCheckSeasonPackWebhook_RejectsRelativeNumberedPackAgainstOtherSeasonLocals(t *testing.T) {
 	packName := "Cool.Show.S02.1080p.WEB.x264-GRP"
 	packFiles := []string{
@@ -2850,7 +2633,6 @@ func TestCheckSeasonPackWebhook_RejectsRelativeNumberedPackAgainstOtherSeasonLoc
 		UseHardlinks:             true,
 		HardlinkBaseDir:          t.TempDir(),
 	}
-	// Season-1 episodes, absolute-numbered 01..04.
 	episodeTorrents := []qbt.Torrent{
 		{Hash: "e01", Name: "Cool.Show.-.01.1080p.WEB.x264-GRP", Progress: 1.0},
 		{Hash: "e02", Name: "Cool.Show.-.02.1080p.WEB.x264-GRP", Progress: 1.0},
@@ -2858,16 +2640,15 @@ func TestCheckSeasonPackWebhook_RejectsRelativeNumberedPackAgainstOtherSeasonLoc
 		{Hash: "e04", Name: "Cool.Show.-.04.1080p.WEB.x264-GRP", Progress: 1.0},
 	}
 
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager: newMultiFakeSyncManager(
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync: newMultiFakeSyncManager(
 			map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 			map[int]*models.Instance{inst.ID: inst},
 		),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-	}
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -2880,9 +2661,6 @@ func TestCheckSeasonPackWebhook_RejectsRelativeNumberedPackAgainstOtherSeasonLoc
 	require.Equal(t, "no_matches", resp.Reason)
 }
 
-// TestCheckSeasonPackWebhook_MatchesRelativeNumberedPackAgainstSeasonedLocals is the
-// positive side of the heuristic: the same relative-numbered S02 pack's files ARE
-// S02E01..04, so seasoned locals for that season satisfy them.
 func TestCheckSeasonPackWebhook_MatchesRelativeNumberedPackAgainstSeasonedLocals(t *testing.T) {
 	packName := "Cool.Show.S02.1080p.WEB.x264-GRP"
 	packFiles := []string{
@@ -2906,16 +2684,15 @@ func TestCheckSeasonPackWebhook_MatchesRelativeNumberedPackAgainstSeasonedLocals
 		{Hash: "e04", Name: "Cool.Show.S02E04.1080p.WEB.x264-GRP", Progress: 1.0},
 	}
 
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager: newMultiFakeSyncManager(
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync: newMultiFakeSyncManager(
 			map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 			map[int]*models.Instance{inst.ID: inst},
 		),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-	}
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName,
@@ -2929,10 +2706,6 @@ func TestCheckSeasonPackWebhook_MatchesRelativeNumberedPackAgainstSeasonedLocals
 	require.Equal(t, 4, resp.Matches[0].MatchedEpisodes)
 }
 
-// TestCheckSeasonPackWebhook_KeepsAliasesWhenSeasonTotalUnavailable pins the degraded
-// Sonarr path the alias plumbing was built for: the season lookup returns alias titles
-// with TotalEpisodes 0 (anime stored as one absolute-numbered season), and the aliases
-// must survive the metadata-total fallback into the matcher.
 func TestCheckSeasonPackWebhook_KeepsAliasesWhenSeasonTotalUnavailable(t *testing.T) {
 	packName := "Jidou.Hanbaiki.S01.1080p.WEB.x264-GRP"
 	packFiles := []string{
@@ -2960,17 +2733,16 @@ func TestCheckSeasonPackWebhook_KeepsAliasesWhenSeasonTotalUnavailable(t *testin
 		TotalEpisodes: 0,
 		Titles:        []string{"Jidou Hanbaiki", "Reborn Vending Machine"},
 	}}
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager: newMultiFakeSyncManager(
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync: newMultiFakeSyncManager(
 			map[int][]qbt.Torrent{inst.ID: episodeTorrents},
 			map[int]*models.Instance{inst.ID: inst},
 		),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-		arrService:               spy,
-	}
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+		Arr:            spy,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -2983,10 +2755,6 @@ func TestCheckSeasonPackWebhook_KeepsAliasesWhenSeasonTotalUnavailable(t *testin
 	require.Equal(t, 4, resp.Matches[0].TotalEpisodes, "total must fall back to the pack file count, not stay zero")
 }
 
-// TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles extends the alias
-// end-to-end coverage through the apply pipeline: the per-file match in
-// resolveSeasonPackLocalFilesForCandidates must receive the alias titles too, or a
-// pack that checks ready fails every apply with a release mismatch.
 func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.T) {
 	mediaDir := t.TempDir()
 	packName := "Jidou.Hanbaiki.S01.1080p.WEB.x264-GRP"
@@ -3019,9 +2787,8 @@ func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 			Progress:    1.0,
 		})
 	}
+	writeEpisodeSources(t, episodeTorrents)
 
-	// Local single-episode torrents carry the English file names with the pack's
-	// file sizes, so only the alias titles can pair them with the romaji pack files.
 	torrentBytes, err := base64.StdEncoding.DecodeString(torrentData)
 	require.NoError(t, err)
 	meta, err := ParseTorrentMetadataWithInfo(torrentBytes)
@@ -3029,7 +2796,7 @@ func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 	require.Len(t, meta.Files, len(hashes))
 	localFiles := make(map[string]qbt.TorrentFiles, len(hashes))
 	for i, hash := range hashes {
-		localFiles[normalizeHash(hash)] = qbt.TorrentFiles{
+		localFiles[hash] = qbt.TorrentFiles{
 			{Name: localNames[i] + ".mkv", Size: meta.Files[i].Size},
 		}
 	}
@@ -3044,17 +2811,13 @@ func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 		TotalEpisodes: 4,
 		Titles:        []string{"Jidou Hanbaiki", "Reborn Vending Machine"},
 	}}
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-		seasonPackLinkCreator: func(context.Context, *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error) {
-			return &fsops.TreeCreateResult{}, nil
-		},
-		arrService: spy,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+		Arr:            spy,
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 
 	checkResp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -3063,7 +2826,7 @@ func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 	require.True(t, checkResp.Ready, "check must accept via ARR alternate titles")
 	require.Equal(t, 1, spy.seasonCalls, "check must make exactly one season lookup")
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	applyResp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: packName, TorrentData: torrentData, InstanceIDs: []int{inst.ID},
@@ -3074,16 +2837,11 @@ func TestApplySeasonPackWebhook_MatchesEpisodesViaARRAlternateTitles(t *testing.
 	require.Equal(t, 2, spy.seasonCalls, "apply must make exactly one more season lookup")
 }
 
-// TestPackEpisodeRejectReason pins the two reject-reason strings the troubleshooting
-// docs tell users to grep for.
 func TestPackEpisodeRejectReason(t *testing.T) {
 	require.Equal(t, "episode not in pack", packEpisodeRejectReason(false))
 	require.Equal(t, "episode numbering mismatch", packEpisodeRejectReason(true))
 }
 
-// A multi-episode local ("S03E25E26") parses as a pack since the range
-// enrichment, but it is still an episode source for season pack assembly,
-// identified by its first episode, the identity its file carries in the pack.
 func TestMatchEpisodeCandidates_MultiEpisodeLocalStaysAnEpisodeSource(t *testing.T) {
 	packName := "Cool.Show.S03.1080p.WEB.x264-GRP"
 	parsedPack := rls.ParseString(packName)
@@ -3097,7 +2855,7 @@ func TestMatchEpisodeCandidates_MultiEpisodeLocalStaysAnEpisodeSource(t *testing
 	local := qbt.Torrent{Hash: "e2526", Name: "Cool.Show.S03E25E26.1080p.WEB.x264-GRP", Progress: 1.0}
 	cached := buildCrossInstanceViews(inst, []qbt.Torrent{local})
 
-	svc := &Service{releaseCache: NewReleaseCache()}
+	svc := testService(t, Parts{})
 	settings := &models.CrossSeedAutomationSettings{SeasonPackEnabled: true}
 
 	got := svc.matchEpisodeCandidatesDetailed(cached, "", packRelease, packEpisodes, settings, nil)
@@ -3108,10 +2866,6 @@ func TestMatchEpisodeCandidates_MultiEpisodeLocalStaysAnEpisodeSource(t *testing
 	require.Equal(t, "e2526", matches[0].torrentHash)
 }
 
-// TestMatchEpisodeCandidates_RangeKeepsRepackRule pins that a seeded episode range
-// meets the REPACK rule when the user turns off "Ignore REPACK/PROPER differences".
-// The parser reads a range such as S03E01E02 as a pack, and the variant rule skips
-// REPACK and PROPER for a pack.
 func TestMatchEpisodeCandidates_RangeKeepsRepackRule(t *testing.T) {
 	parsedPack := rls.ParseString("Cool.Show.S03.1080p.WEB.x264-GRP")
 	inst := &models.Instance{ID: 1, Name: "Test", IsActive: true}
@@ -3119,7 +2873,7 @@ func TestMatchEpisodeCandidates_RangeKeepsRepackRule(t *testing.T) {
 		{Hash: "range", Name: "Cool.Show.S03E01E02.REPACK.1080p.WEB.x264-GRP", Progress: 1.0},
 	})
 
-	svc := &Service{releaseCache: NewReleaseCache()}
+	svc := testService(t, Parts{})
 	settings := &models.CrossSeedAutomationSettings{SeasonPackEnabled: true}
 
 	got := svc.matchEpisodeCandidatesDetailed(cached, "Cool.Show.S03.1080p.WEB.x264-GRP", &parsedPack, nil, settings, nil)

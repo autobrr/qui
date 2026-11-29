@@ -5,14 +5,14 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { SortedPeer, Torrent, TorrentFile, TorrentProperties, TorrentTracker, WebSeed } from "@/types"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { makeTorrent } from "@/test/mockTorrent"
 import { TorrentDetailsPanel } from "./TorrentDetailsPanel"
 
-// Every mock returns a stable object: a fresh one per render loops the panel's effects.
 const mocks = vi.hoisted(() => ({
   tabs: {
     general: {
@@ -36,7 +36,6 @@ const mocks = vi.hoisted(() => ({
     },
     webseeds: { data: [{ url: "https://example.invalid/a" }, { url: "https://example.invalid/b" }] as WebSeed[], isLoading: false, error: null },
   } as Record<string, unknown>,
-  // The real hook fetches nothing for a null hash, as before the 150 ms ready delay ends.
   noHash: { data: undefined, isLoading: false, error: null },
   capabilities: { data: {} },
   matches: { matchingTorrents: [], isLoadingMatches: false, allInstances: [] },
@@ -77,14 +76,6 @@ vi.mock("./details", () => ({
   WebSeedsTable: ({ webseeds }: { webseeds?: WebSeed[] }) => <div data-testid="webseeds">{webseeds?.map(seed => seed.url).join(",")}</div>,
 }))
 
-beforeEach(() => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  })
-})
-
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -95,7 +86,9 @@ function renderPanel(props: { initialTab: string; layout: "horizontal" | "mobile
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <TorrentDetailsPanel instanceId={1} torrent={makeTorrent({ hash: "a", progress: 0 })} onClose={vi.fn()} {...props} />
+      <TooltipProvider>
+        <TorrentDetailsPanel instanceId={1} torrent={makeTorrent({ hash: "a", progress: 0 })} onClose={vi.fn()} {...props} />
+      </TooltipProvider>
     </QueryClientProvider>
   )
 }
@@ -146,12 +139,13 @@ describe("TorrentDetailsPanel stream subscription", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const view = (hash: string) => (
       <QueryClientProvider client={client}>
-        <TorrentDetailsPanel instanceId={1} torrent={makeTorrent({ hash })} layout="horizontal" onClose={vi.fn()} />
+        <TooltipProvider>
+          <TorrentDetailsPanel instanceId={1} torrent={makeTorrent({ hash })} layout="horizontal" onClose={vi.fn()} />
+        </TooltipProvider>
       </QueryClientProvider>
     )
     mocks.liveHashes.length = 0
     const { rerender } = render(view("a"))
-    // The live row does not wait for the 150 ms ready delay.
     expect(mocks.liveHashes).toEqual(expect.arrayContaining(["a"]))
     expect(mocks.liveHashes).not.toContain(null)
 
@@ -234,8 +228,6 @@ describe("TorrentDetailsPanel mobile layout", () => {
 describe("TorrentDetailsPanel Reannounce In row", () => {
   const keptGeneral = mocks.tabs.general
 
-  // The server leaves reannounce out of the rows of an instance before qBittorrent 5.0.
-  // qBittorrent still sends it one time in the properties.
   function setGeneral(state: string, reannounce: number | undefined) {
     mocks.tabs.general = {
       data: { row: { progress: 1, state, reannounce } as Torrent, properties: { seeds: 1, seeds_total: 2, reannounce: 600 } as TorrentProperties },
@@ -249,12 +241,13 @@ describe("TorrentDetailsPanel Reannounce In row", () => {
     const torrent = makeTorrent({ hash: "a", progress: 0, reannounce })
     return (
       <QueryClientProvider client={queryClient}>
-        <TorrentDetailsPanel instanceId={1} torrent={torrent} onClose={vi.fn()} initialTab="general" layout={layout} />
+        <TooltipProvider>
+          <TorrentDetailsPanel instanceId={1} torrent={torrent} onClose={vi.fn()} initialTab="general" layout={layout} />
+        </TooltipProvider>
       </QueryClientProvider>
     )
   }
 
-  // The value next to the label in the mobile layout, or null when the row is absent.
   function mobileReannounce(container: HTMLElement): string | null {
     const label = Array.from(container.querySelectorAll("span")).find(span => span.textContent === "Reannounce")
     return label ? label.nextElementSibling?.textContent ?? "" : null

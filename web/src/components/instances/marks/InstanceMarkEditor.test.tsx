@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { INSTANCE_MARK_COLORS, type InstanceMark } from "@/lib/instance-marks"
 
@@ -33,12 +34,11 @@ function withMark(mark: InstanceMark) {
 
 function renderEditor() {
   const onOpenChange = vi.fn()
-  render(<InstanceMarkEditor open onOpenChange={onOpenChange} instanceId={1} name="main" autoLetters="MA" />)
+  render(<InstanceMarkEditor open onOpenChange={onOpenChange} instanceId={1} name="main" autoLetters="MA" />, { wrapper: TooltipProvider })
   return onOpenChange
 }
 
 describe("InstanceMarkEditor", () => {
-  // regression: #4290
   it.each([
     { name: "closes on Enter", init: {}, closes: true },
     { name: "stays open on the Enter that confirms input-method text in Safari", init: { keyCode: 229 }, closes: false },
@@ -50,7 +50,6 @@ describe("InstanceMarkEditor", () => {
     expect(onOpenChange.mock.calls).toEqual(closes ? [[false]] : [])
   })
 
-  // regression: #4290
   it("leaves the icon grid with Shift+Tab after an arrow key moved the focus", async () => {
     const user = userEvent.setup()
     renderEditor()

@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstances } from "@/hooks/useInstances"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import { cn } from "@/lib/utils"
@@ -40,7 +41,6 @@ import { InstanceSSHPanel } from "./InstanceSSHPanel"
 import { preferenceTabLabels } from "./labels"
 import { preferenceTabsOf, usePreferenceView } from "./preferenceView"
 
-// Loaded on demand: the widgets and their UI share a chunk that the first page load does not need.
 const PreferencesForm = lazy(() => import("./PreferencesForm").then(m => ({ default: m.PreferencesForm })))
 
 const TAB_ICONS: Record<PreferenceField["tab"], LucideIcon> = {
@@ -63,7 +63,6 @@ interface InstancePreferencesDialogProps {
   defaultTab?: string
 }
 
-// Mounts with the dialog content, so that the view is fetched each time the dialog opens.
 function PreferenceTabs({ instanceId, instance, defaultTab }: { instanceId: number; instance?: Instance; defaultTab?: string }) {
   const { t } = useTranslation("instances")
   const view = usePreferenceView(instanceId)
@@ -172,7 +171,6 @@ export function InstancePreferencesDialog({
   const [deleteHistory, setDeleteHistory] = useState(false)
   const deleteCheck = useCrossSeedDeleteCheck(instanceId, showDeleteDialog)
   const handleDeleted = () => {
-    // Close dialog when instance is deleted
     onOpenChange(false)
   }
 
@@ -259,7 +257,7 @@ export function InstancePreferencesDialog({
               )}
             </DialogTitle>
             <DialogDescription>
-              {t("preferences.dialog.configureDescription")} <strong className="truncate max-w-xs inline-block align-bottom" title={displayInstanceName}>{displayInstanceName}</strong>
+              {t("preferences.dialog.configureDescription")} <strong><TruncatedText className="max-w-xs inline-block align-bottom">{displayInstanceName}</TruncatedText></strong>
             </DialogDescription>
           </DialogHeader>
 
@@ -281,7 +279,7 @@ export function InstancePreferencesDialog({
             <AlertDialogCancel>{t("preferences.dialog.deleteDialog.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              variant="destructive"
               disabled={isDeleting || deleteCheck.pending}
             >
               {t("preferences.dialog.deleteDialog.confirm")}

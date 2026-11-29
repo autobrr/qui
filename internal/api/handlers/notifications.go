@@ -47,12 +47,10 @@ type notificationTestRequest struct {
 
 const maxNotificationBodySize = 1 << 20
 
-// ListEvents handles GET /api/notifications/events
-func (h *NotificationsHandler) ListEvents(w http.ResponseWriter, _ *http.Request) {
-	RespondJSON(w, http.StatusOK, notifications.EventDefinitions())
+func (h *NotificationsHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
+	RespondJSON(w, r, http.StatusOK, notifications.EventDefinitions())
 }
 
-// ListTargets handles GET /api/notifications/targets
 func (h *NotificationsHandler) ListTargets(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		RespondError(w, http.StatusInternalServerError, "notification store unavailable")
@@ -66,10 +64,9 @@ func (h *NotificationsHandler) ListTargets(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, targets)
+	RespondJSON(w, r, http.StatusOK, targets)
 }
 
-// CreateTarget handles POST /api/notifications/targets
 func (h *NotificationsHandler) CreateTarget(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		RespondError(w, http.StatusInternalServerError, "notification store unavailable")
@@ -132,10 +129,9 @@ func (h *NotificationsHandler) CreateTarget(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, created)
+	RespondJSON(w, r, http.StatusCreated, created)
 }
 
-// UpdateTarget handles PUT /api/notifications/targets/{id}
 func (h *NotificationsHandler) UpdateTarget(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		RespondError(w, http.StatusInternalServerError, "notification store unavailable")
@@ -219,10 +215,9 @@ func (h *NotificationsHandler) UpdateTarget(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, updated)
+	RespondJSON(w, r, http.StatusOK, updated)
 }
 
-// DeleteTarget handles DELETE /api/notifications/targets/{id}
 func (h *NotificationsHandler) DeleteTarget(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil {
 		RespondError(w, http.StatusInternalServerError, "notification store unavailable")
@@ -246,7 +241,7 @@ func (h *NotificationsHandler) DeleteTarget(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, http.StatusNoContent, nil)
+	RespondJSON(w, r, http.StatusNoContent, nil)
 }
 
 func validateNotificationURL(ctx context.Context, url string) error {
@@ -259,7 +254,6 @@ func validateNotificationURL(ctx context.Context, url string) error {
 	return nil
 }
 
-// TestTarget handles POST /api/notifications/targets/{id}/test
 func (h *NotificationsHandler) TestTarget(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil || h.service == nil {
 		RespondError(w, http.StatusInternalServerError, "notification service unavailable")
@@ -303,11 +297,10 @@ func (h *NotificationsHandler) TestTarget(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := h.service.SendTest(r.Context(), target, title, message); err != nil {
-		// Redact: shoutrrr errors embed the post URL, which carries the webhook token
 		log.Error().Str("error", redact.String(err.Error())).Str("target", target.Name).Msg("notifications: test send failed")
 		RespondError(w, http.StatusBadGateway, "failed to send test notification")
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"status": "sent"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"status": "sent"})
 }

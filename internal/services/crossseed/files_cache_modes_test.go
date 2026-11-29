@@ -16,7 +16,6 @@ import (
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -24,8 +23,6 @@ const (
 	cacheModeHashB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
-// filesCacheRig is a real SyncManager with the real files cache over a stub
-// qBittorrent.
 type filesCacheRig struct {
 	stub       *qbtstub.Server
 	clients    *qbittorrent.ClientPool
@@ -61,8 +58,6 @@ func newFilesCacheRig(t *testing.T, torrents ...qbtstub.Torrent) *filesCacheRig 
 	return &filesCacheRig{stub: stub, clients: clients, sm: sm, db: db, instanceID: instance.ID}
 }
 
-// rename renames the torrent's root in qBittorrent's own WebUI, which moves
-// its print, and syncs.
 func (r *filesCacheRig) rename(t *testing.T, torrent qbtstub.Torrent, name string) {
 	t.Helper()
 	r.stub.DeleteElsewhere(torrent.Hash)
@@ -74,8 +69,6 @@ func (r *filesCacheRig) rename(t *testing.T, torrent qbtstub.Torrent, name strin
 	require.NoError(t, client.SyncOwner().Sync(t.Context()))
 }
 
-// age moves the write of the hash's cached list back by d. withoutPrint
-// leaves the row as an image that knows no print writes it.
 func (r *filesCacheRig) age(t *testing.T, hash string, d time.Duration, withoutPrint bool) {
 	t.Helper()
 	at := time.Now().UTC().Add(-d)
@@ -87,8 +80,6 @@ func (r *filesCacheRig) age(t *testing.T, hash string, d time.Duration, withoutP
 	require.NoError(t, err)
 }
 
-// fileRequests reads the lists of hashes under ctx and returns the number of
-// requests qBittorrent received for them.
 func (r *filesCacheRig) fileRequests(ctx context.Context, t *testing.T, hashes ...string) int {
 	t.Helper()
 	before := r.stub.Calls("torrents/files")
@@ -135,11 +126,10 @@ func TestLocalReadsKeepTheirFilesAge(t *testing.T) {
 	rig := newFilesCacheRig(t, folder)
 	require.Equal(t, 1, rig.fileRequests(t.Context(), t, cacheModeHashA))
 
-	// A print that moved does not count for a local read: only the age does.
 	rig.rename(t, folder, "Season 02")
 	rig.age(t, cacheModeHashA, 20*time.Hour, false)
 
-	svc := rig.localReadService()
+	svc := rig.localReadService(t)
 	before := rig.stub.Calls("torrents/files")
 	svc.fillLocalReads(t.Context(), rig.instanceID, []localTorrent{{hash: cacheModeHashA, name: "Season 2"}}, make(chan struct{}), true)
 	require.Equal(t, before, rig.stub.Calls("torrents/files"), "the first fill reads the 20 h old list")
@@ -151,7 +141,7 @@ func TestLocalReadRefreshKeepsAListWithAMatchingPrintUnderADay(t *testing.T) {
 	folder := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Season 2", Layout: qbtstub.RootFolder, Files: []string{"e01.mkv"}}
 	rig := newFilesCacheRig(t, folder)
 	require.Equal(t, 1, rig.fileRequests(t.Context(), t, cacheModeHashA))
-	svc := rig.localReadService()
+	svc := rig.localReadService(t)
 	refresh := func() int {
 		before := rig.stub.Calls("torrents/files")
 		svc.fillLocalReads(t.Context(), rig.instanceID, []localTorrent{{hash: cacheModeHashA, name: "Season 2"}}, make(chan struct{}), false)
@@ -165,13 +155,8 @@ func TestLocalReadRefreshKeepsAListWithAMatchingPrintUnderADay(t *testing.T) {
 	require.Equal(t, 1, refresh(), "a list past its backstop is fetched")
 }
 
-func (r *filesCacheRig) localReadService() *Service {
-	return &Service{
-		syncManager:      r.sm,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
-	}
+func (r *filesCacheRig) localReadService(tb testing.TB) *Service {
+	svc := testService(tb, Parts{Sync: r.sm})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	return svc
 }

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
 import { getBaseUrl } from "@/lib/base-url"
@@ -31,7 +32,6 @@ type NewClientApiKey = Awaited<ReturnType<typeof api.createClientApiKey>>
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback
 
-/** The proxy path under the base URL of qui, unless the server already put it there. */
 function resolveProxyPath(proxyPath: string) {
   const normalizedProxyPath = proxyPath.startsWith("/") ? proxyPath : `/${proxyPath}`
   const base = getBaseUrl()
@@ -51,23 +51,19 @@ function resolveProxyPath(proxyPath: string) {
   return `${baseWithoutTrailingSlash}${normalizedProxyPath}`
 }
 
-/** The proxy URL as the browser reaches qui. */
 function fullProxyUrl(proxyPath: string) {
   const { protocol, hostname, port } = window.location
   const origin = port ? `${protocol}//${hostname}:${port}` : `${protocol}//${hostname}`
   return `${origin}${resolveProxyPath(proxyPath)}`
 }
 
-/** The Client proxy tab: the keys that let other apps reach qBittorrent through qui. */
 export function ClientApiKeysManager() {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
   const { formatDate } = useDateTimeFormatters()
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
   const [editorOpen, setEditorOpen] = useState(false)
-  // A new key on each open gives the form fresh state.
   const [editorSession, setEditorSession] = useState(0)
-  // The server returns the proxy URL only in the reply to the create, so it shows until the user dismisses it.
   const [newKey, setNewKey] = useState<NewClientApiKey | null>(null)
 
   const keysQuery = useQuery({
@@ -75,7 +71,6 @@ export function ClientApiKeysManager() {
     queryFn: () => api.getClientApiKeys(),
     staleTime: 30 * 1000,
     retry: (failureCount, error) => {
-      // Don't retry on 404 - endpoint might not be available
       if (error && error.message?.includes("404")) {
         return false
       }
@@ -110,7 +105,6 @@ export function ClientApiKeysManager() {
     },
   })
 
-  // A second key would replace the proxy URL of the first, so the next create waits until the user dismisses it.
   const canCreate = keysQuery.isSuccess && !newKey
   const openEditor = () => {
     createMutation.reset()
@@ -156,7 +150,6 @@ export function ClientApiKeysManager() {
               key.lastUsedAt
                 ? t("clientApiKeys.lastUsed", { date: formatDate(new Date(key.lastUsedAt)) })
                 : t("clientApiKeys.neverUsed"),
-              // Two keys of one client for one instance differ only here.
               t("clientApiKeys.created", { date: formatDate(new Date(key.createdAt)) }),
             ],
             actions: [
@@ -194,7 +187,6 @@ export function ClientApiKeysManager() {
   )
 }
 
-// The server shows the proxy URL of a new key only once, so the notice stays until the user presses Done.
 function NewKeyNotice({ newKey, onDone }: { newKey: NewClientApiKey; onDone: () => void }) {
   const { t } = useTranslation("settings")
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
@@ -210,20 +202,24 @@ function NewKeyNotice({ newKey, onDone }: { newKey: NewClientApiKey; onDone: () 
       <div className="flex items-center gap-1 rounded-md border bg-background py-1 pr-1 pl-3">
         <code
           aria-label={t("clientApiKeys.newKey.proxyUrl")}
-          className={cn("min-w-0 flex-1 py-1 font-mono text-[13px] [overflow-wrap:anywhere]", incognitoMode && "blur-sm select-none")}
+          className={cn("min-w-0 flex-1 py-1 font-mono text-13 [overflow-wrap:anywhere]", incognitoMode && "blur-sm select-none")}
         >
           {url}
         </code>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={toggleLabel}
-          title={toggleLabel}
-          className="size-8 shrink-0 text-muted-foreground hover:text-foreground max-sm:size-10"
-          onClick={() => setIncognitoMode(!incognitoMode)}
-        >
-          {incognitoMode ? <Eye /> : <EyeOff />}
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={toggleLabel}
+              className="size-8 shrink-0 text-muted-foreground hover:text-foreground max-sm:size-10"
+              onClick={() => setIncognitoMode(!incognitoMode)}
+            >
+              {incognitoMode ? <Eye /> : <EyeOff />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{toggleLabel}</TooltipContent>
+        </Tooltip>
         <CopyButton value={url} label={t("clientApiKeys.newKey.proxyUrl")} className="size-8 max-sm:size-10" iconClassName="size-4" />
       </div>
       <div className="flex justify-end">

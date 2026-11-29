@@ -2,7 +2,7 @@
 
 qui manages torrent-client state and workflows for a self-hosted installation.
 
-## Language
+## External programs
 
 - **External Program**: A user-configured executable that qui may invoke with data about one torrent. _Avoid_: Hook, script.
 - **Execution Request**: A request to run an External Program for one torrent. _Avoid_: Job, task.
@@ -16,21 +16,29 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Instance limit**: The optional list of instances that an API key can reach. No list means every instance, also the ones added later. _Avoid_: instance scope.
 - **Client Proxy API key**: A key bound to one instance that reaches only the qBittorrent proxy. _Avoid_: client key, proxy token.
 - **Browser-only route**: A route that refuses every API key and accepts only a signed-in browser, or any request when authentication is disabled. _Avoid_: session-only route.
+- **Secret kind**: A class of secret that one Permission shows to an API key. qui has two: a tracker passkey, shown with `Torrents: write`, and a notification token, shown with `Notifications: write`. _Avoid_: sensitive field, credential type.
+- **Audience**: The Secret kinds that the reader of a response may see. A browser session sees each kind, and an API key sees the kinds that its Permission allows. A reader with no Audience sees none. _Avoid_: passkey access, access level.
+- **Hidden form**: What a reader gets in place of a secret that its Audience does not include: the scheme and host of a link, its scheme alone, an empty value, or a Stand-in. _Avoid_: masked value, redacted value. `<redacted>` is the placeholder of a stored credential, which no Audience sees.
+- **Stand-in**: A Hidden form that a client can send back, and that qui turns into the full value again. It is the scheme and host of a link with a short hash, or a hash alone. _Avoid_: short form, token, alias.
+- **Secret shape**: The declaration, in the package that owns a type, that the type holds a secret of one Secret kind, with its Hidden form. _Avoid_: mask, redactor, serializer.
 
 ## Torrent filtering
 
-- **Sidebar filters**: Torrent conditions shown in the filter sidebar, including status, category, tag, tracker, and custom expression filters. _Avoid_: All filters when referring only to sidebar filters.
+- **Sidebar filters**: Torrent conditions shown in the filter sidebar, including status, category, tag, tracker, and Expression filters. _Avoid_: All filters when referring only to sidebar filters.
+- **Filter view**: A saved preset of Sidebar filters that the user can reapply with one click; distinct from Torrent view (the live query). _Avoid_: saved view, filter preset.
+- **Expression filter**: A custom query expression in the sidebar that filters torrents using fields, operators, and logic beyond the fixed sidebar buckets. _Avoid_: raw filter, query string.
 - **Column filters**: Torrent conditions set through table column controls, such as a ratio below 1. _Avoid_: Column sorting.
 - **Torrent search**: A query entered in the torrent search box to select matching torrents. _Avoid_: Global filter.
+- **Excluded term**: A word in a Torrent search that starts with `-` or `!`. It hides each torrent whose name, category, or tag it matches. _Avoid_: Exclusion (a torrent unticked in Select all mode), negative search, NOT term.
 
 ## Torrent list
 
-- **Torrent view**: One reading of the torrent list: the instances, the page, the sort, the search, the filters, the passkey access of the reader, and what the reader gets (rows, Sidebar counts, Copy groups, the Unique size). The main table, a Dashboard card, and the details panel each hold one. _Avoid_: list request, list query.
+- **Torrent view**: One live reading of the torrent list—its instances, page, sort, search, filters, Audience, and resulting rows, Sidebar counts, Copy groups, and Unique size. The main table, Dashboard cards, and details panel each hold one. _Avoid_: list request, list query.
 - **Unified view**: One torrent list built from every active instance, or from the instances the user picks. A subset of instances is still the Unified view. Its totals add up torrents, so a torrent cross-seeded on two instances counts twice. _Avoid_: Cross-instance view, all-instances view.
-- **View parity**: The Unified view, scoped to one instance, shows the same rows, order, row fields, and totals as that instance's own view. With more instances, the rows of each instance keep the order that instance's own view gives them. A Copy group takes the place of its first-sorted member, so with more than one instance, the rows of an instance can leave the order of its own view. _Avoid_: Consistency, sync.
+- **View parity**: The guarantee that the Unified view matches an instance's own rows, order, fields, and totals when scoped to one instance, and keeps per-instance order across multiple instances except where a Copy group moves to its first-sorted member. _Avoid_: Consistency, sync.
 - **Copy group**: Torrents that the Batch matcher links and that have equal file sizes. The torrent list shows them as one entry, and the Unique size counts them one time. _Avoid_: parent and children, Shared-file group, Duplicate group.
 - **Unique size**: The size of a set of torrents with each Copy group and each Shared part counted one time inside an instance. Torrents with the same content path also count one time. Instances add together. _Avoid_: true size, deduplicated size.
-- **Shared part**: Files that two or more torrents of one instance hold, when the Batch matcher links the torrents but their files are not all equal. For example, a cross-seed that holds two of the three episodes of a pack shares two episodes with the pack, and a single episode shares its file with its season pack. A file of one torrent and a file of the same size of another torrent count as the same data. _Avoid_: overlap, shared files.
+- **Shared part**: Files held by two or more torrents on one instance that the Batch matcher links when their file sets only partially overlap (such as an episode shared with a season pack). Matching-size files count as the same data. _Avoid_: overlap, shared files.
 - **Group representative**: The member of a group that stands for the group: the oldest by added time, with the infohash as the tie-break, then the instance. _Avoid_: parent, canonical copy, primary copy.
 - **Select all mode**: A selection of every torrent that matches the current filter, including torrents on pages that are not loaded, minus the torrents that the user excluded. _Avoid_: Select-all, all selected.
 - **Exclusion**: A torrent that the user unticked in Select all mode. It stays out of the selection until the user ticks it again or the selection clears. _Avoid_: Deselected torrent.
@@ -40,13 +48,16 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Share limits**: The ratio limit, seeding time limit, and inactive seeding time limit of a torrent, with the action when a limit is reached and the matching mode. Each limit is "use global", unlimited, or a custom value.
 - **Mixed value**: A dialog field whose value is different across the selected torrents.
 - **Sidebar count**: The number beside a sidebar filter. It equals the rows that filter shows with no other filter or search. A merged tracker shows the largest count of its domains. _Avoid_: Filter total.
-- **Completed**: A torrent whose state says it has all its wanted data, also during a recheck. An automation rule with State `completed` uses 100% progress instead. See autobrr/qui#3870. _Avoid_: 100% progress, outside automations.
+- **Completed**: A torrent whose state says it has all its wanted data, also during a recheck. An automation rule with State `completed` uses 100% progress instead. _Avoid_: 100% progress, outside automations.
 - **Stopped**: A torrent in a paused or stopped state. Running is the opposite. _Avoid_: Paused, as a separate meaning.
 - **Seeding**: A torrent in an upload state, whether or not it sends data. Dashboard "active" counts only those that send data. _Avoid_: Uploading, in user text.
 - **Trackers**: The tracker domains that a torrent belongs to. A torrent with none is in No tracker. _Avoid_: Tracker membership, and the Tracker column for the full set.
-- **Tracker group**: The one tracker that the bytes of a torrent count toward: a tracker customization, one tracker domain, Public, or No tracker. Public holds every torrent that is not private. _Avoid_: tracker bucket.
+- **Tracker customization**: A user-defined display name that renames one tracker domain or merges multiple domains into a single sidebar filter and Tracker group. _Avoid_: tracker alias, merged tracker (when referring to the saved rule).
+- **Tracker group**: The one tracker that the bytes of a torrent count toward: a Tracker customization, one tracker domain, Public, or No tracker. Public holds every torrent that is not private. _Avoid_: tracker bucket.
 - **Stalled view**: A torrent view on an open stream that got no data for 2 minutes. It polls qui until data comes again. The other views on the same connection are not affected. A server error is not a stall. _Avoid_: dead stream, stale connection (that is when the whole connection stops, and the browser reconnects).
 - **Sync snapshot**: The torrents of one instance as one sync left them. Every reader of that sync shares it, and no reader changes it. _Avoid_: copy, sync cache, snapshot alone (a backup run is also a snapshot).
+- **Infohash**: The BitTorrent hash that identifies a torrent: 40 hex characters for v1, 64 for v2, or both for a hybrid. qui finds a torrent by any of its hashes, in any case. _Avoid_: Torrent hash (when the v1 or v2 form matters).
+- **Torrent hash**: The 40-character key qBittorrent uses for a torrent: the v1 Infohash, or the first 40 hex characters of the v2 Infohash for v2-only torrents (and hybrids on libtorrent 2). _Avoid_: torrent ID (that is a tracker's numeric ID for a torrent).
 
 ## Torrent details
 
@@ -71,6 +82,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Tracker health**: qui's verdict on the trackers of one torrent: healthy, unregistered, tracker down, or tracker error. _Avoid_: tracker status.
 - **Tracker status**: The status that qBittorrent reports for one tracker of a torrent, such as working, not working, or updating. _Avoid_: tracker health.
 - **Grace hour**: The first hour after a torrent is added. During it, qui shows no unregistered label, but it can still show tracker down. _Avoid_: grace period.
+- **Unregistered since**: The time from which qui has seen a torrent as unregistered with no working tracker, stop, or tracker edit in between. A tracker that is down, a restart of qui, and a restart of qBittorrent do not move it. _Avoid_: first seen, unregistered age.
 
 ## Themes
 
@@ -83,16 +95,21 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Theme preview**: A custom theme that one browser shows before the user saves it. It reaches no theme slot and no other browser, and a page reload ends it.
 - **Default theme visit**: A page visit that opens with `?theme=default` in the address. qui shows the default theme until the next page load without the parameter, and it reads and writes no theme slot and no theme cache in the browser. A theme selection in a picker ends it. _Avoid_: safe mode.
 - **Hidden theme**: A theme that the quick theme pickers do not show. A community theme starts hidden, unless qui showed it before it became a community theme. The user shows or hides a theme in Settings → Themes. _Avoid_: disabled theme.
+- **Status color**: One of the theme colors for success, warning, and info, with one value in light and one in dark. Each built-in theme sets its own. A theme whose error color is gray uses grays. A custom theme without them gets the standard ones. _Avoid_: semantic color, state color.
 
 ## Client settings
 
-- **Client setting**: A UI preference that qui stores for the user on the server, so it follows the user to every browser and tab, for example the language and the date format. A Display setting follows the Display profile of the browser instead, and so do the Sort and filters of a profile that keeps its own. _Avoid_: local setting.
-- **Display settings**: The Client settings that can differ from screen to screen: the Column setup, row density, which sidebars and filter sidebar sections are open, collapsed category trees, whether empty filters show, and which instance rows of the Dashboard are open. Each Display profile keeps its own. _Avoid_: device settings, layout settings.
-- **Display profile**: A named set of Display settings that qui keeps on the server. Each browser uses one profile, and a browser that never picked one uses Default. A profile can also keep its own Sort and filters. _Avoid_: device profile, layout, workspace.
-- **Column setup**: Which columns of the torrent table show, their order and widths, and Name stretch. A Display profile keeps one for each instance, or one for every instance. _Avoid_: column layout.
-- **Sort and filters**: The Client settings that every Display profile shares with the others, unless the profile keeps its own: the sort, the column filters, the sidebar filters, the instances that the Unified view shows, Group copies, the last open tab of the details panel, and the instance that the Backups and RSS pages show. Default always shares them. _Avoid_: view state.
-- **System notice**: A message about a fault in qui that needs an action from the user, shown where qui shows the update notice. It says what qui does while the fault lasts and how to fix it. An available update is not a System notice. _Avoid_: banner, alert.
-- **Feature notice**: A one-time bubble that points at a control and tells the user about a feature. It goes away for good when the user dismisses it, opens the control, or uses the feature. _Avoid_: banner, tip, tour, announcement.
+- **Client setting**: A UI preference stored on the server so it follows the user across browsers and tabs (such as language or date format). Display settings follow the browser's Display profile instead. _Avoid_: local setting.
+- **Display settings**: The per-screen Client settings kept by each Display profile, such as Column setup, row density, sidebar state, and collapsed sections. _Avoid_: device settings, layout settings.
+- **Display profile**: A named set of Display settings stored on the server; each browser uses one (Default until another is picked) and can optionally keep its own Sort and filters. _Avoid_: device profile, layout, workspace.
+- **Column setup**: Which torrent table columns show, their order and widths, and Name stretch, kept per instance or shared across all instances in a Display profile. _Avoid_: column layout.
+- **Sort and filters**: The Client settings shared across Display profiles unless a profile keeps its own, covering sort order, filters, Unified view instances, and open tabs. _Avoid_: view state.
+- **Incognito mode**: A Client setting that replaces identifying torrent, tracker, path, and peer data on screen (including toasts) with consistent fake values for safe screenshots; copied values, exports, instance names, and speeds stay real. _Avoid_: privacy mode, screenshot mode, streamer mode.
+
+## Notices
+
+- **System notice**: A notice in the update-notice area about a fault in qui that requires user action, explaining the impact and fix; an available update is not a System notice. _Avoid_: banner, alert.
+- **Feature notice**: A one-time callout pointing at a control to introduce a feature, dismissed permanently once closed or used. _Avoid_: banner, tip, tour, announcement.
 
 ## Orphan scan
 
@@ -114,36 +131,52 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Cross-seed search
 
-- **Usable result**: A search hit that survives release and size filtering. Retry passes gate on usable results, never on raw hit counts. _Avoid_: Hit, raw result (when gating is meant).
+- **Qualified result**: A search hit that survives filtering for its search type (release/size filters, single-season pack, or Dir Scan size band) and counts as a candidate; retry passes gate on Qualified results, not raw hits. _Avoid_: usable result, hit, raw result.
 - **Mixed mode**: One search fan-out where ID-capable indexers receive an ID-only query and the rest receive the title query. An ID-only query carries no year. Lives in the jackett layer; callers opt in with the `OmitQueryForIDs` flag on an ID-carrying movie or TV request. _Avoid_: Hybrid search, dual query.
 - **Arr IDs**: External IDs (imdb/tvdb/tmdb/tvmaze) supplied by a Sonarr/Radarr lookup or its cache. The highest-trust ID source.
-- **Tag-sourced IDs**: External IDs read from the Matroska tags of the source file. Trusted blind for querying; a wrong tag is caught by result filtering, not by pre-validation. _Avoid_: MediaInfo IDs (ambiguous with the library name), embedded IDs.
-- **Per-indexer retry**: A retry pass that re-queries only the indexers holding no usable result, leaving satisfied indexers untouched. Cross-seed success is per tracker, so one indexer's match never blocks another's retry. The yearless retry is a whole-search retry, not a per-indexer one. _Avoid_: Fallback search, retry-all, rescue pass.
-- **Yearless retry**: A whole-search retry. When no indexer returns a usable result, the indexers that searched by title are searched again without the year. An indexer that searched by ID takes no part, because its query carries no year. _Avoid_: Year fallback, per-indexer yearless retry.
+- **Tag-sourced IDs**: External IDs read from the source itself rather than from a resolver: Matroska tags on the source file, or a TRaSH-style ID in a Dir Scan folder or file name. The searcher queries with them without pre-validation, and result filtering catches wrong IDs. _Avoid_: MediaInfo IDs (ambiguous with the library name), embedded IDs.
+- **Per-indexer retry**: A retry pass that re-queries only the indexers holding no Qualified result, leaving satisfied indexers untouched. Success is per tracker, so one indexer's match never blocks another's retry. _Avoid_: Fallback search, retry-all, rescue pass.
+- **Yearless retry**: A whole-search retry. When no indexer returns a Qualified result, the indexers that searched by title are searched again without the year. An indexer that searched by ID takes no part, because its query carries no year. _Avoid_: Year fallback, per-indexer yearless retry.
+- **Year retry**: A per-indexer retry of a TV search. It re-queries each indexer that searched by title without the year and holds no Qualified result, adding the source year. An indexer that searched by ID takes no part. _Avoid_: Year fallback.
 - **Title rescue**: A matching rule, not a search pass. A candidate whose title differs from the source is still accepted when the reported total size is exactly equal and every other release attribute matches. A search applies it only when the setting is on, and Skip recheck turns it off. The Batch matcher always applies it. _Avoid_: Rescue pass, fuzzy match.
 - **Query degradation**: A per-search flag telling the frontend the search ran at lower precision than intended (title-only when IDs were wanted). An ID-quality primary, arr- or tag-sourced, is not degraded.
-- **Trigger**: How a cross-seed was found: RSS, webhook, Library Scan, completion, or interactive apply. Tags, auto-resume, and source filters are set per Trigger. _Avoid_: source (that is the source torrent), request source, mode.
-- **Settled source**: A source torrent that is complete and that qBittorrent is not moving or checking. Only a Settled source can give files to a cross-seed. Every Trigger reads the same rule. _Avoid_: ready, idle.
-- **Source gate**: The one rule that says if a torrent can give files now. It joins the source filter, the errored rule, and Settled source. _Avoid_: eligibility check, source check.
-- **Manual match**: A cross-seed apply where the user chooses the target torrent. Candidate discovery and the category and content-type gates are bypassed; the recheck is the arbiter of a wrong pick. _Avoid_: forced match, pinned match. The Source gate still applies, with no source filter.
+- **Trigger**: How a cross-seed was found: RSS, webhook, Library Scan, completion, or interactive apply. Tags, auto-resume, and Cross-seed filter scope are set per Trigger. _Avoid_: source, request source, mode.
+- **Existing torrent**: An already-seeded torrent in qBittorrent whose files back a cross-seed add. _Avoid_: source torrent, base torrent, parent torrent.
+- **Cross-seed filter scope**: Per-Trigger include and exclude rules for categories and tags that decide which Existing torrents can match. _Avoid_: source filter, eligibility filter, trigger filter.
+- **Settled source**: An Existing torrent that is complete and that qBittorrent is not moving or checking. Only a Settled source can give files to a cross-seed. Every Trigger reads the same rule. _Avoid_: ready, idle.
+- **Source gate**: The one rule that says if a torrent can give files now. It joins the Cross-seed filter scope, the errored rule, and Settled source. _Avoid_: eligibility check, source check.
+- **Manual match**: A cross-seed apply where the user chooses the target torrent. Candidate discovery and the category and content-type gates are bypassed; the Source gate still applies without Cross-seed filter scope, and the recheck is the arbiter of a wrong pick. _Avoid_: forced match, pinned match.
+- **Injection**: The pipeline that turns a `.torrent` file into a torrent in qBittorrent: local candidates, Match verdict, Add verdict, adding, Alignment, and Settle. _Avoid_: apply, apply step (apply is the user action that starts an Injection).
 - **Numbering scheme**: How a TV release names its episode: seasoned (`S04E15`) or absolute (`- 81`, no season). A pair of releases that use the same scheme compare episode numbers directly. _Avoid_: anime numbering, episode format.
-- **Episode map**: The Sonarr-sourced triple (season, episode, absolute) for one release name. It lets one seasoned and one absolute release count as the same episode. Exists only when Sonarr names exactly one episode and that episode has an absolute number; otherwise there is no map and the pair falls back to size evidence. _Avoid_: Sonarr mapping, episode translation, absolute lookup.
-- **Search scope**: The Torznab indexers and the RED/OPS sites that one search asks for one torrent and its duplicate copies. For each RED/OPS site that it does not ask, and when it asks no Torznab indexer, it holds the reason. Every Trigger reads the same Search scope. A scope with no Torznab indexers is not a Gazelle-only run. _Avoid_: allowed indexers, indexer set.
-- **RED/OPS lookup**: The request that one search sends to one RED/OPS site through its API, and its outcome: a match, no match, not asked with a reason, or failed with a reason. Every Trigger reports the lookups of its search. _Avoid_: Gazelle search, pre-search.
-- **Gazelle-only run**: A library search with Torznab off; candidates come only from the OPS/RED APIs. Reached by the Torznab switch on the Library card, which is saved with the Library settings and applies to manual and scheduled runs, never inferred from the indexer selection. Needs one Gazelle key. _Avoid_: Torznab-disabled run, forced Gazelle-only.
-- **Season numeral**: A Roman numeral at the end of a release title that names the release's season, as in "Kaiju Squad 100 III" for season 3. When the name also has a season marker, the numeral must equal it. When it has none, only II to X count, and only for a pack, not an episode. A movie with a year never has one. Matching reads the title with and without it, and the alternate-title search tries the title without it. _Avoid_: roman suffix, sequel number.
+- **Absolute episode map**: A Sonarr-sourced `(season, episode, absolute)` triple that lets a seasoned release (`S04E15`) match an absolute-numbered release (`- 81`). _Avoid_: episode map, Sonarr mapping, episode translation, absolute lookup.
+- **Site scope**: The resolved Torznab indexers and RED/OPS sites a search will query for an Existing torrent, plus the skip reason for any site left out. _Avoid_: search scope, allowed indexers, indexer set.
+- **Site pick**: The user's configured Torznab indexers and RED/OPS sites for a Trigger (leaving both empty allows every available site); resolved per torrent into a Site scope. _Avoid_: indexer selection, indexer IDs.
+- **Seeded tracker**: A tracker from which the instance already seeds the full release of an Existing torrent; searches skip it. Partial coverage (an episode for a pack, or a pack for an episode) does not count. _Avoid_: excluded indexer, smart filtering, content prefilter.
+- **RED/OPS lookup**: The request that one search sends to one RED/OPS site through its API, and its outcome: a match, no match, not asked with a reason, or failed with a reason. Only a site with an API key gets a lookup, and no site gets one when RED/OPS is off. Every Trigger reports the lookups of its search. _Avoid_: Gazelle search, pre-search.
+- **Gazelle hash/size match**: Matching music or book torrents on Gazelle trackers (RED/OPS) by exact infohash or file sizes instead of release-name parsing. _Avoid_: catalog match, Gazelle file match.
+- **Search breakdown**: The panel of a manual cross-seed search that shows how many results each filter rejected, up to 5 rejected names for each reason, what each indexer did, and the RED/OPS lookups. qui never saves it. "Copy report" and "Report this search" send it. _Avoid_: trace, search log.
+- **Gazelle-only run**: A Library Scan whose resolved Site scope queries only the RED/OPS APIs, with no Torznab indexers. _Avoid_: Torznab-disabled run, forced Gazelle-only, Torznab switch.
+- **Roman season numeral**: A trailing Roman numeral in a title that means a season (like `Show III` for season 3) rather than a sequel, matched both with and without the numeral. _Avoid_: season numeral, roman suffix, sequel number.
 - **Read release**: What qui knows about one release after it reads its name once, or its files when the name has no title (a season folder or a seasonless batch): its Title keys, Numbering scheme, season, and absolute episode. Every Match path compares Read releases, never raw names. _Avoid_: release view, parsed release (that is the raw parser output).
-- **Title key**: One normalized form of a release title that matching compares, such as the main title, an alternate or AKA title, one side of a slash title, or the title without its Season numeral. Two releases share a title when any of their Title keys are equal. _Avoid_: normalized title, match title.
+- **Title key**: One normalized form of a release title that matching compares, such as the main title, an alternate or AKA title, one side of a slash title, or the title without its Roman season numeral. Two releases share a title when any of their Title keys are equal. _Avoid_: normalized title, match title.
+- **Held titles**: The live per-instance lookup mapping each Title key and exact total size to the Existing torrents that hold it, kept current with every sync. _Avoid_: title index, title cache, held list.
+- **Alternate-title source**: An external service (such as Sonarr or Radarr) that supplies alternate titles added as Title keys for a held release. _Avoid_: alias provider, metadata provider.
 - **Listing**: The name that a tracker shows for one search result. It can differ from the `info.name` of the torrent that the result downloads: a tracker retitles a release, adds a group tag, or drops one. _Avoid_: search result title, indexer title.
 - **Match path**: One place in qui that decides whether two release names are the same release, such as the webhook check, apply, the season pack check, the Batch matcher, or dedup. Every match path must give the same verdict for a pair unless the corpus lists the difference with a reason. _Avoid_: entry point, matcher (the matcher is the shared rules, not the path).
 - **Batch matcher**: The Match path that finds the cross-seeds of torrents already in qBittorrent. The Cross-Seed tab, Filter Cross-Seeds, the delete check, automations, and Copy groups read it. Copy groups narrow it (ADR 0041). _Avoid_: Local matches, cross-match sets.
-- **Match verdict**: The decision of one Match path on a pair of Read releases: no match, or a match class (strict, web source relabel, exact size, title rescue) with the fields that differ. A CRC tag on one name only is never a difference. Two CRC tags that differ are. _Avoid_: Verdict (alone), decision.
-- **Match policy**: The switches that a Match path sets on the Match verdict: title rescue, individual episodes, size tolerance, a missing candidate group, no size check, and the season pack matching settings. With a missing candidate group allowed, a group or site that only the local name carries does not count as a difference. The unknown-size preflight of the webhook check allows a missing group. The season pack check allows it too, because a pack name does not carry the group of each episode. Its first pass also has no size check, because its file check compares exact file sizes. The Batch matcher and the content prefilter have no size check for the same reason. Dedup has no size check because it reads names only. _Avoid_: Trigger settings.
-- **Match evidence**: What a Match path knows about a pair beyond the two Read releases: sizes, file lists, Sonarr alternate titles, and the episode map. A Match path that lacks one gives the Match verdict less to work with. It does not change the rules. _Avoid_: Evidence (alone), context.
+- **Match verdict**: The decision of one Match path on a pair of Read releases: no match, or a Match basis (strict, web source relabel, exact size, title rescue) with the fields that differ. A CRC tag on one name only is never a difference. Two CRC tags that differ are. _Avoid_: Verdict (alone), decision.
+- **Match basis**: The rule and evidence strength that made a Match verdict accept two releases, from strict (all fields match) down to relaxed fallbacks (web source relabel, exact size, Title rescue). _Avoid_: match class, match type, match tier.
+- **Match policy**: The switches a Match path sets when asking for a Match verdict, such as Title rescue, individual episodes, size tolerance, missing candidate group, a web source relabel with no sizes (only the count of Usable episodes sets it), and season pack options. _Avoid_: Trigger settings.
+- **Match evidence**: What a Match path knows about a pair beyond the two Read releases: sizes, file lists, alternate titles from an Alternate-title source, and the Absolute episode map. A Match path that lacks one gives the Match verdict less to work with. It does not change the rules. _Avoid_: Evidence (alone), context.
 - **Shared file**: One file on disk that two torrents read through the same folder entry, on one instance or on two. A delete with files of one torrent removes it for the other. _Avoid_: same content path (that is path text), content match.
+- **Content files**: A torrent's non-ignored media files (excluding sidecars like `.nfo` or `.srt` and ignored patterns) compared when checking whether two torrents hold the same data. _Avoid_: payload files, video files.
 - **Generic HDR tag**: An `HDR` tag in a release name that does not say `HDR10`, `HDR10+`, or `HLG`. Cross-seed matching reads it as `HDR10`, so `DV HDR` matches `DV HDR10`. It stays distinct from `HDR10+` and `HLG`. Release fields and Season pack status keep the tag as written. _Avoid_: plain HDR.
 - **UHD source prefix**: A `UHD.` before a release source, as in `UHD.WEB` or `UHD.BluRay`. Cross-seed matching ignores it, so `UHD.WEB-DL` matches `WEB-DL`. Release fields and Season pack status keep it as written. _Avoid_: UHD source (it names no source of its own).
-- **Season pack run**: One record of a season pack check or apply. A check run is Ready, Ready (no threshold), or Skipped. An apply run is Applied, Failed, or Skipped. _Avoid_: season pack activity, attempt.
+- **Season pack run**: One record of a season pack check or apply. A check run is Ready, Ready (no threshold), or Skipped. A check that answers from Held titles alone, because nothing is held, writes no run. An apply run is Applied, Failed, or Skipped. A pack that waits out its Season pack cooldown writes no run. _Avoid_: season pack activity, attempt.
+- **Season pack cooldown**: The wait after a failed season pack add, before RSS, Library Scan, or completion try the same pack again. A failure from the held episodes holds the release as qui reads it on every instance for 12 hours, or until its Usable episodes grow. A failure from the torrent's own files holds only that torrent: a layout mismatch or a torrent already in qBittorrent for 12 hours, a torrent with no playable episode files for good. autobrr's check and apply and an interactive apply do not wait. A skip writes no Season pack run. _Avoid_: packfail, failure cooldown, Cooldown (alone), attempt.
+- **Usable episodes**: The episodes of a season pack that one instance holds in a torrent that the season pack episode match accepts: the webhook source filters pass it, the Match verdict under the season pack Match policy matches it, the episode is in the season, and its source is settled. The gate, the apply, and the Season pack cooldown count them the same way, with one exception: while no file sizes are known, a WEB-DL episode counts for a WEBRip pack of the same group, and a WEBRip episode for a WEB-DL pack. The apply compares the sizes. _Avoid_: matched episodes, coverage (coverage is Usable episodes divided by the season total).
+- **Legacy season pack endpoints**: The frozen check and apply routes kept for older autobrr season pack filters; they delegate to the standard webhook check and apply. _Avoid_: season pack endpoints (alone), old webhook.
+- **Season pack assembly**: Building one season pack cross-seed from individual episode torrents already on the instance, either automatically or manually. _Avoid_: pack building, episode merging.
 
 ## Indexers
 
@@ -159,6 +192,9 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Library Scan schedule**: The setting that starts a Library Scan run every few hours with the saved Library settings. It searches only recently added torrents, up to a set number of searches. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
 - **Scheduled run**: A Library Scan run that the Library Scan schedule starts, also from "Run schedule now". _Avoid_: automatic run.
 - **Manual run**: A Library Scan run that the user starts with Start, with the values on the card. _Avoid_: on-demand run.
+- **Search candidate**: The unit of work in a Library Scan run: an Existing torrent, or a season group formed by season pack automation. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
+- **Due candidate**: A Search candidate that still needs a search. _Avoid_: Total torrents, pending, remaining.
+- **Cross-seed added**: One successful apply into the client. One Search candidate can produce several. _Avoid_: Match, torrent added.
 - **Searchee**: A top-level folder or file in a Dir Scan directory that Dir Scan tries to match to a release.
 - **Searchee outcome**: The status that one Dir Scan run gives each file of a Searchee, with the indexers that count as searched for that file. _Avoid_: final status, file result.
 - **Work item**: One search that Dir Scan runs for a Searchee: the whole Searchee, one season of a TV folder, or one episode. _Avoid_: sub-searchee, search unit.
@@ -167,6 +203,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Cross-seed link tree
 
+- **Link mode**: Seeding a cross-seed from its own isolated Link tree of hardlinks or copy-on-write reflinks pointing to existing local files, rather than sharing the Existing torrent's save path. Hardlinks share mutable blocks; reflinks copy on write. _Avoid_: hardlink mode (when reflinks are also meant).
+- **Regular mode**: Adding a cross-seed directly against the Existing torrent's save path without building a Link tree. _Avoid_: in-place mode, direct mode.
 - **Link tree**: The folder tree of hardlinks or reflinks that qui builds before a link mode add, in the layout of the incoming torrent. _Avoid_: hardlink tree (when a reflink tree is also meant), materialized tree.
 - **Link base directory**: A folder from the instance configuration under which qui builds Link trees. An instance can have several. _Avoid_: base dir alone, hardlink base dir.
 - **Directory preset**: The Directory organization choice of an instance: Flat, By Tracker, or By Instance. _Avoid_: directory mode, layout (a qBittorrent term).
@@ -176,45 +214,56 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Pending file**: A file in an added torrent that was absent at add time. _Avoid_: Missing file, extra file (when the download is meant).
 - **Settle**: The steps after an add that needs a recheck, from the recheck to the resume or the decision to stay paused. _Avoid_: Post-add flow.
 - **Alignment**: The renames after an add that make the file and folder names of a torrent match the files that are already on disk. _Avoid_: content path alignment, rename alignment.
+- **Add plan**: The chosen Existing torrent, file mapping, and Alignment needed to satisfy an incoming cross-seed. _Avoid_: Add verdict (that decides whether and how to add it).
 - **Add verdict**: The decision for one cross-seed add. It is one of these: refuse with a status, add running, or add paused for Settle. _Avoid_: Add plan (the chosen match), add policy.
+- **Skip recheck**: An option that refuses adds requiring a qBittorrent recheck and disables Title rescue, allowing only exact in-place, rename-only, or complete Link tree adds. Manual Season pack assembly is exempt and can still require a recheck. _Avoid_: no-recheck, fast add.
+- **Disc layout**: A torrent containing `BDMV` or `VIDEO_TS` folders, which requires a full recheck and cannot use Skip recheck. _Avoid_: full disc, ISO layout.
 - **Result class**: What one cross-seed result means for its reader: added, exists, skipped, stranded, or failed. _Avoid_: outcome, status.
 - **Stranded**: The Result class of an add that qBittorrent holds but qui could not finish. _Avoid_: added_failed.
-- **Pre-add check**: The blocklist check and the check for an existing torrent by v1 and v2 hash. They run before qui builds a link tree for an add. A manual assembly from several episodes skips the blocklist. _Avoid_: Admission (an External Program term).
+- **Pre-add check**: The Blocklist check and the check for an existing torrent by v1 and v2 hash. They run before qui builds a link tree for an add. A manual assembly from several episodes skips the Blocklist. _Avoid_: Admission (an External Program term).
+- **Blocklist**: Saved infohashes per instance that qui refuses to cross-seed during the Pre-add check (skipped only by manual Season pack assembly). _Avoid_: ignore list, denylist.
 - **Piece boundary check**: The check that refuses an add when a Pending file shares a torrent piece with a file on disk, because the download can change that file. A setting turns it off, but not after a link mode fallback. Reflink mode does not need it. _Avoid_: piece check, unsafe extras.
-- **Partial pool**: Related partial cross-seeds that share one source torrent. qui lets one member download at a time and links each completed file into the other members. _Avoid_: Pooled group.
+- **Partial pool**: Related partial cross-seeds that share one Existing torrent. qui lets one member download at a time and links each completed file into the other members. _Avoid_: Pooled group.
 - **Pool member**: One torrent in a partial pool.
 - **Pool admission**: The step that makes a new partial add a pool member, and the window after it during which more members can join. _Avoid_: Admission alone (see Admitted Execution and Pre-add check).
 
 ## Cross-seed instance
 
 - **Cross-seed instance**: The instance that receives the cross-seeds found on another instance. Set on the Source instance. _Avoid_: target instance, destination instance.
-- **Source instance**: An instance that names a Cross-seed instance and holds the matched torrents. _Avoid_: source (that is the source torrent), library instance.
+- **Source instance**: An instance that names a Cross-seed instance and holds the matched torrents. _Avoid_: source (that is an Existing torrent), library instance.
 
 ## Automations
 
 - **Automation rule**: One saved set of conditions and actions that qui runs against the torrents of one instance on an interval. The UI calls it a workflow. _Avoid_: Workflow (outside UI copy), automation (for one rule).
+- **Dry run**: A rule mode that evaluates conditions and logs matches to Recent Activity without changing any torrents. _Avoid_: preview (a preview runs on demand without logging), test run.
 - **Condition**: A test of one torrent field against a value with an operator. Conditions combine with AND and OR into the condition tree of a rule. _Avoid_: Filter, criterion.
 - **Sort value**: What a workflow sorts or scores torrents by for one field, a number or text. It can differ from what a Condition compares. ADDED_ON sorts by date added, while a Condition compares age. _Avoid_: sort key.
+- **Score sort**: A rule sort mode that ranks torrents by a weighted sum of field multipliers and conditional bonuses so higher- or lower-priority torrents are processed first. _Avoid_: weighted sort, priority score.
 - **Action**: What a rule does to each torrent that its conditions match, for example tag, delete, pause or move. A rule has one or more actions. Delete runs alone. _Avoid_: Effect, step.
+- **Delete mode**: How a Delete action handles disk files and cross-seeds: keep files, delete with files, delete with files while preserving cross-seeds, or delete with files including cross-seeds. _Avoid_: delete type.
 - **Export to Instance**: The Action that adds a torrent to another instance from its `.torrent` file and skips the hash check by default. It copies no files, so the target must already hold the data. _Avoid_: transfer, move (a move changes the save path on one instance).
 - **Shared-file group**: Torrents connected by shared file paths, directly or through another member. _Avoid_: Duplicate group.
+- **Rule group**: Torrents grouped by shared attributes (such as content path, release item, or hardlink signature) so a rule's conditions can test group size or compare peers; distinct from Shared-file group. _Avoid_: Shared-file group, torrent group.
 - **Delete trigger**: A torrent whose own delete condition matched. This is different from a torrent that a Shared-file group or cross-seed expansion pulls in. _Avoid_: Direct match.
 - **Deletion selection**: The torrents that the delete rules of a run choose to remove: the Delete triggers and the torrents that their expansion pulls in. The preview shows the Deletion selection of one rule. _Avoid_: Shared-file group (when referring to selected torrents).
-- **Run plan**: What one run of the Automation rules will do: for each Action, the torrents it reaches and the rule that chose each torrent. The live run carries it out. The dry run records it. The Deletion selection is the delete part of the Run plan. The category and tag previews show the plan of one rule. The plan also names each rule that gets no Action on the instance, and why. _Avoid_: Desired state, batches.
+- **Run plan**: The actions one automation run chooses for each torrent, plus why any skipped rule did not apply. Live runs execute it, dry runs record it, and previews show one rule's plan. _Avoid_: Desired state, batches.
+- **Preview action**: The single Action a rule preview displays (delete, category, or tag when neither delete nor category is set); rules with both delete and category have no preview. _Avoid_: Preview type, preview mode.
 - **Rule scope**: The torrents that one Automation rule evaluates in one run: their Trackers match the tracker pattern, they are not in the Skip window, and they have a value for each field that the rule reads. A group or a cross-seed expansion can reach a torrent outside it. _Avoid_: Tracker scope, matched torrents.
 - **Skip window**: The 2 minutes after a live run selected a torrent for a delete. No rule evaluates the torrent in that time. A dry run and a preview have none. _Avoid_: Cooldown, recently processed.
+- **Free space source**: Where a rule reads available space for `FREE_SPACE` conditions and sorts: qBittorrent's reported free space, a local filesystem path, a qBittorrent-reported path, or a folder cap minus used bytes (allowance). _Avoid_: disk source.
 - **Projected freed bytes**: The estimated space that the deletes of one rule recover in one run. A Shared file counts one time. Each rule counts only its own deletes. _Avoid_: Actual freed space.
-- **Projected free space**: The free space of the source of a rule at the start of the run, plus the Projected freed bytes of the rule. A FREE_SPACE Condition reads it. A sort on FREE_SPACE reads the free space at the start. _Avoid_: Current free space.
-- **Season pack status**: What `SEASON_PACK_STATUS` reports for one torrent: `pack` for a season pack, `packed` for an episode that a season pack of the same release covers, `unpacked` for an episode with no such pack, empty when the name has no season or more than one season. "Same release" means title, season, cut, other markers, language markers, resolution, source, codec, audio, channels, HDR, and group all match. _Avoid_: Packed status, pack coverage.
+- **Projected free space**: The free space of a rule's Free space source at the start of the run, plus the Projected freed bytes of the rule. A FREE_SPACE Condition reads it. A sort on FREE_SPACE reads the free space at the start. _Avoid_: Current free space.
+- **Season pack status**: What `SEASON_PACK_STATUS` reports for a torrent: `pack` for a season pack, `packed` for an episode covered by a matching-release season pack, `unpacked` for an uncovered episode, or empty outside single-season releases. _Avoid_: Packed status, pack coverage.
+- **Unregistered wait**: How long a torrent must be unregistered before an Automation rule chooses it for the unregistered verdict. Each Delete action has one, 2 days when the rule sets none. _Avoid_: grace period (the Grace hour is a different thing), quarantine, Delete wait.
+- **Pending delete**: A torrent whose Unregistered since matches a delete rule, held back until its Unregistered wait expires and a tracker confirms the verdict. It clears when Unregistered since is removed. _Avoid_: quarantined torrent, queued delete.
+- **Activity entry**: One line in Recent Activity: what one Automation rule did, or would do in a dry run, in one run. qui keeps it for 7 days. _Avoid_: log line, run.
+- **Activity torrents**: A snapshot of the torrents that one grouped Activity entry covers, taken when the entry was written. It is saved and deleted with its entry. _Avoid_: run details, run items.
 
 ## Disc reports
 
 - **Disc**: A Blu-ray as one unit: the folder that holds `BDMV`, or one `.iso`. The unit a BDInfo scan reads. One torrent can hold several Discs. _Avoid_: Blu-ray folder, disc torrent.
 - **Disc scan**: One queued or running BDInfo job on one Disc. _Avoid_: BDInfo job, bdinfo run.
 - **Disc report**: The cached BDInfo text for one Disc on one instance. _Avoid_: disc info, BDInfo output.
-- **Search candidate**: The unit of work in a Library Scan run: a source torrent, or a season group formed by season pack automation. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
-- **Cross-seed added**: One successful apply into the client. One Search candidate can produce several. _Avoid_: Match, torrent added.
-- **Due candidate**: A Search candidate that still needs a search. _Avoid_: Total torrents, pending, remaining.
 
 ## Licenses
 
@@ -229,7 +278,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Preference catalog**: The qui list of qBittorrent preferences that says, for each key, where qui shows it and whether a user can change it. _Avoid_: Preference schema, field registry.
 - **Network binding**: The network interface and the IP address that qBittorrent uses for peer connections. _Avoid_: Bind interface, outgoing interface.
 - **Filesystem access**: How qui reaches the files of an instance: local, remote over SSH after the user confirms the host key, or none. The access mode decides which file operations qui may run on the instance, for example reading file contents or writing. _Avoid_: Capability (that comes from the qBittorrent version), remote instance (for an instance without SSH access).
-- **Capability**: something an instance can do or send because of its qBittorrent version, for example editing trackers or sending Popularity in the torrent list. A field that the instance does not send is unknown, not zero. _Avoid_: support flag, feature flag.
+- **Capability**: Something an instance can do or send because of its qBittorrent version, for example editing trackers or sending Popularity in the torrent list. A field that the instance does not send is unknown, not zero. _Avoid_: support flag, feature flag.
 
 ## Allowed Hosts
 
@@ -250,7 +299,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Experimental features
 
-- **Experimental feature**: A feature that is merged before it is finished. It stays off unless the user puts its name in `experimentalFeatures`. The ticket that opens the feature to all users deletes the name. _Avoid_: feature flag, toggle, beta.
+- **Experimental feature**: A feature that is merged before it is finished. It stays off unless the user puts its name in `experimentalFeatures`. _Avoid_: feature flag, toggle, beta.
 
 ## Problem reports
 
@@ -258,6 +307,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Sent reports**: The list in the report dialog of the Problem reports that this qui sent, each with its Report status, plus a draft that could not be sent. _Avoid_: history, inbox.
 - **Report status**: Where a Problem report stands: Received, Became issue #N, Issue #N closed, Closed with a reason, or Not sent. qui reads it from brrbin when the user opens the report dialog or Sent reports. _Avoid_: state.
 - **Install key**: The secret that tells brrbin which qui install sent a Problem report. qui makes it, stores it encrypted, and never shows it. _Avoid_: install ID, device ID, client token.
+- **Sender**: Who a Problem report comes from: Anonymous, or a GitHub or Discord name after a sign-in. _Avoid_: author, account.
 
 ## Running on Windows
 
@@ -274,6 +324,11 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Sectioned page**: A page with a section nav, for example Settings or Cross-Seed. _Avoid_: tabbed page.
 - **Single page**: A page that stacks its cards and has no section nav, for example Search or Backups.
 
+## UI primitives
+
+- **UI primitive**: A component in the primitives folder of the frontend, such as Button, Badge, or Label. It owns its look, and a page picks a look by an option. _Avoid_: shared part (a Shared part is files that torrents share), base component.
+- **Option** (of a UI primitive): A named look of a UI primitive that a page selects with a prop, a variant or a size. _Avoid_: style, preset.
+
 ## Transfer and Share
 
 - **Transfer**: The move of a torrent, together with each torrent that shares its files, and of those files, from one instance to another. It copies the missing files, adds the torrents on the target, proves the copy, and then removes or keeps the torrents on the source. _Avoid_: Move (that changes the save path inside one instance), migration, export, transfer history (that is the bytes on the Statistics page).
@@ -283,4 +338,5 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Transfer torrent**: A temporary private copy of a torrent, with a new infohash and the same pieces, that two instances use to pass the files of a Transfer. No tracker of the real torrent sees it. _Avoid_: shadow torrent, clone.
 - **Share**: Giving the files of one torrent to someone whose client qui does not manage. Only a click starts a Share. It ends when the recipient has the files, when it expires, or when the user stops it. _Avoid_: Transfer (that moves between two instances qui manages), send, share limit (that is qBittorrent's ratio and seeding-time limit).
 - **Share torrent**: A private copy of a torrent, with a new infohash and the same pieces, that the user's client seeds for a Share. Only the Share tracker knows it. _Avoid_: Transfer torrent.
+- **Helper torrent**: A torrent that qui adds to qBittorrent for a Transfer or a Share. Its files belong to another torrent. Transfer torrents and Share torrents are Helper torrents. _Avoid_: shadow torrent, temp torrent.
 - **Share tracker**: The tracker that lets the client of a Share's recipient find the user's client. It is qui's own tracker or a URL from Settings, and it answers only for active Shares. _Avoid_: privtracker, embedded tracker (that is qBittorrent's open tracker).

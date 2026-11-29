@@ -23,7 +23,6 @@ func TestAllowedHostsAdmission(t *testing.T) {
 	router, err := NewServer(deps).Handler()
 	require.NoError(t, err)
 
-	// The router keeps its list even if the source configuration changes.
 	deps.Config.Config.AllowedHosts[0] = "attacker.test"
 	for _, tc := range []struct {
 		name, method, path, host, peer string
@@ -37,6 +36,7 @@ func TestAllowedHostsAdmission(t *testing.T) {
 		{"login", "POST", "/api/auth/login", "attacker.test", "127.0.0.1:1234", 400},
 		{"preflight", "OPTIONS", "/api/auth/me", "attacker.test", "127.0.0.1:1234", 400},
 		{"local health", "GET", "/health", "attacker.test", "127.0.0.1:1234", 200},
+		{"local health HEAD", "HEAD", "/health", "attacker.test", "127.0.0.1:1234", 200},
 		{"IPv6 health outside IP list", "GET", "/healthz/liveness", "attacker.test", "[::1]:1234", 200},
 		{"encoded health with unlisted host", "GET", "/%68ealth", "attacker.test", "127.0.0.1:1234", 400},
 		{"encoded health outside IP list", "GET", "/%68ealth", "localhost", "[::1]:1234", 403},
@@ -66,12 +66,11 @@ func TestAllowedHostsAdmission(t *testing.T) {
 }
 
 func TestAllowedHostsWithCredentials(t *testing.T) {
-	deps := newTestDependencies(t)
+	deps, db := newTestDependenciesWithDB(t)
 	deps.Config.Config.AllowedHosts = []string{"localhost"}
 	router, err := NewServer(deps).Handler()
 	require.NoError(t, err)
-	apiKey, _, err := deps.AuthService.CreateAPIKey(t.Context(), "allowed-hosts-test", models.AllPermissions(), nil)
-	require.NoError(t, err)
+	apiKey := newUsedAPIKey(t, db, "allowed-hosts-test", models.AllPermissions(), nil)
 	session, err := deps.SessionManager.Load(t.Context(), "")
 	require.NoError(t, err)
 	deps.SessionManager.Put(session, "authenticated", true)
@@ -82,7 +81,6 @@ func TestAllowedHostsWithCredentials(t *testing.T) {
 	for _, credential := range []string{"session", "API key", "none"} {
 		for _, host := range []string{"localhost", "attacker.test"} {
 			t.Run(credential+"/"+host, func(t *testing.T) {
-				// This endpoint sits behind auth and needs no client warm-up.
 				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/version", nil)
 				req.Host = host
 				if credential == "session" {

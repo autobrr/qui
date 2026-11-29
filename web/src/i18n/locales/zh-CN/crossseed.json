@@ -13,6 +13,7 @@
     "seededSearch": {
       "gazelleFullDescription": "Gazelle 会对每个源种子检查 RED/OPS。Torznab 查询已选择的非 OPS/RED 索引器。",
       "gazellePartialDescription": "Gazelle 会对每个源种子检查已配置的站点。Torznab 查询已选择的索引器。",
+      "pickedDescription": "每次搜索只查询已选择的站点。",
       "noGazelleDescription": "没有 Gazelle，所有匹配依赖 Torznab 索引器。"
     }
   },
@@ -93,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "筛选当 autobrr 调用 /apply Webhook 端点时需要检查的本地种子。",
-    "emptyFiltersNote": "空筛选器表示检查所有种子。如果同时配置了分类和标签筛选器，种子必须同时匹配两者。"
+    "description": "autobrr 通过 /check 询问 qui 你是否有与公告匹配的种子，并通过 /apply 添加辅种。",
+    "filters": {
+      "heading": "本地种子筛选器",
+      "description": "这些筛选器针对你的本地种子，而非公告中的发布。筛选器为空时会检查所有种子，如果同时设置了分类和标签筛选器，种子必须同时匹配两者。"
+    },
+    "seasonPacksOnly": {
+      "title": "在 autobrr 中跳过单集",
+      "description": "如果你在这里排除单集，qui 就无法用它们组装季度包。改为在用于 qui 的 autobrr 筛选器中将 Episodes 设为 0。将 Seasons 留空，因为电影没有季数，填写任何值都会过滤掉电影。"
+    }
   },
   "completion": {
     "title": "完成时",
@@ -124,8 +132,7 @@
     "selectAnInstance": "选择一个实例",
     "addInstanceToSearch": "添加一个实例以搜索你已做种的种子。",
     "torznabIndexers": "Torznab 索引器",
-    "torznabIndexersNonOpsRed": "Torznab 索引器（非 OPS/RED）",
-    "torznab": "Torznab",
+    "indexersAndRedOps": "索引器和 RED/OPS 站点",
     "status": "状态",
     "currentlyProcessing": "当前处理：",
     "progress": "进度：",
@@ -154,20 +161,11 @@
     "failedCount": "{{count}} 个失败",
     "runError": "错误：{{message}}",
     "indexers": {
-      "placeholderTorznabDisabledGazelleOnly": "Torznab 已禁用（仅限 Gazelle）",
-      "placeholderTorznabDisabledEnableGazelle": "Torznab 已禁用（启用 Gazelle）",
-      "placeholderAllEnabledNonOpsRed": "所有已启用的非 OPS/RED 索引器（留空表示全部）",
       "placeholderAllEnabled": "所有已启用的索引器（留空表示全部）",
-      "placeholderOnlyOpsRedEnabled": "仅启用 OPS/RED（Gazelle）",
       "placeholderNoTorznabConfigured": "未配置 Torznab 索引器",
-      "helpTorznabDisabledGazelleCheck": "Torznab 已禁用。Gazelle 将为每个源种子检查 RED/OPS。",
-      "helpTorznabDisabledEnableGazelle": "Torznab 已禁用。启用 Gazelle (OPS/RED) 以在仅 Gazelle 模式下运行做种搜索。",
-      "helpOnlyOpsRedEnabled": "仅启用了 OPS/RED Torznab 索引器。Torznab 在此不起作用；Gazelle 仍在检查 RED/OPS。",
-      "helpNoNonOpsRedTorznab": "没有非 OPS/RED 的 Torznab 索引器。Gazelle 仍将为每个源种子检查 RED/OPS。",
       "helpNoTorznabConfigured": "未配置 Torznab 索引器。",
       "helpAllEnabledNonOpsRedQueried": "将查询所有已启用的非 OPS/RED Torznab 索引器。Gazelle 也会检查 RED/OPS。",
       "helpAllEnabledTorznabQueried": "将查询所有已启用的 Torznab 索引器以查找匹配项。",
-      "helpSelectedTorznabQueriedGazelle_other": "将仅查询 {{count}} 个选定的 Torznab 索引器。Gazelle 仍在检查 RED/OPS。",
       "helpSelectedQueried_other": "将仅查询 {{count}} 个选定的索引器。"
     },
     "gazelleStatus": {
@@ -188,8 +186,6 @@
       "siteWithNotAsked": "{{counts}}，未查询 {{notAsked}}（{{reasons}}）",
       "reasonCount": "{{count}} {{reason}}",
       "reasons": {
-        "disabled": "已关闭",
-        "noApiKey": "无 API 密钥",
         "cooldown": "最近已搜索",
         "sourceSite": "来自该站点",
         "alreadySeeded": "已在做种",
@@ -365,7 +361,6 @@
       "title": "注入后行为",
       "description": "控制辅种成功注入后的操作。",
       "seededSearchDescription": "自动继续做种搜索和对话框注入的种子",
-      "webhookDescription": "自动继续 /apply Webhook 种子",
       "pooledPartialCompletion": "自动汇集包含额外数据的种子",
       "pooledPartialCompletionDescription": "使用现有的自动开始最大下载量，并为每个相关辅种池协调一个下载任务，以处理辅种中的额外文件。",
       "maxAutoResumeDownload": "自动开始的最大下载量（MiB）",
@@ -455,8 +450,8 @@
     "enableAutomationAfterIndexers": "请在配置 Torznab 索引器后再启用 RSS 自动化。",
     "saveSettingsFirst": "请先保存 RSS 自动化设置以应用更新的要搜索的实例后再运行。",
     "selectInstanceToRun": "请选择一个要运行的实例",
-    "seededSearchNeedsGazelle": "做种搜索需要 Gazelle",
-    "enableGazelleDescription": "在禁用 Torznab 的情况下运行前，请先启用 Gazelle 匹配（OPS/RED）。",
+    "seededSearchNeedsGazelle": "所选的 RED/OPS 站点没有 API 密钥",
+    "enableGazelleDescription": "请在 Gazelle (OPS/RED) 设置中添加 API 密钥，或选择其他站点。",
     "seededSearchNeedsTorznabOrGazelle": "做种搜索需要 Torznab 或 Gazelle",
     "configureTorznabOrGazelle": "请配置至少一个 Torznab 索引器，或为 OPS/RED 种子启用 Gazelle 匹配。",
     "selectAtLeastOneInstance": "请为 RSS 自动化选择至少一个实例。",
@@ -477,7 +472,6 @@
       "failed": "识别辅种失败"
     },
     "search": {
-      "noMatches": "未找到辅种匹配",
       "noIndexers": "请配置至少一个 Torznab 索引器以搜索辅种",
       "completedOnly": "仅已完成的种子可以辅种",
       "selectTracker": "请选择至少一个 Tracker 以运行自定义搜索",
@@ -506,28 +500,39 @@
     "atLeast": "最少为 {{min}}"
   },
   "blocklist": {
-    "title": "辅种屏蔽列表",
     "noInstancesDescription": "添加实例以管理已屏蔽的辅种 infohash。",
-    "description": "按实例阻止特定 infohash 的注入。",
     "instanceLabel": "实例",
-    "selectInstance": "选择实例",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "例如 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "备注（可选）",
     "notePlaceholder": "为什么要屏蔽此哈希？",
-    "add": "添加",
-    "blockedHashes": "已屏蔽的哈希",
-    "blockedHashesDescription": "条目仅应用于所选实例。",
-    "noBlockedInfohashes": "没有已屏蔽的 infohash。",
-    "tableInfohash": "Infohash",
-    "tableNote": "备注",
-    "tableAdded": "添加时间",
-    "removeAriaLabel": "从屏蔽列表中移除 {{hash}}",
+    "sectionTitle": "已屏蔽的种子",
+    "sectionDescription": "交叉做种永远不会把这些种子添加到此实例。",
+    "blockHash": "屏蔽哈希",
+    "emptyTitle": "没有已屏蔽的种子",
+    "emptyDescription": "可在搜索结果或删除对话框中屏蔽交叉做种，或在此添加哈希。",
+    "blockedAt": "屏蔽于 {{date}}",
+    "copyHash": "复制哈希",
+    "remove": "移除",
+    "removeDialog": {
+      "title": "从屏蔽列表中移除？",
+      "description": "交叉做种可以再次把 {{name}} 添加到 {{instance}}。"
+    },
+    "addDialog": {
+      "title": "屏蔽哈希",
+      "description": "交叉做种永远不会把带有此哈希的种子添加到该实例。",
+      "submit": "屏蔽"
+    },
+    "editDialog": {
+      "title": "编辑备注",
+      "save": "保存"
+    },
     "toast": {
       "addedToBlocklist": "已添加到屏蔽列表",
       "removedFromBlocklist": "已从屏蔽列表移除",
-      "selectAnInstance": "请选择一个实例",
-      "invalidInfohash": "Infohash 必须为 40 或 64 个十六进制字符"
+      "invalidInfohash": "Infohash 必须为 40 或 64 个十六进制字符",
+      "noteSaved": "备注已保存",
+      "hashCopied": "哈希已复制"
     }
   },
   "routeConfirm": {

@@ -13,6 +13,7 @@ import { Editor } from "@/components/kit/Editor"
 import { Field } from "@/components/kit/Field"
 import { ResourceList, type ResourceRow } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
+import { SelectionBar } from "@/components/kit/SelectionBar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,7 +23,7 @@ import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
 import { useInstances } from "@/hooks/useInstances"
 import { useCreateTrackerCustomization, useDeleteTrackerCustomization, useTrackerCustomizations, useUpdateTrackerCustomization } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
-import { getLinuxTrackerDomain, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import {
   buildTrackerRows,
   exportTrackerCustomizations,
@@ -39,7 +40,7 @@ type CustomizeMode = "edit" | "rename" | "merge"
 export function TrackerCustomizationsManager() {
   const { t } = useTranslation("settings")
   const { data: trackerIcons } = useTrackerIcons()
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const { instances } = useInstances()
 
   const customizationsQuery = useTrackerCustomizations()
@@ -59,18 +60,15 @@ export function TrackerCustomizationsManager() {
   )
 
   const [selectedDomainState, setSelectedDomains] = useState<Set<string>>(new Set())
-  // A selected domain counts only while it has its own row. A save, an import, or another tab can give it a customization.
   const selectedDomains = useMemo(() => {
     const standalone = new Set(rows.filter(row => row.customizationId === undefined).map(row => row.domain))
     return new Set([...selectedDomainState].filter(domain => standalone.has(domain)))
   }, [selectedDomainState, rows])
-  // Drop the domains for good, so a later delete of their customization does not select them again.
   if (selectedDomains.size !== selectedDomainState.size) setSelectedDomains(selectedDomains)
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null)
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [editingCustomization, setEditingCustomization] = useState<{ id: number; displayName: string; domains: string[] } | null>(null)
   const [importOpen, setImportOpen] = useState(false)
-  // A new key on each open gives the import form fresh state, and the form keeps its text while it fades out.
   const [importSession, setImportSession] = useState(0)
 
   const toggleSelection = (domain: string) => {
@@ -110,7 +108,6 @@ export function TrackerCustomizationsManager() {
     })
   }
 
-  // The confirm dialog waits for the promise, and stays open when the delete fails.
   const handleDelete = (customizationId: number) =>
     deleteCustomization.mutateAsync(customizationId).then(() => setSelectedGroupId(prev => prev === customizationId ? null : prev))
 
@@ -131,7 +128,6 @@ export function TrackerCustomizationsManager() {
       return
     }
 
-    // A new name that equals an existing one merges into that customization.
     const existing = customizations?.find(c => c.displayName.toLowerCase() === displayName.toLowerCase())
     const onSuccess = () => {
       closeCustomizeDialog()
@@ -147,7 +143,6 @@ export function TrackerCustomizationsManager() {
     }
   }
 
-  // Put the domains that have an icon first, so the first domain gives the row its icon.
   const reorderDomainsForIcons = (domains: string[]): string[] => {
     if (!trackerIcons || domains.length <= 1) return domains
     const hasIcon = (d: string) => Boolean(trackerIcons[d.toLowerCase()] || trackerIcons[d])
@@ -159,7 +154,6 @@ export function TrackerCustomizationsManager() {
     setCustomizeOpen(true)
   }
 
-  // With other domains selected, this adds the domain to the merge.
   const openRenameDialog = (domain: string) => {
     setEditingCustomization(null)
     if (selectedDomains.size >= 2 || (selectedDomains.size === 1 && !selectedDomains.has(domain))) {
@@ -213,16 +207,15 @@ export function TrackerCustomizationsManager() {
 
   const resourceRow = (row: TrackerRow): ResourceRow => {
     const { domain, displayName, domains, customizationId } = row
-    const shownDomains = incognitoMode ? domains.map(getLinuxTrackerDomain) : domains
+    const shownDomains = domains.map(incognito.tracker)
     const base: ResourceRow = {
-      title: incognitoMode ? getLinuxTrackerDomain(displayName) : displayName,
-      icon: <TrackerIconImage tracker={incognitoMode ? getLinuxTrackerDomain(domain) : domain} trackerIcons={trackerIcons} />,
+      title: incognito.tracker(displayName),
+      icon: <TrackerIconImage tracker={incognito.on ? incognito.tracker(displayName) : domain} trackerIcons={trackerIcons} />,
       meta: domains.length > 1
         ? [t("trackerCustomizations.mergedFrom", { domains: shownDomains.join(", ") })]
         : customizationId !== undefined && displayName !== domain ? [t("trackerCustomizations.original", { domain: shownDomains[0] })] : undefined,
       select: customizationId === undefined
         ? { checked: selectedDomains.has(domain), onCheckedChange: () => toggleSelection(domain) }
-        // One customization at a time takes the merge, so the others hide their box while one is selected.
         : selectedGroupId !== null && selectedGroupId !== customizationId
           ? undefined
           : { checked: selectedGroupId === customizationId, onCheckedChange: () => toggleGroupSelection(customizationId) },
@@ -266,6 +259,16 @@ export function TrackerCustomizationsManager() {
     }
   }
 
+  const picked = selectedDomains.size + (selectedGroupId === null ? 0 : 1)
+  const primary = selectedDomains.size === 0
+    ? undefined
+    : selectedGroupId !== null
+      ? { label: t("trackerCustomizations.mergeIntoGroup"), onClick: () => handleMergeIntoGroup(selectedGroupId) }
+      : {
+        label: selectedDomains.size === 1 ? t("trackerCustomizations.rename") : t("trackerCustomizations.customizeDialog.mergeAction"),
+        onClick: () => openRenameDialog([...selectedDomains][0]),
+      }
+
   return (
     <>
       <Section
@@ -289,31 +292,21 @@ export function TrackerCustomizationsManager() {
         {rows.length === 0 ? (
           <ResourceList label={t("trackerCustomizations.cardTitle")} items={[]} itemKey={() => ""} row={resourceRow} empty={empty} />
         ) : (
-          <div className="space-y-3">
-            <SelectionBar
-              count={selectedDomains.size + (selectedGroupId === null ? 0 : 1)}
-              primary={
-                selectedGroupId !== null
-                  ? selectedDomains.size > 0
-                    ? { label: t("trackerCustomizations.mergeIntoGroup"), onClick: () => handleMergeIntoGroup(selectedGroupId) }
-                    : undefined
-                  : selectedDomains.size > 0
-                    ? {
-                      label: selectedDomains.size === 1 ? t("trackerCustomizations.rename") : t("trackerCustomizations.customizeDialog.mergeAction"),
-                      onClick: () => openRenameDialog([...selectedDomains][0]),
-                    }
-                    : undefined
-              }
-              disabled={saving}
-              onClear={clearSelection}
-            />
-            <ResourceList
-              label={t("trackerCustomizations.cardTitle")}
-              items={rows}
-              itemKey={row => row.customizationId !== undefined ? `c-${row.customizationId}` : `d-${row.domain}`}
-              row={resourceRow}
-              empty={empty}
-            />
+          <div className="-mx-6 max-sm:-mx-4">
+            <div className={cn("px-6 max-sm:px-4", picked > 0 && "pb-4")}>
+              <ResourceList
+                label={t("trackerCustomizations.cardTitle")}
+                items={rows}
+                itemKey={row => row.customizationId !== undefined ? `c-${row.customizationId}` : `d-${row.domain}`}
+                row={resourceRow}
+                empty={empty}
+              />
+            </div>
+            {picked > 0 && (
+              <SelectionBar label={t("trackerCustomizations.selectionLabel")} summary={t("trackerCustomizations.selectedCount", { count: picked })} onClear={clearSelection}>
+                {primary && <Button size="sm" disabled={saving} onClick={primary.onClick}>{primary.label}</Button>}
+              </SelectionBar>
+            )}
           </div>
         )}
       </Section>
@@ -323,7 +316,6 @@ export function TrackerCustomizationsManager() {
           mode={customizeMode}
           initialName={editingCustomization?.displayName ?? ""}
           domains={editingCustomization ? editingCustomization.domains : Array.from(selectedDomains)}
-          incognitoMode={incognitoMode}
           saving={saving}
           onRemoveDomain={handleRemoveDomainFromDialog}
           onSave={handleSaveCustomization}
@@ -343,49 +335,21 @@ export function TrackerCustomizationsManager() {
   )
 }
 
-interface SelectionBarProps {
-  count: number
-  /** The step for the selection: rename, merge, or merge into the selected customization. */
-  primary?: { label: string; onClick: () => void }
-  disabled: boolean
-  onClear: () => void
-}
-
-/** The line above the list: a hint while nothing is selected, else the count and the steps for the selection. */
-function SelectionBar({ count, primary, disabled, onClear }: SelectionBarProps) {
-  const { t } = useTranslation("settings")
-  return (
-    <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-muted/50 py-1 pr-1 pl-3 text-sm">
-      {count === 0 ? (
-        <span className="text-muted-foreground">{t("trackerCustomizations.selectionHint")}</span>
-      ) : (
-        <>
-          <span role="status" className="mr-auto font-medium">{t("trackerCustomizations.selectedCount", { count })}</span>
-          <Button variant="ghost" size="sm" className="max-sm:h-10" onClick={onClear}>{t("trackerCustomizations.clearSelection")}</Button>
-          {primary && <Button size="sm" className="max-sm:h-10" disabled={disabled} onClick={primary.onClick}>{primary.label}</Button>}
-        </>
-      )}
-    </div>
-  )
-}
-
 interface CustomizeEditorProps {
   mode: CustomizeMode
   initialName: string
   domains: string[]
-  incognitoMode: boolean
   saving: boolean
   onRemoveDomain: (domain: string) => void
   onSave: (displayName: string) => void
   onClose: () => void
 }
 
-// Mounted only while open: the domains come from the selection, which a save clears, so a fade-out would show them change.
-function CustomizeEditor({ mode, initialName, domains, incognitoMode, saving, onRemoveDomain, onSave, onClose }: CustomizeEditorProps) {
+function CustomizeEditor({ mode, initialName, domains, saving, onRemoveDomain, onSave, onClose }: CustomizeEditorProps) {
   const { t } = useTranslation("settings")
+  const incognito = useIncognito()
   const domainsLabelId = useId()
   const [displayName, setDisplayName] = useState(initialName)
-  // The mutations are shared with the import, so only a save from this form shows its spinner.
   const [submitted, setSubmitted] = useState(false)
   const title = { edit: t("trackerCustomizations.customizeDialog.editTitle"), rename: t("trackerCustomizations.customizeDialog.renameTitle"), merge: t("trackerCustomizations.customizeDialog.mergeTitle") }[mode]
   const description = { edit: t("trackerCustomizations.customizeDialog.editDescription"), rename: t("trackerCustomizations.customizeDialog.renameDescription"), merge: t("trackerCustomizations.customizeDialog.mergeDescription") }[mode]
@@ -419,7 +383,7 @@ function CustomizeEditor({ mode, initialName, domains, incognitoMode, saving, on
         </p>
         <ul className="divide-y rounded-lg border">
           {domains.map((domain, index) => {
-            const shownDomain = incognitoMode ? getLinuxTrackerDomain(domain) : domain
+            const shownDomain = incognito.tracker(domain)
             return (
               <li key={domain} className="flex min-h-11 items-center gap-2 py-1 pr-1 pl-3">
                 <span className={cn("min-w-0 flex-1 text-sm [overflow-wrap:anywhere]", index === 0 && "font-medium")}>{shownDomain}</span>
@@ -449,7 +413,6 @@ interface ImportEditorProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   customizations: TrackerCustomization[]
-  // The mutations live in the parent, so a reopened form still sees a running import.
   createCustomization: ReturnType<typeof useCreateTrackerCustomization>
   updateCustomization: ReturnType<typeof useUpdateTrackerCustomization>
 }
@@ -472,7 +435,6 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
   const newCount = entries.filter(e => !e.conflict).length
   const unchangedCount = entries.filter(e => e.isIdentical).length
   const allConflictsResolved = parse.valid && conflicts.every(e => conflictChoices.has(e.index))
-  // The import keeps running when the user closes the form, so Cancel stays open to them.
   const importing = createCustomization.isPending || updateCustomization.isPending
 
   const handleImport = async () => {
@@ -516,7 +478,7 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
   const summaryParts = [
     newCount > 0 && t("trackerCustomizations.importDialog.newCount", { count: newCount }),
     conflicts.length > 0 && (
-      <span key="conflicts" className="text-amber-600 dark:text-amber-500">
+      <span key="conflicts" className="text-warning">
         {t("trackerCustomizations.importDialog.conflictCount", { count: conflicts.length })}
       </span>
     ),
@@ -562,7 +524,7 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium [overflow-wrap:anywhere]">{entry.displayName}</p>
                     <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{entry.domains.join(", ")}</p>
-                    <p className="mt-0.5 text-xs text-amber-600 dark:text-amber-500 [overflow-wrap:anywhere]">
+                    <p className="mt-0.5 text-xs text-warning [overflow-wrap:anywhere]">
                       {t("trackerCustomizations.importDialog.conflictsWith", { name: entry.conflict?.displayName })}
                     </p>
                   </div>

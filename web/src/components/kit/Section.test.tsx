@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 
 import { Facts } from "./Facts"
@@ -23,6 +24,7 @@ type Query = Parameters<typeof Section>[0]["queries"] extends readonly (infer Q)
 function query(state: Partial<Query> = {}): Query {
   return { isLoading: false, isLoadingError: false, error: null, refetch: vi.fn(), ...state }
 }
+
 
 describe("Section", () => {
   it("holds the content and Save back while a query loads for the first time", () => {
@@ -53,13 +55,13 @@ describe("Section", () => {
     expect(failed.refetch).toHaveBeenCalledOnce()
   })
 
-  // regression: #4233
   it("saves on its submit button and not on a copy button in its facts", () => {
     const onSubmit = vi.fn()
     render(
       <Section title="Log settings" submit={{ label: "Save settings", onSubmit }}>
         <Facts items={[{ label: "Config file", value: "/config/config.toml", copy: "/config/config.toml" }]} />
-      </Section>
+      </Section>,
+      { wrapper: TooltipProvider }
     )
 
     fireEvent.click(screen.getByRole("button", { name: "Copy Config file" }))

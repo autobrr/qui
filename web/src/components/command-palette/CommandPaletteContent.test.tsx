@@ -4,6 +4,7 @@
  */
 
 import { Dialog } from "@/components/ui/dialog"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { Circle } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -22,7 +23,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-i18next", () => ({ useTranslation: () => mocks.translation }))
 vi.mock("./useDestinations", () => ({ useDestinations: () => mocks.destinations }))
-// With text, the palette gets the row that searches the torrents, and no torrent.
 vi.mock("./useTorrentResults", () => ({ useTorrentResults: (query: string) => (query ? mocks.torrentSearch : mocks.noTorrents) }))
 
 function entry(id: string, label: string, extra: Partial<PaletteEntry> = {}): PaletteEntry {
@@ -39,7 +39,6 @@ mocks.destinations.push({
   ],
 })
 
-/** The row that the search field names to a screen reader. */
 function namedRow() {
   const id = screen.getByRole("combobox").getAttribute("aria-activedescendant")
   return id === null ? null : document.getElementById(id)
@@ -50,20 +49,17 @@ function highlightedRow() {
 }
 
 beforeEach(() => {
-  // cmdk measures its list and scrolls to the highlighted row, and jsdom has neither.
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-  })
   Element.prototype.scrollIntoView = () => {}
   Element.prototype.scrollTo = () => {}
 })
 
 function openPalette() {
   render(
-    <Dialog open>
-      <CommandPaletteContent close={() => {}} />
-    </Dialog>
+    <TooltipProvider>
+      <Dialog open>
+        <CommandPaletteContent close={() => {}} />
+      </Dialog>
+    </TooltipProvider>
   )
   return screen.getByRole("combobox")
 }
@@ -149,7 +145,6 @@ describe("CommandPaletteContent", () => {
     expect(highlightedRow()).toBeUndefined()
     expect(namedRow()).toBeNull()
 
-    // jsdom moves no focus on a press. The palette keeps the cursor when it cancels the press.
     const pressGoesToTheBrowser = fireEvent.mouseDown(screen.getByRole("option"))
     fireEvent.click(screen.getByRole("option"))
 
@@ -181,7 +176,7 @@ describe("CommandPaletteContent", () => {
 
 describe("CommandPalette", () => {
   it("opens when a button asks for it", () => {
-    render(<CommandPalette />)
+    render(<TooltipProvider><CommandPalette /></TooltipProvider>)
     expect(screen.queryByRole("combobox")).toBeNull()
 
     act(() => openCommandPalette())
@@ -190,7 +185,7 @@ describe("CommandPalette", () => {
   })
 
   it("starts with the text that the button gives, selected, and searches for it", () => {
-    render(<CommandPalette />)
+    render(<TooltipProvider><CommandPalette /></TooltipProvider>)
 
     act(() => openCommandPalette("dash"))
 

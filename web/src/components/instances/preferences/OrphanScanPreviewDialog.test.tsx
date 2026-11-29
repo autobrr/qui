@@ -4,8 +4,9 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook } from "@testing-library/react"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useIncognito } from "@/lib/incognito"
 import type { OrphanScanFile } from "@/types"
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -13,13 +14,13 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
-// The dialog must route modifiedAt through the preference-aware formatter,
-// not the browser-locale toLocaleString().
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+
 vi.mock("@/hooks/useDateTimeFormatters", () => ({
   useDateTimeFormatters: () => ({ formatISOTimestamp: (iso: string) => `pref:${iso}` }),
 }))
 
-// Stable singletons: a fresh object per render would retrigger the page-merge effect forever.
 const { runQuery, confirmMutation } = vi.hoisted(() => {
   const files: OrphanScanFile[] = [
     { id: 1, runId: 1, filePath: "/data/a.mkv", fileSize: 10, isAbandonedDir: false, status: "pending", modifiedAt: "2026-01-02T03:04:05Z" },
@@ -41,17 +42,13 @@ import { OrphanScanPreviewDialog } from "@/components/instances/preferences/Orph
 import "@/i18n"
 
 beforeEach(() => {
+  incognito.on = false
   runQuery.data.partial = false
   runQuery.data.errorMessage = ""
   runQuery.data.filesystemMode = "local"
   runQuery.data.identityComplete = true
+  runQuery.data.files[0].errorMessage = undefined
   confirmMutation.mutate.mockClear()
-  // Radix dialog/tooltip measure through ResizeObserver, which jsdom lacks.
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  })
 })
 
 afterEach(() => {
@@ -77,7 +74,6 @@ it("shows no size for an abandoned directory row", () => {
     </TooltipProvider>
   )
 
-  // Rows follow the fixture order: two files, then the directory.
   const sizes = [...document.body.querySelectorAll("tbody td:nth-child(2)")].map((td) => td.textContent)
   expect(sizes[2]).toBe("-")
   expect(sizes[0]).not.toBe("-")
@@ -117,6 +113,23 @@ it("keeps Delete disabled for a remote run without complete identity, says why i
   expect(confirmMutation.mutate).not.toHaveBeenCalled()
 })
 
+it("keeps Delete disabled for a local run without complete identity and says why inline", () => {
+  runQuery.data.filesystemMode = "local"
+  runQuery.data.identityComplete = false
+  const { getByRole } = render(
+    <TooltipProvider>
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+    </TooltipProvider>
+  )
+
+  const deleteButton = getByRole("button", { name: "preferences.orphanScanPreview.deleteItems" })
+  expect(deleteButton.hasAttribute("disabled")).toBe(true)
+  expect(document.body.textContent).toContain("preferences.orphanScanPreview.localDeleteUnavailable")
+  expect(document.body.textContent).not.toContain("preferences.orphanScanPreview.remoteDeleteUnavailable")
+  fireEvent.click(deleteButton)
+  expect(confirmMutation.mutate).not.toHaveBeenCalled()
+})
+
 it("offers Delete for a local run without the remote note", () => {
   const { getByRole } = render(
     <TooltipProvider>
@@ -143,4 +156,23 @@ it("offers Delete for a remote run whose scan read every file's identity", () =>
   expect(document.body.textContent).not.toContain("preferences.orphanScanPreview.remoteDeleteUnavailable")
   fireEvent.click(deleteButton)
   expect(confirmMutation.mutate).toHaveBeenCalledWith(1, expect.any(Object))
+})
+
+it("shows fake paths and hides the error messages in incognito mode", () => {
+  incognito.on = true
+  runQuery.data.partial = true
+  runQuery.data.errorMessage = "Partial scan: /data/missing is unavailable."
+  runQuery.data.files[0].errorMessage = "remove /data/a.mkv: permission denied"
+  const fake = renderHook(() => useIncognito()).result.current
+  render(
+    <TooltipProvider>
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+    </TooltipProvider>
+  )
+
+  const text = document.body.textContent ?? ""
+  expect(text).not.toContain("/data")
+  expect(text).toContain(fake.filePath("/data/a.mkv"))
+  expect(text).toContain(fake.filePath("/data/leftover"))
+  expect(text).toContain("preferences.orphanScanOverview.statusPartial")
 })

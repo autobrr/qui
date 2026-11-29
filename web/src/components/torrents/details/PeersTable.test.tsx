@@ -5,16 +5,17 @@
 
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import type { SortedPeer } from "@/types"
 import "@/i18n"
 
-// Keep the real react-i18next module and swap only useTranslation for a passthrough translator.
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
 import { PeersTable } from "./PeersTable"
+
 
 const peer = (key: string, client: string, peerIdClient: string) =>
   ({ key, ip: key, port: 1, client, peer_id_client: peerIdClient, progress: 0 }) as unknown as SortedPeer
@@ -32,8 +33,8 @@ describe("PeersTable", () => {
         loading={false}
         speedUnit="bytes"
         showFlags={false}
-        incognitoMode={false}
-      />
+      />,
+      { wrapper: TooltipProvider }
     )
 
     fireEvent.click(screen.getByText("peersTable.client"))

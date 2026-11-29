@@ -25,13 +25,10 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
-	"github.com/autobrr/qui/pkg/releases"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-// Helper function to create a test torrent file. Only file names and sizes
-// end up in the metainfo, so the files are described in memory rather than
-// written to disk.
 func createTestTorrent(t *testing.T, name string, files []string, pieceLength int64) []byte {
 	t.Helper()
 
@@ -45,11 +42,9 @@ func createTestTorrent(t *testing.T, name string, files []string, pieceLength in
 	}
 
 	if len(files) == 1 {
-		// Single file torrent.
 		content := fmt.Appendf(nil, "test content for %s", files[0])
 		info.Length = int64(len(content))
 	} else {
-		// Multi-file torrent.
 		for _, f := range files {
 			content := fmt.Appendf(nil, "test content for %s", f)
 			info.Files = append(info.Files, metainfo.FileInfo{
@@ -69,17 +64,12 @@ func createTestTorrent(t *testing.T, name string, files []string, pieceLength in
 	return buf.Bytes()
 }
 
-// sortTorrentFiles orders files by full path, the shape every real
-// torrent-creation tool produces.
 func sortTorrentFiles(files []metainfo.FileInfo) {
 	slices.SortFunc(files, func(a, b metainfo.FileInfo) int {
 		return strings.Compare(strings.Join(a.Path, "/"), strings.Join(b.Path, "/"))
 	})
 }
 
-// TestParseTorrentMetadataWithInfo_SanitizesInvalidUTF8 verifies that non-UTF-8 bytes in
-// torrent name/file fields (e.g. "á" as Latin-1 0xe1) are replaced with U+FFFD at the
-// parse boundary, so downstream release parsing never feeds invalid UTF-8 into regexp.Compile.
 func TestParseTorrentMetadataWithInfo_SanitizesInvalidUTF8(t *testing.T) {
 	info := metainfo.Info{
 		Name:        "Movie.\xe1.2024.1080p-GROUP",
@@ -102,9 +92,8 @@ func TestParseTorrentMetadataWithInfo_SanitizesInvalidUTF8(t *testing.T) {
 	require.Equal(t, "Movie.\uFFFD.2024.1080p-GROUP/Movie.\uFFFD.2024.1080p-GROUP.mkv", meta.Files[0].Name)
 }
 
-// TestDecodeTorrentData tests base64 decoding with various formats
 func TestDecodeTorrentData(t *testing.T) {
-	s := &Service{}
+	s := testService(t, Parts{})
 	testData := []byte("test torrent data")
 
 	tests := []struct {
@@ -157,70 +146,49 @@ func TestDecodeTorrentData(t *testing.T) {
 	}
 }
 
-// TestPartialInPackIntegration verifies the full chain from matching to save path
-// for the partial-in-pack scenario (e.g., episode matched against season pack).
-// This ensures that when we seed a season pack and find an individual episode,
-// the save path correctly uses the season pack's ContentPath.
 func TestPartialInPackIntegration(t *testing.T) {
 	t.Parallel()
 
-	svc := &Service{
-		releaseCache:     releases.NewDefaultParser(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 
-	// Season pack we're seeding
 	seasonPackName := "The.Show.S01.1080p.BluRay.x264-GRP"
 	seasonPackFiles := qbt.TorrentFiles{
 		{Name: "The.Show.S01.1080p.BluRay.x264-GRP/The.Show.S01E01.1080p.BluRay.x264-GRP.mkv", Size: 2 << 30},
 		{Name: "The.Show.S01.1080p.BluRay.x264-GRP/The.Show.S01E02.1080p.BluRay.x264-GRP.mkv", Size: 2 << 30},
 		{Name: "The.Show.S01.1080p.BluRay.x264-GRP/The.Show.S01E03.1080p.BluRay.x264-GRP.mkv", Size: 2 << 30},
 	}
-	// New episode torrent we found in search
 	episodeName := "The.Show.S01E01.1080p.WEB-DL.x264-OTHER"
 	episodeFiles := qbt.TorrentFiles{
 		{Name: "The.Show.S01E01.1080p.WEB-DL.x264-OTHER.mkv", Size: 2 << 30},
 	}
 
-	// Parse releases
-	episodeRelease := svc.releaseCache.Parse(episodeName)
-	seasonPackRelease := svc.releaseCache.Parse(seasonPackName)
+	episodeRelease := m.releaseCache.Parse(episodeName)
+	seasonPackRelease := m.releaseCache.Parse(seasonPackName)
 
-	// Step 1: Verify matching produces partial-in-pack
-	// The new episode's files should be found inside the local season pack's files
-	matchType := svc.matcher().getMatchTypeWithReason(seasonPackRelease, episodeRelease, seasonPackFiles, episodeFiles, 0).MatchType
+	matchType := m.getMatchTypeWithReason(seasonPackRelease, episodeRelease, seasonPackFiles, episodeFiles, 0).MatchType
 	require.Equal(t, "partial-in-pack", matchType,
 		"episode matched against season pack should produce partial-in-pack match type")
 }
 
-// TestPartialInPackMovieCollectionIntegration verifies partial-in-pack for movie collections.
 func TestPartialInPackMovieCollectionIntegration(t *testing.T) {
 	t.Parallel()
 
-	svc := &Service{
-		releaseCache:     releases.NewDefaultParser(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 
-	// Movie collection we're seeding
 	collectionName := "Horror.Collection.2020.1080p.BluRay.x264-GRP"
 	collectionFiles := qbt.TorrentFiles{
 		{Name: "Horror.Collection.2020.1080p.BluRay.x264-GRP/Pulse.2001.1080p.BluRay.x264-GRP.mkv", Size: 4 << 30},
 		{Name: "Horror.Collection.2020.1080p.BluRay.x264-GRP/Ring.1998.1080p.BluRay.x264-GRP.mkv", Size: 4 << 30},
 	}
-	// New single movie torrent we found in search
 	movieName := "Pulse.2001.1080p.BluRay.x264-GRP"
 	movieFiles := qbt.TorrentFiles{
 		{Name: "Pulse.2001.1080p.BluRay.x264-GRP.mkv", Size: 4 << 30},
 	}
 
-	// Parse releases
-	movieRelease := svc.releaseCache.Parse(movieName)
-	collectionRelease := svc.releaseCache.Parse(collectionName)
+	movieRelease := m.releaseCache.Parse(movieName)
+	collectionRelease := m.releaseCache.Parse(collectionName)
 
-	// Step 1: Verify matching produces partial-in-pack
-	// The new movie's file should be found inside the local collection's files
-	matchType := svc.matcher().getMatchTypeWithReason(collectionRelease, movieRelease, collectionFiles, movieFiles, 0).MatchType
+	matchType := m.getMatchTypeWithReason(collectionRelease, movieRelease, collectionFiles, movieFiles, 0).MatchType
 	require.Equal(t, "partial-in-pack", matchType,
 		"movie matched against collection should produce partial-in-pack match type")
 }
@@ -228,10 +196,7 @@ func TestPartialInPackMovieCollectionIntegration(t *testing.T) {
 func TestFindBestCandidateMatch_SingleFileSourceVsPackWithSample(t *testing.T) {
 	t.Parallel()
 
-	svc := &Service{
-		releaseCache:     releases.NewDefaultParser(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	sourceFiles := qbt.TorrentFiles{
 		{Name: "A.Real.File.That.Exists.1998.S11E11.1080p.WEB.h264-SOMEGROUP.mkv", Size: 2276921754},
@@ -275,7 +240,6 @@ func TestFindBestCandidateMatch_SingleFileSourceVsPackWithSample(t *testing.T) {
 		"single-file source matched against pack with extras should produce partial-contains match")
 }
 
-// TestCrossSeed_CategoryAndTagPreservation tests category and tag handling
 func TestCrossSeed_CategoryAndTagPreservation(t *testing.T) {
 	defaultSettings := models.DefaultCrossSeedAutomationSettings()
 
@@ -515,9 +479,8 @@ func TestCrossSeed_CategoryAndTagPreservation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := &Service{}
+			svc := testService(t, Parts{})
 
-			// Use tt.settings if provided, otherwise use defaultSettings
 			settings := tt.settings
 			if settings == nil {
 				settings = defaultSettings
@@ -537,9 +500,8 @@ func TestCrossSeed_CategoryAndTagPreservation(t *testing.T) {
 	}
 }
 
-// TestBase64EdgeCases tests that decodeTorrentData decodes binary data in every base64 encoding.
 func TestBase64EdgeCases(t *testing.T) {
-	s := &Service{}
+	s := testService(t, Parts{})
 
 	tests := []struct {
 		name  string
@@ -575,7 +537,6 @@ func TestBase64EdgeCases(t *testing.T) {
 	}
 }
 
-// TestMakeReleaseKey_Matching tests release key matching logic
 func TestMakeReleaseKey_Matching(t *testing.T) {
 	cache := NewReleaseCache()
 
@@ -601,7 +562,7 @@ func TestMakeReleaseKey_Matching(t *testing.T) {
 			name:        "season pack vs episode",
 			release1:    "Show.S01.1080p",
 			release2:    "Show.S01E05.1080p",
-			shouldMatch: false, // Different structure
+			shouldMatch: false,
 		},
 		{
 			name:        "same movie different year",
@@ -625,7 +586,6 @@ func TestMakeReleaseKey_Matching(t *testing.T) {
 	}
 }
 
-// TestCheckWebhook_AutobrrPayload exercises the webhook handler end-to-end using faked dependencies.
 func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 	instance := &models.Instance{
 		ID:   1,
@@ -650,7 +610,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 				TorrentName: "Cool.Show.S02E05.MULTi.1080p.WEB.x264-GRP",
 			},
 			existingTorrents: []qbt.Torrent{
-				{Hash: "pack", Name: "Cool.Show.S02.MULTi.1080p.WEB.x264-GRP", Progress: 1.0},
+				{Hash: fakeHash("pack"), Name: "Cool.Show.S02.MULTi.1080p.WEB.x264-GRP", Progress: 1.0},
 			},
 			wantCanCrossSeed:   false,
 			wantMatchCount:     0,
@@ -667,7 +627,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 				}(),
 			},
 			existingTorrents: []qbt.Torrent{
-				{Hash: "pack", Name: "Cool.Show.S02.MULTi.1080p.WEB.x264-GRP", Progress: 1.0},
+				{Hash: fakeHash("pack"), Name: "Cool.Show.S02.MULTi.1080p.WEB.x264-GRP", Progress: 1.0},
 			},
 			wantCanCrossSeed:   true,
 			wantMatchCount:     1,
@@ -679,11 +639,11 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			request: &WebhookCheckRequest{
 				InstanceIDs: instanceIDs,
 				TorrentName: "That.Movie.2025.1080p.BluRay.x264-GROUP",
-				Size:        8589934592, // 8GB
+				Size:        8589934592,
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "abc123def456",
+					Hash:     fakeHash("abc123def456"),
 					Name:     "That.Movie.2025.1080p.BluRay.x264-GROUP",
 					Size:     8589934592,
 					Progress: 1.0,
@@ -702,7 +662,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "xyz789abc123",
+					Hash:     fakeHash("xyz789abc123"),
 					Name:     "Another.Movie.2025.1080p.BluRay.x264-GRP",
 					Size:     9000000000,
 					Progress: 1.0,
@@ -721,7 +681,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "framestor",
+					Hash:     fakeHash("framestor"),
 					Name:     "End.of.Watch.2012.UHD.BluRay.2160p.DTS-HD.MA.5.1.DV.HDR10P.HEVC.HYBRID.REMUX-FraMeSToR.mkv",
 					Progress: 1.0,
 				},
@@ -740,7 +700,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "sample-show-dsnp",
+					Hash:     fakeHash("sample-show-dsnp"),
 					Name:     "Sample.Show.S08E11.Episode.Title.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb",
 					Progress: 1.0,
 				},
@@ -759,7 +719,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "sample-show-dsnp-non-hdb",
+					Hash:     fakeHash("sample-show-dsnp-non-hdb"),
 					Name:     "Sample.Show.S08E11.Episode.Title.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb",
 					Progress: 1.0,
 				},
@@ -778,7 +738,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "sample-show-dsnp-no-group",
+					Hash:     fakeHash("sample-show-dsnp-no-group"),
 					Name:     "Sample.Show.S08E11.Episode.Title.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb",
 					Progress: 1.0,
 				},
@@ -797,7 +757,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "sample-movie-dsnp",
+					Hash:     fakeHash("sample-movie-dsnp"),
 					Name:     "Sample.Movie.2024.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb",
 					Progress: 1.0,
 				},
@@ -816,7 +776,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "sample-movie-dsnp-no-group",
+					Hash:     fakeHash("sample-movie-dsnp-no-group"),
 					Name:     "Sample.Movie.2024.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb",
 					Progress: 1.0,
 				},
@@ -835,7 +795,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "pending",
+					Hash:     fakeHash("pending"),
 					Name:     "Pending.Movie.2025.1080p.BluRay.x264-GRP",
 					Size:     8589934592,
 					Progress: 0.5,
@@ -856,7 +816,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "size-mismatch",
+					Hash:     fakeHash("size-mismatch"),
 					Name:     "Size.Test.2025.1080p.BluRay.x264-GRP",
 					Size:     6500000000,
 					Progress: 1.0,
@@ -875,7 +835,7 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "old-group",
+					Hash:     fakeHash("old-group"),
 					Name:     "Group.Change.2025.1080p.BluRay.x264-OLD",
 					Size:     1073741824,
 					Progress: 1.0,
@@ -894,13 +854,13 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "match1",
+					Hash:     fakeHash("match1"),
 					Name:     "Popular.Movie.2025.1080p.BluRay.x264-GROUP3",
 					Size:     8589934592,
 					Progress: 1.0,
 				},
 				{
-					Hash:     "match2",
+					Hash:     fakeHash("match2"),
 					Name:     "Popular.Movie.2025.1080p.BluRay.x264-GROUP3",
 					Size:     8589934592,
 					Progress: 1.0,
@@ -920,13 +880,13 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 			},
 			existingTorrents: []qbt.Torrent{
 				{
-					Hash:     "fangbone",
+					Hash:     fakeHash("fangbone"),
 					Name:     "Galactic Tales!",
 					Size:     234567890,
 					Progress: 1.0,
 				},
 				{
-					Hash:     "kiyosaki",
+					Hash:     fakeHash("kiyosaki"),
 					Name:     "Author X - Imaginary Book (Narrated by Jane Doe)[2012]",
 					Size:     345678901,
 					Progress: 1.0,
@@ -945,14 +905,12 @@ func TestCheckWebhook_AutobrrPayload(t *testing.T) {
 					instance.ID: instance,
 				},
 			}
-			svc := &Service{
-				instanceStore:    store,
-				syncManager:      newFakeSyncManager(instance, tt.existingTorrents, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			svc := testService(t, Parts{
+				Instances: store,
+				Sync:      newFakeSyncManager(instance, tt.existingTorrents, nil),
+			})
 
-			resp, err := svc.CheckWebhook(context.Background(), tt.request)
+			resp, err := checkOnHeld(t, svc, tt.request)
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.wantCanCrossSeed, resp.CanCrossSeed)
@@ -1018,15 +976,13 @@ func TestCheckWebhook_DoesNotNotifySuccessfulChecks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			notifier := &recordingNotifier{}
-			svc := &Service{
-				instanceStore:    store,
-				syncManager:      newFakeSyncManager(instance, []qbt.Torrent{{Hash: "abc123", Name: "Notify.Test.2025.1080p.BluRay.x264-GRP", Progress: tt.progress}}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				notifier:         notifier,
-			}
+			svc := testService(t, Parts{
+				Instances: store,
+				Sync:      newFakeSyncManager(instance, []qbt.Torrent{{Hash: fakeHash("abc123"), Name: "Notify.Test.2025.1080p.BluRay.x264-GRP", Progress: tt.progress}}, nil),
+				Notifier:  notifier,
+			})
 
-			resp, err := svc.CheckWebhook(context.Background(), &WebhookCheckRequest{
+			resp, err := checkOnHeld(t, svc, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID},
 				TorrentName: "Notify.Test.2025.1080p.BluRay.x264-GRP",
 			})
@@ -1107,7 +1063,9 @@ func TestNotifyAutomationRun_SuccessRequiresMeaningfulChange(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			notifier := &recordingNotifier{}
-			svc := &Service{notifier: notifier}
+			svc := testService(t, Parts{
+				Notifier: notifier,
+			})
 
 			svc.notifyAutomationRun(context.Background(), tt.run, nil)
 
@@ -1155,13 +1113,11 @@ func TestCheckWebhook_NoInstancesAvailable(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := &Service{
-				instanceStore:    tt.store,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			svc := testService(t, Parts{
+				Instances: tt.store,
+			})
 
-			resp, err := svc.CheckWebhook(context.Background(), tt.request)
+			resp, err := checkOnHeld(t, svc, tt.request)
 			require.NoError(t, err)
 			require.NotNil(t, resp)
 			assert.False(t, resp.CanCrossSeed)
@@ -1190,20 +1146,18 @@ func TestCheckWebhook_MultiInstanceScan(t *testing.T) {
 	sync := &fakeSyncManager{
 		cached: map[int][]internalqb.CrossInstanceTorrentView{
 			instanceA.ID: buildCrossInstanceViews(instanceA, []qbt.Torrent{
-				{Hash: "complete", Name: torrentName, Size: torrentSize, Progress: 1.0},
+				{Hash: fakeHash("complete"), Name: torrentName, Size: torrentSize, Progress: 1.0},
 			}),
 			instanceB.ID: buildCrossInstanceViews(instanceB, []qbt.Torrent{
-				{Hash: "pending", Name: torrentName, Size: torrentSize, Progress: 0.6},
+				{Hash: fakeHash("pending"), Name: torrentName, Size: torrentSize, Progress: 0.6},
 			}),
 		},
 	}
 
-	svc := &Service{
-		instanceStore:    store,
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Instances: store,
+		Sync:      sync,
+	})
 
 	tests := []struct {
 		name               string
@@ -1264,7 +1218,7 @@ func TestCheckWebhook_MultiInstanceScan(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			resp, err := svc.CheckWebhook(context.Background(), tt.request)
+			resp, err := checkOnHeld(t, svc, tt.request)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantCanCrossSeed, resp.CanCrossSeed)
 			assert.Len(t, resp.Matches, tt.wantMatchCount)
@@ -1315,12 +1269,10 @@ func TestFindCandidates_NonTVDoesNotMatchUnrelatedTorrents(t *testing.T) {
 		},
 	}
 
-	svc := &Service{
-		instanceStore:    store,
-		syncManager:      newFakeSyncManager(instance, torrents, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Instances: store,
+		Sync:      newFakeSyncManager(instance, torrents, files),
+	})
 
 	resp, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       "Fictional Artist - B - Hidden Tracks [2020] [WEB 320]",
@@ -1358,12 +1310,10 @@ func TestFindCandidates_MatchesHDR10PlusAliasAcrossNameFormats(t *testing.T) {
 		},
 	}
 
-	svc := &Service{
-		instanceStore:    store,
-		syncManager:      newFakeSyncManager(instance, torrents, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Instances: store,
+		Sync:      newFakeSyncManager(instance, torrents, files),
+	})
 
 	resp, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       "End of Watch 2012 Hybrid 2160p UHD BluRay REMUX DV HDR10+ HEVC DTS-HD MA 5.1-FraMeSToR",
@@ -1387,7 +1337,6 @@ func cloneFakeInstance(instance *models.Instance) *models.Instance {
 
 	clone := *instance
 	if !clone.IsActive {
-		// Test fixtures in this file usually omit IsActive; production defaults those instances to active.
 		clone.IsActive = true
 	}
 
@@ -1423,8 +1372,6 @@ func (f *fakeInstanceStore) List(_ context.Context) ([]*models.Instance, error) 
 	return result, nil
 }
 
-// testTorrentRefs returns references to copies of torrents, as a read of the
-// Sync snapshot returns references.
 func testTorrentRefs(torrents []qbt.Torrent) []*qbt.Torrent {
 	if torrents == nil {
 		return nil
@@ -1437,6 +1384,7 @@ func testTorrentRefs(torrents []qbt.Torrent) []*qbt.Torrent {
 }
 
 type fakeSyncManager struct {
+	emptySync
 	cached map[int][]internalqb.CrossInstanceTorrentView
 	all    map[int][]qbt.Torrent
 	files  map[string]qbt.TorrentFiles
@@ -1467,7 +1415,7 @@ func newFakeSyncManager(instance *models.Instance, torrents []qbt.Torrent, files
 
 	normalizedFiles := make(map[string]qbt.TorrentFiles, len(files))
 	for hash, fl := range files {
-		norm := normalizeHash(hash)
+		norm := hash
 		cp := make(qbt.TorrentFiles, len(fl))
 		copy(cp, fl)
 		normalizedFiles[norm] = cp
@@ -1493,7 +1441,7 @@ func (f *fakeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes 
 	}
 	result := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, h := range hashes {
-		normalized := normalizeHash(h)
+		normalized := h
 		files, ok := f.files[normalized]
 		if !ok {
 			if files, ok = f.files[strings.ToLower(h)]; !ok {
@@ -1509,15 +1457,11 @@ func (f *fakeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes 
 	return result, nil
 }
 
-func (f *fakeSyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", errors.New("not implemented")
-}
-
-func (f *fakeSyncManager) HasTorrentByAnyHash(_ context.Context, instanceID int, hashes []string) (*qbt.Torrent, bool, error) {
+func (f *fakeSyncManager) HasTorrentByAnyHash(_ context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error) {
 	if torrents, ok := f.all[instanceID]; ok {
 		targets := make(map[string]struct{}, len(hashes))
 		for _, h := range hashes {
-			if normalized := normalizeHash(h); normalized != "" {
+			if normalized := h.String(); normalized != "" {
 				targets[normalized] = struct{}{}
 			}
 		}
@@ -1527,7 +1471,7 @@ func (f *fakeSyncManager) HasTorrentByAnyHash(_ context.Context, instanceID int,
 				if candidate == "" {
 					continue
 				}
-				if _, ok := targets[normalizeHash(candidate)]; ok {
+				if _, ok := targets[candidate]; ok {
 					return &t, true, nil
 				}
 			}
@@ -1540,32 +1484,12 @@ func (f *fakeSyncManager) GetTorrentProperties(_ context.Context, _ int, _ strin
 	return nil, errors.New("GetTorrentProperties not implemented in fakeSyncManager")
 }
 
-func (f *fakeSyncManager) GetAppPreferences(_ context.Context, _ int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{TorrentContentLayout: "Original"}, nil
-}
-
-func (f *fakeSyncManager) AddTorrent(_ context.Context, _ int, _ []byte, _ map[string]string) (*qbt.TorrentAddResponse, error) {
-	return nil, errors.New("AddTorrent not implemented in fakeSyncManager")
-}
-
 func (f *fakeSyncManager) BulkAction(_ context.Context, _ int, _ []string, _ string) error {
 	return errors.New("BulkAction not implemented in fakeSyncManager")
 }
 
 func (f *fakeSyncManager) RenameTorrent(_ context.Context, _ int, _, _ string) error {
 	return errors.New("RenameTorrent not implemented in fakeSyncManager")
-}
-
-func (f *fakeSyncManager) RenameTorrentFile(_ context.Context, _ int, _, _, _ string) error {
-	return errors.New("RenameTorrentFile not implemented in fakeSyncManager")
-}
-
-func (f *fakeSyncManager) RenameTorrentFolder(_ context.Context, _ int, _, _, _ string) error {
-	return errors.New("RenameTorrentFolder not implemented in fakeSyncManager")
-}
-
-func (f *fakeSyncManager) SetTags(_ context.Context, _ int, _ []string, _ string) error {
-	return nil
 }
 
 func (f *fakeSyncManager) GetCachedInstanceTorrents(_ context.Context, instanceID int) ([]internalqb.CrossInstanceTorrentView, error) {
@@ -1575,23 +1499,10 @@ func (f *fakeSyncManager) GetCachedInstanceTorrents(_ context.Context, instanceI
 	return nil, fmt.Errorf("cached torrents not found for instance %d", instanceID)
 }
 
-func (f *fakeSyncManager) ExtractDomainFromURL(string) string {
-	return ""
-}
-
 func (f *fakeSyncManager) GetSyncOwner(_ context.Context, _ int) (*syncowner.Owner, error) {
 	return nil, errors.New("GetSyncOwner not implemented in fakeSyncManager")
 }
 
-func (f *fakeSyncManager) GetCategories(_ context.Context, _ int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (f *fakeSyncManager) CreateCategory(_ context.Context, _ int, _, _ string) error {
-	return nil
-}
-
-// TestWebhookCheckRequest_Validation tests request validation
 func TestWebhookCheckRequest_Validation(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -1674,31 +1585,31 @@ func TestWrapCrossSeedSearchErrorDoesNotClassifyText(t *testing.T) {
 	}
 }
 
-// mockRecoverSyncManager simulates torrent state changes during recheck operations
 type mockRecoverSyncManager struct {
-	torrents                    map[string]*qbt.Torrent // hash -> torrent
-	calls                       []string                // track method calls for verification
-	recheckCompletes            bool                    // whether recheck should complete torrents
-	disappearAfterRecheck       bool                    // whether torrent disappears after recheck
-	bulkActionFails             bool                    // whether BulkAction should fail
-	keepInCheckingState         bool                    // whether to keep torrent in checking state
-	failGetTorrentsAfterRecheck bool                    // whether GetTorrentRefs should fail after recheck
-	setProgressToThreshold      bool                    // whether to set progress exactly at threshold
-	hasRechecked                bool                    // track if recheck has been called
-	secondRecheckCompletes      bool                    // whether second recheck should complete torrents
-	recheckCount                int                     // count of recheck calls
+	emptySync
+	torrents                    map[string]*qbt.Torrent
+	calls                       []string
+	recheckCompletes            bool
+	disappearAfterRecheck       bool
+	bulkActionFails             bool
+	keepInCheckingState         bool
+	failGetTorrentsAfterRecheck bool
+	setProgressToThreshold      bool
+	hasRechecked                bool
+	secondRecheckCompletes      bool
+	recheckCount                int
 }
 
 func newMockRecoverSyncManager(initialTorrents []qbt.Torrent) *mockRecoverSyncManager {
 	torrents := make(map[string]*qbt.Torrent)
 	for _, t := range initialTorrents {
-		torrent := t // copy
+		torrent := t
 		torrents[t.Hash] = &torrent
 	}
 	return &mockRecoverSyncManager{
 		torrents:                    torrents,
 		calls:                       []string{},
-		recheckCompletes:            true, // default to completing
+		recheckCompletes:            true,
 		disappearAfterRecheck:       false,
 		bulkActionFails:             false,
 		keepInCheckingState:         false,
@@ -1714,14 +1625,13 @@ func (m *mockRecoverSyncManager) GetTorrentRefs(_ context.Context, instanceID in
 	m.calls = append(m.calls, "GetTorrentRefs")
 
 	if m.failGetTorrentsAfterRecheck && m.hasRechecked {
-		// Return empty list to simulate torrent disappearing
 		return testTorrentRefs([]qbt.Torrent{}), nil
 	}
 
 	var result []qbt.Torrent
 	if len(filter.Hashes) > 0 {
 		for _, hash := range filter.Hashes {
-			if torrent, ok := m.torrents[hash]; ok {
+			if torrent, ok := m.torrents[hash.String()]; ok {
 				result = append(result, *torrent)
 			}
 		}
@@ -1742,14 +1652,12 @@ func (m *mockRecoverSyncManager) BulkAction(_ context.Context, instanceID int, h
 
 	switch action {
 	case "pause":
-		// Pause torrents
 		for _, hash := range hashes {
 			if torrent, ok := m.torrents[hash]; ok {
 				torrent.State = qbt.TorrentStatePausedDl
 			}
 		}
 	case "resume":
-		// Resume torrents
 		for _, hash := range hashes {
 			if torrent, ok := m.torrents[hash]; ok {
 				torrent.State = qbt.TorrentStateDownloading
@@ -1769,11 +1677,10 @@ func (m *mockRecoverSyncManager) BulkAction(_ context.Context, instanceID int, h
 					torrent.Progress = 1.0
 				} else if m.setProgressToThreshold {
 					torrent.State = qbt.TorrentStatePausedDl
-					torrent.Progress = 0.95 // Exactly at threshold with 5% tolerance
+					torrent.Progress = 0.95
 				} else {
-					// Leave incomplete
 					torrent.State = qbt.TorrentStatePausedDl
-					torrent.Progress = 0.5 // incomplete
+					torrent.Progress = 0.5
 				}
 			}
 		}
@@ -1781,70 +1688,13 @@ func (m *mockRecoverSyncManager) BulkAction(_ context.Context, instanceID int, h
 	return nil
 }
 
-func (m *mockRecoverSyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) GetTorrentFilesBatch(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) HasTorrentByAnyHash(context.Context, int, []string) (*qbt.Torrent, bool, error) {
-	return nil, false, errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) GetTorrentProperties(context.Context, int, string) (*qbt.TorrentProperties, error) {
-	return nil, errors.New("not implemented")
-}
-
 func (m *mockRecoverSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
 	return qbt.AppPreferences{
-		DiskCacheTTL: 1, // 1 second for tests
+		DiskCacheTTL: 1,
 	}, nil
 }
 
-func (m *mockRecoverSyncManager) AddTorrent(context.Context, int, []byte, map[string]string) (*qbt.TorrentAddResponse, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) RenameTorrent(context.Context, int, string, string) error {
-	return errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (m *mockRecoverSyncManager) GetCachedInstanceTorrents(context.Context, int) ([]internalqb.CrossInstanceTorrentView, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) ExtractDomainFromURL(string) string {
-	return ""
-}
-
-func (m *mockRecoverSyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockRecoverSyncManager) GetCategories(_ context.Context, _ int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (m *mockRecoverSyncManager) CreateCategory(_ context.Context, _ int, _, _ string) error {
-	return nil
-}
-
 func TestRecoverErroredTorrents_NoErroredTorrents(t *testing.T) {
-	// Test with no errored torrents
 	normalTorrent := qbt.Torrent{
 		Hash:     "normal123",
 		Name:     "normal.torrent",
@@ -1853,12 +1703,13 @@ func TestRecoverErroredTorrents_NoErroredTorrents(t *testing.T) {
 	}
 
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{normalTorrent})
-	svc := &Service{syncManager: mockSync}
+	svc := testService(t, Parts{
+		Sync: mockSync,
+	})
 
 	err := svc.recoverErroredTorrents(context.Background(), 1, []*qbt.Torrent{&normalTorrent})
 	require.NoError(t, err)
 
-	// Should not have made any calls
 	assert.Empty(t, mockSync.calls)
 }
 
@@ -1878,9 +1729,10 @@ func TestRecoverErroredTorrents_ContextCancelled(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{erroredTorrent1, erroredTorrent2})
-	svc := &Service{syncManager: mockSync}
+	svc := testService(t, Parts{
+		Sync: mockSync,
+	})
 
-	// Cancel context immediately
 	cancel()
 
 	err := svc.recoverErroredTorrents(ctx, 1, []*qbt.Torrent{&erroredTorrent1, &erroredTorrent2})
@@ -1889,57 +1741,63 @@ func TestRecoverErroredTorrents_ContextCancelled(t *testing.T) {
 }
 
 func TestRecoverErroredTorrents_MixedStates(t *testing.T) {
+	const (
+		erroredHash     = "e0000000000000000000000000000000000e0123"
+		missingHash     = "f0000000000000000000000000000000000f0123"
+		downloadingHash = "d0000000000000000000000000000000000d0123"
+		completedHash   = "c0000000000000000000000000000000000c0123"
+	)
 	erroredTorrent := qbt.Torrent{
-		Hash:     "error123",
+		Hash:     erroredHash,
 		Name:     "errored.torrent",
 		State:    qbt.TorrentStateError,
 		Progress: 0.0,
 	}
 	missingFilesTorrent := qbt.Torrent{
-		Hash:     "missing123",
+		Hash:     missingHash,
 		Name:     "missing.torrent",
 		State:    qbt.TorrentStateMissingFiles,
 		Progress: 0.0,
 	}
 	downloadingTorrent := qbt.Torrent{
-		Hash:     "download123",
+		Hash:     downloadingHash,
 		Name:     "downloading.torrent",
 		State:    qbt.TorrentStateDownloading,
 		Progress: 0.3,
 	}
 	completedTorrent := qbt.Torrent{
-		Hash:     "complete123",
+		Hash:     completedHash,
 		Name:     "completed.torrent",
 		State:    qbt.TorrentStatePausedDl,
 		Progress: 1.0,
 	}
 
 	mockSync := newMockRecoverSyncManager([]qbt.Torrent{erroredTorrent, missingFilesTorrent, downloadingTorrent, completedTorrent})
-	svc := &Service{syncManager: mockSync}
+	svc := testService(t, Parts{
+		Sync: mockSync,
+	})
 
 	err := svc.recoverErroredTorrents(context.Background(), 1, []*qbt.Torrent{&erroredTorrent, &missingFilesTorrent, &downloadingTorrent, &completedTorrent})
 	require.NoError(t, err)
 
-	// Should have batched pause, recheck, and resume only on errored and missing files torrents
 	var hasPauseBatch, hasRecheckBatch, hasResumeBatch bool
 	for _, call := range mockSync.calls {
-		if strings.HasPrefix(call, "BulkAction:pause:") && strings.Contains(call, "error123") && strings.Contains(call, "missing123") {
+		if strings.HasPrefix(call, "BulkAction:pause:") && strings.Contains(call, erroredHash) && strings.Contains(call, missingHash) {
 			hasPauseBatch = true
 		}
-		if strings.HasPrefix(call, "BulkAction:recheck:") && strings.Contains(call, "error123") && strings.Contains(call, "missing123") {
+		if strings.HasPrefix(call, "BulkAction:recheck:") && strings.Contains(call, erroredHash) && strings.Contains(call, missingHash) {
 			hasRecheckBatch = true
 		}
-		if strings.HasPrefix(call, "BulkAction:resume:") && strings.Contains(call, "error123") && strings.Contains(call, "missing123") {
+		if strings.HasPrefix(call, "BulkAction:resume:") && strings.Contains(call, erroredHash) && strings.Contains(call, missingHash) {
 			hasResumeBatch = true
 		}
 	}
 	assert.True(t, hasPauseBatch, "expected batched pause call with both errored hashes")
 	assert.True(t, hasRecheckBatch, "expected batched recheck call with both errored hashes")
 	assert.True(t, hasResumeBatch, "expected batched resume call with both errored hashes")
-	// Should not have touched downloading or completed torrents
 	for _, call := range mockSync.calls {
-		assert.NotContains(t, call, "download123", "downloading torrent should not be in any calls")
-		assert.NotContains(t, call, "complete123", "completed torrent should not be in any calls")
+		assert.NotContains(t, call, downloadingHash, "downloading torrent should not be in any calls")
+		assert.NotContains(t, call, completedHash, "completed torrent should not be in any calls")
 	}
 }
 
@@ -2014,12 +1872,12 @@ func TestExtractTorrentURLForCommentMatch(t *testing.T) {
 	}
 }
 
-// infohashTestSyncManager extends episodeSyncManager with configurable HasTorrentByAnyHash behavior
 type infohashTestSyncManager struct {
+	emptySync
 	torrents    map[int][]qbt.Torrent
 	files       map[int]map[string]qbt.TorrentFiles
 	props       map[int]map[string]*qbt.TorrentProperties
-	hashResults map[int]*hashCheckResult // instanceID -> result
+	hashResults map[int]*hashCheckResult
 }
 
 type hashCheckResult struct {
@@ -2054,18 +1912,14 @@ func (f *infohashTestSyncManager) GetTorrentFilesBatch(_ context.Context, instan
 			if files, ok := instFiles[strings.ToLower(h)]; ok {
 				cp := make(qbt.TorrentFiles, len(files))
 				copy(cp, files)
-				result[normalizeHash(h)] = cp
+				result[h] = cp
 			}
 		}
 	}
 	return result, nil
 }
 
-func (f *infohashTestSyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", errors.New("not implemented")
-}
-
-func (f *infohashTestSyncManager) HasTorrentByAnyHash(_ context.Context, instanceID int, _ []string) (*qbt.Torrent, bool, error) {
+func (f *infohashTestSyncManager) HasTorrentByAnyHash(_ context.Context, instanceID int, _ []infohash.Hash) (*qbt.Torrent, bool, error) {
 	if result, ok := f.hashResults[instanceID]; ok {
 		return result.torrent, result.exists, result.err
 	}
@@ -2082,24 +1936,7 @@ func (f *infohashTestSyncManager) GetTorrentProperties(_ context.Context, instan
 	return &qbt.TorrentProperties{SavePath: "/downloads"}, nil
 }
 
-func (f *infohashTestSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{TorrentContentLayout: "Original"}, nil
-}
-
-func (f *infohashTestSyncManager) AddTorrent(context.Context, int, []byte, map[string]string) (*qbt.TorrentAddResponse, error) {
-	return nil, nil
-}
-
-func (f *infohashTestSyncManager) BulkAction(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (f *infohashTestSyncManager) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
 func (f *infohashTestSyncManager) GetCachedInstanceTorrents(_ context.Context, instanceID int) ([]internalqb.CrossInstanceTorrentView, error) {
-	// Build views from torrents
 	if list, ok := f.torrents[instanceID]; ok {
 		views := make([]internalqb.CrossInstanceTorrentView, len(list))
 		for i := range list {
@@ -2112,34 +1949,6 @@ func (f *infohashTestSyncManager) GetCachedInstanceTorrents(_ context.Context, i
 		return views, nil
 	}
 	return nil, nil
-}
-
-func (f *infohashTestSyncManager) ExtractDomainFromURL(string) string {
-	return ""
-}
-
-func (f *infohashTestSyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, nil
-}
-
-func (f *infohashTestSyncManager) RenameTorrent(context.Context, int, string, string) error {
-	return nil
-}
-
-func (f *infohashTestSyncManager) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (f *infohashTestSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (f *infohashTestSyncManager) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (f *infohashTestSyncManager) CreateCategory(context.Context, int, string, string) error {
-	return nil
 }
 
 type infohashTestInstanceStore struct {
@@ -2179,7 +1988,6 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 	}
 
 	sync := newInfohashTestSyncManager()
-	// Set up torrents for both instances
 	sync.torrents[instance1ID] = []qbt.Torrent{existingTorrent}
 	sync.torrents[instance2ID] = []qbt.Torrent{existingTorrent}
 	sync.files[instance1ID] = map[string]qbt.TorrentFiles{
@@ -2195,7 +2003,6 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 		strings.ToLower(testHash): {SavePath: "/downloads"},
 	}
 
-	// Configure HasTorrentByAnyHash to return existing torrent for both instances
 	sync.hashResults[instance1ID] = &hashCheckResult{
 		torrent: &existingTorrent,
 		exists:  true,
@@ -2207,22 +2014,17 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 		err:     nil,
 	}
 
-	downloadCalled := false
-	service := &Service{
-		instanceStore: &infohashTestInstanceStore{
+	torznab := newTorznabServer(t, 10)
+	service := testService(t, Parts{
+		Instances: &infohashTestInstanceStore{
 			instances: map[int]*models.Instance{
 				instance1ID: {ID: instance1ID, Name: "Instance1"},
 				instance2ID: {ID: instance2ID, Name: "Instance2"},
 			},
 		},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			downloadCalled = true
-			return []byte("torrent"), nil
-		},
-	}
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
 
 	settings := &models.CrossSeedAutomationSettings{
 		RSSAutomationTags: []string{"cross-seed"},
@@ -2234,7 +2036,7 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 		Indexer:              "Example",
 		IndexerID:            10,
 		Title:                torrentName,
-		DownloadURL:          "https://example.invalid/download.torrent",
+		DownloadURL:          torznab.url("download.torrent"),
 		GUID:                 "guid-1",
 		Size:                 1024,
 		InfoHashV1:           testHash,
@@ -2250,7 +2052,7 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 	assert.Equal(t, testHash, *returnedHash)
 	assert.Equal(t, 1, run.CandidatesSkipped, "one candidate skipped, whatever the instance count")
 	assert.Len(t, run.Results, 2, "one exists result per instance")
-	assert.False(t, downloadCalled, "should NOT download torrent when it exists on all instances")
+	assert.Empty(t, torznab.downloads(), "should NOT download torrent when it exists on all instances")
 }
 
 func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t *testing.T) {
@@ -2271,7 +2073,7 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 
 	sync := newInfohashTestSyncManager()
 	sync.torrents[instance1ID] = []qbt.Torrent{existingTorrent}
-	sync.torrents[instance2ID] = []qbt.Torrent{existingTorrent} // Both have the torrent for candidate matching
+	sync.torrents[instance2ID] = []qbt.Torrent{existingTorrent}
 	sync.files[instance1ID] = map[string]qbt.TorrentFiles{
 		strings.ToLower(testHash): {{Name: "Show.S01E01.1080p.BluRay-GROUP.mkv", Size: 1024}},
 	}
@@ -2285,7 +2087,6 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 		strings.ToLower(testHash): {SavePath: "/downloads"},
 	}
 
-	// Instance 1 has the torrent by hash, Instance 2 does not (simulating different torrent file)
 	sync.hashResults[instance1ID] = &hashCheckResult{
 		torrent: &existingTorrent,
 		exists:  true,
@@ -2297,32 +2098,26 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 		err:     nil,
 	}
 
-	downloadCalled := false
-	service := &Service{
-		instanceStore: &infohashTestInstanceStore{
+	torznab := newTorznabServer(t, 10)
+	service := testService(t, Parts{
+		Instances: &infohashTestInstanceStore{
 			instances: map[int]*models.Instance{
 				instance1ID: {ID: instance1ID, Name: "Instance1"},
 				instance2ID: {ID: instance2ID, Name: "Instance2"},
 			},
 		},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			downloadCalled = true
-			return []byte("torrent"), nil
-		},
-	}
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
 
-	// Mock crossSeedInvoker to avoid nil panic
-	service.crossSeedInvoker = func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		return &CrossSeedResponse{
 			Success: true,
 			Results: []InstanceCrossSeedResult{
 				{InstanceID: instance2ID, InstanceName: "Instance2", Success: true, Status: "added"},
 			},
 		}, nil
-	}
+	})
 
 	settings := &models.CrossSeedAutomationSettings{
 		RSSAutomationTags: []string{"cross-seed"},
@@ -2334,7 +2129,7 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 		Indexer:              "Example",
 		IndexerID:            10,
 		Title:                torrentName,
-		DownloadURL:          "https://example.invalid/download.torrent",
+		DownloadURL:          torznab.url("download.torrent"),
 		GUID:                 "guid-1",
 		Size:                 1024,
 		InfoHashV1:           testHash,
@@ -2345,8 +2140,7 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 	status, _, err := service.processAutomationCandidate(ctx, run, settings, nil, result, AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
 
 	require.NoError(t, err)
-	// Should proceed with download since not all instances have it
-	assert.True(t, downloadCalled, "should download torrent when not all instances have it")
+	assert.Equal(t, []string{"download.torrent"}, torznab.downloads(), "should download torrent when not all instances have it")
 	assert.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 }
 
@@ -2374,38 +2168,31 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 		strings.ToLower(testHash): {SavePath: "/downloads"},
 	}
 
-	// Configure HasTorrentByAnyHash to return an error
 	sync.hashResults[instance1ID] = &hashCheckResult{
 		torrent: nil,
 		exists:  false,
 		err:     errors.New("connection refused"),
 	}
 
-	downloadCalled := false
-	service := &Service{
-		instanceStore: &infohashTestInstanceStore{
+	torznab := newTorznabServer(t, 10)
+	service := testService(t, Parts{
+		Instances: &infohashTestInstanceStore{
 			instances: map[int]*models.Instance{
 				instance1ID: {ID: instance1ID, Name: "Instance1"},
 			},
 		},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			downloadCalled = true
-			return []byte("torrent"), nil
-		},
-	}
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
 
-	// Mock crossSeedInvoker
-	service.crossSeedInvoker = func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		return &CrossSeedResponse{
 			Success: true,
 			Results: []InstanceCrossSeedResult{
 				{InstanceID: instance1ID, InstanceName: "Instance1", Success: true, Status: "added"},
 			},
 		}, nil
-	}
+	})
 
 	settings := &models.CrossSeedAutomationSettings{
 		RSSAutomationTags: []string{"cross-seed"},
@@ -2417,7 +2204,7 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 		Indexer:              "Example",
 		IndexerID:            10,
 		Title:                torrentName,
-		DownloadURL:          "https://example.invalid/download.torrent",
+		DownloadURL:          torznab.url("download.torrent"),
 		GUID:                 "guid-1",
 		Size:                 1024,
 		InfoHashV1:           testHash,
@@ -2428,8 +2215,7 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 	status, _, err := service.processAutomationCandidate(ctx, run, settings, nil, result, AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
 
 	require.NoError(t, err)
-	// Should proceed with download on error (graceful degradation)
-	assert.True(t, downloadCalled, "should download torrent when hash check fails")
+	assert.Equal(t, []string{"download.torrent"}, torznab.downloads(), "should download torrent when hash check fails")
 	assert.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 }
 
@@ -2543,28 +2329,22 @@ func TestProcessAutomationCandidate_PropagatesContextCancellation(t *testing.T) 
 		strings.ToLower(testHash): {SavePath: "/downloads"},
 	}
 
-	// Configure HasTorrentByAnyHash to return context.Canceled error
 	sync.hashResults[instance1ID] = &hashCheckResult{
 		torrent: nil,
 		exists:  false,
 		err:     context.Canceled,
 	}
 
-	downloadCalled := false
-	service := &Service{
-		instanceStore: &infohashTestInstanceStore{
+	torznab := newTorznabServer(t, 10)
+	service := testService(t, Parts{
+		Instances: &infohashTestInstanceStore{
 			instances: map[int]*models.Instance{
 				instance1ID: {ID: instance1ID, Name: "Instance1"},
 			},
 		},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			downloadCalled = true
-			return []byte("torrent"), nil
-		},
-	}
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
 
 	settings := &models.CrossSeedAutomationSettings{
 		RSSAutomationTags: []string{"cross-seed"},
@@ -2576,7 +2356,7 @@ func TestProcessAutomationCandidate_PropagatesContextCancellation(t *testing.T) 
 		Indexer:              "Example",
 		IndexerID:            10,
 		Title:                torrentName,
-		DownloadURL:          "https://example.invalid/download.torrent",
+		DownloadURL:          torznab.url("download.torrent"),
 		GUID:                 "guid-1",
 		Size:                 1024,
 		InfoHashV1:           testHash,
@@ -2586,13 +2366,12 @@ func TestProcessAutomationCandidate_PropagatesContextCancellation(t *testing.T) 
 
 	status, _, err := service.processAutomationCandidate(ctx, run, settings, nil, result, AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
 
-	// Context cancellation should propagate as an error, not trigger fallback
 	require.Error(t, err)
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Contains(t, err.Error(), "hash check canceled")
 	assert.Equal(t, models.CrossSeedFeedItemStatusFailed, status)
 	assert.Equal(t, 1, run.CandidatesFailed, "should increment TorrentsFailed on context cancellation")
-	assert.False(t, downloadCalled, "should NOT download torrent when context is canceled")
+	assert.Empty(t, torznab.downloads(), "should NOT download torrent when context is canceled")
 }
 
 func TestProcessAutomationCandidate_PropagatesContextDeadlineExceeded(t *testing.T) {
@@ -2619,28 +2398,22 @@ func TestProcessAutomationCandidate_PropagatesContextDeadlineExceeded(t *testing
 		strings.ToLower(testHash): {SavePath: "/downloads"},
 	}
 
-	// Configure HasTorrentByAnyHash to return context.DeadlineExceeded error
 	sync.hashResults[instance1ID] = &hashCheckResult{
 		torrent: nil,
 		exists:  false,
 		err:     context.DeadlineExceeded,
 	}
 
-	downloadCalled := false
-	service := &Service{
-		instanceStore: &infohashTestInstanceStore{
+	torznab := newTorznabServer(t, 10)
+	service := testService(t, Parts{
+		Instances: &infohashTestInstanceStore{
 			instances: map[int]*models.Instance{
 				instance1ID: {ID: instance1ID, Name: "Instance1"},
 			},
 		},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			downloadCalled = true
-			return []byte("torrent"), nil
-		},
-	}
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
 
 	settings := &models.CrossSeedAutomationSettings{
 		RSSAutomationTags: []string{"cross-seed"},
@@ -2652,7 +2425,7 @@ func TestProcessAutomationCandidate_PropagatesContextDeadlineExceeded(t *testing
 		Indexer:              "Example",
 		IndexerID:            10,
 		Title:                torrentName,
-		DownloadURL:          "https://example.invalid/download.torrent",
+		DownloadURL:          torznab.url("download.torrent"),
 		GUID:                 "guid-1",
 		Size:                 1024,
 		InfoHashV1:           testHash,
@@ -2662,13 +2435,12 @@ func TestProcessAutomationCandidate_PropagatesContextDeadlineExceeded(t *testing
 
 	status, _, err := service.processAutomationCandidate(ctx, run, settings, nil, result, AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
 
-	// Context deadline exceeded should propagate as an error, not trigger fallback
 	require.Error(t, err)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Contains(t, err.Error(), "hash check canceled")
 	assert.Equal(t, models.CrossSeedFeedItemStatusFailed, status)
 	assert.Equal(t, 1, run.CandidatesFailed, "should increment TorrentsFailed on context deadline exceeded")
-	assert.False(t, downloadCalled, "should NOT download torrent when context deadline exceeded")
+	assert.Empty(t, torznab.downloads(), "should NOT download torrent when context deadline exceeded")
 }
 
 func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
@@ -2680,7 +2452,6 @@ func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
 	torrentName := "Show.S01.1080p.BluRay-GROUP"
 	torrentHash := "abc123def456abc123def456abc123def456abcd"
 
-	// Torrent with matching comment
 	existingTorrent := qbt.Torrent{
 		Hash:     torrentHash,
 		Name:     torrentName,
@@ -2698,24 +2469,16 @@ func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
 		strings.ToLower(torrentHash): {SavePath: "/downloads"},
 	}
 
-	// No hash results configured - will return nil, false, nil
-	// This forces the fallback to comment URL matching
-
-	downloadCalled := false
-	service := &Service{
-		instanceStore: &infohashTestInstanceStore{
+	torznab := newTorznabServer(t, 10)
+	service := testService(t, Parts{
+		Instances: &infohashTestInstanceStore{
 			instances: map[int]*models.Instance{
 				instance1ID: {ID: instance1ID, Name: "Instance1"},
 			},
 		},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			downloadCalled = true
-			return []byte("torrent"), nil
-		},
-	}
+		Sync:    sync,
+		Torznab: torznab.jackett,
+	})
 
 	settings := &models.CrossSeedAutomationSettings{
 		RSSAutomationTags: []string{"cross-seed"},
@@ -2727,10 +2490,10 @@ func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
 		Indexer:              "Example",
 		IndexerID:            10,
 		Title:                torrentName,
-		DownloadURL:          "https://example.invalid/download.torrent",
-		GUID:                 commentURL, // UNIT3D style: GUID is the torrent details URL
+		DownloadURL:          torznab.url("download.torrent"),
+		GUID:                 commentURL,
 		Size:                 1024,
-		InfoHashV1:           "", // No infohash provided
+		InfoHashV1:           "",
 		DownloadVolumeFactor: 1.0,
 		UploadVolumeFactor:   1.0,
 	}
@@ -2741,7 +2504,7 @@ func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
 	assert.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 	assert.Nil(t, returnedHash, "should not return hash for comment URL match")
 	assert.Equal(t, 1, run.CandidatesSkipped, "should skip for instance with matching comment")
-	assert.False(t, downloadCalled, "should NOT download torrent when comment URL matches")
+	assert.Empty(t, torznab.downloads(), "should NOT download torrent when comment URL matches")
 }
 
 func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
@@ -2769,14 +2532,14 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 				TorrentName: "Filter.Test.2025.1080p.BluRay.x264-GRP",
 			},
 			existingTorrents: []qbt.Torrent{
-				{Hash: "excluded", Name: "Filter.Test.2025.1080p.BluRay.x264-GRP", Category: "cross-seed-link", Progress: 1.0},
-				{Hash: "included", Name: "Filter.Test.2025.1080p.BluRay.x264-GRP", Category: "movies", Progress: 1.0},
+				{Hash: fakeHash("excluded"), Name: "Filter.Test.2025.1080p.BluRay.x264-GRP", Category: "cross-seed-link", Progress: 1.0},
+				{Hash: fakeHash("included"), Name: "Filter.Test.2025.1080p.BluRay.x264-GRP", Category: "movies", Progress: 1.0},
 			},
 			settings: &models.CrossSeedAutomationSettings{
 				WebhookSourceExcludeCategories: []string{"cross-seed-link"},
 			},
 			wantCanCrossSeed:   true,
-			wantMatchCount:     1, // Only movies category torrent matches
+			wantMatchCount:     1,
 			wantRecommendation: "download",
 		},
 		{
@@ -2786,8 +2549,8 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 				TorrentName: "Tag.Filter.2025.1080p.BluRay.x264-GRP",
 			},
 			existingTorrents: []qbt.Torrent{
-				{Hash: "excluded", Name: "Tag.Filter.2025.1080p.BluRay.x264-GRP", Tags: "no-cross-seed, other", Progress: 1.0},
-				{Hash: "included", Name: "Tag.Filter.2025.1080p.BluRay.x264-GRP", Tags: "cross-seed", Progress: 1.0},
+				{Hash: fakeHash("excluded"), Name: "Tag.Filter.2025.1080p.BluRay.x264-GRP", Tags: "no-cross-seed, other", Progress: 1.0},
+				{Hash: fakeHash("included"), Name: "Tag.Filter.2025.1080p.BluRay.x264-GRP", Tags: "cross-seed", Progress: 1.0},
 			},
 			settings: &models.CrossSeedAutomationSettings{
 				WebhookSourceExcludeTags: []string{"no-cross-seed"},
@@ -2803,8 +2566,8 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 				TorrentName: "All.Excluded.2025.1080p.BluRay.x264-GRP",
 			},
 			existingTorrents: []qbt.Torrent{
-				{Hash: "excluded1", Name: "All.Excluded.2025.1080p.BluRay.x264-GRP", Category: "cross-seed-link", Progress: 1.0},
-				{Hash: "excluded2", Name: "All.Excluded.2025.1080p.BluRay.x264-GRP", Category: "cross-seed-link", Progress: 1.0},
+				{Hash: fakeHash("excluded1"), Name: "All.Excluded.2025.1080p.BluRay.x264-GRP", Category: "cross-seed-link", Progress: 1.0},
+				{Hash: fakeHash("excluded2"), Name: "All.Excluded.2025.1080p.BluRay.x264-GRP", Category: "cross-seed-link", Progress: 1.0},
 			},
 			settings: &models.CrossSeedAutomationSettings{
 				WebhookSourceExcludeCategories: []string{"cross-seed-link"},
@@ -2820,14 +2583,14 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 				TorrentName: "Include.Only.2025.1080p.BluRay.x264-GRP",
 			},
 			existingTorrents: []qbt.Torrent{
-				{Hash: "movies", Name: "Include.Only.2025.1080p.BluRay.x264-GRP", Category: "movies", Progress: 1.0},
-				{Hash: "tv", Name: "Include.Only.2025.1080p.BluRay.x264-GRP", Category: "tv", Progress: 1.0},
+				{Hash: fakeHash("movies"), Name: "Include.Only.2025.1080p.BluRay.x264-GRP", Category: "movies", Progress: 1.0},
+				{Hash: fakeHash("tv"), Name: "Include.Only.2025.1080p.BluRay.x264-GRP", Category: "tv", Progress: 1.0},
 			},
 			settings: &models.CrossSeedAutomationSettings{
 				WebhookSourceCategories: []string{"movies"},
 			},
 			wantCanCrossSeed:   true,
-			wantMatchCount:     1, // Only movies category matches
+			wantMatchCount:     1,
 			wantRecommendation: "download",
 		},
 		{
@@ -2837,15 +2600,15 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 				TorrentName: "No.Filter.2025.1080p.BluRay.x264-GRP",
 			},
 			existingTorrents: []qbt.Torrent{
-				{Hash: "cat1", Name: "No.Filter.2025.1080p.BluRay.x264-GRP", Category: "movies", Progress: 1.0},
-				{Hash: "cat2", Name: "No.Filter.2025.1080p.BluRay.x264-GRP", Category: "tv", Progress: 1.0},
+				{Hash: fakeHash("cat1"), Name: "No.Filter.2025.1080p.BluRay.x264-GRP", Category: "movies", Progress: 1.0},
+				{Hash: fakeHash("cat2"), Name: "No.Filter.2025.1080p.BluRay.x264-GRP", Category: "tv", Progress: 1.0},
 			},
 			settings: &models.CrossSeedAutomationSettings{
 				WebhookSourceCategories:        []string{},
 				WebhookSourceExcludeCategories: []string{},
 			},
 			wantCanCrossSeed:   true,
-			wantMatchCount:     2, // Both match
+			wantMatchCount:     2,
 			wantRecommendation: "download",
 		},
 	}
@@ -2857,17 +2620,13 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 					instance.ID: instance,
 				},
 			}
-			svc := &Service{
-				instanceStore:    store,
-				syncManager:      newFakeSyncManager(instance, tt.existingTorrents, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(_ context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return tt.settings, nil
-				},
-			}
+			svc := testService(t, Parts{
+				Instances: store,
+				Sync:      newFakeSyncManager(instance, tt.existingTorrents, nil),
+			})
+			svc.settingsSource = fixedSettings{settings: tt.settings}
 
-			resp, err := svc.CheckWebhook(context.Background(), tt.request)
+			resp, err := checkOnHeld(t, svc, tt.request)
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.wantCanCrossSeed, resp.CanCrossSeed, "CanCrossSeed mismatch")
@@ -2877,9 +2636,6 @@ func TestCheckWebhook_WebhookSourceFilters(t *testing.T) {
 	}
 }
 
-// TestProcessAutomationCandidate_RespectsRSSSourceFilters verifies that RSS automation
-// passes RSS source filters through to the CrossSeedRequest. This is an integration test
-// that catches the bug where filters worked in isolation but weren't passed through the flow.
 func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 	t.Parallel()
 
@@ -2958,46 +2714,24 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			// Set up sync manager with a torrent that matches
-			sync := &rssFilterTestSyncManager{
-				torrents: map[int][]qbt.Torrent{
-					instanceID: {
-						{
-							Hash:     "testhash",
-							Name:     "Test.Movie.2025.1080p.BluRay-GROUP",
-							Progress: 1.0,
-							Category: "movies-LTS",
-						},
-					},
-				},
-				files: map[int]map[string]qbt.TorrentFiles{
-					instanceID: {
-						"testhash": {{Name: "Test.Movie.2025.1080p.BluRay-GROUP.mkv", Size: 1024}},
-					},
-				},
-				props: map[int]map[string]*qbt.TorrentProperties{
-					instanceID: {
-						"testhash": {SavePath: "/downloads"},
-					},
-				},
-			}
+			torrent := stubTorrent(fakeHash("testhash"), "Test.Movie.2025.1080p.BluRay-GROUP", qbt.TorrentFiles{{Name: "Test.Movie.2025.1080p.BluRay-GROUP.mkv", Size: 1024}})
+			torrent.Category = "movies-LTS"
+			rig := newFilesCacheRig(t, torrent)
+			require.Equal(t, instanceID, rig.instanceID)
 
-			service := &Service{
-				instanceStore: &fakeInstanceStore{
+			torznab := newTorznabServer(t, 1)
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{
 					instances: map[int]*models.Instance{
 						instanceID: {ID: instanceID, Name: "TestInstance"},
 					},
 				},
-				syncManager:      sync,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-					return []byte("torrent"), nil
-				},
-			}
+				Sync:    rig.sm,
+				Torznab: torznab.jackett,
+			})
 
 			var captured *CrossSeedRequest
-			service.crossSeedInvoker = func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+			service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 				captured = req
 				return &CrossSeedResponse{
 					Success: true,
@@ -3005,14 +2739,14 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 						{InstanceID: instanceID, InstanceName: "TestInstance", Success: true, Status: "added"},
 					},
 				}, nil
-			}
+			})
 
 			run := &models.CrossSeedRun{}
 			result := jackett.SearchResult{
 				Indexer:     "TestIndexer",
 				IndexerID:   1,
 				Title:       "Test.Movie.2025.1080p.BluRay-GROUP",
-				DownloadURL: "https://example.invalid/download.torrent",
+				DownloadURL: torznab.url("download.torrent"),
 				GUID:        "guid-1",
 				Size:        1024,
 			}
@@ -3021,7 +2755,6 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, captured, "CrossSeedRequest should have been captured")
 
-			// Verify RSS source filters were passed through
 			assert.Equal(t, tt.expectCategories, captured.sourceFilter.categories, "categories mismatch")
 			assert.Equal(t, tt.expectTags, captured.sourceFilter.tags, "tags mismatch")
 			assert.Equal(t, tt.expectExcludeCategories, captured.sourceFilter.excludeCategories, "excludeCategories mismatch")
@@ -3030,130 +2763,17 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 	}
 }
 
-// rssFilterTestSyncManager implements qbittorrentSync for RSS filter tests
-type rssFilterTestSyncManager struct {
-	torrents map[int][]qbt.Torrent
-	files    map[int]map[string]qbt.TorrentFiles
-	props    map[int]map[string]*qbt.TorrentProperties
-}
-
-func (m *rssFilterTestSyncManager) GetTorrentRefs(_ context.Context, instanceID int, _ internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
-	list := m.torrents[instanceID]
-	if list == nil {
-		return nil, fmt.Errorf("instance %d has no torrents", instanceID)
-	}
-	copied := make([]qbt.Torrent, len(list))
-	copy(copied, list)
-	return testTorrentRefs(copied), nil
-}
-
-func (m *rssFilterTestSyncManager) GetTorrentFilesBatch(_ context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
-	result := make(map[string]qbt.TorrentFiles, len(hashes))
-	if instFiles, ok := m.files[instanceID]; ok {
-		for _, h := range hashes {
-			if files, ok := instFiles[strings.ToLower(h)]; ok {
-				cp := make(qbt.TorrentFiles, len(files))
-				copy(cp, files)
-				result[normalizeHash(h)] = cp
-			}
-		}
-	}
-	return result, nil
-}
-
-func (m *rssFilterTestSyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", errors.New("not implemented")
-}
-
-func (m *rssFilterTestSyncManager) HasTorrentByAnyHash(_ context.Context, _ int, _ []string) (*qbt.Torrent, bool, error) {
-	return nil, false, nil
-}
-
-func (m *rssFilterTestSyncManager) GetTorrentProperties(_ context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error) {
-	if instProps, ok := m.props[instanceID]; ok {
-		if props, ok := instProps[strings.ToLower(hash)]; ok {
-			cp := *props
-			return &cp, nil
-		}
-	}
-	return &qbt.TorrentProperties{SavePath: "/downloads"}, nil
-}
-
-func (m *rssFilterTestSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{TorrentContentLayout: "Original"}, nil
-}
-
-func (m *rssFilterTestSyncManager) AddTorrent(context.Context, int, []byte, map[string]string) (*qbt.TorrentAddResponse, error) {
-	return nil, nil
-}
-
-func (m *rssFilterTestSyncManager) BulkAction(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (m *rssFilterTestSyncManager) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (m *rssFilterTestSyncManager) GetCachedInstanceTorrents(_ context.Context, instanceID int) ([]internalqb.CrossInstanceTorrentView, error) {
-	if list, ok := m.torrents[instanceID]; ok {
-		views := make([]internalqb.CrossInstanceTorrentView, len(list))
-		for i := range list {
-			t := &list[i]
-			views[i] = internalqb.CrossInstanceTorrentView{
-				TorrentView: &internalqb.TorrentView{Torrent: t},
-				InstanceID:  instanceID,
-			}
-		}
-		return views, nil
-	}
-	return nil, nil
-}
-
-func (m *rssFilterTestSyncManager) ExtractDomainFromURL(string) string {
-	return ""
-}
-
-func (m *rssFilterTestSyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, nil
-}
-
-func (m *rssFilterTestSyncManager) RenameTorrent(context.Context, int, string, string) error {
-	return nil
-}
-
-func (m *rssFilterTestSyncManager) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (m *rssFilterTestSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (m *rssFilterTestSyncManager) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (m *rssFilterTestSyncManager) CreateCategory(context.Context, int, string, string) error {
-	return nil
-}
-
-// TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters verifies that completion source
-// filters are passed through to the CrossSeedRequest. This tests the path from
-// executeCompletionSearch → executeCrossSeedSearchAttempt → CrossSeed where completion settings
-// filters should be propagated to FindCandidates.
 func TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	instanceID := 1
 
-	// Create a minimal valid torrent file for encoding
 	createTorrentData := func() []byte {
 		info := metainfo.Info{
 			Name:        "Test.Movie.2025.1080p.BluRay-GROUP",
 			PieceLength: 262144,
-			Pieces:      make([]byte, 20), // Minimal piece hash
+			Pieces:      make([]byte, 20),
 			Length:      1024,
 		}
 		infoBytes, err := bencode.Marshal(info)
@@ -3240,16 +2860,15 @@ func TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			torrentData := createTorrentData()
+			torznab := newTorznabServer(t, 1)
+			torznab.serve("download.torrent", createTorrentData())
 
-			service := &Service{
-				torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-					return torrentData, nil
-				},
-			}
+			service := testService(t, Parts{
+				Torznab: torznab.jackett,
+			})
 
 			var captured *CrossSeedRequest
-			service.crossSeedInvoker = func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+			service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 				captured = req
 				return &CrossSeedResponse{
 					Success: true,
@@ -3257,11 +2876,11 @@ func TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters(t *testing.T) {
 						{InstanceID: instanceID, InstanceName: "TestInstance", Success: true, Status: "added"},
 					},
 				}, nil
-			}
+			})
 
 			defaults := triggerDefaults{sourceFilter: sourceFilter{tt.opts.Categories, tt.opts.Tags, tt.opts.ExcludeCategories, tt.opts.ExcludeTags}}
 			torrent := &qbt.Torrent{
-				Hash:     "testhash",
+				Hash:     fakeHash("testhash"),
 				Name:     "Test.Movie.2025.1080p.BluRay-GROUP",
 				Progress: 1.0,
 				Category: "movies-LTS",
@@ -3270,7 +2889,7 @@ func TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters(t *testing.T) {
 				Indexer:     "TestIndexer",
 				IndexerID:   1,
 				Title:       "Test.Movie.2025.1080p.BluRay-GROUP",
-				DownloadURL: "https://example.invalid/download.torrent",
+				DownloadURL: torznab.url("download.torrent"),
 				GUID:        "guid-1",
 				Size:        1024,
 			}
@@ -3279,7 +2898,6 @@ func TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, captured, "CrossSeedRequest should have been captured")
 
-			// Verify completion source filters were passed through
 			assert.Equal(t, tt.expectCategories, captured.sourceFilter.categories, "categories mismatch")
 			assert.Equal(t, tt.expectTags, captured.sourceFilter.tags, "tags mismatch")
 			assert.Equal(t, tt.expectExcludeCategories, captured.sourceFilter.excludeCategories, "excludeCategories mismatch")
@@ -3288,7 +2906,6 @@ func TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters(t *testing.T) {
 	}
 }
 
-// regression: #3626
 func TestCheckWebhook_SettledSource(t *testing.T) {
 	t.Parallel()
 
@@ -3298,13 +2915,12 @@ func TestCheckWebhook_SettledSource(t *testing.T) {
 
 	torrentName := "Quiet.Harbor.2025.2160p.WEB-DL.DDP5.1.H.265-NTB"
 	torrentSize := int64(13 << 30)
-	// qBittorrent reports the content path under the download path until the move ends.
 	moving := qbt.Torrent{
-		Hash: "moving", Name: torrentName, Size: torrentSize, Progress: 1, State: qbt.TorrentStateMoving,
+		Hash: fakeHash("moving"), Name: torrentName, Size: torrentSize, Progress: 1, State: qbt.TorrentStateMoving,
 		SavePath: "/data/movies", DownloadPath: "/data/incomplete", ContentPath: "/data/incomplete/" + torrentName + ".mkv",
 	}
 	settled := qbt.Torrent{
-		Hash: "settled", Name: torrentName, Size: torrentSize, Progress: 1, State: qbt.TorrentStateStalledUp,
+		Hash: fakeHash("settled"), Name: torrentName, Size: torrentSize, Progress: 1, State: qbt.TorrentStateStalledUp,
 		SavePath: "/data/movies", ContentPath: "/data/movies/" + torrentName + ".mkv",
 	}
 	errored := settled
@@ -3320,27 +2936,25 @@ func TestCheckWebhook_SettledSource(t *testing.T) {
 		wantCanCrossSeed bool
 		wantMatches      []string
 	}{
-		{name: "moving source is pending", torrentsA: []qbt.Torrent{moving}, wantMatches: []string{"moving"}},
-		{name: "settled copy on another instance is complete", torrentsA: []qbt.Torrent{moving}, torrentsB: []qbt.Torrent{settled}, wantCanCrossSeed: true, wantMatches: []string{"moving", "settled"}},
+		{name: "moving source is pending", torrentsA: []qbt.Torrent{moving}, wantMatches: []string{fakeHash("moving")}},
+		{name: "settled copy on another instance is complete", torrentsA: []qbt.Torrent{moving}, torrentsB: []qbt.Torrent{settled}, wantCanCrossSeed: true, wantMatches: []string{fakeHash("moving"), fakeHash("settled")}},
 		{name: "errored source with recovery off is no match", torrentsA: []qbt.Torrent{errored}},
 		{name: "partial errored source with recovery off is no match", torrentsA: []qbt.Torrent{erroredPartial}},
-		{name: "moving source with recovery on is pending", recoverErrored: true, torrentsA: []qbt.Torrent{moving}, wantMatches: []string{"moving"}},
+		{name: "moving source with recovery on is pending", recoverErrored: true, torrentsA: []qbt.Torrent{moving}, wantMatches: []string{fakeHash("moving")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			svc := &Service{
-				instanceStore: store,
-				syncManager: &fakeSyncManager{cached: map[int][]internalqb.CrossInstanceTorrentView{
+			svc := testService(t, Parts{
+				Instances: store,
+				Sync: &fakeSyncManager{cached: map[int][]internalqb.CrossInstanceTorrentView{
 					instanceA.ID: buildCrossInstanceViews(instanceA, tt.torrentsA),
 					instanceB.ID: buildCrossInstanceViews(instanceB, tt.torrentsB),
 				}},
-				releaseCache:                  NewReleaseCache(),
-				stringNormalizer:              stringutils.NewDefaultNormalizer(),
-				recoverErroredTorrentsEnabled: tt.recoverErrored,
-			}
+				RecoverErroredTorrents: tt.recoverErrored,
+			})
 
-			resp, err := svc.CheckWebhook(t.Context(), &WebhookCheckRequest{TorrentName: torrentName, Size: uint64(torrentSize)})
+			resp, err := checkOnHeld(t, svc, &WebhookCheckRequest{TorrentName: torrentName, Size: uint64(torrentSize)})
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantCanCrossSeed, resp.CanCrossSeed)
 			gotHashes := make([]string, 0, len(resp.Matches))
@@ -3352,7 +2966,6 @@ func TestCheckWebhook_SettledSource(t *testing.T) {
 	}
 }
 
-// regression: #3626
 func TestFindCandidatesSkipsSourceThatIsNotSettled(t *testing.T) {
 	t.Parallel()
 
@@ -3363,12 +2976,10 @@ func TestFindCandidatesSkipsSourceThatIsNotSettled(t *testing.T) {
 		Hash: "moving", Name: name, Size: size, Progress: 1, State: qbt.TorrentStateMoving,
 		SavePath: "/data/movies", DownloadPath: "/data/incomplete", ContentPath: "/data/incomplete/" + name + ".mkv",
 	}
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{"moving": {{Name: name + ".mkv", Size: size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{"moving": {{Name: name + ".mkv", Size: size}}}),
+	})
 
 	resp, err := svc.FindCandidates(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: []int{instance.ID}})
 	require.NoError(t, err)
@@ -3378,20 +2989,4 @@ func TestFindCandidatesSkipsSourceThatIsNotSettled(t *testing.T) {
 	resp, err = svc.FindCandidates(t.Context(), &FindCandidatesRequest{TorrentName: name, TargetInstanceIDs: []int{instance.ID}})
 	require.NoError(t, err)
 	require.Len(t, resp.Candidates, 1)
-}
-
-func (*fakeSyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
-}
-
-func (*mockRecoverSyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
-}
-
-func (*infohashTestSyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
-}
-
-func (*rssFilterTestSyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
 }

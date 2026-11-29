@@ -144,6 +144,37 @@
       "submit": "Salvar alterações",
       "saving": "Salvando..."
     },
+    "templates": {
+      "title": "Modelo",
+      "help": "Substitui as permissões abaixo pelas que a ferramenta precisa e limpa o limite de instâncias quando necessário. Você pode alterar qualquer caixa depois.",
+      "pick": "Escolher um modelo",
+      "items": {
+        "autobrr": {
+          "name": "autobrr",
+          "description": "Webhooks de Cross-Seed e pacotes de temporada (não cliente de download)"
+        },
+        "dashbrr": {
+          "name": "dashbrr",
+          "description": "Lista de instâncias e totais de transferência (dashbrr 0.5.0+)"
+        },
+        "homepage": {
+          "name": "Homepage",
+          "description": "Widget do qui. Limite a chave a uma instância só se o widget definir instance"
+        },
+        "arrDirScan": {
+          "name": "Sonarr, Radarr, Lidarr, Readarr",
+          "description": "Só webhook do Scanner de Diretório; clientes usam Proxy de Cliente"
+        },
+        "quiExtension": {
+          "name": "qui-extension",
+          "description": "Extensão de navegador para adicionar torrents"
+        },
+        "quiExtensionCrossSeed": {
+          "name": "qui-extension (Cross-Seed)",
+          "description": "Adicionar torrents, correspondência manual e pacotes de temporada"
+        }
+      }
+    },
     "permissions": {
       "title": "Permissões",
       "help": "A escrita inclui leitura e execução. A execução não inclui leitura, porque as configurações guardam credenciais.",
@@ -1240,7 +1271,7 @@
   },
   "trackerCustomizations": {
     "cardTitle": "Personalização de trackers",
-    "cardDescription": "Renomeie trackers e mescle os domínios de um mesmo tracker em uma única entrada.",
+    "cardDescription": "Renomeie trackers e mescle os domínios de um mesmo tracker em uma única entrada. Selecione trackers para renomeá-los ou mesclá-los.",
     "loading": "Carregando trackers…",
     "mergedFrom": "Mesclado de: {{domains}}",
     "original": "Original: {{domain}}",
@@ -1303,10 +1334,9 @@
     "emptyDescription": "Os trackers aparecem aqui quando uma instância tem torrents.",
     "importButton": "Importar",
     "exportButton": "Exportar",
-    "selectionHint": "Selecione trackers para renomeá-los ou mesclá-los.",
+    "selectionLabel": "Trackers selecionados",
     "selectedCount_one": "{{count}} selecionado",
     "selectedCount_other": "{{count}} selecionados",
-    "clearSelection": "Limpar",
     "deleteDialog": {
       "title": "Excluir personalização?",
       "description": "Os trackers de {{name}} voltarão a mostrar seus próprios domínios. Esta ação não pode ser desfeita."

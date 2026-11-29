@@ -12,11 +12,9 @@ import (
 	"strings"
 )
 
-// SQLite has SQLITE_MAX_VARIABLE_NUMBER limit (default 999, but can be higher).
-// Use a conservative value so batch queries also stay portable in tests and tooling.
 const maxParams = 900
 
-func InternStrings(ctx context.Context, tx TxQuerier, values ...string) ([]int64, error) {
+func InternStrings(ctx context.Context, tx queryExecutor, values ...string) ([]int64, error) {
 	if len(values) == 0 {
 		return []int64{}, nil
 	}
@@ -95,7 +93,7 @@ func InternStrings(ctx context.Context, tx TxQuerier, values ...string) ([]int64
 	return result, nil
 }
 
-func InternStringNullable(ctx context.Context, tx TxQuerier, values ...*string) ([]sql.NullInt64, error) {
+func InternStringNullable(ctx context.Context, tx queryExecutor, values ...*string) ([]sql.NullInt64, error) {
 	if len(values) == 0 {
 		return []sql.NullInt64{}, nil
 	}
@@ -142,15 +140,7 @@ func InternStringNullable(ctx context.Context, tx TxQuerier, values ...*string) 
 	return results, nil
 }
 
-// InternEmptyString ensures the empty string exists in string_pool and returns its ID.
-// This is needed for special cases like localhost bypass auth where an empty username
-// is a valid, intentional value (not NULL). The empty string is created if it doesn't exist.
-//
-// Unlike InternStrings which rejects empty strings (treating them as invalid input),
-// this function specifically handles the case where empty string is a meaningful value.
-func InternEmptyString(ctx context.Context, tx TxQuerier) (int64, error) {
-	// SELECT first: a conflicting INSERT would still burn a Postgres sequence
-	// value (see InternStrings).
+func InternEmptyString(ctx context.Context, tx queryExecutor) (int64, error) {
 	var id int64
 	err := tx.QueryRowContext(ctx, "SELECT id FROM string_pool WHERE value = ''").Scan(&id)
 	if err == nil {
@@ -173,26 +163,13 @@ func InternEmptyString(ctx context.Context, tx TxQuerier) (int64, error) {
 	return id, nil
 }
 
-func GetStringID(ctx context.Context, tx TxQuerier, values ...string) ([]sql.NullInt64, error) {
+func GetStringID(ctx context.Context, tx queryExecutor, values ...string) ([]sql.NullInt64, error) {
 	if len(values) == 0 {
 		return []sql.NullInt64{}, nil
 	}
 
 	if len(values) == 1 {
-		if values[0] == "" {
-			return []sql.NullInt64{{Valid: false}}, nil
-		}
-
-		var id int64
-		err := tx.QueryRowContext(ctx, "SELECT id FROM string_pool WHERE value = ?", values[0]).Scan(&id)
-		if err != nil {
-			if err == sql.ErrNoRows {
-				return []sql.NullInt64{{Valid: false}}, nil
-			}
-			return nil, fmt.Errorf("failed to get string ID from pool: %w", err)
-		}
-
-		return []sql.NullInt64{{Int64: id, Valid: true}}, nil
+		return getSingleStringID(ctx, tx, values[0])
 	}
 
 	results := make([]sql.NullInt64, len(values))
@@ -227,45 +204,9 @@ func GetStringID(ctx context.Context, tx TxQuerier, values ...string) ([]sql.Nul
 
 	for i := 0; i < len(valuesList); i += maxParams {
 		end := min(i+maxParams, len(valuesList))
-		chunk := valuesList[i:end]
-
-		args := make([]any, len(chunk))
-		for j, v := range chunk {
-			args[j] = v
+		if err := queryStringIDChunk(ctx, tx, valuesList[i:end], valueToID); err != nil {
+			return nil, err
 		}
-
-		var sb strings.Builder
-		const queryPrefix = "SELECT id, value FROM string_pool WHERE value IN ("
-		sb.Grow(len(queryPrefix) + (len(chunk) * 4) + 1)
-		sb.WriteString(queryPrefix)
-		for j := range chunk {
-			if j > 0 {
-				sb.WriteString(",")
-			}
-			sb.WriteString("?")
-		}
-		sb.WriteString(")")
-
-		rows, err := tx.QueryContext(ctx, sb.String(), args...)
-		if err != nil {
-			return nil, fmt.Errorf("failed to query string pool: %w", err)
-		}
-
-		for rows.Next() {
-			var id int64
-			var value string
-			if err := rows.Scan(&id, &value); err != nil {
-				rows.Close()
-				return nil, fmt.Errorf("failed to scan string pool row: %w", err)
-			}
-			valueToID[value] = id
-		}
-
-		if err = rows.Err(); err != nil {
-			rows.Close()
-			return nil, fmt.Errorf("error iterating string pool rows: %w", err)
-		}
-		rows.Close()
 	}
 
 	for value, resultIndices := range uniqueValues {
@@ -277,4 +218,62 @@ func GetStringID(ctx context.Context, tx TxQuerier, values ...string) ([]sql.Nul
 	}
 
 	return results, nil
+}
+
+func getSingleStringID(ctx context.Context, tx queryExecutor, value string) ([]sql.NullInt64, error) {
+	if value == "" {
+		return []sql.NullInt64{{Valid: false}}, nil
+	}
+
+	var id int64
+	err := tx.QueryRowContext(ctx, "SELECT id FROM string_pool WHERE value = ?", value).Scan(&id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return []sql.NullInt64{{Valid: false}}, nil
+		}
+		return nil, fmt.Errorf("failed to get string ID from pool: %w", err)
+	}
+
+	return []sql.NullInt64{{Int64: id, Valid: true}}, nil
+}
+
+func queryStringIDChunk(ctx context.Context, tx queryExecutor, chunk []string, valueToID map[string]int64) error {
+	args := make([]any, len(chunk))
+	for j, v := range chunk {
+		args[j] = v
+	}
+
+	var sb strings.Builder
+	const queryPrefix = "SELECT id, value FROM string_pool WHERE value IN ("
+	sb.Grow(len(queryPrefix) + (len(chunk) * 4) + 1)
+	sb.WriteString(queryPrefix)
+	for j := range chunk {
+		if j > 0 {
+			sb.WriteString(",")
+		}
+		sb.WriteString("?")
+	}
+	sb.WriteString(")")
+
+	rows, err := tx.QueryContext(ctx, sb.String(), args...)
+	if err != nil {
+		return fmt.Errorf("failed to query string pool: %w", err)
+	}
+
+	for rows.Next() {
+		var id int64
+		var value string
+		if err := rows.Scan(&id, &value); err != nil {
+			rows.Close()
+			return fmt.Errorf("failed to scan string pool row: %w", err)
+		}
+		valueToID[value] = id
+	}
+
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("error iterating string pool rows: %w", err)
+	}
+	rows.Close()
+	return nil
 }

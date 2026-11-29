@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Progress } from "@/components/ui/progress"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { DiscScans } from "@/hooks/useDiscScans"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
@@ -17,10 +18,6 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-// DiscReportButton is the BDInfo action on a Disc node in the Content tab. Its
-// icon tells the state: no report yet, a scan queued or running, a report
-// cached, or a failed scan. A canceled run looks like "no report", and a click
-// on it starts a new scan.
 export function DiscReportButton({
   status,
   disabled,
@@ -38,24 +35,30 @@ export function DiscReportButton({
     ? t("discScan.actionActive")
     : status === "completed" ? t("discScan.actionReady") : status === "failed" ? t("discScan.actionFailed") : t("discScan.action")
   return (
-    <button
-      type="button"
-      className={cn(
-        "p-0.5 rounded transition-colors",
-        status === "completed" ? "text-green-500" : status === "failed" ? "text-destructive" : "text-muted-foreground",
-        disabled ? "opacity-50 cursor-not-allowed" : "hover:bg-muted/80 hover:text-foreground",
-        className
-      )}
-      onClick={(e) => {
-        e.stopPropagation()
-        if (!disabled) onClick()
-      }}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-    >
-      {active ? <Loader2 className="h-3 w-3 animate-spin" /> : <Disc3 className="h-3 w-3" />}
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={cn("inline-flex", disabled && "cursor-not-allowed", className)}
+          tabIndex={disabled ? 0 : undefined}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className={cn(
+              "p-0.5 rounded transition-colors",
+              status === "completed" ? "text-success" : status === "failed" ? "text-destructive" : "text-muted-foreground",
+              disabled ? "pointer-events-none opacity-50" : "hover:bg-muted/80 hover:text-foreground"
+            )}
+            onClick={onClick}
+            disabled={disabled}
+            aria-label={label}
+          >
+            {active ? <Loader2 className="h-3 w-3 animate-spin" /> : <Disc3 className="h-3 w-3" />}
+          </button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -65,12 +68,6 @@ interface TorrentDiscReportDialogProps {
   scans: DiscScans
 }
 
-// TorrentDiscReportDialog shows one Disc scan: its place in the queue, its
-// progress, its error, or the cached Disc report with a Quick Summary tab and a
-// Forum tab. The run comes from the scans of the torrent, so activity refetches
-// move the dialog from state to state without a query of its own. On a phone
-// it is a bottom sheet that shows only the Quick Summary; the Forum block is a
-// fixed-width table that no phone can show, so it is copy-only there.
 export function TorrentDiscReportDialog({ discPath, onClose, scans }: TorrentDiscReportDialogProps) {
   const { t } = useTranslation("torrents")
   const isMobile = useIsMobile()

@@ -5,19 +5,18 @@
 
 import { useSyncExternalStore } from "react"
 
-import type { ProblemReportStartedFrom } from "@/types"
+import { updateProblemReportDraft } from "@/components/problem-reports/draft"
+import type { ProblemReportSubject } from "@/types"
 
-/** The view of the dialog: the report form, or Sent reports. */
 export type ProblemReportView = "compose" | "sent"
 
-/** The starting point and the view stay after a close, so the dialog keeps its content while it fades out. */
 export interface ProblemReportOpenState {
   open: boolean
-  startedFrom: ProblemReportStartedFrom
+  subject: ProblemReportSubject
   view: ProblemReportView
 }
 
-let state: ProblemReportOpenState = { open: false, startedFrom: "menu", view: "compose" }
+let state: ProblemReportOpenState = { open: false, subject: { startedFrom: "menu" }, view: "compose" }
 const listeners = new Set<() => void>()
 
 function setState(next: ProblemReportOpenState) {
@@ -25,12 +24,11 @@ function setState(next: ProblemReportOpenState) {
   for (const listener of listeners) listener()
 }
 
-/** Opens the one report dialog of the app, from any entry point. */
-export function openProblemReport(startedFrom: ProblemReportStartedFrom) {
-  setState({ open: true, startedFrom, view: "compose" })
+export function openProblemReport(subject: ProblemReportSubject = { startedFrom: "menu" }) {
+  if (subject.startedFrom === "search") updateProblemReportDraft({ logScope: "all" })
+  setState({ open: true, subject, view: "compose" })
 }
 
-/** Switches the open dialog between the report form and Sent reports. The form keeps its text. */
 export function showProblemReportView(view: ProblemReportView) {
   setState({ ...state, view })
 }
@@ -44,6 +42,10 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
+export function readProblemReportOpenState(): ProblemReportOpenState {
+  return state
+}
+
 export function useProblemReportOpenState(): ProblemReportOpenState {
-  return useSyncExternalStore(subscribe, () => state)
+  return useSyncExternalStore(subscribe, readProblemReportOpenState)
 }

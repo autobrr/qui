@@ -156,6 +156,15 @@
     "hideAffected": "隐藏受影响的种子",
     "more": "+ {{count}} 更多"
   },
+  "unregisteredWarning": {
+    "title": "最近才未注册",
+    "single": "首次发现未注册：{{since}}。",
+    "all_other": "全部 {{count}} 个种子均在最近 2 天内首次发现未注册（最早：{{since}}）。",
+    "someOne_other": "{{count}} 个种子中有 1 个首次发现未注册（{{since}}）。",
+    "some_other": "{{count}} 个种子中有 {{matched}} 个在最近 2 天内首次发现未注册（最早：{{since}}）。",
+    "tracker_other": "{{host}}：{{count}} 个种子",
+    "moreTrackers_other": "以及另外 {{count}} 个 Tracker"
+  },
   "recheckDialog": {
     "title": "强制重新校验 {{count}} 个种子？",
     "description": "这将强制 qBittorrent 重新校验所选种子的所有分块。此过程可能需要一些时间，并会临时暂停种子。",
@@ -654,35 +663,18 @@
   "crossSeedDialog": {
     "title": "搜索辅种",
     "torrentLabel": "种子",
-    "category": "分类：{{category}}",
-    "size": "大小：{{size}}",
-    "servedFromCache": "从缓存提供",
-    "freshSearch": "全新搜索",
-    "cached": "已缓存 {{time}}",
-    "expires": "过期 {{time}}",
-    "refreshFromIndexers": "从索引器刷新",
     "partialResults": "部分结果：部分索引器未响应",
     "arrLookupFailed": "元数据 ID 查询失败：仅按标题搜索，结果可能不完整",
     "arrNoIds": "未找到该资源的元数据 ID：仅按标题搜索",
     "torznabFailed": "Torznab 搜索失败：仅显示 RED/OPS 结果",
-    "searchScope": "搜索范围",
     "noIndexers": "没有可用的 Torznab 索引器",
     "noIndexersHelp": "在设置中添加或启用 Torznab 索引器以搜索辅种。",
-    "capabilityNote": "功能说明",
-    "capabilityDescription": "这些索引器缺少此种子所需的功能/分类，服务器将跳过它们：",
-    "smartFilteringActive": "智能筛选已启用",
-    "indexersFiltered_other": "{{count}} 个索引器已筛选",
-    "excludedDescription": "您已从这些 Tracker 做种此版本，因此它们已被排除在搜索之外。",
     "searchingIndexers": "正在搜索索引器...",
     "noMatchesFound": "搜索中未找到匹配项。",
-    "selectReleasesToAdd": "选择要添加的发布",
     "selectAll": "全选",
-    "clear": "清除",
     "tagAddedTorrents": "为添加的种子打标签",
     "startPaused": "暂停启动",
-    "latestAddAttempt": "最近添加尝试",
     "close": "关闭",
-    "addSelected": "添加所选",
     "adding": "正在添加...",
     "retry": "重试",
     "seeders": "{{count}} 个做种者",
@@ -694,38 +686,44 @@
     "addedToBlocklist": "已添加到屏蔽列表",
     "missingInstance": "屏蔽列表缺少实例",
     "trace": {
-      "title": "搜索明细",
-      "summaryBadge": "{{total}} 个候选，{{matches}} 个匹配",
-      "summary": "共返回 {{total}} 个候选。被拒绝：发布信息不符 {{release}} 个，大小不符 {{size}} 个，内容过滤 {{late}} 个，重复 {{duplicates}} 个。剩余 {{matches}} 个匹配。",
-      "indexersHeading": "索引器",
+      "title": "搜索详情",
       "status": {
-        "searched": "已搜索",
         "notCovered": "未完成",
-        "error": "错误",
-        "excluded": "已排除"
+        "error": "错误"
       },
-      "candidateCount": "{{count}} 个候选",
       "rejectionsHeading": "被拒绝的候选",
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "还有 {{count}} 个相同原因的候选",
       "copyReport": "复制报告",
+      "reportSearch": "报告此搜索",
       "copied": "报告已复制到剪贴板",
-      "copyFailed": "无法复制报告"
+      "copyFailed": "无法复制报告",
+      "rejectedCount_other": "拒绝了 {{count}} 个候选",
+      "stats": {
+        "returned": "Torznab 候选",
+        "release": "发布不匹配",
+        "size": "大小不匹配",
+        "late": "内容过滤",
+        "duplicates": "重复",
+        "matches": "Torznab 匹配"
+      }
     },
     "scope": {
-      "allIndexers": "所有索引器",
-      "selectCustom": "自定义选择",
-      "selectedCount": "已选 {{count}} 个",
-      "selectIndexers": "选择索引器",
-      "availableIndexers": "可用索引器",
-      "selectAllIndexers": "全选",
-      "clearSelection": "清除选择",
       "search": "搜索",
       "searching": "正在搜索",
-      "noneSelected": "未选择",
-      "enabledIndexers": "{{count}} 个已启用{{suffix}}",
-      "selectedOfTotal": "已选 {{selected}}/{{total}}",
-      "indexersForSearch": "{{count}} 个{{suffix}}可供搜索"
+      "alreadySeeded": "未查询：您已在那里做种",
+      "heading": "索引器",
+      "searchCount_other": "搜索 {{count}} 个索引器",
+      "unsupported_other": "另有 {{count}} 个索引器不支持此内容类型",
+      "matchCount_other": "{{count}} 个匹配",
+      "selectNone": "全不选",
+      "checking": "正在检查适合此种子的索引器…",
+      "nothingLeft": "没有可以搜索此种子的索引器。",
+      "selectAll": "全选",
+      "change": "更改",
+      "searchAgain": "重新搜索",
+      "done": "完成",
+      "nonePicked": "未选择索引器"
     },
     "status": {
       "added": "已添加",
@@ -746,25 +744,17 @@
       "belowThreshold": "已跳过 - 低于阈值"
     },
     "rateLimitHelp": {
-      "why": "为什么会这样：",
-      "whyDescription": "Tracker 限制请求频率以防止滥用和封禁。",
-      "whatYouCanDo": "您可以做的：",
-      "wait": "等待 30-60 分钟后再试",
-      "fewerIndexers": "尝试选择更少的索引器进行搜索",
-      "useRss": "使用 RSS 自动化功能进行持续辅种",
-      "checkIndexers": "检查索引器页面以查看哪些被限流"
+      "wait": "等待 30-60 分钟后再试"
     },
     "routedTo": "辅种将添加到辅种实例 {{instance}}。",
     "gazelle": {
-      "heading": "RED/OPS",
       "willAsk": "将查询",
       "willAskRejected": "将查询：站点上次拒绝了 API 密钥",
       "match": "匹配",
       "noMatch": "无匹配",
       "openSettings": "打开设置",
+      "noApiKeys": "RED/OPS 已启用，但未设置 API 密钥",
       "notAsked": {
-        "disabled": "未查询：已关闭",
-        "noApiKey": "未查询：无 API 密钥",
         "cooldown": "未查询：最近已搜索",
         "notSelected": "未查询：未选择",
         "sourceSite": "未查询：种子来自 {{site}}",
@@ -777,7 +767,17 @@
         "timedOut": "失败：超时",
         "other": "失败：{{detail}}"
       }
-    }
+    },
+    "cachedAgo": "缓存结果 · {{time}}",
+    "refresh": "刷新",
+    "tag": "标签",
+    "selectedOfTotal": "已选 {{selected}} / {{total}}",
+    "resultsSelectedOfTotal": "已选匹配 {{selected}} / {{total}}",
+    "addCount_other": "添加 {{count}} 个种子",
+    "openOnIndexer": "在 {{indexer}} 上打开",
+    "problem": "{{name}}：{{status}}",
+    "problemDetail": "{{name}}：{{status}}（{{detail}}）",
+    "add": "添加"
   },
   "columnFilter": {
     "filterColumn": "筛选 {{column}}",
@@ -1390,6 +1390,7 @@
     },
     "footer": {
       "adding": "正在添加...",
+      "addingBatch": "正在添加第 {{current}} 批，共 {{total}} 批...",
       "add": "添加种子",
       "cancel": "取消",
       "addCount_other": "添加 {{count}} 个种子"
@@ -1401,6 +1402,8 @@
       "addedMany": "{{count}} 个种子添加成功",
       "failedMany": "添加 {{count}} 个种子失败",
       "partialSuccess": "已添加 {{added}} 个，失败 {{failed}} 个",
+      "batchFailed": "已添加 {{added}} 个，共 {{total}} 个种子",
+      "batchFailedDescription": "第 {{batch}} 批（共 {{batches}} 批）失败：{{error}}。其余文件仍在列表中，可以再次添加。",
       "rejectedOne": "1 个文件被拒绝（不是 .torrent 文件）",
       "rejectedMany": "{{count}} 个文件被拒绝（不是 .torrent 文件）"
     }
@@ -1428,8 +1431,6 @@
     "clear": "清除",
     "loadMore": "加载更多",
     "more": "更多",
-    "enableTmmMixed": "启用自动种子管理（混合）",
-    "disableTmmMixed": "禁用自动种子管理（混合）",
     "incognito": "隐身模式",
     "add": "添加",
     "tasks": "任务",
@@ -1440,7 +1441,69 @@
       "allSelectedCount": "全部 {{count}} 个已选"
     },
     "ratio": "分享率：",
-    "added": "添加于{{time}}"
+    "added": "添加于{{time}}",
+    "actionsSheet": {
+      "description": "选择要对所选种子执行的操作",
+      "back": "返回",
+      "groups": {
+        "control": "控制与选项",
+        "limits": "限制与路径",
+        "transfer": "传输、分享与导出"
+      },
+      "summaries": {
+        "flagsMixed_other": "{{count}} 项混合",
+        "flagsOn": "{{flags}} 已开启",
+        "flagsAllOff": "全部关闭",
+        "queue": "置顶 · 提高 · 降低 · 置底",
+        "singleTorrentOnly": "仅限单个种子",
+        "limits": "做种 · 限速 · 路径",
+        "actionsCount_other": "{{count}} 项操作",
+        "toolsCount_other": "{{count}} 项工具"
+      },
+      "flags": {
+        "sequentialDownload": "按顺序下载",
+        "autoTmm": "自动种子管理",
+        "on": "开启",
+        "off": "关闭",
+        "mixedShort": "混合",
+        "enableAll": "全部开启",
+        "disableAll": "全部关闭",
+        "flagMixedPrompt": "{{label}}状态混合",
+        "shortForce": "强制",
+        "shortSeq": "顺序",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "已固定 · {{count}} / {{max}}",
+        "edit": "编辑",
+        "done": "完成",
+        "pinAction": "固定{{action}}",
+        "unpinAction": "取消固定{{action}}",
+        "maxReached": "最多可固定 {{max}} 项操作，请先取消固定一项",
+        "hint": "轻点任意操作旁的图钉图标，即可将其添加到快捷栏（最多 {{max}} 项）。",
+        "singleOnlyHint": "仅在选中单个种子时可用。"
+      },
+      "shortLabels": {
+        "recheck": "重新校验",
+        "reannounce": "重新汇报",
+        "forceStart": "强制继续",
+        "sequentialDownload": "顺序下载",
+        "autoTmm": "自动 TMM",
+        "topPriority": "置顶",
+        "increasePriority": "提高",
+        "decreasePriority": "降低",
+        "bottomPriority": "置底",
+        "filterCrossSeeds": "筛选辅种",
+        "searchCrossSeeds": "搜索辅种",
+        "manualCrossSeed": "手动辅种",
+        "setShareLimit": "做种限制",
+        "setSpeedLimits": "速度限制",
+        "setLocation": "保存路径",
+        "transfer": "传输",
+        "share": "分享",
+        "export": "导出"
+      }
+    }
   },
   "tableView": {
     "ascending": "升序",

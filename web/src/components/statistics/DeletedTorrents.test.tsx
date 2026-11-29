@@ -4,12 +4,14 @@
  */
 
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import { DELETES_PAGE, DeletedTorrents } from "@/components/statistics/DeletedTorrents"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { useIncognito } from "@/lib/incognito"
 import { server } from "@/test/msw/server"
 import { stubPhone } from "@/test/stubPhone"
 import type { TransferHistoryCauseKind, TransferHistoryDeleteEvent, TransferHistoryInstance } from "@/types"
@@ -22,6 +24,7 @@ const mocks = vi.hoisted(() => {
   return {
     i18n: { t, i18n: { resolvedLanguage: "en", language: "en" } },
     incognitoMode: [false, () => {}] as [boolean, () => void],
+    trackerIcons: { data: undefined } as { data?: Record<string, string> },
   }
 })
 
@@ -29,10 +32,9 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => mocks.i18n,
 }))
-vi.mock("@/lib/incognito", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => mocks.incognitoMode,
-}))
+vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerIcons }))
+vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => ({ data: [] }) }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => mocks.incognitoMode }))
 
 const OTHER_KINDS: TransferHistoryCauseKind[] = ["backupRestore", "clientProxy", "outside"]
 
@@ -44,12 +46,8 @@ interface DeletesRequest {
 
 let deletesOf: Map<number, TransferHistoryDeleteEvent[]>
 let requests: DeletesRequest[]
-// While set, the route waits for it before it answers.
 let hold: Promise<void> | undefined
-// Answers the held requests. The teardown calls it too, so a test that fails before it answers them still ends.
 let release: () => void
-// The client of the rendered table. A test ends only after its requests answered, as a request that is still on its way
-// reaches the route of the next test.
 let client: QueryClient | undefined
 
 function event(instanceId: number, index: number, time: number, kind: TransferHistoryCauseKind, name?: string): TransferHistoryDeleteEvent {
@@ -75,7 +73,9 @@ function renderTable(instances: TransferHistoryInstance[]) {
   client = queryClient
   const table = (to: number) => (
     <QueryClientProvider client={queryClient}>
-      <DeletedTorrents scope="30d" instances={instances} period={{ from: new Date(0), to: new Date(to) }} displayGroup={group => `group:${group}`} />
+      <TooltipProvider>
+        <DeletedTorrents scope="30d" instances={instances} period={{ from: new Date(0), to: new Date(to) }} displayGroup={group => `group:${group}`} />
+      </TooltipProvider>
     </QueryClientProvider>
   )
   const view = render(table(1e12))
@@ -83,11 +83,9 @@ function renderTable(instances: TransferHistoryInstance[]) {
 }
 
 function shownNames(): string[] {
-  // A phone row puts the name in a button when the row opens, and in a div when it has nothing more to show.
-  return [...document.querySelectorAll("tbody tr td:nth-child(2) > span[title], tbody tr td:nth-child(2) > button > span[title], tbody tr td:nth-child(2) > div > span[title]")].map(node => node.getAttribute("title") ?? "")
+  return [...document.querySelectorAll("tbody tr td:nth-child(2) > :first-child")].map(node => node.textContent ?? "")
 }
 
-// The names of ten deletes of an instance in a row, from the delete with the index first.
 function tenNames(instanceId: number, first: number): string[] {
   return Array.from({ length: 10 }, (_, index) => `Built.Name.${instanceId}.${first + index}-GRP`)
 }
@@ -101,12 +99,8 @@ function previousPage(): HTMLButtonElement {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  })
   mocks.incognitoMode = [false, () => {}]
+  mocks.trackerIcons = { data: undefined }
   requests = []
   hold = undefined
   release = () => {}
@@ -140,7 +134,6 @@ afterEach(async () => {
     cleanup()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
-    // A test of Show fewer stubs it, as jsdom has no layout.
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
   }
 })
@@ -164,7 +157,7 @@ describe("DeletedTorrents", () => {
     expect(trigger("deletes.filters.other").textContent).toBe("deletes.filters.other2")
     expect(screen.getAllByText("· Remove old").length).toBeGreaterThan(0)
     expect(screen.getAllByText("· sonarr key").length).toBeGreaterThan(0)
-    expect(screen.getAllByTitle("group:Aurora · Seedbox").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("group:Aurora · Seedbox").length).toBeGreaterThan(0)
 
     fireEvent.mouseDown(trigger("deletes.filters.automation"), { button: 0 })
     await vi.waitFor(() => expect(shownNames()).toEqual(["Built.Name.1.0-GRP", "Built.Name.2.0-GRP"]))
@@ -175,7 +168,6 @@ describe("DeletedTorrents", () => {
   })
 
   it("shows ten deletes for each page on a desktop, merges the instances with the newest first, and loads the next server page when a page needs it", async () => {
-    // Instance 2 has the newer deletes, so the first pages of the table hold only them.
     deletesOf.set(1, Array.from({ length: 40 }, (_, index) => event(1, index, 500_000 - index * 10, "user")))
     deletesOf.set(2, Array.from({ length: 70 }, (_, index) => event(2, index, 1_000_000 - index * 10, "user")))
     renderTable([instance(1, "Seedbox"), instance(2, "Home")])
@@ -184,7 +176,6 @@ describe("DeletedTorrents", () => {
     expect(screen.getByText("table.range from=1 to=10 total=110")).toBeTruthy()
     expect(previousPage().disabled).toBe(true)
 
-    // The first five pages come from the first server page of each instance.
     for (const first of [10, 20, 30, 40]) {
       fireEvent.click(nextPage())
       expect(shownNames()).toEqual(tenNames(2, first))
@@ -240,13 +231,11 @@ describe("DeletedTorrents", () => {
     expect(screen.queryByLabelText("table.nextPage")).toBeNull()
   })
 
-  // regression: #4132
   it("shows a delete once when a new delete moves it onto the next page", async () => {
     deletesOf.set(1, Array.from({ length: 60 }, (_, index) => event(1, index, 1_000_000 - index * 10, "user")))
     renderTable([instance(1, "Seedbox")])
     await vi.waitFor(() => expect(shownNames()).toEqual(tenNames(1, 0)))
 
-    // Two new deletes before the next server page push the last two rows of the first server page onto the second one.
     deletesOf.set(1, [event(1, 100, 2_000_000, "user"), event(1, 101, 1_999_000, "user"), ...deletesOf.get(1)!])
     const names = shownNames()
     for (const first of [10, 20, 30, 40]) {
@@ -260,7 +249,6 @@ describe("DeletedTorrents", () => {
     expect(new Set(names).size).toBe(60)
   })
 
-  // regression: #4132
   it("keeps the rows while the rows of a moved period load", async () => {
     deletesOf.set(1, [event(1, 0, 5_000, "user")])
     const { moveTo } = renderTable([instance(1, "Seedbox")])
@@ -278,7 +266,6 @@ describe("DeletedTorrents", () => {
     await vi.waitFor(() => expect(shownNames()).toEqual(["Built.Name.1.1-GRP", "Built.Name.1.0-GRP"]))
   })
 
-  // regression: #4132
   it("lets the user load a page again after it failed", async () => {
     deletesOf.set(1, Array.from({ length: 60 }, (_, index) => event(1, index, 1_000_000 - index * 10, "user")))
     let failNext = true
@@ -296,14 +283,12 @@ describe("DeletedTorrents", () => {
       fireEvent.click(nextPage())
     }
     await vi.waitFor(() => expect(screen.getByText(/database is locked/)).toBeTruthy())
-    // The table stays on the last page that it has the rows of.
     expect(shownNames()).toEqual(tenNames(1, 40))
     await vi.waitFor(() => expect(nextPage().disabled).toBe(false))
     fireEvent.click(nextPage())
     await vi.waitFor(() => expect(shownNames()).toEqual(tenNames(1, 50)))
   })
 
-  // regression: #4179
   it("shows the deletes that a phone loaded on Show more, also after a reload failed", async () => {
     stubPhone("upright")
     deletesOf.set(1, Array.from({ length: 60 }, (_, index) => event(1, index, 1_000_000 - index * 10, "user")))
@@ -312,7 +297,6 @@ describe("DeletedTorrents", () => {
     renderTable([instance(1, "Seedbox")])
     await vi.waitFor(() => expect(shownNames()).toHaveLength(5))
     failing = true
-    // A window that gets the focus again loads the page again.
     act(() => {
       focusManager.setFocused(false)
       focusManager.setFocused(true)
@@ -324,7 +308,6 @@ describe("DeletedTorrents", () => {
     expect(shownNames()).toHaveLength(15)
   })
 
-  // regression: #4179
   it("shows five deletes on a phone, ten more for each Show more, and loads the next page after the loaded ones", async () => {
     stubPhone("upright")
     deletesOf.set(1, Array.from({ length: 60 }, (_, index) => event(1, index, 1_000_000 - index * 10, "user")))
@@ -346,14 +329,12 @@ describe("DeletedTorrents", () => {
     expect(screen.queryByText("deletes.more")).toBeNull()
   })
 
-  // regression: #4179
   it("shows the next loaded deletes on a phone at once, also while the loaded pages load again", async () => {
     stubPhone("upright")
     deletesOf.set(1, Array.from({ length: 60 }, (_, index) => event(1, index, 1_000_000 - index * 10, "user")))
     renderTable([instance(1, "Seedbox")])
     await vi.waitFor(() => expect(shownNames()).toHaveLength(5))
     hold = new Promise(resolve => { release = resolve })
-    // A window that gets the focus again loads the page again.
     act(() => {
       focusManager.setFocused(false)
       focusManager.setFocused(true)
@@ -366,7 +347,6 @@ describe("DeletedTorrents", () => {
     release()
   })
 
-  // regression: #4179
   it("shows five deletes again on a phone after Show fewer, and keeps its button in view", async () => {
     stubPhone("upright")
     deletesOf.set(1, Array.from({ length: 60 }, (_, index) => event(1, index, 1_000_000 - index * 10, "user")))
@@ -386,7 +366,6 @@ describe("DeletedTorrents", () => {
     expect(screen.queryByText("table.showFewer")).toBeNull()
   })
 
-  // regression: #4179
   it("loads the first page of the other filters of each instance after the first filter", async () => {
     deletesOf.set(1, [event(1, 0, 5_000, "user")])
     deletesOf.set(2, [event(2, 0, 4_000, "automation")])
@@ -395,7 +374,6 @@ describe("DeletedTorrents", () => {
     await vi.waitFor(() => expect(requests.filter(request => request.cause !== null).map(request => `${request.instanceId} ${request.cause} ${request.offset}`).sort()).toEqual([
       "1 automation 0", "1 other 0", "1 user 0", "2 automation 0", "2 other 0", "2 user 0",
     ]))
-    // The rows of a switch come from the preload only when each preload answered.
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
     const trigger = (labelKey: string) => screen.getByText(labelKey).closest("button")!
     fireEvent.mouseDown(trigger("deletes.filters.user"), { button: 0 })
@@ -403,7 +381,6 @@ describe("DeletedTorrents", () => {
     expect(shownNames()).toEqual(["Built.Name.1.0-GRP"])
   })
 
-  // regression: #4179
   it("keeps the rows of the last filter, dimmed, until the rows of the next filter load", async () => {
     deletesOf.set(1, [event(1, 0, 5_000, "user"), event(1, 1, 4_000, "automation")])
     let preloading = false
@@ -419,7 +396,6 @@ describe("DeletedTorrents", () => {
     }))
     renderTable([instance(1, "Seedbox")])
     await vi.waitFor(() => expect(shownNames()).toHaveLength(2))
-    // The preload of the filter Automations still waits, so a switch has no rows of its own yet.
     await vi.waitFor(() => expect(preloading).toBe(true))
     const trigger = (labelKey: string) => screen.getByText(labelKey).closest("button")!
 
@@ -432,7 +408,6 @@ describe("DeletedTorrents", () => {
     expect(document.querySelector("table")!.closest("[aria-busy]")!.getAttribute("aria-busy")).toBe("false")
   })
 
-  // regression: #4179
   it("shows five deletes again on a phone after a return to an earlier filter", async () => {
     stubPhone("upright")
     deletesOf.set(1, Array.from({ length: 60 }, (_, index) => event(1, index, 1_000_000 - index * 10, "user")))
@@ -443,7 +418,6 @@ describe("DeletedTorrents", () => {
     const trigger = (labelKey: string) => screen.getByText(labelKey).closest("button")!
 
     fireEvent.mouseDown(trigger("deletes.filters.user"), { button: 0 })
-    // The rows of the other filter show. Until they load, the earlier rows stay and keep their count.
     await vi.waitFor(() => expect(document.querySelector("table")!.closest("[aria-busy]")!.getAttribute("aria-busy")).toBe("false"))
     fireEvent.mouseDown(trigger("deletes.filters.all"), { button: 0 })
 
@@ -451,15 +425,13 @@ describe("DeletedTorrents", () => {
     expect(shownNames()).toHaveLength(5)
   })
 
-  // regression: #4179
   it("opens a delete with a cut name on a tap anywhere on its row on a phone, and closes it on the next tap", async () => {
     stubPhone("upright")
-    // jsdom has no layout. A name that needs more lines than the row shows has a larger scroll height.
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(60)
     vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(40)
     deletesOf.set(1, [event(1, 0, 5_000, "user")])
     renderTable([instance(1, "Seedbox")])
-    const name = (await screen.findByTitle("Built.Name.1.0-GRP")).closest("button")!
+    const name = (await screen.findByText("Built.Name.1.0-GRP")).closest("button")!
     expect(name.getAttribute("aria-expanded")).toBe("false")
 
     fireEvent.click(name)
@@ -469,16 +441,50 @@ describe("DeletedTorrents", () => {
     expect(name.getAttribute("aria-expanded")).toBe("false")
   })
 
-  // regression: #4179
   it("offers no opener on a phone for a delete whose name and cause show in full", async () => {
     stubPhone("upright")
     deletesOf.set(1, [event(1, 0, 5_000, "automation", "Tidy up")])
     renderTable([instance(1, "Seedbox")])
-    const name = await screen.findByTitle("Built.Name.1.0-GRP")
+    const name = await screen.findByText("Built.Name.1.0-GRP")
 
     expect(name.closest("tr")!.querySelector("[aria-expanded]")).toBeNull()
     fireEvent.click(name)
     expect(name.closest("tr")!.querySelector("[aria-expanded]")).toBeNull()
+  })
+
+  it("shows a cut-off cause on a tap on a touch screen wider than a phone, where the row does not open", async () => {
+    const touchWindow = window as Window & { ontouchstart?: unknown }
+    touchWindow.ontouchstart = null
+    try {
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200)
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(50)
+      deletesOf.set(1, [event(1, 0, 5_000, "automation", "Tidy up")])
+      renderTable([instance(1, "Seedbox")])
+      await vi.waitFor(() => expect(screen.getAllByText("· Tidy up").at(-1)!.getAttribute("data-state")).toBe("closed"))
+      const cause = screen.getAllByText("· Tidy up").at(-1)!
+
+      fireEvent.pointerDown(cause, { pointerType: "touch" })
+      fireEvent.pointerUp(cause, { pointerType: "touch" })
+      fireEvent.click(cause)
+
+      expect(screen.getByRole("tooltip").textContent).toContain("· Tidy up")
+    } finally {
+      delete touchWindow.ontouchstart
+    }
+  })
+
+  it("shows the tracker icon next to the tracker of each delete, the first letter for a tracker with no icon, and none for Public", async () => {
+    mocks.trackerIcons = { data: { "a.test": "data:image/png;base64,YQ==" } }
+    deletesOf.set(1, [
+      { ...event(1, 0, 7_000, "user"), trackerGroup: "a.test" },
+      { ...event(1, 1, 6_000, "user"), trackerGroup: "c.test" },
+      { ...event(1, 2, 5_000, "user"), trackerGroup: "Public" },
+    ])
+    renderTable([instance(1, "Seedbox")])
+
+    await vi.waitFor(() => expect(shownNames()).toHaveLength(3))
+    const trackerCells = [...document.querySelectorAll("tbody tr td:nth-child(3)")]
+    expect(trackerCells.map(cell => cell.querySelector("img")?.getAttribute("src") ?? cell.querySelector("span[aria-hidden=true]")?.textContent ?? null)).toEqual(["data:image/png;base64,YQ==", "C", null])
   })
 
   it("masks the torrent names in incognito mode", async () => {
@@ -486,8 +492,9 @@ describe("DeletedTorrents", () => {
     deletesOf.set(1, [event(1, 0, 5_000, "user")])
     renderTable([instance(1, "Seedbox")])
 
+    const fake = renderHook(() => useIncognito()).result.current.torrentName({ hash: "1-0", name: "Built.Name.1.0-GRP" })
     await vi.waitFor(() => expect(shownNames()).toHaveLength(1))
-    expect(shownNames()[0]).not.toBe("Built.Name.1.0-GRP")
+    expect(shownNames()[0]).toBe(fake)
     expect(document.body.textContent).not.toContain("Built.Name.1.0-GRP")
   })
 })

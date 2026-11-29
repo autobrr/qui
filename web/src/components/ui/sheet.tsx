@@ -48,7 +48,6 @@ function SheetOverlay({
   )
 }
 
-// A transparent top border, not padding, keeps a sheet at the top edge clear of the iOS status bar and its fade: callers set p-0, and the close button positions from inside the border.
 const clearTopEdge = "border-t-[length:calc(var(--app-inset-top)+var(--app-fade-gap))] border-t-transparent"
 
 function SheetContent({
@@ -56,16 +55,18 @@ function SheetContent({
   children,
   side = "right",
   hideClose = false,
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
   hideClose?: boolean
+  overlayClassName?: string
 }) {
   const { t } = useTranslation("common")
 
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={overlayClassName} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(

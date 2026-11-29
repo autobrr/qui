@@ -144,6 +144,37 @@
       "submit": "변경 사항 저장",
       "saving": "저장 중..."
     },
+    "templates": {
+      "title": "템플릿",
+      "help": "아래 권한을 도구에 필요한 권한으로 바꾸고, 필요하면 인스턴스 제한도 지웁니다. 이후에도 각 항목을 바꿀 수 있습니다.",
+      "pick": "템플릿 선택",
+      "items": {
+        "autobrr": {
+          "name": "autobrr",
+          "description": "Cross-Seed 및 시즌 팩 웹훅 (다운로드 클라이언트 제외)"
+        },
+        "dashbrr": {
+          "name": "dashbrr",
+          "description": "인스턴스 목록 및 전송 합계 (dashbrr 0.5.0 이상)"
+        },
+        "homepage": {
+          "name": "Homepage",
+          "description": "qui 위젯. 위젯에 instance를 설정한 경우에만 키를 인스턴스로 제한하세요"
+        },
+        "arrDirScan": {
+          "name": "Sonarr, Radarr, Lidarr, Readarr",
+          "description": "디렉터리 스캐너 웹훅 전용; 다운로드 클라이언트는 클라이언트 프록시 사용"
+        },
+        "quiExtension": {
+          "name": "qui-extension",
+          "description": "토렌트를 추가하는 브라우저 확장 프로그램"
+        },
+        "quiExtensionCrossSeed": {
+          "name": "qui-extension (Cross-Seed)",
+          "description": "토렌트 추가, 수동 매칭, 시즌 팩 조립"
+        }
+      }
+    },
     "permissions": {
       "title": "권한",
       "help": "쓰기에는 읽기와 실행이 포함됩니다. 설정에 자격 증명이 있으므로 실행에는 읽기가 포함되지 않습니다.",
@@ -1231,7 +1262,7 @@
   },
   "trackerCustomizations": {
     "cardTitle": "트래커 사용자 지정",
-    "cardDescription": "트래커 이름을 바꾸고 한 트래커의 도메인을 하나의 항목으로 병합합니다.",
+    "cardDescription": "트래커 이름을 바꾸고 한 트래커의 도메인을 하나의 항목으로 병합합니다. 이름을 바꾸거나 병합할 트래커를 선택하세요.",
     "loading": "트래커를 불러오는 중…",
     "mergedFrom": "병합 출처: {{domains}}",
     "original": "원본: {{domain}}",
@@ -1292,9 +1323,8 @@
     "emptyDescription": "인스턴스에 토렌트가 있으면 트래커가 여기에 표시됩니다.",
     "importButton": "가져오기",
     "exportButton": "내보내기",
-    "selectionHint": "이름을 바꾸거나 병합할 트래커를 선택하세요.",
+    "selectionLabel": "선택한 트래커",
     "selectedCount_other": "{{count}}개 선택됨",
-    "clearSelection": "선택 해제",
     "deleteDialog": {
       "title": "사용자 지정을 삭제하시겠습니까?",
       "description": "{{name}}의 트래커가 다시 원래 도메인으로 표시됩니다. 이 작업은 취소할 수 없습니다."
