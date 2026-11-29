@@ -28,7 +28,7 @@ These actions need no OK:
 - Close the report with a reason. qui shows the reason.
 - Delete the report.
 
-brrbin has no command for them yet. Until it has, end the session with a list for the maintainer: each report id, its action, and the issue URL or the close reason. The maintainer applies them.
+Run them with `brrbin reports link <id> <url>`, `brrbin reports close <id> --reason <text>`, and `brrbin reports delete <id>`.
 
 These actions wait for the maintainer's OK in the session:
 
