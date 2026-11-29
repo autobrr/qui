@@ -143,9 +143,9 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Trigger**: How a cross-seed was found: RSS, webhook, Library Scan, completion, or interactive apply. Tags, auto-resume, and Cross-seed filter scope are set per Trigger. _Avoid_: source, request source, mode.
 - **Existing torrent**: An already-seeded torrent in qBittorrent whose files back a cross-seed add. _Avoid_: source torrent, base torrent, parent torrent.
 - **Cross-seed filter scope**: Per-Trigger include and exclude rules for categories and tags that decide which Existing torrents can match. _Avoid_: source filter, eligibility filter, trigger filter.
-- **Settled source**: A source torrent that is complete and that qBittorrent is not moving or checking. Only a Settled source can give files to a cross-seed. Every Trigger reads the same rule. _Avoid_: ready, idle.
-- **Source gate**: The one rule that says if a torrent can give files now. It joins the source filter, the errored rule, and Settled source. _Avoid_: eligibility check, source check.
-- **Manual match**: A cross-seed apply where the user chooses the target torrent. Candidate discovery and the category and content-type gates are bypassed; the recheck is the arbiter of a wrong pick. _Avoid_: forced match, pinned match. The Source gate still applies, with no source filter.
+- **Settled source**: An Existing torrent that is complete and that qBittorrent is not moving or checking. Only a Settled source can give files to a cross-seed. Every Trigger reads the same rule. _Avoid_: ready, idle.
+- **Source gate**: The one rule that says if a torrent can give files now. It joins the Cross-seed filter scope, the errored rule, and Settled source. _Avoid_: eligibility check, source check.
+- **Manual match**: A cross-seed apply where the user chooses the target torrent. Candidate discovery and the category and content-type gates are bypassed; the Source gate still applies without Cross-seed filter scope, and the recheck is the arbiter of a wrong pick. _Avoid_: forced match, pinned match.
 - **Injection**: The pipeline that turns a `.torrent` file into a torrent in qBittorrent: local candidates, Match verdict, Add verdict, adding, Alignment, and Settle. _Avoid_: apply, apply step (apply is the user action that starts an Injection).
 - **Numbering scheme**: How a TV release names its episode: seasoned (`S04E15`) or absolute (`- 81`, no season). A pair of releases that use the same scheme compare episode numbers directly. _Avoid_: anime numbering, episode format.
 - **Absolute episode map**: A Sonarr-sourced `(season, episode, absolute)` triple that lets a seasoned release (`S04E15`) match an absolute-numbered release (`- 81`). _Avoid_: episode map, Sonarr mapping, episode translation, absolute lookup.
@@ -221,14 +221,14 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Pre-add check**: The Blocklist check and the check for an existing torrent by v1 and v2 hash. They run before qui builds a link tree for an add. A manual assembly from several episodes skips the Blocklist. _Avoid_: Admission (an External Program term).
 - **Blocklist**: Saved infohashes per instance that qui refuses to cross-seed during the Pre-add check (skipped only by manual Season pack assembly). _Avoid_: ignore list, denylist.
 - **Piece boundary check**: The check that refuses an add when a Pending file shares a torrent piece with a file on disk, because the download can change that file. A setting turns it off, but not after a link mode fallback. Reflink mode does not need it. _Avoid_: piece check, unsafe extras.
-- **Partial pool**: Related partial cross-seeds that share one source torrent. qui lets one member download at a time and links each completed file into the other members. _Avoid_: Pooled group.
+- **Partial pool**: Related partial cross-seeds that share one Existing torrent. qui lets one member download at a time and links each completed file into the other members. _Avoid_: Pooled group.
 - **Pool member**: One torrent in a partial pool.
 - **Pool admission**: The step that makes a new partial add a pool member, and the window after it during which more members can join. _Avoid_: Admission alone (see Admitted Execution and Pre-add check).
 
 ## Cross-seed instance
 
 - **Cross-seed instance**: The instance that receives the cross-seeds found on another instance. Set on the Source instance. _Avoid_: target instance, destination instance.
-- **Source instance**: An instance that names a Cross-seed instance and holds the matched torrents. _Avoid_: source (that is the source torrent), library instance.
+- **Source instance**: An instance that names a Cross-seed instance and holds the matched torrents. _Avoid_: source (that is an Existing torrent), library instance.
 
 ## Automations
 
@@ -276,7 +276,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Preference catalog**: The qui list of qBittorrent preferences that says, for each key, where qui shows it and whether a user can change it. _Avoid_: Preference schema, field registry.
 - **Network binding**: The network interface and the IP address that qBittorrent uses for peer connections. _Avoid_: Bind interface, outgoing interface.
 - **Filesystem access**: How qui reaches the files of an instance: local, remote over SSH after the user confirms the host key, or none. The access mode decides which file operations qui may run on the instance, for example reading file contents or writing. _Avoid_: Capability (that comes from the qBittorrent version), remote instance (for an instance without SSH access).
-- **Capability**: something an instance can do or send because of its qBittorrent version, for example editing trackers or sending Popularity in the torrent list. A field that the instance does not send is unknown, not zero. _Avoid_: support flag, feature flag.
+- **Capability**: Something an instance can do or send because of its qBittorrent version, for example editing trackers or sending Popularity in the torrent list. A field that the instance does not send is unknown, not zero. _Avoid_: support flag, feature flag.
 
 ## Allowed Hosts
 
