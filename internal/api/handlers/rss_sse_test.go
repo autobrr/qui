@@ -27,6 +27,7 @@ import (
 
 	"github.com/autobrr/qui/internal/api/ctxkeys"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/secrets"
 )
 
 func syntheticRSSItems(t *testing.T, feedCount, articleCount int) qbt.RSSItems {
@@ -57,6 +58,45 @@ func syntheticRSSItems(t *testing.T, feedCount, articleCount int) qbt.RSSItems {
 	return items
 }
 
+func TestRSSPollBroadcastsWhenAKeyOrARawValueChanges(t *testing.T) {
+	t.Parallel()
+
+	polls := []struct {
+		items     qbt.RSSItems
+		broadcast bool
+	}{
+		{qbt.RSSItems{}, true},
+		{qbt.RSSItems{}, false},
+		{qbt.RSSItems{"Feed": json.RawMessage(`{"uid":"{1}"}`)}, true},
+		{qbt.RSSItems{"Feed": json.RawMessage(`{"uid":"{1}"}`)}, false},
+		{qbt.RSSItems{"Feed": json.RawMessage(`{"uid":"{2}"}`)}, true},
+		{qbt.RSSItems{"Other": json.RawMessage(`{"uid":"{2}"}`)}, true},
+		{nil, true},
+		{nil, false},
+		{qbt.RSSItems{}, true},
+	}
+	next := 0
+	client := &rssSSEClient{instanceID: 1, audience: secrets.Full(), events: make(chan rssSSEFrame, 1), done: make(chan struct{})}
+	handler := &RSSSSEHandler{
+		getRSSItems: func(context.Context, int, bool) (qbt.RSSItems, error) { return polls[next].items, nil },
+		clients:     map[int]map[*rssSSEClient]struct{}{1: {client: {}}},
+		pollers:     make(map[int]context.CancelFunc),
+	}
+
+	var last *rssPoll
+	for next = range polls {
+		var unchanged bool
+		last, unchanged = handler.pollAndBroadcast(t.Context(), 1, last)
+		assert.Equal(t, !polls[next].broadcast, unchanged, "poll %d", next)
+		select {
+		case <-client.events:
+			assert.True(t, polls[next].broadcast, "poll %d sent an update", next)
+		default:
+			assert.False(t, polls[next].broadcast, "poll %d sent no update", next)
+		}
+	}
+}
+
 func TestRSSPollAndBroadcastHandlesLargeUnchangedPayload(t *testing.T) {
 	t.Parallel()
 
@@ -78,7 +118,7 @@ func TestRSSPollAndBroadcastHandlesLargeUnchangedPayload(t *testing.T) {
 
 	lastItems, unchanged := handler.pollAndBroadcast(t.Context(), 1, nil)
 	require.False(t, unchanged)
-	require.NotEmpty(t, lastItems)
+	require.NotNil(t, lastItems)
 
 	frame := <-client.events
 	require.Equal(t, rssEventFeedsUpdate, frame.event)
@@ -236,7 +276,7 @@ func TestRSSStreamHidesLinksPerSubscriber(t *testing.T) {
 			return items, nil
 		},
 		clients: make(map[int]map[*rssSSEClient]struct{}),
-		pollers: make(map[int]context.CancelFunc),
+		pollers: map[int]context.CancelFunc{1: func() {}},
 	}
 	rssRead := models.Permission{Area: models.AreaRSS, Level: models.LevelRead}
 	subscribers := []struct {
@@ -320,11 +360,6 @@ func (l *lockedLog) String() string {
 }
 
 func TestRSSStreamSkipsAnUpdateThatItCannotHideAndKeepsTheSubscriber(t *testing.T) {
-	logs := &lockedLog{}
-	origLogger := log.Logger
-	log.Logger = zerolog.New(logs).Level(zerolog.ErrorLevel)
-	t.Cleanup(func() { log.Logger = origLogger })
-
 	unreadable := qbt.RSSItems{"Feed": json.RawMessage(`{"uid":"{1}","title":"\ud800"}`)}
 	readable := qbt.RSSItems{"Feed": json.RawMessage(`{"uid":"{1}","url":"https://tracker.example/rss/made-up-key"}`)}
 	var current atomic.Pointer[qbt.RSSItems]
@@ -332,8 +367,12 @@ func TestRSSStreamSkipsAnUpdateThatItCannotHideAndKeepsTheSubscriber(t *testing.
 	handler := &RSSSSEHandler{
 		getRSSItems: func(context.Context, int, bool) (qbt.RSSItems, error) { return *current.Load(), nil },
 		clients:     make(map[int]map[*rssSSEClient]struct{}),
-		pollers:     make(map[int]context.CancelFunc),
+		pollers:     map[int]context.CancelFunc{1: func() {}},
 	}
+	logs := &lockedLog{}
+	origLogger := log.Logger
+	log.Logger = zerolog.New(logs).Level(zerolog.ErrorLevel)
+	t.Cleanup(func() { log.Logger = origLogger })
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	readKey := &models.APIKey{Permissions: []models.Permission{{Area: models.AreaRSS, Level: models.LevelRead}}}
@@ -350,10 +389,11 @@ func TestRSSStreamSkipsAnUpdateThatItCannotHideAndKeepsTheSubscriber(t *testing.
 
 	last, _ := handler.pollAndBroadcast(ctx, 1, nil)
 	assert.JSONEq(t, `{"Feed":{"uid":"{1}","title":"\ud800"}}`, readItems(streams[1]))
-	assert.Contains(t, logs.String(), "failed to encode RSS update")
+	assert.Equal(t, 1, strings.Count(logs.String(), "failed to encode RSS update"))
 
 	current.Store(&readable)
 	handler.pollAndBroadcast(ctx, 1, last)
 	assert.JSONEq(t, `{"Feed":{"uid":"{1}","url":"https://tracker.example#971a0b65"}}`, readItems(streams[0]))
 	assert.JSONEq(t, `{"Feed":{"uid":"{1}","url":"https://tracker.example/rss/made-up-key"}}`, readItems(streams[1]))
+	assert.Equal(t, 1, strings.Count(logs.String(), "failed to encode RSS update"))
 }

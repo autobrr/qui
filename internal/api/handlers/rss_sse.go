@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"sync"
 	"time"
@@ -265,7 +266,7 @@ func (h *RSSSSEHandler) stopPoller(instanceID int) {
 func (h *RSSSSEHandler) pollLoop(ctx context.Context, instanceID int) {
 	log.Debug().Int("instanceID", instanceID).Msg("RSS SSE poll loop started")
 
-	var lastItems []byte
+	var last *rssPoll
 	pollInterval := rssPollInterval
 	timer := time.NewTimer(pollInterval)
 	defer timer.Stop()
@@ -277,7 +278,7 @@ func (h *RSSSSEHandler) pollLoop(ctx context.Context, instanceID int) {
 			return
 		case <-timer.C:
 			var unchanged bool
-			lastItems, unchanged = h.pollAndBroadcast(ctx, instanceID, lastItems)
+			last, unchanged = h.pollAndBroadcast(ctx, instanceID, last)
 			pollInterval = nextRSSPollInterval(pollInterval, unchanged)
 			timer.Reset(pollInterval)
 		}
@@ -291,30 +292,32 @@ func nextRSSPollInterval(current time.Duration, unchanged bool) time.Duration {
 	return min(current*2, rssMaxPollInterval)
 }
 
-func (h *RSSSSEHandler) pollAndBroadcast(ctx context.Context, instanceID int, lastItems []byte) ([]byte, bool) {
+func (h *RSSSSEHandler) pollAndBroadcast(ctx context.Context, instanceID int, last *rssPoll) (*rssPoll, bool) {
 	items, err := h.getRSSItems(ctx, instanceID, true)
 	if err != nil {
 		if ctx.Err() != nil {
 			log.Debug().Int("instanceID", instanceID).Msg("RSS SSE poll cancelled")
-			return lastItems, false
+			return last, false
 		}
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("RSS SSE poll failed")
-		return lastItems, false
+		return last, false
 	}
 
-	currentItems, err := json.Marshal(items) //nolint:forbidigo // the bytes that compare two RSS polls are not an exit
-	if err != nil {
-		log.Error().Err(err).Int("instanceID", instanceID).Msg("failed to marshal RSS items for SSE comparison")
-		return lastItems, false
-	}
-
-	if bytes.Equal(currentItems, lastItems) {
-		return lastItems, true
+	if last != nil && sameRSSItems(last.items, items) {
+		return last, true
 	}
 
 	log.Debug().Int("instanceID", instanceID).Msg("RSS SSE broadcasting update")
 
 	h.broadcast(instanceID, items)
 
-	return currentItems, false
+	return &rssPoll{items: items}, false
+}
+
+type rssPoll struct {
+	items qbt.RSSItems
+}
+
+func sameRSSItems(a, b qbt.RSSItems) bool {
+	return (a == nil) == (b == nil) && maps.EqualFunc(a, b, func(x, y json.RawMessage) bool { return bytes.Equal(x, y) })
 }

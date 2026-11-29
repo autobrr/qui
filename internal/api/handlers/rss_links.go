@@ -7,7 +7,6 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"sync"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
@@ -17,12 +16,11 @@ import (
 
 func (h *RSSHandler) restoreRSSRuleFeeds(w http.ResponseWriter, r *http.Request, instanceID int, req *SetRuleRequest) bool {
 	ctx := r.Context()
-	audience := middleware.AudienceOf(r)
-	saved := sync.OnceValues(func() ([]string, error) {
+	restore := secrets.Restorer(middleware.AudienceOf(r), secrets.TrackerPasskey, func() ([]string, error) {
 		return h.rssRuleFeedURLs(ctx, instanceID, req.Name)
 	})
 	for i, feed := range req.Rule.AffectedFeeds {
-		restored, err := secrets.Restore(audience, secrets.TrackerPasskey, feed, saved)
+		restored, err := restore(feed)
 		if err != nil {
 			return respondRSSRestore(w, rssRestoreError(err, "The rule feed "+feed, "RSS feed"), instanceID)
 		}
