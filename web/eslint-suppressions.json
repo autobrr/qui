@@ -175,9 +175,6 @@
     }
   },
   "src/components/display-profiles/DisplayProfileChip.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 10
     }
