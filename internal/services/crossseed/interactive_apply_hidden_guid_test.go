@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
@@ -27,7 +26,6 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 		cached         TorrentSearchResult
 		torznabPath    string
 		cachedFor      string
-		noTorznab      bool
 		wantErr        error
 		wantError      string
 		wantRetryTime  bool
@@ -46,18 +44,6 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 			wantError:      "download torrent: indexer Indexer 7 grab rate-limited until ",
 			wantRetryTime:  true,
 			wantDownloaded: []string{"dl/1?passkey=made-up-passkey"},
-		},
-		{
-			name: "torznab result without a Torznab client",
-			cached: TorrentSearchResult{
-				Indexer:   "Indexer",
-				IndexerID: 7,
-				Title:     "Show.S01.1080p.WEB-DL-GRP",
-				Size:      100,
-			},
-			torznabPath: "dl/1?passkey=made-up-passkey",
-			noTorznab:   true,
-			wantError:   "download torrent: torznab search is not configured",
 		},
 		{
 			name: "RED or OPS result",
@@ -95,19 +81,15 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 			if tt.torznabPath != "" {
 				tt.cached.DownloadURL = torznab.url(tt.torznabPath)
 			}
-			svc := &Service{
-				instanceStore: &duplicateFilteringInstanceStore{
+			svc := testService(t, Parts{
+				Instances: &duplicateFilteringInstanceStore{
 					instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "Main"}},
 				},
-				syncManager: &duplicateFilteringSyncManager{
+				Sync: &duplicateFilteringSyncManager{
 					torrents: map[int][]qbt.Torrent{instanceID: {{Hash: sourceHash, Name: tt.cached.Title, Progress: 1}}},
 				},
-				searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-				jackettService:    torznab.jackett,
-			}
-			if tt.noTorznab {
-				svc.jackettService = nil
-			}
+				Torznab: torznab.jackett,
+			})
 			svc.cacheSearchResults(instanceID, cmp.Or(tt.cachedFor, sourceHash), []TorrentSearchResult{tt.cached})
 
 			resp, err := svc.ApplyTorrentSearchResults(t.Context(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{

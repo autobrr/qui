@@ -164,8 +164,6 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	}
 	asksGazelle := sites.asksGazelle(usableKeys)
 	switch {
-	case s.jackettService == nil && !asksGazelle:
-		return nil, pickWithoutSourceError(opts.SitePick, fmt.Errorf("%w: torznab search is not configured", ErrNoIndexersConfigured))
 	case torznabErr != nil && !asksGazelle:
 		return nil, fmt.Errorf("failed to load enabled torznab indexers: %w", torznabErr)
 	case torznabErr != nil:
@@ -243,9 +241,7 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	s.searchState = state
 	s.searchMu.Unlock()
 
-	if s.activityPublisher != nil {
-		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: opts.InstanceID})
-	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: opts.InstanceID})
 
 	go s.searchRunLoop(withRouteRun(runCtx), state)
 
@@ -520,9 +516,7 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 	s.notifySearchRun(context.Background(), state, canceled)
 	s.wakeLibrarySchedule()
 
-	if s.activityPublisher != nil {
-		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: state.run.InstanceID})
-	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: state.run.InstanceID})
 }
 
 func dedupCacheKey(instanceID int, torrents []*qbt.Torrent) string {
@@ -545,14 +539,12 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 	}
 
 	cacheKey := dedupCacheKey(instanceID, torrents)
-	if s.dedupCache != nil {
-		if entry, ok := s.dedupCache.Get(cacheKey); ok && entry != nil {
-			log.Debug().
-				Int("instanceID", instanceID).
-				Int("cachedCount", len(entry.deduplicated)).
-				Msg("[CROSSSEED-DEDUP] Using cached deduplication result")
-			return entry.deduplicated, entry.duplicateHashes
-		}
+	if entry, ok := s.dedupCache.Get(cacheKey); ok && entry != nil {
+		log.Debug().
+			Int("instanceID", instanceID).
+			Int("cachedCount", len(entry.deduplicated)).
+			Msg("[CROSSSEED-DEDUP] Using cached deduplication result")
+		return entry.deduplicated, entry.duplicateHashes
 	}
 
 	type torrentWithRelease struct {
@@ -653,7 +645,7 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 		}
 	}
 
-	if len(contested) > 0 && s.syncManager != nil {
+	if len(contested) > 0 {
 		filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, contested)
 		if err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to batch fetch torrent files for deduplication")
@@ -716,12 +708,10 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 		duplicateMap[rep.torrent.Hash] = append([]string(nil), group.duplicates...)
 	}
 
-	if s.dedupCache != nil {
-		s.dedupCache.Set(cacheKey, &dedupCacheEntry{
-			deduplicated:    deduplicated,
-			duplicateHashes: duplicateMap,
-		}, ttlcache.DefaultTTL)
-	}
+	s.dedupCache.Set(cacheKey, &dedupCacheEntry{
+		deduplicated:    deduplicated,
+		duplicateHashes: duplicateMap,
+	}, ttlcache.DefaultTTL)
 
 	return deduplicated, duplicateMap
 }
@@ -1332,7 +1322,7 @@ func (s *Service) recordGazelleLookups(state *searchRunState, lookups []GazelleL
 
 func (s *Service) gazelleTargetsSeeded(ctx context.Context, instanceID int, torrent *qbt.Torrent) bool {
 	sourceSite, isGazelleSource := s.detectGazelleSourceSite(torrent)
-	if !isGazelleSource || s.syncManager == nil {
+	if !isGazelleSource {
 		return false
 	}
 	var torrentBytes []byte
@@ -1389,7 +1379,7 @@ func (s *Service) finishSearchCandidate(state *searchRunState, crossSeedsAdded i
 }
 
 func (s *Service) reportIndexerOutcomes(jobID uint64, indexerAdds, indexerFails map[int]int) {
-	if s.jackettService == nil || jobID == 0 {
+	if jobID == 0 {
 		return
 	}
 

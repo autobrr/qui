@@ -15,7 +15,6 @@ import (
 	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/biglib"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestMemoryBudget_WebhookCheck(t *testing.T) {
@@ -35,14 +34,12 @@ func TestMemoryBudget_WebhookCheck(t *testing.T) {
 	testutil.SetUnexportedField(t, pool, "clients", map[int]*qbittorrent.Client{instance.ID: client})
 
 	syncs := qbittorrent.NewSyncManager(pool, nil)
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      syncs,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      syncs,
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return &models.CrossSeedAutomationSettings{}, nil
 	}
 	svc.StartHeldTitles(t.Context(), syncs, pool, nil)
 	require.Eventually(t, func() bool { return svc.heldTitles.ready(t.Context(), []int{instance.ID}) }, time.Minute, time.Millisecond)

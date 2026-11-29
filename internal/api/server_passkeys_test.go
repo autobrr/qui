@@ -21,7 +21,9 @@ import (
 	"github.com/autobrr/qui/internal/backups"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -129,7 +131,13 @@ func newPasskeyRig(t *testing.T) *passkeyRig {
 	deps.ClientPool = clientPool
 	deps.SyncManager = syncManager
 	deps.BackupService = backups.NewService(backupStore, syncManager, backups.Config{DataDir: t.TempDir()}, nil)
-	deps.CrossSeedService = crossseed.NewService(instanceStore, syncManager, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	deps.CrossSeedService = crossseed.NewService(crossseed.Parts{
+		Instances: instanceStore, Sync: syncManager, Torznab: deps.JackettService,
+		ProgramRunner: externalprograms.NewService(nil, nil, nil), Notifier: deps.NotificationService, SystemNotices: deps.SystemNotices,
+		MetadataCredsRevision: func(context.Context) (time.Time, error) { return time.Time{}, nil },
+		MetadataCredentials:   func(context.Context) (string, string, error) { return "", "", nil },
+		HelperTorrents:        deps.Transfers, Activity: activity.NopPublisher{},
+	})
 
 	router, err := NewServer(deps).Handler()
 	require.NoError(t, err)

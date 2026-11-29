@@ -22,7 +22,6 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func blocklistWithPack(t *testing.T, torrentData string) *models.CrossSeedBlocklistStore {
@@ -104,26 +103,23 @@ func newBlockedPackFixture(t *testing.T, blocked bool) *blockedPackFixture {
 		torrentData: torrentData,
 		linkDir:     inst.HardlinkBaseDir,
 	}
-	f.svc = &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:      f.sm,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{
-				SeasonPackEnabled:           true,
-				SeasonPackAutomationEnabled: true,
-				SeasonPackCoverageThreshold: 0.75,
-			}, nil
-		},
-		seasonPackRunStore: f.runs,
+	f.svc = testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           f.sm,
+		SeasonPackRuns: f.runs,
+	})
+	f.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return &models.CrossSeedAutomationSettings{
+			SeasonPackEnabled:           true,
+			SeasonPackAutomationEnabled: true,
+			SeasonPackCoverageThreshold: 0.75,
+		}, nil
 	}
-	f.svc.seasonPackAdd = f.svc
 	if blocked {
 		f.svc.blocklistStore = blocklistWithPack(t, torrentData)
 	}
 	f.adds = withLinkAdder(f.svc)
-	f.svc.SetBackendPool(fsops.NewPool(f.svc.instanceStore, local.NewBackend()))
+	f.svc.backendPool = fsops.NewPool(f.svc.instanceStore, local.NewBackend())
 	return f
 }
 

@@ -22,18 +22,18 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/pkg/infohash"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-func manualMatchTestService(instance *models.Instance, torrents []qbt.Torrent, files map[string]qbt.TorrentFiles) *Service {
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      &applyFakeSyncManager{newFakeSyncManager(instance, torrents, files)},
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	svc.settler = idleSettler(svc.syncManager)
-	return svc
+func manualMatchTestService(tb testing.TB, instance *models.Instance, torrents []qbt.Torrent, files map[string]qbt.TorrentFiles) *Service {
+	return manualMatchServiceOn(tb, instance, &applyFakeSyncManager{newFakeSyncManager(instance, torrents, files)})
+}
+
+func manualMatchServiceOn(tb testing.TB, instance *models.Instance, sync serviceSync) *Service {
+	return testService(tb, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      sync,
+		Settler:   idleSettler(sync),
+	})
 }
 
 func TestManualMatchPackProposalLimit(t *testing.T) {
@@ -54,7 +54,7 @@ func TestManualMatchPackProposalLimit(t *testing.T) {
 				torrents = append(torrents, qbt.Torrent{Hash: hash, Name: names[i], Progress: 1, Size: file.Size})
 				files[hash] = qbt.TorrentFiles{{Name: names[i], Size: file.Size}}
 			}
-			svc := manualMatchTestService(&models.Instance{ID: 1, Name: "local"}, torrents, files)
+			svc := manualMatchTestService(t, &models.Instance{ID: 1, Name: "local"}, torrents, files)
 			resp, err := svc.ManualMatchProposals(t.Context(), 1, data, infohash.Hash{})
 			require.NoError(t, err)
 			require.True(t, resp.PackMode)
@@ -89,7 +89,7 @@ func TestManualMatchSeasonNumeralPackMode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			data := createTestTorrent(t, tt.torrentName, tt.files, 256*1024)
-			svc := manualMatchTestService(&models.Instance{ID: 1, Name: "local"}, nil, nil)
+			svc := manualMatchTestService(t, &models.Instance{ID: 1, Name: "local"}, nil, nil)
 			resp, err := svc.ManualMatchProposals(t.Context(), 1, data, infohash.Hash{})
 			require.NoError(t, err)
 			require.Equal(t, tt.wantPackMode, resp.PackMode)
@@ -108,7 +108,7 @@ func TestFindCandidatesManualTarget(t *testing.T) {
 	target := qbt.Torrent{Hash: targetHash, Name: "Totally.Different.Show.S01.1080p.WEB-DL.x264-AAA", Progress: 1}
 
 	t.Run("pinned target bypasses release matching", func(t *testing.T) {
-		svc := manualMatchTestService(instance, []qbt.Torrent{target}, nil)
+		svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, nil)
 		resp, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
 			TorrentName:       "Unrelated.Concert.2024.720p.WEB.x265-BBB",
 			TargetInstanceIDs: []int{instanceID},
@@ -122,7 +122,7 @@ func TestFindCandidatesManualTarget(t *testing.T) {
 	})
 
 	t.Run("unknown hash errors", func(t *testing.T) {
-		svc := manualMatchTestService(instance, []qbt.Torrent{target}, nil)
+		svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, nil)
 		_, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
 			TorrentName:       "Whatever.2024.1080p.WEB.x264-GRP",
 			TargetInstanceIDs: []int{instanceID},
@@ -134,7 +134,7 @@ func TestFindCandidatesManualTarget(t *testing.T) {
 	t.Run("incomplete target errors", func(t *testing.T) {
 		incomplete := target
 		incomplete.Progress = 0.5
-		svc := manualMatchTestService(instance, []qbt.Torrent{incomplete}, nil)
+		svc := manualMatchTestService(t, instance, []qbt.Torrent{incomplete}, nil)
 		_, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
 			TorrentName:       "Whatever.2024.1080p.WEB.x264-GRP",
 			TargetInstanceIDs: []int{instanceID},
@@ -144,7 +144,7 @@ func TestFindCandidatesManualTarget(t *testing.T) {
 	})
 
 	t.Run("requires exactly one instance", func(t *testing.T) {
-		svc := manualMatchTestService(instance, []qbt.Torrent{target}, nil)
+		svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, nil)
 		_, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
 			TorrentName:      "Whatever.2024.1080p.WEB.x264-GRP",
 			ManualTargetHash: targetHash,
@@ -167,7 +167,7 @@ func TestCrossSeedManualTargetAppliesMismatchedTitle(t *testing.T) {
 
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	target := qbt.Torrent{Hash: targetHash, Name: "Renamed by user long ago", SavePath: "/downloads", Progress: 1, Size: size}
-	svc := manualMatchTestService(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
+	svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
 		targetHash: {{Name: incomingName + "/" + fileName, Size: size}},
 	})
 
@@ -178,7 +178,6 @@ func TestCrossSeedManualTargetAppliesMismatchedTitle(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, auto.Success)
 
-	withAdder(svc)
 	resp, err := svc.CrossSeed(context.Background(), &CrossSeedRequest{
 		TorrentData:       base64.StdEncoding.EncodeToString(torrentBytes),
 		TargetInstanceIDs: []int{instanceID},
@@ -218,11 +217,10 @@ func TestCrossSeedManualTargetZeroOverlapStillAdds(t *testing.T) {
 
 			instance := &models.Instance{ID: instanceID, Name: "main", UseHardlinks: tt.useHardlinks}
 			target := qbt.Torrent{Hash: targetHash, InfohashV1: targetHash, InfohashV2: targetHashV2, Name: "Sakura.Grove.S02.2160p.WEB-DL.x265-KIRI", SavePath: "/downloads", Progress: 1, Size: 9 << 20}
-			svc := manualMatchTestService(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
+			svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
 				targetHash: {{Name: "Sakura.Grove.S02.2160p.WEB-DL.x265-KIRI/episode.mkv", Size: 9 << 20}},
 			})
 
-			withAdder(svc)
 			resp, err := svc.CrossSeed(context.Background(), &CrossSeedRequest{
 				TorrentData:       base64.StdEncoding.EncodeToString(torrentBytes),
 				TargetInstanceIDs: []int{instanceID},
@@ -271,12 +269,9 @@ func TestCrossSeedManualTargetValidatedFilesStillRecheck(t *testing.T) {
 			targetHash: {{Name: incomingName + "/" + fileName, Size: size}},
 		})},
 	}
-	svc := manualMatchTestService(instance, nil, nil)
-	svc.syncManager = recorder
-	svc.settler = idleSettler(recorder)
+	svc := manualMatchServiceOn(t, instance, recorder)
 
 	startPaused := false
-	withAdder(svc)
 	resp, err := svc.CrossSeed(context.Background(), &CrossSeedRequest{
 		TorrentData:       base64.StdEncoding.EncodeToString(torrentBytes),
 		TargetInstanceIDs: []int{instanceID},
@@ -325,7 +320,7 @@ func TestManualMatchProposals(t *testing.T) {
 		},
 	}
 
-	svc := manualMatchTestService(instance, []qbt.Torrent{fullOverlap, partialOverlap, noOverlap, incomplete, moving}, files)
+	svc := manualMatchTestService(t, instance, []qbt.Torrent{fullOverlap, partialOverlap, noOverlap, incomplete, moving}, files)
 
 	resp, err := svc.ManualMatchProposals(context.Background(), instanceID, torrentBytes, infohash.Hash{})
 	require.NoError(t, err)
@@ -374,11 +369,11 @@ func TestManualMatchProposalsEffectiveSavePathTracksValidation(t *testing.T) {
 
 	validated := qbt.Torrent{Hash: "6666666666666666666666666666666666666666", Name: incomingName, SavePath: downloads, Progress: 1, Size: size}
 	zeroOverlap := qbt.Torrent{Hash: "7777777777777777777777777777777777777777", Name: "Sakura.Grove.S02.2160p.WEB-DL.x265-KIRI", SavePath: "/downloads", Progress: 1, Size: 9 << 20}
-	svc := manualMatchTestService(instance, []qbt.Torrent{validated, zeroOverlap}, map[string]qbt.TorrentFiles{
+	svc := manualMatchTestService(t, instance, []qbt.Torrent{validated, zeroOverlap}, map[string]qbt.TorrentFiles{
 		validated.Hash:   {{Name: incomingName + "/" + fileName, Size: size}},
 		zeroOverlap.Hash: {{Name: "Sakura.Grove.S02.2160p.WEB-DL.x265-KIRI/episode.mkv", Size: 9 << 20}},
 	})
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 	resp, err := svc.ManualMatchProposals(context.Background(), instanceID, torrentBytes, mustParseHash(t, zeroOverlap.Hash))
 	require.NoError(t, err)
@@ -431,7 +426,7 @@ func TestManualMatchProposalsRequestedSurvivesCrowdedCoarsePass(t *testing.T) {
 
 	for _, hash := range []string{requested.Hash, requested.InfohashV2} {
 		t.Run(hash, func(t *testing.T) {
-			svc := manualMatchTestService(instance, torrents, files)
+			svc := manualMatchTestService(t, instance, torrents, files)
 			resp, err := svc.ManualMatchProposals(context.Background(), instanceID, torrentBytes, mustParseHash(t, hash))
 			require.NoError(t, err)
 			require.True(t, slices.ContainsFunc(resp.Proposals, func(p ManualMatchProposal) bool {
@@ -462,7 +457,7 @@ func TestManualMatchProposalsRootlessTargetPreviewsContentDir(t *testing.T) {
 		Progress:    1,
 		Size:        size,
 	}
-	svc := manualMatchTestService(instance, []qbt.Torrent{rootless}, map[string]qbt.TorrentFiles{
+	svc := manualMatchTestService(t, instance, []qbt.Torrent{rootless}, map[string]qbt.TorrentFiles{
 		rootless.Hash: {{Name: fileName, Size: size}},
 	})
 
@@ -506,7 +501,7 @@ func TestManualMatchProposalsPinnedCategory(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc := manualMatchTestService(&models.Instance{ID: instanceID, Name: "main"}, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
+			svc := manualMatchTestService(t, &models.Instance{ID: instanceID, Name: "main"}, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
 				target.Hash: {{Name: incomingName + "/" + fileName, Size: size}},
 			})
 			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
@@ -548,10 +543,8 @@ func TestCrossSeedManualTargetRefusesSourceThatCannotGiveFiles(t *testing.T) {
 				Hash: targetHash, Name: name, Size: size, Progress: tt.progress, State: tt.state,
 				SavePath: "/data/movies", DownloadPath: "/data/incomplete", ContentPath: "/data/incomplete/" + name + ".mkv",
 			}
-			svc := manualMatchTestService(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{targetHash: {{Name: name + ".mkv", Size: size}}})
-			sync := &recordingApplySyncManager{applyFakeSyncManager: svc.syncManager.(*applyFakeSyncManager)}
-			svc.syncManager = sync
-			withAdder(svc)
+			sync := &recordingApplySyncManager{applyFakeSyncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{targetHash: {{Name: name + ".mkv", Size: size}}})}}
+			svc := manualMatchServiceOn(t, instance, sync)
 
 			_, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{
 				TorrentData:       base64.StdEncoding.EncodeToString(createNamedFileTestTorrent(t, name, name+".mkv", size)),
@@ -594,8 +587,8 @@ func TestManualMatchPreviewShowsTheSavePathOfTheSingleAdd(t *testing.T) {
 				HardlinkBaseDir: filepath.Join(linksParent, "cross-seed") + "," + existingBase, HardlinkDirPreset: "by-tracker",
 			}
 			target := qbt.Torrent{Hash: "9999999999999999999999999999999999999999", Name: name, SavePath: downloads, Progress: 1, Size: meta.Info.TotalLength()}
-			svc := manualMatchTestService(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{target.Hash: meta.Files})
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc := manualMatchTestService(t, instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{target.Hash: meta.Files})
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 			resp, err := svc.ManualMatchProposals(t.Context(), instance.ID, torrentBytes, mustParseHash(t, target.Hash))
 			require.NoError(t, err)
@@ -664,8 +657,8 @@ func TestManualMatchPreviewKeepsTheDiskOfEachTarget(t *testing.T) {
 		ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 		HardlinkBaseDir: "/links/two,/links/one", HardlinkDirPreset: "flat",
 	}
-	svc := manualMatchTestService(instance, targets, files)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, backend))
+	svc := manualMatchTestService(t, instance, targets, files)
+	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
 
 	resp, err := svc.ManualMatchProposals(t.Context(), instance.ID, torrentBytes, infohash.Hash{})
 	require.NoError(t, err)

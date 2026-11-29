@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 type fakeHelpers map[string]bool
@@ -90,19 +89,17 @@ func TestASearchFromATickedHelperTorrentFindsNoSource(t *testing.T) {
 
 	instance := &models.Instance{ID: 1, Name: "seedbox"}
 	helper := qbt.Torrent{Hash: "cccccccccccccccccccccccccccccccccccccccc", Name: "Harbor.Watch.2024.1080p.WEB-DL-GRP", Progress: 1, Size: 1 << 30}
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{helper}, map[string]qbt.TorrentFiles{helper.Hash: {{Name: helper.Name + ".mkv", Size: helper.Size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{helper}, map[string]qbt.TorrentFiles{helper.Hash: {{Name: helper.Name + ".mkv", Size: helper.Size}}}),
+	})
+	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
+		return models.DefaultCrossSeedAutomationSettings(), nil
 	}
 	_, err := svc.AnalyzeTorrentForSearchAsync(t.Context(), instance.ID, mustParseHash(t, helper.Hash), false)
 	require.NoError(t, err, "the same torrent is a source while it is no Helper torrent")
 
-	svc.SetHelperTorrents(fakeHelpers{helper.Hash: true})
+	svc.helpers = fakeHelpers{helper.Hash: true}
 	_, err = svc.AnalyzeTorrentForSearchAsync(t.Context(), instance.ID, mustParseHash(t, helper.Hash), false)
 	require.ErrorIs(t, err, ErrTorrentNotFound, "analyze")
 	_, err = svc.SearchTorrentMatches(t.Context(), instance.ID, mustParseHash(t, helper.Hash), TorrentSearchOptions{})

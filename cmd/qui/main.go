@@ -768,41 +768,39 @@ func (app *Application) runServer() {
 	settleCtx, settleCancel := context.WithCancel(context.Background())
 	defer settleCancel()
 	settler.Start(settleCtx)
-	crossSeedService := crossseed.NewService(
-		instanceStore,
-		syncManager,
-		filesManagerService,
-		crossSeedStore,
-		crossSeedBlocklistStore,
-		jackettService,
-		arrService,
-		externalProgramStore,
-		externalProgramService,
-		instanceCrossSeedCompletionStore,
-		trackerCustomizationStore,
-		notificationService,
-		systemNotices,
-		cfg.Config.CrossSeedRecoverErroredTorrents,
-		seasonPackRunStore,
-		settler,
-		crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt,
-		crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
-	)
-	crossSeedService.SetActivityPublisher(activityHub)
-	crossSeedService.SetHelperTorrents(transfers)
-	crossSeedService.SetMediaIDCacheStore(models.NewMediaIDCacheStore(db))
-	reannounceService := reannounce.NewService(reannounce.DefaultConfig(), instanceStore, instanceReannounceStore, reannounceSettingsCache, clientPool, syncManager)
-	reannounceService.SetActivityPublisher(activityHub)
-	reannounceService.SetHelperTorrents(transfers)
-
 	sshPool := sshpool.NewPool(sshpool.NewDialer(instanceStore))
 	backendPool := fsops.NewPoolWithRemote(instanceStore, localbackend.NewBackend(), func(inst *models.Instance) fsops.Backend {
 		return remotebackend.New(sshPool, inst)
 	})
-	crossSeedService.SetBackendPool(backendPool)
 	crossSeedRoutes := crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instanceStore, clientPool, backendPool)
-	crossSeedService.SetCrossSeedRoutes(crossSeedRoutes)
-	crossSeedService.Adder().SetCrossSeedRoutes(crossSeedRoutes)
+	crossSeedService := crossseed.NewService(crossseed.Parts{
+		Instances:              instanceStore,
+		Sync:                   syncManager,
+		FilesManager:           filesManagerService,
+		CrossSeedStore:         crossSeedStore,
+		Blocklist:              crossSeedBlocklistStore,
+		Torznab:                jackettService,
+		Arr:                    arrService,
+		ExternalProgramStore:   externalProgramStore,
+		ProgramRunner:          externalProgramService,
+		CompletionStore:        instanceCrossSeedCompletionStore,
+		TrackerCustomizations:  trackerCustomizationStore,
+		Notifier:               notificationService,
+		SystemNotices:          systemNotices,
+		RecoverErroredTorrents: cfg.Config.CrossSeedRecoverErroredTorrents,
+		SeasonPackRuns:         seasonPackRunStore,
+		Settler:                settler,
+		MetadataCredsRevision:  crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt,
+		MetadataCredentials:    crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
+		HelperTorrents:         transfers,
+		MediaIDCache:           models.NewMediaIDCacheStore(db),
+		BackendPool:            backendPool,
+		CrossSeedRoutes:        crossSeedRoutes,
+		Activity:               activityHub,
+	})
+	reannounceService := reannounce.NewService(reannounce.DefaultConfig(), instanceStore, instanceReannounceStore, reannounceSettingsCache, clientPool, syncManager)
+	reannounceService.SetActivityPublisher(activityHub)
+	reannounceService.SetHelperTorrents(transfers)
 
 	automationService := automations.NewService(automations.DefaultConfig(), instanceStore, automationStore, automationActivityStore, trackerCustomizationStore, syncManager, notificationService, externalProgramService, crossSeedService, backendPool)
 	automationService.SetActivityPublisher(activityHub)

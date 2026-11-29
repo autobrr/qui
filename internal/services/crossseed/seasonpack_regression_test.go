@@ -84,7 +84,7 @@ func TestSeasonPack_PunctuationOnlySequelTitles(t *testing.T) {
 	require.True(t, ok, "expected punctuation-only titles to conflate, got reason %q", reason)
 
 	inst := &models.Instance{ID: 1, Name: "Test"}
-	svc := manualMatchTestService(inst,
+	svc := manualMatchTestService(t, inst,
 		[]qbt.Torrent{{Hash: "kon", Name: localName, Progress: 1}},
 		map[string]qbt.TorrentFiles{"kon": {{Name: localName + ".mkv", Size: 10}}})
 	id := episodeIdentity{series: 1, episode: 5}
@@ -172,15 +172,14 @@ func TestApplySeasonPackWebhook_SelectsConcreteBaseDirFromCommaSeparatedConfig(t
 		seasonPackSyncManager: &seasonPackSyncManager{fakeSyncManager: baseSM},
 	}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.automationSettingsLoader = defaultSettings(true, 1.0)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	adds := withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -220,15 +219,14 @@ func TestApplySeasonPackWebhook_ReturnsOperationalFailureWhenExistingHashCheckFa
 	baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
 	sm := &seasonPackSyncManager{fakeSyncManager: baseSM}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.automationSettingsLoader = defaultSettings(true, 1.0)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc).findErr = errors.New("qb hash lookup failed")
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -265,12 +263,11 @@ func TestCheckSeasonPackWebhook_ReturnsErrorWhenCoverageLookupFails(t *testing.T
 		cacheErr:              errors.New("cached torrent lookup failed"),
 	}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.automationSettingsLoader = defaultSettings(true, 0.75)
 
 	resp, err := svc.CheckSeasonPackWebhook(context.Background(), &SeasonPackCheckRequest{
 		TorrentName: fix.packName,
@@ -303,15 +300,14 @@ func TestApplySeasonPackWebhook_ReturnsOperationalFailureWhenCoverageLookupFails
 		cacheErr:              errors.New("cached torrent lookup failed"),
 	}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       store,
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           sm,
+		SeasonPackRuns: store,
+	})
+	svc.automationSettingsLoader = defaultSettings(true, 0.75)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -355,14 +351,13 @@ func TestApplySeasonPackWebhook_ClassifiesFileBatchErrorsAsOperationalFailures(t
 		filesErr:              errors.New("qb file batch failed"),
 	}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.automationSettingsLoader = defaultSettings(true, 1.0)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -408,14 +403,13 @@ func TestApplySeasonPackWebhook_RollsBackPartialTreeWhenLinkCreationFails(t *tes
 		seasonPackSyncManager: &seasonPackSyncManager{fakeSyncManager: baseSM},
 	}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              sm,
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:      sm,
+	})
+	svc.automationSettingsLoader = defaultSettings(true, 1.0)
 
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("link creator failed")}))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("link creator failed")})
 	withLinkAdder(svc)
 	resp, err := svc.ApplySeasonPackWebhook(context.Background(), &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
@@ -508,16 +502,15 @@ func TestApplySeasonPackWebhook_RollsBackPartialTreeWhenAddFailsUnderCancelledCo
 		watchDir:  baseDir,
 	}
 
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              &seasonPackSyncManager{fakeSyncManager: baseSM},
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 1.0),
-		seasonPackRunStore:       store,
-	}
-	svc.adder = NewAdder(adds, nil, nil, svc.ResumeBudgetBytes, svc.RunExternalProgram)
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
+		SeasonPackRuns: store,
+	})
+	svc.automationSettingsLoader = defaultSettings(true, 1.0)
+	svc.adder = NewAdder(adds, nil, nil, nil, svc.ResumeBudgetBytes, svc.RunExternalProgram)
 
-	svc.SetBackendPool(fsops.NewPool(poolStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(poolStore, local.NewBackend())
 	resp, err := svc.ApplySeasonPackWebhook(ctx, &SeasonPackApplyRequest{
 		TorrentName: fix.packName,
 		TorrentData: fix.torrentData,
@@ -552,7 +545,7 @@ func TestSeasonPack_LinksSeededEpisodeRangeFile(t *testing.T) {
 				Hash: "range", Name: rangeName, Progress: 1, State: qbt.TorrentStateUploading,
 				ContentPath: "/media/" + rangeName + ".mkv",
 			}
-			svc := manualMatchTestService(inst, []qbt.Torrent{seeded},
+			svc := manualMatchTestService(t, inst, []qbt.Torrent{seeded},
 				map[string]qbt.TorrentFiles{"range": {{Name: rangeName + ".mkv", Size: 20}}})
 			m := svc.matcher()
 			packEpisodes := m.extractPackEpisodes(packFiles, &packRelease)
@@ -622,15 +615,14 @@ func TestApplySeasonPackWebhook_PlansAndCreatesWithOneBackendRead(t *testing.T) 
 		)
 		baseSM.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
 		poolStore := &oneReadInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
-		svc := &Service{
-			instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-			syncManager:              &seasonPackSyncManager{fakeSyncManager: baseSM},
-			releaseCache:             NewReleaseCache(),
-			automationSettingsLoader: defaultSettings(true, 1.0),
-			seasonPackRunStore:       &stubSeasonPackRunStore{},
-		}
+		svc := testService(t, Parts{
+			Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Sync:           &seasonPackSyncManager{fakeSyncManager: baseSM},
+			SeasonPackRuns: &stubSeasonPackRunStore{},
+		})
+		svc.automationSettingsLoader = defaultSettings(true, 1.0)
 		svc.settler = idleSettler(svc.syncManager)
-		svc.SetBackendPool(fsops.NewPool(poolStore, local.NewBackend()))
+		svc.backendPool = fsops.NewPool(poolStore, local.NewBackend())
 
 		withLinkAdder(svc)
 		resp, err := svc.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{
@@ -668,15 +660,14 @@ func TestApplySeasonPackWebhook_PlansAndCreatesWithOneBackendRead(t *testing.T) 
 		}
 		torrentData := base64.StdEncoding.EncodeToString(buildMultiFileTorrent(t, packName, 64, contents))
 		poolStore := &oneReadInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}}
-		svc := &Service{
-			instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-			syncManager:   &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)},
-			releaseCache:  NewReleaseCache(), stringNormalizer: stringutils.DefaultNormalizer,
-			seasonPackRunStore:       &stubSeasonPackRunStore{},
-			automationSettingsLoader: defaultSettings(true, 1.0),
-		}
+		svc := testService(t, Parts{
+			Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+			Sync:           &seasonPackSyncManager{fakeSyncManager: newFakeSyncManager(inst, torrents, files)},
+			SeasonPackRuns: &stubSeasonPackRunStore{},
+		})
+		svc.automationSettingsLoader = defaultSettings(true, 1.0)
 		svc.settler = idleSettler(svc.syncManager)
-		svc.SetBackendPool(fsops.NewPool(poolStore, local.NewBackend()))
+		svc.backendPool = fsops.NewPool(poolStore, local.NewBackend())
 
 		withLinkAdder(svc)
 		resp, err := svc.ApplyManualAssemble(t.Context(), &ManualAssembleRequest{InstanceID: inst.ID, TorrentData: torrentData, TargetHashes: hashes})

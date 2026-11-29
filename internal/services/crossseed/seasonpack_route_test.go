@@ -139,7 +139,7 @@ func TestRoutedSeasonPackUsesTheBaseFolderOfTheRetry(t *testing.T) {
 	r := newSeasonPackRig(t, false)
 	first := filepath.Join(filepath.Dir(r.links), "first")
 	r.updateSource(&models.InstanceUpdateParams{HardlinkBaseDir: new(first + "," + r.links)})
-	r.svc.SetBackendPool(fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: []string{first}}))
+	r.svc.backendPool = fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend(), crossDevice: []string{first}})
 
 	resp := r.apply()
 
@@ -260,7 +260,7 @@ func TestRoutedSeasonPackStopsWhenTheCrossSeedInstanceIsUnavailable(t *testing.T
 
 func TestRoutedSeasonPackLinkErrorFailsWithItsStatus(t *testing.T) {
 	r := newSeasonPackRig(t, false)
-	r.svc.SetBackendPool(fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("link refused")}))
+	r.svc.backendPool = fsops.NewPool(r.instances, &faultyLinkBackend{Backend: local.NewBackend(), createErr: errors.New("link refused")})
 
 	resp := r.apply()
 

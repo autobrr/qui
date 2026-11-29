@@ -78,9 +78,6 @@ func newCopyGroupsJob(svc *Service, sync copyGroupsSync) *copyGroupsJob {
 
 func (s *Service) StartCopyGroups(ctx context.Context) {
 	j := s.copyGroups
-	if j == nil {
-		return
-	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.cancel == nil {
@@ -91,9 +88,6 @@ func (s *Service) StartCopyGroups(ctx context.Context) {
 
 func (s *Service) StopCopyGroups() {
 	j := s.copyGroups
-	if j == nil {
-		return
-	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.cancel != nil {

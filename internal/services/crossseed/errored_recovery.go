@@ -32,10 +32,6 @@ func (s *Service) findAddedTorrent(ctx context.Context, instanceID int, hashes [
 }
 
 func (s *Service) RunExternalProgram(ctx context.Context, instanceID int, hashes []string) {
-	if s.programRunner == nil {
-		return
-	}
-
 	if ctx == nil {
 		ctx = context.Background()
 	} else {

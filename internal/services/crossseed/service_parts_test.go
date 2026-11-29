@@ -9,7 +9,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"testing/synctest"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
@@ -91,41 +90,8 @@ func runProgramAfterAdd(svc *Service, added qbt.Torrent) *programRecorder {
 	return recorder
 }
 
-type countingLookupSync struct {
-	*rootlessSavePathSyncManager
-	lookups int
-}
-
-func (c *countingLookupSync) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
-	c.lookups++
-	return nil, nil
-}
-
-func (c *countingLookupSync) HasTorrentByAnyHash(context.Context, int, []infohash.Hash) (*qbt.Torrent, bool, error) {
-	c.lookups++
-	return nil, false, nil
-}
-
-func TestNewServiceWithoutProgramServiceRunsNoProgram(t *testing.T) {
-	svc := NewService(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
-	sync := &countingLookupSync{rootlessSavePathSyncManager: &rootlessSavePathSyncManager{}}
-	svc.syncManager = sync
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settings := models.DefaultCrossSeedAutomationSettings()
-		settings.RunExternalProgramID = new(testProgramID)
-		return settings, nil
-	}
-
-	synctest.Test(t, func(t *testing.T) {
-		svc.RunExternalProgram(t.Context(), 1, []string{hash123})
-		synctest.Wait()
-
-		require.Zero(t, sync.lookups, "no program service means no wait for the added torrent")
-	})
-}
-
 func TestNewServiceFillsMediaInfoReadAndPlatformReflinkCheck(t *testing.T) {
-	svc := NewService(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	svc := testService(t, Parts{})
 
 	require.NotNil(t, svc.analyzeMediaFile)
 	require.Equal(t, sharedextents.Supported, svc.filesShareAllocation != nil, "the reflink check is there exactly when the platform has one")

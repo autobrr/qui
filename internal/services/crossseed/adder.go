@@ -40,6 +40,7 @@ func NewAdder(
 	sync adderSync,
 	blocklist *models.CrossSeedBlocklistStore,
 	settler *Settler,
+	routes *crossseedroute.Service,
 	resumeBudget func(context.Context) int64,
 	runExternalProgram func(ctx context.Context, instanceID int, hashes []string),
 ) *Adder {
@@ -47,13 +48,10 @@ func NewAdder(
 		sync:               sync,
 		blocklist:          blocklist,
 		settler:            settler,
+		routes:             routes,
 		resumeBudget:       resumeBudget,
 		runExternalProgram: runExternalProgram,
 	}
-}
-
-func (a *Adder) SetCrossSeedRoutes(routes *crossseedroute.Service) {
-	a.routes = routes
 }
 
 type VerifyReason int
