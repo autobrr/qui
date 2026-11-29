@@ -39,6 +39,7 @@ var secretConfigKeys = map[string]configSecret{
 
 type configValues struct {
 	Values    []string
+	UserNames []string
 	Addresses []string
 }
 
@@ -71,12 +72,16 @@ func configSecrets(cfg *domain.Config) configValues {
 				if parsed, err := pgconn.ParseConfig(raw); err == nil {
 					secrets.Values = append(secrets.Values, parsed.Password)
 					secrets.Addresses = append(secrets.Addresses, parsed.Host)
+					for _, fallback := range parsed.Fallbacks {
+						secrets.Addresses = append(secrets.Addresses, fallback.Host)
+					}
 				}
 			case configUserList:
 				secrets.Values = append(secrets.Values, raw)
 				for entry := range strings.SplitSeq(raw, ",") {
 					user, hash, _ := strings.Cut(entry, ":")
-					secrets.Values = append(secrets.Values, entry, user, hash)
+					secrets.Values = append(secrets.Values, entry, hash)
+					secrets.UserNames = append(secrets.UserNames, user)
 				}
 			}
 		}

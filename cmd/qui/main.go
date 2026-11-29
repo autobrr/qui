@@ -995,7 +995,7 @@ func (app *Application) runServer() {
 		Search:    crossSeedService,
 		Secrets: problemreport.StoreSecrets{
 			Stored: storedSecrets,
-			Config: func() *domain.Config { return cfg.Config },
+			Config: func() *domain.Config { return cfg.Config.Live() },
 		},
 	})
 

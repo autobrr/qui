@@ -25,8 +25,9 @@ import (
 )
 
 type Secrets struct {
-	Values    []string
-	KeyHashes map[string]struct{}
+	Values      []string
+	Credentials []string
+	KeyHashes   map[string]struct{}
 }
 
 type StoredSecretReader interface {
@@ -40,16 +41,18 @@ type StoreSecrets struct {
 
 func (s StoreSecrets) ReportSecrets(ctx context.Context) (Secrets, error) {
 	secrets := Secrets{KeyHashes: map[string]struct{}{}}
-	add := func(values ...string) {
+	keep := func(into *[]string, values ...string) {
 		for _, value := range values {
 			if value = strings.TrimSpace(value); value != "" {
-				secrets.Values = append(secrets.Values, value)
+				*into = append(*into, value)
 			}
 		}
 	}
+	add := func(values ...string) { keep(&secrets.Values, values...) }
 	if s.Config != nil {
 		config := configSecrets(s.Config())
-		add(config.Values...)
+		keep(&secrets.Credentials, config.Values...)
+		add(config.UserNames...)
 		for _, address := range config.Addresses {
 			add(addressForms(address)...)
 		}
@@ -58,7 +61,8 @@ func (s StoreSecrets) ReportSecrets(ctx context.Context) (Secrets, error) {
 	if err != nil {
 		return Secrets{}, fmt.Errorf("read the stored secrets: %w", err)
 	}
-	add(stored.Values...)
+	keep(&secrets.Credentials, stored.Values...)
+	add(stored.UserNames...)
 	for _, address := range stored.Addresses {
 		add(addressForms(address)...)
 	}
@@ -128,7 +132,9 @@ func addressForms(host string) []string {
 	return forms
 }
 
-var apiKeyRegex = regexp.MustCompile(`\b[0-9a-f]{64}\b`)
+const apiKeyLength = 64
+
+var hexRunRegex = regexp.MustCompile(`[0-9a-f]{64,}`)
 
 var licensePathRegex = regexp.MustCompile(`/api/license/[^/?#\s"'<>\\]+`)
 
@@ -136,11 +142,16 @@ var licenseRoutes = map[string]bool{"licensed": true, "licenses": true, "activat
 
 type cleaner struct {
 	values    *strings.Replacer
+	words     redact.WordReplacer
 	keyHashes map[string]struct{}
 }
 
 func newCleaner(secrets Secrets) cleaner {
-	return cleaner{values: redact.SecretsReplacer(secrets.Values), keyHashes: secrets.KeyHashes}
+	return cleaner{
+		values:    redact.SecretsReplacer(slices.Concat(secrets.Values, secrets.Credentials)),
+		words:     redact.ShortSecretsReplacer(secrets.Credentials),
+		keyHashes: secrets.KeyHashes,
+	}
 }
 
 func (c cleaner) clean(text string) string {
@@ -150,13 +161,9 @@ func (c cleaner) clean(text string) string {
 	if c.values != nil {
 		text = c.values.Replace(text)
 	}
+	text = c.words.Replace(text)
 	if len(c.keyHashes) > 0 {
-		text = apiKeyRegex.ReplaceAllStringFunc(text, func(match string) string {
-			if c.isAPIKey(match) {
-				return "REDACTED"
-			}
-			return match
-		})
+		text = hexRunRegex.ReplaceAllStringFunc(text, c.removeAPIKeys)
 	}
 	text = licensePathRegex.ReplaceAllStringFunc(text, func(match string) string {
 		if segment := strings.TrimPrefix(match, "/api/license/"); licenseRoutes[segment] {
@@ -171,6 +178,11 @@ func (c cleaner) cleanValue(value any) any {
 	switch v := value.(type) {
 	case string:
 		return c.clean(v)
+	case json.Number:
+		if cleaned := c.clean(v.String()); cleaned != v.String() {
+			return cleaned
+		}
+		return v
 	case []any:
 		for i := range v {
 			v[i] = c.cleanValue(v[i])
@@ -188,8 +200,16 @@ func (c cleaner) cleanValue(value any) any {
 }
 
 func (c cleaner) partWithSecret(body []byte) (string, error) {
+	var report Report
+	if err := decodeNumbers(body, &report); err != nil {
+		return "", err
+	}
+	content, err := json.Marshal(withoutEnvelope(report))
+	if err != nil {
+		return "", fmt.Errorf("encode the report: %w", err)
+	}
 	var parts map[string]json.RawMessage
-	if err := json.Unmarshal(body, &parts); err != nil {
+	if err := json.Unmarshal(content, &parts); err != nil {
 		return "", fmt.Errorf("decode the report: %w", err)
 	}
 	for _, name := range slices.Sorted(maps.Keys(parts)) {
@@ -203,6 +223,7 @@ func (c cleaner) partWithSecret(body []byte) (string, error) {
 
 func (c cleaner) holdsSecret(part json.RawMessage) (bool, error) {
 	decoder := json.NewDecoder(bytes.NewReader(part))
+	decoder.UseNumber()
 	for {
 		token, err := decoder.Token()
 		if errors.Is(err, io.EOF) {
@@ -211,17 +232,44 @@ func (c cleaner) holdsSecret(part json.RawMessage) (bool, error) {
 		if err != nil {
 			return false, fmt.Errorf("decode the report: %w", err)
 		}
-		if text, ok := token.(string); ok && c.textHoldsSecret(text) {
-			return true, nil
+		switch v := token.(type) {
+		case string:
+			if c.textHoldsSecret(v) {
+				return true, nil
+			}
+		case json.Number:
+			if c.textHoldsSecret(v.String()) {
+				return true, nil
+			}
 		}
 	}
 }
 
 func (c cleaner) textHoldsSecret(text string) bool {
-	if c.values != nil && c.values.Replace(text) != text {
+	if c.values != nil && c.values.Replace(text) != text || c.words.Replace(text) != text {
 		return true
 	}
-	return slices.ContainsFunc(apiKeyRegex.FindAllString(text, -1), c.isAPIKey)
+	return slices.ContainsFunc(hexRunRegex.FindAllString(text, -1), func(run string) bool {
+		return c.removeAPIKeys(run) != run
+	})
+}
+
+func (c cleaner) removeAPIKeys(run string) string {
+	var out strings.Builder
+	last := 0
+	for i := 0; i+apiKeyLength <= len(run); i++ {
+		if c.isAPIKey(run[i : i+apiKeyLength]) {
+			out.WriteString(run[last:i])
+			out.WriteString("REDACTED")
+			last = i + apiKeyLength
+			i = last - 1
+		}
+	}
+	if last == 0 {
+		return run
+	}
+	out.WriteString(run[last:])
+	return out.String()
 }
 
 func (c cleaner) isAPIKey(candidate string) bool {

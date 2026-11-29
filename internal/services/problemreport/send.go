@@ -221,9 +221,10 @@ func cleanReport(c cleaner, report Report) (Report, error) {
 	for i, line := range report.Logs.Lines {
 		lines[i] = c.clean(line)
 	}
-	report.Logs.Lines = nil
+	content := withoutEnvelope(report)
+	content.Logs.Lines = nil
 
-	body, err := json.Marshal(report)
+	body, err := json.Marshal(content)
 	if err != nil {
 		return Report{}, fmt.Errorf("encode the report: %w", err)
 	}
@@ -247,8 +248,14 @@ func cleanReport(c cleaner, report Report) (Report, error) {
 	if err := decodeNumbers(body, &cleaned); err != nil {
 		return Report{}, err
 	}
+	cleaned.SubmissionID, cleaned.StartedFrom, cleaned.Logs.Scope = report.SubmissionID, report.StartedFrom, report.Logs.Scope
 	cleaned.Logs.Lines = lines
 	return cleaned, nil
+}
+
+func withoutEnvelope(report Report) Report {
+	report.SubmissionID, report.StartedFrom, report.Logs.Scope = "", "", ""
+	return report
 }
 
 func decodeNumbers(body []byte, into any) error {

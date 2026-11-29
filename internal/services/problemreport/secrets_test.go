@@ -4,6 +4,8 @@
 package problemreport
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"reflect"
 	"strings"
@@ -59,4 +61,28 @@ func TestConfigSecretsTakeThePasswordButNotTheUserFromTheDSN(t *testing.T) {
 			assert.Contains(t, secrets.Addresses, "db.example.invalid")
 		})
 	}
+}
+
+func TestSecretCheckFindsAStoredKeyBehindAnotherHexString(t *testing.T) {
+	stored := strings.Repeat("ab", 32)
+	sum := sha256.Sum256([]byte(stored))
+	c := newCleaner(Secrets{KeyHashes: map[string]struct{}{hex.EncodeToString(sum[:]): {}}})
+
+	assert.False(t, c.textHoldsSecret(strings.Repeat("cd", 32)))
+	assert.True(t, c.textHoldsSecret(strings.Repeat("cd", 32)+" "+stored))
+	for text, cleaned := range map[string]string{
+		"_" + stored + "_":    "_REDACTED_",
+		"key" + stored:        "keyREDACTED",
+		"0" + stored + stored: "0REDACTEDREDACTED",
+	} {
+		assert.True(t, c.textHoldsSecret(text), text)
+		assert.Equal(t, cleaned, c.clean(text))
+		assert.False(t, c.textHoldsSecret(cleaned), cleaned)
+	}
+}
+
+func TestConfigSecretsTakeEveryHostFromTheDSN(t *testing.T) {
+	secrets := configSecrets(&domain.Config{DatabaseDSN: "host=db1.example.invalid,db2.example.invalid user=qui password=dsn-password-123 dbname=qui"})
+	assert.Contains(t, secrets.Addresses, "db1.example.invalid")
+	assert.Contains(t, secrets.Addresses, "db2.example.invalid")
 }

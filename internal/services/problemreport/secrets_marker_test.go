@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -85,7 +86,10 @@ func checkNoStoredSecretReachesBrrbin(t *testing.T, db *database.DB) {
 	body := string(requests[0].Report)
 	require.Contains(t, body, "REDACTED")
 	for _, marker := range rig.markers {
+		encoded, err := json.Marshal(marker)
+		require.NoError(t, err)
 		assert.NotContains(t, body, marker)
+		assert.NotContains(t, body, string(encoded[1:len(encoded)-1]))
 		assert.NotContains(t, sent.Text, marker)
 	}
 }
@@ -265,4 +269,81 @@ func TestSendRefusesABodyThatStillHoldsASecret(t *testing.T) {
 	assert.Contains(t, logged.String(), `"part":"text"`)
 	assert.NotContains(t, logged.String(), "TEDxyz123")
 	assert.NotContains(t, logged.String(), "first-secret-value")
+}
+
+func TestSendKeepsTheEnvelopeWhenASecretMatchesIt(t *testing.T) {
+	rig := newMarkerRig(t, testdb.NewMigratedSQLite(t, "report-envelope"))
+	rig.cfg.SessionSecret = "search"
+	rig.cfg.DatabasePassword = "2f8a1d3b4c5e"
+	rig.cfg.OIDCClientSecret = "warnings"
+
+	sent, err := rig.service.Send(t.Context(), Report{
+		SubmissionID: "0b7c1a52-6f43-4d6e-9c7e-2f8a1d3b4c5e",
+		Text:         "The search finds nothing",
+		StartedFrom:  StartedFromSearch,
+		Logs:         ReportLogs{Scope: LogScopeWarnings, Lines: []string{}},
+		Search:       map[string]any{"torrentName": "Some.Show.S01.1080p.WEB-DL-GRP"},
+	}, nil, Sender{Anonymous: true})
+	require.NoError(t, err)
+
+	requests := rig.fake.Requests()
+	require.Len(t, requests, 1)
+	var body Report
+	require.NoError(t, json.Unmarshal(requests[0].Report, &body))
+	assert.Equal(t, "0b7c1a52-6f43-4d6e-9c7e-2f8a1d3b4c5e", body.SubmissionID)
+	assert.Equal(t, StartedFromSearch, body.StartedFrom)
+	assert.Equal(t, LogScopeWarnings, body.Logs.Scope)
+	assert.Equal(t, "The REDACTED finds nothing", body.Text)
+	assert.Equal(t, map[string]any{"torrentName": "Some.Show.S01.1080p.WEB-DL-GRP"}, body.Search)
+	assert.Equal(t, "0b7c1a52-6f43-4d6e-9c7e-2f8a1d3b4c5e", sent.SubmissionID)
+}
+
+func TestSendRemovesAShortSecretOnlyAsAWholeWord(t *testing.T) {
+	rig := newMarkerRig(t, testdb.NewMigratedSQLite(t, "report-short"))
+	rig.cfg.DatabasePassword = "p4ss!"
+	rig.cfg.OIDCAllowedSubject = "admin"
+	rig.cfg.MetricsBasicAuthUsers = "media:$2y$10$abcdefghijklmnopqrstuv"
+
+	_, err := rig.service.Send(t.Context(), Report{
+		SubmissionID: "0b7c1a52-6f43-4d6e-9c7e-2f8a1d3b4c5e",
+		Text:         "The failing value was [p4ss!] for admin, see the administrator notes in /mnt/media",
+		StartedFrom:  StartedFromMenu,
+		Logs:         ReportLogs{Scope: LogScopeAll, Lines: []string{`{"message":"login failed for admin with p4ss!"}`}},
+	}, nil, Sender{Anonymous: true})
+	require.NoError(t, err)
+
+	requests := rig.fake.Requests()
+	require.Len(t, requests, 1)
+	var body Report
+	require.NoError(t, json.Unmarshal(requests[0].Report, &body))
+	assert.Equal(t, "The failing value was [REDACTED] for REDACTED, see the administrator notes in /mnt/media", body.Text)
+	assert.Equal(t, []string{`{"message":"login failed for REDACTED with REDACTED"}`}, body.Logs.Lines)
+}
+
+func TestSendRemovesASecretThatIsANumber(t *testing.T) {
+	rig := newMarkerRig(t, testdb.NewMigratedSQLite(t, "report-number"))
+	rig.cfg.DatabasePassword = "987654321"
+
+	_, err := rig.service.Send(t.Context(), Report{
+		SubmissionID: "0b7c1a52-6f43-4d6e-9c7e-2f8a1d3b4c5e",
+		Text:         "Torrents stall",
+		StartedFrom:  StartedFromMenu,
+		Browser:      map[string]any{"value": 987654321, "width": 1280},
+		Logs:         ReportLogs{Scope: LogScopeNone},
+	}, nil, Sender{Anonymous: true})
+	require.NoError(t, err)
+
+	requests := rig.fake.Requests()
+	require.Len(t, requests, 1)
+	var body Report
+	require.NoError(t, json.Unmarshal(requests[0].Report, &body))
+	assert.Equal(t, map[string]any{"value": "REDACTED", "width": float64(1280)}, body.Browser)
+}
+
+func TestSecretCheckFindsASecretThatIsANumber(t *testing.T) {
+	c := newCleaner(Secrets{Credentials: []string{"987654321"}})
+
+	part, err := c.partWithSecret([]byte(`{"browser":{"value":987654321,"width":1280}}`))
+	require.NoError(t, err)
+	assert.Equal(t, "browser", part)
 }

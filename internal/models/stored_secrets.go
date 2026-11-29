@@ -28,6 +28,7 @@ const (
 	SecretAddress
 	SecretNotificationURL
 	SecretKeyHash
+	SecretUserName
 )
 
 type SecretColumn struct {
@@ -42,24 +43,24 @@ var SecretColumns = []SecretColumn{
 	{"client_api_keys", "key_hash", StoredAsText, SecretKeyHash},
 	{"arr_instances", "base_url_id", StoredInStringPool, SecretAddress},
 	{"arr_instances", "api_key_encrypted", StoredEncrypted, SecretValue},
-	{"arr_instances", "basic_username_id", StoredInStringPool, SecretValue},
+	{"arr_instances", "basic_username_id", StoredInStringPool, SecretUserName},
 	{"arr_instances", "basic_password_encrypted", StoredEncrypted, SecretValue},
 	{"cross_seed_settings", "redacted_api_key_encrypted", StoredEncrypted, SecretValue},
 	{"cross_seed_settings", "orpheus_api_key_encrypted", StoredEncrypted, SecretValue},
 	{"cross_seed_settings", "season_pack_tvdb_api_key_encrypted", StoredEncrypted, SecretValue},
 	{"cross_seed_settings", "season_pack_tvdb_pin_encrypted", StoredEncrypted, SecretValue},
 	{"instances", "host_id", StoredInStringPool, SecretAddress},
-	{"instances", "username_id", StoredInStringPool, SecretValue},
+	{"instances", "username_id", StoredInStringPool, SecretUserName},
 	{"instances", "password_encrypted", StoredEncrypted, SecretValue},
-	{"instances", "basic_username_id", StoredInStringPool, SecretValue},
+	{"instances", "basic_username_id", StoredInStringPool, SecretUserName},
 	{"instances", "basic_password_encrypted", StoredEncrypted, SecretValue},
 	{"instances", "api_key_encrypted", StoredEncrypted, SecretValue},
 	{"instances", "ssh_host", StoredAsText, SecretAddress},
-	{"instances", "ssh_username", StoredAsText, SecretValue},
+	{"instances", "ssh_username", StoredAsText, SecretUserName},
 	{"instances", "ssh_key_encrypted", StoredAsSSHKey, SecretValue},
 	{"instances", "public_peer_address", StoredAsText, SecretAddress},
 	{"licenses", "license_key", StoredAsText, SecretValue},
-	{"licenses", "username", StoredAsText, SecretValue},
+	{"licenses", "username", StoredAsText, SecretUserName},
 	{"licenses", "dodo_instance_id", StoredAsText, SecretValue},
 	{"notification_targets", "url", StoredAsText, SecretNotificationURL},
 	{"problem_report_install", "install_key_encrypted", StoredEncrypted, SecretValue},
@@ -72,14 +73,15 @@ var SecretColumns = []SecretColumn{
 	{"shares", "holder", StoredAsText, SecretAddress},
 	{"torznab_indexers", "base_url_id", StoredInStringPool, SecretAddress},
 	{"torznab_indexers", "api_key_encrypted", StoredEncrypted, SecretValue},
-	{"torznab_indexers", "basic_username_id", StoredInStringPool, SecretValue},
+	{"torznab_indexers", "basic_username_id", StoredInStringPool, SecretUserName},
 	{"torznab_indexers", "basic_password_encrypted", StoredEncrypted, SecretValue},
-	{"user", "username", StoredAsText, SecretValue},
+	{"user", "username", StoredAsText, SecretUserName},
 	{"user", "password_hash", StoredAsText, SecretValue},
 }
 
 type StoredSecrets struct {
 	Values           []string
+	UserNames        []string
 	Addresses        []string
 	NotificationURLs []string
 	KeyHashes        []string
@@ -114,6 +116,8 @@ func (r *StoredSecretReader) Read(ctx context.Context) (StoredSecrets, error) {
 			secrets.NotificationURLs = append(secrets.NotificationURLs, values...)
 		case SecretKeyHash:
 			secrets.KeyHashes = append(secrets.KeyHashes, values...)
+		case SecretUserName:
+			secrets.UserNames = append(secrets.UserNames, values...)
 		}
 	}
 	return secrets, nil
