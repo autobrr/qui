@@ -188,6 +188,16 @@ func TestProblemReportSignInWhenBrrbinCannotStartOne(t *testing.T) {
 	assert.Equal(t, problemreport.SignInState{State: problemreport.SignInExpired}, rig.signInState(), "qui holds no sign-in")
 }
 
+func TestProblemReportSignInBlockedByAPlainTextRateLimit(t *testing.T) {
+	rig := signInRig(t)
+	rig.fake.RateLimit(true)
+
+	status, body := rig.call(http.MethodPost, "/api/problem-reports/sign-in", `{"provider":"github"}`)
+	assert.Equal(t, http.StatusTooManyRequests, status)
+	assert.JSONEq(t, `{"error":"rate_limited"}`, body)
+	assert.Equal(t, problemreport.SignInState{State: problemreport.SignInExpired}, rig.signInState(), "qui holds no sign-in")
+}
+
 func TestProblemReportSignInWhenBrrbinAnswersAStartThatQuiCannotUse(t *testing.T) {
 	for name, answer := range map[string]map[string]any{
 		"a script url":     {"url": "javascript:alert(1)", "pollToken": "poll1", "interval": 1},

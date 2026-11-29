@@ -7695,7 +7695,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '429':
-          description: brrbin takes no more reports for now (anonymous_full or account_limit)
+          description: >-
+            brrbin takes no more reports for now (anonymous_full or account_limit), or a rate limit in front of brrbin
+            blocked the request (rate_limited). qui stores no Sent reports row.
           content:
             application/json:
               schema:
@@ -7879,6 +7881,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
+        '429':
+          description: A rate limit in front of brrbin blocked the sign-in start (rate_limited)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to read or make the Install key
           content:
