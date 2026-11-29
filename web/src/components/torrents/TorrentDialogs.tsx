@@ -602,6 +602,7 @@ export const SetLocationDialog = memo(function SetLocationDialog({
               value={hidePicked ? "" : location}
               onChange={(e: ChangeEvent<HTMLInputElement>) => {
                 setLocation(e.target.value)
+                setPicked("")
                 if (supportsPathAutocomplete) {
                   handleAutocompleteChange(e.target.value)
                 }

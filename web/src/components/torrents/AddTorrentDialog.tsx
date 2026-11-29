@@ -1253,6 +1253,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                                 onKeyDown={supportsPathAutocomplete ? handleSaveKeyDown : undefined}
                                 onChange={(e) => {
                                   field.handleChange(e.target.value)
+                                  setPickedPaths(picked => ({ ...picked, savePath: "" }))
                                   if (supportsPathAutocomplete) {
                                     handleSaveInputChange(e.target.value)
                                   }
@@ -1303,6 +1304,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                                         onKeyDown={supportsPathAutocomplete ? handleTempKeyDown : undefined}
                                         onChange={(e) => {
                                           field.handleChange(e.target.value)
+                                          setPickedPaths(picked => ({ ...picked, tempPath: "" }))
                                           if (supportsPathAutocomplete) {
                                             handleTempInputChange(e.target.value)
                                           }

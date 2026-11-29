@@ -379,6 +379,11 @@ it("keeps a picked path suggestion hidden in incognito mode and adds to its real
   fireEvent.click(ui.getByRole("button", { name: "addTorrentDialog.footer.add" }))
   await waitFor(() => expect(api.addTorrent).toHaveBeenCalled())
   expect(vi.mocked(api.addTorrent).mock.calls[0][1]).toMatchObject({ savePath: "/srv/planted/movies/", downloadPath: "/srv/planted/movies/" })
+
+  for (const input of [savePath, tempPath]) {
+    for (const char of "/srv/planted/movies/x") fireEvent.change(input, { target: { value: input.value + char } })
+    expect(input.value).toBe("/srv/planted/movies/x")
+  }
 })
 
 it("shows the fake save path of a category in incognito mode", async () => {

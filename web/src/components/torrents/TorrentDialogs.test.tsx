@@ -311,5 +311,8 @@ describe("SetLocationDialog in incognito mode", () => {
     expect(document.body.innerHTML).not.toContain("planted")
     fireEvent.click(screen.getByRole("button", { name: "dialogs.setLocation.confirm" }))
     expect(onConfirm).toHaveBeenCalledWith("/srv/planted/movies/")
+
+    for (const char of "/srv/planted/movies/x") fireEvent.change(input, { target: { value: input.value + char } })
+    expect(input.value).toBe("/srv/planted/movies/x")
   })
 })
