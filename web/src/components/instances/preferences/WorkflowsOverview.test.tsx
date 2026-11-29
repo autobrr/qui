@@ -272,8 +272,8 @@ describe("WorkflowsOverview", () => {
     ]
     await renderOverview()
 
-    const started = await screen.findByText("3 torrents started waiting to be deleted")
-    const ended = screen.getByText("2 torrents no longer wait to be deleted")
+    const started = await screen.findByText("3 torrents")
+    const ended = screen.getByText("2 torrents")
     const startedRow = started.closest("[role=button]")
     const endedRow = ended.closest("[role=button]")
     expect(startedRow?.textContent).toContain("Wait started")
@@ -282,6 +282,22 @@ describe("WorkflowsOverview", () => {
     expect(endedRow?.textContent).toContain("Wait ended")
     expect(endedRow?.textContent).toContain("Stopped: 1")
     expect(endedRow?.textContent).toContain("Tracker works again or trackers edited: 1")
+  })
+
+  it("names the torrent of a wait line of one torrent", async () => {
+    mocks.activity = [
+      transferActivity({ id: 1, action: "unregistered_wait_started",
+        hash: "aaaa1111", torrentName: "Show.S01.1080p-GRP", ruleId: 4, ruleName: "Clean unregistered",
+        details: { count: 1, rules: [{ id: 4, name: "Clean unregistered", count: 1 }] } }),
+    ]
+    await renderOverview()
+
+    const name = await screen.findByText("Show.S01.1080p-GRP")
+    expect(name.closest("[role=button]")).toBeNull()
+    expect(screen.getByText("Wait started")).toBeTruthy()
+    expect(screen.getByText("Rule: Clean unregistered")).toBeTruthy()
+    expect(screen.queryByText("Clean unregistered")).toBeNull()
+    expect(screen.queryByText("1 torrent")).toBeNull()
   })
 
   it("finds the wait lines of a rule when the search names the rule", async () => {
@@ -294,7 +310,7 @@ describe("WorkflowsOverview", () => {
 
     await screen.findByText("Show.S01.1080p-GRP")
     fireEvent.change(screen.getByPlaceholderText("Filter by name, hash, or rule..."), { target: { value: "clean unreg" } })
-    expect(screen.getByText("3 torrents started waiting to be deleted")).toBeTruthy()
+    expect(screen.getByText("3 torrents")).toBeTruthy()
     expect(screen.queryByText("Show.S01.1080p-GRP")).toBeNull()
   })
 

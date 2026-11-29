@@ -145,6 +145,8 @@ func TestPendingDeletesReportEachTorrentOnceWhenItStartsAndLeavesTheWait(t *test
 	lines := rig.run(rule)
 	require.Len(t, lines, 1)
 	requireStartedLine(t, lines[0], rule, 3)
+	require.Empty(t, lines[0].Hash)
+	require.Nil(t, lines[0].RuleID)
 	require.Equal(t, map[string]time.Time{
 		waitFreshHash: waitTestNow.Add(-24 * time.Hour),
 		waitOldHash:   waitTestNow.Add(-8 * 24 * time.Hour),
@@ -192,6 +194,8 @@ func TestPendingDeletesReportEachTorrentOnceWhenItStartsAndLeavesTheWait(t *test
 	lines = rig.run(rule)
 	require.Len(t, lines, 1)
 	requireEndedLine(t, lines[0], rule, waitEndedCauses{TrackerWorks: 1})
+	require.Equal(t, []any{waitFreshHash, "Some.Show.S01E01.1080p.WEB-GRP", rule.ID, rule.Name},
+		[]any{lines[0].Hash, lines[0].TorrentName, *lines[0].RuleID, lines[0].RuleName}, "a line of one torrent names it")
 	require.NotContains(t, rig.rows(), waitFreshHash)
 	require.Len(t, rig.rows(), 2)
 	require.Empty(t, rig.run(rule))

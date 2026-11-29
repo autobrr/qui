@@ -1288,13 +1288,9 @@ export function WorkflowsOverview() {
                                           <span className="font-medium text-sm block">
                                             {t("preferences.workflowsOverview.summary.deleteWaiting", { count: event.details?.count ?? 0 })}
                                           </span>
-                                        ) : event.action === "unregistered_wait_started" ? (
+                                        ) : event.action.startsWith("unregistered_wait_") && event.hash === "" ? (
                                           <span className="font-medium text-sm block">
-                                            {t("preferences.workflowsOverview.summary.unregisteredWaitStarted", { count: event.details?.count ?? 0 })}
-                                          </span>
-                                        ) : event.action === "unregistered_wait_ended" ? (
-                                          <span className="font-medium text-sm block">
-                                            {t("preferences.workflowsOverview.summary.unregisteredWaitEnded", { count: event.details?.count ?? 0 })}
+                                            {t("preferences.workflowsOverview.summary.torrents", { count: event.details?.count ?? 0 })}
                                           </span>
                                         ) : event.action === "dry_run_no_match" ? (
                                           <span className="font-medium text-sm block">
@@ -1457,10 +1453,10 @@ export function WorkflowsOverview() {
                                           )
                                         })()}
                                         {(event.action === "unregistered_wait_started" || event.action === "unregistered_wait_ended") && (
-                                          <div className="flex flex-wrap gap-1.5">
-                                            {event.details?.rules?.map((rule) => (
+                                          <div className="flex flex-wrap gap-1.5 empty:hidden">
+                                            {!event.ruleName && event.details?.rules?.map((rule) => (
                                               <Badge key={rule.id} variant="outline" size="sm">
-                                                {rule.name} ({rule.count})
+                                                {event.hash ? rule.name : `${rule.name} (${rule.count})`}
                                               </Badge>
                                             ))}
                                             {(event.details?.causes?.stopped ?? 0) > 0 && (

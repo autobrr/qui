@@ -623,10 +623,8 @@
         "transferredDryRun_other": "{{count}} torrents seriam transferidos",
         "deleteWaiting_one": "{{count}} torrent aguardaria a exclusão",
         "deleteWaiting_other": "{{count}} torrents aguardariam a exclusão",
-        "unregisteredWaitStarted_one": "{{count}} torrent começou a aguardar a exclusão",
-        "unregisteredWaitStarted_other": "{{count}} torrents começaram a aguardar a exclusão",
-        "unregisteredWaitEnded_one": "{{count}} torrent não aguarda mais a exclusão",
-        "unregisteredWaitEnded_other": "{{count}} torrents não aguardam mais a exclusão"
+        "torrents_one": "{{count}} torrent",
+        "torrents_other": "{{count}} torrents"
       },
       "deleteDialog": {
         "title": "Excluir Regra",

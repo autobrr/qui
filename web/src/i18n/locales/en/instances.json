@@ -623,10 +623,8 @@
         "transferredDryRun_other": "{{count}} torrents would be transferred",
         "deleteWaiting_one": "{{count}} torrent would wait to be deleted",
         "deleteWaiting_other": "{{count}} torrents would wait to be deleted",
-        "unregisteredWaitStarted_one": "{{count}} torrent started waiting to be deleted",
-        "unregisteredWaitStarted_other": "{{count}} torrents started waiting to be deleted",
-        "unregisteredWaitEnded_one": "{{count}} torrent no longer waits to be deleted",
-        "unregisteredWaitEnded_other": "{{count}} torrents no longer wait to be deleted"
+        "torrents_one": "{{count}} torrent",
+        "torrents_other": "{{count}} torrents"
       },
       "deleteDialog": {
         "title": "Delete Rule",

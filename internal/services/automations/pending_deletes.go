@@ -154,16 +154,25 @@ func (s *Service) recordPendingDeletes(ctx context.Context, instanceID int, in p
 			log.Warn().Err(err).Int("instanceID", instanceID).Str("action", string(line.action)).Msg("automations: failed to marshal activity details")
 			return nil
 		}
-		diff.change.Activities = append(diff.change.Activities, models.ActivityWithTorrents{
-			Activity: &models.AutomationActivity{
-				InstanceID: instanceID,
-				Action:     line.action,
-				Outcome:    models.ActivityOutcomeSuccess,
-				Details:    detailsJSON,
-				CreatedAt:  time.Now().UTC(),
-			},
-			Torrents: buildRunItemsFromHashes(line.hashes, in.torrentByHash, in.scope),
-		})
+		activity := &models.AutomationActivity{
+			InstanceID: instanceID,
+			Action:     line.action,
+			Outcome:    models.ActivityOutcomeSuccess,
+			Details:    detailsJSON,
+			CreatedAt:  time.Now().UTC(),
+		}
+		torrents := buildRunItemsFromHashes(line.hashes, in.torrentByHash, in.scope)
+		if len(torrents) == 1 {
+			activity.Hash = torrents[0].Hash
+			activity.TorrentName = torrents[0].Name
+			activity.TrackerDomain = torrents[0].TrackerDomain
+			torrents = nil
+			if len(line.rules) == 1 {
+				activity.RuleID = &line.rules[0].ID
+				activity.RuleName = line.rules[0].Name
+			}
+		}
+		diff.change.Activities = append(diff.change.Activities, models.ActivityWithTorrents{Activity: activity, Torrents: torrents})
 	}
 
 	if err := s.pendingDeletes.ApplyPendingDeletes(ctx, instanceID, diff.change); errors.Is(err, models.ErrPendingDeleteRuleChanged) {
@@ -252,18 +261,22 @@ func (d *pendingDiff) lines() []waitActivity {
 	var lines []waitActivity
 	if len(d.started.keys) > 0 {
 		hashes := d.started.hashes()
+		rules := d.started.ruleCounts(d.rules)
 		lines = append(lines, waitActivity{
 			action:  models.ActivityActionUnregisteredWaitStarted,
-			details: waitStartedDetails{Count: len(hashes), Rules: d.started.ruleCounts(d.rules)},
+			details: waitStartedDetails{Count: len(hashes), Rules: rules},
 			hashes:  hashes,
+			rules:   rules,
 		})
 	}
 	if len(d.ended.keys) > 0 {
 		hashes := d.ended.hashes()
+		rules := d.ended.ruleCounts(d.rules)
 		lines = append(lines, waitActivity{
 			action:  models.ActivityActionUnregisteredWaitEnded,
-			details: waitEndedDetails{Count: len(hashes), Causes: d.causes, Rules: d.ended.ruleCounts(d.rules)},
+			details: waitEndedDetails{Count: len(hashes), Causes: d.causes, Rules: rules},
 			hashes:  hashes,
+			rules:   rules,
 		})
 	}
 	return lines
@@ -273,6 +286,7 @@ type waitActivity struct {
 	action  models.ActivityAction
 	details any
 	hashes  []string
+	rules   []waitRuleCount
 }
 
 func (in pendingCompare) comparedRules() map[int]*models.Automation {
