@@ -123,6 +123,7 @@ func torrentHashOf(t *testing.T, torrent []byte) string {
 type rssOutcome struct {
 	status  models.CrossSeedFeedItemStatus
 	message string
+	skipped int
 }
 
 func (r *cooldownRig) rss(t *testing.T, title string, torrent []byte, listingHash string) rssOutcome {
@@ -140,7 +141,7 @@ func (r *cooldownRig) rss(t *testing.T, title string, torrent []byte, listingHas
 		InfoHashV1:  listingHash,
 	}, AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
 	require.NoError(t, err)
-	out := rssOutcome{status: status}
+	out := rssOutcome{status: status, skipped: run.CandidatesSkipped}
 	if len(run.Results) > 0 {
 		out.message = run.Results[len(run.Results)-1].Message
 	}
@@ -215,8 +216,21 @@ func TestRSS_AfterADriftedPackOnlyTheSameReleaseWaits(t *testing.T) {
 			require.Equal(t, 1, r.tries())
 			require.Equal(t, 1, r.downloads(), "a waiting pack is not downloaded")
 			requireWaitedOut(t, out, tt.listing)
+			require.Equal(t, 1, out.skipped, "the run counts the waiting pack as skipped")
 		})
 	}
+}
+
+func TestRSS_AnotherFailedPackKeepsAWaitingPackWaiting(t *testing.T) {
+	t.Parallel()
+	r := newCooldownRig(t)
+	r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
+	other := "Harbor.Lights.S02.1080p.WEB.DDP5.1.H264-KESTREL"
+	r.rss(t, other, cooldownPackTorrent(t, other, cooldownPiece), "")
+	require.Equal(t, 2, r.tries())
+
+	requireWaitedOut(t, r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, 2*cooldownPiece), ""), cooldownPack)
+	require.Equal(t, 2, r.tries(), "recording one failure keeps the cooldowns that have not ended")
 }
 
 func TestRSS_ATorrentCooldownHoldsOnlyThatTorrent(t *testing.T) {
