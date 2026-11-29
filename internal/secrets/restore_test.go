@@ -41,6 +41,7 @@ func TestRestore(t *testing.T) {
 		{name: "the Stand-in of two saved values", audience: hidden, sent: secrets.StandIn(sameCodeA), saved: saved, wantErr: secrets.ErrAmbiguous, wantRead: 1},
 		{name: "a saved name that is the Stand-in of another saved value", audience: hidden, sent: secrets.StandIn(feed), saved: []string{feed, secrets.StandIn(feed)}, wantErr: secrets.ErrAmbiguous, wantRead: 1},
 		{name: "a Stand-in of no saved value", audience: hidden, sent: "https://tracker.example#00000000", saved: saved, wantErr: secrets.ErrNoMatch, wantRead: 1},
+		{name: "a Stand-in when nothing is saved", audience: hidden, sent: secrets.StandIn(feed), wantErr: secrets.ErrNoMatch, wantRead: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
