@@ -9,6 +9,7 @@ import { FilterSidebar } from "@/components/torrents/FilterSidebar"
 import { TorrentCreationTasks } from "@/components/torrents/TorrentCreationTasks"
 import { TorrentCreatorDialog } from "@/components/torrents/TorrentCreatorDialog"
 import { TorrentDetailsPanel } from "@/components/torrents/TorrentDetailsPanel"
+import { TorrentDetailsSheetTitle } from "@/components/torrents/TorrentDetailsSheetTitle"
 import { TorrentTableResponsive } from "@/components/torrents/TorrentTableResponsive"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
@@ -604,11 +605,7 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
             hideClose
             {...swipeToClose}
           >
-            <SheetHeader className="sr-only">
-              <SheetTitle>
-                {selectedTorrent ? t("page.torrentDetailsWithName", { name: selectedTorrent.name }) : t("page.torrentDetails")}
-              </SheetTitle>
-            </SheetHeader>
+            <TorrentDetailsSheetTitle torrent={selectedTorrent} />
             {selectedTorrent && (
               <TorrentDetailsPanel
                 instanceId={selectedTorrentInstanceId}

@@ -209,7 +209,7 @@ describe("WorkflowsOverview", () => {
     await renderOverview()
 
     await screen.findByText("Film.2020.1080p-GRP")
-    const badges = screen.getAllByText("Transfer to instance").map(action => action.parentElement?.textContent)
+    const badges = screen.getAllByText("Transfer to instance").map(action => action.closest("[data-slot=\"badge\"]")?.parentElement?.textContent)
     expect(badges).toEqual(["Transfer to instanceStarted", "Transfer to instanceFailed"])
   })
 
@@ -221,7 +221,7 @@ describe("WorkflowsOverview", () => {
     await renderOverview()
 
     await screen.findByText("The target is offline.")
-    expect(screen.getByText(actionLabel).parentElement?.textContent).toBe(`${actionLabel}Failed`)
+    expect(screen.getByText(actionLabel).closest("[data-slot=\"badge\"]")?.parentElement?.textContent).toBe(`${actionLabel}Failed`)
   })
 
   it("shows what the tracker said on the row of a torrent that a rule deleted as unregistered", async () => {
