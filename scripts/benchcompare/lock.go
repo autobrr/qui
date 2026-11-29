@@ -17,7 +17,7 @@ const lockEnv = "BENCHCOMPARE_LOCK"
 
 func lockMeasuring(ctx context.Context, cache string, progress io.Writer) (func(), error) {
 	name := cmp.Or(os.Getenv(lockEnv), filepath.Join(cache, "measure.lock"))
-	file, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE, 0o600)
+	file, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // G703: the person who runs benchcompare names the lock file in BENCHCOMPARE_LOCK
 	if err != nil {
 		return nil, err
 	}
