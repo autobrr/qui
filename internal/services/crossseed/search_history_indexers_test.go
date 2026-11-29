@@ -82,6 +82,7 @@ func TestStaleSearchWork(t *testing.T) {
 	ctx, env := newSearchHistoryTestEnv(t, "crossseed-stale-work", 2)
 	service := testService(t, Parts{
 		CrossSeedStore: env.store,
+		Settings:       env.store,
 	})
 
 	freshHash := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -247,6 +248,7 @@ func TestShouldSkipCandidatePseudoKeyKeepsWholeEntryGate(t *testing.T) {
 	ctx, env := newSearchHistoryTestEnv(t, "crossseed-pseudo-gate", 1)
 	service := testService(t, Parts{
 		CrossSeedStore: env.store,
+		Settings:       env.store,
 	})
 
 	pseudo := "season:some show:s01"
@@ -289,6 +291,7 @@ func TestPropagateDuplicateIndexerSearchHistory(t *testing.T) {
 	ctx, env := newSearchHistoryTestEnv(t, "crossseed-dup-indexer", 2)
 	service := testService(t, Parts{
 		CrossSeedStore: env.store,
+		Settings:       env.store,
 	})
 
 	state := &searchRunState{

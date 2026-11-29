@@ -194,6 +194,7 @@ func TestProcessSearchCandidate_ContentAnalysisRefusalWritesNoHistory(t *testing
 			svc := testService(t, Parts{
 				Instances:      instanceStore,
 				CrossSeedStore: env.store,
+				Settings:       env.store,
 				Sync:           base,
 			})
 			state := &searchRunState{
@@ -255,6 +256,7 @@ func TestProcessSearchCandidate_SearchSourceLoadRefusalWritesNoHistory(t *testin
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: env.store,
+		Settings:       env.store,
 		Sync:           &laterLookupSyncManager{hashFilteringSyncManager: base, later: qbt.TorrentStateMoving},
 	})
 	svc.asyncFilteringCache = filterCache
@@ -375,9 +377,7 @@ func TestExecuteCompletionSearch_StopsForErroredSource(t *testing.T) {
 		}}),
 		Sync: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{torrent.Hash: {{Name: torrent.Name + ".mkv", Size: 1_000}}}),
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	err := svc.executeCompletionSearch(jackett.WithSearchPriority(t.Context(), jackett.RateLimitPriorityCompletion), instance.ID, &torrent, models.DefaultCrossSeedAutomationSettings(), &models.InstanceCrossSeedCompletionSettings{
 		InstanceID: instance.ID, Enabled: true, IndexerIDs: []int{indexerID},

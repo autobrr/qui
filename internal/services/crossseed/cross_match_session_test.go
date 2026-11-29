@@ -304,9 +304,7 @@ func TestCrossMatchSession_LocalReadsFillTheLibrary(t *testing.T) {
 		crossMatchTorrent(1, "bbbb", "Season 1", "/d/b", "/d/b/Season 1", qbt.TorrentFiles{{Name: "Season 1/Show.S01E01.mkv", Size: 2}}),
 		crossMatchTorrent(1, "cccc", "Season 2", "/d/c", "/d/c/Season 2", qbt.TorrentFiles{{Name: "Season 2/Show.S02E01.mkv", Size: 3}}),
 	)
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	counter := &countingSync{qbittorrentSync: sm}
 	svc.syncManager = counter
 	require.True(t, nameNeedsFiles(svc.matcher().readName("Season 1").release))

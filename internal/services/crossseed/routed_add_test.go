@@ -174,9 +174,7 @@ func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
 		BackendPool:     fsops.NewPool(r.instances, local.NewBackend()),
 		CrossSeedRoutes: routes,
 	})
-	r.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	r.svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	r.svc.visibleRetryDelay = time.Nanosecond
 	r.svc.adder = NewAdder(r.sync, r.svc.blocklistStore, r.settler, routes, func(context.Context) int64 { return adderBudget }, r.svc.RunExternalProgram)
 	return r
@@ -886,7 +884,7 @@ func TestLibraryScanNeedsTheCrossSeedInstance(t *testing.T) {
 			}
 			store, err := models.NewCrossSeedStore(r.db, []byte("01234567890123456789012345678901"))
 			require.NoError(t, err)
-			r.svc.automationStore = store
+			r.svc.automationStore, r.svc.settingsSource = store, store
 
 			_, err = r.svc.StartSearchRun(t.Context(), SearchRunOptions{InstanceID: r.source.ID})
 

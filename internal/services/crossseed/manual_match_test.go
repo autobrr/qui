@@ -504,9 +504,7 @@ func TestManualMatchProposalsPinnedCategory(t *testing.T) {
 			svc := manualMatchTestService(t, &models.Instance{ID: instanceID, Name: "main"}, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{
 				target.Hash: {{Name: incomingName + "/" + fileName, Size: size}},
 			})
-			svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return tt.settings, nil
-			}
+			svc.settingsSource = fixedSettings{settings: tt.settings}
 
 			resp, err := svc.ManualMatchProposals(context.Background(), instanceID, torrentBytes, mustParseHash(t, target.Hash))
 			require.NoError(t, err)

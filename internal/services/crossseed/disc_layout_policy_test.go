@@ -123,9 +123,7 @@ func TestTitleRescueForcesPausedFullRecheck(t *testing.T) {
 			Sync:      mockSync,
 			Instances: &discPolicyInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID}}},
 		})
-		service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		}
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 		script := startSettleScript(t, service, verifyScript(newHash)...)
 		startPaused := false
 		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
@@ -222,9 +220,7 @@ func TestDiscLayoutPolicy_ForcePausedEvenWhenStartPausedFalse(t *testing.T) {
 			Sync:      mockSync,
 			Instances: mockInstances,
 		})
-		service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		}
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 		candidate := CrossSeedCandidate{
 			InstanceID:   instanceID,
@@ -303,9 +299,7 @@ func TestDiscLayoutPolicy_ResumeOnlyAfterFullRecheck(t *testing.T) {
 			Sync:      mockSync,
 			Instances: mockInstances,
 		})
-		service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		}
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 		candidate := CrossSeedCandidate{
 			InstanceID:   instanceID,
@@ -385,9 +379,7 @@ func TestDiscLayoutPolicy_NonDiscTorrentAllowsAutoResume(t *testing.T) {
 		Sync:      mockSync,
 		Instances: mockInstances,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return models.DefaultCrossSeedAutomationSettings(), nil
-	}
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -478,10 +470,6 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 			Sync:      mockSync,
 			Instances: mockInstances,
 		})
-		service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			settings := models.DefaultCrossSeedAutomationSettings()
-			return settings, nil
-		}
 		service.backendPool = fsops.NewPool(mockInstances, local.NewBackend())
 
 		candidate := CrossSeedCandidate{
@@ -574,10 +562,6 @@ func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.
 		Sync:      mockSync,
 		Instances: mockInstances,
 	})
-	service.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settings := models.DefaultCrossSeedAutomationSettings()
-		return settings, nil
-	}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
