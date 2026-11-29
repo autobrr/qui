@@ -268,7 +268,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
 
       <div
         ref={scrollContainerRef}
-        className="flex-1 min-h-0 overflow-auto scrollbar-thin"
+        className="flex-1 min-h-0 overflow-auto overscroll-y-none scrollbar-thin"
       >
         <div className={cn("min-w-[500px]", supportsFilePriority && "min-w-[640px]")}>
           <div className="sticky top-0 z-10 bg-background border-b flex text-xs">
