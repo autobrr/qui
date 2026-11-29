@@ -172,7 +172,7 @@ describe("WorkflowsOverview", () => {
     expect(dialog.querySelectorAll("tbody td")[2].textContent).toBe("Tracker message hidden in incognito mode")
   })
 
-  it("shows no planted torrent name, hash, tracker, tag, category or path on the activity list and in the run dialog in incognito mode", async () => {
+  it("shows no planted torrent name, hash, tracker, tag, category, path or failure message on the activity list and in the run dialog in incognito mode", async () => {
     const planted = ["Planted.Show.S01.1080p-GRP", "0123456", "planted-tracker.example.invalid", "Planted tracker message", "planted-tag", "planted-category", "/data/planted-path"]
     mocks.incognitoMode = [true, () => {}]
     mocks.activity = [
@@ -183,6 +183,7 @@ describe("WorkflowsOverview", () => {
       transferActivity({ id: 2, action: "tags_changed", details: { added: { "planted-tag": 1 }, removed: { "planted-tag": 1 } } }),
       transferActivity({ id: 3, action: "category_changed", details: { categories: { "planted-category": 1 } } }),
       transferActivity({ id: 4, action: "moved", details: { paths: { "/data/planted-path": 1 } } }),
+      transferActivity({ id: 5, outcome: "failed", reason: "The files of Planted.Show.S01.1080p-GRP do not match its .torrent" }),
     ]
     mocks.run = { total: 1, items: [{
       hash: "0123456789abcdef0123456789abcdef01234567", name: "Planted.Show.S01.1080p-GRP", trackerDomain: "planted-tracker.example.invalid",
@@ -191,7 +192,7 @@ describe("WorkflowsOverview", () => {
     await renderOverview()
 
     const list = (await screen.findByText(/^Tracker: /)).closest(".divide-y")
-    expect(list?.querySelectorAll(":scope > [role], :scope > div")).toHaveLength(4)
+    expect(list?.querySelectorAll(":scope > [role], :scope > div")).toHaveLength(5)
     for (const value of planted) expect(list?.textContent).not.toContain(value)
 
     fireEvent.click(screen.getByText("+1 tagged, -1 untagged"))

@@ -19,7 +19,7 @@ import type {
   TransferAfter,
   TransferWayChoice
 } from "./closed-sets.generated"
-import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TorrentTags, TrackerAddress, TrackerMessage } from "./sensitive"
+import type { FailureReason, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TorrentTags, TrackerAddress, TrackerMessage } from "./sensitive"
 
 export interface RuleCondition {
   clientId?: string
@@ -264,7 +264,7 @@ export interface AutomationActivity {
   ruleId?: number
   ruleName?: string
   outcome: AutomationActivityOutcome
-  reason?: string
+  reason?: FailureReason
   details?: {
     ratio?: number
     ratioLimit?: number

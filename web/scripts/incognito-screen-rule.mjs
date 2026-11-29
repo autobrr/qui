@@ -13,6 +13,7 @@ const labels = {
   comment: "torrent comment",
   createdBy: "created-by value",
   peerAddress: "peer address",
+  reason: "failure message",
 }
 
 const translateName = /^t([A-Z]\w*)?$/
@@ -113,6 +114,7 @@ export const incognitoScreen = {
           }
           if (isStringTransform(node)) {
             check(node.callee.object)
+            node.arguments.forEach(check)
             return
           }
       }

@@ -19,3 +19,4 @@ export type TorrentTags = Sensitive<"tags">
 export type TorrentComment = Sensitive<"comment">
 export type TorrentCreatedBy = Sensitive<"createdBy">
 export type PeerAddress = Sensitive<"peerAddress">
+export type FailureReason = Sensitive<"reason">

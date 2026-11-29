@@ -1372,7 +1372,7 @@ export function WorkflowsOverview() {
 
                                     {event.reason && event.outcome === "failed" && (
                                       <div className="text-xs bg-muted/40 p-2 rounded">
-                                        <span>{event.reason}</span>
+                                        <span>{incognito.reason(event.reason)}</span>
                                       </div>
                                     )}
 

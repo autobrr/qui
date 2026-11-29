@@ -60,6 +60,8 @@ tester.run("incognito-screen", incognitoScreen, {
     invalid("const view = <span>{torrent.name || \"-\"}</span>"),
     invalid("const view = <ul>{names}</ul>"),
     invalid("const view = <span>{torrent.name.slice(0, 20)}</span>"),
+    invalid("const view = <span>{\"Name: %s\".replace(\"%s\", torrent.name)}</span>"),
+    invalid("const view = <span>{\"x\".padStart(8, torrent.name)}</span>"),
     invalid("const view = <div>{torrent.size > 0 && torrent.name}</div>"),
   ],
 })
