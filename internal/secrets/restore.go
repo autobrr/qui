@@ -3,7 +3,11 @@
 
 package secrets
 
-import "errors"
+import (
+	"errors"
+	"slices"
+	"sync"
+)
 
 var (
 	ErrNoMatch   = errors.New("secrets: the Stand-in matches no saved value")
@@ -11,26 +15,45 @@ var (
 )
 
 func Restore(a Audience, k Kind, sent string, saved func() ([]string, error)) (string, error) {
-	if a.sees(k) || !IsStandIn(sent) {
-		return sent, nil
-	}
-	values, err := saved()
-	if err != nil {
-		return "", err
-	}
-	var match string
-	found := false
-	for _, v := range values {
-		if v != sent && StandIn(v) != sent {
-			continue
+	return Restorer(a, k, saved)(sent)
+}
+
+func Restorer(a Audience, k Kind, saved func() ([]string, error)) func(sent string) (string, error) {
+	index := sync.OnceValues(func() (map[string][]string, error) {
+		values, err := saved()
+		if err != nil {
+			return nil, err
 		}
-		if found && v != match {
+		return indexSaved(values), nil
+	})
+	return func(sent string) (string, error) {
+		if a.sees(k) || !IsStandIn(sent) {
+			return sent, nil
+		}
+		index, err := index()
+		if err != nil {
+			return "", err
+		}
+		switch matches := index[sent]; len(matches) {
+		case 0:
+			return "", ErrNoMatch
+		case 1:
+			return matches[0], nil
+		default:
 			return "", ErrAmbiguous
 		}
-		match, found = v, true
 	}
-	if !found {
-		return "", ErrNoMatch
+}
+
+func indexSaved(values []string) map[string][]string {
+	index := make(map[string][]string, 2*len(values))
+	for _, v := range values {
+		if slices.Contains(index[v], v) {
+			continue
+		}
+		index[v] = append(index[v], v)
+		standIn := StandIn(v)
+		index[standIn] = append(index[standIn], v)
 	}
-	return match, nil
+	return index
 }

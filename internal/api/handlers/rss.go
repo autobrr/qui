@@ -113,20 +113,7 @@ func (h *RSSHandler) GetItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if middleware.CanReadTrackerPasskeys(r) {
-		RespondJSON(w, r, http.StatusOK, items)
-		return
-	}
-	full, err := json.Marshal(items)
-	if err == nil {
-		full, err = hideRSSLinks(full)
-	}
-	if err != nil {
-		log.Error().Err(err).Int("instanceID", instanceID).Msg("failed to hide RSS links")
-		RespondError(w, http.StatusInternalServerError, "Failed to get RSS items")
-		return
-	}
-	RespondJSON(w, r, http.StatusOK, json.RawMessage(full))
+	RespondJSON(w, r, http.StatusOK, items)
 }
 
 func (h *RSSHandler) AddFolder(w http.ResponseWriter, r *http.Request) {
@@ -486,7 +473,6 @@ func (h *RSSHandler) GetRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hideRSSRuleFeeds(r, rules)
 	RespondJSON(w, r, http.StatusOK, rules)
 }
 
@@ -603,9 +589,6 @@ func (h *RSSHandler) GetMatchingArticles(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		articles = hideRSSMatchingArticles(articles)
-	}
 	RespondJSON(w, r, http.StatusOK, articles)
 }
 
