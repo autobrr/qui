@@ -176,6 +176,23 @@ describe("Report this on a System notice", () => {
     expect(reports[0].startedFrom).toBe("menu")
     expect(reports[0].notices.map((notice) => notice.kind)).toEqual(["low_disk"])
   })
+  it("gives a new submission id to a left-out notice after a menu report could not send", async () => {
+    const { reports } = serve(facts, [HttpResponse.json({ error: "unavailable" }, { status: 502 })])
+    mount(recording)
+
+    act(() => openProblemReport())
+    fireEvent.change(await screen.findByRole("textbox", { name: "Your report" }), { target: { value: "Something else broke" } })
+    fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
+    await screen.findByText("brrbin cannot take reports right now. Try again later.")
+    act(() => closeProblemReport())
+
+    fireEvent.click(await screen.findByRole("button", { name: "Report this" }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: "System notice" }))
+    await send("Something else broke")
+
+    expect(reports[1].notices.map((notice) => notice.kind)).toEqual(["low_disk"])
+    expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+  })
 })
 
 describe("Report this search", () => {

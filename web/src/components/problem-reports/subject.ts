@@ -49,7 +49,7 @@ export function subjectKey(subject: ProblemReportSubject, kept: boolean): string
     case "menu":
       return "menu"
     case "notice":
-      return kept ? `notice:${subject.notice.kind}` : "menu"
+      return `notice:${subject.notice.kind}:${kept}`
     case "search":
       return `search:${searchSnapshot(subject.search)}:${kept}`
   }
