@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"path/filepath"
 	"testing"
 
