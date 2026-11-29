@@ -3,18 +3,25 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { RenameTorrentFileDialog, SetCategoryDialog, TagEditorDialog } from "@/components/torrents/TorrentDialogs"
+import { RenameTorrentFileDialog, SetCategoryDialog, SetLocationDialog, TagEditorDialog } from "@/components/torrents/TorrentDialogs"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useIncognito } from "@/lib/incognito"
 import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const translation = vi.hoisted(() => ({ t: (key: string) => key }))
+const mocks = vi.hoisted(() => ({
+  incognito: false,
+  showValues: false,
+  autocomplete: { suggestions: [] as string[], isLoading: false },
+}))
+const translation = vi.hoisted(() => ({ t: (key: string, values?: Record<string, unknown>) => mocks.showValues && values ? [key, ...Object.values(values)].join(" ") : key }))
 vi.mock("react-i18next", () => ({
   useTranslation: () => translation,
 }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [mocks.incognito, () => {}] }))
 const api = vi.hoisted(() => ({ getTorrentField: vi.fn(() => new Promise(() => {})) }))
 vi.mock("@/lib/api", () => ({ api }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -22,10 +29,29 @@ vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: () => ({ getTotalSize: () => 0, getVirtualItems: () => [] }),
 }))
 vi.mock("@/hooks/usePathAutocomplete", () => ({
-  usePathAutocomplete: () => ({ suggestions: [], isLoading: false }),
+  usePathAutocomplete: () => mocks.autocomplete,
 }))
 
-afterEach(cleanup)
+const noSuggestions = mocks.autocomplete
+const autocompleteWithSuggestions = {
+  suggestions: ["/srv/planted/movies/"],
+  showSuggestions: true,
+  highlightedIndex: -1,
+  isLoading: false,
+  handleSelect: vi.fn(),
+  handleInputChange: vi.fn(),
+  handleKeyDown: vi.fn(),
+  handleBlur: vi.fn(),
+  inputRef: { current: null },
+  listRef: { current: null },
+}
+
+afterEach(() => {
+  cleanup()
+  mocks.incognito = false
+  mocks.showValues = false
+  mocks.autocomplete = noSuggestions
+})
 
 function renderDialog(path: string) {
   render(
@@ -187,5 +213,95 @@ describe("SetCategoryDialog", () => {
     cleanup()
     const unlisted = renderCategoryDialog(vi.fn(), "gone")
     expect(unlisted.input.value).toBe("gone")
+  })
+})
+
+const fake = () => renderHook(() => useIncognito()).result.current
+
+describe("SetCategoryDialog in incognito mode", () => {
+  beforeEach(() => { mocks.incognito = true })
+  const categories = { "planted-tv": { name: "planted-tv", savePath: "" }, "planted-tv/anime": { name: "planted-tv/anime", savePath: "" } }
+
+  it.each([false, true])("shows fake categories with subcategories %s", (useSubcategories) => {
+    const view = fake()
+    render(
+      <SetCategoryDialog open onOpenChange={() => {}} availableCategories={categories} hashCount={1} onConfirm={vi.fn()} useSubcategories={useSubcategories} />,
+      { wrapper: TooltipProvider }
+    )
+
+    const text = document.body.textContent ?? ""
+    expect(text).not.toContain("planted")
+    expect(text).toContain(view.category("planted-tv"))
+    expect(text).toContain(view.category("planted-tv/anime"))
+  })
+
+  it("confirms the real category behind the fake row", () => {
+    const view = fake()
+    const onConfirm = vi.fn()
+    render(
+      <SetCategoryDialog open onOpenChange={() => {}} availableCategories={categories} hashCount={1} onConfirm={onConfirm} />,
+      { wrapper: TooltipProvider }
+    )
+    fireEvent.click(screen.getByRole("button", { name: view.category("planted-tv/anime") }))
+    fireEvent.click(screen.getByText("dialogs.setCategory.setCategory"))
+
+    expect(onConfirm).toHaveBeenCalledWith("planted-tv/anime")
+  })
+
+  it("keeps an unlisted current category out of the field", () => {
+    render(
+      <SetCategoryDialog open onOpenChange={() => {}} availableCategories={categories} hashCount={1} onConfirm={vi.fn()} initialCategory="planted-gone" />,
+      { wrapper: TooltipProvider }
+    )
+    const input = document.getElementById("newCategory") as HTMLInputElement
+
+    expect(input.value).toBe("")
+    expect(input.placeholder).toBe(fake().category("planted-gone"))
+  })
+})
+
+describe("TagEditorDialog in incognito mode", () => {
+  beforeEach(() => {
+    mocks.incognito = true
+    mocks.showValues = true
+  })
+  it("shows fake tags in the list and in the summary of changes", async () => {
+    const view = fake()
+    render(
+      <TagEditorDialog
+        open
+        onOpenChange={() => {}}
+        availableTags={["planted-tag", "planted-keep"]}
+        selectedTorrents={[makeTorrent({ hash: "a", tags: "planted-keep" })]}
+        hashCount={1}
+        onConfirm={vi.fn()}
+      />
+    )
+    fireEvent.click(await screen.findByText(view.tag("planted-tag")))
+    fireEvent.click(screen.getByText(view.tag("planted-keep")))
+
+    await waitFor(() => expect(screen.getByText(/dialogs\.tagEditor\.removeEverywhere/).textContent).toContain(view.tag("planted-keep")))
+    expect(screen.getByText(/dialogs\.tagEditor\.addEverywhere/).textContent).toContain(view.tag("planted-tag"))
+    expect(document.body.textContent).not.toContain("planted")
+  })
+})
+
+describe("SetLocationDialog in incognito mode", () => {
+  beforeEach(() => {
+    mocks.incognito = true
+    mocks.autocomplete = autocompleteWithSuggestions
+  })
+  it("shows the current path as a fake placeholder and fake suggestions", () => {
+    const view = fake()
+    render(
+      <SetLocationDialog open onOpenChange={() => {}} hashCount={1} onConfirm={vi.fn()} initialLocation="/srv/planted/tv" capabilities={{ supportsPathAutocomplete: true } as never} />
+    )
+    const input = document.getElementById("location") as HTMLInputElement
+
+    expect(input.value).toBe("")
+    expect(input.placeholder).toBe(view.savePath("/srv/planted/tv"))
+    const text = document.body.textContent ?? ""
+    expect(text).not.toContain("planted")
+    expect(text).toContain(view.savePath("/srv/planted/movies/"))
   })
 })

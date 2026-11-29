@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { IncognitoView } from "@/lib/incognito"
 import type { TrackerCustomization } from "@/types"
 
 export interface TrackerDisplayInfo {
@@ -73,6 +74,25 @@ export function buildTrackerCustomizationLookup(
   }
 
   return lookup
+}
+
+const NO_CUSTOMIZATIONS: TrackerCustomizationLookup = new Map()
+
+export interface ShownTracker extends TrackerDisplayInfo {
+  host: string
+}
+
+export function resolveShownTracker(
+  tracker: string | undefined | null,
+  lookup: TrackerCustomizationLookup | undefined,
+  incognito: IncognitoView
+): ShownTracker {
+  const host = extractTrackerHost(tracker)
+  const info = resolveTrackerDisplay(host, lookup ?? NO_CUSTOMIZATIONS)
+  if (!incognito.on) return { ...info, host }
+  const displayName = incognito.tracker(info.displayName)
+  const shownHost = info.displayName === host ? displayName : incognito.tracker(host)
+  return { displayName, primaryDomain: displayName, isCustomized: info.isCustomized, host: shownHost }
 }
 
 export function resolveTrackerDisplay(

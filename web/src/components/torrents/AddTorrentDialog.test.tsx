@@ -5,15 +5,18 @@
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import type { AppPreferences, PreferenceField } from "@/types"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog"
 
-const { metadataResult } = vi.hoisted(() => ({
+const { metadataResult, incognito } = vi.hoisted(() => ({
   metadataResult: { data: undefined as { categories: Record<string, never>; tags: string[] } | undefined },
+  incognito: { on: false, showValues: false },
 }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 vi.mock("@/lib/api", () => ({ api: {
   addTorrent: vi.fn(),
@@ -22,7 +25,9 @@ vi.mock("@/lib/api", () => ({ api: {
 } }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({ useInstanceMetadata: () => metadataResult }))
 vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => ({ data: { supportsTorrentTmpPath: true, supportsPathAutocomplete: false } }) }))
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => incognito.showValues && values ? [key, ...Object.values(values)].join(" ") : key }),
+}))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 
 beforeEach(() => {
@@ -32,6 +37,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   metadataResult.data = undefined
+  incognito.on = false
+  incognito.showValues = false
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
@@ -297,4 +304,39 @@ it("starts with More options closed on each open", async () => {
   ui.rerender(dialog(true))
 
   expect(ui.queryByLabelText("addTorrentDialog.options.autoTmm")).toBeNull()
+})
+
+it("shows fake default paths in incognito mode and still adds to the real ones", async () => {
+  incognito.on = true
+  const fake = renderHook(() => useIncognito()).result.current
+  const ui = renderColdDialog()
+  ui.resolvePreferences(preferences)
+  ui.openMoreOptions()
+
+  const savePath = await waitFor(() => ui.getByLabelText("addTorrentDialog.options.savePath") as HTMLInputElement)
+  const tempPath = ui.getByLabelText("addTorrentDialog.options.tempPath") as HTMLInputElement
+  expect(savePath.value).toBe("")
+  expect(savePath.placeholder).toBe(fake.savePath("/data/complete"))
+  expect(tempPath.value).toBe("")
+  expect(tempPath.placeholder).toBe(fake.savePath("/data/incomplete"))
+  expect(document.body.innerHTML).not.toContain("/data/")
+
+  fireEvent.click(ui.getByRole("button", { name: "addTorrentDialog.footer.add" }))
+  await waitFor(() => expect(api.addTorrent).toHaveBeenCalled())
+  expect(vi.mocked(api.addTorrent).mock.calls[0][1]).toMatchObject({ savePath: "/data/complete" })
+})
+
+it("shows the fake save path of a category in incognito mode", async () => {
+  incognito.on = true
+  incognito.showValues = true
+  const fake = renderHook(() => useIncognito()).result.current
+  metadataResult.data = { categories: { planted: { name: "planted", savePath: "/srv/planted" } } as never, tags: [] }
+  const ui = renderColdDialog()
+  ui.resolvePreferences({ ...preferences, auto_tmm_enabled: true })
+
+  fireEvent.click(ui.getByRole("combobox", { name: "addTorrentDialog.options.category" }))
+  fireEvent.click(await waitFor(() => ui.getByRole("option", { name: new RegExp(fake.category("planted")) })))
+
+  await waitFor(() => expect(document.body.textContent).toContain(`addTorrentDialog.options.categorySavePath ${fake.savePath("/srv/planted")}`))
+  expect(document.body.innerHTML).not.toContain("planted")
 })

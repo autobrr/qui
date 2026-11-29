@@ -10,6 +10,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useConfirmOrphanScanDeletion, useOrphanScanRun } from "@/hooks/useOrphanScan"
 import { api } from "@/lib/api"
 import { type CsvColumn, downloadBlob, toCsv } from "@/lib/csv-export"
+import { useIncognito } from "@/lib/incognito"
 import { formatBytes } from "@/lib/utils"
 import type { OrphanScanFile } from "@/types"
 import { Download, Folder, Loader2, Trash2 } from "lucide-react"
@@ -34,6 +35,7 @@ export function OrphanScanPreviewDialog({
 }: OrphanScanPreviewDialogProps) {
   const { t } = useTranslation("instances")
   const { formatISOTimestamp } = useDateTimeFormatters()
+  const incognito = useIncognito()
   const [offset, setOffset] = useState(0)
   const [files, setFiles] = useState<OrphanScanFile[]>([])
   const [isExporting, setIsExporting] = useState(false)
@@ -145,7 +147,7 @@ export function OrphanScanPreviewDialog({
         {run?.errorMessage && (
           <div role="alert" className="shrink-0 max-h-40 overflow-auto rounded-md border border-warning/20 bg-warning/10 p-3 text-sm text-warning">
             {run.partial && <p className="mb-1 font-medium">{t("preferences.orphanScanOverview.statusPartial")}</p>}
-            <p className="whitespace-pre-wrap break-all">{run.errorMessage}</p>
+            <p className="whitespace-pre-wrap break-all">{incognito.reason(run.errorMessage)}</p>
           </div>
         )}
 
@@ -171,7 +173,7 @@ export function OrphanScanPreviewDialog({
                             aria-label={t("preferences.orphanScanPreview.directory")}
                           />
                         )}
-                        <PathCell path={f.filePath} />
+                        <PathCell path={f.filePath} shownPath={incognito.filePath(f.filePath)} />
                       </div>
                     </td>
                     <td className="p-2 text-right font-mono text-muted-foreground whitespace-nowrap">
@@ -185,7 +187,7 @@ export function OrphanScanPreviewDialog({
                         {t(`preferences.orphanScanPreview.statusLabels.${f.status}`, f.status)}
                         {f.errorMessage ? (
                           <div className="mt-1 text-[11px] text-muted-foreground/80 whitespace-pre-wrap break-all">
-                            {f.errorMessage}
+                            {incognito.reason(f.errorMessage)}
                           </div>
                         ) : null}
                       </div>

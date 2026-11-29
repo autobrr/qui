@@ -575,7 +575,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         deleteFiles: deleteCurrentFiles,
       })
 
-      toast.success(t("detailsPanel.toast.deletedTorrent", { name: torrent.name }))
+      toast.success(t("detailsPanel.toast.deletedTorrent", { name: incognito.torrentName(torrent) }))
       scheduleTorrentListRefetches(queryClient, deleteCurrentFiles ? 5000 : 2000)
       setShowDeleteCurrentDialog(false)
     } catch (error) {
@@ -583,7 +583,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         error: error instanceof Error ? error.message : t("detailsPanel.unknownError"),
       }))
     }
-  }, [torrent, instanceId, deleteCurrentFiles, queryClient, t])
+  }, [torrent, instanceId, deleteCurrentFiles, queryClient, incognito, t])
 
   const handleRenameFileDialogOpenChange = useCallback((open: boolean) => {
     setShowRenameFileDialog(open)

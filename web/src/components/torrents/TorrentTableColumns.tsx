@@ -17,7 +17,7 @@ import { formatSpeedWithUnit, type SpeedUnit } from "@/lib/speedUnits"
 import { formatReannounceIn, getStateLabel } from "@/lib/torrent-state-utils"
 import {
   extractTrackerHost,
-  resolveTrackerDisplay,
+  resolveShownTracker,
   type TrackerCustomizationLookup
 } from "@/lib/tracker-customizations"
 import { getStatusBadgeProps, SELECT_COLUMN_WIDTH, TRACKER_HEALTH_DISPLAY, type TrackerHealth } from "@/lib/torrent-table/row-display"
@@ -108,25 +108,6 @@ const TrackerIconCell = memo(({ title, fallback, src }: TrackerIconCellProps) =>
     </div>
   )
 })
-
-const getTrackerDisplayMeta = (tracker?: string) => {
-  const host = extractTrackerHost(tracker)
-  if (!host) {
-    return {
-      host: "",
-      fallback: "#",
-      title: "",
-    }
-  }
-
-  const fallbackLetter = host.charAt(0).toUpperCase()
-
-  return {
-    host,
-    fallback: fallbackLetter,
-    title: host,
-  }
-}
 
 TrackerIconCell.displayName = "TrackerIconCell"
 
@@ -691,16 +672,13 @@ export const createColumns = ({
         headerString: trackerIconLabel,
       },
       cell: ({ row }) => {
-        const tracker = incognito.tracker(row.original.tracker)
-        const { host, fallback, title } = getTrackerDisplayMeta(tracker)
-        const trackerDisplayInfo = trackerCustomizationLookup ? resolveTrackerDisplay(host, trackerCustomizationLookup) : null
-        const iconDomain = trackerDisplayInfo?.primaryDomain || host
-        const iconSrc = resolveTrackerIconSrc(trackerIcons, iconDomain, host)
+        const shown = resolveShownTracker(row.original.tracker, trackerCustomizationLookup, incognito)
+        const iconSrc = resolveTrackerIconSrc(trackerIcons, shown.primaryDomain || shown.host, shown.host)
 
         return (
           <TrackerIconCell
-            title={title}
-            fallback={fallback}
+            title={shown.host}
+            fallback={shown.host ? shown.host.charAt(0).toUpperCase() : "#"}
             src={iconSrc}
           />
         )
@@ -715,19 +693,17 @@ export const createColumns = ({
       accessorKey: "tracker",
       header: t("tableColumns.trackerUrl"),
       accessorFn: trackerCustomizationLookup ? (torrent) => {
-        const tracker = incognito.tracker(torrent.tracker)
-        const host = extractTrackerHost(tracker)
+        const host = extractTrackerHost(torrent.tracker)
         if (!host || host === "unknown") {
           return undefined
         }
-        const displayInfo = resolveTrackerDisplay(host, trackerCustomizationLookup)
-        return displayInfo.displayName || undefined
+        return resolveShownTracker(torrent.tracker, trackerCustomizationLookup, incognito).displayName || undefined
       } : undefined,
       sortUndefined: "last",
       cell: ({ row }) => {
+        const displayInfo = resolveShownTracker(row.original.tracker, trackerCustomizationLookup, incognito)
+        const { host } = displayInfo
         const tracker = incognito.tracker(row.original.tracker)
-        const host = extractTrackerHost(tracker)
-        const displayInfo = trackerCustomizationLookup ? resolveTrackerDisplay(host, trackerCustomizationLookup) : { displayName: host, primaryDomain: host, isCustomized: false }
 
         const tooltipParts: string[] = []
         if (displayInfo.isCustomized) {
