@@ -74,7 +74,7 @@ describe("useIncognito", () => {
 
   it("hides a tracker name that has no host", () => {
     for (const name of [":Planted Tracker", "/Planted Tracker"]) {
-      expect(view().tracker(name)).not.toContain("Planted")
+      expect(view().tracker(name).toLowerCase()).not.toContain("planted")
       expect(view().tracker(name)).toBe(view().tracker(` ${name.toLowerCase()} `))
     }
     expect(view().tracker("")).toBe("")
