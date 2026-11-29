@@ -19,6 +19,7 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/pkg/hardlinktree"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -36,6 +37,8 @@ var errLeftLocalMode = errors.New("instance does not have local filesystem acces
 
 var errRemoteTargetChanged = errors.New("remote instance changed since the scan read it")
 
+const NoFilesystemAccessMessage = "Target instance needs filesystem access. Enable Local Filesystem Access, or set up SSH access, in instance settings first."
+
 type Injector struct {
 	jackettService            JackettDownloader
 	aligner                   *crossseed.Aligner
@@ -50,7 +53,7 @@ type JackettDownloader interface {
 }
 
 type TorrentChecker interface {
-	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []string) (*qbt.Torrent, bool, error)
+	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 }
 
 type trackerCustomizationProvider interface {
@@ -82,7 +85,7 @@ func (i *Injector) TorrentExistsAny(ctx context.Context, instanceID int, hashes 
 	if len(hashes) == 0 {
 		return false, nil
 	}
-	_, exists, err := i.torrentChecker.HasTorrentByAnyHash(ctx, instanceID, hashes)
+	_, exists, err := i.torrentChecker.HasTorrentByAnyHash(ctx, instanceID, infohash.ParseAll(hashes))
 	if err != nil {
 		return false, fmt.Errorf("check torrent exists: %w", err)
 	}
@@ -307,7 +310,7 @@ func (i *Injector) prepareInjection(
 		return tree.SavePath, tree.Kind.String(), tree, nil
 	}
 
-	if failure, ok := errors.AsType[*linktree.Error](linkErr); !instance.FallbackToRegularMode || (ok && failure.Kind == linktree.ConnectionLost) {
+	if failure, ok := errors.AsType[*linktree.Error](linkErr); !instance.FallbackToRegularMode || (ok && (failure.Kind == linktree.ConnectionLost || failure.Partial)) {
 		return "", "", nil, linkErr
 	}
 

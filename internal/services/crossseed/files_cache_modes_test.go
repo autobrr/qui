@@ -16,7 +16,6 @@ import (
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -130,7 +129,7 @@ func TestLocalReadsKeepTheirFilesAge(t *testing.T) {
 	rig.rename(t, folder, "Season 02")
 	rig.age(t, cacheModeHashA, 20*time.Hour, false)
 
-	svc := rig.localReadService()
+	svc := rig.localReadService(t)
 	before := rig.stub.Calls("torrents/files")
 	svc.fillLocalReads(t.Context(), rig.instanceID, []localTorrent{{hash: cacheModeHashA, name: "Season 2"}}, make(chan struct{}), true)
 	require.Equal(t, before, rig.stub.Calls("torrents/files"), "the first fill reads the 20 h old list")
@@ -142,7 +141,7 @@ func TestLocalReadRefreshKeepsAListWithAMatchingPrintUnderADay(t *testing.T) {
 	folder := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Season 2", Layout: qbtstub.RootFolder, Files: []string{"e01.mkv"}}
 	rig := newFilesCacheRig(t, folder)
 	require.Equal(t, 1, rig.fileRequests(t.Context(), t, cacheModeHashA))
-	svc := rig.localReadService()
+	svc := rig.localReadService(t)
 	refresh := func() int {
 		before := rig.stub.Calls("torrents/files")
 		svc.fillLocalReads(t.Context(), rig.instanceID, []localTorrent{{hash: cacheModeHashA, name: "Season 2"}}, make(chan struct{}), false)
@@ -156,13 +155,8 @@ func TestLocalReadRefreshKeepsAListWithAMatchingPrintUnderADay(t *testing.T) {
 	require.Equal(t, 1, refresh(), "a list past its backstop is fetched")
 }
 
-func (r *filesCacheRig) localReadService() *Service {
-	return &Service{
-		syncManager:      r.sm,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
-	}
+func (r *filesCacheRig) localReadService(tb testing.TB) *Service {
+	svc := testService(tb, Parts{Sync: r.sm})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	return svc
 }

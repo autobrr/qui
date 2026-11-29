@@ -28,6 +28,7 @@ type triggerDefaults struct {
 	skipRecheck                  bool
 	skipPieceBoundarySafetyCheck bool
 	findIndividualEpisodes       bool
+	waitsOutSeasonPackCooldown   bool
 }
 
 func defaultsFor(t trigger, settings *models.CrossSeedAutomationSettings) triggerDefaults {
@@ -46,6 +47,7 @@ func defaultsFor(t trigger, settings *models.CrossSeedAutomationSettings) trigge
 			settings.RSSSourceCategories, settings.RSSSourceTags,
 			settings.RSSSourceExcludeCategories, settings.RSSSourceExcludeTags,
 		}
+		d.waitsOutSeasonPackCooldown = true
 	case triggerWebhook:
 		d.addTags = settings.WebhookTags
 		d.skipAutoResume = settings.SkipAutoResumeWebhook
@@ -56,9 +58,11 @@ func defaultsFor(t trigger, settings *models.CrossSeedAutomationSettings) trigge
 	case triggerSeededSearch:
 		d.addTags = settings.SeededSearchTags
 		d.skipAutoResume = settings.SkipAutoResumeSeededSearch
+		d.waitsOutSeasonPackCooldown = true
 	case triggerCompletion:
 		d.addTags = settings.CompletionSearchTags
 		d.skipAutoResume = settings.SkipAutoResumeCompletion
+		d.waitsOutSeasonPackCooldown = true
 	case triggerInteractiveApply:
 		d.skipAutoResume = settings.SkipAutoResumeSeededSearch
 	}
@@ -77,6 +81,7 @@ func (d triggerDefaults) request(torrentData, indexer string) *CrossSeedRequest 
 		SkipRecheck:                  d.skipRecheck,
 		SkipPieceBoundarySafetyCheck: d.skipPieceBoundarySafetyCheck,
 		sourceFilter:                 d.sourceFilter,
+		waitsOutSeasonPackCooldown:   d.waitsOutSeasonPackCooldown,
 	}
 }
 

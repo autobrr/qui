@@ -664,6 +664,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 						r.With(torrents.Read).Post("/check-duplicates", torrentsHandler.CheckDuplicates)
 						r.With(torrents.Write).Post("/bulk-action", torrentsHandler.BulkAction)
 						r.With(allInstances, torrents.Read).Post("/delete-cross-seeds", torrentsHandler.GetDeleteCrossSeeds)
+						r.With(allInstances, torrents.Read).Post("/unregistered-warning", torrentsHandler.GetUnregisteredDeleteWarning)
 						r.With(torrents.Write).Post("/add-peers", torrentsHandler.AddPeers)
 						r.With(torrents.Write).Post("/ban-peers", torrentsHandler.BanPeers)
 						r.With(torrents.Read).Post("/field", torrentsHandler.GetTorrentField)
@@ -734,6 +735,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 						r.With(automations.Read).Post("/preview", automationsHandler.PreviewDeleteRule)
 						r.With(automations.Read).Post("/validate-regex", automationsHandler.ValidateRegex)
 						r.With(automations.Read).Get("/activity", automationsHandler.ListActivity)
+						r.With(automations.Read).Get("/pending-deletes", automationsHandler.ListPendingDeletes)
 						r.With(automations.Read).Get("/activity/{activityId}", automationsHandler.GetActivityRun)
 						r.With(automations.Write).Delete("/activity", automationsHandler.DeleteActivity)
 
@@ -861,8 +863,11 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	}
 
 	compressed.Get("/health", healthHandler.HandleHealth)
+	compressed.Head("/health", healthHandler.HandleHealth)
 	compressed.Get("/healthz/readiness", healthHandler.HandleReady)
+	compressed.Head("/healthz/readiness", healthHandler.HandleReady)
 	compressed.Get("/healthz/liveness", healthHandler.HandleLiveness)
+	compressed.Head("/healthz/liveness", healthHandler.HandleLiveness)
 
 	apiMount := "/api"
 	if baseURL != "/" {

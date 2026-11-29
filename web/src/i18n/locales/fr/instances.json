@@ -503,6 +503,10 @@
       "original": "Original : {{domain}}",
       "programLabel": "Programme : {{name}}",
       "ruleLabel": "Règle : {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Arrêté : {{count}}",
+        "trackerWorks": "Tracker de nouveau fonctionnel ou trackers modifiés : {{count}}"
+      },
       "trackers": "{{count}} tracker",
       "trackers_other": "{{count}} trackers",
       "limit": "Limite",
@@ -552,7 +556,10 @@
         "dryRun": "Simulation",
         "exportToInstance": "Exporter vers l'instance",
         "transferToInstance": "Transférer vers une instance",
-        "ruleSkipped": "Règle non exécutée"
+        "ruleSkipped": "Règle non exécutée",
+        "deleteWaiting": "En attente de suppression",
+        "unregisteredWaitStarted": "Attente commencée",
+        "unregisteredWaitEnded": "Attente terminée"
       },
       "shareLimit": {
         "global": "Global",
@@ -607,7 +614,11 @@
         "exportFailed_one": "Échec d'exportation de {{count}} torrent",
         "exportFailed_other": "Échec d'exportation de {{count}} torrents",
         "transferredDryRun_one": "{{count}} torrent serait transféré",
-        "transferredDryRun_other": "{{count}} torrents seraient transférés"
+        "transferredDryRun_other": "{{count}} torrents seraient transférés",
+        "deleteWaiting_one": "{{count}} torrent attendrait sa suppression",
+        "deleteWaiting_other": "{{count}} torrents attendraient leur suppression",
+        "torrents_one": "{{count}} torrent",
+        "torrents_other": "{{count}} torrents"
       },
       "deleteDialog": {
         "title": "Supprimer la règle",
@@ -724,7 +735,21 @@
       "exportCSV": "Exporter CSV",
       "saveWithoutPreview": "Enregistrer sans aperçu",
       "previewFailed": "Échec de l'aperçu : {{error}}",
-      "skipPreviewHint": "La règle agira quand même sur chaque torrent correspondant lors de sa prochaine exécution. Vous pouvez enregistrer sans attendre l'aperçu."
+      "skipPreviewHint": "La règle agira quand même sur chaque torrent correspondant lors de sa prochaine exécution. Vous pouvez enregistrer sans attendre l'aperçu.",
+      "deletes": "Suppression",
+      "deletesNow": "Maintenant",
+      "waitsUntil": "Après le {{time}}",
+      "waitsForTracker": "Quand le tracker répond de nouveau « non enregistré »"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} en attente",
+      "count_other": "{{count}} en attente",
+      "title": "En attente de suppression : {{name}}",
+      "description": "Cette règle supprime chaque torrent à la fin de son délai, sauf si un tracker fonctionne de nouveau ou si le torrent est arrêté.",
+      "message": "Message du tracker",
+      "unregisteredSince": "Non enregistré depuis",
+      "nextRun": "À la prochaine exécution",
+      "empty": "Aucun torrent n'attend pour cette règle."
     },
     "orphanScanOverview": {
       "title": "Analyse d'orphelins",
@@ -811,6 +836,7 @@
       "close": "Fermer",
       "deleteItems": "Supprimer",
       "remoteDeleteUnavailable": "Cette analyse ne peut pas supprimer, car l'instance distante ne fournit pas l'identité des fichiers ou l'analyse n'a pas pu la lire pour chaque fichier. Exportez la liste pour supprimer vous-même les fichiers sur le serveur.",
+      "localDeleteUnavailable": "Cette analyse ne peut pas supprimer, car elle n'a pas pu lire l'identité de chaque fichier (par exemple, à cause de dossiers illisibles ou de permissions). Exportez la liste ou corrigez les permissions des dossiers et lancez une nouvelle analyse.",
       "statusLabels": {
         "pending": "En attente",
         "deleted": "Supprimé",
@@ -926,10 +952,14 @@
         "saveFailed": "Échec de l'enregistrement des paramètres"
       }
     },
+    "unregisteredDeleteFacts": {
+      "since": "Non enregistré depuis le {{time}}",
+      "tracker": "Tracker : {{host}}",
+      "message": "Message : {{message}}"
+    },
     "activityRunDialog": {
       "run": "run",
       "dryRunNote": "Simulation : aucune modification appliquée.",
-      "storedInMemory": "stocké temporairement en mémoire",
       "name": "Nom",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -940,7 +970,7 @@
       "added": "Ajouté",
       "original": "Original : {{domain}}",
       "loading": "Chargement...",
-      "notAvailable": "Détails d'exécution non disponibles (en mémoire uniquement).",
+      "noActivityTorrents": "Aucune liste de torrents n'a été enregistrée pour cette entrée.",
       "failedToLoad": "Échec du chargement des détails d'exécution.",
       "noTorrents": "Aucun torrent enregistré pour cette exécution.",
       "torrentCount": "{{count}} torrent",
@@ -968,7 +998,10 @@
         "dry_run_no_match": "Simulation (aucune correspondance)",
         "exported_to_instance": "Exporter vers l'instance",
         "transferred_to_instance": "Transférer vers une instance",
-        "rule_skipped": "Règle non exécutée"
+        "rule_skipped": "Règle non exécutée",
+        "delete_waiting": "Simulation (en attente de suppression)",
+        "unregistered_wait_started": "Attente de suppression commencée",
+        "unregistered_wait_ended": "N'attend plus la suppression"
       }
     },
     "reannounceOverview": {
@@ -1268,7 +1301,12 @@
         "includeHardlinkedCopies": "Inclure les copies hardlinkées",
         "includeHardlinkedCopiesDescription": "Supprime également les torrents partageant les mêmes fichiers par des liens physiques.",
         "localAccessRequired": "Requiert l'activation de l'accès au système de fichiers local.",
-        "remoteNotAvailable": "Non disponible sur les instances distantes"
+        "remoteNotAvailable": "Non disponible sur les instances distantes",
+        "wait": "Non enregistré depuis au moins",
+        "waitHelp": "La règle supprime un torrent seulement une fois qu'il est non enregistré depuis cette durée. 0 le supprime dès la première correspondance.",
+        "rawTrackerHint": "Cette condition supprime dès la première correspondance. Seule la condition Non enregistré attend avant de supprimer.",
+        "waitLocked": "Pour définir une autre durée, remplacez la condition par Non enregistré.",
+        "waitUnit": "Unité de la durée sans enregistrement"
       },
       "move": {
         "newSavePath": "Nouveau chemin de sauvegarde",
@@ -1385,7 +1423,9 @@
         "state": "État",
         "addedOn": "Ajouté le",
         "path": "Path",
-        "score": "Score"
+        "score": "Score",
+        "deletes": "Suppression",
+        "deletesNow": "Maintenant"
       },
       "footer": {
         "enabled": "Activé",
@@ -1409,7 +1449,9 @@
         "and": "and",
         "crossSeeds": "{{count}} cross-seed",
         "crossSeeds_other": "{{count}} cross-seeds",
-        "toCategory": "vers la catégorie"
+        "toCategory": "vers la catégorie",
+        "waitingSummary_one": "{{count}} torrent n'est pas encore non enregistré depuis assez longtemps, cette règle ne le supprime donc pas encore.",
+        "waitingSummary_other": "{{count}} torrents ne sont pas encore non enregistrés depuis assez longtemps, cette règle ne les supprime donc pas encore."
       },
       "enableDryRunPrompt": {
         "title": "Activer la simulation (dry run) ?",
@@ -1465,7 +1507,8 @@
           "noMatches": "Aucune correspondance",
           "exportedToInstance": "Exporter vers l'instance",
           "transferredToInstance": "Transférer vers une instance",
-          "ruleSkipped": "Règle non exécutée"
+          "ruleSkipped": "Règle non exécutée",
+          "deleteWaiting": "En attente de suppression"
         },
         "actionFallback": "Action inconnue ({{action}})",
         "summary": {
@@ -1484,7 +1527,9 @@
           "noMatches": "Aucun torrent n'a correspondu à cette simulation",
           "impacted": "{{count}} torrent impacté",
           "impacted_other": "{{count}} torrents impactés",
-          "completed": "Simulation terminée"
+          "completed": "Simulation terminée",
+          "deleteWaiting_one": "{{count}} torrent attendrait sa suppression",
+          "deleteWaiting_other": "{{count}} torrents attendraient leur suppression"
         }
       },
       "toast": {

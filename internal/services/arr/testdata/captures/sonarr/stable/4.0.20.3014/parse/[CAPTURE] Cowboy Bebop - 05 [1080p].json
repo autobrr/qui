@@ -1,0 +1,158 @@
+{
+  "title": "[CAPTURE] Cowboy Bebop - 05 [1080p]",
+  "parsedEpisodeInfo": {
+    "releaseTitle": "[CAPTURE] Cowboy Bebop - 05 [1080p]",
+    "seriesTitle": "Cowboy Bebop",
+    "seriesTitleInfo": {
+      "title": "Cowboy Bebop",
+      "titleWithoutYear": "Cowboy Bebop",
+      "year": 0
+    },
+    "quality": {
+      "quality": {
+        "id": 9,
+        "name": "HDTV-1080p",
+        "source": "television",
+        "resolution": 1080
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "seasonNumber": 0,
+    "episodeNumbers": [],
+    "absoluteEpisodeNumbers": [
+      5
+    ],
+    "specialAbsoluteEpisodeNumbers": [],
+    "languages": [
+      {
+        "id": 0,
+        "name": "Unknown"
+      }
+    ],
+    "fullSeason": false,
+    "isPartialSeason": false,
+    "isMultiSeason": false,
+    "isSeasonExtra": false,
+    "isSplitEpisode": false,
+    "isMiniSeries": false,
+    "special": false,
+    "releaseGroup": "CAPTURE",
+    "releaseHash": "",
+    "seasonPart": 0,
+    "releaseTokens": " [1080p]",
+    "isDaily": false,
+    "isAbsoluteNumbering": true,
+    "isPossibleSpecialEpisode": false,
+    "isPossibleSceneSeasonSpecial": false,
+    "releaseType": "singleEpisode"
+  },
+  "series": {
+    "title": "Cowboy Bebop",
+    "sortTitle": "cowboy bebop",
+    "status": "ended",
+    "ended": true,
+    "overview": "In the year 2071 humanity has colonized the entire Solar System through the use of \"Phase Difference Space Gates\". A catastrophic accident occurred during the development of the Gates, damaging both the Earth and the Moon, heavily irradiating the surface, and forcing most of mankind to evacuate to other planets of the Solar System.\r\n\r\nWherever humanity goes, so goes its criminal element, and thus the need for those who hunt criminals. The newly formed solar system police reinstated the bounty scheme of the Wild West. Cowboy Bebop is the story of the four inhabitants of the spaceship Bebop, and the living they barely make at bounty hunting.",
+    "network": "WOWOW",
+    "airTime": "17:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/76885-g2.jpg"
+      },
+      {
+        "coverType": "poster",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/76885-3.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/76885-20.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/76885/clearlogo/611b7facc3918.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 8,
+      "name": "Japanese"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": false
+      }
+    ],
+    "year": 1998,
+    "path": "/data/tv/Cowboy Bebop",
+    "qualityProfileId": 1,
+    "seasonFolder": true,
+    "monitored": false,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 25,
+    "tvdbId": 76885,
+    "tvRageId": 3157,
+    "tvMazeId": 1121,
+    "tmdbId": 30991,
+    "firstAired": "1998-04-03T00:00:00Z",
+    "lastAired": "1999-04-23T00:00:00Z",
+    "seriesType": "anime",
+    "cleanTitle": "cowboybebop",
+    "imdbId": "tt0213338",
+    "titleSlug": "cowboy-bebop",
+    "certification": "TV-MA",
+    "genres": [
+      "Action",
+      "Adventure",
+      "Animation",
+      "Anime",
+      "Comedy",
+      "Drama",
+      "Science Fiction",
+      "Western"
+    ],
+    "tags": [],
+    "added": "2000-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 175570,
+      "value": 8.9
+    },
+    "languageProfileId": 1,
+    "id": 2
+  },
+  "episodes": [
+    {
+      "seriesId": 2,
+      "tvdbId": 219124,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 15,
+      "title": "Session #5: Ballad of Fallen Angels",
+      "airDate": "1998-11-20",
+      "airDateUtc": "1998-11-20T08:00:00Z",
+      "runtime": 25,
+      "overview": "Spike aims to collect the bounty on a member of the Red Dragon Syndicate, but his mission leads him into a deadly showdown with a face from his past!",
+      "hasFile": false,
+      "monitored": false,
+      "absoluteEpisodeNumber": 5,
+      "unverifiedSceneNumbering": false,
+      "id": 85
+    }
+  ],
+  "languages": [
+    {
+      "id": 8,
+      "name": "Japanese"
+    }
+  ],
+  "customFormats": [],
+  "customFormatScore": 0
+}

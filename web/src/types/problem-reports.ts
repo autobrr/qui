@@ -3,7 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { CrossSeedGazelleLookupReason, CrossSeedGazelleLookupStatus } from "./crossseed"
+import type { SystemNotice } from "./app"
+import type {
+  CrossSeedGazelleLookup,
+  CrossSeedGazelleLookupReason,
+  CrossSeedGazelleLookupStatus,
+  CrossSeedSearchDecisionTrace,
+  SitePick
+} from "./crossseed"
 
 export interface ProblemReportMatchPolicy {
   titleRescue: boolean
@@ -33,6 +40,29 @@ export interface ProblemReportSearchScope {
 }
 
 export type ProblemReportStartedFrom = "menu" | "notice" | "search"
+
+export interface ProblemReportSearch {
+  trace?: CrossSeedSearchDecisionTrace
+  torrentName: string
+  indexerNames: string[]
+  gazelleLookups: CrossSeedGazelleLookup[]
+}
+
+export interface ProblemReportSearchSubject {
+  instanceId: number
+  hash: string
+  pick: SitePick
+  findIndividualEpisodes: boolean
+  breakdown: string
+  report: ProblemReportSearch
+}
+
+export type ProblemReportSearchInputs = Pick<ProblemReportSearchSubject, "instanceId" | "hash" | "pick" | "findIndividualEpisodes">
+
+export type ProblemReportSubject =
+  | { startedFrom: "menu" }
+  | { startedFrom: "notice"; notice: SystemNotice }
+  | { startedFrom: "search"; search: ProblemReportSearchSubject }
 
 export type ProblemReportLogScope = "warnings" | "all" | "none"
 
@@ -91,7 +121,7 @@ export interface ProblemReportPayload {
   browser: ProblemReportBrowserFacts
   failedRequests: unknown[]
   logs: { scope: ProblemReportLogScope; lines: string[] }
-  search?: Record<string, unknown>
+  search?: ProblemReportSearch
   matchPolicy?: ProblemReportMatchPolicy
   searchScope?: ProblemReportSearchScope
 }

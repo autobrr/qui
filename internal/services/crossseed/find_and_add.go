@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type boundAnnouncementMatch struct {
@@ -57,13 +58,13 @@ func (s *Service) invokeBoundAnnouncementMatches(ctx context.Context, matches []
 		for _, source := range matches[start:end] {
 			req := requestBuilder(source)
 
-			response, err := s.invokeCrossSeed(ctx, req)
+			response, err := s.injection.CrossSeed(ctx, req)
 			if err != nil {
-				attemptErrors = append(attemptErrors, fmt.Errorf("instance %d source %s: %w", source.instanceID, normalizeHash(source.torrent.Hash), err))
+				attemptErrors = append(attemptErrors, fmt.Errorf("instance %d source %s: %w", source.instanceID, source.torrent.Hash, err))
 				continue
 			}
 			if response == nil {
-				attemptErrors = append(attemptErrors, fmt.Errorf("instance %d source %s: cross-seed returned no response", source.instanceID, normalizeHash(source.torrent.Hash)))
+				attemptErrors = append(attemptErrors, fmt.Errorf("instance %d source %s: cross-seed returned no response", source.instanceID, source.torrent.Hash))
 				continue
 			}
 
@@ -114,6 +115,9 @@ func boundAnnouncementResponseTerminal(response *CrossSeedResponse) bool {
 func mergeCrossSeedResponses(destination, source *CrossSeedResponse) {
 	destination.Success = destination.Success || source.Success
 	destination.titleRescueUsed = destination.titleRescueUsed || source.titleRescueUsed
+	destination.seasonPackTried = destination.seasonPackTried || source.seasonPackTried
+	destination.seasonPackSkip = cmp.Or(destination.seasonPackSkip, source.seasonPackSkip)
+	destination.seasonPackHeldForGood = destination.seasonPackHeldForGood || source.seasonPackHeldForGood
 	if destination.TorrentInfo == nil && source.TorrentInfo != nil {
 		destination.TorrentInfo = source.TorrentInfo
 	}
@@ -128,7 +132,7 @@ func sortBoundAnnouncementMatches(matches []boundAnnouncementMatch) {
 		if iPriority, jPriority := searchCandidateClassPriority(matches[i].decision.Class), searchCandidateClassPriority(matches[j].decision.Class); iPriority != jPriority {
 			return iPriority > jPriority
 		}
-		if iHash, jHash := normalizeHash(matches[i].torrent.Hash), normalizeHash(matches[j].torrent.Hash); iHash != jHash {
+		if iHash, jHash := matches[i].torrent.Hash, matches[j].torrent.Hash; iHash != jHash {
 			return iHash < jHash
 		}
 		return matches[i].torrent.Name < matches[j].torrent.Name
@@ -159,18 +163,19 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		targetSide = s.matcher().readName(req.TorrentName)
 	}
 	targetRelease := targetSide.release
-	seasonedTarget := targetRelease
-	if targetSide.seasonNumeral > 0 {
-		withSeason := *targetRelease
-		withSeason.Series = targetSide.seasonNumeral
-		seasonedTarget = &withSeason
-	}
-	seasonedSide := targetSide
-	seasonedSide.release = seasonedTarget
+	seasonedSide := targetSide.seasoned()
+	seasonedTarget := seasonedSide.release
 	searchDecision := req.SearchDecision
 
 	packTitles := m.appendNormalizedReleaseTitles(nil, seasonedTarget, targetSide.rawName)
 	packAliasTitles := slices.Concat(searchDecision.SourceTitles, searchDecision.CandidateTitles)
+	var packSettings *models.CrossSeedAutomationSettings
+	if isTVSeasonPack(seasonedTarget) {
+		var err error
+		if packSettings, err = s.savedAutomationSettings(ctx); err != nil {
+			log.Warn().Err(err).Str("targetTitle", req.TorrentName).Msg("[CROSSSEED] Season pack usable episodes not counted")
+		}
+	}
 
 	sourceTorrentInfo := &TorrentInfo{
 		Name: req.TorrentName,
@@ -261,19 +266,19 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		structureRelaxedHash := ""
 
 		var sourceTitleBuf [16]string
+		var sameSeason []*qbt.Torrent
 		for _, torrent := range torrents {
 			if s.sourceGate().check(torrent, req.sourceFilter) != sourcePass {
 				continue
 			}
 
-			hashKey := normalizeHash(torrent.Hash)
+			hashKey := torrent.Hash
 			if hashKey == "" {
 				continue
 			}
-			searchSourceHash := normalizeHash(searchDecision.SourceHash)
 			isSearchSource := searchDecision.admitted() &&
 				searchDecision.SourceInstanceID == instanceID &&
-				searchSourceHash != "" && hashKey == searchSourceHash
+				searchDecision.SourceHash.Is(hashKey)
 			var sourceSide namedRelease
 			if isSearchSource {
 				sourceSide = s.deriveSearchSourceRelease(ctx, instanceID, torrent)
@@ -281,10 +286,8 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 				sourceSide = s.matcher().readName(torrent.Name)
 			}
 
-			if !response.seasonPackEpisodeCandidates && isTVSeasonPack(seasonedTarget) &&
-				isTVEpisode(sourceSide.release) && sourceSide.release.Series == seasonedTarget.Series &&
-				titleSetsMatch(m.appendNormalizedReleaseTitles(sourceTitleBuf[:0], sourceSide.release, sourceSide.rawName), packTitles, nil, packAliasTitles) {
-				response.seasonPackEpisodeCandidates = true
+			if packSettings != nil && m.heldEpisodeOfSeason(sourceSide, seasonedTarget.Series, packTitles, packAliasTitles, sourceTitleBuf[:0]) {
+				sameSeason = append(sameSeason, torrent)
 			}
 
 			if reject, _ := rejectSeasonPackFromEpisode(targetRelease, sourceSide.release); reject {
@@ -317,6 +320,11 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 
 			torrentByHash[hashKey] = torrent
 			candidateHashes = append(candidateHashes, hashKey)
+		}
+
+		if len(sameSeason) > 0 {
+			usable := s.usableEpisodes(seasonedSide, sameSeason, packSettings, packAliasTitles)
+			response.seasonPackUsableEpisodes = max(response.seasonPackUsableEpisodes, usable)
 		}
 
 		if len(candidateHashes) == 0 {
@@ -385,7 +393,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 				InstanceName: instance.Name,
 				Torrents:     matchedTorrents,
 				MatchType:    candidateMatchType,
-				titleRescue:  titleRescueTorrent != nil && len(matchedTorrents) == 1 && normalizeHash(matchedTorrents[0].Hash) == titleRescueHash,
+				titleRescue:  titleRescueTorrent != nil && len(matchedTorrents) == 1 && matchedTorrents[0].Hash == titleRescueHash,
 			})
 			totalCandidates += len(matchedTorrents)
 		}
@@ -431,10 +439,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse torrent: %w", err)
 	}
-	torrentHash := meta.HashV1
-	if meta.Info != nil && !meta.Info.HasV1() && meta.HashV2 != "" {
-		torrentHash = meta.HashV2
-	}
+	torrentHash := primaryTorrentHash(meta)
 	sourceView := s.readApplyTarget(meta.Name, meta.Files, requestHasSearchDecision(req))
 	if req.SearchDecision.catalog() {
 		if meta.Info == nil || !meta.Info.HasV1() {
@@ -466,7 +471,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 	if req.ManualTargetHash != "" {
 		log.Info().
 			Str("torrentName", meta.Name).
-			Str("torrentHash", torrentHash).
+			Stringer("torrentHash", torrentHash).
 			Str("manualTargetHash", req.ManualTargetHash).
 			Msg("[CROSSSEED] Manual match: applying against user-chosen target")
 	}
@@ -485,7 +490,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 		Results: make([]InstanceCrossSeedResult, 0),
 		TorrentInfo: &TorrentInfo{
 			Name:       meta.Name,
-			Hash:       torrentHash,
+			Hash:       torrentHash.String(),
 			DiscLayout: isDiscLayout,
 			DiscMarker: discMarker,
 		},
@@ -548,9 +553,9 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 		}
 	}
 
-	if !response.Success && candidatesResp.seasonPackEpisodeCandidates &&
+	if !response.Success && candidatesResp.seasonPackUsableEpisodes > 0 &&
 		!requestRequiresSearchVerification(req) && !req.SearchDecision.catalog() {
-		s.maybeDivertSeasonPack(ctx, req, meta.Name, response)
+		s.maybeDivertSeasonPack(ctx, req, meta.Name, torrentHash, response)
 	}
 
 	return response, nil
@@ -567,14 +572,18 @@ func requestHasSearchDecision(req *CrossSeedRequest) bool {
 	return req != nil && req.SearchDecision.admitted()
 }
 
-func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedRequest, torrentName string, response *CrossSeedResponse) {
+func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedRequest, torrentName string, torrentHash infohash.Hash, response *CrossSeedResponse) {
 	settings, err := s.GetAutomationSettings(ctx)
 	if err != nil || settings == nil || !settings.SeasonPackAutomationEnabled {
 		return
 	}
+	pack := s.seasonPackIdentity(torrentName, torrentHash, s.linkEligibleInstances(ctx, req.TargetInstanceIDs))
+	if req.waitsOutSeasonPackCooldown && s.seasonPackWaits(ctx, pack, response) {
+		return
+	}
 
 	response.seasonPackTried = true
-	resp, err := s.invokeSeasonPackApply(ctx, seasonPackRequest{
+	resp, err := s.seasonPackAdd.applySeasonPack(ctx, seasonPackRequest{
 		name:        torrentName,
 		torrentData: req.TorrentData,
 		instanceIDs: req.TargetInstanceIDs,
@@ -585,16 +594,14 @@ func (s *Service) maybeDivertSeasonPack(ctx context.Context, req *CrossSeedReque
 		log.Warn().Err(err).Str("torrentName", torrentName).Msg("Season pack diversion failed")
 		return
 	}
+	s.recordSeasonPackOutcome(ctx, pack, resp)
 	if resp == nil || !resp.applied {
 		if resp != nil {
 			log.Debug().
 				Str("torrentName", torrentName).
 				Str("reason", resp.reason).
 				Msg("Season pack diversion did not apply")
-			switch resp.reason {
-			case "drifted", "layout_mismatch", "already_exists":
-				s.recordSeasonPackFailCooldown(ctx, torrentName, response)
-			}
+			response.seasonPackHeldForGood = seasonPackHeldForGood(resp)
 		}
 		return
 	}
@@ -631,20 +638,6 @@ func (s *Service) seasonPackAddedResult(ctx context.Context, torrentName string,
 	return added
 }
 
-func (s *Service) invokeSeasonPackApply(ctx context.Context, req seasonPackRequest) (*seasonPackApplyResult, error) {
-	if s.seasonPackApplier != nil {
-		return s.seasonPackApplier(ctx, req)
-	}
-	return s.applySeasonPack(ctx, req)
-}
-
-func (s *Service) invokeCrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
-	if s.crossSeedInvoker != nil {
-		return s.crossSeedInvoker(ctx, req)
-	}
-	return s.CrossSeed(ctx, req)
-}
-
 func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownloadRequest) ([]byte, error) {
 	if gazellemusic.IsDownloadURL(req.DownloadURL) {
 		host, torrentID, ok := gazellemusic.ParseDownloadURL(req.DownloadURL)
@@ -666,13 +659,7 @@ func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownlo
 		return client.DownloadTorrent(ctx, torrentID)
 	}
 
-	if s.jackettService != nil {
-		return s.jackettService.DownloadTorrent(ctx, req)
-	}
-	if s.torrentDownloadFunc != nil {
-		return s.torrentDownloadFunc(ctx, req)
-	}
-	return nil, errors.New("torznab search is not configured")
+	return s.jackettService.DownloadTorrent(ctx, req)
 }
 
 func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequest) (CrossSeedCandidate, bool) {
@@ -680,14 +667,14 @@ func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequ
 		!req.SearchDecision.Relaxed.needsVerification() {
 		return candidate, false
 	}
-	boundHash := normalizeHash(req.SearchDecision.SourceHash)
-	if boundHash == "" {
+	boundHash := req.SearchDecision.SourceHash
+	if boundHash.IsZero() {
 		return candidate, false
 	}
 
 	filtered := candidate
 	filtered.Torrents = slices.DeleteFunc(slices.Clone(candidate.Torrents), func(torrent *qbt.Torrent) bool {
-		return normalizeHash(torrent.Hash) == boundHash
+		return boundHash.Is(torrent.Hash)
 	})
 	return filtered, len(filtered.Torrents) != len(candidate.Torrents)
 }
@@ -696,8 +683,8 @@ func (s *Service) processCrossSeedCandidate(
 	ctx context.Context,
 	candidate CrossSeedCandidate,
 	torrentBytes []byte,
-	torrentHash string,
-	torrentHashV2 string,
+	torrentHash infohash.Hash,
+	torrentHashV2 infohash.Hash,
 	torrentName string,
 	req *CrossSeedRequest,
 	sourceRelease *rls.Release,
@@ -786,7 +773,7 @@ func (s *Service) processCrossSeedCandidate(
 		log.Debug().
 			Int("instanceID", candidate.InstanceID).
 			Str("instanceName", candidate.InstanceName).
-			Str("torrentHash", torrentHash).
+			Stringer("torrentHash", torrentHash).
 			Str("reason", rejectReason).
 			Msg("Cross-seed apply skipped: no best candidate match after file-level validation")
 
@@ -818,7 +805,7 @@ func (s *Service) processCrossSeedCandidate(
 		log.Info().
 			Int("instanceID", candidate.InstanceID).
 			Str("instanceName", candidate.InstanceName).
-			Str("torrentHash", torrentHash).
+			Stringer("torrentHash", torrentHash).
 			Str("discMarker", addPolicy.DiscMarker).
 			Msg("[CROSSSEED] Disc layout detected - torrent will be added paused and only resumed after full recheck")
 	}
@@ -880,10 +867,10 @@ func (s *Service) processCrossSeedCandidate(
 	logSafetyRefusal := func() {
 		switch result.Status {
 		case "rejected":
-			log.WithLevel(s.sizeMismatchLogLevel(torrentHash, matchedTorrent.Hash)).
+			log.WithLevel(s.sizeMismatchLogLevel(torrentHash.String(), matchedTorrent.Hash)).
 				Int("instanceID", candidate.InstanceID).
 				Str("instanceName", candidate.InstanceName).
-				Str("torrentHash", torrentHash).
+				Stringer("torrentHash", torrentHash).
 				Str("matchedHash", matchedTorrent.Hash).
 				Str("matchType", matchType).
 				Strs("mismatchedFiles", contentFileSizeMismatchSourceFiles(fileSizeMismatches)).
@@ -892,7 +879,7 @@ func (s *Service) processCrossSeedCandidate(
 		case "skipped_unsafe_pieces":
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
-				Str("torrentHash", torrentHash).
+				Stringer("torrentHash", torrentHash).
 				Str("matchedHash", matchedTorrent.Hash).
 				Str("matchType", matchType).
 				Int("violationCount", len(pieceSafety.UnsafeBoundaries)).
@@ -914,7 +901,7 @@ func (s *Service) processCrossSeedCandidate(
 		if hasExtraFiles && torrentInfo != nil && req.SkipPieceBoundarySafetyCheck {
 			log.Debug().
 				Int("instanceID", candidate.InstanceID).
-				Str("torrentHash", torrentHash).
+				Stringer("torrentHash", torrentHash).
 				Msg("[CROSSSEED] Piece boundary safety check skipped by user setting")
 		}
 	}
@@ -923,7 +910,7 @@ func (s *Service) processCrossSeedCandidate(
 		if result.Status == "skipped_recheck" {
 			log.Info().
 				Int("instanceID", candidate.InstanceID).
-				Str("torrentHash", torrentHash).
+				Stringer("torrentHash", torrentHash).
 				Str("discMarker", addPolicy.DiscMarker).
 				Bool("requiresAlignment", requiresAlignment).
 				Bool("hasExtraFiles", hasExtraFiles).
@@ -1002,7 +989,7 @@ func (s *Service) processCrossSeedCandidate(
 
 	if useReflinkMode {
 		rlResult := s.processReflinkMode(
-			ctx, check, candidate, torrentBytes, torrentHash, torrentName, req,
+			ctx, check, candidate, torrentBytes, torrentHash.String(), torrentName, req,
 			matchedTorrent, matchType, sourceFiles, candidateFiles, props,
 			baseCategory, crossCategory,
 		)
@@ -1018,7 +1005,7 @@ func (s *Service) processCrossSeedCandidate(
 
 	if useHardlinkMode {
 		hlResult := s.processHardlinkMode(
-			ctx, check, candidate, torrentBytes, torrentHash, torrentName, req,
+			ctx, check, candidate, torrentBytes, torrentHash.String(), torrentName, req,
 			matchedTorrent, matchType, sourceFiles, candidateFiles, props,
 			baseCategory, crossCategory,
 		)
@@ -1046,7 +1033,7 @@ func (s *Service) processCrossSeedCandidate(
 	} else if facts.LinkFallback && !facts.exactInPlace() {
 		log.Debug().
 			Int("instanceID", candidate.InstanceID).
-			Str("torrentHash", torrentHash).
+			Stringer("torrentHash", torrentHash).
 			Str("matchType", matchType).
 			Msg("[CROSSSEED] Link-mode fallback piece boundary check skipped because torrent metadata is unavailable")
 	}
@@ -1058,12 +1045,12 @@ func (s *Service) processCrossSeedCandidate(
 		case "skipped_recheck":
 			log.Info().
 				Int("instanceID", candidate.InstanceID).
-				Str("torrentHash", torrentHash).
+				Stringer("torrentHash", torrentHash).
 				Msg("[CROSSSEED] Link-mode filesystem fallback requires recheck and skip recheck is enabled")
 		case "requires_hardlink_reflink":
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
-				Str("torrentHash", torrentHash).
+				Stringer("torrentHash", torrentHash).
 				Str("matchedHash", matchedTorrent.Hash).
 				Str("matchType", matchType).
 				Str("sourceRoot", sourceRoot).
@@ -1109,7 +1096,7 @@ func (s *Service) processCrossSeedCandidate(
 		result.Message = fmt.Sprintf("Episode-in-pack match but matched torrent has no ContentPath (matchedHash=%s). This may indicate the matched torrent is incomplete or was added without proper metadata.", matchedTorrent.Hash)
 		log.Error().
 			Int("instanceID", candidate.InstanceID).
-			Str("torrentHash", torrentHash).
+			Stringer("torrentHash", torrentHash).
 			Str("matchedHash", matchedTorrent.Hash).
 			Str("matchedName", matchedTorrent.Name).
 			Bool("isEpisodeInPack", isEpisodeInPack).
@@ -1186,7 +1173,7 @@ func (s *Service) processCrossSeedCandidate(
 		log.Warn().
 			Int("instanceID", candidate.InstanceID).
 			Str("torrentName", torrentName).
-			Str("torrentHash", torrentHash).
+			Stringer("torrentHash", torrentHash).
 			Str("matchedName", matchedTorrent.Name).
 			Str("matchedHash", matchedTorrent.Hash).
 			Str("propsSavePath", props.SavePath).
@@ -1248,7 +1235,7 @@ func (s *Service) processCrossSeedCandidate(
 			log.Warn().
 				Err(added.PauseErr).
 				Int("instanceID", candidate.InstanceID).
-				Str("torrentHash", torrentHash).
+				Stringer("torrentHash", torrentHash).
 				Msg("Failed to pause misaligned cross-seed torrent")
 			result.Message += fmt.Sprintf(" - alignment failed and failed to pause torrent: %v", added.PauseErr)
 			result.Status = "pause_failed"
@@ -1258,7 +1245,7 @@ func (s *Service) processCrossSeedCandidate(
 		result.Status = "alignment_failed"
 		log.Warn().
 			Int("instanceID", candidate.InstanceID).
-			Str("torrentHash", torrentHash).
+			Stringer("torrentHash", torrentHash).
 			Msg("Cross-seed alignment failed, leaving torrent paused to prevent download")
 		return result
 	}
@@ -1269,7 +1256,7 @@ func (s *Service) processCrossSeedCandidate(
 		Int("instanceID", candidate.InstanceID).
 		Str("instanceName", candidate.InstanceName).
 		Str("torrentName", torrentName).
-		Str("torrentHash", torrentHash).
+		Stringer("torrentHash", torrentHash).
 		Str("matchedHash", matchedTorrent.Hash).
 		Str("matchType", matchType).
 		Str("baseCategory", baseCategory).
@@ -1304,7 +1291,7 @@ func matchTypePriority(matchType string) int {
 }
 
 func (s *Service) batchLoadCandidateFiles(ctx context.Context, instanceID int, torrents []*qbt.Torrent) map[string]qbt.TorrentFiles {
-	if len(torrents) == 0 || s.syncManager == nil {
+	if len(torrents) == 0 {
 		return nil
 	}
 
@@ -1314,7 +1301,7 @@ func (s *Service) batchLoadCandidateFiles(ctx context.Context, instanceID int, t
 		if torrent.Progress < 1.0 {
 			continue
 		}
-		hash := normalizeHash(torrent.Hash)
+		hash := torrent.Hash
 		if hash == "" {
 			continue
 		}
@@ -1364,6 +1351,10 @@ func (s *Service) selectBestCandidateAddPlan(
 		return nil, "No candidate torrents with files to match against"
 	}
 
+	var manualHash infohash.Hash
+	if req != nil {
+		manualHash = parseHash(req.ManualTargetHash)
+	}
 	incompleteTorrents := 0
 	for _, torrent := range candidate.Torrents {
 		if torrent.Progress < 1.0 {
@@ -1371,8 +1362,7 @@ func (s *Service) selectBestCandidateAddPlan(
 			continue
 		}
 
-		hashKey := normalizeHash(torrent.Hash)
-		files, ok := filesByHash[hashKey]
+		files, ok := filesByHash[torrent.Hash]
 		if !ok || len(files) == 0 {
 			continue
 		}
@@ -1380,15 +1370,14 @@ func (s *Service) selectBestCandidateAddPlan(
 		var candidateRead namedRelease
 		if req != nil && req.SearchDecision.admitted() &&
 			candidate.InstanceID == req.SearchDecision.SourceInstanceID &&
-			hashKey == normalizeHash(req.SearchDecision.SourceHash) {
+			req.SearchDecision.SourceHash.Is(torrent.Hash) {
 			candidateRead, _ = s.readSearchSource(ctx, torrent, files)
 		} else {
 			candidateRead = s.matcher().readName(torrent.Name)
 		}
 		candidateRelease := candidateRead.release
 
-		manualTarget := req != nil && req.ManualTargetHash != "" &&
-			hashKey == normalizeHash(req.ManualTargetHash)
+		manualTarget := torrentHasHash(torrent, manualHash)
 
 		if reject, reason := rejectSeasonPackFromEpisode(sourceRelease, candidateRelease); reject && !manualTarget {
 			if reason != "" && (bestRejectReason == "" || len(reason) > len(bestRejectReason)) {

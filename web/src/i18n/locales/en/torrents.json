@@ -160,6 +160,20 @@
     "hideAffected": "Hide affected torrents",
     "more": "+ {{count}} more"
   },
+  "unregisteredWarning": {
+    "title": "Recently unregistered",
+    "single": "First seen unregistered {{since}}.",
+    "all_one": "All {{count}} torrent was first seen unregistered within the last 2 days (oldest: {{since}}).",
+    "all_other": "All {{count}} torrents were first seen unregistered within the last 2 days (oldest: {{since}}).",
+    "someOne_one": "1 of {{count}} torrent was first seen unregistered {{since}}.",
+    "someOne_other": "1 of {{count}} torrents was first seen unregistered {{since}}.",
+    "some_one": "{{matched}} of {{count}} torrent was first seen unregistered within the last 2 days (oldest: {{since}}).",
+    "some_other": "{{matched}} of {{count}} torrents were first seen unregistered within the last 2 days (oldest: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} torrent",
+    "tracker_other": "{{host}}: {{count}} torrents",
+    "moreTrackers_one": "and {{count}} more tracker",
+    "moreTrackers_other": "and {{count}} more trackers"
+  },
   "recheckDialog": {
     "title": "Force Recheck {{count}} torrent(s)?",
     "description": "This will force qBittorrent to recheck all pieces of the selected torrents. This process may take some time and will temporarily pause the torrents.",
@@ -744,6 +758,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} more with this reason",
       "copyReport": "Copy report",
+      "reportSearch": "Report this search",
       "copied": "Report copied to clipboard",
       "copyFailed": "Could not copy the report",
       "rejectedCount_one": "{{count}} candidate rejected",
@@ -1505,8 +1520,6 @@
     "clear": "Clear",
     "loadMore": "Load More",
     "more": "More",
-    "enableTmmMixed": "Enable TMM (Mixed)",
-    "disableTmmMixed": "Disable TMM (Mixed)",
     "incognito": "Incognito",
     "add": "Add",
     "tasks": "Tasks",
@@ -1517,7 +1530,72 @@
       "allSelectedCount": "All {{count}} selected"
     },
     "ratio": "Ratio:",
-    "added": "Added {{time}}"
+    "added": "Added {{time}}",
+    "actionsSheet": {
+      "description": "Choose an action for the selected torrents",
+      "back": "Back",
+      "groups": {
+        "control": "Control & Flags",
+        "limits": "Limits & Location",
+        "transfer": "Transfer, Share & Export"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} mixed",
+        "flagsMixed_other": "{{count}} mixed",
+        "flagsOn": "{{flags}} on",
+        "flagsAllOff": "All off",
+        "queue": "Top · Up · Down · Bottom",
+        "singleTorrentOnly": "1 torrent only",
+        "limits": "Share · Speed · Path",
+        "actionsCount_one": "{{count}} action",
+        "actionsCount_other": "{{count}} actions",
+        "toolsCount_one": "{{count}} tool",
+        "toolsCount_other": "{{count}} tools"
+      },
+      "flags": {
+        "sequentialDownload": "Sequential Download",
+        "autoTmm": "Auto TMM",
+        "on": "On",
+        "off": "Off",
+        "mixedShort": "Mix",
+        "enableAll": "Enable all",
+        "disableAll": "Disable all",
+        "flagMixedPrompt": "{{label}} is mixed",
+        "shortForce": "Force",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Pinned · {{count}} / {{max}}",
+        "edit": "Edit",
+        "done": "Done",
+        "pinAction": "Pin {{action}}",
+        "unpinAction": "Unpin {{action}}",
+        "maxReached": "Up to {{max}} actions can be pinned — unpin one first",
+        "hint": "Tap the pin icon on any action to add it to your quick tray (up to {{max}}).",
+        "singleOnlyHint": "Only available when one torrent is selected."
+      },
+      "shortLabels": {
+        "recheck": "Recheck",
+        "reannounce": "Reannounce",
+        "forceStart": "Force Start",
+        "sequentialDownload": "Sequential",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Top",
+        "increasePriority": "Priority Up",
+        "decreasePriority": "Priority Down",
+        "bottomPriority": "Bottom",
+        "filterCrossSeeds": "Filter CS",
+        "searchCrossSeeds": "Search CS",
+        "manualCrossSeed": "Manual CS",
+        "setShareLimit": "Share Limit",
+        "setSpeedLimits": "Speed Limit",
+        "setLocation": "Location",
+        "transfer": "Transfer",
+        "share": "Share",
+        "export": "Export"
+      }
+    }
   },
   "tableView": {
     "ascending": "ascending",

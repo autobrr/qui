@@ -160,6 +160,20 @@
     "hideAffected": "Betroffene Torrents ausblenden",
     "more": "+ {{count}} weitere"
   },
+  "unregisteredWarning": {
+    "title": "Erst seit Kurzem nicht registriert",
+    "single": "Erstmals als nicht registriert gesehen: {{since}}.",
+    "all_one": "Alle {{count}} Torrent wurden in den letzten 2 Tagen erstmals als nicht registriert gesehen (ältester: {{since}}).",
+    "all_other": "Alle {{count}} Torrents wurden in den letzten 2 Tagen erstmals als nicht registriert gesehen (ältester: {{since}}).",
+    "someOne_one": "1 von {{count}} Torrent wurde erstmals als nicht registriert gesehen: {{since}}.",
+    "someOne_other": "1 von {{count}} Torrents wurde erstmals als nicht registriert gesehen: {{since}}.",
+    "some_one": "{{matched}} von {{count}} Torrent wurden in den letzten 2 Tagen erstmals als nicht registriert gesehen (ältester: {{since}}).",
+    "some_other": "{{matched}} von {{count}} Torrents wurden in den letzten 2 Tagen erstmals als nicht registriert gesehen (ältester: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} Torrent",
+    "tracker_other": "{{host}}: {{count}} Torrents",
+    "moreTrackers_one": "und {{count}} weiterer Tracker",
+    "moreTrackers_other": "und {{count}} weitere Tracker"
+  },
   "recheckDialog": {
     "title": "Neuprüfung von {{count}} Torrent(s) erzwingen?",
     "description": "Dadurch wird qBittorrent gezwungen, alle Teile der ausgewählten Torrents neu zu prüfen. Dieser Vorgang kann einige Zeit dauern und pausiert die Torrents vorübergehend.",
@@ -744,6 +758,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} weitere mit diesem Grund",
       "copyReport": "Bericht kopieren",
+      "reportSearch": "Diese Suche melden",
       "copied": "Bericht in die Zwischenablage kopiert",
       "copyFailed": "Bericht konnte nicht kopiert werden",
       "rejectedCount_one": "{{count}} Kandidat abgelehnt",
@@ -1505,8 +1520,6 @@
     "clear": "Zurücksetzen",
     "loadMore": "Mehr laden",
     "more": "Mehr",
-    "enableTmmMixed": "TMM aktivieren (gemischt)",
-    "disableTmmMixed": "TMM deaktivieren (gemischt)",
     "incognito": "Incognito",
     "add": "Hinzufügen",
     "tasks": "Aufgaben",
@@ -1517,7 +1530,72 @@
       "allSelectedCount": "Alle {{count}} ausgewählt"
     },
     "ratio": "Ratio:",
-    "added": "Hinzugefügt {{time}}"
+    "added": "Hinzugefügt {{time}}",
+    "actionsSheet": {
+      "description": "Wähle eine Aktion für die ausgewählten Torrents",
+      "back": "Zurück",
+      "groups": {
+        "control": "Steuerung & Flags",
+        "limits": "Limits & Speicherort",
+        "transfer": "Übertragen, Teilen & Export"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} gemischt",
+        "flagsMixed_other": "{{count}} gemischt",
+        "flagsOn": "{{flags}} an",
+        "flagsAllOff": "Alle aus",
+        "queue": "Oben · Hoch · Runter · Unten",
+        "singleTorrentOnly": "Nur 1 Torrent",
+        "limits": "Teilen · Tempo · Pfad",
+        "actionsCount_one": "{{count}} Aktion",
+        "actionsCount_other": "{{count}} Aktionen",
+        "toolsCount_one": "{{count}} Werkzeug",
+        "toolsCount_other": "{{count}} Werkzeuge"
+      },
+      "flags": {
+        "sequentialDownload": "Sequenzieller Download",
+        "autoTmm": "Auto-TMM",
+        "on": "An",
+        "off": "Aus",
+        "mixedShort": "Mix",
+        "enableAll": "Alle aktivieren",
+        "disableAll": "Alle deaktivieren",
+        "flagMixedPrompt": "{{label}} ist gemischt",
+        "shortForce": "Erzw.",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Angepinnt · {{count}} / {{max}}",
+        "edit": "Bearbeiten",
+        "done": "Fertig",
+        "pinAction": "{{action}} anpinnen",
+        "unpinAction": "{{action}} lösen",
+        "maxReached": "Maximal {{max}} Aktionen anpinnbar — löse zuerst eine",
+        "hint": "Tippe auf das Pin-Symbol einer Aktion, um sie der Schnellleiste hinzuzufügen (bis zu {{max}}).",
+        "singleOnlyHint": "Nur verfügbar, wenn ein einzelner Torrent ausgewählt ist."
+      },
+      "shortLabels": {
+        "recheck": "Prüfen",
+        "reannounce": "Neu melden",
+        "forceStart": "Erzwingen",
+        "sequentialDownload": "Sequenziell",
+        "autoTmm": "Auto-TMM",
+        "topPriority": "Oben",
+        "increasePriority": "Höher",
+        "decreasePriority": "Niedriger",
+        "bottomPriority": "Unten",
+        "filterCrossSeeds": "CS filtern",
+        "searchCrossSeeds": "CS suchen",
+        "manualCrossSeed": "CS manuell",
+        "setShareLimit": "Share-Limit",
+        "setSpeedLimits": "Tempo-Limit",
+        "setLocation": "Speicherort",
+        "transfer": "Übertragen",
+        "share": "Teilen",
+        "export": "Export"
+      }
+    }
   },
   "tableView": {
     "ascending": "aufsteigend",

@@ -72,7 +72,7 @@ func TestSearchLinksNeedTorrentsWrite(t *testing.T) {
 	}{
 		{"/api/torznab/search", `{"query":"Show"}`},
 		{"/api/torznab/cross-seed/search", `{"query":"Show"}`},
-		{"/api/cross-seed/torrents/1/aaa/search", `{}`},
+		{"/api/cross-seed/torrents/1/" + stubHashA + "/search", `{}`},
 	}
 	callers := []struct {
 		name   string
@@ -103,18 +103,53 @@ func TestSearchLinksNeedTorrentsWrite(t *testing.T) {
 	}
 }
 
+func TestSearchWithNoResultGivesAnEmptyListToEveryReader(t *testing.T) {
+	rig := newSecretsRig(t)
+	indexersRead := models.Permission{Area: models.AreaIndexers, Level: models.LevelRead}
+	crossSeedRead := models.Permission{Area: models.AreaCrossSeed, Level: models.LevelRead}
+	withoutWrite := rig.key(t, indexersRead, crossSeedRead)
+	withWrite := rig.key(t, indexersRead, crossSeedRead, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite})
+	cookie := rig.sessionCookie(t)
+	body := `{"query":"` + stubNoResultQuery + `"}`
+
+	for _, path := range []string{
+		"/api/torznab/search",
+		"/api/torznab/cross-seed/search",
+		"/api/cross-seed/torrents/1/" + stubHashA + "/search",
+	} {
+		t.Run(path, func(t *testing.T) {
+			for name, caller := range map[string]struct {
+				key    string
+				cookie *http.Cookie
+			}{
+				"key without Torrents write": {withoutWrite, nil},
+				"key with Torrents write":    {withWrite, nil},
+				"browser session":            {"", cookie},
+			} {
+				status, response := rig.post(t, path, caller.key, caller.cookie, body)
+				require.Equal(t, http.StatusOK, status, response)
+				var got struct {
+					Results json.RawMessage `json:"results"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(response), &got))
+				require.JSONEq(t, `[]`, string(got.Results), name)
+			}
+		})
+	}
+}
+
 func TestKeyWithoutTorrentsWriteAppliesSearchResultByHiddenGUID(t *testing.T) {
 	rig := newSecretsRig(t)
 	key := rig.key(t, models.Permission{Area: models.AreaCrossSeed, Level: models.LevelWrite})
 
-	found := rig.searchLinks(t, "/api/cross-seed/torrents/1/aaa/search", key, nil, `{}`).Results[0]
+	found := rig.searchLinks(t, "/api/cross-seed/torrents/1/"+stubHashA+"/search", key, nil, `{}`).Results[0]
 	require.Empty(t, found.DownloadURL)
 
 	selection, err := json.Marshal(crossseed.ApplyTorrentSearchRequest{Selections: []crossseed.TorrentSearchSelection{
 		{IndexerID: found.IndexerID, Indexer: "stub", Title: stubReleaseName, GUID: found.GUID},
 	}})
 	require.NoError(t, err)
-	status, response := rig.post(t, "/api/cross-seed/torrents/1/aaa/apply", key, nil, string(selection))
+	status, response := rig.post(t, "/api/cross-seed/torrents/1/"+stubHashA+"/apply", key, nil, string(selection))
 	require.Equal(t, http.StatusOK, status, response)
 	require.NotContains(t, response, "does not match cached search results")
 
@@ -123,6 +158,36 @@ func TestKeyWithoutTorrentsWriteAppliesSearchResultByHiddenGUID(t *testing.T) {
 		link, err := url.Parse(rig.feedLink)
 		require.NoError(t, err)
 		require.Equal(t, link.Query().Get("passkey"), passkey)
+	default:
+		t.Fatalf("apply downloaded nothing: %s", response)
+	}
+}
+
+func TestApplyWithAHiddenGUIDAnswersEachSelectionAlone(t *testing.T) {
+	rig := newSecretsRig(t)
+	key := rig.key(t, models.Permission{Area: models.AreaCrossSeed, Level: models.LevelWrite})
+
+	found := rig.searchLinks(t, "/api/cross-seed/torrents/1/"+stubHashA+"/search", key, nil, `{}`).Results[0]
+	require.NotEqual(t, rig.feedGUID, found.GUID)
+
+	selection, err := json.Marshal(crossseed.ApplyTorrentSearchRequest{Selections: []crossseed.TorrentSearchSelection{
+		{IndexerID: found.IndexerID, Indexer: "stub", Title: stubReleaseName, GUID: found.GUID},
+		{IndexerID: found.IndexerID, Indexer: "stub", Title: "Other.Show.S02.720p.WEB-DL-GRP", GUID: jackett.HiddenGUID(found.IndexerID, "unknown", "")},
+	}})
+	require.NoError(t, err)
+	status, response := rig.post(t, "/api/cross-seed/torrents/1/"+stubHashA+"/apply", key, nil, string(selection))
+	require.Equal(t, http.StatusOK, status, response)
+
+	var applied crossseed.ApplyTorrentSearchResponse
+	require.NoError(t, json.Unmarshal([]byte(response), &applied))
+	require.Len(t, applied.Results, 2, response)
+	require.Equal(t, stubReleaseName, applied.Results[0].Title)
+	require.NotContains(t, applied.Results[0].Error, "does not match cached search results")
+	require.False(t, applied.Results[1].Success)
+	require.Contains(t, applied.Results[1].Error, "does not match cached search results")
+
+	select {
+	case <-rig.downloads:
 	default:
 		t.Fatalf("apply downloaded nothing: %s", response)
 	}

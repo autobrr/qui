@@ -7,7 +7,7 @@ import type { SpeedUnit } from "@/lib/speedUnits"
 import { getBackendSortField } from "@/lib/torrent-table/backend-sort-field"
 import { themeArea } from "@/lib/theme-areas"
 import { withSortedField } from "@/lib/copy-groups"
-import { getLinuxIsoName } from "@/lib/incognito"
+import type { IncognitoView } from "@/lib/incognito"
 import { centersSelectCheckbox, getCopyGroupAccentClass, getRowBackgroundClass, type CopyProblem } from "@/lib/torrent-table/row-display"
 import type { TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { cn } from "@/lib/utils"
@@ -29,7 +29,7 @@ export type TorrentRowMenuProps = Omit<TorrentContextMenuProps, "children" | "to
 
 export interface CompactRowSharedProps {
   showCheckbox: boolean
-  incognitoMode: boolean
+  incognito: IncognitoView
   speedUnit: SpeedUnit
   supportsTrackerHealth: boolean
   trackerIcons?: Record<string, string>
@@ -120,7 +120,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
       copies={copies}
       hiddenProblem={hiddenCopyProblem}
       hiddenTicks={hiddenCopyTicks}
-      name={compact.incognitoMode ? getLinuxIsoName(shownTorrent.hash) : shownTorrent.name}
+      name={compact.incognito.torrentName(shownTorrent)}
       size={size}
       onToggle={onToggleCopyGroup}
     />
@@ -143,7 +143,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
           showCheckbox={compact.showCheckbox}
           onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
           onContextMenu={() => onRowContextMenu(row, isRowSelected)}
-          incognitoMode={compact.incognitoMode}
+          incognito={compact.incognito}
           speedUnit={compact.speedUnit}
           supportsTrackerHealth={compact.supportsTrackerHealth}
           trackerIcons={compact.trackerIcons}

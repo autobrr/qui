@@ -13,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type exportRunner interface {
@@ -30,7 +31,7 @@ func (s *Service) exportOnTransfers(ctx context.Context, sourceInstanceID int, e
 		delete(s.inFlightExports, fmt.Sprintf("%d:%s", exec.action.TargetInstanceID, exec.hash))
 		s.mu.Unlock()
 	}()
-	if _, exists, err := s.targetLookup.HasTorrentByAnyHash(ctx, exec.action.TargetInstanceID, []string{exec.hash}); err == nil && exists {
+	if _, exists, err := s.targetLookup.HasTorrentByAnyHash(ctx, exec.action.TargetInstanceID, infohash.ParseAll([]string{exec.hash})); err == nil && exists {
 		return
 	}
 	_, done, err := s.exportRunner.Export(ctx, transfer.ExportRequest{
@@ -61,7 +62,7 @@ func (s *Service) exportOnTransfers(ctx context.Context, sourceInstanceID int, e
 	s.sendExportActivity(ctx, ch, exportActivity(sourceInstanceID, exec, cmp.Or(res.TrackerDomain, exec.trackerDomain), outcome, res.Failure))
 }
 
-func exportActivity(sourceInstanceID int, exec pendingExportToInstance, trackerDomain, outcome, reason string) *models.AutomationActivity {
+func exportActivity(sourceInstanceID int, exec pendingExportToInstance, trackerDomain string, outcome models.ActivityOutcome, reason string) *models.AutomationActivity {
 	details, _ := json.Marshal(struct { //nolint:errchkjson // int and string fields cannot fail to encode
 		Count            int    `json:"count"`
 		SavePath         string `json:"savePath"`
@@ -83,7 +84,7 @@ func exportActivity(sourceInstanceID int, exec pendingExportToInstance, trackerD
 
 func (s *Service) sendExportActivity(ctx context.Context, ch chan<- *models.AutomationActivity, activity *models.AutomationActivity) {
 	if s.activityStore != nil {
-		if err := s.activityStore.Create(ctx, activity); err != nil {
+		if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 			log.Warn().Err(err).Str("hash", activity.Hash).Msg("automations: failed to log export activity")
 		}
 	}

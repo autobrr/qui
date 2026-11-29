@@ -20,6 +20,13 @@ func compare(ctx context.Context, b *builder, baseRef string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	release, err := lockMeasuring(ctx, b.cache, b.progress)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(ctx, b.limit)
+	defer cancel()
 	picked, err := selectBenchmarks(ctx, b, baseCommit, headCommit)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) && !picked.stopped {
 		return fmt.Sprintf("%s: the time limit of %s ended before the command knew which benchmarks the change touches.\n", cantTell, b.limit), nil

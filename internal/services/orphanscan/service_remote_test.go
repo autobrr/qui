@@ -163,10 +163,10 @@ func newModeFixture(t *testing.T, name string, mode models.FilesystemMode, remot
 		return []*models.Instance{inst}, nil
 	}
 	stubSync(svc).getAllTorrents = func(_ context.Context, _ int) ([]qbt.Torrent, error) {
-		return []qbt.Torrent{{Hash: "owned", SavePath: root, State: qbt.TorrentStatePausedUp}}, nil
+		return []qbt.Torrent{{Hash: hOwned, SavePath: root, State: qbt.TorrentStatePausedUp}}, nil
 	}
 	stubSync(svc).getTorrentFilesBatch = func(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
-		return map[string]qbt.TorrentFiles{"owned": {{Name: "owned.mkv", Size: 1}}}, nil
+		return map[string]qbt.TorrentFiles{hOwned: {{Name: "owned.mkv", Size: 1}}}, nil
 	}
 	stubSync(svc).folders(qbittorrent.InstanceFolders{DefaultSavePath: root})
 	t.Cleanup(svc.runs.Wait)
@@ -293,7 +293,7 @@ func newSSHFixture(t *testing.T, name string, exec sshtest.ExecMode, tier models
 	f.instance.mu.Unlock()
 	root := sftpPath(filepath.Dir(f.orphan))
 	stubSync(f.svc).getAllTorrents = func(_ context.Context, _ int) ([]qbt.Torrent, error) {
-		return []qbt.Torrent{{Hash: "owned", SavePath: root, State: qbt.TorrentStatePausedUp}}, nil
+		return []qbt.Torrent{{Hash: hOwned, SavePath: root, State: qbt.TorrentStatePausedUp}}, nil
 	}
 	stubSync(f.svc).folders(qbittorrent.InstanceFolders{DefaultSavePath: root})
 	return f, server
@@ -381,13 +381,13 @@ func TestExecuteScan_FindLosingTheConnectionOnALaterRootLeavesAPartialPreview(t 
 	require.NoError(t, os.WriteFile(cutOrphan, []byte("orphan"), 0o600))
 	stubSync(f.svc).getAllTorrents = func(_ context.Context, _ int) ([]qbt.Torrent, error) {
 		return []qbt.Torrent{
-			{Hash: "owned", SavePath: first, State: qbt.TorrentStatePausedUp},
-			{Hash: "cut", SavePath: cut, State: qbt.TorrentStatePausedUp},
+			{Hash: hOwned, SavePath: first, State: qbt.TorrentStatePausedUp},
+			{Hash: hCut, SavePath: cut, State: qbt.TorrentStatePausedUp},
 		}, nil
 	}
 	stubSync(f.svc).getTorrentFilesBatch = func(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
 		files := qbt.TorrentFiles{{Name: "owned.mkv", Size: 1}}
-		return map[string]qbt.TorrentFiles{"owned": files, "cut": files}, nil
+		return map[string]qbt.TorrentFiles{hOwned: files, hCut: files}, nil
 	}
 	require.Less(t, first, cut)
 	server.DropOnExec(cut+"' '-mindepth'", "")
@@ -490,13 +490,13 @@ func TestExecuteScan_ModeChangedMidScanFailsTheRun(t *testing.T) {
 				require.NoError(t, os.MkdirAll(dir, 0o755))
 				require.NoError(t, os.WriteFile(filepath.Join(dir, "orphan.bin"), []byte("x"), 0o600))
 			}
-			torrents := []qbt.Torrent{{Hash: "big", SavePath: bigRoot, State: qbt.TorrentStatePausedUp}}
+			torrents := []qbt.Torrent{{Hash: hBig, SavePath: bigRoot, State: qbt.TorrentStatePausedUp}}
 			if tc.twoRoots {
-				torrents = append([]qbt.Torrent{{Hash: "owned", SavePath: sftpPath(filepath.Dir(f.orphan)), State: qbt.TorrentStatePausedUp}}, torrents...)
+				torrents = append([]qbt.Torrent{{Hash: hOwned, SavePath: sftpPath(filepath.Dir(f.orphan)), State: qbt.TorrentStatePausedUp}}, torrents...)
 			}
 			stubSync(f.svc).getAllTorrents = func(_ context.Context, _ int) ([]qbt.Torrent, error) { return torrents, nil }
 			stubSync(f.svc).getTorrentFilesBatch = func(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
-				return map[string]qbt.TorrentFiles{"owned": {{Name: "owned.mkv", Size: 1}}, "big": {{Name: "d000/kept.bin", Size: 1}}}, nil
+				return map[string]qbt.TorrentFiles{hOwned: {{Name: "owned.mkv", Size: 1}}, hBig: {{Name: "d000/kept.bin", Size: 1}}}, nil
 			}
 
 			run := f.scan(t, "scheduled")
@@ -618,6 +618,26 @@ func TestConfirmDeletion_RunWithoutASavedModeCannotDelete(t *testing.T) {
 	f.requireNothingDeleted(t)
 }
 
+func TestConfirmDeletion_LocalRunFromBeforeIdentityColumnKeepsItsPreview(t *testing.T) {
+	t.Parallel()
+
+	f := newModeFixture(t, "orphanscan-legacy-local-noid", models.FilesystemModeLocal, nil)
+	var runID int64
+	require.NoError(t, f.db.QueryRowContext(t.Context(),
+		`INSERT INTO orphan_scan_runs (instance_id, status, triggered_by) VALUES (1, 'pending', 'manual') RETURNING id`,
+	).Scan(&runID))
+	require.NoError(t, f.store.UpdateRunScanPaths(t.Context(), runID, []string{filepath.Dir(f.orphan)}))
+	require.NoError(t, f.store.InsertFiles(t.Context(), runID, []models.OrphanScanFile{{FilePath: f.orphan, FileSize: 6, Status: "pending"}}))
+	require.NoError(t, f.store.UpdateRunFoundStats(t.Context(), runID, 1, false, 6))
+	require.NoError(t, f.store.UpdateRunStatus(t.Context(), runID, "preview_ready"))
+	require.Equal(t, models.FilesystemModeLocal, f.run(t, runID).FilesystemMode)
+	require.False(t, f.run(t, runID).IdentityComplete)
+
+	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, runID), fsops.ErrNotCapable)
+	require.Equal(t, "preview_ready", f.run(t, runID).Status)
+	f.requireNothingDeleted(t)
+}
+
 func TestConfirmDeletion_RunWithoutARecordedModeConfirmsAsLocal(t *testing.T) {
 	t.Parallel()
 
@@ -626,6 +646,7 @@ func TestConfirmDeletion_RunWithoutARecordedModeConfirmsAsLocal(t *testing.T) {
 	require.NoError(t, f.db.QueryRowContext(t.Context(),
 		`INSERT INTO orphan_scan_runs (instance_id, status, triggered_by) VALUES (1, 'pending', 'manual') RETURNING id`,
 	).Scan(&runID))
+	require.NoError(t, f.store.UpdateRunIdentityComplete(t.Context(), runID, true))
 	require.NoError(t, f.store.UpdateRunScanPaths(t.Context(), runID, []string{filepath.Dir(f.orphan)}))
 	require.NoError(t, f.store.InsertFiles(t.Context(), runID, []models.OrphanScanFile{{FilePath: f.orphan, FileSize: 6, Status: "pending"}}))
 	require.NoError(t, f.store.UpdateRunFoundStats(t.Context(), runID, 1, false, 6))
