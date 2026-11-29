@@ -615,7 +615,7 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 					return nil
 				}
 				cachedPortion = portion
-				cachedResults = append([]SearchResult(nil), portion.results...)
+				cachedResults = append([]SearchResult{}, portion.results...)
 				cachedIndexerCoverage = append([]int(nil), portion.indexerIDs...)
 			}
 		}

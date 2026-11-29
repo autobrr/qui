@@ -87,6 +87,9 @@ func TestSearchReturnsPartialWhenOnlyLiveIndexerFailsWithEmptyCachedCoverage(t *
 	if !resp.Partial {
 		t.Fatalf("expected partial response when live indexer failed, got %+v", resp)
 	}
+	if resp.Results == nil {
+		t.Fatal("expected an empty list of results, got nil, which encodes as null")
+	}
 	if len(resp.Results) != 0 || resp.Total != 0 {
 		t.Fatalf("expected empty results from cached coverage, got %+v", resp.Results)
 	}

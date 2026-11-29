@@ -729,7 +729,7 @@ func (h *CrossSeedHandler) SearchTorrentMatches(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, torrentSearchResponseFor(r, response))
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *CrossSeedHandler) AutobrrApply(w http.ResponseWriter, r *http.Request) {

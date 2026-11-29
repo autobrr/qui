@@ -193,7 +193,8 @@ const (
 		`<searching><search available="yes" supportedParams="q"/><tv-search available="yes" supportedParams="q,season,ep"/>` +
 		`<movie-search available="yes" supportedParams="q"/></searching>` +
 		`<categories><category id="5000" name="TV"/><category id="2000" name="Movies"/></categories></caps>`
-	stubReleaseName = "Show.S01.1080p.WEB-DL-GRP"
+	stubReleaseName   = "Show.S01.1080p.WEB-DL-GRP"
+	stubNoResultQuery = "Nothing"
 )
 
 func (rig *secretsRig) torznabFeed(link string) string {
@@ -219,6 +220,8 @@ func (rig *secretsRig) startTorznab(t *testing.T) *httptest.Server {
 		case strings.HasPrefix(r.URL.Path, "/dl/"):
 			rig.downloads <- r.URL.Query().Get("passkey")
 			return string(torrent)
+		case r.URL.Query().Get("q") == stubNoResultQuery:
+			return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>stub</title></channel></rss>`
 		default:
 			return rig.torznabFeed("http://" + r.Host + linkPath)
 		}
