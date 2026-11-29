@@ -755,8 +755,8 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 
 	var allOrphans []OrphanFile
 
-	expectedAbsent := make(map[string]struct{}, len(result.declaredOnlyRoots))
-	for _, root := range result.declaredOnlyRoots {
+	expectedAbsent := make(map[string]struct{})
+	for _, root := range slices.Concat(result.declaredOnlyRoots, result.unwrittenRoots) {
 		expectedAbsent[root] = struct{}{}
 	}
 	walkErrors, missingRoots := unreachableCoveredRoots(ctx, scanRoots, walkRoots, expectedAbsent, backend)
@@ -1867,6 +1867,7 @@ type buildFileMapResult struct {
 	metadataRoots     []string
 	categoryPaths     []string
 	declaredOnlyRoots []string
+	unwrittenRoots    []string
 	torrentCount      int
 	torrentPaths      []string
 	peerRoots         []string
@@ -1889,6 +1890,7 @@ func buildFileMapFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent, file
 	scanRoots := make(map[string]struct{})
 	skippedRoots := make(map[string]struct{})
 	metadataRoots := make(map[string]struct{})
+	written := make(map[string]struct{})
 	stableMissingFiles := 0
 	var torrentPaths []string
 
@@ -1938,6 +1940,12 @@ func buildFileMapFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent, file
 		if actualSavePath != "" && actualSavePath != savePath {
 			add(actualSavePath)
 		}
+		first, second := writtenRoots(torrent, savePath, actualSavePath)
+		for _, root := range [...]string{first, second} {
+			if root != "" {
+				written[root] = struct{}{}
+			}
+		}
 	}
 
 	if stableMissingFiles > 0 {
@@ -1948,12 +1956,13 @@ func buildFileMapFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent, file
 	scanRootList := filterCoveredScanRoots(d, sortedRoots(scanRoots), skippedRootList)
 
 	return &buildFileMapResult{
-		fileMap:       tfm,
-		scanRoots:     scanRootList,
-		skippedRoots:  skippedRootList,
-		metadataRoots: sortedRoots(metadataRoots),
-		torrentCount:  len(torrents),
-		torrentPaths:  torrentPaths,
+		fileMap:        tfm,
+		scanRoots:      scanRootList,
+		skippedRoots:   skippedRootList,
+		metadataRoots:  sortedRoots(metadataRoots),
+		unwrittenRoots: rootsNoTorrentWroteTo(d, scanRootList, written),
+		torrentCount:   len(torrents),
+		torrentPaths:   torrentPaths,
 	}, nil
 }
 

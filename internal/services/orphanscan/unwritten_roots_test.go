@@ -1,0 +1,172 @@
+// Copyright (c) 2025-2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package orphanscan
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/models"
+)
+
+func TestBuildFileMapFromTorrents_UnwrittenRoots(t *testing.T) {
+	t.Parallel()
+
+	base := t.TempDir()
+	save := filepath.Join(base, "new")
+	incomplete := filepath.Join(base, "incomplete")
+	files := qbt.TorrentFiles{{Name: "Some.Show.S01.1080p-GRP/e01.mkv", Size: 1}, {Name: "Some.Show.S01.1080p-GRP/e02.mkv", Size: 1}}
+	inIncomplete := filepath.Join(incomplete, "Some.Show.S01.1080p-GRP")
+
+	tests := []struct {
+		name      string
+		torrents  []*qbt.Torrent
+		unwritten []string
+	}{
+		{
+			name: "queued at zero bytes",
+			torrents: []*qbt.Torrent{{
+				Hash: hPending, SavePath: save, ContentPath: inIncomplete, State: qbt.TorrentStateQueuedDl,
+			}},
+			unwritten: []string{incomplete, save},
+		},
+		{
+			name: "stopped at zero bytes may still have its data on disk",
+			torrents: []*qbt.Torrent{{
+				Hash: hPending, SavePath: save, ContentPath: inIncomplete, State: qbt.TorrentStateStoppedDl,
+			}},
+		},
+		{
+			name: "paused at zero bytes may still have its data on disk",
+			torrents: []*qbt.Torrent{{
+				Hash: hPending, SavePath: save, ContentPath: inIncomplete, State: qbt.TorrentStatePausedDl,
+			}},
+		},
+		{
+			name: "queued with checked data and nothing downloaded",
+			torrents: []*qbt.Torrent{{
+				Hash: hPending, SavePath: save, ContentPath: inIncomplete,
+				State: qbt.TorrentStateQueuedDl, Completed: 4096,
+			}},
+			unwritten: []string{save},
+		},
+		{
+			name:     "downloaded bytes without a finished piece",
+			torrents: []*qbt.Torrent{{Hash: hPending, SavePath: save, State: qbt.TorrentStateStalledDl, Downloaded: 16384}},
+		},
+		{
+			name: "stopped with data in the incomplete folder",
+			torrents: []*qbt.Torrent{{
+				Hash: hPending, SavePath: save, ContentPath: inIncomplete,
+				State: qbt.TorrentStateStoppedDl, Completed: 4096, Downloaded: 8192, Progress: 0.197,
+			}},
+			unwritten: []string{save},
+		},
+		{
+			name: "complete torrent whose content path differs keeps both roots",
+			torrents: []*qbt.Torrent{{
+				Hash: hPending, SavePath: save, ContentPath: inIncomplete, State: qbt.TorrentStateStalledUp,
+			}},
+		},
+		{
+			name: "shared with a torrent that has data",
+			torrents: []*qbt.Torrent{
+				{Hash: hPending, SavePath: save, State: qbt.TorrentStateQueuedDl},
+				{Hash: hOther, SavePath: save, State: qbt.TorrentStatePausedUp},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			filesByHash := make(map[string]qbt.TorrentFiles, len(tt.torrents))
+			for _, torrent := range tt.torrents {
+				filesByHash[torrent.Hash] = files
+			}
+			result, err := buildFileMapFromTorrents(fsops.HostPaths, tt.torrents, filesByHash, false)
+			require.NoError(t, err)
+			assert.Equal(t, tt.unwritten, result.unwrittenRoots)
+		})
+	}
+}
+
+func TestBuildFileMapFromTorrents_UnwrittenRootsFoldCase(t *testing.T) {
+	t.Parallel()
+
+	result, err := buildFileMapFromTorrents(fsops.WindowsPaths,
+		[]*qbt.Torrent{
+			{Hash: hPending, SavePath: `c:\data\new\`, State: qbt.TorrentStateQueuedDl},
+			{Hash: hOther, SavePath: `C:\Data\New`, State: qbt.TorrentStatePausedUp},
+		},
+		map[string]qbt.TorrentFiles{
+			hPending: {{Name: "a.mkv", Size: 1}},
+			hOther:   {{Name: "b.mkv", Size: 1}},
+		},
+		false,
+	)
+	require.NoError(t, err)
+	assert.Empty(t, result.unwrittenRoots)
+}
+
+func TestExecuteScan_UnwrittenSaveFolder(t *testing.T) {
+	t.Parallel()
+
+	queued := qbt.Torrent{Hash: hMissing, State: qbt.TorrentStateQueuedDl}
+
+	tests := []struct {
+		name    string
+		covered bool
+		missing qbt.Torrent
+		partial bool
+	}{
+		{name: "queued, own root", missing: queued},
+		{name: "queued, covered by the default save path", missing: queued, covered: true},
+		{name: "missingFiles", missing: qbt.Torrent{Hash: hMissing, State: qbt.TorrentStateMissingFiles}, partial: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, presentRoot, missingRoot := newScanTestService(t)
+			if tt.covered {
+				require.NoError(t, os.MkdirAll(filepath.Dir(missingRoot), 0o755))
+			}
+
+			missing := tt.missing
+			missing.SavePath = missingRoot
+			torrents := []qbt.Torrent{{Hash: hPresent, SavePath: presentRoot, State: qbt.TorrentStatePausedUp}, missing}
+			stubSync(svc).getAllTorrents = func(context.Context, int) ([]qbt.Torrent, error) { return torrents, nil }
+
+			defaults := DefaultSettings()
+			_, err := store.UpsertSettings(t.Context(), &models.OrphanScanSettings{
+				InstanceID: 1, Enabled: true, IgnorePaths: []string{},
+				ScanIntervalHours: defaults.ScanIntervalHours, PreviewSort: defaults.PreviewSort,
+				MaxFilesPerRun: defaults.MaxFilesPerRun, AutoCleanupMaxFiles: defaults.AutoCleanupMaxFiles,
+				ScanDefaultSavePath: tt.covered,
+			})
+			require.NoError(t, err)
+
+			run := runScanForTest(t, svc, store)
+
+			assert.Equal(t, "completed", run.Status)
+			assert.Contains(t, run.ScanPaths, filepath.Clean(missingRoot))
+			assert.Equal(t, tt.partial, run.Partial, run.ErrorMessage)
+			if tt.partial {
+				assert.Contains(t, run.ErrorMessage, missingRoot)
+			} else {
+				assert.Empty(t, run.ErrorMessage)
+			}
+		})
+	}
+}
