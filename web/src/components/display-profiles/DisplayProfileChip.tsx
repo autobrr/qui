@@ -6,7 +6,7 @@
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { Link } from "@tanstack/react-router"
 import { Check, ChevronUp, Plus, Settings2 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { markFeatureNoticeSeen } from "@/components/feature-notice/due-notice"
@@ -38,19 +38,15 @@ export function DisplayProfileChip() {
   const activeRowRef = useRef<HTMLDivElement>(null)
   const chipRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (!menuOpen) return
-    const frame = requestAnimationFrame(() => activeRowRef.current?.focus())
-    return () => cancelAnimationFrame(frame)
-  }, [menuOpen])
-
   return (
     <>
       <DropdownMenu
         open={menuOpen}
         onOpenChange={(open) => {
           setMenuOpen(open)
-          if (open) markFeatureNoticeSeen("display-profiles")
+          if (!open) return
+          markFeatureNoticeSeen("display-profiles")
+          requestAnimationFrame(() => activeRowRef.current?.focus())
         }}
       >
         <Tooltip disableHoverableContent>
