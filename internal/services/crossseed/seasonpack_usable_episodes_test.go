@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/base64"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -202,4 +203,26 @@ func TestWebhookWithoutTorrentName_DivertsASeasonPackOnlyWithAUsableEpisode(t *t
 			rig.requireDiverted(t, tc.wantDiverted)
 		})
 	}
+}
+
+func TestRSS_ACountForOnePackDoesNotAnswerForAnotherCodec(t *testing.T) {
+	t.Parallel()
+	torznab := newTorznabServer(t, 10)
+	rig := newUsableEpisodeRig(t, usableEpisodeCase{held: qbt.Torrent{Name: "Harbor.Lights.S02E03.1080p.WEB.H264-LUMA"}}, torznab.jackett)
+	autoCtx := &automationContext{candidateCache: make(map[string]*FindCandidatesResponse)}
+	run := &models.CrossSeedRun{}
+
+	for i, name := range []string{"Harbor.Lights.S02.1080p.WEB.H265-LUMA", usablePackName} {
+		_, _, err := rig.svc.processAutomationCandidate(t.Context(), run, rig.settings, autoCtx, jackett.SearchResult{
+			Indexer:     "Example",
+			IndexerID:   10,
+			Title:       name,
+			DownloadURL: torznab.serve(fmt.Sprintf("pack-%d.torrent", i), rig.pack),
+			GUID:        fmt.Sprintf("guid-pack-%d", i),
+			Size:        3 << 30,
+		}, AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
+		require.NoError(t, err)
+	}
+
+	rig.requireDiverted(t, true)
 }

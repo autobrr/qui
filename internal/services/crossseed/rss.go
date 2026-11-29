@@ -1141,6 +1141,10 @@ func (s *Service) automationCacheKey(name string, findIndividual bool) string {
 		return ""
 	}
 
+	if isTVSeasonPack(s.matcher().parseSeasonPackName(name)) {
+		return fmt.Sprintf("pack|%s|%t", name, findIndividual)
+	}
+
 	release := s.releaseCache.Parse(name)
 	title := s.stringNormalizer.Normalize(release.Title)
 	group := s.stringNormalizer.Normalize(release.Group)
