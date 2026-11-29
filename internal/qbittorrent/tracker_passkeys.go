@@ -11,10 +11,6 @@ import (
 	"github.com/autobrr/qui/internal/secrets"
 )
 
-func TrackerOrigin(announceURL string) string {
-	return secrets.Origin(announceURL)
-}
-
 func trackersWithoutPasskeys(trackers []qbt.TorrentTracker) []qbt.TorrentTracker {
 	urls := make([]string, len(trackers))
 	for i := range trackers {
@@ -22,7 +18,7 @@ func trackersWithoutPasskeys(trackers []qbt.TorrentTracker) []qbt.TorrentTracker
 	}
 	hidden := slices.Clone(trackers)
 	for i := range hidden {
-		hidden[i].Url = TrackerOrigin(hidden[i].Url)
+		hidden[i].Url = secrets.Origin(hidden[i].Url)
 		hidden[i].Message = CleanTrackerMessage(hidden[i].Message, urls)
 	}
 	return hidden

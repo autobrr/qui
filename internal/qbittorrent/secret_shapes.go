@@ -58,13 +58,22 @@ var (
 		return hidden
 	})
 
+	rssItemsShape = secrets.NewRawShape(secrets.TrackerPasskey, hiddenRSSItems)
+
+	rssRuleShape = secrets.NewShape(secrets.TrackerPasskey, hiddenRSSRule,
+		"MustContain", "MustNotContain", "EpisodeFilter", "LastMatch", "PreviouslyMatchedEpisodes", "SavePath", "AssignedCategory", "TorrentContentLayout",
+		"TorrentParams.Category", "TorrentParams.Tags", "TorrentParams.SavePath", "TorrentParams.DownloadPath", "TorrentParams.ContentLayout",
+		"TorrentParams.OperatingMode", "TorrentParams.ShareLimitAction", "TorrentParams.ShareLimitsMode", "TorrentParams.StopCondition")
+
+	rssMatchingArticlesShape = secrets.NewShape(secrets.TrackerPasskey, hiddenRSSMatchingArticles)
+
 	torrentResponseShape = secrets.NewSealedShape(secrets.TrackerPasskey, func(r TorrentResponse) (secrets.Audience, bool) {
 		return r.rowsHiddenFor, r.rowsHidden
 	})
 )
 
 func SecretShapes() []secrets.AnyShape {
-	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape}
+	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
 }
 
 func (r *TorrentResponse) hideRowsFor(a secrets.Audience) {

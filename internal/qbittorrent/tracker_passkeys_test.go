@@ -9,25 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTrackerOrigin(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct{ name, in, want string }{
-		{"passkey in the path", "https://tracker.example.invalid/abc123xyz/announce", "https://tracker.example.invalid"},
-		{"passkey in the query", "http://tracker.example.invalid/announce?passkey=abc", "http://tracker.example.invalid"},
-		{"passkey in the user info", "https://user:abc@tracker.example.invalid/announce", "https://tracker.example.invalid"},
-		{"port stays", "udp://tracker.example.invalid:1337/abc/announce", "udp://tracker.example.invalid:1337"},
-		{"DHT row stays", "** [DHT] **", "** [DHT] **"},
-		{"no scheme can hold a passkey", "tracker.example.invalid/abc/announce", ""},
-		{"no host can hold a passkey", "https:///abc/announce", ""},
-		{"not a URL can hold a passkey", "https://tracker.example.invalid:abc/announce", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			require.Equal(t, tc.want, TrackerOrigin(tc.in))
-		})
-	}
-}
-
 func TestCleanTrackerMessageRemovesEveryPassKeyForm(t *testing.T) {
 	t.Parallel()
 	announce := []string{"https://tracker.example.invalid/f00dfeedcafe1234/announce?torrent_pass=beefbeefbeef5678", "https://third.example.invalid/announce?key=c0de%2Bd00d%3D99&uid=7a7b", "https://member:hunter22pw@fourth.example.invalid/announce"}

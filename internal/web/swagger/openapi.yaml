@@ -8921,7 +8921,10 @@ paths:
         '409':
           description: Instance is disabled
         '500':
-          description: Failed to get RSS items
+          description: |
+            Reading the RSS items from qBittorrent failed, and the body is
+            `{"error":"Failed to get RSS items"}`. Or, for an API key without `Torrents: write`, qui
+            could not hide a link in the RSS items, and the body is `{"error":"Failed to encode response"}`.
     delete:
       tags:
         - RSS
