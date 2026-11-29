@@ -154,7 +154,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Listing**: The name that a tracker shows for one search result. It can differ from the `info.name` of the torrent that the result downloads: a tracker retitles a release, adds a group tag, or drops one. _Avoid_: search result title, indexer title.
 - **Match path**: One place in qui that decides whether two release names are the same release, such as the webhook check, apply, the season pack check, the Batch matcher, or dedup. Every match path must give the same verdict for a pair unless the corpus lists the difference with a reason. _Avoid_: entry point, matcher (the matcher is the shared rules, not the path).
 - **Batch matcher**: The Match path that finds the cross-seeds of torrents already in qBittorrent. The Cross-Seed tab, Filter Cross-Seeds, the delete check, automations, and Copy groups read it. Copy groups narrow it (ADR 0041). _Avoid_: Local matches, cross-match sets.
-- **Match verdict**: The decision of one Match path on a pair of Read releases: no match, or a match class (strict, web source relabel, exact size, title rescue) with the fields that differ. A CRC tag on one name only is never a difference. Two CRC tags that differ are. _Avoid_: Verdict (alone), decision.
+- **Match verdict**: The decision of one Match path on a pair of Read releases: no match, or a Match basis (strict, web source relabel, exact size, title rescue) with the fields that differ. A CRC tag on one name only is never a difference. Two CRC tags that differ are. _Avoid_: Verdict (alone), decision.
+- **Match basis**: The rule and evidence strength that made a Match verdict accept two releases, from strict (all fields match) down to relaxed fallbacks (web source relabel, exact size, Title rescue). _Avoid_: match class, match type, match tier.
 - **Match policy**: The switches that a Match path sets on the Match verdict: title rescue, individual episodes, size tolerance, a missing candidate group, no size check, and the season pack matching settings. With a missing candidate group allowed, a group or site that only the local name carries does not count as a difference. The unknown-size preflight of the webhook check allows a missing group. The season pack check allows it too, because a pack name does not carry the group of each episode. Its first pass also has no size check, because its file check compares exact file sizes. The Batch matcher and the Seeded tracker check have no size check for the same reason. Dedup has no size check because it reads names only. _Avoid_: Trigger settings.
 - **Match evidence**: What a Match path knows about a pair beyond the two Read releases: sizes, file lists, alternate titles from an Alternate-title source, and the episode map. A Match path that lacks one gives the Match verdict less to work with. It does not change the rules. _Avoid_: Evidence (alone), context.
 - **Shared file**: One file on disk that two torrents read through the same folder entry, on one instance or on two. A delete with files of one torrent removes it for the other. _Avoid_: same content path (that is path text), content match.
@@ -162,6 +163,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **UHD source prefix**: A `UHD.` before a release source, as in `UHD.WEB` or `UHD.BluRay`. Cross-seed matching ignores it, so `UHD.WEB-DL` matches `WEB-DL`. Release fields and Season pack status keep it as written. _Avoid_: UHD source (it names no source of its own).
 - **Season pack run**: One record of a season pack check or apply. A check run is Ready, Ready (no threshold), or Skipped. A check that answers from Held titles alone, because nothing is held, writes no run. An apply run is Applied, Failed, or Skipped. _Avoid_: season pack activity, attempt.
 - **Season pack endpoints**: The season pack check and apply routes that autobrr filters set up before one filter handled season packs. They stay for good as a frozen adapter over the season pack step of the webhook check and apply. Their wire format is frozen; their matching follows the webhook check. New season pack behavior goes into the webhook check and apply. _Avoid_: legacy API, old webhook.
+- **Season pack assembly**: Building one season pack cross-seed from individual episode torrents already on the instance, either automatically or manually. _Avoid_: pack building, episode merging.
 
 ## Indexers
 
@@ -185,6 +187,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Cross-seed link tree
 
+- **Link mode**: Seeding a cross-seed from its own isolated Link tree of hardlinks or copy-on-write reflinks pointing to existing local files, rather than sharing the source torrent's save path. Hardlinks share mutable blocks; reflinks copy on write. _Avoid_: hardlink mode (when reflinks are also meant).
+- **Regular mode**: Adding a cross-seed directly against the source torrent's existing save path without building a Link tree. _Avoid_: in-place mode, direct mode.
 - **Link tree**: The folder tree of hardlinks or reflinks that qui builds before a link mode add, in the layout of the incoming torrent. _Avoid_: hardlink tree (when a reflink tree is also meant), materialized tree.
 - **Link base directory**: A folder from the instance configuration under which qui builds Link trees. An instance can have several. _Avoid_: base dir alone, hardlink base dir.
 - **Directory preset**: The Directory organization choice of an instance: Flat, By Tracker, or By Instance. _Avoid_: directory mode, layout (a qBittorrent term).
@@ -194,7 +198,9 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Pending file**: A file in an added torrent that was absent at add time. _Avoid_: Missing file, extra file (when the download is meant).
 - **Settle**: The steps after an add that needs a recheck, from the recheck to the resume or the decision to stay paused. _Avoid_: Post-add flow.
 - **Alignment**: The renames after an add that make the file and folder names of a torrent match the files that are already on disk. _Avoid_: content path alignment, rename alignment.
+- **Add plan**: The chosen source torrent, file mapping, and Alignment needed to satisfy an incoming cross-seed. _Avoid_: Add verdict (that decides whether and how to add it).
 - **Add verdict**: The decision for one cross-seed add. It is one of these: refuse with a status, add running, or add paused for Settle. _Avoid_: Add plan (the chosen match), add policy.
+- **Skip recheck**: An option that refuses any add requiring a qBittorrent recheck, allowing only exact in-place or rename-only matches and disabling Title rescue. _Avoid_: no-recheck, fast add.
 - **Result class**: What one cross-seed result means for its reader: added, exists, skipped, stranded, or failed. _Avoid_: outcome, status.
 - **Stranded**: The Result class of an add that qBittorrent holds but qui could not finish. _Avoid_: added_failed.
 - **Pre-add check**: The blocklist check and the check for an existing torrent by v1 and v2 hash. They run before qui builds a link tree for an add. A manual assembly from several episodes skips the blocklist. _Avoid_: Admission (an External Program term).
