@@ -73,7 +73,7 @@ func runPendingDeleteStore(t *testing.T, db *database.DB) {
 	activity := &models.AutomationActivity{InstanceID: first.ID, Action: models.ActivityActionUnregisteredWaitStarted, Outcome: models.ActivityOutcomeSuccess, Details: []byte(`{"count":451}`)}
 	require.NoError(t, store.ApplyPendingDeletes(ctx, first.ID, models.PendingDeleteChange{
 		Put:        append(many, models.PendingDelete{RuleID: ruleB.ID, Hash: fmt.Sprintf("%040x", 1), UnregisteredSince: at}),
-		Activities: []*models.AutomationActivity{activity},
+		Activities: []models.ActivityWithTorrents{{Activity: activity}},
 	}))
 	require.Positive(t, activity.ID, "the line gets its id after the commit")
 	require.NoError(t, store.ApplyPendingDeletes(ctx, second.ID, models.PendingDeleteChange{
@@ -136,7 +136,7 @@ func TestPendingDeleteStoreWritesNoLineWhenTheCommitFails(t *testing.T) {
 	defer cancel()
 	err = models.NewPendingDeleteStore(failingCommitDB{DB: db}).ApplyPendingDeletes(ctx, instance.ID, models.PendingDeleteChange{
 		Put:        []models.PendingDelete{{RuleID: rule.ID, Hash: "ab", UnregisteredSince: time.Now()}},
-		Activities: []*models.AutomationActivity{{InstanceID: instance.ID, Action: models.ActivityActionUnregisteredWaitStarted, Outcome: models.ActivityOutcomeSuccess}},
+		Activities: []models.ActivityWithTorrents{{Activity: &models.AutomationActivity{InstanceID: instance.ID, Action: models.ActivityActionUnregisteredWaitStarted, Outcome: models.ActivityOutcomeSuccess}}},
 	})
 	require.ErrorContains(t, err, "database is locked")
 	store := models.NewPendingDeleteStore(db)

@@ -1008,7 +1008,6 @@
     "activityRunDialog": {
       "run": "spustit",
       "dryRunNote": "Testovací spuštění: žádné změny nebyly použity.",
-      "storedInMemory": "uloženo do paměti",
       "name": "Název",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -1019,7 +1018,7 @@
       "added": "Přidáno",
       "original": "Originál: {{domain}}",
       "loading": "Načítá se...",
-      "notAvailable": "Podrobnosti spuštění nejsou dostupné (v paměti pouze).",
+      "noActivityTorrents": "Pro tento záznam nebyl uložen žádný seznam torrentů.",
       "failedToLoad": "Selhalo načítání podrobností spuštění.",
       "noTorrents": "Žádné torrenty zaznamenány pro toto spuštění.",
       "torrentCount": "{{count}} torrent",

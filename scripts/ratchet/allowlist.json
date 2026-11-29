@@ -109,7 +109,6 @@
     "internal/api/handlers/automations.go": 1,
     "internal/api/handlers/automations_decode.go": 6,
     "internal/api/handlers/preferences.go": 1,
-    "internal/api/handlers/rss_sse.go": 1,
     "internal/api/handlers/torrents.go": 1,
     "internal/clientmigrate/deluge.go": 4,
     "internal/config/config.go": 1,

@@ -968,7 +968,6 @@
     "activityRunDialog": {
       "run": "esecuzione",
       "dryRunNote": "Simulazione: nessuna modifica applicata.",
-      "storedInMemory": "memorizzato temporaneamente in memoria",
       "name": "Nome",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -979,7 +978,7 @@
       "added": "Aggiunto",
       "original": "Originale: {{domain}}",
       "loading": "Caricamento...",
-      "notAvailable": "Dettagli dell'esecuzione non disponibili (solo in memoria).",
+      "noActivityTorrents": "Per questa voce non è stato salvato alcun elenco di torrent.",
       "failedToLoad": "Impossibile caricare i dettagli dell'esecuzione.",
       "noTorrents": "Nessun torrent registrato per questa esecuzione.",
       "torrentCount": "{{count}} torrent",

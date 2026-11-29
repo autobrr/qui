@@ -154,12 +154,15 @@ func (s *Service) recordPendingDeletes(ctx context.Context, instanceID int, in p
 			log.Warn().Err(err).Int("instanceID", instanceID).Str("action", string(line.action)).Msg("automations: failed to marshal activity details")
 			return nil
 		}
-		diff.change.Activities = append(diff.change.Activities, &models.AutomationActivity{
-			InstanceID: instanceID,
-			Action:     line.action,
-			Outcome:    models.ActivityOutcomeSuccess,
-			Details:    detailsJSON,
-			CreatedAt:  time.Now().UTC(),
+		diff.change.Activities = append(diff.change.Activities, models.ActivityWithTorrents{
+			Activity: &models.AutomationActivity{
+				InstanceID: instanceID,
+				Action:     line.action,
+				Outcome:    models.ActivityOutcomeSuccess,
+				Details:    detailsJSON,
+				CreatedAt:  time.Now().UTC(),
+			},
+			Torrents: buildRunItemsFromHashes(line.hashes, in.torrentByHash, in.scope),
 		})
 	}
 
@@ -170,13 +173,12 @@ func (s *Service) recordPendingDeletes(ctx context.Context, instanceID int, in p
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: failed to store the torrents that wait for a delete")
 		return nil
 	}
-	for i, activity := range diff.change.Activities {
-		if s.activityRuns != nil {
-			s.activityRuns.Put(activity.ID, instanceID, buildRunItemsFromHashes(lines[i].hashes, in.torrentByHash, in.scope))
-		}
-	}
 	in.reportStarted(diff.started.keys, rules)
-	return diff.change.Activities
+	activities := make([]*models.AutomationActivity, len(diff.change.Activities))
+	for i, entry := range diff.change.Activities {
+		activities[i] = entry.Activity
+	}
+	return activities
 }
 
 func (in pendingCompare) reportStarted(keys []pendingKey, rules map[int]*models.Automation) {

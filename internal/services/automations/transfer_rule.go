@@ -191,7 +191,7 @@ func (s *Service) startTransfers(ctx context.Context, instanceID int, transfers 
 		activity.Details, _ = json.Marshal(transferDetails{TargetInstanceID: pending.action.TargetInstanceID, Count: 1}) //nolint:errchkjson // int fields cannot fail to encode
 		summary.recordActivity(activity, 1)
 		if s.activityStore != nil {
-			if err := s.activityStore.Create(ctx, activity); err != nil {
+			if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 				log.Warn().Err(err).Str("hash", pending.hash.String()).Int("instanceID", instanceID).Msg("automations: failed to record activity")
 			}
 		}
@@ -211,7 +211,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 		way    transfer.Way
 	}
 	var order []group
-	items := map[group][]ActivityRunTorrent{}
+	items := map[group][]models.ActivityTorrent{}
 	taken := map[infohash.Hash]bool{}
 	for _, pending := range transfers {
 		if taken[pending.hash] {
@@ -239,7 +239,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 				hash:    pending.hash.String(),
 				reason:  reason,
 				details: transferDetails{TargetInstanceID: pending.action.TargetInstanceID, Count: 1, Refused: true},
-				items:   func() []ActivityRunTorrent { return []ActivityRunTorrent{item} },
+				items:   func() []models.ActivityTorrent { return []models.ActivityTorrent{item} },
 			})
 			continue
 		}
@@ -262,7 +262,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 		r.record(ctx, stepActivity{
 			action:  models.ActivityActionTransferredToInstance,
 			details: transferDetails{TargetInstanceID: key.target, Way: key.way, Count: len(groupItems)},
-			items:   func() []ActivityRunTorrent { return groupItems },
+			items:   func() []models.ActivityTorrent { return groupItems },
 		})
 	}
 }

@@ -37,8 +37,6 @@ type Config struct {
 	SkipWithin            time.Duration
 	MaxBatchHashes        int
 	ActivityRetentionDays int
-	ActivityRunRetention  time.Duration
-	ActivityRunMax        int
 	ApplyTimeout          time.Duration
 }
 
@@ -588,8 +586,6 @@ func DefaultConfig() Config {
 		SkipWithin:            2 * time.Minute,
 		MaxBatchHashes:        50,
 		ActivityRetentionDays: 7,
-		ActivityRunRetention:  24 * time.Hour,
-		ActivityRunMax:        500,
 		ApplyTimeout:          60 * time.Second,
 	}
 }
@@ -632,7 +628,6 @@ type Service struct {
 	backendPool               *fsops.Pool
 	previewUsageMu            sync.Mutex
 	previewUsage              map[previewUsageKey]previewUsageReading
-	activityRuns              *activityRunStore
 	releaseParser             *releases.Parser
 
 	lastApplied           map[int]map[string]time.Time
@@ -668,12 +663,6 @@ func NewService(cfg Config, instanceStore *models.InstanceStore, ruleStore *mode
 	if cfg.ActivityRetentionDays <= 0 {
 		cfg.ActivityRetentionDays = DefaultConfig().ActivityRetentionDays
 	}
-	if cfg.ActivityRunRetention <= 0 {
-		cfg.ActivityRunRetention = DefaultConfig().ActivityRunRetention
-	}
-	if cfg.ActivityRunMax <= 0 {
-		cfg.ActivityRunMax = DefaultConfig().ActivityRunMax
-	}
 	return &Service{
 		cfg:                       cfg,
 		instanceStore:             instanceStore,
@@ -689,7 +678,6 @@ func NewService(cfg Config, instanceStore *models.InstanceStore, ruleStore *mode
 		externalProgramService:    externalProgramService,
 		crossMatcher:              crossMatcher,
 		backendPool:               backendPool,
-		activityRuns:              newActivityRunStore(cfg.ActivityRunRetention, cfg.ActivityRunMax),
 		releaseParser:             releases.NewDefaultParser(),
 		lastRuleRun:               make(map[ruleKey]time.Time),
 		reportedSkips:             make(map[reportedSkipKey]RuleSkip),
@@ -728,10 +716,6 @@ func (s *Service) cleanupStaleEntries() {
 		if ts.Before(cutoff) {
 			delete(s.lastFreeSpaceDeleteAt, instanceID)
 		}
-	}
-
-	if s.activityRuns != nil {
-		s.activityRuns.Prune()
 	}
 }
 
@@ -1944,7 +1928,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 						activity := deleteActivity(hash, pending, models.ActivityActionDeleteFailed, models.ActivityOutcomeFailed, err.Error())
 						summary.recordActivity(activity, 1)
 						if s.activityStore != nil {
-							if err := s.activityStore.Create(ctx, activity); err != nil {
+							if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 								log.Warn().Err(err).Str("hash", hash).Int("instanceID", instanceID).Msg("automations: failed to record activity")
 							}
 						}
@@ -1980,7 +1964,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 						activity := deleteActivity(hash, pending, models.ActivityActionDeletedCondition, models.ActivityOutcomeSuccess, "condition matched")
 						summary.recordActivity(activity, 1)
 						if s.activityStore != nil {
-							if err := s.activityStore.Create(ctx, activity); err != nil {
+							if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 								log.Warn().Err(err).Str("hash", hash).Int("instanceID", instanceID).Msg("automations: failed to record activity")
 							}
 						}
@@ -3258,11 +3242,9 @@ func (s *Service) recordDryRunNoMatch(ctx context.Context, instanceID int) []*mo
 		CreatedAt:  time.Now().UTC(),
 	}
 
-	activityID, err := s.activityStore.CreateWithID(ctx, activity)
-	if err != nil {
+	if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 		return nil
 	}
-	activity.ID = activityID
 	return []*models.AutomationActivity{activity}
 }
 
@@ -3280,7 +3262,7 @@ func (s *Service) recordDryRunActivities(
 
 	r := &stepRun{s: s, instanceID: instanceID, torrentByHash: torrentByHash, scope: scope, dryRun: true}
 	r.runSteps(ctx, &plan)
-	createActivity := func(action models.ActivityAction, details map[string]any, buildItems func() []ActivityRunTorrent) {
+	createActivity := func(action models.ActivityAction, details map[string]any, buildItems func() []models.ActivityTorrent) {
 		r.record(ctx, stepActivity{action: action, details: details, items: buildItems})
 	}
 
@@ -3293,7 +3275,7 @@ func (s *Service) recordDryRunActivities(
 		}
 		for programID, hashes := range hashesByProgram {
 			unique := infohash.UniqueStrings(hashes)
-			createActivity(models.ActivityActionExternalProgram, map[string]any{"programId": programID, "count": len(unique)}, func() []ActivityRunTorrent {
+			createActivity(models.ActivityActionExternalProgram, map[string]any{"programId": programID, "count": len(unique)}, func() []models.ActivityTorrent {
 				return buildRunItemsFromHashes(unique, torrentByHash, scope)
 			})
 		}
@@ -3315,19 +3297,19 @@ func (s *Service) recordDryRunActivities(
 		}
 		for targetID, hashes := range successByTarget {
 			unique := infohash.UniqueStrings(hashes)
-			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique)}, func() []ActivityRunTorrent {
+			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique)}, func() []models.ActivityTorrent {
 				return buildRunItemsFromHashes(unique, torrentByHash, scope)
 			})
 		}
 		for targetID, hashes := range existsByTarget {
 			unique := infohash.UniqueStrings(hashes)
-			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique), "alreadyOnTarget": true}, func() []ActivityRunTorrent {
+			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique), "alreadyOnTarget": true}, func() []models.ActivityTorrent {
 				return buildRunItemsFromHashes(unique, torrentByHash, scope)
 			})
 		}
 		for targetID, hashes := range failedByTarget {
 			unique := infohash.UniqueStrings(hashes)
-			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique), "preflightFailed": true}, func() []ActivityRunTorrent {
+			createActivity(models.ActivityActionExportedToInstance, map[string]any{"targetInstanceId": targetID, "count": len(unique), "preflightFailed": true}, func() []models.ActivityTorrent {
 				return buildRunItemsFromHashes(unique, torrentByHash, scope)
 			})
 		}
@@ -3335,7 +3317,7 @@ func (s *Service) recordDryRunActivities(
 
 	if len(deletions) > 0 {
 		hashes := slices.Collect(maps.Keys(deletions))
-		createActivity(models.ActivityActionDeletedCondition, map[string]any{"count": len(hashes)}, func() []ActivityRunTorrent {
+		createActivity(models.ActivityActionDeletedCondition, map[string]any{"count": len(hashes)}, func() []models.ActivityTorrent {
 			return buildRunItemsFromHashes(hashes, torrentByHash, scope)
 		})
 	}
@@ -3345,7 +3327,7 @@ func (s *Service) recordDryRunActivities(
 	}
 
 	if waiting := plan.deletions.waitingHashes(); len(waiting) > 0 {
-		r.record(ctx, stepActivity{action: models.ActivityActionDeleteWaiting, details: waitingDetails{Count: len(waiting)}, items: func() []ActivityRunTorrent {
+		r.record(ctx, stepActivity{action: models.ActivityActionDeleteWaiting, details: waitingDetails{Count: len(waiting)}, items: func() []models.ActivityTorrent {
 			return buildRunItemsFromHashes(waiting, torrentByHash, scope)
 		}})
 	}
@@ -3357,8 +3339,8 @@ func (s *Service) recordDryRunActivities(
 	return r.activities
 }
 
-func buildRunItemFromHash(hash string, torrentByHash map[string]*qbt.Torrent, scope *ruleScope) ActivityRunTorrent {
-	item := ActivityRunTorrent{Hash: hash}
+func buildRunItemFromHash(hash string, torrentByHash map[string]*qbt.Torrent, scope *ruleScope) models.ActivityTorrent {
+	item := models.ActivityTorrent{Hash: hash}
 	if t, ok := torrentByHash[hash]; ok {
 		item.Name = t.Name
 		size := t.Size
@@ -3372,9 +3354,9 @@ func buildRunItemFromHash(hash string, torrentByHash map[string]*qbt.Torrent, sc
 	return item
 }
 
-func buildRunItemsFromHashes(hashes []string, torrentByHash map[string]*qbt.Torrent, scope *ruleScope) []ActivityRunTorrent {
+func buildRunItemsFromHashes(hashes []string, torrentByHash map[string]*qbt.Torrent, scope *ruleScope) []models.ActivityTorrent {
 	seen := make(map[string]struct{})
-	items := make([]ActivityRunTorrent, 0, len(hashes))
+	items := make([]models.ActivityTorrent, 0, len(hashes))
 	for _, hash := range hashes {
 		if hash == "" {
 			continue
@@ -3389,8 +3371,8 @@ func buildRunItemsFromHashes(hashes []string, torrentByHash map[string]*qbt.Torr
 	return items
 }
 
-func buildTagRunItems(tagChanges map[string]*tagChange, torrentByHash map[string]*qbt.Torrent, scope *ruleScope) []ActivityRunTorrent {
-	items := make([]ActivityRunTorrent, 0, len(tagChanges))
+func buildTagRunItems(tagChanges map[string]*tagChange, torrentByHash map[string]*qbt.Torrent, scope *ruleScope) []models.ActivityTorrent {
+	items := make([]models.ActivityTorrent, 0, len(tagChanges))
 	for hash, change := range tagChanges {
 		if len(change.toAdd) == 0 && len(change.toRemove) == 0 {
 			continue
@@ -3406,8 +3388,8 @@ func buildTagRunItems(tagChanges map[string]*tagChange, torrentByHash map[string
 	return items
 }
 
-func buildCategoryRunItems(byCategory map[string][]string, torrentByHash map[string]*qbt.Torrent, scope *ruleScope) []ActivityRunTorrent {
-	items := make([]ActivityRunTorrent, 0, len(byCategory))
+func buildCategoryRunItems(byCategory map[string][]string, torrentByHash map[string]*qbt.Torrent, scope *ruleScope) []models.ActivityTorrent {
+	items := make([]models.ActivityTorrent, 0, len(byCategory))
 	for category, hashes := range byCategory {
 		for _, hash := range hashes {
 			item := buildRunItemFromHash(hash, torrentByHash, scope)
@@ -3424,10 +3406,10 @@ func buildSpeedLimitRunItems(
 	downloadSuccess map[int64][]string,
 	torrentByHash map[string]*qbt.Torrent,
 	scope *ruleScope,
-) []ActivityRunTorrent {
-	itemMap := make(map[string]*ActivityRunTorrent)
+) []models.ActivityTorrent {
+	itemMap := make(map[string]*models.ActivityTorrent)
 
-	getItem := func(hash string) *ActivityRunTorrent {
+	getItem := func(hash string) *models.ActivityTorrent {
 		if item, ok := itemMap[hash]; ok {
 			return item
 		}
@@ -3452,7 +3434,7 @@ func buildSpeedLimitRunItems(
 		}
 	}
 
-	items := make([]ActivityRunTorrent, 0, len(itemMap))
+	items := make([]models.ActivityTorrent, 0, len(itemMap))
 	for _, item := range itemMap {
 		items = append(items, *item)
 	}
@@ -3464,10 +3446,10 @@ func buildShareLimitRunItems(
 	shareLimitSuccess map[shareKey][]string,
 	torrentByHash map[string]*qbt.Torrent,
 	scope *ruleScope,
-) []ActivityRunTorrent {
-	itemMap := make(map[string]*ActivityRunTorrent)
+) []models.ActivityTorrent {
+	itemMap := make(map[string]*models.ActivityTorrent)
 
-	getItem := func(hash string) *ActivityRunTorrent {
+	getItem := func(hash string) *models.ActivityTorrent {
 		if item, ok := itemMap[hash]; ok {
 			return item
 		}
@@ -3486,7 +3468,7 @@ func buildShareLimitRunItems(
 		}
 	}
 
-	items := make([]ActivityRunTorrent, 0, len(itemMap))
+	items := make([]models.ActivityTorrent, 0, len(itemMap))
 	for _, item := range itemMap {
 		items = append(items, *item)
 	}
@@ -3498,10 +3480,10 @@ func buildMoveRunItems(
 	successfulMoveHashesByPath map[string][]string,
 	torrentByHash map[string]*qbt.Torrent,
 	scope *ruleScope,
-) []ActivityRunTorrent {
-	itemMap := make(map[string]*ActivityRunTorrent)
+) []models.ActivityTorrent {
+	itemMap := make(map[string]*models.ActivityTorrent)
 
-	getItem := func(hash string) *ActivityRunTorrent {
+	getItem := func(hash string) *models.ActivityTorrent {
 		if item, ok := itemMap[hash]; ok {
 			return item
 		}
@@ -3517,7 +3499,7 @@ func buildMoveRunItems(
 		}
 	}
 
-	items := make([]ActivityRunTorrent, 0, len(itemMap))
+	items := make([]models.ActivityTorrent, 0, len(itemMap))
 	for _, item := range itemMap {
 		items = append(items, *item)
 	}
@@ -3525,7 +3507,7 @@ func buildMoveRunItems(
 	return items
 }
 
-func sortActivityRunItems(items []ActivityRunTorrent) {
+func sortActivityRunItems(items []models.ActivityTorrent) {
 	sort.Slice(items, func(i, j int) bool {
 		nameA := normalizeLower(items[i].Name)
 		nameB := normalizeLower(items[j].Name)
@@ -3608,7 +3590,7 @@ func (s *Service) executeExternalProgramsFromAutomation(_ context.Context, insta
 					RuleName:    exec.ruleName,
 					Outcome:     models.ActivityOutcomeFailed,
 					Reason:      "External program service not configured",
-				}); err != nil {
+				}, nil); err != nil {
 					log.Warn().Err(err).Str("hash", exec.hash).Msg("failed to log external program activity")
 				}
 			}
@@ -3730,7 +3712,7 @@ func (s *Service) executeExportToInstance(ctx context.Context, sourceInstanceID 
 				Details:       detailsJSON,
 			}
 			if s.activityStore != nil {
-				if err := s.activityStore.Create(context.Background(), activity); err != nil {
+				if err := s.activityStore.Create(context.Background(), activity, nil); err != nil {
 					log.Warn().Err(err).Str("hash", exec.hash).Msg("automations: failed to log export activity")
 				}
 			}
