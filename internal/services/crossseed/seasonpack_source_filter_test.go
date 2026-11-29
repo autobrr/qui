@@ -20,7 +20,7 @@ func TestSeasonPackRunNamesTheEpisodesThatTheSourceFiltersExclude(t *testing.T) 
 	held := rig.held()
 	requireCaughtUp(t, held.Service)
 
-	const excludedMessage = "4 matching episodes excluded by source filters in Cross-Seed > Webhook"
+	const excludedMessage = "The source filters in Cross-Seed > Webhook excluded matching episodes"
 	withTotal := &arr.SeasonEpisodeTotalResult{TotalEpisodes: 4}
 	for _, tt := range []struct {
 		name             string

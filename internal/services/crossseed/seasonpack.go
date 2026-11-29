@@ -246,7 +246,7 @@ func (s *Service) checkSeasonPack(ctx context.Context, req seasonPackRequest) (*
 	defer lookup.refreshStale()
 	if seasonPackNotHeld(ctx, lookup) {
 		log.Trace().Str("torrentName", req.name).Msg("season pack: check found no held episode")
-		return buildCheckResponse(nil, nil, 0, prep.threshold, 0), nil
+		return buildCheckResponse(nil, nil, 0, prep.threshold, false), nil
 	}
 	return s.checkPreparedSeasonPack(ctx, prep, lookup)
 }
@@ -255,23 +255,19 @@ func (s *Service) checkPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	s.lookUpSeason(ctx, prep)
 	lookup.addTitles(prep.aliasTitles)
 
-	matches, _, err := s.computeCoverage(ctx, prep, lookup)
+	matches, _, sourceFiltered, err := s.computeCoverage(ctx, prep, lookup)
 	if err == nil && len(prep.passing(matches)) == 0 && lookup.awaitDueSyncs(ctx) {
-		matches, _, err = s.computeCoverage(ctx, prep, lookup)
+		matches, _, sourceFiltered, err = s.computeCoverage(ctx, prep, lookup)
 	}
 	if err != nil {
 		return nil, err
 	}
-	excluded := 0
-	if len(matches) == 0 {
-		excluded = s.episodesOutsideSourceFilters(ctx, prep, lookup)
-	}
 
 	if prep.totalEpisodes == -1 {
-		return s.checkSeasonPackNoThreshold(ctx, prep.packName, matches, excluded), nil
+		return s.checkSeasonPackNoThreshold(ctx, prep.packName, matches, sourceFiltered), nil
 	}
 	passing := prep.passing(matches)
-	resp := buildCheckResponse(passing, matches, prep.totalEpisodes, prep.threshold, excluded)
+	resp := buildCheckResponse(passing, matches, prep.totalEpisodes, prep.threshold, sourceFiltered)
 	s.recordCheckRun(ctx, prep.packName, resp, prep.totalEpisodes)
 	return resp, nil
 }
@@ -289,7 +285,7 @@ func (prep *seasonPackPrep) passing(matches []seasonPackCoverage) []seasonPackCo
 	return passing
 }
 
-func (s *Service) checkSeasonPackNoThreshold(ctx context.Context, torrentName string, matches []seasonPackCoverage, excluded int) *seasonPackCheckResult {
+func (s *Service) checkSeasonPackNoThreshold(ctx context.Context, torrentName string, matches []seasonPackCoverage, sourceFiltered bool) *seasonPackCheckResult {
 	if len(matches) > 0 {
 		best := matches[0]
 		for i := range matches[1:] {
@@ -308,7 +304,7 @@ func (s *Service) checkSeasonPackNoThreshold(ctx context.Context, torrentName st
 		return resp
 	}
 
-	resp := noMatchesResult(excluded)
+	resp := noMatchesResult(sourceFiltered)
 	resp.thresholdSkipped = true
 	s.recordCheckRun(ctx, torrentName, resp, 0)
 	return resp
@@ -391,7 +387,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 
 	lookup := s.seasonPackLookup(ctx, prep, prep.eligible)
 	defer lookup.refreshStale()
-	matches, matchedTitles, err := s.computeCoverage(ctx, prep, lookup)
+	matches, matchedTitles, _, err := s.computeCoverage(ctx, prep, lookup)
 	if err != nil {
 		message := err.Error()
 		s.recordApplyRun(ctx, prep.packName, "coverage_check_failed", message, 0, 0, 0, prep.totalEpisodes, 0, "")
@@ -581,7 +577,7 @@ func (s *Service) assembleSeasonPack(
 		return nil, nil, fmt.Errorf("link_failed: %w", err)
 	}
 
-	candidates := s.matchEpisodeTorrents(torrents, prep.packName, prep.packRelease, prep.packEpisodes, prep.settings, prep.aliasTitles)
+	candidates, _ := s.matchEpisodeTorrents(torrents, prep.packName, prep.packRelease, prep.packEpisodes, prep.settings, prep.aliasTitles)
 	if len(candidates) < winner.matched {
 		return nil, nil, fmt.Errorf("%w: episode count drifted during apply", errLayoutMismatch)
 	}
@@ -985,16 +981,17 @@ func seasonPackMetadataTitles(packRelease *rls.Release) []string {
 	return titles
 }
 
-func (s *Service) computeCoverage(ctx context.Context, prep *seasonPackPrep, lookup *heldLookup) (matches []seasonPackCoverage, matchedTitles map[int]map[string][]string, err error) {
+func (s *Service) computeCoverage(ctx context.Context, prep *seasonPackPrep, lookup *heldLookup) (matches []seasonPackCoverage, matchedTitles map[int]map[string][]string, sourceFiltered bool, err error) {
 	matchedTitles = map[int]map[string][]string{}
 	torrentsOf := s.seasonPackTorrents(ctx, prep, lookup, nil)
 	for _, inst := range prep.eligible {
 		torrents, err := torrentsOf(inst.ID)
 		if err != nil {
-			return nil, nil, fmt.Errorf("load cached torrents for instance %d: %w", inst.ID, err)
+			return nil, nil, false, fmt.Errorf("load cached torrents for instance %d: %w", inst.ID, err)
 		}
 
-		matched := s.matchEpisodeTorrents(torrents, prep.packName, prep.packRelease, prep.packEpisodes, prep.settings, prep.aliasTitles)
+		matched, filtered := s.matchEpisodeTorrents(torrents, prep.packName, prep.packRelease, prep.packEpisodes, prep.settings, prep.aliasTitles)
+		sourceFiltered = sourceFiltered || filtered
 		if len(matched) == 0 {
 			continue
 		}
@@ -1008,7 +1005,7 @@ func (s *Service) computeCoverage(ctx context.Context, prep *seasonPackPrep, loo
 		matchedTitles[inst.ID] = titlesByHash(matched)
 	}
 
-	return matches, matchedTitles, nil
+	return matches, matchedTitles, sourceFiltered, nil
 }
 
 func titlesByHash(matched map[episodeIdentity][]episodeMatch) map[string][]string {
@@ -1030,8 +1027,8 @@ func (s *Service) matchEpisodeTorrents(
 	packEpisodes map[episodeIdentity]packEpisodeOrigin,
 	settings *models.CrossSeedAutomationSettings,
 	aliasTitles []string,
-) map[episodeIdentity][]episodeMatch {
-	candidates := make(map[episodeIdentity][]episodeMatch)
+) (candidates map[episodeIdentity][]episodeMatch, sourceFiltered bool) {
+	candidates = make(map[episodeIdentity][]episodeMatch)
 	m := s.matcher()
 
 	logged := make(map[string]struct{})
@@ -1059,6 +1056,13 @@ func (s *Service) matchEpisodeTorrents(
 
 	for torrent, alternateTitles := range torrents {
 		answer := gate.check(torrent, webhookFilter)
+		outsideFilter := answer == sourceOutsideFilter
+		if outsideFilter {
+			if sourceFiltered || len(candidates) > 0 {
+				continue
+			}
+			answer = gate.check(torrent, sourceFilter{})
+		}
 		if answer.lasting() {
 			continue
 		}
@@ -1128,6 +1132,10 @@ func (s *Service) matchEpisodeTorrents(
 				Msg("[CROSSSEED-MATCH] Release filtered")
 			continue
 		}
+		if outsideFilter {
+			sourceFiltered = true
+			continue
+		}
 
 		candidates[id] = append(candidates[id], episodeMatch{
 			torrentHash: torrent.Hash,
@@ -1139,7 +1147,7 @@ func (s *Service) matchEpisodeTorrents(
 		})
 	}
 
-	return candidates
+	return candidates, sourceFiltered
 }
 
 func (s *Service) resolveSeasonPackLocalFilesForCandidates(
@@ -1496,7 +1504,7 @@ func buildCheckResponse(
 	allMatches []seasonPackCoverage,
 	totalEpisodes int,
 	threshold float64,
-	excluded int,
+	sourceFiltered bool,
 ) *seasonPackCheckResult {
 	if len(passing) > 0 {
 		return &seasonPackCheckResult{
@@ -1521,7 +1529,7 @@ func buildCheckResponse(
 		}
 	}
 
-	return noMatchesResult(excluded)
+	return noMatchesResult(sourceFiltered)
 }
 
 func (s *Service) recordCheckRun(
