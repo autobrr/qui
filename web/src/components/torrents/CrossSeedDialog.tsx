@@ -559,7 +559,7 @@ const CrossSeedDialogComponent = ({
             </div>
           ) : error ? (
             <div className="space-y-1 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-xs">
-              <p className="break-words text-destructive">{error}</p>
+              <p className="break-words text-destructive">{incognito.reason(error)}</p>
               {rateLimited && <p className="text-muted-foreground">{t("crossSeedDialog.rateLimitHelp.wait")}</p>}
             </div>
           ) : searchDone ? (
@@ -651,7 +651,7 @@ const CrossSeedDialogComponent = ({
                               <span className="shrink-0">{formatBytes(result.size)}</span>
                               <span className="shrink-0">{t("crossSeedDialog.seeders", { count: result.seeders })}</span>
                               <span className="shrink-0">{formatISOTimestamp(result.publishDate)}</span>
-                              {result.matchReason && <span className="min-w-0 break-words">{t("crossSeedDialog.match", { reason: result.matchReason })}</span>}
+                              {result.matchReason && <span className="min-w-0 break-words">{t("crossSeedDialog.match", { reason: incognito.reason(result.matchReason) })}</span>}
                             </div>
                             {outcome && renderApplyOutcome(outcome)}
                           </div>
