@@ -91,7 +91,7 @@ export function WebhookTab({ settings }: { settings: CrossSeedAutomationSettings
         />
         <SwitchRow
           label={t("sourceCard.autoResume")}
-          description={t("sourceCard.autoResumeHelp")}
+          help={t("sourceCard.autoResumeHelp")}
           checked={!form.skipAutoResumeWebhook}
           onCheckedChange={resume => setForm(prev => ({ ...prev, skipAutoResumeWebhook: !resume }))}
         />
