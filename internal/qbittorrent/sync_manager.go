@@ -1974,7 +1974,7 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 
 	var folders FolderCleanupBatch
 	if action == "deleteWithFiles" {
-		if err := refuseHelperHashes(sm.helperKinds(instanceID), TorrentHashes(targets)); err != nil {
+		if err := sm.refuseHelperHashes(instanceID, TorrentHashes(targets)); err != nil {
 			return err
 		}
 		folders = sm.PrepareFolderCleanup(ctx, instanceID, FolderCleanupOp{Kind: FolderCleanupDelete, Hashes: targetHashes})

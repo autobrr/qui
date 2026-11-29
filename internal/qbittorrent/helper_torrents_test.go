@@ -5,6 +5,7 @@ package qbittorrent
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -143,4 +144,47 @@ func TestDeleteWithFilesRefusesAHybridHelperTorrentByOtherHash(t *testing.T) {
 	smDown := NewSyncManager(&ClientPool{clients: map[int]*Client{1: down}, creationLocks: map[int]*sync.Mutex{}}, nil)
 	smDown.SetHelperTorrents(fakeHelpers{hybridV1: "transfer"})
 	require.Error(t, smDown.RefuseHelperFiles(t.Context(), 1, []string{hybridV2}))
+}
+
+type helpersRegisteredOnSync struct {
+	stub   *qbtstub.Server
+	synced int
+	before map[string]string
+	after  map[string]string
+}
+
+func (f helpersRegisteredOnSync) HelperKinds(int) map[string]string {
+	if f.stub.Calls("sync/maindata") > f.synced {
+		return maps.Clone(f.after)
+	}
+	return maps.Clone(f.before)
+}
+
+func TestRefuseHelperFilesSeesAHelperRegisteredDuringTheFreshSync(t *testing.T) {
+	t.Parallel()
+	const goneHelper = "cccccccccccccccccccccccccccccccccccccccc"
+	sm, stub, _ := newHelperRig(t)
+	unsynced, err := NewClientWithTimeout(1, stub.URL, "", "", "", nil, nil, false, time.Second, time.Second)
+	require.NoError(t, err)
+	t.Cleanup(unsynced.optimisticUpdates.Close)
+	smFresh := NewSyncManager(&ClientPool{clients: map[int]*Client{1: unsynced}, creationLocks: map[int]*sync.Mutex{}}, nil)
+
+	for name, check := range map[string]func(helpers HelperTorrents) error{
+		"all": func(helpers HelperTorrents) error {
+			sm.SetHelperTorrents(helpers)
+			return sm.RefuseHelperFiles(t.Context(), 1, []string{"all"})
+		},
+		"by hash": func(helpers HelperTorrents) error {
+			smFresh.SetHelperTorrents(helpers)
+			return smFresh.RefuseHelperFiles(t.Context(), 1, []string{hashB})
+		},
+	} {
+		helpers := helpersRegisteredOnSync{
+			stub:   stub,
+			synced: stub.Calls("sync/maindata"),
+			before: map[string]string{goneHelper: "transfer"},
+			after:  map[string]string{goneHelper: "transfer", hashB: "share"},
+		}
+		require.ErrorIs(t, check(helpers), ErrHelperTorrentFiles, name)
+	}
 }
