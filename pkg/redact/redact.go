@@ -21,7 +21,7 @@ var sensitiveParamRegex = regexp.MustCompile(`(?i)(apikey|api_key|passkey|token|
 
 var proxyPathRegex = regexp.MustCompile(`(/proxy/)([^/]+)(/|$)`)
 
-var pathTokenRegex = regexp.MustCompile(`^[A-Za-z0-9_-]{24,}$`)
+var pathTokenRegex = regexp.MustCompile(`^(.*\.)?[A-Za-z0-9_-]{24,}$`)
 
 var urlInTextRegex = regexp.MustCompile(`(?:https?|udp|wss?)://[^\s"'<>]+|magnet:\?[^\s"'<>]+`)
 
@@ -57,7 +57,7 @@ func URLString(raw string) string {
 		segmentModified := false
 		for i, segment := range segments {
 			if pathTokenRegex.MatchString(segment) {
-				segments[i] = "REDACTED"
+				segments[i] = pathTokenRegex.ReplaceAllString(segment, "${1}REDACTED")
 				segmentModified = true
 			}
 		}
