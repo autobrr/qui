@@ -376,7 +376,7 @@ type SyncManager struct {
 	trackerHealthCache        map[int]*TrackerHealthSnapshot
 	trackerHealthCancel       map[int]context.CancelFunc
 	trackerHealthKick         map[int]chan struct{}
-	trackerHealthSeen         map[int]chan seenTrackers
+	trackerHealthSeen         map[int]chan []seenTrackers
 	trackerHealthPassAt       map[int]time.Time
 	trackerHealthRefresh      time.Duration
 	trackerHealthKickSettle   time.Duration
@@ -438,7 +438,7 @@ func NewSyncManager(clientPool *ClientPool, trackerCustomizationStore TrackerCus
 		trackerHealthCache:        make(map[int]*TrackerHealthSnapshot),
 		trackerHealthCancel:       make(map[int]context.CancelFunc),
 		trackerHealthKick:         make(map[int]chan struct{}),
-		trackerHealthSeen:         make(map[int]chan seenTrackers),
+		trackerHealthSeen:         make(map[int]chan []seenTrackers),
 		trackerHealthPassAt:       make(map[int]time.Time),
 		trackerHealthRefresh:      60 * time.Second,
 		trackerHealthKickSettle:   3 * time.Second,
@@ -554,7 +554,7 @@ func (sm *SyncManager) StartTrackerHealthRefresh(instanceID int) {
 	sm.trackerHealthCancel[instanceID] = cancel
 	kick := make(chan struct{}, 1)
 	sm.trackerHealthKick[instanceID] = kick
-	seen := make(chan seenTrackers, seenTrackersQueue)
+	seen := make(chan []seenTrackers, seenTrackersQueue)
 	sm.trackerHealthSeen[instanceID] = seen
 	sm.trackerHealthMu.Unlock()
 
@@ -588,7 +588,7 @@ func (sm *SyncManager) StopTrackerHealthRefresh(instanceID int) {
 	delete(sm.automationTrackerDetails, instanceID)
 }
 
-func (sm *SyncManager) trackerHealthRefreshLoop(ctx context.Context, instanceID int, kick <-chan struct{}, seen <-chan seenTrackers) {
+func (sm *SyncManager) trackerHealthRefreshLoop(ctx context.Context, instanceID int, kick <-chan struct{}, seen <-chan []seenTrackers) {
 	log.Debug().Int("instanceID", instanceID).Msg("Starting tracker health refresh loop")
 
 	sm.refreshTrackerHealthCounts(ctx, instanceID)
@@ -612,7 +612,7 @@ func (sm *SyncManager) trackerHealthRefreshLoop(ctx context.Context, instanceID 
 			lastKicked = time.Now()
 			sm.refreshTrackerHealthCounts(ctx, instanceID)
 		case s := <-seen:
-			sm.applySeenTrackers(ctx, instanceID, s)
+			sm.applySeenTrackers(ctx, instanceID, s...)
 		}
 	}
 }
@@ -649,7 +649,7 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 	var details TrackerLookup
 	var fetchErr error
 	if client.Supports(CapAnnounceFlags) {
-		details, fetchErr = sm.hydrateTrackerDetails(refreshCtx, client, sm.trackerDetailsFor(sm.trackerHealthFlagged, instanceID), torrents, flaggedOrUnregisteredSince(sm.unregisteredSinceHashes(instanceID)))
+		details, _, fetchErr = sm.hydrateTrackerDetails(refreshCtx, client, sm.trackerDetailsFor(sm.trackerHealthFlagged, instanceID), torrents, flaggedOrUnregisteredSince(sm.unregisteredSinceHashes(instanceID)))
 	} else {
 		details, fetchErr = client.refreshTrackers(refreshCtx, torrents)
 	}
@@ -2248,35 +2248,6 @@ func (sm *SyncManager) GetTorrentProperties(ctx context.Context, instanceID int,
 	return &props, nil
 }
 
-func (sm *SyncManager) GetTorrentTrackers(ctx context.Context, instanceID int, hash string) ([]qbt.TorrentTracker, error) {
-	client, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
-	if err != nil {
-		return nil, err
-	}
-
-	id, _ := infohash.Parse(hash)
-	noteRead := sm.beginTrackersRead(instanceID, syncManager, id)
-	trackers, err := client.GetTorrentTrackersCtx(ctx, hash)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get torrent trackers: %w", err)
-	}
-
-	if trackers != nil {
-		noteRead(trackers)
-	}
-
-	for _, tracker := range trackers {
-		if tracker.Url != "" {
-			domain := sm.ExtractDomainFromURL(tracker.Url)
-			if domain != "" && domain != "Unknown" {
-				trackericons.QueueFetch(domain, tracker.Url)
-			}
-		}
-	}
-
-	return trackers, nil
-}
-
 func (sm *SyncManager) GetTorrentWebSeeds(ctx context.Context, instanceID int, hash string) ([]qbt.WebSeed, error) {
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
@@ -3471,29 +3442,6 @@ func (sm *SyncManager) TrackerURLs(ctx context.Context, instanceID int) TrackerL
 		}
 	}
 	return lookup
-}
-
-func (sm *SyncManager) TrackerDetails(ctx context.Context, instanceID int, torrents []*qbt.Torrent) (TrackerLookup, error) {
-	if len(torrents) == 0 {
-		return nil, nil
-	}
-
-	client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
-	if err != nil {
-		log.Debug().Err(err).Int("instanceID", instanceID).Msg("Skipping tracker hydration for automations")
-		return nil, nil
-	}
-
-	if client.Supports(CapAnnounceFlags) {
-		cache := sm.trackerDetailsFor(sm.automationTrackerDetails, instanceID)
-		lookup, err := sm.hydrateTrackerDetails(ctx, client, cache, torrents, nil)
-		if err != nil {
-			return lookup, fmt.Errorf("fetch tracker details: %w", err)
-		}
-		return lookup, nil
-	}
-
-	return trackerDetailsFromManager(ctx, client, torrents), nil
 }
 
 func hasNestedCategories(categories map[string]qbt.Category) bool {
