@@ -50,11 +50,12 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -o pipefail
+          limit=2400
           status=0
-          timeout --signal=INT --kill-after=2m 40m \
+          timeout --signal=INT --kill-after=2m "$limit" \
             make mutation-go MUTATION_BASE="origin/$BASE_REF" MUTATION_REPORT="$RUNNER_TEMP/mutation/report.json" \
             2>&1 | tee "$RUNNER_TEMP/mutation/log.txt" || status=$?
-          if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+          if [ "$SECONDS" -ge "$limit" ] && { [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; }; then
             echo "stopped=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
