@@ -337,13 +337,12 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 			require.Zero(t, r.stub.Writes("torrents/editCategory"))
 			require.Empty(t, ender.ended)
 
-			// Editing another category is unaffected.
 			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "movies", r.p("torrents/movies-new")))
 			require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 		}
 	})
 
-	t.Run("edit category skips manual-mode torrent and ends shares for auto-managed torrent", func(t *testing.T) {
+	t.Run("edit category skips manual-mode and unchanged paths and ends shares when path changes", func(t *testing.T) {
 		t.Parallel()
 		r := newTriggerRig(t)
 		r.stub.AddCategory("anime", r.p("torrents/anime"))
@@ -361,11 +360,15 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 		require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 		require.Empty(t, ender.ended)
 
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime")))
+		require.Equal(t, 2, r.stub.Writes("torrents/editCategory"))
+		require.Empty(t, ender.ended, "an unchanged savePath moves nothing and keeps the Share running")
+
 		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime-new")))
 		require.Equal(t, []endedShares{{
 			hashes:         []infohash.Hash{mustParseHash(t, hashB)},
 			change:         TorrentChangeMove,
-			writesAtTheEnd: 1,
+			writesAtTheEnd: 2,
 		}}, ender.ended)
 	})
 
@@ -387,7 +390,6 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 			require.Zero(t, r.stub.Writes("torrents/removeCategories"))
 			require.Empty(t, ender.ended)
 
-			// Removing unrelated category reaches qBittorrent (stub returns 404 for unknown endpoint, not a gate hold) and ends no Share.
 			err = r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies"})
 			_, heldByGate := errors.AsType[*HeldError](err)
 			require.False(t, heldByGate)
@@ -395,7 +397,6 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 			require.Empty(t, ender.ended, "manual-mode torrent does not move on category removal")
 		}
 
-		// Active Share on an auto-managed torrent ends before qBittorrent deletes the category.
 		r := newTriggerRig(t)
 		managed := r.perRelease(hashB, "tv")
 		managed.AutoTMM = true

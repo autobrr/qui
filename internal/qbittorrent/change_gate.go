@@ -4,6 +4,7 @@
 package qbittorrent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -248,12 +249,22 @@ func (sm *SyncManager) endShares(ctx context.Context, instanceID int, change Cha
 
 func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int, change Change) func(*qbt.Torrent) bool {
 	moves := func(*qbt.Torrent) bool { return false }
-	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn {
+	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn && change.Kind != ChangeEditCategory {
 		return moves
 	}
 	ownFolder, err := sm.categoryOwnFolders(ctx, instanceID)
 	if err != nil {
 		return moves
+	}
+	if change.Kind == ChangeEditCategory {
+		currentPath, ok := ownFolder(change.EditedCategory)
+		if !ok {
+			return moves
+		}
+		return func(t *qbt.Torrent) bool {
+			d := fsops.ClientPaths(cmp.Or(t.SavePath, currentPath, change.Path))
+			return d.Clean(currentPath) == d.Clean(change.Path)
+		}
 	}
 	return func(t *qbt.Torrent) bool {
 		if t.Progress < 1 && t.DownloadPath != "" {
@@ -264,6 +275,7 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 			category = change.Category
 		}
 		d := fsops.ClientPaths(t.SavePath)
-		return d.Clean(ownFolder(category)) == d.Clean(t.SavePath)
+		folder, _ := ownFolder(category)
+		return d.Clean(folder) == d.Clean(t.SavePath)
 	}
 }

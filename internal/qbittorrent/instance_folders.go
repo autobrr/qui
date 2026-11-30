@@ -80,14 +80,15 @@ func (sm *SyncManager) CategorySaveFolder(ctx context.Context, d fsops.PathDiale
 	return CategorySavePath(d, category, categories, d.Clean(prefs.SavePath), version.ruleFor(prefs)), nil
 }
 
-func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (func(category string) string, error) {
+func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (func(category string) (string, bool), error) {
 	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return nil, err
 	}
 	categories := readCategories(owner, false)
-	return func(category string) string {
-		return categories[category].SavePath
+	return func(category string) (string, bool) {
+		cat, ok := categories[category]
+		return cat.SavePath, ok
 	}, nil
 }
 
