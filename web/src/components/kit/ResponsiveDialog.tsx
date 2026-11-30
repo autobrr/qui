@@ -15,6 +15,7 @@ type PanelSlots = {
   title: ReactNode
   description?: ReactNode
   titleHidden?: boolean
+  headerStart?: ReactNode
   headerAction?: ReactNode
   pinned?: ReactNode
   error?: ReactNode
@@ -54,25 +55,24 @@ const SHEET_FRAME: Frame = { gutter: PHONE_GUTTER, end: PHONE_END, header: "pt-4
 const DIALOG_FRAME: Frame = { gutter: "px-6", end: "pb-4", header: "pt-6 pr-12 pb-4", Title: DialogTitle, Description: DialogDescription }
 
 function PanelLayout({ frame, slots }: { frame: Frame; slots: PanelSlots }) {
-  const { title, description, titleHidden, headerAction, pinned, error, footer, children } = slots
+  const { title, description, titleHidden, headerStart, headerAction, pinned, error, footer, children } = slots
   const { Title, Description } = frame
-  const heading = (
-    <>
-      <Title className={cn("text-lg leading-tight font-semibold", titleHidden && "sr-only")}>{title}</Title>
-      {description && (
-        <Description asChild>
-          <div className={cn("text-sm text-muted-foreground", titleHidden && "sr-only")}>{description}</div>
-        </Description>
-      )}
-    </>
+  const titleNode = <Title className={cn("text-lg leading-tight font-semibold", titleHidden && "sr-only")}>{title}</Title>
+  const descriptionNode = description && (
+    <Description asChild>
+      <div className={cn("text-sm text-muted-foreground", titleHidden && "sr-only")}>{description}</div>
+    </Description>
   )
   const last = footer ? "footer" : error ? "error" : "body"
 
   return (
     <>
-      {titleHidden ? heading : (
+      {titleHidden ? <>{titleNode}{descriptionNode}</> : (
         <div className={cn("flex min-w-0 shrink-0 items-start gap-3 text-left", frame.gutter, frame.header)}>
-          <div className="min-w-0 flex-1 space-y-1.5">{heading}</div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            {headerStart ? <div className="flex min-w-0 items-center gap-2">{headerStart}{titleNode}</div> : titleNode}
+            {descriptionNode}
+          </div>
           {headerAction && <div className="shrink-0">{headerAction}</div>}
         </div>
       )}

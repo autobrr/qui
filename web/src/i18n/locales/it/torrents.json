@@ -1532,7 +1532,6 @@
     "ratio": "Rapporto:",
     "added": "Aggiunto {{time}}",
     "actionsSheet": {
-      "description": "Scegli un'azione per i torrent selezionati",
       "back": "Indietro",
       "groups": {
         "control": "Controllo e flag",
