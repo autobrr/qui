@@ -1865,7 +1865,7 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	}
 
 	if resolvedCount == 0 {
-		return fmt.Errorf("no valid torrents found for bulk action: %s", action)
+		return noValidTorrentsForBulkAction(action)
 	}
 
 	if variantResolutions > 0 {
@@ -2003,7 +2003,7 @@ func (sm *SyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes 
 	}
 	listed := listedHashes(syncer.snapshot(), hashes)
 	if len(listed) == 0 {
-		return sm.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+		return noValidTorrentsForBulkAction("recheck")
 	}
 	if err := waitForPostAddRecheckReady(ctx, syncer, listed, instanceID,
 		postAddRecheckReadyAttempts, postAddRecheckReadyInterval, postAddRecheckSyncTimeout); err != nil {
@@ -2015,6 +2015,10 @@ func (sm *SyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes 
 	recheckCtx, cancel := context.WithTimeout(ctx, postAddRecheckSyncTimeout)
 	defer cancel()
 	return sm.BulkAction(recheckCtx, instanceID, hashStrings(listed), "recheck")
+}
+
+func noValidTorrentsForBulkAction(action string) error {
+	return fmt.Errorf("no valid torrents found for bulk action: %s", action)
 }
 
 func hashStrings(hashes []infohash.Hash) []string {

@@ -280,6 +280,19 @@ func TestRecheckAddedFailsLikeARecheckWhenQBittorrentNeverListsTheTorrent(t *tes
 	require.Zero(t, r.stub.Writes("torrents/recheck"))
 }
 
+func TestRecheckAddedSendsNoUncheckedRecheckForATorrentListedAfterTheWait(t *testing.T) {
+	r := newRig(t, "2.16.2")
+	r.stub.ListAfterSyncs = 14
+	torrent := newSample(t)
+	_, err := r.sync.AddTorrent(t.Context(), r.instanceID, torrent.file, map[string]string{"stopped": "true"})
+	require.NoError(t, err)
+
+	err = r.sync.RecheckAdded(t.Context(), r.instanceID, infohash.ParseAll([]string{torrent.hash}))
+
+	require.EqualError(t, err, "no valid torrents found for bulk action: recheck")
+	require.Zero(t, r.stub.Writes("torrents/recheck"))
+}
+
 func TestAddEndsWhenTheCheckStopsTheTorrent(t *testing.T) {
 	r := newRig(t, "2.16.2")
 	r.stub.CheckSyncs = 1

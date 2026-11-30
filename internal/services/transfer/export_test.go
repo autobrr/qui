@@ -84,6 +84,37 @@ func TestCancelDuringTheWaitAfterAnExportAddSendsNoRecheck(t *testing.T) {
 	require.Equal(t, transfer.StateCancelled, r.get(id).State)
 }
 
+func TestCancelBeforeTheTargetListsAnExportTorrentStillRemovesIt(t *testing.T) {
+	r := newRig(t, exportPolls)
+	s := newShow(t, showName)
+	r.seed(s)
+	write(t, filepath.Join(r.dstDir, showName), s.files)
+	r.dst.ListAfterSyncs = 10
+	added, waiting := false, make(chan struct{})
+	r.dst.OnAdd = func(string) { added = true }
+	r.dst.OnSync = func() {
+		if added {
+			added = false
+			close(waiting)
+		}
+	}
+	req := r.exportRequest(s)
+	req.Paused, req.SkipChecking = true, false
+
+	id, done, err := r.svc.Export(t.Context(), req)
+	require.NoError(t, err)
+	<-waiting
+	require.NoError(t, r.svc.Cancel(t.Context(), id))
+	res, ok := <-done
+	r.svc.Wait()
+
+	require.True(t, ok, "the rule gets a result")
+	require.Equal(t, "Cancelled.", res.Failure)
+	require.Zero(t, r.dst.Writes("torrents/recheck"))
+	require.False(t, r.dst.Has(s.hash), "the cancel took the torrent off the target")
+	require.Equal(t, transfer.StateCancelled, r.get(id).State)
+}
+
 func TestExportAddsTheTorrentAndKeepsTheSource(t *testing.T) {
 	r := newRig(t, exportPolls)
 	r.src.WebAPIVersion, r.dst.WebAPIVersion = "2.9.3", "2.9.3"

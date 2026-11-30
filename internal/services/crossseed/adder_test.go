@@ -547,9 +547,10 @@ func TestAdderWaitsOnceAndWritesAfterTheCallerCancels(t *testing.T) {
 		facts         AddFacts
 		afterAddFails bool
 		want          string
+		outcome       AddOutcome
 	}{
-		{name: "resume", facts: AddFacts{ReflinkAdd: true}, want: "resume:" + adderV1},
-		{name: "pause", facts: AddFacts{StartRunning: true, Align: true}, afterAddFails: true, want: "pause:" + adderV1},
+		{name: "resume", facts: AddFacts{ReflinkAdd: true}, want: "resume:" + adderV1, outcome: AddAdded},
+		{name: "pause", facts: AddFacts{StartRunning: true, Align: true}, afterAddFails: true, want: "pause:" + adderV1, outcome: AddLeftPaused},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -560,7 +561,7 @@ func TestAdderWaitsOnceAndWritesAfterTheCallerCancels(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 
-			rig.adder.Add(ctx, AddRequest{
+			result := rig.adder.Add(ctx, AddRequest{
 				Check:     check,
 				Torrent:   []byte("torrent"),
 				Facts:     tc.facts,
@@ -570,6 +571,9 @@ func TestAdderWaitsOnceAndWritesAfterTheCallerCancels(t *testing.T) {
 				},
 			})
 
+			require.Equal(t, tc.outcome, result.Outcome)
+			require.NoError(t, result.Err)
+			require.NoError(t, result.PauseErr)
 			require.Equal(t, []string{adderV1}, rig.sync.awaited)
 			require.Equal(t, []string{tc.want}, rig.sync.actions)
 		})
