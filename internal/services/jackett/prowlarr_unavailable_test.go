@@ -309,3 +309,25 @@ func TestProwlarr429OffTheStatusList(t *testing.T) {
 		})
 	}
 }
+
+func TestJackettAndNative429ReadNoProwlarrStatus(t *testing.T) {
+	for _, backend := range []models.TorznabBackend{models.TorznabBackendJackett, models.TorznabBackendNative} {
+		t.Run(string(backend), func(t *testing.T) {
+			fake := newFakeProwlarr()
+			fake.disabled[11] = time.Now().Add(time.Hour)
+			useFakeHosts(t, fakeHosts{"prowlarr.test": fake})
+			slots := newRequestSlots(time.Minute, &mockTorznabIndexerStore{}, nil)
+			t.Cleanup(slots.stop)
+			indexer := &models.TorznabIndexer{ID: 1, Backend: backend, BaseURL: "http://prowlarr.test", IndexerID: "11"}
+
+			retryAt := answer429(t, slots, indexer, requestSearch, "30")
+			var waitErr *RateLimitError
+			_, _, err := slots.tryAcquire(indexer, requestSearch)
+			require.ErrorAs(t, err, &waitErr)
+			assert.Equal(t, WaitRateLimit, waitErr.Kind)
+			assert.True(t, waitErr.RetryAt.Equal(retryAt))
+			_, _, reads := fake.counts()
+			assert.Zero(t, reads, "a 429 from a %s indexer read Prowlarr's status list", backend)
+		})
+	}
+}
