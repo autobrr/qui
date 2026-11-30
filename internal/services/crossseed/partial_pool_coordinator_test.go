@@ -23,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type recheckResumeSyncManager struct {
@@ -65,6 +66,10 @@ func (m *recheckResumeSyncManager) BulkAction(_ context.Context, _ int, hashes [
 	return nil
 }
 
+func (m *recheckResumeSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 type partialPoolPollingSyncManager struct {
 	recheckResumeSyncManager
 
@@ -100,6 +105,10 @@ func (m *partialPoolPollingSyncManager) BulkAction(_ context.Context, _ int, has
 		m.torrent.State = qbt.TorrentStateCheckingDl
 	}
 	return nil
+}
+
+func (m *partialPoolPollingSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
 func (m *partialPoolPollingSyncManager) setState(state qbt.TorrentState) {
@@ -160,6 +169,10 @@ func (m *failingPartialPoolRecheckSyncManager) BulkAction(ctx context.Context, i
 	return nil
 }
 
+func (m *failingPartialPoolRecheckSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 type scopedPartialPoolSyncManager struct {
 	recheckResumeSyncManager
 
@@ -194,6 +207,10 @@ func (m *scopedPartialPoolSyncManager) BulkAction(_ context.Context, _ int, hash
 		m.actions = append(m.actions, action+":"+hash)
 	}
 	return m.bulkActionErr
+}
+
+func (m *scopedPartialPoolSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
 func (m *scopedPartialPoolSyncManager) recordedActions() []string {

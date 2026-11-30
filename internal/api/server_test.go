@@ -56,6 +56,7 @@ import (
 	"github.com/autobrr/qui/internal/services/trackericons"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/services/transferhistory"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/internal/update"
 	"github.com/autobrr/qui/internal/web"
@@ -240,7 +241,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		Instances: instanceStore, Sync: syncManager, CrossSeedStore: crossSeedStore, Settings: crossSeedStore, Blocklist: models.NewCrossSeedBlocklistStore(db), Torznab: jackettService,
 		ProgramRunner: externalprograms.NewService(models.NewExternalProgramStore(db), nil, nil), Notifier: notificationService, SystemNotices: systemNotices,
 		MetadataCredsRevision: crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt, MetadataCredentials: crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
-		HelperTorrents: transfers, Activity: activity.NopPublisher{},
+		MetadataTransport: testutil.NoNetwork{}, HelperTorrents: transfers, Activity: activity.NopPublisher{},
 	})
 	backendPool := fsops.NewPool(instanceStore, local.NewBackend())
 	transferService := transfer.NewService(t.Context(), transfer.Deps{

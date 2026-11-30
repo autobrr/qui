@@ -18,7 +18,6 @@ import (
 
 	"github.com/autobrr/qui/internal/helpertorrent"
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/torrentadd"
 	"github.com/autobrr/qui/internal/services/peeraddress"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -215,7 +214,9 @@ func (j *job) seedFromSource(ctx context.Context, p *part, helper helpertorrent.
 	}); err != nil {
 		return err
 	}
-	ctx = qbittorrent.WithPostAddBulkActionRetry(ctx)
+	if err := j.svc.deps.Sync.AwaitAdded(ctx, j.source.ID, []infohash.Hash{helper.InfoHash}); err != nil {
+		return err
+	}
 	for i, name := range targetNames {
 		if name == sourceNames[i] {
 			continue
@@ -279,7 +280,10 @@ func (j *job) connect(ctx context.Context, hash infohash.Hash) error {
 			why = append(why, fmt.Sprintf("qui cannot read the public peer address of %s: %v", dir.to.Name, err))
 			continue
 		}
-		if err := j.svc.deps.Sync.AddPeersToTorrents(qbittorrent.WithPostAddBulkActionRetry(ctx), dir.from.ID, []string{hash.String()}, []string{address}); err != nil {
+		if err := j.svc.deps.Sync.AwaitAdded(ctx, dir.from.ID, []infohash.Hash{hash}); err != nil {
+			return err
+		}
+		if err := j.svc.deps.Sync.AddPeersToTorrents(ctx, dir.from.ID, []string{hash.String()}, []string{address}); err != nil {
 			why = append(why, fmt.Sprintf("%s did not take the address %s of %s: %v", dir.from.Name, address, dir.to.Name, err))
 			continue
 		}

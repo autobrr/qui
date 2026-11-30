@@ -81,6 +81,10 @@ func (m *partialPoolAdmissionSync) BulkAction(ctx context.Context, instanceID in
 	return m.rootlessSavePathSyncManager.BulkAction(ctx, instanceID, hashes, action)
 }
 
+func (m *partialPoolAdmissionSync) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 func syntheticPartialPoolTorrent(t *testing.T) ([]byte, string, []partialPoolFileDescriptor) {
 	t.Helper()
 	info := metainfo.Info{

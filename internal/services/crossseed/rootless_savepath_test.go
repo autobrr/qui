@@ -58,6 +58,10 @@ func (m *rootlessSavePathSyncManager) BulkAction(_ context.Context, _ int, hashe
 	return nil
 }
 
+func (m *rootlessSavePathSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 type rootlessSavePathInstanceStore struct {
 	instances map[int]*models.Instance
 }
