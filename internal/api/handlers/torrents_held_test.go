@@ -113,10 +113,12 @@ func TestRenameRefusesHeldTorrents(t *testing.T) {
 
 func TestBulkAction_DeletesATorrentThatNoTransferHolds(t *testing.T) {
 	t.Parallel()
-	handler, deleter := newHeldHandler(t)
+	handler, instanceID, _ := newHybridHeldHandler(t)
+	deleter := &recordingDeleter{}
+	handler.deleter = deleter
 
 	rec := httptest.NewRecorder()
-	handler.BulkAction(rec, newTorrentFieldRequest(t, 1, map[string]any{"action": "deleteWithFiles", "hashes": []string{ownHash}}))
+	handler.BulkAction(rec, newTorrentFieldRequest(t, instanceID, map[string]any{"action": "deleteWithFiles", "hashes": []string{"9999999999999999999999999999999999999999"}}))
 
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.Equal(t, []bool{true}, deleter.deleteFiles)

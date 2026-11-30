@@ -72,14 +72,10 @@ type TorrentsHandler struct {
 	deleter           torrentDeleter
 	unregistered      unregisteredSource
 	installPaths      installPaths
-	held              heldTorrents
+	held              qbittorrent.TorrentHolds
 }
 
-type heldTorrents interface {
-	Hold(instanceID int, hash infohash.Hash) error
-}
-
-func (h *TorrentsHandler) SetHeldTorrents(held heldTorrents) {
+func (h *TorrentsHandler) SetHeldTorrents(held qbittorrent.TorrentHolds) {
 	h.held = held
 }
 
@@ -109,41 +105,7 @@ func (h *TorrentsHandler) checkHeld(ctx context.Context, instanceID int, hashes 
 	for _, list := range hashes {
 		raws = slices.AppendSeq(raws, strings.SplitSeq(list, "|"))
 	}
-	requested := infohash.Unique(raws)
-	if err := h.holdAny(instanceID, requested); err != nil || len(requested) == 0 || h.contentResolver == nil {
-		return err, nil
-	}
-
-	filter := qbittorrent.TorrentRefFilter{Hashes: requested, WithHelperTorrents: true}
-	torrents, err := h.contentResolver.GetTorrentRefs(ctx, instanceID, filter)
-	if err == nil {
-		found := qbittorrent.TorrentHashes(torrents)
-		if holdErr := h.holdAny(instanceID, found.Hashes()); holdErr != nil {
-			return holdErr, nil
-		}
-		filter.Hashes = slices.DeleteFunc(requested, found.Has)
-		if len(filter.Hashes) == 0 {
-			return nil, nil
-		}
-	}
-	if h.syncManager == nil {
-		return nil, err
-	}
-
-	fresh, err := h.syncManager.GetTorrentRefsFresh(ctx, instanceID, filter)
-	if err != nil {
-		return nil, err
-	}
-	return h.holdAny(instanceID, qbittorrent.TorrentHashes(fresh).Hashes()), nil
-}
-
-func (h *TorrentsHandler) holdAny(instanceID int, hashes []infohash.Hash) error {
-	for _, hash := range hashes {
-		if err := h.held.Hold(instanceID, hash); err != nil {
-			return err
-		}
-	}
-	return nil
+	return h.syncManager.CheckHeld(ctx, h.held, instanceID, infohash.Unique(raws))
 }
 
 func truncateExpr(expr string, maxLen int) string {
