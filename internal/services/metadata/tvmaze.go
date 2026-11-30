@@ -26,9 +26,9 @@ type tvmazeProvider struct {
 	client *http.Client
 }
 
-func newTVMazeProvider() *tvmazeProvider {
+func newTVMazeProvider(transport http.RoundTripper) *tvmazeProvider {
 	return &tvmazeProvider{
-		client: &http.Client{Timeout: 15 * time.Second},
+		client: &http.Client{Timeout: 15 * time.Second, Transport: transport},
 	}
 }
 

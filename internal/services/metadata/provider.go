@@ -6,6 +6,7 @@ package metadata
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"sync"
 
 	"github.com/rs/zerolog/log"
@@ -21,14 +22,14 @@ type Service struct {
 	cache  *resultCache
 }
 
-func NewService(tvdbAPIKey, tvdbPIN string) *Service {
+func NewService(tvdbAPIKey, tvdbPIN string, transport http.RoundTripper) *Service {
 	s := &Service{
-		tvmaze: newTVMazeProvider(),
+		tvmaze: newTVMazeProvider(transport),
 		cache:  newResultCache(),
 	}
 
 	if tvdbAPIKey != "" {
-		s.tvdb = newTVDBProvider(tvdbAPIKey, tvdbPIN)
+		s.tvdb = newTVDBProvider(tvdbAPIKey, tvdbPIN, transport)
 		log.Debug().Msg("metadata: TVDB provider enabled")
 	}
 

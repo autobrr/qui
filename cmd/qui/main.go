@@ -798,6 +798,7 @@ func (app *Application) runServer() {
 		Settler:                settler,
 		MetadataCredsRevision:  crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt,
 		MetadataCredentials:    crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
+		MetadataTransport:      http.DefaultTransport,
 		HelperTorrents:         transfers,
 		MediaIDCache:           models.NewMediaIDCacheStore(db),
 		BackendPool:            backendPool,

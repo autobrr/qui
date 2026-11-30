@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/metadata"
+	"github.com/autobrr/qui/internal/testutil"
 )
 
 func TestMetadataCredentialsFingerprint_IsOneWay(t *testing.T) {
@@ -44,7 +45,7 @@ func TestGetMetadataService_SkipsCredentialLoadWhenRevisionUnchanged(t *testing.
 			return "", "", nil
 		},
 	})
-	svc.metadataService = metadata.NewService("", "")
+	svc.metadataService = metadata.NewService("", "", testutil.NoNetwork{})
 	svc.metadataCredsRevision = revision
 
 	got := svc.getMetadataService(ctx)
@@ -59,7 +60,7 @@ func TestGetMetadataService_RefreshesServiceWhenRevisionChanges(t *testing.T) {
 	ctx := context.Background()
 	oldRevision := time.Date(2026, time.April, 10, 12, 0, 0, 0, time.UTC)
 	newRevision := oldRevision.Add(time.Hour)
-	oldService := metadata.NewService("", "")
+	oldService := metadata.NewService("", "", testutil.NoNetwork{})
 	loaderCalls := 0
 	svc := testService(t, Parts{
 		MetadataCredsRevision: func(context.Context) (time.Time, error) {
@@ -89,7 +90,7 @@ func TestGetMetadataService_DoesNotReplaceNewerCachedRevisionWithOlderSnapshot(t
 	ctx := context.Background()
 	olderRevision := time.Date(2026, time.April, 10, 12, 0, 0, 0, time.UTC)
 	newerRevision := olderRevision.Add(time.Hour)
-	newerService := metadata.NewService("newer-api-key", "9999")
+	newerService := metadata.NewService("newer-api-key", "9999", testutil.NoNetwork{})
 	loaderCalls := 0
 	svc := testService(t, Parts{
 		MetadataCredsRevision: func(context.Context) (time.Time, error) {
@@ -126,14 +127,12 @@ func (tvMazeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestSeasonTotalComesFromTVMazeOnlyWhenSonarrHasNone(t *testing.T) {
-	transport := http.DefaultTransport
-	t.Cleanup(func() { http.DefaultTransport = transport })
-	http.DefaultTransport = tvMazeTransport{}
+	t.Parallel()
 	for _, tt := range []struct{ sonarr, want int }{{sonarr: 5, want: 5}, {sonarr: 0, want: 3}} {
 		svc := testService(t, Parts{
 			Arr: &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: tt.sonarr}},
 		})
-		svc.metadataService = metadata.NewService("", "")
+		svc.metadataService = metadata.NewService("", "", tvMazeTransport{})
 		season := svc.lookupSeasonPackEpisodeTotal(t.Context(), packShow, svc.matcher().parseSeasonPackName(packShow))
 
 		require.Equal(t, seasonLookup{total: tt.want, fromSonarr: true}, season)
