@@ -162,7 +162,14 @@ These endpoints proxy to qBittorrent and update qui's local state:
 | `/api/v2/torrents/editCategory` | Forwards to qBittorrent unchanged, removes leftover folders |
 | `/api/v2/torrents/setSavePath` | Forwards to qBittorrent unchanged, removes leftover folders |
 | `/api/v2/torrents/setDownloadPath` | Forwards to qBittorrent unchanged, removes leftover folders |
+| `/api/v2/torrents/rename` | Forwards to qBittorrent unchanged |
+| `/api/v2/torrents/filePrio` | Forwards to qBittorrent unchanged |
+| `/api/v2/torrents/removeCategories` | Forwards to qBittorrent unchanged |
 
 qui removes leftover folders only after qBittorrent answers with success, only on an instance with **Local Filesystem Access** or on a [remote instance](./ssh-access.md), and only for a request sent as a URL-encoded form. See [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents).
+
+#### Torrents that a Transfer or a Share holds
+
+While a [Transfer](./transfers.md) or a [Share](./shares.md) holds a torrent, qui refuses each write in the table above that would delete, move, or rename it, or change its category or Automatic Torrent Management. This includes a write to `all` torrents, a write to several torrents of which one is held, the removal of a category that a held torrent has, and a category path change that would move a held torrent under Automatic Torrent Management. qui answers `409 Conflict` with the reason, for example `a Transfer holds this torrent`, and sends nothing to qBittorrent, so Sonarr, Radarr, and other apps log a failed call. If qui cannot reach qBittorrent to check the torrents, it answers `503 Service Unavailable`.
 
 qui forwards all other endpoints unchanged to qBittorrent.

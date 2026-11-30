@@ -494,6 +494,22 @@ func (s *Store) Hold(instanceID int, hash infohash.Hash) error {
 	return nil
 }
 
+func (s *Store) HoldsAny(instanceID int) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for key := range s.claims {
+		if key.instanceID == instanceID {
+			return true
+		}
+	}
+	for key := range s.helpers {
+		if key.instanceID == instanceID {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Store) HelperKinds(instanceID int) map[string]string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
