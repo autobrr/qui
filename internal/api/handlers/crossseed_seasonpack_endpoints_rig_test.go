@@ -226,7 +226,7 @@ func (s *seasonPackEndpointSync) RecheckAdded(ctx context.Context, instanceID in
 	return s.SyncManager.RecheckAdded(ctx, instanceID, hashes)
 }
 
-func (s *seasonPackEndpointSync) GetDirectoryContentCtx(_ context.Context, _ int, dir string, _ qbt.DirectoryContentMode, _ bool) (any, error) {
+func (s *seasonPackEndpointSync) AwaitDirectoryContent(_ context.Context, _ int, dir string, _ qbt.DirectoryContentMode) (any, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil || s.hidden {
 		return nil, fmt.Errorf("%w: 404", qbt.ErrUnexpectedStatus)

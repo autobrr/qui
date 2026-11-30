@@ -18,7 +18,7 @@ type awaitedClient struct {
 	err    error
 }
 
-func awaitClientBehindAHealthCheck(t *testing.T, ctx context.Context) (*ClientPool, *Client, instanceLock, <-chan awaitedClient) {
+func awaitClientBehindAHealthCheck(ctx context.Context, t *testing.T) (*ClientPool, *Client, instanceLock, <-chan awaitedClient) {
 	t.Helper()
 	const instanceID = 1
 	client := &Client{instanceID: instanceID}
@@ -41,7 +41,7 @@ func awaitClientBehindAHealthCheck(t *testing.T, ctx context.Context) (*ClientPo
 
 func TestClientPool_AwaitClient_UsesTheResultOfTheHealthCheckInFlight(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, client, inFlight, got := awaitClientBehindAHealthCheck(t, t.Context())
+		_, client, inFlight, got := awaitClientBehindAHealthCheck(t.Context(), t)
 
 		client.updateHealthStatus(true)
 		inFlight.Unlock()
@@ -56,7 +56,7 @@ func TestClientPool_AwaitClient_StopsWaitingWhenTheCallerStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stopped := errors.New("request ended")
 		ctx, cancel := context.WithCancelCause(t.Context())
-		pool, _, inFlight, got := awaitClientBehindAHealthCheck(t, ctx)
+		pool, _, inFlight, got := awaitClientBehindAHealthCheck(ctx, t)
 
 		cancel(stopped)
 
