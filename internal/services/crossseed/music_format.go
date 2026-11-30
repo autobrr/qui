@@ -51,7 +51,7 @@ func nameTokens(name string) []nameToken {
 	}
 	runes := []rune(strings.ToUpper(name))
 	for i, r := range runes {
-		decimalPoint := r == '.' && current.Len() > 0 && unicode.IsDigit(runes[i-1]) && i+1 < len(runes) && unicode.IsDigit(runes[i+1])
+		decimalPoint := r == '.' && i > 0 && unicode.IsDigit(runes[i-1]) && i+1 < len(runes) && unicode.IsDigit(runes[i+1])
 		if unicode.IsLetter(r) || unicode.IsDigit(r) || decimalPoint {
 			current.WriteRune(r)
 			continue
