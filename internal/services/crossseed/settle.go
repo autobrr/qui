@@ -28,6 +28,7 @@ const (
 type settleSync interface {
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
 	BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error
+	RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error
 	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	GetTorrentPieceStates(ctx context.Context, instanceID int, hash string) ([]qbt.PieceState, error)
 }
@@ -117,7 +118,7 @@ func (o SettleOutcome) StatusSuffix() string {
 }
 
 func (s *Settler) Settle(ctx context.Context, added AddedTorrent) SettleOutcome {
-	recheckErr := s.sync.BulkAction(qbittorrent.WithPostAddBulkActionRetry(ctx), added.InstanceID, hashStrings(added.Hashes), "recheck")
+	recheckErr := s.sync.RecheckAdded(ctx, added.InstanceID, added.Hashes)
 	out := SettleOutcome{Skipped: added.SkipAutoResume, RecheckFailed: recheckErr != nil}
 	if recheckErr != nil {
 		log.Warn().
