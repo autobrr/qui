@@ -146,6 +146,10 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 320]", wantMatch: false,
 		},
 		{
+			name: "music bitrate after an mp3 tag", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 V0 (VBR))",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) WEB MP3-320", wantMatch: false,
+		},
+		{
 			name: "music same bitrate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 320)",
 			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 320]", wantMatch: true,
 		},
@@ -176,6 +180,14 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 		{
 			name: "music artist and format missing locally", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
 			sourceName: "Quiet Rivers", wantMatch: false,
+		},
+		{
+			name: "music artist missing on both names", announcement: "Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Quiet Rivers", wantMatch: false,
+		},
+		{
+			name: "music album title that reads as a bitrate", announcement: "Northwind - Highway 192 [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Highway 192 (2025)", wantMatch: true,
 		},
 		{
 			name: "music artist missing locally with a format", announcement: "Various Composers performed by Lumen Fields - Lumen Fields Recital [2025] (CD FLAC Lossless)",

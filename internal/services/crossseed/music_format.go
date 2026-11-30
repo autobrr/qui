@@ -26,21 +26,52 @@ var musicCodecs = map[string]bool{"FLAC": true, "MP3": true, "AAC": true, "ALAC"
 
 var mp3Bitrates = map[string]bool{"320": true, "256": true, "192": true, "V0": true, "V1": true, "V2": true, "APS": true, "APX": true}
 
+type nameToken struct {
+	text      string
+	bracketed bool
+}
+
+func nameTokens(name string) []nameToken {
+	var tokens []nameToken
+	var current strings.Builder
+	depth := 0
+	flush := func() {
+		if current.Len() > 0 {
+			tokens = append(tokens, nameToken{text: current.String(), bracketed: depth > 0})
+			current.Reset()
+		}
+	}
+	for _, r := range strings.ToUpper(name) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			current.WriteRune(r)
+			continue
+		}
+		flush()
+		switch r {
+		case '(', '[':
+			depth++
+		case ')', ']':
+			depth = max(depth-1, 0)
+		}
+	}
+	flush()
+	return tokens
+}
+
 func readMusicFormat(name string) musicFormat {
-	tokens := strings.FieldsFunc(strings.ToUpper(name), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	})
+	tokens := nameTokens(name)
 	var format musicFormat
 	for i, token := range tokens {
-		nextIsBit := i+1 < len(tokens) && tokens[i+1] == "BIT"
-		switch {
-		case musicCodecs[token]:
-			format.codec = token
-		case mp3Bitrates[token]:
-			format.bitrate = token
-		case token == "24BIT", token == "24" && nextIsBit:
+		nextIsBit := i+1 < len(tokens) && tokens[i+1].text == "BIT"
+		afterMP3 := i > 0 && tokens[i-1].text == "MP3"
+		switch text := token.text; {
+		case musicCodecs[text]:
+			format.codec = text
+		case (token.bracketed || afterMP3) && mp3Bitrates[text]:
+			format.bitrate = text
+		case text == "24BIT", text == "24" && nextIsBit:
 			format.bitDepth = 24
-		case token == "16BIT", token == "16" && nextIsBit:
+		case text == "16BIT", text == "16" && nextIsBit:
 			format.bitDepth = 16
 		}
 	}
@@ -73,7 +104,7 @@ func unknownSizeMusicRejectReason(local, announced namedRelease) string {
 	if localFormat.conflictsWith(readMusicFormat(announced.rawName)) {
 		return musicFormatMismatchReason
 	}
-	if announced.release.Artist != "" && local.release != nil && local.release.Artist == "" && localFormat.codec == "" {
+	if local.release != nil && local.release.Artist == "" && localFormat.codec == "" {
 		return musicArtistMissingReason
 	}
 	return ""
