@@ -170,7 +170,8 @@ import type {
   TransferHistoryQuery,
   TransferHistoryRow,
   TransferHistoryDeletesAnswer,
-  TransferHistoryDeletesQuery
+  TransferHistoryDeletesQuery,
+  LatestRelease
 } from "@/types"
 import type {
   ArrInstance,
@@ -2507,19 +2508,9 @@ class ApiClient {
     })
   }
 
-  async getLatestVersion(): Promise<{
-    tag_name: string
-    name?: string
-    html_url: string
-    published_at: string
-  } | null> {
+  async getLatestVersion(): Promise<LatestRelease | null> {
     try {
-      const response = await this.request<{
-        tag_name: string
-        name?: string
-        html_url: string
-        published_at: string
-      } | null>("/version/latest")
+      const response = await this.request<LatestRelease | null>("/version/latest")
 
       return response ?? null
     } catch {

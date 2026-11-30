@@ -11402,6 +11402,10 @@ components:
           format: date-time
           description: When the release was published
           example: "2025-09-23T10:30:00Z"
+        body:
+          type: string
+          description: The release notes in GitHub Markdown
+          example: "## Highlights\n- **Faster Transfers.**"
 
     ApplicationInfo:
       type: object

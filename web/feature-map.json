@@ -181,8 +181,8 @@
         ],
         "modal": [
           "add-instance",
-          "install-update",
-          "theme-menu"
+          "theme-menu",
+          "whats-new"
         ],
         "payment_id": "string",
         "status": "string",
@@ -848,6 +848,17 @@
         "/add"
       ],
       "steps": []
+    },
+    "web/src/components/whats-new/WhatsNewDialog.tsx#WhatsNewDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/settings"
+      ],
+      "steps": [
+        "Start a qui build whose version is older than the latest release, with update checks on. The sidebar shows \"Update to\" and the new version.",
+        "Click \"Update to\" in the sidebar, or open /settings?tab=application and click \"What's new\" in the Update status row. In a phone-width viewport, open the menu in the bottom bar and tap \"Update Available\".",
+        "The dialog shows the Highlights of the release. Click \"New features\" or \"Bug fixes\" under \"All changes\" to see the changes by area, click \"Full release notes\" to open the release on GitHub, or click \"Install update\"."
+      ]
     },
     "web/src/layouts/AppLayout.tsx#AppLayoutContent": {
       "routes": [

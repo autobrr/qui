@@ -4023,8 +4023,17 @@ var ErrNoClient = errors.New("failed to get client")
 
 func (sm *SyncManager) GetDirectoryContentCtx(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error) {
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrNoClient, err)
+	return listDirectory(ctx, client, err, dirPath, mode, withMetadata)
+}
+
+func (sm *SyncManager) AwaitDirectoryContent(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode) (any, error) {
+	client, err := sm.clientPool.AwaitClient(ctx, instanceID)
+	return listDirectory(ctx, client, err, dirPath, mode, false)
+}
+
+func listDirectory(ctx context.Context, client *Client, clientErr error, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error) {
+	if clientErr != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNoClient, clientErr)
 	}
 
 	content, err := client.api.ListDirectoryCtx(ctx, dirPath, mode, withMetadata)

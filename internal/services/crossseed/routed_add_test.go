@@ -53,7 +53,7 @@ type routedSync struct {
 	hidden      int
 }
 
-func (f *routedSync) GetDirectoryContentCtx(_ context.Context, instanceID int, dir string, _ qbt.DirectoryContentMode, _ bool) (any, error) {
+func (f *routedSync) AwaitDirectoryContent(_ context.Context, instanceID int, dir string, _ qbt.DirectoryContentMode) (any, error) {
 	f.listed = append(f.listed, dir)
 	if f.listErr != nil {
 		return nil, f.listErr
@@ -775,6 +775,13 @@ func TestRoutedAddStopsWhenTheCrossSeedInstanceCannotSeeTheData(t *testing.T) {
 			listErr:     errors.New("connection refused"),
 			wantStatus:  crossSeedUnavailableStatus,
 			wantMessage: "Cross-seed instance unavailable: seeds: list " + routedMapped + "/" + routedName + ": connection refused",
+			wantListed:  1,
+		},
+		{
+			name:        "a client lookup whose health check gets an answer other than 200",
+			listErr:     fmt.Errorf("%w: client healthcheck failed: %w: 502", qbittorrent.ErrNoClient, qbt.ErrUnexpectedStatus),
+			wantStatus:  crossSeedUnavailableStatus,
+			wantMessage: "Cross-seed instance unavailable: seeds: list " + routedMapped + "/" + routedName + ": failed to get client: client healthcheck failed: unexpected status code: 502",
 			wantListed:  1,
 		},
 	}
