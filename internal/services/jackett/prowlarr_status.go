@@ -24,8 +24,10 @@ const (
 )
 
 type prowlarrServerKey struct {
-	baseURL string
-	apiKey  string
+	baseURL   string
+	apiKey    string
+	basicUser string
+	basicPass string
 }
 
 type prowlarrServer struct {
@@ -60,7 +62,8 @@ func (p *prowlarrServer) listed(ctx context.Context) (map[int]time.Time, error) 
 }
 
 func (r *requestSlots) readStatus(ctx context.Context, server *prowlarrServer) (map[int]time.Time, error) {
-	listed, err, _ := r.statusReads.Do(server.key.baseURL+"\x00"+server.key.apiKey, func() (any, error) {
+	key := server.key
+	listed, err, _ := r.statusReads.Do(strings.Join([]string{key.baseURL, key.apiKey, key.basicUser, key.basicPass}, "\x00"), func() (any, error) {
 		return server.listed(ctx)
 	})
 	if err != nil {
@@ -86,7 +89,7 @@ func (r *requestSlots) readProwlarrStatus(ctx context.Context, indexer *models.T
 		return nil, 0, nil, fmt.Errorf("decrypt prowlarr basic auth password: %w", err)
 	}
 	client := NewClient(indexer.BaseURL, apiKey, basicUser, basicPass, indexer.Backend, indexer.TimeoutSeconds)
-	server := &prowlarrServer{key: prowlarrServerKey{baseURL: client.baseURL, apiKey: apiKey}, client: client.prowlarr}
+	server := &prowlarrServer{key: prowlarrServerKey{baseURL: client.baseURL, apiKey: apiKey, basicUser: client.basicUser, basicPass: client.basicPass}, client: client.prowlarr}
 	listed, err := r.readStatus(ctx, server)
 	if err != nil {
 		return nil, 0, nil, err

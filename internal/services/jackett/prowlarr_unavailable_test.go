@@ -333,3 +333,50 @@ func TestJackettAndNative429ReadNoProwlarrStatus(t *testing.T) {
 		})
 	}
 }
+
+type basicAuthStore struct {
+	*mockTorznabIndexerStore
+	password *atomic.Pointer[string]
+}
+
+func (s basicAuthStore) GetDecryptedBasicPassword(*models.TorznabIndexer) (string, error) {
+	return *s.password.Load(), nil
+}
+
+func TestNewBasicAuthPasswordReadsTheStatusListAfterAnEdit(t *testing.T) {
+	fake := newFakeProwlarr()
+	var password atomic.Pointer[string]
+	oldPassword, newPassword := "old", "new"
+	password.Store(&oldPassword)
+	proxy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, pass, ok := r.BasicAuth(); !ok || pass != *password.Load() {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		fake.ServeHTTP(w, r)
+	})
+	useFakeHosts(t, fakeHosts{"prowlarr.test": proxy})
+	synctest.Test(t, func(t *testing.T) {
+		indexer := prowlarrTestIndexer(1, "prowlarr.test", 11)
+		user := "user"
+		indexer.BasicUsername = &user
+		service := newService(basicAuthStore{mockTorznabIndexerStore: &mockTorznabIndexerStore{indexers: []*models.TorznabIndexer{indexer}}, password: &password}, releases.DefaultParser)
+		t.Cleanup(service.slots.stop)
+		t.Cleanup(service.searchScheduler.Stop)
+		fake.set(func(f *fakeProwlarr) { f.disabled[11] = time.Now().Add(24 * time.Hour) })
+		var waitErr *RateLimitError
+		require.ErrorAs(t, searchIndexer(t, service, indexer.ID), &waitErr)
+		require.Equal(t, WaitProwlarrUnavailable, waitErr.Kind)
+
+		password.Store(&newPassword)
+		service.ForgetUnavailableInProwlarr(indexer.ID)
+		_, err := service.SyncIndexerCaps(t.Context(), indexer.ID)
+		require.ErrorAs(t, err, &waitErr)
+		require.Equal(t, WaitProwlarrUnavailable, waitErr.Kind)
+
+		fake.set(func(f *fakeProwlarr) { delete(f.disabled, 11) })
+		time.Sleep(prowlarrStatusInterval)
+		synctest.Wait()
+		assert.Empty(t, activityWaits(t, service), "the reads every minute kept the old Basic Auth password")
+	})
+}
