@@ -153,7 +153,7 @@ func (s *Service) searchSourceMatches(ctx context.Context, instance *models.Inst
 	instanceID := instance.ID
 	hash := sourceTorrent.Hash
 
-	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash})
+	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrent files: %w", err)
 	}

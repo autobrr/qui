@@ -51,7 +51,7 @@ type deleteMatchFinder interface {
 }
 
 type torrentContentResolver interface {
-	GetTorrentFiles(ctx context.Context, instanceID int, hash string) (*qbt.TorrentFiles, error)
+	GetTorrentFiles(ctx context.Context, instanceID int, hash string, read qbittorrent.FileListRead) (*qbt.TorrentFiles, error)
 	GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error)
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
 }
@@ -72,14 +72,10 @@ type TorrentsHandler struct {
 	deleter           torrentDeleter
 	unregistered      unregisteredSource
 	installPaths      installPaths
-	held              heldTorrents
+	held              qbittorrent.TorrentHolds
 }
 
-type heldTorrents interface {
-	Hold(instanceID int, hash infohash.Hash) error
-}
-
-func (h *TorrentsHandler) SetHeldTorrents(held heldTorrents) {
+func (h *TorrentsHandler) SetHeldTorrents(held qbittorrent.TorrentHolds) {
 	h.held = held
 }
 
@@ -109,41 +105,7 @@ func (h *TorrentsHandler) checkHeld(ctx context.Context, instanceID int, hashes 
 	for _, list := range hashes {
 		raws = slices.AppendSeq(raws, strings.SplitSeq(list, "|"))
 	}
-	requested := infohash.Unique(raws)
-	if err := h.holdAny(instanceID, requested); err != nil || len(requested) == 0 || h.contentResolver == nil {
-		return err, nil
-	}
-
-	filter := qbittorrent.TorrentRefFilter{Hashes: requested, WithHelperTorrents: true}
-	torrents, err := h.contentResolver.GetTorrentRefs(ctx, instanceID, filter)
-	if err == nil {
-		found := qbittorrent.TorrentHashes(torrents)
-		if holdErr := h.holdAny(instanceID, found.Hashes()); holdErr != nil {
-			return holdErr, nil
-		}
-		filter.Hashes = slices.DeleteFunc(requested, found.Has)
-		if len(filter.Hashes) == 0 {
-			return nil, nil
-		}
-	}
-	if h.syncManager == nil {
-		return nil, err
-	}
-
-	fresh, err := h.syncManager.GetTorrentRefsFresh(ctx, instanceID, filter)
-	if err != nil {
-		return nil, err
-	}
-	return h.holdAny(instanceID, qbittorrent.TorrentHashes(fresh).Hashes()), nil
-}
-
-func (h *TorrentsHandler) holdAny(instanceID int, hashes []infohash.Hash) error {
-	for _, hash := range hashes {
-		if err := h.held.Hold(instanceID, hash); err != nil {
-			return err
-		}
-	}
-	return nil
+	return h.syncManager.CheckHeld(ctx, h.held, instanceID, infohash.Unique(raws))
 }
 
 func truncateExpr(expr string, maxLen int) string {
@@ -2237,12 +2199,12 @@ func (h *TorrentsHandler) GetTorrentFiles(w http.ResponseWriter, r *http.Request
 
 	refreshParam := strings.TrimSpace(r.URL.Query().Get("refresh"))
 	forceRefresh := refreshParam != "" && refreshParam != "0" && !strings.EqualFold(refreshParam, "false")
-	ctx := r.Context()
+	var read qbittorrent.FileListRead
 	if forceRefresh {
-		ctx = qbittorrent.WithForceFilesRefresh(ctx)
+		read.Freshness = qbittorrent.FilesFresh()
 	}
 
-	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := h.syncManager.GetTorrentFiles(r.Context(), instanceID, hash, read)
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:getFiles") {
 			return
@@ -2893,7 +2855,7 @@ func parseTorrentContentFileParams(w http.ResponseWriter, r *http.Request) (int,
 }
 
 func fetchTorrentFilesAndPropsForContentFile(ctx context.Context, resolver torrentContentResolver, instanceID int, hash string, fileIndex int, context string, w http.ResponseWriter) (string, int, *qbt.TorrentProperties, bool) {
-	files, err := resolver.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := resolver.GetTorrentFiles(ctx, instanceID, hash, qbittorrent.FileListRead{})
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, context) {
 			return "", 0, nil, false

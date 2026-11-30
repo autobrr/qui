@@ -165,7 +165,7 @@ func (s *Service) endReason(ctx context.Context, sh *Share, view *clientView) st
 	if helper == nil {
 		return reasonGone
 	}
-	files, err := s.deps.Sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(ctx), sh.InstanceID, sh.Hash.String())
+	files, err := s.deps.Sync.GetTorrentFiles(ctx, sh.InstanceID, sh.Hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil || files == nil {
 		return ""
 	}

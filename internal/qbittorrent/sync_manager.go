@@ -69,12 +69,7 @@ type TorrentAddedHandler func(ctx context.Context, instanceID int, torrents []*q
 
 var urlCache = ttlcache.New[string, string](ttlcache.SetDefaultTTL(5 * time.Minute))
 
-type filesCacheContextKey struct{}
-type filesCacheMaxAgeContextKey struct{}
-type filesCacheModeContextKey struct{}
-type fileFetchLimitContextKey struct{}
 type postAddBulkActionRetryContextKey struct{}
-type postAddFileFetchRetryContextKey struct{}
 
 const (
 	bulkActionSyncRetryTimeout  = 5 * time.Second
@@ -108,61 +103,12 @@ type ownerSyncer struct{ owner *syncowner.Owner }
 func (s ownerSyncer) Sync(ctx context.Context) error { return s.owner.Sync(ctx) }
 func (s ownerSyncer) snapshot() torrentIndex         { return snapshotIndex(s.owner.Snapshot()) }
 
-func WithForceFilesRefresh(ctx context.Context) context.Context {
-	return context.WithValue(ctx, filesCacheContextKey{}, true)
-}
-
-func WithFilesCacheMaxAge(ctx context.Context, maxAge time.Duration) context.Context {
-	return context.WithValue(ctx, filesCacheMaxAgeContextKey{}, maxAge)
-}
-
-func WithFilesUntilChanged(ctx context.Context) context.Context {
-	return context.WithValue(ctx, filesCacheModeContextKey{}, filesCacheUntilChanged)
-}
-
-func WithFilesUntilChangedOrStale(ctx context.Context) context.Context {
-	return context.WithValue(ctx, filesCacheModeContextKey{}, filesCacheUntilChangedOrStale)
-}
-
-func WithFileFetchLimit(ctx context.Context, limit int) context.Context {
-	return context.WithValue(ctx, fileFetchLimitContextKey{}, limit)
-}
-
 func WithPostAddBulkActionRetry(ctx context.Context) context.Context {
 	return context.WithValue(ctx, postAddBulkActionRetryContextKey{}, true)
 }
 
-func WithPostAddFileFetchRetry(ctx context.Context) context.Context {
-	return context.WithValue(ctx, postAddFileFetchRetryContextKey{}, true)
-}
-
-func forceFilesRefresh(ctx context.Context) bool {
-	value, ok := ctx.Value(filesCacheContextKey{}).(bool)
-	return ok && value
-}
-
-func filesCacheMaxAge(ctx context.Context) time.Duration {
-	value, _ := ctx.Value(filesCacheMaxAgeContextKey{}).(time.Duration)
-	return value
-}
-
-func filesCacheModeOf(ctx context.Context) filesCacheMode {
-	value, _ := ctx.Value(filesCacheModeContextKey{}).(filesCacheMode)
-	return value
-}
-
-func fileFetchLimit(ctx context.Context) int {
-	value, _ := ctx.Value(fileFetchLimitContextKey{}).(int)
-	return value
-}
-
 func postAddBulkActionRetry(ctx context.Context) bool {
 	value, ok := ctx.Value(postAddBulkActionRetryContextKey{}).(bool)
-	return ok && value
-}
-
-func postAddFileFetchRetry(ctx context.Context) bool {
-	value, ok := ctx.Value(postAddFileFetchRetryContextKey{}).(bool)
 	return ok && value
 }
 
@@ -2348,18 +2294,7 @@ func (sm *SyncManager) GetTorrentPieceStates(ctx context.Context, instanceID int
 	return pieceStates, nil
 }
 
-func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
-	attempts := 1
-	interval := time.Duration(0)
-	if postAddFileFetchRetry(ctx) {
-		attempts = bulkActionAddRetryAttempts
-		interval = bulkActionSyncRetryInterval
-	}
-
-	return sm.getTorrentFilesBatch(ctx, instanceID, hashes, attempts, interval)
-}
-
-func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, attempts int, interval time.Duration) (map[string]qbt.TorrentFiles, error) {
+func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read FileListRead) (map[string]qbt.TorrentFiles, error) {
 	start := time.Now()
 
 	client, err := sm.getTorrentFilesClient(ctx, instanceID)
@@ -2379,17 +2314,18 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 	fm := sm.getFilesManager()
 	var prints map[string]int64
 
-	if fm != nil && !forceFilesRefresh(ctx) {
+	freshness := read.Freshness
+	if fm != nil && !freshness.fresh {
 		var (
 			cached   map[string]qbt.TorrentFiles
 			missing  []string
 			cacheErr error
 		)
-		if mode := filesCacheModeOf(ctx); mode != filesCacheByAge {
+		if mode := freshness.mode; mode != filesCacheByAge {
 			prints = readFilesPrints(client, canonical)
 			cached, missing, cacheErr = sm.cachedFilesUntilChanged(ctx, fm, instanceID, canonical, prints, mode)
 		} else {
-			cached, missing, cacheErr = fm.GetCachedFilesBatch(ctx, instanceID, canonical, filesCacheMaxAge(ctx))
+			cached, missing, cacheErr = fm.GetCachedFilesBatch(ctx, instanceID, canonical, freshness.maxAge)
 		}
 		if cacheErr != nil {
 			if len(canonical) > 1 {
@@ -2422,10 +2358,11 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 	defer sm.filesInvalidations.release()
 	g, gctx := errgroup.WithContext(ctx)
 	limit := fileFetchConcurrency(len(hashesToFetch))
-	if ctxLimit := fileFetchLimit(ctx); ctxLimit > 0 {
-		limit = min(limit, ctxLimit)
+	if read.FetchLimit > 0 {
+		limit = min(limit, read.FetchLimit)
 	}
 	g.SetLimit(limit)
+	attempts, interval := read.attempts()
 
 	var mu sync.Mutex
 	var fetchErrors []error
@@ -2438,7 +2375,7 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 			}
 			defer release()
 
-			files, fetchErr := fetchTorrentFilesWithRetry(gctx, client, hash, attempts, interval)
+			files, fetchErr := fetchTorrentFilesWithRetry(gctx, client, hash, attempts, interval, read.AfterAdd)
 			if fetchErr != nil {
 				if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) {
 					return fetchErr
@@ -2513,7 +2450,7 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 			Msg("GetTorrentFilesBatch completed")
 	}
 
-	if postAddFileFetchRetry(ctx) {
+	if read.AfterAdd {
 		return filesByHash, errors.Join(fetchErrors...)
 	}
 
@@ -2596,7 +2533,7 @@ func (sm *SyncManager) cachedFilesUntilChanged(ctx context.Context, fm FilesMana
 	return cached, missing, nil
 }
 
-func fetchTorrentFilesWithRetry(ctx context.Context, client torrentFilesClient, hash string, attempts int, interval time.Duration) (*qbt.TorrentFiles, error) {
+func fetchTorrentFilesWithRetry(ctx context.Context, client torrentFilesClient, hash string, attempts int, interval time.Duration, emptyIsMiss bool) (*qbt.TorrentFiles, error) {
 	var lastErr error
 	for attempt := range attempts {
 		if err := ctx.Err(); err != nil {
@@ -2609,7 +2546,7 @@ func fetchTorrentFilesWithRetry(ctx context.Context, client torrentFilesClient, 
 			lastErr = fmt.Errorf("fetch torrent files %s: %w", hash, err)
 		case files == nil:
 			lastErr = fmt.Errorf("fetch torrent files %s: empty response", hash)
-		case len(*files) == 0 && postAddFileFetchRetry(ctx):
+		case len(*files) == 0 && emptyIsMiss:
 			lastErr = fmt.Errorf("fetch torrent files %s: empty file list", hash)
 		default:
 			return files, nil
@@ -2637,8 +2574,8 @@ func fetchTorrentFilesWithRetry(ctx context.Context, client torrentFilesClient, 
 	return nil, lastErr
 }
 
-func (sm *SyncManager) GetTorrentFiles(ctx context.Context, instanceID int, hash string) (*qbt.TorrentFiles, error) {
-	filesByHash, err := sm.GetTorrentFilesBatch(ctx, instanceID, []string{hash})
+func (sm *SyncManager) GetTorrentFiles(ctx context.Context, instanceID int, hash string, read FileListRead) (*qbt.TorrentFiles, error) {
+	filesByHash, err := sm.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, read)
 	if err != nil {
 		return nil, err
 	}
