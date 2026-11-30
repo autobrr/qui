@@ -278,6 +278,10 @@ func (s *Service) Start(ctx context.Context) {
 	go s.loop(ctx)
 }
 
+func (s *Service) WaitForRuns() {
+	s.runs.Wait()
+}
+
 func (s *Service) loop(ctx context.Context) {
 	ticker := time.NewTicker(s.cfg.SchedulerInterval)
 	defer ticker.Stop()
