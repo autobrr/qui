@@ -162,7 +162,7 @@ func (s *Service) checkVisible(ctx context.Context, route *candidateRoute, d fso
 		return "error", "Visibility check stopped: " + context.Cause(ctx).Error()
 	}
 	for attempt := 0; ; attempt++ {
-		content, err := s.syncManager.GetDirectoryContentCtx(ctx, route.crossSeed.ID, dir, qbt.DirectoryContentFiles, false)
+		content, err := s.syncManager.AwaitDirectoryContent(ctx, route.crossSeed.ID, dir, qbt.DirectoryContentFiles)
 		found, err := crossseedroute.ListingHas(content, err, dir, name)
 		switch {
 		case found:

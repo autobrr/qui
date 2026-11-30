@@ -53,7 +53,7 @@ type routedSync struct {
 	hidden      int
 }
 
-func (f *routedSync) GetDirectoryContentCtx(_ context.Context, instanceID int, dir string, _ qbt.DirectoryContentMode, _ bool) (any, error) {
+func (f *routedSync) AwaitDirectoryContent(_ context.Context, instanceID int, dir string, _ qbt.DirectoryContentMode) (any, error) {
 	f.listed = append(f.listed, dir)
 	if f.listErr != nil {
 		return nil, f.listErr

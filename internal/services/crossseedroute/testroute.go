@@ -25,7 +25,7 @@ import (
 var ErrCannotSeeFolder = errors.New("cannot see the folder")
 
 func (s *Service) Lists(ctx context.Context, instanceID int, dir, name string, mode qbt.DirectoryContentMode) (bool, error) {
-	content, err := s.syncManager.GetDirectoryContentCtx(ctx, instanceID, dir, mode, false)
+	content, err := s.syncManager.AwaitDirectoryContent(ctx, instanceID, dir, mode)
 	return ListingHas(content, err, dir, name)
 }
 

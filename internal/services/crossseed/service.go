@@ -85,7 +85,7 @@ type qbittorrentSync interface {
 	RenameTorrent(ctx context.Context, instanceID int, hash, name string, actor qbittorrent.Actor) error
 	GetCategories(ctx context.Context, instanceID int) (map[string]qbt.Category, error)
 	CreateCategory(ctx context.Context, instanceID int, name string, path string) error
-	GetDirectoryContentCtx(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error)
+	AwaitDirectoryContent(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode) (any, error)
 }
 
 const (
