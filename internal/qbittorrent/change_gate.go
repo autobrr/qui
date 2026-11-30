@@ -247,19 +247,10 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn {
 		return moves
 	}
-	client, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	saveFolder, err := sm.categorySaveFolders(ctx, instanceID)
 	if err != nil {
 		return moves
 	}
-	prefs, err := client.GetAppPreferences(ctx)
-	if err != nil {
-		return moves
-	}
-	version, err := sm.categoryVersion(ctx, client, instanceID)
-	if err != nil {
-		return moves
-	}
-	categories := readCategories(owner, false)
 	return func(t *qbt.Torrent) bool {
 		if t.Progress < 1 && t.DownloadPath != "" {
 			return false
@@ -269,7 +260,6 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 			category = change.Category
 		}
 		d := fsops.ClientPaths(t.SavePath)
-		folder := CategorySavePath(d, category, categories, d.Clean(prefs.SavePath), version.ruleFor(prefs))
-		return d.Clean(folder) == d.Clean(t.SavePath)
+		return d.Clean(saveFolder(d, category)) == d.Clean(t.SavePath)
 	}
 }
