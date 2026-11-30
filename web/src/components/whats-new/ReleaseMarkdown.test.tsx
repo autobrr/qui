@@ -75,6 +75,22 @@ describe("ReleaseMarkdown", () => {
     expect(screen.getByText(/Back up the database before you update\./).closest("blockquote")).not.toBeNull()
   })
 
+  it("shows the text of a reference link and links it to its definition", () => {
+    const { container } = render(<ReleaseMarkdown markdown={"Read [the migration guide][guide].\n\n[guide]: https://example.invalid/guide"} />)
+    expect(container.textContent).toBe("Read the migration guide.")
+    expect(screen.getByRole("link", { name: "the migration guide" }).getAttribute("href")).toBe("https://example.invalid/guide")
+  })
+
+  it("links a reference to the first definition of its label", () => {
+    render(<ReleaseMarkdown markdown={"See [the guide].\n\n[the guide]: https://example.invalid/first\n[The Guide]: https://example.invalid/second"} />)
+    expect(screen.getByRole("link", { name: "the guide" }).getAttribute("href")).toBe("https://example.invalid/first")
+  })
+
+  it("shows a reference image whose definition sits in a list item", () => {
+    render(<ReleaseMarkdown markdown={"- **Rules.** ![Rules page][rules]\n\n  [rules]: https://example.invalid/rules-reference.png"} />)
+    expect(screen.getByAltText("Rules page").getAttribute("src")).toBe("https://example.invalid/rules-reference.png")
+  })
+
   it("links a bare URL without the period after it", () => {
     render(<ReleaseMarkdown markdown="Pick a theme from https://example.invalid/themes." />)
     expect(screen.getByRole("link", { name: "https://example.invalid/themes" }).getAttribute("href")).toBe("https://example.invalid/themes")

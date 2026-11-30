@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { RootContent } from "mdast"
+import type { Nodes, RootContent } from "mdast"
 import { fromMarkdown } from "mdast-util-from-markdown"
 import { gfmAutolinkLiteralFromMarkdown } from "mdast-util-gfm-autolink-literal"
 import { gfmAutolinkLiteral } from "micromark-extension-gfm-autolink-literal"
@@ -12,8 +12,18 @@ import { showReleaseImage } from "./preload"
 
 const parseOptions = { extensions: [gfmAutolinkLiteral()], mdastExtensions: [gfmAutolinkLiteralFromMarkdown()] }
 
-function parseMarkdown(markdown: string): RootContent[] {
-  return fromMarkdown(markdown, parseOptions).children
+type Definitions = Map<string, string>
+
+function collectDefinitions(node: Nodes, definitions: Definitions) {
+  if (node.type === "definition" && !definitions.has(node.identifier)) definitions.set(node.identifier, node.url)
+  if ("children" in node) for (const child of node.children) collectDefinitions(child, definitions)
+}
+
+function parseMarkdown(markdown: string): { nodes: RootContent[]; definitions: Definitions } {
+  const root = fromMarkdown(markdown, parseOptions)
+  const definitions: Definitions = new Map()
+  collectDefinitions(root, definitions)
+  return { nodes: root.children, definitions }
 }
 
 function ReleaseLink({ href, children }: { href: string; children: ReactNode }) {
@@ -31,11 +41,11 @@ function ReleaseImage({ url, alt }: { url: string; alt: string }) {
   return <a ref={attach} href={url} target="_blank" rel="noopener noreferrer" className="block" />
 }
 
-function renderNodes(nodes: RootContent[]): ReactNode {
-  return nodes.map((node, index) => <Fragment key={index}>{renderNode(node)}</Fragment>)
+function renderNodes(nodes: RootContent[], definitions: Definitions): ReactNode {
+  return nodes.map((node, index) => <Fragment key={index}>{renderNode(node, definitions)}</Fragment>)
 }
 
-function renderNode(node: RootContent): ReactNode {
+function renderNode(node: RootContent, definitions: Definitions): ReactNode {
   switch (node.type) {
     case "text":
     case "html":
@@ -45,27 +55,31 @@ function renderNode(node: RootContent): ReactNode {
     case "code":
       return <pre className="overflow-x-auto rounded bg-muted p-3 font-mono text-13 text-foreground">{node.value}</pre>
     case "strong":
-      return <strong className="font-semibold text-foreground">{renderNodes(node.children)}</strong>
+      return <strong className="font-semibold text-foreground">{renderNodes(node.children, definitions)}</strong>
     case "emphasis":
-      return <em>{renderNodes(node.children)}</em>
+      return <em>{renderNodes(node.children, definitions)}</em>
     case "break":
       return <br />
     case "link":
-      return <ReleaseLink href={node.url}>{renderNodes(node.children)}</ReleaseLink>
+      return <ReleaseLink href={node.url}>{renderNodes(node.children, definitions)}</ReleaseLink>
+    case "linkReference":
+      return <ReleaseLink href={definitions.get(node.identifier) ?? ""}>{renderNodes(node.children, definitions)}</ReleaseLink>
     case "image":
       return <ReleaseImage url={node.url} alt={node.alt ?? ""} />
+    case "imageReference":
+      return <ReleaseImage url={definitions.get(node.identifier) ?? ""} alt={node.alt ?? ""} />
     case "paragraph":
-      return <p className="leading-relaxed">{renderNodes(node.children)}</p>
+      return <p className="leading-relaxed">{renderNodes(node.children, definitions)}</p>
     case "heading":
-      return <p className="font-semibold text-foreground">{renderNodes(node.children)}</p>
+      return <p className="font-semibold text-foreground">{renderNodes(node.children, definitions)}</p>
     case "list": {
-      const items = node.children.map((item, index) => <li key={index} className="flex flex-col gap-3">{renderNodes(item.children)}</li>)
+      const items = node.children.map((item, index) => <li key={index} className="flex flex-col gap-3">{renderNodes(item.children, definitions)}</li>)
       return node.ordered
         ? <ol className="flex list-decimal flex-col gap-2 pl-5">{items}</ol>
         : <ul className="flex flex-col gap-3">{items}</ul>
     }
     case "blockquote":
-      return <blockquote className="flex flex-col gap-3 border-l-2 border-border pl-3">{renderNodes(node.children)}</blockquote>
+      return <blockquote className="flex flex-col gap-3 border-l-2 border-border pl-3">{renderNodes(node.children, definitions)}</blockquote>
     case "thematicBreak":
       return <hr className="border-border" />
     default:
@@ -74,11 +88,14 @@ function renderNode(node: RootContent): ReactNode {
 }
 
 export function ReleaseMarkdown({ markdown }: { markdown: string }) {
-  const nodes = useMemo(() => parseMarkdown(markdown), [markdown])
-  return <div className="flex flex-col gap-3 text-sm text-muted-foreground">{renderNodes(nodes)}</div>
+  const { nodes, definitions } = useMemo(() => parseMarkdown(markdown), [markdown])
+  return <div className="flex flex-col gap-3 text-sm text-muted-foreground">{renderNodes(nodes, definitions)}</div>
 }
 
 export function InlineMarkdown({ markdown }: { markdown: string }) {
-  const nodes = useMemo(() => parseMarkdown(markdown).flatMap(node => node.type === "paragraph" ? node.children : [node]), [markdown])
-  return renderNodes(nodes)
+  const { nodes, definitions } = useMemo(() => {
+    const { nodes, definitions } = parseMarkdown(markdown)
+    return { nodes: nodes.flatMap(node => node.type === "paragraph" ? node.children : [node]), definitions }
+  }, [markdown])
+  return renderNodes(nodes, definitions)
 }
