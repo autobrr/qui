@@ -29,7 +29,7 @@ type fakeProwlarr struct {
 	disabled    map[int]time.Time
 	limited     bool
 	statusFails bool
-	statusDelay time.Duration
+	statusGate  chan struct{}
 	statusRead  chan struct{}
 	searches    int
 	downloads   int
@@ -81,7 +81,7 @@ func (f *fakeProwlarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (f *fakeProwlarr) serveStatus(w http.ResponseWriter) {
 	f.mu.Lock()
 	f.statusReads++
-	fails, delay, started := f.statusFails, f.statusDelay, f.statusRead
+	fails, gate, started := f.statusFails, f.statusGate, f.statusRead
 	entries := make([]fakeIndexerStatus, 0, len(f.disabled))
 	for id, till := range f.disabled {
 		entries = append(entries, fakeIndexerStatus{ID: id + 100, IndexerID: id, DisabledTill: &till})
@@ -91,7 +91,9 @@ func (f *fakeProwlarr) serveStatus(w http.ResponseWriter) {
 	if started != nil {
 		started <- struct{}{}
 	}
-	time.Sleep(delay)
+	if gate != nil {
+		<-gate
+	}
 	if fails {
 		http.Error(w, "boom", http.StatusInternalServerError)
 		return

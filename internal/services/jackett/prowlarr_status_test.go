@@ -14,15 +14,20 @@ import (
 
 func TestA429BurstOnOneProwlarrServerReadsTheStatusListOnce(t *testing.T) {
 	fake := newFakeProwlarr()
-	fake.limited, fake.statusDelay = true, time.Second
+	fake.limited = true
 	useFakeHosts(t, fakeHosts{"prowlarr.test": fake})
 	synctest.Test(t, func(t *testing.T) {
+		gate := make(chan struct{})
+		fake.set(func(f *fakeProwlarr) { f.statusGate = gate })
 		first := prowlarrTestIndexer(1, "prowlarr.test", 21)
 		second := prowlarrTestIndexer(2, "prowlarr.test", 22)
 		third := prowlarrTestIndexer(3, "prowlarr.test", 23)
 		service := newProwlarrTestService(t, first, second, third)
 
 		searches := []<-chan error{startSearch(t, service, first), startSearch(t, service, second), startSearch(t, service, third)}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		close(gate)
 		for _, done := range searches {
 			var waitErr *RateLimitError
 			require.ErrorAs(t, <-done, &waitErr)
@@ -36,11 +41,11 @@ func TestA429BurstOnOneProwlarrServerReadsTheStatusListOnce(t *testing.T) {
 
 func TestA429HoldsTheIndexerWhileQuiReadsTheStatusList(t *testing.T) {
 	fake := newFakeProwlarr()
-	fake.limited, fake.statusDelay = true, time.Second
+	fake.limited = true
 	useFakeHosts(t, fakeHosts{"prowlarr.test": fake})
 	synctest.Test(t, func(t *testing.T) {
-		started := make(chan struct{}, 1)
-		fake.set(func(f *fakeProwlarr) { f.statusRead = started })
+		started, gate := make(chan struct{}, 1), make(chan struct{})
+		fake.set(func(f *fakeProwlarr) { f.statusRead, f.statusGate = started, gate })
 		indexer := prowlarrTestIndexer(1, "prowlarr.test", 21)
 		service := newProwlarrTestService(t, indexer)
 
@@ -52,6 +57,7 @@ func TestA429HoldsTheIndexerWhileQuiReadsTheStatusList(t *testing.T) {
 		require.ErrorAs(t, err, &waitErr)
 		searches, _, _ := fake.counts()
 		assert.Equal(t, 1, searches, "a capabilities request reached Prowlarr while qui read the status list after a 429")
+		close(gate)
 		require.ErrorAs(t, <-done, &waitErr)
 		assert.Equal(t, WaitProwlarrQueryLimit, waitErr.Kind)
 	})
