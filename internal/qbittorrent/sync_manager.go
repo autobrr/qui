@@ -703,7 +703,7 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 	var details TrackerLookup
 	var fetchErr error
 	if client.Supports(CapAnnounceFlags) {
-		details, fetchErr = sm.hydrateTrackerDetails(refreshCtx, client, sm.trackerDetailsFor(sm.trackerHealthFlagged, instanceID), torrents, flaggedOrUnregisteredSince(sm.unregisteredSinceHashes(instanceID)))
+		details, _, fetchErr = sm.hydrateTrackerDetails(refreshCtx, client, sm.trackerDetailsFor(sm.trackerHealthFlagged, instanceID), torrents, flaggedOrUnregisteredSince(sm.unregisteredSinceHashes(instanceID)))
 	} else {
 		details, fetchErr = client.refreshTrackers(refreshCtx, torrents)
 	}
@@ -3505,29 +3505,6 @@ func (sm *SyncManager) TrackerURLs(ctx context.Context, instanceID int) TrackerL
 		}
 	}
 	return lookup
-}
-
-func (sm *SyncManager) TrackerDetails(ctx context.Context, instanceID int, torrents []*qbt.Torrent) (TrackerLookup, error) {
-	if len(torrents) == 0 {
-		return nil, nil
-	}
-
-	client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
-	if err != nil {
-		log.Debug().Err(err).Int("instanceID", instanceID).Msg("Skipping tracker hydration for automations")
-		return nil, nil
-	}
-
-	if client.Supports(CapAnnounceFlags) {
-		cache := sm.trackerDetailsFor(sm.automationTrackerDetails, instanceID)
-		lookup, err := sm.hydrateTrackerDetails(ctx, client, cache, torrents, nil)
-		if err != nil {
-			return lookup, fmt.Errorf("fetch tracker details: %w", err)
-		}
-		return lookup, nil
-	}
-
-	return trackerDetailsFromManager(ctx, client, torrents), nil
 }
 
 func hasNestedCategories(categories map[string]qbt.Category) bool {

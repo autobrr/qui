@@ -13,6 +13,7 @@ import (
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/services/trackericons"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -38,15 +39,17 @@ func (sm *SyncManager) GetTorrentTrackers(ctx context.Context, instanceID int, h
 	}
 
 	for _, tracker := range trackers {
-		if tracker.Url != "" {
-			domain := sm.ExtractDomainFromURL(tracker.Url)
-			if domain != "" && domain != "Unknown" {
-				trackericons.QueueFetch(domain, tracker.Url)
-			}
+		if host, ok := trackerIconHost(tracker.Url); ok {
+			trackericons.QueueFetch(host, tracker.Url)
 		}
 	}
 
 	return trackers, nil
+}
+
+func trackerIconHost(trackerURL string) (string, bool) {
+	domain := ExtractDomainFromURL(trackerURL)
+	return domain, domain != "" && domain != "Unknown"
 }
 
 func (sm *SyncManager) GetTorrentsWithTrackers(ctx context.Context, instanceID int, hashes []string) ([]qbt.Torrent, error) {
@@ -75,6 +78,30 @@ func (sm *SyncManager) GetTorrentsWithTrackers(ctx context.Context, instanceID i
 		torrents = append(torrents, rows...)
 	}
 	return torrents, nil
+}
+
+func (sm *SyncManager) TrackerDetails(ctx context.Context, instanceID int, torrents []*qbt.Torrent) (TrackerLookup, error) {
+	if len(torrents) == 0 {
+		return nil, nil
+	}
+
+	client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		log.Debug().Err(err).Int("instanceID", instanceID).Msg("Skipping tracker hydration for automations")
+		return nil, nil
+	}
+
+	if client.Supports(CapAnnounceFlags) {
+		cache := sm.trackerDetailsFor(sm.automationTrackerDetails, instanceID)
+		lookup, seen, err := sm.hydrateTrackerDetails(ctx, client, cache, torrents, nil)
+		sm.queueSeenTrackers(instanceID, seen)
+		if err != nil {
+			return lookup, fmt.Errorf("fetch tracker details: %w", err)
+		}
+		return lookup, nil
+	}
+
+	return trackerDetailsFromManager(ctx, client, torrents), nil
 }
 
 func (sm *SyncManager) ReannounceUntilTrackerWorks(ctx context.Context, instanceID int, hash string, attempts int, interval time.Duration) error {

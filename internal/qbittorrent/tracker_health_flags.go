@@ -54,7 +54,7 @@ func (sm *SyncManager) trackerDetailsFor(caches map[int]*trackerDetails, instanc
 	return cache
 }
 
-func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client, cache *trackerDetails, torrents []*qbt.Torrent, wants func(*qbt.Torrent, announceFlags) bool) (TrackerLookup, error) {
+func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client, cache *trackerDetails, torrents []*qbt.Torrent, wants func(*qbt.Torrent, announceFlags) bool) (TrackerLookup, []seenTrackers, error) {
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	sm.trackerHealthMu.Lock()
@@ -82,6 +82,7 @@ func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client
 	}
 
 	fetched, fetchErr := fetchTrackerDetails(ctx, client, stale)
+	seen := make([]seenTrackers, 0, len(fetched))
 	for _, hash := range stale {
 		trackers, ok := fetched[hash]
 		if !ok {
@@ -92,6 +93,7 @@ func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client
 		entry.trackers = trackers
 		entry.fetchedAt = now
 		next[hash] = entry
+		seen = append(seen, seenTrackers{hash: hash, flags: entry.flags, trackers: trackers, at: now})
 	}
 	cache.byHash = next
 
@@ -99,7 +101,7 @@ func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client
 	for hash, entry := range next {
 		lookup[hash] = entry.trackers
 	}
-	return lookup, fetchErr
+	return lookup, seen, fetchErr
 }
 
 func fetchTrackerDetails(ctx context.Context, client *Client, hashes []string) (map[string][]qbt.TorrentTracker, error) {

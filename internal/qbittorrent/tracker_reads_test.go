@@ -219,3 +219,65 @@ func TestReannounceReturnsWhenTheContextEndsDuringAWait(t *testing.T) {
 		require.Empty(t, rig.takeCalls())
 	})
 }
+
+func TestAutomationReadShowsUnregisteredBeforeTheNextPassWithNoExtraRequest(t *testing.T) {
+	t.Parallel()
+
+	rig := newFlagsRig(t)
+	rig.pass(t)
+	require.Equal(t, TrackerHealthError, rig.health(t)[flagsHashError])
+
+	rig.turnUnregistered(flagsHashError)
+	seen := rig.seenQueue()
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	rig.set(func() { rig.requests = nil })
+
+	lookup, err := rig.sm.TrackerDetails(t.Context(), 1, snapshotTorrents(client.SyncOwner().Snapshot()))
+	require.NoError(t, err)
+	require.Equal(t, unregisteredMessage, lookup.Trackers(flagsHashError)[0].Message)
+	rig.set(func() {
+		require.Equal(t, [][]string{{flagsHashDown, flagsHashHealthy, flagsHashError}}, sortedRequests(rig.requests), "the report sends no request of its own")
+	})
+
+	rig.sm.applySeenTrackers(t.Context(), 1, takeSeen(t, seen)...)
+	require.Equal(t, TrackerHealthUnregistered, rig.health(t)[flagsHashError], "the automation read sets the label before the next pass")
+}
+
+func TestAutomationReadFromTheCacheReportsNothing(t *testing.T) {
+	t.Parallel()
+
+	rig := newFlagsRig(t)
+	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
+	require.NoError(t, err)
+	torrents := snapshotTorrents(client.SyncOwner().Snapshot())
+	_, err = rig.sm.TrackerDetails(t.Context(), 1, torrents)
+	require.NoError(t, err)
+
+	seen := rig.seenQueue()
+	_, err = rig.sm.TrackerDetails(t.Context(), 1, torrents)
+	require.NoError(t, err)
+	require.Empty(t, seen, "a read that qBittorrent did not answer has nothing new to report")
+}
+
+func TestTrackerIconsAreQueuedOnlyForATrackerHost(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name  string
+		url   string
+		host  string
+		queue bool
+	}{
+		{name: "a tracker URL", url: "https://Tracker.example.invalid/announce", host: "tracker.example.invalid", queue: true},
+		{name: "no URL", url: "", host: "", queue: false},
+		{name: "a pseudo tracker", url: "** [DHT] **", host: "", queue: false},
+		{name: "a URL with no host", url: "/announce", host: "Unknown", queue: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host, queue := trackerIconHost(tc.url)
+			require.Equal(t, tc.queue, queue)
+			require.Equal(t, tc.host, host)
+		})
+	}
+}
