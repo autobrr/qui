@@ -35,6 +35,7 @@ export function useAuth() {
       api.setup(username, password),
     onSuccess: (data) => {
       queryClient.setQueryData(["auth", "user"], data.user)
+      queryClient.setQueryData(["setup-required"], false)
       queryClient.invalidateQueries({ queryKey: ["builtin-themes"] })
       navigateAfterAuth(navigate)
     },
@@ -67,6 +68,7 @@ export function useAuth() {
     logout: logoutMutation.mutate,
     isLoggingIn: loginMutation.isPending,
     isSettingUp: setupMutation.isPending,
+    setupSucceeded: setupMutation.isSuccess,
     loginError: loginMutation.error,
     setupError: setupMutation.error,
     setIsAuthenticated,

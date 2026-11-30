@@ -392,8 +392,7 @@ func (sm *SyncManager) StillUnregistered(ctx context.Context, instanceID int, ha
 	now := sm.healthNow()
 	index := NewHashIndex(owner.SnapshotUnchecked())
 	still := infohash.NewSet()
-	for chunk := range slices.Chunk(hashes, trackerDetailChunkSize) {
-		rows, err := client.GetTorrentsCtx(ctx, qbt.TorrentFilterOptions{Hashes: chunk, IncludeTrackers: true})
+	for rows, err := range readTrackerRows(ctx, client, hashes) {
 		if err != nil {
 			return nil, err
 		}

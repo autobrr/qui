@@ -9,6 +9,8 @@ import (
 	"slices"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 func (s *Service) detectSkippedFiles(ctx context.Context, instanceID int, torrents []*qbt.Torrent) (map[string]bool, error) {
@@ -16,7 +18,7 @@ func (s *Service) detectSkippedFiles(ctx context.Context, instanceID int, torren
 	for _, t := range torrents {
 		hashes = append(hashes, t.Hash)
 	}
-	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch torrent files: %w", err)
 	}

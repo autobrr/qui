@@ -170,7 +170,8 @@ import type {
   TransferHistoryQuery,
   TransferHistoryRow,
   TransferHistoryDeletesAnswer,
-  TransferHistoryDeletesQuery
+  TransferHistoryDeletesQuery,
+  LatestRelease
 } from "@/types"
 import type {
   ArrInstance,
@@ -438,8 +439,25 @@ async function extractErrorData(response: Response): Promise<{ message: string; 
   }
 }
 
+let writesInFlight = 0
+
+export function writeInFlight(): boolean {
+  return writesInFlight > 0
+}
+
 async function ssoSafeFetch(url: string, options: RequestInit): Promise<Response> {
+  if (options.method === undefined || options.method === "GET") return fetchPastSSO(url, options)
+  writesInFlight++
+  try {
+    return await fetchPastSSO(url, options)
+  } finally {
+    writesInFlight--
+  }
+}
+
+async function fetchPastSSO(url: string, options: RequestInit): Promise<Response> {
   const isLoginRequest = url.includes("/api/auth/login")
+  const isSetupCheck = url.includes("/api/auth/check-setup")
 
   let response: Response
   try {
@@ -452,7 +470,7 @@ async function ssoSafeFetch(url: string, options: RequestInit): Promise<Response
       credentials: "include",
     })
   } catch (error) {
-    if (isSSOBlockedNetworkError(error) && url.includes("/api/")) {
+    if (!isSetupCheck && isSSOBlockedNetworkError(error) && url.includes("/api/")) {
       if (await attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
         return new Promise<Response>(() => {})
       }
@@ -674,15 +692,8 @@ class ApiClient {
   }
 
   async checkSetupRequired(): Promise<boolean> {
-    try {
-      const response = await ssoSafeFetch(`${API_BASE}/auth/check-setup`, {
-        method: "GET",
-      })
-      const data = await response.json()
-      return data.setupRequired || false
-    } catch {
-      return false
-    }
+    const { setupRequired } = await this.request<{ setupRequired: boolean }>("/auth/check-setup")
+    return setupRequired
   }
 
   async setup(username: string, password: string): Promise<AuthResponse> {
@@ -2493,19 +2504,9 @@ class ApiClient {
     })
   }
 
-  async getLatestVersion(): Promise<{
-    tag_name: string
-    name?: string
-    html_url: string
-    published_at: string
-  } | null> {
+  async getLatestVersion(): Promise<LatestRelease | null> {
     try {
-      const response = await this.request<{
-        tag_name: string
-        name?: string
-        html_url: string
-        published_at: string
-      } | null>("/version/latest")
+      const response = await this.request<LatestRelease | null>("/version/latest")
 
       return response ?? null
     } catch {

@@ -161,9 +161,20 @@ jobs:
         working-directory: web
         run: pnpm install --frozen-lockfile
 
+      - name: Set up Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build the outside network block
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          go build -o "$RUNNER_TEMP/noegress" ./scripts/noegress
+
       - name: Run frontend tests
         working-directory: web
-        run: pnpm test
+        run: '"$RUNNER_TEMP/noegress" pnpm test'
 
   # A tag publishes the release, so it waits for every test. A develop
   # snapshot publishes nothing and builds alongside the tests.
@@ -479,6 +490,11 @@ jobs:
       - name: Install dependencies
         run: go mod download
 
+      - name: Build the outside network block
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          go build -o "$RUNNER_TEMP/noegress" ./scripts/noegress
+
       - name: Run tests
         env:
           SHARD: ${{ matrix.shard }}
@@ -494,7 +510,7 @@ jobs:
               mapfile -t packages < <(grep -vxF "$sharded" <<<"$all")
               ;;
           esac
-          go test -v -race -timeout 20m -coverprofile="coverage-$SHARD.out" "${packages[@]}"
+          "$RUNNER_TEMP/noegress" go test -v -race -timeout 20m -coverprofile="coverage-$SHARD.out" "${packages[@]}"
 
       - name: Upload coverage profile
         uses: actions/upload-artifact@v7

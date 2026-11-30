@@ -14,10 +14,12 @@ import (
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
+var userActor = Actor{Kind: ActorUser}
+
 type deleteNoteSeen struct {
 	instanceID  int
 	hashes      []string
-	actor       DeleteActor
+	actor       Actor
 	deletesSent int
 }
 
@@ -26,7 +28,7 @@ type fakeDeleteNoter struct {
 	notes []deleteNoteSeen
 }
 
-func (f *fakeDeleteNoter) NoteDelete(instanceID int, hashes []string, actor DeleteActor) {
+func (f *fakeDeleteNoter) NoteDelete(instanceID int, hashes []string, actor Actor) {
 	slices.Sort(hashes)
 	f.notes = append(f.notes, deleteNoteSeen{instanceID, hashes, actor, f.stub.Calls("torrents/delete")})
 }
@@ -40,7 +42,7 @@ func TestDeleteTorrentsGivesTheDeleteNoteBeforeTheRequest(t *testing.T) {
 			r.add(r.perRelease(hashA, "tv"))
 			noter := &fakeDeleteNoter{stub: r.stub}
 			r.sm.SetDeleteNoter(noter)
-			actor := DeleteActor{Kind: DeleteActorAutomation, RuleName: "Remove old"}
+			actor := Actor{Kind: ActorAutomation, RuleName: "Remove old"}
 
 			require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{strings.ToUpper(hashA)}, deleteFiles, actor))
 
@@ -57,7 +59,7 @@ func TestNoteProxiedDeleteNamesTheKeyAndEachTorrentOfAll(t *testing.T) {
 		Category: "movies", Layout: qbtstub.NoRootFolder, Files: []string{"Film.mkv"}})
 	noter := &fakeDeleteNoter{stub: r.stub}
 	r.sm.SetDeleteNoter(noter)
-	actor := DeleteActor{Kind: DeleteActorClientProxy, KeyName: "sonarr"}
+	actor := Actor{Kind: ActorClientProxy, KeyName: "sonarr"}
 
 	r.sm.NoteProxiedDelete(t.Context(), r.instanceID, []string{hashB}, "sonarr")
 	r.sm.NoteProxiedDelete(t.Context(), r.instanceID, []string{"all"}, "sonarr")

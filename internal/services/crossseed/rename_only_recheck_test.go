@@ -15,6 +15,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -30,7 +31,11 @@ func (m *renameOnlySyncManager) BulkAction(_ context.Context, _ int, hashes []st
 	return nil
 }
 
-func (m *renameOnlySyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (m *renameOnlySyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
+func (m *renameOnlySyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	key := hash
 	files := m.files[key]
 	for i := range files {

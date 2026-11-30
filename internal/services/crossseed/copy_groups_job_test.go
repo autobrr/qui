@@ -55,7 +55,7 @@ func (f *cgSync) ReadInstanceTorrents(_ context.Context, instanceID int) ([]qbit
 	return slices.Clone(f.torrents[instanceID]), nil
 }
 
-func (f *cgSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *cgSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	f.mu.Lock()
 	f.batches[instanceID] = append(f.batches[instanceID], slices.Clone(hashes))
 	hang := f.batchHang[instanceID] > 0

@@ -2275,6 +2275,10 @@ paths:
       responses:
         '200':
           description: Action performed successfully
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/field:
     post:
@@ -2632,9 +2636,11 @@ paths:
         '400':
           description: Invalid request payload or priority
         '409':
-          description: Torrent metadata not yet available
+          description: Torrent metadata not yet available, or a Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to update file priorities
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/files/{fileIndex}/download:
     get:
@@ -2941,8 +2947,12 @@ paths:
           description: Torrent renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/rename-file:
     put:
@@ -2974,8 +2984,12 @@ paths:
           description: Torrent file renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent file
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/rename-folder:
     put:
@@ -3007,8 +3021,12 @@ paths:
           description: Torrent folder renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent folder
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/peers:
     get:
@@ -11381,6 +11399,10 @@ components:
           format: date-time
           description: When the release was published
           example: "2025-09-23T10:30:00Z"
+        body:
+          type: string
+          description: The release notes in GitHub Markdown
+          example: "## Highlights\n- **Faster Transfers.**"
 
     ApplicationInfo:
       type: object
@@ -13432,9 +13454,28 @@ components:
             - excluded
         detail:
           type: string
+        wait:
+          $ref: '#/components/schemas/IndexerWait'
         candidates:
           type: integer
           description: Raw results this indexer contributed before filtering.
+
+    IndexerWait:
+      type: object
+      description: Why qui sends this indexer no request until a time.
+      required:
+        - kind
+        - until
+      properties:
+        kind:
+          type: string
+          enum:
+            - rate_limit
+            - prowlarr_unavailable
+            - prowlarr_query_limit
+        until:
+          type: string
+          format: date-time
 
     CrossSeedApplySelection:
       type: object

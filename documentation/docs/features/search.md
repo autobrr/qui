@@ -109,6 +109,8 @@ When you have at least one indexer, **Settings > Indexers** shows two live secti
 
 **Scheduler activity** shows the search scheduler in real time: active searches, queued searches, worker usage, and indexers in a rate-limit cooldown with the time until they are ready again.
 
+An indexer behind Prowlarr that Prowlarr turned off after failures shows **Unavailable in Prowlarr until** a time. qui sends it nothing until Prowlarr turns it back on, and checks Prowlarr each minute.
+
 **Search history** lists the last 50 searches across all sources, such as cross-seed and RSS searches. Each entry shows the indexer, the query, the result count, the duration, and a status: success, failed, skipped, or rate limited. Click an entry to view the full details, such as the exact Torznab parameters and any error message. The section shows the 10 most recent entries. To see the rest, click **Show all**.
 
 ## Sonarr and Radarr integrations

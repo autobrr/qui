@@ -37,6 +37,7 @@ type routeFixture struct {
 	t                 *testing.T
 	instances         *models.InstanceStore
 	routes            *crossseedroute.Service
+	clients           *internalqbittorrent.ClientPool
 	torrents          *fakeRouteTorrents
 	router            *chi.Mux
 	instancesHandler  *InstancesHandler
@@ -57,7 +58,9 @@ func newRouteFixtureWithBackend(t *testing.T, backend fsops.Backend) *routeFixtu
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clientPool.Close() })
 
-	routes := crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instances, clientPool, fsops.NewPoolWithRemote(instances, backend, func(*models.Instance) fsops.Backend {
+	syncManager := internalqbittorrent.NewSyncManager(clientPool, nil)
+	clientPool.SetSyncManager(nil)
+	routes := crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instances, clientPool, syncManager, fsops.NewPoolWithRemote(instances, backend, func(*models.Instance) fsops.Backend {
 		return nil
 	}))
 	torrents := &fakeRouteTorrents{torrents: map[int][]qbt.Torrent{}, files: map[string]qbt.TorrentFiles{}}
@@ -86,6 +89,7 @@ func newRouteFixtureWithBackend(t *testing.T, backend fsops.Backend) *routeFixtu
 		t:                t,
 		instances:        instances,
 		routes:           routes,
+		clients:          clientPool,
 		torrents:         torrents,
 		router:           router,
 		instancesHandler: instancesHandler,
@@ -468,7 +472,7 @@ func (f *fakeRouteTorrents) GetAllTorrentRefs(_ context.Context, instanceID int)
 	return refs, nil
 }
 
-func (f *fakeRouteTorrents) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *fakeRouteTorrents) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ internalqbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -548,7 +552,7 @@ func TestCrossSeedRouteLoadMapsTorrentsBack(t *testing.T) {
 	}
 	f.torrents.files = map[string]qbt.TorrentFiles{"mapped": files, "same": files, "moved": files, "outside": files}
 
-	routed, err := f.routes.LoadRouted(t.Context(), f.torrents, source.ID)
+	routed, err := f.routes.LoadRouted(t.Context(), f.torrents, source.ID, internalqbittorrent.FileListRead{})
 	require.NoError(t, err)
 	assert.Equal(t, []qbt.Torrent{
 		{Hash: "mapped", SavePath: filepath.Join(other, "tv"), ContentPath: filepath.Join(other, "tv", "Show")},
@@ -561,17 +565,17 @@ func TestCrossSeedRouteLoadMapsTorrentsBack(t *testing.T) {
 	assert.Equal(t, filepath.Join(other, "tv", "Show", "e01.mkv"), filepath.Join(routed.Torrents[0].SavePath, filepath.FromSlash(routed.Files["mapped"][0].Name)))
 
 	f.torrents.err = errors.New("connection refused")
-	_, err = f.routes.LoadRouted(t.Context(), f.torrents, source.ID)
+	_, err = f.routes.LoadRouted(t.Context(), f.torrents, source.ID, internalqbittorrent.FileListRead{})
 	require.ErrorIs(t, err, crossseedroute.ErrUnavailable)
 	f.torrents.err = nil
 
 	_, err = f.instances.SetActiveState(t.Context(), crossSeed.ID, false)
 	require.NoError(t, err)
-	_, err = f.routes.LoadRouted(t.Context(), f.torrents, source.ID)
+	_, err = f.routes.LoadRouted(t.Context(), f.torrents, source.ID, internalqbittorrent.FileListRead{})
 	require.ErrorIs(t, err, crossseedroute.ErrUnavailable)
 
 	other2 := f.source("other", models.FilesystemModeLocal, filepath.Join(t.TempDir(), "links"))
-	routed, err = f.routes.LoadRouted(t.Context(), f.torrents, other2.ID)
+	routed, err = f.routes.LoadRouted(t.Context(), f.torrents, other2.ID, internalqbittorrent.FileListRead{})
 	require.NoError(t, err)
 	assert.Nil(t, routed)
 }
@@ -593,7 +597,7 @@ func TestCrossSeedRouteNewBaseFolderKeepsTheSamePath(t *testing.T) {
 	}, plainRows(got))
 	assert.Equal(t, []*int{new(0), new(0), new(1)}, routedCounts(got))
 
-	routed, err := f.routes.LoadRouted(t.Context(), f.torrents, source.ID)
+	routed, err := f.routes.LoadRouted(t.Context(), f.torrents, source.ID, internalqbittorrent.FileListRead{})
 	require.NoError(t, err)
 	assert.Equal(t, []qbt.Torrent{{Hash: "new", SavePath: filepath.Join(added, "tv")}}, routed.Torrents)
 }
@@ -619,7 +623,7 @@ func TestCrossSeedRouteLoadNeedsEveryFileList(t *testing.T) {
 	}
 	f.torrents.files = map[string]qbt.TorrentFiles{"read": {{Name: "a.mkv"}}}
 
-	_, err := f.routes.LoadRouted(t.Context(), f.torrents, source.ID)
+	_, err := f.routes.LoadRouted(t.Context(), f.torrents, source.ID, internalqbittorrent.FileListRead{})
 	require.ErrorIs(t, err, crossseedroute.ErrUnavailable)
 }
 
@@ -638,7 +642,7 @@ func TestCrossSeedRouteNewBaseFolderOnAMappedPathBreaksTheRoute(t *testing.T) {
 	assert.NotEmpty(t, got.BrokenRule)
 	assert.Equal(t, []*int{nil, nil}, routedCounts(got))
 
-	_, err := f.routes.LoadRouted(t.Context(), f.torrents, source.ID)
+	_, err := f.routes.LoadRouted(t.Context(), f.torrents, source.ID, internalqbittorrent.FileListRead{})
 	_, broken := errors.AsType[*crossseedroute.RuleError](err)
 	assert.True(t, broken, "got %v", err)
 }

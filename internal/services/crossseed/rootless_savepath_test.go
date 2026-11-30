@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -24,7 +25,7 @@ type rootlessSavePathSyncManager struct {
 	bulkActions  []string
 }
 
-func (m *rootlessSavePathSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *rootlessSavePathSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	result := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, h := range hashes {
 		if files, ok := m.files[strings.ToLower(h)]; ok {
@@ -55,6 +56,10 @@ func (m *rootlessSavePathSyncManager) BulkAction(_ context.Context, _ int, hashe
 		m.bulkActions = append(m.bulkActions, action+":"+hash)
 	}
 	return nil
+}
+
+func (m *rootlessSavePathSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
 type rootlessSavePathInstanceStore struct {

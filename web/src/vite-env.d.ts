@@ -9,6 +9,7 @@
 declare global {
   interface Window {
     __QUI_VERSION__?: string
+    __QUI_COMMIT__?: string
   }
 
   interface ImportMetaEnv {

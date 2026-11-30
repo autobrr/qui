@@ -219,7 +219,14 @@ func (s *seasonPackEndpointSync) BulkAction(ctx context.Context, instanceID int,
 	return s.SyncManager.BulkAction(ctx, instanceID, hashes, action)
 }
 
-func (s *seasonPackEndpointSync) GetDirectoryContentCtx(_ context.Context, _ int, dir string, _ qbt.DirectoryContentMode, _ bool) (any, error) {
+func (s *seasonPackEndpointSync) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	if s.recheckErr != nil {
+		return s.recheckErr
+	}
+	return s.SyncManager.RecheckAdded(ctx, instanceID, hashes)
+}
+
+func (s *seasonPackEndpointSync) AwaitDirectoryContent(_ context.Context, _ int, dir string, _ qbt.DirectoryContentMode) (any, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil || s.hidden {
 		return nil, fmt.Errorf("%w: 404", qbt.ErrUnexpectedStatus)
@@ -302,7 +309,7 @@ func newSeasonPackEndpointRig(t *testing.T, tc *seasonPackEndpointCase, held hel
 	runs := models.NewSeasonPackRunStore(r.db)
 	backends := fsops.NewPool(r.instances, local.NewBackend())
 
-	routes := crossseedroute.NewService(r.routes, r.instances, clients, backends)
+	routes := crossseedroute.NewService(r.routes, r.instances, clients, r.sync.SyncManager, backends)
 	r.settler = crossseed.NewSettler(r.sync, runs)
 	r.svc = newCrossSeedService(t, crossseed.Parts{
 		Instances: r.instances, Sync: r.sync, Arr: r.arr, Blocklist: r.blocklist, SeasonPackRuns: runs,

@@ -35,6 +35,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api, APIError } from "@/lib/api"
+import { withV } from "@/lib/build-info"
 import { failedRequests, type FailedRequest } from "@/lib/failed-requests"
 import { cn } from "@/lib/utils"
 import type {
@@ -557,10 +558,6 @@ function logLines(facts: ProblemReportFacts, scope: ProblemReportLogScope): stri
 function logsHoldDebug(level: string): boolean {
   const normalized = level.trim().toLowerCase()
   return normalized === "debug" || normalized === "trace"
-}
-
-function withV(version: string): string {
-  return /^\d/.test(version) ? `v${version}` : version
 }
 
 function refusalMessage(t: TFunction<"common">, error: Error): { title?: string; body: string } {

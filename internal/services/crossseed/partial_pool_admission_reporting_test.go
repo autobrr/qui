@@ -63,12 +63,12 @@ func (m *partialPoolAdmissionSync) GetTorrentRefs(ctx context.Context, instanceI
 	return testTorrentRefs(append([]qbt.Torrent(nil), m.torrentSnapshots[index]...)), nil
 }
 
-func (m *partialPoolAdmissionSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *partialPoolAdmissionSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	m.fetchedHashes = append(m.fetchedHashes, hashes...)
 	if m.fetchErr != nil {
 		return nil, m.fetchErr
 	}
-	return m.rootlessSavePathSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return m.rootlessSavePathSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func (m *partialPoolAdmissionSync) BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error {
@@ -79,6 +79,10 @@ func (m *partialPoolAdmissionSync) BulkAction(ctx context.Context, instanceID in
 		m.requestedAtRecheck = m.registrationVisibleAtRecheck && member.LastError == partialPoolRecheckRequested
 	}
 	return m.rootlessSavePathSyncManager.BulkAction(ctx, instanceID, hashes, action)
+}
+
+func (m *partialPoolAdmissionSync) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
 func syntheticPartialPoolTorrent(t *testing.T) ([]byte, string, []partialPoolFileDescriptor) {

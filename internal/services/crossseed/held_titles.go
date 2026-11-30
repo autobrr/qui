@@ -63,7 +63,12 @@ type heldTorrent struct {
 	size           int64
 	keys           []string
 	title          *heldTitle
+	episode        seasonEpisode
 	waitsOnFiles   bool
+}
+
+type seasonEpisode struct {
+	season, episode int
 }
 
 type heldCandidates struct {
@@ -197,9 +202,12 @@ func (x *heldIndex) candidates(keys []string, query heldTitlesQuery) (held, wait
 			*hashes = append(*hashes, hash)
 		}
 	}
+	announced := seasonEpisodeOf(query.announced.release)
 	for _, key := range keys {
 		for _, hash := range x.byKey[key] {
-			add(&held, hash)
+			if !x.torrents[hash].episode.otherThan(announced) {
+				add(&held, hash)
+			}
 		}
 	}
 	if query.titlesOnly {
@@ -299,6 +307,7 @@ func (h *heldTitles) read(instanceID int, torrent *qbt.Torrent) heldTorrent {
 	m := h.svc.matcher()
 	held := heldTorrent{name: torrent.Name, category: torrent.Category, size: searchSourceSize(torrent)}
 	read, askName := m.readName(torrent.Name), torrent.Name
+	held.episode = seasonEpisodeOf(read.release)
 	if nameNeedsFiles(read.release) {
 		named := read
 		var ok bool
@@ -316,6 +325,17 @@ func (h *heldTitles) read(instanceID int, torrent *qbt.Torrent) heldTorrent {
 		held.keys = append(held.keys, key)
 	}
 	return held
+}
+
+func seasonEpisodeOf(release *rls.Release) seasonEpisode {
+	if release.Series == 0 || release.Episode == 0 {
+		return seasonEpisode{}
+	}
+	return seasonEpisode{season: release.Series, episode: release.Episode}
+}
+
+func (e seasonEpisode) otherThan(announced seasonEpisode) bool {
+	return e != seasonEpisode{} && announced != seasonEpisode{} && e != announced
 }
 
 func seasonlessEpisodeKey(release *rls.Release) string {

@@ -15,6 +15,7 @@ import (
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -33,17 +34,22 @@ type torrentKey struct {
 	hash       infohash.Hash
 }
 
+type helperOwner struct {
+	kind OwnerKind
+	id   int64
+}
+
 type Store struct {
 	db dbinterface.Querier
 
 	mu      sync.RWMutex
 	claims  map[torrentKey]int64
-	helpers map[torrentKey]OwnerKind
+	helpers map[torrentKey]helperOwner
 	orphans map[torrentKey]time.Time
 }
 
 func NewStore(ctx context.Context, db dbinterface.Querier) (*Store, error) {
-	s := &Store{db: db, claims: make(map[torrentKey]int64), helpers: make(map[torrentKey]OwnerKind),
+	s := &Store{db: db, claims: make(map[torrentKey]int64), helpers: make(map[torrentKey]helperOwner),
 		orphans: make(map[torrentKey]time.Time)}
 	if err := s.load(ctx); err != nil {
 		return nil, err
@@ -73,7 +79,7 @@ func (s *Store) load(ctx context.Context) error {
 		return fmt.Errorf("read transfer claims: %w", err)
 	}
 
-	rows, err = s.db.QueryContext(ctx, `SELECT instance_id, hash, owner_kind FROM helper_torrents`)
+	rows, err = s.db.QueryContext(ctx, `SELECT instance_id, hash, owner_kind, owner_id FROM helper_torrents`)
 	if err != nil {
 		return fmt.Errorf("read helper torrents: %w", err)
 	}
@@ -82,12 +88,13 @@ func (s *Store) load(ctx context.Context) error {
 		var (
 			key         torrentKey
 			hash, owner string
+			ownerID     int64
 		)
-		if err := rows.Scan(&key.instanceID, &hash, &owner); err != nil {
+		if err := rows.Scan(&key.instanceID, &hash, &owner, &ownerID); err != nil {
 			return fmt.Errorf("read helper torrents: %w", err)
 		}
 		key.hash, _ = infohash.Parse(hash)
-		s.helpers[key] = OwnerKind(owner)
+		s.helpers[key] = helperOwner{OwnerKind(owner), ownerID}
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("read helper torrents: %w", err)
@@ -416,7 +423,7 @@ func (s *Store) RegisterHelper(ctx context.Context, h Helper) error {
 	}
 
 	s.mu.Lock()
-	s.helpers[torrentKey{h.InstanceID, h.Hash}] = h.Owner
+	s.helpers[torrentKey{h.InstanceID, h.Hash}] = helperOwner{h.Owner, h.OwnerID}
 	s.mu.Unlock()
 	return nil
 }
@@ -481,31 +488,50 @@ func (s *Store) HelperKind(instanceID int, hash infohash.Hash) string {
 	if len(s.helpers) == 0 {
 		return ""
 	}
-	return string(s.helpers[torrentKey{instanceID, hash}])
+	return string(s.helpers[torrentKey{instanceID, hash}].kind)
 }
 
-func (s *Store) Hold(instanceID int, hash infohash.Hash) error {
-	if s.IsClaimed(instanceID, hash) {
+func (s *Store) Hold(instanceID int, hash infohash.Hash, actor qbittorrent.Actor) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	key := torrentKey{instanceID, hash}
+	if id, ok := s.claims[key]; ok && !actor.Owner.Is(string(OwnerTransfer), id) {
 		return ErrClaimed
 	}
-	if s.HelperKind(instanceID, hash) != "" {
+	if owner, ok := s.helpers[key]; ok && !actor.Owner.Is(string(owner.kind), owner.id) {
 		return ErrHelper
 	}
 	return nil
+}
+
+func (s *Store) HoldsAny(instanceID int) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for key := range s.claims {
+		if key.instanceID == instanceID {
+			return true
+		}
+	}
+	for key := range s.helpers {
+		if key.instanceID == instanceID {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Store) HelperKinds(instanceID int) map[string]string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var kinds map[string]string
-	for key, kind := range s.helpers {
+	for key, owner := range s.helpers {
 		if key.instanceID != instanceID {
 			continue
 		}
 		if kinds == nil {
 			kinds = make(map[string]string)
 		}
-		kinds[key.hash.String()] = string(kind)
+		kinds[key.hash.String()] = string(owner.kind)
 	}
 	return kinds
 }

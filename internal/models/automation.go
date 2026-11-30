@@ -914,7 +914,7 @@ type CategoryAction struct {
 
 type MoveAction struct {
 	Enabled          bool           `json:"enabled" doc:"Whether the action runs."`
-	Path             string         `json:"path" doc:"The new save path."`
+	Path             string         `json:"path" doc:"The new save path. Supports Go templates."`
 	BlockIfCrossSeed bool           `json:"blockIfCrossSeed,omitempty" doc:"Skip a torrent when one of its cross-seeds does not match 'condition'. Not used when 'groupId' is set."`
 	GroupID          string         `json:"groupId,omitempty" doc:"Move each matching torrent together with the other torrents in its group. A built-in group ID or the id of a group in 'conditions.grouping'."`
 	Atomic           string         `json:"atomic,omitempty" doc:"With 'groupId': 'all' moves the group only when every torrent in it matches."`

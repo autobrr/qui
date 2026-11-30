@@ -37,7 +37,7 @@ type healthChecker interface {
 
 type syncReader interface {
 	GetTorrentRefsFresh(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	InstanceFolders(ctx context.Context, d fsops.PathDialect, instanceID int) (qbittorrent.InstanceFolders, error)
 }
 
@@ -276,6 +276,10 @@ func (s *Service) Start(ctx context.Context) {
 		log.Error().Err(err).Msg("orphanscan: failed to recover stuck runs")
 	}
 	go s.loop(ctx)
+}
+
+func (s *Service) WaitForRuns() {
+	s.runs.Wait()
 }
 
 func (s *Service) loop(ctx context.Context) {
@@ -2066,8 +2070,7 @@ func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scan
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
 
-	filesCtx := qbittorrent.WithForceFilesRefresh(ctx)
-	filesByHash, err := s.sync.GetTorrentFilesBatch(filesCtx, instanceID, torrentHashes(torrents))
+	filesByHash, err := s.sync.GetTorrentFilesBatch(ctx, instanceID, torrentHashes(torrents), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrent files: %w", err)
 	}
@@ -2152,7 +2155,7 @@ func (s *Service) mergeRouted(ctx context.Context, instanceID int, d fsops.PathD
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	routed, err := s.crossSeedRoutes.LoadRouted(ctx, freshTorrents{s.sync}, instanceID)
+	routed, err := s.crossSeedRoutes.LoadRouted(ctx, freshTorrents{s.sync}, instanceID, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	switch {
 	case errors.Is(err, crossseedroute.ErrUnavailable):
 		return fmt.Errorf("%w. Enable it in qui or clear the cross-seed route of this instance", crossseedroute.CrossSeedUnavailable(err))
@@ -2180,8 +2183,8 @@ func (r freshTorrents) GetAllTorrentRefs(ctx context.Context, instanceID int) ([
 	return r.sync.GetTorrentRefsFresh(ctx, instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
 }
 
-func (r freshTorrents) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
-	return r.sync.GetTorrentFilesBatch(qbittorrent.WithForceFilesRefresh(ctx), instanceID, hashes)
+func (r freshTorrents) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	return r.sync.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func torrentHashes(torrents []*qbt.Torrent) []string {

@@ -181,8 +181,8 @@
         ],
         "modal": [
           "add-instance",
-          "install-update",
-          "theme-menu"
+          "theme-menu",
+          "whats-new"
         ],
         "payment_id": "string",
         "status": "string",
@@ -351,19 +351,6 @@
       ],
       "steps": []
     },
-    "web/src/components/dashboard/InstanceList.tsx#InstanceSheet": {
-      "routes": [
-        "/_authenticated/dashboard"
-      ],
-      "steps": []
-    },
-    "web/src/components/display-profiles/DisplayProfileSheet.tsx#DisplayProfileSheet": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/display-profiles/NewDisplayProfileDialog.tsx#NewDisplayProfileDialog": {
       "routes": [
         "/_authenticated/instances/",
@@ -471,9 +458,26 @@
       ],
       "steps": []
     },
-    "web/src/components/kit/Editor.tsx#Editor": {
+    "web/src/components/kit/ResponsiveDialog.tsx#BottomSheet": {
       "routes": [
+        "/_authenticated",
         "/_authenticated/cross-seed",
+        "/_authenticated/dashboard",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/search",
+        "/_authenticated/settings"
+      ],
+      "steps": []
+    },
+    "web/src/components/kit/ResponsiveDialog.tsx#ResponsiveDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/cross-seed",
+        "/_authenticated/dashboard",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/search",
         "/_authenticated/settings"
       ],
       "steps": []
@@ -496,19 +500,7 @@
       ],
       "steps": []
     },
-    "web/src/components/search/ChecklistPicker.tsx#ChecklistPicker": {
-      "routes": [
-        "/_authenticated/search"
-      ],
-      "steps": []
-    },
     "web/src/components/settings/ApiKeysManager.tsx#ApiKeysManager": {
-      "routes": [
-        "/_authenticated/settings"
-      ],
-      "steps": []
-    },
-    "web/src/components/settings/ApiKeysManager.tsx#TemplatePicker": {
       "routes": [
         "/_authenticated/settings"
       ],
@@ -580,7 +572,11 @@
       "routes": [
         "/_authenticated"
       ],
-      "steps": []
+      "steps": [
+        "Open /instances/<id>, right-click a torrent row, and click \"Delete\" at the bottom of the menu. The dialog asks \"Delete 1 torrent(s)?\".",
+        "Or tick the boxes of several rows and click the trash icon at the right end of the bar above the list. The title counts the ticked torrents.",
+        "Tick \"Also delete files from disk\" to remove the files too, then click \"Delete\". A toast confirms the delete. \"Cancel\" closes the dialog and keeps the torrents."
+      ]
     },
     "web/src/components/torrents/FilterViewsSection.tsx#FilterViewsSection": {
       "routes": [
@@ -673,14 +669,6 @@
       "steps": []
     },
     "web/src/components/torrents/TorrentDialogs.tsx#EditTrackerDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#LimitSheet": {
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
@@ -796,16 +784,6 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/mobile-actions/MobileTorrentActionsSheet.tsx#MobileTorrentActionsSheet": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": [
-        "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar.",
-        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly."
-      ]
-    },
     "web/src/components/transfers/TransferDetailsDialog.tsx#TransferDetailsDialog": {
       "routes": [
         "/_authenticated/transfers"
@@ -844,6 +822,17 @@
         "/add"
       ],
       "steps": []
+    },
+    "web/src/components/whats-new/WhatsNewDialog.tsx#WhatsNewDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/settings"
+      ],
+      "steps": [
+        "Start a qui build whose version is older than the latest release, with update checks on. The sidebar shows \"Update to\" and the new version.",
+        "Click \"Update to\" in the sidebar, or open /settings?tab=application and click \"What's new\" in the Update status row. In a phone-width viewport, open the menu in the bottom bar and tap \"Update Available\".",
+        "The dialog shows the Highlights of the release. Click \"New features\" or \"Bug fixes\" under \"All changes\" to see the changes by area, click \"Full release notes\" to open the release on GitHub, or click \"Install update\"."
+      ]
     },
     "web/src/layouts/AppLayout.tsx#AppLayoutContent": {
       "routes": [

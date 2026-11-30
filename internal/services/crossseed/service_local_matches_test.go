@@ -10,6 +10,8 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 type localMatchSyncManager struct {
@@ -18,7 +20,7 @@ type localMatchSyncManager struct {
 	errorOnFetch error
 }
 
-func (m *localMatchSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *localMatchSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if m.errorOnFetch != nil {
 		return nil, m.errorOnFetch
 	}

@@ -95,7 +95,7 @@ func newAppInfoStub(t *testing.T, versionStatus int) (*Client, func(path string)
 	}))
 
 	c := &Client{
-		Client:     qbtClient,
+		api:        qbtClient,
 		instanceID: 1,
 	}
 	hitCount := func(path string) int {

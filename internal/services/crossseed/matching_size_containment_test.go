@@ -11,6 +11,7 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
@@ -145,7 +146,7 @@ func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) 
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(context.Background(), instanceID, candidate.Torrents)
+	filesByHash := svc.batchLoadCandidateFiles(t.Context(), instanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	require.NotEmpty(t, filesByHash)
 
 	matched, matchedFiles, matchType, rejectReason := svc.findBestCandidateMatch(
