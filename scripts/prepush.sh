@@ -74,6 +74,15 @@ test_changed_go_packages() {
 		echo "prepush: no changed Go package to test."
 		return 0
 	fi
+	if [ "$(uname -s)" = Linux ]; then
+		go mod download || return 1
+		if go run ./scripts/noegress true; then
+			# shellcheck disable=SC2086
+			go run ./scripts/noegress go test -count=1 $packages
+			return
+		fi
+		echo "prepush: the loopback-only sandbox of scripts/noegress cannot start on this machine, so the Go tests run with network access. CI runs them in the sandbox." >&2
+	fi
 	# shellcheck disable=SC2086
 	go test -count=1 $packages
 }
