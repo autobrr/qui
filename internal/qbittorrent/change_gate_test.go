@@ -225,3 +225,21 @@ func TestTheGateEndsTheSharesOfTheNamedTorrentsWhenItCannotReadTheList(t *testin
 
 	require.Equal(t, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashC)}, change: TorrentChangeDelete}}, ender.ended)
 }
+
+func TestSetCategoryAfterAutoTMMOffInTheSameRunKeepsTheShare(t *testing.T) {
+	t.Parallel()
+	r := newTriggerRig(t)
+	managed := r.perRelease(hashA, "tv")
+	managed.AutoTMM = true
+	r.add(managed)
+	ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/setCategory"}
+	r.sm.SetShareEnder(ender)
+	_, err := r.sm.GetTorrentRefs(t.Context(), r.instanceID, TorrentRefFilter{Hashes: []infohash.Hash{mustParseHash(t, hashA)}})
+	require.NoError(t, err)
+
+	require.NoError(t, r.sm.SetAutoTMM(t.Context(), r.instanceID, []string{hashA}, false, userActor))
+	require.NoError(t, r.sm.SetCategory(t.Context(), r.instanceID, []string{hashA}, "movies", userActor))
+
+	require.Equal(t, 1, r.stub.Writes("torrents/setCategory"))
+	require.Empty(t, ender.ended, "with Auto TMM off, the category change moves no file, so the Share keeps running")
+}

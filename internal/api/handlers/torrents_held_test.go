@@ -59,9 +59,10 @@ func TestBulkAction_RefusesDeleteAndMoveOfHeldTorrents(t *testing.T) {
 		"toggleAutoTMM":   {"action": "toggleAutoTMM", "enable": true},
 	}
 	held := map[string]string{
-		claimedHash:           "a Transfer holds this torrent",
-		helperHash:            "qui added this torrent for a Transfer or a Share",
-		"cccc|" + claimedHash: "a Transfer holds this torrent",
+		claimedHash:             "a Transfer holds this torrent",
+		helperHash:              "qui added this torrent for a Transfer or a Share",
+		"cccc|" + claimedHash:   "a Transfer holds this torrent",
+		" " + claimedHash + " ": "a Transfer holds this torrent",
 	}
 	for name, payload := range actions {
 		t.Run(name, func(t *testing.T) {
@@ -98,7 +99,7 @@ func TestRenameRefusesHeldTorrents(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			handler, instanceID, _ := newHeldHandler(t)
-			for _, hash := range []string{claimedHash, helperHash} {
+			for _, hash := range []string{claimedHash, helperHash, " " + claimedHash + " "} {
 				rec := httptest.NewRecorder()
 				rename.call(handler)(rec, newTorrentHashRequest(t, instanceID, hash, rename.payload))
 

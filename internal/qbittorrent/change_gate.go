@@ -138,7 +138,7 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 	if err := refuse(nil, change.Hashes); err != nil {
 		return admitted{}, err
 	}
-	torrents, err := sm.namedTorrents(ctx, instanceID, change)
+	torrents, err := sm.namedTorrents(ctx, instanceID, change, endShares)
 	if err != nil {
 		if checkHolds || helperFiles {
 			return admitted{}, &HoldCheckError{Err: err}
@@ -153,7 +153,7 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 	return admitted{torrents: torrents, endShares: endShares}, nil
 }
 
-func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change Change) ([]*qbt.Torrent, error) {
+func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change Change, readFresh bool) ([]*qbt.Torrent, error) {
 	filter := TorrentRefFilter{WithHelperTorrents: true}
 	if change.All || len(change.Hashes) == 0 {
 		if !change.All && change.Kind != ChangeEditCategory {
@@ -162,6 +162,9 @@ func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change
 		return sm.GetTorrentRefsFresh(ctx, instanceID, filter)
 	}
 	filter.Hashes = change.Hashes
+	if readFresh {
+		return sm.GetTorrentRefsFresh(ctx, instanceID, filter)
+	}
 	cached, err := sm.GetTorrentRefs(ctx, instanceID, filter)
 	if err == nil {
 		found := TorrentHashes(cached)

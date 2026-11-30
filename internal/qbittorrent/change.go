@@ -76,7 +76,7 @@ func (c Change) On(ids []string) Change {
 	c.Hashes = c.Hashes[:0:0]
 	for _, list := range ids {
 		for id := range strings.SplitSeq(list, "|") {
-			if hash, err := infohash.Parse(id); err == nil && len(id) == len(hash.String()) {
+			if hash, err := infohash.Parse(id); err == nil {
 				c.Hashes = append(c.Hashes, hash)
 			}
 		}
