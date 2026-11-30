@@ -22,7 +22,9 @@ export function preloadReleaseImages(body: string) {
 }
 
 export function showReleaseImage(container: HTMLElement, url: string, alt: string) {
-  const image = releaseImage(url)
+  const cached = releaseImage(url)
+  const shownElsewhere = cached.isConnected && cached.parentNode !== container
+  const image = shownElsewhere ? Object.assign(new Image(), { src: url }) : cached
   image.alt = alt
   image.className = "block w-full"
   container.replaceChildren(image)

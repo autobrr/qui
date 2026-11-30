@@ -64,6 +64,8 @@ function renderNode(node: RootContent): ReactNode {
         ? <ol className="flex list-decimal flex-col gap-2 pl-5">{items}</ol>
         : <ul className="flex flex-col gap-3">{items}</ul>
     }
+    case "blockquote":
+      return <blockquote className="flex flex-col gap-3 border-l-2 border-border pl-3">{renderNodes(node.children)}</blockquote>
     case "thematicBreak":
       return <hr className="border-border" />
     default:

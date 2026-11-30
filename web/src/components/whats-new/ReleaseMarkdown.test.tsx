@@ -30,6 +30,28 @@ describe("ReleaseMarkdown", () => {
     expect(screen.getByAltText("Dir Scan page")).not.toBe(failed)
   })
 
+  it("shows an image in each spot when two spots use the same image", () => {
+    const markdown = "![Before](https://example.invalid/shared.png)\n\n![After](https://example.invalid/shared.png)"
+    render(<ReleaseMarkdown markdown={markdown} />)
+    expect(screen.getByAltText("Before").getAttribute("src")).toBe("https://example.invalid/shared.png")
+    expect(screen.getByAltText("After").getAttribute("src")).toBe("https://example.invalid/shared.png")
+  })
+
+  it("keeps the first spot on the preloaded image when two spots use the same image", () => {
+    const markdown = "![Before](https://example.invalid/kept.png)\n\n![After](https://example.invalid/kept.png)"
+    render(<ReleaseMarkdown markdown="![Before](https://example.invalid/kept.png)" />)
+    const preloaded = screen.getByAltText("Before")
+    cleanup()
+
+    render(<ReleaseMarkdown markdown={markdown} />)
+    expect(screen.getByAltText("Before")).toBe(preloaded)
+  })
+
+  it("shows quoted text", () => {
+    render(<ReleaseMarkdown markdown={"> [!WARNING]\n> Back up the database before you update."} />)
+    expect(screen.getByText(/Back up the database before you update\./).closest("blockquote")).not.toBeNull()
+  })
+
   it("links a bare URL without the period after it", () => {
     render(<ReleaseMarkdown markdown="Pick a theme from https://example.invalid/themes." />)
     expect(screen.getByRole("link", { name: "https://example.invalid/themes" }).getAttribute("href")).toBe("https://example.invalid/themes")
