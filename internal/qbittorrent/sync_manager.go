@@ -69,8 +69,6 @@ type TorrentAddedHandler func(ctx context.Context, instanceID int, torrents []*q
 
 var urlCache = ttlcache.New[string, string](ttlcache.SetDefaultTTL(5 * time.Minute))
 
-type postAddBulkActionRetryContextKey struct{}
-
 const (
 	bulkActionSyncRetryTimeout  = 5 * time.Second
 	bulkActionSyncRetryInterval = 250 * time.Millisecond
@@ -102,15 +100,6 @@ type ownerSyncer struct{ owner *syncowner.Owner }
 
 func (s ownerSyncer) Sync(ctx context.Context) error { return s.owner.Sync(ctx) }
 func (s ownerSyncer) snapshot() torrentIndex         { return snapshotIndex(s.owner.Snapshot()) }
-
-func WithPostAddBulkActionRetry(ctx context.Context) context.Context {
-	return context.WithValue(ctx, postAddBulkActionRetryContextKey{}, true)
-}
-
-func postAddBulkActionRetry(ctx context.Context) bool {
-	value, ok := ctx.Value(postAddBulkActionRetryContextKey{}).(bool)
-	return ok && value
-}
 
 type CacheMetadata struct {
 	Source      string `json:"source"`
@@ -1201,17 +1190,9 @@ func (sm *SyncManager) getClientAndSyncManager(ctx context.Context, instanceID i
 	return client, syncManager, nil
 }
 
-func (sm *SyncManager) validateTorrentsExist(ctx context.Context, client *Client, requested []string, operation string) error {
+func (sm *SyncManager) validateTorrentsExist(client *Client, requested []string, operation string) error {
 	hashes := infohash.ParseAll(requested)
 	if !client.hasAnyTorrent(hashes) {
-		if client != nil && client.syncManager != nil && postAddBulkActionRetry(ctx) {
-			found, _ := bulkActionSyncRetry(context.WithoutCancel(ctx), ownerSyncer{client.syncManager}, hashes, client.instanceID, operation,
-				bulkActionAddRetryAttempts, bulkActionSyncRetryInterval, countListed(hashes))
-			if found > 0 {
-				return nil
-			}
-			return fmt.Errorf("no valid torrents found to %s", operation)
-		}
 		if client != nil && client.syncManager != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
@@ -1243,7 +1224,7 @@ func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes 
 	if err != nil {
 		return err
 	}
-	if err := sm.validateTorrentsExist(ctx, client, hashes, operation); err != nil {
+	if err := sm.validateTorrentsExist(client, hashes, operation); err != nil {
 		return err
 	}
 	ids := client.torrentIDs(hashes)
@@ -1869,27 +1850,22 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	snapshot := syncer.snapshot()
 	resolved, variants := resolveAllHashes(snapshot)
 	variantResolutions = variants
-	postAddRetry := postAddBulkActionRetry(ctx)
-	retryCtx := ctx
-	if postAddRetry {
-		retryCtx = context.WithoutCancel(ctx)
-	}
 
 	if resolved < len(hashes) || snapshot.Len() == 0 {
 		_, variantResolutions = bulkActionSyncRetry(
-			retryCtx,
+			ctx,
 			syncer,
 			hashes,
 			instanceID,
 			action,
-			bulkActionRetryAttempts(retryCtx, resolved, len(hashes)),
+			bulkActionRetryAttempts(len(hashes)),
 			bulkActionSyncRetryInterval,
 			resolveAllHashes,
 		)
 	}
 
 	if resolvedCount == 0 {
-		return fmt.Errorf("no valid torrents found for bulk action: %s", action)
+		return noValidTorrentsForBulkAction(action)
 	}
 
 	if variantResolutions > 0 {
@@ -1924,23 +1900,6 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 			return err
 		}
 		folders = sm.PrepareFolderCleanup(ctx, instanceID, FolderCleanupOp{Kind: FolderCleanupDelete, Hashes: targetHashes})
-	}
-
-	if action == "recheck" && postAddRetry {
-		if err := waitForPostAddRecheckReady(
-			retryCtx,
-			syncer,
-			targetHashes,
-			instanceID,
-			postAddRecheckReadyAttempts,
-			postAddRecheckReadyInterval,
-			postAddRecheckSyncTimeout,
-		); err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				return err
-			}
-			return fmt.Errorf("%w: %s", err, action)
-		}
 	}
 
 	sm.applyOptimisticCacheUpdate(instanceID, targetHashes, action, nil)
@@ -1983,13 +1942,7 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 			}
 		}
 	case "recheck":
-		recheckCtx := ctx
-		if postAddRetry {
-			var recheckCancel context.CancelFunc
-			recheckCtx, recheckCancel = context.WithTimeout(retryCtx, postAddRecheckSyncTimeout)
-			defer recheckCancel()
-		}
-		err = client.RecheckCtx(recheckCtx, canonicalHashes)
+		err = client.RecheckCtx(ctx, canonicalHashes)
 	case "reannounce":
 		err = client.ReAnnounceTorrentsCtx(ctx, canonicalHashes)
 		if err == nil {
@@ -2016,14 +1969,74 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	return err
 }
 
-func bulkActionRetryAttempts(ctx context.Context, resolved, requested int) int {
+func bulkActionRetryAttempts(requested int) int {
 	if requested == 0 {
 		return 0
 	}
-	if resolved < requested && postAddBulkActionRetry(ctx) {
-		return bulkActionAddRetryAttempts
-	}
 	return bulkActionSyncRetryAttempts
+}
+
+func (sm *SyncManager) AwaitAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return ctx.Err()
+	}
+	return awaitAdded(ctx, ownerSyncer{syncManager}, hashes, instanceID, bulkActionAddRetryAttempts, bulkActionSyncRetryInterval)
+}
+
+func awaitAdded(ctx context.Context, syncer bulkActionTorrentSyncer, hashes []infohash.Hash, instanceID, attempts int, interval time.Duration) error {
+	listed := countListed(hashes)
+	if found, _ := listed(syncer.snapshot()); found < len(hashes) {
+		bulkActionSyncRetry(ctx, syncer, hashes, instanceID, "await added", attempts, interval, listed)
+	}
+	return ctx.Err()
+}
+
+func (sm *SyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return err
+	}
+	syncer := ownerSyncer{syncManager}
+	if err := awaitAdded(ctx, syncer, hashes, instanceID, bulkActionAddRetryAttempts, bulkActionSyncRetryInterval); err != nil {
+		return err
+	}
+	listed := listedHashes(syncer.snapshot(), hashes)
+	if len(listed) == 0 {
+		return noValidTorrentsForBulkAction("recheck")
+	}
+	if err := waitForPostAddRecheckReady(ctx, syncer, listed, instanceID,
+		postAddRecheckReadyAttempts, postAddRecheckReadyInterval, postAddRecheckSyncTimeout); err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		return fmt.Errorf("%w: recheck", err)
+	}
+	recheckCtx, cancel := context.WithTimeout(ctx, postAddRecheckSyncTimeout)
+	defer cancel()
+	return sm.BulkAction(recheckCtx, instanceID, hashStrings(listed), "recheck")
+}
+
+func noValidTorrentsForBulkAction(action string) error {
+	return fmt.Errorf("no valid torrents found for bulk action: %s", action)
+}
+
+func hashStrings(hashes []infohash.Hash) []string {
+	values := make([]string, len(hashes))
+	for i, hash := range hashes {
+		values[i] = hash.String()
+	}
+	return values
+}
+
+func listedHashes(index torrentIndex, hashes []infohash.Hash) []infohash.Hash {
+	var listed []infohash.Hash
+	for i, torrent := range index.Torrents(hashes) {
+		if torrent != nil {
+			listed = append(listed, hashes[i])
+		}
+	}
+	return listed
 }
 
 func waitForPostAddRecheckReady(
