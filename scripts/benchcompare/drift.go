@@ -129,7 +129,7 @@ func (r *result) broken() bool {
 }
 
 func (r *result) failsOnlyNow() bool {
-	return 2*r.failed[head] > r.rounds && 2*r.failed[base] <= r.rounds
+	return r.problem == "" && 2*r.failed[head] > r.rounds && 2*r.failed[base] <= r.rounds
 }
 
 func losses(rows []row) []row {

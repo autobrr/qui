@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -101,4 +102,20 @@ func TestCompareGivesUpOnABenchmarkThatHangs(t *testing.T) {
 	assert.Contains(t, got.report, "| CAN'T TELL | sum.BenchmarkAdd |")
 	assert.Contains(t, got.report, "one run takes more than 1s")
 	assert.Empty(t, got.failures)
+}
+
+func TestTimeoutOnlyOnTheBranchHasNoVerdictAndDoesNotFail(t *testing.T) {
+	timeout := errors.New("one run takes more than 1m0s, so 10 runs of each side do not fit in 20m0s")
+	m := meter{config: tableLimits(), want: 10, progress: io.Discard, run: func(_ context.Context, s side, _ bench, _ string) (samples, error) {
+		if s == head {
+			return samples{}, timeout
+		}
+		return readSamples([]byte("BenchmarkSlow 1 5 ns/op\n"), 1)
+	}}
+	results := m.measure(t.Context(), []bench{{"a", "BenchmarkSlow"}})
+	assert.Empty(t, tableLimits().failures(tableLimits().judgeAll(results), results))
+	rows := tableLimits().judge(results[0])
+	require.Len(t, rows, 1)
+	assert.Equal(t, cantTell, rows[0].label)
+	assert.Equal(t, "it fails on the branch: "+timeout.Error(), rows[0].reason)
 }
