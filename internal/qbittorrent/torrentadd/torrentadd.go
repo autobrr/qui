@@ -212,11 +212,7 @@ const staleRefreshes = 2
 const defaultRefreshInterval = 1500
 
 func (a *Adder) stalePolls(ctx context.Context, req Request) (int, error) {
-	client, err := a.sync.GetClient(ctx, req.InstanceID)
-	if err != nil {
-		return 0, fmt.Errorf("read the status refresh interval: %w", err)
-	}
-	prefs, err := client.GetAppPreferencesCtx(ctx)
+	prefs, err := a.sync.GetAppPreferences(ctx, req.InstanceID)
 	if err != nil {
 		return 0, fmt.Errorf("read the status refresh interval: %w", err)
 	}

@@ -21,7 +21,7 @@ func newStubClient(t *testing.T, version string) (*Client, *qbtstub.Server) {
 	t.Helper()
 	stub := qbtstub.New(t, "/data")
 	stub.WebAPIVersion = version
-	client := &Client{Client: qbt.NewClient(qbt.Config{Host: stub.URL, APIKey: "test-key"})}
+	client := &Client{api: qbt.NewClient(qbt.Config{Host: stub.URL, APIKey: "test-key"})}
 	require.NoError(t, client.RefreshCapabilities(t.Context()))
 	return client, stub
 }

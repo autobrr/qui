@@ -42,14 +42,15 @@ type instanceGetter interface {
 
 type Service struct {
 	*models.CrossSeedRouteStore
-	instances instanceGetter
-	clients   *qbittorrent.ClientPool
-	backends  *fsops.Pool
-	saveMu    sync.Mutex
+	instances   instanceGetter
+	clients     *qbittorrent.ClientPool
+	syncManager *qbittorrent.SyncManager
+	backends    *fsops.Pool
+	saveMu      sync.Mutex
 }
 
-func NewService(store *models.CrossSeedRouteStore, instances instanceGetter, clients *qbittorrent.ClientPool, backends *fsops.Pool) *Service {
-	return &Service{CrossSeedRouteStore: store, instances: instances, clients: clients, backends: backends}
+func NewService(store *models.CrossSeedRouteStore, instances instanceGetter, clients *qbittorrent.ClientPool, syncManager *qbittorrent.SyncManager, backends *fsops.Pool) *Service {
+	return &Service{CrossSeedRouteStore: store, instances: instances, clients: clients, syncManager: syncManager, backends: backends}
 }
 
 func (s *Service) CheckAvailable(ctx context.Context, instanceID int, forListing bool) error {

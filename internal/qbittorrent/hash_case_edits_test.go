@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Masterminds/semver/v3"
 	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
@@ -67,6 +68,14 @@ func newCaseEditRig(t *testing.T) *caseEditRig {
 			rig.mu.Lock()
 			rig.writes[r.URL.Path] = r.Form.Get("hashes")
 			rig.mu.Unlock()
+		case "/api/v2/torrents/filePrio", "/api/v2/torrents/rename", "/api/v2/torrents/renameFile", "/api/v2/torrents/renameFolder":
+			if err := r.ParseForm(); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			rig.mu.Lock()
+			rig.writes[r.URL.Path] = r.Form.Get("hash")
+			rig.mu.Unlock()
 		default:
 			http.NotFound(w, r)
 		}
@@ -80,7 +89,7 @@ func newCaseEditRig(t *testing.T) *caseEditRig {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60})
 	client := &Client{
-		Client:            qbtClient,
+		api:               qbtClient,
 		instanceID:        inst.ID,
 		syncManager:       syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](),
@@ -111,6 +120,34 @@ func TestAnEditByAnotherHashOfATorrentSendsItsTorrentID(t *testing.T) {
 			rig := newCaseEditRig(t)
 			require.NoError(t, rig.sm.SetCategory(t.Context(), rig.instanceID, []string{tc.sent}, "movies", userActor))
 			require.Equal(t, tc.want, rig.sent("/api/v2/torrents/setCategory"))
+		})
+	}
+}
+
+func TestAFileOrNameEditByAnUppercaseHashSendsItsTorrentID(t *testing.T) {
+	t.Parallel()
+	sent := strings.ToUpper(caseEditHash)
+	for endpoint, edit := range map[string]func(*caseEditRig) error{
+		"/api/v2/torrents/filePrio": func(r *caseEditRig) error {
+			return r.sm.SetTorrentFilePriority(t.Context(), r.instanceID, sent, []int{0}, 0, userActor)
+		},
+		"/api/v2/torrents/rename": func(r *caseEditRig) error {
+			return r.sm.RenameTorrent(t.Context(), r.instanceID, sent, "Show.S01E01.720p.WEB-GRP", userActor)
+		},
+		"/api/v2/torrents/renameFile": func(r *caseEditRig) error {
+			return r.sm.RenameTorrentFile(t.Context(), r.instanceID, sent, "Show/a.mkv", "Show/b.mkv", userActor)
+		},
+		"/api/v2/torrents/renameFolder": func(r *caseEditRig) error {
+			return r.sm.RenameTorrentFolder(t.Context(), r.instanceID, sent, "Show", "Show.720p", userActor)
+		},
+	} {
+		t.Run(endpoint, func(t *testing.T) {
+			t.Parallel()
+			rig := newCaseEditRig(t)
+			rig.sm.clientPool.clients[rig.instanceID].setVersion(semver.MustParse("2.11.4"))
+
+			require.NoError(t, edit(rig))
+			require.Equal(t, caseEditHash, rig.sent(endpoint))
 		})
 	}
 }
