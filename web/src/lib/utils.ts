@@ -9,7 +9,12 @@ import { BYTE_LADDER, formatValueWithUnit, scaleToUnit } from "@/lib/unit-format
 import { type ClassValue, clsx } from "clsx"
 import { extendTailwindMerge } from "tailwind-merge"
 
-const twMerge = extendTailwindMerge({ extend: { theme: { text: ["10", "13"] } } })
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: { text: ["10", "13"] },
+    conflictingClassGroups: { "font-size": ["leading"] },
+  },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
