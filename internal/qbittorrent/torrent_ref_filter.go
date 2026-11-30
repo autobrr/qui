@@ -67,6 +67,14 @@ func (sm *SyncManager) GetTorrentRefs(ctx context.Context, instanceID int, filte
 	return sm.selectRefs(instanceID, filter, owner.Snapshot()), nil
 }
 
+func (sm *SyncManager) GetTorrentsByHashFresh(ctx context.Context, instanceID int, hashes []infohash.Hash) ([]*qbt.Torrent, error) {
+	owner, err := sm.syncFresh(ctx, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	return NewHashIndex(owner.SnapshotUnchecked()).Torrents(hashes), nil
+}
+
 func (sm *SyncManager) selectRefs(instanceID int, filter TorrentRefFilter, snapshot *qbt.SyncSnapshot) []*qbt.Torrent {
 	refs := filter.Select(snapshot)
 	if len(filter.Hashes) > 0 || filter.WithHelperTorrents {
