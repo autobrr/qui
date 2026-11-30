@@ -65,7 +65,8 @@ check_script_files() {
 	done
 }
 
-go_test() {
+go_test() (
+	export TZ=UTC
 	if [ "$(uname -s)" = Linux ]; then
 		go mod download || return 1
 		if go run ./scripts/noegress true; then
@@ -75,7 +76,7 @@ go_test() {
 		echo "prepush: the loopback-only sandbox of scripts/noegress cannot start on this machine, so the Go tests run with network access. CI runs them in the sandbox." >&2
 	fi
 	go test -count=1 "$@"
-}
+)
 
 test_changed_go_packages() {
 	packages=$(printf '%s\n' "$go" | grep '\.go$' | while read -r file; do
