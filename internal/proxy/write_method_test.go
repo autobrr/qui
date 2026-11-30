@@ -6,6 +6,7 @@ package proxy
 import (
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
@@ -46,6 +47,20 @@ func TestProxyAnswersACheckedWriteSentWithoutPOSTWith405(t *testing.T) {
 			}
 		}
 		require.Zero(t, stub.Calls(endpoint), "qBittorrent gets no %s", endpoint)
+	}
+	require.Zero(t, stub.Requests(), "qui opens no qBittorrent client for a refused write")
+}
+
+func TestProxyAnswers405ToAWriteSentWithoutPOSTWhenQBittorrentIsDown(t *testing.T) {
+	t.Parallel()
+	down := httptest.NewServer(http.NotFoundHandler())
+	down.Close()
+	rig := newNoterRig(t, down.URL)
+
+	for _, endpoint := range checkedWrites {
+		rec := rig.send(t, http.MethodGet, endpoint, "")
+
+		require.Equal(t, http.StatusMethodNotAllowed, rec.Code, endpoint)
 	}
 }
 
