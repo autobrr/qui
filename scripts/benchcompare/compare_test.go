@@ -27,10 +27,13 @@ func TestCompareMeasuresTheChangeAndLeavesNoWorktree(t *testing.T) {
 	r.write("sum/lone.go", "package sum\n\nfunc Lone() int { return 1 }\n")
 
 	o := options{cache: t.TempDir(), rounds: 6, benchtime: time.Microsecond, limit: time.Hour, progress: io.Discard}
-	report := compared(t.Context(), t, r, o)
-	assert.Contains(t, report, "| LOOK | sum.BenchmarkAdd | sec/op | 1.000s | 1.200s | +200.0ms (+20.0%) |")
-	assert.Contains(t, report, "with uncommitted changes against its merge base")
-	assert.Contains(t, report, "Changed code that no benchmark covers:\n\n- sum/lone.go: Lone (3)\n")
+	got := compared(t.Context(), t, r, o)
+	assert.Contains(t, got.report, "| LOOK | sum.BenchmarkAdd | sec/op | 1.000s | 1.200s | +200.0ms (+20.0%) |")
+	assert.Contains(t, got.report, "with uncommitted changes against its merge base")
+	assert.Contains(t, got.report, "Changed code that no benchmark covers:\n\n- sum/lone.go: Lone (3)\n")
+	want := "sum.BenchmarkAdd sec/op: 1.000s at the merge base, 1.200s on the branch, +200.0ms (+20.0%). Its limit is 10% and 100.0µs together, or 50.00ms at any percent."
+	assert.Equal(t, []string{want}, got.failures)
+	assert.Contains(t, got.report, "The check fails:\n\n- "+want+"\n")
 	assert.Len(t, strings.Split(r.do("worktree", "list"), "\n"), 1)
 }
 
@@ -40,8 +43,9 @@ func TestCompareWithoutTimeIsNotOK(t *testing.T) {
 	r.write("list/list.go", "package list\n\nfunc New() {}\n")
 	ctx, cancel := context.WithTimeout(t.Context(), time.Nanosecond)
 	defer cancel()
-	report := compared(ctx, t, r, options{cache: t.TempDir(), rounds: 10, progress: io.Discard})
-	assert.Contains(t, report, "CAN'T TELL")
+	got := compared(ctx, t, r, options{cache: t.TempDir(), rounds: 10, progress: io.Discard})
+	assert.Contains(t, got.report, "CAN'T TELL")
+	assert.Empty(t, got.failures)
 }
 
 func TestCompareNamesTheFailureOfABenchmark(t *testing.T) {
@@ -54,18 +58,35 @@ func TestCompareNamesTheFailureOfABenchmark(t *testing.T) {
 	r.write("sum/sum.go", strings.Replace(sumCode, "n + Step", "n + Step + 1", 1))
 
 	o := options{cache: t.TempDir(), rounds: 6, benchtime: time.Microsecond, limit: time.Hour, progress: io.Discard}
-	report := compared(t.Context(), t, r, o)
-	assert.Contains(t, report, "| CAN'T TELL | sum.BenchmarkAdd | sec/op |  |  |  | it fails on the branch: sum_test.go:9: too many |")
+	got := compared(t.Context(), t, r, o)
+	assert.Contains(t, got.report, "| CAN'T TELL | sum.BenchmarkAdd | sec/op |  |  |  | it fails on the branch: sum_test.go:9: too many |")
+	assert.Equal(t, []string{"sum.BenchmarkAdd fails in 6 of 6 runs on the branch and in 0 at the merge base; it fails on the branch: sum_test.go:9: too many"}, got.failures)
 }
 
-func compared(ctx context.Context, t *testing.T, r testRepo, o options) string {
+func TestCompareDoesNotFailOnABenchmarkThatFailsOnBothSides(t *testing.T) {
+	r := newTestRepo(t)
+	r.write("sum/sum.go", sumCode)
+	r.write("sum/sum_test.go", strings.Replace(sumTest, "Add(n)\n", "if Add(n) > 9 {\n\t\t\tb.Fatal(\"too many\")\n\t\t}\n", 1))
+	r.write(configPath, driftLimits)
+	r.commit("start")
+	r.do("switch", "-q", "-c", "change")
+	r.write("sum/sum.go", strings.Replace(sumCode, "n + Step", "n + Step + 1", 1))
+
+	o := options{cache: t.TempDir(), rounds: 6, benchtime: time.Microsecond, limit: time.Hour, progress: io.Discard}
+	got := compared(t.Context(), t, r, o)
+	assert.Contains(t, got.report, "| CAN'T TELL | sum.BenchmarkAdd |")
+	assert.Empty(t, got.failures)
+	assert.NotContains(t, got.report, "The check fails")
+}
+
+func compared(ctx context.Context, t *testing.T, r testRepo, o options) comparison {
 	t.Helper()
-	var report string
+	var got comparison
 	require.NoError(t, withBuilder(ctx, r.repo, o, func(b *builder) (err error) {
-		report, err = compare(ctx, b, "main")
+		got, err = compare(ctx, b, "main")
 		return err
 	}))
-	return report
+	return got
 }
 
 func TestCompareGivesUpOnABenchmarkThatHangs(t *testing.T) {
@@ -76,7 +97,8 @@ func TestCompareGivesUpOnABenchmarkThatHangs(t *testing.T) {
 	r.commit("start")
 	r.do("switch", "-q", "-c", "change")
 	r.write("sum/sum.go", strings.Replace(sumCode, "n + Step", "n + Step + 1", 1))
-	report := compared(t.Context(), t, r, options{cache: t.TempDir(), rounds: 10, benchtime: time.Microsecond, limit: 20 * time.Second, progress: io.Discard})
-	assert.Contains(t, report, "| CAN'T TELL | sum.BenchmarkAdd |")
-	assert.Contains(t, report, "one run takes more than 1s")
+	got := compared(t.Context(), t, r, options{cache: t.TempDir(), rounds: 10, benchtime: time.Microsecond, limit: 20 * time.Second, progress: io.Discard})
+	assert.Contains(t, got.report, "| CAN'T TELL | sum.BenchmarkAdd |")
+	assert.Contains(t, got.report, "one run takes more than 1s")
+	assert.Empty(t, got.failures)
 }
