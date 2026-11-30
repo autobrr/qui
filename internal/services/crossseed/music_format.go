@@ -163,7 +163,7 @@ func bitDepthAt(tokens []nameToken, i int) int {
 	if i+1 < len(tokens) {
 		next = tokens[i+1].text
 	}
-	statesDepth := next == "BIT" || sampleRates[next]
+	statesDepth := next == "BIT" || sampleRates[strings.TrimSuffix(next, "KHZ")]
 	switch text := tokens[i].text; {
 	case text == "24BIT", text == "24" && statesDepth:
 		return 24

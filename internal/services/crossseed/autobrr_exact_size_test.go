@@ -241,6 +241,10 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 			name: "music codec word after a bracketed tag", announcement: "Northwind - Symphony (Live) Opus [2025] (WEB FLAC Lossless)",
 			sourceName: "Northwind - Symphony (Live) Opus (2025)", wantMatch: true,
 		},
+		{
+			name: "music 24-bit written as a sample rate in kHz", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24-96kHz Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
+		},
 	}
 
 	for _, tt := range tests {
