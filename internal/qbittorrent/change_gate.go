@@ -247,7 +247,7 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn {
 		return moves
 	}
-	saveFolder, err := sm.categorySaveFolders(ctx, instanceID)
+	ownFolder, err := sm.categoryOwnFolders(ctx, instanceID)
 	if err != nil {
 		return moves
 	}
@@ -260,6 +260,6 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 			category = change.Category
 		}
 		d := fsops.ClientPaths(t.SavePath)
-		return d.Clean(saveFolder(d, category)) == d.Clean(t.SavePath)
+		return d.Clean(ownFolder(category)) == d.Clean(t.SavePath)
 	}
 }

@@ -4,6 +4,7 @@
 package qbittorrent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"sync"
@@ -304,6 +305,7 @@ func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
 	t.Parallel()
 	moved := []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
 	for name, tc := range map[string]struct {
+		category     string
 		autoTMM      bool
 		incomplete   bool
 		downloadPath bool
@@ -313,8 +315,14 @@ func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
 		"set category to another category in the same folder": {autoTMM: true, write: func(r *triggerRig) error {
 			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "tv-alt", userActor)
 		}},
-		"auto TMM on in the folder of its category": {write: func(r *triggerRig) error {
+		"auto TMM on in the folder of its category": {category: "tv-alt", write: func(r *triggerRig) error {
 			return r.sm.SetAutoTMM(r.t.Context(), r.instanceID, []string{hashA}, true, userActor)
+		}},
+		"auto TMM on in a category whose folder comes from the default save path": {want: moved, write: func(r *triggerRig) error {
+			return r.sm.SetAutoTMM(r.t.Context(), r.instanceID, []string{hashA}, true, userActor)
+		}},
+		"set category to a category whose folder comes from the default save path": {category: "tv-alt", autoTMM: true, want: moved, write: func(r *triggerRig) error {
+			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "tv", userActor)
 		}},
 		"set category to a category in another folder": {autoTMM: true, want: moved, write: func(r *triggerRig) error {
 			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "movies", userActor)
@@ -333,7 +341,7 @@ func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
 			t.Parallel()
 			r := newTriggerRig(t)
 			r.stub.AddCategory("tv-alt", r.p("torrents/tv"))
-			torrent := r.perRelease(hashA, "tv")
+			torrent := r.perRelease(hashA, cmp.Or(tc.category, "tv"))
 			torrent.SavePath, torrent.AutoTMM = r.p("torrents/tv"), tc.autoTMM
 			if tc.incomplete || tc.downloadPath {
 				torrent.Incomplete, torrent.DownloadPath = tc.incomplete, r.p("torrents/incomplete")
