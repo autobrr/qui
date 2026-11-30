@@ -242,6 +242,14 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 			sourceName: "Northwind - Symphony (Live) Opus (2025)", wantMatch: true,
 		},
 		{
+			name: "music 24-bit with a decimal sample rate", announcement: "Lumen Fields - Quiet Rivers [2025] WEB FLAC (24/44.1)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
+		},
+		{
+			name: "music mp3 against flac with a decimal sample rate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB FLAC 24/44.1]", wantMatch: false,
+		},
+		{
 			name: "music 24-bit written as a sample rate in kHz", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24-96kHz Lossless)",
 			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
 		},

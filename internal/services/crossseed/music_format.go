@@ -27,7 +27,7 @@ var musicCodecs = map[string]bool{"FLAC": true, "MP3": true, "AAC": true, "ALAC"
 
 var mp3Bitrates = map[string]bool{"320": true, "256": true, "192": true, "V0": true, "V1": true, "V2": true, "APS": true, "APX": true}
 
-var sampleRates = map[string]bool{"44": true, "48": true, "88": true, "96": true, "176": true, "192": true}
+var sampleRates = map[string]bool{"44": true, "44.1": true, "48": true, "88": true, "88.2": true, "96": true, "176": true, "176.4": true, "192": true}
 
 var formatMarkers = map[string]bool{
 	"WEB": true, "CD": true, "VINYL": true, "LOSSLESS": true, "LOSSY": true,
@@ -49,8 +49,10 @@ func nameTokens(name string) []nameToken {
 			current.Reset()
 		}
 	}
-	for _, r := range strings.ToUpper(name) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+	runes := []rune(strings.ToUpper(name))
+	for i, r := range runes {
+		decimalPoint := r == '.' && current.Len() > 0 && unicode.IsDigit(runes[i-1]) && i+1 < len(runes) && unicode.IsDigit(runes[i+1])
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || decimalPoint {
 			current.WriteRune(r)
 			continue
 		}
@@ -75,7 +77,7 @@ func nameTokens(name string) []nameToken {
 
 func isFormatMarker(text string) bool {
 	rate, isKHz := strings.CutSuffix(text, "KHZ")
-	return formatMarkers[text] || isKHz && strings.Trim(rate, "0123456789") == ""
+	return formatMarkers[text] || isKHz && rate != "" && strings.Trim(rate, "0123456789.") == ""
 }
 
 func isFormatWord(text string) bool {
