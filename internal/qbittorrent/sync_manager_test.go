@@ -2197,7 +2197,7 @@ func TestGetCrossInstanceTorrents_UnreachableInstancePreservesReachableAsPartial
 	require.NoError(t, err)
 
 	pool.mu.Lock()
-	pool.clients[unreachable.ID] = &Client{Client: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: unreachable.ID}
+	pool.clients[unreachable.ID] = &Client{api: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: unreachable.ID}
 	pool.mu.Unlock()
 	sm := NewSyncManager(pool, nil)
 
@@ -2238,7 +2238,7 @@ func TestGetCrossInstanceTorrents_CallerCancellationReturnsError(t *testing.T) {
 	require.NoError(t, err)
 
 	pool.mu.Lock()
-	pool.clients[inst1.ID] = &Client{Client: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: inst1.ID}
+	pool.clients[inst1.ID] = &Client{api: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: inst1.ID}
 	pool.mu.Unlock()
 
 	sm := NewSyncManager(pool, nil)
@@ -2273,7 +2273,7 @@ func TestGetCrossInstanceTorrents_CancellationDuringLastInstanceReturnsError(t *
 	require.NoError(t, err)
 
 	pool.mu.Lock()
-	pool.clients[inst.ID] = &Client{Client: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: inst.ID}
+	pool.clients[inst.ID] = &Client{api: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: inst.ID}
 	pool.mu.Unlock()
 
 	sm := NewSyncManager(pool, nil)
@@ -2318,7 +2318,7 @@ func TestDebouncedSyncFetchesFreshDataAfterCollapsingOntoInFlightSync(t *testing
 		}))
 
 		client := &Client{
-			Client:      qbtClient,
+			api:         qbtClient,
 			syncManager: qbtSync,
 		}
 
@@ -2475,7 +2475,7 @@ func TestListTorrentsCarriesNoPreferences(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60})
 	client := &Client{
-		Client:      qbtClient,
+		api:         qbtClient,
 		instanceID:  inst.ID,
 		syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 	}
@@ -2530,7 +2530,7 @@ func TestListTorrentsSearchKeepsWholeLibraryCounts(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60})
 	client := &Client{
-		Client:      qbtClient,
+		api:         qbtClient,
 		instanceID:  inst.ID,
 		syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 	}
@@ -2590,7 +2590,7 @@ func TestListTorrentsSummaryOmitsRows(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60})
 	client := &Client{
-		Client:      qbtClient,
+		api:         qbtClient,
 		instanceID:  inst.ID,
 		syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 	}
@@ -3063,7 +3063,7 @@ func TestListTorrentsSingleHashSkipsLibraryCopy(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60})
 	client := &Client{
-		Client:      qbtClient,
+		api:         qbtClient,
 		instanceID:  inst.ID,
 		syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 	}
@@ -3154,7 +3154,7 @@ func testFreshReadSeesTorrentAddedDuringInFlightSync(t *testing.T, read func(ctx
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
 	client := &Client{
-		Client:      qbtClient,
+		api:         qbtClient,
 		instanceID:  1,
 		syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 	}
@@ -3216,7 +3216,7 @@ func TestGetTorrentRefsWithinSyncsOnlyAnOlderSnapshot(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
 	client := &Client{
-		Client:      qbtClient,
+		api:         qbtClient,
 		instanceID:  1,
 		syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 	}
@@ -3277,7 +3277,7 @@ func TestGetAllTorrentRefsRefreshesOnlyPastTheFreshWindow(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
 	client := &Client{
-		Client:            qbtClient,
+		api:               qbtClient,
 		instanceID:        1,
 		syncManager:       syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](),
@@ -3351,7 +3351,7 @@ func TestAddTagsSyncsWhenTheHashIsMissingFromTheCache(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60})
 	client := &Client{
-		Client:            qbtClient,
+		api:               qbtClient,
 		instanceID:        inst.ID,
 		syncManager:       syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](),
@@ -3399,7 +3399,7 @@ func TestSetTagsFallbackRemovesTagsAddedSinceTheLastSync(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60})
 	client := &Client{
-		Client:            qbtClient,
+		api:               qbtClient,
 		instanceID:        inst.ID,
 		syncManager:       syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](),
@@ -3425,7 +3425,7 @@ func TestResumeWhenCompletePollersShareSync(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
 	client := &Client{
-		Client:      qbtClient,
+		api:         qbtClient,
 		instanceID:  1,
 		syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 	}
@@ -3481,7 +3481,7 @@ func TestResumeWhenCompleteNeedsTwoSyncs(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
 	client := &Client{
-		Client:            qbtClient,
+		api:               qbtClient,
 		instanceID:        1,
 		syncManager:       syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](ttlcache.SetDefaultTTL(30 * time.Second)),
@@ -3704,7 +3704,7 @@ func TestSetRSSRuleMirrorsTorrentParamsOntoLegacyFields(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			client := &Client{Client: qbt.NewClient(qbt.Config{Host: srv.URL, APIKey: "test-key"}), isHealthy: true}
+			client := &Client{api: qbt.NewClient(qbt.Config{Host: srv.URL, APIKey: "test-key"}), isHealthy: true}
 			sm := &SyncManager{clientPool: &ClientPool{clients: map[int]*Client{1: client}}}
 
 			require.NoError(t, sm.SetRSSRule(t.Context(), 1, "rule", tt.rule))

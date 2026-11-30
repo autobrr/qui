@@ -41,7 +41,7 @@ func (sm *SyncManager) InstanceFolders(ctx context.Context, d fsops.PathDialect,
 	if err != nil {
 		return InstanceFolders{}, fmt.Errorf("failed to read qBittorrent preferences: %w", err)
 	}
-	categories, err := client.GetCategoriesCtx(ctx)
+	categories, err := client.api.GetCategoriesCtx(ctx)
 	if err != nil {
 		return InstanceFolders{}, fmt.Errorf("failed to read qBittorrent categories: %w", err)
 	}
@@ -69,7 +69,7 @@ func (sm *SyncManager) CategorySaveFolder(ctx context.Context, d fsops.PathDiale
 	if err != nil {
 		return "", fmt.Errorf("failed to get client: %w", err)
 	}
-	categories, err := client.GetCategoriesCtx(ctx)
+	categories, err := client.api.GetCategoriesCtx(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to read qBittorrent categories: %w", err)
 	}

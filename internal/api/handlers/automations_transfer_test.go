@@ -102,7 +102,7 @@ func TestATransferRuleNeedsTheCrossSeedInstanceOfItsTargetInTheKeyLimit(t *testi
 	require.NoError(t, routes.Upsert(t.Context(), &models.CrossSeedRoute{SourceInstanceID: target, CrossSeedInstanceID: crossSeed}))
 	store := models.NewAutomationStore(db)
 	handler := NewAutomationHandler(store, nil, instances, nil, &automations.Service{})
-	handler.SetCrossSeedRoutes(crossseedroute.NewService(routes, instances, nil, nil))
+	handler.SetCrossSeedRoutes(crossseedroute.NewService(routes, instances, nil, nil, nil))
 	serve := func(serve http.HandlerFunc, ruleID string, key *models.APIKey, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(body))
 		rctx := chi.NewRouteContext()

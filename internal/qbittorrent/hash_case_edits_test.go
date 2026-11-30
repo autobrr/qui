@@ -80,7 +80,7 @@ func newCaseEditRig(t *testing.T) *caseEditRig {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60})
 	client := &Client{
-		Client:            qbtClient,
+		api:               qbtClient,
 		instanceID:        inst.ID,
 		syncManager:       syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](),

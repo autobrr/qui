@@ -20,7 +20,7 @@ import (
 func TestNoteProxiedAddSendsOneSync(t *testing.T) {
 	t.Parallel()
 	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
-	client := &Client{Client: qbtClient, instanceID: 1, syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions())}
+	client := &Client{api: qbtClient, instanceID: 1, syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions())}
 	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
 
 	synctest.Test(t, func(t *testing.T) {
