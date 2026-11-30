@@ -7,6 +7,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -86,25 +87,49 @@ func TestAPIKeyFollowsRedirectOnlyOnProwlarrHost(t *testing.T) {
 	}
 }
 
-type loopTransport struct{}
-
-func (loopTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	header := http.Header{}
-	header.Set("Location", "/api/v1/indexer")
-	return &http.Response{StatusCode: http.StatusFound, Header: header, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+type hopsTransport struct {
+	hops int
+	sent int
 }
 
-func TestRedirectLoopStopsAfterTenHops(t *testing.T) {
+func (rt *hopsTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	rt.sent++
+	if rt.sent <= rt.hops {
+		header := http.Header{}
+		header.Set("Location", "/api/v1/indexer")
+		return &http.Response{StatusCode: http.StatusFound, Header: header, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+	}
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("[]")), Request: r}, nil
+}
+
+func TestRedirectLimitMatchesGoDefault(t *testing.T) {
 	t.Parallel()
 
-	client := NewClient(Config{
-		Host:       "http://127.0.0.1:9696",
-		APIKey:     fakeAPIKey,
-		HTTPClient: &http.Client{Transport: loopTransport{}},
-	})
+	tests := []struct {
+		hops    int
+		wantErr bool
+	}{
+		{hops: 9, wantErr: false},
+		{hops: 10, wantErr: true},
+	}
 
-	_, err := client.GetIndexers(t.Context())
-	if err == nil || !strings.Contains(err.Error(), "stopped after 10 redirects") {
-		t.Fatalf("GetIndexers() error = %v, want the redirect limit", err)
+	for _, tt := range tests {
+		t.Run(strconv.Itoa(tt.hops), func(t *testing.T) {
+			t.Parallel()
+
+			client := NewClient(Config{
+				Host:       "http://127.0.0.1:9696",
+				APIKey:     fakeAPIKey,
+				HTTPClient: &http.Client{Transport: &hopsTransport{hops: tt.hops}},
+			})
+
+			_, err := client.GetIndexers(t.Context())
+			if tt.wantErr && (err == nil || !strings.Contains(err.Error(), "stopped after 10 redirects")) {
+				t.Fatalf("GetIndexers() after %d redirects error = %v, want the redirect limit", tt.hops, err)
+			}
+			if !tt.wantErr && err != nil {
+				t.Fatalf("GetIndexers() after %d redirects error = %v, want nil", tt.hops, err)
+			}
+		})
 	}
 }
