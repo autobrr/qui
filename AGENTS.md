@@ -48,7 +48,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | A workflow job that runs code from a fork or a pull request head has no write permission and no stored secret | `TestNoJobRunsForkCodeWithWriteAccessOrASecret` |
 | A route reads at most 1 MiB of a request body before sign-in | `TestRoutesReadAtMostOneMiBOfABodyWithoutSignIn` |
 | The feature map lists each route and dialog with steps | `make check-feature-map` |
-| The match corpus only grows | the Match corpus workflow |
+| The rows of the match corpus only grow. The code that runs them goes in `match_corpus_helpers_test.go` | the Match corpus workflow |
 | A maintainer approves a moved starting commit, a looser benchmark limit, a changed workload, or a removed benchmark (ADR 0093) | the Benchmark approval workflow |
 | An issue labelled `ready-for-human` or `needs-grilling` waits on a maintainer | the `maintainer-decision` job of the PR body workflow |
 | A value that Incognito mode hides reaches the screen only through the incognito module (ADR 0103) | ESLint `qui/incognito-screen` (type-aware), `no-restricted-imports` |
@@ -83,4 +83,4 @@ Codex and other AI PR reviewers read this section. The other rules in this file 
 - Do not report what gofmt, golangci-lint, ESLint, tsc, or `pnpm check:i18n` already report. Do not ask for docstring coverage. Do not ask for a code comment, except a marker that a standard in this repo requires.
 - Read earlier review threads. Do not repeat a finding that was resolved or refuted, unless you have new evidence.
 - When a PR adds, changes, or removes a test, apply `docs/standards/tests.md`, and ask for a new test only when it allows one. A real `time.Sleep` in a Go test outside `synctest.Test` is a defect: on a slow CI runner the test fails at random. Name the test and the wait that a channel or `synctest.Test` can replace.
-- The match corpus (`internal/services/crossseed/match_corpus_test.go`) grows freely. A PR that deletes or edits a row, adds an allowed difference, or adds a skip must say in its body which user-visible verdict changes and why. Report the edit when the body gives no such reason, even when the `corpus-change` label is set.
+- The rows of the match corpus (`internal/services/crossseed/match_corpus_test.go`) grow freely. The code that runs them is in `match_corpus_helpers_test.go`, which the Match corpus check does not read. A PR that deletes or edits a row, adds an allowed difference, or adds a skip must say in its body which user-visible verdict changes and why. Report the edit when the body gives no such reason, even when the `corpus-change` label is set.
