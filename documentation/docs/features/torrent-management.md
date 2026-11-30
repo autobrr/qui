@@ -71,6 +71,8 @@ Open the arrow menu beside the button for these actions:
 
 Each action keeps the current sort order. The table toolbar's clear button removes column filters only.
 
+When filters or a search hide every torrent, the empty list shows one button that removes what hides them: **Clear filters**, **Clear search**, or **Clear filters and search**.
+
 ## Change a tracker URL
 
 Use this when a tracker resets your passkey or changes its announce address.

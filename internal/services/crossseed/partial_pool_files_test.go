@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 )
 
@@ -290,4 +292,31 @@ func TestPartialPoolJoinIdentity(t *testing.T) {
 			require.Equal(t, tt.wantSourceKey, pool.SourceTorrentKey)
 		})
 	}
+}
+
+type aliasKeyedFilesSync struct {
+	*partialPoolAdmissionSync
+	answerKey string
+}
+
+func (s *aliasKeyedFilesSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, _ []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	return s.partialPoolAdmissionSync.GetTorrentFilesBatch(ctx, instanceID, []string{s.answerKey}, read)
+}
+
+func TestAddedPartialPoolFilesReadsTheFilesThatQBittorrentKeysByAnotherAlias(t *testing.T) {
+	_, memberKey, descriptors := syntheticPartialPoolTorrent(t)
+	sync := &aliasKeyedFilesSync{
+		partialPoolAdmissionSync: &partialPoolAdmissionSync{
+			rootlessSavePathSyncManager: &rootlessSavePathSyncManager{
+				files: map[string]qbt.TorrentFiles{memberKey: partialPoolFetchedFiles(descriptors)},
+			},
+		},
+		answerKey: memberKey,
+	}
+	service := &partialPoolCoordinator{syncManager: sync}
+
+	files, err := service.addedPartialPoolFiles(t.Context(), 1, []string{fakeHash("add-response")}, memberKey, memberKey, "")
+
+	require.NoError(t, err)
+	require.Equal(t, partialPoolFetchedFiles(descriptors), files)
 }

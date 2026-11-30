@@ -221,7 +221,7 @@ func (j *job) seedFromSource(ctx context.Context, p *part, helper helpertorrent.
 		if name == sourceNames[i] {
 			continue
 		}
-		if err := j.svc.deps.Sync.RenameTorrentFile(ctx, j.source.ID, helper.InfoHash.String(), name, sourceNames[i]); err != nil {
+		if err := j.svc.deps.Sync.RenameTorrentFile(ctx, j.source.ID, helper.InfoHash.String(), name, sourceNames[i], j.actor()); err != nil {
 			return temporary("qui cannot rename %s in the Transfer torrent on %s: %v", sourceNames[i], j.source.Name, err)
 		}
 	}

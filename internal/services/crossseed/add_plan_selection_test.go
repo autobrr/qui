@@ -68,7 +68,7 @@ func (m *alignmentFailureSyncManager) RecheckAdded(ctx context.Context, instance
 	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
-func (*alignmentFailureSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
+func (*alignmentFailureSyncManager) RenameTorrentFolder(context.Context, int, string, string, string, qbittorrent.Actor) error {
 	return errors.New("folder rename failed")
 }
 

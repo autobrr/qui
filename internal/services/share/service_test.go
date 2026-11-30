@@ -149,7 +149,7 @@ func (r *rig) newService() *share.Service {
 		Now:             r.clock.Now,
 		Config:          share.Config{Polls: 20, PollInterval: time.Millisecond, Tick: time.Hour},
 	})
-	r.sync.SetTorrentChangeGuard(svc)
+	r.sync.SetShareEnder(svc)
 	r.t.Cleanup(svc.Close)
 	return svc
 }
@@ -440,14 +440,14 @@ func TestAShareEndsBeforeQuiChangesTheRealTorrent(t *testing.T) {
 		"a delete": {
 			act: func(r *rig) error {
 				return r.sync.DeleteTorrents(r.t.Context(), r.instance.ID, []string{r.hash}, false,
-					qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorUser})
+					qbittorrent.Actor{Kind: qbittorrent.ActorUser})
 			},
 			endpoint: "torrents/delete",
 			reason:   "The torrent was deleted.",
 		},
 		"a move": {
 			act: func(r *rig) error {
-				return r.sync.SetLocation(r.t.Context(), r.instance.ID, []string{r.hash}, filepath.Join(r.dir, "moved"))
+				return r.sync.SetLocation(r.t.Context(), r.instance.ID, []string{r.hash}, filepath.Join(r.dir, "moved"), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
 			},
 			endpoint: "torrents/setLocation",
 			reason:   "The torrent was moved.",
@@ -455,7 +455,7 @@ func TestAShareEndsBeforeQuiChangesTheRealTorrent(t *testing.T) {
 		"a rename": {
 			act: func(r *rig) error {
 				return r.sync.RenameTorrentFile(r.t.Context(), r.instance.ID, r.hash,
-					showName+"/Show.S01E02.mkv", showName+"/Renamed.S01E02.mkv")
+					showName+"/Show.S01E02.mkv", showName+"/Renamed.S01E02.mkv", qbittorrent.Actor{Kind: qbittorrent.ActorUser})
 			},
 			endpoint: "torrents/renameFile",
 			reason:   "The files of the torrent were renamed.",
@@ -724,9 +724,9 @@ func TestWithNoSharesAndDefaultSettingsQuiWorksAsBefore(t *testing.T) {
 	require.NoError(t, r.svc.Resume(t.Context()))
 	r.clock.advance(60 * 24 * time.Hour)
 	r.check()
-	require.NoError(t, r.sync.SetLocation(t.Context(), r.instance.ID, []string{r.hash}, filepath.Join(r.dir, "moved")))
+	require.NoError(t, r.sync.SetLocation(t.Context(), r.instance.ID, []string{r.hash}, filepath.Join(r.dir, "moved"), qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 	require.NoError(t, r.sync.DeleteTorrents(t.Context(), r.instance.ID, []string{r.hash}, false,
-		qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorUser}))
+		qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 
 	require.Equal(t, []string{"torrents/setLocation", "torrents/delete"}, r.stub.WriteLog())
 	require.False(t, r.stub.Has(r.hash))
