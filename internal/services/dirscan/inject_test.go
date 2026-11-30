@@ -74,6 +74,10 @@ func (adderQbit) BulkAction(context.Context, int, []string, string) error {
 	return nil
 }
 
+func (adderQbit) AwaitAdded(ctx context.Context, _ int, _ []infohash.Hash) error {
+	return ctx.Err()
+}
+
 func testAdder(manager torrentAdder, settler *crossseed.Settler, runExternalProgram func(context.Context, int, []string)) *crossseed.Adder {
 	if runExternalProgram == nil {
 		runExternalProgram = func(context.Context, int, []string) {}

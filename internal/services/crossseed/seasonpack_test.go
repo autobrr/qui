@@ -27,6 +27,7 @@ import (
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
@@ -56,6 +57,10 @@ func (s *seasonPackSyncManager) BulkAction(_ context.Context, instanceID int, ha
 	copied := append([]string(nil), hashes...)
 	s.bulkCalls = append(s.bulkCalls, bulkActionRecord{instanceID: instanceID, hashes: copied, action: action})
 	return s.bulkErr
+}
+
+func (s *seasonPackSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return s.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
 func newMultiFakeSyncManager(instanceTorrents map[int][]qbt.Torrent, instances map[int]*models.Instance) *fakeSyncManager {

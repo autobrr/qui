@@ -140,6 +140,9 @@ jobs:
           go-version-file: "go.mod"
           cache: true
 
+      - name: Check that no two ADRs share a number
+        run: go test -count=1 ./scripts/adr/
+
       # continue-on-error so a gofix failure reports itself without taking the
       # lint step with it: the job used to fail here and skip linting entirely.
       - name: Check gofix drift on changed Go files

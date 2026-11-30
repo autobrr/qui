@@ -68,6 +68,10 @@ func (m *discPolicySyncManager) BulkAction(_ context.Context, _ int, hashes []st
 	return nil
 }
 
+func (m *discPolicySyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 func (m *discPolicySyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	for i, file := range m.files[hash] {
 		if file.Name == oldPath {

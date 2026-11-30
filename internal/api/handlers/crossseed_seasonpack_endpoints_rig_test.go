@@ -219,6 +219,13 @@ func (s *seasonPackEndpointSync) BulkAction(ctx context.Context, instanceID int,
 	return s.SyncManager.BulkAction(ctx, instanceID, hashes, action)
 }
 
+func (s *seasonPackEndpointSync) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	if s.recheckErr != nil {
+		return s.recheckErr
+	}
+	return s.SyncManager.RecheckAdded(ctx, instanceID, hashes)
+}
+
 func (s *seasonPackEndpointSync) GetDirectoryContentCtx(_ context.Context, _ int, dir string, _ qbt.DirectoryContentMode, _ bool) (any, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil || s.hidden {

@@ -806,6 +806,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, categories)
 	case "torrents/editCategory":
+		_, sentSavePath := params["savePath"]
+		partial := s.webAPIAtLeast("2.16.1")
+		if !sentSavePath && !partial {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		name := param("category")
 		if _, ok := s.categories[name]; !ok {
 			if s.webAPIAtLeast("2.15.0") {
@@ -817,10 +823,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		savePath, option := s.categories[name], s.downloadPaths[name]
-		_, sentSavePath := params["savePath"]
 		_, sentOption := params["downloadPathEnabled"]
-		partial := s.webAPIAtLeast("2.16.1")
-		if sentSavePath || !partial {
+		if sentSavePath {
 			savePath = param("savePath")
 			if savePath != "" {
 				savePath = path.Clean(savePath)
