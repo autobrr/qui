@@ -209,7 +209,7 @@ func (m *alignFakeManager) AddTorrent(_ context.Context, _ int, _ []byte, option
 	return nil, nil
 }
 
-func (m *alignFakeManager) RenameTorrentFile(_ context.Context, _ int, _, oldPath, newPath string) error {
+func (m *alignFakeManager) RenameTorrentFile(_ context.Context, _ int, _, oldPath, newPath string, _ qbittorrent.Actor) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.fileRenames = append(m.fileRenames, [2]string{oldPath, newPath})
@@ -228,7 +228,7 @@ func (m *alignFakeManager) RenameTorrentFile(_ context.Context, _ int, _, oldPat
 	return nil
 }
 
-func (m *alignFakeManager) RenameTorrentFolder(_ context.Context, _ int, _, oldPath, newPath string) error {
+func (m *alignFakeManager) RenameTorrentFolder(_ context.Context, _ int, _, oldPath, newPath string, _ qbittorrent.Actor) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.folderRenames = append(m.folderRenames, [2]string{oldPath, newPath})

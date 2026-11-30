@@ -388,7 +388,8 @@ type SyncManager struct {
 	folderCleanup  atomic.Pointer[FolderCleanup]
 	deleteNoter    atomic.Pointer[DeleteNoter]
 	helperTorrents atomic.Pointer[HelperTorrents]
-	changeGuard    atomic.Pointer[TorrentChangeGuard]
+	holds          atomic.Pointer[Holds]
+	shareEnder     atomic.Pointer[ShareEnder]
 
 	syncEventSinkMu sync.RWMutex
 	syncEventSink   SyncEventSink
@@ -1219,7 +1220,18 @@ func countListed(hashes []infohash.Hash) func(torrentIndex) (int, int) {
 	}
 }
 
-func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes []string, operation string, cleanup *FolderCleanupOp, call func(client *Client, ids []string) error) error {
+func (sm *SyncManager) editGated(ctx context.Context, instanceID int, hashes []string, operation string, change Change, actor Actor, call func(client *Client, ids []string) error) error {
+	if err := sm.passGate(ctx, instanceID, change.On(hashes), actor); err != nil {
+		return err
+	}
+	var cleanup *Change
+	if change.Kind.cleansFolders() {
+		cleanup = &change
+	}
+	return sm.editTorrents(ctx, instanceID, hashes, operation, cleanup, call)
+}
+
+func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes []string, operation string, cleanup *Change, call func(client *Client, ids []string) error) error {
 	client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return err
@@ -1815,10 +1827,10 @@ func (sm *SyncManager) BulkAction(ctx context.Context, instanceID int, hashes []
 	if action == "delete" || action == "deleteWithFiles" {
 		return fmt.Errorf("bulk action %s needs an actor, use DeleteTorrents", action)
 	}
-	return sm.bulkAction(ctx, instanceID, hashes, action, DeleteActor{})
+	return sm.bulkAction(ctx, instanceID, hashes, action, Actor{})
 }
 
-func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested []string, action string, actor DeleteActor) error {
+func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested []string, action string, actor Actor) error {
 	client, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return err
@@ -1896,10 +1908,7 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 
 	var folders FolderCleanupBatch
 	if action == "deleteWithFiles" {
-		if err := sm.refuseHelperHashes(instanceID, TorrentHashes(targets)); err != nil {
-			return err
-		}
-		folders = sm.PrepareFolderCleanup(ctx, instanceID, FolderCleanupOp{Kind: FolderCleanupDelete, Hashes: targetHashes})
+		folders = sm.PrepareFolderCleanup(ctx, instanceID, Change{Kind: ChangeDeleteWithFiles, Hashes: targetHashes})
 	}
 
 	sm.applyOptimisticCacheUpdate(instanceID, targetHashes, action, nil)
@@ -1913,7 +1922,6 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	case "resume":
 		err = client.ResumeCtx(ctx, canonicalHashes)
 	case "delete":
-		sm.beforeTorrentChange(ctx, instanceID, canonicalHashes, TorrentChangeDelete)
 		sm.noteDelete(instanceID, canonicalHashes, actor)
 		err = client.DeleteTorrentsCtx(ctx, canonicalHashes, false)
 		if err == nil {
@@ -1927,7 +1935,6 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 			}
 		}
 	case "deleteWithFiles":
-		sm.beforeTorrentChange(ctx, instanceID, canonicalHashes, TorrentChangeDelete)
 		sm.noteDelete(instanceID, canonicalHashes, actor)
 		err = client.DeleteTorrentsCtx(ctx, canonicalHashes, true)
 		if err == nil {
@@ -3784,19 +3791,18 @@ func (sm *SyncManager) SetComment(ctx context.Context, instanceID int, hashes []
 	})
 }
 
-func (sm *SyncManager) SetCategory(ctx context.Context, instanceID int, hashes []string, category string) error {
-	cleanup := &FolderCleanupOp{Kind: FolderCleanupSetCategory, Category: category}
-	return sm.editTorrents(ctx, instanceID, hashes, "set category", cleanup, func(client *Client, hashes []string) error {
+func (sm *SyncManager) SetCategory(ctx context.Context, instanceID int, hashes []string, category string, actor Actor) error {
+	return sm.editGated(ctx, instanceID, hashes, "set category", Change{Kind: ChangeSetCategory, Category: category}, actor, func(client *Client, hashes []string) error {
 		return client.SetCategoryCtx(ctx, hashes, category)
 	})
 }
 
-func (sm *SyncManager) SetAutoTMM(ctx context.Context, instanceID int, hashes []string, enable bool) error {
-	var cleanup *FolderCleanupOp
+func (sm *SyncManager) SetAutoTMM(ctx context.Context, instanceID int, hashes []string, enable bool, actor Actor) error {
+	change := Change{Kind: ChangeAutoTMMOff}
 	if enable {
-		cleanup = &FolderCleanupOp{Kind: FolderCleanupEnableATM}
+		change.Kind = ChangeAutoTMMOn
 	}
-	return sm.editTorrents(ctx, instanceID, hashes, "set auto TMM", cleanup, func(client *Client, hashes []string) error {
+	return sm.editGated(ctx, instanceID, hashes, "set auto TMM", change, actor, func(client *Client, hashes []string) error {
 		return client.SetAutoManagementCtx(ctx, hashes, enable)
 	})
 }
@@ -3880,7 +3886,7 @@ func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name st
 		edit = func() error { return client.EditCategoryWithOptionsCtx(ctx, name, opts) }
 	}
 
-	folders := sm.PrepareFolderCleanup(ctx, instanceID, FolderCleanupOp{Kind: FolderCleanupEditCategory, EditedCategory: name, Path: path})
+	folders := sm.PrepareFolderCleanup(ctx, instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path})
 	if err := edit(); err != nil {
 		if existed && errors.Is(err, qbt.ErrCategoryEditingFailed) {
 			return nil
@@ -4150,14 +4156,12 @@ func (sm *SyncManager) SetTorrentDownloadLimit(ctx context.Context, instanceID i
 	})
 }
 
-func (sm *SyncManager) SetLocation(ctx context.Context, instanceID int, hashes []string, location string) error {
+func (sm *SyncManager) SetLocation(ctx context.Context, instanceID int, hashes []string, location string, actor Actor) error {
 	if strings.TrimSpace(location) == "" {
 		return errors.New("location cannot be empty")
 	}
 
-	cleanup := &FolderCleanupOp{Kind: FolderCleanupSetLocation, Path: location}
-	return sm.editTorrents(ctx, instanceID, hashes, "set location", cleanup, func(client *Client, hashes []string) error {
-		sm.beforeTorrentChange(ctx, instanceID, hashes, TorrentChangeMove)
+	return sm.editGated(ctx, instanceID, hashes, "set location", Change{Kind: ChangeSetLocation, Path: location}, actor, func(client *Client, hashes []string) error {
 		if err := client.SetLocationCtx(ctx, hashes, location); err != nil {
 			return fmt.Errorf("failed to set torrent location: %w", err)
 		}
@@ -4175,7 +4179,7 @@ func (sm *SyncManager) SetLocation(ctx context.Context, instanceID int, hashes [
 	})
 }
 
-func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID int, hash string, indices []int, priority int) error {
+func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID int, hash string, indices []int, priority int, actor Actor) error {
 	if err := sm.checkVersion(ctx, instanceID, func(client *Client) error {
 		if !client.Supports(CapFilePriority) {
 			return errors.New("qBittorrent instance does not support file priority changes (requires WebAPI 2.2.0+)")
@@ -4185,7 +4189,7 @@ func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID in
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "set file priorities", nil, func(client *Client, forwarded []string) error {
+	return sm.editGated(ctx, instanceID, []string{hash}, "set file priorities", Change{Kind: ChangeFilePriority}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
 		if len(indices) == 0 {
 			return errors.New("at least one file index is required")
@@ -4225,7 +4229,7 @@ func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID in
 	})
 }
 
-func (sm *SyncManager) RenameTorrent(ctx context.Context, instanceID int, hash, name string) error {
+func (sm *SyncManager) RenameTorrent(ctx context.Context, instanceID int, hash, name string, actor Actor) error {
 	if err := sm.checkVersion(ctx, instanceID, func(client *Client) error {
 		if !client.Supports(CapRenameTorrent) {
 			return errors.New("qBittorrent instance does not support torrent renaming (requires WebAPI 2.0.0+, qBittorrent 4.1.0+)")
@@ -4235,7 +4239,7 @@ func (sm *SyncManager) RenameTorrent(ctx context.Context, instanceID int, hash, 
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "rename torrent", nil, func(client *Client, forwarded []string) error {
+	return sm.editGated(ctx, instanceID, []string{hash}, "rename torrent", Change{Kind: ChangeRenameTorrent}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
 		trimmed := strings.TrimSpace(name)
 		if trimmed == "" {
@@ -4249,7 +4253,7 @@ func (sm *SyncManager) RenameTorrent(ctx context.Context, instanceID int, hash, 
 	})
 }
 
-func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string) error {
+func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor Actor) error {
 	if err := sm.checkVersion(ctx, instanceID, func(client *Client) error {
 		if !client.Supports(CapRenameFile) {
 			return errors.New("qBittorrent instance does not support file renaming (requires WebAPI 2.4.0+, qBittorrent 4.2.1+)")
@@ -4259,17 +4263,15 @@ func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, ha
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "rename file", nil, func(client *Client, forwarded []string) error {
+	if strings.TrimSpace(oldPath) == "" {
+		return errors.New("original file path cannot be empty")
+	}
+	if strings.TrimSpace(newPath) == "" {
+		return errors.New("new file path cannot be empty")
+	}
+
+	return sm.editGated(ctx, instanceID, []string{hash}, "rename file", Change{Kind: ChangeRenameFile}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if strings.TrimSpace(oldPath) == "" {
-			return errors.New("original file path cannot be empty")
-		}
-
-		if strings.TrimSpace(newPath) == "" {
-			return errors.New("new file path cannot be empty")
-		}
-
-		sm.beforeTorrentChange(ctx, instanceID, []string{hash}, TorrentChangeRename)
 		if err := client.RenameFileCtx(ctx, hash, oldPath, newPath); err != nil {
 			return fmt.Errorf("failed to rename file: %w", err)
 		}
@@ -4285,7 +4287,7 @@ func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, ha
 	})
 }
 
-func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string) error {
+func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor Actor) error {
 	if err := sm.checkVersion(ctx, instanceID, func(client *Client) error {
 		if !client.Supports(CapRenameFolder) {
 			return errors.New("qBittorrent instance does not support folder renaming (requires WebAPI 2.7.0+, qBittorrent 4.3.3+)")
@@ -4295,17 +4297,15 @@ func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, 
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "rename folder", nil, func(client *Client, forwarded []string) error {
+	if strings.TrimSpace(oldPath) == "" {
+		return errors.New("original folder path cannot be empty")
+	}
+	if strings.TrimSpace(newPath) == "" {
+		return errors.New("new folder path cannot be empty")
+	}
+
+	return sm.editGated(ctx, instanceID, []string{hash}, "rename folder", Change{Kind: ChangeRenameFolder}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if strings.TrimSpace(oldPath) == "" {
-			return errors.New("original folder path cannot be empty")
-		}
-
-		if strings.TrimSpace(newPath) == "" {
-			return errors.New("new folder path cannot be empty")
-		}
-
-		sm.beforeTorrentChange(ctx, instanceID, []string{hash}, TorrentChangeRename)
 		if err := client.RenameFolderCtx(ctx, hash, oldPath, newPath); err != nil {
 			return fmt.Errorf("failed to rename folder: %w", err)
 		}

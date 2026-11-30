@@ -57,7 +57,7 @@ type torrentContentResolver interface {
 }
 
 type torrentDeleter interface {
-	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.DeleteActor) error
+	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.Actor) error
 }
 
 type TorrentsHandler struct {
@@ -72,26 +72,17 @@ type TorrentsHandler struct {
 	deleter           torrentDeleter
 	unregistered      unregisteredSource
 	installPaths      installPaths
-	held              qbittorrent.TorrentHolds
 }
 
-func (h *TorrentsHandler) SetHeldTorrents(held qbittorrent.TorrentHolds) {
-	h.held = held
-}
+var userActor = qbittorrent.Actor{Kind: qbittorrent.ActorUser}
 
-var bulkActionMoves = []string{"delete", "deleteWithFiles", "setLocation", "setCategory", "toggleAutoTMM"}
-
-func (h *TorrentsHandler) respondIfHeld(ctx context.Context, w http.ResponseWriter, instanceID int, hashes ...string) bool {
-	if h.held == nil {
-		return false
-	}
-	heldErr, verifyErr := h.checkHeld(ctx, instanceID, hashes)
-	if heldErr != nil {
-		RespondError(w, http.StatusConflict, heldErr.Error())
+func respondIfRefused(w http.ResponseWriter, err error, instanceID int, operation string) bool {
+	if held, ok := errors.AsType[*qbittorrent.HeldError](err); ok {
+		RespondError(w, http.StatusConflict, held.Error())
 		return true
 	}
-	if verifyErr != nil {
-		if respondIfInstanceDisabled(w, verifyErr, instanceID, "torrents:holdCheck") {
+	if check, ok := errors.AsType[*qbittorrent.HoldCheckError](err); ok {
+		if respondIfInstanceDisabled(w, check.Err, instanceID, operation) {
 			return true
 		}
 		RespondError(w, http.StatusServiceUnavailable, "Unable to verify whether a Transfer or Share holds this torrent")
@@ -100,12 +91,26 @@ func (h *TorrentsHandler) respondIfHeld(ctx context.Context, w http.ResponseWrit
 	return false
 }
 
-func (h *TorrentsHandler) checkHeld(ctx context.Context, instanceID int, hashes []string) (heldErr, verifyErr error) {
-	var raws []string
-	for _, list := range hashes {
-		raws = slices.AppendSeq(raws, strings.SplitSeq(list, "|"))
+func bulkActionChange(req BulkActionRequest) (qbittorrent.Change, bool) {
+	switch req.Action {
+	case "delete":
+		if req.DeleteFiles {
+			return qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}, true
+		}
+		return qbittorrent.Change{Kind: qbittorrent.ChangeDelete}, true
+	case "deleteWithFiles":
+		return qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}, true
+	case "setLocation":
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation, Path: req.Location}, true
+	case "setCategory":
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetCategory, Category: req.Category}, true
+	case "toggleAutoTMM":
+		if req.Enable {
+			return qbittorrent.Change{Kind: qbittorrent.ChangeAutoTMMOn}, true
+		}
+		return qbittorrent.Change{Kind: qbittorrent.ChangeAutoTMMOff}, true
 	}
-	return h.syncManager.CheckHeld(ctx, h.held, instanceID, infohash.Unique(raws))
+	return qbittorrent.Change{}, false
 }
 
 func truncateExpr(expr string, maxLen int) string {
@@ -1308,9 +1313,10 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(targetInstanceIDs)
 
-	if slices.Contains(bulkActionMoves, req.Action) {
+	if change, gated := bulkActionChange(req); gated && len(targetInstanceIDs) > 1 {
 		for _, targetInstanceID := range targetInstanceIDs {
-			if h.respondIfHeld(r.Context(), w, targetInstanceID, targetsByInstance[targetInstanceID]...) {
+			err := h.syncManager.CheckChange(r.Context(), targetInstanceID, change.On(targetsByInstance[targetInstanceID]), userActor)
+			if respondIfRefused(w, err, targetInstanceID, "torrents:holdCheck") {
 				return
 			}
 		}
@@ -1323,6 +1329,9 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 		}
 
 		actionErr := h.executeBulkActionForInstance(r.Context(), targetInstanceID, req, hashes)
+		if respondIfRefused(w, actionErr, targetInstanceID, "torrents:holdCheck") {
+			return
+		}
 		if actionErr != nil {
 			if instanceID != allInstancesID {
 				if respondIfInstanceDisabled(w, actionErr, targetInstanceID, "torrents:bulkAction") {
@@ -1486,9 +1495,9 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 	case "setComment":
 		return h.syncManager.SetComment(ctx, instanceID, hashes, req.Comment)
 	case "setCategory":
-		return h.syncManager.SetCategory(ctx, instanceID, hashes, req.Category)
+		return h.syncManager.SetCategory(ctx, instanceID, hashes, req.Category, userActor)
 	case "toggleAutoTMM":
-		return h.syncManager.SetAutoTMM(ctx, instanceID, hashes, req.Enable)
+		return h.syncManager.SetAutoTMM(ctx, instanceID, hashes, req.Enable, userActor)
 	case "forceStart":
 		return h.syncManager.SetForceStart(ctx, instanceID, hashes, req.Enable)
 	case "setShareLimit":
@@ -1501,7 +1510,7 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 		if req.Location == "" {
 			return errors.New("location parameter is required for setLocation action")
 		}
-		return h.syncManager.SetLocation(ctx, instanceID, hashes, req.Location)
+		return h.syncManager.SetLocation(ctx, instanceID, hashes, req.Location, userActor)
 	case "editTrackers":
 		if req.TrackerOldURL == "" || req.TrackerNewURL == "" {
 			return errors.New("both trackerOldURL and trackerNewURL are required for editTrackers action")
@@ -1519,7 +1528,7 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 		return h.syncManager.BulkRemoveTrackers(ctx, instanceID, hashes, req.TrackerURLs)
 	case "delete", "deleteWithFiles":
 		deleteFiles := req.Action == "deleteWithFiles" || req.DeleteFiles
-		return h.deleter.DeleteTorrents(ctx, instanceID, hashes, deleteFiles, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorUser})
+		return h.deleter.DeleteTorrents(ctx, instanceID, hashes, deleteFiles, userActor)
 	default:
 		return h.syncManager.BulkAction(ctx, instanceID, hashes, req.Action)
 	}
@@ -2012,12 +2021,8 @@ func (h *TorrentsHandler) RenameTorrent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if h.respondIfHeld(r.Context(), w, instanceID, hash) {
-		return
-	}
-
-	if err := h.syncManager.RenameTorrent(r.Context(), instanceID, hash, req.Name); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:rename") {
+	if err := h.syncManager.RenameTorrent(r.Context(), instanceID, hash, req.Name, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:rename") || respondIfInstanceDisabled(w, err, instanceID, "torrents:rename") {
 			return
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Msg("Failed to rename torrent")
@@ -2056,12 +2061,8 @@ func (h *TorrentsHandler) RenameTorrentFile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if h.respondIfHeld(r.Context(), w, instanceID, hash) {
-		return
-	}
-
-	if err := h.syncManager.RenameTorrentFile(r.Context(), instanceID, hash, req.OldPath, req.NewPath); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:renameFile") {
+	if err := h.syncManager.RenameTorrentFile(r.Context(), instanceID, hash, req.OldPath, req.NewPath, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:renameFile") || respondIfInstanceDisabled(w, err, instanceID, "torrents:renameFile") {
 			return
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Str("oldPath", req.OldPath).Str("newPath", req.NewPath).Msg("Failed to rename torrent file")
@@ -2100,12 +2101,8 @@ func (h *TorrentsHandler) RenameTorrentFolder(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if h.respondIfHeld(r.Context(), w, instanceID, hash) {
-		return
-	}
-
-	if err := h.syncManager.RenameTorrentFolder(r.Context(), instanceID, hash, req.OldPath, req.NewPath); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:renameFolder") {
+	if err := h.syncManager.RenameTorrentFolder(r.Context(), instanceID, hash, req.OldPath, req.NewPath, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:renameFolder") || respondIfInstanceDisabled(w, err, instanceID, "torrents:renameFolder") {
 			return
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Str("oldPath", req.OldPath).Str("newPath", req.NewPath).Msg("Failed to rename torrent folder")
@@ -2256,8 +2253,8 @@ func (h *TorrentsHandler) SetTorrentFilePriority(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if err := h.syncManager.SetTorrentFilePriority(r.Context(), instanceID, hash, req.Indices, req.Priority); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:setFilePriority") {
+	if err := h.syncManager.SetTorrentFilePriority(r.Context(), instanceID, hash, req.Indices, req.Priority, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:setFilePriority") || respondIfInstanceDisabled(w, err, instanceID, "torrents:setFilePriority") {
 			return
 		}
 		switch {

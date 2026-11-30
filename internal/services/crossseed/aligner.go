@@ -19,11 +19,13 @@ const alignRenameAttempts = 3
 
 type alignerSync interface {
 	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
-	RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
-	RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
+	RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor qbittorrent.Actor) error
+	RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor qbittorrent.Actor) error
 }
 
 var _ alignerSync = (*qbittorrent.SyncManager)(nil)
+
+var crossSeedActor = qbittorrent.Actor{Kind: qbittorrent.ActorCrossSeed}
 
 type FileRename struct {
 	OldPath string
@@ -107,9 +109,9 @@ func (a *Aligner) rename(ctx context.Context, instanceID int, hash, oldPath, new
 	var err error
 	for attempt := 1; attempt <= alignRenameAttempts; attempt++ {
 		if folder {
-			err = a.sync.RenameTorrentFolder(ctx, instanceID, hash, oldPath, newPath)
+			err = a.sync.RenameTorrentFolder(ctx, instanceID, hash, oldPath, newPath, crossSeedActor)
 		} else {
-			err = a.sync.RenameTorrentFile(ctx, instanceID, hash, oldPath, newPath)
+			err = a.sync.RenameTorrentFile(ctx, instanceID, hash, oldPath, newPath, crossSeedActor)
 		}
 
 		watch := a.verifyWait

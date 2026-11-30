@@ -1091,7 +1091,7 @@ func (m *rootlessFolderAlignmentSyncManager) GetTorrentFilesBatch(_ context.Cont
 	return result, nil
 }
 
-func (m *rootlessFolderAlignmentSyncManager) RenameTorrentFile(_ context.Context, _ int, _, oldPath, newPath string) error {
+func (m *rootlessFolderAlignmentSyncManager) RenameTorrentFile(_ context.Context, _ int, _, oldPath, newPath string, _ qbittorrent.Actor) error {
 	m.renames = append(m.renames, fileRenameInstruction{oldPath: oldPath, newPath: newPath})
 	for i := range m.files {
 		if m.files[i].Name == oldPath {

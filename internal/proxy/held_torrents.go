@@ -21,16 +21,7 @@ import (
 	"github.com/autobrr/qui/pkg/redact"
 )
 
-type heldTorrents interface {
-	qbittorrent.TorrentHolds
-	HoldsAny(instanceID int) bool
-}
-
 type heldPick func(ctx context.Context, instanceID int, form url.Values) ([]infohash.Hash, error)
-
-func (h *Handler) SetHeldTorrents(held heldTorrents) {
-	h.held = held
-}
 
 func (h *Handler) handleRenameTorrent(w http.ResponseWriter, r *http.Request) {
 	h.forwardUnlessHeld(w, r, h.heldHashes("hash"))
@@ -60,10 +51,11 @@ func (h *Handler) forwardUnlessHeld(w http.ResponseWriter, r *http.Request, pick
 func (h *Handler) refuseIfHeld(w http.ResponseWriter, r *http.Request, body []byte, pick heldPick) bool {
 	ctx := r.Context()
 	instanceID := GetInstanceIDFromContext(ctx)
-	if h.held == nil || !h.held.HoldsAny(instanceID) {
+	if !h.syncManager.HasHolds(instanceID) {
 		return false
 	}
-	logger := log.With().Int("instanceId", instanceID).Str("client", GetClientAPIKeyFromContext(ctx).ClientName).Str("path", redact.ProxyPath(r.URL.Path)).Logger()
+	keyName := GetClientAPIKeyFromContext(ctx).ClientName
+	logger := log.With().Int("instanceId", instanceID).Str("client", keyName).Str("path", redact.ProxyPath(r.URL.Path)).Logger()
 
 	form, ok := bodyForm(r, body)
 	if !ok {
@@ -74,7 +66,7 @@ func (h *Handler) refuseIfHeld(w http.ResponseWriter, r *http.Request, body []by
 	requested, verifyErr := pick(ctx, instanceID, form)
 	var heldErr error
 	if verifyErr == nil {
-		heldErr, verifyErr = h.syncManager.CheckHeld(ctx, h.held, instanceID, requested)
+		heldErr, verifyErr = h.syncManager.CheckHeld(ctx, instanceID, requested, qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName})
 	}
 	switch {
 	case heldErr != nil:

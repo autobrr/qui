@@ -72,7 +72,7 @@ func newHeldProxyRig(t *testing.T) *proxyRig {
 	require.NoError(t, store.RegisterHelper(t.Context(), transfer.Helper{
 		InstanceID: r.instanceID, Hash: mustHash(t, helperV1), Random: []byte("salt"), Owner: transfer.OwnerShare, OwnerID: 1,
 	}))
-	r.handler.SetHeldTorrents(store)
+	r.handler.syncManager.SetHolds(store)
 	return r
 }
 
@@ -136,7 +136,7 @@ func TestProxyReadsNoMaindataWhenNothingIsHeldOnTheInstance(t *testing.T) {
 	require.NoError(t, store.RegisterHelper(t.Context(), transfer.Helper{
 		InstanceID: r.instanceID + 1, Hash: mustHash(t, freeHash), Random: []byte("salt"), Owner: transfer.OwnerShare, OwnerID: 1,
 	}))
-	r.handler.SetHeldTorrents(store)
+	r.handler.syncManager.SetHolds(store)
 	reads := r.stub.Calls("sync/maindata")
 
 	rec := r.post(r.handler.handleSetLocation, "torrents/setLocation", "hashes=all&location="+r.p("torrents/movies"))

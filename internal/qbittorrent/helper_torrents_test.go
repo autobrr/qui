@@ -48,7 +48,7 @@ func newHelperRig(t *testing.T) (*SyncManager, *qbtstub.Server, string) {
 func TestDeleteWithFilesRefusesAHelperTorrent(t *testing.T) {
 	t.Parallel()
 	sm, stub, root := newHelperRig(t)
-	user := DeleteActor{Kind: DeleteActorUser}
+	user := Actor{Kind: ActorUser}
 
 	err := sm.DeleteTorrents(t.Context(), 1, []string{hashB, hashA}, true, user)
 	require.ErrorIs(t, err, ErrHelperTorrentFiles)
@@ -80,7 +80,7 @@ func TestATaggedTorrentWithoutARegistryRowIsNoHelper(t *testing.T) {
 	}
 	require.Equal(t, map[string]string{hashB: ""}, badges)
 
-	require.NoError(t, sm.DeleteTorrents(t.Context(), 1, []string{hashB}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, sm.DeleteTorrents(t.Context(), 1, []string{hashB}, true, Actor{Kind: ActorUser}))
 	require.NoFileExists(t, filepath.Join(root, hashB, "Show.S01E01.mkv"))
 }
 
@@ -105,20 +105,20 @@ func TestDeleteWithFilesRefusesAHybridHelperTorrentByOtherHash(t *testing.T) {
 	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
 	sm.SetHelperTorrents(fakeHelpers{hybridV1: "transfer"})
 
-	err = sm.DeleteTorrents(t.Context(), 1, []string{hybridV2}, true, DeleteActor{Kind: DeleteActorUser})
+	err = sm.DeleteTorrents(t.Context(), 1, []string{hybridV2}, true, Actor{Kind: ActorUser})
 	require.ErrorIs(t, err, ErrHelperTorrentFiles)
 	require.Zero(t, stub.Calls("torrents/delete"))
 	require.FileExists(t, filepath.Join(root, hybridV1, "Show.S01E01.mkv"))
 
 	sm.SetHelperTorrents(fakeHelpers{hybridV2: "transfer"})
-	require.ErrorIs(t, sm.RefuseHelperFiles(t.Context(), 1, []string{"all"}), ErrHelperTorrentFiles)
+	require.ErrorIs(t, sm.CheckChange(t.Context(), 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{"all"}), userActor), ErrHelperTorrentFiles)
 
 	unsynced, err := NewClientWithTimeout(1, stub.URL, "", "", "", nil, nil, false, time.Second, time.Second)
 	require.NoError(t, err)
 	t.Cleanup(unsynced.optimisticUpdates.Close)
 	smFresh := NewSyncManager(&ClientPool{clients: map[int]*Client{1: unsynced}, creationLocks: map[int]*sync.Mutex{}}, nil)
 	smFresh.SetHelperTorrents(fakeHelpers{hybridV1: "transfer"})
-	require.ErrorIs(t, smFresh.RefuseHelperFiles(t.Context(), 1, []string{hybridV2}), ErrHelperTorrentFiles)
+	require.ErrorIs(t, smFresh.CheckChange(t.Context(), 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{hybridV2}), userActor), ErrHelperTorrentFiles)
 
 	var failSync atomic.Bool
 	badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,7 +143,7 @@ func TestDeleteWithFilesRefusesAHybridHelperTorrentByOtherHash(t *testing.T) {
 	failSync.Store(true)
 	smDown := NewSyncManager(&ClientPool{clients: map[int]*Client{1: down}, creationLocks: map[int]*sync.Mutex{}}, nil)
 	smDown.SetHelperTorrents(fakeHelpers{hybridV1: "transfer"})
-	require.Error(t, smDown.RefuseHelperFiles(t.Context(), 1, []string{hybridV2}))
+	require.Error(t, smDown.CheckChange(t.Context(), 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{hybridV2}), userActor))
 }
 
 type helpersRegisteredOnSync struct {
@@ -172,11 +172,11 @@ func TestRefuseHelperFilesSeesAHelperRegisteredDuringTheFreshSync(t *testing.T) 
 	for name, check := range map[string]func(helpers HelperTorrents) error{
 		"all": func(helpers HelperTorrents) error {
 			sm.SetHelperTorrents(helpers)
-			return sm.RefuseHelperFiles(t.Context(), 1, []string{"all"})
+			return sm.CheckChange(t.Context(), 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{"all"}), userActor)
 		},
 		"by hash": func(helpers HelperTorrents) error {
 			smFresh.SetHelperTorrents(helpers)
-			return smFresh.RefuseHelperFiles(t.Context(), 1, []string{hashB})
+			return smFresh.CheckChange(t.Context(), 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{hashB}), userActor)
 		},
 	} {
 		helpers := helpersRegisteredOnSync{

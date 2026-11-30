@@ -162,7 +162,7 @@ func TestReadersThatAskForHelperTorrentsGetThem(t *testing.T) {
 	require.Equal(t, 2, resp.Total)
 	require.Equal(t, 2, resp.Counts.Tags["qui-transfer"], "the Sidebar counts of the torrent list count the Helper torrent")
 
-	require.ErrorIs(t, sm.RefuseHelperFiles(ctx, 1, []string{"all"}), ErrHelperTorrentFiles, "the delete guard's all list sees the Helper torrent")
+	require.ErrorIs(t, sm.CheckChange(ctx, 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{"all"}), userActor), ErrHelperTorrentFiles, "the delete guard's all list sees the Helper torrent")
 }
 
 func TestHelperTorrentsGetNoFinishOrAddEvent(t *testing.T) {
