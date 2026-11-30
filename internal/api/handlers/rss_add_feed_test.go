@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -24,6 +26,10 @@ import (
 
 func TestAddRSSFeedFailureHidesTheFeedKey(t *testing.T) {
 	const key = "fedcba9876543210fedcba9876543210"
+	logs := &lockedLog{}
+	origLogger := log.Logger
+	log.Logger = zerolog.New(logs).Level(zerolog.ErrorLevel)
+	t.Cleanup(func() { log.Logger = origLogger })
 	stub := qbtstub.New(t, t.TempDir())
 	db := testdb.NewMigratedSQLite(t, t.Name())
 	instanceStore, err := models.NewInstanceStore(db, make([]byte, 32))
@@ -44,15 +50,16 @@ func TestAddRSSFeedFailureHidesTheFeedKey(t *testing.T) {
 	} {
 		for _, folder := range []string{"", "Shows"} {
 			name := fmt.Sprintf("%s in %q", feedURL, folder)
-			logs := captureLogs(t)
+			before := len(logs.String())
 			body, err := json.Marshal(map[string]string{"url": feedURL, "path": folder})
 			require.NoError(t, err)
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, fmt.Sprintf("/api/instances/%d/rss/feeds", instance.ID), bytes.NewReader(body)))
 
 			require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
-			require.Contains(t, logs.String(), "failed to add RSS feed", name)
-			assert.NotContains(t, logs.String(), key, name)
+			lines := logs.String()[before:]
+			require.Contains(t, lines, "failed to add RSS feed", name)
+			assert.NotContains(t, lines, key, name)
 			assert.NotContains(t, rec.Body.String(), key, name)
 		}
 	}
