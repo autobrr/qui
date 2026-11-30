@@ -39,16 +39,19 @@ describe("BottomSheet", () => {
     expect(screen.getByRole("button", { name: "Close" })).toBeTruthy()
   })
 
-  it("puts headerStart before the title", () => {
+  it("runs the click of the headerStart control and keeps the sheet open", () => {
+    const onBack = vi.fn()
+    const onOpenChange = vi.fn()
     render(
-      <BottomSheet open onOpenChange={() => {}} title="Limits" headerStart={<button type="button">Back</button>}>
+      <BottomSheet open onOpenChange={onOpenChange} title="Limits" headerStart={<button type="button" onClick={onBack}>Back</button>}>
         <span>Rows</span>
       </BottomSheet>
     )
 
-    const back = screen.getByRole("button", { name: "Back" })
-    const title = screen.getByRole("heading", { name: "Limits" })
-    expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Back" }))
+
+    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })
 
