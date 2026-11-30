@@ -30,8 +30,6 @@ export interface WhatsNewDialogProps {
 
 export function WhatsNewDialog({ release, currentVersion, open, onOpenChange, action }: WhatsNewDialogProps) {
   const { t } = useTranslation("common")
-  const notes = useMemo(() => parseReleaseNotes(release.body ?? ""), [release.body])
-  const empty = notes.sections.length === 0 && notes.groups.length === 0
   const phone = useIsPhone()
 
   const Header = phone ? DrawerHeader : DialogHeader
@@ -50,44 +48,7 @@ export function WhatsNewDialog({ release, currentVersion, open, onOpenChange, ac
         </Description>
       </Header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-6 py-5 max-md:px-4">
-        {empty && <p className="text-sm text-muted-foreground">{t("whatsNew.empty")}</p>}
-
-        {notes.sections.map(section => section.tone === "notice" ? (
-          <Alert key={section.title} variant="warning">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>{section.title}</AlertTitle>
-            <AlertDescription>
-              <ReleaseMarkdown markdown={section.markdown} />
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <section key={section.title} className="flex flex-col gap-3">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{section.title}</h3>
-            {section.highlights ? <HighlightList highlights={section.highlights} /> : <ReleaseMarkdown markdown={section.markdown} />}
-          </section>
-        ))}
-
-        {notes.groups.length > 0 && (
-          <section className="flex flex-col gap-1">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("whatsNew.allChanges")}</h3>
-            <Accordion type="multiple">
-              {notes.groups.map(group => <ChangeGroupItem key={group.kind} group={group} />)}
-            </Accordion>
-            {notes.contributors.length > 0 && (
-              <p className="pt-2 text-xs text-muted-foreground">
-                {t("whatsNew.contributors")}{" "}
-                {notes.contributors.map((author, index) => (
-                  <span key={author}>
-                    {index > 0 && ", "}
-                    <a href={`https://github.com/${author}`} target="_blank" rel="noopener noreferrer" className="text-foreground hover:underline">@{author}</a>
-                  </span>
-                ))}
-              </p>
-            )}
-          </section>
-        )}
-      </div>
+      <ReleaseNotesBody body={release.body ?? ""} />
 
       <div className="flex shrink-0 flex-col-reverse items-center gap-3 border-t px-6 py-3 max-md:px-4 sm:flex-row sm:justify-between">
         <a href={release.html_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline">
@@ -115,6 +76,52 @@ export function WhatsNewDialog({ release, currentVersion, open, onOpenChange, ac
         {content}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function ReleaseNotesBody({ body }: { body: string }) {
+  const { t } = useTranslation("common")
+  const notes = useMemo(() => parseReleaseNotes(body), [body])
+  const empty = notes.sections.length === 0 && notes.groups.length === 0
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-6 py-5 max-md:px-4">
+      {empty && <p className="text-sm text-muted-foreground">{t("whatsNew.empty")}</p>}
+
+      {notes.sections.map(section => section.tone === "notice" ? (
+        <Alert key={section.title} variant="warning">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>{section.title}</AlertTitle>
+          <AlertDescription>
+            <ReleaseMarkdown markdown={section.markdown} />
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <section key={section.title} className="flex flex-col gap-3">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{section.title}</h3>
+          {section.highlights ? <HighlightList highlights={section.highlights} /> : <ReleaseMarkdown markdown={section.markdown} />}
+        </section>
+      ))}
+
+      {notes.groups.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("whatsNew.allChanges")}</h3>
+          <Accordion type="multiple">
+            {notes.groups.map(group => <ChangeGroupItem key={group.kind} group={group} />)}
+          </Accordion>
+          {notes.contributors.length > 0 && (
+            <p className="pt-2 text-xs text-muted-foreground">
+              {t("whatsNew.contributors")}{" "}
+              {notes.contributors.map((author, index) => (
+                <span key={author}>
+                  {index > 0 && ", "}
+                  <a href={`https://github.com/${author}`} target="_blank" rel="noopener noreferrer" className="text-foreground hover:underline">@{author}</a>
+                </span>
+              ))}
+            </p>
+          )}
+        </section>
+      )}
+    </div>
   )
 }
 
