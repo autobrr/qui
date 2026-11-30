@@ -214,6 +214,7 @@ func TestOrphanScan_TriggerReplacesOnlyARemotePreview(t *testing.T) {
 	require.NoError(t, err)
 	store := models.NewOrphanScanStore(db)
 	service := orphanscan.NewService(orphanscan.DefaultConfig(), instances, store, nil, nil, nil)
+	t.Cleanup(service.WaitForRuns)
 	hub, events := newActivityHub(t)
 	service.SetActivityPublisher(hub)
 	router := newOrphanScanRouter(NewOrphanScanHandler(store, instances, service))

@@ -85,23 +85,65 @@ func (h *TorrentsHandler) SetHeldTorrents(held heldTorrents) {
 
 var bulkActionMoves = []string{"delete", "deleteWithFiles", "setLocation", "setCategory", "toggleAutoTMM"}
 
-func (h *TorrentsHandler) respondIfHeld(w http.ResponseWriter, instanceID int, hashes ...string) bool {
+func (h *TorrentsHandler) respondIfHeld(ctx context.Context, w http.ResponseWriter, instanceID int, hashes ...string) bool {
 	if h.held == nil {
 		return false
 	}
-	for _, list := range hashes {
-		for raw := range strings.SplitSeq(list, "|") {
-			hash, err := infohash.Parse(raw)
-			if err != nil {
-				continue
-			}
-			if err := h.held.Hold(instanceID, hash); err != nil {
-				RespondError(w, http.StatusConflict, err.Error())
-				return true
-			}
+	heldErr, verifyErr := h.checkHeld(ctx, instanceID, hashes)
+	if heldErr != nil {
+		RespondError(w, http.StatusConflict, heldErr.Error())
+		return true
+	}
+	if verifyErr != nil {
+		if respondIfInstanceDisabled(w, verifyErr, instanceID, "torrents:holdCheck") {
+			return true
 		}
+		RespondError(w, http.StatusServiceUnavailable, "Unable to verify whether a Transfer or Share holds this torrent")
+		return true
 	}
 	return false
+}
+
+func (h *TorrentsHandler) checkHeld(ctx context.Context, instanceID int, hashes []string) (heldErr, verifyErr error) {
+	var raws []string
+	for _, list := range hashes {
+		raws = slices.AppendSeq(raws, strings.SplitSeq(list, "|"))
+	}
+	requested := infohash.Unique(raws)
+	if err := h.holdAny(instanceID, requested); err != nil || len(requested) == 0 || h.contentResolver == nil {
+		return err, nil
+	}
+
+	filter := qbittorrent.TorrentRefFilter{Hashes: requested, WithHelperTorrents: true}
+	torrents, err := h.contentResolver.GetTorrentRefs(ctx, instanceID, filter)
+	if err == nil {
+		found := qbittorrent.TorrentHashes(torrents)
+		if holdErr := h.holdAny(instanceID, found.Hashes()); holdErr != nil {
+			return holdErr, nil
+		}
+		filter.Hashes = slices.DeleteFunc(requested, found.Has)
+		if len(filter.Hashes) == 0 {
+			return nil, nil
+		}
+	}
+	if h.syncManager == nil {
+		return nil, err
+	}
+
+	fresh, err := h.syncManager.GetTorrentRefsFresh(ctx, instanceID, filter)
+	if err != nil {
+		return nil, err
+	}
+	return h.holdAny(instanceID, qbittorrent.TorrentHashes(fresh).Hashes()), nil
+}
+
+func (h *TorrentsHandler) holdAny(instanceID int, hashes []infohash.Hash) error {
+	for _, hash := range hashes {
+		if err := h.held.Hold(instanceID, hash); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func truncateExpr(expr string, maxLen int) string {
@@ -1306,7 +1348,7 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 
 	if slices.Contains(bulkActionMoves, req.Action) {
 		for _, targetInstanceID := range targetInstanceIDs {
-			if h.respondIfHeld(w, targetInstanceID, targetsByInstance[targetInstanceID]...) {
+			if h.respondIfHeld(r.Context(), w, targetInstanceID, targetsByInstance[targetInstanceID]...) {
 				return
 			}
 		}
@@ -2008,7 +2050,7 @@ func (h *TorrentsHandler) RenameTorrent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if h.respondIfHeld(w, instanceID, hash) {
+	if h.respondIfHeld(r.Context(), w, instanceID, hash) {
 		return
 	}
 
@@ -2052,7 +2094,7 @@ func (h *TorrentsHandler) RenameTorrentFile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if h.respondIfHeld(w, instanceID, hash) {
+	if h.respondIfHeld(r.Context(), w, instanceID, hash) {
 		return
 	}
 
@@ -2096,7 +2138,7 @@ func (h *TorrentsHandler) RenameTorrentFolder(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if h.respondIfHeld(w, instanceID, hash) {
+	if h.respondIfHeld(r.Context(), w, instanceID, hash) {
 		return
 	}
 
