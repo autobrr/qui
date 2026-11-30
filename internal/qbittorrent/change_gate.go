@@ -4,12 +4,10 @@
 package qbittorrent
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
@@ -252,47 +250,18 @@ func (sm *SyncManager) endShares(ctx context.Context, instanceID int, change Cha
 
 func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int, change Change) func(*qbt.Torrent) bool {
 	moves := func(*qbt.Torrent) bool { return false }
-	if change.Kind == ChangeRemoveCategories {
-		categories, err := sm.instanceCategories(ctx, instanceID)
-		if err != nil {
-			return moves
+	if change.Kind == ChangeEditCategory || change.Kind == ChangeRemoveCategories {
+		if stays, ok := sm.categoryChangeStays(ctx, instanceID, change); ok {
+			return stays
 		}
-		prefs, rule, ok := sm.categoryRule(ctx, instanceID)
-		if !ok || prefs.SavePath == "" {
-			return moves
-		}
-		return func(t *qbt.Torrent) bool {
-			if t.Progress < 1 && t.DownloadPath != "" {
-				return false
-			}
-			d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath))
-			defaultSave := d.Clean(prefs.SavePath)
-			return CategorySavePath(d, t.Category, categories, defaultSave, rule) == defaultSave
-		}
+		return moves
 	}
-	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn && change.Kind != ChangeEditCategory {
+	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn {
 		return moves
 	}
 	ownFolder, err := sm.categoryOwnFolders(ctx, instanceID)
 	if err != nil {
 		return moves
-	}
-	if change.Kind == ChangeEditCategory {
-		currentPath, ok := ownFolder(change.EditedCategory)
-		if !ok {
-			return moves
-		}
-		nest := true
-		if _, rule, ok := sm.categoryRule(ctx, instanceID); ok {
-			nest = rule.Nest
-		}
-		return func(t *qbt.Torrent) bool {
-			if t.Category != change.EditedCategory && (!nest || hasExplicitSubcategoryPath(t.Category, change.EditedCategory, ownFolder)) {
-				return true
-			}
-			d := fsops.ClientPaths(cmp.Or(t.SavePath, currentPath, change.Path))
-			return sameCategorySavePath(d, currentPath, change.Path)
-		}
 	}
 	return func(t *qbt.Torrent) bool {
 		if t.Progress < 1 && t.DownloadPath != "" {
@@ -306,49 +275,4 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 		folder, _ := ownFolder(category)
 		return d.Clean(folder) == d.Clean(t.SavePath)
 	}
-}
-
-func sameCategorySavePath(d fsops.PathDialect, a, b string) bool {
-	if a == "" || b == "" {
-		return a == b
-	}
-	return d.Clean(a) == d.Clean(b)
-}
-
-func hasExplicitSubcategoryPath(torrentCat, editedCat string, ownFolder func(string) (string, bool)) bool {
-	for cat := torrentCat; cat != editedCat; {
-		if p, _ := ownFolder(cat); p != "" {
-			return true
-		}
-		parent, _, ok := strings.CutLast(cat, "/")
-		if !ok {
-			break
-		}
-		cat = parent
-	}
-	return false
-}
-
-func (sm *SyncManager) instanceCategories(ctx context.Context, instanceID int) (map[string]qbt.Category, error) {
-	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
-	if err != nil {
-		return nil, err
-	}
-	return readCategories(owner, false), nil
-}
-
-func (sm *SyncManager) categoryRule(ctx context.Context, instanceID int) (*qbt.AppPreferences, CategoryPathRule, bool) {
-	client, err := sm.clientPool.GetClient(ctx, instanceID)
-	if err != nil {
-		return nil, CategoryPathRule{}, false
-	}
-	prefs, err := client.refreshAppPreferences(ctx)
-	if err != nil {
-		return nil, CategoryPathRule{}, false
-	}
-	rule, err := sm.CategoryPathRule(ctx, instanceID, prefs)
-	if err != nil {
-		return nil, CategoryPathRule{}, false
-	}
-	return prefs, rule, true
 }

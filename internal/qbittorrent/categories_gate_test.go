@@ -28,6 +28,20 @@ func TestEditCategorySubcategoriesOffPreservesChildShares(t *testing.T) {
 	require.Empty(t, ender.ended, "child category stays flat when subcategories are off")
 }
 
+func TestEditCategoryEffectiveInheritedPathPreservesShares(t *testing.T) {
+	t.Parallel()
+	r := newTriggerRig(t)
+	managed := r.perRelease(hashA, "tv")
+	managed.AutoTMM = true
+	r.add(managed)
+	ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+	r.sm.SetShareEnder(ender)
+
+	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv")))
+	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+	require.Empty(t, ender.ended, "explicit override matching effective inherited folder moves nothing")
+}
+
 func TestRemoveCategoriesPreservesSharesAtDefaultSavePath(t *testing.T) {
 	t.Parallel()
 	r := newTriggerRig(t)
