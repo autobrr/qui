@@ -593,5 +593,9 @@
     "moreActions": "추가 작업",
     "enabled": "사용",
     "clearSelection": "선택 해제"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "{{time}}까지 Prowlarr에서 사용할 수 없음",
+    "prowlarrQueryLimit": "Prowlarr 쿼리 한도에 도달함"
   }
 }

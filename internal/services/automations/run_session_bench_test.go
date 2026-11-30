@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -68,7 +69,7 @@ func benchRunService(b *testing.B, pairs int) (*Service, *models.Instance, *atom
 	require.NoError(b, err)
 	b.Cleanup(func() { _ = clientPool.Close() })
 	syncManager := qbittorrent.NewSyncManager(clientPool, nil)
-	matcher := crossseed.NewService(crossseed.Parts{Instances: instanceStore, Sync: syncManager, Settings: defaultCrossSeedSettings{}})
+	matcher := crossseed.NewService(crossseed.Parts{Instances: instanceStore, Sync: syncManager, Settings: defaultCrossSeedSettings{}, MetadataTransport: testutil.NoNetwork{}})
 	svc := NewService(DefaultConfig(), instanceStore, nil, nil, nil, syncManager, nil, nil, matcher, fsops.NewPool(instanceStore, localbackend.NewBackend()))
 	return svc, instance, fileReads
 }

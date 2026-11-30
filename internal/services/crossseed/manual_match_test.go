@@ -250,6 +250,10 @@ func (r *recordingApplySyncManager) BulkAction(ctx context.Context, instanceID i
 	return r.applyFakeSyncManager.BulkAction(ctx, instanceID, hashes, action)
 }
 
+func (r *recordingApplySyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return r.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 func TestCrossSeedManualTargetValidatedFilesStillRecheck(t *testing.T) {
 	t.Parallel()
 
