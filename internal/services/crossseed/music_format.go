@@ -145,6 +145,7 @@ func readMusicFormat(name string) musicFormat {
 		switch text := tokens[i].text; {
 		case musicCodecs[text]:
 			format.codec = text
+		case i > 0 && bitDepthAt(tokens, i-1) != 0:
 		case mp3Bitrates[text]:
 			format.bitrate = text
 		case bitDepthAt(tokens, i) != 0:

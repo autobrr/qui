@@ -250,6 +250,10 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB FLAC 24/44.1]", wantMatch: false,
 		},
 		{
+			name: "music sample rate that reads as a bitrate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24BIT Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [24/192]", wantMatch: true,
+		},
+		{
 			name: "music 24-bit written as a sample rate in kHz", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24-96kHz Lossless)",
 			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
 		},
