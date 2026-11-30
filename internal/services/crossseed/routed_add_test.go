@@ -777,6 +777,13 @@ func TestRoutedAddStopsWhenTheCrossSeedInstanceCannotSeeTheData(t *testing.T) {
 			wantMessage: "Cross-seed instance unavailable: seeds: list " + routedMapped + "/" + routedName + ": connection refused",
 			wantListed:  1,
 		},
+		{
+			name:        "a client lookup whose health check gets an answer other than 200",
+			listErr:     fmt.Errorf("%w: client healthcheck failed: %w: 502", qbittorrent.ErrNoClient, qbt.ErrUnexpectedStatus),
+			wantStatus:  crossSeedUnavailableStatus,
+			wantMessage: "Cross-seed instance unavailable: seeds: list " + routedMapped + "/" + routedName + ": failed to get client: client healthcheck failed: unexpected status code: 502",
+			wantListed:  1,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
