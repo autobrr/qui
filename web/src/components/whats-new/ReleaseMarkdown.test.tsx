@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest"
 
 import { preloadReleaseImages } from "./preload"
 import { InlineMarkdown, ReleaseMarkdown } from "./ReleaseMarkdown"
+import { parseReleaseNotes } from "./release-notes"
 
 describe("ReleaseMarkdown", () => {
   it("shows the same image element when the notes open again, so the browser does not download it again", () => {
@@ -89,6 +90,18 @@ describe("ReleaseMarkdown", () => {
   it("shows a reference image whose definition sits in a list item", () => {
     render(<ReleaseMarkdown markdown={"- **Rules.** ![Rules page][rules]\n\n  [rules]: https://example.invalid/rules-reference.png"} />)
     expect(screen.getByAltText("Rules page").getAttribute("src")).toBe("https://example.invalid/rules-reference.png")
+  })
+
+  it("resolves a reference in a section against a definition in another section of the release notes", () => {
+    const { sections: [highlights, breaking] } = parseReleaseNotes([
+      "## Highlights\n\n- **Rules.** ![Screenshot][screen]\n\n  [guide]: https://example.invalid/guide",
+      "## Breaking changes\n\nRead [the migration guide][guide].",
+      "### Bug Fixes\n\n* fix: keep the window open (#13) (@carol)",
+      "[screen]: https://example.invalid/screen.png",
+    ].join("\n\n"))
+    render(<><ReleaseMarkdown markdown={highlights.highlights?.[0]?.markdown ?? ""} /><ReleaseMarkdown markdown={breaking.markdown} /></>)
+    expect(screen.getByAltText("Screenshot").getAttribute("src")).toBe("https://example.invalid/screen.png")
+    expect(screen.getByRole("link", { name: "the migration guide" }).getAttribute("href")).toBe("https://example.invalid/guide")
   })
 
   it("links a bare URL without the period after it", () => {

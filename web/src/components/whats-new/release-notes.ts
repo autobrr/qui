@@ -60,6 +60,11 @@ function headingText(body: string, heading: Heading): string {
   return slice(body, heading.children).replace(/[*_`]/g, "").trim()
 }
 
+function definitionsOf(body: string, node: Nodes): string[] {
+  if (node.type === "definition") return [slice(body, [node])]
+  return "children" in node ? node.children.flatMap(child => definitionsOf(body, child)) : []
+}
+
 function dedent(body: string, node: RootContent): string {
   const text = slice(body, [node])
   const indent = (node.position?.start.column ?? 1) - 1
@@ -103,6 +108,9 @@ export function parseReleaseNotes(body: string): ReleaseNotes {
   const sections: NoteSection[] = []
   const groups: ChangeGroup[] = []
   let current: { heading: Heading; nodes: RootContent[] } | undefined
+  const root = fromMarkdown(body)
+  const definitions = definitionsOf(body, root).join("\n")
+  const withDefinitions = (markdown: string) => definitions ? `${markdown}\n\n${definitions}` : markdown
 
   const flush = () => {
     if (!current) return
@@ -116,12 +124,13 @@ export function parseReleaseNotes(body: string): ReleaseNotes {
     } else if (!skippedSections.has(key)) {
       const markdown = slice(body, current.nodes)
       if (markdown) {
-        sections.push({ title, tone: noticeTitle.test(title) ? "notice" : "plain", markdown, highlights: parseHighlights(body, current.nodes) })
+        const highlights = parseHighlights(body, current.nodes)?.map(highlight => ({ ...highlight, markdown: withDefinitions(highlight.markdown) }))
+        sections.push({ title, tone: noticeTitle.test(title) ? "notice" : "plain", markdown: withDefinitions(markdown), highlights })
       }
     }
   }
 
-  for (const node of fromMarkdown(body).children) {
+  for (const node of root.children) {
     if (node.type === "heading" && node.depth <= 3) {
       flush()
       current = { heading: node, nodes: [] }
