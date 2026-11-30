@@ -4,10 +4,13 @@
 package proxy
 
 import (
+	"bytes"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/transfer"
@@ -208,4 +211,25 @@ func TestProxyRefusesAMultipartWriteToAHeldTorrent(t *testing.T) {
 
 	require.Equal(t, http.StatusConflict, rec.Code)
 	require.Zero(t, r.stub.Calls("torrents/setLocation"))
+}
+
+func TestProxyLogsNoClientKeyForARefusedWrite(t *testing.T) {
+	var logs bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&logs)
+	t.Cleanup(func() { log.Logger = previous })
+	r := newHeldProxyRig(t)
+
+	codes := []int{
+		r.post(r.handler.handleSetLocation, "torrents/setLocation", "hashes="+heldV1+"&location="+r.p("torrents/movies")).Code,
+		r.postAs(r.handler.handleSetLocation, "torrents/setLocation", "multipart/form-data; boundary=rig", "not multipart").Code,
+		r.post(r.handler.handleRenameTorrent, "torrents/rename", strings.Repeat("a", 10<<20+1)).Code,
+	}
+
+	require.Equal(t, []int{http.StatusConflict, http.StatusBadRequest, http.StatusInternalServerError}, codes)
+	for _, msg := range []string{"Refused a proxied write to a torrent", "Refused a proxied write that qui cannot read", "Failed to read request body"} {
+		require.Contains(t, logs.String(), msg)
+	}
+	require.Contains(t, logs.String(), `"path":"/proxy/REDACTED/api/v2/torrents/`)
+	require.NotContains(t, logs.String(), "test-key")
 }

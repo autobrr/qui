@@ -18,6 +18,7 @@ import (
 
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
+	"github.com/autobrr/qui/pkg/redact"
 )
 
 type heldTorrents interface {
@@ -46,7 +47,7 @@ func (h *Handler) handleRemoveCategories(w http.ResponseWriter, r *http.Request)
 func (h *Handler) forwardUnlessHeld(w http.ResponseWriter, r *http.Request, pick heldPick) {
 	body, err := bufferRequestBody(r)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", r.URL.Path).Msg("Failed to read request body")
+		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", redact.ProxyPath(r.URL.Path)).Msg("Failed to read request body")
 		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
 		return
 	}
@@ -62,7 +63,7 @@ func (h *Handler) refuseIfHeld(w http.ResponseWriter, r *http.Request, body []by
 	if h.held == nil || !h.held.HoldsAny(instanceID) {
 		return false
 	}
-	logger := log.With().Int("instanceId", instanceID).Str("client", GetClientAPIKeyFromContext(ctx).ClientName).Str("path", r.URL.Path).Logger()
+	logger := log.With().Int("instanceId", instanceID).Str("client", GetClientAPIKeyFromContext(ctx).ClientName).Str("path", redact.ProxyPath(r.URL.Path)).Logger()
 
 	form, ok := bodyForm(r, body)
 	if !ok {
@@ -80,7 +81,7 @@ func (h *Handler) refuseIfHeld(w http.ResponseWriter, r *http.Request, body []by
 		logger.Warn().Err(heldErr).Msg("Refused a proxied write to a torrent that a Transfer or a Share holds")
 		http.Error(w, heldErr.Error(), http.StatusConflict)
 	case verifyErr != nil:
-		logger.Warn().Err(verifyErr).Msg("Refused a proxied write because qui cannot check its torrents for a Transfer or a Share")
+		logger.Warn().Str("error", redact.String(verifyErr.Error())).Msg("Refused a proxied write because qui cannot check its torrents for a Transfer or a Share")
 		http.Error(w, "qui cannot check whether a Transfer or a Share holds this torrent", http.StatusServiceUnavailable)
 	default:
 		return false
