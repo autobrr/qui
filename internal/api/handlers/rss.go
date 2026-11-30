@@ -183,7 +183,7 @@ func (h *RSSHandler) AddFeed(w http.ResponseWriter, r *http.Request) {
 		if respondIfInstanceDisabled(w, err, instanceID, "AddRSSFeed") {
 			return
 		}
-		log.Error().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(req.URL)).Msg("failed to add RSS feed")
+		logRSSPaths(log.Error(), err, "url", req.URL).Int("instanceID", instanceID).Msg("failed to add RSS feed")
 		RespondError(w, http.StatusInternalServerError, "Failed to add RSS feed")
 		return
 	}
@@ -211,7 +211,7 @@ func (h *RSSHandler) addFeedToFolder(w http.ResponseWriter, r *http.Request, ins
 		if respondIfInstanceDisabled(w, err, instanceID, "AddRSSFeed") {
 			return
 		}
-		log.Error().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(feedURL)).Msg("failed to add RSS feed")
+		logRSSPaths(log.Error(), err, "url", feedURL).Int("instanceID", instanceID).Msg("failed to add RSS feed")
 		RespondError(w, http.StatusInternalServerError, "Failed to add RSS feed")
 		return
 	}
