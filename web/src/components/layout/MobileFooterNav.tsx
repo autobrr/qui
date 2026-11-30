@@ -63,6 +63,7 @@ import { useOpenSystemNotice, useSystemNotices } from "@/hooks/useSystemNotices"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useSearch } from "@tanstack/react-router"
 import { themeArea } from "@/lib/theme-areas"
+import { warmWhatsNew } from "@/components/whats-new/warm"
 import {
   Archive,
   ArrowRightLeft,
@@ -243,7 +244,7 @@ export function MobileFooterNav() {
 
         <MobileClientsTab />
 
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(open) => { if (open && updateInfo) warmWhatsNew(updateInfo.body) }}>
           <DropdownMenuTrigger asChild>
             <button
               className={cn(
@@ -276,7 +277,7 @@ export function MobileFooterNav() {
             {updateInfo && (
               <>
                 <DropdownMenuItem asChild>
-                  <Link to="/settings" search={{ tab: "application", modal: "install-update" }} className={updateItemClass}>{updateItemLabel}</Link>
+                  <Link to="/settings" search={{ tab: "application", modal: "whats-new" }} className={updateItemClass}>{updateItemLabel}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
