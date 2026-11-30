@@ -29,13 +29,14 @@ func encodedForms(path string) map[string]string {
 func TestProxyRoutesAnEncodedPathToThePlainPathHandler(t *testing.T) {
 	t.Parallel()
 	rig := newNoterRig(t, qbtstub.New(t, t.TempDir()).URL)
-	routePattern := func(method, path string) string {
+	serve := func(method, path string) (string, int) {
 		routeCtx := chi.NewRouteContext()
 		ctx := context.WithValue(t.Context(), chi.RouteCtxKey, routeCtx)
 		req := httptest.NewRequestWithContext(ctx, method, strings.Replace(path, "{api-key}", rig.key, 1), strings.NewReader(""))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		rig.router.ServeHTTP(httptest.NewRecorder(), req)
-		return routeCtx.RoutePattern()
+		rec := httptest.NewRecorder()
+		rig.router.ServeHTTP(rec, req)
+		return routeCtx.RoutePattern(), rec.Code
 	}
 
 	routed := 0
@@ -44,9 +45,12 @@ func TestProxyRoutesAnEncodedPathToThePlainPathHandler(t *testing.T) {
 			return nil
 		}
 		routed++
-		require.Equal(t, route, routePattern(method, route), "plain %s %s", method, route)
+		pattern, status := serve(method, route)
+		require.Equal(t, route, pattern, "plain %s %s", method, route)
 		for form, path := range encodedForms(route) {
-			require.Equal(t, route, routePattern(method, path), "%s %s with an %s", method, path, form)
+			pattern, encodedStatus := serve(method, path)
+			require.Equal(t, route, pattern, "%s %s with an %s", method, path, form)
+			require.Equal(t, status, encodedStatus, "%s %s with an %s", method, path, form)
 		}
 		return nil
 	}))
