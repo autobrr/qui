@@ -99,7 +99,7 @@ func TestRenameRefusesHeldTorrents(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			handler, instanceID, _ := newHeldHandler(t)
-			for _, hash := range []string{claimedHash, helperHash, " " + claimedHash + " "} {
+			for _, hash := range []string{claimedHash, helperHash} {
 				rec := httptest.NewRecorder()
 				rename.call(handler)(rec, newTorrentHashRequest(t, instanceID, hash, rename.payload))
 

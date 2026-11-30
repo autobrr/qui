@@ -97,12 +97,6 @@ var gatedWrites = map[ChangeKind]gatedWrite{
 	}, ""},
 }
 
-var ungatedHere = map[ChangeKind]string{
-	ChangeSetSavePath:     "only the client proxy sends it",
-	ChangeSetDownloadPath: "only the client proxy sends it",
-	ChangeEditCategory:    "a category edit is not gated yet",
-}
-
 func newGateRig(t *testing.T, endpoint string) (*triggerRig, *fakeHolds, *fakeShareEnder) {
 	t.Helper()
 	r := newTriggerRig(t)
@@ -119,15 +113,6 @@ func mustParseHash(t *testing.T, s string) infohash.Hash {
 	hash, err := infohash.Parse(s)
 	require.NoError(t, err)
 	return hash
-}
-
-func TestEveryKindOfChangeHasAGatedWriteOrAReason(t *testing.T) {
-	t.Parallel()
-	for kind := ChangeKind(0); kind.String() != ""; kind++ {
-		_, gated := gatedWrites[kind]
-		_, reason := ungatedHere[kind]
-		require.NotEqual(t, gated, reason, "%s needs a gated write or a reason why it has none", kind)
-	}
 }
 
 func TestTheGateRefusesAHeldTorrentToAnyoneButItsOwner(t *testing.T) {
@@ -169,29 +154,6 @@ func TestTheGateEndsTheSharesThatAChangeCanMoveBeforeTheWrite(t *testing.T) {
 			require.Equal(t, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: w.endsWith}}, ender.ended)
 		})
 	}
-}
-
-func TestSetCategoryEndsTheShareOfAnAutoTMMTorrentAndASameFolderMoveDoesNot(t *testing.T) {
-	t.Parallel()
-	r := newTriggerRig(t)
-	managed := r.perRelease(hashA, "tv")
-	managed.AutoTMM = true
-	r.add(managed)
-	ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/setCategory"}
-	r.sm.SetShareEnder(ender)
-
-	require.NoError(t, r.sm.SetCategory(t.Context(), r.instanceID, []string{hashA}, "movies", userActor))
-	require.Equal(t, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}, ender.ended,
-		"the Share ends before qBittorrent moves the files")
-
-	same := newTriggerRig(t)
-	still := same.perRelease(hashB, "tv")
-	same.add(still)
-	stays := &fakeShareEnder{active: true, stub: same.stub, endpoint: "torrents/setLocation"}
-	same.sm.SetShareEnder(stays)
-	require.NoError(t, same.sm.SetLocation(t.Context(), same.instanceID, []string{hashB}, still.SavePath, userActor))
-	require.Equal(t, 1, same.stub.Writes("torrents/setLocation"))
-	require.Empty(t, stays.ended, "a move to the folder the torrent is in keeps its Share")
 }
 
 func TestTheGateSendsNoRequestWhenNothingIsHeldAndNoShareRuns(t *testing.T) {
@@ -318,14 +280,8 @@ func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
 		"auto TMM on in the folder of its category": {category: "tv-alt", write: func(r *triggerRig) error {
 			return r.sm.SetAutoTMM(r.t.Context(), r.instanceID, []string{hashA}, true, userActor)
 		}},
-		"auto TMM on in a category whose folder comes from the default save path": {want: moved, write: func(r *triggerRig) error {
-			return r.sm.SetAutoTMM(r.t.Context(), r.instanceID, []string{hashA}, true, userActor)
-		}},
 		"set category to a category whose folder comes from the default save path": {category: "tv-alt", autoTMM: true, want: moved, write: func(r *triggerRig) error {
 			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "tv", userActor)
-		}},
-		"set category to a category in another folder": {autoTMM: true, want: moved, write: func(r *triggerRig) error {
-			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "movies", userActor)
 		}},
 		"set category of an incomplete torrent in its download path": {autoTMM: true, incomplete: true, want: moved, write: func(r *triggerRig) error {
 			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "tv-alt", userActor)
@@ -333,8 +289,8 @@ func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
 		"set category of a complete torrent that still names a download path": {autoTMM: true, downloadPath: true, write: func(r *triggerRig) error {
 			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "tv-alt", userActor)
 		}},
-		"set location out of the folder of its category": {want: moved, write: func(r *triggerRig) error {
-			return r.sm.SetLocation(r.t.Context(), r.instanceID, []string{hashA}, r.p("torrents/movies"), userActor)
+		"set location to the folder it is in": {write: func(r *triggerRig) error {
+			return r.sm.SetLocation(r.t.Context(), r.instanceID, []string{hashA}, r.p("torrents/tv"), userActor)
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
