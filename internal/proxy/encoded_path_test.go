@@ -53,30 +53,50 @@ func TestProxyRoutesAnEncodedPathToThePlainPathHandler(t *testing.T) {
 	require.NotZero(t, routed)
 }
 
-func TestProxyRefusesAnEncodedDeleteWithFilesOfAHelperTorrent(t *testing.T) {
-	t.Parallel()
-	r := newHelperProxyRig(t)
+func (r *proxyRig) routed() func(path, body string) *httptest.ResponseRecorder {
 	keys := models.NewClientAPIKeyStore(r.db)
-	key, _, err := keys.Create(t.Context(), "sonarr", r.instanceID)
-	require.NoError(t, err)
+	key, _, err := keys.Create(r.t.Context(), "sonarr", r.instanceID)
+	require.NoError(r.t, err)
 	r.handler.clientAPIKeyStore = keys
 	router := chi.NewRouter()
 	r.handler.Routes(router)
-	send := func(path string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/proxy/"+key+"/api/v2/"+path, strings.NewReader("hashes="+proxyHashA+"&deleteFiles=true"))
+	return func(path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(r.t.Context(), http.MethodPost, "/proxy/"+key+"/api/v2/"+path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		return rec
 	}
+}
 
-	plain := send("torrents/delete")
+func TestProxyRefusesAnEncodedDeleteWithFilesOfAHelperTorrent(t *testing.T) {
+	t.Parallel()
+	r := newHelperProxyRig(t)
+	send := r.routed()
+	body := "hashes=" + proxyHashA + "&deleteFiles=true"
+
+	plain := send("torrents/delete", body)
 	require.Equal(t, http.StatusConflict, plain.Code)
 	for form, path := range encodedForms("torrents/delete") {
-		rec := send(path)
+		rec := send(path, body)
 
 		require.Equal(t, http.StatusConflict, rec.Code, form)
 		require.Equal(t, plain.Body.String(), rec.Body.String(), form)
 	}
 	require.Zero(t, r.stub.Calls("torrents/delete"), "qBittorrent gets no delete")
+}
+
+func TestProxyRefusesAnEncodedWriteToAHeldTorrent(t *testing.T) {
+	t.Parallel()
+	r := newHeldProxyRig(t)
+	send := r.routed()
+	body := "hashes=" + heldV1 + "&location=" + r.p("torrents/movies")
+
+	for form, path := range encodedForms("torrents/setLocation") {
+		rec := send(path, body)
+
+		require.Equal(t, http.StatusConflict, rec.Code, form)
+		require.Equal(t, "a Transfer holds this torrent\n", rec.Body.String(), form)
+	}
+	require.Zero(t, r.stub.Calls("torrents/setLocation"), "qBittorrent gets no refused write")
 }
