@@ -7,6 +7,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -80,19 +81,45 @@ func TestAPIKeyFollowsRedirectOnlyOnArrHost(t *testing.T) {
 	}
 }
 
-type loopTransport struct{}
-
-func (loopTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	header := http.Header{}
-	header.Set("Location", "/api/v3/system/status")
-	return &http.Response{StatusCode: http.StatusFound, Header: header, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+type hopsTransport struct {
+	hops int
+	sent int
 }
 
-func TestRedirectLoopStopsAfterTenHops(t *testing.T) {
+func (rt *hopsTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	rt.sent++
+	if rt.sent <= rt.hops {
+		header := http.Header{}
+		header.Set("Location", "/api/v3/system/status")
+		return &http.Response{StatusCode: http.StatusFound, Header: header, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+	}
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"appName":"Sonarr"}`)), Request: r}, nil
+}
+
+func TestRedirectLimitMatchesGoDefault(t *testing.T) {
 	t.Parallel()
 
-	client := NewClient("http://127.0.0.1:8989", fakeArrAPIKey, nil, nil, models.ArrInstanceTypeSonarr, 15)
-	client.httpClient.Transport = loopTransport{}
+	tests := []struct {
+		hops    int
+		wantErr bool
+	}{
+		{hops: 9, wantErr: false},
+		{hops: 10, wantErr: true},
+	}
 
-	require.ErrorContains(t, client.Ping(t.Context()), "stopped after 10 redirects")
+	for _, tt := range tests {
+		t.Run(strconv.Itoa(tt.hops), func(t *testing.T) {
+			t.Parallel()
+
+			client := NewClient("http://127.0.0.1:8989", fakeArrAPIKey, nil, nil, models.ArrInstanceTypeSonarr, 15)
+			client.httpClient.Transport = &hopsTransport{hops: tt.hops}
+
+			err := client.Ping(t.Context())
+			if tt.wantErr {
+				require.ErrorContains(t, err, "stopped after 10 redirects")
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
 }
