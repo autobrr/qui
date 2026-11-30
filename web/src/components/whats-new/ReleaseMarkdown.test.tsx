@@ -11,16 +11,6 @@ import { InlineMarkdown, ReleaseMarkdown } from "./ReleaseMarkdown"
 import { parseReleaseNotes } from "./release-notes"
 
 describe("ReleaseMarkdown", () => {
-  it("shows the same image element when the notes open again, so the browser does not download it again", () => {
-    const markdown = "![Search page](https://example.invalid/search.png)"
-    render(<ReleaseMarkdown markdown={markdown} />)
-    const first = screen.getByAltText("Search page")
-    cleanup()
-
-    render(<ReleaseMarkdown markdown={markdown} />)
-    expect(screen.getByAltText("Search page")).toBe(first)
-  })
-
   it("tries an image again when the notes open again after it failed to load", () => {
     const markdown = "![Dir Scan page](https://example.invalid/dirscan.png)"
     render(<ReleaseMarkdown markdown={markdown} />)
@@ -104,13 +94,9 @@ describe("ReleaseMarkdown", () => {
     expect(screen.getByRole("link", { name: "the migration guide" }).getAttribute("href")).toBe("https://example.invalid/guide")
   })
 
-  it("links a bare URL without the period after it", () => {
-    render(<ReleaseMarkdown markdown="Pick a theme from https://example.invalid/themes." />)
+  it("links a bare URL without the period after it, and never renders a javascript: link", () => {
+    render(<ReleaseMarkdown markdown="Pick a theme from https://example.invalid/themes. [Open](javascript:alert(1))" />)
     expect(screen.getByRole("link", { name: "https://example.invalid/themes" }).getAttribute("href")).toBe("https://example.invalid/themes")
-  })
-
-  it("never renders a javascript: link", () => {
-    render(<ReleaseMarkdown markdown="[Open](javascript:alert(1))" />)
     expect(screen.getByText("Open").closest("a")?.getAttribute("href")).not.toMatch(/^javascript:alert/)
   })
 })

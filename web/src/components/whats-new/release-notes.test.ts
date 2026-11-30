@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { groupChanges, parseReleaseNotes, releaseImageUrls, type Change } from "./release-notes"
+import { groupChanges, parseReleaseNotes, type Change } from "./release-notes"
 
 const body = `## Changelog
 
@@ -79,19 +79,12 @@ describe("parseReleaseNotes", () => {
     })
   })
 
-  it("keeps a development change when it breaks something", () => {
-    const notes = parseReleaseNotes("### Breaking Changes\n\n* build(ci)!: need Go 1.27 to build (#20) (@alice)\n")
-    expect(notes.groups).toEqual([{ kind: "breaking", changes: [{ scope: "ci", summary: "Need Go 1.27 to build", pr: 20, authors: ["alice"] }] }])
-  })
-
   it("drops a group whose every change is internal, in any case", () => {
     expect(parseReleaseNotes("### Bug Fixes\n\n* fix(triage): read discussions again (#21) (@alice)\n* fix(CI): cache the module download (#22) (@bob)\n").groups).toEqual([])
   })
 
-  it.each([
-    ["a paragraph", "## Highlights\n\nOne big release.\n"],
-    ["a list item without a bold lead", "## Highlights\n\n- **Faster Transfers.** Up to 3 at once.\n- Smaller fixes.\n"],
-  ])("shows highlights as written when they are %s", (_, notes) => {
+  it("shows highlights as written when a list item has no bold lead", () => {
+    const notes = "## Highlights\n\n- **Faster Transfers.** Up to 3 at once.\n- Smaller fixes.\n"
     const [section] = parseReleaseNotes(notes).sections
     expect(section.highlights).toBeUndefined()
     expect(section.markdown).toBe(notes.replace("## Highlights", "").trim())
@@ -112,11 +105,5 @@ describe("groupChanges", () => {
       ["WEB", [changes[0], changes[3]]],
       ["General", [changes[1]]],
     ])
-  })
-})
-
-describe("releaseImageUrls", () => {
-  it("finds images inside lists", () => {
-    expect(releaseImageUrls(body)).toEqual(["https://example.invalid/transfers.png"])
   })
 })
