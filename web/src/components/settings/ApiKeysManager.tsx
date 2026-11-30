@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog"
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -25,7 +26,6 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@/components/ui/dialog"
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -179,40 +179,39 @@ function TemplatePicker({ labelId, picked, onPick }: TemplatePickerProps) {
   if (isPhone) {
     return (
       <>
-        <Drawer open={drawerOpen} onOpenChange={setDrawerOpen} autoFocus>
-          <DrawerTrigger asChild>
+        <BottomSheet
+          open={drawerOpen}
+          onOpenChange={setDrawerOpen}
+          title={t("apiKeys.templates.pick")}
+          trigger={
             <Button type="button" variant="outline" aria-describedby={labelId} className="w-full justify-between">
               <span className="truncate">{picked ? t(API_KEY_TEMPLATE_LABELS[picked].nameKey) : t("apiKeys.templates.pick")}</span>
               <ChevronDown aria-hidden className="h-4 w-4 shrink-0 opacity-60" />
             </Button>
-          </DrawerTrigger>
-          <DrawerContent className="max-h-[85dvh]" aria-describedby={undefined}>
-            <DrawerHeader className="border-b pb-3 text-left">
-              <DrawerTitle className="text-base">{t("apiKeys.templates.pick")}</DrawerTitle>
-            </DrawerHeader>
-            <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              {API_KEY_TEMPLATE_IDS.map(id => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    aria-pressed={picked === id}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-sm px-2 py-2 text-left hover:bg-accent/60"
-                    onClick={() => {
-                      onPick(id)
-                      setDrawerOpen(false)
-                    }}
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-medium">{t(API_KEY_TEMPLATE_LABELS[id].nameKey)}</span>
-                      <span className="text-xs text-muted-foreground">{t(API_KEY_TEMPLATE_LABELS[id].descriptionKey)}</span>
-                    </span>
-                    {picked === id && <Check aria-hidden className="h-4 w-4 shrink-0 text-primary" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </DrawerContent>
-        </Drawer>
+          }
+        >
+          <ul className="-mx-2">
+            {API_KEY_TEMPLATE_IDS.map(id => (
+              <li key={id}>
+                <button
+                  type="button"
+                  aria-pressed={picked === id}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-sm px-2 py-2 text-left hover:bg-accent/60"
+                  onClick={() => {
+                    onPick(id)
+                    setDrawerOpen(false)
+                  }}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-sm font-medium">{t(API_KEY_TEMPLATE_LABELS[id].nameKey)}</span>
+                    <span className="text-xs text-muted-foreground">{t(API_KEY_TEMPLATE_LABELS[id].descriptionKey)}</span>
+                  </span>
+                  {picked === id && <Check aria-hidden className="h-4 w-4 shrink-0 text-primary" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </BottomSheet>
         {description}
       </>
     )

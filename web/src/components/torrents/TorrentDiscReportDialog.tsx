@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { DiscScans } from "@/hooks/useDiscScans"
@@ -126,15 +126,15 @@ export function TorrentDiscReportDialog({ discPath, onClose, scans }: TorrentDis
 
   if (isMobile) {
     return (
-      <Sheet open={discPath !== null} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" className="max-h-[85dvh] pb-8">
-          <SheetHeader className="min-w-0 pb-0">
-            <SheetTitle>{t("discScan.action")}</SheetTitle>
-            {discName && <SheetDescription className="font-mono truncate">{discName}</SheetDescription>}
-          </SheetHeader>
-          <div className="min-h-0 overflow-y-auto px-4">{body()}</div>
-        </SheetContent>
-      </Sheet>
+      <BottomSheet
+        open={discPath !== null}
+        onOpenChange={onOpenChange}
+        closeButton
+        title={t("discScan.action")}
+        description={discName && <span className="block truncate font-mono">{discName}</span>}
+      >
+        {body()}
+      </BottomSheet>
     )
   }
 

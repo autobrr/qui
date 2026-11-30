@@ -1613,7 +1613,6 @@
     "ratio": "Poměr:",
     "added": "Přidáno {{time}}",
     "actionsSheet": {
-      "description": "Vyberte akci pro vybrané torrenty",
       "back": "Zpět",
       "groups": {
         "control": "Ovládání a příznaky",

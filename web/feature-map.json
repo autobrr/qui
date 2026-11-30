@@ -351,19 +351,6 @@
       ],
       "steps": []
     },
-    "web/src/components/dashboard/InstanceList.tsx#InstanceSheet": {
-      "routes": [
-        "/_authenticated/dashboard"
-      ],
-      "steps": []
-    },
-    "web/src/components/display-profiles/DisplayProfileSheet.tsx#DisplayProfileSheet": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/display-profiles/NewDisplayProfileDialog.tsx#NewDisplayProfileDialog": {
       "routes": [
         "/_authenticated/instances/",
@@ -471,9 +458,26 @@
       ],
       "steps": []
     },
-    "web/src/components/kit/Editor.tsx#Editor": {
+    "web/src/components/kit/ResponsiveDialog.tsx#BottomSheet": {
       "routes": [
+        "/_authenticated",
         "/_authenticated/cross-seed",
+        "/_authenticated/dashboard",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/search",
+        "/_authenticated/settings"
+      ],
+      "steps": []
+    },
+    "web/src/components/kit/ResponsiveDialog.tsx#ResponsiveDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/cross-seed",
+        "/_authenticated/dashboard",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/search",
         "/_authenticated/settings"
       ],
       "steps": []
@@ -496,19 +500,7 @@
       ],
       "steps": []
     },
-    "web/src/components/search/ChecklistPicker.tsx#ChecklistPicker": {
-      "routes": [
-        "/_authenticated/search"
-      ],
-      "steps": []
-    },
     "web/src/components/settings/ApiKeysManager.tsx#ApiKeysManager": {
-      "routes": [
-        "/_authenticated/settings"
-      ],
-      "steps": []
-    },
-    "web/src/components/settings/ApiKeysManager.tsx#TemplatePicker": {
       "routes": [
         "/_authenticated/settings"
       ],
@@ -684,14 +676,6 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/TorrentDialogs.tsx#LimitSheet": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/TorrentDialogs.tsx#LocationWarningDialog": {
       "routes": [
         "/_authenticated",
@@ -799,16 +783,6 @@
         "/_authenticated"
       ],
       "steps": []
-    },
-    "web/src/components/torrents/mobile-actions/MobileTorrentActionsSheet.tsx#MobileTorrentActionsSheet": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": [
-        "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar.",
-        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly."
-      ]
     },
     "web/src/components/transfers/TransferDetailsDialog.tsx#TransferDetailsDialog": {
       "routes": [
