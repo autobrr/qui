@@ -217,6 +217,30 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 			name: "music scene name with a source", announcement: "Lumen Fields - Quiet Rivers [2025] (CD MP3 320)",
 			sourceName: "Lumen_Fields-Quiet_Rivers-CD-FLAC-2025-LUMA", wantMatch: false,
 		},
+		{
+			name: "music work number in brackets", announcement: "Northwind - Symphony (Opus 5) [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Symphony (Opus 5) (2025)", wantMatch: true,
+		},
+		{
+			name: "music work number with a word in brackets", announcement: "Northwind - Symphony (Opus No. 5) [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Symphony (Opus No. 5) (2025)", wantMatch: true,
+		},
+		{
+			name: "music remix tag with a codec word", announcement: "Northwind - Quiet Rivers (MP3 Remix) [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Quiet Rivers (MP3 Remix) (2025)", wantMatch: true,
+		},
+		{
+			name: "music edition tag with a codec word", announcement: "Northwind - Quiet Rivers (AAC Edition) [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Quiet Rivers (AAC Edition) (2025)", wantMatch: true,
+		},
+		{
+			name: "music work number after a bracketed tag", announcement: "Northwind - Symphony (Live) Opus 5 [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Symphony (Live) Opus 5 (2025)", wantMatch: true,
+		},
+		{
+			name: "music codec word after a bracketed tag", announcement: "Northwind - Symphony (Live) Opus [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Symphony (Live) Opus (2025)", wantMatch: true,
+		},
 	}
 
 	for _, tt := range tests {

@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -28,20 +29,23 @@ var mp3Bitrates = map[string]bool{"320": true, "256": true, "192": true, "V0": t
 
 var sampleRates = map[string]bool{"44": true, "48": true, "88": true, "96": true, "176": true, "192": true}
 
-var musicSources = map[string]bool{"WEB": true, "CD": true, "VINYL": true}
+var formatMarkers = map[string]bool{
+	"WEB": true, "CD": true, "VINYL": true, "LOSSLESS": true, "LOSSY": true,
+	"VBR": true, "CBR": true, "BIT": true, "16BIT": true, "24BIT": true,
+}
 
 type nameToken struct {
-	text      string
-	bracketed bool
+	text  string
+	group int
 }
 
 func nameTokens(name string) []nameToken {
 	var tokens []nameToken
 	var current strings.Builder
-	depth := 0
+	depth, group, groups := 0, 0, 0
 	flush := func() {
 		if current.Len() > 0 {
-			tokens = append(tokens, nameToken{text: current.String(), bracketed: depth > 0})
+			tokens = append(tokens, nameToken{text: current.String(), group: group})
 			current.Reset()
 		}
 	}
@@ -53,31 +57,97 @@ func nameTokens(name string) []nameToken {
 		flush()
 		switch r {
 		case '(', '[':
+			if depth == 0 {
+				groups++
+				group = groups
+			}
 			depth++
 		case ')', ']':
 			depth = max(depth-1, 0)
+			if depth == 0 {
+				group = 0
+			}
 		}
 	}
 	flush()
 	return tokens
 }
 
+func isFormatMarker(text string) bool {
+	rate, isKHz := strings.CutSuffix(text, "KHZ")
+	return formatMarkers[text] || isKHz && strings.Trim(rate, "0123456789") == ""
+}
+
+func isFormatWord(text string) bool {
+	return isFormatMarker(text) || musicCodecs[text] || mp3Bitrates[text] || sampleRates[text] || text == "16" || text == "24"
+}
+
+func isYear(text string) bool {
+	return len(text) == 4 && (strings.HasPrefix(text, "19") || strings.HasPrefix(text, "20")) && strings.Trim(text, "0123456789") == ""
+}
+
+type formatGroup struct {
+	onlyFormat bool
+	hasFormat  bool
+}
+
+func formatGroups(tokens []nameToken) map[int]formatGroup {
+	groups := map[int]formatGroup{}
+	for _, token := range tokens {
+		if token.group == 0 {
+			continue
+		}
+		group, seen := groups[token.group]
+		group.onlyFormat = (group.onlyFormat || !seen) && (isFormatWord(token.text) || isYear(token.text))
+		group.hasFormat = group.hasFormat || isFormatWord(token.text)
+		groups[token.group] = group
+	}
+	return groups
+}
+
+func formatTokens(tokens []nameToken) []bool {
+	groups := formatGroups(tokens)
+	counts := make([]bool, len(tokens))
+	for start := 0; start < len(tokens); {
+		if group := tokens[start].group; group != 0 {
+			counts[start] = groups[group].onlyFormat
+			start++
+			continue
+		}
+		end := start
+		for end < len(tokens) && tokens[end].group == 0 && isFormatWord(tokens[end].text) {
+			end++
+		}
+		if end == start {
+			start++
+			continue
+		}
+		afterFormat := start > 0 && groups[tokens[start-1].group].onlyFormat
+		beforeFormat := end < len(tokens) && groups[tokens[end].group].onlyFormat && groups[tokens[end].group].hasFormat
+		reads := afterFormat || beforeFormat || slices.ContainsFunc(tokens[start:end], func(token nameToken) bool { return isFormatMarker(token.text) })
+		for i := start; i < end; i++ {
+			counts[i] = reads
+		}
+		start = end
+	}
+	return counts
+}
+
 func readMusicFormat(name string) musicFormat {
 	tokens := nameTokens(name)
 	var format musicFormat
-	pastTitle := false
-	for i, token := range tokens {
-		afterMP3 := i > 0 && tokens[i-1].text == "MP3"
-		depth := bitDepthAt(tokens, i)
-		switch text := token.text; {
-		case musicCodecs[text] && (token.bracketed || pastTitle || bitDepthAt(tokens, i+1) != 0):
-			format.codec = text
-		case (token.bracketed || afterMP3) && mp3Bitrates[text]:
-			format.bitrate = text
-		case depth != 0:
-			format.bitDepth = depth
+	for i, counts := range formatTokens(tokens) {
+		if !counts {
+			continue
 		}
-		pastTitle = pastTitle || token.bracketed || musicSources[token.text]
+		switch text := tokens[i].text; {
+		case musicCodecs[text]:
+			format.codec = text
+		case mp3Bitrates[text]:
+			format.bitrate = text
+		case bitDepthAt(tokens, i) != 0:
+			format.bitDepth = bitDepthAt(tokens, i)
+		}
 	}
 	if format.codec == "" && format.bitrate != "" {
 		format.codec = "MP3"
