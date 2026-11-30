@@ -84,8 +84,9 @@ func TestReadOfNamedTorrentsReportsEachRowInTheSnapshot(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rows, 4)
 
-	var reported []string
-	for _, one := range takeSeen(t, seen) {
+	batch := takeSeen(t, seen)
+	reported := make([]string, 0, len(batch))
+	for _, one := range batch {
 		reported = append(reported, one.hash)
 	}
 	slices.Sort(reported)
