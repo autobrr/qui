@@ -286,10 +286,10 @@ func scanRootsOverlap(d fsops.PathDialect, a, b []string) bool {
 				break
 			}
 			i += next
-			if i > 0 && onOtherSide(p[:i], side) {
+			if onOtherSide(p[:i], side) {
 				return true
 			}
-			if rootEndsWithSep && i+len(sep) < len(p) && onOtherSide(p[:i+len(sep)], side) {
+			if rootEndsWithSep && onOtherSide(p[:i+len(sep)], side) {
 				return true
 			}
 		}
