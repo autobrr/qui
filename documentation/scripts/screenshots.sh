@@ -13,6 +13,10 @@ pnpm --dir "$web" install --frozen-lockfile
 pnpm --dir "$web" build:demo
 "${playwright[@]}" install chromium
 
+if curl -s -o /dev/null "http://localhost:$port/"; then
+	echo "Port $port is in use. Stop the server on it and run again." >&2
+	exit 1
+fi
 (cd "$web" && exec node_modules/.bin/vite preview --mode demo --port "$port" --strictPort >/dev/null) &
 server=$!
 trap 'kill "$server"; rm -rf "$work"' EXIT
