@@ -378,3 +378,33 @@ func TestNewBasicAuthPasswordReadsTheStatusListAfterAnEdit(t *testing.T) {
 		assert.Empty(t, activityWaits(t, service), "the reads every minute kept the old Basic Auth password")
 	})
 }
+
+func TestUnavailableInProwlarrKeepsAnEarlierDownloadCooldown(t *testing.T) {
+	fake := newFakeProwlarr()
+	fake.limited = true
+	useFakeHosts(t, fakeHosts{"prowlarr.test": fake})
+	synctest.Test(t, func(t *testing.T) {
+		indexer := prowlarrTestIndexer(1, "prowlarr.test", 11)
+		service := newProwlarrTestService(t, indexer)
+		download := func() error {
+			_, err := service.DownloadTorrent(t.Context(), TorrentDownloadRequest{IndexerID: indexer.ID, DownloadURL: "http://prowlarr.test/api/v1/indexer/11/download?link=x"})
+			return err
+		}
+		var waitErr *RateLimitError
+		require.ErrorAs(t, download(), &waitErr)
+		grabUntil := waitErr.RetryAt
+
+		fake.set(func(f *fakeProwlarr) { f.limited, f.disabled[11] = false, time.Now().Add(24*time.Hour) })
+		require.ErrorAs(t, searchIndexer(t, service, indexer.ID), &waitErr)
+		require.Equal(t, WaitProwlarrUnavailable, waitErr.Kind)
+
+		fake.set(func(f *fakeProwlarr) { delete(f.disabled, 11) })
+		time.Sleep(prowlarrStatusInterval)
+		synctest.Wait()
+		require.ErrorAs(t, download(), &waitErr)
+		assert.Equal(t, WaitRateLimit, waitErr.Kind)
+		assert.True(t, waitErr.RetryAt.Equal(grabUntil))
+		_, downloads, _ := fake.counts()
+		assert.Equal(t, 1, downloads, "a download went out before the Retry-After of the earlier download 429")
+	})
+}

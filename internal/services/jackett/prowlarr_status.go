@@ -117,7 +117,7 @@ func (r *requestSlots) markUnavailable(ctx context.Context, indexer *models.Torz
 	state := r.stateLocked(indexer.ID)
 	entered := state.unavailable == nil || !state.unavailable.until.After(time.Now())
 	state.unavailable = &unavailableInProwlarr{server: server, prowlarrID: prowlarrID, name: indexer.Name, until: until}
-	clear(state.scopeWaits)
+	delete(state.scopeWaits, scope)
 	_, watching := r.watching[server.key]
 	r.watching[server.key] = struct{}{}
 	r.mu.Unlock()
