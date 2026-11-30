@@ -305,12 +305,13 @@ func TestFailingRebuildRetriesAfterIdleWindow(t *testing.T) {
 		reader.waitForError(t, "failed to refresh torrent list", time.Second)
 		clock.syncOneSecondLater(instanceID)
 
-		require.Zero(t, reader.countErrors("failed to refresh torrent list", idleFrameAfter-heartbeatInterval))
+		require.Zero(t, reader.countErrors(t, "failed to refresh torrent list", idleFrameAfter-heartbeatInterval))
 		reader.waitForError(t, "failed to refresh torrent list", 3*heartbeatInterval)
 	})
 }
 
-func (r *sseReader) countErrors(msg string, d time.Duration) int {
+func (r *sseReader) countErrors(t *testing.T, msg string, d time.Duration) int {
+	t.Helper()
 	count := 0
 	deadline := time.After(d)
 	for {
@@ -320,8 +321,8 @@ func (r *sseReader) countErrors(msg string, d time.Duration) int {
 			if ev.event == streamEventError && json.Unmarshal([]byte(ev.data), &payload) == nil && payload.Err == msg {
 				count++
 			}
-		case <-r.errc:
-			return count
+		case err := <-r.errc:
+			t.Fatalf("stream closed while counting stream-error %q: %v", msg, err)
 		case <-deadline:
 			return count
 		}
