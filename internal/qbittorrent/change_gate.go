@@ -264,8 +264,9 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 		if !ok {
 			return moves
 		}
+		nest := sm.categorySubcategoriesNest(ctx, instanceID)
 		return func(t *qbt.Torrent) bool {
-			if hasExplicitSubcategoryPath(t.Category, change.EditedCategory, ownFolder) {
+			if t.Category != change.EditedCategory && (!nest || hasExplicitSubcategoryPath(t.Category, change.EditedCategory, ownFolder)) {
 				return true
 			}
 			d := fsops.ClientPaths(cmp.Or(t.SavePath, currentPath, change.Path))
@@ -305,4 +306,20 @@ func hasExplicitSubcategoryPath(torrentCat, editedCat string, ownFolder func(str
 		cat = parent
 	}
 	return false
+}
+
+func (sm *SyncManager) categorySubcategoriesNest(ctx context.Context, instanceID int) bool {
+	client, err := sm.clientPool.GetClient(ctx, instanceID)
+	if err != nil {
+		return true
+	}
+	prefs, err := client.refreshAppPreferences(ctx)
+	if err != nil {
+		return true
+	}
+	rule, err := sm.CategoryPathRule(ctx, instanceID, prefs)
+	if err != nil {
+		return true
+	}
+	return rule.Nest
 }
