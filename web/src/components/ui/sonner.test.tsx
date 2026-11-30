@@ -5,6 +5,7 @@
 
 import { Toaster } from "@/components/ui/sonner"
 import { registerCustomThemes } from "@/config/themes"
+import { setTheme } from "@/utils/theme"
 import { act, render, screen } from "@testing-library/react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -58,6 +59,23 @@ describe("Toaster", () => {
     })
 
     const description = await screen.findByText("Ledger.Lantern.S01E01")
+    expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe("light")
+  })
+
+  it("draws a toast light after a save gives the theme in use only a light look", async () => {
+    stubOperatingSystemMode("light")
+    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, cssVars: { light: {}, dark: {} } }])
+    localStorage.setItem("color-theme", "paper")
+    localStorage.setItem("theme", "dark")
+    render(<Toaster />)
+
+    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, lightOnly: true, cssVars: { light: {}, dark: {} } }])
+    await act(() => setTheme("paper", undefined, undefined, true))
+    act(() => {
+      toast("Theme saved", { description: "Paper" })
+    })
+
+    const description = await screen.findByText("Paper")
     expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe("light")
   })
 })
