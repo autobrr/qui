@@ -21,7 +21,6 @@ const phonePanelAllowlist = {
   'src/components/ui/drawer.test.tsx': 'The test of the primitive.',
   'src/components/ui/responsive-command-popover.tsx': 'On a phone, the command picker runs its search field and its list edge to edge.',
   'src/components/themes/CustomThemeEditor.tsx': 'The theme editor stays open without a modal beside the page that it previews, and its CSS field fills the sheet.',
-  'src/components/torrents/mobile-actions/MobileTorrentActionsSheet.tsx': 'The actions sheet puts a back button before its title.',
 }
 
 export function phonePanelExemptions(importPatterns, syntaxSelectors) {

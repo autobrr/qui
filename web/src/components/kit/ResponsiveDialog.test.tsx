@@ -38,6 +38,18 @@ describe("BottomSheet", () => {
     rerender(<BottomSheet open onOpenChange={() => {}} closeButton title="Report"><span>Rows</span></BottomSheet>)
     expect(screen.getByRole("button", { name: "Close" })).toBeTruthy()
   })
+
+  it("puts headerStart before the title", () => {
+    render(
+      <BottomSheet open onOpenChange={() => {}} title="Limits" headerStart={<button type="button">Back</button>}>
+        <span>Rows</span>
+      </BottomSheet>
+    )
+
+    const back = screen.getByRole("button", { name: "Back" })
+    const title = screen.getByRole("heading", { name: "Limits" })
+    expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })
 
 describe("ResponsiveDialog", () => {

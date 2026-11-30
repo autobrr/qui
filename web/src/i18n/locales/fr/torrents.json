@@ -1532,7 +1532,6 @@
     "ratio": "Ratio :",
     "added": "Ajouté {{time}}",
     "actionsSheet": {
-      "description": "Choisissez une action pour les torrents sélectionnés",
       "back": "Retour",
       "groups": {
         "control": "Contrôle et options",
