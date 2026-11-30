@@ -4,10 +4,11 @@
 package handlers
 
 import (
+	"bytes"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -36,15 +37,23 @@ func TestAddRSSFeedFailureHidesTheFeedKey(t *testing.T) {
 	router := chi.NewRouter()
 	router.Post("/api/instances/{instanceID}/rss/feeds", NewRSSHandler(internalqbittorrent.NewSyncManager(clientPool, nil)).AddFeed)
 
-	for _, folder := range []string{"", "Shows"} {
-		logs := captureLogs(t)
-		body := fmt.Sprintf(`{"url":"https://tracker.example.invalid/rss.php?passkey=%s","path":%q}`, key, folder)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, fmt.Sprintf("/api/instances/%d/rss/feeds", instance.ID), strings.NewReader(body)))
+	for _, feedURL := range []string{
+		"https://tracker.example.invalid/rss.php?passkey=" + key,
+		`https://tracker.example.invalid/rss.php?category=TV\HD&passkey=` + key,
+		`https://tracker.example.invalid/rss.php?x=\&passkey=` + key,
+	} {
+		for _, folder := range []string{"", "Shows"} {
+			name := fmt.Sprintf("%s in %q", feedURL, folder)
+			logs := captureLogs(t)
+			body, err := json.Marshal(map[string]string{"url": feedURL, "path": folder})
+			require.NoError(t, err)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, fmt.Sprintf("/api/instances/%d/rss/feeds", instance.ID), bytes.NewReader(body)))
 
-		require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
-		require.Contains(t, logs.String(), "failed to add RSS feed", folder)
-		assert.NotContains(t, logs.String(), key, folder)
-		assert.NotContains(t, rec.Body.String(), key, folder)
+			require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
+			require.Contains(t, logs.String(), "failed to add RSS feed", name)
+			assert.NotContains(t, logs.String(), key, name)
+			assert.NotContains(t, rec.Body.String(), key, name)
+		}
 	}
 }
