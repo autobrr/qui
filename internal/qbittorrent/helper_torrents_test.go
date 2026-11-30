@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -116,7 +115,7 @@ func TestDeleteWithFilesRefusesAHybridHelperTorrentByOtherHash(t *testing.T) {
 	unsynced, err := NewClientWithTimeout(1, stub.URL, "", "", "", nil, nil, false, time.Second, time.Second)
 	require.NoError(t, err)
 	t.Cleanup(unsynced.optimisticUpdates.Close)
-	smFresh := NewSyncManager(&ClientPool{clients: map[int]*Client{1: unsynced}, creationLocks: map[int]*sync.Mutex{}}, nil)
+	smFresh := NewSyncManager(&ClientPool{clients: map[int]*Client{1: unsynced}, creationLocks: map[int]instanceLock{}}, nil)
 	smFresh.SetHelperTorrents(fakeHelpers{hybridV1: "transfer"})
 	require.ErrorIs(t, smFresh.CheckChange(t.Context(), 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{hybridV2}), userActor), ErrHelperTorrentFiles)
 
@@ -141,7 +140,7 @@ func TestDeleteWithFilesRefusesAHybridHelperTorrentByOtherHash(t *testing.T) {
 	t.Cleanup(down.optimisticUpdates.Close)
 	require.NoError(t, down.SyncOwner().Sync(t.Context()))
 	failSync.Store(true)
-	smDown := NewSyncManager(&ClientPool{clients: map[int]*Client{1: down}, creationLocks: map[int]*sync.Mutex{}}, nil)
+	smDown := NewSyncManager(&ClientPool{clients: map[int]*Client{1: down}, creationLocks: map[int]instanceLock{}}, nil)
 	smDown.SetHelperTorrents(fakeHelpers{hybridV1: "transfer"})
 	require.Error(t, smDown.CheckChange(t.Context(), 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{hybridV2}), userActor))
 }
@@ -167,7 +166,7 @@ func TestRefuseHelperFilesSeesAHelperRegisteredDuringTheFreshSync(t *testing.T) 
 	unsynced, err := NewClientWithTimeout(1, stub.URL, "", "", "", nil, nil, false, time.Second, time.Second)
 	require.NoError(t, err)
 	t.Cleanup(unsynced.optimisticUpdates.Close)
-	smFresh := NewSyncManager(&ClientPool{clients: map[int]*Client{1: unsynced}, creationLocks: map[int]*sync.Mutex{}}, nil)
+	smFresh := NewSyncManager(&ClientPool{clients: map[int]*Client{1: unsynced}, creationLocks: map[int]instanceLock{}}, nil)
 
 	for name, check := range map[string]func(helpers HelperTorrents) error{
 		"all": func(helpers HelperTorrents) error {
