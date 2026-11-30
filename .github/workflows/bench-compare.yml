@@ -34,6 +34,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
+          echo "::remove-matcher owner=go::"
           status=0
           go run ./scripts/benchcompare compare -base "origin/$BASE_REF" -timeout 40m > "$RUNNER_TEMP/report.md" || status=$?
           cat "$RUNNER_TEMP/report.md"
