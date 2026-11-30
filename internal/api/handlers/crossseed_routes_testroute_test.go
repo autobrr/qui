@@ -281,6 +281,24 @@ func TestCrossSeedRouteListingCheck(t *testing.T) {
 		require.NotErrorIs(t, err, crossseedroute.ErrCannotSeeFolder)
 		require.True(t, arrived.Load(), "the directory listing did not reach qBittorrent")
 	})
+
+	t.Run("login refused by a reverse proxy", func(t *testing.T) {
+		f := newRouteFixture(t)
+		var listed atomic.Bool
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v2/app/getDirectoryContent" {
+				listed.Store(true)
+			}
+			http.Error(w, "bad gateway", http.StatusBadGateway)
+		}))
+		t.Cleanup(srv.Close)
+		crossSeed := f.instance("seeds", srv.URL, models.FilesystemModeNone)
+
+		_, err := f.routes.Lists(t.Context(), crossSeed.ID, "/seeds/links", "Plain", qbt.DirectoryContentAll)
+		require.ErrorIs(t, err, crossseedroute.ErrUnavailable)
+		require.NotErrorIs(t, err, crossseedroute.ErrCannotSeeFolder)
+		require.False(t, listed.Load())
+	})
 }
 
 type cancelOnSecondMkdirAll struct {
