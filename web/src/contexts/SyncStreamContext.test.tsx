@@ -1635,6 +1635,67 @@ describe("SyncStreamContext activity channel", () => {
   })
 })
 
+describe("SyncStreamContext server build", () => {
+  function openActivityStream() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidateSpy = vi.spyOn(client, "invalidateQueries")
+
+    function ActivityConsumer() {
+      useActivityStream()
+      return null
+    }
+
+    act(() => {
+      render(
+        <QueryClientProvider client={client}>
+          <SyncStreamProvider>
+            <ActivityConsumer />
+          </SyncStreamProvider>
+        </QueryClientProvider>
+      )
+    })
+    flushConnectionQueue()
+
+    const first = MockEventSource.instances[0]
+    act(() => {
+      first.emitOpen()
+      first.emit("connection", { connectionId: "first" })
+    })
+    const buildAsks = () => invalidateSpy.mock.calls.filter(([arg]) => arg?.queryKey?.[0] === "application-info").length
+    return { first, buildAsks }
+  }
+
+  it("asks for the server build again when the browser reconnects the stream by itself", () => {
+    const { first, buildAsks } = openActivityStream()
+    expect(buildAsks()).toBe(0)
+
+    act(() => {
+      first.emitTransientError()
+      first.emitOpen()
+    })
+
+    expect(buildAsks()).toBe(1)
+  })
+
+  it("asks for the server build again when the stream opens after a failed attempt", () => {
+    const { first, buildAsks } = openActivityStream()
+
+    act(() => {
+      first.emitError()
+    })
+    act(() => {
+      vi.advanceTimersByTime(4000)
+    })
+    const second = MockEventSource.instances[MockEventSource.instances.length - 1]
+    expect(second).not.toBe(first)
+    act(() => {
+      second.emitOpen()
+    })
+
+    expect(buildAsks()).toBe(1)
+  })
+})
+
 describe("isClientConnectionErrorCode", () => {
   it("recognizes client connection-state codes so the UI shows localized copy", () => {
     expect(isClientConnectionErrorCode(STREAM_ERROR_DISCONNECTED)).toBe(true)

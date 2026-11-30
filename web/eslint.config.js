@@ -40,6 +40,12 @@ const incognitoFakeValuesImportPattern = {
   message: 'Show a value that Incognito mode hides through useIncognito from "@/lib/incognito".',
 }
 
+const toasterImportPattern = {
+  regex: '^sonner$',
+  importNames: ['Toaster'],
+  message: 'Mount toasts through Toaster from "@/components/ui/sonner". It follows the light or dark mode of qui.',
+}
+
 const radixDialogImportPattern = {
   regex: '^@radix-ui/react-(alert-)?dialog$',
   allowTypeImports: true,
@@ -165,6 +171,7 @@ const bottomBarSelectors = [
 const bottomBarAllowlist = {
   'src/components/kit/SelectionBar.tsx': 'The bar for the rows that the user picks.',
   'src/components/layout/MobileFooterNav.tsx': 'The nav at the bottom of a phone screen.',
+  'src/components/layout/PageVersionBar.tsx': 'On a phone, the notice of a newer qui floats above the nav.',
   'src/components/torrents/TorrentCardsMobile.tsx': 'The torrent list on a phone has its own selection mode, over a list that loads its rows while the user scrolls.',
   'src/components/support/SupportDialog.tsx': 'On a phone, the checkout button of the support dialog stays in view.',
 }
@@ -229,7 +236,7 @@ export default tseslint.config([
     ],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern],
       }],
     },
   },
@@ -240,14 +247,14 @@ export default tseslint.config([
       'src/hooks/useTorrentsList.test.tsx',
     ],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [bulkActionDialogImportPattern, incognitoFakeValuesImportPattern] }],
+      'no-restricted-imports': ['error', { patterns: [bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern] }],
     },
   },
   {
     files: [...bulkActionModuleFiles, 'src/components/torrents/{TorrentDialogs,DeleteTorrentDialog}.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, incognitoFakeValuesImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern],
       }],
     },
   },
@@ -281,21 +288,29 @@ export default tseslint.config([
     files: ['src/hooks/useCopyGroupRows.ts'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns.filter(pattern => pattern !== copyGroupImportPattern), radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern],
+        patterns: [...torrentListImportPatterns.filter(pattern => pattern !== copyGroupImportPattern), radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern],
       }],
     },
   },
   {
     files: ['src/components/ui/{dialog,alert-dialog,sheet}.tsx'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [...torrentListImportPatterns, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern] }],
+      'no-restricted-imports': ['error', { patterns: [...torrentListImportPatterns, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern] }],
+    },
+  },
+  {
+    files: ['src/components/ui/sonner.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern],
+      }],
     },
   },
   {
     files: ['src/lib/incognito/**'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, toasterImportPattern],
       }],
     },
   },
@@ -348,7 +363,7 @@ export default tseslint.config([
     ignores: settingsKitAllowlist,
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, ...settingsKitImportPatterns],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, ...settingsKitImportPatterns, toasterImportPattern],
       }],
     },
   },
