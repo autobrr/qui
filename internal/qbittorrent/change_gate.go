@@ -252,6 +252,24 @@ func (sm *SyncManager) endShares(ctx context.Context, instanceID int, change Cha
 
 func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int, change Change) func(*qbt.Torrent) bool {
 	moves := func(*qbt.Torrent) bool { return false }
+	if change.Kind == ChangeRemoveCategories {
+		categories, err := sm.instanceCategories(ctx, instanceID)
+		if err != nil {
+			return moves
+		}
+		prefs, rule, ok := sm.categoryRule(ctx, instanceID)
+		if !ok || prefs.SavePath == "" {
+			return moves
+		}
+		return func(t *qbt.Torrent) bool {
+			if t.Progress < 1 && t.DownloadPath != "" {
+				return false
+			}
+			d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath))
+			defaultSave := d.Clean(prefs.SavePath)
+			return CategorySavePath(d, t.Category, categories, defaultSave, rule) == defaultSave
+		}
+	}
 	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn && change.Kind != ChangeEditCategory {
 		return moves
 	}
@@ -264,7 +282,10 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 		if !ok {
 			return moves
 		}
-		nest := sm.categorySubcategoriesNest(ctx, instanceID)
+		nest := true
+		if _, rule, ok := sm.categoryRule(ctx, instanceID); ok {
+			nest = rule.Nest
+		}
 		return func(t *qbt.Torrent) bool {
 			if t.Category != change.EditedCategory && (!nest || hasExplicitSubcategoryPath(t.Category, change.EditedCategory, ownFolder)) {
 				return true
@@ -308,18 +329,26 @@ func hasExplicitSubcategoryPath(torrentCat, editedCat string, ownFolder func(str
 	return false
 }
 
-func (sm *SyncManager) categorySubcategoriesNest(ctx context.Context, instanceID int) bool {
+func (sm *SyncManager) instanceCategories(ctx context.Context, instanceID int) (map[string]qbt.Category, error) {
+	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	return readCategories(owner, false), nil
+}
+
+func (sm *SyncManager) categoryRule(ctx context.Context, instanceID int) (*qbt.AppPreferences, CategoryPathRule, bool) {
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
-		return true
+		return nil, CategoryPathRule{}, false
 	}
 	prefs, err := client.refreshAppPreferences(ctx)
 	if err != nil {
-		return true
+		return nil, CategoryPathRule{}, false
 	}
 	rule, err := sm.CategoryPathRule(ctx, instanceID, prefs)
 	if err != nil {
-		return true
+		return nil, CategoryPathRule{}, false
 	}
-	return rule.Nest
+	return prefs, rule, true
 }
