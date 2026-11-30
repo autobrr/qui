@@ -224,9 +224,11 @@ func TestProxyLogsNoClientKeyForARefusedWrite(t *testing.T) {
 		r.post(r.handler.handleSetLocation, "torrents/setLocation", "hashes="+heldV1+"&location="+r.p("torrents/movies")).Code,
 		r.postAs(r.handler.handleSetLocation, "torrents/setLocation", "multipart/form-data; boundary=rig", "not multipart").Code,
 		r.post(r.handler.handleRenameTorrent, "torrents/rename", strings.Repeat("a", 10<<20+1)).Code,
+		r.post(r.handler.handleSetCategory, "torrents/setCategory", strings.Repeat("a", 10<<20+1)).Code,
 	}
 
-	require.Equal(t, []int{http.StatusConflict, http.StatusBadRequest, http.StatusInternalServerError}, codes)
+	require.Equal(t, []int{http.StatusConflict, http.StatusBadRequest, http.StatusInternalServerError, http.StatusInternalServerError}, codes)
+	require.Equal(t, 2, strings.Count(logs.String(), "Failed to read request body"))
 	for _, msg := range []string{"Refused a proxied write to a torrent", "Refused a proxied write that qui cannot read", "Failed to read request body"} {
 		require.Contains(t, logs.String(), msg)
 	}

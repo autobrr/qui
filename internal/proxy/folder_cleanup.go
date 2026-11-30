@@ -13,6 +13,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/redact"
 )
 
 type statusRecorder struct {
@@ -30,7 +31,7 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter 
 func (h *Handler) interceptForFolderCleanup(w http.ResponseWriter, r *http.Request, pick heldPick, opFor func(form qbtForm) (qbittorrent.FolderCleanupOp, bool)) {
 	body, err := bufferRequestBody(r)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", r.URL.Path).Msg("Failed to read request body")
+		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", redact.ProxyPath(r.URL.Path)).Msg("Failed to read request body")
 		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
 		return
 	}
