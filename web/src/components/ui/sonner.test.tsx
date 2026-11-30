@@ -1,0 +1,81 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { Toaster } from "@/components/ui/sonner"
+import { registerCustomThemes } from "@/config/themes"
+import { setTheme } from "@/utils/theme"
+import { act, render, screen } from "@testing-library/react"
+import { toast } from "sonner"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+function stubOperatingSystemMode(mode: "light" | "dark") {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === `(prefers-color-scheme: ${mode})`,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  }))
+}
+
+describe("Toaster", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    toast.dismiss()
+  })
+
+  afterEach(() => {
+    registerCustomThemes([])
+  })
+
+  it.each([
+    { quiMode: "dark", operatingSystemMode: "light" },
+    { quiMode: "light", operatingSystemMode: "dark" },
+  ] as const)("draws a toast in the $quiMode mode of qui when the operating system is $operatingSystemMode", async ({ quiMode, operatingSystemMode }) => {
+    stubOperatingSystemMode(operatingSystemMode)
+    localStorage.setItem("theme", quiMode)
+    render(<Toaster />)
+
+    act(() => {
+      toast("Torrent added", { description: "Ledger.Lantern.S01E01" })
+    })
+
+    const description = await screen.findByText("Ledger.Lantern.S01E01")
+    expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe(quiMode)
+  })
+
+  it("draws a toast light in dark mode when the theme of qui has only a light look", async () => {
+    stubOperatingSystemMode("light")
+    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, lightOnly: true, cssVars: { light: {}, dark: {} } }])
+    localStorage.setItem("color-theme", "paper")
+    localStorage.setItem("theme", "dark")
+    render(<Toaster />)
+
+    act(() => {
+      toast("Torrent added", { description: "Ledger.Lantern.S01E01" })
+    })
+
+    const description = await screen.findByText("Ledger.Lantern.S01E01")
+    expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe("light")
+  })
+
+  it("draws a toast light after a save gives the theme in use only a light look", async () => {
+    stubOperatingSystemMode("light")
+    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, cssVars: { light: {}, dark: {} } }])
+    localStorage.setItem("color-theme", "paper")
+    localStorage.setItem("theme", "dark")
+    render(<Toaster />)
+
+    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, lightOnly: true, cssVars: { light: {}, dark: {} } }])
+    await act(() => setTheme("paper", undefined, undefined, true))
+    act(() => {
+      toast("Theme saved", { description: "Paper" })
+    })
+
+    const description = await screen.findByText("Paper")
+    expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe("light")
+  })
+})

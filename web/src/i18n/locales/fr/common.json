@@ -461,11 +461,13 @@
     "nextStart": "La réduction aura lieu au prochain démarrage de qui",
     "failed": "Impossible de demander la réduction"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui est maintenant en {{version}}",
+    "pageShows": "Cette page affiche encore {{pageVersion}}",
+    "buildChanged": "Le build de qui a changé",
+    "pageShowsPrevious": "Cette page affiche encore l'ancienne interface",
     "reload": "Recharger",
-    "waitingDescription": "Rechargez pour appliquer la dernière version de qui.",
-    "activatedTitle": "qui a été mis à jour",
-    "activatedDescription": "Rechargez quand cela vous convient pour terminer l'installation de la dernière version."
+    "reloading": "Rechargement..."
   },
   "notFound": {
     "title": "Oups ! Perdu dans l'essaim ?",

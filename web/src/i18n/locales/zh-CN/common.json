@@ -452,11 +452,13 @@
     "nextStart": "压缩将在 qui 下次启动时执行",
     "failed": "无法请求压缩"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui 现在是 {{version}}",
+    "pageShows": "此页面仍显示 {{pageVersion}}",
+    "buildChanged": "qui 构建已更改",
+    "pageShowsPrevious": "此页面仍显示旧界面",
     "reload": "重新加载",
-    "waitingDescription": "重新加载以应用最新的 qui 版本。",
-    "activatedTitle": "qui 已更新",
-    "activatedDescription": "方便时请重新加载，以完成最新版本的安装。"
+    "reloading": "正在重新加载..."
   },
   "notFound": {
     "title": "迷路了？",
