@@ -45,3 +45,17 @@ func TestMatchVerdict_AllowedMissingTagWithoutSizes(t *testing.T) {
 		})
 	}
 }
+
+func TestMatchVerdict_ColonLookalikeMatchesColon(t *testing.T) {
+	m := matcher{stringNormalizer: stringutils.NewDefaultNormalizer(), releaseCache: NewReleaseCache()}
+	const source = "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)"
+	for _, candidate := range []string{
+		"Harbor Lights\uA789 The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+		"Harbor Lights\u2236 The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+	} {
+		t.Run(candidate, func(t *testing.T) {
+			verdict := m.matchVerdict(m.readName(source), m.readName(candidate), matchEvidence{}, matchPolicy{})
+			require.True(t, verdict.Matched, verdict.RejectReason)
+		})
+	}
+}
