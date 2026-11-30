@@ -6,6 +6,8 @@ package qbittorrent
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -95,4 +97,29 @@ func TestSyncManager_AwaitDirectoryContent_WaitsForTheHealthCheckInFlight(t *tes
 		require.ErrorIs(t, err, ErrNoClient)
 		require.ErrorIs(t, err, stopped)
 	})
+}
+
+func TestSyncManager_AwaitDirectoryContent_ConnectsAnInstanceThatHasNoClientYet(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			_, _ = w.Write([]byte("Ok."))
+		case "/api/v2/app/webapiVersion":
+			_, _ = w.Write([]byte("2.11.2"))
+		case "/api/v2/app/getDirectoryContent":
+			_, _ = w.Write([]byte(`["/seeds/Show.S01"]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	pool := setupTestPool(t)
+	t.Cleanup(func() { _ = pool.Close() })
+	inst, err := pool.instanceStore.Create(t.Context(), "seeds", srv.URL, "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+
+	content, err := (&SyncManager{clientPool: pool}).AwaitDirectoryContent(t.Context(), inst.ID, "/seeds", "dirs")
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"/seeds/Show.S01"}, content)
 }
