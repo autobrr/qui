@@ -33,8 +33,7 @@ func (sm *SyncManager) helpers() HelperTorrents {
 }
 
 func (sm *SyncManager) RefuseHelperFiles(ctx context.Context, instanceID int, hashes []string) error {
-	helpers := sm.helpers()
-	if helpers == nil || helpers.HelperKinds(instanceID) == nil {
+	if len(sm.helperKinds(instanceID)) == 0 {
 		return nil
 	}
 	if len(hashes) == 1 && hashes[0] == "all" {
@@ -42,20 +41,35 @@ func (sm *SyncManager) RefuseHelperFiles(ctx context.Context, instanceID int, ha
 		if err != nil {
 			return fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
 		}
-		hashes = make([]string, 0, len(torrents))
-		for _, torrent := range torrents {
-			hashes = append(hashes, torrent.Hash)
+		return sm.refuseHelperHashes(instanceID, TorrentHashes(torrents))
+	}
+	requested := infohash.Unique(hashes)
+	if err := sm.refuseHelperHashes(instanceID, infohash.NewSet(requested...)); err != nil || len(requested) == 0 {
+		return err
+	}
+	filter := TorrentRefFilter{Hashes: requested, WithHelperTorrents: true}
+	if torrents, err := sm.GetTorrentRefs(ctx, instanceID, filter); err == nil {
+		found := TorrentHashes(torrents)
+		if err := sm.refuseHelperHashes(instanceID, found); err != nil {
+			return err
+		}
+		filter.Hashes = slices.DeleteFunc(requested, found.Has)
+		if len(filter.Hashes) == 0 {
+			return nil
 		}
 	}
-	kinds := helpers.HelperKinds(instanceID)
-	if kinds == nil {
-		return nil
+	fresh, err := sm.GetTorrentRefsFresh(ctx, instanceID, filter)
+	if err != nil {
+		return fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
 	}
-	if i := slices.IndexFunc(hashes, func(hash string) bool {
-		id, err := infohash.Parse(hash)
-		return err == nil && kinds[id.String()] != ""
-	}); i >= 0 {
-		return fmt.Errorf("%w: %s", ErrHelperTorrentFiles, hashes[i])
+	return sm.refuseHelperHashes(instanceID, TorrentHashes(fresh))
+}
+
+func (sm *SyncManager) refuseHelperHashes(instanceID int, hashes *infohash.Set) error {
+	for raw := range sm.helperKinds(instanceID) {
+		if hash, _ := infohash.Parse(raw); hashes.Has(hash) {
+			return fmt.Errorf("%w: %s", ErrHelperTorrentFiles, raw)
+		}
 	}
 	return nil
 }
