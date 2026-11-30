@@ -38,5 +38,5 @@ export {
   writeClientSetting,
   type DisplayProfilesApi,
 } from "./react-bindings"
-export { markClientSettingsUnavailable, writeRaw } from "./save-queue"
+export { isSyncReady as isClientSettingsLoaded, markClientSettingsUnavailable, subscribeSyncReady as subscribeClientSettingsLoaded, writeRaw } from "./save-queue"
 export { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "./server-snapshot"
