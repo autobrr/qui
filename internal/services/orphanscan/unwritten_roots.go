@@ -3,11 +3,7 @@
 
 package orphanscan
 
-import (
-	qbt "github.com/autobrr/go-qbittorrent"
-
-	"github.com/autobrr/qui/internal/fsops"
-)
+import qbt "github.com/autobrr/go-qbittorrent"
 
 func isQueuedOrDownloadingState(state qbt.TorrentState) bool {
 	switch state {
@@ -51,22 +47,22 @@ func rootsNoTorrentWroteTo(scanRoots []string, written map[string]struct{}) []st
 	return unwritten
 }
 
-func rootsNotMergedByDedupe(d fsops.PathDialect, roots, before, after []string) []string {
-	kept := make(map[string]struct{}, len(after))
-	for _, root := range after {
-		kept[root] = struct{}{}
+func rootsNoMergedAliasWroteTo(unwritten []string, mergedInto map[string]string) []string {
+	isUnwritten := make(map[string]bool, len(unwritten))
+	for _, root := range unwritten {
+		isUnwritten[root] = true
 	}
-	merged := make(map[string]struct{})
-	for _, root := range before {
-		if _, ok := kept[root]; !ok {
-			merged[fsops.NormalizePath(d, root)] = struct{}{}
+	aliasWrote := make(map[string]bool)
+	for alias, kept := range mergedInto {
+		if !isUnwritten[alias] {
+			aliasWrote[kept] = true
 		}
 	}
-	var notMerged []string
-	for _, root := range roots {
-		if _, ok := merged[fsops.NormalizePath(d, root)]; !ok {
-			notMerged = append(notMerged, root)
+	var result []string
+	for _, root := range unwritten {
+		if !aliasWrote[root] {
+			result = append(result, root)
 		}
 	}
-	return notMerged
+	return result
 }

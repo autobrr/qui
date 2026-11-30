@@ -180,32 +180,96 @@ func TestExecuteScan_UnwrittenSaveFolder(t *testing.T) {
 	}
 }
 
-func TestExecuteScan_UnwrittenRootThatDedupeMergedWithAWrittenRoot(t *testing.T) {
+func TestExecuteScan_UnwrittenRootThatDedupeMergedWithAnotherSpelling(t *testing.T) {
 	t.Parallel()
 
-	svc, store, presentRoot, writtenRoot := newScanTestService(t)
-	queuedRoot := filepath.Join(filepath.Dir(writtenRoot), "Movies")
+	tests := []struct {
+		name       string
+		aliasState qbt.TorrentState
+		partial    bool
+	}{
+		{name: "the other spelling is written", aliasState: qbt.TorrentStatePausedUp, partial: true},
+		{name: "the other spelling is unwritten too", aliasState: qbt.TorrentStateQueuedDl},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, presentRoot, aliasRoot := newScanTestService(t)
+			queuedRoot := filepath.Join(filepath.Dir(aliasRoot), "Movies")
+			presentInfo, err := local.NewBackend().Lstat(t.Context(), presentRoot)
+			require.NoError(t, err)
+			vanishedFolder, err := local.NewBackend().Lstat(t.Context(), t.TempDir())
+			require.NoError(t, err)
+			svc.backendPool = fsops.NewPool(stubInstanceGetter{}, &rootIdentityBackend{
+				Backend: local.NewBackend(),
+				infos:   map[string]*fsops.LstatInfo{presentRoot: presentInfo, queuedRoot: vanishedFolder, aliasRoot: vanishedFolder},
+			})
+
+			stubSync(svc).getAllTorrents = func(context.Context, int) ([]qbt.Torrent, error) {
+				return []qbt.Torrent{
+					{Hash: hPresent, SavePath: presentRoot, State: qbt.TorrentStatePausedUp},
+					{Hash: hPending, SavePath: queuedRoot, State: qbt.TorrentStateQueuedDl},
+					{Hash: hMissing, SavePath: aliasRoot, State: tt.aliasState},
+				}, nil
+			}
+			stubSync(svc).getTorrentFilesBatch = func(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
+				return map[string]qbt.TorrentFiles{
+					hPresent: {{Name: "owned.mkv", Size: 1}},
+					hPending: {{Name: "queued.mkv", Size: 1}},
+					hMissing: {{Name: "alias.mkv", Size: 1}},
+				}, nil
+			}
+			setIgnorePaths(t, store, []string{})
+
+			run := runScanForTest(t, svc, store)
+
+			assert.Equal(t, "completed", run.Status)
+			assert.Equal(t, []string{filepath.Clean(presentRoot), filepath.Clean(queuedRoot)}, run.ScanPaths)
+			assert.Equal(t, tt.partial, run.Partial, run.ErrorMessage)
+			if tt.partial {
+				assert.Contains(t, run.ErrorMessage, queuedRoot)
+			} else {
+				assert.Empty(t, run.ErrorMessage)
+			}
+		})
+	}
+}
+
+func TestExecuteScan_UnwrittenRootBesideACaseVariantThatDedupeMerged(t *testing.T) {
+	t.Parallel()
+
+	svc, store, presentRoot, missingRoot := newScanTestService(t)
+	staging := filepath.Dir(missingRoot)
+	writtenRoot := filepath.Join(staging, "NEW")
+	aliasRoot := filepath.Join(staging, "New")
+	queuedRoot := filepath.Join(staging, "new")
+	require.NoError(t, os.MkdirAll(writtenRoot, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(writtenRoot, "written.mkv"), []byte("x"), 0o600))
 	presentInfo, err := local.NewBackend().Lstat(t.Context(), presentRoot)
 	require.NoError(t, err)
-	vanishedFolder, err := local.NewBackend().Lstat(t.Context(), t.TempDir())
+	writtenInfo, err := local.NewBackend().Lstat(t.Context(), writtenRoot)
 	require.NoError(t, err)
 	svc.backendPool = fsops.NewPool(stubInstanceGetter{}, &rootIdentityBackend{
 		Backend: local.NewBackend(),
-		infos:   map[string]*fsops.LstatInfo{presentRoot: presentInfo, queuedRoot: vanishedFolder, writtenRoot: vanishedFolder},
+		infos:   map[string]*fsops.LstatInfo{presentRoot: presentInfo, writtenRoot: writtenInfo, aliasRoot: writtenInfo},
 	})
 
 	stubSync(svc).getAllTorrents = func(context.Context, int) ([]qbt.Torrent, error) {
 		return []qbt.Torrent{
 			{Hash: hPresent, SavePath: presentRoot, State: qbt.TorrentStatePausedUp},
+			{Hash: hOther, SavePath: writtenRoot, State: qbt.TorrentStatePausedUp},
+			{Hash: hMissing, SavePath: aliasRoot, State: qbt.TorrentStatePausedUp},
 			{Hash: hPending, SavePath: queuedRoot, State: qbt.TorrentStateQueuedDl},
-			{Hash: hMissing, SavePath: writtenRoot, State: qbt.TorrentStatePausedUp},
 		}, nil
 	}
 	stubSync(svc).getTorrentFilesBatch = func(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
 		return map[string]qbt.TorrentFiles{
 			hPresent: {{Name: "owned.mkv", Size: 1}},
+			hOther:   {{Name: "written.mkv", Size: 1}},
+			hMissing: {{Name: "written.mkv", Size: 1}},
 			hPending: {{Name: "queued.mkv", Size: 1}},
-			hMissing: {{Name: "unreachable.mkv", Size: 1}},
 		}, nil
 	}
 	setIgnorePaths(t, store, []string{})
@@ -213,7 +277,7 @@ func TestExecuteScan_UnwrittenRootThatDedupeMergedWithAWrittenRoot(t *testing.T)
 	run := runScanForTest(t, svc, store)
 
 	assert.Equal(t, "completed", run.Status)
-	assert.Equal(t, []string{filepath.Clean(presentRoot), filepath.Clean(queuedRoot)}, run.ScanPaths)
-	assert.True(t, run.Partial)
-	assert.Contains(t, run.ErrorMessage, queuedRoot)
+	assert.Equal(t, []string{filepath.Clean(presentRoot), filepath.Clean(writtenRoot), filepath.Clean(queuedRoot)}, run.ScanPaths)
+	assert.False(t, run.Partial, run.ErrorMessage)
+	assert.Empty(t, run.ErrorMessage)
 }

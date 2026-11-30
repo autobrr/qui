@@ -1763,13 +1763,23 @@ func scanIgnorePaths(ctx context.Context, configured, scanRoots []string, result
 }
 
 func dedupeCaseVariantRoots(ctx context.Context, roots []string, backend fsops.Backend, instance *models.Instance) []string {
+	kept, _ := dedupeCaseVariantRootAliases(ctx, roots, backend, instance)
+	return kept
+}
+
+func dedupeCaseVariantRootAliases(ctx context.Context, roots []string, backend fsops.Backend, instance *models.Instance) (kept []string, mergedInto map[string]string) {
 	if len(roots) < 2 {
-		return roots
+		return roots, nil
 	}
 
+	type firstRoot struct {
+		root string
+		info *fsops.LstatInfo
+	}
 	d := backend.Paths()
-	kept := make([]string, 0, len(roots))
-	seen := make(map[string]*fsops.LstatInfo, len(roots))
+	kept = make([]string, 0, len(roots))
+	mergedInto = make(map[string]string)
+	seen := make(map[string]firstRoot, len(roots))
 	exact := make(map[string]struct{}, len(roots))
 	for _, root := range roots {
 		cleaned := d.Clean(root)
@@ -1782,17 +1792,18 @@ func dedupeCaseVariantRoots(ctx context.Context, roots []string, backend fsops.B
 		norm := fsops.NormalizePath(d, root)
 		info, _ := backend.Lstat(ctx, root)
 
-		if prev, ok := seen[norm]; ok && prev != nil && info != nil && sameRootIdentity(prev, info, instance) {
+		if prev, ok := seen[norm]; ok && prev.info != nil && info != nil && sameRootIdentity(prev.info, info, instance) {
 			log.Debug().Str("root", root).Msg("orphanscan: dropped scan root that is the same directory as an earlier root")
+			mergedInto[root] = prev.root
 			continue
 		}
 
 		kept = append(kept, root)
 		if _, ok := seen[norm]; !ok {
-			seen[norm] = info
+			seen[norm] = firstRoot{root: root, info: info}
 		}
 	}
-	return kept
+	return kept, mergedInto
 }
 
 func addAbsoluteScanRoot(d fsops.PathDialect, scanRoots map[string]struct{}, root string) {
@@ -2080,9 +2091,9 @@ func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scan
 		return nil, err
 	}
 	result.transferFolders = transferFolders
-	deduped := dedupeCaseVariantRoots(ctx, result.scanRoots, backend, scanned)
-	result.unwrittenRoots = rootsNotMergedByDedupe(backend.Paths(), result.unwrittenRoots, result.scanRoots, deduped)
-	result.scanRoots = deduped
+	var mergedInto map[string]string
+	result.scanRoots, mergedInto = dedupeCaseVariantRootAliases(ctx, result.scanRoots, backend, scanned)
+	result.unwrittenRoots = rootsNoMergedAliasWroteTo(result.unwrittenRoots, mergedInto)
 	return result, nil
 }
 
