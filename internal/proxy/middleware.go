@@ -159,3 +159,10 @@ func GetInstanceIDFromContext(ctx context.Context) int {
 	}
 	return 0
 }
+
+func (h *Handler) routeByForwardedPath(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		chi.RouteContext(r.Context()).RoutePath = h.stripProxyPrefix(r.URL.Path, chi.URLParam(r, "api-key"))
+		next.ServeHTTP(w, r)
+	})
+}
