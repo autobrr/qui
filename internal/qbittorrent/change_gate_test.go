@@ -413,4 +413,54 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 			writesAtTheEnd: 0,
 		}}, ender.ended)
 	})
+
+	t.Run("edit category ends share on empty-to-dot change and preserves nested child with explicit savePath", func(t *testing.T) {
+		t.Parallel()
+		r := newTriggerRig(t)
+		r.stub.AddCategory("defaultcat", "")
+		r.stub.AddCategory("tv/custom", r.p("torrents/hd-custom"))
+		dotTorrent := r.perRelease(hashA, "defaultcat")
+		dotTorrent.AutoTMM = true
+		childTorrent := r.perRelease(hashB, "tv/custom")
+		childTorrent.AutoTMM = true
+		r.add(dotTorrent, childTorrent)
+		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+		r.sm.SetShareEnder(ender)
+
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new")))
+		require.Empty(t, ender.ended, "child category with explicit savePath stays in place")
+
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "defaultcat", "."))
+		require.Equal(t, []endedShares{{
+			hashes:         []infohash.Hash{mustParseHash(t, hashA)},
+			change:         TorrentChangeMove,
+			writesAtTheEnd: 1,
+		}}, ender.ended)
+	})
+
+	t.Run("category changes fail closed when share active and sync fails and reject newline category names", func(t *testing.T) {
+		t.Parallel()
+		r := newTriggerRig(t)
+		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+		r.sm.SetShareEnder(ender)
+		r.stub.FailSyncs = r.stub.Syncs() + 100
+
+		err := r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"))
+		_, isCheckErr := errors.AsType[*HoldCheckError](err)
+		require.True(t, isCheckErr, "got %v", err)
+		require.Zero(t, r.stub.Writes("torrents/editCategory"))
+
+		r2 := newTriggerRig(t)
+		r2.sm.SetShareEnder(&fakeShareEnder{active: true, stub: r2.stub, endpoint: "torrents/removeCategories"})
+		r2.stub.FailSyncs = r2.stub.Syncs() + 100
+		err = r2.sm.RemoveCategories(t.Context(), r2.instanceID, []string{"tv"})
+		_, isCheckErr = errors.AsType[*HoldCheckError](err)
+		require.True(t, isCheckErr, "got %v", err)
+		require.Zero(t, r2.stub.Writes("torrents/removeCategories"))
+
+		for _, bad := range []string{"movies\ntv", "movies\rtv"} {
+			require.ErrorIs(t, r.sm.RemoveCategories(t.Context(), r.instanceID, []string{bad}), ErrInvalidCategoryName)
+		}
+		require.Zero(t, r.stub.Writes("torrents/removeCategories"))
+	})
 }

@@ -207,4 +207,18 @@ func TestCategoryRoutesRefuseHeldTorrentsAndFailedSync(t *testing.T) {
 
 		require.Empty(t, *calls)
 	})
+
+	t.Run("remove categories rejects newline category names with 400", func(t *testing.T) {
+		t.Parallel()
+		handler, instanceID, calls := newHandler(t, nil, false)
+
+		for _, bad := range []string{"movies\ntv", "movies\rtv"} {
+			rec := httptest.NewRecorder()
+			handler.RemoveCategories(rec, newCategoryRequest(t, http.MethodDelete, instanceID, map[string]any{
+				"categories": []string{bad},
+			}))
+			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+		}
+		require.Empty(t, *calls)
+	})
 }

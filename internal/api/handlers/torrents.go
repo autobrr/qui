@@ -1645,6 +1645,10 @@ func (h *TorrentsHandler) RemoveCategories(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := h.syncManager.RemoveCategories(r.Context(), instanceID, req.Categories); err != nil {
+		if errors.Is(err, qbittorrent.ErrInvalidCategoryName) {
+			RespondError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		if respondIfRefused(w, err, instanceID, "torrents:removeCategories") || respondIfInstanceDisabled(w, err, instanceID, "torrents:removeCategories") {
 			return
 		}

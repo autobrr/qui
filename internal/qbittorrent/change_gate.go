@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
@@ -16,6 +17,8 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/pkg/infohash"
 )
+
+var ErrInvalidCategoryName = errors.New("category name cannot contain newlines")
 
 type Holds interface {
 	HoldsAny(instanceID int) bool
@@ -141,7 +144,7 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 	}
 	torrents, err := sm.namedTorrents(ctx, instanceID, change, endShares)
 	if err != nil {
-		if checkHolds || helperFiles {
+		if checkHolds || helperFiles || (!change.All && len(change.Hashes) == 0) {
 			return admitted{}, &HoldCheckError{Err: err}
 		}
 		log.Debug().Err(err).Int("instanceID", instanceID).Str("change", change.Kind.String()).
@@ -262,8 +265,11 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 			return moves
 		}
 		return func(t *qbt.Torrent) bool {
+			if hasExplicitSubcategoryPath(t.Category, change.EditedCategory, ownFolder) {
+				return true
+			}
 			d := fsops.ClientPaths(cmp.Or(t.SavePath, currentPath, change.Path))
-			return d.Clean(currentPath) == d.Clean(change.Path)
+			return sameCategorySavePath(d, currentPath, change.Path)
 		}
 	}
 	return func(t *qbt.Torrent) bool {
@@ -278,4 +284,25 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 		folder, _ := ownFolder(category)
 		return d.Clean(folder) == d.Clean(t.SavePath)
 	}
+}
+
+func sameCategorySavePath(d fsops.PathDialect, a, b string) bool {
+	if a == "" || b == "" {
+		return a == b
+	}
+	return d.Clean(a) == d.Clean(b)
+}
+
+func hasExplicitSubcategoryPath(torrentCat, editedCat string, ownFolder func(string) (string, bool)) bool {
+	for cat := torrentCat; cat != editedCat; {
+		if p, _ := ownFolder(cat); p != "" {
+			return true
+		}
+		parent, _, ok := strings.CutLast(cat, "/")
+		if !ok {
+			break
+		}
+		cat = parent
+	}
+	return false
 }

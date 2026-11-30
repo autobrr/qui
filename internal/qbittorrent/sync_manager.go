@@ -3905,6 +3905,11 @@ func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name st
 }
 
 func (sm *SyncManager) RemoveCategories(ctx context.Context, instanceID int, categories []string) error {
+	for _, cat := range categories {
+		if strings.ContainsAny(cat, "\r\n") {
+			return ErrInvalidCategoryName
+		}
+	}
 	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeRemoveCategories, Categories: categories}, Actor{Kind: ActorUser}); err != nil {
 		return err
 	}
