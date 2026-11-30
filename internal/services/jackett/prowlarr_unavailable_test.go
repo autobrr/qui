@@ -346,8 +346,7 @@ func (s basicAuthStore) GetDecryptedBasicPassword(*models.TorznabIndexer) (strin
 func TestNewBasicAuthPasswordReadsTheStatusListAfterAnEdit(t *testing.T) {
 	fake := newFakeProwlarr()
 	var password atomic.Pointer[string]
-	oldPassword, newPassword := "old", "new"
-	password.Store(&oldPassword)
+	password.Store(new("old"))
 	proxy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, pass, ok := r.BasicAuth(); !ok || pass != *password.Load() {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -358,8 +357,7 @@ func TestNewBasicAuthPasswordReadsTheStatusListAfterAnEdit(t *testing.T) {
 	useFakeHosts(t, fakeHosts{"prowlarr.test": proxy})
 	synctest.Test(t, func(t *testing.T) {
 		indexer := prowlarrTestIndexer(1, "prowlarr.test", 11)
-		user := "user"
-		indexer.BasicUsername = &user
+		indexer.BasicUsername = new("user")
 		service := newService(basicAuthStore{mockTorznabIndexerStore: &mockTorznabIndexerStore{indexers: []*models.TorznabIndexer{indexer}}, password: &password}, releases.DefaultParser)
 		t.Cleanup(service.slots.stop)
 		t.Cleanup(service.searchScheduler.Stop)
@@ -368,7 +366,7 @@ func TestNewBasicAuthPasswordReadsTheStatusListAfterAnEdit(t *testing.T) {
 		require.ErrorAs(t, searchIndexer(t, service, indexer.ID), &waitErr)
 		require.Equal(t, WaitProwlarrUnavailable, waitErr.Kind)
 
-		password.Store(&newPassword)
+		password.Store(new("new"))
 		service.ForgetUnavailableInProwlarr(indexer.ID)
 		_, err := service.SyncIndexerCaps(t.Context(), indexer.ID)
 		require.ErrorAs(t, err, &waitErr)
