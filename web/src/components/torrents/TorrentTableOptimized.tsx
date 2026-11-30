@@ -26,8 +26,8 @@ import { usePersistedColumnSorting } from "@/hooks/usePersistedColumnSorting"
 import { usePersistedColumnVisibility } from "@/hooks/usePersistedColumnVisibility"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { useTorrentListEmptyMessage } from "@/hooks/useTorrentListEmptyMessage"
+import { useTorrentListNarrowing } from "@/hooks/useTorrentListNarrowing"
 import { TORRENT_STREAM_POLL_INTERVAL_SECONDS, useTorrentListController } from "@/hooks/useTorrentListController"
-import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
 import { getBackendSortField } from "@/lib/torrent-table/backend-sort-field"
 import { GROUPED_SELECT_COLUMN_WIDTH } from "@/lib/torrent-table/row-display"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
@@ -469,9 +469,8 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     }
   }, [isLoading, torrents.length])
 
-  const hasSearchQuery = Boolean(effectiveSearch)
-  const hasFilterControls = hasSidebarFilters(filters) || columnFilters.length > 0
-  const emptyStateMessage = useTorrentListEmptyMessage(hasFilterControls, hasSearchQuery)
+  const narrowing = useTorrentListNarrowing(instanceId)
+  const emptyStateMessage = useTorrentListEmptyMessage(narrowing.active)
 
   const sortedTorrents = torrents
   const sortedColumnId = sorting[0]?.id ?? "added_on"
@@ -786,11 +785,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     }, 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columnVisibility, effectiveColumnSizing])
-
-  const clearAllFilters = useCallback(() => {
-    setColumnFilters([])
-    onFilterChange?.(EMPTY_SIDEBAR_FILTERS)
-  }, [setColumnFilters, onFilterChange])
 
   useEffect(() => {
     if (parentRef.current) {
@@ -1130,14 +1124,10 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
               <div
                 className={cn(
                   "absolute inset-0 flex items-center justify-center z-40 animate-in fade-in duration-300",
-                  !hasFilterControls && "pointer-events-none"
+                  narrowing.active.length === 0 && "pointer-events-none"
                 )}
               >
-                <TorrentListEmptyState
-                  hasFilters={hasFilterControls}
-                  hasSearch={hasSearchQuery}
-                  onClearFilters={clearAllFilters}
-                />
+                <TorrentListEmptyState narrowing={narrowing} />
               </div>
             )}
 

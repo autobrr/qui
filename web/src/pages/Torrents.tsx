@@ -28,10 +28,10 @@ import { useSwipeToClose } from "@/hooks/useSwipeToClose"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { useTitleBarSpeeds } from "@/hooks/useTitleBarSpeeds"
 import { useTorrentListEscape } from "@/hooks/useTorrentListEscape"
+import { useTorrentListNarrowing, type Narrowing } from "@/hooks/useTorrentListNarrowing"
 import { api } from "@/lib/api"
 import { isAllInstancesScope, normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
-import { navigateWithSearch } from "@/lib/router-search"
 import { hasSelection, selectionScope } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
 import type { Category, CrossInstanceTorrent, Torrent, TorrentCounts } from "@/types"
@@ -39,6 +39,8 @@ import { useNavigate, useSearch } from "@tanstack/react-router"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels"
+
+const SEARCH_NARROWING: readonly Narrowing[] = ["search"]
 
 export interface TorrentsSearch {
   modal?: "add-torrent" | "create-torrent" | "tasks"
@@ -406,12 +408,11 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
     setSelectedTorrent(null)
     dispatchSelection({ type: "clear" })
   }, [dispatchSelection])
-  const clearListSearch = useCallback(() => {
-    navigateWithSearch({ navigate, search: { ...routeSearch, q: undefined }, replace: true })
-  }, [navigate, routeSearch])
+  const { active: searchNarrowing, clear: clearNarrowing } = useTorrentListNarrowing(instanceId, SEARCH_NARROWING)
+  const clearListSearch = useCallback(() => clearNarrowing(SEARCH_NARROWING), [clearNarrowing])
   useTorrentListEscape({
     hasSelection: selectedTorrent !== null || hasSelection(selection),
-    hasSearch: Boolean(routeSearch?.q),
+    hasSearch: searchNarrowing.length > 0,
     clearSelection: clearListSelection,
     clearSearch: clearListSearch,
   })
