@@ -4263,16 +4263,15 @@ func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, ha
 		return err
 	}
 
+	if strings.TrimSpace(oldPath) == "" {
+		return errors.New("original file path cannot be empty")
+	}
+	if strings.TrimSpace(newPath) == "" {
+		return errors.New("new file path cannot be empty")
+	}
+
 	return sm.editGated(ctx, instanceID, []string{hash}, "rename file", Change{Kind: ChangeRenameFile}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if strings.TrimSpace(oldPath) == "" {
-			return errors.New("original file path cannot be empty")
-		}
-
-		if strings.TrimSpace(newPath) == "" {
-			return errors.New("new file path cannot be empty")
-		}
-
 		if err := client.RenameFileCtx(ctx, hash, oldPath, newPath); err != nil {
 			return fmt.Errorf("failed to rename file: %w", err)
 		}
@@ -4298,16 +4297,15 @@ func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, 
 		return err
 	}
 
+	if strings.TrimSpace(oldPath) == "" {
+		return errors.New("original folder path cannot be empty")
+	}
+	if strings.TrimSpace(newPath) == "" {
+		return errors.New("new folder path cannot be empty")
+	}
+
 	return sm.editGated(ctx, instanceID, []string{hash}, "rename folder", Change{Kind: ChangeRenameFolder}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if strings.TrimSpace(oldPath) == "" {
-			return errors.New("original folder path cannot be empty")
-		}
-
-		if strings.TrimSpace(newPath) == "" {
-			return errors.New("new folder path cannot be empty")
-		}
-
 		if err := client.RenameFolderCtx(ctx, hash, oldPath, newPath); err != nil {
 			return fmt.Errorf("failed to rename folder: %w", err)
 		}

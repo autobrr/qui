@@ -227,7 +227,7 @@ func (sm *SyncManager) endShares(ctx context.Context, instanceID int, change Cha
 	}
 	reason := change.Kind.shareEndReason()
 	if admitted.unread {
-		if len(change.Hashes) > 0 && (reason != TorrentChangeMove || change.Kind == ChangeSetLocation) {
+		if reason != TorrentChangeMove || change.Kind == ChangeSetLocation {
 			ender.EndShares(ctx, instanceID, change.Hashes, reason)
 		}
 		return

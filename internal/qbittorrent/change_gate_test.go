@@ -215,15 +215,55 @@ func TestTheGateSendsNoRequestWhenNothingIsHeldAndNoShareRuns(t *testing.T) {
 
 func TestTheGateEndsTheSharesOfTheNamedTorrentsWhenItCannotReadTheList(t *testing.T) {
 	t.Parallel()
-	r := newTriggerRig(t)
-	r.add(r.perRelease(hashA, "tv"))
-	ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/delete"}
-	r.sm.SetShareEnder(ender)
-	r.stub.FailSyncs = r.stub.Syncs() + 100
+	for _, tc := range []struct {
+		change Change
+		want   []endedShares
+	}{
+		{Change{Kind: ChangeDelete}, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashC)}, change: TorrentChangeDelete}}},
+		{Change{Kind: ChangeSetLocation, Path: "/elsewhere"}, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashC)}, change: TorrentChangeMove}}},
+		{Change{Kind: ChangeAutoTMMOn}, nil},
+	} {
+		r := newTriggerRig(t)
+		r.add(r.perRelease(hashA, "tv"))
+		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/delete"}
+		r.sm.SetShareEnder(ender)
+		r.stub.FailSyncs = r.stub.Syncs() + 100
+		require.NoError(t, r.sm.passGate(t.Context(), r.instanceID, tc.change.On([]string{hashC}), userActor))
+		require.Equal(t, tc.want, ender.ended, tc.change.Kind.String())
+	}
+}
 
-	require.NoError(t, r.sm.passGate(t.Context(), r.instanceID, Change{Kind: ChangeDelete}.On([]string{hashC}), userActor))
+func TestARenameWithAnEmptyPathEndsNoShare(t *testing.T) {
+	t.Parallel()
+	r, holds, ender := newGateRig(t, "torrents/renameFile")
+	holds.held = nil
 
-	require.Equal(t, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashC)}, change: TorrentChangeDelete}}, ender.ended)
+	require.Error(t, r.sm.RenameTorrentFile(t.Context(), r.instanceID, hashA, " ", "Renamed.mkv", userActor))
+	require.Error(t, r.sm.RenameTorrentFile(t.Context(), r.instanceID, hashA, "Show.S01E01.mkv", "", userActor))
+	require.Error(t, r.sm.RenameTorrentFolder(t.Context(), r.instanceID, hashA, "", "Renamed", userActor))
+	require.Error(t, r.sm.RenameTorrentFolder(t.Context(), r.instanceID, hashA, "Show", " ", userActor))
+
+	require.Zero(t, r.stub.Writes("torrents/renameFile")+r.stub.Writes("torrents/renameFolder"))
+	require.Empty(t, ender.ended, "a rename that qui turns down ends no Share")
+}
+
+func TestAHoldOnTheInstanceReadsNothingForACachedOrUnnamedTorrent(t *testing.T) {
+	t.Parallel()
+	requests := func(gated bool) int {
+		r := newTriggerRig(t)
+		r.add(r.perRelease(hashA, "tv"), r.perRelease(hashB, "tv"))
+		if gated {
+			r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
+			r.sm.SetShareEnder(&fakeShareEnder{stub: r.stub})
+		}
+		_, err := r.sm.GetTorrentRefs(t.Context(), r.instanceID, TorrentRefFilter{Hashes: []infohash.Hash{mustParseHash(t, hashB)}})
+		require.NoError(t, err)
+		before := r.stub.Requests()
+		require.NoError(t, r.sm.SetAutoTMM(t.Context(), r.instanceID, []string{hashB}, false, userActor))
+		_ = r.sm.SetAutoTMM(t.Context(), r.instanceID, []string{"not a hash"}, false, userActor)
+		return r.stub.Requests() - before
+	}
+	require.Equal(t, requests(false), requests(true))
 }
 
 func TestSetCategoryAfterAutoTMMOffInTheSameRunKeepsTheShare(t *testing.T) {
@@ -242,4 +282,16 @@ func TestSetCategoryAfterAutoTMMOffInTheSameRunKeepsTheShare(t *testing.T) {
 
 	require.Equal(t, 1, r.stub.Writes("torrents/setCategory"))
 	require.Empty(t, ender.ended, "with Auto TMM off, the category change moves no file, so the Share keeps running")
+}
+
+func TestADeleteWithFilesReadsNothingMoreWithoutHelperTorrents(t *testing.T) {
+	t.Parallel()
+	requests := func(deleteFiles bool) int {
+		r := newTriggerRig(t)
+		r.add(r.perRelease(hashA, "tv"))
+		before := r.stub.Requests()
+		_ = r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashC}, deleteFiles, userActor)
+		return r.stub.Requests() - before
+	}
+	require.Equal(t, requests(false), requests(true))
 }
