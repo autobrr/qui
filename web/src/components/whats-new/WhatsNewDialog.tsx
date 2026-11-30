@@ -50,7 +50,7 @@ export function WhatsNewDialog({ release, currentVersion, open, onOpenChange, ac
 
       <ReleaseNotesBody body={release.body ?? ""} />
 
-      <div className="flex shrink-0 flex-col-reverse items-center gap-3 border-t px-6 py-3 max-md:px-4 sm:flex-row sm:justify-between">
+      <div className="flex shrink-0 flex-col-reverse items-center gap-3 border-t px-6 py-3 max-md:px-4 sm:flex-row sm:justify-between" style={phone ? { paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" } : undefined}>
         <a href={release.html_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline">
           {t("whatsNew.fullNotes")}
           <ExternalLink className="h-3.5 w-3.5" />
