@@ -4,6 +4,7 @@
  */
 
 import { api } from "@/lib/api"
+import { serverBuildQuery } from "@/lib/page-version"
 import { resolveStreamRow } from "@/lib/torrent-utils"
 import { isClientConnectionErrorCode, isStreamUsable, STREAM_ERROR_DISCONNECTED, STREAM_ERROR_RETRY_EXHAUSTED, streamFallbackPollInterval } from "@/lib/sync-stream-state"
 import {
@@ -15,7 +16,7 @@ import {
   type StreamParams,
   type StreamState
 } from "@/contexts/SyncStreamContext"
-import type { TorrentStreamPayload } from "@/types"
+import type { ApplicationInfo, TorrentStreamPayload } from "@/types"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { act, cleanup, render } from "@testing-library/react"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
@@ -1636,24 +1637,30 @@ describe("SyncStreamContext activity channel", () => {
 })
 
 describe("SyncStreamContext server build", () => {
-  function openActivityStream() {
+  async function openActivityStream() {
+    vi.spyOn(api, "getApplicationInfo")
+      .mockResolvedValueOnce({ version: "1.14.2" } as unknown as ApplicationInfo)
+      .mockResolvedValue({ version: "1.15.0" } as unknown as ApplicationInfo)
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const invalidateSpy = vi.spyOn(client, "invalidateQueries")
 
     function ActivityConsumer() {
       useActivityStream()
       return null
     }
 
-    act(() => {
-      render(
-        <QueryClientProvider client={client}>
-          <SyncStreamProvider>
-            <ActivityConsumer />
-          </SyncStreamProvider>
-        </QueryClientProvider>
-      )
-    })
+    function BuildConsumer() {
+      const { data } = useQuery(serverBuildQuery)
+      return <output>{data?.version}</output>
+    }
+
+    const view = render(
+      <QueryClientProvider client={client}>
+        <SyncStreamProvider>
+          <ActivityConsumer />
+          <BuildConsumer />
+        </SyncStreamProvider>
+      </QueryClientProvider>
+    )
     flushConnectionQueue()
 
     const first = MockEventSource.instances[0]
@@ -1661,24 +1668,33 @@ describe("SyncStreamContext server build", () => {
       first.emitOpen()
       first.emit("connection", { connectionId: "first" })
     })
-    const buildAsks = () => invalidateSpy.mock.calls.filter(([arg]) => arg?.queryKey?.[0] === "application-info").length
-    return { first, buildAsks }
+    await settle()
+    const shownBuild = () => view.container.querySelector("output")?.textContent
+    return { first, shownBuild }
   }
 
-  it("asks for the server build again when the browser reconnects the stream by itself", () => {
-    const { first, buildAsks } = openActivityStream()
-    expect(buildAsks()).toBe(0)
+  async function settle() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+  }
+
+  it("shows the new server build when the browser reconnects the stream by itself", async () => {
+    const { first, shownBuild } = await openActivityStream()
+    expect(shownBuild()).toBe("1.14.2")
 
     act(() => {
       first.emitTransientError()
       first.emitOpen()
     })
+    await settle()
 
-    expect(buildAsks()).toBe(1)
+    expect(shownBuild()).toBe("1.15.0")
   })
 
-  it("asks for the server build again when the stream opens after a failed attempt", () => {
-    const { first, buildAsks } = openActivityStream()
+  it("shows the new server build when the stream opens after a failed attempt", async () => {
+    const { first, shownBuild } = await openActivityStream()
+    expect(shownBuild()).toBe("1.14.2")
 
     act(() => {
       first.emitError()
@@ -1691,8 +1707,9 @@ describe("SyncStreamContext server build", () => {
     act(() => {
       second.emitOpen()
     })
+    await settle()
 
-    expect(buildAsks()).toBe(1)
+    expect(shownBuild()).toBe("1.15.0")
   })
 })
 
