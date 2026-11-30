@@ -157,6 +157,9 @@ linters:
         - pattern: ^qbittorrent\.Client\.GetWebAPIVersion(Ctx)?$
           pkg: ^github\.com/autobrr/(go-qbittorrent|qui/internal/qbittorrent)$
           msg: ask Client.Supports; the version table is in internal/qbittorrent/capabilities.go
+        - pattern: ^(qbittorrent\.(Client\.(GetTorrentTrackers|GetTrackers|ReannounceTorrentWithRetry)(Ctx)?|TrackerManager\.(HydrateTorrents|Refresh)|TorrentFilterOptions\.IncludeTrackers)|IncludeTrackers)$
+          pkg: ^github\.com/autobrr/(go-qbittorrent|qui/internal/qbittorrent)$
+          msg: read trackers through the tracker reads module in internal/qbittorrent, which reports each read to Tracker health
         - pattern: ^qbittorrent\.Category(Save|Download)Path$
           pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
           msg: read category folders through SyncManager.InstanceFolders
@@ -448,7 +451,7 @@ linters:
         text: SyncManager\.InstanceFolders
 
       # The torrent list rule binds only the qBittorrent production code.
-      # Reannounce uses the library filter on purpose in a request to qBittorrent.
+      # Elsewhere a torrent field of the same name, such as Category, is no filter.
       - path-except: ^internal/qbittorrent/
         linters:
           - forbidigo
@@ -457,6 +460,12 @@ linters:
         linters:
           - forbidigo
         text: ADR 0043
+
+      # Only the tracker reads module asks qBittorrent for trackers.
+      - path: ^internal/qbittorrent/tracker_reads(_test)?\.go$
+        linters:
+          - forbidigo
+        text: read trackers through the tracker reads module
 
       # Only the sync owner holds and creates the sync object of go-qbittorrent.
       - path: ^internal/qbittorrent/syncowner/

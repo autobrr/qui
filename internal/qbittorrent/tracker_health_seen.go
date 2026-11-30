@@ -31,14 +31,21 @@ func (sm *SyncManager) beginTrackersRead(instanceID int, owner *syncowner.Owner,
 	flags, at := announceFlagsOf(torrent), sm.healthNow()
 
 	return func(trackers []qbt.TorrentTracker) {
-		sm.trackerHealthMu.RLock()
-		seen := sm.trackerHealthSeen[instanceID]
-		sm.trackerHealthMu.RUnlock()
+		sm.queueSeenTrackers(instanceID, []seenTrackers{{hash: torrent.Hash, flags: flags, trackers: trackers, at: at}})
+	}
+}
 
-		select {
-		case seen <- seenTrackers{hash: torrent.Hash, flags: flags, trackers: trackers, at: at}:
-		default:
-		}
+func (sm *SyncManager) queueSeenTrackers(instanceID int, seen []seenTrackers) {
+	if len(seen) == 0 {
+		return
+	}
+	sm.trackerHealthMu.RLock()
+	queue := sm.trackerHealthSeen[instanceID]
+	sm.trackerHealthMu.RUnlock()
+
+	select {
+	case queue <- seen:
+	default:
 	}
 }
 
