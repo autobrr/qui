@@ -15,7 +15,9 @@ import (
 	"unicode/utf8"
 )
 
-const sensitiveParamName = `(?i:apikey|api_key|passkey|token|password|authkey|torrent_pass)`
+var sensitiveParams = []string{"apikey", "api_key", "passkey", "token", "password", "authkey", "torrent_pass"}
+
+var sensitiveParamName = `(?i:` + strings.Join(sensitiveParams, "|") + `)`
 
 var sensitiveParamNameRegex = regexp.MustCompile(sensitiveParamName)
 
