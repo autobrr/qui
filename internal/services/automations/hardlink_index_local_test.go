@@ -293,6 +293,7 @@ func TestCrossScopeStopsAtTheLstatBudget(t *testing.T) {
 	})
 
 	require.Equal(t, maxCrossInstanceLstatCalls, stats.lstatCalls)
+	require.Equal(t, maxCrossInstanceLstatCalls, stats.lstatErrors)
 	require.Len(t, deficits, 1)
 	require.Equal(t, 1, lines.Message(lstatBudgetExhausted))
 }
