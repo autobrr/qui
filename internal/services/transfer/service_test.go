@@ -812,7 +812,7 @@ func TestTransferKeepsTheFileNamesOfTheSource(t *testing.T) {
 		showName + "/Show.S01E00.mkv": string(s.files["Show.S01E01.mkv"]),
 		showName + "/Show.S01E03.mkv": string(s.files["Show.S01E02.mkv"]),
 	}, tree(t, r.dstDir))
-	files, err := r.sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(t.Context()), r.target.ID, s.hash)
+	files, err := r.sync.GetTorrentFiles(t.Context(), r.target.ID, s.hash, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	require.NoError(t, err)
 	require.Equal(t, []string{showName + "/Show.S01E00.mkv", showName + "/Show.S01E03.mkv"},
 		[]string{(*files)[0].Name, (*files)[1].Name})

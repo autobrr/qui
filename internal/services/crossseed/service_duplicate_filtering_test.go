@@ -1294,7 +1294,7 @@ func (m *duplicateFilteringSyncManager) GetTorrentRefs(_ context.Context, instan
 	return testTorrentRefs(filtered), nil
 }
 
-func (m *duplicateFilteringSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *duplicateFilteringSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	result := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, hash := range hashes {
 		normalized := hash

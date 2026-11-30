@@ -43,7 +43,7 @@ func (s *Service) versionsOf(ctx context.Context, inst *models.Instance, first *
 		if !found {
 			continue
 		}
-		files, err := s.deps.Sync.GetTorrentFiles(qbittorrent.WithFilesUntilChanged(ctx), inst.ID, hash.String())
+		files, err := s.deps.Sync.GetTorrentFiles(ctx, inst.ID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesUntilChanged()})
 		if err != nil {
 			return nil, fmt.Errorf("read the files of %s: %w", torrent.Name, err)
 		}

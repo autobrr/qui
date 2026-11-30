@@ -38,11 +38,11 @@ func (s *seasonPackRegressionSyncManager) GetCachedInstanceTorrents(ctx context.
 	return s.fakeSyncManager.GetCachedInstanceTorrents(ctx, instanceID)
 }
 
-func (s *seasonPackRegressionSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (s *seasonPackRegressionSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if s.filesErr != nil {
 		return nil, s.filesErr
 	}
-	return s.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return s.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func TestFilterLinkEligible_RequiresConfiguredBaseDirs(t *testing.T) {

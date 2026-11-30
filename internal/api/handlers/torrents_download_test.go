@@ -34,7 +34,7 @@ type mockContentResolver struct {
 	torrentsCalls int
 }
 
-func (m *mockContentResolver) GetTorrentFiles(_ context.Context, _ int, _ string) (*qbt.TorrentFiles, error) {
+func (m *mockContentResolver) GetTorrentFiles(_ context.Context, _ int, _ string, _ qbittorrent.FileListRead) (*qbt.TorrentFiles, error) {
 	m.filesCalls++
 	return m.files, m.filesErr
 }

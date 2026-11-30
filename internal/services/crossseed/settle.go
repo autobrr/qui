@@ -28,7 +28,7 @@ const (
 type settleSync interface {
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
 	BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	GetTorrentPieceStates(ctx context.Context, instanceID int, hash string) ([]qbt.PieceState, error)
 }
 
@@ -263,10 +263,10 @@ func (s *Settler) pendingResumeSatisfied(ctx context.Context, instanceID int, re
 }
 
 func (s *Settler) hardlinkResumeAllowed(ctx context.Context, instanceID int, req *pendingResume) bool {
-	ctx, cancel := context.WithTimeout(qbittorrent.WithForceFilesRefresh(ctx), recheckAPITimeout)
+	ctx, cancel := context.WithTimeout(ctx, recheckAPITimeout)
 	defer cancel()
 
-	filesByHash, err := s.sync.GetTorrentFilesBatch(ctx, instanceID, []string{req.hash.String()})
+	filesByHash, err := s.sync.GetTorrentFilesBatch(ctx, instanceID, []string{req.hash.String()}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	files := filesByHash[req.hash.String()]
 	if err != nil || len(files) == 0 {
 		log.Debug().Err(err).Int("instanceID", instanceID).Stringer("hash", req.hash).
@@ -370,9 +370,7 @@ func (s *Settler) missingRelevantBytesWithinBudget(ctx context.Context, instance
 	ctx, cancel := context.WithTimeout(ctx, recheckAPITimeout)
 	defer cancel()
 
-	ctx = qbittorrent.WithForceFilesRefresh(ctx)
-
-	filesByHash, err := s.sync.GetTorrentFilesBatch(ctx, instanceID, []string{hash.String()})
+	filesByHash, err := s.sync.GetTorrentFilesBatch(ctx, instanceID, []string{hash.String()}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil {
 		return false, false
 	}

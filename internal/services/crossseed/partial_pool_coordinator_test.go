@@ -40,7 +40,7 @@ func (m *recheckResumeSyncManager) GetTorrentPieceStates(context.Context, int, s
 	return m.pieceStates, m.pieceStatesErr
 }
 
-func (m *recheckResumeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *recheckResumeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	m.filesCalls++
 	if m.filesErr != nil {
 		return nil, m.filesErr

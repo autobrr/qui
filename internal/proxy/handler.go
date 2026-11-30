@@ -1547,7 +1547,7 @@ func (h *Handler) handleTorrentFiles(w http.ResponseWriter, r *http.Request) {
 		Str("hash", hash).
 		Msg("Handling torrent files request via qui sync manager")
 
-	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash, qbittorrent.FileListRead{})
 	if err != nil {
 		log.Error().
 			Err(err).

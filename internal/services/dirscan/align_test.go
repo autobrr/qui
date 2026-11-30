@@ -19,6 +19,7 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -250,7 +251,7 @@ func (m *alignFakeManager) RenameTorrentFolder(_ context.Context, _ int, _, oldP
 	return nil
 }
 
-func (m *alignFakeManager) GetTorrentFilesBatch(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
+func (m *alignFakeManager) GetTorrentFilesBatch(_ context.Context, _ int, _ []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.filesErr != nil {

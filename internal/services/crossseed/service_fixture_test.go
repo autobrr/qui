@@ -100,7 +100,7 @@ func (emptySync) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilt
 	return nil, nil
 }
 
-func (emptySync) GetTorrentFilesBatch(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
+func (emptySync) GetTorrentFilesBatch(context.Context, int, []string, qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	return map[string]qbt.TorrentFiles{}, nil
 }
 
