@@ -33,6 +33,9 @@ done
 if printf '%s\n' "$changed" | grep -q '^\.github/workflows/'; then
 	go test -count=1 ./scripts/workflows/
 fi
+if printf '%s\n' "$changed" | grep -q '^docs/adr/'; then
+	go test -count=1 ./scripts/adr/
+fi
 if printf '%s\n' "$changed" | grep -q '^\.github/scripts/'; then
 	python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 fi
