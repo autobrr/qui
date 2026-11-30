@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SyncStreamProvider } from "@/contexts/SyncStreamContext"
 import { useDynamicFavicon } from "@/hooks/useDynamicFavicon"
+import { reloadBehindPage } from "@/lib/page-version"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider } from "@tanstack/react-router"
 import { router } from "./router"
@@ -22,6 +23,8 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+router.subscribe("onBeforeNavigate", ({ pathChanged }) => reloadBehindPage(queryClient, pathChanged))
 
 function App() {
   useDynamicFavicon()

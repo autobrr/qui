@@ -66,7 +66,7 @@ func newSSHFixture(t *testing.T, name string) *sshFixture {
 	t.Cleanup(sshPool.Close)
 	handler := NewInstancesHandler(store, nil, nil, clientPool, nil, nil, sshpool.NewDialer(store), sshPool)
 	t.Cleanup(handler.connectionTests.Wait)
-	handler.SetCrossSeedRoutes(crossseedroute.NewService(models.NewCrossSeedRouteStore(db), store, clientPool, fsops.NewPool(store, local.NewBackend())))
+	handler.SetCrossSeedRoutes(crossseedroute.NewService(models.NewCrossSeedRouteStore(db), store, clientPool, internalqbittorrent.NewSyncManager(clientPool, nil), fsops.NewPool(store, local.NewBackend())))
 
 	router := chi.NewRouter()
 	router.Get("/api/instances", handler.ListInstances)

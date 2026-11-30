@@ -439,7 +439,23 @@ async function extractErrorData(response: Response): Promise<{ message: string; 
   }
 }
 
+let writesInFlight = 0
+
+export function writeInFlight(): boolean {
+  return writesInFlight > 0
+}
+
 async function ssoSafeFetch(url: string, options: RequestInit): Promise<Response> {
+  if (options.method === undefined || options.method === "GET") return fetchPastSSO(url, options)
+  writesInFlight++
+  try {
+    return await fetchPastSSO(url, options)
+  } finally {
+    writesInFlight--
+  }
+}
+
+async function fetchPastSSO(url: string, options: RequestInit): Promise<Response> {
   const isLoginRequest = url.includes("/api/auth/login")
   const isSetupCheck = url.includes("/api/auth/check-setup")
 

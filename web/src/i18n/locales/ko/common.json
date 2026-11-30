@@ -511,11 +511,13 @@
     "nextStart": "축소는 qui가 다음에 시작할 때 실행됩니다",
     "failed": "축소를 요청하지 못했습니다"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui가 이제 {{version}}입니다",
+    "pageShows": "이 페이지는 아직 {{pageVersion}}을(를) 표시합니다",
+    "buildChanged": "qui 빌드가 변경되었습니다",
+    "pageShowsPrevious": "이 페이지는 아직 이전 인터페이스를 표시합니다",
     "reload": "새로고침",
-    "waitingDescription": "최신 qui 릴리스를 적용하려면 새로고침하세요.",
-    "activatedTitle": "qui가 업데이트됨",
-    "activatedDescription": "편할 때 새로고침하여 최신 릴리스 설치를 완료하세요."
+    "reloading": "새로고침 중..."
   },
   "notFound": {
     "title": "이런! 군집 속에서 길을 잃으셨나요?",

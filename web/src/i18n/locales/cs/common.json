@@ -529,11 +529,13 @@
     "nextStart": "Zmenšení proběhne při příštím spuštění qui",
     "failed": "Zmenšení se nepodařilo vyžádat"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui je nyní {{version}}",
+    "pageShows": "Tato stránka stále zobrazuje {{pageVersion}}",
+    "buildChanged": "Sestavení qui se změnilo",
+    "pageShowsPrevious": "Tato stránka stále zobrazuje předchozí rozhraní",
     "reload": "Znovu načíst",
-    "waitingDescription": "Znovu načtěte stránku, aby se použila nejnovější verze qui.",
-    "activatedTitle": "qui bylo aktualizováno",
-    "activatedDescription": "Až se vám to bude hodit, znovu načtěte stránku a dokončete instalaci nejnovější verze."
+    "reloading": "Načítání..."
   },
   "notFound": {
     "title": "Ajeje! Ztratil jsi se?",

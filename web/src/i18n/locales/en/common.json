@@ -520,11 +520,13 @@
     "nextStart": "The shrink runs at the next start of qui",
     "failed": "Failed to request the shrink"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui is now {{version}}",
+    "pageShows": "This page still shows {{pageVersion}}",
+    "buildChanged": "The qui build changed",
+    "pageShowsPrevious": "This page still shows the previous interface",
     "reload": "Reload",
-    "waitingDescription": "Reload to apply the latest qui release.",
-    "activatedTitle": "qui updated",
-    "activatedDescription": "Reload when convenient to finish installing the latest release."
+    "reloading": "Reloading..."
   },
   "notFound": {
     "title": "Oops! Lost in the swarm?",

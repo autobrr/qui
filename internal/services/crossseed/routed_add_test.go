@@ -149,7 +149,7 @@ func newRoutedRig(t *testing.T, crossSeedDown bool) *routedRig {
 	clients, err := qbittorrent.NewClientPool(r.instances, models.NewInstanceErrorStore(r.db), 60*time.Second)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clients.Close() })
-	routes := crossseedroute.NewService(r.routes, r.instances, clients, fsops.NewPool(r.instances, local.NewBackend()))
+	routes := crossseedroute.NewService(r.routes, r.instances, clients, qbittorrent.NewSyncManager(clients, nil), fsops.NewPool(r.instances, local.NewBackend()))
 
 	r.files = qbt.TorrentFiles{{Name: routedName + "/" + routedName + ".mkv", Size: 100}}
 	r.sync = &routedSync{

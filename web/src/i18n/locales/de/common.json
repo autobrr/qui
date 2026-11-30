@@ -520,11 +520,13 @@
     "nextStart": "Das Verkleinern läuft beim nächsten Start von qui",
     "failed": "Verkleinern konnte nicht angefordert werden"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui ist jetzt {{version}}",
+    "pageShows": "Diese Seite zeigt noch {{pageVersion}}",
+    "buildChanged": "Der qui-Build hat sich geändert",
+    "pageShowsPrevious": "Diese Seite zeigt noch die vorherige Oberfläche",
     "reload": "Neu laden",
-    "waitingDescription": "Neu laden, um die neueste qui-Version zu übernehmen.",
-    "activatedTitle": "qui wurde aktualisiert",
-    "activatedDescription": "Bei Gelegenheit neu laden, um die Installation der neuesten Version abzuschließen."
+    "reloading": "Wird neu geladen..."
   },
   "notFound": {
     "title": "Hoppla! Im Schwarm verloren?",

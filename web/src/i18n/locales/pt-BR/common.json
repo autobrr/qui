@@ -520,11 +520,13 @@
     "nextStart": "A redução será executada na próxima inicialização do qui",
     "failed": "Falha ao solicitar a redução"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "O qui agora é {{version}}",
+    "pageShows": "Esta página ainda mostra {{pageVersion}}",
+    "buildChanged": "A build do qui mudou",
+    "pageShowsPrevious": "Esta página ainda mostra a interface anterior",
     "reload": "Recarregar",
-    "waitingDescription": "Recarregue para aplicar a versão mais recente do qui.",
-    "activatedTitle": "qui atualizado",
-    "activatedDescription": "Recarregue quando for conveniente para concluir a instalação da versão mais recente."
+    "reloading": "Recarregando..."
   },
   "notFound": {
     "title": "Ops! Perdido no swarm?",

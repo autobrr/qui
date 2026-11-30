@@ -246,7 +246,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		DatabaseShrink:            databaseShrink,
 		DirScanService:            dirScanService,
 		CrossSeedService:          crossSeedService,
-		CrossSeedRoutes:           crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instanceStore, clientPool, nil),
+		CrossSeedRoutes:           crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instanceStore, clientPool, syncManager, nil),
 		JackettService:            jackettService,
 		TorznabIndexerStore:       torznabIndexerStore,
 		ArrInstanceStore:          arrInstanceStore,

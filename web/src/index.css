@@ -290,6 +290,17 @@
     padding-right: env(safe-area-inset-right);
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-page-version="leaving"] body {
+      opacity: 0;
+      transition: opacity 150ms ease-in;
+    }
+
+    html[data-page-version="arrived"] [data-page-version-arrival] {
+      animation: page-version-arrive 250ms ease-out;
+    }
+  }
+
   /* Apply font families from theme */
   .font-sans {
     font-family: var(--font-sans);
@@ -479,5 +490,11 @@
 
   .dark .text-instance-mark {
     color: oklch(from var(--primary) 0.75 clamp(0.07, c, 0.17) var(--mark-hue));
+  }
+}
+
+@keyframes page-version-arrive {
+  from {
+    opacity: 0;
   }
 }

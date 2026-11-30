@@ -20,7 +20,7 @@ func (rig *flagsRig) serveInProcess(t *testing.T) {
 	t.Helper()
 	client, err := rig.sm.clientPool.GetClient(t.Context(), 1)
 	require.NoError(t, err)
-	serveInProcess(client.Client, rig.srv.Config.Handler)
+	serveInProcess(client.api, rig.srv.Config.Handler)
 }
 
 func (rig *flagsRig) takeCalls() []string {

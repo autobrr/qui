@@ -520,11 +520,13 @@
     "nextStart": "La riduzione verrà eseguita al prossimo avvio di qui",
     "failed": "Impossibile richiedere la riduzione"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui è ora {{version}}",
+    "pageShows": "Questa pagina mostra ancora {{pageVersion}}",
+    "buildChanged": "La build di qui è cambiata",
+    "pageShowsPrevious": "Questa pagina mostra ancora l'interfaccia precedente",
     "reload": "Ricarica",
-    "waitingDescription": "Ricarica per applicare l'ultima versione di qui.",
-    "activatedTitle": "qui è stato aggiornato",
-    "activatedDescription": "Ricarica quando preferisci per completare l'installazione dell'ultima versione."
+    "reloading": "Ricaricamento..."
   },
   "notFound": {
     "title": "Ops! Persi nello sciame?",
