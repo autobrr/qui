@@ -29,6 +29,13 @@ func TestAddTorrentFromURLsErrorHidesEachURL(t *testing.T) {
 		_, err := sm.AddTorrentFromURLs(t.Context(), 1, []string{url}, nil)
 		require.Error(t, err, url)
 		assert.NotContains(t, err.Error(), key, url)
-		assert.ErrorIs(t, err, qbt.ErrUnexpectedStatus, url)
+		require.ErrorIs(t, err, qbt.ErrUnexpectedStatus, url)
 	}
+
+	_, err = sm.AddTorrentFromURLs(t.Context(), 1, []string{
+		"https://tracker.example.invalid/download.php",
+		"https://tracker.example.invalid/download.php?id=1&passkey=" + key,
+	}, nil)
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), key)
 }

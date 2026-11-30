@@ -4,6 +4,8 @@
 package qbittorrent
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/autobrr/qui/internal/secrets"
@@ -24,7 +26,7 @@ func (e hiddenURLsError) Unwrap() error {
 
 func hideURLs(err error, urls []string) error {
 	pairs := make([]string, 0, 2*len(urls))
-	for _, url := range urls {
+	for _, url := range slices.SortedFunc(slices.Values(urls), func(a, b string) int { return cmp.Compare(len(b), len(a)) }) {
 		pairs = append(pairs, url, secrets.StandIn(url))
 	}
 	return hiddenURLsError{err: err, text: strings.NewReplacer(pairs...).Replace(err.Error())}
