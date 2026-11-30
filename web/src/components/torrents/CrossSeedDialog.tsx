@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { api } from "@/lib/api"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
+import { indexerWaitText } from "@/lib/indexer-wait"
 import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
@@ -308,10 +309,11 @@ const CrossSeedDialogComponent = ({
         const indexerName = indexerNameMap[outcome.indexerId]
         const name = indexerName ? incognito.tracker(indexerName) : `Indexer ${outcome.indexerId}`
         const status = t(`crossSeedDialog.trace.status.${outcome.status === "not_covered" ? "notCovered" : "error"}`)
+        const detail = (outcome.wait && indexerWaitText(outcome.wait, t, formatISOTimestamp)) || (outcome.detail && incognito.reason(outcome.detail))
         return {
           key: `torznab-${outcome.indexerId}`,
           name,
-          text: outcome.detail ? t("crossSeedDialog.problemDetail", { name, status, detail: incognito.reason(outcome.detail) }) : t("crossSeedDialog.problem", { name, status }),
+          text: detail ? t("crossSeedDialog.problemDetail", { name, status, detail }) : t("crossSeedDialog.problem", { name, status }),
         }
       })
     const gazelle = (lastLookups ?? [])
@@ -321,7 +323,7 @@ const CrossSeedDialogComponent = ({
         return { key: entry.site, name, text: t("crossSeedDialog.problem", { name, status: lookupText(entry) }) }
       })
     return [...torznab, ...gazelle].sort((a, b) => a.name.localeCompare(b.name))
-  }, [decisionTrace?.indexers, incognito, indexerNameMap, lastLookups, lookupText, t])
+  }, [decisionTrace?.indexers, formatISOTimestamp, incognito, indexerNameMap, lastLookups, lookupText, t])
 
   const traceReasonGroups = useMemo(
     () => (decisionTrace ? groupTraceReasons(decisionTrace) : []),

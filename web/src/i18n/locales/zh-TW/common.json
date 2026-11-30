@@ -593,5 +593,9 @@
     "moreActions": "更多操作",
     "enabled": "已啟用",
     "clearSelection": "清除選取"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "在 Prowlarr 中無法使用，直到 {{time}}",
+    "prowlarrQueryLimit": "已達到 Prowlarr 查詢上限"
   }
 }
