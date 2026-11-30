@@ -97,18 +97,17 @@ docs_test_hits() {
 }
 
 test_docs_readers() {
-	hits=$(docs_test_hits)
-	for file in $(printf '%s\n' "$hits" | cut -d: -f1 | sort -u); do
-		case "$file" in
-		*_test.go)
-			names=$(printf '%s\n' "$hits" | grep "^$file:" | cut -d: -f2 | while read -r line; do
-				awk -v n="$line" 'NR <= n && /^func Test/ { sub(/^func /, ""); sub(/\(.*/, ""); name = $0 } END { print name }' "$file"
-			done | sort -u | paste -sd'|' -)
-			go_test -run "^($names)\$" "./$(dirname "$file")" || return 1
-			;;
-		web/*) (cd web && pnpm exec vitest run "${file#web/}") || return 1 ;;
-		esac
-	done
+	files=$(docs_test_hits | cut -d: -f1 | sort -u)
+	packages=$(printf '%s\n' "$files" | grep '_test\.go$' | while read -r file; do echo "./$(dirname "$file")"; done | sort -u)
+	if [ -n "$packages" ]; then
+		# shellcheck disable=SC2086
+		go_test $packages || return 1
+	fi
+	web_tests=$(printf '%s\n' "$files" | grep '^web/' | sed 's#^web/##')
+	if [ -n "$web_tests" ]; then
+		# shellcheck disable=SC2086
+		(cd web && pnpm exec vitest run $web_tests)
+	fi
 }
 
 step check-mojibake make check-mojibake
