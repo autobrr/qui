@@ -351,19 +351,6 @@
       ],
       "steps": []
     },
-    "web/src/components/dashboard/InstanceList.tsx#InstanceSheet": {
-      "routes": [
-        "/_authenticated/dashboard"
-      ],
-      "steps": []
-    },
-    "web/src/components/display-profiles/DisplayProfileSheet.tsx#DisplayProfileSheet": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/display-profiles/NewDisplayProfileDialog.tsx#NewDisplayProfileDialog": {
       "routes": [
         "/_authenticated/instances/",
@@ -471,9 +458,26 @@
       ],
       "steps": []
     },
-    "web/src/components/kit/Editor.tsx#Editor": {
+    "web/src/components/kit/ResponsiveDialog.tsx#BottomSheet": {
       "routes": [
+        "/_authenticated",
         "/_authenticated/cross-seed",
+        "/_authenticated/dashboard",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/search",
+        "/_authenticated/settings"
+      ],
+      "steps": []
+    },
+    "web/src/components/kit/ResponsiveDialog.tsx#ResponsiveDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/cross-seed",
+        "/_authenticated/dashboard",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/search",
         "/_authenticated/settings"
       ],
       "steps": []
@@ -496,19 +500,7 @@
       ],
       "steps": []
     },
-    "web/src/components/search/ChecklistPicker.tsx#ChecklistPicker": {
-      "routes": [
-        "/_authenticated/search"
-      ],
-      "steps": []
-    },
     "web/src/components/settings/ApiKeysManager.tsx#ApiKeysManager": {
-      "routes": [
-        "/_authenticated/settings"
-      ],
-      "steps": []
-    },
-    "web/src/components/settings/ApiKeysManager.tsx#TemplatePicker": {
       "routes": [
         "/_authenticated/settings"
       ],
@@ -677,14 +669,6 @@
       "steps": []
     },
     "web/src/components/torrents/TorrentDialogs.tsx#EditTrackerDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#LimitSheet": {
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
