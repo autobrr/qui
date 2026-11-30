@@ -73,7 +73,8 @@ func TestBuildFileMapFromTorrents_UnwrittenRoots(t *testing.T) {
 		{
 			name: "complete torrent whose content path differs keeps both roots",
 			torrents: []*qbt.Torrent{{
-				Hash: hPending, SavePath: save, ContentPath: inIncomplete, State: qbt.TorrentStateStalledUp,
+				Hash: hPending, SavePath: save, ContentPath: inIncomplete,
+				State: qbt.TorrentStateStalledUp, Completed: 4096, Downloaded: 4096,
 			}},
 		},
 		{
