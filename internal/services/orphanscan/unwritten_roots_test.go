@@ -101,38 +101,22 @@ func TestBuildFileMapFromTorrents_UnwrittenRoots(t *testing.T) {
 	}
 }
 
-func TestBuildFileMapFromTorrents_UnwrittenRootsFoldCase(t *testing.T) {
-	t.Parallel()
-
-	result, err := buildFileMapFromTorrents(fsops.WindowsPaths,
-		[]*qbt.Torrent{
-			{Hash: hPending, SavePath: `c:\data\new\`, State: qbt.TorrentStateQueuedDl},
-			{Hash: hOther, SavePath: `C:\Data\New`, State: qbt.TorrentStatePausedUp},
-		},
-		map[string]qbt.TorrentFiles{
-			hPending: {{Name: "a.mkv", Size: 1}},
-			hOther:   {{Name: "b.mkv", Size: 1}},
-		},
-		false,
-	)
-	require.NoError(t, err)
-	assert.Empty(t, result.unwrittenRoots)
-}
-
 func TestExecuteScan_UnwrittenSaveFolder(t *testing.T) {
 	t.Parallel()
 
 	queued := qbt.Torrent{Hash: hMissing, State: qbt.TorrentStateQueuedDl}
 
 	tests := []struct {
-		name    string
-		covered bool
-		missing qbt.Torrent
-		partial bool
+		name        string
+		covered     bool
+		missing     qbt.Torrent
+		caseVariant bool
+		partial     bool
 	}{
 		{name: "queued, own root", missing: queued},
 		{name: "queued, covered by the default save path", missing: queued, covered: true},
 		{name: "missingFiles", missing: qbt.Torrent{Hash: hMissing, State: qbt.TorrentStateMissingFiles}, partial: true},
+		{name: "queued beside a case variant another torrent wrote", missing: queued, caseVariant: true, partial: true},
 	}
 
 	for _, tt := range tests {
@@ -147,6 +131,18 @@ func TestExecuteScan_UnwrittenSaveFolder(t *testing.T) {
 			missing := tt.missing
 			missing.SavePath = missingRoot
 			torrents := []qbt.Torrent{{Hash: hPresent, SavePath: presentRoot, State: qbt.TorrentStatePausedUp}, missing}
+			reported := missingRoot
+			if tt.caseVariant {
+				reported = filepath.Join(filepath.Dir(missingRoot), "Movies")
+				torrents = append(torrents, qbt.Torrent{Hash: hOther, SavePath: reported, State: qbt.TorrentStatePausedUp})
+				stubSync(svc).getTorrentFilesBatch = func(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
+					return map[string]qbt.TorrentFiles{
+						hPresent: {{Name: "owned.mkv", Size: 1}},
+						hMissing: {{Name: "unreachable.mkv", Size: 1}},
+						hOther:   {{Name: "written.mkv", Size: 1}},
+					}, nil
+				}
+			}
 			stubSync(svc).getAllTorrents = func(context.Context, int) ([]qbt.Torrent, error) { return torrents, nil }
 
 			defaults := DefaultSettings()
@@ -163,8 +159,11 @@ func TestExecuteScan_UnwrittenSaveFolder(t *testing.T) {
 			assert.Equal(t, "completed", run.Status)
 			assert.Contains(t, run.ScanPaths, filepath.Clean(missingRoot))
 			assert.Equal(t, tt.partial, run.Partial, run.ErrorMessage)
+			if tt.caseVariant {
+				assert.NotContains(t, run.ErrorMessage, missingRoot)
+			}
 			if tt.partial {
-				assert.Contains(t, run.ErrorMessage, missingRoot)
+				assert.Contains(t, run.ErrorMessage, reported)
 			} else {
 				assert.Empty(t, run.ErrorMessage)
 			}

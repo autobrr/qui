@@ -1960,7 +1960,7 @@ func buildFileMapFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent, file
 		scanRoots:      scanRootList,
 		skippedRoots:   skippedRootList,
 		metadataRoots:  sortedRoots(metadataRoots),
-		unwrittenRoots: rootsNoTorrentWroteTo(d, scanRootList, written),
+		unwrittenRoots: rootsNoTorrentWroteTo(scanRootList, written),
 		torrentCount:   len(torrents),
 		torrentPaths:   torrentPaths,
 	}, nil

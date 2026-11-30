@@ -3,11 +3,7 @@
 
 package orphanscan
 
-import (
-	qbt "github.com/autobrr/go-qbittorrent"
-
-	"github.com/autobrr/qui/internal/fsops"
-)
+import qbt "github.com/autobrr/go-qbittorrent"
 
 func isQueuedOrDownloadingState(state qbt.TorrentState) bool {
 	switch state {
@@ -41,14 +37,10 @@ func writtenRoots(torrent *qbt.Torrent, savePath, actualSavePath string) (string
 	}
 }
 
-func rootsNoTorrentWroteTo(d fsops.PathDialect, scanRoots []string, written map[string]struct{}) []string {
-	normalized := make(map[string]struct{}, len(written))
-	for root := range written {
-		normalized[fsops.NormalizePath(d, root)] = struct{}{}
-	}
+func rootsNoTorrentWroteTo(scanRoots []string, written map[string]struct{}) []string {
 	var unwritten []string
 	for _, root := range scanRoots {
-		if _, ok := normalized[fsops.NormalizePath(d, root)]; !ok {
+		if _, ok := written[root]; !ok {
 			unwritten = append(unwritten, root)
 		}
 	}
