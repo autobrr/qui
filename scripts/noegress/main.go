@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -33,7 +34,7 @@ func main() {
 
 func isolated(command []string) int {
 	ids := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
-	cmd := exec.Command("/proc/self/exe", append([]string{insideStage, ids}, command...)...)
+	cmd := exec.CommandContext(context.Background(), "/proc/self/exe", append([]string{insideStage, ids}, command...)...) //nolint:gosec // G204: noegress runs the command that its caller gives it
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Cloneflags:  syscall.CLONE_NEWUSER | syscall.CLONE_NEWNET | syscall.CLONE_NEWNS,
@@ -57,7 +58,7 @@ func inside(ids string, command []string) int {
 	seen := &lookups{}
 	go serveDNS(dns, seen)
 
-	cmd := exec.Command(command[0], command[1:]...)
+	cmd := exec.CommandContext(context.Background(), command[0], command[1:]...) //nolint:gosec // G204: noegress runs the command that its caller gives it
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Cloneflags:  syscall.CLONE_NEWUSER,
@@ -93,14 +94,14 @@ func isolate() (net.PacketConn, error) {
 	}
 	for target, content := range files {
 		source := filepath.Join(dir, filepath.Base(target))
-		if err := os.WriteFile(source, []byte(content), 0o644); err != nil { //nolint:gosec // G306: the command runs as another user in its own namespace and reads this file
+		if err := os.WriteFile(source, []byte(content), 0o600); err != nil {
 			return nil, err
 		}
 		if err := unix.Mount(source, target, "", unix.MS_BIND, ""); err != nil {
 			return nil, fmt.Errorf("bind %s: %w", target, err)
 		}
 	}
-	return net.ListenPacket("udp", "127.0.0.1:53")
+	return new(net.ListenConfig).ListenPacket(context.Background(), "udp", "127.0.0.1:53")
 }
 
 func loopbackUp() error {
