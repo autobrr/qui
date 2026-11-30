@@ -37,6 +37,7 @@ type routeFixture struct {
 	t                 *testing.T
 	instances         *models.InstanceStore
 	routes            *crossseedroute.Service
+	clients           *internalqbittorrent.ClientPool
 	torrents          *fakeRouteTorrents
 	router            *chi.Mux
 	instancesHandler  *InstancesHandler
@@ -88,6 +89,7 @@ func newRouteFixtureWithBackend(t *testing.T, backend fsops.Backend) *routeFixtu
 		t:                t,
 		instances:        instances,
 		routes:           routes,
+		clients:          clientPool,
 		torrents:         torrents,
 		router:           router,
 		instancesHandler: instancesHandler,

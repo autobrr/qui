@@ -65,7 +65,7 @@ func (s *Service) CheckAvailable(ctx context.Context, instanceID int, forListing
 	if deadline, ok := ctx.Deadline(); ok {
 		loginTimeout = time.Until(deadline)
 	}
-	client, err := s.clients.GetClientWithTimeout(ctx, instanceID, loginTimeout)
+	client, err := s.clients.AwaitClientWithTimeout(ctx, instanceID, loginTimeout)
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", ErrUnavailable, instance.Name, err)
 	}

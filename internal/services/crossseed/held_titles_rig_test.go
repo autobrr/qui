@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -170,12 +171,13 @@ func newHeldRig(t *testing.T, libraries ...*heldLibrary) *heldRig {
 
 func waitForSyncsAtCleanup(tb testing.TB, client *qbittorrent.Client) {
 	tb.Helper()
-	tb.Cleanup(func() {
-		owner := client.SyncOwner()
-		for done := owner.PendingSync(time.Minute); done != nil; done = owner.PendingSync(time.Minute) {
-			<-done
-		}
-	})
+	tb.Cleanup(func() { awaitPendingSyncs(client.SyncOwner()) })
+}
+
+func awaitPendingSyncs(owner *syncowner.Owner) {
+	for done := owner.PendingSync(time.Minute); done != nil; done = owner.PendingSync(time.Minute) {
+		<-done
+	}
 }
 
 func (r *heldRig) newClient(instanceID int) *qbittorrent.Client {

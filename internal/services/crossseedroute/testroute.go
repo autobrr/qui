@@ -25,16 +25,13 @@ import (
 var ErrCannotSeeFolder = errors.New("cannot see the folder")
 
 func (s *Service) Lists(ctx context.Context, instanceID int, dir, name string, mode qbt.DirectoryContentMode) (bool, error) {
-	content, err := s.syncManager.GetDirectoryContentCtx(ctx, instanceID, dir, mode, false)
-	if errors.Is(err, qbittorrent.ErrNoClient) {
-		return false, fmt.Errorf("%w: %w", ErrUnavailable, err)
-	}
+	content, err := s.syncManager.AwaitDirectoryContent(ctx, instanceID, dir, mode)
 	return ListingHas(content, err, dir, name)
 }
 
 func ListingHas(content any, err error, dir, name string) (bool, error) {
 	switch {
-	case errors.Is(err, qbt.ErrUnexpectedStatus):
+	case errors.Is(err, qbt.ErrUnexpectedStatus) && !errors.Is(err, qbittorrent.ErrNoClient):
 		return false, fmt.Errorf("%w %s: %w", ErrCannotSeeFolder, dir, err)
 	case err != nil:
 		return false, fmt.Errorf("%w: list %s: %w", ErrUnavailable, dir, err)

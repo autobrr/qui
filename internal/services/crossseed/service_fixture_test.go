@@ -158,7 +158,7 @@ func (emptySync) GetCategories(context.Context, int) (map[string]qbt.Category, e
 
 func (emptySync) CreateCategory(context.Context, int, string, string) error { return nil }
 
-func (emptySync) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
+func (emptySync) AwaitDirectoryContent(context.Context, int, string, qbt.DirectoryContentMode) (any, error) {
 	return []string{}, nil
 }
 
