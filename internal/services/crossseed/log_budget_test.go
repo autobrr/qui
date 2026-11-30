@@ -212,8 +212,8 @@ func TestSeasonPackCheckOnAHeldShowWritesNoDebugLineFromTheEpisodeTotal(t *testi
 			fix := newSeasonPackFixture(t)
 			inst := &models.Instance{ID: 1, Name: "Test", IsActive: true, HasLocalFilesystemAccess: true, UseHardlinks: true, HardlinkBaseDir: t.TempDir()}
 			held := []qbt.Torrent{
-				{Hash: "e01", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1},
-				{Hash: "e02", Name: "Cool.Show.S01E02.1080p.WEB.x264-GRP", Progress: 1},
+				{Hash: "e0000000000000000000000000000000000000e1", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1},
+				{Hash: "e0000000000000000000000000000000000000e2", Name: "Cool.Show.S01E02.1080p.WEB.x264-GRP", Progress: 1},
 			}
 			svc := testService(t, Parts{
 				Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
