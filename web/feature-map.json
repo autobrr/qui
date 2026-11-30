@@ -580,7 +580,11 @@
       "routes": [
         "/_authenticated"
       ],
-      "steps": []
+      "steps": [
+        "Open /instances/<id>, right-click a torrent row, and click \"Delete\" at the bottom of the menu. The dialog asks \"Delete 1 torrent(s)?\".",
+        "Or tick the boxes of several rows and click the trash icon at the right end of the bar above the list. The title counts the ticked torrents.",
+        "Tick \"Also delete files from disk\" to remove the files too, then click \"Delete\". A toast confirms the delete. \"Cancel\" closes the dialog and keeps the torrents."
+      ]
     },
     "web/src/components/torrents/FilterViewsSection.tsx#FilterViewsSection": {
       "routes": [

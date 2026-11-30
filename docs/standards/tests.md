@@ -21,3 +21,10 @@
 - Call `t.TempDir()` before you start a server or a pool that opens files in it. Cleanup runs in reverse order, so the server closes its files before the test removes the folder. Windows does not remove a folder that holds an open file.
 - For fixtures whose temp directories must be removable on Windows, stop new background work and wait for requests and workers using fixture files before closing the database or removing the directory. If cleanup relies on `Close` or `Stop`, verify that it waits for those workers.
 - Skip a test for a missing capability only on the error that names it, for example Windows error 1314 when the user cannot create a symlink. A skip on `runtime.GOOS` alone also skips the test on a host that has the capability.
+
+## Shared rigs and fixtures
+
+- A hash in a fixture is 40 or 64 hex characters, as `abcdef0123456789abcdef0123456789abcdef01`. `infohash.Parse` (`pkg/infohash`) rejects any other string, and `infohash.ParseAll` turns it into the zero hash, so fixtures such as `hash1` and `hash2` both become the same zero hash.
+- `qbtstub` (`internal/testutil/qbtstub`) is a fake qBittorrent WebUI on `httptest`. `qbtstub.New(t, savePath)` starts it, `Add` puts a torrent in it, and its exported fields make it fail, lag, or answer like another qBittorrent version.
+- `testService` (`internal/services/crossseed/service_fixture_test.go`) builds a cross-seed `Service` from `Parts` and fills each part that the test leaves nil with an empty fake.
+- `newPermissionRig` (`internal/api/server_permissions_test.go`) serves the whole API router on `httptest` with test dependencies, for a test that calls a route as an API key or a browser session.
