@@ -70,3 +70,20 @@ func TestHasPrefixSuffixFoldMatchLowerForms(t *testing.T) {
 		}
 	}
 }
+
+func FuzzFoldMatchesLowerCase(f *testing.F) {
+	for _, s := range foldSamples {
+		for _, needle := range []string{"", "s01", "K", "ẞ", "\xff"} {
+			f.Add(s, needle)
+		}
+	}
+	f.Add("Ab\xffc", "AB")
+	f.Add("K", "k")
+	f.Fuzz(func(t *testing.T, s, sub string) {
+		lowerS, lowerSub := strings.ToLower(s), strings.ToLower(sub)
+		assert.Equal(t, strings.Contains(lowerS, lowerSub), ContainsFold(s, sub), "ContainsFold(%q, %q)", s, sub)
+		assert.Equal(t, strings.HasPrefix(lowerS, lowerSub), HasPrefixFold(s, sub), "HasPrefixFold(%q, %q)", s, sub)
+		assert.Equal(t, strings.HasSuffix(lowerS, lowerSub), HasSuffixFold(s, sub), "HasSuffixFold(%q, %q)", s, sub)
+		assert.Equal(t, strings.Compare(lowerS, lowerSub), CompareFold(s, sub), "CompareFold(%q, %q)", s, sub)
+	})
+}

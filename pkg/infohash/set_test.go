@@ -4,6 +4,7 @@
 package infohash
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,10 +56,15 @@ func FuzzUniqueHoldsEachParsedValueOnce(f *testing.F) {
 		assert.Equal(t, got, s.Hashes())
 		assert.Equal(t, got, Unique(s.Strings()))
 		assert.Equal(t, s.Strings(), UniqueStrings(values))
+		var firstSeen []Hash
 		for _, value := range values {
 			if hash, err := Parse(value); err == nil {
 				assert.True(t, s.Has(hash), value)
+				if !slices.Contains(firstSeen, hash) {
+					firstSeen = append(firstSeen, hash)
+				}
 			}
 		}
+		assert.True(t, slices.Equal(firstSeen, got), "want %v, got %v", firstSeen, got)
 	})
 }
