@@ -95,11 +95,19 @@ export interface SchedulerStatus {
   workersInUse: number
 }
 
+export type IndexerWaitKind = "rate_limit" | "prowlarr_unavailable" | "prowlarr_query_limit"
+
+export interface IndexerWait {
+  kind: IndexerWaitKind
+  until: string
+}
+
 export interface IndexerCooldownStatus {
   indexerId: number
   indexerName: string
   cooldownEnd: string
-  reason?: string
+  kind: IndexerWaitKind
+  scopes: ("query" | "grab")[]
 }
 
 export interface IndexerActivityStatus {
@@ -126,6 +134,7 @@ export interface SearchHistoryEntry {
   completedAt: string
   durationMs: number
   errorMessage?: string
+  wait?: IndexerWait
   outcome?: "added" | "failed" | "no_match" | ""
   addedCount?: number
 }

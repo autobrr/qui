@@ -21,9 +21,7 @@ func serveTVMaze(t *testing.T, mux *http.ServeMux) *httptest.Server {
 }
 
 func tvmazeProviderWithBase(baseURL string) *tvmazeProvider {
-	p := newTVMazeProvider()
-	p.client.Transport = &rewriteTransport{base: baseURL}
-	return p
+	return newTVMazeProvider(&rewriteTransport{base: baseURL})
 }
 
 type rewriteTransport struct {

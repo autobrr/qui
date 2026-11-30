@@ -39,6 +39,7 @@ type adderFake struct {
 	addErr      error
 	added       []map[string]string
 	actions     []string
+	awaited     []string
 }
 
 func (f *adderFake) AddTorrent(_ context.Context, instanceID int, _ []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
@@ -57,6 +58,16 @@ func (f *adderFake) HasTorrentByAnyHash(_ context.Context, instanceID int, _ []i
 func (f *adderFake) BulkAction(_ context.Context, _ int, hashes []string, action string) error {
 	for _, hash := range hashes {
 		f.actions = append(f.actions, action+":"+hash)
+	}
+	return nil
+}
+
+func (f *adderFake) AwaitAdded(ctx context.Context, _ int, hashes []infohash.Hash) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for _, hash := range hashes {
+		f.awaited = append(f.awaited, hash.String())
 	}
 	return nil
 }
@@ -524,6 +535,47 @@ func TestAdderAdd(t *testing.T) {
 			} else {
 				require.Equal(t, [][]string{{adderV1, adderV2}}, rig.programs)
 			}
+		})
+	}
+}
+
+func TestAdderWaitsOnceAndWritesAfterTheCallerCancels(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name          string
+		facts         AddFacts
+		afterAddFails bool
+		want          string
+		outcome       AddOutcome
+	}{
+		{name: "resume", facts: AddFacts{ReflinkAdd: true}, want: "resume:" + adderV1, outcome: AddAdded},
+		{name: "pause", facts: AddFacts{StartRunning: true, Align: true}, afterAddFails: true, want: "pause:" + adderV1, outcome: AddLeftPaused},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			rig := newAdderRig(t, &adderFake{}, nil)
+			check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, mustParseHash(t, adderV1))
+			require.Nil(t, refusal)
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+
+			result := rig.adder.Add(ctx, AddRequest{
+				Check:     check,
+				Torrent:   []byte("torrent"),
+				Facts:     tc.facts,
+				Placement: AddPlacement{SavePath: "/data"},
+				AfterAdd: func(context.Context, []string) (string, bool) {
+					return "", !tc.afterAddFails
+				},
+			})
+
+			require.Equal(t, tc.outcome, result.Outcome)
+			require.NoError(t, result.Err)
+			require.NoError(t, result.PauseErr)
+			require.Equal(t, []string{adderV1}, rig.sync.awaited)
+			require.Equal(t, []string{tc.want}, rig.sync.actions)
 		})
 	}
 }

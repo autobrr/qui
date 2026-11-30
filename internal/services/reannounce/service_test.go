@@ -584,28 +584,48 @@ func TestScanInstance_FetchesOnlyCandidates(t *testing.T) {
 	}
 }
 
-func TestScanInstance_BatchesCandidates(t *testing.T) {
+func TestScanInstance_AsksForCandidatesInBatchesAndKeepsStalledOnes(t *testing.T) {
 	torrents := make(map[string]qbt.Torrent)
-	for i := range trackerFetchBatchSize + 1 {
-		hash := fmt.Sprintf("%064x", i)
-		torrents[hash] = qbt.Torrent{Hash: hash, Name: "Synthetic seed", State: qbt.TorrentStateStalledUp}
+	candidates := make(map[string]bool)
+	for i := range 260 {
+		hash := fmt.Sprintf("%040x", i)
+		state := qbt.TorrentStateUploading
+		if i < 250 {
+			state = qbt.TorrentStateStalledUp
+			candidates[hash] = true
+		}
+		torrents[hash] = qbt.Torrent{Hash: hash, Name: "Synthetic seed", State: state}
 	}
 	svc, instanceID, requests := newScanTestService(t, "2.11.4", torrents)
-	svc.runJob = func(context.Context, int, string, string, string) {}
+	resumed := make(map[string]bool)
+	for i := range 5 {
+		hash := fmt.Sprintf("%040x", i)
+		torrent := torrents[hash]
+		torrent.State = qbt.TorrentStateUploading
+		torrents[hash] = torrent
+		resumed[hash] = true
+	}
+	var jobs []string
+	svc.runJob = func(_ context.Context, _ int, hash, _, _ string) { jobs = append(jobs, hash) }
 	svc.scanInstance(t.Context(), instanceID, &models.InstanceReannounceSettings{Enabled: true, MonitorAll: true})
-	require.Len(t, requests, 2)
-	first, second := <-requests, <-requests
-	require.Len(t, first, trackerFetchBatchSize)
-	require.Len(t, second, 1)
+
+	require.Len(t, requests, 3, "250 candidates take 3 requests of at most 100 hashes")
+	sizes := make([]int, 0, 3)
 	seen := make(map[string]bool)
-	for _, batch := range [][]string{first, second} {
+	for range 3 {
+		batch := <-requests
+		sizes = append(sizes, len(batch))
 		for _, hash := range batch {
-			require.Contains(t, torrents, hash)
+			require.True(t, candidates[hash], "only candidates are asked for")
 			require.False(t, seen[hash], "duplicate hash in tracker requests")
 			seen[hash] = true
 		}
 	}
-	require.Len(t, seen, len(torrents))
+	require.Equal(t, []int{100, 100, 50}, sizes)
+	require.Len(t, jobs, 245)
+	for _, hash := range jobs {
+		require.False(t, resumed[hash], "a candidate that is no longer stalled is not reannounced")
+	}
 }
 
 func TestScanInstance_OlderClientUsesCache(t *testing.T) {
@@ -636,7 +656,7 @@ func newScanTestService(t *testing.T, version string, torrents map[string]qbt.To
 			_, _ = w.Write(mainData)
 		case "/api/v2/torrents/info":
 			assert.Equal(t, "true", r.URL.Query().Get("includeTrackers"))
-			assert.Equal(t, "stalled", r.URL.Query().Get("filter"))
+			assert.False(t, r.URL.Query().Has("filter"), "the scan sends no state filter")
 			hashes := strings.Split(r.URL.Query().Get("hashes"), "|")
 			requests <- hashes
 			var response []qbt.Torrent

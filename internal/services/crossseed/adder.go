@@ -23,6 +23,7 @@ type adderSync interface {
 	AddTorrent(ctx context.Context, instanceID int, fileContent []byte, options map[string]string) (*qbt.TorrentAddResponse, error)
 	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 	BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error
+	AwaitAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error
 }
 
 var _ adderSync = (*qbittorrent.SyncManager)(nil)
@@ -338,7 +339,7 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 		if !ok {
 			result := AddResult{Outcome: AddLeftPaused, Message: message, Paused: v.paused}
 			if !v.paused {
-				result.PauseErr = a.sync.BulkAction(qbittorrent.WithPostAddBulkActionRetry(ctx), instanceID, []string{hash}, "pause")
+				result.PauseErr = a.writeAdded(ctx, instanceID, hash, "pause")
 			}
 			return result
 		}
@@ -370,7 +371,7 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 	case req.Facts.SkipAutoResume:
 		message += " - auto-resume skipped per settings"
 	default:
-		if err := a.sync.BulkAction(qbittorrent.WithPostAddBulkActionRetry(ctx), instanceID, []string{hash}, "resume"); err != nil {
+		if err := a.writeAdded(ctx, instanceID, hash, "resume"); err != nil {
 			log.Warn().
 				Err(err).
 				Int("instanceID", instanceID).
@@ -382,4 +383,11 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 
 	a.runExternalProgram(ctx, instanceID, hashStrings(req.Check.hashes))
 	return AddResult{Outcome: outcome, Message: message, Settled: settled, Paused: v.paused}
+}
+
+func (a *Adder) writeAdded(ctx context.Context, instanceID int, hash, action string) error {
+	if err := a.sync.AwaitAdded(ctx, instanceID, infohash.ParseAll([]string{hash})); err != nil {
+		return err
+	}
+	return a.sync.BulkAction(ctx, instanceID, []string{hash}, action)
 }

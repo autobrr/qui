@@ -2602,6 +2602,22 @@ func TestDownloadReadsAsListing(t *testing.T) {
 			download: "Unrelated.Show.S01E05.1080p.WEB.H264-GRP",
 			titles:   []string{"Luces del Puerto", "Harbor Lights"},
 		},
+		{
+			name:     "the download writes the title colon as a modifier letter colon",
+			class:    searchCandidateClassStrict,
+			listing:  "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			local:    "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			download: "Harbor Lights\uA789 The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			want:     true,
+		},
+		{
+			name:     "the download writes the title colon as a ratio sign",
+			class:    searchCandidateClassStrict,
+			listing:  "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			local:    "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			download: "Harbor Lights\u2236 The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			want:     true,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			decision := searchDecisionProvenance{Class: tt.class, SearchCandidateName: tt.listing, SourceTitles: tt.titles}

@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -222,6 +223,7 @@ type Service struct {
 
 	metadataCredsRevisionLoader func(ctx context.Context) (time.Time, error)
 	metadataCredentialLoader    func(ctx context.Context) (apiKey, pin string, err error)
+	metadataTransport           http.RoundTripper
 	metadataService             *metadata.Service
 	metadataMu                  sync.RWMutex
 	metadataCredsRevision       time.Time
@@ -233,6 +235,7 @@ type Service struct {
 type serviceSync interface {
 	qbittorrentSync
 	adderSync
+	partialPoolSync
 	alignerSync
 	copyGroupsSync
 	torrentLabels
@@ -265,6 +268,7 @@ type Parts struct {
 	Settler                *Settler
 	MetadataCredsRevision  func(ctx context.Context) (time.Time, error)
 	MetadataCredentials    func(ctx context.Context) (apiKey, pin string, err error)
+	MetadataTransport      http.RoundTripper
 	HelperTorrents         helperTorrents
 	MediaIDCache           mediaIDCache
 	BackendPool            *fsops.Pool
@@ -323,7 +327,8 @@ func NewService(p Parts) *Service {
 		settler:                     p.Settler,
 		metadataCredsRevisionLoader: p.MetadataCredsRevision,
 		metadataCredentialLoader:    p.MetadataCredentials,
-		metadataService:             metadata.NewService("", ""),
+		metadataTransport:           p.MetadataTransport,
+		metadataService:             metadata.NewService("", "", p.MetadataTransport),
 		activityPublisher:           p.Activity,
 		analyzeMediaFile:            analyzeMediaFile,
 	}
@@ -395,7 +400,7 @@ func (s *Service) getMetadataService(ctx context.Context) *metadata.Service {
 	}
 
 	if fingerprint != s.metadataCredsFingerprint || !revision.Equal(s.metadataCredsRevision) {
-		s.metadataService = metadata.NewService(apiKey, pin)
+		s.metadataService = metadata.NewService(apiKey, pin, s.metadataTransport)
 		s.metadataCredsRevision = revision
 		s.metadataCredsFingerprint = fingerprint
 	}

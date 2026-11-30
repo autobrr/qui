@@ -478,16 +478,99 @@ func TestTrackerFiltersFallbackOmitPseudoPrimaryTracker(t *testing.T) {
 func TestBulkActionRetryAttempts(t *testing.T) {
 	t.Parallel()
 
-	ctx := t.Context()
+	require.Equal(t, bulkActionSyncRetryAttempts, bulkActionRetryAttempts(1))
+	require.Equal(t, bulkActionSyncRetryAttempts, bulkActionRetryAttempts(2))
+	require.Equal(t, 0, bulkActionRetryAttempts(0))
+}
 
-	require.Equal(t, bulkActionSyncRetryAttempts, bulkActionRetryAttempts(ctx, 0, 1))
-	require.Equal(t, bulkActionSyncRetryAttempts, bulkActionRetryAttempts(ctx, 1, 2))
-	require.Equal(t, bulkActionAddRetryAttempts, bulkActionRetryAttempts(WithPostAddBulkActionRetry(ctx), 0, 1))
-	require.Equal(t, bulkActionAddRetryAttempts, bulkActionRetryAttempts(WithPostAddBulkActionRetry(ctx), 1, 2))
-	require.Equal(t, bulkActionSyncRetryAttempts, bulkActionRetryAttempts(WithPostAddBulkActionRetry(ctx), 2, 2))
-	retryCtx := context.WithoutCancel(WithPostAddBulkActionRetry(ctx))
-	require.Equal(t, bulkActionAddRetryAttempts, bulkActionRetryAttempts(retryCtx, 1, 2))
-	require.Equal(t, 0, bulkActionRetryAttempts(ctx, 0, 0))
+func TestAwaitAddedReturnsAfterTheSyncOnWhichTheTorrentAppears(t *testing.T) {
+	t.Parallel()
+
+	syncer := &bulkActionRetrySyncer{mapsAfterSync: []map[string]qbt.Torrent{
+		{},
+		{},
+		{retryHashA: {Hash: retryHashA}},
+		{retryHashA: {Hash: retryHashA}},
+	}}
+
+	err := awaitAdded(t.Context(), syncer, infohash.ParseAll([]string{retryHashA}), 1, bulkActionAddRetryAttempts, time.Nanosecond)
+
+	require.NoError(t, err)
+	require.Equal(t, 3, syncer.syncCalls)
+}
+
+func TestAwaitAddedWaitsForEachHash(t *testing.T) {
+	t.Parallel()
+
+	syncer := &bulkActionRetrySyncer{
+		currentMap:    map[string]qbt.Torrent{retryHashA: {Hash: retryHashA}},
+		mapsAfterSync: []map[string]qbt.Torrent{{retryHashA: {Hash: retryHashA}}, {retryHashA: {Hash: retryHashA}, retryHashB: {Hash: retryHashB}}},
+	}
+
+	err := awaitAdded(t.Context(), syncer, infohash.ParseAll([]string{retryHashA, retryHashB}), 1, bulkActionAddRetryAttempts, time.Nanosecond)
+
+	require.NoError(t, err)
+	require.Equal(t, 2, syncer.syncCalls)
+}
+
+func TestAwaitAddedSyncsZeroTimesWhenEachHashIsListed(t *testing.T) {
+	t.Parallel()
+
+	syncer := &bulkActionRetrySyncer{maps: []map[string]qbt.Torrent{{retryHashA: {Hash: retryHashA}, retryHashB: {Hash: retryHashB}}}}
+
+	err := awaitAdded(t.Context(), syncer, infohash.ParseAll([]string{retryHashA, retryHashB}), 1, bulkActionAddRetryAttempts, time.Nanosecond)
+
+	require.NoError(t, err)
+	require.Zero(t, syncer.syncCalls)
+}
+
+func TestAwaitAddedLeavesAMissingTorrentToTheWriteAfterTwelveSyncs(t *testing.T) {
+	t.Parallel()
+
+	syncer := &bulkActionRetrySyncer{}
+
+	err := awaitAdded(t.Context(), syncer, infohash.ParseAll([]string{retryHashA, retryHashMissing}), 1, bulkActionAddRetryAttempts, time.Nanosecond)
+
+	require.NoError(t, err)
+	require.Equal(t, 12, syncer.syncCalls)
+}
+
+func TestAwaitAddedOnACancelledContextReturnsTheContextErrorAndSyncsNoMore(t *testing.T) {
+	t.Parallel()
+
+	t.Run("cancelled before the wait", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		syncer := &bulkActionRetrySyncer{}
+
+		err := awaitAdded(ctx, syncer, infohash.ParseAll([]string{retryHashMissing}), 1, bulkActionAddRetryAttempts, time.Nanosecond)
+
+		require.ErrorIs(t, err, context.Canceled)
+		require.Zero(t, syncer.syncCalls)
+	})
+
+	t.Run("cancelled during the wait", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		syncer := &bulkActionRetrySyncer{onSync: cancel}
+
+		err := awaitAdded(ctx, syncer, infohash.ParseAll([]string{retryHashMissing}), 1, bulkActionAddRetryAttempts, time.Nanosecond)
+
+		require.ErrorIs(t, err, context.Canceled)
+		require.Equal(t, 1, syncer.syncCalls)
+	})
+}
+
+func TestAwaitAddedKeepsItsBudgetOnADetachedContext(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	syncer := &bulkActionRetrySyncer{}
+
+	err := awaitAdded(context.WithoutCancel(ctx), syncer, infohash.ParseAll([]string{retryHashMissing}), 1, bulkActionAddRetryAttempts, time.Nanosecond)
+
+	require.NoError(t, err)
+	require.Equal(t, bulkActionAddRetryAttempts, syncer.syncCalls)
 }
 
 const (
@@ -1288,14 +1371,6 @@ func maindataEntries[V any](hashes []infohash.Hash, served map[string]V) []*qbt.
 	return torrents
 }
 
-func hashStrings(hashes []infohash.Hash) []string {
-	values := make([]string, len(hashes))
-	for i, hash := range hashes {
-		values[i] = hash.String()
-	}
-	return values
-}
-
 var barePrint = new(FilesPrint(qbt.Torrent{}))
 
 func (c *scriptedTorrentFilesClient) GetFilesInformationCtx(_ context.Context, hash string) (*qbt.TorrentFiles, error) {
@@ -1537,10 +1612,14 @@ type bulkActionRetrySyncer struct {
 	mapCalls           int
 	blockSyncUntilDone bool
 	syncDoneAtDeadline bool
+	onSync             func()
 }
 
 func (s *bulkActionRetrySyncer) Sync(ctx context.Context) error {
 	s.syncCalls++
+	if s.onSync != nil {
+		s.onSync()
+	}
 	if s.blockSyncUntilDone {
 		<-ctx.Done()
 		return ctx.Err()

@@ -1158,6 +1158,26 @@ var corpusRows = []corpusRow{
 		candidateSize: corpusPackSize - corpusHybridExtrasSize,
 		want:          corpusNoMatch,
 	},
+	{
+		name:           "title colon against a modifier letter colon",
+		source:         "Harbor Lights: The Return (2021) S01E05 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+		candidate:      "Harbor Lights\uA789 The Return (2021) S01E05 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+		sourceSize:     corpusEpisodeSize,
+		candidateSize:  corpusEpisodeSize,
+		sourceFiles:    qbt.TorrentFiles{{Name: "Harbor Lights\uA789 The Return (2021) S01E05 (1080p AMZN WEB-DL DDP5.1 H.265-GRP).mkv", Size: corpusEpisodeSize}},
+		candidateFiles: qbt.TorrentFiles{{Name: "Harbor Lights\uA789 The Return (2021) S01E05 (1080p AMZN WEB-DL DDP5.1 H.265-GRP).mkv", Size: corpusEpisodeSize}},
+		want:           corpusMatch,
+	},
+	{
+		name:           "title colon against a ratio sign",
+		source:         "Harbor Lights: The Return (2021) S01E05 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+		candidate:      "Harbor Lights\u2236 The Return (2021) S01E05 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+		sourceSize:     corpusEpisodeSize,
+		candidateSize:  corpusEpisodeSize,
+		sourceFiles:    qbt.TorrentFiles{{Name: "Harbor Lights\u2236 The Return (2021) S01E05 (1080p AMZN WEB-DL DDP5.1 H.265-GRP).mkv", Size: corpusEpisodeSize}},
+		candidateFiles: qbt.TorrentFiles{{Name: "Harbor Lights\u2236 The Return (2021) S01E05 (1080p AMZN WEB-DL DDP5.1 H.265-GRP).mkv", Size: corpusEpisodeSize}},
+		want:           corpusMatch,
+	},
 }
 
 var corpusPaths = []struct {

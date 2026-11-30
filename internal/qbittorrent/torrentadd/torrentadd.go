@@ -111,7 +111,7 @@ func (a *Adder) Add(ctx context.Context, req Request) Result {
 		return Result{Failure: AddRefused, Err: err}
 	}
 	if req.Settings.hasAfterAdd() {
-		if err := a.afterAdd(qbittorrent.WithPostAddBulkActionRetry(ctx), req); err != nil {
+		if err := a.afterAdd(ctx, req); err != nil {
 			return Result{Failure: AfterAddFailed, Err: err}
 		}
 		if hasDeadline {
@@ -129,7 +129,11 @@ func (s Settings) hasAfterAdd() bool {
 
 func (a *Adder) afterAdd(ctx context.Context, req Request) error {
 	hashes := []string{req.Hash}
+	added := infohash.ParseAll(hashes)
 	if len(req.Settings.FilePriorities) > 0 {
+		if err := a.sync.AwaitAdded(ctx, req.InstanceID, added); err != nil {
+			return err
+		}
 		byPriority := map[int][]int{}
 		for index, priority := range req.Settings.FilePriorities {
 			byPriority[priority] = append(byPriority[priority], index)
@@ -152,7 +156,7 @@ func (a *Adder) afterAdd(ctx context.Context, req Request) error {
 		}
 	}
 	if req.Settings.Recheck {
-		return a.sync.BulkAction(ctx, req.InstanceID, hashes, "recheck")
+		return a.sync.RecheckAdded(ctx, req.InstanceID, added)
 	}
 	return nil
 }
@@ -220,7 +224,7 @@ func (a *Adder) stalePolls(ctx context.Context, req Request) (int, error) {
 }
 
 func (a *Adder) Recheck(ctx context.Context, req Request) Result {
-	if err := a.sync.BulkAction(qbittorrent.WithPostAddBulkActionRetry(ctx), req.InstanceID, []string{req.Hash}, "recheck"); err != nil {
+	if err := a.sync.RecheckAdded(ctx, req.InstanceID, infohash.ParseAll([]string{req.Hash})); err != nil {
 		return Result{Failure: AfterAddFailed, Err: err}
 	}
 	return a.ConfirmRecheck(ctx, req)
