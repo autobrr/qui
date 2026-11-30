@@ -47,6 +47,26 @@ func TestEditCategoryFollowsTheVersion(t *testing.T) {
 		require.Equal(t, http.StatusOK, edit(t, s, saveOnly))
 		require.Nil(t, s.CategoryDownloadPath("c"))
 	})
+	for _, version := range []string{"2.11.4", "2.15.1"} {
+		t.Run(version+" refuses an edit without a save path", func(t *testing.T) {
+			s := New(t, "/data")
+			s.WebAPIVersion = version
+			s.AddCategory("c", "/old")
+			s.SetCategoryDownloadPath("c", inc)
+			require.Equal(t, http.StatusBadRequest, edit(t, s, url.Values{"category": {"c"}, "downloadPathEnabled": {"false"}}))
+			require.Equal(t, http.StatusBadRequest, edit(t, s, url.Values{"category": {"missing"}}))
+			require.Equal(t, "/old", s.categoryPath("c"))
+			require.Equal(t, inc, s.CategoryDownloadPath("c"))
+			require.Zero(t, s.Conflicts("torrents/editCategory"))
+		})
+		t.Run(version+" takes an empty save path as the default path plus the category name", func(t *testing.T) {
+			s := New(t, "/data")
+			s.WebAPIVersion = version
+			s.AddCategory("c", "/old")
+			require.Equal(t, http.StatusOK, edit(t, s, url.Values{"category": {"c"}, "savePath": {""}}))
+			require.Equal(t, "/data/c", s.categoryPath("c"))
+		})
+	}
 	t.Run("5.3 keeps what the edit leaves out", func(t *testing.T) {
 		s := New(t, "/data")
 		s.WebAPIVersion = "2.16.1"
