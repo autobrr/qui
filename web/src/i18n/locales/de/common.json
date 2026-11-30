@@ -612,5 +612,9 @@
     "moreActions": "Weitere Aktionen",
     "enabled": "Aktiviert",
     "clearSelection": "Auswahl aufheben"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "In Prowlarr nicht verfügbar bis {{time}}",
+    "prowlarrQueryLimit": "Prowlarr-Abfragelimit erreicht"
   }
 }

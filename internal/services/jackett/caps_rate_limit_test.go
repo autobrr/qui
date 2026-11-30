@@ -210,6 +210,9 @@ func TestQueryCooldownDoesNotBlockTorrentDownload(t *testing.T) {
 
 	var downloadCalls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		if r.URL.Query().Get("t") == "caps" {
 			w.Header().Set("Retry-After", "120")
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -280,6 +283,9 @@ func TestCapsUnavailableWarningIsSuppressedWithinCooldown(t *testing.T) {
 func TestSearchMultipleIndexersCapsRateLimitIsNotCovered(t *testing.T) {
 	requests := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		requests <- r.URL.RequestURI()
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
@@ -349,7 +355,10 @@ func TestScheduledSearchSkipsKnownQueryCooldown(t *testing.T) {
 	t.Parallel()
 
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		requests.Add(1)
 		w.Header().Set("Retry-After", "60")
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -399,7 +408,10 @@ func TestSyncIndexerCapsRateLimitSetsQueryCooldown(t *testing.T) {
 	t.Parallel()
 
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		requests.Add(1)
 		w.Header().Set("Retry-After", "45")
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -433,7 +445,10 @@ func TestSearchMultipleIndexersReturnsEarliestCooldown(t *testing.T) {
 	t.Parallel()
 
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		retryAfter := "60"
 		if requests.Add(1) == 1 {
 			retryAfter = "10"
@@ -464,6 +479,9 @@ func TestSearchMultipleIndexersReturnsEarliestCooldown(t *testing.T) {
 func TestScheduledSearchCapsRateLimitIsNotCovered(t *testing.T) {
 	requests := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		requests <- r.URL.RequestURI()
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
@@ -517,4 +535,12 @@ func TestScheduledSearchCapsRateLimitIsNotCovered(t *testing.T) {
 		t.Fatal("scheduled search timed out")
 	}
 	assertSingleCapsFetch(t, requests)
+}
+
+func answeredEmptyProwlarrStatus(w http.ResponseWriter, r *http.Request) bool {
+	if r.URL.Path != "/api/v1/indexerstatus" {
+		return false
+	}
+	_, _ = w.Write([]byte("[]"))
+	return true
 }

@@ -12,8 +12,10 @@ import { ResourceList, type ResourceRow } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
 import { Button } from "@/components/ui/button"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
+import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSearchHistory } from "@/hooks/useSearchHistory"
 import { formatRelativeTime, formatTimeHMS } from "@/lib/dateTimeUtils"
+import { indexerWaitText } from "@/lib/indexer-wait"
 import { cn } from "@/lib/utils"
 import type { SearchHistoryEntry } from "@/types"
 
@@ -168,6 +170,7 @@ interface EntryLabels {
 
 export function SearchHistoryPanel() {
   const { t } = useTranslation("settings")
+  const { formatISOTimestamp } = useDateTimeFormatters()
   useActivityStream(true)
   const query = useSearchHistory({ limit: 50, enabled: true, refetchInterval: false })
   const [showAll, setShowAll] = useState(false)
@@ -185,8 +188,9 @@ export function SearchHistoryPanel() {
 
   const row = (entry: SearchHistoryEntry): ResourceRow => {
     const status = STATUS_ICON[entry.status] ?? STATUS_ICON.error
+    const waitText = entry.wait && indexerWaitText(entry.wait, t, formatISOTimestamp)
     const labels: EntryLabels = {
-      status: t(STATUS_LABEL_KEY[entry.status] ?? STATUS_LABEL_KEY.error),
+      status: waitText || t(STATUS_LABEL_KEY[entry.status] ?? STATUS_LABEL_KEY.error),
       priority: t([`indexers.priorityLabels.${entry.priority}`, "common:status.unknown"]),
       contentType: entry.contentType && entry.contentType !== "unknown"
         ? t([`indexers.contentTypeLabels.${entry.contentType}`, "common:status.unknown"])
@@ -200,7 +204,7 @@ export function SearchHistoryPanel() {
         entry.query && `"${entry.query}"`,
         entry.status === "success" ? t("indexers.searchHistory.results", { count: entry.resultCount }) : labels.status,
         labels.added > 0 && <span className="font-medium text-primary">{t("indexers.searchHistory.detail.added", { count: labels.added })}</span>,
-        entry.status !== "success" && entry.errorMessage,
+        entry.status !== "success" && !waitText && entry.errorMessage,
         labels.contentType,
         labels.priority,
         formatDuration(entry.durationMs, 1),

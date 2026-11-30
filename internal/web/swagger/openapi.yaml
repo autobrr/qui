@@ -13432,9 +13432,28 @@ components:
             - excluded
         detail:
           type: string
+        wait:
+          $ref: '#/components/schemas/IndexerWait'
         candidates:
           type: integer
           description: Raw results this indexer contributed before filtering.
+
+    IndexerWait:
+      type: object
+      description: Why qui sends this indexer no request until a time.
+      required:
+        - kind
+        - until
+      properties:
+        kind:
+          type: string
+          enum:
+            - rate_limit
+            - prowlarr_unavailable
+            - prowlarr_query_limit
+        until:
+          type: string
+          format: date-time
 
     CrossSeedApplySelection:
       type: object

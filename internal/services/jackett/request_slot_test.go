@@ -205,6 +205,7 @@ func TestRequestSlots_ShorterCooldownKeepsTheLongerOne(t *testing.T) {
 }
 
 type stalledRecorder struct {
+	*mockTorznabIndexerStore
 	calls chan string
 	ended chan error
 }

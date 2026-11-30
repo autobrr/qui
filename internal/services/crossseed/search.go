@@ -810,7 +810,10 @@ func wrapCrossSeedSearchError(err error) error {
 		return nil
 	}
 
-	if _, ok := errors.AsType[*jackett.RateLimitError](err); ok {
+	if rateLimitErr, ok := errors.AsType[*jackett.RateLimitError](err); ok {
+		if rateLimitErr.Kind == jackett.WaitProwlarrUnavailable {
+			return fmt.Errorf("cross-seed search temporarily unavailable: %w. %s", err, jackett.FixInProwlarr)
+		}
 		return fmt.Errorf("cross-seed search temporarily unavailable: %w. Retry after the indexer cooldown or use fewer indexers", err)
 	}
 

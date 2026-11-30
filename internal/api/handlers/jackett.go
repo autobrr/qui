@@ -568,6 +568,9 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if h.service != nil {
+		h.service.ForgetUnavailableInProwlarr(id)
+	}
 
 	var warnings []string
 
@@ -645,6 +648,7 @@ func (h *JackettHandler) DeleteIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if h.service != nil {
+		h.service.ForgetUnavailableInProwlarr(id)
 		if _, err := h.service.InvalidateSearchCache(r.Context(), []int{id}); err != nil {
 			log.Debug().
 				Err(err).
@@ -681,6 +685,7 @@ func (h *JackettHandler) TestIndexer(w http.ResponseWriter, r *http.Request) {
 
 	testCtx, cancelTest := context.WithTimeout(r.Context(), indexerTestRequestTimeout(indexer))
 	defer cancelTest()
+	h.service.RecheckUnavailableInProwlarr(testCtx, id)
 	resultCh := make(chan error, 1)
 
 	testReq := &jackett.TorznabSearchRequest{
@@ -707,12 +712,17 @@ func (h *JackettHandler) TestIndexer(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		errorMsg := err.Error()
+		responseMsg := "Indexer test rate limited"
+		if wait := jackett.WaitOf(err); wait != nil && wait.Kind == jackett.WaitProwlarrUnavailable {
+			errorMsg = jackett.UnavailableInProwlarrMessage(wait.Until)
+			responseMsg = errorMsg
+		}
 		if updateErr := h.updateTestStatusWithTimeout(id, "error", &errorMsg); updateErr != nil {
 			h.logTestStatusUpdateError(updateErr, id, "error")
 		}
 
 		log.Error().Err(err).Int("indexer_id", id).Msg("Failed to test indexer connection")
-		if !respondRateLimitError(w, err, "Indexer test rate limited") {
+		if !respondRateLimitError(w, err, responseMsg) {
 			RespondError(w, http.StatusInternalServerError, "Failed to connect to indexer")
 		}
 		return
