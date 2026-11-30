@@ -952,11 +952,14 @@ func (s *Service) listCrossScopeInstances(ctx context.Context, instanceID int) (
 	return result, nil
 }
 
-type crossScanStats struct {
+type crossScan struct {
 	scanned, skipped int
 	deficitBefore    int
 	lstatCalls       int
 	lstatErrors      int
+	deficitSet       map[fsops.FileKey]*fileIDTracker
+	state            *hardlinkBuildState
+	seen             map[string]struct{}
 }
 
 const maxCrossInstanceLstatCalls = 500_000
@@ -967,117 +970,121 @@ func (s *Service) scanOtherInstancesForDeficits(
 	otherInstances []int,
 	deficitSet map[fsops.FileKey]*fileIDTracker,
 	state *hardlinkBuildState,
-) crossScanStats {
-	stats := crossScanStats{deficitBefore: len(deficitSet)}
-	crossSeen := make(map[string]struct{})
+) crossScan {
+	c := &crossScan{deficitBefore: len(deficitSet), deficitSet: deficitSet, state: state, seen: make(map[string]struct{})}
 
 	for _, otherID := range otherInstances {
-		if ctx.Err() != nil || len(deficitSet) == 0 || stats.lstatCalls >= maxCrossInstanceLstatCalls {
+		if ctx.Err() != nil || c.done() {
 			break
 		}
-
-		backend, otherInstance, backendErr := s.backendPool.Require(ctx, otherID, models.CapabilityTrustedIdentity)
-		if backendErr != nil {
-			log.Warn().Err(backendErr).Int("instanceID", instanceID).Int("otherInstanceID", otherID).
-				Msg("automations: failed to get backend for cross-scope scan, skipping instance")
-			stats.skipped++
-			continue
-		}
-		d := backend.Paths()
-
-		others, err := s.filesReader.GetTorrentRefs(ctx, otherID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
-		if err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Int("otherInstanceID", otherID).
-				Msg("automations: failed to get torrents for cross-scope, skipping instance")
-			stats.skipped++
-			continue
-		}
-
-		otherHashes := make([]string, 0, len(others))
-		savePaths := make(map[string]string, len(others))
-		for _, t := range others {
-			otherHashes = append(otherHashes, t.Hash)
-			savePaths[t.Hash] = t.SavePath
-		}
-
-		filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, otherID, otherHashes, qbittorrent.FileListRead{})
-		if err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Int("otherInstanceID", otherID).
-				Msg("automations: failed to get files for cross-scope, skipping instance")
-			stats.skipped++
-			continue
-		}
-
-		stats.scanned++
-
-		for hash, files := range filesByHash {
-			if len(deficitSet) == 0 || stats.lstatCalls >= maxCrossInstanceLstatCalls {
-				break
-			}
-
-			savePath := savePaths[hash]
-			if savePath == "" || !d.IsAbs(savePath) {
-				continue
-			}
-
-			for _, f := range files {
-				if len(deficitSet) == 0 || stats.lstatCalls >= maxCrossInstanceLstatCalls {
-					break
-				}
-
-				fullPath, ok := buildFullPath(d, savePath, f.Name)
-				if !ok || !isPathInsideBase(d, savePath, fullPath) {
-					continue
-				}
-				if _, seen := state.seenPaths[fullPath]; seen {
-					continue
-				}
-				if _, seen := crossSeen[fullPath]; seen {
-					continue
-				}
-
-				stats.lstatCalls++
-
-				lstatInfo, err := backend.Lstat(ctx, fullPath)
-				if err != nil {
-					stats.lstatErrors++
-					continue
-				}
-				if !lstatInfo.Mode.IsRegular() {
-					continue
-				}
-
-				fileID := lstatInfo.FileID
-				if fileID.IsZero() {
-					stats.lstatErrors++
-					continue
-				}
-
-				key, ok := fsops.FileKeyOf(fileID, otherInstance)
-				tracker, isDeficit := deficitSet[key]
-				if !ok || !isDeficit {
-					continue
-				}
-
-				crossSeen[fullPath] = struct{}{}
-				tracker.uniquePathCount++
-
-				if tracker.nlink <= uint64(tracker.uniquePathCount) {
-					delete(deficitSet, key)
-				}
-			}
+		if s.scanInstanceForDeficits(ctx, instanceID, otherID, c) {
+			c.scanned++
+		} else {
+			c.skipped++
 		}
 	}
 
-	if stats.lstatCalls >= maxCrossInstanceLstatCalls {
+	if c.lstatCalls >= maxCrossInstanceLstatCalls {
 		log.Warn().
 			Int("instanceID", instanceID).
-			Int("lstatCalls", stats.lstatCalls).
+			Int("lstatCalls", c.lstatCalls).
 			Int("remainingDeficits", len(deficitSet)).
 			Msg("automations: cross-instance Lstat budget exhausted, some deficits may be unresolved")
 	}
 
-	return stats
+	return *c
+}
+
+func (c *crossScan) done() bool {
+	return len(c.deficitSet) == 0 || c.lstatCalls >= maxCrossInstanceLstatCalls
+}
+
+func (s *Service) scanInstanceForDeficits(ctx context.Context, instanceID, otherID int, c *crossScan) bool {
+	skip := func(err error, what string) bool {
+		log.Warn().Err(err).Int("instanceID", instanceID).Int("otherInstanceID", otherID).
+			Msg("automations: failed to get " + what + ", skipping instance")
+		return false
+	}
+
+	backend, inst, err := s.backendPool.Require(ctx, otherID, models.CapabilityTrustedIdentity)
+	if err != nil {
+		return skip(err, "backend for cross-scope scan")
+	}
+	d := backend.Paths()
+
+	others, err := s.filesReader.GetTorrentRefs(ctx, otherID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
+	if err != nil {
+		return skip(err, "torrents for cross-scope")
+	}
+
+	hashes := make([]string, 0, len(others))
+	savePaths := make(map[string]string, len(others))
+	for _, t := range others {
+		hashes = append(hashes, t.Hash)
+		savePaths[t.Hash] = t.SavePath
+	}
+
+	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, otherID, hashes, qbittorrent.FileListRead{})
+	if err != nil {
+		return skip(err, "files for cross-scope")
+	}
+
+	for hash, files := range filesByHash {
+		if c.done() {
+			break
+		}
+		savePath := savePaths[hash]
+		if savePath == "" || !d.IsAbs(savePath) {
+			continue
+		}
+		for _, f := range files {
+			if c.done() {
+				break
+			}
+			c.checkPath(ctx, backend, d, inst, savePath, f.Name)
+		}
+	}
+	return true
+}
+
+func (c *crossScan) checkPath(ctx context.Context, backend fsops.Backend, d fsops.PathDialect, inst *models.Instance, savePath, name string) {
+	fullPath, ok := buildFullPath(d, savePath, name)
+	if !ok || !isPathInsideBase(d, savePath, fullPath) {
+		return
+	}
+	if _, seen := c.state.seenPaths[fullPath]; seen {
+		return
+	}
+	if _, seen := c.seen[fullPath]; seen {
+		return
+	}
+
+	c.lstatCalls++
+
+	info, err := backend.Lstat(ctx, fullPath)
+	if err != nil {
+		c.lstatErrors++
+		return
+	}
+	if !info.Mode.IsRegular() {
+		return
+	}
+	if info.FileID.IsZero() {
+		c.lstatErrors++
+		return
+	}
+
+	key, ok := fsops.FileKeyOf(info.FileID, inst)
+	tracker, isDeficit := c.deficitSet[key]
+	if !ok || !isDeficit {
+		return
+	}
+
+	c.seen[fullPath] = struct{}{}
+	tracker.uniquePathCount++
+	if tracker.nlink <= uint64(tracker.uniquePathCount) {
+		delete(c.deficitSet, key)
+	}
 }
 
 func computeScopeMap(state *hardlinkBuildState) map[string]string {
