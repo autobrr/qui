@@ -124,9 +124,9 @@ func (emptySync) AddTorrent(context.Context, int, []byte, map[string]string) (*q
 	return &qbt.TorrentAddResponse{}, nil
 }
 
-func (emptySync) BulkAction(context.Context, int, []string, string) error { return nil }
+func (emptySync) BulkAction(context.Context, int, []string, string) error        { return nil }
 func (emptySync) AwaitAdded(ctx context.Context, _ int, _ []infohash.Hash) error { return ctx.Err() }
-func (emptySync) RecheckAdded(context.Context, int, []infohash.Hash) error { return nil }
+func (emptySync) RecheckAdded(context.Context, int, []infohash.Hash) error       { return nil }
 
 func (emptySync) GetCachedInstanceTorrents(context.Context, int) ([]qbittorrent.CrossInstanceTorrentView, error) {
 	return nil, nil
