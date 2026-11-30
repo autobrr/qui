@@ -124,19 +124,7 @@ func (h *Handler) heldHashes(field string) heldPick {
 
 func (h *Handler) heldCategories(field string) heldPick {
 	return func(ctx context.Context, instanceID int, form url.Values) ([]infohash.Hash, error) {
-		var names []string
-		for _, list := range form[field] {
-			names = slices.AppendSeq(names, strings.SplitSeq(list, "\n"))
-		}
-		names = slices.DeleteFunc(names, func(name string) bool { return name == "" })
-		if len(names) == 0 {
-			return nil, nil
-		}
-		return h.instanceHashes(ctx, instanceID, func(t *qbt.Torrent) bool {
-			return t.AutoManaged && slices.ContainsFunc(names, func(name string) bool {
-				return t.Category == name || strings.HasPrefix(t.Category, name+"/")
-			})
-		})
+		return h.categoryHashes(ctx, instanceID, form[field], false)
 	}
 }
 
@@ -144,7 +132,23 @@ func (h *Handler) heldCategoryPaths(ctx context.Context, instanceID int, form ur
 	if !form.Has("savePath") && !form.Has("downloadPathEnabled") {
 		return nil, nil
 	}
-	return h.heldCategories("category")(ctx, instanceID, form)
+	return h.categoryHashes(ctx, instanceID, form["category"], true)
+}
+
+func (h *Handler) categoryHashes(ctx context.Context, instanceID int, lists []string, autoManagedOnly bool) ([]infohash.Hash, error) {
+	var names []string
+	for _, list := range lists {
+		names = slices.AppendSeq(names, strings.SplitSeq(list, "\n"))
+	}
+	names = slices.DeleteFunc(names, func(name string) bool { return name == "" })
+	if len(names) == 0 {
+		return nil, nil
+	}
+	return h.instanceHashes(ctx, instanceID, func(t *qbt.Torrent) bool {
+		return (t.AutoManaged || !autoManagedOnly) && slices.ContainsFunc(names, func(name string) bool {
+			return t.Category == name || strings.HasPrefix(t.Category, name+"/")
+		})
+	})
 }
 
 func (h *Handler) instanceHashes(ctx context.Context, instanceID int, keep func(*qbt.Torrent) bool) ([]infohash.Hash, error) {

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -182,6 +183,19 @@ func TestProxyRefusesACategoryChangeThatMovesAHeldTorrent(t *testing.T) {
 	rec := r.post(r.handler.handleRemoveCategories, "torrents/removeCategories", "categories=movies")
 	require.NotEqual(t, http.StatusConflict, rec.Code)
 	require.Equal(t, 1, r.stub.Calls("torrents/removeCategories"))
+}
+
+func TestProxyRefusesToRemoveTheCategoryOfAHeldTorrentWithAutoTMMOff(t *testing.T) {
+	t.Parallel()
+	r := newHeldProxyRig(t)
+	r.stub.Edit(heldV1, func(torrent *qbtstub.Torrent) { torrent.AutoTMM = false })
+
+	rec := r.post(r.handler.handleRemoveCategories, "torrents/removeCategories", "categories=tv")
+	require.Equal(t, http.StatusConflict, rec.Code)
+	require.Zero(t, r.stub.Calls("torrents/removeCategories"))
+
+	r.post(r.handler.handleEditCategory, "torrents/editCategory", "category=tv&savePath="+r.p("torrents/tv2"))
+	require.Equal(t, 1, r.stub.Calls("torrents/editCategory"), "a new category path moves no torrent in manual mode")
 }
 
 func TestProxyRefusesAMultipartWriteToAHeldTorrent(t *testing.T) {
