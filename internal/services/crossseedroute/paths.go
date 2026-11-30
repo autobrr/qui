@@ -16,6 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/pathcmp"
 )
 
@@ -105,7 +106,7 @@ func under(dir, p string) (string, bool) {
 
 type TorrentReader interface {
 	GetAllTorrentRefs(ctx context.Context, instanceID int) ([]*qbt.Torrent, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 }
 
 type RoutedTorrents struct {
@@ -115,12 +116,12 @@ type RoutedTorrents struct {
 	crossSeedInstanceID int
 }
 
-func (s *Service) LoadRouted(ctx context.Context, read TorrentReader, sourceID int) (*RoutedTorrents, error) {
+func (s *Service) LoadRouted(ctx context.Context, read TorrentReader, sourceID int, fileRead qbittorrent.FileListRead) (*RoutedTorrents, error) {
 	routed, err := s.ListRouted(ctx, read, sourceID)
 	if err != nil || routed == nil {
 		return nil, err
 	}
-	if err := routed.LoadFiles(ctx, read); err != nil {
+	if err := routed.LoadFiles(ctx, read, fileRead); err != nil {
 		return nil, err
 	}
 	return routed, nil
@@ -149,12 +150,12 @@ func (s *Service) ListRouted(ctx context.Context, read TorrentReader, sourceID i
 	return routed, nil
 }
 
-func (r *RoutedTorrents) LoadFiles(ctx context.Context, read TorrentReader) error {
+func (r *RoutedTorrents) LoadFiles(ctx context.Context, read TorrentReader, fileRead qbittorrent.FileListRead) error {
 	hashes := make([]string, len(r.Torrents))
 	for i := range r.Torrents {
 		hashes[i] = r.Torrents[i].Hash
 	}
-	files, err := read.GetTorrentFilesBatch(ctx, r.crossSeedInstanceID, hashes)
+	files, err := read.GetTorrentFilesBatch(ctx, r.crossSeedInstanceID, hashes, fileRead)
 	if err != nil {
 		return fmt.Errorf("%w: read the file lists of the Cross-seed instance: %w", ErrUnavailable, err)
 	}

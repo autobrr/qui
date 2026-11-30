@@ -153,7 +153,7 @@ func (s *Service) searchSourceMatches(ctx context.Context, instance *models.Inst
 	instanceID := instance.ID
 	hash := sourceTorrent.Hash
 
-	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash})
+	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrent files: %w", err)
 	}
@@ -810,7 +810,10 @@ func wrapCrossSeedSearchError(err error) error {
 		return nil
 	}
 
-	if _, ok := errors.AsType[*jackett.RateLimitError](err); ok {
+	if rateLimitErr, ok := errors.AsType[*jackett.RateLimitError](err); ok {
+		if rateLimitErr.Kind == jackett.WaitProwlarrUnavailable {
+			return fmt.Errorf("cross-seed search temporarily unavailable: %w. %s", err, jackett.FixInProwlarr)
+		}
 		return fmt.Errorf("cross-seed search temporarily unavailable: %w. Retry after the indexer cooldown or use fewer indexers", err)
 	}
 

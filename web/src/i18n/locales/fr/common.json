@@ -612,5 +612,9 @@
     "moreActions": "Plus d'actions",
     "enabled": "Activé",
     "clearSelection": "Effacer la sélection"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "Indisponible dans Prowlarr jusqu'à {{time}}",
+    "prowlarrQueryLimit": "Limite de requêtes Prowlarr atteinte"
   }
 }

@@ -151,12 +151,15 @@ linters:
         - pattern: ^automations\.(matchesTracker|collectTrackerDomains|Service\.lastApplied)$
           pkg: ^github\.com/autobrr/qui/internal/services/automations$
           msg: ask the Rule scope module in internal/services/automations/rule_scope.go
-        - pattern: ^qbittorrent\.Client\.(AddTags|RemoveTags|SetTags|SetCategory|SetLocation|SetAutoManagement|SetForceStart|SetComment|SetTorrentShareLimit|SetTorrentUploadLimit|SetTorrentDownloadLimit|RenameTorrent|SetTorrentName|RenameFile|RenameFolder|EditTracker|AddTrackers|RemoveTrackers|SetFilePriority|AddPeersForTorrents)(Ctx)?$
+        - pattern: ^qbittorrent\.Client\.(AddTags|RemoveTags|SetTags|SetCategory|SetLocation|SetAutoManagement|SetForceStart|SetComment|SetTorrentShareLimit|SetTorrentUploadLimit|SetTorrentDownloadLimit|RenameTorrent|SetTorrentName|RenameFile|RenameFolder|EditTracker|AddTrackers|RemoveTrackers|SetFilePriority|AddPeersForTorrents|DeleteTorrents|SetSavePath|SetDownloadPath|CreateCategory|CreateCategoryWithOptions|EditCategory|EditCategoryWithOptions|RemoveCategories)(Ctx)?$
           pkg: ^github\.com/autobrr/(go-qbittorrent|qui/internal/qbittorrent)$
           msg: edit torrents through the SyncManager edit methods in internal/qbittorrent/sync_manager.go
         - pattern: ^qbittorrent\.Client\.GetWebAPIVersion(Ctx)?$
           pkg: ^github\.com/autobrr/(go-qbittorrent|qui/internal/qbittorrent)$
           msg: ask Client.Supports; the version table is in internal/qbittorrent/capabilities.go
+        - pattern: ^(qbittorrent\.(Client\.(GetTorrentTrackers|GetTrackers|ReannounceTorrentWithRetry)(Ctx)?|TrackerManager\.(HydrateTorrents|Refresh)|TorrentFilterOptions\.IncludeTrackers)|IncludeTrackers)$
+          pkg: ^github\.com/autobrr/(go-qbittorrent|qui/internal/qbittorrent)$
+          msg: read trackers through the tracker reads module in internal/qbittorrent, which reports each read to Tracker health
         - pattern: ^qbittorrent\.Category(Save|Download)Path$
           pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
           msg: read category folders through SyncManager.InstanceFolders
@@ -165,6 +168,11 @@ linters:
           msg: use crossseed.Adder
         - pattern: ^\w+\.\w+\.RenameTorrent(File|Folder)$
           msg: use crossseed.Aligner
+        - pattern: ^\(?\*?\w+\.\w+\)?\.(Hold|HoldsAny|IsClaimed|ClaimCheck)$
+          msg: a write asks the change gate in internal/qbittorrent/change_gate.go whether a Transfer or a Share holds a torrent (ADR 0108)
+        - pattern: ^qbittorrent\.NewHoldOwner$
+          pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
+          msg: only a Transfer or a Share owns a hold; other code acts as an Actor without an owner (ADR 0108)
         - pattern: ^\w+\.\w+\.(GetCachedInstanceTorrents|ReadInstanceTorrents)$
           msg: the webhook check and the season pack check read their candidates from Held titles in internal/services/crossseed/held_titles_lookup.go, never the full torrent list
         - pattern: ^\(?\*?qbittorrent\.SyncSnapshot\)?\.(Torrents|Matching)$
@@ -218,49 +226,49 @@ linters:
           msg: read the link count and file identity of a local path through the local fsops backend (Lstat, Stat, Root.Lstat, or WalkDir with WantFileID); only internal/fsops/local/identity_*.go reads them, with a forced-sync statx on Linux
         - pattern: ^(json\.(NewEncoder|Marshal|MarshalIndent|MarshalWrite|MarshalEncode)|jsontext\.NewEncoder)$
           pkg: ^encoding/json(/v2|/jsontext)?$
-          msg: a handler writes JSON with RespondJSON, and a stream with secretshapes.Encoder, so that internal/secrets hides by the Audience (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler writes JSON with RespondJSON, and a stream with secretshapes.Encoder, so that internal/secrets hides by the Audience (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^secrets\.NewAudience$
           pkg: ^github\.com/autobrr/qui/internal/secrets$
-          msg: only middleware.AudienceOf turns a request into an Audience (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: only middleware.AudienceOf turns a request into an Audience (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^secrets\.Full$
           pkg: ^github\.com/autobrr/qui/internal/secrets$
-          msg: a handler takes the Audience of its request from middleware.AudienceOf, and secrets.Full is for qui's own callers (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler takes the Audience of its request from middleware.AudienceOf, and secrets.Full is for qui's own callers (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^secrets\.NewEncoder$
           pkg: ^github\.com/autobrr/qui/internal/secrets$
-          msg: one encoder exists, secretshapes.Encoder (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: one encoder exists, secretshapes.Encoder (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^secrets\.(NewShape|NewRawShape|NewSealedShape)$
           pkg: ^github\.com/autobrr/qui/internal/secrets$
-          msg: a Secret shape is declared in the secret_shapes.go of the package that owns the type (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a Secret shape is declared in the secret_shapes.go of the package that owns the type (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^models\.NotificationTarget\.URL$
           pkg: ^github\.com/autobrr/qui/internal/models$
-          msg: a handler does not read the URL of a notification target, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read the URL of a notification target, it returns the value and internal/secrets hides it (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^qbittorrent\.(TorrentTracker\.(Url|Message)|WebSeed\.URL|TorrentCreationTask\.(Trackers|URLSeeds))$
           pkg: ^github\.com/autobrr/go-qbittorrent$
-          msg: a handler does not read the link of a tracker or a web seed, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read the link of a tracker or a web seed, it returns the value and internal/secrets hides it (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^qbittorrent\.Torrent\.(MagnetURI|Tracker|Trackers)$
           pkg: ^github\.com/autobrr/go-qbittorrent$
-          msg: a handler does not read a secret field of a torrent, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read a secret field of a torrent, it returns the value and internal/secrets hides it (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^qbittorrent\.(TorrentView|CrossInstanceTorrentView)\.(MagnetURI|Tracker|Trackers)$
           pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
-          msg: a handler does not read a secret field of a torrent row, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read a secret field of a torrent row, it returns the value and internal/secrets hides it (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^crossseed\.LocalMatch\.Tracker$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
-          msg: a handler does not read the tracker of a cross-seed match, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read the tracker of a cross-seed match, it returns the value and internal/secrets hides it (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^backups\.LiveTorrent\.TrackerURLs$
           pkg: ^github\.com/autobrr/qui/internal/backups$
-          msg: a handler does not read the tracker URLs of a torrent in a restore plan, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read the tracker URLs of a torrent in a restore plan, it returns the value and internal/secrets hides it (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^jackett\.SearchResult\.(DownloadURL|InfoURL|GUID)$
           pkg: ^github\.com/autobrr/qui/internal/services/jackett$
-          msg: a handler does not read a link of a search result, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read a link of a search result, it returns the value and internal/secrets hides it (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^crossseed\.TorrentSearchResult\.(DownloadURL|InfoURL|GUID)$
           pkg: ^github\.com/autobrr/qui/internal/services/crossseed$
-          msg: a handler does not read a link of a cross-seed search result, it returns the value and internal/secrets hides it (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read a link of a cross-seed search result, it returns the value and internal/secrets hides it (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^qbittorrent\.RSSAutoDownloadRule\.AffectedFeeds$
           pkg: ^github\.com/autobrr/go-qbittorrent$
-          msg: a handler does not read the feeds of an RSS rule, it returns the rule and internal/secrets hides them (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read the feeds of an RSS rule, it returns the rule and internal/secrets hides them (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^prefcatalog\.Field\.Value$
           pkg: ^github\.com/autobrr/qui/internal/qbittorrent/prefcatalog$
-          msg: a handler does not read the value of a qBittorrent preference, it returns the field and internal/secrets hides the tracker lines (docs/adr/0098-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
+          msg: a handler does not read the value of a qBittorrent preference, it returns the field and internal/secrets hides the tracker lines (docs/adr/0107-one-module-hides-secrets-by-the-audience-of-the-reader-and-every-json-response-leaves-through-it.md)
         - pattern: ^.+\.([Uu]nique|[Dd]istinct|[Dd]edupe?)(Hashes|HashStrings)$
           pkg: ^github\.com/autobrr/qui/
           msg: dedupe torrent hashes with infohash.Unique or infohash.UniqueStrings, and keep a set of them in an infohash.Set
@@ -299,7 +307,7 @@ linters:
       - std-error-handling
 
     rules:
-      # JSON leaves the handler packages only through internal/secrets (ADR 0098).
+      # JSON leaves the handler packages only through internal/secrets (ADR 0107).
       - path-except: ^internal/api/(handlers|sse)/
         linters:
           - forbidigo
@@ -434,6 +442,19 @@ linters:
           - forbidigo
         text: SyncManager edit methods
 
+      # The change gate asks the holds. A Transfer reads its own holds, and an
+      # automation leaves held torrents out before it plans a write.
+      - path: ^internal/qbittorrent/change_gate\.go$|^internal/services/transfer/|^internal/services/automations/(claimed_torrents|pending_deletes)\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: asks the change gate
+
+      # A Transfer or a Share passes its own hold to the writes it sends.
+      - path: ^internal/services/(transfer|share)/|_test\.go$
+        linters:
+          - forbidigo
+        text: only a Transfer or a Share owns a hold
+
       # Only the qBittorrent package reads the Web API version. The capabilities
       # handler reports it to the UI.
       - path: internal/qbittorrent/|internal/api/handlers/capabilities\.go$|_test\.go$
@@ -448,7 +469,7 @@ linters:
         text: SyncManager\.InstanceFolders
 
       # The torrent list rule binds only the qBittorrent production code.
-      # Reannounce uses the library filter on purpose in a request to qBittorrent.
+      # Elsewhere a torrent field of the same name, such as Category, is no filter.
       - path-except: ^internal/qbittorrent/
         linters:
           - forbidigo
@@ -457,6 +478,12 @@ linters:
         linters:
           - forbidigo
         text: ADR 0043
+
+      # Only the tracker reads module asks qBittorrent for trackers.
+      - path: ^internal/qbittorrent/tracker_reads(_test)?\.go$
+        linters:
+          - forbidigo
+        text: read trackers through the tracker reads module
 
       # Only the sync owner holds and creates the sync object of go-qbittorrent.
       - path: ^internal/qbittorrent/syncowner/

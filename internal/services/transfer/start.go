@@ -338,7 +338,7 @@ func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.
 	if err != nil || torrent == nil {
 		return nil, err
 	}
-	files, err := s.deps.Sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(ctx), instanceID, hash.String())
+	files, err := s.deps.Sync.GetTorrentFiles(ctx, instanceID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil {
 		return nil, fmt.Errorf("read the files of the torrent: %w", err)
 	}

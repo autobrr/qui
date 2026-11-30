@@ -106,7 +106,7 @@ func (m *completionGazelleSyncMock) GetTorrentRefs(_ context.Context, _ int, fil
 	return testTorrentRefs([]qbt.Torrent{}), nil
 }
 
-func (m *completionGazelleSyncMock) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *completionGazelleSyncMock) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	out := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, h := range hashes {
 		out[h] = qbt.TorrentFiles{{Name: "01 - track.flac", Size: 123}}

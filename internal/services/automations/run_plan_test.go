@@ -334,7 +334,7 @@ func TestRunPlan_MoveTakesGroupMembers(t *testing.T) {
 
 type planFilesReader map[string]qbt.TorrentFiles
 
-func (f planFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f planFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	out := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, hash := range hashes {
 		if files, ok := f[hash]; ok {

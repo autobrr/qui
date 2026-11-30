@@ -15,6 +15,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
 )
@@ -206,7 +207,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 		}
 		uploadFiles := usableFiles(meta.Files)
 		for _, proposal := range proposals.Proposals {
-			files, err := s.syncManager.GetTorrentFilesBatch(ctx, inst.ID, []string{proposal.Hash})
+			files, err := s.syncManager.GetTorrentFilesBatch(ctx, inst.ID, []string{proposal.Hash}, qbittorrent.FileListRead{})
 			if err != nil {
 				return nil, err
 			}

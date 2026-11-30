@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog/log"
 
@@ -25,20 +24,20 @@ import (
 type ExternalProgramsHandler struct {
 	externalProgramStore   *models.ExternalProgramStore
 	externalProgramService *externalprograms.Service
-	clientPool             *qbittorrent.ClientPool
+	syncManager            *qbittorrent.SyncManager
 	automationStore        *models.AutomationStore
 }
 
 func NewExternalProgramsHandler(
 	store *models.ExternalProgramStore,
 	service *externalprograms.Service,
-	pool *qbittorrent.ClientPool,
+	syncManager *qbittorrent.SyncManager,
 	automationStore *models.AutomationStore,
 ) *ExternalProgramsHandler {
 	return &ExternalProgramsHandler{
 		externalProgramStore:   store,
 		externalProgramService: service,
-		clientPool:             pool,
+		syncManager:            syncManager,
 		automationStore:        automationStore,
 	}
 }
@@ -262,33 +261,18 @@ func (h *ExternalProgramsHandler) ExecuteExternalProgram(w http.ResponseWriter, 
 		return
 	}
 
-	client, err := h.clientPool.GetClient(ctx, req.InstanceID)
-	if err != nil {
-		log.Error().Err(err).Int("instanceId", req.InstanceID).Msg("Failed to get client for instance")
-		http.Error(w, fmt.Sprintf("Failed to get client for instance: %v", err), http.StatusInternalServerError)
-		return
-	}
-
-	torrents, err := client.GetTorrents(qbt.TorrentFilterOptions{})
+	torrents, err := h.syncManager.GetTorrentsByHashFresh(ctx, req.InstanceID, infohash.ParseAll(req.Hashes))
 	if err != nil {
 		log.Error().Err(err).Int("instanceId", req.InstanceID).Msg("Failed to get torrents from instance")
 		http.Error(w, fmt.Sprintf("Failed to get torrents: %v", err), http.StatusInternalServerError)
 		return
 	}
 
-	torrentIndex := make(map[infohash.Hash]*qbt.Torrent, len(torrents))
-	for i := range torrents {
-		if hash, err := infohash.Parse(torrents[i].Hash); err == nil {
-			torrentIndex[hash] = &torrents[i]
-		}
-	}
-
 	results := make([]externalProgramExecuteResult, 0, len(req.Hashes))
-	for i, hash := range infohash.ParseAll(req.Hashes) {
+	for i, torrent := range torrents {
 		result := externalProgramExecuteResult{Hash: req.Hashes[i]}
 
-		torrent, found := torrentIndex[hash]
-		if !found {
+		if torrent == nil {
 			result.Error = fmt.Sprintf("Torrent with hash %s not found", req.Hashes[i])
 			results = append(results, result)
 			continue

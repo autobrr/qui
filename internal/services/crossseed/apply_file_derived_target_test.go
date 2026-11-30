@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -172,7 +173,7 @@ func (f *applyFakeSyncManager) AddTorrent(_ context.Context, _ int, data []byte,
 	return nil, nil
 }
 
-func (f *applyFakeSyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (f *applyFakeSyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	for i, file := range f.files[hash] {
 		if file.Name == oldPath {
 			f.files[hash][i].Name = newPath
@@ -181,7 +182,7 @@ func (f *applyFakeSyncManager) RenameTorrentFile(_ context.Context, _ int, hash,
 	return nil
 }
 
-func (f *applyFakeSyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (f *applyFakeSyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	for i, file := range f.files[hash] {
 		if suffix, ok := strings.CutPrefix(file.Name, oldPath+"/"); ok {
 			f.files[hash][i].Name = newPath + "/" + suffix
@@ -384,7 +385,7 @@ type fileDerivedPackAlignmentSyncManager struct {
 	folderRenames []fileRenameInstruction
 }
 
-func (m *fileDerivedPackAlignmentSyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (m *fileDerivedPackAlignmentSyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	m.folderRenames = append(m.folderRenames, fileRenameInstruction{oldPath: oldPath, newPath: newPath})
 	files := m.files[hash]
 	for i := range files {

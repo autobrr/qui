@@ -21,7 +21,7 @@ import (
 
 const usage = `usage: benchcompare <command> [flags]
 
-  compare  compare the benchmarks that a change touches with its merge base
+  compare  compare the benchmarks that a change touches with its merge base, and fail on a loss that reaches a limit
   drift    compare each benchmark with its starting commit
   check    fail when a change moves a starting commit or loosens a limit without approval`
 
@@ -85,11 +85,15 @@ func compareCommand(ctx context.Context, r repo, args []string) error {
 		return err
 	}
 	return withBuilder(ctx, r, *o, func(b *builder) error {
-		report, err := compare(ctx, b, *baseRef)
-		if err == nil {
-			fmt.Print(report)
+		got, err := compare(ctx, b, *baseRef)
+		if err != nil {
+			return err
 		}
-		return err
+		fmt.Print(got.report)
+		if len(got.failures) > 0 {
+			return errFailed
+		}
+		return nil
 	})
 }
 

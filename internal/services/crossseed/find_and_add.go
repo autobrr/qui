@@ -335,7 +335,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		for _, t := range torrentByHash {
 			candidates = append(candidates, t)
 		}
-		filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, candidates)
+		filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, candidates, qbittorrent.FileListRead{})
 
 		var matchedTorrents []*qbt.Torrent
 		var titleRescueTorrent *qbt.Torrent
@@ -746,10 +746,11 @@ func (s *Service) processCrossSeedCandidate(
 		}
 	}
 
+	var candidateRead qbittorrent.FileListRead
 	if req.SearchDecision.catalog() {
-		ctx = qbittorrent.WithForceFilesRefresh(ctx)
+		candidateRead.Freshness = qbittorrent.FilesFresh()
 	}
-	candidateFilesByHash := s.batchLoadCandidateFiles(ctx, candidate.InstanceID, candidate.Torrents)
+	candidateFilesByHash := s.batchLoadCandidateFiles(ctx, candidate.InstanceID, candidate.Torrents, candidateRead)
 	tolerancePercent := defaultSizeMismatchTolerancePercent
 	planCandidate, verificationSourceExcluded := filterRecheckBlockedSource(candidate, req)
 	addPlan, rejectReason := s.selectBestCandidateAddPlan(ctx, planCandidate, sourceRelease, sourceFiles, candidateFilesByHash, tolerancePercent, req)
@@ -1290,7 +1291,7 @@ func matchTypePriority(matchType string) int {
 	}
 }
 
-func (s *Service) batchLoadCandidateFiles(ctx context.Context, instanceID int, torrents []*qbt.Torrent) map[string]qbt.TorrentFiles {
+func (s *Service) batchLoadCandidateFiles(ctx context.Context, instanceID int, torrents []*qbt.Torrent, read qbittorrent.FileListRead) map[string]qbt.TorrentFiles {
 	if len(torrents) == 0 {
 		return nil
 	}
@@ -1316,7 +1317,7 @@ func (s *Service) batchLoadCandidateFiles(ctx context.Context, instanceID int, t
 		return nil
 	}
 
-	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 	if err != nil {
 		log.Warn().
 			Int("instanceID", instanceID).

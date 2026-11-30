@@ -15,6 +15,7 @@ import (
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -234,10 +235,31 @@ func TestHoldNamesWhyQuiKeepsATorrent(t *testing.T) {
 	require.NoError(t, store.Create(t.Context(), group("aaaa")))
 	require.NoError(t, store.RegisterHelper(t.Context(), transfer.Helper{InstanceID: target, Hash: hashOf("ffff"), Random: []byte("salt"), Owner: transfer.OwnerTransfer, OwnerID: 1}))
 
-	require.ErrorIs(t, store.Hold(source, hashOf("aaaa")), transfer.ErrClaimed)
-	require.ErrorIs(t, store.Hold(target, hashOf("ffff")), transfer.ErrHelper)
-	require.NoError(t, store.Hold(source, hashOf("bbbb")))
-	require.ErrorIs(t, store.Hold(source, mustParse(t, hashOf("aaaa").Upper())), transfer.ErrClaimed, "a hash in upper case names the same torrent")
+	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
+	require.ErrorIs(t, store.Hold(source, hashOf("aaaa"), user), transfer.ErrClaimed)
+	require.ErrorIs(t, store.Hold(target, hashOf("ffff"), user), transfer.ErrHelper)
+	require.NoError(t, store.Hold(source, hashOf("bbbb"), user))
+	require.ErrorIs(t, store.Hold(source, mustParse(t, hashOf("aaaa").Upper()), user), transfer.ErrClaimed, "a hash in upper case names the same torrent")
+}
+
+func TestHoldLetsTheOwnerChangeItsOwnTorrent(t *testing.T) {
+	t.Parallel()
+
+	store := open(t, testdb.NewMigratedSQLite(t, "transfer-records"))
+	rec := group("aaaa")
+	require.NoError(t, store.Create(t.Context(), rec))
+	require.NoError(t, store.RegisterHelper(t.Context(), transfer.Helper{InstanceID: target, Hash: hashOf("ffff"), Random: []byte("salt"), Owner: transfer.OwnerShare, OwnerID: 7}))
+
+	owner := func(kind transfer.OwnerKind, id int64) qbittorrent.Actor {
+		return qbittorrent.Actor{Kind: qbittorrent.ActorUser, Owner: qbittorrent.NewHoldOwner(string(kind), id)}
+	}
+	require.NoError(t, store.Hold(source, hashOf("aaaa"), owner(transfer.OwnerTransfer, rec.ID)), "the Transfer that holds the torrent")
+	require.ErrorIs(t, store.Hold(source, hashOf("aaaa"), owner(transfer.OwnerTransfer, rec.ID+1)), transfer.ErrClaimed, "another Transfer")
+	require.ErrorIs(t, store.Hold(source, hashOf("aaaa"), owner(transfer.OwnerShare, rec.ID)), transfer.ErrClaimed, "a Share with the same id")
+
+	require.NoError(t, store.Hold(target, hashOf("ffff"), owner(transfer.OwnerShare, 7)), "the Share that added the Helper torrent")
+	require.ErrorIs(t, store.Hold(target, hashOf("ffff"), owner(transfer.OwnerShare, 8)), transfer.ErrHelper, "another Share")
+	require.ErrorIs(t, store.Hold(target, hashOf("ffff"), owner(transfer.OwnerTransfer, 7)), transfer.ErrHelper, "a Transfer with the same id")
 }
 
 func TestTheChecksOfAnInstanceNameWhatQuiKeepsThere(t *testing.T) {

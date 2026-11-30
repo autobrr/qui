@@ -246,8 +246,11 @@ func TestGetActivityStatusMergesCooldownScopes(t *testing.T) {
 	if !cooldown.CooldownEnd.Equal(grabUntil) {
 		t.Errorf("cooldown end = %s, want %s", cooldown.CooldownEnd, grabUntil)
 	}
-	if cooldown.Reason != "query,grab" {
-		t.Errorf("reason = %q, want %q", cooldown.Reason, "query,grab")
+	if !slices.Equal(cooldown.Scopes, []string{rateLimitScopeQuery, rateLimitScopeGrab}) {
+		t.Errorf("scopes = %v, want [query grab]", cooldown.Scopes)
+	}
+	if cooldown.Kind != WaitRateLimit {
+		t.Errorf("kind = %q, want %q", cooldown.Kind, WaitRateLimit)
 	}
 }
 

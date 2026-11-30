@@ -35,12 +35,14 @@ type flagsTorrent struct {
 type flagsRig struct {
 	sm   *SyncManager
 	sink *mockSyncEventSink
+	srv  *httptest.Server
 
 	mu       sync.Mutex
 	torrents map[string]*flagsTorrent
 	trackers map[string][]string
 	missing  map[string]bool
 	requests [][]string
+	calls    []string
 	failFrom int
 	failSync bool
 	rid      int
@@ -128,7 +130,10 @@ func newFlagsRigAt(t *testing.T, webAPI string) *flagsRig {
 			_ = json.MarshalWrite(w, out)
 		case "/api/v2/torrents/editTracker", "/api/v2/torrents/addTrackers", "/api/v2/torrents/removeTrackers", "/api/v2/torrents/stop", "/api/v2/torrents/start":
 			_, _ = io.WriteString(w, "Ok.")
+		case "/api/v2/torrents/reannounce":
+			rig.calls = append(rig.calls, "reannounce "+r.FormValue("hashes"))
 		case "/api/v2/torrents/trackers":
+			rig.calls = append(rig.calls, "trackers "+r.URL.Query().Get("hash"))
 			tor, ok := rig.torrents[r.URL.Query().Get("hash")]
 			if !ok {
 				http.NotFound(w, r)
@@ -140,6 +145,7 @@ func newFlagsRigAt(t *testing.T, webAPI string) *flagsRig {
 		}
 	}))
 	t.Cleanup(srv.Close)
+	rig.srv = srv
 
 	client, err := NewClientWithTimeout(1, srv.URL, "", "", "", nil, nil, false, time.Second, time.Second)
 	require.NoError(t, err)
