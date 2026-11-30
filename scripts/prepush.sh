@@ -27,7 +27,7 @@ failed() {
 }
 
 tree_state() {
-	{ git status --porcelain --untracked-files=all; git diff HEAD --binary; } | git hash-object --stdin
+	{ git status --porcelain --untracked-files=all; git diff HEAD --binary; git ls-files --others --exclude-standard | git hash-object --stdin-paths; } | git hash-object --stdin
 }
 
 step() {
@@ -65,6 +65,18 @@ check_script_files() {
 	done
 }
 
+go_test() {
+	if [ "$(uname -s)" = Linux ]; then
+		go mod download || return 1
+		if go run ./scripts/noegress true; then
+			go run ./scripts/noegress go test -count=1 "$@"
+			return
+		fi
+		echo "prepush: the loopback-only sandbox of scripts/noegress cannot start on this machine, so the Go tests run with network access. CI runs them in the sandbox." >&2
+	fi
+	go test -count=1 "$@"
+}
+
 test_changed_go_packages() {
 	packages=$(printf '%s\n' "$go" | grep '\.go$' | while read -r file; do
 		dir=$(dirname "$file")
@@ -74,17 +86,29 @@ test_changed_go_packages() {
 		echo "prepush: no changed Go package to test."
 		return 0
 	fi
-	if [ "$(uname -s)" = Linux ]; then
-		go mod download || return 1
-		if go run ./scripts/noegress true; then
-			# shellcheck disable=SC2086
-			go run ./scripts/noegress go test -count=1 $packages
-			return
-		fi
-		echo "prepush: the loopback-only sandbox of scripts/noegress cannot start on this machine, so the Go tests run with network access. CI runs them in the sandbox." >&2
-	fi
 	# shellcheck disable=SC2086
-	go test -count=1 $packages
+	go_test $packages
+}
+
+docs_test_hits() {
+	pick '^documentation/|^docs/' | while read -r file; do
+		git grep -n -F "$file" -- '*_test.go' 'web/src/*.test.ts' 'web/src/*.test.tsx' || true
+	done | sort -u
+}
+
+test_docs_readers() {
+	hits=$(docs_test_hits)
+	for file in $(printf '%s\n' "$hits" | cut -d: -f1 | sort -u); do
+		case "$file" in
+		*_test.go)
+			names=$(printf '%s\n' "$hits" | grep "^$file:" | cut -d: -f2 | while read -r line; do
+				awk -v n="$line" 'NR <= n && /^func Test/ { sub(/^func /, ""); sub(/\(.*/, ""); name = $0 } END { print name }' "$file"
+			done | sort -u | paste -sd'|' -)
+			go_test -run "^($names)\$" "./$(dirname "$file")" || return 1
+			;;
+		web/*) (cd web && pnpm exec vitest run "${file#web/}") || return 1 ;;
+		esac
+	done
 }
 
 step check-mojibake make check-mojibake
@@ -100,8 +124,8 @@ fi
 if [ -n "$(pick '^\.github/scripts/')" ]; then
 	step github-script-tests python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 fi
-if [ -n "$(pick '^documentation/docs/features/automations\.md$')" ]; then
-	step automation-docs-examples go test -count=1 -run '^TestAutomationDocsExamples$' ./internal/api/handlers
+if [ -n "$(docs_test_hits)" ]; then
+	step docs-tests test_docs_readers
 fi
 if [ -n "$go" ] || [ -n "$(pick '^web/src/i18n/locales/en/automations\.json$|\.generated\.ts$|^documentation/docs/_partials/_automations-json-reference\.mdx$')" ]; then
 	step generate make generate
