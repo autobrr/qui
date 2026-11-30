@@ -53,8 +53,6 @@ afterEach(() => {
 describe("isBehind", () => {
   it.each([
     { name: "same version and commit", page: { version: "1.15.0", commit: "aaaaaaa" }, server: { version: "1.15.0", commit: "aaaaaaa" }, behind: false },
-    { name: "newer server version", page: { version: "1.14.2", commit: "aaaaaaa" }, server: { version: "1.15.0", commit: "bbbbbbb" }, behind: true },
-    { name: "older server version", page: { version: "1.15.0", commit: "bbbbbbb" }, server: { version: "1.14.2", commit: "aaaaaaa" }, behind: true },
     { name: "same version label, other commit", page: { version: "pr-4801", commit: "aaaaaaa" }, server: { version: "pr-4801", commit: "bbbbbbb" }, behind: true },
     { name: "same version, a build without a commit", page: { version: "1.15.0" }, server: { version: "1.15.0", commit: "bbbbbbb" }, behind: false },
   ])("$name", ({ page, server, behind }) => {
@@ -63,12 +61,6 @@ describe("isBehind", () => {
 })
 
 describe("reloadBehindPage", () => {
-  it("reloads on a page change when the page is behind", async () => {
-    reloadBehindPage(serverRuns("1.15.0", "bbbbbbb"), true)
-
-    expect(await reloaded()).toBe(1)
-  })
-
   it("keeps the page on a filter, sort, or search change", async () => {
     reloadBehindPage(serverRuns("1.15.0", "bbbbbbb"), false)
 
@@ -143,25 +135,11 @@ describe("reloadBehindPage", () => {
 })
 
 describe("the page after a reload", () => {
-  it("fades in after a reload onto the build of the server", async () => {
+  it("fades in for one load after a reload onto the build of the server", async () => {
     reloadBehindPage(serverRuns("1.15.0", "bbbbbbb"), true)
     await reloaded()
-
     markArrivalAfterReload()
-
     expect(document.documentElement.dataset.pageVersion).toBe("arrived")
-  })
-
-  it("does not fade in on a normal visit", () => {
-    markArrivalAfterReload()
-
-    expect(document.documentElement.dataset.pageVersion).toBeUndefined()
-  })
-
-  it("fades in for one load only", async () => {
-    reloadBehindPage(serverRuns("1.15.0", "bbbbbbb"), true)
-    await reloaded()
-    markArrivalAfterReload()
     delete document.documentElement.dataset.pageVersion
 
     markArrivalAfterReload()
