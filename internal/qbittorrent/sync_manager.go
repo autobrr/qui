@@ -3865,6 +3865,10 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 }
 
 func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name string, path string) error {
+	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path}, Actor{Kind: ActorUser}); err != nil {
+		return err
+	}
+
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("failed to get client: %w", err)
@@ -3901,6 +3905,10 @@ func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name st
 }
 
 func (sm *SyncManager) RemoveCategories(ctx context.Context, instanceID int, categories []string) error {
+	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeRemoveCategories, Categories: categories}, Actor{Kind: ActorUser}); err != nil {
+		return err
+	}
+
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("failed to get client: %w", err)

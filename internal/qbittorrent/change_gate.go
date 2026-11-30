@@ -156,7 +156,11 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change Change, readFresh bool) ([]*qbt.Torrent, error) {
 	filter := TorrentRefFilter{WithHelperTorrents: true}
 	if change.All || len(change.Hashes) == 0 {
-		if !change.All && change.Kind != ChangeEditCategory {
+		switch {
+		case change.All:
+		case change.Kind == ChangeEditCategory && change.EditedCategory != "":
+		case change.Kind == ChangeRemoveCategories && len(change.Categories) > 0:
+		default:
 			return nil, nil
 		}
 		return sm.GetTorrentRefsFresh(ctx, instanceID, filter)

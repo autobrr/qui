@@ -312,3 +312,104 @@ func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
 		})
 	}
 }
+
+func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
+	t.Parallel()
+
+	t.Run("edit category refuses held auto-managed torrent and subcategory", func(t *testing.T) {
+		t.Parallel()
+		for _, cat := range []string{"tv", "tv/hd"} {
+			r := newTriggerRig(t)
+			r.stub.AddCategory("movies", r.p("torrents/movies"))
+			managed := r.perRelease(hashA, cat)
+			managed.AutoTMM = true
+			r.add(managed, r.perRelease(hashB, "movies"))
+			holds := &fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}}
+			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+			r.sm.SetHolds(holds)
+			r.sm.SetShareEnder(ender)
+
+			err := r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"))
+			heldErr, ok := errors.AsType[*HeldError](err)
+			require.True(t, ok, "got %v", err)
+			require.ErrorIs(t, err, errHeldForTest)
+			require.Contains(t, heldErr.Hashes, mustParseHash(t, hashA))
+			require.Zero(t, r.stub.Writes("torrents/editCategory"))
+			require.Empty(t, ender.ended)
+
+			// Editing another category is unaffected.
+			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "movies", r.p("torrents/movies-new")))
+			require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+		}
+	})
+
+	t.Run("edit category skips manual-mode torrent and ends shares for auto-managed torrent", func(t *testing.T) {
+		t.Parallel()
+		r := newTriggerRig(t)
+		r.stub.AddCategory("anime", r.p("torrents/anime"))
+		manual := r.perRelease(hashA, "tv")
+		manual.AutoTMM = false
+		managed := r.perRelease(hashB, "anime")
+		managed.AutoTMM = true
+		r.add(manual, managed)
+		holds := &fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}}
+		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+		r.sm.SetHolds(holds)
+		r.sm.SetShareEnder(ender)
+
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new")))
+		require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+		require.Empty(t, ender.ended)
+
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime-new")))
+		require.Equal(t, []endedShares{{
+			hashes:         []infohash.Hash{mustParseHash(t, hashB)},
+			change:         TorrentChangeMove,
+			writesAtTheEnd: 1,
+		}}, ender.ended)
+	})
+
+	t.Run("remove categories refuses held torrents regardless of AutoTMM and ends moving shares", func(t *testing.T) {
+		t.Parallel()
+		for _, autoTMM := range []bool{true, false} {
+			r := newTriggerRig(t)
+			held := r.perRelease(hashA, "tv/hd")
+			held.AutoTMM = autoTMM
+			r.add(held, r.perRelease(hashB, "movies"))
+			holds := &fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}}
+			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
+			r.sm.SetHolds(holds)
+			r.sm.SetShareEnder(ender)
+
+			err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies", "tv"})
+			_, ok := errors.AsType[*HeldError](err)
+			require.True(t, ok, "got %v", err)
+			require.Zero(t, r.stub.Writes("torrents/removeCategories"))
+			require.Empty(t, ender.ended)
+
+			// Removing unrelated category reaches qBittorrent (stub returns 404 for unknown endpoint, not a gate hold) and ends no Share.
+			err = r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies"})
+			_, heldByGate := errors.AsType[*HeldError](err)
+			require.False(t, heldByGate)
+			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
+			require.Empty(t, ender.ended, "manual-mode torrent does not move on category removal")
+		}
+
+		// Active Share on an auto-managed torrent ends before qBittorrent deletes the category.
+		r := newTriggerRig(t)
+		managed := r.perRelease(hashB, "tv")
+		managed.AutoTMM = true
+		r.add(managed)
+		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
+		r.sm.SetShareEnder(ender)
+		err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"})
+		_, heldByGate := errors.AsType[*HeldError](err)
+		require.False(t, heldByGate)
+		require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
+		require.Equal(t, []endedShares{{
+			hashes:         []infohash.Hash{mustParseHash(t, hashB)},
+			change:         TorrentChangeMove,
+			writesAtTheEnd: 0,
+		}}, ender.ended)
+	})
+}

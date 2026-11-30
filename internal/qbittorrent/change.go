@@ -4,6 +4,7 @@
 package qbittorrent
 
 import (
+	"slices"
 	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -28,6 +29,7 @@ const (
 	ChangeRenameFolder
 	ChangeFilePriority
 	ChangeEditCategory
+	ChangeRemoveCategories
 )
 
 func (k ChangeKind) String() string {
@@ -58,6 +60,8 @@ func (k ChangeKind) String() string {
 		return "file priority"
 	case ChangeEditCategory:
 		return "edit category"
+	case ChangeRemoveCategories:
+		return "remove categories"
 	}
 	return ""
 }
@@ -69,6 +73,7 @@ type Change struct {
 	Path           string
 	Category       string
 	EditedCategory string
+	Categories     []string
 }
 
 func (c Change) On(ids []string) Change {
@@ -111,6 +116,8 @@ func (c Change) mayMove(d fsops.PathDialect, t *qbt.Torrent) bool {
 		return !t.AutoManaged
 	case ChangeEditCategory:
 		return c.inEditedCategory(t)
+	case ChangeRemoveCategories:
+		return t.AutoManaged && c.inRemovedCategories(t)
 	case ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority:
 		return false
 	}
@@ -121,6 +128,8 @@ func (c Change) holdCounts(t *qbt.Torrent) bool {
 	switch c.Kind {
 	case ChangeEditCategory:
 		return c.inEditedCategory(t)
+	case ChangeRemoveCategories:
+		return c.inRemovedCategories(t)
 	case ChangeDelete, ChangeDeleteWithFiles, ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath,
 		ChangeSetCategory, ChangeAutoTMMOn, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeRenameFile,
 		ChangeRenameFolder, ChangeFilePriority:
@@ -129,8 +138,18 @@ func (c Change) holdCounts(t *qbt.Torrent) bool {
 	return true
 }
 
+func inCategoryTree(torrentCategory, name string) bool {
+	return name != "" && (torrentCategory == name || strings.HasPrefix(torrentCategory, name+"/"))
+}
+
 func (c Change) inEditedCategory(t *qbt.Torrent) bool {
-	return t.AutoManaged && (t.Category == c.EditedCategory || strings.HasPrefix(t.Category, c.EditedCategory+"/"))
+	return t.AutoManaged && inCategoryTree(t.Category, c.EditedCategory)
+}
+
+func (c Change) inRemovedCategories(t *qbt.Torrent) bool {
+	return slices.ContainsFunc(c.Categories, func(name string) bool {
+		return inCategoryTree(t.Category, name)
+	})
 }
 
 func (k ChangeKind) cleansFolders() bool {
@@ -138,7 +157,8 @@ func (k ChangeKind) cleansFolders() bool {
 	case ChangeDeleteWithFiles, ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory,
 		ChangeAutoTMMOn, ChangeEditCategory:
 		return true
-	case ChangeDelete, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeRenameFile, ChangeRenameFolder, ChangeFilePriority:
+	case ChangeDelete, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeRenameFile, ChangeRenameFolder, ChangeFilePriority,
+		ChangeRemoveCategories:
 		return false
 	}
 	return false
@@ -151,7 +171,7 @@ func (k ChangeKind) shareEndReason() TorrentChange {
 	case ChangeRenameFile, ChangeRenameFolder:
 		return TorrentChangeRename
 	case ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory, ChangeAutoTMMOn,
-		ChangeEditCategory:
+		ChangeEditCategory, ChangeRemoveCategories:
 		return TorrentChangeMove
 	case ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority:
 		return ""
