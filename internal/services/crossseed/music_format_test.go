@@ -36,3 +36,20 @@ func TestNameTokens(t *testing.T) {
 		})
 	}
 }
+
+func TestReadMusicFormat(t *testing.T) {
+	tests := []struct {
+		name string
+		want musicFormat
+	}{
+		{name: "[WEB FLAC]", want: musicFormat{codec: "FLAC"}},
+		{name: "FLAC (2025)", want: musicFormat{}},
+		{name: "Quiet FLAC (WEB 2025)", want: musicFormat{codec: "FLAC"}},
+		{name: "Quiet [WEB FLAC 24 bit]", want: musicFormat{codec: "FLAC", bitDepth: 24}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, readMusicFormat(tt.name))
+		})
+	}
+}

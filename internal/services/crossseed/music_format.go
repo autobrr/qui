@@ -159,9 +159,6 @@ func readMusicFormat(name string) musicFormat {
 }
 
 func bitDepthAt(tokens []nameToken, i int) int {
-	if i >= len(tokens) {
-		return 0
-	}
 	next := ""
 	if i+1 < len(tokens) {
 		next = tokens[i+1].text
