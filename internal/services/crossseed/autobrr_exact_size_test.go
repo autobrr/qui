@@ -179,7 +179,7 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 	}{
 		{
 			name: "same group", announcement: "Silver.Harbor.S01E06.1080p.WEB-DL.H.264-LUMA",
-			sourceName: "Silver.Harbor.S01E05.1080p.WEB-DL.H.264-LUMA", wantLog: true,
+			sourceName: "Silver.Harbor.S01E06.720p.WEB-DL.H.264-LUMA", wantLog: true,
 		},
 		{
 			name: "same fansub tag", announcement: "[SubsPlease] Kingdom - 12 (1080p) [ABCD1234].mkv",
@@ -187,7 +187,7 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 		},
 		{
 			name: "other group", announcement: "Silver.Harbor.S01E06.1080p.WEB-DL.H.264-LUMA",
-			sourceName: "Silver.Harbor.S01E05.1080p.WEB-DL.H.264-NOVA", wantLog: false,
+			sourceName: "Silver.Harbor.S01E06.720p.WEB-DL.H.264-NOVA", wantLog: false,
 		},
 		{
 			name: "fansub tag split across group and site", announcement: fansubTaggedPack,

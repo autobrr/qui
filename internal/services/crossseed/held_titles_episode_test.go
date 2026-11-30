@@ -77,9 +77,9 @@ func TestHeldTitlesGiveAnEpisodeOnlyItsOwnEpisodeOrTheSameSize(t *testing.T) {
 			}
 			require.Equal(t, tt.candidates, slices.Sorted(slices.Values(hashes)))
 
-			want := checkFullScan(t, full, tt.torrent, uint64(tt.size))
-			require.Equal(t, want, checkAnnounce(t, held, tt.torrent, uint64(tt.size)))
-			require.Equal(t, tt.matches, want.CanCrossSeed)
+			fullScan := checkFullScan(t, full, tt.torrent, uint64(tt.size))
+			require.Equal(t, fullScan, checkAnnounce(t, held, tt.torrent, uint64(tt.size)))
+			require.Equal(t, tt.matches, fullScan.CanCrossSeed)
 		})
 	}
 }
