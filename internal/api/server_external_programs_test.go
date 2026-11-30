@@ -102,10 +102,9 @@ func TestAnExternalProgramRunReadsTwoChangeOnlySyncsAndFindsEachTorrentByAnyHash
 	require.NoError(t, err)
 	script := filepath.Join(dir, "record.sh")
 	ran := filepath.Join(dir, "ran")
-	//nolint:gosec // G306: the test runs this script, so it must be executable
-	require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\necho \"$1 $2\" >> \""+ran+"\"\n"), 0o700))
+	require.NoError(t, os.WriteFile(script, []byte("echo \"$1 $2\" >> \""+ran+"\"\n"), 0o600))
 	program, err := rig.deps.ExternalProgramStore.Create(t.Context(), &models.ExternalProgramCreate{
-		Name: "recorder", Path: script, ArgsTemplate: "{hash} {save_path}", Enabled: true,
+		Name: "recorder", Path: "/bin/sh", ArgsTemplate: script + " {hash} {save_path}", Enabled: true,
 	})
 	require.NoError(t, err)
 
