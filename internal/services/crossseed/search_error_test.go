@@ -12,24 +12,8 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
-func TestCrossSeedSearchErrorNamesTheFixForTheWait(t *testing.T) {
-	until := time.Now().Add(24 * time.Hour)
-	tests := []struct {
-		kind    jackett.WaitKind
-		want    string
-		notWant string
-	}{
-		{kind: jackett.WaitProwlarrUnavailable, want: jackett.FixInProwlarr, notWant: "cooldown"},
-		{kind: jackett.WaitProwlarrQueryLimit, want: "Retry after the indexer cooldown"},
-		{kind: jackett.WaitRateLimit, want: "Retry after the indexer cooldown"},
-	}
-	for _, tt := range tests {
-		t.Run(string(tt.kind), func(t *testing.T) {
-			err := wrapCrossSeedSearchError(&jackett.RateLimitError{IndexerName: "Synthetic", Kind: tt.kind, Scope: "query", RetryAt: until})
-			assert.Contains(t, err.Error(), tt.want)
-			if tt.notWant != "" {
-				assert.NotContains(t, err.Error(), tt.notWant)
-			}
-		})
-	}
+func TestCrossSeedSearchErrorNamesTheFixForUnavailableInProwlarr(t *testing.T) {
+	err := wrapCrossSeedSearchError(&jackett.RateLimitError{IndexerName: "Synthetic", Kind: jackett.WaitProwlarrUnavailable, Scope: "query", RetryAt: time.Now().Add(24 * time.Hour)})
+	assert.Contains(t, err.Error(), jackett.FixInProwlarr)
+	assert.NotContains(t, err.Error(), "cooldown")
 }

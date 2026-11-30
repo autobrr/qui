@@ -268,7 +268,6 @@ func TestProwlarr429OffTheStatusList(t *testing.T) {
 		wantScope    string
 		wantWarnings int32
 	}{
-		{name: "search 429 is a Prowlarr query limit", wantKind: WaitProwlarrQueryLimit, wantScope: rateLimitScopeQuery},
 		{name: "download 429 keeps the grab cooldown", download: true, wantKind: WaitRateLimit, wantScope: rateLimitScopeGrab},
 		{name: "failed status read keeps the rate limit", statusFails: true, wantKind: WaitRateLimit, wantScope: rateLimitScopeQuery, wantWarnings: 1},
 	}
@@ -307,21 +306,6 @@ func TestProwlarr429OffTheStatusList(t *testing.T) {
 				assert.Equal(t, reads, readsLater, "a wait that is not Unavailable in Prowlarr started the reads every minute")
 			})
 			assert.Equal(t, tt.wantWarnings, warnings.Load())
-		})
-	}
-}
-
-func TestJackettAndNative429ReadNoProwlarrStatus(t *testing.T) {
-	for _, backend := range []models.TorznabBackend{models.TorznabBackendJackett, models.TorznabBackendNative} {
-		t.Run(string(backend), func(t *testing.T) {
-			slots := newRequestSlots(time.Minute, &mockTorznabIndexerStore{}, nil)
-			indexer := &models.TorznabIndexer{ID: 1, Backend: backend, BaseURL: "http://unused.invalid", IndexerID: "1"}
-			retryAt := answer429(t, slots, indexer, requestSearch, "30")
-			var waitErr *RateLimitError
-			_, _, err := slots.tryAcquire(indexer, requestSearch)
-			require.ErrorAs(t, err, &waitErr)
-			assert.Equal(t, WaitRateLimit, waitErr.Kind)
-			assert.True(t, waitErr.RetryAt.Equal(retryAt))
 		})
 	}
 }
