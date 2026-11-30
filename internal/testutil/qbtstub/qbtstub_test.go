@@ -64,7 +64,7 @@ func TestEditCategoryFollowsTheVersion(t *testing.T) {
 			s.WebAPIVersion = version
 			s.AddCategory("c", "/old")
 			require.Equal(t, http.StatusOK, edit(t, s, url.Values{"category": {"c"}, "savePath": {""}}))
-			require.Equal(t, "/data/c", s.categoryPath("c"))
+			require.Equal(t, filepath.Join("/data", "c"), s.categoryPath("c"))
 		})
 	}
 	t.Run("5.3 keeps what the edit leaves out", func(t *testing.T) {
