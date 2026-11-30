@@ -182,7 +182,7 @@ func (r *requestSlots) keepWatching(key prowlarrServerKey) bool {
 	}
 	r.mu.Unlock()
 
-	logAvailableAgain(back)
+	r.announce(back, false)
 	return watching
 }
 
@@ -206,15 +206,15 @@ func (r *requestSlots) applyProwlarrStatus(key prowlarrServerKey, listed map[int
 	}
 	r.mu.Unlock()
 
-	logAvailableAgain(back)
-	if (changed || len(back) > 0) && r.publish != nil {
-		r.publish()
-	}
+	r.announce(back, changed)
 }
 
-func logAvailableAgain(back []availableAgain) {
+func (r *requestSlots) announce(back []availableAgain, changed bool) {
 	for _, indexer := range back {
 		log.Info().Int("indexer_id", indexer.id).Str("indexer", indexer.name).Msg("Indexer is available in Prowlarr again")
+	}
+	if (changed || len(back) > 0) && r.publish != nil {
+		r.publish()
 	}
 }
 

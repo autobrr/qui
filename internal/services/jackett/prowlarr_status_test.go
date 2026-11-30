@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/services/activity"
 )
 
 func TestA429BurstOnOneProwlarrServerReadsTheStatusListOnce(t *testing.T) {
@@ -69,6 +71,8 @@ func TestUnreachableProwlarrStopsTheReadsOnceTheWaitEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		indexer := prowlarrTestIndexer(1, "prowlarr.test", 11)
 		service := newProwlarrTestService(t, indexer)
+		publisher := &recordingPublisher{}
+		service.SetActivityPublisher(publisher)
 		till := time.Now().Add(10 * time.Minute)
 		fake.set(func(f *fakeProwlarr) { f.disabled[11] = till })
 		var waitErr *RateLimitError
@@ -76,8 +80,10 @@ func TestUnreachableProwlarrStopsTheReadsOnceTheWaitEnds(t *testing.T) {
 		require.Equal(t, WaitProwlarrUnavailable, waitErr.Kind)
 
 		fake.set(func(f *fakeProwlarr) { f.statusFails = true })
+		published := publisher.counts()[activity.KindIndexerActivity]
 		time.Sleep(time.Until(till) + 2*prowlarrStatusInterval)
 		synctest.Wait()
+		assert.Greater(t, publisher.counts()[activity.KindIndexerActivity], published, "the activity panel was not told that the wait ended")
 		_, _, reads := fake.counts()
 		time.Sleep(5 * prowlarrStatusInterval)
 		synctest.Wait()
