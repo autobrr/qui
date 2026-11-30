@@ -25,6 +25,7 @@ import (
 
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/fsops/local"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
@@ -353,7 +354,7 @@ func TestTransferKeepsTheSourceFilesAfterAChangeOnTheSource(t *testing.T) {
 			r.renameOnSource(s, episode1, renamed)
 		}, reason: "a file was renamed on seedbox", file: renamed},
 		{name: "a move", change: func(r *rig, s show) {
-			require.NoError(t, r.sync.SetLocation(t.Context(), r.source.ID, []string{s.hash}, filepath.Join(r.srcDir, "moved")))
+			require.NoError(t, r.sync.SetLocation(t.Context(), r.source.ID, []string{s.hash}, filepath.Join(r.srcDir, "moved"), qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 		}, reason: "a torrent moved on seedbox", moved: "moved/", file: episode1},
 	} {
 		for _, when := range []struct {

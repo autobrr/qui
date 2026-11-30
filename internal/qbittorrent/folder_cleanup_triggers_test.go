@@ -120,7 +120,7 @@ func TestFolderCleanupTriggerKeepsMonitoredFolders(t *testing.T) {
 	custom.SavePath = r.p("torrents/from-watch/Show.S01E01-GRP")
 	r.add(watched, custom)
 
-	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA, hashB}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA, hashB}, true, Actor{Kind: ActorUser}))
 	r.requireGone("torrents/watch/Show.S01E01-GRP")
 	r.requireGone("torrents/from-watch/Show.S01E01-GRP")
 	r.requireKept("torrents/watch", "torrents/from-watch")
@@ -137,7 +137,7 @@ func TestFolderCleanupTriggerReadsPreferencesFresh(t *testing.T) {
 	r.stub.SetDefaultSavePath(r.p("torrents/new"))
 	r.add(qbtstub.Torrent{Hash: hashA, Name: "Rel", SavePath: r.p("torrents/new"), Layout: qbtstub.RootFolder, Files: []string{"a.mkv"}})
 
-	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, Actor{Kind: ActorUser}))
 	r.requireGone("torrents/new/Rel")
 	r.requireKept("torrents/new")
 }
@@ -172,7 +172,7 @@ func TestFolderCleanupTriggerBulkDeleteWithFiles(t *testing.T) {
 	r := newTriggerRig(t)
 	r.add(r.perRelease(hashA, "tv"))
 
-	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, Actor{Kind: ActorUser}))
 	r.requireGone("torrents/tv/Show.S01E01-GRP")
 	require.DirExists(t, r.p("torrents/tv"))
 }
@@ -184,7 +184,7 @@ func TestFolderCleanupTriggerDeleteWithFirstFileMissing(t *testing.T) {
 		Layout: qbtstub.NoRootFolder, Files: []string{"Show.S01E01.nfo", "Sample/sample.mkv", "Show.S01E01.mkv"}})
 	require.NoError(t, os.Remove(r.p("torrents/tv/Show.S01E01-GRP/Show.S01E01.nfo")))
 
-	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, Actor{Kind: ActorUser}))
 	r.requireGone("torrents/tv/Show.S01E01-GRP")
 	require.DirExists(t, r.p("torrents/tv"))
 }
@@ -194,7 +194,7 @@ func TestFolderCleanupTriggerBulkDeleteKeepsFiles(t *testing.T) {
 	r := newTriggerRig(t)
 	r.add(r.perRelease(hashA, "tv"))
 
-	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, false, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, false, Actor{Kind: ActorUser}))
 	require.FileExists(t, r.p("torrents/tv/Show.S01E01-GRP/Show.S01E01.mkv"))
 	require.NoError(t, os.Remove(r.p("torrents/tv/Show.S01E01-GRP/Show.S01E01.mkv")))
 	r.requireKept("torrents/tv/Show.S01E01-GRP")
@@ -206,7 +206,7 @@ func TestFolderCleanupTriggerRunsAfterRequestCancellation(t *testing.T) {
 	r.add(r.perRelease(hashA, "tv"))
 
 	ctx, cancel := context.WithCancel(t.Context())
-	require.NoError(t, r.sm.DeleteTorrents(ctx, r.instanceID, []string{hashA}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, r.sm.DeleteTorrents(ctx, r.instanceID, []string{hashA}, true, Actor{Kind: ActorUser}))
 	cancel()
 	r.requireGone("torrents/tv/Show.S01E01-GRP")
 }
@@ -216,7 +216,7 @@ func TestFolderCleanupTriggerSetLocation(t *testing.T) {
 	r := newTriggerRig(t)
 	r.add(r.perRelease(hashA, "tv"))
 
-	require.NoError(t, r.sm.SetLocation(t.Context(), r.instanceID, []string{hashA}, r.p("torrents/movies")))
+	require.NoError(t, r.sm.SetLocation(t.Context(), r.instanceID, []string{hashA}, r.p("torrents/movies"), userActor))
 	r.requireGone("torrents/tv/Show.S01E01-GRP")
 	require.FileExists(t, r.p("torrents/movies/Show.S01E01.mkv"))
 }
@@ -227,7 +227,7 @@ func TestFolderCleanupTriggerSetCategory(t *testing.T) {
 	r.add(qbtstub.Torrent{Hash: hashA, Name: "Show", SavePath: r.p("torrents/tv"), Category: "tv", AutoTMM: true,
 		Layout: qbtstub.NoRootFolder, Files: []string{"Show/Show.S01E01.mkv"}})
 
-	require.NoError(t, r.sm.SetCategory(t.Context(), r.instanceID, []string{hashA}, "movies"))
+	require.NoError(t, r.sm.SetCategory(t.Context(), r.instanceID, []string{hashA}, "movies", userActor))
 	r.requireGone("torrents/tv/Show")
 	require.DirExists(t, r.p("torrents/tv"))
 	require.FileExists(t, r.p("torrents/movies/Show/Show.S01E01.mkv"))
@@ -238,7 +238,7 @@ func TestFolderCleanupTriggerEnableATM(t *testing.T) {
 	r := newTriggerRig(t)
 	r.add(r.perRelease(hashA, "movies"))
 
-	require.NoError(t, r.sm.SetAutoTMM(t.Context(), r.instanceID, []string{hashA}, true))
+	require.NoError(t, r.sm.SetAutoTMM(t.Context(), r.instanceID, []string{hashA}, true, userActor))
 	r.requireGone("torrents/tv/Show.S01E01-GRP")
 	require.FileExists(t, r.p("torrents/movies/Show.S01E01.mkv"))
 }
@@ -248,7 +248,7 @@ func TestFolderCleanupTriggerDisableATMIsNotATrigger(t *testing.T) {
 	r := newTriggerRig(t)
 	r.add(r.perRelease(hashA, "movies"))
 
-	require.NoError(t, r.sm.SetAutoTMM(t.Context(), r.instanceID, []string{hashA}, false))
+	require.NoError(t, r.sm.SetAutoTMM(t.Context(), r.instanceID, []string{hashA}, false, userActor))
 	r.stub.DeleteElsewhere(hashA)
 	r.requireKept("torrents/tv/Show.S01E01-GRP")
 }
@@ -398,7 +398,7 @@ func TestFolderCleanupTriggerSlowATMMove(t *testing.T) {
 				return torrent
 			},
 			op: func(r *triggerRig) error {
-				return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "movies")
+				return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "movies", userActor)
 			},
 			left:  "torrents/tv/Show.S01E01-GRP",
 			moved: "torrents/movies/Show.S01E01.mkv",
@@ -406,9 +406,11 @@ func TestFolderCleanupTriggerSlowATMMove(t *testing.T) {
 		{
 			name:    "enable ATM",
 			torrent: func(r *triggerRig) qbtstub.Torrent { return r.perRelease(hashA, "movies") },
-			op:      func(r *triggerRig) error { return r.sm.SetAutoTMM(r.t.Context(), r.instanceID, []string{hashA}, true) },
-			left:    "torrents/tv/Show.S01E01-GRP",
-			moved:   "torrents/movies/Show.S01E01.mkv",
+			op: func(r *triggerRig) error {
+				return r.sm.SetAutoTMM(r.t.Context(), r.instanceID, []string{hashA}, true, userActor)
+			},
+			left:  "torrents/tv/Show.S01E01-GRP",
+			moved: "torrents/movies/Show.S01E01.mkv",
 		},
 		{
 			name: "edit category",
@@ -455,7 +457,7 @@ func TestFolderCleanupTriggerDoesNotWaitForCleanup(t *testing.T) {
 	fc := NewFolderCleanup(r.sm.folderCleanup.Load().pool, r.sm, &fakeIgnores{})
 	r.sm.SetFolderCleanup(fc)
 
-	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, Actor{Kind: ActorUser}))
 	require.DirExists(t, r.p("torrents/tv/Show.S01E01-GRP"))
 	require.Len(t, fc.pending, 1)
 
@@ -476,7 +478,7 @@ func TestFolderCleanupTriggerPartialSetCategory(t *testing.T) {
 	)
 	r.stub.ConflictAfter = 1
 
-	require.Error(t, r.sm.SetCategory(t.Context(), r.instanceID, []string{hashA, hashB}, "movies"))
+	require.Error(t, r.sm.SetCategory(t.Context(), r.instanceID, []string{hashA, hashB}, "movies", userActor))
 	require.FileExists(t, r.p("torrents/movies/A/a.mkv"))
 	r.requireKept("torrents/tv/A")
 }
@@ -487,7 +489,7 @@ func TestFolderCleanupTriggerRejectedRequest(t *testing.T) {
 	r.add(r.perRelease(hashA, "tv"))
 	r.stub.Reject = 500
 
-	require.Error(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.Error(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, true, Actor{Kind: ActorUser}))
 	require.NoError(t, os.Remove(r.p("torrents/tv/Show.S01E01-GRP/Show.S01E01.mkv")))
 	r.requireKept("torrents/tv/Show.S01E01-GRP")
 }
@@ -515,7 +517,7 @@ func TestFolderCleanupSnapshotsOnlyHashesQBittorrentActsOn(t *testing.T) {
 		{hashes: []string{"ALL"}},
 		{hashes: []string{"zz" + hashA[2:]}},
 	} {
-		batch := r.sm.PrepareFolderCleanup(t.Context(), r.instanceID, FolderCleanupOp{Kind: FolderCleanupDelete}.On(tc.hashes))
+		batch := r.sm.PrepareFolderCleanup(t.Context(), r.instanceID, Change{Kind: ChangeDeleteWithFiles}.On(tc.hashes))
 		require.Len(t, batch.snaps, tc.want, "%q", tc.hashes)
 	}
 }
@@ -584,7 +586,7 @@ func TestFolderCleanupSetDownloadPathAdmits(t *testing.T) {
 		{"same download path", qbt.Torrent{SavePath: save, DownloadPath: download, ContentPath: download}, download, false},
 		{"complete, already in the save path", qbt.Torrent{SavePath: save, DownloadPath: download, ContentPath: save}, "/data/torrents/incomplete/tv", false},
 	} {
-		op := FolderCleanupOp{Kind: FolderCleanupSetDownloadPath, Path: tc.target}
+		op := Change{Kind: ChangeSetDownloadPath, Path: tc.target}
 		require.Equal(t, tc.want, op.mayMove(fsops.SlashPaths, &tc.torrent), tc.name)
 	}
 }
@@ -592,8 +594,8 @@ func TestFolderCleanupSetDownloadPathAdmits(t *testing.T) {
 func TestFolderCleanupSkipsTorrentsWithoutContentPath(t *testing.T) {
 	t.Parallel()
 	torrent := qbt.Torrent{SavePath: "/data/torrents/tv", Category: "tv"}
-	for kind := FolderCleanupDelete; kind <= FolderCleanupEditCategory; kind++ {
-		op := FolderCleanupOp{Kind: kind, Path: "/data/torrents/movies", Category: "movies", EditedCategory: "tv"}
+	for kind := ChangeKind(0); kind.String() != ""; kind++ {
+		op := Change{Kind: kind, Path: "/data/torrents/movies", Category: "movies", EditedCategory: "tv"}
 		require.False(t, op.mayMove(fsops.SlashPaths, &torrent), "kind %d", kind)
 	}
 }
@@ -674,7 +676,7 @@ func TestFolderCleanupPrepareReturnsPastAHungStat(t *testing.T) {
 			}
 
 			start := time.Now()
-			batch := prepare(t.Context(), r.instanceID, FolderCleanupOp{Kind: FolderCleanupDelete}.On([]string{hashA, hashB}))
+			batch := prepare(t.Context(), r.instanceID, Change{Kind: ChangeDeleteWithFiles}.On([]string{hashA, hashB}))
 			require.Less(t, time.Since(start), 2*time.Second)
 			existed := map[string]bool{}
 			for _, snap := range batch.snaps {
@@ -698,7 +700,7 @@ func TestFolderCleanupBulkDeletePastAHungStat(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
 
-	require.NoError(t, r.sm.DeleteTorrents(ctx, r.instanceID, []string{hashA, hashB}, true, DeleteActor{Kind: DeleteActorUser}))
+	require.NoError(t, r.sm.DeleteTorrents(ctx, r.instanceID, []string{hashA, hashB}, true, Actor{Kind: ActorUser}))
 	require.Equal(t, 1, r.stub.Writes("torrents/delete"))
 	r.requireGone("torrents/tv/Show.S01E01-GRP")
 	r.requireKept("torrents/movies/Film-GRP")
@@ -764,7 +766,7 @@ func TestFolderCleanupPrepareTakesOneBatchStatOnARemoteInstance(t *testing.T) {
 	r.sm.SetFolderCleanup(NewFolderCleanup(pool, r.sm, &fakeIgnores{}))
 
 	batch := r.sm.PrepareFolderCleanup(t.Context(), r.instanceID,
-		FolderCleanupOp{Kind: FolderCleanupDelete}.On([]string{hashA, hashB, hashC}))
+		Change{Kind: ChangeDeleteWithFiles}.On([]string{hashA, hashB, hashC}))
 
 	require.EqualValues(t, 1, spy.batches.Load())
 	require.Zero(t, spy.stats.Load())
@@ -790,7 +792,7 @@ func TestBulkDeleteNotifiesFilesChanged(t *testing.T) {
 				got = append(got, hash)
 			})
 
-			require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, deleteFiles, DeleteActor{Kind: DeleteActorUser}))
+			require.NoError(t, r.sm.DeleteTorrents(t.Context(), r.instanceID, []string{hashA}, deleteFiles, Actor{Kind: ActorUser}))
 
 			mu.Lock()
 			defer mu.Unlock()
@@ -826,7 +828,7 @@ func TestEditPath(t *testing.T) {
 		r.sm.SetFolderCleanup(fc)
 		r.stub.Reject = http.StatusInternalServerError
 
-		require.Error(t, r.sm.SetLocation(t.Context(), r.instanceID, []string{hashA}, r.p("torrents/movies")))
+		require.Error(t, r.sm.SetLocation(t.Context(), r.instanceID, []string{hashA}, r.p("torrents/movies"), userActor))
 		require.Equal(t, 1, r.stub.Writes("torrents/setLocation"))
 		require.Empty(t, fc.pending, "a rejected edit queues no folder cleanup")
 		require.False(t, r.syncPending(), "a rejected edit starts no sync")

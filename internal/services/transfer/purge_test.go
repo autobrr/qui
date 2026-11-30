@@ -125,7 +125,7 @@ func TestTheRowOfATransferTakesOnlyItsGoneHelpersAlong(t *testing.T) {
 					t.Helper()
 					r.sync.SetHelperTorrents(r.store)
 					require.Equal(t, tc.protected, r.store.IsHelper(instanceID, hash))
-					err := r.sync.RefuseHelperFiles(t.Context(), instanceID, []string{hash})
+					err := r.sync.CheckChange(t.Context(), instanceID, qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On([]string{hash}), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
 					if tc.protected {
 						require.ErrorIs(t, err, qbittorrent.ErrHelperTorrentFiles)
 					} else {
@@ -213,7 +213,7 @@ func TestAKeptHelperGoesAtALaterHourlyPassOnceQuiSeesItGone(t *testing.T) {
 				r.sync.SetHelperTorrents(r.store)
 				for _, h := range helpers {
 					require.Equal(t, !h.goes, r.store.IsHelper(h.instanceID, h.hash), h.name)
-					err := r.sync.RefuseHelperFiles(ctx, h.instanceID, []string{h.hash})
+					err := r.sync.CheckChange(ctx, h.instanceID, qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On([]string{h.hash}), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
 					if h.goes {
 						require.NoError(t, err, h.name)
 					} else {

@@ -1488,7 +1488,7 @@ func (f *fakeSyncManager) BulkAction(_ context.Context, _ int, _ []string, _ str
 	return errors.New("BulkAction not implemented in fakeSyncManager")
 }
 
-func (f *fakeSyncManager) RenameTorrent(_ context.Context, _ int, _, _ string) error {
+func (f *fakeSyncManager) RenameTorrent(_ context.Context, _ int, _, _ string, _ internalqb.Actor) error {
 	return errors.New("RenameTorrent not implemented in fakeSyncManager")
 }
 

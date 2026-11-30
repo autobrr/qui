@@ -52,8 +52,8 @@ type torrentAdder interface {
 
 type torrentManager interface {
 	torrentAdder
-	RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
-	RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
+	RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor qbittorrent.Actor) error
+	RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor qbittorrent.Actor) error
 	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 }
 
@@ -104,11 +104,11 @@ func (a *failingTorrentAdder) AddTorrent(_ context.Context, _ int, _ []byte, _ m
 	return nil, a.err
 }
 
-func (a *failingTorrentAdder) RenameTorrentFile(_ context.Context, _ int, _, _, _ string) error {
+func (a *failingTorrentAdder) RenameTorrentFile(_ context.Context, _ int, _, _, _ string, _ qbittorrent.Actor) error {
 	return nil
 }
 
-func (a *failingTorrentAdder) RenameTorrentFolder(_ context.Context, _ int, _, _, _ string) error {
+func (a *failingTorrentAdder) RenameTorrentFolder(_ context.Context, _ int, _, _, _ string, _ qbittorrent.Actor) error {
 	return nil
 }
 
@@ -311,11 +311,11 @@ func (m *recordingTorrentManager) AddTorrent(_ context.Context, _ int, _ []byte,
 	return nil, nil
 }
 
-func (m *recordingTorrentManager) RenameTorrentFile(_ context.Context, _ int, _, _, _ string) error {
+func (m *recordingTorrentManager) RenameTorrentFile(_ context.Context, _ int, _, _, _ string, _ qbittorrent.Actor) error {
 	return nil
 }
 
-func (m *recordingTorrentManager) RenameTorrentFolder(_ context.Context, _ int, _, _, _ string) error {
+func (m *recordingTorrentManager) RenameTorrentFolder(_ context.Context, _ int, _, _, _ string, _ qbittorrent.Actor) error {
 	return nil
 }
 
@@ -641,11 +641,11 @@ func (m *safeRecordingManager) AddTorrent(_ context.Context, _ int, _ []byte, op
 	return nil, nil
 }
 
-func (m *safeRecordingManager) RenameTorrentFile(_ context.Context, _ int, _, _, _ string) error {
+func (m *safeRecordingManager) RenameTorrentFile(_ context.Context, _ int, _, _, _ string, _ qbittorrent.Actor) error {
 	return nil
 }
 
-func (m *safeRecordingManager) RenameTorrentFolder(_ context.Context, _ int, _, _, _ string) error {
+func (m *safeRecordingManager) RenameTorrentFolder(_ context.Context, _ int, _, _, _ string, _ qbittorrent.Actor) error {
 	return nil
 }
 

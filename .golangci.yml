@@ -151,7 +151,7 @@ linters:
         - pattern: ^automations\.(matchesTracker|collectTrackerDomains|Service\.lastApplied)$
           pkg: ^github\.com/autobrr/qui/internal/services/automations$
           msg: ask the Rule scope module in internal/services/automations/rule_scope.go
-        - pattern: ^qbittorrent\.Client\.(AddTags|RemoveTags|SetTags|SetCategory|SetLocation|SetAutoManagement|SetForceStart|SetComment|SetTorrentShareLimit|SetTorrentUploadLimit|SetTorrentDownloadLimit|RenameTorrent|SetTorrentName|RenameFile|RenameFolder|EditTracker|AddTrackers|RemoveTrackers|SetFilePriority|AddPeersForTorrents)(Ctx)?$
+        - pattern: ^qbittorrent\.Client\.(AddTags|RemoveTags|SetTags|SetCategory|SetLocation|SetAutoManagement|SetForceStart|SetComment|SetTorrentShareLimit|SetTorrentUploadLimit|SetTorrentDownloadLimit|RenameTorrent|SetTorrentName|RenameFile|RenameFolder|EditTracker|AddTrackers|RemoveTrackers|SetFilePriority|AddPeersForTorrents|DeleteTorrents|SetSavePath|SetDownloadPath|CreateCategory|CreateCategoryWithOptions|EditCategory|EditCategoryWithOptions|RemoveCategories)(Ctx)?$
           pkg: ^github\.com/autobrr/(go-qbittorrent|qui/internal/qbittorrent)$
           msg: edit torrents through the SyncManager edit methods in internal/qbittorrent/sync_manager.go
         - pattern: ^qbittorrent\.Client\.GetWebAPIVersion(Ctx)?$
@@ -168,6 +168,11 @@ linters:
           msg: use crossseed.Adder
         - pattern: ^\w+\.\w+\.RenameTorrent(File|Folder)$
           msg: use crossseed.Aligner
+        - pattern: ^\(?\*?\w+\.\w+\)?\.(Hold|HoldsAny|IsClaimed|ClaimCheck)$
+          msg: a write asks the change gate in internal/qbittorrent/change_gate.go whether a Transfer or a Share holds a torrent (ADR 0108)
+        - pattern: ^qbittorrent\.NewHoldOwner$
+          pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
+          msg: only a Transfer or a Share owns a hold; other code acts as an Actor without an owner (ADR 0108)
         - pattern: ^\w+\.\w+\.(GetCachedInstanceTorrents|ReadInstanceTorrents)$
           msg: the webhook check and the season pack check read their candidates from Held titles in internal/services/crossseed/held_titles_lookup.go, never the full torrent list
         - pattern: ^\(?\*?qbittorrent\.SyncSnapshot\)?\.(Torrents|Matching)$
@@ -436,6 +441,19 @@ linters:
         linters:
           - forbidigo
         text: SyncManager edit methods
+
+      # The change gate asks the holds. A Transfer reads its own holds, and an
+      # automation leaves held torrents out before it plans a write.
+      - path: ^internal/qbittorrent/change_gate\.go$|^internal/services/transfer/|^internal/services/automations/(claimed_torrents|pending_deletes)\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: asks the change gate
+
+      # A Transfer or a Share passes its own hold to the writes it sends.
+      - path: ^internal/services/(transfer|share)/|_test\.go$
+        linters:
+          - forbidigo
+        text: only a Transfer or a Share owns a hold
 
       # Only the qBittorrent package reads the Web API version. The capabilities
       # handler reports it to the UI.

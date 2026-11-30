@@ -306,7 +306,7 @@ func (e *exportJob) removeFromTarget(ctx context.Context) {
 		e.logf("The target has a new address, so qui leaves the torrent there.")
 		return
 	}
-	actor := qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorAutomation, RuleName: e.ruleName}
+	actor := qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: e.ruleName}
 	if err := e.svc.deps.Sync.DeleteTorrents(ctx, m.TargetInstanceID, []string{m.Hash.String()}, false, actor); err != nil {
 		e.logf("qui could not remove the torrent from the target: %v", err)
 		return

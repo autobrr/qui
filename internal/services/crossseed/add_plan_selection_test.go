@@ -64,7 +64,7 @@ func (m *alignmentFailureSyncManager) BulkAction(_ context.Context, _ int, hashe
 	return nil
 }
 
-func (*alignmentFailureSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
+func (*alignmentFailureSyncManager) RenameTorrentFolder(context.Context, int, string, string, string, qbittorrent.Actor) error {
 	return errors.New("folder rename failed")
 }
 

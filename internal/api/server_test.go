@@ -264,6 +264,8 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		Config:          share.DefaultConfig(),
 	})
 	t.Cleanup(shareService.Close)
+	syncManager.SetHolds(transfers)
+	syncManager.SetShareEnder(shareService)
 	dirScanService := dirscan.NewService(
 		dirscan.DefaultConfig(),
 		models.NewDirScanStore(db),

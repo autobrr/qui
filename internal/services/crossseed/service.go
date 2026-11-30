@@ -81,7 +81,7 @@ type qbittorrentSync interface {
 	GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
 	ExtractDomainFromURL(urlStr string) string
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
-	RenameTorrent(ctx context.Context, instanceID int, hash, name string) error
+	RenameTorrent(ctx context.Context, instanceID int, hash, name string, actor qbittorrent.Actor) error
 	GetCategories(ctx context.Context, instanceID int) (map[string]qbt.Category, error)
 	CreateCategory(ctx context.Context, instanceID int, name string, path string) error
 	GetDirectoryContentCtx(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error)

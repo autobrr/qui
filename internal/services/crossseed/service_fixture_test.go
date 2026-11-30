@@ -134,11 +134,17 @@ func (emptySync) ExtractDomainFromURL(string) string { return "" }
 
 func (emptySync) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) { return nil, nil }
 
-func (emptySync) RenameTorrent(context.Context, int, string, string) error { return nil }
+func (emptySync) RenameTorrent(context.Context, int, string, string, qbittorrent.Actor) error {
+	return nil
+}
 
-func (emptySync) RenameTorrentFile(context.Context, int, string, string, string) error { return nil }
+func (emptySync) RenameTorrentFile(context.Context, int, string, string, string, qbittorrent.Actor) error {
+	return nil
+}
 
-func (emptySync) RenameTorrentFolder(context.Context, int, string, string, string) error { return nil }
+func (emptySync) RenameTorrentFolder(context.Context, int, string, string, string, qbittorrent.Actor) error {
+	return nil
+}
 
 func (emptySync) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
 	return map[string]qbt.Category{}, nil

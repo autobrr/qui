@@ -1,0 +1,158 @@
+// Copyright (c) 2025-2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package qbittorrent
+
+import (
+	"strings"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+
+	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/pkg/infohash"
+)
+
+type ChangeKind uint8
+
+const (
+	ChangeDelete ChangeKind = iota
+	ChangeDeleteWithFiles
+	ChangeSetLocation
+	ChangeSetSavePath
+	ChangeSetDownloadPath
+	ChangeSetCategory
+	ChangeAutoTMMOn
+	ChangeAutoTMMOff
+	ChangeRenameTorrent
+	ChangeRenameFile
+	ChangeRenameFolder
+	ChangeFilePriority
+	ChangeEditCategory
+)
+
+func (k ChangeKind) String() string {
+	switch k {
+	case ChangeDelete:
+		return "delete"
+	case ChangeDeleteWithFiles:
+		return "delete with files"
+	case ChangeSetLocation:
+		return "set location"
+	case ChangeSetSavePath:
+		return "set save path"
+	case ChangeSetDownloadPath:
+		return "set download path"
+	case ChangeSetCategory:
+		return "set category"
+	case ChangeAutoTMMOn:
+		return "Auto TMM on"
+	case ChangeAutoTMMOff:
+		return "Auto TMM off"
+	case ChangeRenameTorrent:
+		return "rename torrent"
+	case ChangeRenameFile:
+		return "rename file"
+	case ChangeRenameFolder:
+		return "rename folder"
+	case ChangeFilePriority:
+		return "file priority"
+	case ChangeEditCategory:
+		return "edit category"
+	}
+	return ""
+}
+
+type Change struct {
+	Kind           ChangeKind
+	All            bool
+	Hashes         []infohash.Hash
+	Path           string
+	Category       string
+	EditedCategory string
+}
+
+func (c Change) On(ids []string) Change {
+	c.All = len(ids) == 1 && ids[0] == "all"
+	c.Hashes = c.Hashes[:0:0]
+	for _, list := range ids {
+		for id := range strings.SplitSeq(list, "|") {
+			if hash, err := infohash.Parse(id); err == nil && len(id) == len(hash.String()) {
+				c.Hashes = append(c.Hashes, hash)
+			}
+		}
+	}
+	return c
+}
+
+func (c Change) mayMove(d fsops.PathDialect, t *qbt.Torrent) bool {
+	if t.ContentPath == "" {
+		return false
+	}
+	switch c.Kind {
+	case ChangeDelete, ChangeDeleteWithFiles, ChangeRenameFile, ChangeRenameFolder:
+		return true
+	case ChangeSetLocation:
+		return d.Clean(t.SavePath) != d.Clean(c.Path)
+	case ChangeSetSavePath:
+		return !t.AutoManaged && d.Clean(t.SavePath) != d.Clean(c.Path)
+	case ChangeSetDownloadPath:
+		if t.AutoManaged {
+			return false
+		}
+		if t.DownloadPath == "" {
+			return t.Progress < 1 && c.Path != "" && d.Clean(t.SavePath) != d.Clean(c.Path) &&
+				pathAtOrUnder(d, fsops.NormalizePath(d, t.ContentPath), fsops.NormalizePath(d, t.SavePath))
+		}
+		return d.Clean(t.DownloadPath) != d.Clean(c.Path) &&
+			pathAtOrUnder(d, fsops.NormalizePath(d, t.ContentPath), fsops.NormalizePath(d, t.DownloadPath))
+	case ChangeSetCategory:
+		return t.AutoManaged && t.Category != c.Category
+	case ChangeAutoTMMOn:
+		return !t.AutoManaged
+	case ChangeEditCategory:
+		return c.inEditedCategory(t)
+	case ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority:
+		return false
+	}
+	return false
+}
+
+func (c Change) holdCounts(t *qbt.Torrent) bool {
+	switch c.Kind {
+	case ChangeEditCategory:
+		return c.inEditedCategory(t)
+	case ChangeDelete, ChangeDeleteWithFiles, ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath,
+		ChangeSetCategory, ChangeAutoTMMOn, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeRenameFile,
+		ChangeRenameFolder, ChangeFilePriority:
+		return true
+	}
+	return true
+}
+
+func (c Change) inEditedCategory(t *qbt.Torrent) bool {
+	return t.AutoManaged && (t.Category == c.EditedCategory || strings.HasPrefix(t.Category, c.EditedCategory+"/"))
+}
+
+func (k ChangeKind) cleansFolders() bool {
+	switch k {
+	case ChangeDeleteWithFiles, ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory,
+		ChangeAutoTMMOn, ChangeEditCategory:
+		return true
+	case ChangeDelete, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeRenameFile, ChangeRenameFolder, ChangeFilePriority:
+		return false
+	}
+	return false
+}
+
+func (k ChangeKind) shareEndReason() TorrentChange {
+	switch k {
+	case ChangeDelete, ChangeDeleteWithFiles:
+		return TorrentChangeDelete
+	case ChangeRenameFile, ChangeRenameFolder:
+		return TorrentChangeRename
+	case ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory, ChangeAutoTMMOn,
+		ChangeEditCategory, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority:
+		return TorrentChangeMove
+	}
+	return TorrentChangeMove
+}

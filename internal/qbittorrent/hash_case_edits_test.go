@@ -109,7 +109,7 @@ func TestAnEditByAnotherHashOfATorrentSendsItsTorrentID(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			rig := newCaseEditRig(t)
-			require.NoError(t, rig.sm.SetCategory(t.Context(), rig.instanceID, []string{tc.sent}, "movies"))
+			require.NoError(t, rig.sm.SetCategory(t.Context(), rig.instanceID, []string{tc.sent}, "movies", userActor))
 			require.Equal(t, tc.want, rig.sent("/api/v2/torrents/setCategory"))
 		})
 	}

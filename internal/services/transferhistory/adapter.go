@@ -217,7 +217,7 @@ func (inst *adapterInstance) failed(now time.Time) {
 	}
 }
 
-func (a *Adapter) NoteDelete(instanceID int, hashes []string, actor qbittorrent.DeleteActor) {
+func (a *Adapter) NoteDelete(instanceID int, hashes []string, actor qbittorrent.Actor) {
 	a.module.NoteDelete(DeleteNote{
 		InstanceID: instanceID,
 		Time:       time.Now().UTC(),

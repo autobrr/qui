@@ -97,16 +97,16 @@ func TestExportAddsNothingWhenTheTargetHasTheTorrent(t *testing.T) {
 
 type deletes struct {
 	mu     sync.Mutex
-	actors []qbittorrent.DeleteActor
+	actors []qbittorrent.Actor
 }
 
-func (d *deletes) NoteDelete(_ int, _ []string, actor qbittorrent.DeleteActor) {
+func (d *deletes) NoteDelete(_ int, _ []string, actor qbittorrent.Actor) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.actors = append(d.actors, actor)
 }
 
-func (d *deletes) list() []qbittorrent.DeleteActor {
+func (d *deletes) list() []qbittorrent.Actor {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.actors)
@@ -131,7 +131,7 @@ func TestExportFailsAndTheNextRuleRunTriesAgain(t *testing.T) {
 	require.False(t, r.dst.Has(s.hash), "qui takes the failed torrent off the target")
 	require.Equal(t, "false", r.dst.LastParams("torrents/delete").Get("deleteFiles"))
 	require.Contains(t, logOf(record), "Removed the torrent from the target, and kept its files.")
-	require.Equal(t, []qbittorrent.DeleteActor{{Kind: qbittorrent.DeleteActorAutomation, RuleName: "export"}}, noted.list())
+	require.Equal(t, []qbittorrent.Actor{{Kind: qbittorrent.ActorAutomation, RuleName: "export"}}, noted.list())
 	require.Equal(t, map[string]string{showName + "/Show.S01E01.mkv": string(half["Show.S01E01.mkv"])}, tree(t, r.dstDir))
 	require.True(t, r.seeding(r.source.ID, s.hash), "the source seeds on")
 

@@ -48,7 +48,6 @@ type Handler struct {
 	writeNoter        writeNoter
 	deleteNoter       deleteNoter
 	addNoter          addNoter
-	held              heldTorrents
 	reannounceCache   *reannounce.SettingsCache
 	reannounceService *reannounce.Service
 	bufferPool        *BufferPool
@@ -1758,8 +1757,8 @@ func (h *Handler) handleSetLocation(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupSetLocation,
+	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation,
 			Path: strings.TrimSpace(form.get("location"))}.On(splitHashes(form.get("hashes"))), true
 	})
 }
@@ -1987,7 +1986,9 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if deleteFiles {
-		if err := h.syncManager.RefuseHelperFiles(ctx, instanceID, noted); err != nil {
+		change := qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On(noted)
+		actor := qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: clientAPIKey.ClientName}
+		if err := h.syncManager.CheckChange(ctx, instanceID, change, actor); err != nil {
 			log.Warn().Err(err).Int("instanceId", instanceID).Str("client", clientAPIKey.ClientName).
 				Msg("Refused a proxied delete with files")
 			http.Error(w, err.Error(), http.StatusConflict)
@@ -2038,8 +2039,8 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	h.deleteNoter.NoteProxiedDelete(ctx, instanceID, noted, clientAPIKey.ClientName)
-	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupDelete}.On(splitHashes(form.get("hashes"))),
+	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On(splitHashes(form.get("hashes"))),
 			strings.EqualFold(form.get("deleteFiles"), "true")
 	})
 }

@@ -62,12 +62,12 @@ func (m *catalogReplaySync) AddTorrent(ctx context.Context, id int, data []byte,
 	return m.renameOnlySyncManager.AddTorrent(ctx, id, data, options)
 }
 
-func (m *catalogReplaySync) RenameTorrentFile(ctx context.Context, id int, hash, oldPath, newPath string) error {
+func (m *catalogReplaySync) RenameTorrentFile(ctx context.Context, id int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	m.bulkActions = append(m.bulkActions, "rename:"+oldPath+"->"+newPath)
-	return m.renameOnlySyncManager.RenameTorrentFile(ctx, id, hash, oldPath, newPath)
+	return m.renameOnlySyncManager.RenameTorrentFile(ctx, id, hash, oldPath, newPath, qbittorrent.Actor{Kind: qbittorrent.ActorUser})
 }
 
-func (m *catalogReplaySync) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (m *catalogReplaySync) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	m.bulkActions = append(m.bulkActions, "rename:"+oldPath+"->"+newPath)
 	for i := range m.files[hash] {
 		file := &m.files[hash][i]

@@ -287,18 +287,11 @@ func (s *Server) transferRoutes(r chi.Router) {
 func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	torrentsHandler := handlers.NewTorrentsHandler(s.syncManager, s.jackettService, s.instanceStore, s.crossSeedService)
 	torrentsHandler.SetInstallPaths(s.config)
-	if s.transfers != nil {
-		torrentsHandler.SetHeldTorrents(s.transfers)
-	}
 	return torrentsHandler
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {
-	proxyHandler := proxy.NewHandler(s.clientPool, s.clientAPIKeyStore, s.instanceStore, s.syncManager, s.reannounceCache, s.reannounceService, s.config.Config.BaseURL)
-	if s.transfers != nil {
-		proxyHandler.SetHeldTorrents(s.transfers)
-	}
-	return proxyHandler
+	return proxy.NewHandler(s.clientPool, s.clientAPIKeyStore, s.instanceStore, s.syncManager, s.reannounceCache, s.reannounceService, s.config.Config.BaseURL)
 }
 
 func (s *Server) ListenAndServeReady(ready chan<- struct{}) error {
