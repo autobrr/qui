@@ -949,7 +949,7 @@ func (s *Service) lookupSeasonPackEpisodeTotal(ctx context.Context, torrentName 
 	if s.arrService != nil {
 		result, err := s.arrService.LookupSeasonEpisodeTotal(ctx, torrentName, packRelease.Series)
 		if err != nil {
-			log.Debug().Err(err).Str("torrentName", torrentName).Int("season", packRelease.Series).
+			log.Trace().Err(err).Str("torrentName", torrentName).Int("season", packRelease.Series).
 				Msg("season pack: failed to resolve Sonarr season total")
 		} else if result != nil {
 			season = seasonLookup{total: result.TotalEpisodes, titles: result.Titles, fromSonarr: true}
@@ -964,7 +964,7 @@ func (s *Service) lookupSeasonPackEpisodeTotal(ctx context.Context, torrentName 
 		for _, showTitle := range seasonPackMetadataTitles(packRelease) {
 			total, err := metaSvc.LookupEpisodeTotal(ctx, showTitle, packRelease.Series)
 			if err != nil {
-				log.Debug().Err(err).Str("torrentName", torrentName).Str("title", showTitle).Int("season", packRelease.Series).
+				log.Trace().Err(err).Str("torrentName", torrentName).Str("title", showTitle).Int("season", packRelease.Series).
 					Msg("season pack: metadata provider lookup failed")
 			} else if total > 0 {
 				season.total = total
