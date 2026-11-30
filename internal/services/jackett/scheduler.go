@@ -582,8 +582,9 @@ func (s *searchScheduler) handleTaskCompleteLocked(item *taskItem, results []Res
 		}
 
 		if err != nil {
-			if _, ok := errors.AsType[*RateLimitError](err); ok {
+			if rateLimitErr, ok := errors.AsType[*RateLimitError](err); ok {
 				entry.Status = "rate_limited"
+				entry.Wait = rateLimitErr.Wait()
 			} else {
 				entry.Status = "error"
 			}

@@ -10,8 +10,10 @@ import { useTranslation } from "react-i18next"
 import { ResourceList, type ResourceRow } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
+import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { indexerWaitText } from "@/lib/indexer-wait"
 import type { IndexerCooldownStatus, SchedulerTaskStatus } from "@/types"
 
 const QUEUE_SHOWN = 10
@@ -22,6 +24,7 @@ type ActivityItem =
 
 export function IndexerActivityPanel() {
   const { t } = useTranslation("settings")
+  const { formatISOTimestamp } = useDateTimeFormatters()
   useActivityStream(true)
   const query = useQuery({
     queryKey: ["indexer-activity"],
@@ -41,13 +44,15 @@ export function IndexerActivityPanel() {
 
   const row = (item: ActivityItem): ResourceRow => {
     if (item.kind === "cooldown") {
-      const end = new Date(item.cooldown.cooldownEnd)
-      const ready = end.getTime() <= Date.now()
+      const { cooldown } = item
+      const end = new Date(cooldown.cooldownEnd)
+      const left = end.getTime() <= Date.now() ? t("indexers.activity.ready") : t("indexers.activity.left", { time: formatRelativeTime(end, false) })
+      const waitText = indexerWaitText({ kind: cooldown.kind, until: cooldown.cooldownEnd }, t, formatISOTimestamp)
       return {
-        title: item.cooldown.indexerName,
+        title: cooldown.indexerName,
         icon: Pause,
-        status: { tone: "warn", label: t("indexers.activity.rateLimited") },
-        meta: [ready ? t("indexers.activity.ready") : t("indexers.activity.left", { time: formatRelativeTime(end, false) })],
+        status: { tone: "warn", label: waitText ?? t("indexers.activity.rateLimited") },
+        meta: cooldown.kind === "prowlarr_unavailable" ? [] : [left],
       }
     }
     const { task } = item
@@ -75,7 +80,7 @@ export function IndexerActivityPanel() {
       <ResourceList
         label={t("indexers.activity.title")}
         items={items}
-        itemKey={(item) => item.kind === "cooldown" ? `cooldown-${item.cooldown.indexerId}` : `${item.kind}-${item.task.taskId}`}
+        itemKey={(item) => item.kind === "cooldown" ? `cooldown-${item.cooldown.indexerId}-${item.cooldown.kind}` : `${item.kind}-${item.task.taskId}`}
         row={row}
         empty={{ title: t("indexers.activity.noActiveTasks") }}
       />
