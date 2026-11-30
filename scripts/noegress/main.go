@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -55,7 +56,8 @@ func inside(ids string, command []string) int {
 		fmt.Fprintln(os.Stderr, "noegress: set up the loopback-only network:", err)
 		return 1
 	}
-	seen := &lookups{}
+	hostname, _ := os.Hostname()
+	seen := &lookups{self: strings.ToLower(hostname)}
 	go serveDNS(dns, seen)
 
 	cmd := exec.CommandContext(context.Background(), command[0], command[1:]...) //nolint:gosec // G204: noegress runs the command that its caller gives it
