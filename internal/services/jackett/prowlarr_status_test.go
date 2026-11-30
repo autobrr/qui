@@ -4,6 +4,7 @@
 package jackett
 
 import (
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -90,5 +91,34 @@ func TestUnreachableProwlarrStopsTheReadsOnceTheWaitEnds(t *testing.T) {
 		_, _, readsLater := fake.counts()
 		assert.Equal(t, reads, readsLater, "qui kept reading an unreachable Prowlarr after the wait ended")
 		assert.Empty(t, activityWaits(t, service))
+	})
+}
+
+func TestUnavailableInProwlarrRefreshesTheActivityPanelOnlyWhenTheWaitChanges(t *testing.T) {
+	fake := newFakeProwlarr()
+	useFakeHosts(t, fakeHosts{"prowlarr.test": fake})
+	synctest.Test(t, func(t *testing.T) {
+		var published atomic.Int32
+		slots := newRequestSlots(time.Minute, &mockTorznabIndexerStore{}, func() { published.Add(1) })
+		t.Cleanup(slots.stop)
+		indexer := prowlarrTestIndexer(1, "prowlarr.test", 11)
+		fake.set(func(f *fakeProwlarr) { f.disabled[11] = time.Now().Add(time.Hour) })
+
+		answer429(t, slots, indexer, requestSearch, "60")
+		assert.Equal(t, int32(1), published.Load(), "the panel did not learn that the indexer is Unavailable in Prowlarr")
+
+		time.Sleep(prowlarrStatusInterval)
+		synctest.Wait()
+		assert.Equal(t, int32(1), published.Load(), "a status read with no change refreshed the panel")
+
+		fake.set(func(f *fakeProwlarr) { delete(f.disabled, 11) })
+		time.Sleep(prowlarrStatusInterval)
+		synctest.Wait()
+		assert.Equal(t, int32(2), published.Load(), "the panel did not learn that the indexer is available again")
+
+		fake.set(func(f *fakeProwlarr) { f.disabled[11] = time.Now().Add(time.Hour) })
+		answer429(t, slots, indexer, requestSearch, "60")
+		slots.forgetUnavailable(indexer.ID)
+		assert.Equal(t, int32(4), published.Load(), "the panel did not learn that an edit dropped the wait")
 	})
 }
