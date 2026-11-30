@@ -286,7 +286,7 @@ func (s *Service) readTorrent(ctx context.Context, inst *models.Instance, hash i
 		return nil, refuse("%s has no torrent %s.", inst.Name, hash)
 	}
 	torrent := *torrents[0]
-	files, err := s.deps.Sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(ctx), inst.ID, hash.String())
+	files, err := s.deps.Sync.GetTorrentFiles(ctx, inst.ID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil {
 		return nil, fmt.Errorf("read the files of the torrent: %w", err)
 	}

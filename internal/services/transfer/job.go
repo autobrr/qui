@@ -392,7 +392,7 @@ func (j *job) checkSource(ctx context.Context) error {
 		case torrent.Progress < 1:
 			return sourceChanged("qBittorrent checked it and found pieces that are missing")
 		}
-		files, err := j.svc.deps.Sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(ctx), j.source.ID, p.Hash.String())
+		files, err := j.svc.deps.Sync.GetTorrentFiles(ctx, j.source.ID, p.Hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 		if err != nil {
 			return temporary("qui cannot read the files of the torrent on %s: %v", j.source.Name, err)
 		}

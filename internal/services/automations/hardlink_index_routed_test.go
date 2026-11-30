@@ -141,7 +141,7 @@ type routedFilesReader struct {
 	routed      qbt.Torrent
 }
 
-func (r *routedFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (r *routedFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	out := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, hash := range hashes {
 		out[hash] = qbt.TorrentFiles{{Name: "movie.mkv", Size: 1}}

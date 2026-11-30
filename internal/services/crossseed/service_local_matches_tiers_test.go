@@ -40,13 +40,13 @@ func (m *tierSyncManager) GetCachedInstanceTorrents(_ context.Context, instanceI
 	return views, m.snapshotErr
 }
 
-func (m *tierSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *tierSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	for _, h := range hashes {
 		if m.failHashes[h] {
 			return nil, errors.New("qbittorrent unavailable")
 		}
 	}
-	return m.localMatchSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return m.localMatchSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func tierCandidate(instanceID int, name, savePath, contentPath string) qbittorrent.CrossInstanceTorrentView {

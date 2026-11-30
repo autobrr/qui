@@ -31,7 +31,7 @@ const (
 
 type copyGroupsSync interface {
 	ReadInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	LastSuccessfulSync(ctx context.Context, instanceID int) time.Time
 	SetCopyGroups(groups *qbittorrent.CopyGroups)
 }
@@ -346,10 +346,7 @@ func (j *copyGroupsJob) fingerprint(torrents []qbittorrent.CrossInstanceTorrentV
 	return sum
 }
 
-func filesContext(ctx context.Context) context.Context {
-	ctx = qbittorrent.WithFileFetchLimit(ctx, localReadFetchSlots)
-	return qbittorrent.WithFilesUntilChanged(ctx)
-}
+var copyGroupsFileRead = qbittorrent.FileListRead{Freshness: qbittorrent.FilesUntilChanged(), FetchLimit: localReadFetchSlots}
 
 func (j *copyGroupsJob) readFiles(ctx context.Context, instanceID int, torrents []qbittorrent.CrossInstanceTorrentView) (map[string]qbt.TorrentFiles, map[string]time.Time, error) {
 	failed := map[string]time.Time{}
@@ -365,7 +362,7 @@ func (j *copyGroupsJob) readFiles(ctx context.Context, instanceID int, torrents 
 		hashes = append(hashes, hash)
 		wanted = append(wanted, t)
 	}
-	files, err := j.sync.GetTorrentFilesBatch(filesContext(ctx), instanceID, hashes)
+	files, err := j.sync.GetTorrentFilesBatch(ctx, instanceID, hashes, copyGroupsFileRead)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, nil, ctxErr
 	}

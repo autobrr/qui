@@ -599,7 +599,7 @@ type CrossMatchSession = crossseed.CrossMatchSession
 type ResolveRequest = crossseed.ResolveRequest
 
 type filesReader interface {
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
 }
@@ -2522,7 +2522,7 @@ func (s *Service) loadCrossSeedFiles(ctx context.Context, instanceID int, groups
 		hashes = slices.Compact(hashes)
 	}
 
-	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{})
 	evalCtx.CrossSeedFilesByHash = filesByHash
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).
@@ -2705,7 +2705,7 @@ func (s *Service) verifyFileOverlap(ctx context.Context, instanceID int, torrent
 		return false, err
 	}
 
-	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, []string{torrent1.Hash, torrent2.Hash})
+	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, []string{torrent1.Hash, torrent2.Hash}, qbittorrent.FileListRead{})
 	if err != nil {
 		return false, fmt.Errorf("failed to fetch files: %w", err)
 	}

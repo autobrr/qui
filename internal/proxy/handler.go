@@ -48,6 +48,7 @@ type Handler struct {
 	writeNoter        writeNoter
 	deleteNoter       deleteNoter
 	addNoter          addNoter
+	held              heldTorrents
 	reannounceCache   *reannounce.SettingsCache
 	reannounceService *reannounce.Service
 	bufferPool        *BufferPool
@@ -417,6 +418,9 @@ func (h *Handler) Routes(r chi.Router) {
 		pr.Post("/api/v2/torrents/setLocation", h.handleSetLocation)
 		pr.Post("/api/v2/torrents/renameFile", h.handleRenameFile)
 		pr.Post("/api/v2/torrents/renameFolder", h.handleRenameFolder)
+		pr.Post("/api/v2/torrents/rename", h.handleRenameTorrent)
+		pr.Post("/api/v2/torrents/filePrio", h.handleFilePrio)
+		pr.Post("/api/v2/torrents/removeCategories", h.handleRemoveCategories)
 		pr.Post("/api/v2/torrents/delete", h.handleDeleteTorrents)
 		pr.Post("/api/v2/torrents/add", h.handleAddTorrents)
 
@@ -1543,7 +1547,7 @@ func (h *Handler) handleTorrentFiles(w http.ResponseWriter, r *http.Request) {
 		Str("hash", hash).
 		Msg("Handling torrent files request via qui sync manager")
 
-	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash, qbittorrent.FileListRead{})
 	if err != nil {
 		log.Error().
 			Err(err).
@@ -1708,6 +1712,9 @@ func (h *Handler) handleSetLocation(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
+	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hashes")) {
+		return
+	}
 
 	hashes := r.Form.Get("hashes")
 
@@ -1831,6 +1838,9 @@ func (h *Handler) handleRenameFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
+	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hash")) {
+		return
+	}
 
 	hash := r.Form.Get("hash")
 
@@ -1882,6 +1892,9 @@ func (h *Handler) handleRenameFolder(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to parse renameFolder form")
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
+		return
+	}
+	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hash")) {
 		return
 	}
 
@@ -1968,6 +1981,9 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 		log.Warn().Int("instanceId", instanceID).Str("client", clientAPIKey.ClientName).
 			Msg("Refused a proxied delete that qui cannot read")
 		http.Error(w, "qui cannot read the torrents and the deleteFiles value of this delete", http.StatusBadRequest)
+		return
+	}
+	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hashes")) {
 		return
 	}
 	if deleteFiles {
