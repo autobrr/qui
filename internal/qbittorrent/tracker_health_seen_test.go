@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func (rig *flagsRig) seenQueue() chan seenTrackers {
-	seen := make(chan seenTrackers, 1)
+func (rig *flagsRig) seenQueue() chan []seenTrackers {
+	seen := make(chan []seenTrackers, 1)
 	rig.sm.trackerHealthMu.Lock()
 	rig.sm.trackerHealthSeen[1] = seen
 	rig.sm.trackerHealthMu.Unlock()
@@ -42,11 +42,12 @@ func (rig *flagsRig) queueTrackersRead(t *testing.T, hash string) seenTrackers {
 	return takeRead(t, seen)
 }
 
-func takeRead(t *testing.T, seen chan seenTrackers) seenTrackers {
+func takeRead(t *testing.T, seen chan []seenTrackers) seenTrackers {
 	t.Helper()
 	select {
 	case read := <-seen:
-		return read
+		require.Len(t, read, 1)
+		return read[0]
 	default:
 		t.Fatal("the trackers read queued nothing")
 		return seenTrackers{}

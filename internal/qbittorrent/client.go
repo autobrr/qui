@@ -480,34 +480,6 @@ func (c *Client) trackerManager() *qbt.TrackerManager {
 	return syncManager.Trackers()
 }
 
-func (c *Client) trackerDetails(ctx context.Context, torrents []qbt.Torrent) (TrackerLookup, error) {
-	tm := c.trackerManager()
-	if tm == nil {
-		return nil, errors.New("tracker manager unavailable")
-	}
-
-	_, lookup := tm.HydrateTorrents(ctx, torrents)
-	return lookup, nil
-}
-
-func (c *Client) refreshTrackers(ctx context.Context, torrents []*qbt.Torrent) (TrackerLookup, error) {
-	tm := c.trackerManager()
-	if tm == nil {
-		return nil, errors.New("tracker manager unavailable")
-	}
-	_, lookup, err := tm.Refresh(ctx, trackerManagerInput(torrents))
-	return lookup, err
-}
-
-func trackerManagerInput(torrents []*qbt.Torrent) []qbt.Torrent {
-	input := make([]qbt.Torrent, len(torrents))
-	for i, torrent := range torrents {
-		input[i].Hash = torrent.Hash
-		input[i].Trackers = torrent.Trackers
-	}
-	return input
-}
-
 func (c *Client) invalidateTrackerCache(hashes ...string) {
 	if tm := c.trackerManager(); tm != nil {
 		tm.Invalidate(hashes...)

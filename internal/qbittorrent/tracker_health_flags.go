@@ -5,14 +5,11 @@ package qbittorrent
 
 import (
 	"context"
-	"slices"
 	"sync"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 )
-
-const trackerDetailChunkSize = 100
 
 type announceFlags struct {
 	trackerWarning     bool
@@ -107,8 +104,7 @@ func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client
 
 func fetchTrackerDetails(ctx context.Context, client *Client, hashes []string) (map[string][]qbt.TorrentTracker, error) {
 	fetched := make(map[string][]qbt.TorrentTracker, len(hashes))
-	for chunk := range slices.Chunk(hashes, trackerDetailChunkSize) {
-		rows, err := client.GetTorrentsCtx(ctx, qbt.TorrentFilterOptions{Hashes: chunk, IncludeTrackers: true})
+	for rows, err := range readTrackerRows(ctx, client, hashes) {
 		if err != nil {
 			return fetched, err
 		}
