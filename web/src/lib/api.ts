@@ -504,12 +504,16 @@ function cancelledByCaller(signal: AbortSignal | null | undefined): boolean {
 export class APIError extends Error {
   status: number
   data?: unknown
+  code?: string
 
   constructor(message: string, status: number, data?: unknown) {
     super(message)
     this.name = "APIError"
     this.status = status
     this.data = data
+    if (typeof data === "object" && data !== null && "code" in data && typeof data.code === "string") {
+      this.code = data.code
+    }
   }
 }
 
