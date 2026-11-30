@@ -19,6 +19,7 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -58,6 +59,9 @@ func testService(tb testing.TB, p Parts) *Service {
 	}
 	if p.MetadataCredentials == nil {
 		p.MetadataCredentials = func(context.Context) (string, string, error) { return "", "", nil }
+	}
+	if p.MetadataTransport == nil {
+		p.MetadataTransport = testutil.NoNetwork{}
 	}
 	svc := NewService(p)
 	svc.metadataService = nil
