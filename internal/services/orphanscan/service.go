@@ -250,17 +250,46 @@ func scanRootsFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent) []strin
 	return roots
 }
 
+type rootSide uint8
+
+const (
+	sideA rootSide = 1 << iota
+	sideB
+)
+
 func scanRootsOverlap(d fsops.PathDialect, a, b []string) bool {
 	if len(a) == 0 || len(b) == 0 {
 		return false
 	}
 
-	isEmpty := func(p string) bool { return p == "" }
-	normA := slices.DeleteFunc(normalizePaths(d, a), isEmpty)
-	normB := slices.DeleteFunc(normalizePaths(d, b), isEmpty)
-	for _, na := range normA {
-		for _, nb := range normB {
-			if na == nb || isPathUnderNormalized(d, na, nb) || isPathUnderNormalized(d, nb, na) {
+	sep := d.Separator()
+	roots := make(map[string]rootSide, len(a)+len(b))
+	rootEndsWithSep := false
+	add := func(paths []string, side rootSide) {
+		for _, p := range paths {
+			if norm := fsops.NormalizePath(d, p); norm != "" {
+				roots[norm] |= side
+				rootEndsWithSep = rootEndsWithSep || strings.HasSuffix(norm, sep)
+			}
+		}
+	}
+	add(a, sideA)
+	add(b, sideB)
+	onOtherSide := func(prefix string, side rootSide) bool { return roots[prefix]&^side != 0 }
+	for p, side := range roots {
+		if side == sideA|sideB {
+			return true
+		}
+		for i := 0; ; i += len(sep) {
+			next := strings.Index(p[i:], sep)
+			if next < 0 {
+				break
+			}
+			i += next
+			if i > 0 && onOtherSide(p[:i], side) {
+				return true
+			}
+			if rootEndsWithSep && i+len(sep) < len(p) && onOtherSide(p[:i+len(sep)], side) {
 				return true
 			}
 		}
