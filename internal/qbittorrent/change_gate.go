@@ -227,16 +227,49 @@ func (sm *SyncManager) endShares(ctx context.Context, instanceID int, change Cha
 	}
 	reason := change.Kind.shareEndReason()
 	if admitted.unread {
-		if reason != TorrentChangeMove || change.Kind == ChangeSetLocation {
+		if reason != "" {
 			ender.EndShares(ctx, instanceID, change.Hashes, reason)
 		}
 		return
 	}
+	stays := sm.staysInCategoryFolder(ctx, instanceID, change)
 	moved := slices.DeleteFunc(slices.Clone(admitted.torrents), func(t *qbt.Torrent) bool {
-		return !change.mayMove(fsops.ClientPaths(t.SavePath), t)
+		return !change.mayMove(fsops.ClientPaths(t.SavePath), t) || stays(t)
 	})
 	if len(moved) == 0 {
 		return
 	}
 	ender.EndShares(ctx, instanceID, TorrentHashes(moved).Hashes(), reason)
+}
+
+func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int, change Change) func(*qbt.Torrent) bool {
+	moves := func(*qbt.Torrent) bool { return false }
+	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn {
+		return moves
+	}
+	client, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return moves
+	}
+	prefs, err := client.GetAppPreferences(ctx)
+	if err != nil {
+		return moves
+	}
+	version, err := sm.categoryVersion(ctx, client, instanceID)
+	if err != nil {
+		return moves
+	}
+	categories := readCategories(owner, false)
+	return func(t *qbt.Torrent) bool {
+		if t.Progress < 1 && t.DownloadPath != "" {
+			return false
+		}
+		category := t.Category
+		if change.Kind == ChangeSetCategory {
+			category = change.Category
+		}
+		d := fsops.ClientPaths(t.SavePath)
+		folder := CategorySavePath(d, category, categories, d.Clean(prefs.SavePath), version.ruleFor(prefs))
+		return d.Clean(folder) == d.Clean(t.SavePath)
+	}
 }

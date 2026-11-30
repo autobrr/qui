@@ -151,8 +151,10 @@ func (k ChangeKind) shareEndReason() TorrentChange {
 	case ChangeRenameFile, ChangeRenameFolder:
 		return TorrentChangeRename
 	case ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath, ChangeSetCategory, ChangeAutoTMMOn,
-		ChangeEditCategory, ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority:
+		ChangeEditCategory:
 		return TorrentChangeMove
+	case ChangeAutoTMMOff, ChangeRenameTorrent, ChangeFilePriority:
+		return ""
 	}
 	return TorrentChangeMove
 }

@@ -221,7 +221,11 @@ func TestTheGateEndsTheSharesOfTheNamedTorrentsWhenItCannotReadTheList(t *testin
 	}{
 		{Change{Kind: ChangeDelete}, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashC)}, change: TorrentChangeDelete}}},
 		{Change{Kind: ChangeSetLocation, Path: "/elsewhere"}, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashC)}, change: TorrentChangeMove}}},
-		{Change{Kind: ChangeAutoTMMOn}, nil},
+		{Change{Kind: ChangeSetCategory, Category: "movies"}, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashC)}, change: TorrentChangeMove}}},
+		{Change{Kind: ChangeAutoTMMOn}, []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashC)}, change: TorrentChangeMove}}},
+		{Change{Kind: ChangeRenameTorrent}, nil},
+		{Change{Kind: ChangeFilePriority}, nil},
+		{Change{Kind: ChangeAutoTMMOff}, nil},
 	} {
 		r := newTriggerRig(t)
 		r.add(r.perRelease(hashA, "tv"))
@@ -294,4 +298,53 @@ func TestADeleteWithFilesReadsNothingMoreWithoutHelperTorrents(t *testing.T) {
 		return r.stub.Requests() - before
 	}
 	require.Equal(t, requests(false), requests(true))
+}
+
+func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
+	t.Parallel()
+	moved := []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
+	for name, tc := range map[string]struct {
+		autoTMM      bool
+		incomplete   bool
+		downloadPath bool
+		write        func(r *triggerRig) error
+		want         []endedShares
+	}{
+		"set category to another category in the same folder": {autoTMM: true, write: func(r *triggerRig) error {
+			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "tv-alt", userActor)
+		}},
+		"auto TMM on in the folder of its category": {write: func(r *triggerRig) error {
+			return r.sm.SetAutoTMM(r.t.Context(), r.instanceID, []string{hashA}, true, userActor)
+		}},
+		"set category to a category in another folder": {autoTMM: true, want: moved, write: func(r *triggerRig) error {
+			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "movies", userActor)
+		}},
+		"set category of an incomplete torrent in its download path": {autoTMM: true, incomplete: true, want: moved, write: func(r *triggerRig) error {
+			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "tv-alt", userActor)
+		}},
+		"set category of a complete torrent that still names a download path": {autoTMM: true, downloadPath: true, write: func(r *triggerRig) error {
+			return r.sm.SetCategory(r.t.Context(), r.instanceID, []string{hashA}, "tv-alt", userActor)
+		}},
+		"set location out of the folder of its category": {want: moved, write: func(r *triggerRig) error {
+			return r.sm.SetLocation(r.t.Context(), r.instanceID, []string{hashA}, r.p("torrents/movies"), userActor)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			r.stub.AddCategory("tv-alt", r.p("torrents/tv"))
+			torrent := r.perRelease(hashA, "tv")
+			torrent.SavePath, torrent.AutoTMM = r.p("torrents/tv"), tc.autoTMM
+			if tc.incomplete || tc.downloadPath {
+				torrent.Incomplete, torrent.DownloadPath = tc.incomplete, r.p("torrents/incomplete")
+			}
+			r.add(torrent)
+			ender := &fakeShareEnder{active: true, stub: r.stub}
+			r.sm.SetShareEnder(ender)
+
+			require.NoError(t, tc.write(r))
+
+			require.Equal(t, tc.want, ender.ended)
+		})
+	}
 }

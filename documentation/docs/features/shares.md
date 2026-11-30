@@ -56,7 +56,7 @@ A Share ends when one of these occurs:
 - One client completes the download, if **End at the first complete download** is on.
 - The days of the Share pass.
 - You click **Stop**.
-- The files of the real torrent are deleted, moved, or renamed, also through a new category or Auto TMM on. When you do this in qui, the Share ends first, and then qui does the change. A move to the folder that the torrent is already in keeps the Share.
+- The files of the real torrent are deleted, moved, or renamed, also through a new category or Auto TMM on. When you do this in qui, the Share ends first, and then qui does the change. A change that leaves the files in their folder keeps the Share, such as a move to the folder that the torrent is already in, or a new category that saves to the same folder. When qui cannot read the torrent list, it ends the Share to be safe.
 - The Share torrent leaves your client.
 
 When a Share ends, qui removes the Share torrent from your client, and the open connections stop. qui never deletes files when a Share ends. If your client is offline, the Share shows **Ending** until qui can remove the Share torrent.
