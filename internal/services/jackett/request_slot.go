@@ -196,6 +196,10 @@ func (t *slotTicket) done(ctx context.Context, err error) error {
 		state.lastAnswer = now
 		close(state.freed)
 	}
+	scope, retryAt := t.kind.scope(), now.Add(retryAfter)
+	if rateLimited {
+		state.hold(scope, retryAt, WaitRateLimit)
+	}
 	onFree := r.onFree
 	r.mu.Unlock()
 
@@ -205,11 +209,10 @@ func (t *slotTicket) done(ctx context.Context, err error) error {
 	if !rateLimited {
 		return err
 	}
-	return r.applyRateLimit(ctx, t.indexer, t.kind.scope(), now.Add(retryAfter), retryAfter, err)
+	return r.applyRateLimit(ctx, t.indexer, scope, retryAt, retryAfter, err)
 }
 
 func (r *requestSlots) applyRateLimit(ctx context.Context, indexer *models.TorznabIndexer, scope string, retryAt time.Time, retryAfter time.Duration, cause error) *RateLimitError {
-	r.holdScope(indexer.ID, scope, retryAt, WaitRateLimit)
 	kind := WaitRateLimit
 	if indexer.Backend == models.TorznabBackendProwlarr {
 		var unavailable *RateLimitError
@@ -224,11 +227,14 @@ func (r *requestSlots) applyRateLimit(ctx context.Context, indexer *models.Torzn
 func (r *requestSlots) holdScope(indexerID int, scope string, until time.Time, kind WaitKind) (time.Time, WaitKind) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	state := r.stateLocked(indexerID)
-	if wait := state.scopeWaits[scope]; wait.until.After(until) {
+	return r.stateLocked(indexerID).hold(scope, until, kind)
+}
+
+func (s *slotState) hold(scope string, until time.Time, kind WaitKind) (time.Time, WaitKind) {
+	if wait := s.scopeWaits[scope]; wait.until.After(until) {
 		return wait.until, wait.kind
 	}
-	state.scopeWaits[scope] = scopeWait{until: until, kind: kind}
+	s.scopeWaits[scope] = scopeWait{until: until, kind: kind}
 	return until, kind
 }
 
