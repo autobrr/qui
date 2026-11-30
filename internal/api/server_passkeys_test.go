@@ -24,6 +24,7 @@ import (
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/externalprograms"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -136,6 +137,7 @@ func newPasskeyRig(t *testing.T) *passkeyRig {
 		ProgramRunner: externalprograms.NewService(nil, nil, nil), Notifier: deps.NotificationService, SystemNotices: deps.SystemNotices,
 		MetadataCredsRevision: func(context.Context) (time.Time, error) { return time.Time{}, nil },
 		MetadataCredentials:   func(context.Context) (string, string, error) { return "", "", nil },
+		MetadataTransport:     testutil.NoNetwork{},
 		HelperTorrents:        deps.Transfers, Activity: activity.NopPublisher{},
 	})
 

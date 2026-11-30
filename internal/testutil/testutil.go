@@ -5,6 +5,7 @@ package testutil
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"reflect"
@@ -32,6 +33,12 @@ func SymlinkOrSkip(t testing.TB, target, link string) {
 type RoundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f RoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+type NoNetwork struct{}
+
+func (NoNetwork) RoundTrip(r *http.Request) (*http.Response, error) {
+	return nil, fmt.Errorf("a test sent a request to %s: tests reach only local fakes", r.URL.Host)
+}
 
 func SetUnexportedField(t testing.TB, target any, fieldName string, value any) {
 	t.Helper()

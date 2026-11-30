@@ -38,6 +38,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/sshpool"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/sshtest"
 	"github.com/autobrr/qui/internal/testutil/testdb"
@@ -405,7 +406,7 @@ func wire(t *testing.T, db *database.DB, d *disk, now func() time.Time) (transfe
 	require.NoError(t, err)
 	crossSeedSettings, err := models.NewCrossSeedStore(db, sshtest.EncryptionKey())
 	require.NoError(t, err)
-	groups := crossseed.NewService(crossseed.Parts{Instances: instances, Sync: syncManager, Settings: crossSeedSettings, BackendPool: files})
+	groups := crossseed.NewService(crossseed.Parts{Instances: instances, Sync: syncManager, Settings: crossSeedSettings, BackendPool: files, MetadataTransport: testutil.NoNetwork{}})
 	return transfer.Deps{
 		Store:     store,
 		Instances: instances,

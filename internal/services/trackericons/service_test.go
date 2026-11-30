@@ -197,7 +197,7 @@ func TestService_GetIcon_StopsCandidateWalkWhenHostDoesNotResolve(t *testing.T) 
 	transport := &nxdomainTransport{}
 	svc.client.Transport = transport
 
-	host := "cdn.tracker.example.org"
+	host := "cdn.tracker.example.invalid"
 	require.Len(t, generateHostCandidates(host), 4)
 
 	_, err = svc.GetIcon(t.Context(), host, "")
