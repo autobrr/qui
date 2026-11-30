@@ -37,6 +37,9 @@ Rename \`QUI__OLD\` to \`QUI__NEW\`.
 ### Other Changes
 
 * chore(deps): bump a library (#14) (@dave)
+* perf(torrents): read the list in half the time (#15) (@erin)
+* perf(bench): time the sync loop (#16) (@bob)
+* security(api): hide the proxy password (#17) (@frank)
 
 **Full Changelog**: https://example.invalid/compare/v1.0.0...v1.1.0
 
@@ -74,8 +77,15 @@ describe("parseReleaseNotes", () => {
             { scope: "web", summary: "Show the page name in the tab", pr: undefined, authors: ["carol"] },
           ],
         },
+        {
+          kind: "improvements",
+          changes: [
+            { scope: "torrents", summary: "Read the list in half the time", pr: 15, authors: ["erin"] },
+            { scope: "api", summary: "Hide the proxy password", pr: 17, authors: ["frank"] },
+          ],
+        },
       ],
-      contributors: ["alice", "erin", "carol"],
+      contributors: ["alice", "erin", "carol", "frank"],
     })
   })
 

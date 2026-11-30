@@ -373,7 +373,8 @@
     "groups": {
       "breaking": "Breaking changes",
       "features": "New features",
-      "fixes": "Bug fixes"
+      "fixes": "Bug fixes",
+      "improvements": "Improvements"
     },
     "general": "General",
     "areas": {

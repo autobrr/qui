@@ -373,7 +373,8 @@
     "groups": {
       "breaking": "Canvis incompatibles",
       "features": "Funcions noves",
-      "fixes": "Correccions d'errors"
+      "fixes": "Correccions d'errors",
+      "improvements": "Millores"
     },
     "general": "General",
     "areas": {

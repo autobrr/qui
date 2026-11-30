@@ -20,7 +20,7 @@ export interface NoteSection {
   highlights?: Highlight[]
 }
 
-export type ChangeKind = "breaking" | "features" | "fixes"
+export type ChangeKind = "breaking" | "features" | "fixes" | "improvements"
 
 export interface Change {
   scope: string
@@ -41,14 +41,15 @@ export interface ReleaseNotes {
 }
 
 const skippedSections = new Set(["changelog", "docker images", "what to do next?"])
-const changeKinds: Record<string, ChangeKind> = {
-  "breaking changes": "breaking",
-  "new features": "features",
-  "bug fixes": "fixes",
+const changeKinds: Record<string, { kind: ChangeKind; types?: Set<string> }> = {
+  "breaking changes": { kind: "breaking" },
+  "new features": { kind: "features" },
+  "bug fixes": { kind: "fixes" },
+  "other changes": { kind: "improvements", types: new Set(["perf", "security"]) },
 }
 const noticeTitle = /breaking|security/i
 const internalScopes = new Set(["actions", "bench", "build", "ci", "docs", "goreleaser", "lint", "make", "makefile", "qbtstub", "ratchet", "release", "scripts", "sshtest", "test", "testdb", "tests", "triage", "workflow"])
-const changeLine = /^\w+(?:\(([^)]*)\))?!?:\s*(.+?)(?:\s+\((?:#(\d+)|[0-9a-f]{7,40})\))?(?:\s+\((@[^)]+)\))?$/
+const changeLine = /^(\w+)(?:\(([^)]*)\))?!?:\s*(.+?)(?:\s+\((?:#(\d+)|[0-9a-f]{7,40})\))?(?:\s+\((@[^)]+)\))?$/
 
 function slice(body: string, nodes: RootContent[]): string {
   const start = nodes[0]?.position?.start.offset
@@ -89,12 +90,13 @@ function parseHighlights(body: string, nodes: RootContent[]): Highlight[] | unde
   return highlights.every((highlight): highlight is Highlight => highlight !== undefined) ? highlights : undefined
 }
 
-function parseChanges(body: string, lists: List[]): Change[] {
+function parseChanges(body: string, lists: List[], types?: Set<string>): Change[] {
   return lists.flatMap(list => list.children).flatMap((item): Change[] => {
     const line = slice(body, item.children)
     const match = changeLine.exec(line)
+    if (types && !types.has(match?.[1] ?? "")) return []
     if (!match) return [{ scope: "", summary: line, authors: [] }]
-    const [, scope = "", summary, pr, authors = ""] = match
+    const [, , scope = "", summary, pr, authors = ""] = match
     return [{
       scope: scope.toLowerCase(),
       summary: summary.charAt(0).toUpperCase() + summary.slice(1),
@@ -117,10 +119,10 @@ export function parseReleaseNotes(body: string): ReleaseNotes {
     const title = headingText(body, current.heading)
     const key = title.toLowerCase()
     if (current.heading.depth === 3) {
-      const kind = changeKinds[key]
+      const group = changeKinds[key]
       const lists = current.nodes.filter((node): node is List => node.type === "list")
-      const changes = kind ? parseChanges(body, lists).filter(change => kind === "breaking" || !internalScopes.has(change.scope)) : []
-      if (kind && changes.length > 0) groups.push({ kind, changes })
+      const changes = group ? parseChanges(body, lists, group.types).filter(change => group.kind === "breaking" || !internalScopes.has(change.scope)) : []
+      if (group && changes.length > 0) groups.push({ kind: group.kind, changes })
     } else if (!skippedSections.has(key)) {
       const markdown = slice(body, current.nodes)
       if (markdown) {

@@ -382,7 +382,8 @@
     "groups": {
       "breaking": "Nekompatibilní změny",
       "features": "Nové funkce",
-      "fixes": "Opravy chyb"
+      "fixes": "Opravy chyb",
+      "improvements": "Vylepšení"
     },
     "general": "Obecné",
     "areas": {

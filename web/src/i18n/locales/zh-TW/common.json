@@ -364,7 +364,8 @@
     "groups": {
       "breaking": "破壞性變更",
       "features": "新功能",
-      "fixes": "問題修正"
+      "fixes": "問題修正",
+      "improvements": "改進"
     },
     "general": "一般",
     "areas": {

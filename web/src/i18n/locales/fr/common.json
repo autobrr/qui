@@ -373,7 +373,8 @@
     "groups": {
       "breaking": "Changements incompatibles",
       "features": "Nouvelles fonctionnalités",
-      "fixes": "Corrections de bugs"
+      "fixes": "Corrections de bugs",
+      "improvements": "Améliorations"
     },
     "general": "Général",
     "areas": {
