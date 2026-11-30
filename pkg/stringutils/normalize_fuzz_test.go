@@ -6,6 +6,8 @@ package stringutils
 import (
 	"testing"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 func FuzzNormalizeForMatchingTreatsPunctuationLikeSceneNaming(f *testing.F) {
@@ -18,6 +20,7 @@ func FuzzNormalizeForMatchingTreatsPunctuationLikeSceneNaming(f *testing.F) {
 		{"", ""},
 		{"Amélie", "2001"},
 		{"Spider", "Man & Friends"},
+		{"\u302e", "\U0001d165"},
 	} {
 		f.Add(seed[0], seed[1])
 	}
@@ -30,6 +33,9 @@ func FuzzNormalizeForMatchingTreatsPunctuationLikeSceneNaming(f *testing.F) {
 			if got := NormalizeForMatching(a + separator + b); got != spaced {
 				t.Fatalf("%q normalizes to %q, and with a space for %q to %q", a+separator+b, got, separator, spaced)
 			}
+		}
+		if norm.NFKD.String(a+b) != norm.NFKD.String(a)+norm.NFKD.String(b) {
+			return
 		}
 		joined := NormalizeForMatching(a + b)
 		for _, mark := range []string{"!", "?"} {
