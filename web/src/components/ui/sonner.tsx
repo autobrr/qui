@@ -8,10 +8,10 @@ import { Toaster as Sonner } from "sonner"
 import { useTheme } from "@/hooks/useTheme"
 
 const Toaster = () => {
-  const { dark } = useTheme()
+  const { dark, currentTheme } = useTheme()
   return (
     <Sonner
-      theme={dark ? "dark" : "light"}
+      theme={dark && !currentTheme.lightOnly ? "dark" : "light"}
       className="toaster group"
       mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
       style={
