@@ -52,6 +52,14 @@ func TestBuildFileMapFromTorrents_UnwrittenRoots(t *testing.T) {
 			}},
 		},
 		{
+			name: "paused with data in the incomplete folder",
+			torrents: []*qbt.Torrent{{
+				Hash: hPending, SavePath: save, ContentPath: inIncomplete,
+				State: qbt.TorrentStatePausedDl, Completed: 4096, Downloaded: 8192, Progress: 0.197,
+			}},
+			unwritten: []string{save},
+		},
+		{
 			name: "queued with checked data and nothing downloaded",
 			torrents: []*qbt.Torrent{{
 				Hash: hPending, SavePath: save, ContentPath: inIncomplete,
