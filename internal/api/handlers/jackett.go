@@ -343,10 +343,6 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "base_url is required")
 		return
 	}
-	if _, err := url.Parse(baseURL); err != nil {
-		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
-		return
-	}
 	if apiKey == "" && req.SourceIndexerID != nil {
 		creds, ok := h.sourceCredsOrRespond(r.Context(), w, *req.SourceIndexerID)
 		if !ok {
@@ -359,6 +355,10 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 	if apiKey == "" {
 		RespondError(w, http.StatusBadRequest, "api_key is required")
+		return
+	}
+	if _, err := url.Parse(baseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
 		return
 	}
 
@@ -507,10 +507,6 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 	trimmedBaseURL := strings.TrimSpace(req.BaseURL)
 	trimmedAPIKey := strings.TrimSpace(req.APIKey)
 	trimmedBaseURL, req.BasicUsername, req.BasicPassword = normalizeBasicAuthFromURL(trimmedBaseURL, req.BasicUsername, req.BasicPassword)
-	if _, err := url.Parse(trimmedBaseURL); err != nil {
-		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
-		return
-	}
 
 	params := models.TorznabIndexerUpdateParams{
 		Name:     trimmedName,
@@ -559,6 +555,10 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 		params.APIKey = creds.apiKey
 		params.BasicUsername = cmp.Or(creds.basicUsername, &empty)
 		params.BasicPassword = cmp.Or(creds.basicPassword, &empty)
+	}
+	if _, err := url.Parse(params.BaseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
+		return
 	}
 
 	indexer, err := h.indexerStore.Update(r.Context(), id, params)
