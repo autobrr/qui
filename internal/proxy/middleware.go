@@ -166,3 +166,16 @@ func (h *Handler) routeByForwardedPath(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+func postOnly(writes map[string]http.HandlerFunc) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, write := writes[chi.RouteContext(r.Context()).RoutePath]; write && r.Method != http.MethodPost {
+				w.Header().Set("Allow", http.MethodPost)
+				http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
