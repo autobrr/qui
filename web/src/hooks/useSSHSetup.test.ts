@@ -105,7 +105,7 @@ describe("useSSHSetup", () => {
 
   it("a 409 on pin is answered by a new test, not an error", async () => {
     mocks.testSSH.mockResolvedValueOnce(unpinned).mockResolvedValueOnce(pinned)
-    mocks.confirmSSHHostKey.mockRejectedValue(new APIError("ssh host key is already pinned", 409))
+    mocks.confirmSSHHostKey.mockRejectedValue(new APIError("ssh host key is already pinned", 409, { code: "ssh_host_key_already_pinned" }))
     const { result } = renderHook(() => useSSHSetup({ instanceId: 7, onChanged }))
 
     await act(() => result.current.test())
