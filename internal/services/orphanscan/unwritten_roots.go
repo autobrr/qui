@@ -3,7 +3,11 @@
 
 package orphanscan
 
-import qbt "github.com/autobrr/go-qbittorrent"
+import (
+	qbt "github.com/autobrr/go-qbittorrent"
+
+	"github.com/autobrr/qui/internal/fsops"
+)
 
 func isQueuedOrDownloadingState(state qbt.TorrentState) bool {
 	switch state {
@@ -45,4 +49,24 @@ func rootsNoTorrentWroteTo(scanRoots []string, written map[string]struct{}) []st
 		}
 	}
 	return unwritten
+}
+
+func rootsNotMergedByDedupe(d fsops.PathDialect, roots, before, after []string) []string {
+	kept := make(map[string]struct{}, len(after))
+	for _, root := range after {
+		kept[root] = struct{}{}
+	}
+	merged := make(map[string]struct{})
+	for _, root := range before {
+		if _, ok := kept[root]; !ok {
+			merged[fsops.NormalizePath(d, root)] = struct{}{}
+		}
+	}
+	var notMerged []string
+	for _, root := range roots {
+		if _, ok := merged[fsops.NormalizePath(d, root)]; !ok {
+			notMerged = append(notMerged, root)
+		}
+	}
+	return notMerged
 }

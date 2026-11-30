@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 )
 
@@ -169,4 +170,42 @@ func TestExecuteScan_UnwrittenSaveFolder(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestExecuteScan_UnwrittenRootThatDedupeMergedWithAWrittenRoot(t *testing.T) {
+	t.Parallel()
+
+	svc, store, presentRoot, writtenRoot := newScanTestService(t)
+	queuedRoot := filepath.Join(filepath.Dir(writtenRoot), "Movies")
+	presentInfo, err := local.NewBackend().Lstat(t.Context(), presentRoot)
+	require.NoError(t, err)
+	vanishedFolder, err := local.NewBackend().Lstat(t.Context(), t.TempDir())
+	require.NoError(t, err)
+	svc.backendPool = fsops.NewPool(stubInstanceGetter{}, &rootIdentityBackend{
+		Backend: local.NewBackend(),
+		infos:   map[string]*fsops.LstatInfo{presentRoot: presentInfo, queuedRoot: vanishedFolder, writtenRoot: vanishedFolder},
+	})
+
+	stubSync(svc).getAllTorrents = func(context.Context, int) ([]qbt.Torrent, error) {
+		return []qbt.Torrent{
+			{Hash: hPresent, SavePath: presentRoot, State: qbt.TorrentStatePausedUp},
+			{Hash: hPending, SavePath: queuedRoot, State: qbt.TorrentStateQueuedDl},
+			{Hash: hMissing, SavePath: writtenRoot, State: qbt.TorrentStatePausedUp},
+		}, nil
+	}
+	stubSync(svc).getTorrentFilesBatch = func(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
+		return map[string]qbt.TorrentFiles{
+			hPresent: {{Name: "owned.mkv", Size: 1}},
+			hPending: {{Name: "queued.mkv", Size: 1}},
+			hMissing: {{Name: "unreachable.mkv", Size: 1}},
+		}, nil
+	}
+	setIgnorePaths(t, store, []string{})
+
+	run := runScanForTest(t, svc, store)
+
+	assert.Equal(t, "completed", run.Status)
+	assert.Equal(t, []string{filepath.Clean(presentRoot), filepath.Clean(queuedRoot)}, run.ScanPaths)
+	assert.True(t, run.Partial)
+	assert.Contains(t, run.ErrorMessage, queuedRoot)
 }

@@ -2077,7 +2077,9 @@ func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scan
 		return nil, err
 	}
 	result.transferFolders = transferFolders
-	result.scanRoots = dedupeCaseVariantRoots(ctx, result.scanRoots, backend, scanned)
+	deduped := dedupeCaseVariantRoots(ctx, result.scanRoots, backend, scanned)
+	result.unwrittenRoots = rootsNotMergedByDedupe(backend.Paths(), result.unwrittenRoots, result.scanRoots, deduped)
+	result.scanRoots = deduped
 	return result, nil
 }
 
