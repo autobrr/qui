@@ -133,16 +133,16 @@ func (s *Service) GetHardlinkIndex(ctx context.Context, instanceID int, torrents
 		return cached
 	}
 
-	buildCtx := qbittorrent.WithFilesUntilChangedOrStale(ctx)
+	read := qbittorrent.FileListRead{Freshness: qbittorrent.FilesUntilChangedOrStale()}
 
 	key := strconv.Itoa(instanceID) + ":" + currentDigest + ":" + routedDigest
 	result, err, _ := globalHardlinkIndexCache.sf.Do(key, func() (any, error) {
 		if fresh {
-			if updated := s.updateHardlinkIndex(buildCtx, instanceID, cached, torrents, currentDigest); updated != nil {
+			if updated := s.updateHardlinkIndex(ctx, instanceID, cached, torrents, currentDigest, read); updated != nil {
 				return updated, nil
 			}
 		}
-		return s.buildHardlinkIndex(buildCtx, instanceID, torrents, currentDigest, routed, routedDigest), nil
+		return s.buildHardlinkIndex(ctx, instanceID, torrents, currentDigest, routed, routedDigest, read), nil
 	})
 	if err != nil {
 		return nil
@@ -154,7 +154,7 @@ func (s *Service) GetHardlinkIndex(ctx context.Context, instanceID int, torrents
 	}
 
 	if idx.digest != currentDigest || idx.routedDigest != routedDigest {
-		return s.buildHardlinkIndex(buildCtx, instanceID, torrents, currentDigest, routed, routedDigest)
+		return s.buildHardlinkIndex(ctx, instanceID, torrents, currentDigest, routed, routedDigest, read)
 	}
 	return idx
 }
@@ -301,7 +301,7 @@ func deriveLinkCounts(instance *models.Instance, torrentInfoByHash map[string]*t
 	}
 }
 
-func (s *Service) updateHardlinkIndex(ctx context.Context, instanceID int, cached *HardlinkIndex, torrents []*qbt.Torrent, digest string) *HardlinkIndex {
+func (s *Service) updateHardlinkIndex(ctx context.Context, instanceID int, cached *HardlinkIndex, torrents []*qbt.Torrent, digest string, read qbittorrent.FileListRead) *HardlinkIndex {
 	if cached == nil || len(torrents) == 0 {
 		return nil
 	}
@@ -326,7 +326,7 @@ func (s *Service) updateHardlinkIndex(ctx context.Context, instanceID int, cache
 		return nil
 	}
 
-	scanned, ok := s.scanHashes(ctx, instanceID, torrentByHash, rescan)
+	scanned, ok := s.scanHashes(ctx, instanceID, torrentByHash, rescan, read)
 	if !ok {
 		return nil
 	}
@@ -344,7 +344,7 @@ func (s *Service) updateHardlinkIndex(ctx context.Context, instanceID int, cache
 		return nil
 	}
 
-	sharingScanned, ok := s.scanHashes(ctx, instanceID, torrentByHash, sharing)
+	sharingScanned, ok := s.scanHashes(ctx, instanceID, torrentByHash, sharing, read)
 	if !ok {
 		return nil
 	}
@@ -437,7 +437,7 @@ func (s *Service) verifyDeleteCandidates(ctx context.Context, instanceID int, in
 		return blocked
 	}
 
-	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{})
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Int("candidates", len(hashes)).
 			Msg("automations: failed to re-read delete candidates, holding the deletions")
@@ -564,13 +564,13 @@ func planSharingRescan(
 	return sharing
 }
 
-func (s *Service) scanHashes(ctx context.Context, instanceID int, torrentByHash map[string]*qbt.Torrent, hashes map[string]struct{}) (map[string]*torrentFileInfo, bool) {
+func (s *Service) scanHashes(ctx context.Context, instanceID int, torrentByHash map[string]*qbt.Torrent, hashes map[string]struct{}, read qbittorrent.FileListRead) (map[string]*torrentFileInfo, bool) {
 	if len(hashes) == 0 {
 		return nil, true
 	}
 
 	list := slices.Collect(maps.Keys(hashes))
-	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, list)
+	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, list, read)
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Int("hashes", len(list)).
 			Msg("automations: failed to fetch files for hardlink index update, falling back to a full build")
@@ -603,7 +603,7 @@ func (s *Service) scanHashes(ctx context.Context, instanceID int, torrentByHash 
 	return scanned, true
 }
 
-func (s *Service) buildHardlinkIndex(ctx context.Context, instanceID int, torrents []*qbt.Torrent, digest string, routed *crossseedroute.RoutedTorrents, routedDigest string) *HardlinkIndex {
+func (s *Service) buildHardlinkIndex(ctx context.Context, instanceID int, torrents []*qbt.Torrent, digest string, routed *crossseedroute.RoutedTorrents, routedDigest string, read qbittorrent.FileListRead) *HardlinkIndex {
 	startTime := time.Now()
 	index := &HardlinkIndex{
 		SignatureByHash:            make(map[string]string),
@@ -637,7 +637,7 @@ func (s *Service) buildHardlinkIndex(ctx context.Context, instanceID int, torren
 		torrentByHash[torrents[i].Hash] = torrents[i]
 	}
 
-	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).
 			Msg("automations: failed to fetch files for hardlink index build")
@@ -666,7 +666,7 @@ func (s *Service) buildHardlinkIndex(ctx context.Context, instanceID int, torren
 
 	var routedFiles []linkedFile
 	if routed != nil {
-		if err := routed.LoadFiles(ctx, s.routedTorrents); err != nil {
+		if err := routed.LoadFiles(ctx, s.routedTorrents, read); err != nil {
 			logRoutedUnavailable(instanceID, err)
 			return index
 		}
@@ -1000,7 +1000,7 @@ func (s *Service) scanOtherInstancesForDeficits(
 			savePaths[t.Hash] = t.SavePath
 		}
 
-		filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, otherID, otherHashes)
+		filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, otherID, otherHashes, qbittorrent.FileListRead{})
 		if err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Int("otherInstanceID", otherID).
 				Msg("automations: failed to get files for cross-scope, skipping instance")

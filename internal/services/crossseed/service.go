@@ -72,7 +72,7 @@ type seasonPackAdder interface {
 
 type qbittorrentSync interface {
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	ExportTorrent(ctx context.Context, instanceID int, hash string) ([]byte, string, string, error)
 	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 	GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error)
@@ -631,7 +631,7 @@ func (s *Service) getTorrentFilesCached(ctx context.Context, instanceID int, has
 		return cloneTorrentFiles(cached), nil
 	}
 
-	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash})
+	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, err
 	}

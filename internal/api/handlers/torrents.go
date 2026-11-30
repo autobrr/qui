@@ -51,7 +51,7 @@ type deleteMatchFinder interface {
 }
 
 type torrentContentResolver interface {
-	GetTorrentFiles(ctx context.Context, instanceID int, hash string) (*qbt.TorrentFiles, error)
+	GetTorrentFiles(ctx context.Context, instanceID int, hash string, read qbittorrent.FileListRead) (*qbt.TorrentFiles, error)
 	GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error)
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
 }
@@ -2237,12 +2237,12 @@ func (h *TorrentsHandler) GetTorrentFiles(w http.ResponseWriter, r *http.Request
 
 	refreshParam := strings.TrimSpace(r.URL.Query().Get("refresh"))
 	forceRefresh := refreshParam != "" && refreshParam != "0" && !strings.EqualFold(refreshParam, "false")
-	ctx := r.Context()
+	var read qbittorrent.FileListRead
 	if forceRefresh {
-		ctx = qbittorrent.WithForceFilesRefresh(ctx)
+		read.Freshness = qbittorrent.FilesFresh()
 	}
 
-	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := h.syncManager.GetTorrentFiles(r.Context(), instanceID, hash, read)
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:getFiles") {
 			return
@@ -2893,7 +2893,7 @@ func parseTorrentContentFileParams(w http.ResponseWriter, r *http.Request) (int,
 }
 
 func fetchTorrentFilesAndPropsForContentFile(ctx context.Context, resolver torrentContentResolver, instanceID int, hash string, fileIndex int, context string, w http.ResponseWriter) (string, int, *qbt.TorrentProperties, bool) {
-	files, err := resolver.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := resolver.GetTorrentFiles(ctx, instanceID, hash, qbittorrent.FileListRead{})
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, context) {
 			return "", 0, nil, false

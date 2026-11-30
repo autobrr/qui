@@ -93,12 +93,12 @@ type freshSyncs struct {
 	filesHang bool
 }
 
-func (f *freshSyncs) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *freshSyncs) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if f.filesHang {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
-	return f.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return f.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func (f *freshSyncs) AddSyncEventSink(sink qbittorrent.SyncEventSink) {

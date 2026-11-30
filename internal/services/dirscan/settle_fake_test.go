@@ -64,7 +64,7 @@ func (f *settleFake) BulkAction(ctx context.Context, _ int, hashes []string, act
 	return nil
 }
 
-func (f *settleFake) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *settleFake) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.qbitHash != "" && hashes[0] != f.qbitHash {

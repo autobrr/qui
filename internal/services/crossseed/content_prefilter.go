@@ -68,7 +68,7 @@ func (s *Service) findLayoutAwareContentPrefilterMatches(
 	for _, candidate := range candidates {
 		candidateTorrents = append(candidateTorrents, candidate.view.Torrent)
 	}
-	filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, candidateTorrents)
+	filesByHash := s.batchLoadCandidateFiles(ctx, instanceID, candidateTorrents, internalqb.FileListRead{})
 
 	matchedContent := make([]contentPrefilterMatchedTorrent, 0, len(candidates))
 	contentMatches := make([]string, 0, len(candidates))
