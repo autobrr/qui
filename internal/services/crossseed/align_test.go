@@ -11,6 +11,7 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
@@ -1080,7 +1081,7 @@ type rootlessFolderAlignmentSyncManager struct {
 	renames []fileRenameInstruction
 }
 
-func (m *rootlessFolderAlignmentSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *rootlessFolderAlignmentSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	result := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, hash := range hashes {
 		cp := make(qbt.TorrentFiles, len(m.files))

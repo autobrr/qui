@@ -30,7 +30,7 @@ func (s *seededTorrents) GetCachedInstanceTorrents(context.Context, int) ([]qbit
 	return views, nil
 }
 
-func (s *seededTorrents) GetTorrentFilesBatch(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
+func (s *seededTorrents) GetTorrentFilesBatch(context.Context, int, []string, qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	return s.files, nil
 }
 

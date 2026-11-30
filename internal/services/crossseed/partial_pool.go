@@ -69,7 +69,7 @@ var (
 
 type partialPoolSync interface {
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 	BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
@@ -247,8 +247,7 @@ func (s *partialPoolCoordinator) join(
 	if fetchHash == "" {
 		fetchHash = memberKey
 	}
-	refreshCtx := qbittorrent.WithPostAddFileFetchRetry(qbittorrent.WithForceFilesRefresh(ctx))
-	filesByHash, err := s.syncManager.GetTorrentFilesBatch(refreshCtx, candidate.InstanceID, []string{fetchHash})
+	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, candidate.InstanceID, []string{fetchHash}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh(), AfterAdd: true})
 	if err != nil {
 		return nil, nil, fmt.Errorf("refresh added partial pool files: %w", err)
 	}
@@ -1052,7 +1051,7 @@ func (s *partialPoolCoordinator) refreshPartialPoolFiles(
 		for _, request := range requests {
 			hashes = append(hashes, request.hash)
 		}
-		filesByHash, err := s.syncManager.GetTorrentFilesBatch(qbittorrent.WithForceFilesRefresh(ctx), instanceID, hashes)
+		filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 		if err != nil {
 			complete = false
 			continue
@@ -1125,7 +1124,7 @@ func (s *partialPoolCoordinator) refreshPartialPoolMemberSnapshot(ctx context.Co
 	if hash == "" {
 		hash = member.TorrentKey
 	}
-	filesByHash, err := s.syncManager.GetTorrentFilesBatch(qbittorrent.WithForceFilesRefresh(ctx), member.InstanceID, []string{hash})
+	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, member.InstanceID, []string{hash}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil {
 		return false
 	}

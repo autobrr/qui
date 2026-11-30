@@ -841,7 +841,7 @@ func TestGetTorrentFilesBatch_NormalizesAndCaches(t *testing.T) {
 	}
 	sm.SetFilesManager(fm)
 
-	filesByHash, err := sm.GetTorrentFilesBatch(ctx, 1, []string{"  " + strings.ToUpper(filesHashA) + " ", filesHashA, filesHashBMixed})
+	filesByHash, err := sm.GetTorrentFilesBatch(ctx, 1, []string{"  " + strings.ToUpper(filesHashA) + " ", filesHashA, filesHashBMixed}, FileListRead{})
 	require.NoError(t, err)
 
 	require.Len(t, filesByHash, 2)
@@ -877,7 +877,7 @@ func TestGetTorrentFilesBatch_DefaultOmitsPerHashFailure(t *testing.T) {
 	}
 	sm.SetFilesManager(fm)
 
-	filesByHash, err := sm.GetTorrentFilesBatch(context.Background(), 1, []string{" " + strings.ToUpper(filesGoodHash) + " ", strings.ToUpper(filesBadHash)})
+	filesByHash, err := sm.GetTorrentFilesBatch(t.Context(), 1, []string{" " + strings.ToUpper(filesGoodHash) + " ", strings.ToUpper(filesBadHash)}, FileListRead{})
 
 	require.NoError(t, err)
 	require.Equal(t, map[string]qbt.TorrentFiles{filesGoodHash: goodFiles}, filesByHash)
@@ -899,7 +899,7 @@ func TestGetTorrentFilesBatch_CacheReadErrorFailsBatchWithoutFetching(t *testing
 	}
 	sm.SetFilesManager(fm)
 
-	filesByHash, err := sm.GetTorrentFilesBatch(context.Background(), 1, []string{strings.ToUpper(filesHashA), strings.ToUpper(filesHashB)})
+	filesByHash, err := sm.GetTorrentFilesBatch(t.Context(), 1, []string{strings.ToUpper(filesHashA), strings.ToUpper(filesHashB)}, FileListRead{})
 
 	require.ErrorIs(t, err, cacheErr)
 	require.Nil(t, filesByHash)
@@ -921,7 +921,7 @@ func TestGetTorrentFilesBatch_CacheReadErrorSingleHashFetchesFromClient(t *testi
 	}
 	sm.SetFilesManager(fm)
 
-	filesByHash, err := sm.GetTorrentFilesBatch(context.Background(), 1, []string{strings.ToUpper(filesHashA)})
+	filesByHash, err := sm.GetTorrentFilesBatch(t.Context(), 1, []string{strings.ToUpper(filesHashA)}, FileListRead{})
 
 	require.NoError(t, err)
 	require.Equal(t, map[string]qbt.TorrentFiles{filesHashA: files}, filesByHash)
@@ -945,7 +945,7 @@ func TestGetTorrentFilesBatch_DefaultReturnsAndCachesEmptyFileList(t *testing.T)
 	}
 	sm.SetFilesManager(fm)
 
-	filesByHash, err := sm.GetTorrentFilesBatch(context.Background(), 1, []string{strings.ToUpper(filesEmptyHash)})
+	filesByHash, err := sm.GetTorrentFilesBatch(t.Context(), 1, []string{strings.ToUpper(filesEmptyHash)}, FileListRead{})
 
 	require.NoError(t, err)
 	require.Equal(t, map[string]qbt.TorrentFiles{filesEmptyHash: {}}, filesByHash)
@@ -958,38 +958,39 @@ func TestGetTorrentFilesBatch_DefaultReturnsAndCachesEmptyFileList(t *testing.T)
 func TestGetTorrentFilesBatch_PostAddRetriesAndReturnsTerminalErrors(t *testing.T) {
 	t.Parallel()
 
-	transientErr := errors.New("not visible yet")
-	terminalErr := errors.New("still unavailable")
-	emptyFiles := qbt.TorrentFiles{}
-	readyFiles := qbt.TorrentFiles{{Name: "ready.mkv", Size: 1}}
-	client := &scriptedTorrentFilesClient{
-		responses: map[string][]torrentFilesResponse{
-			filesHashA: {
-				{err: transientErr},
-				{},
-				{files: &emptyFiles},
-				{files: &readyFiles},
+	synctest.Test(t, func(t *testing.T) {
+		transientErr := errors.New("not visible yet")
+		terminalErr := errors.New("still unavailable")
+		emptyFiles := qbt.TorrentFiles{}
+		readyFiles := qbt.TorrentFiles{{Name: "ready.mkv", Size: 1}}
+		client := &scriptedTorrentFilesClient{
+			responses: map[string][]torrentFilesResponse{
+				filesHashA: {
+					{err: transientErr},
+					{},
+					{files: &emptyFiles},
+					{files: &readyFiles},
+				},
+				filesFailHash: {{err: terminalErr}},
 			},
-			filesFailHash: {{err: terminalErr}},
-		},
-	}
-	fm := &stubFilesManager{cached: make(map[string]qbt.TorrentFiles)}
-	sm := &SyncManager{
-		torrentFilesClientProvider: func(context.Context, int) (torrentFilesClient, error) {
-			return client, nil
-		},
-		fileFetchMaxConcurrent: 1,
-	}
-	sm.SetFilesManager(fm)
+		}
+		fm := &stubFilesManager{cached: make(map[string]qbt.TorrentFiles)}
+		sm := &SyncManager{
+			torrentFilesClientProvider: func(context.Context, int) (torrentFilesClient, error) {
+				return client, nil
+			},
+			fileFetchMaxConcurrent: 1,
+		}
+		sm.SetFilesManager(fm)
 
-	ctx := WithPostAddFileFetchRetry(context.Background())
-	filesByHash, err := sm.getTorrentFilesBatch(ctx, 1, []string{" " + strings.ToUpper(filesHashA) + " ", filesFailHash}, bulkActionAddRetryAttempts, 0)
+		filesByHash, err := sm.GetTorrentFilesBatch(t.Context(), 1, []string{" " + strings.ToUpper(filesHashA) + " ", filesFailHash}, FileListRead{AfterAdd: true})
 
-	require.ErrorIs(t, err, terminalErr)
-	require.Equal(t, map[string]qbt.TorrentFiles{filesHashA: readyFiles}, filesByHash)
-	require.Equal(t, 4, client.callCount(filesHashA))
-	require.Equal(t, bulkActionAddRetryAttempts, client.callCount(filesFailHash))
-	require.Equal(t, []cacheCall{{hash: filesHashA, print: barePrint}}, fm.cacheCalls)
+		require.ErrorIs(t, err, terminalErr)
+		require.Equal(t, map[string]qbt.TorrentFiles{filesHashA: readyFiles}, filesByHash)
+		require.Equal(t, 4, client.callCount(filesHashA))
+		require.Equal(t, bulkActionAddRetryAttempts, client.callCount(filesFailHash))
+		require.Equal(t, []cacheCall{{hash: filesHashA, print: barePrint}}, fm.cacheCalls)
+	})
 }
 
 func TestFetchTorrentFilesWithRetry_Exhaustion(t *testing.T) {
@@ -1012,12 +1013,7 @@ func TestFetchTorrentFilesWithRetry_Exhaustion(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client := &scriptedTorrentFilesClient{responses: map[string][]torrentFilesResponse{"abc": {tt.response}}}
-			ctx := context.Background()
-			if tt.postAdd {
-				ctx = WithPostAddFileFetchRetry(ctx)
-			}
-
-			files, err := fetchTorrentFilesWithRetry(ctx, client, "abc", 3, 0)
+			files, err := fetchTorrentFilesWithRetry(t.Context(), client, "abc", 3, 0, tt.postAdd)
 
 			require.Nil(t, files)
 			require.EqualError(t, err, tt.wantError)
@@ -1037,7 +1033,7 @@ func TestFetchTorrentFilesWithRetry_CancellationStopsRequests(t *testing.T) {
 		cancel()
 		client := &scriptedTorrentFilesClient{}
 
-		_, err := fetchTorrentFilesWithRetry(ctx, client, "abc", 3, time.Hour)
+		_, err := fetchTorrentFilesWithRetry(ctx, client, "abc", 3, time.Hour, false)
 
 		require.ErrorIs(t, err, context.Canceled)
 		require.Zero(t, client.callCount("abc"))
@@ -1048,7 +1044,7 @@ func TestFetchTorrentFilesWithRetry_CancellationStopsRequests(t *testing.T) {
 		defer cancel()
 		client := &scriptedTorrentFilesClient{}
 
-		_, err := fetchTorrentFilesWithRetry(ctx, client, "abc", 3, time.Hour)
+		_, err := fetchTorrentFilesWithRetry(ctx, client, "abc", 3, time.Hour, false)
 
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 		require.Zero(t, client.callCount("abc"))
@@ -1062,7 +1058,7 @@ func TestFetchTorrentFilesWithRetry_CancellationStopsRequests(t *testing.T) {
 			},
 		}
 
-		_, err := fetchTorrentFilesWithRetry(ctx, client, "abc", 3, time.Hour)
+		_, err := fetchTorrentFilesWithRetry(ctx, client, "abc", 3, time.Hour, false)
 
 		require.ErrorIs(t, err, context.Canceled)
 		require.Equal(t, 1, client.callCount("abc"))
@@ -1090,7 +1086,7 @@ func TestGetTorrentFilesBatch_PartialFailureLogCapsErrorSample(t *testing.T) {
 		fileFetchMaxConcurrent: 1,
 	}
 
-	_, err := sm.GetTorrentFilesBatch(context.Background(), 7, hashes)
+	_, err := sm.GetTorrentFilesBatch(t.Context(), 7, hashes, FileListRead{})
 	require.NoError(t, err)
 
 	var partialFailureLog map[string]any
@@ -1128,7 +1124,7 @@ func TestGetTorrentFilesBatch_SanitizesInvalidUTF8(t *testing.T) {
 		},
 	}
 
-	filesByHash, err := sm.GetTorrentFilesBatch(ctx, 1, []string{filesHashA})
+	filesByHash, err := sm.GetTorrentFilesBatch(ctx, 1, []string{filesHashA}, FileListRead{})
 	require.NoError(t, err)
 	require.Len(t, filesByHash[filesHashA], 1)
 	require.True(t, utf8.ValidString(filesByHash[filesHashA][0].Name), "file name should be valid UTF-8")
@@ -1191,7 +1187,7 @@ func TestGetTorrentFilesBatch_IsolatesClientSliceReuse(t *testing.T) {
 		fileFetchMaxConcurrent: 1,
 	}
 
-	filesByHash, err := sm.GetTorrentFilesBatch(ctx, 1, []string{filesHashA, filesHashB})
+	filesByHash, err := sm.GetTorrentFilesBatch(ctx, 1, []string{filesHashA, filesHashB}, FileListRead{})
 	require.NoError(t, err)
 
 	require.Len(t, filesByHash, 2)
@@ -1234,7 +1230,7 @@ func TestGetTorrentFilesBatch_IsolatesCacheSliceReuse(t *testing.T) {
 	}
 	sm.SetFilesManager(fm)
 
-	filesByHash, err := sm.GetTorrentFilesBatch(ctx, 1, []string{filesHashA})
+	filesByHash, err := sm.GetTorrentFilesBatch(ctx, 1, []string{filesHashA}, FileListRead{})
 	require.NoError(t, err)
 
 	files, ok := filesByHash[filesHashA]
@@ -3489,7 +3485,7 @@ func TestGetTorrentFilesBatch_CancelSavesFinishedLists(t *testing.T) {
 	}
 	sm.SetFilesManager(fm)
 
-	_, err := sm.GetTorrentFilesBatch(ctx, 1, []string{cancelSlowHash, cancelDoneHash})
+	_, err := sm.GetTorrentFilesBatch(ctx, 1, []string{cancelSlowHash, cancelDoneHash}, FileListRead{})
 
 	require.ErrorIs(t, err, context.Canceled)
 	require.Equal(t, files, fm.cached[cancelDoneHash], "the list that came back before the cancel is in the file cache")

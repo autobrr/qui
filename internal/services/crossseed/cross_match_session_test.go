@@ -20,6 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 type countingSync struct {
@@ -28,13 +29,13 @@ type countingSync struct {
 	calls []string
 }
 
-func (c *countingSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (c *countingSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	c.mu.Lock()
 	for _, h := range hashes {
 		c.calls = append(c.calls, fmt.Sprintf("%d:%s", instanceID, h))
 	}
 	c.mu.Unlock()
-	return c.qbittorrentSync.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return c.qbittorrentSync.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func (c *countingSync) take() []string {

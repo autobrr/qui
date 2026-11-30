@@ -497,7 +497,7 @@ func (j *job) rename(ctx context.Context, p *part) error {
 				return err
 			}
 		}
-		files, err := j.svc.deps.Sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(ctx), j.target.ID, p.Hash.String())
+		files, err := j.svc.deps.Sync.GetTorrentFiles(ctx, j.target.ID, p.Hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 		if err != nil || files == nil || len(*files) != len(want) {
 			return temporary("qui cannot read the files of the torrent on %s: %v", j.target.Name, err)
 		}
@@ -787,7 +787,7 @@ func (j *job) changedOnSource(ctx context.Context) string {
 		if present[i].SavePath != p.SourceSavePath {
 			return "a torrent moved on " + j.source.Name
 		}
-		files, err := j.svc.deps.Sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(ctx), j.source.ID, p.Hash.String())
+		files, err := j.svc.deps.Sync.GetTorrentFiles(ctx, j.source.ID, p.Hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 		if err != nil || files == nil {
 			return "qui cannot read the names of the files on " + j.source.Name
 		}

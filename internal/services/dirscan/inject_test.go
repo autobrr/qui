@@ -23,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/hardlinktree"
@@ -53,7 +54,7 @@ type torrentManager interface {
 	torrentAdder
 	RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
 	RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 }
 
 type adderQbit struct {
@@ -111,7 +112,7 @@ func (a *failingTorrentAdder) RenameTorrentFolder(_ context.Context, _ int, _, _
 	return nil
 }
 
-func (a *failingTorrentAdder) GetTorrentFilesBatch(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
+func (a *failingTorrentAdder) GetTorrentFilesBatch(_ context.Context, _ int, _ []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	return nil, nil
 }
 
@@ -318,7 +319,7 @@ func (m *recordingTorrentManager) RenameTorrentFolder(_ context.Context, _ int, 
 	return nil
 }
 
-func (m *recordingTorrentManager) GetTorrentFilesBatch(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
+func (m *recordingTorrentManager) GetTorrentFilesBatch(_ context.Context, _ int, _ []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	return nil, nil
 }
 
@@ -648,7 +649,7 @@ func (m *safeRecordingManager) RenameTorrentFolder(_ context.Context, _ int, _, 
 	return nil
 }
 
-func (m *safeRecordingManager) GetTorrentFilesBatch(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
+func (m *safeRecordingManager) GetTorrentFilesBatch(_ context.Context, _ int, _ []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	return nil, nil
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 type runSession struct {
@@ -405,7 +406,7 @@ func (r *runSession) readMissingFiles(ctx context.Context, hashes []string) {
 		return
 	}
 	slices.Sort(missing)
-	filesByHash, err := r.filesRead.GetTorrentFilesBatch(ctx, r.instanceID, slices.Compact(missing))
+	filesByHash, err := r.filesRead.GetTorrentFilesBatch(ctx, r.instanceID, slices.Compact(missing), qbittorrent.FileListRead{})
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", r.instanceID).
 			Msg("automations: some cross-seed files could not be loaded")

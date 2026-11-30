@@ -1435,7 +1435,7 @@ func (f *fakeSyncManager) GetTorrentRefs(_ context.Context, instanceID int, filt
 	return nil, fmt.Errorf("instance %d not found", instanceID)
 }
 
-func (f *fakeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *fakeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if len(f.files) == 0 {
 		return nil, errors.New("files not configured")
 	}
@@ -1905,7 +1905,7 @@ func (f *infohashTestSyncManager) GetTorrentRefs(_ context.Context, instanceID i
 	return testTorrentRefs(copied), nil
 }
 
-func (f *infohashTestSyncManager) GetTorrentFilesBatch(_ context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *infohashTestSyncManager) GetTorrentFilesBatch(_ context.Context, instanceID int, hashes []string, _ internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	result := make(map[string]qbt.TorrentFiles, len(hashes))
 	if instFiles, ok := f.files[instanceID]; ok {
 		for _, h := range hashes {

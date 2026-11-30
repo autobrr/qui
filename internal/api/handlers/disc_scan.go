@@ -75,7 +75,7 @@ func (h *DiscScanHandler) Start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	files, err := h.resolver.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := h.resolver.GetTorrentFiles(ctx, instanceID, hash, qbittorrent.FileListRead{})
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "discscan:start") {
 			return

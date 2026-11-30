@@ -202,7 +202,7 @@ func newFolderSnapshots(instanceID int, d fsops.PathDialect, torrents []*qbt.Tor
 }
 
 func (sm *SyncManager) fillNoRootFiles(ctx context.Context, instanceID int, noRoot []string, snaps []folderSnapshot) {
-	files, err := sm.GetTorrentFilesBatch(ctx, instanceID, noRoot)
+	files, err := sm.GetTorrentFilesBatch(ctx, instanceID, noRoot, FileListRead{})
 	if err != nil {
 		log.Debug().Err(err).Int("instanceID", instanceID).Msg("folder cleanup: file lists unavailable")
 	}

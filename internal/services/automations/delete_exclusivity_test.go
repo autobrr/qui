@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 var writeStubActions = map[string]string{
@@ -291,14 +292,14 @@ type deadlineReader struct {
 	unbounded int
 }
 
-func (r *deadlineReader) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (r *deadlineReader) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	r.mu.Lock()
 	r.reads++
 	if _, ok := ctx.Deadline(); !ok {
 		r.unbounded++
 	}
 	r.mu.Unlock()
-	return r.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return r.filesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func TestApplyRules_OverlapCheckReadsStopAtTheApplyTimeout(t *testing.T) {

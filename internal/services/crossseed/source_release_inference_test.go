@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 func TestDeriveSourceReleaseForSearch(t *testing.T) {
@@ -382,7 +383,7 @@ type fileRequestRecorder struct {
 	serve     func(ctx context.Context, hashes []string) (map[string]qbt.TorrentFiles, error)
 }
 
-func (r *fileRequestRecorder) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (r *fileRequestRecorder) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	r.mu.Lock()
 	r.requested = append(r.requested, hashes...)
 	serve := r.serve
@@ -390,7 +391,7 @@ func (r *fileRequestRecorder) GetTorrentFilesBatch(ctx context.Context, instance
 	if serve != nil {
 		return serve(ctx, hashes)
 	}
-	return r.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return r.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func (r *fileRequestRecorder) requests() []string {

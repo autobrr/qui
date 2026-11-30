@@ -61,7 +61,7 @@ func (idx *seedingIndex) knowsNotSeeding(id hardlink.FileID) bool {
 
 type torrentFilesReader interface {
 	GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	SeedingReady(ctx context.Context, instanceID int) error
 }
 
@@ -83,7 +83,7 @@ func (s *Service) buildFileIDIndex(ctx context.Context, instance *models.Instanc
 		return index, nil
 	}
 
-	filesByHash, err := s.torrentFiles.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	filesByHash, err := s.torrentFiles.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, fmt.Errorf("get torrent files batch: %w", err)
 	}
