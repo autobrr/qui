@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -105,5 +106,46 @@ func assertStructuredRateLimit(t *testing.T, err error) {
 	}
 	if got := responseErr.RetryAfterHeader(); got != "41" {
 		t.Errorf("RetryAfterHeader() = %q, want %q", got, "41")
+	}
+}
+
+func TestSearchDirectCtxDoesNotPanicOnUnparseableHost(t *testing.T) {
+	for _, host := range []string{"http://a b", "http://[::1"} {
+		t.Run(host, func(t *testing.T) {
+			client := NewClient(Config{Host: host, APIKey: "fake-jackett-api-key-0000", DirectMode: true})
+			var recovered any
+			var err error
+			func() {
+				defer func() { recovered = recover() }()
+				_, err = client.SearchDirectCtx(t.Context(), "query", map[string]string{})
+			}()
+			if recovered != nil {
+				t.Fatalf("SearchDirectCtx panicked: %v", recovered)
+			}
+			assertPlainHostError(t, err)
+		})
+	}
+}
+
+func TestGetTorrentsCtxReportsUnparseableHost(t *testing.T) {
+	for _, host := range []string{"http://a b", "http://[::1"} {
+		t.Run(host, func(t *testing.T) {
+			client := NewClient(Config{Host: host, APIKey: "fake-jackett-api-key-0000"})
+			_, err := client.GetTorrentsCtx(t.Context(), "tracker", map[string]string{"apikey": "fake-jackett-api-key-0000"})
+			assertPlainHostError(t, err)
+		})
+	}
+}
+
+func assertPlainHostError(t *testing.T, err error) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("expected an error for an unparseable host")
+	}
+	if strings.Contains(err.Error(), "fake-jackett-api-key-0000") {
+		t.Fatalf("error contains the API key: %v", err)
+	}
+	if !strings.Contains(err.Error(), "invalid host") {
+		t.Fatalf("error does not name the host: %v", err)
 	}
 }

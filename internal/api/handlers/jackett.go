@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -302,6 +303,8 @@ func (h *JackettHandler) ListIndexers(w http.ResponseWriter, r *http.Request) {
 	RespondJSON(w, r, http.StatusOK, indexers)
 }
 
+const invalidBaseURLMessage = "base_url is not a valid URL"
+
 func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name            string                          `json:"name"`
@@ -338,6 +341,10 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 	if baseURL == "" {
 		RespondError(w, http.StatusBadRequest, "base_url is required")
+		return
+	}
+	if _, err := url.Parse(baseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
 		return
 	}
 	if apiKey == "" && req.SourceIndexerID != nil {
@@ -500,6 +507,10 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 	trimmedBaseURL := strings.TrimSpace(req.BaseURL)
 	trimmedAPIKey := strings.TrimSpace(req.APIKey)
 	trimmedBaseURL, req.BasicUsername, req.BasicPassword = normalizeBasicAuthFromURL(trimmedBaseURL, req.BasicUsername, req.BasicPassword)
+	if _, err := url.Parse(trimmedBaseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
+		return
+	}
 
 	params := models.TorznabIndexerUpdateParams{
 		Name:     trimmedName,
