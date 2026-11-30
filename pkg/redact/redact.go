@@ -15,9 +15,11 @@ import (
 	"unicode/utf8"
 )
 
-var sensitiveParams = []string{"apikey", "api_key", "passkey", "token", "password", "authkey", "torrent_pass"}
+const sensitiveParamName = `(?i:apikey|api_key|passkey|token|password|authkey|torrent_pass)`
 
-var sensitiveParamRegex = regexp.MustCompile(`(?i)(apikey|api_key|passkey|token|password|authkey|torrent_pass)=([^&\s]*)`)
+var sensitiveParamNameRegex = regexp.MustCompile(sensitiveParamName)
+
+var sensitiveParamRegex = regexp.MustCompile(`(` + sensitiveParamName + `)=([^&\s]*)`)
 
 var proxyPathRegex = regexp.MustCompile(`(/proxy/)([^/]+)(/|$)`)
 
@@ -70,16 +72,9 @@ func URLString(raw string) string {
 
 	query := parsed.Query()
 	for key, values := range query {
-		redactedWholeParam := false
-		for _, param := range sensitiveParams {
-			if strings.EqualFold(key, param) {
-				query[key] = []string{"REDACTED"}
-				modified = true
-				redactedWholeParam = true
-				break
-			}
-		}
-		if redactedWholeParam {
+		if sensitiveParamNameRegex.MatchString(key) {
+			query[key] = []string{"REDACTED"}
+			modified = true
 			continue
 		}
 		for i, value := range values {
