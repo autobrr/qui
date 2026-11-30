@@ -1409,7 +1409,7 @@ paths:
         '404':
           description: Instance not found
         '409':
-          description: The host presented a different key, the instance is already pinned, or its endpoint changed
+          description: The host presented a different key (`code` is `ssh_host_key_mismatch`), the instance is already pinned (`ssh_host_key_already_pinned`), or its endpoint changed (`ssh_endpoint_changed`)
         '502':
           description: The host could not be reached or the SSH handshake failed
         '500':
@@ -1445,7 +1445,7 @@ paths:
         '404':
           description: Instance not found
         '409':
-          description: The host presented a different key, the instance is not pinned, its endpoint changed, or an orphan scan deletion is running on it
+          description: The host presented a different key (`code` is `ssh_host_key_mismatch`), the instance is not pinned (`ssh_host_key_not_pinned`), its endpoint changed (`ssh_endpoint_changed`), or an orphan scan deletion is running on it (no `code`)
         '502':
           description: The host could not be reached or the SSH handshake failed
         '500':
@@ -9517,6 +9517,9 @@ components:
       properties:
         error:
           type: string
+        code:
+          type: string
+          description: A stable name for the cause, on the responses that say they send one. Absent on every other error.
 
     TransferRequest:
       type: object

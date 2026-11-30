@@ -20,6 +20,7 @@ import (
 
 type ErrorResponse struct {
 	Error string `json:"error"`
+	Code  string `json:"code,omitempty"`
 }
 
 type WarningResponse struct {
@@ -31,8 +32,13 @@ func RespondJSON(w http.ResponseWriter, r *http.Request, status int, data any) {
 }
 
 func RespondError(w http.ResponseWriter, status int, message string) {
+	RespondErrorCode(w, status, "", message)
+}
+
+func RespondErrorCode(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, secrets.Audience{}, status, ErrorResponse{
 		Error: message,
+		Code:  code,
 	})
 }
 

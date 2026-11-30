@@ -207,6 +207,24 @@ func (h *InstancesHandler) TestSSHConnection(w http.ResponseWriter, r *http.Requ
 	RespondJSON(w, r, http.StatusOK, response)
 }
 
+const (
+	sshCodeHostKeyMismatch      = "ssh_host_key_mismatch"
+	sshCodeHostKeyAlreadyPinned = "ssh_host_key_already_pinned"
+	sshCodeHostKeyNotPinned     = "ssh_host_key_not_pinned"
+	sshCodeEndpointChanged      = "ssh_endpoint_changed"
+)
+
+func respondSSHPinConflict(w http.ResponseWriter, err error) {
+	code := sshCodeEndpointChanged
+	switch {
+	case errors.Is(err, models.ErrSSHHostKeyAlreadyPinned):
+		code = sshCodeHostKeyAlreadyPinned
+	case errors.Is(err, models.ErrSSHHostKeyNotPinned):
+		code = sshCodeHostKeyNotPinned
+	}
+	RespondErrorCode(w, http.StatusConflict, code, err.Error())
+}
+
 func (h *InstancesHandler) ConfirmSSHHostKey(w http.ResponseWriter, r *http.Request) {
 	h.pinHostKey(w, r, false)
 }
@@ -239,10 +257,10 @@ func (h *InstancesHandler) pinHostKey(w http.ResponseWriter, r *http.Request, re
 
 	switch pinned := instance.SSHHostKeyEncrypted != ""; {
 	case pinned && !replace:
-		RespondError(w, http.StatusConflict, models.ErrSSHHostKeyAlreadyPinned.Error())
+		respondSSHPinConflict(w, models.ErrSSHHostKeyAlreadyPinned)
 		return
 	case !pinned && replace:
-		RespondError(w, http.StatusConflict, models.ErrSSHHostKeyNotPinned.Error())
+		respondSSHPinConflict(w, models.ErrSSHHostKeyNotPinned)
 		return
 	}
 
@@ -259,7 +277,7 @@ func (h *InstancesHandler) pinHostKey(w http.ResponseWriter, r *http.Request, re
 		case errors.Is(err, models.ErrSSHKeyNotConfigured):
 			RespondError(w, http.StatusBadRequest, "SSH credentials are not configured for this instance")
 		case mismatch:
-			RespondError(w, http.StatusConflict, "Host presented a different key than the one being confirmed")
+			RespondErrorCode(w, http.StatusConflict, sshCodeHostKeyMismatch, "Host presented a different key than the one being confirmed")
 		case r.Context().Err() != nil:
 		case errors.Is(err, sshpool.ErrConnect):
 			log.Debug().Err(err).Int("instanceID", instance.ID).Msg("SSH host key confirmation could not connect")
@@ -305,7 +323,7 @@ func (h *InstancesHandler) pinHostKey(w http.ResponseWriter, r *http.Request, re
 		case errors.Is(err, models.ErrSSHHostKeyAlreadyPinned),
 			errors.Is(err, models.ErrSSHHostKeyNotPinned),
 			errors.Is(err, models.ErrSSHEndpointChanged):
-			RespondError(w, http.StatusConflict, err.Error())
+			respondSSHPinConflict(w, err)
 		default:
 			log.Error().Err(err).Int("instanceID", instance.ID).Msg("Failed to pin SSH host key")
 			RespondError(w, http.StatusInternalServerError, "Failed to pin SSH host key")
