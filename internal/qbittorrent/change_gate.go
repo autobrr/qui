@@ -85,6 +85,15 @@ func (sm *SyncManager) HasHolds(instanceID int) bool {
 	return holds != nil && holds.HoldsAny(instanceID)
 }
 
+func (sm *SyncManager) HasGateWork(instanceID int) bool {
+	holds, ender := sm.gateParts()
+	return (holds != nil && holds.HoldsAny(instanceID)) || (ender != nil && ender.SharesActive(instanceID))
+}
+
+func (sm *SyncManager) PassGate(ctx context.Context, instanceID int, change Change, actor Actor) error {
+	return sm.passGate(ctx, instanceID, change, actor)
+}
+
 func (sm *SyncManager) CheckHeld(ctx context.Context, instanceID int, requested []infohash.Hash, actor Actor) (heldErr, verifyErr error) {
 	err := sm.CheckChange(ctx, instanceID, Change{Kind: ChangeSetLocation, Hashes: requested}, actor)
 	if check, ok := errors.AsType[*HoldCheckError](err); ok {

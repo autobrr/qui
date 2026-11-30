@@ -130,10 +130,15 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 
 	updated := maps.Clone(categories)
 	edited := updated[change.EditedCategory]
-	edited.SavePath = change.Path
+	if !change.KeepSavePath {
+		edited.SavePath = change.Path
+	}
 	updated[change.EditedCategory] = edited
 	return func(t *qbt.Torrent) bool {
-		d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath, categories[change.EditedCategory].SavePath, change.Path))
+		if change.EditDownloadPath && t.Progress < 1 {
+			return false
+		}
+		d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath, categories[change.EditedCategory].SavePath, edited.SavePath))
 		defaultSave := d.Clean(prefs.SavePath)
 		before := CategorySavePath(d, t.Category, categories, defaultSave, rule)
 		after := CategorySavePath(d, t.Category, updated, defaultSave, rule)

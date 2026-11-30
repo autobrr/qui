@@ -67,13 +67,15 @@ func (k ChangeKind) String() string {
 }
 
 type Change struct {
-	Kind           ChangeKind
-	All            bool
-	Hashes         []infohash.Hash
-	Path           string
-	Category       string
-	EditedCategory string
-	Categories     []string
+	Kind             ChangeKind
+	All              bool
+	Hashes           []infohash.Hash
+	Path             string
+	KeepSavePath     bool
+	EditDownloadPath bool
+	Category         string
+	EditedCategory   string
+	Categories       []string
 }
 
 func (c Change) On(ids []string) Change {
