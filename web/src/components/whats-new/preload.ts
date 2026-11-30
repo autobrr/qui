@@ -18,7 +18,9 @@ function releaseImage(url: string): HTMLImageElement {
 }
 
 export function preloadReleaseImages(body: string) {
-  for (const url of releaseImageUrls(body)) releaseImage(url)
+  const urls = new Set(releaseImageUrls(body))
+  for (const url of images.keys()) if (!urls.has(url)) images.delete(url)
+  for (const url of urls) releaseImage(url)
 }
 
 export function showReleaseImage(container: HTMLElement, url: string, alt: string) {

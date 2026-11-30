@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
+import { preloadReleaseImages } from "./preload"
 import { InlineMarkdown, ReleaseMarkdown } from "./ReleaseMarkdown"
 
 describe("ReleaseMarkdown", () => {
@@ -45,6 +46,28 @@ describe("ReleaseMarkdown", () => {
 
     render(<ReleaseMarkdown markdown={markdown} />)
     expect(screen.getByAltText("Before")).toBe(preloaded)
+  })
+
+  it("lets go of an image that newer notes no longer show", () => {
+    const markdown = "![Old page](https://example.invalid/old.png)"
+    render(<ReleaseMarkdown markdown={markdown} />)
+    const old = screen.getByAltText("Old page")
+    cleanup()
+
+    preloadReleaseImages("![New page](https://example.invalid/new.png)")
+    render(<ReleaseMarkdown markdown={markdown} />)
+    expect(screen.getByAltText("Old page")).not.toBe(old)
+  })
+
+  it("keeps an image that edited notes still show", () => {
+    const markdown = "![Rules page](https://example.invalid/rules.png)"
+    render(<ReleaseMarkdown markdown={markdown} />)
+    const kept = screen.getByAltText("Rules page")
+    cleanup()
+
+    preloadReleaseImages(`${markdown}\n\nFixed a typo.`)
+    render(<ReleaseMarkdown markdown={markdown} />)
+    expect(screen.getByAltText("Rules page")).toBe(kept)
   })
 
   it("shows quoted text", () => {
