@@ -193,6 +193,30 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 			name: "music artist missing locally with a format", announcement: "Various Composers performed by Lumen Fields - Lumen Fields Recital [2025] (CD FLAC Lossless)",
 			sourceName: "Lumen Fields Recital (2025) [Flac]", wantMatch: true,
 		},
+		{
+			name: "music 24-bit written as a sample rate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24-96 Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
+		},
+		{
+			name: "music 16-bit written as a sample rate against 24-bit", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24BIT Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) - WEB FLAC 16-44", wantMatch: false,
+		},
+		{
+			name: "music album title with a codec word", announcement: "Northwind - Magnum Opus [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Magnum Opus (2025)", wantMatch: true,
+		},
+		{
+			name: "music album title that starts with a codec word", announcement: "Northwind - Opus No. 5 [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Opus No. 5 (2025)", wantMatch: true,
+		},
+		{
+			name: "music format after the year", announcement: "Lumen Fields - Quiet Rivers [2025] (CD MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) - FLAC", wantMatch: false,
+		},
+		{
+			name: "music scene name with a source", announcement: "Lumen Fields - Quiet Rivers [2025] (CD MP3 320)",
+			sourceName: "Lumen_Fields-Quiet_Rivers-CD-FLAC-2025-LUMA", wantMatch: false,
+		},
 	}
 
 	for _, tt := range tests {

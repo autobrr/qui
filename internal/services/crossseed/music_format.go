@@ -26,6 +26,10 @@ var musicCodecs = map[string]bool{"FLAC": true, "MP3": true, "AAC": true, "ALAC"
 
 var mp3Bitrates = map[string]bool{"320": true, "256": true, "192": true, "V0": true, "V1": true, "V2": true, "APS": true, "APX": true}
 
+var sampleRates = map[string]bool{"44": true, "48": true, "88": true, "96": true, "176": true, "192": true}
+
+var musicSources = map[string]bool{"WEB": true, "CD": true, "VINYL": true}
+
 type nameToken struct {
 	text      string
 	bracketed bool
@@ -61,24 +65,43 @@ func nameTokens(name string) []nameToken {
 func readMusicFormat(name string) musicFormat {
 	tokens := nameTokens(name)
 	var format musicFormat
+	pastTitle := false
 	for i, token := range tokens {
-		nextIsBit := i+1 < len(tokens) && tokens[i+1].text == "BIT"
 		afterMP3 := i > 0 && tokens[i-1].text == "MP3"
+		depth := bitDepthAt(tokens, i)
 		switch text := token.text; {
-		case musicCodecs[text]:
+		case musicCodecs[text] && (token.bracketed || pastTitle || bitDepthAt(tokens, i+1) != 0):
 			format.codec = text
 		case (token.bracketed || afterMP3) && mp3Bitrates[text]:
 			format.bitrate = text
-		case text == "24BIT", text == "24" && nextIsBit:
-			format.bitDepth = 24
-		case text == "16BIT", text == "16" && nextIsBit:
-			format.bitDepth = 16
+		case depth != 0:
+			format.bitDepth = depth
 		}
+		pastTitle = pastTitle || token.bracketed || musicSources[token.text]
 	}
 	if format.codec == "" && format.bitrate != "" {
 		format.codec = "MP3"
 	}
 	return format
+}
+
+func bitDepthAt(tokens []nameToken, i int) int {
+	if i >= len(tokens) {
+		return 0
+	}
+	next := ""
+	if i+1 < len(tokens) {
+		next = tokens[i+1].text
+	}
+	statesDepth := next == "BIT" || sampleRates[next]
+	switch text := tokens[i].text; {
+	case text == "24BIT", text == "24" && statesDepth:
+		return 24
+	case text == "16BIT", text == "16" && statesDepth:
+		return 16
+	default:
+		return 0
+	}
 }
 
 func (local musicFormat) conflictsWith(announced musicFormat) bool {
@@ -104,7 +127,7 @@ func unknownSizeMusicRejectReason(local, announced namedRelease) string {
 	if localFormat.conflictsWith(readMusicFormat(announced.rawName)) {
 		return musicFormatMismatchReason
 	}
-	if local.release != nil && local.release.Artist == "" && localFormat.codec == "" {
+	if local.release != nil && local.release.Artist == "" && !strings.Contains(local.rawName, "-") && localFormat.codec == "" {
 		return musicArtistMissingReason
 	}
 	return ""
