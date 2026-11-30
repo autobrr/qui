@@ -129,6 +129,58 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 			name: "explicit group conflict", announcement: "Silver.Harbor.S01E05.1080p.WEB-DL.H.264-NOVA",
 			sourceName: "Silver.Harbor.S01E05.1080p.WEB-DL.H.264-LUMA", wantMatch: false,
 		},
+		{
+			name: "video audio difference", announcement: "Silver.Harbor.S01E05.1080p.BluRay.FLAC.2.0.H.264-LUMA",
+			sourceName: "Silver.Harbor.S01E05.1080p.BluRay.AAC.2.0.H.264-LUMA", wantMatch: true,
+		},
+		{
+			name: "music same format", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB FLAC]", wantMatch: true,
+		},
+		{
+			name: "music mp3 against flac", announcement: "Lumen Fields - Quiet Rivers [2025] (CD MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [CD FLAC]", wantMatch: false,
+		},
+		{
+			name: "music v0 against 320", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 V0 (VBR))",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 320]", wantMatch: false,
+		},
+		{
+			name: "music same bitrate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 320]", wantMatch: true,
+		},
+		{
+			name: "music 24-bit against flac with no bit depth", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24BIT Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB FLAC]", wantMatch: true,
+		},
+		{
+			name: "music flac with no bit depth against 16-bit", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Lumen_Fields-Quiet_Rivers-16BIT-WEB-FLAC-2025-LUMA", wantMatch: true,
+		},
+		{
+			name: "music 24-bit against 16-bit", announcement: "Lumen_Fields-Quiet_Rivers-24BIT-WEB-FLAC-2025-LUMA",
+			sourceName: "Lumen_Fields-Quiet_Rivers-16BIT-WEB-FLAC-2025-LUMA", wantMatch: false,
+		},
+		{
+			name: "music plain flac against 24-bit", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers - FLAC (24bit-48kHz)", wantMatch: false,
+		},
+		{
+			name: "music 24-bit on both", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24BIT Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
+		},
+		{
+			name: "music format missing locally", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025)", wantMatch: true,
+		},
+		{
+			name: "music artist and format missing locally", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Quiet Rivers", wantMatch: false,
+		},
+		{
+			name: "music artist missing locally with a format", announcement: "Various Composers performed by Lumen Fields - Lumen Fields Recital [2025] (CD FLAC Lossless)",
+			sourceName: "Lumen Fields Recital (2025) [Flac]", wantMatch: true,
+		},
 	}
 
 	for _, tt := range tests {
