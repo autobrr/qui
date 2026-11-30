@@ -166,6 +166,8 @@ These endpoints proxy to qBittorrent and update qui's local state:
 | `/api/v2/torrents/filePrio` | Forwards to qBittorrent unchanged |
 | `/api/v2/torrents/removeCategories` | Forwards to qBittorrent unchanged |
 
+qui accepts `/api/v2/torrents/add` and each write in this table below `/api/v2/torrents/` only as a POST request, as qBittorrent 4.5 and later do. A request with another method gets `405 Method Not Allowed`, and qui sends nothing to qBittorrent.
+
 qui removes leftover folders only after qBittorrent answers with success, only on an instance with **Local Filesystem Access** or on a [remote instance](./ssh-access.md), and only for a request sent as a URL-encoded form. See [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents).
 
 #### Torrents that a Transfer or a Share holds

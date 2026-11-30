@@ -400,8 +400,11 @@ func (h *Handler) Routes(r chi.Router) {
 
 	proxyRouter.Route(proxyRoute, func(pr chi.Router) {
 		pr.Use(h.routeByForwardedPath, h.prepareProxyContextMiddleware, h.noteTorrentWrites)
+		write := func(path string, handle http.HandlerFunc) {
+			pr.HandleFunc(path, postOnly(handle))
+		}
 
-		pr.Post("/api/v2/torrents/reannounce", h.handleReannounce)
+		write("/api/v2/torrents/reannounce", h.handleReannounce)
 
 		pr.Post("/api/v2/auth/login", h.handleAuthLogin)
 		pr.Get("/api/v2/sync/maindata", h.handleSyncMainData)
@@ -414,20 +417,20 @@ func (h *Handler) Routes(r chi.Router) {
 		pr.Get("/api/v2/torrents/search", h.handleTorrentSearch)
 		pr.Get("/api/v2/torrents/mediainfo", h.handleTorrentMediaInfo)
 
-		pr.Post("/api/v2/torrents/setLocation", h.handleSetLocation)
-		pr.Post("/api/v2/torrents/renameFile", h.handleRenameFile)
-		pr.Post("/api/v2/torrents/renameFolder", h.handleRenameFolder)
-		pr.Post("/api/v2/torrents/rename", h.handleRenameTorrent)
-		pr.Post("/api/v2/torrents/filePrio", h.handleFilePrio)
-		pr.Post("/api/v2/torrents/removeCategories", h.handleRemoveCategories)
-		pr.Post("/api/v2/torrents/delete", h.handleDeleteTorrents)
-		pr.Post("/api/v2/torrents/add", h.handleAddTorrents)
+		write("/api/v2/torrents/setLocation", h.handleSetLocation)
+		write("/api/v2/torrents/renameFile", h.handleRenameFile)
+		write("/api/v2/torrents/renameFolder", h.handleRenameFolder)
+		write("/api/v2/torrents/rename", h.handleRenameTorrent)
+		write("/api/v2/torrents/filePrio", h.handleFilePrio)
+		write("/api/v2/torrents/removeCategories", h.handleRemoveCategories)
+		write("/api/v2/torrents/delete", h.handleDeleteTorrents)
+		write("/api/v2/torrents/add", h.handleAddTorrents)
 
-		pr.Post("/api/v2/torrents/setCategory", h.handleSetCategory)
-		pr.Post("/api/v2/torrents/setAutoManagement", h.handleSetAutoManagement)
-		pr.Post("/api/v2/torrents/editCategory", h.handleEditCategory)
-		pr.Post("/api/v2/torrents/setSavePath", h.handleSetSavePath)
-		pr.Post("/api/v2/torrents/setDownloadPath", h.handleSetDownloadPath)
+		write("/api/v2/torrents/setCategory", h.handleSetCategory)
+		write("/api/v2/torrents/setAutoManagement", h.handleSetAutoManagement)
+		write("/api/v2/torrents/editCategory", h.handleEditCategory)
+		write("/api/v2/torrents/setSavePath", h.handleSetSavePath)
+		write("/api/v2/torrents/setDownloadPath", h.handleSetDownloadPath)
 
 		pr.HandleFunc("/", h.ServeHTTP)
 		pr.HandleFunc("/*", h.ServeHTTP)
