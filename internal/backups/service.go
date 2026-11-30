@@ -112,11 +112,13 @@ type backupTagMutator interface {
 
 type backupTorrentMutator interface {
 	AddTorrent(ctx context.Context, instanceID int, fileContent []byte, options map[string]string) (*qbt.TorrentAddResponse, error)
-	SetCategory(ctx context.Context, instanceID int, hashes []string, category string) error
+	SetCategory(ctx context.Context, instanceID int, hashes []string, category string, actor qbittorrent.Actor) error
 	SetTags(ctx context.Context, instanceID int, hashes []string, tags string) error
 	ResumeWhenComplete(instanceID int, hashes []string, opts qbittorrent.ResumeWhenCompleteOptions)
-	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.DeleteActor) error
+	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.Actor) error
 }
+
+var _ backupTorrentMutator = (*qbittorrent.SyncManager)(nil)
 
 type job struct {
 	runID      int64

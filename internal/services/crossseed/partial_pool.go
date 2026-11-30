@@ -230,40 +230,9 @@ func (s *partialPoolCoordinator) join(
 		descriptors = parsedDescriptors
 	}
 
-	memberAliases := hashAliases(memberKey, infohashV1, infohashV2)
-	fetchHash := ""
-	if responseIDs := hashAliases(addedTorrentIDs...); len(responseIDs) > 0 {
-		fetchHash = responseIDs[0]
-	} else {
-		addedTorrent, found, resolveErr := s.syncManager.HasTorrentByAnyHash(ctx, candidate.InstanceID, infohash.ParseAll(memberAliases))
-		if resolveErr != nil {
-			return nil, nil, fmt.Errorf("resolve added partial pool torrent: %w", resolveErr)
-		}
-		if found && addedTorrent != nil {
-			fetchHash = addedTorrent.Hash
-			if fetchHash == "" {
-				fetchHash = partialPoolCanonicalTorrentKey(addedTorrent)
-			}
-		}
-	}
-	if fetchHash == "" {
-		fetchHash = memberKey
-	}
-	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, candidate.InstanceID, []string{fetchHash}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh(), AfterAdd: true})
+	files, err := s.addedPartialPoolFiles(ctx, candidate.InstanceID, addedTorrentIDs, memberKey, infohashV1, infohashV2)
 	if err != nil {
-		return nil, nil, fmt.Errorf("refresh added partial pool files: %w", err)
-	}
-	files := filesByHash[fetchHash]
-	if len(files) == 0 {
-		for _, alias := range hashAliases(fetchHash, memberKey, infohashV1, infohashV2) {
-			if len(filesByHash[alias]) > 0 {
-				files = filesByHash[alias]
-				break
-			}
-		}
-	}
-	if len(files) == 0 {
-		return nil, nil, errors.New("added partial pool torrent returned no files")
+		return nil, nil, err
 	}
 
 	materializedPaths := make(map[string]struct{}, len(materializedFiles))
@@ -319,6 +288,45 @@ func (s *partialPoolCoordinator) join(
 		},
 		Files: fileRows,
 	})
+}
+
+func (s *partialPoolCoordinator) addedPartialPoolFiles(ctx context.Context, instanceID int, addedTorrentIDs []string, memberKey, infohashV1, infohashV2 string) (qbt.TorrentFiles, error) {
+	memberAliases := hashAliases(memberKey, infohashV1, infohashV2)
+	fetchHash := ""
+	if responseIDs := hashAliases(addedTorrentIDs...); len(responseIDs) > 0 {
+		fetchHash = responseIDs[0]
+	} else {
+		addedTorrent, found, resolveErr := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, infohash.ParseAll(memberAliases))
+		if resolveErr != nil {
+			return nil, fmt.Errorf("resolve added partial pool torrent: %w", resolveErr)
+		}
+		if found && addedTorrent != nil {
+			fetchHash = addedTorrent.Hash
+			if fetchHash == "" {
+				fetchHash = partialPoolCanonicalTorrentKey(addedTorrent)
+			}
+		}
+	}
+	if fetchHash == "" {
+		fetchHash = memberKey
+	}
+	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{fetchHash}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh(), AfterAdd: true})
+	if err != nil {
+		return nil, fmt.Errorf("refresh added partial pool files: %w", err)
+	}
+	files := filesByHash[fetchHash]
+	if len(files) == 0 {
+		for _, alias := range hashAliases(fetchHash, memberKey, infohashV1, infohashV2) {
+			if len(filesByHash[alias]) > 0 {
+				files = filesByHash[alias]
+				break
+			}
+		}
+	}
+	if len(files) == 0 {
+		return nil, errors.New("added partial pool torrent returned no files")
+	}
+	return files, nil
 }
 
 func (s *partialPoolCoordinator) recordPartialPoolRecheckRequested(ctx context.Context, now time.Time, member *models.CrossSeedPartialPoolMember) bool {

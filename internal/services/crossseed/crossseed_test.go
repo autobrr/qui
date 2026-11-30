@@ -1492,7 +1492,7 @@ func (f *fakeSyncManager) RecheckAdded(ctx context.Context, instanceID int, hash
 	return f.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
-func (f *fakeSyncManager) RenameTorrent(_ context.Context, _ int, _, _ string) error {
+func (f *fakeSyncManager) RenameTorrent(_ context.Context, _ int, _, _ string, _ internalqb.Actor) error {
 	return errors.New("RenameTorrent not implemented in fakeSyncManager")
 }
 

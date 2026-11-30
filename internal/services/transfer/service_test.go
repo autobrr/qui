@@ -711,7 +711,7 @@ func TestTransferRefuses(t *testing.T) {
 			return r.request(s)
 		}, reason: "Only complete torrents can move"},
 		{name: "a torrent with skipped files", setup: func(r *rig, s show) transfer.Request {
-			require.NoError(t, r.sync.SetTorrentFilePriority(t.Context(), r.source.ID, s.hash, []int{1}, 0))
+			require.NoError(t, r.sync.SetTorrentFilePriority(t.Context(), r.source.ID, s.hash, []int{1}, 0, qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 			return r.request(s)
 		}, reason: "Torrents with skipped files are unsupported"},
 		{name: "a hybrid torrent", setup: func(r *rig, s show) transfer.Request {
@@ -733,7 +733,7 @@ func TestTransferRefuses(t *testing.T) {
 		}, reason: showName + "/show.s01e01.mkv has the original name of another file of " + showName + "."},
 		{name: "a source without a common folder that moved a file to the original name of another", setup: func(r *rig, s show) transfer.Request {
 			for _, rename := range [][2]string{{"Show.S01E01.mkv", "Show.S01E02.mkv"}, {"Show.S01E02.mkv", "Extras/Show.S01E02.mkv"}} {
-				require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, s.hash, showName+"/"+rename[0], rename[1]))
+				require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, s.hash, showName+"/"+rename[0], rename[1], qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 			}
 			return r.request(s)
 		}, reason: "Show.S01E02.mkv has the original name of another file of " + showName + "."},
@@ -796,7 +796,7 @@ func TestTransferRefuses(t *testing.T) {
 func (r *rig) renameOnSource(s show, names ...string) {
 	r.t.Helper()
 	for pair := range slices.Chunk(names, 2) {
-		require.NoError(r.t, r.sync.RenameTorrentFile(r.t.Context(), r.source.ID, s.hash, showName+"/"+pair[0], showName+"/"+pair[1]))
+		require.NoError(r.t, r.sync.RenameTorrentFile(r.t.Context(), r.source.ID, s.hash, showName+"/"+pair[0], showName+"/"+pair[1], qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 	}
 }
 
@@ -1204,7 +1204,7 @@ func TestTransferFailsWhenTheSourceChanges(t *testing.T) {
 		}, reason: "it was renamed", class: transfer.FailureTemporary},
 		{name: "a file rename", change: func(r *rig, s show) {
 			require.NoError(t, r.sync.RenameTorrentFile(r.t.Context(), r.source.ID, s.hash,
-				showName+"/Show.S01E02.mkv", showName+"/Show.S01E02.REPACK.mkv"))
+				showName+"/Show.S01E02.mkv", showName+"/Show.S01E02.REPACK.mkv", qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 		}, reason: "a file was renamed", class: transfer.FailurePermanent},
 		{name: "a recheck", change: func(r *rig, s show) {
 			r.src.CheckSyncs = 1000

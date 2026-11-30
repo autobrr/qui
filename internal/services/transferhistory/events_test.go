@@ -577,10 +577,10 @@ func TestAdapterGivesTheDeleteActorAsTheCause(t *testing.T) {
 	module.Record(transferhistory.Reading{InstanceID: instanceID, Time: now.Add(-5 * time.Minute), Torrents: []transferhistory.Torrent{
 		torrent(hashA, 0, 0), torrent(hashB, 0, 0), torrent(hashC, 0, 0), torrent(hashD, 0, 0),
 	}})
-	adapter.NoteDelete(instanceID, []string{hashA}, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorAutomation, RuleName: "Remove old"})
-	adapter.NoteDelete(instanceID, []string{hashB}, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorUser})
-	adapter.NoteDelete(instanceID, []string{hashC}, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorBackupRestore})
-	adapter.NoteDelete(instanceID, []string{hashD}, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorClientProxy, KeyName: "sonarr"})
+	adapter.NoteDelete(instanceID, []string{hashA}, qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: "Remove old"})
+	adapter.NoteDelete(instanceID, []string{hashB}, qbittorrent.Actor{Kind: qbittorrent.ActorUser})
+	adapter.NoteDelete(instanceID, []string{hashC}, qbittorrent.Actor{Kind: qbittorrent.ActorBackupRestore})
+	adapter.NoteDelete(instanceID, []string{hashD}, qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: "sonarr"})
 	module.Record(transferhistory.Reading{InstanceID: instanceID, Time: now.Add(time.Minute)})
 
 	answer, err := module.Deletes(t.Context(), transferhistory.DeletesQuery{InstanceID: instanceID, To: now.Add(time.Hour), Limit: 10})

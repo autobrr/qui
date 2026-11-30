@@ -449,10 +449,10 @@ func TestBulkAction_SelectAllFollowsTheTorrentListRule(t *testing.T) {
 
 type recordingDeleter struct {
 	deleteFiles []bool
-	actors      []qbittorrent.DeleteActor
+	actors      []qbittorrent.Actor
 }
 
-func (d *recordingDeleter) DeleteTorrents(_ context.Context, _ int, _ []string, deleteFiles bool, actor qbittorrent.DeleteActor) error {
+func (d *recordingDeleter) DeleteTorrents(_ context.Context, _ int, _ []string, deleteFiles bool, actor qbittorrent.Actor) error {
 	d.deleteFiles = append(d.deleteFiles, deleteFiles)
 	d.actors = append(d.actors, actor)
 	return nil
@@ -482,7 +482,7 @@ func TestBulkAction_DeleteNamesTheUser(t *testing.T) {
 
 			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 			require.Equal(t, []bool{tt.wantDeleteFiles}, deleter.deleteFiles)
-			require.Equal(t, []qbittorrent.DeleteActor{{Kind: qbittorrent.DeleteActorUser}}, deleter.actors)
+			require.Equal(t, []qbittorrent.Actor{{Kind: qbittorrent.ActorUser}}, deleter.actors)
 		})
 	}
 }

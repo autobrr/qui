@@ -80,6 +80,17 @@ func (sm *SyncManager) CategorySaveFolder(ctx context.Context, d fsops.PathDiale
 	return CategorySavePath(d, category, categories, d.Clean(prefs.SavePath), version.ruleFor(prefs)), nil
 }
 
+func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (func(category string) string, error) {
+	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	categories := readCategories(owner, false)
+	return func(category string) string {
+		return categories[category].SavePath
+	}, nil
+}
+
 func (v categoryVersion) ruleFor(prefs *qbt.AppPreferences) CategoryPathRule {
 	rule := v.rule
 	if v.optional && !prefs.UseSubcategories {

@@ -30,6 +30,10 @@ A local golangci-lint that is newer than the pin can find problems that the pinn
 
 Bump the CI pin in its own PR. Run `make lint-full` first, because `make lint` reports only new issues, and a new golangci-lint version can find issues in old code.
 
+## A Copy of the Config
+
+The `path` and `path-except` rules in the `exclusions` of `.golangci.yml` match paths relative to the folder of the config file. In a copy outside the repo root, for example the config of the merge base in a scratch folder, those rules no longer match, and the copy reports false forbidigo hits. Add `relative-path-mode: wd` under `run:` in the copy, and run golangci-lint from the repo root.
+
 ## Prove a New Rule
 
 To prove that a new forbidigo or depguard rule fires, add a temporary violation and lint the package.

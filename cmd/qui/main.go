@@ -677,6 +677,7 @@ func (app *Application) runServer() {
 		log.Fatal().Err(err).Msg("Failed to load the Transfer records")
 	}
 	syncManager.SetHelperTorrents(transfers)
+	syncManager.SetHolds(transfers)
 
 	notificationTargetStore := models.NewNotificationTargetStore(db)
 	notificationService := notifications.NewService(notificationTargetStore, instanceStore, log.Logger.With().Str("module", "notifications").Logger())
@@ -859,7 +860,7 @@ func (app *Application) runServer() {
 		Peers:           peerAddresses,
 		Config:          share.DefaultConfig(),
 	})
-	syncManager.SetTorrentChangeGuard(shareService)
+	syncManager.SetShareEnder(shareService)
 	shareCtx, shareCancel := context.WithCancel(context.Background())
 	defer shareCancel()
 	go shareService.Run(shareCtx)

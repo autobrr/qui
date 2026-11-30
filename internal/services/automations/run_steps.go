@@ -63,16 +63,23 @@ func (r *stepRun) runSteps(ctx context.Context, plan *runPlan) {
 }
 
 func (r *stepRun) write(hashes []string, send func(batch []string) error) []string {
+	accepted, _ := r.writeOrRefuse(hashes, send)
+	return accepted
+}
+
+func (r *stepRun) writeOrRefuse(hashes []string, send func(batch []string) error) (accepted, refused []string) {
 	if r.dryRun || len(hashes) == 0 {
-		return hashes
+		return hashes, nil
 	}
-	var accepted []string
 	for _, batch := range limitHashBatch(hashes, r.s.cfg.MaxBatchHashes) {
-		if send(batch) == nil {
-			accepted = append(accepted, batch...)
+		sent, _, err := writeSkippingHeld(batch, send)
+		if err == nil {
+			accepted = append(accepted, sent...)
+		} else {
+			refused = append(refused, sent...)
 		}
 	}
-	return accepted
+	return accepted, refused
 }
 
 type stepActivity struct {
@@ -277,7 +284,7 @@ func (r *stepRun) autoManage(ctx context.Context, plan *runPlan) {
 	for _, enable := range []bool{true, false} {
 		mode := map[bool]string{true: "enabled", false: "disabled"}[enable]
 		accepted = append(accepted, r.write(plan.autoManage.byTarget[enable], func(batch []string) error {
-			err := r.s.syncManager.SetAutoTMM(ctx, r.instanceID, batch, enable)
+			err := r.s.syncManager.SetAutoTMM(ctx, r.instanceID, batch, enable, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Int("count", len(batch)).Msg("automations: auto management action failed")
 			} else {
@@ -344,7 +351,7 @@ func (r *stepRun) category(ctx context.Context, plan *runPlan) {
 	accepted := make(map[string][]string)
 	for _, category := range slices.Sorted(maps.Keys(plan.category.byTarget)) {
 		ok := r.write(plan.category.byTarget[category], func(batch []string) error {
-			err := r.s.syncManager.SetCategory(ctx, r.instanceID, batch, category)
+			err := r.s.syncManager.SetCategory(ctx, r.instanceID, batch, category, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Str("category", category).Int("count", len(batch)).Msg("automations: set category failed")
 			} else {
@@ -374,11 +381,10 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 	accepted := make(map[string][]string)
 	refused := make(map[string][]string)
 	for _, path := range slices.Sorted(maps.Keys(plan.move.byTarget)) {
-		ok := r.write(plan.move.byTarget[path], func(batch []string) error {
-			err := r.s.syncManager.SetLocation(ctx, r.instanceID, batch, path)
+		ok, failed := r.writeOrRefuse(plan.move.byTarget[path], func(batch []string) error {
+			err := r.s.syncManager.SetLocation(ctx, r.instanceID, batch, path, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Str("path", path).Strs("hashes", batch).Msg("automations: move failed")
-				refused[path] = append(refused[path], batch...)
 			} else {
 				log.Debug().Int("instanceID", r.instanceID).Str("path", path).Strs("hashes", batch).Msg("automations: moved torrent")
 			}
@@ -386,6 +392,9 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 		})
 		if len(ok) > 0 {
 			accepted[path] = ok
+		}
+		if len(failed) > 0 {
+			refused[path] = failed
 		}
 	}
 	if len(accepted) > 0 {
