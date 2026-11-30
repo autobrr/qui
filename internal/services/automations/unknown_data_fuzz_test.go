@@ -20,24 +20,20 @@ var (
 
 func fuzzFilesystemLeaf(b byte) *models.RuleCondition {
 	operator := models.OperatorEqual
-	if b&0x10 != 0 {
+	if b&4 != 0 {
 		operator = models.OperatorNotEqual
 	}
-	leaf := &models.RuleCondition{Operator: operator, Negate: b&0x20 != 0}
-	switch b & 7 {
-	case 0, 1:
-		leaf.Field, leaf.Value = FieldHardlinkScope, fuzzScopeOperands[int(b>>6)]
-	case 2, 3:
-		leaf.Field, leaf.Value = FieldHardlinkScopeCross, fuzzScopeOperands[int(b>>6)]
-	case 4, 5:
-		leaf.Field, leaf.Value = FieldHasMissingFiles, "true"
-		if b&0x40 != 0 {
-			leaf.Value = "false"
-		}
-	case 6:
-		leaf.Field, leaf.Operator, leaf.Value = FieldName, models.OperatorContains, "Example"
+	leaf := &models.RuleCondition{Operator: operator, Negate: b&8 != 0}
+	operand := int(b >> 4 & 3)
+	switch b & 3 {
+	case 0:
+		leaf.Field, leaf.Value = FieldHardlinkScope, fuzzScopeOperands[operand]
+	case 1:
+		leaf.Field, leaf.Value = FieldHardlinkScopeCross, fuzzScopeOperands[operand]
+	case 2:
+		leaf.Field, leaf.Value = FieldHasMissingFiles, []string{"true", "false"}[operand&1]
 	default:
-		leaf.Field, leaf.Operator, leaf.Value = FieldName, models.OperatorContains, "Absent"
+		leaf.Field, leaf.Operator, leaf.Value = FieldName, models.OperatorContains, []string{"Example", "Absent"}[operand&1]
 	}
 	return leaf
 }
@@ -115,12 +111,12 @@ func (facts fuzzFilesystemFacts) fills() []fuzzFilesystemFacts {
 }
 
 func FuzzUnknownFilesystemDataNeverMakesAMatch(f *testing.F) {
-	f.Add([]byte{0x20 << 2}, uint16(0x00))
-	f.Add([]byte{0x22 << 2}, uint16(0x03))
-	f.Add([]byte{0x34 << 2}, uint16(0x00))
+	f.Add([]byte{0x08 << 2}, uint16(0x00))
+	f.Add([]byte{0x09 << 2}, uint16(0x03))
+	f.Add([]byte{0x0e << 2}, uint16(0x00))
 	f.Add([]byte{0x0b, 0x00, 0x18}, uint16(0x00))
 	f.Add([]byte{0x0f, 0x00, 0x04, 0x18}, uint16(0x03))
-	f.Add([]byte{0x1f, 0x00, 0x18, 0x10}, uint16(0x1f))
+	f.Add([]byte{0x1f, 0x00, 0x03 << 2, 0x10}, uint16(0x1f))
 	f.Add([]byte{0x00}, uint16(0x1f))
 	f.Fuzz(func(t *testing.T, shape []byte, knowledge uint16) {
 		at := 0

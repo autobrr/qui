@@ -47,7 +47,8 @@ func fuzzRewriteSeparators(p string, noise []byte) string {
 			b.WriteByte('\\')
 		}
 	}
-	if len(noise) > 0 && noise[0]&0x80 != 0 {
+	bareDrive := len(p) == 2 && p[1] == ':'
+	if len(noise) > 0 && noise[0]&0x80 != 0 && !bareDrive {
 		b.WriteByte('/')
 	}
 	return b.String()
