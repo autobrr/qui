@@ -114,7 +114,7 @@ func reannounceTrackerWorks(trackers []qbt.TorrentTracker) bool {
 		if tracker.Status == qbt.TrackerStatusDisabled {
 			continue
 		}
-		if reannounceUnregistered(tracker.Message) {
+		if hasLibraryUnregisteredWord(tracker.Message) {
 			return false
 		}
 		if tracker.Status == qbt.TrackerStatusOK {
@@ -124,7 +124,7 @@ func reannounceTrackerWorks(trackers []qbt.TorrentTracker) bool {
 	return false
 }
 
-func reannounceUnregistered(message string) bool {
+func hasLibraryUnregisteredWord(message string) bool {
 	message = strings.ToLower(message)
 	return slices.ContainsFunc([]string{"unregistered", "not registered", "not found", "not exist"}, func(word string) bool {
 		return strings.Contains(message, word)

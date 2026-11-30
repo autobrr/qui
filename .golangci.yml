@@ -462,7 +462,7 @@ linters:
         text: ADR 0043
 
       # Only the tracker reads module asks qBittorrent for trackers.
-      - path: ^internal/qbittorrent/tracker_reads\.go$|_test\.go$
+      - path: ^internal/qbittorrent/tracker_reads(_test)?\.go$
         linters:
           - forbidigo
         text: read trackers through the tracker reads module
