@@ -600,9 +600,10 @@ func (j *job) targetPath(name string) string {
 	return j.rootPaths.Join(j.rootDir, j.rootPaths.FromSlash(name))
 }
 
-func (j *job) actor() qbittorrent.DeleteActor {
+func (j *job) actor() qbittorrent.Actor {
+	actor := qbittorrent.Actor{Kind: qbittorrent.ActorUser, Owner: qbittorrent.NewHoldOwner(string(OwnerTransfer), j.rec.ID)}
 	if j.rec.StartedBy == StartedByRule {
-		return qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorAutomation}
+		actor.Kind = qbittorrent.ActorAutomation
 	}
-	return qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorUser}
+	return actor
 }

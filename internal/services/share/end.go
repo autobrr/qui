@@ -64,8 +64,9 @@ func (s *Service) end(ctx context.Context, sh *Share, reason, by string) error {
 func (s *Service) removeTorrent(ctx context.Context, sh *Share) error {
 	gone, err := s.gone(ctx, sh)
 	if err == nil && !gone {
+		owner := qbittorrent.NewHoldOwner(string(transfer.OwnerShare), sh.ID)
 		if err = s.deps.Sync.DeleteTorrents(ctx, sh.InstanceID, []string{sh.HelperHash.String()}, false,
-			qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorUser}); err == nil {
+			qbittorrent.Actor{Kind: qbittorrent.ActorUser, Owner: owner}); err == nil {
 			gone, err = s.gone(ctx, sh)
 		}
 	}
@@ -268,10 +269,21 @@ var changeReasons = map[qbittorrent.TorrentChange]string{
 	qbittorrent.TorrentChangeRename: reasonRenamed,
 }
 
-func (s *Service) BeforeTorrentChange(ctx context.Context, instanceID int, hashes []string, change qbittorrent.TorrentChange) {
+func (s *Service) SharesActive(instanceID int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key := range s.active {
+		if key.instanceID == instanceID {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) EndShares(ctx context.Context, instanceID int, hashes []infohash.Hash, change qbittorrent.TorrentChange) {
 	ids := make([]int64, 0, len(hashes))
 	s.mu.Lock()
-	for _, hash := range infohash.ParseAll(hashes) {
+	for _, hash := range hashes {
 		ids = append(ids, s.active[torrentKey{instanceID, hash}]...)
 	}
 	s.mu.Unlock()

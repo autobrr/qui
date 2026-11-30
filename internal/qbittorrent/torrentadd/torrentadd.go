@@ -35,6 +35,7 @@ type Request struct {
 	Settings     Settings
 	Polls        int
 	PollInterval time.Duration
+	Actor        qbittorrent.Actor
 }
 
 type Settings struct {
@@ -139,7 +140,7 @@ func (a *Adder) afterAdd(ctx context.Context, req Request) error {
 			byPriority[priority] = append(byPriority[priority], index)
 		}
 		for _, priority := range slices.Sorted(maps.Keys(byPriority)) {
-			if err := a.sync.SetTorrentFilePriority(ctx, req.InstanceID, req.Hash, byPriority[priority], priority); err != nil {
+			if err := a.sync.SetTorrentFilePriority(ctx, req.InstanceID, req.Hash, byPriority[priority], priority, req.Actor); err != nil {
 				return err
 			}
 		}

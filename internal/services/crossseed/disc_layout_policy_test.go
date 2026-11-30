@@ -72,7 +72,7 @@ func (m *discPolicySyncManager) RecheckAdded(ctx context.Context, instanceID int
 	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
-func (m *discPolicySyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (m *discPolicySyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	for i, file := range m.files[hash] {
 		if file.Name == oldPath {
 			m.files[hash][i].Name = newPath
@@ -81,7 +81,7 @@ func (m *discPolicySyncManager) RenameTorrentFile(_ context.Context, _ int, hash
 	return nil
 }
 
-func (m *discPolicySyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (m *discPolicySyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	if m.renameFolderErr != nil {
 		return m.renameFolderErr
 	}

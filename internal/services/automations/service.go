@@ -605,7 +605,7 @@ type filesReader interface {
 }
 
 type torrentDeleter interface {
-	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.DeleteActor) error
+	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.Actor) error
 }
 
 type CrossMatcher interface {
@@ -1910,12 +1910,23 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	}
 	undeleted := infohash.NewSet()
 	for _, group := range deletes {
-		actor := qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorAutomation, RuleName: group.rule.name}
+		actor := qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: group.rule.name}
 		deleteFiles, modeErr := deleteFilesForMode(group.mode)
 		for _, batch := range limitHashBatch(group.hashes, s.cfg.MaxBatchHashes) {
 			err := modeErr
 			if err == nil {
-				err = s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, actor)
+				var held []string
+				batch, held, err = writeSkippingHeld(batch, func(batch []string) error {
+					return s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, actor)
+				})
+				for _, hash := range held {
+					if parsed, err := infohash.Parse(hash); err == nil {
+						undeleted.Add(parsed)
+					}
+				}
+			}
+			if err == nil && len(batch) == 0 {
+				continue
 			}
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", instanceID).Str("action", group.mode).Int("count", len(batch)).Strs("hashes", batch).Msg("automations: delete failed")

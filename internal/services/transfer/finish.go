@@ -382,7 +382,7 @@ func (j *job) manage(ctx context.Context) error {
 	if err := j.svc.deps.Sync.AwaitAdded(ctx, j.target.ID, infohash.ParseAll(hashes)); err != nil {
 		return err
 	}
-	if err := j.svc.deps.Sync.SetAutoTMM(ctx, j.target.ID, hashes, true); err != nil {
+	if err := j.svc.deps.Sync.SetAutoTMM(ctx, j.target.ID, hashes, true, j.actor()); err != nil {
 		return temporary("qui cannot turn on Automatic Torrent Management for %s on %s: %v", j.torrents("the"), j.target.Name, err)
 	}
 	return nil
@@ -536,7 +536,7 @@ func (j *job) sendRenames(ctx context.Context, p *part, listed []qbt.TorrentFile
 				return err
 			}
 		}
-		if err := j.svc.deps.Sync.RenameTorrentFile(ctx, j.target.ID, p.Hash.String(), f.Name, want[i]); err != nil {
+		if err := j.svc.deps.Sync.RenameTorrentFile(ctx, j.target.ID, p.Hash.String(), f.Name, want[i], j.actor()); err != nil {
 			return temporary("qui cannot rename %s to %s on %s: %v", f.Name, want[i], j.target.Name, err)
 		}
 	}

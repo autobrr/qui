@@ -10,30 +10,45 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-type DeleteActorKind string
+type ActorKind string
 
 const (
-	DeleteActorAutomation    DeleteActorKind = "automation"
-	DeleteActorUser          DeleteActorKind = "user"
-	DeleteActorBackupRestore DeleteActorKind = "backupRestore"
-	DeleteActorClientProxy   DeleteActorKind = "clientProxy"
+	ActorAutomation    ActorKind = "automation"
+	ActorUser          ActorKind = "user"
+	ActorBackupRestore ActorKind = "backupRestore"
+	ActorClientProxy   ActorKind = "clientProxy"
+	ActorCrossSeed     ActorKind = "crossSeed"
 )
 
-type DeleteActor struct {
-	Kind     DeleteActorKind
+type Actor struct {
+	Kind     ActorKind
 	RuleName string
 	KeyName  string
+	Owner    HoldOwner
+}
+
+type HoldOwner struct {
+	kind string
+	id   int64
+}
+
+func NewHoldOwner(kind string, id int64) HoldOwner {
+	return HoldOwner{kind: kind, id: id}
+}
+
+func (o HoldOwner) Is(kind string, id int64) bool {
+	return o.kind != "" && o.kind == kind && o.id == id
 }
 
 type DeleteNoter interface {
-	NoteDelete(instanceID int, hashes []string, actor DeleteActor)
+	NoteDelete(instanceID int, hashes []string, actor Actor)
 }
 
 func (sm *SyncManager) SetDeleteNoter(noter DeleteNoter) {
 	sm.deleteNoter.Store(&noter)
 }
 
-func (sm *SyncManager) noteDelete(instanceID int, hashes []string, actor DeleteActor) {
+func (sm *SyncManager) noteDelete(instanceID int, hashes []string, actor Actor) {
 	if noter := sm.deleteNoter.Load(); noter != nil {
 		(*noter).NoteDelete(instanceID, hashes, actor)
 	}
@@ -53,16 +68,16 @@ func (sm *SyncManager) NoteProxiedDelete(ctx context.Context, instanceID int, ha
 			hashes[i] = t.Hash
 		}
 	}
-	sm.noteDelete(instanceID, hashes, DeleteActor{Kind: DeleteActorClientProxy, KeyName: keyName})
+	sm.noteDelete(instanceID, hashes, Actor{Kind: ActorClientProxy, KeyName: keyName})
 }
 
-func (sm *SyncManager) DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor DeleteActor) error {
-	action := "delete"
+func (sm *SyncManager) DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor Actor) error {
+	change, action := Change{Kind: ChangeDelete}, "delete"
 	if deleteFiles {
-		if err := sm.RefuseHelperFiles(ctx, instanceID, hashes); err != nil {
-			return err
-		}
-		action = "deleteWithFiles"
+		change.Kind, action = ChangeDeleteWithFiles, "deleteWithFiles"
+	}
+	if err := sm.passGate(ctx, instanceID, change.On(hashes), actor); err != nil {
+		return err
 	}
 	log.Debug().
 		Int("instanceID", instanceID).
