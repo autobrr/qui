@@ -78,6 +78,10 @@ func (f *settleFake) BulkAction(_ context.Context, _ int, hashes []string, actio
 	return nil
 }
 
+func (f *settleFake) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return f.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 func (f *settleFake) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -1014,6 +1018,10 @@ func (s *settleScript) BulkAction(ctx context.Context, instanceID int, hashes []
 		return nil
 	}
 	return s.qbittorrentSync.BulkAction(ctx, instanceID, hashes, action)
+}
+
+func (s *settleScript) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return s.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
 func (s *settleScript) GetTorrentPieceStates(context.Context, int, string) ([]qbt.PieceState, error) {

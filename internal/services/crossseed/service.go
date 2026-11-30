@@ -235,6 +235,7 @@ type Service struct {
 type serviceSync interface {
 	qbittorrentSync
 	adderSync
+	partialPoolSync
 	alignerSync
 	copyGroupsSync
 	torrentLabels

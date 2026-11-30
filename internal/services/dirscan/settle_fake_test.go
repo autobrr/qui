@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type settleFake struct {
@@ -62,6 +63,14 @@ func (f *settleFake) BulkAction(ctx context.Context, _ int, hashes []string, act
 		return errors.New("instance temporarily unreachable")
 	}
 	return nil
+}
+
+func (f *settleFake) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	requested := make([]string, len(hashes))
+	for i, hash := range hashes {
+		requested[i] = hash.String()
+	}
+	return f.BulkAction(ctx, instanceID, requested, "recheck")
 }
 
 func (f *settleFake) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {

@@ -1488,6 +1488,10 @@ func (f *fakeSyncManager) BulkAction(_ context.Context, _ int, _ []string, _ str
 	return errors.New("BulkAction not implemented in fakeSyncManager")
 }
 
+func (f *fakeSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return f.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 func (f *fakeSyncManager) RenameTorrent(_ context.Context, _ int, _, _ string) error {
 	return errors.New("RenameTorrent not implemented in fakeSyncManager")
 }
@@ -1686,6 +1690,10 @@ func (m *mockRecoverSyncManager) BulkAction(_ context.Context, instanceID int, h
 		}
 	}
 	return nil
+}
+
+func (m *mockRecoverSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
 func (m *mockRecoverSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {

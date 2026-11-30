@@ -64,6 +64,10 @@ func (m *alignmentFailureSyncManager) BulkAction(_ context.Context, _ int, hashe
 	return nil
 }
 
+func (m *alignmentFailureSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
 func (*alignmentFailureSyncManager) RenameTorrentFolder(context.Context, int, string, string, string) error {
 	return errors.New("folder rename failed")
 }
