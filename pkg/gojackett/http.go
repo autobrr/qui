@@ -75,7 +75,7 @@ func (c *Client) getCtx(ctx context.Context, endpoint string, opts map[string]st
 func (c *Client) buildURL(endpoint string, params map[string]string) (string, error) {
 	parsedURL, err := url.Parse(c.cfg.Host)
 	if err != nil {
-		return "", errors.Wrap(redact.URLError(err), "invalid host")
+		return "", errors.New("invalid host: the base URL does not parse")
 	}
 
 	if !c.cfg.DirectMode {

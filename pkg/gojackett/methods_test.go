@@ -149,3 +149,18 @@ func assertPlainHostError(t *testing.T, err error) {
 		t.Fatalf("error does not name the host: %v", err)
 	}
 }
+
+func TestUnparseableHostErrorCarriesNoCredentials(t *testing.T) {
+	for _, host := range []string{"http://user:fake pass@a b", "http://us er:fakepass@a b", "http://user:fakepass@x@a b", "http://user:fake%zzpass@host"} {
+		t.Run(host, func(t *testing.T) {
+			client := NewClient(Config{Host: host, APIKey: "fake-jackett-api-key-0000", DirectMode: true})
+			_, err := client.SearchDirectCtx(t.Context(), "query", map[string]string{})
+			assertPlainHostError(t, err)
+			for _, secret := range []string{"fake pass", "fakepass", "zz", "us er"} {
+				if strings.Contains(err.Error(), secret) {
+					t.Fatalf("error contains %q: %v", secret, err)
+				}
+			}
+		})
+	}
+}
