@@ -57,7 +57,9 @@ func newRouteFixtureWithBackend(t *testing.T, backend fsops.Backend) *routeFixtu
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clientPool.Close() })
 
-	routes := crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instances, clientPool, internalqbittorrent.NewSyncManager(clientPool, nil), fsops.NewPoolWithRemote(instances, backend, func(*models.Instance) fsops.Backend {
+	syncManager := internalqbittorrent.NewSyncManager(clientPool, nil)
+	clientPool.SetSyncManager(nil)
+	routes := crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instances, clientPool, syncManager, fsops.NewPoolWithRemote(instances, backend, func(*models.Instance) fsops.Backend {
 		return nil
 	}))
 	torrents := &fakeRouteTorrents{torrents: map[int][]qbt.Torrent{}, files: map[string]qbt.TorrentFiles{}}
