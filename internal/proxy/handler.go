@@ -399,7 +399,7 @@ func (h *Handler) Routes(r chi.Router) {
 	proxyRouter := r.With(ClientAPIKeyMiddleware(h.clientAPIKeyStore))
 
 	proxyRouter.Route(proxyRoute, func(pr chi.Router) {
-		pr.Use(h.prepareProxyContextMiddleware, h.noteTorrentWrites)
+		pr.Use(h.routeByForwardedPath, h.prepareProxyContextMiddleware, h.noteTorrentWrites)
 
 		pr.Post("/api/v2/torrents/reannounce", h.handleReannounce)
 
