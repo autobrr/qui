@@ -613,6 +613,40 @@ func TestScanRootsOverlap(t *testing.T) {
 	}
 }
 
+func scanRootsOverlapPairwise(d fsops.PathDialect, a, b []string) bool {
+	isEmpty := func(p string) bool { return p == "" }
+	normA := slices.DeleteFunc(normalizePaths(d, a), isEmpty)
+	normB := slices.DeleteFunc(normalizePaths(d, b), isEmpty)
+	for _, na := range normA {
+		for _, nb := range normB {
+			if na == nb || isPathUnderNormalized(d, na, nb) || isPathUnderNormalized(d, nb, na) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func FuzzScanRootsOverlapMatchesPairwise(f *testing.F) {
+	f.Add("/data/tv\n/srv", "/data/tv/x\n/mnt")
+	f.Add("/data/tv", "/data/tv2")
+	f.Add("/", "/data")
+	f.Add(`D:\`, `d:\TV\Show`)
+	f.Add(`\\server\share`, `\\server\share2\tv`)
+	f.Add("", "/x\n")
+	f.Add("/A/b/", "/a//B/c/../d")
+	dialects := []fsops.PathDialect{fsops.SlashPaths, fsops.WindowsPaths, winRootTestDialect{fsops.HostPaths}}
+	f.Fuzz(func(t *testing.T, a, b string) {
+		rootsA, rootsB := strings.Split(a, "\n"), strings.Split(b, "\n")
+		for _, d := range dialects {
+			want := scanRootsOverlapPairwise(d, rootsA, rootsB)
+			if got := scanRootsOverlap(d, rootsA, rootsB); got != want {
+				t.Fatalf("%T: scanRootsOverlap(%q, %q) = %v, pairwise check says %v", d, rootsA, rootsB, got, want)
+			}
+		}
+	})
+}
+
 func BenchmarkScanRootsOverlap(b *testing.B) {
 	a := make([]string, 2122)
 	for i := range a {
