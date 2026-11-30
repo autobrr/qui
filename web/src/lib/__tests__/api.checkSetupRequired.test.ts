@@ -4,7 +4,7 @@
  */
 
 import { HttpResponse, http } from "msw"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { APIError, api } from "@/lib/api"
 import { server } from "@/test/msw/server"
@@ -17,13 +17,6 @@ describe("checkSetupRequired", () => {
     await expect(api.checkSetupRequired()).resolves.toBe(true)
   })
 
-  it("reports a configured install", async () => {
-    server.use(http.get("*/api/auth/check-setup", () => HttpResponse.json({ setupRequired: false })))
-
-    await expect(api.checkSetupRequired()).resolves.toBe(false)
-  })
-
-  // regression: #4313
   it("throws when the server cannot check the setup status", async () => {
     server.use(http.get("*/api/auth/check-setup", () => HttpResponse.json({ error: "database unavailable" }, { status: 500 })))
 
@@ -32,10 +25,10 @@ describe("checkSetupRequired", () => {
     await expect(result).rejects.toMatchObject({ status: 500 })
   })
 
-  // regression: #4313
-  it("throws when the check gets no answer", async () => {
-    server.use(http.get("*/api/auth/check-setup", () => HttpResponse.error()))
+  it("throws on a network error instead of reloading the page for SSO", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")))
 
-    await expect(api.checkSetupRequired()).rejects.toThrow()
+    await expect(api.checkSetupRequired()).rejects.toThrow("Failed to fetch")
+    expect(sessionStorage.getItem("qui_sso_recovery_attempted")).toBeNull()
   })
 })

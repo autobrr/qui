@@ -11,72 +11,34 @@ import { Label } from "@/components/ui/label"
 import { Logo } from "@/components/ui/Logo"
 import { ShineBorder } from "@/components/magicui/shine-border"
 import { BlurFade } from "@/components/magicui/blur-fade"
-import { SETUP_COMPLETED_KEY, useAuth } from "@/hooks/useAuth"
+import { SectionError } from "@/components/kit/Section"
+import { useAuth } from "@/hooks/useAuth"
 import { api } from "@/lib/api"
 import { useForm } from "@tanstack/react-form"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
-import { useQueryClient } from "@tanstack/react-query"
-
-function readSetupCompleted(): boolean {
-  try {
-    const completed = sessionStorage.getItem(SETUP_COMPLETED_KEY) === "1"
-    sessionStorage.removeItem(SETUP_COMPLETED_KEY)
-    return completed
-  } catch {
-    return false
-  }
-}
 
 export function Setup() {
   const { t } = useTranslation("auth")
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const { setup, isSettingUp, setupError } = useAuth()
+  const { setup, isSettingUp, setupSucceeded, setupError } = useAuth()
 
-  const {
-    data: oidcConfig,
-    isError: oidcConfigFailed,
-    isPending: isCheckingOIDC,
-    refetch: refetchOIDCConfig,
-  } = useQuery({
-    queryKey: ["oidc-config-setup"],
-    queryFn: () => api.getOIDCConfig(),
-    staleTime: Infinity,
-    retry: false,
-    refetchOnWindowFocus: false,
-  })
-
-  const {
-    data: setupRequired,
-    isError: setupCheckFailed,
-    isPending: isCheckingSetup,
-    refetch: refetchSetup,
-  } = useQuery({
-    queryKey: ["setup-required-page"],
+  const setupCheck = useQuery({
+    queryKey: ["setup-required"],
     queryFn: () => api.checkSetupRequired(),
     staleTime: Infinity,
     retry: false,
     refetchOnWindowFocus: false,
   })
+  const setupRequired = setupCheck.data
 
   useEffect(() => {
-    if (oidcConfig === undefined || setupRequired === undefined) {
-      return
-    }
-
-    if (oidcConfig.enabled || !setupRequired) {
-      const completed = readSetupCompleted()
-      if (completed) {
-        navigate({ to: "/dashboard" })
-        return
-      }
-      queryClient.setQueryData(["setup-required"], setupRequired)
+    if (setupRequired === false && !isSettingUp && !setupSucceeded) {
       navigate({ to: "/login" })
     }
-  }, [navigate, oidcConfig, queryClient, setupRequired])
+  }, [navigate, setupRequired, isSettingUp, setupSucceeded])
 
   const form = useForm({
     defaultValues: {
@@ -89,10 +51,6 @@ export function Setup() {
       setup({ username, password })
     },
   })
-
-  const checkFailed = setupCheckFailed || oidcConfigFailed
-  const checking = isCheckingSetup || isCheckingOIDC
-  const showForm = setupRequired === true && oidcConfig !== undefined && !oidcConfig.enabled
 
   return (
     <div className="flex h-screen items-center justify-center bg-background px-4 sm:px-6">
@@ -111,21 +69,9 @@ export function Setup() {
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-6">
-            {checkFailed ? (
-              <div role="alert" className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
-                <p className="text-destructive">{t("setup.checkFailed")}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    void refetchSetup()
-                    void refetchOIDCConfig()
-                  }}
-                >
-                  {t("setup.retry")}
-                </Button>
-              </div>
-            ) : checking || !showForm ? (
+            {setupCheck.isError ? (
+              <SectionError queries={[setupCheck]} />
+            ) : setupRequired !== true ? (
               <p className="text-center text-sm text-muted-foreground">{t("login.loading")}</p>
             ) : (
               <form

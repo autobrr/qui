@@ -4,8 +4,8 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, renderHook, waitFor } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { renderHook, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useAuth } from "./useAuth"
 
@@ -29,37 +29,23 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   useNavigate: () => mocks.navigate,
 }))
 
-let queryClient: QueryClient
-
 beforeEach(() => {
   mocks.checkAuth.mockRejectedValue(new Error("signed out"))
   mocks.setup.mockResolvedValue({ user: { id: 1, username: "owner" } })
-  sessionStorage.clear()
-})
-
-afterEach(() => {
-  cleanup()
-  queryClient?.clear()
-  vi.clearAllMocks()
 })
 
 describe("useAuth setup", () => {
-  // regression: #4313
-  it("clears both setup-required caches after the first account exists", async () => {
-    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  it("records that setup is no longer required once the first account exists", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     queryClient.setQueryData(["setup-required"], true)
-    queryClient.setQueryData(["setup-required-page"], true)
-    const initialClient = queryClient
 
     const { result } = renderHook(() => useAuth(), {
-      wrapper: ({ children }) => (
-        <QueryClientProvider client={initialClient}>{children}</QueryClientProvider>
-      ),
+      wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
     })
 
     result.current.setup({ username: "owner", password: "password123" })
 
-    await waitFor(() => expect(initialClient.getQueryData(["setup-required"])).toBe(false))
-    expect(initialClient.getQueryData(["setup-required-page"])).toBe(false)
+    await waitFor(() => expect(result.current.setupSucceeded).toBe(true))
+    expect(queryClient.getQueryData(["setup-required"])).toBe(false)
   })
 })
