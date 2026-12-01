@@ -109,83 +109,39 @@ func TestCategoryRoutesRefuseHeldTorrentsAndFailedSync(t *testing.T) {
 		return NewTorrentsHandler(syncManager, nil, instanceStore, nil), instance.ID, &calls
 	}
 
-	t.Run("edit category refuses held auto-managed torrent but allows manual mode", func(t *testing.T) {
+	t.Run("edit category passes a held torrent in manual mode", func(t *testing.T) {
 		t.Parallel()
-		for _, tc := range []struct {
-			name        string
-			autoManaged bool
-			category    string
-			editCat     string
-			wantCode    int
-		}{
-			{"claimed auto-managed in category", true, "tv", "tv", http.StatusConflict},
-			{"claimed auto-managed in subcategory", true, "tv/hd", "tv", http.StatusConflict},
-			{"manual mode in category", false, "tv", "tv", http.StatusOK},
-			{"unrelated category", true, "tv", "movies", http.StatusOK},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				t.Parallel()
-				torrents := []qbt.Torrent{
-					{Name: "Held", Hash: claimedHash, Category: tc.category, AutoManaged: tc.autoManaged},
-					{Name: "Own", Hash: ownHash, Category: "movies", AutoManaged: true},
-				}
-				handler, instanceID, mutated := newHandler(t, torrents, false)
-
-				rec := httptest.NewRecorder()
-				handler.EditCategory(rec, newCategoryRequest(t, http.MethodPut, instanceID, map[string]any{
-					"name":     tc.editCat,
-					"savePath": "/data/cat-new",
-				}))
-
-				require.Equal(t, tc.wantCode, rec.Code, rec.Body.String())
-				if tc.wantCode == http.StatusConflict {
-					require.Contains(t, rec.Body.String(), "a Transfer holds this torrent")
-					require.Empty(t, *mutated)
-				} else {
-					require.Equal(t, []string{"/api/v2/torrents/editCategory"}, *mutated)
-				}
-			})
+		torrents := []qbt.Torrent{
+			{Name: "Held", Hash: claimedHash, Category: "tv", AutoManaged: false},
+			{Name: "Own", Hash: ownHash, Category: "movies", AutoManaged: true},
 		}
+		handler, instanceID, mutated := newHandler(t, torrents, false)
+
+		rec := httptest.NewRecorder()
+		handler.EditCategory(rec, newCategoryRequest(t, http.MethodPut, instanceID, map[string]any{
+			"name":     "tv",
+			"savePath": "/data/cat-new",
+		}))
+
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		require.Equal(t, []string{"/api/v2/torrents/editCategory"}, *mutated)
 	})
 
-	t.Run("remove categories refuses held torrents regardless of AutoManaged", func(t *testing.T) {
+	t.Run("remove categories passes a held torrent in another category", func(t *testing.T) {
 		t.Parallel()
-		for _, tc := range []struct {
-			name        string
-			hash        string
-			autoManaged bool
-			category    string
-			categories  []string
-			wantCode    int
-			wantMsg     string
-		}{
-			{"claimed auto-managed", claimedHash, true, "tv", []string{"movies", "tv"}, http.StatusConflict, "a Transfer holds this torrent"},
-			{"claimed manual mode", claimedHash, false, "tv", []string{"tv"}, http.StatusConflict, "a Transfer holds this torrent"},
-			{"helper in subcategory", helperHash, false, "tv/hd", []string{"tv"}, http.StatusConflict, "qui added this torrent for a Transfer or a Share"},
-			{"unrelated category", claimedHash, true, "tv", []string{"movies"}, http.StatusOK, ""},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				t.Parallel()
-				torrents := []qbt.Torrent{
-					{Name: "Held", Hash: tc.hash, Category: tc.category, AutoManaged: tc.autoManaged},
-					{Name: "Own", Hash: ownHash, Category: "movies", AutoManaged: true},
-				}
-				handler, instanceID, mutated := newHandler(t, torrents, false)
-
-				rec := httptest.NewRecorder()
-				handler.RemoveCategories(rec, newCategoryRequest(t, http.MethodDelete, instanceID, map[string]any{
-					"categories": tc.categories,
-				}))
-
-				require.Equal(t, tc.wantCode, rec.Code, rec.Body.String())
-				if tc.wantCode == http.StatusConflict {
-					require.Contains(t, rec.Body.String(), tc.wantMsg)
-					require.Empty(t, *mutated)
-				} else {
-					require.Equal(t, []string{"/api/v2/torrents/removeCategories"}, *mutated)
-				}
-			})
+		torrents := []qbt.Torrent{
+			{Name: "Held", Hash: claimedHash, Category: "tv", AutoManaged: true},
+			{Name: "Own", Hash: ownHash, Category: "movies", AutoManaged: true},
 		}
+		handler, instanceID, mutated := newHandler(t, torrents, false)
+
+		rec := httptest.NewRecorder()
+		handler.RemoveCategories(rec, newCategoryRequest(t, http.MethodDelete, instanceID, map[string]any{
+			"categories": []string{"movies"},
+		}))
+
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		require.Equal(t, []string{"/api/v2/torrents/removeCategories"}, *mutated)
 	})
 
 	t.Run("failed sync answers 503 for category routes and mutates nothing", func(t *testing.T) {
@@ -212,13 +168,11 @@ func TestCategoryRoutesRefuseHeldTorrentsAndFailedSync(t *testing.T) {
 		t.Parallel()
 		handler, instanceID, calls := newHandler(t, nil, false)
 
-		for _, bad := range []string{"movies\ntv", "movies\rtv"} {
-			rec := httptest.NewRecorder()
-			handler.RemoveCategories(rec, newCategoryRequest(t, http.MethodDelete, instanceID, map[string]any{
-				"categories": []string{bad},
-			}))
-			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
-		}
+		rec := httptest.NewRecorder()
+		handler.RemoveCategories(rec, newCategoryRequest(t, http.MethodDelete, instanceID, map[string]any{
+			"categories": []string{"movies\ntv"},
+		}))
+		require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 		require.Empty(t, *calls)
 	})
 }

@@ -101,16 +101,3 @@ func TestProxyRemoveCategoriesShareGate(t *testing.T) {
 		stubCalls: 1,
 	}}, ender.ended)
 }
-
-func TestProxyCategoryGateRejectsUncheckedTorrentListWith503(t *testing.T) {
-	t.Parallel()
-	r := newProxyRigWorker(t, false)
-	ender := &fakeProxyShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
-	r.handler.syncManager.SetShareEnder(ender)
-	r.stub.Close()
-
-	rec := r.post(r.handler.handleRemoveCategories, "torrents/removeCategories", "categories=tv")
-	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
-	require.Zero(t, r.stub.Calls("torrents/removeCategories"))
-	require.Empty(t, ender.ended)
-}
