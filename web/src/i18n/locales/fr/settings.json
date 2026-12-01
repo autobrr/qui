@@ -1159,21 +1159,32 @@
       "commit": "Commit",
       "buildDate": "Date de build",
       "updateStatus": "Statut de mise à jour",
+      "availableUpdate": "Mise à jour disponible",
+      "lastChecked": "Dernière vérification",
       "statuses": {
         "disabled": "Désactivé",
-        "disabledDetail": "La vérification des mises à jour est désactivée",
         "devBuild": "Build de dev",
         "checking": "Vérification...",
-        "checkingDetail": "Vérification des mises à jour",
-        "updateAvailable": "Mise à jour disponible",
         "upToDate": "À jour",
-        "upToDateDetail": "Utilise la dernière version",
         "couldNotCheck": "Vérification impossible",
         "couldNotCheckDetail": "Aucune vérification des mises à jour n'a réussi",
         "requestFailedDetail": "La requête vers qui a échoué",
-        "notCheckedYet": "Pas encore vérifié",
-        "lastChecked": "Dernière vérification {{date}}"
+        "notCheckedYet": "Pas encore vérifié"
       }
+    },
+    "channel": {
+      "title": "Mises à jour",
+      "description": "Choisissez les versions que qui propose comme mises à jour.",
+      "label": "Canal de mise à jour",
+      "help": "Stable propose chaque version étiquetée. Nightly propose une build signée du dernier code de développement chaque nuit où il change.",
+      "stable": "Stable",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Cette build nightly reste installée jusqu'à la sortie d'une version stable plus récente. qui ne revient jamais à une version antérieure, car une nightly peut modifier la base de données d'une façon qu'une version plus ancienne ne sait pas lire.",
+      "confirmNightlyTitle": "Passer à Nightly ?",
+      "confirmNightlyDescription": "Les builds nightly proviennent du code de développement le plus récent. Une fois une build installée, qui ne peut pas revenir à Stable avant la sortie de la prochaine version stable. Pour garder une possibilité de retour, sauvegardez d'abord le dossier de configuration de qui.",
+      "confirmNightly": "Passer à Nightly",
+      "saved": "Canal de mise à jour enregistré",
+      "saveFailed": "Impossible d'enregistrer le canal de mise à jour"
     },
     "support": {
       "description": "qui est gratuit. Les mécènes et les licences des thèmes paient le travail sur qui.",

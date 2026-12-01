@@ -1159,21 +1159,32 @@
       "commit": "Commit",
       "buildDate": "Data de compilació",
       "updateStatus": "Estat de l'actualització",
+      "availableUpdate": "Actualització disponible",
+      "lastChecked": "Última comprovació",
       "statuses": {
         "disabled": "Desactivada",
-        "disabledDetail": "La comprovació d'actualitzacions està desactivada",
         "devBuild": "Compilació de desenvolupament",
         "checking": "S'està comprovant...",
-        "checkingDetail": "S'estan comprovant les actualitzacions",
-        "updateAvailable": "Actualització disponible",
         "upToDate": "Al dia",
-        "upToDateDetail": "S'està executant l'última versió",
         "couldNotCheck": "No s'ha pogut comprovar",
         "couldNotCheckDetail": "Cap comprovació d'actualitzacions no ha tingut èxit",
         "requestFailedDetail": "La sol·licitud a qui ha fallat",
-        "notCheckedYet": "Encara no s'ha comprovat",
-        "lastChecked": "Última comprovació: {{date}}"
+        "notCheckedYet": "Encara no s'ha comprovat"
       }
+    },
+    "channel": {
+      "title": "Actualitzacions",
+      "description": "Trieu quines versions ofereix qui com a actualitzacions.",
+      "label": "Canal d'actualitzacions",
+      "help": "Estable ofereix cada versió etiquetada. Nightly ofereix una compilació signada del codi de desenvolupament més recent cada nit que canvia.",
+      "stable": "Estable",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Aquesta compilació nightly es manté instal·lada fins que surti una versió estable més nova. qui no torna mai a una versió anterior, perquè una nightly pot canviar la base de dades de maneres que una versió anterior no pot llegir.",
+      "confirmNightlyTitle": "Canviar a Nightly?",
+      "confirmNightlyDescription": "Les compilacions nightly surten del codi de desenvolupament més recent. Un cop n'instal·lis una, qui no pot tornar a Estable fins que surti la propera versió estable. Per conservar una manera de tornar enrere, fes primer una còpia de seguretat de la carpeta de configuració de qui.",
+      "confirmNightly": "Canvia a Nightly",
+      "saved": "Canal d'actualitzacions desat",
+      "saveFailed": "No s'ha pogut desar el canal d'actualitzacions"
     },
     "support": {
       "description": "qui és gratuït. Els mecenes i les llicències dels temes paguen la feina que s'hi fa.",

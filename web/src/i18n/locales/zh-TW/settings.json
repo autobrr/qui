@@ -1150,21 +1150,32 @@
       "commit": "提交",
       "buildDate": "構建日期",
       "updateStatus": "更新狀態",
+      "availableUpdate": "可用更新",
+      "lastChecked": "上次檢查",
       "statuses": {
         "disabled": "已停用",
-        "disabledDetail": "更新檢查已停用",
         "devBuild": "開發版本",
         "checking": "檢查中...",
-        "checkingDetail": "正在檢查更新",
-        "updateAvailable": "有可用更新",
         "upToDate": "已是最新",
-        "upToDateDetail": "正在執行最新版本",
         "couldNotCheck": "無法檢查",
         "couldNotCheckDetail": "尚無成功的更新檢查",
         "requestFailedDetail": "對 qui 的請求失敗",
-        "notCheckedYet": "尚未檢查",
-        "lastChecked": "上次檢查 {{date}}"
+        "notCheckedYet": "尚未檢查"
       }
+    },
+    "channel": {
+      "title": "更新",
+      "description": "選擇 qui 提供哪些版本作為更新。",
+      "label": "更新頻道",
+      "help": "穩定版提供每個帶標籤的發行版。Nightly 在最新開發程式碼有變動的每晚提供一個已簽署的建置。",
+      "stable": "穩定版",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。",
+      "confirmNightlyTitle": "切換到 Nightly？",
+      "confirmNightlyDescription": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。為保留退路，請先備份 qui 設定資料夾。",
+      "confirmNightly": "切換到 Nightly",
+      "saved": "已儲存更新頻道",
+      "saveFailed": "無法儲存更新頻道"
     },
     "support": {
       "description": "qui 是免費的。贊助者和主題授權支付 qui 的開發工作。",

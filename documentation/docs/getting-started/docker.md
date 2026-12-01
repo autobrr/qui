@@ -48,6 +48,18 @@ container run -d \
   ghcr.io/autobrr/qui:latest
 ```
 
+## Image tags
+
+Pull images from `ghcr.io/autobrr/qui` using one of these tags:
+
+| Tag | Build |
+| --- | --- |
+| `:latest` | The latest stable release. |
+| `:v1.37.2` (version tag) | Pins one stable release. |
+| `:nightly` | The latest nightly build. |
+| `:v1.38.0-nightly.20261201` (dated tag) | Pins one nightly. qui keeps the three newest nightlies and deletes older nightly tags. |
+| `:develop` | A build of each push to the development branch, without release notes. |
+
 ## Permissions
 
 By default, the container runs as root. You can run qui as a different user in two ways. Use one or the other, not both.

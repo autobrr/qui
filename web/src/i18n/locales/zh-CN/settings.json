@@ -1150,21 +1150,32 @@
       "commit": "提交",
       "buildDate": "构建日期",
       "updateStatus": "更新状态",
+      "availableUpdate": "可用更新",
+      "lastChecked": "上次检查",
       "statuses": {
         "disabled": "已禁用",
-        "disabledDetail": "更新检查已禁用",
         "devBuild": "开发版本",
         "checking": "检查中...",
-        "checkingDetail": "正在检查更新",
-        "updateAvailable": "有可用更新",
         "upToDate": "已是最新",
-        "upToDateDetail": "正在运行最新版本",
         "couldNotCheck": "无法检查",
         "couldNotCheckDetail": "尚无成功的更新检查",
         "requestFailedDetail": "对 qui 的请求失败",
-        "notCheckedYet": "尚未检查",
-        "lastChecked": "上次检查 {{date}}"
+        "notCheckedYet": "尚未检查"
       }
+    },
+    "channel": {
+      "title": "更新",
+      "description": "选择 qui 提供哪些版本作为更新。",
+      "label": "更新渠道",
+      "help": "稳定版提供每个带标签的发布。Nightly 在最新开发代码有变动的每晚提供一个已签名的构建。",
+      "stable": "稳定版",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "此 nightly 构建会一直保留，直到发布更新的稳定版。qui 从不降级，因为 nightly 可能以旧版本无法读取的方式更改数据库。",
+      "confirmNightlyTitle": "切换到 Nightly？",
+      "confirmNightlyDescription": "Nightly 构建来自最新的开发代码。安装后，qui 在下一个稳定版发布之前无法回到稳定版。为保留退路，请先备份 qui 配置文件夹。",
+      "confirmNightly": "切换到 Nightly",
+      "saved": "已保存更新渠道",
+      "saveFailed": "无法保存更新渠道"
     },
     "support": {
       "description": "qui 是免费的。赞助者和主题许可证支付 qui 的开发工作。",

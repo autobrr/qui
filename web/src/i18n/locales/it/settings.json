@@ -1159,21 +1159,32 @@
       "commit": "Commit",
       "buildDate": "Data della build",
       "updateStatus": "Stato aggiornamento",
+      "availableUpdate": "Aggiornamento disponibile",
+      "lastChecked": "Ultimo controllo",
       "statuses": {
         "disabled": "Disabilitato",
-        "disabledDetail": "Il controllo degli aggiornamenti è disabilitato",
         "devBuild": "Build di sviluppo",
         "checking": "Verifica in corso...",
-        "checkingDetail": "Controllo degli aggiornamenti in corso",
-        "updateAvailable": "Aggiornamento disponibile",
         "upToDate": "Aggiornato",
-        "upToDateDetail": "È in esecuzione l'ultima versione",
         "couldNotCheck": "Impossibile verificare",
         "couldNotCheckDetail": "Nessun controllo degli aggiornamenti è riuscito",
         "requestFailedDetail": "La richiesta a qui non è riuscita",
-        "notCheckedYet": "Non ancora verificato",
-        "lastChecked": "Ultimo controllo {{date}}"
+        "notCheckedYet": "Non ancora verificato"
       }
+    },
+    "channel": {
+      "title": "Aggiornamenti",
+      "description": "Scegli quali versioni qui offre come aggiornamenti.",
+      "label": "Canale di aggiornamento",
+      "help": "Stabile offre ogni release con tag. Nightly offre una build firmata dell'ultimo codice di sviluppo ogni notte in cui cambia.",
+      "stable": "Stabile",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Questa build nightly resta installata finché non esce una release stabile più recente. qui non torna mai a una versione precedente, perché una nightly può modificare il database in modi che una release più vecchia non sa leggere.",
+      "confirmNightlyTitle": "Passare a Nightly?",
+      "confirmNightlyDescription": "Le build nightly provengono dal codice di sviluppo più recente. Dopo averne installata una, qui non può tornare a Stabile finché non esce la prossima release stabile. Per mantenere una via di ritorno, fai prima un backup della cartella di configurazione di qui.",
+      "confirmNightly": "Passa a Nightly",
+      "saved": "Canale di aggiornamento salvato",
+      "saveFailed": "Impossibile salvare il canale di aggiornamento"
     },
     "support": {
       "description": "qui è gratuito. I sostenitori e le licenze dei temi pagano il lavoro su qui.",

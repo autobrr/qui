@@ -1168,21 +1168,32 @@
       "commit": "Commit",
       "buildDate": "Datum sestavení",
       "updateStatus": "Stav aktualizace",
+      "availableUpdate": "Dostupná aktualizace",
+      "lastChecked": "Poslední kontrola",
       "statuses": {
         "disabled": "Vypnuto",
-        "disabledDetail": "Aktualizace jsou vypnuté",
         "devBuild": "Vývojová verze",
         "checking": "Kontroluji...",
-        "checkingDetail": "Kontroluji aktualizace",
-        "updateAvailable": "Aktualizace jsou dostupné",
         "upToDate": "Aktuální",
-        "upToDateDetail": "Spouští se nejnovější verze",
         "couldNotCheck": "Nelze ověřit",
         "couldNotCheckDetail": "Žádná kontrola aktualizací neuspěla",
         "requestFailedDetail": "Požadavek na qui selhal",
-        "notCheckedYet": "Neprovedený test pouze",
-        "lastChecked": "Poslední kontrola {{date}}"
+        "notCheckedYet": "Neprovedený test pouze"
       }
+    },
+    "channel": {
+      "title": "Aktualizace",
+      "description": "Vyberte, které verze qui nabízí jako aktualizace.",
+      "label": "Kanál aktualizací",
+      "help": "Stabilní nabízí každé označené vydání. Nightly nabízí podepsané sestavení nejnovějšího vývojového kódu každou noc, kdy se změní.",
+      "stable": "Stabilní",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Toto nightly sestavení zůstane nainstalované, dokud nevyjde novější stabilní vydání. qui se nikdy nevrací na starší verzi, protože nightly může změnit databázi způsobem, který starší vydání nepřečte.",
+      "confirmNightlyTitle": "Přepnout na Nightly?",
+      "confirmNightlyDescription": "Nightly sestavení vznikají z nejnovějšího vývojového kódu. Jakmile nějaké nainstalujete, qui se nemůže vrátit na Stabilní, dokud nevyjde další stabilní vydání. Abyste si zachovali cestu zpět, nejprve zálohujte konfigurační složku qui.",
+      "confirmNightly": "Přepnout na Nightly",
+      "saved": "Kanál aktualizací uložen",
+      "saveFailed": "Kanál aktualizací se nepodařilo uložit"
     },
     "support": {
       "description": "qui je zdarma. Práci na něm platí podporovatelé a licence k motivům.",

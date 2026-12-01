@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   release-notes:
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main

@@ -1,0 +1,22 @@
+name: Nightly scripts
+
+on:
+  pull_request:
+    paths:
+      - .github/scripts/nightly.py
+      - .github/scripts/test_nightly.py
+      - .github/workflows/nightly-scripts.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test the nightly scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the tests
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_nightly.py'

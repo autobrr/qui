@@ -11,7 +11,7 @@ import (
 
 func offers(t *testing.T, current, tag string) bool {
 	t.Helper()
-	newer, _, err := (&Checker{}).compareVersions(current, &Release{TagName: tag})
+	newer, _, err := (&Checker{}).compareVersions(current, &Release{TagName: tag}, ChannelStable)
 	if err != nil {
 		t.Fatalf("compareVersions(%q, %q): %v", current, tag, err)
 	}

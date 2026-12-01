@@ -171,7 +171,9 @@ import type {
   TransferHistoryRow,
   TransferHistoryDeletesAnswer,
   TransferHistoryDeletesQuery,
-  LatestRelease
+  LatestRelease,
+  UpdateChannel,
+  UpdateChannelSettings
 } from "@/types"
 import type {
   ArrInstance,
@@ -2520,6 +2522,17 @@ class ApiClient {
   async getUpdateCheck(): Promise<LatestRelease | null> {
     const response = await this.request<LatestRelease | null>("/version/latest")
     return response ?? null
+  }
+
+  async getUpdateChannel(): Promise<UpdateChannelSettings> {
+    return this.request<UpdateChannelSettings>("/update-channel")
+  }
+
+  async setUpdateChannel(channel: UpdateChannel): Promise<UpdateChannelSettings> {
+    return this.request<UpdateChannelSettings>("/update-channel", {
+      method: "PUT",
+      body: JSON.stringify({ channel }),
+    })
   }
 
   async getSystemNotices(): Promise<SystemNotice[]> {

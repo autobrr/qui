@@ -124,9 +124,10 @@ export function parseReleaseNotes(body: string): ReleaseNotes {
       const changes = group ? parseChanges(body, lists, group.types).filter(change => group.kind === "breaking" || !internalScopes.has(change.scope)) : []
       if (group && changes.length > 0) groups.push({ kind: group.kind, changes })
     } else if (!skippedSections.has(key)) {
-      const markdown = slice(body, current.nodes)
+      const nodes = current.nodes.filter(node => node.type !== "html")
+      const markdown = slice(body, nodes)
       if (markdown) {
-        const highlights = parseHighlights(body, current.nodes)?.map(highlight => ({ ...highlight, markdown: withDefinitions(highlight.markdown) }))
+        const highlights = parseHighlights(body, nodes)?.map(highlight => ({ ...highlight, markdown: withDefinitions(highlight.markdown) }))
         sections.push({ title, tone: noticeTitle.test(title) ? "notice" : "plain", markdown: withDefinitions(markdown), highlights })
       }
     }

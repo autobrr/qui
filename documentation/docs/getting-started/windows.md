@@ -138,6 +138,8 @@ A task that you created with the steps above needs no change.
 An update replaces `qui-tray.exe` only when the file is already in the folder with `qui.exe`. An update from 1.30.0 or older does not add the file, because those versions have no Tray. After that update, copy `qui-tray.exe` from the Windows zip on [GitHub Releases](https://github.com/autobrr/qui/releases/latest) into the folder with `qui.exe`. Later updates replace both files.
 :::
 
+To get nightly builds, see [Update channel](./installation.md#update-channel).
+
 ### Update from the web UI
 
 Click **Install update** in the **What's new** dialog or in **Settings → Application**. You do not have to stop the task or quit the Tray. qui replaces `qui.exe` and `qui-tray.exe` (see the note above) and restarts on the new version, and the task stays **Running**. For the conditions and the rollback, see [Update from the web UI](./installation.md#update-from-the-web-ui).

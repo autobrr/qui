@@ -55,6 +55,21 @@ The web interface is available at http://localhost:7476. To change the port or o
 
 On Windows, follow [Updating](./windows.md#updating) in the Windows guide.
 
+### Update channel
+
+Pick **Stable** or **Nightly** in **Settings → Application → Updates → Update channel**.
+
+- **Stable** offers tagged releases.
+- **Nightly** offers a signed GitHub pre-release built from the development branch each night it changed (for example `v1.38.0-nightly.20261201`, the next minor version and date).
+
+Nightly builds get the same update notice, signature check, self-update, and **What's new** with **Highlights** as stable releases. An AI writes nightly **Highlights** without review.
+
+Until you pick a channel, a nightly binary or the `:nightly` image checks **Nightly**, and every other build checks **Stable**.
+
+Switching to **Stable** never downgrades, because a nightly can change the database in ways older releases cannot read. qui stays on that build until a newer stable release ships (`v1.38.0` after `v1.38.0-nightly.20261201`), then offers it.
+
+`qui update` from the shell follows the running build's channel, not this setting. In a container, the setting picks which update qui shows. To move a container to nightlies, use the `:nightly` image (see the [Docker guide](./docker.md#image-tags)).
+
 ### Update from the web UI
 
 When a new release is available, the sidebar shows **Update to** and the new version. On a phone, the menu in the bottom bar shows **Update Available**. Click it to see **What's new** in that release, then click **Install update**. You can also click **What's new** or **Install update** in the **Update status** row of **Settings → Application**. The install dialog shows the current version and the new version. After you confirm, qui downloads the release, checks its signature, replaces its binary, and restarts. The page reloads when qui is back.

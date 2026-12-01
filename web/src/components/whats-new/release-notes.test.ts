@@ -99,6 +99,39 @@ describe("parseReleaseNotes", () => {
     expect(section.highlights).toBeUndefined()
     expect(section.markdown).toBe(notes.replace("## Highlights", "").trim())
   })
+
+  it("reads a nightly: the highlights, and the changes in a folded section", () => {
+    const nightly = `## Highlights
+
+- **Faster Transfers.** Up to 3 at once.
+
+<details>
+<summary>All changes</summary>
+
+## Changelog
+### Bug Fixes
+* fix(web): keep the window open (#13) (@carol)
+* fix: show the page name in the tab (#14) (@carol)
+
+</details>
+
+**Full Changelog**: https://example.invalid/compare/v1.1.0-nightly.20261130...v1.1.0-nightly.20261201
+`
+    const notes = parseReleaseNotes(nightly)
+    expect(notes.sections).toEqual([{
+      title: "Highlights",
+      tone: "plain",
+      markdown: "- **Faster Transfers.** Up to 3 at once.",
+      highlights: [{ title: "Faster Transfers", markdown: "Up to 3 at once." }],
+    }])
+    expect(notes.groups).toEqual([{
+      kind: "fixes",
+      changes: [
+        { scope: "web", summary: "Keep the window open", pr: 13, authors: ["carol"] },
+        { scope: "", summary: "Show the page name in the tab", pr: 14, authors: ["carol"] },
+      ],
+    }])
+  })
 })
 
 describe("groupChanges", () => {

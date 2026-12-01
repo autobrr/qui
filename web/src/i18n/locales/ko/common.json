@@ -373,7 +373,6 @@
     "updateAvailable": "업데이트 사용 가능",
     "versionAvailable": "버전 {{version}}을(를) 지금 사용할 수 있습니다",
     "dismiss": "닫기",
-    "updateTo": "{{version}}(으)로 업데이트",
     "whatsNew": "업데이트 내용"
   },
   "whatsNew": {

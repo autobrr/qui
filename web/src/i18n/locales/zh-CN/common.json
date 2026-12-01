@@ -373,7 +373,6 @@
     "updateAvailable": "有可用更新",
     "versionAvailable": "版本 {{version}} 现已可用",
     "dismiss": "关闭",
-    "updateTo": "更新到 {{version}}",
     "whatsNew": "更新内容"
   },
   "whatsNew": {

@@ -1159,21 +1159,32 @@
       "commit": "Commit",
       "buildDate": "Data do Build",
       "updateStatus": "Status de Atualização",
+      "availableUpdate": "Atualização Disponível",
+      "lastChecked": "Última verificação",
       "statuses": {
         "disabled": "Desativado",
-        "disabledDetail": "A verificação de atualização está desativada",
         "devBuild": "Build de Desenvolvimento",
         "checking": "Verificando...",
-        "checkingDetail": "Verificando se há atualizações",
-        "updateAvailable": "Atualização Disponível",
         "upToDate": "Atualizado",
-        "upToDateDetail": "Executando a versão mais recente",
         "couldNotCheck": "Não foi possível verificar",
         "couldNotCheckDetail": "Nenhuma verificação de atualização foi bem-sucedida",
         "requestFailedDetail": "A solicitação ao qui falhou",
-        "notCheckedYet": "Não verificado ainda",
-        "lastChecked": "Última verificação: {{date}}"
+        "notCheckedYet": "Não verificado ainda"
       }
+    },
+    "channel": {
+      "title": "Atualizações",
+      "description": "Escolha quais versões o qui oferece como atualizações.",
+      "label": "Canal de atualização",
+      "help": "Estável oferece cada versão com tag. Nightly oferece uma build assinada do código de desenvolvimento mais recente a cada noite em que ele muda.",
+      "stable": "Estável",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Esta build nightly continua instalada até sair uma versão estável mais nova. O qui nunca volta para uma versão anterior, porque uma nightly pode alterar o banco de dados de formas que uma versão mais antiga não consegue ler.",
+      "confirmNightlyTitle": "Mudar para Nightly?",
+      "confirmNightlyDescription": "As builds nightly vêm do código de desenvolvimento mais recente. Depois de instalar uma, o qui não consegue voltar para Estável até sair a próxima versão estável. Para manter um caminho de volta, faça antes um backup da pasta de configuração do qui.",
+      "confirmNightly": "Mudar para Nightly",
+      "saved": "Canal de atualização salvo",
+      "saveFailed": "Não foi possível salvar o canal de atualização"
     },
     "support": {
       "description": "O qui é gratuito. Apoiadores e licenças dos temas pagam o trabalho nele.",

@@ -1159,21 +1159,32 @@
       "commit": "Commit",
       "buildDate": "Build date",
       "updateStatus": "Update status",
+      "availableUpdate": "Available update",
+      "lastChecked": "Last checked",
       "statuses": {
         "disabled": "Disabled",
-        "disabledDetail": "Update checking is disabled",
         "devBuild": "Dev build",
         "checking": "Checking…",
-        "checkingDetail": "Checking for updates",
-        "updateAvailable": "Update available",
         "upToDate": "Up to date",
-        "upToDateDetail": "Running the latest version",
         "couldNotCheck": "Could not check",
         "couldNotCheckDetail": "No update check has succeeded",
         "requestFailedDetail": "The request to qui failed",
-        "notCheckedYet": "Not checked yet",
-        "lastChecked": "Last checked {{date}}"
+        "notCheckedYet": "Not checked yet"
       }
+    },
+    "channel": {
+      "title": "Updates",
+      "description": "Choose which releases qui offers as updates.",
+      "label": "Update channel",
+      "help": "Stable offers each tagged release. Nightly offers a signed build of the latest development code on each night that it changes.",
+      "stable": "Stable",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "This nightly build stays installed until a newer stable release ships. qui never downgrades, because a nightly can change the database in ways that an older release cannot read.",
+      "confirmNightlyTitle": "Switch to Nightly?",
+      "confirmNightlyDescription": "Nightly builds come from the latest development code. After you install one, qui can't go back to Stable until the next stable release comes out. To keep a way back, back up the qui config folder first.",
+      "confirmNightly": "Switch to Nightly",
+      "saved": "Update channel saved",
+      "saveFailed": "Could not save the update channel"
     },
     "support": {
       "description": "qui is free. Supporters and theme licenses pay for the work on it.",

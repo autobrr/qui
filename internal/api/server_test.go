@@ -232,6 +232,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		AutomationStore:           models.NewAutomationStore(db),
 		TrackerCustomizationStore: trackerCustomizationStore,
 		DashboardSettingsStore:    models.NewDashboardSettingsStore(db),
+		UpdateSettingsStore:       models.NewUpdateSettingsStore(db),
 		ClientSettingsStore:       models.NewClientSettingsStore(db),
 		ThemeSettingsStore:        models.NewThemeSettingsStore(db),
 		FilterViewStore:           models.NewFilterViewStore(db),

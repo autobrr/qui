@@ -23,12 +23,14 @@ export function Facts({ items }: { items: readonly Fact[] }) {
       {items.map((fact) => (
         <div key={fact.label} className="group grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
           <dt className="text-sm text-muted-foreground">{fact.label}</dt>
-          <dd className="flex min-w-0 items-start gap-2">
+          <dd className="flex min-w-0 items-start gap-2 max-sm:flex-wrap">
             <div className="min-w-0 flex-1">
               <div className={cn("[overflow-wrap:anywhere]", fact.mono ? "font-mono text-13" : "text-sm font-medium")}>{fact.value}</div>
               {fact.hint && <div className="mt-0.5 text-xs text-muted-foreground">{fact.hint}</div>}
             </div>
-            {fact.action}
+            {fact.action && (
+              <div className="flex shrink-0 gap-2 max-sm:mt-2 max-sm:basis-full max-sm:*:h-10 max-sm:*:flex-1 sm:-my-1.5">{fact.action}</div>
+            )}
             {fact.copy && (
               <CopyButton
                 value={fact.copy}

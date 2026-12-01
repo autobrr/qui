@@ -829,6 +829,9 @@ transfer_history_tracker_hours.uploaded
 unregistered_since.instance_id
 unregistered_since.since
 unregistered_since.torrent_hash
+update_settings.channel
+update_settings.id
+update_settings.updated_at
 user.created_at
 user.id
 user.updated_at

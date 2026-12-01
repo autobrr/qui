@@ -1159,21 +1159,32 @@
       "commit": "Commit",
       "buildDate": "Build-Datum",
       "updateStatus": "Update-Status",
+      "availableUpdate": "Verfügbares Update",
+      "lastChecked": "Zuletzt geprüft",
       "statuses": {
         "disabled": "Deaktiviert",
-        "disabledDetail": "Update-Prüfung ist deaktiviert",
         "devBuild": "Dev-Build",
         "checking": "Wird geprüft...",
-        "checkingDetail": "Suche nach Updates",
-        "updateAvailable": "Update verfügbar",
         "upToDate": "Aktuell",
-        "upToDateDetail": "Neueste Version läuft",
         "couldNotCheck": "Prüfung nicht möglich",
         "couldNotCheckDetail": "Keine Update-Prüfung war erfolgreich",
         "requestFailedDetail": "Die Anfrage an qui ist fehlgeschlagen",
-        "notCheckedYet": "Noch nicht geprüft",
-        "lastChecked": "Zuletzt geprüft {{date}}"
+        "notCheckedYet": "Noch nicht geprüft"
       }
+    },
+    "channel": {
+      "title": "Updates",
+      "description": "Wähle, welche Versionen qui als Update anbietet.",
+      "label": "Update-Kanal",
+      "help": "Stabil bietet jedes getaggte Release an. Nightly bietet jede Nacht, in der sich etwas ändert, einen signierten Build des neuesten Entwicklungsstands an.",
+      "stable": "Stabil",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Dieser Nightly-Build bleibt installiert, bis ein neueres stabiles Release erscheint. qui stuft nie herunter, weil ein Nightly die Datenbank so ändern kann, dass ein älteres Release sie nicht lesen kann.",
+      "confirmNightlyTitle": "Zu Nightly wechseln?",
+      "confirmNightlyDescription": "Nightly-Builds entstehen aus dem neuesten Entwicklungscode. Sobald du einen installierst, kann qui erst mit dem nächsten stabilen Release zu Stabil zurückkehren. Um dir einen Weg zurück offenzuhalten, sichere zuerst den Konfigurationsordner von qui.",
+      "confirmNightly": "Zu Nightly wechseln",
+      "saved": "Update-Kanal gespeichert",
+      "saveFailed": "Update-Kanal konnte nicht gespeichert werden"
     },
     "support": {
       "description": "qui ist kostenlos. Supporter und Design-Lizenzen bezahlen die Arbeit daran.",

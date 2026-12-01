@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -71,6 +72,7 @@ import (
 	"github.com/autobrr/qui/internal/sshpool"
 	"github.com/autobrr/qui/internal/tray"
 	"github.com/autobrr/qui/internal/update"
+	"github.com/autobrr/qui/pkg/version"
 )
 
 func main() {
@@ -424,6 +426,7 @@ func RunUpdateCommand() *cobra.Command {
 			updater := update.NewUpdater(update.Config{
 				Repository: "autobrr/qui",
 				Version:    buildinfo.Version,
+				Channel:    func() version.Channel { return version.ChannelOf(buildinfo.Version) },
 			})
 			return updater.Run(cmd.Context())
 		},
@@ -910,7 +913,12 @@ func (app *Application) runServer() {
 	backupService.Start(context.Background())
 	defer backupService.Stop()
 
-	updateService := update.NewService(log.Logger, cfg.Config.CheckForUpdates, buildinfo.Version, buildinfo.UserAgent)
+	updateSettingsStore := models.NewUpdateSettingsStore(db)
+	updateChannel, err := updateSettingsStore.Channel(context.Background())
+	if err != nil {
+		log.Error().Err(err).Msg("could not read the update channel, so qui checks the channel of its build")
+	}
+	updateService := update.NewService(log.Logger, cfg.Config.CheckForUpdates, buildinfo.Version, buildinfo.UserAgent, cmp.Or(updateChannel, version.ChannelOf(buildinfo.Version)))
 	cfg.RegisterReloadListener(func(conf *domain.Config) {
 		updateService.SetEnabled(conf.CheckForUpdates)
 	})
@@ -973,6 +981,7 @@ func (app *Application) runServer() {
 		Repository: "autobrr/qui",
 		Version:    buildinfo.Version,
 		BinaryPath: updateInputs.BinaryPath,
+		Channel:    updateService.Channel,
 	})
 
 	startedAt := time.Now().UTC()
@@ -1034,6 +1043,7 @@ func (app *Application) runServer() {
 		AutomationService:                automationService,
 		TrackerCustomizationStore:        trackerCustomizationStore,
 		DashboardSettingsStore:           dashboardSettingsStore,
+		UpdateSettingsStore:              updateSettingsStore,
 		ClientSettingsStore:              clientSettingsStore,
 		ThemeSettingsStore:               themeSettingsStore,
 		FilterViewStore:                  filterViewStore,

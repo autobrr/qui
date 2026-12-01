@@ -151,6 +151,7 @@ func TestSystemHandler_Update(t *testing.T) {
 	}{
 		{name: "release not found", err: fmt.Errorf("%w: no release v1.31.0 for linux/amd64", update.ErrReleaseNotFound), status: http.StatusNotFound},
 		{name: "not newer", err: fmt.Errorf("%w: v1.30.0 is not newer than 1.30.0", update.ErrNotNewer), status: http.StatusConflict},
+		{name: "nightly on the stable channel", err: update.ErrStableChannel, status: http.StatusConflict},
 		{name: "github error", err: errors.New("could not find release v1.31.0: GET https://api.github.com/repos/autobrr/qui/releases: 403 API rate limit exceeded"), status: http.StatusBadGateway},
 		{name: "swap failed", err: fmt.Errorf("%w: open /opt/qui/.qui.new: permission denied", update.ErrSwap), status: http.StatusInternalServerError},
 	}

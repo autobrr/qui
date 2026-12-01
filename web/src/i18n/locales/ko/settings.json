@@ -1150,21 +1150,32 @@
       "commit": "커밋",
       "buildDate": "빌드 날짜",
       "updateStatus": "업데이트 상태",
+      "availableUpdate": "사용 가능한 업데이트",
+      "lastChecked": "마지막 확인",
       "statuses": {
         "disabled": "비활성화됨",
-        "disabledDetail": "업데이트 확인이 비활성화되어 있습니다",
         "devBuild": "개발 빌드",
         "checking": "확인 중...",
-        "checkingDetail": "업데이트 확인 중",
-        "updateAvailable": "업데이트 사용 가능",
         "upToDate": "최신 상태",
-        "upToDateDetail": "최신 버전을 실행 중입니다",
         "couldNotCheck": "확인할 수 없음",
         "couldNotCheckDetail": "업데이트 확인에 성공한 적이 없습니다",
         "requestFailedDetail": "qui 요청에 실패했습니다",
-        "notCheckedYet": "아직 확인되지 않음",
-        "lastChecked": "마지막 확인 {{date}}"
+        "notCheckedYet": "아직 확인되지 않음"
       }
+    },
+    "channel": {
+      "title": "업데이트",
+      "description": "qui가 업데이트로 제공할 릴리스를 선택합니다.",
+      "label": "업데이트 채널",
+      "help": "안정 채널은 태그가 지정된 모든 릴리스를 제공합니다. Nightly는 최신 개발 코드가 바뀐 날마다 밤에 서명된 빌드를 제공합니다.",
+      "stable": "안정",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "이 nightly 빌드는 더 새로운 안정 릴리스가 나올 때까지 설치된 상태로 유지됩니다. nightly가 이전 릴리스에서 읽을 수 없는 방식으로 데이터베이스를 바꿀 수 있으므로 qui는 다운그레이드하지 않습니다.",
+      "confirmNightlyTitle": "Nightly로 전환할까요?",
+      "confirmNightlyDescription": "Nightly 빌드는 최신 개발 코드로 만들어집니다. Nightly 빌드를 설치하면 다음 안정 릴리스가 나올 때까지 qui는 안정 채널로 돌아갈 수 없습니다. 되돌릴 방법을 남겨 두려면 먼저 qui 설정 폴더를 백업하세요.",
+      "confirmNightly": "Nightly로 전환",
+      "saved": "업데이트 채널을 저장했습니다",
+      "saveFailed": "업데이트 채널을 저장하지 못했습니다"
     },
     "support": {
       "description": "qui는 무료입니다. 후원자와 테마 라이선스가 qui 작업 비용을 냅니다.",

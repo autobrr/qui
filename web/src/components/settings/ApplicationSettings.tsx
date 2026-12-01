@@ -4,15 +4,16 @@
  */
 
 import { useQuery } from "@tanstack/react-query"
-import { Download, RefreshCw, Sparkles } from "lucide-react"
+import { Download, RefreshCw } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Facts } from "@/components/kit/Facts"
+import { type Fact, Facts } from "@/components/kit/Facts"
 import { Section } from "@/components/kit/Section"
 import { InstallUpdateButton } from "@/components/settings/InstallUpdateButton"
 import { RestartButton } from "@/components/settings/RestartButton"
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
+import { UpdateChannelSettings } from "@/components/settings/UpdateChannelSettings"
 import { SupportSettings } from "@/components/support/SupportSettings"
 import { Button } from "@/components/ui/button"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
@@ -89,32 +90,41 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     <InstallUpdateButton selfUpdate={selfUpdate} release={latest} className={className} onShowNotes={() => setWhatsNewOpen(true)} />
   )
 
-  const updateStatus = (): { label: string; detail?: string } => {
-    if (!info?.checkForUpdates) {
-      return { label: t("application.build.statuses.disabled"), detail: t("application.build.statuses.disabledDetail") }
-    }
-    if (isDevVersion(info.version)) {
-      return { label: t("application.build.statuses.devBuild") }
-    }
-    if (latestVersionQuery.isLoading || latestVersionQuery.isFetching) {
-      return { label: t("application.build.statuses.checking"), detail: t("application.build.statuses.checkingDetail") }
-    }
+  const updateFact = (): Fact => {
+    const action = latest && (
+      <>
+        <Button variant="ghost" size="sm" onClick={() => setWhatsNewOpen(true)}>
+          {t("common:updateBanner.whatsNew")}
+        </Button>
+        {installButton("")}
+      </>
+    )
+    const status = (value: string, hint?: string): Fact => ({ label: t("application.build.updateStatus"), value, hint, action })
+    if (!info?.checkForUpdates) return status(t("application.build.statuses.disabled"))
+    if (isDevVersion(info.version)) return status(t("application.build.statuses.devBuild"))
+    if (latestVersionQuery.isLoading || latestVersionQuery.isFetching) return status(t("application.build.statuses.checking"))
     if (latestVersionQuery.isError) {
-      const detail = noCheckSucceeded(latestVersionQuery.error) ? t("application.build.statuses.couldNotCheckDetail") : t("application.build.statuses.requestFailedDetail")
-      return { label: t("application.build.statuses.couldNotCheck"), detail }
+      return status(
+        t("application.build.statuses.couldNotCheck"),
+        noCheckSucceeded(latestVersionQuery.error) ? t("application.build.statuses.couldNotCheckDetail") : t("application.build.statuses.requestFailedDetail")
+      )
     }
-    if (latest) {
-      return { label: t("application.build.statuses.updateAvailable"), detail: latest.tag_name }
-    }
-    return { label: t("application.build.statuses.upToDate"), detail: t("application.build.statuses.upToDateDetail") }
+    if (latest) return { label: t("application.build.availableUpdate"), value: latest.tag_name, mono: true, action }
+    return status(t("application.build.statuses.upToDate"))
   }
 
-  const buildFacts = () => {
+  const lastCheckedFact = (): Fact[] => {
+    if (!info?.checkForUpdates || isDevVersion(info.version)) return []
+    const checkedAt = latestVersionQuery.dataUpdatedAt / 1000
+    return [{
+      label: t("application.build.lastChecked"),
+      value: checkedAt > 0 ? formatTimestamp(checkedAt) : t("application.build.statuses.notCheckedYet"),
+      hint: checkedAt > 0 && formatRelativeTime(checkedAt),
+    }]
+  }
+
+  const buildFacts = (): Fact[] => {
     if (!info) return []
-    const status = updateStatus()
-    const checked = latestVersionQuery.dataUpdatedAt > 0
-      ? t("application.build.statuses.lastChecked", { date: formatTimestamp(latestVersionQuery.dataUpdatedAt / 1000) })
-      : t("application.build.statuses.notCheckedYet")
     const buildDate = info.buildDate?.trim()
     return [
       { label: t("application.build.version"), value: info.version || "—", mono: true, copy: info.version },
@@ -124,25 +134,8 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
         value: buildDate ? formatISOTimestamp(buildDate) : "—",
         hint: buildDate && formatRelativeTime(buildDate),
       },
-      {
-        label: t("application.build.updateStatus"),
-        value: status.label,
-        hint: (
-          <>
-            {status.detail && <span className="max-sm:block">{status.detail}<span aria-hidden="true" className="max-sm:hidden"> · </span></span>}
-            {checked}
-          </>
-        ),
-        action: latest && (
-          <span className="flex shrink-0 items-center gap-2">
-            <Button variant="ghost" size="sm" className="max-sm:h-10 sm:-my-1.5" onClick={() => setWhatsNewOpen(true)}>
-              <Sparkles />
-              {t("common:updateBanner.whatsNew")}
-            </Button>
-            {installButton("shrink-0 max-sm:h-10 sm:-my-1.5")}
-          </span>
-        ),
-      },
+      updateFact(),
+      ...lastCheckedFact(),
     ]
   }
 
@@ -164,6 +157,8 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
       >
         <Facts items={buildFacts()} />
       </Section>
+
+      <UpdateChannelSettings />
 
       <SupportSettings />
 
