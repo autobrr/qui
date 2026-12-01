@@ -1188,6 +1188,7 @@
         "upToDateDetail": "Працює остання версія",
         "couldNotCheck": "Не вдалося перевірити",
         "couldNotCheckDetail": "Жодна перевірка оновлень не була успішною",
+        "requestFailedDetail": "Не вдалося виконати запит до qui",
         "notCheckedYet": "Ще не перевірено",
         "lastChecked": "Востаннє перевірено {{date}}"
       }

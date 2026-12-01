@@ -106,6 +106,10 @@ func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, e
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if !s.isEnabled.Load() {
+		return nil, nil
+	}
+
 	s.lastChecked = time.Now()
 	if !newAvailable || release == nil {
 		s.latestRelease = nil

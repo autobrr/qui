@@ -1161,6 +1161,7 @@
         "upToDateDetail": "正在运行最新版本",
         "couldNotCheck": "无法检查",
         "couldNotCheckDetail": "尚无成功的更新检查",
+        "requestFailedDetail": "对 qui 的请求失败",
         "notCheckedYet": "尚未检查",
         "lastChecked": "上次检查 {{date}}"
       }

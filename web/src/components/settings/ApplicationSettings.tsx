@@ -29,6 +29,10 @@ function isDevVersion(version?: string): boolean {
   return value === "0.0.0-dev" || value.includes("dev") || value === "main"
 }
 
+function noCheckSucceeded(error: unknown): boolean {
+  return error instanceof APIError && error.status === 503
+}
+
 function formatSessionAuth(user: User | undefined): string {
   if (!user) return "—"
   const method = user.auth_method?.trim() || "builtin"
@@ -53,8 +57,11 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     queryKey: ["latest-version", "update-check"],
     queryFn: () => api.getUpdateCheck(),
     staleTime: 5 * 60 * 1000,
-    retry: (failureCount, error) => !(error instanceof APIError && error.status === 503) && failureCount < 3,
+    refetchInterval: 2 * 60 * 1000,
+    retry: (failureCount, error) => !noCheckSucceeded(error) && failureCount < 3,
   })
+  const { data: bannerRelease } = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
+  const latest = latestVersionQuery.data ?? bannerRelease
 
   const selfUpdate = useSelfUpdate()
   const { setConfirmOpen } = selfUpdate
@@ -62,14 +69,13 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
   const [whatsNewOpen, setWhatsNewOpen] = useState(false)
 
   useEffect(() => {
-    if (openWhatsNew && latestVersionQuery.data) {
+    if (openWhatsNew && latest) {
       setWhatsNewOpen(true)
       onWhatsNewOpened()
     }
-  }, [openWhatsNew, latestVersionQuery.data, onWhatsNewOpened])
+  }, [openWhatsNew, latest, onWhatsNewOpened])
 
   const info = appInfoQuery.data
-  const latest = latestVersionQuery.data
   if (latest) warmWhatsNew(latest.body)
   const refreshing = appInfoQuery.isFetching || latestVersionQuery.isFetching || currentUserQuery.isFetching
   const refresh = () => {
@@ -92,11 +98,12 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     if (latestVersionQuery.isLoading || latestVersionQuery.isFetching) {
       return { label: t("application.build.statuses.checking"), detail: t("application.build.statuses.checkingDetail") }
     }
+    if (latestVersionQuery.isError) {
+      const detail = noCheckSucceeded(latestVersionQuery.error) ? t("application.build.statuses.couldNotCheckDetail") : t("application.build.statuses.requestFailedDetail")
+      return { label: t("application.build.statuses.couldNotCheck"), detail }
+    }
     if (latest) {
       return { label: t("application.build.statuses.updateAvailable"), detail: latest.tag_name }
-    }
-    if (latestVersionQuery.isError) {
-      return { label: t("application.build.statuses.couldNotCheck"), detail: t("application.build.statuses.couldNotCheckDetail") }
     }
     return { label: t("application.build.statuses.upToDate"), detail: t("application.build.statuses.upToDateDetail") }
   }

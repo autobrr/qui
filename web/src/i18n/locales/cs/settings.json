@@ -1179,6 +1179,7 @@
         "upToDateDetail": "Spouští se nejnovější verze",
         "couldNotCheck": "Nelze ověřit",
         "couldNotCheckDetail": "Žádná kontrola aktualizací neuspěla",
+        "requestFailedDetail": "Požadavek na qui selhal",
         "notCheckedYet": "Neprovedený test pouze",
         "lastChecked": "Poslední kontrola {{date}}"
       }

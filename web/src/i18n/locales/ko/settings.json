@@ -1161,6 +1161,7 @@
         "upToDateDetail": "최신 버전을 실행 중입니다",
         "couldNotCheck": "확인할 수 없음",
         "couldNotCheckDetail": "업데이트 확인에 성공한 적이 없습니다",
+        "requestFailedDetail": "qui 요청에 실패했습니다",
         "notCheckedYet": "아직 확인되지 않음",
         "lastChecked": "마지막 확인 {{date}}"
       }

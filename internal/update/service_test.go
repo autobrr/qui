@@ -116,3 +116,23 @@ func TestLastCheckForgetsTheCheckWhenChecksTurnOff(t *testing.T) {
 	require.Nil(t, release)
 	require.False(t, checked)
 }
+
+type checkerThatTurnsChecksOff struct {
+	svc *Service
+}
+
+func (c checkerThatTurnsChecksOff) CheckNewVersion(context.Context, string) (bool, *version.Release, error) {
+	c.svc.SetEnabled(false)
+	return true, &version.Release{TagName: "v1.1.0"}, nil
+}
+
+func TestLastCheckIgnoresACheckThatEndsAfterChecksTurnOff(t *testing.T) {
+	svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test")
+	svc.releaseChecker = checkerThatTurnsChecksOff{svc: svc}
+
+	svc.CheckUpdates(t.Context())
+
+	release, checked := svc.LastCheck(t.Context())
+	require.Nil(t, release)
+	require.False(t, checked)
+}

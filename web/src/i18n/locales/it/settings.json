@@ -1170,6 +1170,7 @@
         "upToDateDetail": "È in esecuzione l'ultima versione",
         "couldNotCheck": "Impossibile verificare",
         "couldNotCheckDetail": "Nessun controllo degli aggiornamenti è riuscito",
+        "requestFailedDetail": "La richiesta a qui non è riuscita",
         "notCheckedYet": "Non ancora verificato",
         "lastChecked": "Ultimo controllo {{date}}"
       }
