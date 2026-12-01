@@ -29,6 +29,7 @@ func TestURLStringRedactsAPasswordInUserinfoThatDoesNotParse(t *testing.T) {
 		{"http://user:pw@a b/proxy/left@right-secret/announce", "http://user:REDACTED@a b/proxy/REDACTED/announce"},
 		{"http://alice@example.com:fake pass@a b", "http://alice@example.com:REDACTED@a b"},
 		{"http://user:pw@a b/api?t=search&q=rig@example", "http://user:REDACTED@a b/api?t=search&q=rig@example"},
+		{"http://:fake pass@a b", "http://:REDACTED@a b"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {
@@ -69,6 +70,7 @@ func TestURLStringKeepsAnUnparseableURLWithoutUserinfo(t *testing.T) {
 		"http://[::1",
 		"http://a b/Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP.mkv",
 		"http://jackett.local:9117/%zz",
+		"http:///Fake%zz:Show@S01E01",
 		"Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP",
 	} {
 		t.Run(raw, func(t *testing.T) {
