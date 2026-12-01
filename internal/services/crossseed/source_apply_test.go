@@ -219,37 +219,37 @@ func TestApplySourceSearchResults(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(cancel)
 			instance := &models.Instance{ID: instanceID, Name: "main"}
-			service := &Service{
-				jackettService: jackettService,
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{
-					{Hash: "source"},
+			service := testService(t, Parts{
+				Torznab: jackettService,
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{
+					{Hash: fakeHash("source")},
 					{Hash: "ee00000000000000000000000000000000000001"},
 				}, nil),
-				crossSeedInvoker: func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
-					data, err := base64.StdEncoding.DecodeString(req.TorrentData)
-					require.NoError(t, err)
-					mi, err := metainfo.Load(bytes.NewReader(data))
-					require.NoError(t, err)
-					info, err := mi.UnmarshalInfo()
-					require.NoError(t, err)
-					title := info.Name
-					var resp *CrossSeedResponse
-					switch {
-					case strings.HasPrefix(title, "exists"):
-						resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: "exists"}}}
-					case strings.HasPrefix(title, "reject"):
-						resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: "error", Message: "size mismatch"}}}
-					default:
-						resp = &CrossSeedResponse{Success: true}
-					}
-					if title == tt.cancelAfter {
-						cancel()
-					}
-					return resp, nil
-				},
-			}
+			})
+			service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+				data, err := base64.StdEncoding.DecodeString(req.TorrentData)
+				require.NoError(t, err)
+				mi, err := metainfo.Load(bytes.NewReader(data))
+				require.NoError(t, err)
+				info, err := mi.UnmarshalInfo()
+				require.NoError(t, err)
+				title := info.Name
+				var resp *CrossSeedResponse
+				switch {
+				case strings.HasPrefix(title, "exists"):
+					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: "exists"}}}
+				case strings.HasPrefix(title, "reject"):
+					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: "error", Message: "size mismatch"}}}
+				default:
+					resp = &CrossSeedResponse{Success: true}
+				}
+				if title == tt.cancelAfter {
+					cancel()
+				}
+				return resp, nil
+			})
 
-			entries, err := service.applySourceSearchResults(ctx, instanceID, &qbt.Torrent{Hash: "source", Name: "source"},
+			entries, err := service.applySourceSearchResults(ctx, instanceID, &qbt.Torrent{Hash: fakeHash("source"), Name: "source"},
 				&TorrentSearchResponse{Results: tt.results, JobID: jobID}, triggerDefaults{}, time.Now())
 
 			if tt.wantErr != nil {

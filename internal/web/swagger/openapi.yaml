@@ -1409,7 +1409,7 @@ paths:
         '404':
           description: Instance not found
         '409':
-          description: The host presented a different key, the instance is already pinned, or its endpoint changed
+          description: The host presented a different key (`code` is `ssh_host_key_mismatch`), the instance is already pinned (`ssh_host_key_already_pinned`), or its endpoint changed (`ssh_endpoint_changed`)
         '502':
           description: The host could not be reached or the SSH handshake failed
         '500':
@@ -1445,7 +1445,7 @@ paths:
         '404':
           description: Instance not found
         '409':
-          description: The host presented a different key, the instance is not pinned, its endpoint changed, or an orphan scan deletion is running on it
+          description: The host presented a different key (`code` is `ssh_host_key_mismatch`), the instance is not pinned (`ssh_host_key_not_pinned`), its endpoint changed (`ssh_endpoint_changed`), or an orphan scan deletion is running on it (no `code`)
         '502':
           description: The host could not be reached or the SSH handshake failed
         '500':
@@ -2275,6 +2275,10 @@ paths:
       responses:
         '200':
           description: Action performed successfully
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/field:
     post:
@@ -2632,9 +2636,11 @@ paths:
         '400':
           description: Invalid request payload or priority
         '409':
-          description: Torrent metadata not yet available
+          description: Torrent metadata not yet available, or a Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to update file priorities
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/files/{fileIndex}/download:
     get:
@@ -2941,8 +2947,12 @@ paths:
           description: Torrent renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/rename-file:
     put:
@@ -2974,8 +2984,12 @@ paths:
           description: Torrent file renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent file
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/rename-folder:
     put:
@@ -3007,8 +3021,12 @@ paths:
           description: Torrent folder renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent folder
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/peers:
     get:
@@ -3162,6 +3180,110 @@ paths:
           description: Instance is disabled
         '500':
           description: A file list or a link check could not be read
+        '503':
+          description: Not all instances of the unified scope could be read
+  /api/instances/{instanceID}/torrents/unregistered-warning:
+    post:
+      tags:
+        - Torrents
+      summary: Count the selected torrents that turned unregistered in the last 2 days
+      description: Counts the torrents of the selection that the tracker reports as unregistered now and that qui first saw as unregistered less than 2 days ago (Unregistered since). The delete dialog shows a warning when the count is above 0. The 2 days are fixed. The time is when qui first saw the verdict, not when the tracker removed the torrent, so after an upgrade it starts at the first run of the version that keeps it. An unregistered torrent with no stored time counts as seen now. An instance adds nothing until qui has loaded its stored times, about a minute after a start. The request takes the selection of a bulk action, so a selectAll request counts every torrent of the filter in one call. In the unified scope (instanceID 0), `targets` is required when addressing torrents by hash. The route only reads, and a delete does not need it.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hashes:
+                  type: array
+                  items:
+                    type: string
+                  description: Specific torrent hashes to count. In the unified scope, hashes without targets are rejected.
+                targets:
+                  type: array
+                  description: Explicit instance and hash pairs.
+                  items:
+                    type: object
+                    required:
+                      - instanceId
+                      - hash
+                    properties:
+                      instanceId:
+                        type: integer
+                      hash:
+                        type: string
+                selectAll:
+                  type: boolean
+                  description: Count all torrents that match the filters, search, and exclusions.
+                instanceIds:
+                  type: array
+                  items:
+                    type: integer
+                  description: Instances of the unified scope.
+                filters:
+                  type: object
+                  description: Filter criteria used when selectAll is true.
+                search:
+                  type: string
+                  description: Search query used when selectAll is true.
+                excludeHashes:
+                  type: array
+                  items:
+                    type: string
+                  description: Hashes to exclude when selectAll is true.
+                excludeTargets:
+                  type: array
+                  description: Instance and hash pairs to exclude when selectAll is true.
+                  items:
+                    type: object
+                    required:
+                      - instanceId
+                      - hash
+                    properties:
+                      instanceId:
+                        type: integer
+                      hash:
+                        type: string
+      responses:
+        '200':
+          description: The torrents of the selection that turned unregistered in the last 2 days.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    description: Number of selected torrents that are unregistered now and that qui first saw as unregistered less than 2 days ago.
+                  since:
+                    type: string
+                    format: date-time
+                    description: The earliest time at which qui first saw one of these torrents as unregistered. Absent when count is 0.
+                  trackers:
+                    type: array
+                    description: The tracker that reported each counted torrent as unregistered, by host, with the most torrents first.
+                    items:
+                      type: object
+                      required:
+                        - host
+                        - count
+                      properties:
+                        host:
+                          type: string
+                        count:
+                          type: integer
+                required:
+                  - count
+                  - trackers
+        '400':
+          description: Invalid selection
+        '409':
+          description: Instance is disabled
+        '500':
+          description: The torrents of the selection could not be read
         '503':
           description: Not all instances of the unified scope could be read
   /api/instances/{instanceID}/torrents/add-peers:
@@ -3979,6 +4101,94 @@ paths:
         '500':
           description: Failed to delete transfer history
 
+  /api/instances/{instanceID}/automations/pending-deletes:
+    get:
+      tags:
+        - Instances
+      summary: List the torrents that wait for a delete
+      description: |
+        Lists the Pending deletes of the instance, grouped by Automation rule, in the order of the rules. A Pending delete is a torrent that the delete condition of an enabled rule matches through the Unregistered verdict, and that the rule does not delete yet because the torrent has not been unregistered for the Unregistered wait of its Delete action. The live run of each rule stores these torrents. Between two runs, the list leaves out a stored torrent that has left the wait: a tracker works again, the torrent stopped, or it is gone.
+        The name, the tracker, and the message come from the live data of the instance. They are empty until qui has loaded the torrent and its tracker health after a restart. The message is cleaned: it holds no URL and no part of an announce URL of the torrent.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      responses:
+        '200':
+          description: The torrents that wait for a delete, by Automation rule
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - rules
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - ruleId
+                        - ruleName
+                        - torrents
+                      properties:
+                        ruleId:
+                          type: integer
+                        ruleName:
+                          type: string
+                        torrents:
+                          type: array
+                          description: The torrents of the rule, the first delete first.
+                          items:
+                            type: object
+                            required:
+                              - hash
+                              - name
+                              - tracker
+                              - message
+                              - unregisteredSince
+                              - deletesAt
+                              - awaitsTracker
+                            properties:
+                              hash:
+                                type: string
+                              name:
+                                type: string
+                                description: Empty until qui has loaded the torrent.
+                              tracker:
+                                type: string
+                                description: Host of the tracker that reported the torrent as unregistered, or of the current tracker of the torrent. Empty until qui has loaded the torrent and its tracker health.
+                              message:
+                                type: string
+                                description: The cleaned message of the tracker that reported the torrent as unregistered. Empty while no tracker reports it.
+                              unregisteredSince:
+                                type: integer
+                                format: int64
+                                description: Unix time from which qui has seen the torrent as unregistered. Until qui has loaded the tracker health after a restart, this is the time that the last run stored.
+                              deletesAt:
+                                type: integer
+                                format: int64
+                                description: Unix time at which the Unregistered wait of the rule ends.
+                              awaitsTracker:
+                                type: boolean
+                                description: True when no tracker reports the torrent as unregistered now. Once deletesAt has passed, the rule deletes the torrent only when a tracker reports it as unregistered again.
+        '400':
+          description: Invalid instance ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The torrents that wait for a delete could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/instances/{instanceID}/automations/{ruleID}/apply:
     post:
       tags:
@@ -4064,7 +4274,8 @@ paths:
         each preference that this qBittorrent sent and that qui shows, in display order.
         A preference is left out when its libtorrent or platform gate does not match the
         qBittorrent build. The view never holds the qBittorrent API key. A password field
-        always has an empty value.
+        always has an empty value. An API key without `Torrents: write` gets each line of
+        `add_trackers`, `add_trackers_url`, and `add_trackers_url_list` as its scheme and host.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       responses:
@@ -4076,6 +4287,11 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PreferenceField'
+        '500':
+          description: |
+            Reading the preferences from qBittorrent failed, and the body is plain text. Or, for an
+            API key without `Torrents: write`, qui could not hide a tracker line, and the body is
+            `{"error":"Failed to encode response"}`.
     patch:
       tags:
         - Instances
@@ -4086,7 +4302,9 @@ paths:
         value has the wrong type. It does not check ranges. The server accepts a key that the
         GET view leaves out because qBittorrent did not send it, or because its libtorrent
         or platform gate does not match. qBittorrent ignores or stores that value, and the
-        value has no effect. An empty password field keeps the saved password.
+        value has no effect. An empty password field keeps the saved password. A patch that
+        holds `add_trackers` or `add_trackers_url` needs an API key with `Torrents: write`,
+        because those lines can hold tracker passkeys.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       requestBody:
@@ -4108,8 +4326,13 @@ paths:
                   $ref: '#/components/schemas/PreferenceField'
         '400':
           description: The patch has a rejected key or value. The body names the key and the reason.
+        '403':
+          description: 'The patch holds `add_trackers` or `add_trackers_url`, and the API key needs `Torrents: write`. qui checks this before it checks the values, and saves nothing.'
         '500':
-          description: The save failed in qBittorrent.
+          description: |
+            The save failed in qBittorrent, or reading the new preferences failed, and the body is
+            plain text. Or, for an API key without `Torrents: write`, qui could not hide a tracker
+            line of the new view, and the body is `{"error":"Failed to encode response"}`.
 
   /api/instances/{instanceID}/preferences/test-email:
     post:
@@ -5780,10 +6003,12 @@ paths:
                   type: array
                   items:
                     type: integer
-                  description: Specific indexers to search
-                disableTorznab:
-                  type: boolean
-                  description: Disable Torznab searches (Gazelle-only for OPS/RED torrents; other torrents will be skipped)
+                  description: The Torznab indexer IDs of the Site pick. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+                gazelleSites:
+                  type: array
+                  items:
+                    type: string
+                  description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
                 cooldownMinutes:
                   type: integer
                   description: Cooldown period between searches for the same torrent
@@ -7384,13 +7609,13 @@ paths:
           required: false
           schema:
             type: string
-          description: The comma-separated Torznab indexer IDs of the search. Empty means every enabled indexer.
+          description: The comma-separated Torznab indexer IDs of the search. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         - name: gazelleSites
           in: query
           required: false
           schema:
             type: string
-          description: The comma-separated RED/OPS sites of the search. Present and empty means none.
+          description: The comma-separated RED/OPS API hosts of the search. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         - name: findIndividualEpisodes
           in: query
           required: false
@@ -7430,8 +7655,8 @@ paths:
         - Problem Reports
       summary: Send a Problem report
       description: >-
-        Sends one Problem report to brrbin. qui cleans every text part again, cuts the oldest log lines when the report
-        is over 4 MiB, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
+        Sends one Problem report to brrbin. qui cleans the whole report again in one pass, cuts the oldest log lines
+        when the report is over 4 MiB, checks that no stored secret is left in it, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
         row when brrbin takes the report. A second Send with the same submissionId stores no second row. Only a
         report whose sender part names the sign-in can attach an image. It answers 404 while the problemReports
         Experimental feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser
@@ -7501,13 +7726,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '429':
-          description: brrbin takes no more reports for now (anonymous_full or account_limit)
+          description: >-
+            brrbin takes no more reports for now (anonymous_full or account_limit), or a rate limit in front of brrbin
+            blocked the request (rate_limited). qui stores no Sent reports row.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: Failed to build or store the report
+          description: >-
+            Failed to build or store the report, or a stored secret or a qui API key was still in the report after qui
+            removed keys (secret_found). With secret_found, qui sends nothing to brrbin and stores no Sent reports row.
           content:
             application/json:
               schema:
@@ -7526,20 +7755,19 @@ paths:
         Returns the Sent reports of this qui, the newest first, each with its Report status. When at least one report
         exists, qui first asks brrbin once for the statuses of the reports sent in the last 90 days, and stores each
         status that changed with the time of the change. A report that brrbin no longer has keeps its last status.
-        When brrbin fails, the route returns the stored statuses. It answers 404 while the problemReports Experimental
-        feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser can use this
-        route.
+        When brrbin fails, the route returns the stored statuses. The answer also holds the address of brrbin that
+        qui sends reports to, from which the web app builds the link of each report and the privacy link. It answers
+        404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in the
+        config. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
         '200':
-          description: Sent reports, the newest first
+          description: Sent reports, the newest first, and the brrbin address
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ListedProblemReport'
+                $ref: '#/components/schemas/SentProblemReportList'
         '403':
           description: Problem reports are off in the qui config
           content:
@@ -7683,6 +7911,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
+        '429':
+          description: A rate limit in front of brrbin blocked the sign-in start (rate_limited)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to read or make the Install key
           content:
@@ -8491,7 +8725,7 @@ paths:
       tags:
         - Orphan Scan
       summary: Trigger orphan scan
-      description: Start a manual orphan file scan for an instance. Returns immediately with the run ID. A preview_ready run from a scan of a remote instance that did not read every file's identity (`identityComplete` false) cannot be confirmed, so the new scan cancels it instead of returning 409.
+      description: Start a manual orphan file scan for an instance. Returns immediately with the run ID. A preview_ready run that did not read every file's identity (`identityComplete` false) cannot be confirmed, so the new scan cancels it instead of returning 409.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       responses:
@@ -8647,7 +8881,7 @@ paths:
         '400':
           description: Run is not in preview_ready status
         '409':
-          description: A scan or deletion is already in progress for this instance. Also returned when the run scanned a remote instance that does not report file identity, or whose scan did not read it for every file, where the run stays preview_ready. And when the instance's filesystem access or SSH endpoint changed since the scan, which marks the run failed.
+          description: A scan or deletion is already in progress for this instance. Also returned when the scan did not read a file identity for every file, or scanned a remote instance that does not report file identity, where the run stays preview_ready. And when the instance's filesystem access or SSH endpoint changed since the scan, which marks the run failed.
         '403':
           description: Instance has no filesystem access, local or over SSH
         '404':
@@ -8704,7 +8938,10 @@ paths:
         '409':
           description: Instance is disabled
         '500':
-          description: Failed to get RSS items
+          description: |
+            Reading the RSS items from qBittorrent failed, and the body is
+            `{"error":"Failed to get RSS items"}`. Or, for an API key without `Torrents: write`, qui
+            could not hide a link in the RSS items, and the body is `{"error":"Failed to encode response"}`.
     delete:
       tags:
         - RSS
@@ -9117,6 +9354,15 @@ paths:
                   status:
                     type: string
                     example: "ok"
+    head:
+      tags:
+        - System
+      summary: Health check (headers only)
+      description: Check if the API is healthy and responding without returning a body
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
 
   /healthz/readiness:
     get:
@@ -9130,6 +9376,17 @@ paths:
           description: Service ready
         '503':
           description: Service not ready
+    head:
+      tags:
+        - System
+      summary: Readiness probe (headers only)
+      description: Check if the service and its dependencies are ready to receive traffic without returning a body
+      security: []
+      responses:
+        '200':
+          description: Service ready
+        '503':
+          description: Service not ready
 
   /healthz/liveness:
     get:
@@ -9137,6 +9394,15 @@ paths:
         - System
       summary: Liveness probe
       description: Simple liveness check to confirm the service is running
+      security: []
+      responses:
+        '200':
+          description: Service is alive
+    head:
+      tags:
+        - System
+      summary: Liveness probe (headers only)
+      description: Simple liveness check to confirm the service is running without returning a body
       security: []
       responses:
         '200':
@@ -9250,6 +9516,9 @@ components:
       properties:
         error:
           type: string
+        code:
+          type: string
+          description: A stable name for the cause, on the responses that say they send one. Absent on every other error.
 
     TransferRequest:
       type: object
@@ -11132,6 +11401,10 @@ components:
           format: date-time
           description: When the release was published
           example: "2025-09-23T10:30:00Z"
+        body:
+          type: string
+          description: The release notes in GitHub Markdown
+          example: "## Highlights\n- **Faster Transfers.**"
 
     ApplicationInfo:
       type: object
@@ -11227,9 +11500,12 @@ components:
 
     ProblemReportFacts:
       type: object
-      description: What qui's server adds to a Problem report, with every text part cleaned
-      required: [qui, instances, notices, logs]
+      description: What qui's server adds to a Problem report, with every text part cleaned, and the brrbin address that the report goes to
+      required: [brrbinUrl, qui, instances, notices, logs]
       properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
         qui:
           type: object
           required: [version, startedAt, os, arch, appContainer, database, logLevel, experimentalFeatures]
@@ -11431,6 +11707,23 @@ components:
           type: string
           format: date-time
           description: When qui last saw the status change. A new report has its sentAt.
+        sender:
+          $ref: '#/components/schemas/ProblemReportSender'
+          description: >-
+            Who sent the report: anonymous, or the GitHub or Discord name it was sent as. brrbin shows a report at
+            `<brrbinUrl>/r/<id>` to the account that sent it. Absent for a report sent before qui stored the sender.
+    SentProblemReportList:
+      type: object
+      description: The Sent reports of this qui and the brrbin address they went to
+      required: [brrbinUrl, reports]
+      properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListedProblemReport'
 
     ProblemReportSender:
       type: object
@@ -11672,6 +11965,12 @@ components:
           type: string
         note:
           type: string
+        torrentName:
+          type: string
+          description: Name of the torrent in qBittorrent when it was blocked
+        tracker:
+          type: string
+          description: Tracker domain of the torrent when it was blocked
         createdAt:
           type: string
           format: date-time
@@ -11688,6 +11987,9 @@ components:
           type: string
         note:
           type: string
+        torrentName:
+          type: string
+          description: Name to save when the instance does not have the torrent
 
     CrossSeedRouteRow:
       type: object
@@ -11810,7 +12112,12 @@ components:
           type: array
           items:
             type: integer
-          description: Limit completion searches to these Torznab indexer IDs (empty means all)
+          description: The Torznab indexer IDs of the Site pick of completion searches. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+        gazelleSites:
+          type: array
+          items:
+            type: string
+          description: The RED/OPS API hosts of the Site pick of completion searches, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         bypassTorznabCache:
           type: boolean
           default: false
@@ -11853,7 +12160,12 @@ components:
           type: array
           items:
             type: integer
-          description: Limit completion searches to these Torznab indexer IDs (empty means all)
+          description: The Torznab indexer IDs of the Site pick of completion searches. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+        gazelleSites:
+          type: array
+          items:
+            type: string
+          description: The RED/OPS API hosts of the Site pick of completion searches, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         bypassTorznabCache:
           type: boolean
           default: false
@@ -12539,6 +12851,7 @@ components:
 
     CrossSeedSearchSettingsPatch:
       type: object
+      description: Each field left out keeps its value. A patch with indexerIds or gazelleSites replaces the whole Site pick, and a list left out of it becomes empty.
       properties:
         instanceId:
           type: integer
@@ -12565,9 +12878,15 @@ components:
           type: array
           items:
             type: integer
+          description: The Torznab indexer IDs of the Site pick. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+        gazelleSites:
+          type: array
+          items:
+            type: string
+          description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         intervalSeconds:
           type: integer
-          description: Wait between torrents. At least 60 seconds with Torznab on, 5 seconds with Torznab off.
+          description: Wait between torrents. At least 5 seconds when the Site pick lists only RED/OPS sites, otherwise at least 60 seconds.
         cooldownMinutes:
           type: integer
         maxAddedAgeDays:
@@ -12576,9 +12895,6 @@ components:
           description: An indexer that already searched a torrent does not search it again after this many days. 0 disables this rule.
         skipIndividualEpisodes:
           type: boolean
-        torznabEnabled:
-          type: boolean
-          description: The Torznab switch of the Library card. With Torznab off, runs ask only RED/OPS.
         scheduleEnabled:
           type: boolean
           description: Turns the Library Scan schedule on. Off by default.
@@ -12623,9 +12939,15 @@ components:
           type: array
           items:
             type: integer
+          description: The Torznab indexer IDs of the Site pick. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+        gazelleSites:
+          type: array
+          items:
+            type: string
+          description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         intervalSeconds:
           type: integer
-          description: Wait between torrents. At least 60 seconds with Torznab on, 5 seconds with Torznab off.
+          description: Wait between torrents. At least 5 seconds when the Site pick lists only RED/OPS sites, otherwise at least 60 seconds.
         cooldownMinutes:
           type: integer
         maxAddedAgeDays:
@@ -12634,9 +12956,6 @@ components:
           description: An indexer that already searched a torrent does not search it again after this many days. 0 disables this rule.
         skipIndividualEpisodes:
           type: boolean
-        torznabEnabled:
-          type: boolean
-          description: The Torznab switch of the Library card. With Torznab off, runs ask only RED/OPS.
         scheduleEnabled:
           type: boolean
           description: Turns the Library Scan schedule on. Off by default.
@@ -12994,11 +13313,12 @@ components:
           minimum: 1
         indexer_ids:
           type: array
+          description: The Torznab indexer IDs of the Site pick. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
           items:
             type: integer
         gazelle_sites:
           type: array
-          description: API hosts of the RED/OPS sites to ask. Absent means every site. A list with no indexer_ids asks no Torznab indexer.
+          description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
           items:
             type: string
 
@@ -13156,9 +13476,28 @@ components:
             - excluded
         detail:
           type: string
+        wait:
+          $ref: '#/components/schemas/IndexerWait'
         candidates:
           type: integer
           description: Raw results this indexer contributed before filtering.
+
+    IndexerWait:
+      type: object
+      description: Why qui sends this indexer no request until a time.
+      required:
+        - kind
+        - until
+      properties:
+        kind:
+          type: string
+          enum:
+            - rate_limit
+            - prowlarr_unavailable
+            - prowlarr_query_limit
+        until:
+          type: string
+          format: date-time
 
     CrossSeedApplySelection:
       type: object
@@ -13517,10 +13856,10 @@ components:
         filesystemMode:
           type: string
           enum: [none, local, remote]
-          description: How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, and for `remote` runs without `identityComplete` or whose SSH endpoint changed since the scan.
+          description: How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, for runs without `identityComplete`, or for `remote` runs whose SSH endpoint changed since the scan.
         identityComplete:
           type: boolean
-          description: True when the scan read a file identity for every regular file it listed or protected. A `remote` run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan.
+          description: True when the scan read a file identity for every regular file it listed or protected. A run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan.
         errorMessage:
           type: string
           nullable: true
@@ -13985,6 +14324,13 @@ components:
           type: array
           items:
             type: string
+        title_seasons:
+          type: object
+          description: The titles that Sonarr gives only to some seasons, keyed by the lower-case title, with the seasons that each one names. An empty list means that the title names no season.
+          additionalProperties:
+            type: array
+            items:
+              type: integer
         has_titles:
           type: boolean
         episode_map:

@@ -21,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/hardlink"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type seedingIndex struct {
@@ -60,7 +61,7 @@ func (idx *seedingIndex) knowsNotSeeding(id hardlink.FileID) bool {
 
 type torrentFilesReader interface {
 	GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	SeedingReady(ctx context.Context, instanceID int) error
 }
 
@@ -82,12 +83,12 @@ func (s *Service) buildFileIDIndex(ctx context.Context, instance *models.Instanc
 		return index, nil
 	}
 
-	filesByHash, err := s.torrentFiles.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	filesByHash, err := s.torrentFiles.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, fmt.Errorf("get torrent files batch: %w", err)
 	}
 	for _, hash := range hashes {
-		files, ok := filesByHash[canonicalizeHash(hash)]
+		files, ok := filesByHash[hash]
 		if !ok {
 			index.markIncomplete("no file list for torrent " + hash)
 			break
@@ -121,21 +122,18 @@ func (s *Service) buildFileIDIndex(ctx context.Context, instance *models.Instanc
 	return index, nil
 }
 
-func canonicalizeHash(hash string) string {
-	return strings.ToLower(strings.TrimSpace(hash))
-}
-
 func collectCompletedTorrentSavePaths(torrents []qbittorrent.CrossInstanceTorrentView) (hashes []string, savePaths map[string]string) {
 	hashes = make([]string, 0, len(torrents))
 	savePaths = make(map[string]string, len(torrents))
 
 	for i := range torrents {
 		t := torrents[i].Torrent
-		if t.Hash == "" || t.Progress < 1.0 || t.SavePath == "" {
+		hash, err := infohash.Parse(t.Hash)
+		if err != nil || t.Progress < 1.0 || t.SavePath == "" {
 			continue
 		}
-		hashes = append(hashes, t.Hash)
-		savePaths[t.Hash] = t.SavePath
+		hashes = append(hashes, hash.String())
+		savePaths[hash.String()] = t.SavePath
 	}
 
 	return hashes, savePaths

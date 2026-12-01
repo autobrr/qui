@@ -35,7 +35,7 @@ func (s *Service) filterIndexersByExistingContent(ctx context.Context, instanceI
 		return indexerIDs, nil, nil, nil, nil
 	}
 
-	if indexerInfo == nil && s.jackettService != nil {
+	if indexerInfo == nil {
 		var err error
 		indexerInfo, err = s.jackettService.GetEnabledIndexersInfo(ctx)
 		if err != nil {
@@ -164,14 +164,14 @@ func (s *Service) filterIndexersByExistingContent(ctx context.Context, instanceI
 	return filteredIndexerIDs, excludedIndexers, contentMatches, rejectedContent, nil
 }
 
-func (s *Service) scopeContentPrefilterRejectionsByIndexer(rejectedByHash map[string]contentPrefilterRejectedTorrent, indexerIDs []int, indexerInfo map[int]jackett.EnabledIndexerInfo) map[string]contentPrefilterRejectedTorrent {
+func (s *Service) scopeContentPrefilterRejectionsByIndexer(rejectedByHash map[infohash.Hash]contentPrefilterRejectedTorrent, indexerIDs []int, indexerInfo map[int]jackett.EnabledIndexerInfo) map[string]contentPrefilterRejectedTorrent {
 	if len(rejectedByHash) == 0 || len(indexerIDs) == 0 {
 		return nil
 	}
 
 	scoped := make(map[string]contentPrefilterRejectedTorrent)
 	for hash, rejection := range rejectedByHash {
-		if normalizeHash(hash) == "" || len(rejection.trackerDomains) == 0 {
+		if hash.IsZero() || len(rejection.trackerDomains) == 0 {
 			continue
 		}
 
@@ -333,14 +333,12 @@ func (s *Service) trackerDomainsMatchIndexerDomain(trackerDomains []string, inde
 }
 
 func (s *Service) getCachedIndexerDomain(indexerName string) string {
-	if s.jackettService == nil || indexerName == "" {
+	if indexerName == "" {
 		return ""
 	}
 
-	if s.indexerDomainCache != nil {
-		if cached, ok := s.indexerDomainCache.Get(indexerName); ok {
-			return cached
-		}
+	if cached, ok := s.indexerDomainCache.Get(indexerName); ok {
+		return cached
 	}
 
 	domain, err := s.jackettService.GetIndexerDomain(context.Background(), indexerName)
@@ -348,9 +346,7 @@ func (s *Service) getCachedIndexerDomain(indexerName string) string {
 		return ""
 	}
 
-	if s.indexerDomainCache != nil {
-		s.indexerDomainCache.Set(indexerName, domain, indexerDomainCacheTTL)
-	}
+	s.indexerDomainCache.Set(indexerName, domain, indexerDomainCacheTTL)
 
 	return domain
 }
@@ -389,14 +385,14 @@ func (s *Service) extractTrackerDomainsFromTorrent(torrent *qbt.Torrent) []strin
 
 	domains := make(map[string]struct{})
 
-	if torrent.Tracker != "" && s.syncManager != nil {
+	if torrent.Tracker != "" {
 		if domain := s.syncManager.ExtractDomainFromURL(torrent.Tracker); domain != "" && domain != "Unknown" {
 			domains[domain] = struct{}{}
 		}
 	}
 
 	for _, tracker := range torrent.Trackers {
-		if tracker.Url != "" && s.syncManager != nil {
+		if tracker.Url != "" {
 			if domain := s.syncManager.ExtractDomainFromURL(tracker.Url); domain != "" && domain != "Unknown" {
 				domains[domain] = struct{}{}
 			}

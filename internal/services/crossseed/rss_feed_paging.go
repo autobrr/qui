@@ -60,7 +60,7 @@ func groupIndexersByOffset(active []int, offsets map[int]int) map[int][]int {
 }
 
 func (s *Service) pageAutomationFeed(ctx context.Context, firstPage *jackett.SearchResponse, maxPages int) {
-	if maxPages <= 1 || s.automationStore == nil || s.jackettService == nil {
+	if maxPages <= 1 || s.automationStore == nil {
 		return
 	}
 

@@ -287,10 +287,11 @@ func (s *Server) transferRoutes(r chi.Router) {
 func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	torrentsHandler := handlers.NewTorrentsHandler(s.syncManager, s.jackettService, s.instanceStore, s.crossSeedService)
 	torrentsHandler.SetInstallPaths(s.config)
-	if s.transfers != nil {
-		torrentsHandler.SetHeldTorrents(s.transfers)
-	}
 	return torrentsHandler
+}
+
+func (s *Server) newProxyHandler() *proxy.Handler {
+	return proxy.NewHandler(s.clientPool, s.clientAPIKeyStore, s.instanceStore, s.syncManager, s.reannounceCache, s.reannounceService, s.config.Config.BaseURL)
 }
 
 func (s *Server) ListenAndServeReady(ready chan<- struct{}) error {
@@ -428,7 +429,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	torrentsHandler := s.newTorrentsHandler()
 	preferencesHandler := handlers.NewPreferencesHandler(s.syncManager)
 	clientAPIKeysHandler := handlers.NewClientAPIKeysHandler(s.clientAPIKeyStore, s.instanceStore, s.config.Config.BaseURL)
-	externalProgramsHandler := handlers.NewExternalProgramsHandler(s.externalProgramStore, s.externalProgramService, s.clientPool, s.automationStore)
+	externalProgramsHandler := handlers.NewExternalProgramsHandler(s.externalProgramStore, s.externalProgramService, s.syncManager, s.automationStore)
 	arrHandler := handlers.NewArrHandler(s.arrInstanceStore, s.arrService)
 	versionHandler := handlers.NewVersionHandler(s.updateService, s.version, s.updateAvailability)
 	systemHandler := handlers.NewSystemHandler(s.updateAvailability, s.restarter, s.selfUpdater)
@@ -437,7 +438,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	backupsHandler := handlers.NewBackupsHandler(s.backupService)
 	trackerIconHandler := handlers.NewTrackerIconHandler(s.trackerIconService)
 	peerClientIconHandler := handlers.NewPeerClientIconHandler(s.peerClientIconService)
-	proxyHandler := proxy.NewHandler(s.clientPool, s.clientAPIKeyStore, s.instanceStore, s.syncManager, s.reannounceCache, s.reannounceService, s.config.Config.BaseURL)
+	proxyHandler := s.newProxyHandler()
 	licenseHandler := handlers.NewLicenseHandler(s.licenseService)
 	themesHandler := handlers.NewThemesHandler(s.config, s.licenseService, s.themeSettingsStore, func(ctx context.Context) bool {
 		return s.config.Config.Live().IsAuthDisabled() || s.sessionManager.GetBool(ctx, "authenticated")
@@ -664,6 +665,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 						r.With(torrents.Read).Post("/check-duplicates", torrentsHandler.CheckDuplicates)
 						r.With(torrents.Write).Post("/bulk-action", torrentsHandler.BulkAction)
 						r.With(allInstances, torrents.Read).Post("/delete-cross-seeds", torrentsHandler.GetDeleteCrossSeeds)
+						r.With(allInstances, torrents.Read).Post("/unregistered-warning", torrentsHandler.GetUnregisteredDeleteWarning)
 						r.With(torrents.Write).Post("/add-peers", torrentsHandler.AddPeers)
 						r.With(torrents.Write).Post("/ban-peers", torrentsHandler.BanPeers)
 						r.With(torrents.Read).Post("/field", torrentsHandler.GetTorrentField)
@@ -734,6 +736,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 						r.With(automations.Read).Post("/preview", automationsHandler.PreviewDeleteRule)
 						r.With(automations.Read).Post("/validate-regex", automationsHandler.ValidateRegex)
 						r.With(automations.Read).Get("/activity", automationsHandler.ListActivity)
+						r.With(automations.Read).Get("/pending-deletes", automationsHandler.ListPendingDeletes)
 						r.With(automations.Read).Get("/activity/{activityId}", automationsHandler.GetActivityRun)
 						r.With(automations.Write).Delete("/activity", automationsHandler.DeleteActivity)
 
@@ -861,8 +864,11 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	}
 
 	compressed.Get("/health", healthHandler.HandleHealth)
+	compressed.Head("/health", healthHandler.HandleHealth)
 	compressed.Get("/healthz/readiness", healthHandler.HandleReady)
+	compressed.Head("/healthz/readiness", healthHandler.HandleReady)
 	compressed.Get("/healthz/liveness", healthHandler.HandleLiveness)
+	compressed.Head("/healthz/liveness", healthHandler.HandleLiveness)
 
 	apiMount := "/api"
 	if baseURL != "/" {

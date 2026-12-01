@@ -103,7 +103,7 @@ function SectionPlaceholder() {
   )
 }
 
-function SectionError({ queries }: { queries: readonly SectionQuery[] }) {
+export function SectionError({ queries }: { queries: readonly SectionQuery[] }) {
   const { t } = useTranslation("common")
   const detail = queries.map((query) => query.error).find((error) => error instanceof Error && error.message) as Error | undefined
 

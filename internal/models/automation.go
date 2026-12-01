@@ -487,7 +487,13 @@ func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*
 		sortingConfigJSON = sql.NullString{String: string(data), Valid: true}
 	}
 
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `
 		UPDATE automations
 		SET name = ?, tracker_pattern = ?, conditions = ?, enabled = ?, dry_run = ?, notify = ?, sort_order = ?, interval_seconds = ?, free_space_source = ?, sorting_config = ?
 		WHERE id = ? AND instance_id = ?
@@ -501,6 +507,14 @@ func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*
 	}
 	if rows == 0 {
 		return nil, sql.ErrNoRows
+	}
+	if !automation.KeepsPendingDeletes() {
+		if err := removeRulePendingDeletes(ctx, tx, automation.ID); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
 	}
 
 	return s.Get(ctx, automation.InstanceID, automation.ID)
@@ -869,7 +883,14 @@ type DeleteAction struct {
 	GroupID          string         `json:"groupId,omitempty" doc:"Only with mode 'delete'. Delete each matching torrent together with the other torrents in its group. A built-in group ID or the id of a group in 'conditions.grouping'."`
 	Atomic           string         `json:"atomic,omitempty" doc:"With 'groupId': 'all' deletes the group only when every torrent in it matches."`
 	Condition        *RuleCondition `json:"condition,omitempty" doc:"Required when 'enabled' is 'true'. The action deletes only torrents that match this condition."`
+
+	UnregisteredWaitSeconds *int `json:"unregisteredWaitSeconds,omitempty" doc:"The Unregistered wait in seconds: how long qui must have seen a torrent as unregistered before the action deletes it for the unregistered verdict. Default: 172800 (2 days). '0' deletes on the first match. At most 31536000 (365 days). Applies when 'condition' or the score of the rule reads 'IS_UNREGISTERED', or 'STATE' with the value 'unregistered'."`
 }
+
+const (
+	DefaultUnregisteredWait = 2 * 24 * time.Hour
+	MaxUnregisteredWait     = 365 * 24 * time.Hour
+)
 
 type TagAction struct {
 	Enabled           bool           `json:"enabled" doc:"Whether the action runs."`
@@ -893,7 +914,7 @@ type CategoryAction struct {
 
 type MoveAction struct {
 	Enabled          bool           `json:"enabled" doc:"Whether the action runs."`
-	Path             string         `json:"path" doc:"The new save path."`
+	Path             string         `json:"path" doc:"The new save path. Supports Go templates."`
 	BlockIfCrossSeed bool           `json:"blockIfCrossSeed,omitempty" doc:"Skip a torrent when one of its cross-seeds does not match 'condition'. Not used when 'groupId' is set."`
 	GroupID          string         `json:"groupId,omitempty" doc:"Move each matching torrent together with the other torrents in its group. A built-in group ID or the id of a group in 'conditions.grouping'."`
 	Atomic           string         `json:"atomic,omitempty" doc:"With 'groupId': 'all' moves the group only when every torrent in it matches."`

@@ -160,6 +160,20 @@
     "hideAffected": "Amaga els torrents afectats",
     "more": "+ {{count}} més"
   },
+  "unregisteredWarning": {
+    "title": "No registrats fa poc",
+    "single": "Vist com a no registrat per primera vegada {{since}}.",
+    "all_one": "Tots {{count}} torrent es va veure com a no registrat per primera vegada en els últims 2 dies (el més antic: {{since}}).",
+    "all_other": "Tots {{count}} torrents es van veure com a no registrats per primera vegada en els últims 2 dies (el més antic: {{since}}).",
+    "someOne_one": "1 de {{count}} torrent es va veure com a no registrat per primera vegada {{since}}.",
+    "someOne_other": "1 de {{count}} torrents es va veure com a no registrat per primera vegada {{since}}.",
+    "some_one": "{{matched}} de {{count}} torrent es va veure com a no registrat per primera vegada en els últims 2 dies (el més antic: {{since}}).",
+    "some_other": "{{matched}} dels {{count}} torrents es van veure com a no registrats per primera vegada en els últims 2 dies (el més antic: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} torrent",
+    "tracker_other": "{{host}}: {{count}} torrents",
+    "moreTrackers_one": "i {{count}} tracker més",
+    "moreTrackers_other": "i {{count}} trackers més"
+  },
   "recheckDialog": {
     "title": "Vols forçar la comprovació de {{count}} torrent(s)?",
     "description": "Això forçarà qBittorrent a tornar a comprovar totes les peces dels torrents seleccionats. Aquest procés pot trigar una estona i aturarà els torrents temporalment.",
@@ -667,8 +681,6 @@
     "clear": "Neteja",
     "loadMore": "Carrega'n més",
     "more": "Més",
-    "enableTmmMixed": "Activa el TMM (mixt)",
-    "disableTmmMixed": "Desactiva el TMM (mixt)",
     "incognito": "Incògnit",
     "add": "Afegeix",
     "tasks": "Tasques",
@@ -679,7 +691,71 @@
       "allSelectedCount": "Tots {{count}} seleccionats"
     },
     "ratio": "Ràtio:",
-    "added": "Afegit {{time}}"
+    "added": "Afegit {{time}}",
+    "actionsSheet": {
+      "back": "Enrere",
+      "groups": {
+        "control": "Control i opcions",
+        "limits": "Límits i ubicació",
+        "transfer": "Transfereix, comparteix i exporta"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} mixt",
+        "flagsMixed_other": "{{count}} mixtos",
+        "flagsOn": "{{flags}} activat",
+        "flagsAllOff": "Tot desactivat",
+        "queue": "Dalt · Puja · Baixa · Fons",
+        "singleTorrentOnly": "Només 1 torrent",
+        "limits": "Compartició · Velocitat · Camí",
+        "actionsCount_one": "{{count}} acció",
+        "actionsCount_other": "{{count}} accions",
+        "toolsCount_one": "{{count}} eina",
+        "toolsCount_other": "{{count}} eines"
+      },
+      "flags": {
+        "sequentialDownload": "Baixada seqüencial",
+        "autoTmm": "Auto TMM",
+        "on": "Activat",
+        "off": "Desactivat",
+        "mixedShort": "Mixt",
+        "enableAll": "Activa tots",
+        "disableAll": "Desactiva tots",
+        "flagMixedPrompt": "{{label}} és mixt",
+        "shortForce": "Força",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Fixades · {{count}} / {{max}}",
+        "edit": "Edita",
+        "done": "Fet",
+        "pinAction": "Fixa {{action}}",
+        "unpinAction": "Desfixa {{action}}",
+        "maxReached": "Es poden fixar fins a {{max}} accions — desfixeu-ne una primer",
+        "hint": "Toqueu la icona de xinxeta de qualsevol acció per afegir-la a la barra ràpida (fins a {{max}}).",
+        "singleOnlyHint": "Només disponible quan hi ha un sol torrent seleccionat."
+      },
+      "shortLabels": {
+        "recheck": "Reverifica",
+        "reannounce": "Reanuncia",
+        "forceStart": "Força inici",
+        "sequentialDownload": "Seqüencial",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Dalt",
+        "increasePriority": "Puja",
+        "decreasePriority": "Baixa",
+        "bottomPriority": "Fons",
+        "filterCrossSeeds": "Filtra CS",
+        "searchCrossSeeds": "Cerca CS",
+        "manualCrossSeed": "CS manual",
+        "setShareLimit": "Límit share",
+        "setSpeedLimits": "Velocitat",
+        "setLocation": "Ubicació",
+        "transfer": "Transfereix",
+        "share": "Comparteix",
+        "export": "Exporta"
+      }
+    }
   },
   "crossSeedTable": {
     "name": "Nom",
@@ -1425,6 +1501,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} més amb aquest motiu",
       "copyReport": "Copia l'informe",
+      "reportSearch": "Informa d'aquesta cerca",
       "copied": "S'ha copiat l'informe al porta-retalls",
       "copyFailed": "No s'ha pogut copiar l'informe",
       "rejectedCount_one": "{{count}} candidat rebutjat",

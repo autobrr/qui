@@ -10,14 +10,11 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/pkg/stringutils"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 func TestService_deduplicateSourceTorrents_PreservesEpisodesAlongsideSeasonPacks(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	seasonPack := qbt.Torrent{
 		Hash:    "hash-pack",
@@ -72,11 +69,9 @@ func TestService_deduplicateSourceTorrents_PrefersRootFolders(t *testing.T) {
 		},
 	}
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		syncManager:      &fakeSyncManager{files: files},
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Sync: &fakeSyncManager{files: files},
+	})
 
 	torrents := []qbt.Torrent{
 		{Hash: "hash-flat", Name: "Generic.Show.2025.S01E01.1080p.WEB-DL", AddedOn: 1},
@@ -93,9 +88,9 @@ type countingFilesSyncManager struct {
 	requested []string
 }
 
-func (c *countingFilesSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (c *countingFilesSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	c.requested = append(c.requested, hashes...)
-	return c.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return c.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func TestService_deduplicateSourceTorrents_FetchesFilesForGroupMembersOnly(t *testing.T) {
@@ -106,11 +101,9 @@ func TestService_deduplicateSourceTorrents_FetchesFilesForGroupMembersOnly(t *te
 	}
 
 	sync := &countingFilesSyncManager{files: files}
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		syncManager:      sync,
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Sync: sync,
+	})
 
 	torrents := []qbt.Torrent{
 		{Hash: "hash-flat", Name: "Generic.Show.2025.S01E01.1080p.WEB-DL", AddedOn: 1},

@@ -3,14 +3,15 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { TorznabSearchCacheMetadata } from "./indexers"
+import type { IndexerWait, TorznabSearchCacheMetadata } from "./indexers"
+import type { FailureReason, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
 
 export interface CrossSeedTorrentInfo {
   instanceId?: number
   instanceName?: string
-  hash?: string
-  name: string
-  category?: string
+  hash?: TorrentHash
+  name: TorrentName
+  category?: TorrentCategory
   size?: number
   progress?: number
   totalFiles?: number
@@ -43,12 +44,12 @@ export type CrossSeedGazelleLookupReason =
 
 export interface CrossSeedGazelleLookup {
   site: string
-  name: string
+  name: TrackerAddress
   shortName: string
   indexerId: number
   status: CrossSeedGazelleLookupStatus
   reason?: CrossSeedGazelleLookupReason
-  detail?: string
+  detail?: FailureReason
   replacedIndexerIds?: number[]
 }
 
@@ -63,7 +64,7 @@ export interface CrossSeedGazelleSite {
 
 export interface CrossSeedGazelleSiteSummary {
   site: string
-  name: string
+  name: TrackerAddress
   asked: number
   matched: number
   failed: number
@@ -78,21 +79,21 @@ export interface CrossSeedInstanceResult {
   success: boolean
   status: string
   class: CrossSeedResultClass
-  message?: string
+  message?: FailureReason
   crossSeedInstanceId?: number
   crossSeedInstanceName?: string
   matchedTorrent?: {
-    hash: string
-    name: string
+    hash: TorrentHash
+    name: TorrentName
     progress: number
     size: number
   }
 }
 
 export interface CrossSeedTorrentSearchResult {
-  indexer: string
+  indexer: TrackerAddress
   indexerId: number
-  title: string
+  title: TorrentName
   downloadUrl: string
   infoUrl?: string
   size: number
@@ -104,8 +105,8 @@ export interface CrossSeedTorrentSearchResult {
   downloadVolumeFactor: number
   uploadVolumeFactor: number
   guid: string
-  infoHashV1?: string
-  infoHashV2?: string
+  infoHashV1?: TorrentHash
+  infoHashV2?: TorrentHash
   imdbId?: string
   tvdbId?: string
   matchReason?: string
@@ -115,9 +116,9 @@ export interface CrossSeedTorrentSearchResult {
 export type CrossSeedQueryDegradedReason = "arr_lookup_failed" | "arr_no_ids"
 
 export interface CrossSeedSearchRejectedCandidate {
-  indexer: string
+  indexer: TrackerAddress
   indexerId: number
-  title: string
+  title: TorrentName
   size: number
   reason: string
 }
@@ -127,7 +128,8 @@ export type CrossSeedSearchIndexerStatus = "searched" | "not_covered" | "error" 
 export interface CrossSeedSearchIndexerOutcome {
   indexerId: number
   status: CrossSeedSearchIndexerStatus
-  detail?: string
+  detail?: FailureReason
+  wait?: IndexerWait
   candidates: number
 }
 
@@ -165,13 +167,13 @@ export interface CrossSeedTorrentSearchSelection {
 }
 
 export interface CrossSeedApplyResult {
-  title: string
-  indexer: string
-  torrentName?: string
-  infoHash?: string
+  title: TorrentName
+  indexer: TrackerAddress
+  torrentName?: TorrentName
+  infoHash?: TorrentHash
   success: boolean
   instanceResults?: CrossSeedInstanceResult[]
-  error?: string
+  error?: FailureReason
 }
 
 export interface CrossSeedApplyResponse {
@@ -179,11 +181,11 @@ export interface CrossSeedApplyResponse {
 }
 
 export interface ManualCrossSeedProposal {
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
   size: number
-  category: string
-  effectiveSavePath: string
+  category: TorrentCategory
+  effectiveSavePath: SavePath
   overlapBytes: number
   overlapFraction: number
 }
@@ -194,11 +196,11 @@ export interface ManualCrossSeedProposalsResponse {
   assemblyUnavailableReason: string
   proposalLimit: number
   proposalsTruncated: boolean
-  sourceName: string
+  sourceName: TorrentName
   sourceSize: number
   sourceFileCount: number
-  defaultTags: string[]
-  pinnedCategory: string
+  defaultTags: TorrentTag[]
+  pinnedCategory: TorrentCategory
   proposals: ManualCrossSeedProposal[]
 }
 
@@ -214,15 +216,15 @@ export interface ManualAssembleResponse {
   ready: boolean
   applied: boolean
   reason: string
-  message: string
-  targets: { hash: string; name: string; reason: string }[]
+  message: FailureReason
+  targets: { hash: TorrentHash; name: TorrentName; reason: string }[]
   matchedEpisodes: number
   totalEpisodes: number
   coverage: number
   linkedBytes: number
   missingBytes: number
-  destination: string
-  defaultCategory: string
+  destination: SavePath
+  defaultCategory: TorrentCategory
   linkMode: string
 }
 
@@ -233,20 +235,22 @@ export interface ManualCrossSeedApplyResponse {
 
 export interface CrossSeedBlocklistEntry {
   instanceId: number
-  infoHash: string
+  infoHash: TorrentHash
   note?: string
+  torrentName?: TorrentName
+  tracker?: TrackerAddress
   createdAt: string
 }
 
 export interface CrossSeedRunResult {
   instanceId: number
   instanceName: string
-  indexerName?: string
+  indexerName?: TrackerAddress
   success: boolean
   status: string
-  message?: string
-  matchedTorrentHash?: string
-  matchedTorrentName?: string
+  message?: FailureReason
+  matchedTorrentHash?: TorrentHash
+  matchedTorrentName?: TorrentName
   crossSeedInstanceId?: number
   crossSeedInstanceName?: string
 }
@@ -263,8 +267,8 @@ export interface CrossSeedRun {
   crossSeedsAdded: number
   candidatesFailed: number
   candidatesSkipped: number
-  message?: string
-  errorMessage?: string
+  message?: FailureReason
+  errorMessage?: FailureReason
   results?: CrossSeedRunResult[]
   createdAt: string
 }
@@ -402,24 +406,27 @@ export interface CrossSeedAutomationStatus {
 }
 
 export interface CrossSeedSearchFilters {
-  categories: string[]
-  tags: string[]
-  excludeCategories?: string[]
-  excludeTags?: string[]
+  categories: TorrentCategory[]
+  tags: TorrentTag[]
+  excludeCategories?: TorrentCategory[]
+  excludeTags?: TorrentTag[]
 }
 
-export interface CrossSeedSearchSettings {
+export interface SitePick {
+  indexerIds: number[]
+  gazelleSites: string[]
+}
+
+export interface CrossSeedSearchSettings extends SitePick {
   instanceId?: number | null
   categories: string[]
   tags: string[]
   excludeCategories: string[]
   excludeTags: string[]
-  indexerIds: number[]
   intervalSeconds: number
   cooldownMinutes: number
   maxAddedAgeDays: number
   skipIndividualEpisodes: boolean
-  torznabEnabled: boolean
   scheduleEnabled: boolean
   scheduleIntervalHours: number
   scheduleMaxSearches: number
@@ -433,12 +440,12 @@ export type CrossSeedSearchSettingsPatch = Partial<Omit<CrossSeedSearchSettings,
 export type CrossSeedSearchResultStatus = "added" | "skipped" | "failed"
 
 export interface CrossSeedSearchResult {
-  torrentHash: string
-  torrentName: string
-  indexerName: string
-  releaseTitle: string
+  torrentHash: TorrentHash
+  torrentName: TorrentName
+  indexerName: TrackerAddress
+  releaseTitle: TorrentName
   status: CrossSeedSearchResultStatus
-  message?: string
+  message?: FailureReason
   processedAt: string
   crossSeedInstanceId?: number
   crossSeedInstanceName?: string
@@ -459,8 +466,8 @@ export interface CrossSeedSearchRun {
   crossSeedsAdded: number
   torrentsFailed: number
   torrentsSkipped: number
-  message?: string
-  errorMessage?: string
+  message?: FailureReason
+  errorMessage?: FailureReason
   filters: CrossSeedSearchFilters
   indexerIds: number[]
   intervalSeconds: number
@@ -473,10 +480,10 @@ export interface CrossSeedSearchRun {
 }
 
 export interface CrossSeedSearchCandidate {
-  torrentHash: string
-  torrentName: string
-  category?: string
-  tags: string[]
+  torrentHash: TorrentHash
+  torrentName: TorrentName
+  category?: TorrentCategory
+  tags: TorrentTag[]
 }
 
 export interface CrossSeedSearchStatus {
@@ -491,11 +498,11 @@ export interface CrossSeedSearchStatus {
 
 export interface SeasonPackRun {
   id: number
-  torrentName: string
+  torrentName: TorrentName
   phase: "check" | "apply" | "resume"
   status: "ready" | "ready_no_threshold" | "skipped" | "applied" | "failed"
   reason: string
-  message: string
+  message: FailureReason
   instanceId?: number
   addedInstanceId?: number
   matchedEpisodes: number

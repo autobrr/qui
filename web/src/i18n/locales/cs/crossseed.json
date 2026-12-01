@@ -13,6 +13,7 @@
     "seededSearch": {
       "gazelleFullDescription": "Gazelle kontroluje RED/OPS pro každý torrent. Torznab dotazuje vybrané ne-OPS/RED indexery.",
       "gazellePartialDescription": "Gazelle kontroluje nakonfigurované stránky pro každý zdrojový torrent. Torznab dotazuje vybrané indexery.",
+      "pickedDescription": "Každé hledání se ptá jen vybraných webů.",
       "noGazelleDescription": "Bez Gazelle, všechny shody závisí na Torznab indexerech."
     }
   },
@@ -93,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtrování torrentů, které jsou považovány za lokální, když autobrr volá webhook /apply.",
-    "emptyFiltersNote": "Prázdné filtry znamenají, že jsou kontrolovány všechny torrenty. Pokud nastavíte obě filtry kategorie a štítku, torrenty musí odpovídat oběma."
+    "description": "autobrr volá /check, aby se zeptal qui, zda máte shodu pro oznámení, a /apply pro přidání cross-seedu.",
+    "filters": {
+      "heading": "Filtry lokálních torrentů",
+      "description": "Tyto filtry se vztahují na vaše lokální torrenty, nikoli na oznámený release. Prázdné filtry kontrolují všechny torrenty, a pokud nastavíte filtry kategorií i štítků, torrent musí odpovídat oběma."
+    },
+    "seasonPacksOnly": {
+      "title": "Přeskakujte jednotlivé epizody v autobrr",
+      "description": "Pokud epizody vyloučíte zde, qui z nich nemůže sestavit celé sezóny. Místo toho ve svém filtru autobrr pro qui nastavte Episodes na 0. Nechte Seasons prázdné, protože filmy nemají sezónu a jakákoli hodnota v Seasons je vyřadí."
+    }
   },
   "completion": {
     "title": "Po dokončení",
@@ -124,8 +132,7 @@
     "selectAnInstance": "Vybrat instanci",
     "addInstanceToSearch": "Přidat instanci, aby hledala torrenty, které již seedujete.",
     "torznabIndexers": "Torznab indexery",
-    "torznabIndexersNonOpsRed": "Torznab indexery (ne-OPS/RED)",
-    "torznab": "Torznab",
+    "indexersAndRedOps": "Indexery a weby RED/OPS",
     "status": "Stav",
     "currentlyProcessing": "Aktuálně zpracováváno:",
     "progress": "Průběh:",
@@ -156,23 +163,11 @@
     "failedCount": "{{count}} selhalo",
     "runError": "Chyba: {{message}}",
     "indexers": {
-      "placeholderTorznabDisabledGazelleOnly": "Torznab zakázán (pouze Gazelle)",
-      "placeholderTorznabDisabledEnableGazelle": "Torznab zakázán (povolit Gazelle)",
-      "placeholderAllEnabledNonOpsRed": "Všechny povolené ne-OPS/RED indexery (pro všechny nechte prázdné)",
       "placeholderAllEnabled": "Všechny povolené indexery (pro všechny nechte prázdné)",
-      "placeholderOnlyOpsRedEnabled": "Povoleno pouze OPS/RED (Gazelle)",
       "placeholderNoTorznabConfigured": "Nenakonfigurovány žádné indexery Torznab",
-      "helpTorznabDisabledGazelleCheck": "Torznab zakázán. Gazelle bude u každého zdrojového torrentu kontrolovat RED/OPS.",
-      "helpTorznabDisabledEnableGazelle": "Torznab zakázán. Povolte Gazelle (OPS/RED) pro spuštění hledání seedovaných torrentů v režimu pouze Gazelle.",
-      "helpOnlyOpsRedEnabled": "Jsou povoleny pouze Torznab indexery OPS/RED. Torznab zde nijak nepřispívá; Gazelle stále kontroluje RED/OPS.",
-      "helpNoNonOpsRedTorznab": "Žádné ne-OPS/RED Torznab indexery. Gazelle bude stále kontrolovat RED/OPS u každého zdrojového torrentu.",
       "helpNoTorznabConfigured": "Nenakonfigurovány žádné indexery Torznab.",
       "helpAllEnabledNonOpsRedQueried": "Budou dotázány všechny povolené ne-OPS/RED Torznab indexery. Gazelle také kontroluje RED/OPS.",
       "helpAllEnabledTorznabQueried": "Budou dotázány všechny povolené Torznab indexery na shody.",
-      "helpSelectedTorznabQueriedGazelle_one": "Bude dotázán pouze {{count}} vybraný Torznab indexer. Gazelle stále kontroluje RED/OPS.",
-      "helpSelectedTorznabQueriedGazelle_few": "Budou dotázány pouze {{count}} vybrané Torznab indexery. Gazelle stále kontroluje RED/OPS.",
-      "helpSelectedTorznabQueriedGazelle_many": "Bude dotázáno pouze {{count}} vybraných Torznab indexerů. Gazelle stále kontroluje RED/OPS.",
-      "helpSelectedTorznabQueriedGazelle_other": "Bude dotázáno pouze {{count}} vybraných Torznab indexerů. Gazelle stále kontroluje RED/OPS.",
       "helpSelectedQueried_one": "Bude dotázán pouze {{count}} vybraný indexer.",
       "helpSelectedQueried_few": "Budou dotázány pouze {{count}} vybrané indexery.",
       "helpSelectedQueried_many": "Bude dotázáno pouze {{count}} vybraných indexerů.",
@@ -373,7 +368,6 @@
       "title": "Chování po vložení",
       "description": "Kontrolujte, co se stane po úspěšném vložení křížového sdílení torrentů.",
       "seededSearchDescription": "Obnovit hledání seedovaných torrentů a manuálně vložených torrentů automaticky",
-      "webhookDescription": "Obnovit /apply webhook torrentů automaticky",
       "pooledPartialCompletion": "Automaticky sdružovat torrenty s dodatečnými daty",
       "pooledPartialCompletionDescription": "Používá stávající maximální hodnotu stahování pro automatické spuštění a koordinuje jedno stahování pro každý související fond cross-seedů, aby zpracoval dodatečné soubory v cross-seedech.",
       "maxAutoResumeDownload": "Maximální stažení při automatickém spuštění (MiB)",
@@ -469,8 +463,8 @@
     "enableAutomationAfterIndexers": "Povolit automatizaci RSS pouze po konfiguraci Torznab indexerů.",
     "saveSettingsFirst": "Uložte nastavení automatizace RSS, aby se před spuštěním použily aktualizované prohledávané instance.",
     "selectInstanceToRun": "Vyberte instanci, proti které se má spustit",
-    "seededSearchNeedsGazelle": "Hledání seedovaných torrentů vyžaduje Gazelle",
-    "enableGazelleDescription": "Povolit shodování Gazelle (OPS/RED) před spuštěním s vypnutým Torznab.",
+    "seededSearchNeedsGazelle": "Vybrané weby RED/OPS nemají klíč API",
+    "enableGazelleDescription": "Přidejte klíč API v nastavení Gazelle (OPS/RED), nebo vyberte jiné weby.",
     "seededSearchNeedsTorznabOrGazelle": "Hledání seedovaných torrentů vyžaduje Torznab nebo Gazelle",
     "configureTorznabOrGazelle": "Konfigurujte alespoň jeden Torznab indexer, nebo povolte shodování Gazelle pro OPS/RED torrenty.",
     "selectAtLeastOneInstance": "Vyberte alespoň jednu instanci pro automatizaci RSS.",
@@ -525,28 +519,39 @@
     "atLeast": "Musí být alespoň {{min}}"
   },
   "blocklist": {
-    "title": "Blokované hashe křížového sdílení",
     "noInstancesDescription": "Přidejte instance pro správu blokovaných křížových sdílení hashů.",
-    "description": "Zabránět konkrétním hashům křížového sdílení v injekci na základě instance.",
     "instanceLabel": "Instance",
-    "selectInstance": "Vybrat instanci",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "např. 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "Poznámka (volitelné)",
     "notePlaceholder": "Proč je tento hash blokován?",
-    "add": "Přidat",
-    "blockedHashes": "Blokované hashe",
-    "blockedHashesDescription": "Blokované hashe se použijí pouze pro vybranou instanci.",
-    "noBlockedInfohashes": "Žádné blokované hashe.",
-    "tableInfohash": "Infohash",
-    "tableNote": "Poznámka",
-    "tableAdded": "Přidáno",
-    "removeAriaLabel": "Odstranit {{hash}} z blokovaných hashů",
+    "sectionTitle": "Blokované torrenty",
+    "sectionDescription": "Cross-seed tyto torrenty do této instance nikdy nepřidá.",
+    "blockHash": "Blokovat hash",
+    "emptyTitle": "Žádné blokované torrenty",
+    "emptyDescription": "Zablokujte cross-seed z výsledků hledání nebo z dialogu mazání, nebo sem přidejte hash.",
+    "blockedAt": "Blokováno {{date}}",
+    "copyHash": "Kopírovat hash",
+    "remove": "Odebrat",
+    "removeDialog": {
+      "title": "Odebrat z blokovaného seznamu?",
+      "description": "Cross-seed může {{name}} znovu přidat do {{instance}}."
+    },
+    "addDialog": {
+      "title": "Blokovat hash",
+      "description": "Cross-seed torrent s tímto hashem do instance nikdy nepřidá.",
+      "submit": "Blokovat"
+    },
+    "editDialog": {
+      "title": "Upravit poznámku",
+      "save": "Uložit"
+    },
     "toast": {
       "addedToBlocklist": "Přidáno do blokovaných hashů",
       "removedFromBlocklist": "Odstraněno z blokovaných hashů",
-      "selectAnInstance": "Vybrat instanci",
-      "invalidInfohash": "Infohash musí být 40 nebo 64 hex znaků"
+      "invalidInfohash": "Infohash musí být 40 nebo 64 hex znaků",
+      "noteSaved": "Poznámka uložena",
+      "hashCopied": "Hash zkopírován"
     }
   },
   "routeConfirm": {

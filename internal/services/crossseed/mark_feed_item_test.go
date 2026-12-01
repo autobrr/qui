@@ -75,7 +75,10 @@ func TestMarkFeedItemWritesOnlyChangedOutcomes(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			service := &Service{automationStore: store}
+			service := testService(t, Parts{
+				CrossSeedStore: store,
+				Settings:       store,
+			})
 			_, previous, err := store.HasProcessedFeedItem(ctx, result.GUID, indexerID)
 			require.NoError(t, err)
 			service.markFeedItem(ctx, result, previous, tt.status, tt.infoHash)
@@ -111,7 +114,10 @@ func checkRunPruneLeavesFeedItems(t *testing.T, newDB func(testing.TB, string) *
 	require.NoError(t, err)
 	postgres := db.Dialect() == string(database.DialectPostgres)
 	indexerID := insertFeedTestIndexer(t, db)
-	service := &Service{automationStore: store}
+	service := testService(t, Parts{
+		CrossSeedStore: store,
+		Settings:       store,
+	})
 	hash := "0123456789abcdef0123456789abcdef01234567"
 	start := time.Now().UTC().Add(-time.Hour)
 

@@ -20,12 +20,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 type heldLibrary struct {
@@ -172,12 +171,13 @@ func newHeldRig(t *testing.T, libraries ...*heldLibrary) *heldRig {
 
 func waitForSyncsAtCleanup(tb testing.TB, client *qbittorrent.Client) {
 	tb.Helper()
-	tb.Cleanup(func() {
-		owner := client.SyncOwner()
-		for done := owner.PendingSync(time.Minute); done != nil; done = owner.PendingSync(time.Minute) {
-			<-done
-		}
-	})
+	tb.Cleanup(func() { awaitPendingSyncs(client.SyncOwner()) })
+}
+
+func awaitPendingSyncs(owner *syncowner.Owner) {
+	for done := owner.PendingSync(time.Minute); done != nil; done = owner.PendingSync(time.Minute) {
+		<-done
+	}
 }
 
 func (r *heldRig) newClient(instanceID int) *qbittorrent.Client {
@@ -231,24 +231,25 @@ func (r *heldRig) sync(instanceID int) {
 	require.NoError(r.t, r.clients[instanceID].SyncOwner().Sync(r.t.Context()))
 }
 
+func (r *heldRig) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	settings := r.settings
+	return &settings, nil
+}
+
 func (r *heldRig) fullScan() (*Service, *spyARRLookupService) {
 	spy := &spyARRLookupService{}
-	return &Service{
-		instanceStore:    r.store,
-		syncManager:      r.syncs,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		arrService:       spy,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			settings := r.settings
-			return &settings, nil
-		},
-	}, spy
+	svc := testService(r.t, Parts{
+		Instances: r.store,
+		Sync:      r.syncs,
+		Arr:       spy,
+	})
+	svc.settingsSource = r
+	return svc, spy
 }
 
 func (r *heldRig) heldTitles(ctx context.Context, sources ...AlternateTitleSource) (*Service, *spyARRLookupService) {
 	svc, spy := r.fullScan()
-	svc.StartHeldTitles(ctx, experimental.New([]string{string(experimental.HeldTitles)}), r.syncs, r.sinks, sources)
+	svc.StartHeldTitles(ctx, r.syncs, r.sinks, sources)
 	return svc, spy
 }
 

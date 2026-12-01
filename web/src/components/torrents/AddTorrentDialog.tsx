@@ -44,6 +44,7 @@ import { useAddTorrentPreferences, useSubcategoriesEnabled } from "@/hooks/usePr
 import { addFilesInBatches, BatchAddError } from "@/lib/add-torrent-files"
 import { addUrlsByIndexer } from "@/lib/add-torrent-urls"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { canOfferManualCrossSeed } from "@/lib/manual-cross-seed"
 import { resolveDestinationPath } from "@/lib/save-path"
 import { cn } from "@/lib/utils"
@@ -166,6 +167,7 @@ function linesDescription(lines: string[]) {
 
 export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChange, dropPayload, onDropPayloadConsumed, torrents = [] }: AddTorrentDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [internalOpen, setInternalOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<TabValue>("file")
   const [showMoreOptions, setShowMoreOptions] = useState(false)
@@ -649,13 +651,20 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
     if (pristine("startPaused")) form.setFieldValue("startPaused", preferenceDefaults.startPaused, opts)
   }, [form, addTorrentPreferences.loaded, preferenceDefaults])
 
+  const [pickedPaths, setPickedPaths] = useState({ savePath: "", tempPath: "" })
+
   const setSavePath = useCallback((path: string) => {
     form.setFieldValue("savePath", path)
+    setPickedPaths(picked => ({ ...picked, savePath: path }))
   }, [form])
 
   const setTempPath = useCallback((path: string) => {
     form.setFieldValue("tempPath", path)
+    setPickedPaths(picked => ({ ...picked, tempPath: path }))
   }, [form])
+
+  const hiddenPath = (name: "savePath" | "tempPath", value: string, isDirty: boolean) =>
+    incognito.on && value !== "" && (value === pickedPaths[name] || (!isDirty && value === preferenceDefaults[name]))
 
   const {
     suggestions: saveSuggestions,
@@ -1119,7 +1128,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                         })
                         return autoTMM && target ? (
                           <TruncatedText className="block text-xs text-muted-foreground">
-                            {t("addTorrentDialog.options.categorySavePath", { path: target })}
+                            {t("addTorrentDialog.options.categorySavePath", { path: incognito.savePath(target) })}
                           </TruncatedText>
                         ) : null
                       }}
@@ -1234,16 +1243,17 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                               <Input
                                 id="savePath"
                                 ref={supportsPathAutocomplete ? savePathInputRef : undefined}
-                                placeholder={preferenceDefaults.savePath || t("addTorrentDialog.options.savePathPlaceholder")}
+                                placeholder={incognito.savePath(hiddenPath("savePath", field.state.value, field.state.meta.isDirty) ? field.state.value : preferenceDefaults.savePath) || t("addTorrentDialog.options.savePathPlaceholder")}
                                 autoComplete="off"
                                 autoCapitalize="off"
                                 autoCorrect="off"
                                 spellCheck={false}
-                                value={field.state.value}
+                                value={hiddenPath("savePath", field.state.value, field.state.meta.isDirty) ? "" : field.state.value}
                                 onBlur={field.handleBlur}
                                 onKeyDown={supportsPathAutocomplete ? handleSaveKeyDown : undefined}
                                 onChange={(e) => {
                                   field.handleChange(e.target.value)
+                                  setPickedPaths(picked => ({ ...picked, savePath: "" }))
                                   if (supportsPathAutocomplete) {
                                     handleSaveInputChange(e.target.value)
                                   }
@@ -1284,16 +1294,17 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                                       <Input
                                         id="tempPath"
                                         ref={supportsPathAutocomplete ? tempPathInputRef : undefined}
-                                        placeholder={preferenceDefaults.tempPath || t("addTorrentDialog.options.tempPathPlaceholder")}
+                                        placeholder={incognito.savePath(hiddenPath("tempPath", field.state.value, field.state.meta.isDirty) ? field.state.value : preferenceDefaults.tempPath) || t("addTorrentDialog.options.tempPathPlaceholder")}
                                         autoComplete="off"
                                         autoCapitalize="off"
                                         autoCorrect="off"
                                         spellCheck={false}
-                                        value={field.state.value}
+                                        value={hiddenPath("tempPath", field.state.value, field.state.meta.isDirty) ? "" : field.state.value}
                                         onBlur={field.handleBlur}
                                         onKeyDown={supportsPathAutocomplete ? handleTempKeyDown : undefined}
                                         onChange={(e) => {
                                           field.handleChange(e.target.value)
+                                          setPickedPaths(picked => ({ ...picked, tempPath: "" }))
                                           if (supportsPathAutocomplete) {
                                             handleTempInputChange(e.target.value)
                                           }
@@ -1573,6 +1584,7 @@ function PathSuggestions({ listRef, suggestions, highlightedIndex, onSelect }: {
   highlightedIndex: number
   onSelect: (entry: string) => void
 }) {
+  const incognito = useIncognito()
   if (suggestions.length === 0) return null
   return (
     <div className="relative">
@@ -1589,7 +1601,7 @@ function PathSuggestions({ listRef, suggestions, highlightedIndex, onSelect }: {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onSelect(entry)}
             >
-              <TruncatedText className="block text-left" openOnTap={false}>{entry}</TruncatedText>
+              <TruncatedText className="block text-left" openOnTap={false}>{incognito.savePath(entry)}</TruncatedText>
             </button>
           ))}
         </div>

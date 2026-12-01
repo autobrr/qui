@@ -39,8 +39,34 @@
   },
   "problemReports": {
     "reportProblem": "回報問題",
+    "reportThis": "回報此問題",
     "subtitle": "你的回報會傳送給 qui 維護者。",
     "textLabel": "你的回報",
+    "image": {
+      "hint": "貼上、拖放或選擇一張 PNG、JPEG 或 WebP 圖片。",
+      "pick": "選擇圖片",
+      "replace": "替換",
+      "remove": "移除",
+      "reading": "正在準備圖片…",
+      "preview": "要傳送的圖片",
+      "secrets": "qui 會移除圖片的中繼資料，但不會移除圖片中的機密資訊。傳送前請檢查圖片。",
+      "errors": {
+        "unsupported": "請選擇 PNG、JPEG 或 WebP 圖片。",
+        "unreadable": "qui 無法讀取這張圖片。",
+        "tooLarge": "圖片大於 10 MB。"
+      }
+    },
+    "subject": {
+      "notice": "系統通知",
+      "noticeNote": "即上方的通知。如要回報其他問題，請將其排除。",
+      "search": "{{name}} 的輔種搜尋",
+      "searchSummary": "結果：{{results}}，符合：{{matches}}",
+      "lookupSummary": "RED/OPS 查詢：{{lookups}}"
+    },
+    "breakdown": {
+      "title": "搜尋詳情",
+      "note": "來自上方的搜尋，每個原因最多包含 5 個被拒絕的發行名稱。"
+    },
     "placeholders": {
       "menu": "發生了什麼？你原本預期是什麼結果？",
       "notice": "發生這件事時你正在做什麼？",
@@ -73,6 +99,23 @@
       "torrentCount_other": "{{count}} 個種子",
       "notices": "系統通知",
       "openCount_other": "{{count}} 則未關閉",
+      "matchPolicy": "比對規則",
+      "sizeTolerance": "大小容差 {{percent}}%",
+      "searchScope": "搜尋範圍",
+      "scopeCounts": "索引器：{{indexers}}，RED/OPS 站點：{{sites}}",
+      "skipped": "已略過",
+      "gazelleOff": "未查詢: RED/OPS 已關閉",
+      "gazelleNoKey": "未查詢: 沒有 API 金鑰",
+      "policy": {
+        "titleRescue": "挽救標題不匹配的結果",
+        "individualEpisodes": "尋找單集",
+        "allowMissingCandidateGroup": "無發佈組也比對",
+        "skipSizeCheck": "略過大小檢查",
+        "skipRepackCompare": "忽略 REPACK/PROPER 差異",
+        "simplifyHdrCompare": "簡化 HDR 匹配",
+        "simplifyWebCompare": "簡化 WEB 來源匹配",
+        "skipYearCompare": "忽略年份差異"
+      },
       "page": "頁面",
       "browser": "瀏覽器",
       "screen": "{{width}} × {{height}}，像素比 {{ratio}}",
@@ -90,12 +133,13 @@
         "none": "不包含"
       },
       "notes": {
-        "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除金鑰與機密資訊。",
-        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除金鑰與機密資訊。",
+        "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
+        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
         "none": "回報中不包含日誌行。"
       },
       "empty": "沒有日誌行。",
-      "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。"
+      "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。",
+      "debugMissingSearch": "目前日誌級別為 {{level}}，因此 qui 不會記錄此搜尋的除錯日誌。請在 設定 > 日誌 中將日誌級別設為 DEBUG，重新搜尋後再回報此搜尋。"
     },
     "privacy": {
       "anonymous": "匿名：無姓名，無帳號。brrbin 不保留 IP 位址。",
@@ -118,6 +162,7 @@
         "expired": "登入已過期。請重新登入。",
         "popupBlocked": "你的瀏覽器封鎖了登入視窗。請允許 qui 開啟彈出式視窗，然後重新登入。",
         "unavailable": "brrbin 現在無法為你登入。請稍後再試。",
+        "rateLimited": "來自你網路的嘗試次數過多。請等待一分鐘後重新登入。",
         "startFailed": "無法開始登入：{{message}}",
         "signOutFailed": "無法登出：{{message}}"
       }
@@ -134,10 +179,12 @@
       },
       "signInRequired": "請登入後傳送此回報。你輸入的內容會作為草稿保留在這裡。",
       "accountLimit": "你在過去一小時內傳送了很多回報。請稍後再試。",
+      "rateLimited": "來自你網路的嘗試次數過多。請等待一分鐘後再傳送。你輸入的內容會作為草稿保留在這裡。",
       "reporterFull": "你的回報已用完 brrbin 給每個人的全部空間。請在已傳送的回報中刪除一則舊回報，然後再傳送。",
       "tooLarge": "回報太大。請選擇較少的日誌行或較小的圖片。",
       "tokenRejected": "你的登入已結束。請重新登入後再傳送。",
       "unavailable": "brrbin 現在無法接收回報。請稍後再試。",
+      "secretFound": "qui 沒有傳送此回報，因為移除金鑰後其中仍有機密資訊。這是 qui 的錯誤。",
       "sendFailed": "無法傳送回報：{{message}}"
     },
     "sentReports": {
@@ -152,6 +199,9 @@
         "closedNoReason": "已關閉",
         "notSent": "未傳送"
       },
+      "sentAnonymously": "匿名傳送",
+      "viewOnBrrbin": "在 brrbin 上檢視",
+      "viewOnBrrbinHint": "請使用 {{provider}} 帳號 {{name}} 登入 brrbin 以開啟此回報。",
       "delete": "刪除回報",
       "deleteUnavailable": "brrbin 現在無法刪除回報。請稍後再試。",
       "deleteFailed": "無法刪除回報：{{message}}",
@@ -179,6 +229,8 @@
     "smartSearchTitle": "智慧搜尋功能：",
     "smartSearchGlob": "Glob 模式：",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "隱藏符合項目：",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "模糊匹配：",
     "smartSearchFuzzyExample": "\"breaking bad\" 可匹配 \"Breaking.Bad\"",
     "smartSearchDots": "自動處理點號、底線和方括號",
@@ -257,7 +309,11 @@
     "copyValue": "複製 {{label}}"
   },
   "featureNotice": {
-    "gotIt": "知道了"
+    "gotIt": "知道了",
+    "problemReports": {
+      "title": "在 qui 中直接回報問題",
+      "description": "告訴維護者出了什麼問題。qui 會附上他們需要的詳細資訊，在你傳送之前不會傳送任何內容。"
+    }
   },
   "placeholders": {
     "search": "搜尋...",
@@ -316,7 +372,66 @@
   "updateBanner": {
     "updateAvailable": "有可用更新",
     "versionAvailable": "版本 {{version}} 現已可用",
-    "dismiss": "關閉"
+    "dismiss": "關閉",
+    "updateTo": "更新至 {{version}}",
+    "whatsNew": "更新內容"
+  },
+  "whatsNew": {
+    "title": "{{version}} 更新內容",
+    "released": "{{when}}發布",
+    "releasedWithCurrent": "{{when}}發布 · 目前版本 v{{version}}",
+    "empty": "此版本沒有發行說明。",
+    "allChanges": "全部變更",
+    "groups": {
+      "breaking": "破壞性變更",
+      "features": "新功能",
+      "fixes": "問題修正",
+      "improvements": "改進"
+    },
+    "general": "一般",
+    "areas": {
+      "api": "API",
+      "authentication": "認證",
+      "automations": "自動化",
+      "backups": "備份",
+      "clientMigration": "用戶端遷移",
+      "clientProxy": "用戶端代理",
+      "configuration": "設定",
+      "crossSeed": "輔種",
+      "dashboard": "儀表板",
+      "database": "資料庫",
+      "dirScan": "目錄掃描器",
+      "docker": "Docker",
+      "filesAndPaths": "檔案和路徑",
+      "indexers": "索引器",
+      "instances": "實例",
+      "integrations": "整合",
+      "license": "授權",
+      "liveUpdates": "即時更新",
+      "logs": "日誌",
+      "metrics": "指標",
+      "orphanScan": "孤立項目掃描",
+      "peers": "節點",
+      "preferences": "偏好設定",
+      "problemReports": "問題回報",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "搜尋",
+      "selfUpdate": "自我更新",
+      "shares": "共享",
+      "ssh": "SSH",
+      "statistics": "統計",
+      "support": "支援",
+      "systemNotices": "系統通知",
+      "themes": "主題",
+      "torrents": "種子",
+      "trackerIcons": "Tracker 圖示",
+      "transfers": "傳輸",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "貢獻者：",
+    "fullNotes": "完整發行說明"
   },
   "systemNotice": {
     "needsAttention": "需要處理",
@@ -380,9 +495,13 @@
         "menuFix": "檢查做種庫掃描設定",
         "action": "開啟做種庫掃描設定",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "做種庫掃描設定中的 Torznab 已關閉，且未設定 RED 或 OPS API 金鑰。請開啟 Torznab，或在 Gazelle (OPS/RED) 設定中新增 RED 或 OPS 金鑰。qui 會每小時重試一次。",
-            "menuFix": "開啟 Torznab，或新增 RED 或 OPS 金鑰"
+          "torznab_pick_no_indexer": {
+            "fix": "做種庫掃描設定只選擇了 Torznab 索引器，且沒有已啟用的 Torznab 索引器。請啟用一個 Torznab 索引器，或在做種庫掃描設定中選擇其他站點。qui 會每小時重試一次。",
+            "menuFix": "啟用一個 Torznab 索引器"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "做種庫掃描設定只選擇了 RED 或 OPS，且所選站點都沒有 API 金鑰。請在 Gazelle (OPS/RED) 設定中新增金鑰，或在做種庫掃描設定中選擇其他站點。qui 會每小時重試一次。",
+            "menuFix": "新增 RED 或 OPS 金鑰"
           },
           "no_indexer": {
             "fix": "沒有已啟用的索引器。請啟用一個 Torznab 索引器，或在 Gazelle (OPS/RED) 設定中新增 RED 或 OPS 金鑰。qui 會每小時重試一次。",
@@ -413,11 +532,13 @@
     "nextStart": "壓縮將在 qui 下次啟動時執行",
     "failed": "無法要求壓縮"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui 現在是 {{version}}",
+    "pageShows": "此頁面仍顯示 {{pageVersion}}",
+    "buildChanged": "qui 組建已變更",
+    "pageShowsPrevious": "此頁面仍顯示舊介面",
     "reload": "重新載入",
-    "waitingDescription": "重新載入以套用最新的 qui 版本。",
-    "activatedTitle": "qui 已更新",
-    "activatedDescription": "方便時請重新載入，以完成最新版本的安裝。"
+    "reloading": "正在重新載入..."
   },
   "notFound": {
     "title": "迷路了？",
@@ -554,5 +675,9 @@
     "moreActions": "更多操作",
     "enabled": "已啟用",
     "clearSelection": "清除選取"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "在 Prowlarr 中無法使用，直到 {{time}}",
+    "prowlarrQueryLimit": "已達到 Prowlarr 查詢上限"
   }
 }

@@ -4,6 +4,7 @@
  */
 
 import { type UseTorrentTableColumnsParams, useTorrentTableColumns } from "@/hooks/torrent-table/useTorrentTableColumns"
+import { useIncognito } from "@/lib/incognito"
 import { makeTorrent } from "@/test/mockTorrent"
 import { renderHook } from "@testing-library/react"
 import type { TFunction } from "i18next"
@@ -19,7 +20,7 @@ function makeParams(overrides: Partial<UseTorrentTableColumnsParams> = {}): UseT
     isTorrentSelected: () => false,
     handleCheckboxPointerDown: vi.fn(),
     handleCheckboxChange: vi.fn(),
-    incognitoMode: false,
+    incognito: renderHook(() => useIncognito()).result.current,
     speedUnit: "bytes",
     trackerIcons: undefined,
     formatTimestamp: (n: number) => String(n),

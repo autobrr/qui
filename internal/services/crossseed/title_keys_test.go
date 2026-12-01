@@ -113,7 +113,7 @@ func TestTitleKeysCoverAcceptedPairs(t *testing.T) {
 	}
 	for _, pair := range announcementTitleKeyPairs {
 		t.Run("announcement/"+pair.row.name, func(t *testing.T) {
-			svc := pair.row.corpusService(false)
+			svc := pair.row.corpusService(t, false)
 			held := pair.row.sourceTorrent()
 			policy := pair.policy
 			policy.candidateTitles = pair.row.titles
@@ -129,7 +129,7 @@ func requireSharedTitleKeyOrExactSize(t *testing.T, row corpusRow) {
 	if row.sourceSize > 0 && row.sourceSize == row.candidateSize {
 		return
 	}
-	svc := row.corpusService(false)
+	svc := row.corpusService(t, false)
 	m := svc.matcher()
 	held := row.sourceTorrent()
 	reads := svc.readLocalTorrents(t.Context(), corpusInstanceID, slices.Values([]*qbt.Torrent{&held}))

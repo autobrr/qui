@@ -14,14 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 func TestDeriveSourceReleaseForSearch(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	tests := []struct {
 		name            string
@@ -124,10 +121,7 @@ func TestDeriveSourceReleaseForSearch(t *testing.T) {
 }
 
 func TestDeriveSourceReleaseForSearch_DoesNotInferSeasonlessTVFromNumberedMovieFiles(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	source := svc.releaseCache.Parse("Some Movie 2024 1080p BluRay x264-GROUP")
 	require.NotNil(t, source)
@@ -166,10 +160,7 @@ func TestDeriveSourceReleaseForSearch_DoesNotInferSeasonlessTVFromNumberedMovieF
 }
 
 func TestSelectSourceReleaseForSearch_UsesTVDetectionReleaseForTVCategories(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	source := svc.releaseCache.Parse("[SubsPlease] Some, Anime (2025) [720p]")
 	require.NotNil(t, source)
@@ -203,20 +194,16 @@ func TestDeriveSearchSourceRelease_KeepsCategoryMappedView(t *testing.T) {
 		{Name: "[Orbit] Azure Compass - S01E03 (720p) [11111111].mkv", Size: 1},
 	}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{
-				CategoryMappingRules: []models.CategoryMappingRule{
-					{Categories: []string{torrent.Category}, ContentType: "movie"},
-				},
-			}, nil
-		},
-	}
-	svc.syncManager = newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{
-		torrent.Hash: files,
+	svc := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{
+			torrent.Hash: files,
+		}),
 	})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		CategoryMappingRules: []models.CategoryMappingRule{
+			{Categories: []string{torrent.Category}, ContentType: "movie"},
+		},
+	}}
 
 	searchView, contentInfo := svc.readSearchSource(context.Background(), &torrent, files)
 	replayedView := svc.deriveSearchSourceRelease(context.Background(), instanceID, &torrent)
@@ -229,10 +216,7 @@ func TestDeriveSearchSourceRelease_KeepsCategoryMappedView(t *testing.T) {
 }
 
 func TestSelectContentDetectionRelease_MusicNameKeepsEpisodeMarkersFromFiles(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	sourceName := "Space Badgers From Pluto (2011)"
 	source := svc.releaseCache.Parse(sourceName)
@@ -250,10 +234,7 @@ func TestSelectContentDetectionRelease_MusicNameKeepsEpisodeMarkersFromFiles(t *
 }
 
 func TestSelectContentDetectionRelease_DiscLayout(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	const sourceName = "Space Badgers From Pluto (2011)"
 	tests := []struct {
@@ -310,10 +291,7 @@ func TestSelectContentDetectionRelease_DiscLayout(t *testing.T) {
 }
 
 func TestDiscLayoutDominantAudioKeepsTVSearchShape(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	const sourceName = "Signal.Voyagers.S02E03.DVDR"
 	source := &rls.Release{Type: rls.Episode, Title: "Signal Voyagers", Series: 2, Episode: 3}
@@ -334,10 +312,7 @@ func TestDiscLayoutDominantAudioKeepsTVSearchShape(t *testing.T) {
 }
 
 func TestSelectContentDetectionRelease_RepeatedFolderNameKeepsGroup(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	const sourceName = "[FanSubs] Azure Compass - 1168 (1080p) [0A043BA1]"
 	const sourceSize = 1414363469
@@ -362,10 +337,7 @@ func TestSelectContentDetectionRelease_RepeatedFolderNameKeepsGroup(t *testing.T
 }
 
 func TestSelectSourceReleaseForSearch_SeasonPackKeepsTorrentIdentity(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	sourceName := "Silver.Gear.Labyrinth.S02.720p.CR.WEB-DL.AAC2.0.H.264-ALPHA"
 	source := svc.releaseCache.Parse(sourceName)
@@ -411,7 +383,7 @@ type fileRequestRecorder struct {
 	serve     func(ctx context.Context, hashes []string) (map[string]qbt.TorrentFiles, error)
 }
 
-func (r *fileRequestRecorder) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (r *fileRequestRecorder) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	r.mu.Lock()
 	r.requested = append(r.requested, hashes...)
 	serve := r.serve
@@ -419,7 +391,7 @@ func (r *fileRequestRecorder) GetTorrentFilesBatch(ctx context.Context, instance
 	if serve != nil {
 		return serve(ctx, hashes)
 	}
-	return r.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return r.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func (r *fileRequestRecorder) requests() []string {
@@ -444,18 +416,15 @@ func TestReadLocalTorrentsReadsOnlyNamesThatNeedFiles(t *testing.T) {
 		"batch":  corpusPackFiles("[KAIJU] Kaiju Squad (BD 720p Ma10 FLAC) [Dual-Audio]", "[KAIJU] Kaiju Squad - %02d (BD 720p Ma10 FLAC)"),
 	}
 	recorder := &fileRequestRecorder{fakeSyncManager: newFakeSyncManager(instance, torrents, files)}
-	svc := manualMatchTestService(instance, nil, nil)
+	svc := manualMatchTestService(t, instance, nil, nil)
 	svc.syncManager = recorder
-	settingsLoads := 0
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		settingsLoads++
-		return &models.CrossSeedAutomationSettings{}, nil
-	}
+	settings := &countedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	svc.settingsSource = settings
 
 	reads := svc.readLocalTorrents(t.Context(), instance.ID, viewTorrents(buildCrossInstanceViews(instance, torrents)))
 
 	require.ElementsMatch(t, []string{"folder", "batch", "unread"}, recorder.requests())
-	require.Equal(t, 1, settingsLoads, "the batch loads the category mapping rules once")
+	require.Equal(t, int32(1), settings.reads.Load(), "the batch loads the category mapping rules once")
 	folder := reads.read(svc.matcher(), instance.ID, &torrents[0])
 	require.Equal(t, "Kaiju Squad", folder.release.Title)
 	require.Equal(t, 2, folder.release.Series)

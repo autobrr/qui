@@ -17,7 +17,7 @@ import (
 )
 
 func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeedRun, runErr error) {
-	if s == nil || s.notifier == nil || run == nil {
+	if s == nil || run == nil {
 		return
 	}
 
@@ -98,7 +98,7 @@ func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeed
 }
 
 func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, canceled bool) {
-	if s == nil || s.notifier == nil || state == nil || state.run == nil {
+	if s == nil || state == nil || state.run == nil {
 		return
 	}
 
@@ -285,7 +285,7 @@ func formatSamplesForMessage(samples []string, maxCount int) string {
 }
 
 func (s *Service) notifyWebhookApply(ctx context.Context, req *AutobrrApplyRequest, resp *CrossSeedResponse, runErr error, startedAt time.Time) {
-	if s == nil || s.notifier == nil || req == nil {
+	if s == nil || req == nil {
 		return
 	}
 
@@ -384,7 +384,7 @@ func (s *Service) notifyWebhookApply(ctx context.Context, req *AutobrrApplyReque
 }
 
 func (s *Service) notifyWebhookCheckFailure(ctx context.Context, req *WebhookCheckRequest, err error, startedAt time.Time) {
-	if s == nil || s.notifier == nil || req == nil || err == nil {
+	if s == nil || req == nil || err == nil {
 		return
 	}
 	if errors.Is(err, ErrInvalidWebhookRequest) {

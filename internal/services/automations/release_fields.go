@@ -6,7 +6,6 @@ package automations
 import (
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -89,12 +88,12 @@ func torrentRlsCodec(t qbt.Torrent, ctx *EvalContext) string {
 
 func torrentRlsHDR(t qbt.Torrent, ctx *EvalContext) string {
 	r := parsedTorrentRelease(t, ctx)
-	return joinUpperSortedUnique(r.HDR)
+	return releases.JoinUpperSortedUnique(r.HDR)
 }
 
 func torrentRlsAudio(t qbt.Torrent, ctx *EvalContext) string {
 	r := parsedTorrentRelease(t, ctx)
-	return joinUpperSortedUnique(r.Audio)
+	return releases.JoinUpperSortedUnique(r.Audio)
 }
 
 func torrentRlsChannels(t qbt.Torrent, ctx *EvalContext) string {
@@ -109,25 +108,4 @@ func torrentRlsGroup(t qbt.Torrent, ctx *EvalContext) string {
 
 func torrentRlsYear(t qbt.Torrent, ctx *EvalContext) int64 {
 	return int64(parsedTorrentRelease(t, ctx).Year)
-}
-
-func joinUpperSortedUnique(slice []string) string {
-	if len(slice) == 0 {
-		return ""
-	}
-	seen := make(map[string]struct{}, len(slice))
-	out := make([]string, 0, len(slice))
-	for _, s := range slice {
-		n := strings.ToUpper(strings.TrimSpace(s))
-		if n == "" {
-			continue
-		}
-		if _, ok := seen[n]; ok {
-			continue
-		}
-		seen[n] = struct{}{}
-		out = append(out, n)
-	}
-	sort.Strings(out)
-	return strings.Join(out, " ")
 }

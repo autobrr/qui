@@ -28,6 +28,8 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Layout uint8
@@ -49,12 +51,14 @@ type Torrent struct {
 	Layout       Layout
 	Tags         []string
 	Files        []string
+	Sizes        []int64
 	InfohashV1   string
 	InfohashV2   string
 	Popularity   float64
 	Private      bool
 	NoMetadata   bool
 	AddedOn      int64
+	CompletionOn int64
 	Uploaded     int64
 	Peers        []qbt.TorrentPeer
 	Moving       bool
@@ -389,6 +393,9 @@ func (s *Server) apiFiles(t *Torrent) []map[string]any {
 	out := make([]map[string]any, 0, len(names))
 	for i, name := range names {
 		size, priority := int64(1), 1
+		if i < len(t.Sizes) {
+			size = t.Sizes[i]
+		}
 		if t.add != nil {
 			size, priority = t.add.sizes[i], t.add.priorities[i]
 		}
@@ -462,6 +469,12 @@ func (s *Server) remove(t *Torrent) {
 	}
 }
 
+func (s *Server) torrent(raw string) (*Torrent, bool) {
+	hash, err := infohash.Parse(raw)
+	t, ok := s.torrents[hash.String()]
+	return t, err == nil && ok && len(raw) == len(t.Hash)
+}
+
 func (s *Server) selected(list, sep string) []*Torrent {
 	var out []*Torrent
 	for h := range strings.SplitSeq(list, sep) {
@@ -471,7 +484,7 @@ func (s *Server) selected(list, sep string) []*Torrent {
 			}
 			return out
 		}
-		if t, ok := s.torrents[strings.ToLower(h)]; ok {
+		if t, ok := s.torrent(h); ok {
 			out = append(out, t)
 		}
 	}
@@ -586,7 +599,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			row := map[string]any{"name": t.Name, "save_path": t.SavePath, "download_path": t.DownloadPath,
 				"content_path": s.contentPath(content), "category": t.Category, "auto_tmm": t.AutoTMM,
 				"progress": progress, "infohash_v1": t.InfohashV1, "infohash_v2": t.InfohashV2,
-				"tags": strings.Join(t.Tags, ", "), "added_on": t.AddedOn, "uploaded": t.Uploaded}
+				"tags": strings.Join(t.Tags, ", "), "added_on": t.AddedOn, "completion_on": t.CompletionOn, "uploaded": t.Uploaded}
 			if state != "" {
 				row["state"] = state
 			}
@@ -634,7 +647,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			"server_state": map[string]any{"connection_status": "connected",
 				"last_external_address_v4": s.externalV4, "last_external_address_v6": s.externalV6, "free_space_on_disk": s.FreeSpace}})
 	case "sync/torrentPeers":
-		t, ok := s.torrents[strings.ToLower(param("hash"))]
+		t, ok := s.torrent(param("hash"))
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -644,8 +657,20 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			peers[net.JoinHostPort(p.IP, strconv.Itoa(p.Port))] = p
 		}
 		writeJSON(w, map[string]any{"rid": 1, "full_update": true, "peers": peers})
+	case "torrents/info":
+		rows := []qbt.Torrent{}
+		for h, t := range s.torrents {
+			rows = append(rows, qbt.Torrent{Hash: h, Name: t.Name, SavePath: t.SavePath})
+		}
+		writeJSON(w, rows)
+	case "torrents/properties":
+		if t, ok := s.torrent(param("hash")); ok {
+			writeJSON(w, qbt.TorrentProperties{Hash: t.Hash, Name: t.Name, SavePath: t.SavePath, DownloadPath: t.DownloadPath})
+			return
+		}
+		http.NotFound(w, r)
 	case "torrents/files":
-		if t, ok := s.torrents[strings.ToLower(param("hash"))]; ok {
+		if t, ok := s.torrent(param("hash")); ok {
 			writeJSON(w, s.apiFiles(t))
 			return
 		}
@@ -781,6 +806,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, categories)
 	case "torrents/editCategory":
+		_, sentSavePath := params["savePath"]
+		partial := s.webAPIAtLeast("2.16.1")
+		if !sentSavePath && !partial {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		name := param("category")
 		if _, ok := s.categories[name]; !ok {
 			if s.webAPIAtLeast("2.15.0") {
@@ -792,10 +823,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		savePath, option := s.categories[name], s.downloadPaths[name]
-		_, sentSavePath := params["savePath"]
 		_, sentOption := params["downloadPathEnabled"]
-		partial := s.webAPIAtLeast("2.16.1")
-		if sentSavePath || !partial {
+		if sentSavePath {
 			savePath = param("savePath")
 			if savePath != "" {
 				savePath = path.Clean(savePath)

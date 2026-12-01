@@ -26,9 +26,7 @@ func (rt *rewriteTVDBTransport) RoundTrip(req *http.Request) (*http.Response, er
 }
 
 func tvdbProviderWithBase(baseURL, apiKey, pin string) *tvdbProvider {
-	p := newTVDBProvider(apiKey, pin)
-	p.client.Transport = &rewriteTVDBTransport{base: baseURL}
-	return p
+	return newTVDBProvider(apiKey, pin, &rewriteTVDBTransport{base: baseURL})
 }
 
 func serveTVDB(t *testing.T, mux *http.ServeMux) *httptest.Server {
