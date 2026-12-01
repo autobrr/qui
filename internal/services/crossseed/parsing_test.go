@@ -117,7 +117,7 @@ func TestDetermineContentType(t *testing.T) {
 			name:        "Game",
 			release:     rls.Release{Type: rls.Game, Title: "Test Game"},
 			wantType:    "game",
-			wantCats:    []int{4000},
+			wantCats:    []int{1000, 4000},
 			wantSearch:  "search",
 			wantCaps:    []string{},
 			wantIsMusic: false,
