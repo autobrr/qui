@@ -149,9 +149,9 @@ func TestCatalogFileOrderUsesPathAndSize(t *testing.T) {
 			require.NoError(t, err)
 			targetMeta, err := ParseTorrentMetadataWithInfo(targetBytes)
 			require.NoError(t, err)
-			client, err := gazellemusic.NewClient("orpheus.network", "http://127.0.0.1:1", "test")
-			require.NoError(t, err)
-			hashes, err := client.TargetHashes(sourceBytes)
+			site, ok := gazellemusic.SiteByHost("orpheus.network")
+			require.True(t, ok)
+			hashes, err := site.TargetHashes(sourceBytes)
 			require.NoError(t, err)
 			require.Contains(t, hashes, targetMeta.HashV1)
 			current := qbt.TorrentFiles{{Index: 0, Name: "Existing Album/b.flac", Size: 2, Progress: 1}, {Index: 1, Name: "Existing Album/a.flac", Size: 2, Progress: 1}, {Index: 2, Name: "Existing Album/CD1/cover.jpg", Size: 1, Progress: 1}, {Index: 3, Name: "Existing Album/CD2/cover.jpg", Size: 1, Progress: 1}}

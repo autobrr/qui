@@ -14,13 +14,11 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/rs/zerolog/log"
-	"golang.org/x/time/rate"
 
 	"github.com/autobrr/qui/internal/buildinfo"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -48,14 +46,12 @@ func blockLiveTrackerDials(t *http.Transport) {
 			}
 		}
 		panic("gazellemusic: test tried to dial a live tracker at " + address +
-			" (give NewClient a test server baseURL, or stub the lookup)")
+			" (give the client a Route to a fake site, or stub the lookup)")
 	}
 	t.DialContext = dialer.DialContext
 }
 
 var ErrAccessDenied = errors.New("rejected the API key or this IP")
-
-var sharedLimiters sync.Map
 
 type TrackerSpec struct {
 	Host        string
@@ -152,58 +148,32 @@ type Client struct {
 	baseURL    string
 	apiKey     string
 	httpClient *http.Client
-	limiter    *rate.Limiter
+	slots      *RequestSlots
 	host       string
 	spec       TrackerSpec
 }
 
-func sharedLimiterForTracker(spec TrackerSpec) (*rate.Limiter, error) {
-	if spec.Host == "" || spec.RateLimit <= 0 || spec.RatePeriod <= 0 {
-		return nil, fmt.Errorf("invalid tracker rate limits: host=%q limit=%d period=%d", spec.Host, spec.RateLimit, spec.RatePeriod)
-	}
-
-	hostKey := strings.ToLower(strings.TrimSpace(spec.Host))
-	if hostKey == "" {
-		return nil, fmt.Errorf("invalid tracker host: %q", spec.Host)
-	}
-
-	if v, ok := sharedLimiters.Load(hostKey); ok {
-		return v.(*rate.Limiter), nil
-	}
-
-	interval := time.Duration(spec.RatePeriod) * time.Second / time.Duration(spec.RateLimit)
-	lim := rate.NewLimiter(rate.Every(interval), 1)
-	actual, _ := sharedLimiters.LoadOrStore(hostKey, lim)
-	return actual.(*rate.Limiter), nil
+type Route struct {
+	BaseURL   string
+	Transport http.RoundTripper
 }
 
-func NewClient(trackerHost, baseURL, apiKey string) (*Client, error) {
-	site, ok := SiteByHost(trackerHost)
-	if !ok {
-		return nil, fmt.Errorf("unsupported gazelle host: %s", trackerHost)
-	}
-	host, spec := site.Host, site.TrackerSpec
-	limiter, err := sharedLimiterForTracker(spec)
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(baseURL) == "" {
-		baseURL = "https://" + host
-	} else if testing.Testing() {
-		limiter = rate.NewLimiter(rate.Inf, 1)
-	}
+func SiteRoute(site Site) Route {
+	return Route{BaseURL: "https://" + site.Host, Transport: sharedTransport}
+}
 
+func NewClient(site Site, apiKey string, slots *RequestSlots, route Route) *Client {
 	return &Client{
-		baseURL: baseURL,
+		baseURL: route.BaseURL,
 		apiKey:  apiKey,
 		httpClient: &http.Client{
 			Timeout:   30 * time.Second,
-			Transport: sharedTransport,
+			Transport: route.Transport,
 		},
-		limiter: limiter,
-		host:    host,
-		spec:    spec,
-	}, nil
+		slots: slots,
+		host:  site.Host,
+		spec:  site.TrackerSpec,
+	}
 }
 
 func (c *Client) Host() string       { return c.host }
@@ -214,11 +184,8 @@ func (c *Client) TargetHashes(torrentBytes []byte) ([]infohash.Hash, error) {
 }
 
 func (c *Client) request(ctx context.Context, method, endpoint string, params url.Values) ([]byte, int, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		if ctx.Err() == nil {
-			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
-		}
-		return nil, 0, fmt.Errorf("rate limit wait failed: %w", err)
+	if err := c.slots.take(ctx, c.host); err != nil {
+		return nil, 0, err
 	}
 	reqURL, err := url.Parse(c.baseURL)
 	if err != nil {

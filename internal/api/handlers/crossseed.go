@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog/log"
@@ -22,7 +21,6 @@ import (
 	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed"
-	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -35,7 +33,6 @@ type CrossSeedHandler struct {
 	seasonPackRunStore *models.SeasonPackRunStore
 	routes             *crossseedroute.Service
 	torrents           crossseedroute.TorrentReader
-	gazelleBaseURL     string
 }
 
 type automationSettingsRequest struct {
@@ -419,8 +416,7 @@ func applyAutomationSettingsPatch(settings *models.CrossSeedAutomationSettings, 
 	if patch.GazelleEnabled != nil {
 		settings.GazelleEnabled = *patch.GazelleEnabled
 	}
-	settings.RedactedAPIKey = patchSecret(patch.RedactedAPIKey)
-	settings.OrpheusAPIKey = patchSecret(patch.OrpheusAPIKey)
+	setGazelleKeys(settings, patch.RedactedAPIKey, patch.OrpheusAPIKey)
 	settings.SeasonPackTVDBAPIKey = patchSecret(patch.SeasonPackTVDBAPIKey)
 	settings.SeasonPackTVDBPIN = patchSecret(patch.SeasonPackTVDBPIN)
 }
@@ -839,36 +835,6 @@ type automationSettingsSaveResponse struct {
 	WarningResponse
 }
 
-func (h *CrossSeedHandler) checkGazelleKeys(ctx context.Context, settings *models.CrossSeedAutomationSettings) (warning string, passed []string, err error) {
-	if !settings.GazelleEnabled {
-		return "", nil, nil
-	}
-	var warnings []string
-	for _, site := range gazellemusic.Sites() {
-		key := settings.GazelleAPIKey(site.SettingsName)
-		if key == "" || domain.IsRedactedString(key) {
-			continue
-		}
-		client, err := gazellemusic.NewClient(site.Host, h.gazelleBaseURL, key)
-		if err != nil {
-			return "", nil, err
-		}
-		checkCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		err = client.CheckKey(checkCtx)
-		cancel()
-		if errors.Is(err, gazellemusic.ErrAccessDenied) {
-			return "", nil, fmt.Errorf("%s %w", client.SourceFlag(), err)
-		}
-		if err != nil {
-			log.Warn().Err(err).Str("host", site.Host).Msg("Could not check the Gazelle API key")
-			warnings = append(warnings, fmt.Sprintf("qui could not check the %s API key. The log has the details.", client.SourceFlag()))
-			continue
-		}
-		passed = append(passed, site.Host)
-	}
-	return strings.Join(warnings, "; "), passed, nil
-}
-
 func (h *CrossSeedHandler) GetGazelleSites(w http.ResponseWriter, r *http.Request) {
 	sites, err := h.service.GazelleSites(r.Context())
 	if err != nil {
@@ -1000,13 +966,12 @@ func (h *CrossSeedHandler) UpdateAutomationSettings(w http.ResponseWriter, r *ht
 		SkipAutoResumeWebhook:          req.SkipAutoResumeWebhook,
 		SkipPieceBoundarySafetyCheck:   valueOrDefault(req.SkipPieceBoundarySafetyCheck, defaults.SkipPieceBoundarySafetyCheck),
 		GazelleEnabled:                 req.GazelleEnabled,
-		RedactedAPIKey:                 patchSecret(req.RedactedAPIKey),
-		OrpheusAPIKey:                  patchSecret(req.OrpheusAPIKey),
 		SeasonPackTVDBAPIKey:           patchSecret(req.SeasonPackTVDBAPIKey),
 		SeasonPackTVDBPIN:              patchSecret(req.SeasonPackTVDBPIN),
 	}
+	setGazelleKeys(settings, req.RedactedAPIKey, req.OrpheusAPIKey)
 
-	warning, passed, err := h.checkGazelleKeys(r.Context(), settings)
+	warning, passed, err := h.service.CheckGazelleKeys(r.Context(), settings)
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, err.Error())
 		return
@@ -1117,7 +1082,7 @@ func (h *CrossSeedHandler) PatchAutomationSettings(w http.ResponseWriter, r *htt
 		return
 	}
 
-	warning, passed, err := h.checkGazelleKeys(r.Context(), &merged)
+	warning, passed, err := h.service.CheckGazelleKeys(r.Context(), &merged)
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, err.Error())
 		return

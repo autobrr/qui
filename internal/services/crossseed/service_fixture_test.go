@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"net/http"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/services/activity"
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
@@ -63,11 +65,26 @@ func testService(tb testing.TB, p Parts) *Service {
 	if p.MetadataTransport == nil {
 		p.MetadataTransport = testutil.NoNetwork{}
 	}
+	if p.GazelleRoute == nil {
+		p.GazelleRoute = fakeGazelleRoute("http://gazelle.example.invalid", testutil.NoNetwork{})
+	}
 	svc := NewService(p)
 	svc.metadataService = nil
+	svc.gazelleSlots = gazellemusic.NewUnpacedRequestSlots()
 	shortenAlignerWaits(svc.aligner)
 	tb.Cleanup(serviceCachesCloser(svc))
 	return svc
+}
+
+func fakeGazelleRoute(baseURL string, transport http.RoundTripper) func(gazellemusic.Site) gazellemusic.Route {
+	return func(gazellemusic.Site) gazellemusic.Route {
+		return gazellemusic.Route{BaseURL: baseURL, Transport: transport}
+	}
+}
+
+func fakeGazelleClient(host, baseURL, key string) *gazellemusic.Client {
+	site, _ := gazellemusic.SiteByHost(host)
+	return gazellemusic.NewClient(site, key, gazellemusic.NewUnpacedRequestSlots(), fakeGazelleRoute(baseURL, http.DefaultTransport)(site))
 }
 
 func serviceCachesCloser(s *Service) func() {

@@ -43,10 +43,7 @@ func TestFindMatchBroadFilenameFallback(t *testing.T) {
 				}
 			}))
 			t.Cleanup(server.Close)
-			client, err := NewClient("orpheus.network", server.URL, "key")
-			if err != nil {
-				t.Fatal(err)
-			}
+			client := fakeSiteClient(t, "orpheus.network", server.URL)
 			match, err := FindMatch(t.Context(), client, nil, map[string]int64{"Album/01 - A distinctive longer song.flac": 100, "Album/02 - Brief.flac": 200}, 300)
 			if err != nil || (match != nil) != tt.wantMatch {
 				t.Fatalf("match=%+v err=%v, wantMatch=%v", match, err, tt.wantMatch)
@@ -80,10 +77,7 @@ func TestFindMatchEqualTotalNeedsNoMetadata(t *testing.T) {
 				_, _ = fmt.Fprintf(w, `{"status":"success","response":{"results":[{"groupId":3,"groupName":"Album","torrents":[{"torrentId":7,"size":%d}]}]}}`, tt.browseSize)
 			}))
 			defer server.Close()
-			client, err := NewClient("orpheus.network", server.URL, "key")
-			if err != nil {
-				t.Fatal(err)
-			}
+			client := fakeSiteClient(t, "orpheus.network", server.URL)
 			match, err := FindMatch(t.Context(), client, nil, map[string]int64{"01 - Synthetic Track.flac": tt.total}, tt.total)
 			if err != nil || (match != nil) != tt.wantMatch {
 				t.Fatalf("match=%+v err=%v", match, err)
@@ -139,10 +133,7 @@ func TestFindMatch_HashLookupFindsLegacyFlagUpload(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, err := NewClient("redacted.sh", server.URL, "key")
-			if err != nil {
-				t.Fatalf("NewClient: %v", err)
-			}
+			client := fakeSiteClient(t, "redacted.sh", server.URL)
 
 			match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), map[string]int64{"test.flac": 123}, 123)
 			if tc.wantErr {
@@ -194,10 +185,7 @@ func TestFindMatch_FailedLookupIsAnErrorNotAMiss(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, err := NewClient("redacted.sh", server.URL, "key")
-			if err != nil {
-				t.Fatalf("NewClient: %v", err)
-			}
+			client := fakeSiteClient(t, "redacted.sh", server.URL)
 
 			match, err := FindMatch(t.Context(), client, tt.torrentBytes, map[string]int64{"test.flac": 123}, 123)
 			if err == nil {

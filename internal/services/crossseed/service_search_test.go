@@ -1336,8 +1336,7 @@ func TestSearchGazelleMatches_OneFailedTargetIsNotCompleted(t *testing.T) {
 	}
 	clients, err := gazelleClientsForTest()
 	require.NoError(t, err)
-	redClient, err := gazellemusic.NewClient("redacted.sh", gazelleTestServer.URL, "red-key")
-	require.NoError(t, err)
+	redClient := fakeGazelleClient("redacted.sh", gazelleTestServer.URL, "red-key")
 	clients.byHost["redacted.sh"] = redClient
 
 	prevFindMatch := findGazelleMatch
@@ -2143,10 +2142,7 @@ func mustGazelleSite(t *testing.T, host string) gazellemusic.Site {
 }
 
 func gazelleClientsForTest() (*gazelleClientSet, error) {
-	client, err := gazellemusic.NewClient("orpheus.network", gazelleTestServer.URL, "ops-key")
-	if err != nil {
-		return nil, err
-	}
+	client := fakeGazelleClient("orpheus.network", gazelleTestServer.URL, "ops-key")
 	return &gazelleClientSet{
 		byHost: map[string]*gazellemusic.Client{
 			"orpheus.network": client,

@@ -419,17 +419,13 @@ func TestSearchTorrentMatches_FailedIndexerDiscoveryAsksREDOPSAndReportsTorznabF
 		_, _ = fmt.Fprint(w, `{"status":"success","response":{"results":[]}}`)
 	}))
 	t.Cleanup(gazelleAPI.Close)
-	prevNewClient := newGazelleClient
-	newGazelleClient = func(host, _, apiKey string) (*gazellemusic.Client, error) {
-		return gazellemusic.NewClient(host, gazelleAPI.URL, apiKey)
-	}
-	t.Cleanup(func() { newGazelleClient = prevNewClient })
 
 	source := qbt.Torrent{Hash: sourceHash, Name: sourceName, Size: 123, Progress: 1, Tracker: "https://tracker.example.invalid/announce"}
 	settings := &models.CrossSeedAutomationSettings{GazelleEnabled: true, RedactedAPIKey: "red-key", OrpheusAPIKey: "ops-key"}
 	svc := testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
-		Torznab:   jackett.NewService(&failingEnabledIndexerStore{err: errors.New("indexer store unavailable")}),
+		Instances:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
+		Torznab:      jackett.NewService(&failingEnabledIndexerStore{err: errors.New("indexer store unavailable")}),
+		GazelleRoute: fakeGazelleRoute(gazelleAPI.URL, http.DefaultTransport),
 		Sync: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
 			torrents:    []qbt.Torrent{source},
 			filesByHash: map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName + "/01 - Lumen Harbor - Quiet Tides.flac", Size: 123}}},
@@ -493,9 +489,7 @@ func TestSearchRunLoop_MissingKeyWithoutSearchStartsNoGazelleCooldown(t *testing
 		torrents:    []qbt.Torrent{torrent},
 		filesByHash: map[string]qbt.TorrentFiles{torrent.Hash: {{Name: name + "/01 - Track.flac", Size: 1_000}}},
 	})
-	red, err := gazellemusic.NewClient("redacted.sh", "http://127.0.0.1:9", "red-key")
-	require.NoError(t, err)
-	state.gazelleClients = &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"redacted.sh": red}}
+	state.gazelleClients = &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"redacted.sh": svc.newGazelleClient(mustGazelleSite(t, "redacted.sh"), "red-key")}}
 
 	runSearchLoopToCompletion(t, svc, state)
 

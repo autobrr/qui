@@ -30,6 +30,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -230,6 +231,9 @@ type Service struct {
 	metadataCredsFingerprint    string
 	metadataLoadFailing         atomic.Bool
 
+	gazelleSlots *gazellemusic.RequestSlots
+	gazelleRoute func(gazellemusic.Site) gazellemusic.Route
+
 	activityPublisher activity.Publisher
 }
 
@@ -270,6 +274,7 @@ type Parts struct {
 	MetadataCredsRevision  func(ctx context.Context) (time.Time, error)
 	MetadataCredentials    func(ctx context.Context) (apiKey, pin string, err error)
 	MetadataTransport      http.RoundTripper
+	GazelleRoute           func(gazellemusic.Site) gazellemusic.Route
 	HelperTorrents         helperTorrents
 	MediaIDCache           mediaIDCache
 	BackendPool            *fsops.Pool
@@ -330,6 +335,8 @@ func NewService(p Parts) *Service {
 		metadataCredentialLoader:    p.MetadataCredentials,
 		metadataTransport:           p.MetadataTransport,
 		metadataService:             metadata.NewService("", "", p.MetadataTransport),
+		gazelleSlots:                gazellemusic.NewRequestSlots(),
+		gazelleRoute:                p.GazelleRoute,
 		activityPublisher:           p.Activity,
 		analyzeMediaFile:            analyzeMediaFile,
 	}

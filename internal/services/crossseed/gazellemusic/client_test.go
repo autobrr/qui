@@ -5,54 +5,39 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unicode/utf8"
 
-	"golang.org/x/time/rate"
-
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
-func TestNewClient_SharesLimiterPerHost(t *testing.T) {
-	c1, err := NewClient("redacted.sh", "", "key1")
-	if err != nil {
-		t.Fatalf("NewClient 1: %v", err)
-	}
-	c2, err := NewClient("redacted.sh", "", "key2")
-	if err != nil {
-		t.Fatalf("NewClient 2: %v", err)
-	}
-
-	if c1.limiter != c2.limiter {
-		t.Fatalf("expected limiter to be shared for same host")
-	}
+func fakeSiteClient(t *testing.T, host, baseURL string) *Client {
+	t.Helper()
+	return NewClient(testSite(t, host), "key", NewUnpacedRequestSlots(), Route{BaseURL: baseURL, Transport: sharedTransport})
 }
 
-func TestNewClient_DifferentHostsHaveDifferentLimiters(t *testing.T) {
-	red, err := NewClient("redacted.sh", "", "key1")
-	if err != nil {
-		t.Fatalf("NewClient red: %v", err)
+func testSite(t *testing.T, host string) Site {
+	t.Helper()
+	site, ok := SiteByHost(host)
+	if !ok {
+		t.Fatalf("no site %q", host)
 	}
-	ops, err := NewClient("orpheus.network", "", "key2")
-	if err != nil {
-		t.Fatalf("NewClient ops: %v", err)
-	}
-
-	if red.limiter == ops.limiter {
-		t.Fatalf("expected different limiter instances across hosts")
-	}
+	return site
 }
 
-func TestNewClient_DefaultsToTrackerSite(t *testing.T) {
-	c, err := NewClient("redacted.sh", "", "key")
-	if err != nil {
-		t.Fatalf("NewClient: %v", err)
-	}
+func TestSiteRouteGoesToTheTrackerSite(t *testing.T) {
+	route := SiteRoute(testSite(t, "redacted.sh"))
 
-	if c.baseURL != "https://redacted.sh" {
-		t.Fatalf("expected the tracker site as the default, got %q", c.baseURL)
+	if route.BaseURL != "https://redacted.sh" {
+		t.Fatalf("expected the tracker site, got %q", route.BaseURL)
+	}
+	if route.Transport != sharedTransport {
+		t.Fatalf("expected the shared transport, got %T", route.Transport)
 	}
 }
 
@@ -62,10 +47,7 @@ func TestClientTalksToATestServer(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient("orpheus.network", server.URL, "key")
-	if err != nil {
-		t.Fatalf("NewClient: %v", err)
-	}
+	client := fakeSiteClient(t, "orpheus.network", server.URL)
 	if client.SourceFlag() != "OPS" {
 		t.Fatalf("expected the tracker identity to drive the source flag, got %q", client.SourceFlag())
 	}
@@ -79,28 +61,74 @@ func TestClientTalksToATestServer(t *testing.T) {
 	}
 }
 
-func TestRequestQueuePastDeadlineIsDeadlineExceeded(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+func fakeSiteRoute(answered *[]time.Duration, start time.Time) Route {
+	return Route{BaseURL: "http://gazelle.example.invalid", Transport: testutil.ServeInProcess(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*answered = append(*answered, time.Since(start))
+		if r.URL.Query().Get("action") == "download" {
+			_, _ = w.Write([]byte("d4:infod4:name1:aee"))
+			return
+		}
 		_, _ = w.Write([]byte(`{"status":"success","response":{}}`))
-	}))
-	defer server.Close()
-	client, err := NewClient("orpheus.network", server.URL, "key")
-	if err != nil {
-		t.Fatalf("NewClient: %v", err)
-	}
-	client.limiter = rate.NewLimiter(rate.Every(2*time.Second), 1)
-	client.limiter.Allow()
+	}))}
+}
 
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-	defer cancel()
-	_, err = client.SearchByHash(ctx, testHash(t))
+func TestEveryRequestWaitsForTheSitePace(t *testing.T) {
+	tests := []struct {
+		host string
+		want []time.Duration
+	}{
+		{host: "orpheus.network", want: []time.Duration{0, 2 * time.Second, 4 * time.Second, 6 * time.Second}},
+		{host: "redacted.sh", want: []time.Duration{0, time.Second, 2 * time.Second, 3 * time.Second}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.host, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var answered []time.Duration
+				client := NewClient(testSite(t, tt.host), "key", NewRequestSlots(), fakeSiteRoute(&answered, time.Now()))
 
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+				if _, err := client.SearchByHash(t.Context(), testHash(t)); err != nil {
+					t.Fatalf("SearchByHash: %v", err)
+				}
+				if _, err := client.SearchByFilename(t.Context(), "track"); err != nil {
+					t.Fatalf("SearchByFilename: %v", err)
+				}
+				if _, err := client.DownloadTorrent(t.Context(), 1); err != nil {
+					t.Fatalf("DownloadTorrent: %v", err)
+				}
+				if err := client.CheckKey(t.Context()); err != nil {
+					t.Fatalf("CheckKey: %v", err)
+				}
+
+				if !slices.Equal(answered, tt.want) {
+					t.Fatalf("the site answered at %v, want %v", answered, tt.want)
+				}
+			})
+		})
 	}
-	if ctx.Err() != nil {
-		t.Fatalf("the request must fail before the deadline, not wait for it")
-	}
+}
+
+func TestRequestQueuePastDeadlineIsDeadlineExceeded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var answered []time.Duration
+		client := NewClient(testSite(t, "orpheus.network"), "key", NewRequestSlots(), fakeSiteRoute(&answered, time.Now()))
+		if err := client.CheckKey(t.Context()); err != nil {
+			t.Fatalf("CheckKey: %v", err)
+		}
+
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+		_, err := client.SearchByHash(ctx, testHash(t))
+
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("the request must fail before the deadline, not wait for it")
+		}
+		if len(answered) != 1 {
+			t.Fatalf("the site got %d requests, want only the first", len(answered))
+		}
+	})
 }
 
 func TestDialGuardPanicsOnLiveTracker(t *testing.T) {
@@ -170,10 +198,7 @@ func TestClientClassifiesAccessDenied(t *testing.T) {
 			}))
 			defer server.Close()
 
-			c, err := NewClient("redacted.sh", server.URL, "key")
-			if err != nil {
-				t.Fatalf("NewClient: %v", err)
-			}
+			c := fakeSiteClient(t, "redacted.sh", server.URL)
 			_, searchErr := c.SearchByFilename(t.Context(), "track")
 			_, downloadErr := c.DownloadTorrent(t.Context(), 1)
 			for _, err := range []error{searchErr, downloadErr} {
@@ -201,10 +226,7 @@ func TestSearchByHashKeepsAccessDenied(t *testing.T) {
 	}))
 	defer server.Close()
 
-	c, err := NewClient("redacted.sh", server.URL, "key")
-	if err != nil {
-		t.Fatalf("NewClient: %v", err)
-	}
+	c := fakeSiteClient(t, "redacted.sh", server.URL)
 	if _, err := c.SearchByHash(t.Context(), testHash(t)); !errors.Is(err, ErrAccessDenied) {
 		t.Fatalf("SearchByHash error = %v, want ErrAccessDenied", err)
 	}

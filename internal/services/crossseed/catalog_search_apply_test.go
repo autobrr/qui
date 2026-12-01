@@ -185,12 +185,10 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 		}
 	}))
 	t.Cleanup(server.Close)
-	previousClient, previousFind := newGazelleClient, findGazelleMatch
-	newGazelleClient = func(host, _, key string) (*gazellemusic.Client, error) {
-		return gazellemusic.NewClient(host, server.URL, key)
-	}
+	svc.gazelleRoute = fakeGazelleRoute(server.URL, http.DefaultTransport)
+	previousFind := findGazelleMatch
 	findGazelleMatch = gazellemusic.FindMatch
-	t.Cleanup(func() { newGazelleClient, findGazelleMatch = previousClient, previousFind })
+	t.Cleanup(func() { findGazelleMatch = previousFind })
 	resp, err := svc.SearchTorrentMatches(t.Context(), 1, mustParseHash(t, source.Hash), TorrentSearchOptions{})
 	require.NoError(t, err)
 	require.Len(t, resp.Results, 1)
