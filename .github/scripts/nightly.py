@@ -54,11 +54,9 @@ def plan(tags, commit_of, head, today):
     if latest and commit_of.get(latest) == head:
         return {"build": False}
     major, minor, _ = stable_key(stables(tags)[0])
-    tag = base = f"v{major}.{minor + 1}.0-nightly.{today}"
-    count = 1
-    while tag in tags:
-        count += 1
-        tag = f"{base}.{count}"
+    tag = f"v{major}.{minor + 1}.0-nightly.{today}"
+    if latest and nightly_key(latest)[:4] == nightly_key(tag)[:4]:
+        tag = f"{tag}.{nightly_key(latest)[4] + 1}"
     return {"build": True, "tag": tag, "previous": latest or stables(tags)[0]}
 
 

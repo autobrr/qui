@@ -1,6 +1,6 @@
 import unittest
 
-from nightly import check_sections, compose_body, plan, previous_stable, stale_nightlies
+from nightly import check_sections, compose_body, nightly_key, plan, previous_stable, stale_nightlies
 
 GORELEASER_BODY = """## Changelog
 ### New Features
@@ -48,6 +48,24 @@ class TestPlan(unittest.TestCase):
             plan(tags, commits, "new", "20261201"),
             {"build": True, "tag": "v1.38.0-nightly.20261201.3", "previous": "v1.38.0-nightly.20261201.2"},
         )
+
+    def test_after_the_prune_of_the_bare_date_tag_the_count_goes_on(self):
+        tags = ["v1.37.2", "v1.38.0-nightly.20261201.2", "v1.38.0-nightly.20261201.3", "v1.38.0-nightly.20261201.4"]
+        commits = {"v1.38.0-nightly.20261201.4": "old"}
+        self.assertEqual(
+            plan(tags, commits, "new", "20261201"),
+            {"build": True, "tag": "v1.38.0-nightly.20261201.5", "previous": "v1.38.0-nightly.20261201.4"},
+        )
+
+    def test_each_build_of_a_busy_day_sorts_last_and_survives_its_prune(self):
+        tags = ["v1.37.2"]
+        for run in range(8):
+            tag = plan(tags, {}, f"commit{run}", "20261201")["tag"]
+            self.assertTrue(all(nightly_key(tag) > nightly_key(old) for old in tags if nightly_key(old)))
+            tags.append(tag)
+            stale = stale_nightlies(tags, [])
+            self.assertNotIn(tag, stale)
+            tags = [old for old in tags if old not in stale]
 
     def test_a_nightly_after_a_stable_release_moves_to_the_next_minor(self):
         tags = ["v1.37.2", "v1.38.0-nightly.20261201", "v1.38.0"]
