@@ -1,0 +1,271 @@
+{
+  "title": "Breaking.Bad.S01.1080p.BluRay.x264-CAPTURE",
+  "parsedEpisodeInfo": {
+    "releaseTitle": "Breaking.Bad.S01.1080p.BluRay.x264-CAPTURE",
+    "seriesTitle": "Breaking Bad",
+    "seriesTitleInfo": {
+      "title": "Breaking Bad",
+      "titleWithoutYear": "Breaking Bad",
+      "year": 0
+    },
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "seasonNumber": 1,
+    "episodeNumbers": [],
+    "absoluteEpisodeNumbers": [],
+    "specialAbsoluteEpisodeNumbers": [],
+    "languages": [
+      {
+        "id": 0,
+        "name": "Unknown"
+      }
+    ],
+    "fullSeason": true,
+    "isPartialSeason": false,
+    "isMultiSeason": false,
+    "isSeasonExtra": false,
+    "isSplitEpisode": false,
+    "isMiniSeries": false,
+    "special": false,
+    "releaseGroup": "CAPTURE",
+    "releaseHash": "",
+    "seasonPart": 0,
+    "releaseTokens": ".1080p.BluRay.x264-CAPTURE",
+    "isDaily": false,
+    "isAbsoluteNumbering": false,
+    "isPossibleSpecialEpisode": false,
+    "isPossibleSceneSeasonSpecial": false,
+    "releaseType": "seasonPack"
+  },
+  "series": {
+    "title": "Breaking Bad",
+    "sortTitle": "breaking bad",
+    "status": "ended",
+    "ended": true,
+    "overview": "When Walter White, a chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of two years left to live, he chooses to enter a dangerous world of drugs and crime with the intent to secure his family's financial security.",
+    "network": "AMC",
+    "airTime": "21:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/81189-g21.jpg"
+      },
+      {
+        "coverType": "poster",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/81189-10.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/81189-21.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/81189/clearlogo/611b4df33bac5.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": false
+      }
+    ],
+    "year": 2008,
+    "path": "/data/tv/Breaking Bad",
+    "qualityProfileId": 1,
+    "seasonFolder": true,
+    "monitored": false,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 48,
+    "tvdbId": 81189,
+    "tvRageId": 18164,
+    "tvMazeId": 169,
+    "tmdbId": 1396,
+    "firstAired": "2008-01-20T00:00:00Z",
+    "lastAired": "2013-09-29T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingbad",
+    "imdbId": "tt0903747",
+    "titleSlug": "breaking-bad",
+    "certification": "TV-MA",
+    "genres": [
+      "Crime",
+      "Drama",
+      "Thriller",
+      "Western"
+    ],
+    "tags": [],
+    "added": "2000-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 2709592,
+      "value": 9.5
+    },
+    "languageProfileId": 1,
+    "id": 1
+  },
+  "episodes": [
+    {
+      "seriesId": 1,
+      "tvdbId": 349232,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 1,
+      "title": "Pilot",
+      "airDate": "2008-01-20",
+      "airDateUtc": "2008-01-21T02:00:00Z",
+      "runtime": 58,
+      "overview": "When an unassuming high school chemistry teacher discovers he has a rare form of lung cancer, he decides to team up with a former student and create a top of the line crystal meth in a used RV, to provide for his family once he is gone.",
+      "hasFile": false,
+      "monitored": false,
+      "absoluteEpisodeNumber": 1,
+      "unverifiedSceneNumbering": false,
+      "id": 19
+    },
+    {
+      "seriesId": 1,
+      "tvdbId": 349233,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 2,
+      "title": "Cat's in the Bag...",
+      "airDate": "2008-01-27",
+      "airDateUtc": "2008-01-28T02:00:00Z",
+      "runtime": 48,
+      "overview": "Walt and Jesse attempt to tie up loose ends. The desperate situation gets more complicated with the flip of a coin. Walt's wife, Skyler, becomes suspicious of Walt's strange behavior.",
+      "hasFile": false,
+      "monitored": false,
+      "absoluteEpisodeNumber": 2,
+      "unverifiedSceneNumbering": false,
+      "id": 20
+    },
+    {
+      "seriesId": 1,
+      "tvdbId": 349235,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 3,
+      "title": "...And the Bag's in the River",
+      "airDate": "2008-02-10",
+      "airDateUtc": "2008-02-11T02:00:00Z",
+      "runtime": 48,
+      "overview": "Walter fights with Jesse over his drug use, causing him to leave Walter alone with their captive, Krazy-8. Meanwhile, Hank has a scared straight moment with Walter Jr..",
+      "hasFile": false,
+      "monitored": false,
+      "absoluteEpisodeNumber": 3,
+      "unverifiedSceneNumbering": false,
+      "id": 21
+    },
+    {
+      "seriesId": 1,
+      "tvdbId": 349236,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 4,
+      "title": "Cancer Man",
+      "airDate": "2008-02-17",
+      "airDateUtc": "2008-02-18T02:00:00Z",
+      "runtime": 48,
+      "overview": "Walter finally tells his family that he has cancer. Meanwhile, the DEA believes Albuquerque has a new, big time player to worry about. Jesse makes a surprise visit to his parents home.",
+      "hasFile": false,
+      "monitored": false,
+      "absoluteEpisodeNumber": 4,
+      "unverifiedSceneNumbering": false,
+      "id": 22
+    },
+    {
+      "seriesId": 1,
+      "tvdbId": 349238,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 5,
+      "title": "Gray Matter",
+      "airDate": "2008-02-24",
+      "airDateUtc": "2008-02-25T02:00:00Z",
+      "runtime": 48,
+      "overview": "Walter and Skyler attend a former colleague's birthday party. Jesse tries to free himself from drugs, while Skyler organizes an intervention.",
+      "hasFile": false,
+      "monitored": false,
+      "absoluteEpisodeNumber": 5,
+      "unverifiedSceneNumbering": false,
+      "id": 23
+    },
+    {
+      "seriesId": 1,
+      "tvdbId": 355100,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 6,
+      "title": "Crazy Handful of Nothin'",
+      "airDate": "2008-03-02",
+      "airDateUtc": "2008-03-03T02:00:00Z",
+      "runtime": 48,
+      "overview": "The side effects of chemo begin to plague Walt. Meanwhile, the DEA rounds up suspected dealers.",
+      "hasFile": false,
+      "monitored": false,
+      "absoluteEpisodeNumber": 6,
+      "unverifiedSceneNumbering": false,
+      "id": 24
+    },
+    {
+      "seriesId": 1,
+      "tvdbId": 352534,
+      "episodeFileId": 0,
+      "seasonNumber": 1,
+      "episodeNumber": 7,
+      "title": "A No-Rough-Stuff-Type Deal",
+      "airDate": "2008-03-09",
+      "airDateUtc": "2008-03-10T01:00:00Z",
+      "runtime": 48,
+      "finaleType": "season",
+      "overview": "Walter accepts his new identity as a drug dealer. Elsewhere, Jesse decides to put his aunt's house on the market and Marie throws Skyler a baby shower.",
+      "hasFile": false,
+      "monitored": false,
+      "absoluteEpisodeNumber": 7,
+      "unverifiedSceneNumbering": false,
+      "id": 25
+    }
+  ],
+  "languages": [
+    {
+      "id": 1,
+      "name": "English"
+    }
+  ],
+  "customFormats": [],
+  "customFormatScore": 0
+}

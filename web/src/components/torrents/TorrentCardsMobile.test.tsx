@@ -643,16 +643,21 @@ describe("TorrentCardsMobile Display profile", () => {
 })
 
 describe("TorrentCardsMobile Transfer and Share", () => {
-  const moreActions = (view: ReturnType<typeof render>) => {
+  const openTransferGroup = (view: ReturnType<typeof render>) => {
     fireEvent.click(view.getByRole("button", { name: "mobileCards.more" }))
-    return within(view.getByRole("dialog"))
+    const sheet = within(view.getByRole("dialog"))
+    const groupButton = sheet.queryByRole("button", { name: /mobileCards\.actionsSheet\.groups\.transfer/ })
+    if (groupButton) {
+      fireEvent.click(groupButton)
+    }
+    return sheet
   }
 
   it("offers Transfer and Share for one selected torrent, and the pick reaches only that torrent", () => {
     const view = renderCards(flatRows(3))
     longPress(cardOf(view.container, "Release 1"))
 
-    const sheet = moreActions(view)
+    const sheet = openTransferGroup(view)
     expect(sheet.getByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeTruthy()
     fireEvent.click(sheet.getByRole("button", { name: "contextMenu.transferToInstance" }))
 
@@ -666,7 +671,7 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     longPress(cardOf(view.container, "Release 0"))
     fireEvent.click(cardOf(view.container, "Release 2"))
 
-    const sheet = moreActions(view)
+    const sheet = openTransferGroup(view)
     expect(sheet.queryByRole("button", { name: "contextMenu.transferToInstance" })).toBeNull()
     expect(sheet.getByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeTruthy()
   })
@@ -676,7 +681,7 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     const view = renderCards(flatRows(3))
     longPress(cardOf(view.container, "Release 1"))
 
-    const sheet = moreActions(view)
+    const sheet = openTransferGroup(view)
     expect(sheet.queryByRole("button", { name: "contextMenu.transferToInstance" })).toBeNull()
     expect(sheet.queryByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeNull()
   })

@@ -30,11 +30,7 @@ const (
 
 const signInLifetime = 15 * time.Minute
 
-type Sender struct {
-	Anonymous bool   `json:"anonymous"`
-	Provider  string `json:"provider,omitempty"`
-	Name      string `json:"name,omitempty"`
-}
+type Sender = models.ProblemReportSender
 
 type SignInState struct {
 	State  string `json:"state"`
@@ -103,6 +99,9 @@ func (s *Service) StartSignIn(ctx context.Context, provider string) (string, err
 	s.signInMu.Unlock()
 	if !started || !current {
 		cancel()
+		if status == http.StatusTooManyRequests {
+			return "", &RefusalError{Status: http.StatusTooManyRequests, Reason: ReasonRateLimited}
+		}
 		return "", &RefusalError{Status: http.StatusBadGateway, Reason: ReasonUnavailable}
 	}
 	go s.pollSignIn(attemptCtx, attempt, installKey, start.PollToken, interval)

@@ -5,14 +5,11 @@ package qbittorrent
 
 import (
 	"context"
-	"slices"
 	"sync"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 )
-
-const trackerDetailChunkSize = 100
 
 type announceFlags struct {
 	trackerWarning     bool
@@ -57,7 +54,7 @@ func (sm *SyncManager) trackerDetailsFor(caches map[int]*trackerDetails, instanc
 	return cache
 }
 
-func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client, cache *trackerDetails, torrents []*qbt.Torrent, flaggedOnly bool) (TrackerLookup, error) {
+func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client, cache *trackerDetails, torrents []*qbt.Torrent, wants func(*qbt.Torrent, announceFlags) bool) (TrackerLookup, []seenTrackers, error) {
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	sm.trackerHealthMu.Lock()
@@ -65,12 +62,12 @@ func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client
 	cache.edited = nil
 	sm.trackerHealthMu.Unlock()
 
-	now := time.Now()
+	now := sm.healthNow()
 	next := make(map[string]trackerDetail, len(cache.byHash))
 	var stale []string
 	for _, torrent := range torrents {
 		flags := announceFlagsOf(torrent)
-		if flaggedOnly && flags == (announceFlags{}) {
+		if wants != nil && !wants(torrent, flags) {
 			continue
 		}
 		hash := torrent.Hash
@@ -85,6 +82,7 @@ func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client
 	}
 
 	fetched, fetchErr := fetchTrackerDetails(ctx, client, stale)
+	seen := make([]seenTrackers, 0, len(fetched))
 	for _, hash := range stale {
 		trackers, ok := fetched[hash]
 		if !ok {
@@ -95,6 +93,7 @@ func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client
 		entry.trackers = trackers
 		entry.fetchedAt = now
 		next[hash] = entry
+		seen = append(seen, seenTrackers{hash: hash, flags: entry.flags, trackers: trackers, at: now})
 	}
 	cache.byHash = next
 
@@ -102,13 +101,12 @@ func (sm *SyncManager) hydrateTrackerDetails(ctx context.Context, client *Client
 	for hash, entry := range next {
 		lookup[hash] = entry.trackers
 	}
-	return lookup, fetchErr
+	return lookup, seen, fetchErr
 }
 
 func fetchTrackerDetails(ctx context.Context, client *Client, hashes []string) (map[string][]qbt.TorrentTracker, error) {
 	fetched := make(map[string][]qbt.TorrentTracker, len(hashes))
-	for chunk := range slices.Chunk(hashes, trackerDetailChunkSize) {
-		rows, err := client.GetTorrentsCtx(ctx, qbt.TorrentFilterOptions{Hashes: chunk, IncludeTrackers: true})
+	for rows, err := range readTrackerRows(ctx, client, hashes) {
 		if err != nil {
 			return fetched, err
 		}
@@ -117,4 +115,11 @@ func fetchTrackerDetails(ctx context.Context, client *Client, hashes []string) (
 		}
 	}
 	return fetched, nil
+}
+
+func flaggedOrUnregisteredSince(since map[string]time.Time) func(*qbt.Torrent, announceFlags) bool {
+	return func(torrent *qbt.Torrent, flags announceFlags) bool {
+		_, has := since[torrent.Hash]
+		return flags != (announceFlags{}) || has
+	}
 }

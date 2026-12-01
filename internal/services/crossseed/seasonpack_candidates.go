@@ -8,8 +8,10 @@ import (
 	"iter"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/releases"
 )
 
@@ -51,6 +53,67 @@ func (s *Service) seasonPackTorrents(ctx context.Context, prep *seasonPackPrep, 
 		}
 		return candidates.withAlternateTitles(), nil
 	}
+}
+
+func (s *Service) usableEpisodes(pack namedRelease, held []*qbt.Torrent, settings *models.CrossSeedAutomationSettings, aliasTitles []string) int {
+	torrents := func(yield func(*qbt.Torrent, []string) bool) {
+		for _, torrent := range held {
+			if !yield(torrent, nil) {
+				return
+			}
+		}
+	}
+	policy := seasonPackPolicy(settings)
+	policy.UnsizedWebSourceRelabel = true
+	matched, _ := s.matchEpisodesUnder(policy, torrents, pack.rawName, pack.release, nil, settings, aliasTitles)
+	return len(matched)
+}
+
+func (s *Service) heldUsableEpisodes(ctx context.Context, name string, eligible []*models.Instance) int {
+	m := s.matcher()
+	pack := namedRelease{release: m.parseSeasonPackName(name), rawName: name}
+	if len(eligible) == 0 || !isTVSeasonPack(pack.release) {
+		return 0
+	}
+	settings, err := s.savedAutomationSettings(ctx)
+	if err != nil {
+		log.Warn().Err(err).Str("torrentName", name).Msg("season pack: usable episodes not counted")
+		return 0
+	}
+	packTitles := m.appendNormalizedReleaseTitles(nil, pack.release, pack.rawName)
+	var titleBuf [16]string
+	usable := 0
+	for _, instance := range eligible {
+		torrents, err := s.syncManager.GetTorrentRefs(ctx, instance.ID, qbittorrent.TorrentRefFilter{})
+		if err != nil {
+			log.Warn().Err(err).Int("instanceID", instance.ID).Str("torrentName", name).Msg("season pack: usable episodes not counted on instance")
+			continue
+		}
+		var held []*qbt.Torrent
+		for _, torrent := range torrents {
+			if m.heldEpisodeOfSeason(m.readName(torrent.Name), pack.release.Series, packTitles, nil, titleBuf[:0]) {
+				held = append(held, torrent)
+			}
+		}
+		if len(held) > 0 {
+			usable = max(usable, s.usableEpisodes(pack, held, settings, nil))
+		}
+	}
+	return usable
+}
+
+func (m matcher) heldEpisodeOfSeason(side namedRelease, season int, packTitles, aliasTitles, titleBuf []string) bool {
+	return isTVEpisode(side.release) && side.release.Series == season &&
+		titleSetsMatch(m.appendNormalizedReleaseTitles(titleBuf, side.release, side.rawName), packTitles, nil, aliasTitles)
+}
+
+func (side namedRelease) seasoned() namedRelease {
+	if side.seasonNumeral > 0 {
+		withSeason := *side.release
+		withSeason.Series = side.seasonNumeral
+		side.release = &withSeason
+	}
+	return side
 }
 
 func noSeasonPackTorrents(int) (iter.Seq2[*qbt.Torrent, []string], error) {

@@ -227,17 +227,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 			continue
 		}
 		normName := canonicalReleaseNameKey(res.Title)
-		if _, dup := attemptedNames[normName]; dup {
-			continue
-		}
-		attemptedNames[normName] = struct{}{}
-		hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2)
-		if len(hashes) > 0 && s.syncManager != nil {
-			if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, state.opts.InstanceID, hashes); hashErr == nil && exists {
-				continue
-			}
-		}
-		if s.seasonPackFailCooldownActive(ctx, res.Title, time.Duration(state.opts.CooldownMinutes)*time.Minute) {
+		if s.ensembleListingSkipped(ctx, state.opts.InstanceID, res, attemptedNames, normName) {
 			continue
 		}
 
@@ -247,7 +237,12 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		}
 
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
-		attemptResult, attemptErr := s.executeCrossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		attemptResult, attemptResp, attemptErr := s.crossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		if attemptResp != nil && attemptResp.seasonPackSkip != "" {
+			delete(attemptedNames, normName)
+			admitted--
+			continue
+		}
 		if attemptResult != nil {
 			switch attemptResult.Status {
 			case models.CrossSeedSearchResultStatusAdded:
@@ -287,6 +282,32 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		return
 	}
 	s.finishSearchCandidate(state, successCount, failedAttempt)
+}
+
+var releaseNameKeyRe = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+
+func canonicalReleaseNameKey(name string) string {
+	return releaseNameKeyRe.ReplaceAllString(strings.ToLower(name), "")
+}
+
+func (s *Service) ensembleListingSkipped(ctx context.Context, instanceID int, res jackett.SearchResult, attemptedNames map[string]struct{}, normName string) bool {
+	if _, dup := attemptedNames[normName]; dup {
+		return true
+	}
+	if hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2); len(hashes) > 0 {
+		if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, hashes); hashErr == nil && exists {
+			attemptedNames[normName] = struct{}{}
+			return true
+		}
+	}
+	if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{instanceID})); waits {
+		if hold.scope == models.SeasonPackCooldownRelease {
+			attemptedNames[normName] = struct{}{}
+		}
+		return true
+	}
+	attemptedNames[normName] = struct{}{}
+	return false
 }
 
 func (s *Service) ensemblePackAdmissible(title string, key ensembleGroupKey) bool {

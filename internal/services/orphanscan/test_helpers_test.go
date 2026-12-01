@@ -21,9 +21,12 @@ type fakeWalkBackend struct {
 	entries []fsops.WalkEntry
 }
 
-func (b *fakeWalkBackend) WalkDir(_ context.Context, _ string, _ fsops.WalkOptions) (<-chan fsops.WalkEntry, error) {
+func (b *fakeWalkBackend) WalkDir(_ context.Context, _ string, opts fsops.WalkOptions) (<-chan fsops.WalkEntry, error) {
 	ch := make(chan fsops.WalkEntry, len(b.entries))
 	for _, e := range b.entries {
+		if e.StatErr != nil && !opts.EmitStatErrors {
+			continue
+		}
 		ch <- e
 	}
 	close(ch)

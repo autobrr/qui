@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { SIDEWAYS_PHONE_QUERY } from "@/hooks/useMediaQuery"
+import { MOBILE_QUERY, SIDEWAYS_PHONE_QUERY } from "@/hooks/useMediaQuery"
 
 import { SectionedPage } from "./SectionedPage"
 
@@ -25,7 +25,7 @@ function stubWidth(initial: Width) {
   let kind = initial
   const listeners = new Set<() => void>()
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: (kind === "phone" && query === "(max-width: 767px)") || (kind === "sideways" && query === SIDEWAYS_PHONE_QUERY),
+    matches: (kind === "phone" && query === MOBILE_QUERY) || (kind === "sideways" && query === SIDEWAYS_PHONE_QUERY),
     media: query,
     addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
     removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),

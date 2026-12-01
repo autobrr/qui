@@ -63,6 +63,7 @@ type Fake struct {
 	requests     []Request
 	refusal      *refusal
 	unavailable  bool
+	rateLimited  bool
 	hold         chan struct{}
 	held         chan struct{}
 	bySubmission map[string]string
@@ -138,6 +139,12 @@ func (f *Fake) Unavailable(on bool) {
 	f.unavailable = on
 }
 
+func (f *Fake) RateLimit(on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rateLimited = on
+}
+
 func (f *Fake) SetStatus(id string, status Status) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -200,6 +207,11 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "unavailable"})
 		return
 	}
+	if strings.HasPrefix(r.URL.Path, "/api/") && f.isRateLimited() {
+		f.record(Request{Method: r.Method, Path: r.URL.RequestURI(), Header: r.Header.Clone()})
+		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		return
+	}
 	deleteID, isDelete := strings.CutPrefix(r.URL.Path, "/api/reports/")
 	switch {
 	case r.Method == http.MethodPost && r.URL.Path == "/api/reports":
@@ -233,6 +245,14 @@ func (f *Fake) control(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.Refuse(body.Status, body.Reason)
+	case r.Method == http.MethodPost && r.URL.Path == "/fake/rate-limit":
+		var body struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &body) {
+			return
+		}
+		f.RateLimit(body.On)
 	case r.Method == http.MethodPost && r.URL.Path == "/fake/status":
 		var body struct {
 			ID string `json:"id"`
@@ -277,6 +297,12 @@ func (f *Fake) isUnavailable() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.unavailable
+}
+
+func (f *Fake) isRateLimited() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.rateLimited
 }
 
 func (f *Fake) statuses(w http.ResponseWriter, r *http.Request) {

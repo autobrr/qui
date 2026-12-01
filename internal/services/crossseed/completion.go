@@ -704,10 +704,6 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 	if settings == nil {
 		settings = models.DefaultCrossSeedAutomationSettings()
 	}
-	if s.syncManager == nil {
-		return errors.New("qbittorrent sync manager not configured")
-	}
-
 	startedAt := time.Now().UTC()
 
 	gazelleClients, gazelleErr := s.buildGazelleClientSet(ctx, settings)
@@ -802,7 +798,7 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 
 	logCompletionSearchSummary(instanceID, torrent, counts.added, counts.failed, counts.skipped)
 
-	if s.notifier != nil && (counts.added > 0 || counts.failed > 0) {
+	if counts.added > 0 || counts.failed > 0 {
 		completedAt := time.Now().UTC()
 		eventType := notifications.EventCrossSeedCompletionSucceeded
 		if counts.failed > 0 {

@@ -40,8 +40,34 @@
   },
   "problemReports": {
     "reportProblem": "Relatar um problema",
+    "reportThis": "Relatar",
     "subtitle": "Seu relato vai para os mantenedores do qui.",
     "textLabel": "Seu relato",
+    "image": {
+      "hint": "Cole, solte ou escolha uma imagem PNG, JPEG ou WebP.",
+      "pick": "Escolher uma imagem",
+      "replace": "Substituir",
+      "remove": "Remover",
+      "reading": "Preparando a imagem…",
+      "preview": "A imagem a enviar",
+      "secrets": "O qui remove os metadados da imagem, mas não os segredos nela. Confira a imagem antes de enviar.",
+      "errors": {
+        "unsupported": "Escolha uma imagem PNG, JPEG ou WebP.",
+        "unreadable": "O qui não conseguiu ler esta imagem.",
+        "tooLarge": "A imagem tem mais de 10 MB."
+      }
+    },
+    "subject": {
+      "notice": "Aviso do sistema",
+      "noticeNote": "O aviso acima. Deixe-o de fora para relatar outra coisa.",
+      "search": "Busca de cross-seed para {{name}}",
+      "searchSummary": "Resultados: {{results}}, correspondências: {{matches}}",
+      "lookupSummary": "Consultas ao RED/OPS: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Detalhes da busca",
+      "note": "Da busca acima, com até 5 nomes de release rejeitados para cada motivo."
+    },
     "placeholders": {
       "menu": "O que aconteceu e o que você esperava?",
       "notice": "O que você estava fazendo quando isso aconteceu?",
@@ -77,6 +103,23 @@
       "notices": "Avisos do sistema",
       "openCount_one": "{{count}} aberto",
       "openCount_other": "{{count}} abertos",
+      "matchPolicy": "Regras de correspondência",
+      "sizeTolerance": "Tolerância de tamanho {{percent}}%",
+      "searchScope": "Escopo da busca",
+      "scopeCounts": "Indexadores: {{indexers}}, sites RED/OPS: {{sites}}",
+      "skipped": "ignorado",
+      "gazelleOff": "não consultado: RED/OPS está desligado",
+      "gazelleNoKey": "não consultado: nenhuma chave de API",
+      "policy": {
+        "titleRescue": "Recuperar títulos divergentes",
+        "individualEpisodes": "Buscar episódios individuais",
+        "allowMissingCandidateGroup": "Corresponder sem grupo de release",
+        "skipSizeCheck": "Pular a verificação de tamanho",
+        "skipRepackCompare": "Ignorar diferenças de REPACK/PROPER",
+        "simplifyHdrCompare": "Simplificar correspondência HDR",
+        "simplifyWebCompare": "Simplificar correspondência de fontes WEB",
+        "skipYearCompare": "Ignorar diferenças de ano"
+      },
       "page": "Página",
       "browser": "Navegador",
       "screen": "{{width}} × {{height}}, proporção de pixels {{ratio}}",
@@ -95,14 +138,15 @@
         "none": "Deixar de fora"
       },
       "notes": {
-        "warnings_one": "{{count}} aviso ou erro recente. O qui remove chaves e segredos.",
-        "warnings_other": "{{count}} avisos e erros recentes. O qui remove chaves e segredos.",
-        "all_one": "{{count}} linha recente no nível de log {{level}}. O qui remove chaves e segredos.",
-        "all_other": "{{count}} linhas recentes no nível de log {{level}}. O qui remove chaves e segredos.",
+        "warnings_one": "{{count}} aviso ou erro recente. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "warnings_other": "{{count}} avisos e erros recentes. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "all_one": "{{count}} linha recente no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "all_other": "{{count}} linhas recentes no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
         "none": "Nenhuma linha de log vai com o seu relato."
       },
       "empty": "Nenhuma linha de log.",
-      "debugMissing": "O nível de log é {{level}}, então o qui não registra linhas de depuração. Para incluí-las, defina Nível de log como DEBUG em Configurações > Logs, reproduza o problema e relate de novo."
+      "debugMissing": "O nível de log é {{level}}, então o qui não registra linhas de depuração. Para incluí-las, defina Nível de log como DEBUG em Configurações > Logs, reproduza o problema e relate de novo.",
+      "debugMissingSearch": "O nível de log é {{level}}, então o qui não registra linhas de depuração desta busca. Defina Nível de log como DEBUG em Configurações > Logs, busque de novo e relate a busca."
     },
     "privacy": {
       "anonymous": "Anônimo: sem nome, sem conta. O brrbin não guarda endereço IP.",
@@ -125,6 +169,7 @@
         "expired": "O login expirou. Entre de novo.",
         "popupBlocked": "Seu navegador bloqueou a janela de login. Permita pop-ups para o qui e entre de novo.",
         "unavailable": "O brrbin não pode fazer seu login agora. Tente de novo mais tarde.",
+        "rateLimited": "Tentativas demais da sua rede. Espere um minuto e entre de novo.",
         "startFailed": "Não foi possível iniciar o login: {{message}}",
         "signOutFailed": "Não foi possível sair: {{message}}"
       }
@@ -141,10 +186,12 @@
       },
       "signInRequired": "Entre para enviar este relato. Seu texto continua aqui como rascunho.",
       "accountLimit": "Você enviou muitos relatos na última hora. Tente de novo mais tarde.",
+      "rateLimited": "Tentativas demais da sua rede. Espere um minuto e envie de novo. Seu texto continua aqui como rascunho.",
       "reporterFull": "Seus relatos ocupam todo o espaço que o brrbin dá a uma pessoa. Exclua um relato antigo em Relatos enviados e envie de novo.",
       "tooLarge": "O relato é grande demais. Escolha menos linhas de log ou uma imagem menor.",
       "tokenRejected": "Sua sessão terminou. Entre de novo e envie.",
       "unavailable": "O brrbin não pode receber relatos agora. Tente de novo mais tarde.",
+      "secretFound": "O qui não enviou este relato, porque ainda havia um segredo nele depois que o qui removeu as chaves. Isso é um bug do qui.",
       "sendFailed": "Não foi possível enviar o relato: {{message}}"
     },
     "sentReports": {
@@ -160,6 +207,9 @@
         "closedNoReason": "Fechado",
         "notSent": "Não enviado"
       },
+      "sentAnonymously": "Enviado anonimamente",
+      "viewOnBrrbin": "Ver no brrbin",
+      "viewOnBrrbinHint": "Entre no brrbin com {{provider}} como {{name}} para abrir este relato.",
       "delete": "Excluir relato",
       "deleteUnavailable": "O brrbin não pode excluir relatos agora. Tente de novo mais tarde.",
       "deleteFailed": "Não foi possível excluir o relato: {{message}}",
@@ -268,7 +318,11 @@
     "copyValue": "Copiar {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Entendi"
+    "gotIt": "Entendi",
+    "problemReports": {
+      "title": "Relate um problema pelo qui",
+      "description": "Conte aos mantenedores o que deu errado. O qui adiciona os detalhes de que eles precisam e não envia nada até você enviar."
+    }
   },
   "placeholders": {
     "search": "Buscar...",
@@ -327,7 +381,66 @@
   "updateBanner": {
     "updateAvailable": "Atualização Disponível",
     "versionAvailable": "A versão {{version}} já está disponível",
-    "dismiss": "Dispensar"
+    "dismiss": "Dispensar",
+    "updateTo": "Atualizar para {{version}}",
+    "whatsNew": "Novidades"
+  },
+  "whatsNew": {
+    "title": "Novidades da {{version}}",
+    "released": "Lançada {{when}}",
+    "releasedWithCurrent": "Lançada {{when}} · Você usa a v{{version}}",
+    "empty": "Esta versão não tem notas.",
+    "allChanges": "Todas as alterações",
+    "groups": {
+      "breaking": "Alterações incompatíveis",
+      "features": "Novos recursos",
+      "fixes": "Correções de bugs",
+      "improvements": "Melhorias"
+    },
+    "general": "Geral",
+    "areas": {
+      "api": "API",
+      "authentication": "Autenticação",
+      "automations": "Automações",
+      "backups": "Backups",
+      "clientMigration": "Migração de clientes",
+      "clientProxy": "Proxy de Cliente",
+      "configuration": "Configuração",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "Painel",
+      "database": "Banco de dados",
+      "dirScan": "Scanner de Diretório",
+      "docker": "Docker",
+      "filesAndPaths": "Arquivos e caminhos",
+      "indexers": "Indexadores",
+      "instances": "Instâncias",
+      "integrations": "Integrações",
+      "license": "Licença",
+      "liveUpdates": "Atualizações ao vivo",
+      "logs": "Logs",
+      "metrics": "Métricas",
+      "orphanScan": "Varredura de Órfãos",
+      "peers": "Peers",
+      "preferences": "Preferências",
+      "problemReports": "Relatos de problemas",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Busca",
+      "selfUpdate": "Atualização automática",
+      "shares": "Compartilhamentos",
+      "ssh": "SSH",
+      "statistics": "Estatísticas",
+      "support": "Apoio",
+      "systemNotices": "Avisos do sistema",
+      "themes": "Temas",
+      "torrents": "Torrents",
+      "trackerIcons": "Ícones dos trackers",
+      "transfers": "Transferências",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Colaboradores:",
+    "fullNotes": "Notas da versão completas"
   },
   "systemNotice": {
     "needsAttention": "Requer atenção",
@@ -428,11 +541,13 @@
     "nextStart": "A redução será executada na próxima inicialização do qui",
     "failed": "Falha ao solicitar a redução"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "O qui agora é {{version}}",
+    "pageShows": "Esta página ainda mostra {{pageVersion}}",
+    "buildChanged": "A build do qui mudou",
+    "pageShowsPrevious": "Esta página ainda mostra a interface anterior",
     "reload": "Recarregar",
-    "waitingDescription": "Recarregue para aplicar a versão mais recente do qui.",
-    "activatedTitle": "qui atualizado",
-    "activatedDescription": "Recarregue quando for conveniente para concluir a instalação da versão mais recente."
+    "reloading": "Recarregando..."
   },
   "notFound": {
     "title": "Ops! Perdido no swarm?",
@@ -579,5 +694,9 @@
     "moreActions": "Mais ações",
     "enabled": "Ativado",
     "clearSelection": "Limpar seleção"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "Indisponível no Prowlarr até {{time}}",
+    "prowlarrQueryLimit": "Limite de consultas do Prowlarr atingido"
   }
 }

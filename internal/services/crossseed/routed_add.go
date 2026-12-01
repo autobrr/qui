@@ -132,7 +132,7 @@ func routeFailure(err error) (string, string) {
 }
 
 func (s *Service) loadSource(ctx context.Context, route *candidateRoute, sourceID int) (string, string) {
-	backend, source, err := s.getBackendPool().Require(ctx, sourceID, models.CapabilityWrite)
+	backend, source, err := s.backendPool.Require(ctx, sourceID, models.CapabilityWrite)
 	if err != nil {
 		return "error", fmt.Sprintf("Failed to read the Source instance: %v", err)
 	}
@@ -162,7 +162,7 @@ func (s *Service) checkVisible(ctx context.Context, route *candidateRoute, d fso
 		return "error", "Visibility check stopped: " + context.Cause(ctx).Error()
 	}
 	for attempt := 0; ; attempt++ {
-		content, err := s.syncManager.GetDirectoryContentCtx(ctx, route.crossSeed.ID, dir, qbt.DirectoryContentFiles, false)
+		content, err := s.syncManager.AwaitDirectoryContent(ctx, route.crossSeed.ID, dir, qbt.DirectoryContentFiles)
 		found, err := crossseedroute.ListingHas(content, err, dir, name)
 		switch {
 		case found:

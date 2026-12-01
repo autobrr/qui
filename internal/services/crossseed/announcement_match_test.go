@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 type announcementLookupCountingSyncManager struct {
@@ -21,9 +21,9 @@ type announcementLookupCountingSyncManager struct {
 	lookups int
 }
 
-func (m *announcementLookupCountingSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *announcementLookupCountingSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	m.lookups++
-	return m.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return m.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func TestClassifyAnnouncementSourceKnownSize(t *testing.T) {
@@ -43,11 +43,9 @@ func TestClassifyAnnouncementSourceKnownSize(t *testing.T) {
 	}
 	files := qbt.TorrentFiles{{Name: sourceName + ".mkv", Size: size}}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	svc := &Service{
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: files}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: files}),
+	})
 	expectedSourceView, _ := svc.readSearchSource(
 		context.Background(), &source, files,
 	)
@@ -110,11 +108,9 @@ func TestClassifyAnnouncementSourceKnownSizeUsesFileDerivedTVStructure(t *testin
 		{Name: sourceName + "/[smol] Sakura Trick - S01E02 (BD 1080p HEVC Opus) [DF06DEC1].mkv", Size: 2_367_374_748},
 	}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	svc := &Service{
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: files}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: files}),
+	})
 	candidate := namedRelease{release: svc.releaseCache.Parse(candidateName), rawName: candidateName}
 	expectedSourceView, _ := svc.readSearchSource(
 		context.Background(), &source, files,
@@ -139,10 +135,7 @@ func TestClassifyAnnouncementSourceKnownSizeUsesFileDerivedTVStructure(t *testin
 func TestClassifyAnnouncementSourceRejectsNegativeCandidateSize(t *testing.T) {
 	const sourceName = "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI"
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 	source := qbt.Torrent{Name: sourceName, Size: 1_000_000, Progress: 1}
 	candidate := namedRelease{release: svc.releaseCache.Parse(sourceName), rawName: sourceName}
 
@@ -158,10 +151,7 @@ func TestClassifyAnnouncementSourceRejectsNegativeCandidateSize(t *testing.T) {
 }
 
 func TestClassifyAnnouncementSourceUnknownSizePreflight(t *testing.T) {
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	tests := []struct {
 		name        string
@@ -204,10 +194,7 @@ func TestClassifyAnnouncementSourceUnknownSizePreflight(t *testing.T) {
 func TestClassifyWebhookAnnouncementSourceUnknownSizeRejectsUnrelatedTitleCheaply(t *testing.T) {
 	const sourceName = "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI"
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 	source := qbt.Torrent{Name: sourceName, Size: 1_000_000, TotalSize: 1_000_000, Progress: 1}
 	candidateName := "Different.Voyage.S01E05.1080p.WEB-DL.H.264-KIRI"
 	candidate := namedRelease{release: svc.releaseCache.Parse(candidateName), rawName: candidateName}
@@ -230,10 +217,7 @@ func TestClassifyWebhookAnnouncementSourceUnknownSizeRejectsUnrelatedTitleCheapl
 func TestClassifyWebhookAnnouncementSourceNonexactRequiresStrictMatch(t *testing.T) {
 	const sourceName = "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI"
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 	source := qbt.Torrent{Name: sourceName, Size: 1_000_000, TotalSize: 1_000_000, Progress: 1}
 	candidateName := "Azure.Compass.S01E05.1080p.WEBRip.H.264-KIRI"
 	candidate := namedRelease{release: svc.releaseCache.Parse(candidateName), rawName: candidateName}
@@ -312,13 +296,11 @@ func TestClassifyWebhookAnnouncementSourceCandidateTitles(t *testing.T) {
 			name := cmp.Or(tt.sourceName, sourceName)
 			source := qbt.Torrent{Hash: sourceHash, Name: name, Size: size, TotalSize: size, Progress: 1}
 			instance := &models.Instance{ID: instanceID, Name: "main"}
-			svc := &Service{
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+			svc := testService(t, Parts{
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 					sourceHash: {{Name: name, Size: size}},
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			})
 			candidate := namedRelease{release: svc.releaseCache.Parse(tt.candidateName), rawName: tt.candidateName}
 
 			got := svc.classifyWebhookAnnouncementSource(context.Background(), instanceID, &source, candidate, tt.candidateSize, announcementMatchPolicy{
@@ -343,10 +325,7 @@ func TestClassifyWebhookAnnouncementSourceIgnoresOneSidedChecksum(t *testing.T) 
 	)
 	aliasTitles := []string{"Frieren: Beyond Journey's End", "Sousou no Frieren", "Frieren"}
 
-	svc := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{})
 
 	tests := []struct {
 		name          string
@@ -498,11 +477,9 @@ func TestClassifyAnnouncementSourceAvoidsUnnecessaryFileLookups(t *testing.T) {
 			sync := &announcementLookupCountingSyncManager{fakeSyncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 				source.Hash: {{Name: source.Name + ".mkv", Size: size}},
 			})}
-			svc := &Service{
-				syncManager:      sync,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			svc := testService(t, Parts{
+				Sync: sync,
+			})
 			candidate := namedRelease{release: svc.releaseCache.Parse(tt.candidate), rawName: tt.candidate}
 
 			svc.classifyAnnouncementSource(context.Background(), instanceID, &source, candidate, tt.candidateSz, tt.policy)
@@ -516,7 +493,9 @@ func TestAnnounceAliasTitlesBoundsLookup(t *testing.T) {
 	t.Parallel()
 
 	spy := &spyARRLookupService{}
-	svc := &Service{arrService: spy}
+	svc := testService(t, Parts{
+		Arr: spy,
+	})
 
 	svc.announceAliasTitles(context.Background(), "Sousou no Frieren S02E10 1080p WEB-DL AAC2.0 H.264-KiraSubs", "tv")
 
@@ -533,13 +512,11 @@ func TestClassifyWebhookAnnouncementSourceColonTitleAbsoluteEpisode(t *testing.T
 	)
 	source := qbt.Torrent{Hash: sourceHash, Name: sourceName, Size: size, TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: 1, Name: "main"}
-	svc := &Service{
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+	svc := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 			sourceHash: {{Name: sourceName, Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 	candidate := namedRelease{release: svc.releaseCache.Parse(announceName), rawName: announceName}
 
 	got := svc.classifyWebhookAnnouncementSource(context.Background(), 1, &source, candidate, size, announcementMatchPolicy{
@@ -578,7 +555,7 @@ func TestWebhookDecision(t *testing.T) {
 			if tt.unknownSize {
 				row.sourceSize = 0
 			}
-			svc := row.corpusService(false)
+			svc := row.corpusService(t, false)
 			torrent := row.sourceTorrent()
 			announced := namedRelease{release: svc.releaseCache.Parse(tt.announce), rawName: tt.announce}
 

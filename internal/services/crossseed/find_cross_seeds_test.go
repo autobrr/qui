@@ -40,13 +40,13 @@ func newSecondMountFixture(t *testing.T, root string) (dataDir, linkDir, mountDi
 	return dataDir, linkDir, mountDir
 }
 
-func crossSeedsService(torrents ...crossMatchFixture) (*Service, *tierSyncManager) {
-	svc, sm := deleteMatchService(torrents...)
+func crossSeedsService(tb testing.TB, torrents ...crossMatchFixture) (*Service, *tierSyncManager) {
+	svc, sm := deleteMatchService(tb, torrents...)
 	svc.instanceStore = newOrderedInstanceStore(
 		&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
 	)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 	return svc, sm
 }
 
@@ -77,7 +77,7 @@ func TestFindCrossSeedsListsCopiesThatKeepTheirFiles(t *testing.T) {
 	sameTorrentOnSecond := crossMatchTorrent(2, crossA, name, dataDir, filepath.Join(dataDir, name+".mkv"), files)
 	releaseOnSecond := crossMatchTorrent(2, crossC, "Harbor Watch S01E01 1080p WEB h264-GRP", dataDir, filepath.Join(dataDir, name+".mkv"), files)
 
-	svc, _ := crossSeedsService(source, copyElsewhere, sameTorrentOnSecond, releaseOnSecond)
+	svc, _ := crossSeedsService(t, source, copyElsewhere, sameTorrentOnSecond, releaseOnSecond)
 	require.Equal(t, map[string]string{
 		"1/" + crossB: matchTypeName,
 		"2/" + crossA: matchTypeName,
@@ -121,7 +121,7 @@ func TestFindCrossSeedsHoldsTheDeleteCheck(t *testing.T) {
 		withTotalSize(crossMatchTorrent(1, crossF, movie, otherDir, filepath.Join(otherDir, movie+".mkv"), qbt.TorrentFiles{{Name: movie + ".mkv", Size: 5}})),
 		withTotalSize(crossMatchTorrent(2, crossD, movie, dataDir, movieFile, qbt.TorrentFiles{{Name: movie + ".mkv", Size: 5}})),
 	}
-	svc, _ := crossSeedsService(library...)
+	svc, _ := crossSeedsService(t, library...)
 
 	var checked int
 	for _, torrent := range library {
@@ -182,14 +182,14 @@ func TestFindCrossSeedsFindsSharedFilesOnOtherInstances(t *testing.T) {
 	for i := range library {
 		library[i] = withTotalSize(library[i])
 	}
-	svc, _ := deleteMatchService(library...)
+	svc, _ := deleteMatchService(t, library...)
 	svc.instanceStore = newOrderedInstanceStore(
 		&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
 		&models.Instance{ID: 3, Name: "box", IsActive: true, SSHHost: "box.example.invalid", SSHKeyEncrypted: "enc-key",
 			SSHHostKeyEncrypted: "enc-hostkey", SSHTier: models.SSHTierExec},
 	)
-	svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 	for hash, want := range map[string]map[string]string{
 		crossA: {"2/" + crossD: matchTypeContentPath, "2/" + crossE: matchTypeContentPath, "2/" + crossJ: matchTypeContentPath, "3/" + crossI: matchTypeName},
@@ -207,7 +207,7 @@ func TestFindCrossSeedsSkipsSizeOnlyCandidatesWithoutTrustedSource(t *testing.T)
 	t.Parallel()
 
 	files := qbt.TorrentFiles{{Name: "Quiet.Coast.2020.1080p.BluRay.x264-GRP.mkv", Size: 5}}
-	svc, sm := deleteMatchService(
+	svc, sm := deleteMatchService(t,
 		withTotalSize(crossMatchTorrent(1, crossA, "Quiet.Coast.2020.1080p.BluRay.x264-GRP", "/data", "/data/Quiet.Coast.2020.1080p.BluRay.x264-GRP.mkv", files)),
 		withTotalSize(crossMatchTorrent(2, crossK, "qc-home-encode", "/data", "/data/Quiet.Coast.2020.1080p.BluRay.x264-GRP.mkv", files)),
 	)
@@ -303,7 +303,7 @@ func TestBuildCrossMatchSetsFindsSharedFilesOnOtherInstances(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, sm := deleteMatchService(library...)
+			svc, sm := deleteMatchService(t, library...)
 			svc.syncManager = &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 3}
 			instances := []*models.Instance{
 				{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
@@ -313,7 +313,7 @@ func TestBuildCrossMatchSetsFindsSharedFilesOnOtherInstances(t *testing.T) {
 				instances = append(instances, tt.third)
 			}
 			svc.instanceStore = newOrderedInstanceStore(instances...)
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 			result := svc.BuildCrossMatchSets(t.Context(), 1, needs)
 			require.NoError(t, result.Err)
@@ -420,10 +420,10 @@ func TestFindDeleteMatchesFindsSharedFilesOnOtherInstances(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, sm := deleteMatchService(library...)
+			svc, sm := deleteMatchService(t, library...)
 			svc.syncManager = &failingPeerSyncManager{tierSyncManager: sm, failInstanceID: 4}
 			svc.instanceStore = newOrderedInstanceStore(slices.Concat(instances, tt.extra)...)
-			svc.SetBackendPool(fsops.NewPool(svc.instanceStore, local.NewBackend()))
+			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
 
 			response, err := svc.FindDeleteMatches(t.Context(), tt.selection)
 			require.NoError(t, err)

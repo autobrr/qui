@@ -533,7 +533,8 @@ func newMaindataStub(t *testing.T, torrents []qbt.Torrent) *maindataStub {
 		s.fromTest = nil
 	}
 
-	s.client = &quiqbt.Client{Client: qbtClient}
+	s.client = &quiqbt.Client{}
+	testutil.SetUnexportedField(t, s.client, "api", qbtClient)
 	testutil.SetUnexportedField(t, s.client, "isHealthy", true)
 	testutil.SetUnexportedField(t, s.client, "syncManager", syncManager)
 	testutil.SetUnexportedField(t, s.client, "optimisticUpdates", ttlcache.New[string, *quiqbt.OptimisticTorrentUpdate]())
@@ -588,7 +589,8 @@ func newStaleCachedClient(t *testing.T, host string, torrents []qbt.Torrent) *qu
 	require.NoError(t, syncManager.Sync(t.Context()))
 	ageLastSync(t, syncManager, time.Hour)
 
-	client := &quiqbt.Client{Client: qbtClient}
+	client := &quiqbt.Client{}
+	testutil.SetUnexportedField(t, client, "api", qbtClient)
 	testutil.SetUnexportedField(t, client, "isHealthy", true)
 	testutil.SetUnexportedField(t, client, "lastHealthCheck", time.Now())
 	testutil.SetUnexportedField(t, client, "syncManager", syncManager)

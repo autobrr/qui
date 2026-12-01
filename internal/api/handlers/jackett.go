@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -143,7 +144,7 @@ func (h *JackettHandler) CrossSeedSearch(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, searchResponseFor(r, response))
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func respondRateLimitError(w http.ResponseWriter, err error, message string) bool {
@@ -222,7 +223,7 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, searchResponseFor(r, response))
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *JackettHandler) ListRecentSearches(w http.ResponseWriter, r *http.Request) {
@@ -302,6 +303,8 @@ func (h *JackettHandler) ListIndexers(w http.ResponseWriter, r *http.Request) {
 	RespondJSON(w, r, http.StatusOK, indexers)
 }
 
+const invalidBaseURLMessage = "base_url is not a valid URL"
+
 func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name            string                          `json:"name"`
@@ -352,6 +355,10 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 	if apiKey == "" {
 		RespondError(w, http.StatusBadRequest, "api_key is required")
+		return
+	}
+	if _, err := url.Parse(baseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
 		return
 	}
 
@@ -549,6 +556,10 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 		params.BasicUsername = cmp.Or(creds.basicUsername, &empty)
 		params.BasicPassword = cmp.Or(creds.basicPassword, &empty)
 	}
+	if _, err := url.Parse(params.BaseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
+		return
+	}
 
 	indexer, err := h.indexerStore.Update(r.Context(), id, params)
 	if err != nil {
@@ -567,6 +578,9 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 			RespondError(w, http.StatusInternalServerError, "Failed to update indexer")
 			return
 		}
+	}
+	if h.service != nil {
+		h.service.ForgetUnavailableInProwlarr(id)
 	}
 
 	var warnings []string
@@ -645,6 +659,7 @@ func (h *JackettHandler) DeleteIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if h.service != nil {
+		h.service.ForgetUnavailableInProwlarr(id)
 		if _, err := h.service.InvalidateSearchCache(r.Context(), []int{id}); err != nil {
 			log.Debug().
 				Err(err).
@@ -681,6 +696,7 @@ func (h *JackettHandler) TestIndexer(w http.ResponseWriter, r *http.Request) {
 
 	testCtx, cancelTest := context.WithTimeout(r.Context(), indexerTestRequestTimeout(indexer))
 	defer cancelTest()
+	h.service.RecheckUnavailableInProwlarr(testCtx, id)
 	resultCh := make(chan error, 1)
 
 	testReq := &jackett.TorznabSearchRequest{
@@ -707,12 +723,17 @@ func (h *JackettHandler) TestIndexer(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		errorMsg := err.Error()
+		responseMsg := "Indexer test rate limited"
+		if wait := jackett.WaitOf(err); wait != nil && wait.Kind == jackett.WaitProwlarrUnavailable {
+			errorMsg = jackett.UnavailableInProwlarrMessage(wait.Until)
+			responseMsg = errorMsg
+		}
 		if updateErr := h.updateTestStatusWithTimeout(id, "error", &errorMsg); updateErr != nil {
 			h.logTestStatusUpdateError(updateErr, id, "error")
 		}
 
 		log.Error().Err(err).Int("indexer_id", id).Msg("Failed to test indexer connection")
-		if !respondRateLimitError(w, err, "Indexer test rate limited") {
+		if !respondRateLimitError(w, err, responseMsg) {
 			RespondError(w, http.StatusInternalServerError, "Failed to connect to indexer")
 		}
 		return

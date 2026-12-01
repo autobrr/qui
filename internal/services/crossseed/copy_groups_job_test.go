@@ -55,7 +55,7 @@ func (f *cgSync) ReadInstanceTorrents(_ context.Context, instanceID int) ([]qbit
 	return slices.Clone(f.torrents[instanceID]), nil
 }
 
-func (f *cgSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *cgSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	f.mu.Lock()
 	f.batches[instanceID] = append(f.batches[instanceID], slices.Clone(hashes))
 	hang := f.batchHang[instanceID] > 0
@@ -139,13 +139,19 @@ type cgHarness struct {
 
 func cgTest(t *testing.T, instanceIDs []int, body func(t *testing.T, h *cgHarness)) {
 	t.Helper()
-	svc := newTestService()
+	svc := newTestService(t)
 	updates := syncsnap.NewSource()
 	synctest.Test(t, func(t *testing.T) {
 		h := newCGHarness(t, svc, updates, instanceIDs...)
 		defer h.svc.StopCopyGroups()
 		body(t, h)
 	})
+}
+
+func (h *cgHarness) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	h.settingsMu.Lock()
+	defer h.settingsMu.Unlock()
+	return models.DefaultCrossSeedAutomationSettings(), h.settingsErr
 }
 
 func newCGHarness(t *testing.T, svc *Service, updates *syncsnap.Source, instanceIDs ...int) *cgHarness {
@@ -166,11 +172,7 @@ func newCGHarness(t *testing.T, svc *Service, updates *syncsnap.Source, instance
 	}
 	h.svc = svc
 	h.svc.instanceStore = h.instances
-	h.svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		h.settingsMu.Lock()
-		defer h.settingsMu.Unlock()
-		return models.DefaultCrossSeedAutomationSettings(), h.settingsErr
-	}
+	h.svc.settingsSource = h
 	h.job = newCopyGroupsJob(h.svc, h.sync)
 	h.svc.copyGroups = h.job
 	return h
@@ -1039,7 +1041,7 @@ func TestCopyGroupsJob_SlicesReadASharedPathGroupOnce(t *testing.T) {
 	}
 	torrents, files := copyGroupInput(fixtures...)
 	var asked []string
-	job := &copyGroupsJob{svc: newTestService(), key: copyGroupTestKey, sliceFrom: 2}
+	job := &copyGroupsJob{svc: newTestService(t), key: copyGroupTestKey, sliceFrom: 2}
 
 	_, _, err := job.findInSlices(t.Context(), torrents, heldCopyGroupFiles(files, &asked), nil, nil, func() {})
 

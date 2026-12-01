@@ -10,10 +10,11 @@ Pick the module by the job:
 - The items of one kind, with a switch, a state, and steps per row: `ResourceList`. Its empty tile alone: `EmptyTile`. The ids of the rows that a mutation still runs for: `usePendingIds`.
 - A form to add or edit an item, also an item to read or one that saves each change at once: `Editor`.
 - A question before a step: `ConfirmDialog`.
+- A dialog on a computer that turns into a drawer on a phone: `ResponsiveDialog`. A drawer or bottom sheet that only a phone shows: `BottomSheet`. Pass the title, description, body, and footer as content: the module sets the side padding and the space above the iPhone home bar. `closeButton` picks a sheet with a close button over a drawer that the user swipes down. ESLint blocks `@/components/ui/drawer`, `vaul`, and a bottom `SheetContent` everywhere else (`phonePanelAllowlist` in `web/scripts/phone-panel-guard.mjs`).
 - The actions for the rows that the user picked, at the end of a table or a list: `SelectionBar`. Other pages use it too. Its placement is in "Selection" in `docs/standards/frontend-review.md`.
 - A page with sections, for example Settings: `SectionedPage` in `@/components/layout`.
 
-The JSDoc on each prop is the contract. Read it before you call the module.
+On `Field` and `SwitchRow`, `help` puts the text in a tooltip beside the label, and `description` shows it under the control. Fixed help goes in `help`. `description` is for the text that "Field help" in `docs/standards/frontend-review.md` keeps inline, and for text that changes with the setting.
 
 When a module cannot do what a tab needs, extend the module, and add a test of the new prop beside the module, as `ResourceList.test.tsx` does. A local copy beside the tab splits the look of Settings. A file that must keep its own dialog or sheet, for example because the torrent list opens it too, goes in `settingsKitAllowlist` in `web/eslint.config.js` with its reason.
 

@@ -40,13 +40,13 @@ func (m *tierSyncManager) GetCachedInstanceTorrents(_ context.Context, instanceI
 	return views, m.snapshotErr
 }
 
-func (m *tierSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *tierSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	for _, h := range hashes {
 		if m.failHashes[h] {
 			return nil, errors.New("qbittorrent unavailable")
 		}
 	}
-	return m.localMatchSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return m.localMatchSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func tierCandidate(instanceID int, name, savePath, contentPath string) qbittorrent.CrossInstanceTorrentView {
@@ -63,15 +63,14 @@ func tierCandidate(instanceID int, name, savePath, contentPath string) qbittorre
 	}
 }
 
-func tierService(sm *tierSyncManager) *Service {
-	return &Service{
-		instanceStore: newOrderedInstanceStore(
+func tierService(tb testing.TB, sm *tierSyncManager) *Service {
+	return testService(tb, Parts{
+		Instances: newOrderedInstanceStore(
 			&models.Instance{ID: 1, Name: "one", IsActive: true},
 			&models.Instance{ID: 2, Name: "two", IsActive: true},
 		),
-		syncManager:  sm,
-		releaseCache: NewReleaseCache(),
-	}
+		Sync: sm,
+	})
 }
 
 func withSize(torrent qbt.Torrent, size int64) qbt.Torrent {
@@ -90,7 +89,7 @@ func tierSingleFileSource() qbt.Torrent {
 
 func findTier(t *testing.T, sm *tierSyncManager) []LocalMatch {
 	t.Helper()
-	response, err := tierService(sm).FindCrossSeeds(t.Context(), 1, mustParseHash(t, tierSourceHash))
+	response, err := tierService(t, sm).FindCrossSeeds(t.Context(), 1, mustParseHash(t, tierSourceHash))
 	require.NoError(t, err)
 	return response.Matches
 }
@@ -296,7 +295,7 @@ func TestFindCrossSeeds_HardlinkWithExtraFile(t *testing.T) {
 		source:     source,
 		candidates: map[int][]qbittorrent.CrossInstanceTorrentView{1: {candidate}},
 	}
-	svc := hardlinkTestService(nil)
+	svc := hardlinkTestService(t, nil)
 	svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
 	svc.syncManager = sm
 
@@ -333,6 +332,6 @@ func TestFindCrossSeeds_CandidateFetchFailure(t *testing.T) {
 		failHashes: map[string]bool{tierCandidateHash: true},
 	}
 
-	_, err := tierService(sm).FindCrossSeeds(t.Context(), 1, mustParseHash(t, tierSourceHash))
+	_, err := tierService(t, sm).FindCrossSeeds(t.Context(), 1, mustParseHash(t, tierSourceHash))
 	require.ErrorContains(t, err, "read the file list of torrent "+tierCandidateHash)
 }

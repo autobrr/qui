@@ -43,7 +43,6 @@ var payloadOmittedTorrentFields = map[string]bool{
 
 func setSampleValue(t *testing.T, f reflect.Value) {
 	t.Helper()
-	//exhaustive:ignore -- default fails loudly on any kind not yet used by qbt.Torrent
 	switch f.Kind() {
 	case reflect.String:
 		f.SetString("x")

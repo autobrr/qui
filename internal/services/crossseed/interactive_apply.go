@@ -236,7 +236,7 @@ func (s *Service) cachedSelectionDuplicateResult(ctx context.Context, instanceID
 	}
 
 	hashes := torrentSearchResultInfoHashes(cachedResult.InfoHashV1, cachedResult.InfoHashV2)
-	if len(hashes) == 0 || s.syncManager == nil {
+	if len(hashes) == 0 {
 		return TorrentSearchAddResult{}, false, nil
 	}
 
@@ -355,9 +355,6 @@ func (s *Service) cachedSelectionDuplicateResult(ctx context.Context, instanceID
 }
 
 func (s *Service) instanceNameForResult(ctx context.Context, instanceID int) string {
-	if s.instanceStore == nil {
-		return ""
-	}
 	instance, err := s.instanceStore.Get(ctx, instanceID)
 	if err != nil || instance == nil {
 		return ""
@@ -366,10 +363,6 @@ func (s *Service) instanceNameForResult(ctx context.Context, instanceID int) str
 }
 
 func (s *Service) cacheSearchResults(instanceID int, hash string, results []TorrentSearchResult) {
-	if s.searchResultCache == nil {
-		return
-	}
-
 	key := searchResultCacheKey(instanceID, hash)
 
 	cloned := cloneTorrentSearchResults(results)
@@ -381,10 +374,6 @@ func (s *Service) cacheSearchResults(instanceID int, hash string, results []Torr
 }
 
 func (s *Service) getCachedSearchResults(instanceID int, hash string) *cachedTorrentSearchResults {
-	if s.searchResultCache == nil {
-		return nil
-	}
-
 	key := searchResultCacheKey(instanceID, hash)
 	if cached, found := s.searchResultCache.Get(key); found {
 		cloned := cloneTorrentSearchResults(cached.results)

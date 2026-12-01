@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"iter"
 	"slices"
-	"strings"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -24,27 +23,6 @@ import (
 const folderCleanupStatConcurrency = 8
 
 const folderCleanupContentProbes = 16
-
-type FolderCleanupKind uint8
-
-const (
-	FolderCleanupDelete FolderCleanupKind = iota
-	FolderCleanupSetLocation
-	FolderCleanupSetSavePath
-	FolderCleanupSetDownloadPath
-	FolderCleanupSetCategory
-	FolderCleanupEnableATM
-	FolderCleanupEditCategory
-)
-
-type FolderCleanupOp struct {
-	Kind           FolderCleanupKind
-	All            bool
-	Hashes         []infohash.Hash
-	Path           string
-	Category       string
-	EditedCategory string
-}
 
 type FolderCleanupBatch struct {
 	fc      *FolderCleanup
@@ -63,15 +41,15 @@ func (sm *SyncManager) SetFolderCleanup(fc *FolderCleanup) {
 	sm.folderCleanup.Store(fc)
 }
 
-func (sm *SyncManager) PrepareFolderCleanup(ctx context.Context, instanceID int, op FolderCleanupOp) FolderCleanupBatch {
+func (sm *SyncManager) PrepareFolderCleanup(ctx context.Context, instanceID int, op Change) FolderCleanupBatch {
 	return sm.prepareFolderCleanup(ctx, instanceID, op, false)
 }
 
-func (sm *SyncManager) PrepareProxiedFolderCleanup(ctx context.Context, instanceID int, op FolderCleanupOp) FolderCleanupBatch {
+func (sm *SyncManager) PrepareProxiedFolderCleanup(ctx context.Context, instanceID int, op Change) FolderCleanupBatch {
 	return sm.prepareFolderCleanup(ctx, instanceID, op, true)
 }
 
-func (sm *SyncManager) prepareFolderCleanup(ctx context.Context, instanceID int, op FolderCleanupOp, proxied bool) FolderCleanupBatch {
+func (sm *SyncManager) prepareFolderCleanup(ctx context.Context, instanceID int, op Change, proxied bool) FolderCleanupBatch {
 	fc := sm.folderCleanup.Load()
 	if fc == nil {
 		return FolderCleanupBatch{}
@@ -101,15 +79,15 @@ func (sm *SyncManager) prepareFolderCleanup(ctx context.Context, instanceID int,
 		batch.dropped = len(torrents) - room
 		torrents = torrents[:room]
 	}
-	batch.snaps = sm.snapshotFolders(ctx, instanceID, backend, torrents, op.Kind != FolderCleanupDelete)
+	batch.snaps = sm.snapshotFolders(ctx, instanceID, backend, torrents, op.Kind != ChangeDeleteWithFiles)
 	return batch
 }
 
-func folderCleanupCandidates(syncManager *syncowner.Owner, d fsops.PathDialect, op FolderCleanupOp) []*qbt.Torrent {
+func folderCleanupCandidates(syncManager *syncowner.Owner, d fsops.PathDialect, op Change) []*qbt.Torrent {
 	snapshot := snapshotIndex(syncManager.SnapshotUnchecked())
 	mayMove := func(t *qbt.Torrent) bool { return op.mayMove(d, t) }
 	switch {
-	case op.Kind == FolderCleanupEditCategory:
+	case op.Kind == ChangeEditCategory:
 		if category, ok := syncManager.GetCategoriesUnchecked()[op.EditedCategory]; ok && d.Clean(category.SavePath) == d.Clean(op.Path) {
 			return nil
 		}
@@ -126,53 +104,25 @@ func folderCleanupCandidates(syncManager *syncowner.Owner, d fsops.PathDialect, 
 	return slices.DeleteFunc(foundTorrents(found), func(t *qbt.Torrent) bool { return !mayMove(t) })
 }
 
-func (op FolderCleanupOp) On(ids []string) FolderCleanupOp {
-	op.All = len(ids) == 1 && ids[0] == "all"
-	op.Hashes = make([]infohash.Hash, len(ids))
-	for i, id := range ids {
-		if hash, err := infohash.Parse(id); err == nil && len(id) == len(hash.String()) {
-			op.Hashes[i] = hash
-		}
-	}
-	return op
-}
-
-func (op FolderCleanupOp) mayMove(d fsops.PathDialect, t *qbt.Torrent) bool {
-	if t.ContentPath == "" {
-		return false
-	}
-	switch op.Kind {
-	case FolderCleanupDelete:
-		return true
-	case FolderCleanupSetLocation:
-		return d.Clean(t.SavePath) != d.Clean(op.Path)
-	case FolderCleanupSetSavePath:
-		return !t.AutoManaged && d.Clean(t.SavePath) != d.Clean(op.Path)
-	case FolderCleanupSetDownloadPath:
-		if t.AutoManaged {
-			return false
-		}
-		if t.DownloadPath == "" {
-			return t.Progress < 1 && op.Path != "" && d.Clean(t.SavePath) != d.Clean(op.Path) &&
-				pathAtOrUnder(d, fsops.NormalizePath(d, t.ContentPath), fsops.NormalizePath(d, t.SavePath))
-		}
-		return d.Clean(t.DownloadPath) != d.Clean(op.Path) &&
-			pathAtOrUnder(d, fsops.NormalizePath(d, t.ContentPath), fsops.NormalizePath(d, t.DownloadPath))
-	case FolderCleanupSetCategory:
-		return t.AutoManaged && t.Category != op.Category
-	case FolderCleanupEnableATM:
-		return !t.AutoManaged
-	case FolderCleanupEditCategory:
-		return t.AutoManaged && (t.Category == op.EditedCategory || strings.HasPrefix(t.Category, op.EditedCategory+"/"))
-	}
-	return false
-}
-
 func (sm *SyncManager) snapshotFolders(ctx context.Context, instanceID int, backend fsops.Backend, torrents []*qbt.Torrent, move bool) []folderSnapshot {
 	if len(torrents) == 0 {
 		return nil
 	}
 	d := backend.Paths()
+	snaps, noRoot := newFolderSnapshots(instanceID, d, torrents, move)
+	if len(noRoot) > 0 {
+		sm.fillNoRootFiles(ctx, instanceID, noRoot, snaps)
+	}
+
+	if batch, ok := backend.(fsops.BatchStater); ok {
+		markContentBatch(ctx, instanceID, batch, d, snaps)
+		return snaps
+	}
+	markContentEach(ctx, instanceID, backend, snaps)
+	return snaps
+}
+
+func newFolderSnapshots(instanceID int, d fsops.PathDialect, torrents []*qbt.Torrent, move bool) ([]folderSnapshot, []string) {
 	snaps := make([]folderSnapshot, len(torrents))
 	var noRoot []string
 	for i, t := range torrents {
@@ -184,30 +134,28 @@ func (sm *SyncManager) snapshotFolders(ctx context.Context, instanceID int, back
 			noRoot = append(noRoot, t.Hash)
 		}
 	}
+	return snaps, noRoot
+}
 
-	if len(noRoot) > 0 {
-		files, err := sm.GetTorrentFilesBatch(ctx, instanceID, noRoot)
-		if err != nil {
-			log.Debug().Err(err).Int("instanceID", instanceID).Msg("folder cleanup: file lists unavailable")
-		}
-		for i := range snaps {
-			if snaps[i].Layout != layoutNoRootFolder {
-				continue
-			}
-			list := files[snaps[i].Hash]
-			names := make([]string, len(list))
-			for j := range list {
-				names[j] = list[j].Name
-			}
-			snaps[i].Files = names
-		}
+func (sm *SyncManager) fillNoRootFiles(ctx context.Context, instanceID int, noRoot []string, snaps []folderSnapshot) {
+	files, err := sm.GetTorrentFilesBatch(ctx, instanceID, noRoot, FileListRead{})
+	if err != nil {
+		log.Debug().Err(err).Int("instanceID", instanceID).Msg("folder cleanup: file lists unavailable")
 	}
-
-	if batch, ok := backend.(fsops.BatchStater); ok {
-		markContentBatch(ctx, instanceID, batch, d, snaps)
-		return snaps
+	for i := range snaps {
+		if snaps[i].Layout != layoutNoRootFolder {
+			continue
+		}
+		list := files[snaps[i].Hash]
+		names := make([]string, len(list))
+		for j := range list {
+			names[j] = list[j].Name
+		}
+		snaps[i].Files = names
 	}
+}
 
+func markContentEach(ctx context.Context, instanceID int, backend fsops.Backend, snaps []folderSnapshot) {
 	type marked struct {
 		i       int
 		snap    folderSnapshot
@@ -260,7 +208,6 @@ collect:
 		log.Info().Err(ctx.Err()).Int("instanceID", instanceID).Int("torrents", len(snaps)-checked).
 			Msg("folder cleanup: content not checked in time, leaving these torrents' folders to orphan scan")
 	}
-	return snaps
 }
 
 func markContentBatch(ctx context.Context, instanceID int, batch fsops.BatchStater, d fsops.PathDialect, snaps []folderSnapshot) {

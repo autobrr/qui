@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "篩選當 autobrr 呼叫 /apply Webhook 端點時需要檢查的本機種子。",
-    "emptyFiltersNote": "空篩選器表示檢查所有種子。如果同時配置了分類和標籤篩選器，種子必須同時匹配兩者。"
+    "description": "autobrr 透過 /check 詢問 qui 您是否有與公告匹配的種子，並透過 /apply 新增輔種。",
+    "filters": {
+      "heading": "本機種子篩選器",
+      "description": "這些篩選器針對您的本機種子，而非公告中的釋出。篩選器為空時會檢查所有種子，如果同時設定了分類和標籤篩選器，種子必須同時匹配兩者。"
+    },
+    "seasonPacksOnly": {
+      "title": "在 autobrr 中跳過單集",
+      "description": "如果您在這裡排除單集，qui 就無法用它們組裝季度包。改為在用於 qui 的 autobrr 篩選器中將 Episodes 設為 0。將 Seasons 留空，因為電影沒有季數，填寫任何值都會過濾掉電影。"
+    }
   },
   "completion": {
     "title": "完成時",
@@ -354,7 +361,6 @@
       "title": "注入後行為",
       "description": "控制輔種成功注入後的操作。",
       "seededSearchDescription": "自動繼續做種搜尋和對話方塊注入的種子",
-      "webhookDescription": "自動繼續 /apply Webhook 種子",
       "pooledPartialCompletion": "自動彙集包含額外資料的種子",
       "pooledPartialCompletionDescription": "使用現有的自動開始最大下載量，並為每個相關輔種池協調一個下載任務，以處理輔種中的額外檔案。",
       "maxAutoResumeDownload": "自動開始的最大下載量（MiB）",
@@ -494,28 +500,39 @@
     "atLeast": "最少為 {{min}}"
   },
   "blocklist": {
-    "title": "輔種封鎖清單",
     "noInstancesDescription": "新增實例以管理已封鎖的輔種 infohash。",
-    "description": "按實例阻止特定 infohash 的注入。",
     "instanceLabel": "實例",
-    "selectInstance": "選擇實例",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "例如 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "備註（可選）",
     "notePlaceholder": "為什麼要封鎖此雜湊？",
-    "add": "新增",
-    "blockedHashes": "已封鎖的雜湊",
-    "blockedHashesDescription": "條目僅應用於所選實例。",
-    "noBlockedInfohashes": "沒有已封鎖的 infohash。",
-    "tableInfohash": "Infohash",
-    "tableNote": "備註",
-    "tableAdded": "新增時間",
-    "removeAriaLabel": "從封鎖清單中移除 {{hash}}",
+    "sectionTitle": "已封鎖的種子",
+    "sectionDescription": "交叉做種永遠不會把這些種子加入此實例。",
+    "blockHash": "封鎖雜湊",
+    "emptyTitle": "沒有已封鎖的種子",
+    "emptyDescription": "可在搜尋結果或刪除對話框中封鎖交叉做種，或在此加入雜湊。",
+    "blockedAt": "封鎖於 {{date}}",
+    "copyHash": "複製雜湊",
+    "remove": "移除",
+    "removeDialog": {
+      "title": "從封鎖清單中移除？",
+      "description": "交叉做種可以再次把 {{name}} 加入 {{instance}}。"
+    },
+    "addDialog": {
+      "title": "封鎖雜湊",
+      "description": "交叉做種永遠不會把帶有此雜湊的種子加入該實例。",
+      "submit": "封鎖"
+    },
+    "editDialog": {
+      "title": "編輯備註",
+      "save": "儲存"
+    },
     "toast": {
       "addedToBlocklist": "已新增到封鎖清單",
       "removedFromBlocklist": "已從封鎖清單移除",
-      "selectAnInstance": "請選擇一個實例",
-      "invalidInfohash": "Infohash 必須為 40 或 64 個十六進位制字元"
+      "invalidInfohash": "Infohash 必須為 40 或 64 個十六進位制字元",
+      "noteSaved": "備註已儲存",
+      "hashCopied": "雜湊已複製"
     }
   },
   "routeConfirm": {

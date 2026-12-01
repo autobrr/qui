@@ -31,10 +31,11 @@ type SearchRejectedCandidate struct {
 }
 
 type SearchIndexerOutcome struct {
-	IndexerID  int    `json:"indexerId"`
-	Status     string `json:"status"`
-	Detail     string `json:"detail,omitempty"`
-	Candidates int    `json:"candidates"`
+	IndexerID  int                  `json:"indexerId"`
+	Status     string               `json:"status"`
+	Detail     string               `json:"detail,omitempty"`
+	Wait       *jackett.IndexerWait `json:"wait,omitempty"`
+	Candidates int                  `json:"candidates"`
 }
 
 type SearchDecisionTrace struct {
@@ -68,9 +69,14 @@ func (r *searchTraceRejections) add(res jackett.SearchResult, reason string, run
 	})
 }
 
+type searchIndexerError struct {
+	detail string
+	wait   *jackett.IndexerWait
+}
+
 type searchIndexerErrors struct {
 	mu   sync.Mutex
-	errs map[int]string
+	errs map[int]searchIndexerError
 }
 
 func (e *searchIndexerErrors) record(_ uint64, indexerID int, err error) {
@@ -80,20 +86,20 @@ func (e *searchIndexerErrors) record(_ uint64, indexerID int, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.errs == nil {
-		e.errs = make(map[int]string)
+		e.errs = make(map[int]searchIndexerError)
 	}
 	if _, ok := e.errs[indexerID]; !ok {
-		e.errs[indexerID] = redact.String(err.Error())
+		e.errs[indexerID] = searchIndexerError{detail: redact.String(err.Error()), wait: jackett.WaitOf(err)}
 	}
 }
 
-func (e *searchIndexerErrors) snapshot() map[int]string {
+func (e *searchIndexerErrors) snapshot() map[int]searchIndexerError {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return maps.Clone(e.errs)
 }
 
-func buildSearchIndexerOutcomes(requested, covered []int, errs map[int]string, excluded map[int]string, candidates map[int]int) []SearchIndexerOutcome {
+func buildSearchIndexerOutcomes(requested, covered []int, errs map[int]searchIndexerError, excluded map[int]string, candidates map[int]int) []SearchIndexerOutcome {
 	if len(requested) == 0 && len(excluded) == 0 {
 		return nil
 	}
@@ -107,9 +113,10 @@ func buildSearchIndexerOutcomes(requested, covered []int, errs map[int]string, e
 		case excluded[id] != "":
 			out.Status = searchIndexerStatusExcluded
 			out.Detail = excluded[id]
-		case errs[id] != "":
+		case errs[id].detail != "":
 			out.Status = searchIndexerStatusError
-			out.Detail = errs[id]
+			out.Detail = errs[id].detail
+			out.Wait = errs[id].wait
 		case slices.Contains(covered, id):
 			out.Status = searchIndexerStatusSearched
 		default:

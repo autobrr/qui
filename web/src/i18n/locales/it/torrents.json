@@ -160,6 +160,20 @@
     "hideAffected": "Nascondi i torrent interessati",
     "more": "+ {{count}} altri"
   },
+  "unregisteredWarning": {
+    "title": "Non registrati da poco",
+    "single": "Visto come non registrato per la prima volta {{since}}.",
+    "all_one": "Tutti e {{count}} torrent è stato visto come non registrato per la prima volta negli ultimi 2 giorni (il più vecchio: {{since}}).",
+    "all_other": "Tutti i {{count}} torrent sono stati visti come non registrati per la prima volta negli ultimi 2 giorni (il più vecchio: {{since}}).",
+    "someOne_one": "1 di {{count}} torrent è stato visto come non registrato per la prima volta {{since}}.",
+    "someOne_other": "1 dei {{count}} torrent è stato visto come non registrato per la prima volta {{since}}.",
+    "some_one": "{{matched}} di {{count}} torrent è stato visto come non registrato per la prima volta negli ultimi 2 giorni (il più vecchio: {{since}}).",
+    "some_other": "{{matched}} dei {{count}} torrent sono stati visti come non registrati per la prima volta negli ultimi 2 giorni (il più vecchio: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} torrent",
+    "tracker_other": "{{host}}: {{count}} torrent",
+    "moreTrackers_one": "e {{count}} altro tracker",
+    "moreTrackers_other": "e altri {{count}} tracker"
+  },
   "recheckDialog": {
     "title": "Forzare la riverifica di {{count}} torrent?",
     "description": "Questo forzerà qBittorrent a riverificare tutti i pezzi dei torrent selezionati. Questo processo può richiedere del tempo e metterà temporaneamente in pausa i torrent.",
@@ -744,6 +758,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} altri con questo motivo",
       "copyReport": "Copia report",
+      "reportSearch": "Segnala questa ricerca",
       "copied": "Report copiato negli appunti",
       "copyFailed": "Impossibile copiare il report",
       "rejectedCount_one": "{{count}} candidato rifiutato",
@@ -1505,8 +1520,6 @@
     "clear": "Svuota",
     "loadMore": "Carica altri",
     "more": "Altro",
-    "enableTmmMixed": "Abilita TMM (Misto)",
-    "disableTmmMixed": "Disabilita TMM (Misto)",
     "incognito": "Incognito",
     "add": "Aggiungi",
     "tasks": "Attività",
@@ -1517,7 +1530,71 @@
       "allSelectedCount": "Tutti i {{count}} selezionati"
     },
     "ratio": "Rapporto:",
-    "added": "Aggiunto {{time}}"
+    "added": "Aggiunto {{time}}",
+    "actionsSheet": {
+      "back": "Indietro",
+      "groups": {
+        "control": "Controllo e flag",
+        "limits": "Limiti e percorso",
+        "transfer": "Trasferisci, condividi ed esporta"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} misto",
+        "flagsMixed_other": "{{count}} misti",
+        "flagsOn": "{{flags}} attivo",
+        "flagsAllOff": "Tutti disattivi",
+        "queue": "Cima · Su · Giù · Fondo",
+        "singleTorrentOnly": "Solo 1 torrent",
+        "limits": "Condivisione · Velocità · Percorso",
+        "actionsCount_one": "{{count}} azione",
+        "actionsCount_other": "{{count}} azioni",
+        "toolsCount_one": "{{count}} strumento",
+        "toolsCount_other": "{{count}} strumenti"
+      },
+      "flags": {
+        "sequentialDownload": "Download sequenziale",
+        "autoTmm": "Auto TMM",
+        "on": "On",
+        "off": "Off",
+        "mixedShort": "Misto",
+        "enableAll": "Abilita tutto",
+        "disableAll": "Disabilita tutto",
+        "flagMixedPrompt": "{{label}} è misto",
+        "shortForce": "Forza",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Fissate · {{count}} / {{max}}",
+        "edit": "Modifica",
+        "done": "Fine",
+        "pinAction": "Fissa {{action}}",
+        "unpinAction": "Rimuovi {{action}}",
+        "maxReached": "Puoi fissare al massimo {{max}} azioni — rimuovine una prima",
+        "hint": "Tocca l'icona spillo su un'azione per aggiungerla alla barra rapida (fino a {{max}}).",
+        "singleOnlyHint": "Disponibile solo quando è selezionato un singolo torrent."
+      },
+      "shortLabels": {
+        "recheck": "Ricontrolla",
+        "reannounce": "Riannuncia",
+        "forceStart": "Forza avvio",
+        "sequentialDownload": "Sequenziale",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Cima",
+        "increasePriority": "Su",
+        "decreasePriority": "Giù",
+        "bottomPriority": "Fondo",
+        "filterCrossSeeds": "Filtra CS",
+        "searchCrossSeeds": "Cerca CS",
+        "manualCrossSeed": "CS manuale",
+        "setShareLimit": "Lim. share",
+        "setSpeedLimits": "Velocità",
+        "setLocation": "Percorso",
+        "transfer": "Trasferisci",
+        "share": "Condividi",
+        "export": "Esporta"
+      }
+    }
   },
   "tableView": {
     "ascending": "crescente",

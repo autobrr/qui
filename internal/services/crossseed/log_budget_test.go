@@ -5,8 +5,10 @@ package crossseed
 
 import (
 	"cmp"
-	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path"
 	"testing"
 
@@ -14,8 +16,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/services/metadata"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/logbudget"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestWebhookCheckLogBudget(t *testing.T) {
@@ -90,15 +94,11 @@ func TestWebhookCheckLogBudgetWithSourceFilter(t *testing.T) {
 				})
 			}
 		}
-		service := &Service{
-			instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-			syncManager:      newFakeSyncManager(instance, torrents, nil),
-			releaseCache:     NewReleaseCache(),
-			stringNormalizer: stringutils.NewDefaultNormalizer(),
-			automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-				return &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: []string{"skipped"}}, nil
-			},
-		}
+		service := testService(t, Parts{
+			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+			Sync:      newFakeSyncManager(instance, torrents, nil),
+		})
+		service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceExcludeCategories: []string{"skipped"}}}
 		startHeldTitlesOnFake(t, service)
 		return logbudget.Count(t, func() {
 			_, err := service.CheckWebhook(t.Context(), announce)
@@ -167,13 +167,12 @@ func TestSeasonPackCheckWritesNoDebugLineWithoutMatch(t *testing.T) {
 		{Hash: "o01", Name: "Quiet.Field.S03E01.1080p.WEB.x264-OTHER", Progress: 1},
 		{Hash: "o02", Name: "Quiet.Field.S03E02.1080p.WEB.x264-OTHER", Progress: 1},
 	}
-	svc := &Service{
-		instanceStore:            &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
-		syncManager:              newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: other}, map[int]*models.Instance{inst.ID: inst}),
-		releaseCache:             NewReleaseCache(),
-		automationSettingsLoader: defaultSettings(true, 0.75),
-		seasonPackRunStore:       &stubSeasonPackRunStore{},
-	}
+	svc := testService(t, Parts{
+		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+		Sync:           newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: other}, map[int]*models.Instance{inst.ID: inst}),
+		SeasonPackRuns: &stubSeasonPackRunStore{},
+	})
+	svc.settingsSource = defaultSettings(true, 0.75)
 	check := func() {
 		resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{TorrentName: fix.packName, InstanceIDs: []int{inst.ID}})
 		require.NoError(t, err)
@@ -181,4 +180,60 @@ func TestSeasonPackCheckWritesNoDebugLineWithoutMatch(t *testing.T) {
 	}
 	check()
 	logbudget.AssertSilent(t, check)
+}
+
+func TestSeasonPackCheckOnAHeldShowWritesNoDebugLineFromTheEpisodeTotal(t *testing.T) {
+	showNotFound := testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
+		recorder := httptest.NewRecorder()
+		recorder.WriteHeader(http.StatusNotFound)
+		return recorder.Result(), nil
+	})
+	tests := []struct {
+		name      string
+		arr       arrLookupService
+		transport http.RoundTripper
+		trace     []string
+	}{
+		{
+			name:      "lookup fails",
+			arr:       &spyARRLookupService{err: errors.New("sonarr unreachable")},
+			transport: showNotFound,
+			trace:     []string{"season pack: failed to resolve Sonarr season total", "season pack: metadata provider lookup failed"},
+		},
+		{
+			name:      "lookup answers from the cache",
+			arr:       &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{}},
+			transport: tvMazeTransport{},
+			trace:     []string{"metadata: cache hit"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fix := newSeasonPackFixture(t)
+			inst := &models.Instance{ID: 1, Name: "Test", IsActive: true, HasLocalFilesystemAccess: true, UseHardlinks: true, HardlinkBaseDir: t.TempDir()}
+			held := []qbt.Torrent{
+				{Hash: "e0000000000000000000000000000000000000e1", Name: "Cool.Show.S01E01.1080p.WEB.x264-GRP", Progress: 1},
+				{Hash: "e0000000000000000000000000000000000000e2", Name: "Cool.Show.S01E02.1080p.WEB.x264-GRP", Progress: 1},
+			}
+			svc := testService(t, Parts{
+				Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
+				Sync:           newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: held}, map[int]*models.Instance{inst.ID: inst}),
+				SeasonPackRuns: &stubSeasonPackRunStore{},
+				Arr:            tt.arr,
+			})
+			svc.settingsSource = defaultSettings(true, 0.75)
+			svc.metadataService = metadata.NewService("", "", tt.transport)
+			check := func() {
+				resp, err := svc.CheckSeasonPackWebhook(t.Context(), &SeasonPackCheckRequest{TorrentName: fix.packName, TorrentData: fix.torrentData, InstanceIDs: []int{inst.ID}})
+				require.NoError(t, err)
+				require.NotEmpty(t, resp.Matches)
+			}
+			check()
+			lines := logbudget.Count(t, check)
+			for _, msg := range tt.trace {
+				require.Positive(t, lines[logbudget.Line{Level: "trace", Message: msg}], msg)
+			}
+			logbudget.AssertSilent(t, check, "metadata", "sonarr", "tvmaze")
+		})
+	}
 }

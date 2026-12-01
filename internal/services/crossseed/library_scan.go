@@ -164,8 +164,6 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	}
 	asksGazelle := sites.asksGazelle(usableKeys)
 	switch {
-	case s.jackettService == nil && !asksGazelle:
-		return nil, pickWithoutSourceError(opts.SitePick, fmt.Errorf("%w: torznab search is not configured", ErrNoIndexersConfigured))
 	case torznabErr != nil && !asksGazelle:
 		return nil, fmt.Errorf("failed to load enabled torznab indexers: %w", torznabErr)
 	case torznabErr != nil:
@@ -243,9 +241,7 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	s.searchState = state
 	s.searchMu.Unlock()
 
-	if s.activityPublisher != nil {
-		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: opts.InstanceID})
-	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: opts.InstanceID})
 
 	go s.searchRunLoop(withRouteRun(runCtx), state)
 
@@ -520,9 +516,7 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 	s.notifySearchRun(context.Background(), state, canceled)
 	s.wakeLibrarySchedule()
 
-	if s.activityPublisher != nil {
-		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: state.run.InstanceID})
-	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: state.run.InstanceID})
 }
 
 func dedupCacheKey(instanceID int, torrents []*qbt.Torrent) string {
@@ -545,14 +539,12 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 	}
 
 	cacheKey := dedupCacheKey(instanceID, torrents)
-	if s.dedupCache != nil {
-		if entry, ok := s.dedupCache.Get(cacheKey); ok && entry != nil {
-			log.Debug().
-				Int("instanceID", instanceID).
-				Int("cachedCount", len(entry.deduplicated)).
-				Msg("[CROSSSEED-DEDUP] Using cached deduplication result")
-			return entry.deduplicated, entry.duplicateHashes
-		}
+	if entry, ok := s.dedupCache.Get(cacheKey); ok && entry != nil {
+		log.Debug().
+			Int("instanceID", instanceID).
+			Int("cachedCount", len(entry.deduplicated)).
+			Msg("[CROSSSEED-DEDUP] Using cached deduplication result")
+		return entry.deduplicated, entry.duplicateHashes
 	}
 
 	type torrentWithRelease struct {
@@ -653,8 +645,8 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 		}
 	}
 
-	if len(contested) > 0 && s.syncManager != nil {
-		filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, contested)
+	if len(contested) > 0 {
+		filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, contested, qbittorrent.FileListRead{})
 		if err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to batch fetch torrent files for deduplication")
 		}
@@ -716,12 +708,10 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 		duplicateMap[rep.torrent.Hash] = append([]string(nil), group.duplicates...)
 	}
 
-	if s.dedupCache != nil {
-		s.dedupCache.Set(cacheKey, &dedupCacheEntry{
-			deduplicated:    deduplicated,
-			duplicateHashes: duplicateMap,
-		}, ttlcache.DefaultTTL)
-	}
+	s.dedupCache.Set(cacheKey, &dedupCacheEntry{
+		deduplicated:    deduplicated,
+		duplicateHashes: duplicateMap,
+	}, ttlcache.DefaultTTL)
 
 	return deduplicated, duplicateMap
 }
@@ -1332,7 +1322,7 @@ func (s *Service) recordGazelleLookups(state *searchRunState, lookups []GazelleL
 
 func (s *Service) gazelleTargetsSeeded(ctx context.Context, instanceID int, torrent *qbt.Torrent) bool {
 	sourceSite, isGazelleSource := s.detectGazelleSourceSite(torrent)
-	if !isGazelleSource || s.syncManager == nil {
+	if !isGazelleSource {
 		return false
 	}
 	var torrentBytes []byte
@@ -1389,7 +1379,7 @@ func (s *Service) finishSearchCandidate(state *searchRunState, crossSeedsAdded i
 }
 
 func (s *Service) reportIndexerOutcomes(jobID uint64, indexerAdds, indexerFails map[int]int) {
-	if s.jackettService == nil || jobID == 0 {
+	if jobID == 0 {
 		return
 	}
 
@@ -1417,6 +1407,11 @@ func (s *Service) reportIndexerOutcomes(jobID uint64, indexerAdds, indexerFails 
 }
 
 func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*models.CrossSeedSearchResult, error) {
+	result, _, err := s.crossSeedSearchAttempt(ctx, instanceID, defaults, torrent, match, processedAt)
+	return result, err
+}
+
+func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*models.CrossSeedSearchResult, *CrossSeedResponse, error) {
 	result := &models.CrossSeedSearchResult{
 		TorrentHash:  torrent.Hash,
 		TorrentName:  torrent.Name,
@@ -1427,7 +1422,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 	if !match.SearchDecision.matchesSource(instanceID, parseHash(torrent.Hash)) {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = "file-evidence source binding mismatch"
-		return result, errors.New(result.Message)
+		return result, nil, errors.New(result.Message)
 	}
 
 	if rejection, rejected := s.contentPrefilterRejectionForHashes(instanceID, torrent.Hash, match.IndexerID, torrentSearchResultInfoHashes(match.InfoHashV1, match.InfoHashV2)); rejected {
@@ -1443,7 +1438,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 			Str("matchTitle", match.Title).
 			Str("rejectionReason", rejection.Reason).
 			Msg("[CROSSSEED-SEARCH-AUTO] Search result failed due to prior content prefilter rejection")
-		return result, nil
+		return result, nil, nil
 	}
 
 	data, err := s.downloadTorrent(ctx, jackett.TorrentDownloadRequest{
@@ -1456,7 +1451,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 	if err != nil {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = fmt.Sprintf("download failed: %v", err)
-		return result, fmt.Errorf("download failed: %w", err)
+		return result, nil, fmt.Errorf("download failed: %w", err)
 	}
 
 	request := defaults.request(base64.StdEncoding.EncodeToString(data), match.Indexer)
@@ -1466,7 +1461,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 	if err != nil {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = fmt.Sprintf("cross-seed failed: %v", err)
-		return result, fmt.Errorf("cross-seed failed: %w", err)
+		return result, nil, fmt.Errorf("cross-seed failed: %w", err)
 	}
 	for _, instanceResult := range resp.Results {
 		if instanceResult.CrossSeedInstanceID != 0 {
@@ -1481,7 +1476,12 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 		if resp.titleRescueUsed {
 			result.Message += "; verification pending"
 		}
-		return result, nil
+		return result, resp, nil
+	}
+	if resp.seasonPackSkip != "" {
+		result.Status = models.CrossSeedSearchResultStatusSkipped
+		result.Message = resp.seasonPackSkip
+		return result, resp, nil
 	}
 
 	if rejection, rejected := s.contentPrefilterRejectionForCrossSeedResponse(instanceID, torrent.Hash, match.IndexerID, resp); rejected {
@@ -1497,12 +1497,12 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 			Str("matchTitle", match.Title).
 			Str("rejectionReason", rejection.Reason).
 			Msg("[CROSSSEED-SEARCH-AUTO] Existing search result failed due to prior content prefilter rejection")
-		return result, nil
+		return result, resp, nil
 	}
 
 	result.Message = extractFailureMessage(resp.Results, match.Indexer)
 	result.Status = classifyFailedCrossSeedSearchResult(resp.Results)
-	return result, nil
+	return result, resp, nil
 }
 
 func extractSuccessMessage(results []InstanceCrossSeedResult, indexer string) string {

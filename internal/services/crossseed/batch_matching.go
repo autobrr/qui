@@ -318,16 +318,14 @@ func (b *batchFiles) prefetch(ctx context.Context, sourceInstanceID int, sources
 
 	for instanceID, hashSet := range need {
 		hashes := slices.Collect(maps.Keys(hashSet))
-		filesByHash, err := b.svc.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+		filesByHash, err := b.svc.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{})
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Msg("crossseed: some cross-match file lists could not be read")
 		}
 		for hash, files := range filesByHash {
 			key := cacheKeyForTorrentFiles(instanceID, hash)
 			b.fetched[key] = files
-			if b.svc.torrentFilesCache != nil {
-				b.svc.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
-			}
+			b.svc.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
 		}
 	}
 }

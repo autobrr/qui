@@ -5,7 +5,7 @@
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -55,6 +55,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) => {
       if (opts && "time" in opts) return `${key}:${String(opts.time)}`
+      if (opts && "message" in opts) return `${key}:${String(opts.message)}`
       if (opts && "limit" in opts) return `${key}:${String(opts.limit)}/${String(opts.count)}`
       if (opts && "filters" in opts) return `${key}:${String(opts.filters)}`
       if (opts && "list" in opts) return `${key}:${String(opts.list)}`
@@ -68,6 +69,12 @@ vi.mock("react-i18next", async (importOriginal) => ({
   }),
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => {
+  const off: [boolean, (value: boolean) => void] = [false, () => {}]
+  const on: [boolean, (value: boolean) => void] = [true, () => {}]
+  return { useIncognitoMode: () => incognitoState.on ? on : off }
+})
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }))
@@ -96,11 +103,14 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }))
 
 import { APIError } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
+import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedAutomationSettings } from "@/types"
 import { toast } from "sonner"
 import { LibraryTab } from "../LibraryTab"
 
 afterEach(() => {
+  incognitoState.on = false
   cleanup()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
@@ -550,5 +560,53 @@ describe("LibraryTab run results", () => {
 
     expect(await screen.findByText("scan.runKind.manual")).toBeTruthy()
     expect(screen.queryByText(/scan\.stoppedAtLimit|scan\.runFilters/)).toBeNull()
+  })
+
+  it("shows no planted torrent name, hash, indexer, category, tag or message on the runs and the active run in incognito mode", async () => {
+    incognitoState.on = true
+    const plantedResult = { torrentHash: planted.hash, torrentName: planted.name, indexerName: planted.indexer, releaseTitle: planted.name, processedAt: "2026-01-01T00:00:00Z", message: planted.message }
+    const plantedRun = {
+      ...run([{ ...plantedResult, status: "added" }, { ...plantedResult, status: "skipped" }, { ...plantedResult, status: "failed" }]),
+      errorMessage: planted.message,
+      filters: { categories: [planted.category], tags: [planted.tag], excludeCategories: [planted.category], excludeTags: [planted.tag] },
+      gazelleSummary: [{ site: "planted.example.invalid", name: planted.indexer, asked: 1, matched: 0, failed: 0 }],
+    }
+    mocks.searchRuns = [plantedRun]
+    mocks.searchStatus = {
+      running: true,
+      run: { ...plantedRun, status: "running" },
+      currentTorrent: { torrentHash: planted.hash, torrentName: planted.name, category: planted.category, tags: [planted.tag] },
+    }
+    renderTab()
+    await screen.findByText("scan.currentlyProcessing")
+    fireEvent.click(await screen.findByText("scan.recentRuns"))
+    fireEvent.click(await screen.findByText(/^scan\.torrentsCount/))
+
+    expect(await screen.findByText("scan.failed")).toBeTruthy()
+    expect(screen.getByText("scan.skippedLabel")).toBeTruthy()
+    expect(plantedValuesIn(document.body.textContent)).toEqual([])
+  })
+
+  it("shows a fake name for each picked indexer", async () => {
+    incognitoState.on = true
+    mocks.indexers = [{ id: 1, indexer_id: "planted", name: planted.indexer, base_url: "https://planted.example.invalid", enabled: true }]
+    mocks.searchSettings.indexerIds = [1]
+    const fake = renderHook(() => useIncognito()).result.current
+    renderTab()
+
+    expect(await screen.findByText(fake.tracker(planted.indexer))).toBeTruthy()
+    expect(plantedValuesIn(document.body.textContent)).toEqual([])
+  })
+
+  it("hides the backend error of a failed save", async () => {
+    incognitoState.on = true
+    mocks.patchSearch.mockRejectedValue(new Error(planted.message))
+    mocks.patchSettings.mockResolvedValue(mocks.settings)
+    renderTab()
+
+    fireEvent.click(await screen.findByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(plantedValuesIn(JSON.stringify(vi.mocked(toast.error).mock.calls))).toEqual([])
   })
 })

@@ -6,6 +6,7 @@ package metadata
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"sync"
 
 	"github.com/rs/zerolog/log"
@@ -21,14 +22,14 @@ type Service struct {
 	cache  *resultCache
 }
 
-func NewService(tvdbAPIKey, tvdbPIN string) *Service {
+func NewService(tvdbAPIKey, tvdbPIN string, transport http.RoundTripper) *Service {
 	s := &Service{
-		tvmaze: newTVMazeProvider(),
+		tvmaze: newTVMazeProvider(transport),
 		cache:  newResultCache(),
 	}
 
 	if tvdbAPIKey != "" {
-		s.tvdb = newTVDBProvider(tvdbAPIKey, tvdbPIN)
+		s.tvdb = newTVDBProvider(tvdbAPIKey, tvdbPIN, transport)
 		log.Debug().Msg("metadata: TVDB provider enabled")
 	}
 
@@ -37,7 +38,7 @@ func NewService(tvdbAPIKey, tvdbPIN string) *Service {
 
 func (s *Service) LookupEpisodeTotal(ctx context.Context, title string, seasonNumber int) (int, error) {
 	if count, ok := s.cache.Get(title, seasonNumber); ok {
-		log.Debug().Str("title", title).Int("season", seasonNumber).Int("count", count).Msg("metadata: cache hit")
+		log.Trace().Str("title", title).Int("season", seasonNumber).Int("count", count).Msg("metadata: cache hit")
 		return count, nil
 	}
 

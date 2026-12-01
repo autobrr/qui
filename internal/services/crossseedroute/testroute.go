@@ -17,6 +17,7 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/fsutil"
 	"github.com/autobrr/qui/pkg/pathcmp"
 )
@@ -24,17 +25,13 @@ import (
 var ErrCannotSeeFolder = errors.New("cannot see the folder")
 
 func (s *Service) Lists(ctx context.Context, instanceID int, dir, name string, mode qbt.DirectoryContentMode) (bool, error) {
-	client, err := s.clients.GetClient(ctx, instanceID)
-	if err != nil {
-		return false, fmt.Errorf("%w: %w", ErrUnavailable, err)
-	}
-	content, err := client.ListDirectoryCtx(ctx, dir, mode, false)
+	content, err := s.syncManager.AwaitDirectoryContent(ctx, instanceID, dir, mode)
 	return ListingHas(content, err, dir, name)
 }
 
 func ListingHas(content any, err error, dir, name string) (bool, error) {
 	switch {
-	case errors.Is(err, qbt.ErrUnexpectedStatus):
+	case errors.Is(err, qbt.ErrUnexpectedStatus) && !errors.Is(err, qbittorrent.ErrNoClient):
 		return false, fmt.Errorf("%w %s: %w", ErrCannotSeeFolder, dir, err)
 	case err != nil:
 		return false, fmt.Errorf("%w: list %s: %w", ErrUnavailable, dir, err)

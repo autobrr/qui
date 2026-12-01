@@ -232,16 +232,14 @@ func (c *crossMatchSession) fetch(ctx context.Context, need fileNeed) {
 			continue
 		}
 		slices.Sort(hashes)
-		filesByHash, err := c.svc.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+		filesByHash, err := c.svc.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{})
 		if err != nil {
 			log.Debug().Err(err).Int("instanceID", instanceID).Msg("crossseed: some cross-match file lists could not be read")
 		}
 		for hash, files := range filesByHash {
 			key := cacheKeyForTorrentFiles(instanceID, hash)
 			c.files.fetched[key] = files
-			if c.svc.torrentFilesCache != nil {
-				c.svc.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
-			}
+			c.svc.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
 		}
 	}
 }

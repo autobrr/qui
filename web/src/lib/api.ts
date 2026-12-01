@@ -10,14 +10,14 @@ import type {
   AddRSSFolderRequest,
   AddTorrentResponse,
   ApplicationInfo,
-  ListedProblemReport,
   ProblemReportFacts,
   ProblemReportPayload,
   ProblemReportProvider,
   ProblemReportSender,
   ProblemReportSignInState,
-  ProblemReportStartedFrom,
+  ProblemReportSubject,
   SentProblemReport,
+  SentProblemReportList,
   AppPreferences,
   PreferenceField,
   NetworkBindingInterface,
@@ -29,6 +29,7 @@ import type {
   AutomationInput,
   AutomationPreviewInput,
   AutomationPreviewResult,
+  PendingDeleteList,
   BackupManifest,
   BackupRun,
   BackupRunsResponse,
@@ -134,6 +135,7 @@ import type {
   TorrentFilters,
   TorrentProperties,
   TorrentResponse,
+  TorrentSelection,
   TorrentTracker,
   TorznabIndexer,
   TorznabIndexerFormData,
@@ -152,6 +154,7 @@ import type {
   ThemeSlot,
   ThemeSlots,
   UncheckedInstance,
+  UnregisteredDeleteWarning,
   User,
   VersionInfo,
   SystemNotice,
@@ -167,7 +170,8 @@ import type {
   TransferHistoryQuery,
   TransferHistoryRow,
   TransferHistoryDeletesAnswer,
-  TransferHistoryDeletesQuery
+  TransferHistoryDeletesQuery,
+  LatestRelease
 } from "@/types"
 import type {
   ArrInstance,
@@ -435,8 +439,25 @@ async function extractErrorData(response: Response): Promise<{ message: string; 
   }
 }
 
+let writesInFlight = 0
+
+export function writeInFlight(): boolean {
+  return writesInFlight > 0
+}
+
 async function ssoSafeFetch(url: string, options: RequestInit): Promise<Response> {
+  if (options.method === undefined || options.method === "GET") return fetchPastSSO(url, options)
+  writesInFlight++
+  try {
+    return await fetchPastSSO(url, options)
+  } finally {
+    writesInFlight--
+  }
+}
+
+async function fetchPastSSO(url: string, options: RequestInit): Promise<Response> {
   const isLoginRequest = url.includes("/api/auth/login")
+  const isSetupCheck = url.includes("/api/auth/check-setup")
 
   let response: Response
   try {
@@ -449,7 +470,7 @@ async function ssoSafeFetch(url: string, options: RequestInit): Promise<Response
       credentials: "include",
     })
   } catch (error) {
-    if (isSSOBlockedNetworkError(error) && url.includes("/api/")) {
+    if (!isSetupCheck && isSSOBlockedNetworkError(error) && url.includes("/api/")) {
       if (await attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {
         return new Promise<Response>(() => {})
       }
@@ -484,12 +505,16 @@ function cancelledByCaller(signal: AbortSignal | null | undefined): boolean {
 export class APIError extends Error {
   status: number
   data?: unknown
+  code?: string
 
   constructor(message: string, status: number, data?: unknown) {
     super(message)
     this.name = "APIError"
     this.status = status
     this.data = data
+    if (typeof data === "object" && data !== null && "code" in data && typeof data.code === "string") {
+      this.code = data.code
+    }
   }
 }
 
@@ -671,15 +696,8 @@ class ApiClient {
   }
 
   async checkSetupRequired(): Promise<boolean> {
-    try {
-      const response = await ssoSafeFetch(`${API_BASE}/auth/check-setup`, {
-        method: "GET",
-      })
-      const data = await response.json()
-      return data.setupRequired || false
-    } catch {
-      return false
-    }
+    const { setupRequired } = await this.request<{ setupRequired: boolean }>("/auth/check-setup")
+    return setupRequired
   }
 
   async setup(username: string, password: string): Promise<AuthResponse> {
@@ -1365,17 +1383,16 @@ class ApiClient {
     return toLocalCrossSeedMatches(raw)
   }
 
+  async getUnregisteredDeleteWarning(instanceId: number, selection: TorrentSelection, signal?: AbortSignal): Promise<UnregisteredDeleteWarning> {
+    return this.request<UnregisteredDeleteWarning>(
+      `/instances/${instanceId}/torrents/unregistered-warning`,
+      { method: "POST", body: JSON.stringify({ ...selection, filters: serializeFilters(selection.filters) }), signal }
+    )
+  }
+
   async getDeleteCrossSeeds(
     instanceId: number,
-    selection: {
-      targets?: Array<{ instanceId: number; hash: string }>
-      selectAll?: boolean
-      filters?: TorrentFilters
-      search?: string
-      excludeHashes?: string[]
-      excludeTargets?: Array<{ instanceId: number; hash: string }>
-      instanceIds?: number[]
-    },
+    selection: TorrentSelection,
     signal?: AbortSignal
   ): Promise<{ matches: LocalCrossSeedMatch[]; uncheckedInstances: UncheckedInstance[] }> {
     const raw = await this.request<RawLocalMatchesResponse & {
@@ -1810,7 +1827,7 @@ class ApiClient {
     return this.request<CrossSeedBlocklistEntry[]>(`/cross-seed/blocklist${suffix}`)
   }
 
-  async addCrossSeedBlocklist(payload: { instanceId: number; infoHash: string; note?: string }): Promise<CrossSeedBlocklistEntry> {
+  async addCrossSeedBlocklist(payload: { instanceId: number; infoHash: string; note?: string; torrentName?: string }): Promise<CrossSeedBlocklistEntry> {
     return this.request<CrossSeedBlocklistEntry>("/cross-seed/blocklist", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -2193,6 +2210,10 @@ class ApiClient {
     return this.request<AutomationActivity[]>(`/instances/${instanceId}/automations/activity${query}`)
   }
 
+  async getPendingDeletes(instanceId: number): Promise<PendingDeleteList> {
+    return this.request<PendingDeleteList>(`/instances/${instanceId}/automations/pending-deletes`)
+  }
+
   async getAutomationActivityRun(
     instanceId: number,
     activityId: number,
@@ -2415,15 +2436,25 @@ class ApiClient {
     return this.request<ApplicationInfo>("/application/info")
   }
 
-  async getProblemReportFacts(startedFrom: ProblemReportStartedFrom): Promise<ProblemReportFacts> {
-    return this.request<ProblemReportFacts>(`/problem-reports/facts?startedFrom=${startedFrom}`)
+  async getProblemReportFacts(subject: ProblemReportSubject): Promise<ProblemReportFacts> {
+    const params = new URLSearchParams({ startedFrom: subject.startedFrom })
+    if (subject.startedFrom === "search") {
+      const { search } = subject
+      params.set("instanceId", String(search.instanceId))
+      params.set("hash", search.hash)
+      params.set("indexerIds", search.pick.indexerIds.join(","))
+      params.set("gazelleSites", search.pick.gazelleSites.join(","))
+      params.set("findIndividualEpisodes", String(search.findIndividualEpisodes))
+    }
+    return this.request<ProblemReportFacts>(`/problem-reports/facts?${params}`)
   }
 
-  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender): Promise<SentProblemReport> {
+  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender, image?: Blob): Promise<SentProblemReport> {
     const endpoint = "/problem-reports"
     const formData = new FormData()
     formData.append("report", JSON.stringify(report))
     formData.append("sender", JSON.stringify(sender))
+    if (image) formData.append("image", image, "image")
 
     const response = await ssoSafeFetch(`${API_BASE}${endpoint}`, {
       method: "POST",
@@ -2439,8 +2470,8 @@ class ApiClient {
     return response.json()
   }
 
-  async getSentProblemReports(): Promise<ListedProblemReport[]> {
-    return this.request<ListedProblemReport[]>("/problem-reports")
+  async getSentProblemReports(): Promise<SentProblemReportList> {
+    return this.request<SentProblemReportList>("/problem-reports")
   }
 
   async deleteProblemReport(id: string): Promise<void> {
@@ -2478,19 +2509,9 @@ class ApiClient {
     })
   }
 
-  async getLatestVersion(): Promise<{
-    tag_name: string
-    name?: string
-    html_url: string
-    published_at: string
-  } | null> {
+  async getLatestVersion(): Promise<LatestRelease | null> {
     try {
-      const response = await this.request<{
-        tag_name: string
-        name?: string
-        html_url: string
-        published_at: string
-      } | null>("/version/latest")
+      const response = await this.request<LatestRelease | null>("/version/latest")
 
       return response ?? null
     } catch {

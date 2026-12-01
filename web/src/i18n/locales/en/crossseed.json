@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filter which local torrents are considered when autobrr calls the /apply webhook endpoint.",
-    "emptyFiltersNote": "Empty filters mean all torrents are checked. If you configure both category and tag filters, torrents must match both."
+    "description": "autobrr calls /check to ask qui whether you have a match for an announce, and /apply to add the cross-seed.",
+    "filters": {
+      "heading": "Local torrent filters",
+      "description": "These filters apply to your local torrents, not the announced release. Empty filters check every torrent, and if you set both category and tag filters, a torrent must match both."
+    },
+    "seasonPacksOnly": {
+      "title": "Skip single episodes in autobrr",
+      "description": "If you exclude episodes here, qui cannot use them to build season packs. Set Episodes to 0 in your autobrr filter for qui instead. Leave Seasons empty, because movies have no season and any value there drops them."
+    }
   },
   "completion": {
     "title": "On completion",
@@ -357,7 +364,6 @@
       "title": "Post-injection behavior",
       "description": "Control what happens after cross-seed torrents are successfully injected.",
       "seededSearchDescription": "Resume seeded search and dialog-injected torrents automatically",
-      "webhookDescription": "Resume /apply webhook torrents automatically",
       "pooledPartialCompletion": "Automatically pool torrents with extra data",
       "pooledPartialCompletionDescription": "Uses the existing maximum auto-start download value, and coordinates one downloader per related cross-seed pool for handling extra files in cross-seeds.",
       "maxAutoResumeDownload": "Max auto-start download (MiB)",
@@ -503,28 +509,39 @@
     "atLeast": "Must be at least {{min}}"
   },
   "blocklist": {
-    "title": "Cross-Seed Blocklist",
     "noInstancesDescription": "Add instances to manage blocked cross-seed infohashes.",
-    "description": "Prevent specific infohashes from being injected on a per-instance basis.",
     "instanceLabel": "Instance",
-    "selectInstance": "Select instance",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "e.g. 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "Note (optional)",
     "notePlaceholder": "Why is this hash blocked?",
-    "add": "Add",
-    "blockedHashes": "Blocked Hashes",
-    "blockedHashesDescription": "Entries are applied only to the selected instance.",
-    "noBlockedInfohashes": "No blocked infohashes.",
-    "tableInfohash": "Infohash",
-    "tableNote": "Note",
-    "tableAdded": "Added",
-    "removeAriaLabel": "Remove {{hash}} from blocklist",
+    "sectionTitle": "Blocked torrents",
+    "sectionDescription": "Cross-seed never adds these torrents to this instance.",
+    "blockHash": "Block a hash",
+    "emptyTitle": "No blocked torrents",
+    "emptyDescription": "Block a cross-seed from the search results or the delete dialog, or add a hash here.",
+    "blockedAt": "Blocked {{date}}",
+    "copyHash": "Copy hash",
+    "remove": "Remove",
+    "removeDialog": {
+      "title": "Remove from the blocklist?",
+      "description": "Cross-seed can add {{name}} to {{instance}} again."
+    },
+    "addDialog": {
+      "title": "Block a hash",
+      "description": "Cross-seed never adds the torrent with this hash to the instance.",
+      "submit": "Block"
+    },
+    "editDialog": {
+      "title": "Edit note",
+      "save": "Save"
+    },
     "toast": {
       "addedToBlocklist": "Added to blocklist",
       "removedFromBlocklist": "Removed from blocklist",
-      "selectAnInstance": "Select an instance",
-      "invalidInfohash": "Infohash must be 40 or 64 hex characters"
+      "invalidInfohash": "Infohash must be 40 or 64 hex characters",
+      "noteSaved": "Note saved",
+      "hashCopied": "Hash copied"
     }
   },
   "routeConfirm": {

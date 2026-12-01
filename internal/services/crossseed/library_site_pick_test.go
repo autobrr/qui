@@ -16,7 +16,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestSearchRunLoop_AsksTheRedOpsSitesOfTheSitePick(t *testing.T) {
@@ -77,13 +76,12 @@ func TestStartSearchRun_TorznabPickWithNoTorznabServiceFailsWithAPickReason(t *t
 	require.NoError(t, err)
 	_, err = store.UpsertSettings(ctx, &models.CrossSeedAutomationSettings{GazelleEnabled: true, RedactedAPIKey: "red-key"})
 	require.NoError(t, err)
-	svc := &Service{
-		instanceStore:    instanceStore,
-		automationStore:  store,
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Instances:      instanceStore,
+		CrossSeedStore: store,
+		Settings:       store,
+		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
+	})
 
 	_, err = svc.StartSearchRun(ctx, SearchRunOptions{InstanceID: instance.ID, SitePick: models.SitePick{IndexerIDs: []int{7}}})
 	require.ErrorIs(t, err, errTorznabPickNoIndexer)

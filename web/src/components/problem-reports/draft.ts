@@ -5,12 +5,14 @@
 
 import { useSyncExternalStore } from "react"
 
+import { markProblemReportSent } from "@/components/problem-reports/report-sent"
 import type { ProblemReportLogScope } from "@/types"
 
 export interface ProblemReportAttempt {
   submissionId: string
   text: string
   logScope: ProblemReportLogScope
+  reportKey: string
 }
 
 export interface ProblemReportDraft {
@@ -68,15 +70,24 @@ export function clearProblemReportDraft() {
   writeDraft(EMPTY_DRAFT)
 }
 
-export function startProblemReportDraftSend(newSubmissionId: () => string): ProblemReportAttempt {
+export function startProblemReportDraftSend(newSubmissionId: () => string, reportKey: string): ProblemReportAttempt {
   const draft = readProblemReportDraft()
-  if (draft.attempt && attemptMatches(draft, draft.attempt)) return draft.attempt
-  const attempt = { submissionId: newSubmissionId(), text: draft.text, logScope: draft.logScope }
+  if (draft.attempt && attemptMatches(draft, draft.attempt) && draft.attempt.reportKey === reportKey) return draft.attempt
+  const attempt = { submissionId: newSubmissionId(), text: draft.text, logScope: draft.logScope, reportKey }
   writeDraft({ ...draft, attempt })
   return attempt
 }
 
+export function newSubmissionId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export function finishProblemReportDraftSend(attempt: ProblemReportAttempt) {
+  markProblemReportSent()
   const draft = readProblemReportDraft()
   if (draft.attempt?.submissionId !== attempt.submissionId) return
   if (attemptMatches(draft, attempt)) clearProblemReportDraft()

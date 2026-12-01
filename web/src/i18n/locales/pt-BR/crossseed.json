@@ -94,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtre quais torrents locais são considerados quando o autobrr chama o endpoint webhook /apply.",
-    "emptyFiltersNote": "Filtros vazios significam que todos os torrents são verificados. Se você configurar filtros de categoria e tag, os torrents devem corresponder a ambos."
+    "description": "O autobrr chama /check para perguntar ao qui se você tem uma correspondência para um anúncio, e /apply para adicionar o cross-seed.",
+    "filters": {
+      "heading": "Filtros de torrents locais",
+      "description": "Estes filtros se aplicam aos seus torrents locais, não ao lançamento anunciado. Filtros vazios verificam todos os torrents, e se você definir filtros de categoria e de tag, o torrent precisa corresponder a ambos."
+    },
+    "seasonPacksOnly": {
+      "title": "Ignorar episódios avulsos no autobrr",
+      "description": "Se você excluir episódios aqui, o qui não pode usá-los para montar pacotes de temporada. Em vez disso, defina Episodes como 0 no seu filtro do autobrr para o qui. Deixe Seasons vazio, porque filmes não têm temporada e qualquer valor em Seasons os descarta."
+    }
   },
   "completion": {
     "title": "Ao concluir",
@@ -357,7 +364,6 @@
       "title": "Comportamento Pós-Injeção",
       "description": "Controle o que acontece após os torrents de cross-seed serem injetados com sucesso.",
       "seededSearchDescription": "Retomar torrents injetados por diálogo e busca semeada automaticamente",
-      "webhookDescription": "Retomar torrents do webhook /apply automaticamente",
       "pooledPartialCompletion": "Agrupar automaticamente torrents com dados extras",
       "pooledPartialCompletionDescription": "Usa o valor máximo de download para início automático existente e coordena um downloader por pool de cross-seeds relacionados para lidar com arquivos extras nos cross-seeds.",
       "maxAutoResumeDownload": "Download máximo para início automático (MiB)",
@@ -503,28 +509,39 @@
     "atLeast": "Deve ser pelo menos {{min}}"
   },
   "blocklist": {
-    "title": "Lista de Bloqueio Cross-Seed",
     "noInstancesDescription": "Adicione instâncias para gerenciar infohashes de cross-seed bloqueados.",
-    "description": "Impeça que infohashes específicos sejam injetados em uma base por instância.",
     "instanceLabel": "Instância",
-    "selectInstance": "Selecione a instância",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "ex: 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "Nota (opcional)",
     "notePlaceholder": "Por que este hash está bloqueado?",
-    "add": "Adicionar",
-    "blockedHashes": "Hashes Bloqueados",
-    "blockedHashesDescription": "As entradas são aplicadas apenas à instância selecionada.",
-    "noBlockedInfohashes": "Nenhum infohash bloqueado.",
-    "tableInfohash": "Infohash",
-    "tableNote": "Nota",
-    "tableAdded": "Adicionado",
-    "removeAriaLabel": "Remover {{hash}} da lista de bloqueio",
+    "sectionTitle": "Torrents bloqueados",
+    "sectionDescription": "O cross-seed nunca adiciona estes torrents a esta instância.",
+    "blockHash": "Bloquear um hash",
+    "emptyTitle": "Nenhum torrent bloqueado",
+    "emptyDescription": "Bloqueie um cross-seed nos resultados da busca ou na janela de exclusão, ou adicione um hash aqui.",
+    "blockedAt": "Bloqueado em {{date}}",
+    "copyHash": "Copiar hash",
+    "remove": "Remover",
+    "removeDialog": {
+      "title": "Remover da lista de bloqueio?",
+      "description": "O cross-seed pode adicionar {{name}} a {{instance}} de novo."
+    },
+    "addDialog": {
+      "title": "Bloquear um hash",
+      "description": "O cross-seed nunca adiciona o torrent com este hash à instância.",
+      "submit": "Bloquear"
+    },
+    "editDialog": {
+      "title": "Editar nota",
+      "save": "Salvar"
+    },
     "toast": {
       "addedToBlocklist": "Adicionado à lista de bloqueio",
       "removedFromBlocklist": "Removido da lista de bloqueio",
-      "selectAnInstance": "Selecione uma instância",
-      "invalidInfohash": "Infohash deve ter 40 ou 64 caracteres hexadecimais"
+      "invalidInfohash": "Infohash deve ter 40 ou 64 caracteres hexadecimais",
+      "noteSaved": "Nota salva",
+      "hashCopied": "Hash copiado"
     }
   },
   "routeConfirm": {

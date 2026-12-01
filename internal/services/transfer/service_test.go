@@ -38,6 +38,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/sshpool"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/sshtest"
 	"github.com/autobrr/qui/internal/testutil/testdb"
@@ -206,7 +207,11 @@ func (r *diskRoot) OpenWrite(ctx context.Context, name string, offset int64) (fs
 	if err != nil {
 		return nil, err
 	}
-	return r.d.opened(&diskWriter{FileWriter: w, d: r.d, name: name, at: offset}), nil
+	dw := r.d.opened(&diskWriter{FileWriter: w, d: r.d, name: name, at: offset})
+	if stream, ok := w.(fsops.StreamWriter); ok {
+		return &diskStream{diskWriter: dw, stream: stream}, nil
+	}
+	return dw, nil
 }
 
 type diskWriter struct {
@@ -253,6 +258,48 @@ func (w *diskWriter) Write(p []byte) (int, error) {
 	w.at += int64(n)
 	return n, err
 }
+
+type diskStream struct {
+	*diskWriter
+	stream fsops.StreamWriter
+}
+
+func (w *diskStream) WriteFrom(r io.Reader) (int64, error) {
+	if w.d.onWrite != nil {
+		w.d.onWrite(w.name)
+	}
+	var flips []int64
+	for final, offset := range w.d.damage {
+		if strings.HasPrefix(w.name, final+".qui-transfer-") && offset >= w.at {
+			flips = append(flips, offset)
+		}
+	}
+	n, err := w.stream.WriteFrom(&damagedReader{r: r, at: w.at, flips: flips})
+	w.d.mu.Lock()
+	w.d.writes = append(w.d.writes, diskWrite{name: w.name, at: w.at, n: n})
+	w.d.mu.Unlock()
+	w.at += n
+	return n, err
+}
+
+type damagedReader struct {
+	r     io.Reader
+	at    int64
+	flips []int64
+}
+
+func (d *damagedReader) Read(p []byte) (int, error) {
+	n, err := d.r.Read(p)
+	for _, offset := range d.flips {
+		if offset >= d.at && offset < d.at+int64(n) {
+			p[offset-d.at] ^= 0xff
+		}
+	}
+	d.at += int64(n)
+	return n, err
+}
+
+func (d *damagedReader) Len() int { return d.r.(interface{ Len() int }).Len() }
 
 func (w *diskWriter) Flush() (bool, error) {
 	confirmed, err := w.FileWriter.Flush()
@@ -357,8 +404,9 @@ func wire(t *testing.T, db *database.DB, d *disk, now func() time.Time) (transfe
 	})
 	store, err := transfer.NewStore(t.Context(), db)
 	require.NoError(t, err)
-	groups := crossseed.NewService(instances, syncManager, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
-	groups.SetBackendPool(files)
+	crossSeedSettings, err := models.NewCrossSeedStore(db, sshtest.EncryptionKey())
+	require.NoError(t, err)
+	groups := crossseed.NewService(crossseed.Parts{Instances: instances, Sync: syncManager, Settings: crossSeedSettings, BackendPool: files, MetadataTransport: testutil.NoNetwork{}})
 	return transfer.Deps{
 		Store:     store,
 		Instances: instances,
@@ -663,7 +711,7 @@ func TestTransferRefuses(t *testing.T) {
 			return r.request(s)
 		}, reason: "Only complete torrents can move"},
 		{name: "a torrent with skipped files", setup: func(r *rig, s show) transfer.Request {
-			require.NoError(t, r.sync.SetTorrentFilePriority(t.Context(), r.source.ID, s.hash, []int{1}, 0))
+			require.NoError(t, r.sync.SetTorrentFilePriority(t.Context(), r.source.ID, s.hash, []int{1}, 0, qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 			return r.request(s)
 		}, reason: "Torrents with skipped files are unsupported"},
 		{name: "a hybrid torrent", setup: func(r *rig, s show) transfer.Request {
@@ -685,7 +733,7 @@ func TestTransferRefuses(t *testing.T) {
 		}, reason: showName + "/show.s01e01.mkv has the original name of another file of " + showName + "."},
 		{name: "a source without a common folder that moved a file to the original name of another", setup: func(r *rig, s show) transfer.Request {
 			for _, rename := range [][2]string{{"Show.S01E01.mkv", "Show.S01E02.mkv"}, {"Show.S01E02.mkv", "Extras/Show.S01E02.mkv"}} {
-				require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, s.hash, showName+"/"+rename[0], rename[1]))
+				require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, s.hash, showName+"/"+rename[0], rename[1], qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 			}
 			return r.request(s)
 		}, reason: "Show.S01E02.mkv has the original name of another file of " + showName + "."},
@@ -748,7 +796,7 @@ func TestTransferRefuses(t *testing.T) {
 func (r *rig) renameOnSource(s show, names ...string) {
 	r.t.Helper()
 	for pair := range slices.Chunk(names, 2) {
-		require.NoError(r.t, r.sync.RenameTorrentFile(r.t.Context(), r.source.ID, s.hash, showName+"/"+pair[0], showName+"/"+pair[1]))
+		require.NoError(r.t, r.sync.RenameTorrentFile(r.t.Context(), r.source.ID, s.hash, showName+"/"+pair[0], showName+"/"+pair[1], qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 	}
 }
 
@@ -765,7 +813,7 @@ func TestTransferKeepsTheFileNamesOfTheSource(t *testing.T) {
 		showName + "/Show.S01E00.mkv": string(s.files["Show.S01E01.mkv"]),
 		showName + "/Show.S01E03.mkv": string(s.files["Show.S01E02.mkv"]),
 	}, tree(t, r.dstDir))
-	files, err := r.sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(t.Context()), r.target.ID, s.hash)
+	files, err := r.sync.GetTorrentFiles(t.Context(), r.target.ID, s.hash, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	require.NoError(t, err)
 	require.Equal(t, []string{showName + "/Show.S01E00.mkv", showName + "/Show.S01E03.mkv"},
 		[]string{(*files)[0].Name, (*files)[1].Name})
@@ -1156,7 +1204,7 @@ func TestTransferFailsWhenTheSourceChanges(t *testing.T) {
 		}, reason: "it was renamed", class: transfer.FailureTemporary},
 		{name: "a file rename", change: func(r *rig, s show) {
 			require.NoError(t, r.sync.RenameTorrentFile(r.t.Context(), r.source.ID, s.hash,
-				showName+"/Show.S01E02.mkv", showName+"/Show.S01E02.REPACK.mkv"))
+				showName+"/Show.S01E02.mkv", showName+"/Show.S01E02.REPACK.mkv", qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 		}, reason: "a file was renamed", class: transfer.FailurePermanent},
 		{name: "a recheck", change: func(r *rig, s show) {
 			r.src.CheckSyncs = 1000

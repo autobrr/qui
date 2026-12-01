@@ -1941,52 +1941,50 @@ export function InstanceBackups() {
                   aria-label={t("backups.manifest.searchAria")}
                 />
               </div>
-              <div className="flex-1 overflow-auto pr-1">
-                <Table className="min-w-[640px] w-full">
-                  <TableHeader className="sticky top-0 z-10 bg-background">
-                    <TableRow>
-                      <TableHead>{t("backups.manifest.table.name")}</TableHead>
-                      <TableHead>{t("backups.manifest.table.category")}</TableHead>
-                      <TableHead>{t("backups.manifest.table.tags")}</TableHead>
-                      <TableHead className="text-right">{t("backups.manifest.table.size")}</TableHead>
-                      <TableHead className="text-right">{t("backups.manifest.table.cachedTorrent")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredManifestItems.length > 0 ? (
-                      filteredManifestItems.map(item => (
-                        <TableRow key={item.hash}>
-                          <TableCell className="font-medium !max-w-md truncate">{item.name}</TableCell>
-                          <TableCell>{item.category ?? "—"}</TableCell>
-                          <TableCell className="max-w-sm truncate">{item.tags && item.tags.length > 0 ? item.tags.join(", ") : "—"}</TableCell>
-                          <TableCell className="text-right">{formatBytes(item.sizeBytes)}</TableCell>
-                          <TableCell className="text-right">
-                            {item.torrentBlob && manifestRunId ? (
-                              <Button variant="ghost" size="icon" asChild>
-                                <a
-                                  href={api.getBackupTorrentDownloadUrl(instanceId!, manifestRunId, item.hash)}
-                                  download
-                                  aria-label={t("backups.manifest.downloadTorrentAria", { name: item.name })}
-                                >
-                                  <Download className="h-4 w-4" />
-                                </a>
-                              </Button>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                          {manifestSearch ? t("backups.manifest.noResultsForSearch", { query: manifestSearch }) : t("backups.manifest.noTorrentsFound")}
+              <Table stickyHeader containerClassName="flex-1 min-h-0 pr-1" className="min-w-[640px]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("backups.manifest.table.name")}</TableHead>
+                    <TableHead>{t("backups.manifest.table.category")}</TableHead>
+                    <TableHead>{t("backups.manifest.table.tags")}</TableHead>
+                    <TableHead className="text-right">{t("backups.manifest.table.size")}</TableHead>
+                    <TableHead className="text-right">{t("backups.manifest.table.cachedTorrent")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredManifestItems.length > 0 ? (
+                    filteredManifestItems.map(item => (
+                      <TableRow key={item.hash}>
+                        <TableCell className="font-medium !max-w-md truncate">{item.name}</TableCell>
+                        <TableCell>{item.category ?? "—"}</TableCell>
+                        <TableCell className="max-w-sm truncate">{item.tags && item.tags.length > 0 ? item.tags.join(", ") : "—"}</TableCell>
+                        <TableCell className="text-right">{formatBytes(item.sizeBytes)}</TableCell>
+                        <TableCell className="text-right">
+                          {item.torrentBlob && manifestRunId ? (
+                            <Button variant="ghost" size="icon" asChild>
+                              <a
+                                href={api.getBackupTorrentDownloadUrl(instanceId!, manifestRunId, item.hash)}
+                                download
+                                aria-label={t("backups.manifest.downloadTorrentAria", { name: item.name })}
+                              >
+                                <Download className="h-4 w-4" />
+                              </a>
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                       </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                        {manifestSearch ? t("backups.manifest.noResultsForSearch", { query: manifestSearch }) : t("backups.manifest.noTorrentsFound")}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">{t("backups.manifest.unavailable")}</p>

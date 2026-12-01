@@ -37,6 +37,8 @@ var errLeftLocalMode = errors.New("instance does not have local filesystem acces
 
 var errRemoteTargetChanged = errors.New("remote instance changed since the scan read it")
 
+const NoFilesystemAccessMessage = "Target instance needs filesystem access. Enable Local Filesystem Access, or set up SSH access, in instance settings first."
+
 type Injector struct {
 	jackettService            JackettDownloader
 	aligner                   *crossseed.Aligner
@@ -308,7 +310,7 @@ func (i *Injector) prepareInjection(
 		return tree.SavePath, tree.Kind.String(), tree, nil
 	}
 
-	if failure, ok := errors.AsType[*linktree.Error](linkErr); !instance.FallbackToRegularMode || (ok && failure.Kind == linktree.ConnectionLost) {
+	if failure, ok := errors.AsType[*linktree.Error](linkErr); !instance.FallbackToRegularMode || (ok && (failure.Kind == linktree.ConnectionLost || failure.Partial)) {
 		return "", "", nil, linkErr
 	}
 

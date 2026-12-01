@@ -21,7 +21,6 @@ import (
 	"github.com/autobrr/qui/internal/api/middleware"
 	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
@@ -523,9 +522,10 @@ type searchRunRequest struct {
 }
 
 type CrossSeedBlocklistRequest struct {
-	InstanceID int    `json:"instanceId"`
-	InfoHash   string `json:"infoHash"`
-	Note       string `json:"note"`
+	InstanceID  int    `json:"instanceId"`
+	InfoHash    string `json:"infoHash"`
+	Note        string `json:"note"`
+	TorrentName string `json:"torrentName"`
 }
 
 func NewCrossSeedHandler(
@@ -670,17 +670,7 @@ func (h *CrossSeedHandler) GetLocalMatches(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	hideMatchPasskeys(r, response.Matches)
 	RespondJSON(w, r, http.StatusOK, response)
-}
-
-func hideMatchPasskeys(r *http.Request, matches []crossseed.LocalMatch) {
-	if middleware.CanReadTrackerPasskeys(r) {
-		return
-	}
-	for i := range matches {
-		matches[i].Tracker = qbittorrent.TrackerOrigin(matches[i].Tracker)
-	}
 }
 
 type torrentSearchRequest struct {
@@ -739,7 +729,7 @@ func (h *CrossSeedHandler) SearchTorrentMatches(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, torrentSearchResponseFor(r, response))
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *CrossSeedHandler) AutobrrApply(w http.ResponseWriter, r *http.Request) {
@@ -1286,7 +1276,7 @@ func (h *CrossSeedHandler) AddBlocklistEntry(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	created, err := h.service.UpsertBlocklistEntry(r.Context(), payload.InstanceID, hash, strings.TrimSpace(payload.Note))
+	created, err := h.service.UpsertBlocklistEntry(r.Context(), payload.InstanceID, hash, strings.TrimSpace(payload.Note), payload.TorrentName)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to add cross-seed blocklist entry")
 		RespondError(w, http.StatusInternalServerError, "Failed to add blocklist entry")

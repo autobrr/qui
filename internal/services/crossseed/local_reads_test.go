@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const localReadsPack = "Kaiju Squad (2020) S02 (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP)"
@@ -51,15 +51,11 @@ func localReadsService(t *testing.T, torrents []qbt.Torrent, files map[string]qb
 		instances[m.instance.ID] = m.instance
 		recorder.cached[m.instance.ID] = buildCrossInstanceViews(m.instance, m.torrents)
 	}
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: instances},
-		syncManager:      recorder,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: instances},
+		Sync:      recorder,
+	})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	startHeldTitlesOnFake(t, svc)
 	return svc, recorder
 }
@@ -134,7 +130,7 @@ func TestCheckWebhookDropsReadsOfFillDuringSettingsSave(t *testing.T) {
 	require.NoError(t, err)
 	folder := seasonFolderTorrent(readsFolderHash)
 	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
-	svc.automationStore = store
+	svc.automationStore, svc.settingsSource = store, store
 	started, release := make(chan struct{}), make(chan struct{})
 	recorder.serve = func(context.Context, []string) (map[string]qbt.TorrentFiles, error) {
 		if started != nil {
@@ -169,7 +165,7 @@ func TestCheckWebhookKeepsReadsAfterSettingsSaveWithSameRules(t *testing.T) {
 	require.NoError(t, err)
 	folder := seasonFolderTorrent(readsFolderHash)
 	svc, recorder := localReadsService(t, []qbt.Torrent{folder}, map[string]qbt.TorrentFiles{folder.Hash: seasonFolderFiles()})
-	svc.automationStore = store
+	svc.automationStore, svc.settingsSource = store, store
 	checkPack(t, svc)
 
 	settings := models.DefaultCrossSeedAutomationSettings()
@@ -218,9 +214,7 @@ func TestBatchMatcherReadsTorrentsOutsideWebhookFilter(t *testing.T) {
 		outside.Hash:  seasonFolderFiles(),
 		pack.Hash:     seasonFolderFiles(),
 	})
-	svc.automationSettingsLoader = func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		return &models.CrossSeedAutomationSettings{WebhookSourceCategories: []string{"tv"}}, nil
-	}
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{WebhookSourceCategories: []string{"tv"}}}
 
 	require.True(t, checkPack(t, svc).CanCrossSeed)
 	result := svc.BuildCrossMatchSets(t.Context(), localReadsInstance.ID, CrossMatchNeeds{SameExists: true})
@@ -256,7 +250,7 @@ func TestCheckWebhookDropsReadOfTorrentRenamedDuringWait(t *testing.T) {
 	recorder.serve = func(ctx context.Context, hashes []string) (map[string]qbt.TorrentFiles, error) {
 		recorder.cached[localReadsInstance.ID] = buildCrossInstanceViews(localReadsInstance, []qbt.Torrent{renamed})
 		require.NoError(t, svc.syncManager.(*heldFakeSyncs).sync(ctx, localReadsInstance.ID))
-		return recorder.fakeSyncManager.GetTorrentFilesBatch(ctx, localReadsInstance.ID, hashes)
+		return recorder.fakeSyncManager.GetTorrentFilesBatch(ctx, localReadsInstance.ID, hashes, qbittorrent.FileListRead{})
 	}
 
 	resp := checkPack(t, svc)
@@ -296,7 +290,7 @@ func TestCheckWebhookDropsRememberedReadForgottenDuringWait(t *testing.T) {
 	recorder.cached[localReadsInstance.ID] = buildCrossInstanceViews(localReadsInstance, []qbt.Torrent{folder, other})
 	recorder.serve = func(ctx context.Context, hashes []string) (map[string]qbt.TorrentFiles, error) {
 		svc.forgetLocalRead(localReadsInstance.ID, folder.Hash)
-		return recorder.fakeSyncManager.GetTorrentFilesBatch(ctx, localReadsInstance.ID, hashes)
+		return recorder.fakeSyncManager.GetTorrentFilesBatch(ctx, localReadsInstance.ID, hashes, qbittorrent.FileListRead{})
 	}
 	resp := checkPack(t, svc)
 

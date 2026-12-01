@@ -19,7 +19,7 @@ func TestLocalLinkedMatchType_UnsupportedPlatformSkipsCandidateFetchWithoutHardl
 	fileName := "Movie.2023.1080p.WEB.mkv"
 	sourceDir, candidateDir := writeHardlinkFixture(t, fileName, false)
 	sourceFiles := qbt.TorrentFiles{{Name: fileName, Size: 4}}
-	service := hardlinkTestService(map[string]qbt.TorrentFiles{
+	service := hardlinkTestService(t, map[string]qbt.TorrentFiles{
 		hlSourceHash: sourceFiles,
 	})
 	matchCtx := hardlinkTestMatchCtx(service, sourceDir)

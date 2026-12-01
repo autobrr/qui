@@ -4,14 +4,14 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SharesTab } from "@/components/shares/SharesTab"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import { getLinuxIsoName } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { Share } from "@/lib/shares-api"
 import { server } from "@/test/msw/server"
 
@@ -19,11 +19,11 @@ const screenSize = vi.hoisted(() => ({ phone: false }))
 vi.mock("@/hooks/useMediaQuery", () => ({ useIsPhone: () => screenSize.phone }))
 
 const incognito = vi.hoisted(() => ({ on: false }))
-vi.mock("@/lib/incognito", async importOriginal => {
-  const off: [boolean, (value: boolean) => void] = [false, () => {}]
-  const on: [boolean, (value: boolean) => void] = [true, () => {}]
-  return { ...await importOriginal<typeof import("@/lib/incognito")>(), useIncognitoMode: () => incognito.on ? on : off }
-})
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+
+function fakeName(hash: string): string {
+  return renderHook(() => useIncognito()).result.current.torrentName({ hash, name: "" })
+}
 
 const active: Share = {
   id: 41,
@@ -198,17 +198,17 @@ describe("SharesTab", () => {
     ]
     renderTab()
 
-    const other = await findRow(getLinuxIsoName("aaaa1111"))
+    const other = await findRow(fakeName("aaaa1111"))
     expect(other.textContent).not.toContain("qBittorrent did not seed")
     expect(other.textContent).toContain("Hidden in incognito mode")
-    expect((await findRow(getLinuxIsoName("bbbb2222"))).textContent).toContain("The Share expired.")
+    expect((await findRow(fakeName("bbbb2222"))).textContent).toContain("The Share expired.")
   })
 
   it("shows a made-up name and hides the addresses in incognito mode", async () => {
     incognito.on = true
     shares = [active]
     renderTab()
-    const row = await findRow(getLinuxIsoName("aaaa1111"))
+    const row = await findRow(fakeName("aaaa1111"))
     const text = row.textContent ?? ""
     expect(text).not.toContain("Example.Movie.2024.1080p.WEB-DL-GRP")
     expect(text).not.toContain("198.51.100.7")

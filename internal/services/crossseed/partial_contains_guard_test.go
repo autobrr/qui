@@ -16,7 +16,6 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/pkg/infohash"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode(t *testing.T) {
@@ -64,16 +63,12 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.SetBackendPool(pool)
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -81,7 +76,6 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		ctx,
 		candidate,
@@ -146,16 +140,12 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.SetBackendPool(pool)
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -163,7 +153,6 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		ctx,
 		candidate,
@@ -239,17 +228,13 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.settler = idleSettler(service.syncManager)
-	service.SetBackendPool(pool)
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+		Settler:   idleSettler(sync),
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -257,7 +242,6 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		ctx,
 		candidate,
@@ -324,16 +308,12 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.SetBackendPool(pool)
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -341,7 +321,6 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		ctx,
 		candidate,

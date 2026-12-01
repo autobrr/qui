@@ -7,6 +7,7 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -14,6 +15,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatBytes } from "@/lib/utils"
 import type { AutomationActivity, AutomationActivityRunItem } from "@/types"
@@ -53,6 +55,9 @@ const ACTION_LABEL_KEYS: Record<AutomationActivity["action"], string> = {
   exported_to_instance: "preferences.activityRunDialog.actionLabels.exported_to_instance",
   transferred_to_instance: "preferences.activityRunDialog.actionLabels.transferred_to_instance",
   dry_run_no_match: "preferences.activityRunDialog.actionLabels.dry_run_no_match",
+  delete_waiting: "preferences.activityRunDialog.actionLabels.delete_waiting",
+  unregistered_wait_started: "preferences.activityRunDialog.actionLabels.unregistered_wait_started",
+  unregistered_wait_ended: "preferences.activityRunDialog.actionLabels.unregistered_wait_ended",
   rule_skipped: "preferences.activityRunDialog.actionLabels.rule_skipped",
 }
 
@@ -76,6 +81,7 @@ export function AutomationActivityRunDialog({
   const { formatTimestamp, formatISOTimestamp } = useDateTimeFormatters()
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
+  const incognito = useIncognito()
 
   const domainToCustomization = useMemo(() => {
     const map = new Map<string, { displayName: string; domains: string[] }>()
@@ -91,6 +97,10 @@ export function AutomationActivityRunDialog({
   }, [trackerCustomizations])
 
   const getTrackerDisplay = useCallback((domain: string): { displayName: string; iconDomain: string; isCustomized: boolean } => {
+    if (incognito.on) {
+      const fake = incognito.tracker(domain)
+      return { displayName: fake, iconDomain: fake, isCustomized: false }
+    }
     const customization = domainToCustomization.get(domain.toLowerCase())
     if (customization) {
       return {
@@ -104,7 +114,7 @@ export function AutomationActivityRunDialog({
       iconDomain: domain,
       isCustomized: false,
     }
-  }, [domainToCustomization, trackerIcons])
+  }, [domainToCustomization, incognito, trackerIcons])
 
   const runQuery = useQuery({
     queryKey: ["automation-activity-run", instanceId, activity.id, offset],
@@ -154,7 +164,7 @@ export function AutomationActivityRunDialog({
         <DialogHeader>
           <DialogTitle>{displayTitle} {t("preferences.activityRunDialog.run")}</DialogTitle>
           <DialogDescription>
-            {formatISOTimestamp(activity.createdAt)} - {t("preferences.activityRunDialog.torrentCount", { count: total })} - {t("preferences.activityRunDialog.storedInMemory")}
+            {formatISOTimestamp(activity.createdAt)} - {t("preferences.activityRunDialog.torrentCount", { count: total })}
             {activity.outcome === "dry-run" && (
               <span className="block text-xs text-muted-foreground mt-1">{t("preferences.activityRunDialog.dryRunNote")}</span>
             )}
@@ -162,129 +172,127 @@ export function AutomationActivityRunDialog({
         </DialogHeader>
 
         <div className="border rounded-md overflow-hidden flex-1 min-h-0 flex flex-col">
-          <div className="overflow-auto">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-muted">
-                <tr className="border-b">
-                  <th className="text-left p-2 font-medium">{t("preferences.activityRunDialog.name")}</th>
-                  <th className="text-left p-2 font-medium">{t("preferences.activityRunDialog.hash")}</th>
-                  <th className="text-left p-2 font-medium">{t("preferences.activityRunDialog.tracker")}</th>
-                  <th className="text-left p-2 font-medium">{t("preferences.activityRunDialog.tagsAdded")}</th>
-                  <th className="text-left p-2 font-medium">{t("preferences.activityRunDialog.tagsRemoved")}</th>
-                  <th className="text-right p-2 font-medium">{t("preferences.activityRunDialog.size")}</th>
-                  <th className="text-right p-2 font-medium">{t("preferences.activityRunDialog.ratio")}</th>
-                  <th className="text-right p-2 font-medium">{t("preferences.activityRunDialog.added")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.hash} className="border-b last:border-0 hover:bg-muted/30">
-                    <td className="p-2 max-w-[320px]">
-                      <TruncatedText className="block max-w-[320px]">
-                        {item.name || item.hash}
-                      </TruncatedText>
-                    </td>
-                    <td className="p-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs">{item.hash?.substring(0, 7)}</span>
-                        <CopyButton value={item.hash} label={t("preferences.activityRunDialog.hash")} className="size-5 text-muted-foreground hover:text-foreground" iconClassName="h-3 w-3" />
+          <Table stickyHeader containerClassName="flex-1 min-h-0">
+            <TableHeader className="bg-muted">
+              <TableRow className="hover:bg-transparent">
+                <TableHead>{t("preferences.activityRunDialog.name")}</TableHead>
+                <TableHead>{t("preferences.activityRunDialog.hash")}</TableHead>
+                <TableHead>{t("preferences.activityRunDialog.tracker")}</TableHead>
+                <TableHead>{t("preferences.activityRunDialog.tagsAdded")}</TableHead>
+                <TableHead>{t("preferences.activityRunDialog.tagsRemoved")}</TableHead>
+                <TableHead className="text-right">{t("preferences.activityRunDialog.size")}</TableHead>
+                <TableHead className="text-right">{t("preferences.activityRunDialog.ratio")}</TableHead>
+                <TableHead className="text-right">{t("preferences.activityRunDialog.added")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((item) => (
+                <TableRow key={item.hash} className="hover:bg-muted/30">
+                  <TableCell className="max-w-[320px]">
+                    <TruncatedText className="block max-w-[320px]">
+                      {incognito.torrentName(item) || incognito.hash(item.hash)}
+                    </TruncatedText>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs">{incognito.hash(item.hash).substring(0, 7)}</span>
+                      <CopyButton value={item.hash} label={t("preferences.activityRunDialog.hash")} className="size-5 text-muted-foreground hover:text-foreground" iconClassName="h-3 w-3" />
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {item.trackerDomain ? (() => {
+                      const tracker = getTrackerDisplay(item.trackerDomain)
+                      return (
+                        <div className="flex items-center gap-1">
+                          <TrackerIconImage tracker={tracker.iconDomain} trackerIcons={trackerIcons} />
+                          {tracker.isCustomized ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span className="text-xs font-medium cursor-default">{tracker.displayName}</span>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p className="text-xs">{t("preferences.activityRunDialog.original", { domain: incognito.tracker(item.trackerDomain) })}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <span className="text-xs font-medium">{tracker.displayName}</span>
+                          )}
+                        </div>
+                      )
+                    })() : "-"}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {item.tagsAdded && item.tagsAdded.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {item.tagsAdded.map((tag) => (
+                          <Badge key={`add-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
+                            +{incognito.tag(tag)}
+                          </Badge>
+                        ))}
                       </div>
-                    </td>
-                    <td className="p-2 text-xs text-muted-foreground">
-                      {item.trackerDomain ? (() => {
-                        const tracker = getTrackerDisplay(item.trackerDomain)
-                        return (
-                          <div className="flex items-center gap-1">
-                            <TrackerIconImage tracker={tracker.iconDomain} trackerIcons={trackerIcons} />
-                            {tracker.isCustomized ? (
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span className="text-xs font-medium cursor-default">{tracker.displayName}</span>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p className="text-xs">{t("preferences.activityRunDialog.original", { domain: item.trackerDomain })}</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            ) : (
-                              <span className="text-xs font-medium">{tracker.displayName}</span>
-                            )}
-                          </div>
-                        )
-                      })() : "-"}
-                    </td>
-                    <td className="p-2">
-                      {item.tagsAdded && item.tagsAdded.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {item.tagsAdded.map((tag) => (
-                            <Badge key={`add-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
-                              +{tag}
-                            </Badge>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">-</span>
-                      )}
-                    </td>
-                    <td className="p-2">
-                      {item.tagsRemoved && item.tagsRemoved.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {item.tagsRemoved.map((tag) => (
-                            <Badge key={`rm-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-5/10 border-chart-5/20">
-                              -{tag}
-                            </Badge>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">-</span>
-                      )}
-                    </td>
-                    <td className="p-2 text-right text-xs text-muted-foreground whitespace-nowrap">
-                      {typeof item.size === "number" ? formatBytes(item.size) : "-"}
-                    </td>
-                    <td className="p-2 text-right text-xs text-muted-foreground whitespace-nowrap">
-                      {typeof item.ratio === "number" ? item.ratio.toFixed(2) : "-"}
-                    </td>
-                    <td className="p-2 text-right text-xs text-muted-foreground whitespace-nowrap">
-                      {typeof item.addedOn === "number" && item.addedOn > 0 ? formatTimestamp(item.addedOn) : "-"}
-                    </td>
-                  </tr>
-                ))}
+                    ) : (
+                      <span className="text-xs text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {item.tagsRemoved && item.tagsRemoved.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {item.tagsRemoved.map((tag) => (
+                          <Badge key={`rm-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-5/10 border-chart-5/20">
+                            -{incognito.tag(tag)}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right text-xs text-muted-foreground">
+                    {typeof item.size === "number" ? formatBytes(item.size) : "-"}
+                  </TableCell>
+                  <TableCell className="text-right text-xs text-muted-foreground">
+                    {typeof item.ratio === "number" ? item.ratio.toFixed(2) : "-"}
+                  </TableCell>
+                  <TableCell className="text-right text-xs text-muted-foreground">
+                    {typeof item.addedOn === "number" && item.addedOn > 0 ? formatTimestamp(item.addedOn) : "-"}
+                  </TableCell>
+                </TableRow>
+              ))}
 
-                {runQuery.isLoading && items.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="p-6 text-center text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin inline-block mr-2" />
-                      {t("preferences.activityRunDialog.loading")}
-                    </td>
-                  </tr>
-                )}
+              {runQuery.isLoading && items.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="p-6 text-center text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin inline-block mr-2" />
+                    {t("preferences.activityRunDialog.loading")}
+                  </TableCell>
+                </TableRow>
+              )}
 
-                {notAvailable && (
-                  <tr>
-                    <td colSpan={8} className="p-6 text-center text-muted-foreground">
-                      {t("preferences.activityRunDialog.notAvailable")}
-                    </td>
-                  </tr>
-                )}
+              {notAvailable && (
+                <TableRow>
+                  <TableCell colSpan={8} className="p-6 text-center text-muted-foreground">
+                    {t("preferences.activityRunDialog.noActivityTorrents")}
+                  </TableCell>
+                </TableRow>
+              )}
 
-                {!runQuery.isLoading && !notAvailable && runQuery.isError && (
-                  <tr>
-                    <td colSpan={8} className="p-6 text-center text-muted-foreground">
-                      {t("preferences.activityRunDialog.failedToLoad")}
-                    </td>
-                  </tr>
-                )}
+              {!runQuery.isLoading && !notAvailable && runQuery.isError && (
+                <TableRow>
+                  <TableCell colSpan={8} className="p-6 text-center text-muted-foreground">
+                    {t("preferences.activityRunDialog.failedToLoad")}
+                  </TableCell>
+                </TableRow>
+              )}
 
-                {!runQuery.isLoading && !notAvailable && !runQuery.isError && items.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="p-6 text-center text-muted-foreground">
-                      {t("preferences.activityRunDialog.noTorrents")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+              {!runQuery.isLoading && !notAvailable && !runQuery.isError && items.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="p-6 text-center text-muted-foreground">
+                    {t("preferences.activityRunDialog.noTorrents")}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
 
           {hasMore && (
             <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">

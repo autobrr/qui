@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func serveTVMaze(t *testing.T, mux *http.ServeMux) *httptest.Server {
@@ -21,9 +23,7 @@ func serveTVMaze(t *testing.T, mux *http.ServeMux) *httptest.Server {
 }
 
 func tvmazeProviderWithBase(baseURL string) *tvmazeProvider {
-	p := newTVMazeProvider()
-	p.client.Transport = &rewriteTransport{base: baseURL}
-	return p
+	return newTVMazeProvider(&rewriteTransport{base: baseURL})
 }
 
 type rewriteTransport struct {
@@ -211,5 +211,29 @@ func TestNormalizeTitle(t *testing.T) {
 				t.Errorf("normalizeTitle(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestTVMaze_FailedNormalizedRetryWritesNoDebugLinePerLookup(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/singlesearch/shows", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+	svc := NewService("", "", &rewriteTransport{base: serveTVMaze(t, mux).URL})
+
+	lines := logbudget.Count(t, func() {
+		for range 3 {
+			if _, err := svc.LookupEpisodeTotal(t.Context(), "The Show (2024)", 1); err == nil {
+				t.Fatal("a show that TVMaze does not know has no episode total")
+			}
+		}
+	})
+
+	retry := "tvmaze: retrying with normalized title"
+	if got := lines[logbudget.Line{Level: "debug", Message: retry}]; got != 0 {
+		t.Errorf("got %d DEBUG lines %q, want none", got, retry)
+	}
+	if got := lines[logbudget.Line{Level: "trace", Message: retry}]; got != 3 {
+		t.Errorf("got %d TRACE lines %q, want one per lookup", got, retry)
 	}
 }

@@ -219,7 +219,14 @@ func (s *seasonPackEndpointSync) BulkAction(ctx context.Context, instanceID int,
 	return s.SyncManager.BulkAction(ctx, instanceID, hashes, action)
 }
 
-func (s *seasonPackEndpointSync) GetDirectoryContentCtx(_ context.Context, _ int, dir string, _ qbt.DirectoryContentMode, _ bool) (any, error) {
+func (s *seasonPackEndpointSync) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	if s.recheckErr != nil {
+		return s.recheckErr
+	}
+	return s.SyncManager.RecheckAdded(ctx, instanceID, hashes)
+}
+
+func (s *seasonPackEndpointSync) AwaitDirectoryContent(_ context.Context, _ int, dir string, _ qbt.DirectoryContentMode) (any, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil || s.hidden {
 		return nil, fmt.Errorf("%w: 404", qbt.ErrUnexpectedStatus)
@@ -263,6 +270,13 @@ type seasonPackEndpointRig struct {
 	settler     *crossseed.Settler
 }
 
+func (r *seasonPackEndpointRig) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	if r.settingsErr != nil {
+		return nil, r.settingsErr
+	}
+	return r.settings, nil
+}
+
 func newSeasonPackEndpointRig(t *testing.T, tc *seasonPackEndpointCase, held heldTitlesState) *seasonPackEndpointRig {
 	t.Helper()
 	root := t.TempDir()
@@ -295,22 +309,16 @@ func newSeasonPackEndpointRig(t *testing.T, tc *seasonPackEndpointCase, held hel
 	runs := models.NewSeasonPackRunStore(r.db)
 	backends := fsops.NewPool(r.instances, local.NewBackend())
 
-	r.svc = crossseed.NewService(r.instances, r.sync.SyncManager, nil, nil, r.blocklist, nil, nil, nil, nil, nil, nil, nil, nil, false, runs, crossseed.NewSettler(r.sync.SyncManager, runs), nil, nil)
-	r.svc.SetBackendPool(backends)
-	routes := crossseedroute.NewService(r.routes, r.instances, clients, backends)
-	r.svc.SetCrossSeedRoutes(routes)
-	testutil.SetUnexportedField(t, r.svc, "metadataService", (*metadata.Service)(nil))
-	testutil.SetUnexportedField(t, r.svc, "arrService", r.arr)
-	testutil.SetUnexportedField(t, r.svc, "syncManager", r.sync)
+	routes := crossseedroute.NewService(r.routes, r.instances, clients, r.sync.SyncManager, backends)
 	r.settler = crossseed.NewSettler(r.sync, runs)
-	testutil.SetUnexportedField(t, r.svc, "adder", crossseed.NewAdder(r.sync, r.blocklist, r.settler, r.svc.ResumeBudgetBytes, r.svc.RunExternalProgram))
-	testutil.SetUnexportedField(t, r.svc, "visibleRetryDelay", time.Nanosecond)
-	testutil.SetUnexportedField(t, r.svc, "automationSettingsLoader", func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-		if r.settingsErr != nil {
-			return nil, r.settingsErr
-		}
-		return r.settings, nil
+	r.svc = newCrossSeedService(t, crossseed.Parts{
+		Instances: r.instances, Sync: r.sync, Arr: r.arr, Blocklist: r.blocklist, SeasonPackRuns: runs,
+		Settler: r.settler, BackendPool: backends, CrossSeedRoutes: routes, Settings: r,
+		MetadataCredsRevision: func(context.Context) (time.Time, error) { return time.Time{}, nil },
+		MetadataCredentials:   func(context.Context) (string, string, error) { return "", "", nil },
 	})
+	testutil.SetUnexportedField(t, r.svc, "metadataService", (*metadata.Service)(nil))
+	testutil.SetUnexportedField(t, r.svc, "visibleRetryDelay", time.Nanosecond)
 
 	handler := NewCrossSeedHandler(r.svc, nil, r.instances, runs, routes, nil)
 	open := func(next http.Handler) http.Handler { return next }

@@ -164,7 +164,7 @@ func TestCatalogPairingKeepsFullPathPriority(t *testing.T) {
 }
 
 func TestCatalogAdmissionAndSnapshots(t *testing.T) {
-	s := &Service{releaseCache: NewReleaseCache()}
+	s := testService(t, Parts{})
 	files := qbt.TorrentFiles{{Name: "Album/01.flac", Size: 100, Progress: 1}, {Name: "Album/booklet.pdf", Size: 10, Progress: 1}}
 	source := &qbt.Torrent{Hash: "50c050c050c050c050c050c050c050c050c050c0", Name: "Mira Calder - Beneath Quiet Skies - 2001 [WEB 2011 FLAC 24-96] - HDtracks", Size: 50, TotalSize: 110}
 	match := &gazellemusic.Match{Kind: gazellemusic.MatchSize, Host: "orpheus.network", TorrentID: 7, Size: 110, Title: "Other Artist - Different Album (2002) [FLAC]-OTHER"}

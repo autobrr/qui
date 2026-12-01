@@ -21,6 +21,14 @@ vi.mock("react-i18next", async (importOriginal) => {
   }
 })
 
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => {
+  const off: [boolean, (value: boolean) => void] = [false, () => {}]
+  const on: [boolean, (value: boolean) => void] = [true, () => {}]
+  return { useIncognitoMode: () => incognitoState.on ? on : off }
+})
+
+import { planted, plantedValuesIn } from "@/test/planted"
 import { RSSRunItem } from "../RssRunItem"
 
 function makeRun(overrides: Partial<CrossSeedRun> = {}): CrossSeedRun {
@@ -47,6 +55,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  incognitoState.on = false
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   cleanup()
@@ -143,5 +152,26 @@ describe("RSSRunItem", () => {
     expect(container.textContent).toContain("crossseed:routeStatus.cannotSeeData")
     expect(container.textContent).toContain("backend detail")
     expect(container.textContent).toContain("crossseed:route.foundOnRoutedTo:lib->seeds")
+  })
+
+  it("shows no planted torrent name, indexer or failure message in incognito mode", () => {
+    incognitoState.on = true
+    const { container } = renderWithTooltips(
+      <RSSRunItem
+        run={makeRun({
+          status: "partial",
+          errorMessage: planted.message,
+          results: [
+            { instanceId: 1, instanceName: "lib", indexerName: planted.indexer, success: true, status: "added", matchedTorrentHash: planted.hash, matchedTorrentName: planted.name },
+            { instanceId: 1, instanceName: "lib", indexerName: planted.indexer, success: false, status: "failed", message: planted.message },
+          ],
+        })}
+        formatDateValue={() => "just now"}
+      />
+    )
+    fireEvent.click(container.querySelector("[aria-expanded]")!)
+
+    expect(container.textContent).toContain("lib")
+    expect(plantedValuesIn(container.textContent)).toEqual([])
   })
 })

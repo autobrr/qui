@@ -29,7 +29,6 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/testutil"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -94,12 +93,12 @@ type freshSyncs struct {
 	filesHang bool
 }
 
-func (f *freshSyncs) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *freshSyncs) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if f.filesHang {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
-	return f.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return f.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func (f *freshSyncs) AddSyncEventSink(sink qbittorrent.SyncEventSink) {
@@ -169,16 +168,12 @@ func freshCase(t *testing.T, fullScan bool, count int, run func(*freshRig)) {
 		store.instances[id] = &models.Instance{ID: id, Name: fmt.Sprintf("instance%d", id), IsActive: true}
 		rig.instances = append(rig.instances, instance)
 	}
-	rig.svc = &Service{
-		instanceStore:    store,
-		syncManager:      syncs,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
-	}
 	synctest.Test(t, func(t *testing.T) {
+		rig.svc = testService(t, Parts{
+			Instances: store,
+			Sync:      syncs,
+		})
+		rig.svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 		rig.t = t
 		if !fullScan {
 			rig.svc.StartHeldTitles(t.Context(), syncs, syncs, nil)

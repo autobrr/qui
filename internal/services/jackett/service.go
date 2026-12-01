@@ -286,6 +286,12 @@ func newService(indexerStore IndexerStore, releaseParser *releases.Parser, opts 
 	return s
 }
 
+func (s *Service) Close() {
+	s.searchScheduler.Stop()
+	s.slots.stop()
+	s.releaseParser.Close()
+}
+
 func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
 	if s == nil || publisher == nil {
 		return
@@ -610,7 +616,7 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 					return nil
 				}
 				cachedPortion = portion
-				cachedResults = append([]SearchResult(nil), portion.results...)
+				cachedResults = append([]SearchResult{}, portion.results...)
 				cachedIndexerCoverage = append([]int(nil), portion.indexerIDs...)
 			}
 		}
@@ -836,17 +842,6 @@ func (s *Service) Recent(ctx context.Context, limit, offset int, indexerIDs []in
 	return nil
 }
 
-type RateLimitError struct {
-	IndexerID   int
-	IndexerName string
-	Scope       string
-	RetryAt     time.Time
-}
-
-func (e *RateLimitError) Error() string {
-	return fmt.Sprintf("indexer %s %s rate-limited until %s", e.IndexerName, e.Scope, e.RetryAt.Format(time.RFC3339))
-}
-
 const (
 	downloadMaxRetries     = 3
 	downloadInitialBackoff = 2 * time.Second
@@ -1007,17 +1002,27 @@ func isRetryableDownloadError(err error) bool {
 }
 
 func (s *Service) basicAuthForIndexer(indexer *models.TorznabIndexer) (*string, *string, error) {
-	if s == nil || s.indexerStore == nil || indexer == nil || indexer.BasicUsername == nil || strings.TrimSpace(*indexer.BasicUsername) == "" {
+	if s == nil || s.indexerStore == nil {
+		return nil, nil, nil
+	}
+	return indexerBasicAuth(s.indexerStore, indexer)
+}
+
+type basicPasswordStore interface {
+	GetDecryptedBasicPassword(indexer *models.TorznabIndexer) (string, error)
+}
+
+func indexerBasicAuth(store basicPasswordStore, indexer *models.TorznabIndexer) (*string, *string, error) {
+	if indexer == nil || indexer.BasicUsername == nil || strings.TrimSpace(*indexer.BasicUsername) == "" {
 		return nil, nil, nil
 	}
 
-	pass, err := s.indexerStore.GetDecryptedBasicPassword(indexer)
+	pass, err := store.GetDecryptedBasicPassword(indexer)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	p := pass
-	return indexer.BasicUsername, &p, nil
+	return indexer.BasicUsername, &pass, nil
 }
 
 func collectIndexerIDs(indexers []*models.TorznabIndexer) []int {
@@ -4040,12 +4045,21 @@ type IndexerCooldownStatus struct {
 	IndexerID   int       `json:"indexerId"`
 	IndexerName string    `json:"indexerName"`
 	CooldownEnd time.Time `json:"cooldownEnd"`
-	Reason      string    `json:"reason,omitempty"`
+	Kind        WaitKind  `json:"kind"`
+	Scopes      []string  `json:"scopes"`
 }
 
 type ActivityStatus struct {
 	Scheduler        *SchedulerStatus        `json:"scheduler,omitempty"`
 	CooldownIndexers []IndexerCooldownStatus `json:"cooldownIndexers"`
+}
+
+func (s *Service) RecheckUnavailableInProwlarr(ctx context.Context, indexerID int) {
+	s.slots.recheckUnavailable(ctx, indexerID)
+}
+
+func (s *Service) ForgetUnavailableInProwlarr(indexerID int) {
+	s.slots.forgetUnavailable(indexerID)
 }
 
 func (s *Service) GetActivityStatus(ctx context.Context) (*ActivityStatus, error) {
@@ -4065,29 +4079,18 @@ func (s *Service) GetActivityStatus(ctx context.Context) (*ActivityStatus, error
 			for _, idx := range indexers {
 				nameMap[idx.ID] = idx.Name
 			}
-			positions := make(map[int]int)
-			for _, scope := range []string{rateLimitScopeQuery, rateLimitScopeGrab} {
-				for id, until := range s.slots.cooldownIndexers(scope) {
-					if position, exists := positions[id]; exists {
-						cooldown := &status.CooldownIndexers[position]
-						if until.After(cooldown.CooldownEnd) {
-							cooldown.CooldownEnd = until
-						}
-						cooldown.Reason += "," + scope
-						continue
-					}
-					name := nameMap[id]
-					if name == "" {
-						name = fmt.Sprintf("Indexer %d", id)
-					}
-					positions[id] = len(status.CooldownIndexers)
-					status.CooldownIndexers = append(status.CooldownIndexers, IndexerCooldownStatus{
-						IndexerID:   id,
-						IndexerName: name,
-						CooldownEnd: until,
-						Reason:      scope,
-					})
+			for _, wait := range s.slots.waits() {
+				name := nameMap[wait.indexerID]
+				if name == "" {
+					name = fmt.Sprintf("Indexer %d", wait.indexerID)
 				}
+				status.CooldownIndexers = append(status.CooldownIndexers, IndexerCooldownStatus{
+					IndexerID:   wait.indexerID,
+					IndexerName: name,
+					CooldownEnd: wait.until,
+					Kind:        wait.kind,
+					Scopes:      wait.scopes,
+				})
 			}
 			slices.SortFunc(status.CooldownIndexers, func(a, b IndexerCooldownStatus) int {
 				if c := a.CooldownEnd.Compare(b.CooldownEnd); c != 0 {
@@ -4096,7 +4099,10 @@ func (s *Service) GetActivityStatus(ctx context.Context) (*ActivityStatus, error
 				if c := cmp.Compare(a.IndexerName, b.IndexerName); c != 0 {
 					return c
 				}
-				return cmp.Compare(a.IndexerID, b.IndexerID)
+				if c := cmp.Compare(a.IndexerID, b.IndexerID); c != 0 {
+					return c
+				}
+				return cmp.Compare(a.Kind, b.Kind)
 			})
 		}
 	}

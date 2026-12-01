@@ -6,7 +6,7 @@ Fixes # (issue)
 
 ## Breaking change
 
-<!--- Write "No breaking change." unless existing users must act after they update, or something they rely on stops working. Examples: an API field or a setting is removed, saved data can't go back to an older version. Otherwise say what they must do. A maintainer then adds the BREAKING CHANGE label and puts ! in the title, for example feat(api)!: ... The PR title check fails until the PR has both. --->
+<!--- Write only "No breaking change." unless existing users must act after they update, or something they rely on stops working. Examples: an API field or a setting is removed, saved data can't go back to an older version. Any other text in this section, even after "No breaking change.", counts as a breaking change. When something breaks, say what users must do. A maintainer then adds the BREAKING CHANGE label and puts ! in the title, for example feat(api)!: ... The PR title check fails until the PR has both. --->
 
 ## Behaviour change
 
@@ -20,7 +20,7 @@ Fixes # (issue)
 
 <!--- Follow docs/agents/performance-checks.md.
       Include before/after measurements and a conclusion for changes that can affect performance.
-      For Go code, paste the output of make bench-compare. Investigate only LOOK rows.
+      For Go code, paste the report of the check Benchmarks against the merge base. Investigate only LOOK rows.
       Resolve each CAN'T TELL row by hand, or say why not.
       Describe the workload and measurement method, or link to the results.
       If no performance risk applies, explain why. Keep this section. --->

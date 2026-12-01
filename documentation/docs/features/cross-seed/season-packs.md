@@ -36,12 +36,14 @@ qui also assembles season packs without autobrr webhooks. To turn this on, enabl
 If the switch is on, qui diverts a season pack into the assembly pipeline when all of these conditions are true:
 
 - RSS automation, an autobrr cross-seed action, or a manual apply sends the season pack to cross-seed
-- You seed episodes of the same show and season
+- You seed at least one episode of that season that matches the pack under the matching settings, such as the same resolution and group, and that the webhook source filters allow
 - No direct cross-seed match applies
 
 The diverted pack then goes through the same steps as a webhook apply: qui computes coverage, links the matched episodes, and lets qBittorrent download the rest.
 
 Automatic assembly uses the same settings as the webhook flow: the coverage threshold, the matching settings, category routing, tags, and metadata providers. qui records each attempt in the [Activity](#activity) panel.
+
+When an automatic attempt fails, RSS, library search runs, and completion skip that pack for 12 hours, or until you seed more of its episodes, and record no new run. A pack with no playable episode files is skipped for good, while autobrr and a manual apply can still try it.
 
 :::note
 Automatic assembly also extends library search runs. If a show has three or more seeded episodes of one season and no seeded pack, the search run queries your Torznab indexers for the season pack and assembles a match through the same pipeline. A run that picks only OPS/RED sites skips this search, because it asks no Torznab indexer. If you want to search for season packs without single-episode searches, enable **Skip individual episodes** in the Library Scan form.
@@ -311,6 +313,7 @@ The `/runs` endpoint accepts an optional `limit` query parameter (default 20, ma
 When qui applies a season pack, it:
 
 - Always adds the torrent with an explicit `savepath` that points to the linked tree
+- Puts the linked tree in its folder with the same rule as every other add, so two packs with the same name never share a folder. See [Isolation folders](./link-directories.md#isolation-folders).
 - Applies the **Cross-seed tags** configured in **Cross-Seed > Season packs**
 - Adds incomplete packs in a paused state, attempts an automatic recheck, and queues automatic resume on a best-effort basis. After the recheck, qui resumes the torrent when qBittorrent confirms the linked bytes. If the recheck reports far fewer bytes, or a hardlinked file fails the recheck on a piece it does not share with a pending file, the torrent remains paused for manual review.
 - Resolves the category in this order:
@@ -329,10 +332,12 @@ To remove these episode torrents automatically, make an [automation](../automati
 - Condition: `Season pack status` is `packed`. This matches only when a pack of the same release is in the client. See [Season pack status](../automations.md#season-pack-status).
 - Action: Remove with files (preserve cross-seeds).
 
+The rule removes an episode once its [Unregistered wait](../automations.md#unregistered-wait) is over, 2 days by default after qui first saw it as unregistered. Set **Unregistered for at least** to 0 to remove it on the first match.
+
 The action deletes only the files of the episode torrent. The pack keeps its data. qui makes the hardlinks or reflinks of the pack before it adds the pack, and a pack that you downloaded has its own copy. With hardlinks or reflinks, the rule frees little or no disk space.
 
 :::warning
-Keep the `Season pack status` condition in the rule. It limits the rule to episodes that a pack already covers. Without it, the rule removes every torrent that the tracker reports as unregistered. That happens to all torrents of a tracker during an outage or after a passkey change.
+Keep the `Season pack status` condition in the rule. It limits the rule to episodes that a pack already covers. Without it, the rule removes every torrent that the tracker reports as unregistered. That happens to all torrents of a tracker during an outage or after a passkey change. The Unregistered wait holds these deletes for 2 days by default. A rule with a wait of 0 or a rule on the raw tracker message removes them on its next run, and a manual delete removes them at once. The delete dialog warns when the selection holds torrents that qui first saw as unregistered less than 2 days ago, but it does not stop the delete.
 :::
 
 ## Instance selection

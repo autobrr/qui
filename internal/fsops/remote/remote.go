@@ -37,9 +37,10 @@ func New(pool *sshpool.Pool, inst *models.Instance) *Backend {
 }
 
 var (
-	_ fsops.Backend     = (*Backend)(nil)
-	_ fsops.BatchStater = (*Backend)(nil)
-	_ fsops.Connector   = (*Backend)(nil)
+	_ fsops.Backend      = (*Backend)(nil)
+	_ fsops.BatchStater  = (*Backend)(nil)
+	_ fsops.Connector    = (*Backend)(nil)
+	_ fsops.StreamWriter = (*file)(nil)
 )
 
 var errNoIdentity = errors.New("file identity is not available over sftp")

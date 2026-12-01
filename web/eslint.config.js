@@ -9,13 +9,17 @@ import { globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+import { clientSettingGuard } from './scripts/client-settings-guard.mjs'
 import { disableReason } from './scripts/disable-reason-rule.mjs'
 import { effectHookShape } from './scripts/effect-hook-shape-rule.mjs'
 import { entryFiles } from './scripts/entry-files-rule.mjs'
+import { incognitoScreen } from './scripts/incognito-screen-rule.mjs'
 import { layerOrder } from './scripts/layer-order-rule.mjs'
 import { noComments } from './scripts/no-comments-rule.mjs'
 import { noDirectEffect } from './scripts/no-direct-effect-rule.mjs'
 import { noNativeTitle } from './scripts/no-native-title-rule.mjs'
+import { noRawTable } from './scripts/no-raw-table-rule.mjs'
+import { bottomSheetSelector, drawerImportPatterns, phonePanelExemptions } from './scripts/phone-panel-guard.mjs'
 
 const copyGroupImportPattern = {
   regex: '(^|/)copy-groups$',
@@ -31,6 +35,17 @@ const torrentListImportPatterns = [{
   regex: '(^|/)torrent-table/(useBulkActionWrappers|useCrossSeedOrchestration|useFilterLifecycle)$',
   message: 'The list controller owns this. Use useTorrentListController from "@/hooks/useTorrentListController" instead.',
 }, copyGroupImportPattern]
+
+const incognitoFakeValuesImportPattern = {
+  regex: '(^|/)incognito/fake-values$',
+  message: 'Show a value that Incognito mode hides through useIncognito from "@/lib/incognito".',
+}
+
+const toasterImportPattern = {
+  regex: '^sonner$',
+  importNames: ['Toaster'],
+  message: 'Mount toasts through Toaster from "@/components/ui/sonner". It follows the light or dark mode of qui.',
+}
 
 const radixDialogImportPattern = {
   regex: '^@radix-ui/react-(alert-)?dialog$',
@@ -122,7 +137,7 @@ const settingsFiles = [
 const settingsKitAllowlist = [
   'src/components/settings/ApiKeysManager.tsx',
   'src/components/settings/{RestartButton,InstallUpdateButton,RestartOverlay}.tsx',
-  'src/components/display-profiles/{NewDisplayProfileDialog,DisplayProfileSheet}.tsx',
+  'src/components/display-profiles/NewDisplayProfileDialog.tsx',
   'src/components/themes/CustomThemeEditor.tsx',
   'src/components/themes/ThemeMenuDialog.tsx',
 ]
@@ -157,24 +172,13 @@ const bottomBarSelectors = [
 const bottomBarAllowlist = {
   'src/components/kit/SelectionBar.tsx': 'The bar for the rows that the user picks.',
   'src/components/layout/MobileFooterNav.tsx': 'The nav at the bottom of a phone screen.',
+  'src/components/layout/PageVersionBar.tsx': 'On a phone, the notice of a newer qui floats above the nav.',
   'src/components/torrents/TorrentCardsMobile.tsx': 'The torrent list on a phone has its own selection mode, over a list that loads its rows while the user scrolls.',
   'src/components/support/SupportDialog.tsx': 'On a phone, the checkout button of the support dialog stays in view.',
 }
 
-const clientSettingMessage = 'Read and write a UI preference with useClientSetting (or readClientSetting outside React) from "@/lib/client-settings". It maps the key to the active Display profile. A direct localStorage call skips that, so every profile shares the value.'
-
-const clientSettingAllowlist = [
-  'src/lib/client-settings.ts',
-  'src/lib/theme-storage.ts',
-  'src/hooks/useThemeSettingsSync.ts',
-  'src/lib/protocol-handler.ts',
-  'src/i18n/index.ts',
-  'src/hooks/useClientSettingsSync.ts',
-  'src/lib/dateTimeUtils.ts',
-  'src/hooks/usePersistedDeleteFiles.ts',
-  'src/hooks/usePersistedThemeVariation.ts',
-  'src/components/problem-reports/draft.ts',
-]
+const importPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern]
+const syntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipDelaySelector, tooltipProviderSelector]
 
 const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 'components', 'layouts', 'pages', 'routes']
 
@@ -236,7 +240,7 @@ export default tseslint.config([
     ],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern],
+        patterns: [...importPatterns, ...drawerImportPatterns],
       }],
     },
   },
@@ -247,14 +251,14 @@ export default tseslint.config([
       'src/hooks/useTorrentsList.test.tsx',
     ],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [bulkActionDialogImportPattern] }],
+      'no-restricted-imports': ['error', { patterns: [bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern] }],
     },
   },
   {
     files: [...bulkActionModuleFiles, 'src/components/torrents/{TorrentDialogs,DeleteTorrentDialog}.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern],
+        patterns: [...importPatterns.filter(pattern => pattern !== bulkActionDialogImportPattern), ...drawerImportPatterns],
       }],
     },
   },
@@ -288,23 +292,40 @@ export default tseslint.config([
     files: ['src/hooks/useCopyGroupRows.ts'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns.filter(pattern => pattern !== copyGroupImportPattern), radixDialogImportPattern, bulkActionDialogImportPattern],
+        patterns: [...torrentListImportPatterns.filter(pattern => pattern !== copyGroupImportPattern), radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern],
       }],
     },
   },
   {
     files: ['src/components/ui/{dialog,alert-dialog,sheet}.tsx'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [...torrentListImportPatterns, bulkActionDialogImportPattern] }],
+      'no-restricted-imports': ['error', { patterns: [...torrentListImportPatterns, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern] }],
+    },
+  },
+  {
+    files: ['src/components/ui/sonner.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern],
+      }],
+    },
+  },
+  {
+    files: ['src/lib/incognito/**'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, toasterImportPattern],
+      }],
     },
   },
   {
     files: ['**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**'],
     rules: {
-      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipDelaySelector, tooltipProviderSelector],
+      'no-restricted-syntax': ['error', ...syntaxSelectors, bottomSheetSelector],
     },
   },
+  ...phonePanelExemptions(importPatterns, syntaxSelectors),
   {
     files: ['src/components/ui/**'],
     ignores: ['**/*.test.{ts,tsx}'],
@@ -321,13 +342,13 @@ export default tseslint.config([
   {
     files: ['src/App.tsx'],
     rules: {
-      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipDelaySelector],
+      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipDelaySelector, bottomSheetSelector],
     },
   },
   {
     files: ['src/components/layout/Sidebar.tsx'],
     rules: {
-      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipProviderSelector],
+      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipProviderSelector, bottomSheetSelector],
     },
   },
   {
@@ -339,7 +360,7 @@ export default tseslint.config([
   {
     files: Object.keys(bottomBarAllowlist),
     rules: {
-      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, tooltipDelaySelector, tooltipProviderSelector],
+      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector],
     },
   },
   {
@@ -347,7 +368,7 @@ export default tseslint.config([
     ignores: settingsKitAllowlist,
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, ...settingsKitImportPatterns],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, ...settingsKitImportPatterns, toasterImportPattern],
       }],
     },
   },
@@ -361,29 +382,14 @@ export default tseslint.config([
         ...bottomBarSelectors,
         tooltipDelaySelector,
         tooltipProviderSelector,
+        bottomSheetSelector,
         { selector: 'Program:not(:has(ImportDeclaration[source.value=/^@.components.layout.(Page|SectionedPage)$/]))', message: pageShellMessage },
         { selector: 'Program:not(:has(JSXOpeningElement[name.name=/^(Page|SectionedPage)$/]))', message: pageShellMessage },
         { selector: 'JSXElement[openingElement.name.name=/^[a-z]/] JSXOpeningElement[name.name=/^(Page|SectionedPage)$/]', message: 'Render Page as the root of the page, with no HTML element around it.' },
       ],
     },
   },
-  {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', ...clientSettingAllowlist],
-    rules: {
-      'no-restricted-globals': ['error', {
-        globals: [{ name: 'localStorage', message: clientSettingMessage }],
-        checkGlobalObject: true,
-      }],
-      '@typescript-eslint/no-restricted-imports': ['error', {
-        patterns: [{
-          regex: '(^|/)client-settings$',
-          importNames: ['readRaw', 'writeRaw'],
-          message: clientSettingMessage,
-        }],
-      }],
-    },
-  },
+  ...clientSettingGuard,
   {
     files: ['scripts/**/*.mjs'],
     extends: [js.configs.recommended],
@@ -392,11 +398,18 @@ export default tseslint.config([
     },
   },
   {
-    plugins: { qui: { rules: { 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle } } },
+    plugins: { qui: { rules: { 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'incognito-screen': incognitoScreen, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle, 'no-raw-table': noRawTable } } },
     rules: {
       'qui/disable-reason': 'error',
       'qui/no-comments': 'error',
       'qui/no-native-title': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', 'src/components/ui/table.tsx'],
+    rules: {
+      'qui/no-raw-table': 'error',
     },
   },
   {
@@ -426,6 +439,16 @@ export default tseslint.config([
       '@typescript-eslint/no-non-null-assertion': 'error',
       'qui/entry-files': ['error', { root: path.join(import.meta.dirname, 'src'), features: 'components' }],
       'qui/layer-order': ['error', { root: path.join(import.meta.dirname, 'src'), layers }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      'qui/incognito-screen': 'error',
     },
   },
   {

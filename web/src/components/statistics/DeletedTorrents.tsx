@@ -15,7 +15,7 @@ import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useTrackerGroupIcon } from "@/hooks/useTrackerGroupName"
 import { api } from "@/lib/api"
 import { HISTORY_WRITE_MS } from "@/lib/statistics"
-import { getLinuxIsoName, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { cn, formatBytes, formatDuration } from "@/lib/utils"
 import type { TransferHistoryCauseFilter, TransferHistoryCauseKind, TransferHistoryDeleteEvent, TransferHistoryDeletesAnswer, TransferHistoryInstance } from "@/types"
 import { useQueries, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
@@ -104,7 +104,7 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
   const { t, i18n } = useTranslation("statistics")
   const locale = i18n.resolvedLanguage ?? i18n.language
   const { formatISOTimestamp } = useDateTimeFormatters()
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const groupIcon = useTrackerGroupIcon()
   const narrow = useIsPhone()
   const [cause, setCause] = useState<TransferHistoryCauseFilter>("")
@@ -263,7 +263,7 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
                 </TableHeader>
                 <TableBody>
                   {rows.map(event => {
-                    const name = incognitoMode ? getLinuxIsoName(event.hash) : event.name
+                    const name = incognito.torrentName(event)
                     const key = `${event.instanceId}:${event.hash}:${event.time}`
                     const full = fullNames.has(key)
                     const cause = <Cause kind={event.cause.kind} name={event.cause.name} wrap={full} openOnTap={!narrow} />

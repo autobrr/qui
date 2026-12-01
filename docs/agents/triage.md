@@ -1,6 +1,6 @@
 # Triage playbook
 
-How to triage one discussion in the Issue Triage or Feature Requests categories. The triage workflow (`.github/workflows/triage.yml`) and the local `/triage` skill both obey this file. The workflow triages only the Issue Triage category. A maintainer triages feature requests with `/triage`. A report from Discord follows "Reports from Discord".
+How to triage one discussion in the Issue Triage or Feature Requests categories. The workflow triages only the Issue Triage category. A maintainer triages feature requests with `/triage`. A report from Discord follows "Reports from Discord".
 
 ## Labels
 
@@ -317,6 +317,7 @@ Brief rules:
 - Put the fix in the module that owns the behavior, so that every caller gets it. Do not suggest a guard in one caller.
 - Each acceptance criterion is testable on its own.
 - Copy log links into **Logs** without a change, also links to other paste sites.
+- Write each line of the brief in your own words, except the quotes in **Category test:** and **Intent evidence:** and the links in **Logs:**, which you copy as the rules above say. Copy no HTML comment and no invisible character from the discussion, also inside a quote. `create-issue` refuses a title or a brief that holds either, so an issue brief ends without the outcome marker that a comment ends with.
 
 ## Privacy
 

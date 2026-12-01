@@ -11,6 +11,7 @@ import { toast } from "sonner"
 import { CrossSeedDialog, type CrossSeedApplySummary } from "@/components/torrents/CrossSeedDialog"
 import { useCrossSeedInstanceOf } from "@/hooks/useCrossSeedInstanceOf"
 import { useIsPhone } from "@/hooks/useMediaQuery"
+import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api } from "@/lib/api"
 import { sitePickFromIds, sitePickOptions, useSitePickSources } from "@/lib/site-pick"
 import type {
@@ -18,6 +19,7 @@ import type {
   CrossSeedGazelleLookup,
   CrossSeedTorrentSearchResponse,
   CrossSeedTorrentSearchSelection,
+  SitePick,
   Torrent
 } from "@/types"
 
@@ -48,7 +50,7 @@ export function useCrossSeedSearch(instanceId: number) {
   const [crossSeedRefreshCooldownUntil, setCrossSeedRefreshCooldownUntil] = useState(0)
   const isPhone = useIsPhone()
   const [gazellePlan, setGazellePlan] = useState<CrossSeedGazelleLookup[] | undefined>(undefined)
-  const [searchedPick, setSearchedPick] = useState<string | null>(null)
+  const [searchedPick, setSearchedPick] = useState<{ key: string; sitePick: SitePick; findIndividualEpisodes: boolean } | null>(null)
   const currentPick = `${crossSeedIndexerMode}:${[...crossSeedIndexerSelection].sort((a, b) => a - b).join(",")}`
   const openingRef = useRef(0)
   const searchStartedRef = useRef(false)
@@ -190,19 +192,20 @@ export function useCrossSeedSearch(instanceId: number) {
         ? { indexerIds: [], gazelleSites: [] }
         : sitePickFromIds(pickedIds.filter(id => !excludedIndexerIds.includes(id)), plan)
 
+      const findIndividualEpisodes = crossSeedSettings?.findIndividualEpisodes ?? false
       setCrossSeedSearchLoading(true)
       setCrossSeedSearchError(null)
       setCrossSeedSearchResponse(prev => prev && { sourceTorrent: prev.sourceTorrent, results: [] })
       setCrossSeedApplyOutcomes(new Map())
       setCrossSeedApplySummary(null)
       setCrossSeedHasSearched(true)
-      setSearchedPick(currentPick)
+      setSearchedPick({ key: currentPick, sitePick: pick, findIndividualEpisodes })
       searchStartedRef.current = true
 
       const opening = openingRef.current
       void api
         .searchCrossSeedTorrent(instanceId, torrent.hash, {
-          findIndividualEpisodes: crossSeedSettings?.findIndividualEpisodes ?? false,
+          findIndividualEpisodes,
           ...pick,
           cacheMode: options?.bypassCache ? "bypass" : undefined,
         })
@@ -550,6 +553,19 @@ export function useCrossSeedSearch(instanceId: number) {
   const crossSeedSelectionCount = crossSeedSelectedKeys.size
   const canForceCrossSeedRefresh = !!crossSeedTorrent && !crossSeedSearchLoading && crossSeedRefreshCooldownUntil === 0
 
+  const problemReportsAvailable = useProblemReportsAvailable()
+  const reportSearch = useMemo(
+    () => problemReportsAvailable && crossSeedTorrent && searchedPick
+      ? {
+        instanceId,
+        hash: crossSeedTorrent.hash,
+        pick: searchedPick.sitePick,
+        findIndividualEpisodes: searchedPick.findIndividualEpisodes,
+      }
+      : undefined,
+    [problemReportsAvailable, crossSeedTorrent, instanceId, searchedPick]
+  )
+
   const crossSeedDialog = (
     <CrossSeedDialog
       open={crossSeedDialogOpen}
@@ -572,7 +588,7 @@ export function useCrossSeedSearch(instanceId: number) {
       unsupportedIndexers={unsupportedIndexers}
       onToggleIndexer={toggleCrossSeedIndexer}
       onSetAllIndexers={setAllCrossSeedIndexers}
-      outcomesStale={searchedPick !== currentPick}
+      outcomesStale={searchedPick?.key !== currentPick}
       onScopeSearch={handleCrossSeedScopeSearch}
       getResultKey={getCrossSeedResultKey}
       onToggleSelection={toggleCrossSeedSelection}
@@ -591,7 +607,7 @@ export function useCrossSeedSearch(instanceId: number) {
       cacheMetadata={crossSeedSearchResponse?.cache ?? null}
       partial={crossSeedSearchResponse?.partial ?? false}
       queryDegraded={crossSeedSearchResponse?.queryDegraded}
-      gazelleEntries={gazelleLookups && searchedPick === currentPick ? gazelleLookups : gazellePlan ?? []}
+      gazelleEntries={gazelleLookups && searchedPick?.key === currentPick ? gazelleLookups : gazellePlan ?? []}
       gazelleKeysMissing={Boolean(crossSeedSettings?.gazelleEnabled) && gazellePlan?.length === 0}
       gazelleLookups={gazelleLookups}
       selectableGazelleIds={selectableGazelleIds}
@@ -601,6 +617,7 @@ export function useCrossSeedSearch(instanceId: number) {
       canForceRefresh={canForceCrossSeedRefresh}
       refreshCooldownUntil={crossSeedRefreshCooldownUntil}
       crossSeedInstanceName={crossSeedInstance?.name}
+      reportSearch={reportSearch}
     />
   )
 

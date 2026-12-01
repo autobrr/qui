@@ -95,7 +95,7 @@ func (s *Service) requestLocalReads(ctx context.Context, instanceID int, torrent
 
 	memo := &s.localReadMemo
 	pending := &pendingLocalReads{memo: memo, instanceID: instanceID, reads: make(localReads)}
-	if len(needed) == 0 || s.syncManager == nil {
+	if len(needed) == 0 {
 		return pending
 	}
 
@@ -191,11 +191,9 @@ wait:
 func (s *Service) fillLocalReads(ctx context.Context, instanceID int, torrents []localTorrent, done chan struct{}, firstFill bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), localReadFillTimeout)
 	defer cancel()
-	ctx = qbittorrent.WithFileFetchLimit(ctx, localReadFetchSlots)
+	fileRead := qbittorrent.FileListRead{Freshness: qbittorrent.FilesUntilChangedOrStale(), FetchLimit: localReadFetchSlots}
 	if firstFill {
-		ctx = qbittorrent.WithFilesCacheMaxAge(ctx, localReadFilesMaxAge)
-	} else {
-		ctx = qbittorrent.WithFilesUntilChangedOrStale(ctx)
+		fileRead.Freshness = qbittorrent.FilesByAge(localReadFilesMaxAge)
 	}
 
 	reads := make(map[string]namedRelease, len(torrents))
@@ -207,7 +205,7 @@ func (s *Service) fillLocalReads(ctx context.Context, instanceID int, torrents [
 			hashes[i] = torrent.hash
 		}
 		var filesByHash map[string]qbt.TorrentFiles
-		filesByHash, fetchErr = s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+		filesByHash, fetchErr = s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, fileRead)
 		if fetchErr != nil {
 			log.Debug().Err(fetchErr).Int("instanceID", instanceID).Int("hashCount", len(hashes)).
 				Msg("crossseed: some local torrents keep their name read, because their file lists could not be read")

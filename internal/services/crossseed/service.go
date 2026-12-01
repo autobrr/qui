@@ -10,7 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"reflect"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -31,13 +31,11 @@ import (
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
-	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/metadata"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
-	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/sharedextents"
 	"github.com/autobrr/qui/pkg/stringutils"
@@ -55,23 +53,6 @@ type trackerCustomizationProvider interface {
 type arrLookupService interface {
 	LookupExternalIDs(ctx context.Context, title string, contentType arr.ContentType) (*arr.ExternalIDsResult, error)
 	LookupSeasonEpisodeTotal(ctx context.Context, title string, seasonNumber int) (*arr.SeasonEpisodeTotalResult, error)
-}
-
-func isNilARRLookupService(service arrLookupService) bool {
-	if service == nil {
-		return true
-	}
-
-	value := reflect.ValueOf(service)
-	kind := value.Kind()
-	canBeNil := kind == reflect.Chan ||
-		kind == reflect.Func ||
-		kind == reflect.Interface ||
-		kind == reflect.Map ||
-		kind == reflect.Pointer ||
-		kind == reflect.Slice
-
-	return canBeNil && value.IsNil()
 }
 
 type seasonPackRunCreator interface {
@@ -92,23 +73,19 @@ type seasonPackAdder interface {
 
 type qbittorrentSync interface {
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	ExportTorrent(ctx context.Context, instanceID int, hash string) ([]byte, string, string, error)
 	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 	GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error)
 	GetAppPreferences(ctx context.Context, instanceID int) (qbt.AppPreferences, error)
-	AddTorrent(ctx context.Context, instanceID int, fileContent []byte, options map[string]string) (*qbt.TorrentAddResponse, error)
 	BulkAction(ctx context.Context, instanceID int, hashes []string, action string) error
 	GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
 	ExtractDomainFromURL(urlStr string) string
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
-	RenameTorrent(ctx context.Context, instanceID int, hash, name string) error
-	RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
-	RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
-	SetTags(ctx context.Context, instanceID int, hashes []string, tags string) error
+	RenameTorrent(ctx context.Context, instanceID int, hash, name string, actor qbittorrent.Actor) error
 	GetCategories(ctx context.Context, instanceID int) (map[string]qbt.Category, error)
 	CreateCategory(ctx context.Context, instanceID int, name string, path string) error
-	GetDirectoryContentCtx(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error)
+	AwaitDirectoryContent(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode) (any, error)
 }
 
 const (
@@ -154,6 +131,7 @@ func effectiveTorznabCrossSeedSearchLimit(limit int) int {
 type Service struct {
 	instanceStore             instanceProvider
 	syncManager               qbittorrentSync
+	torrentLabels             torrentLabels
 	helpers                   helperTorrents
 	filesManager              *filesmanager.Service
 	mediaIDCacheStore         mediaIDCache
@@ -170,17 +148,17 @@ type Service struct {
 
 	sizeMismatchWarned sync.Map
 
-	automationStore          *models.CrossSeedStore
-	blocklistStore           *models.CrossSeedBlocklistStore
-	automationSettingsLoader func(context.Context) (*models.CrossSeedAutomationSettings, error)
-	automationSettings       atomic.Pointer[models.CrossSeedAutomationSettings]
-	automationSettingsLoad   singleflight.Group
-	jackettService           *jackett.Service
-	arrService               arrLookupService
-	notifier                 notifications.Notifier
-	systemNotices            *systemnotice.Module
-	gazelleNoticeMu          sync.Mutex
-	gazelleKeyGens           map[string]uint64
+	automationStore        *models.CrossSeedStore
+	blocklistStore         *models.CrossSeedBlocklistStore
+	settingsSource         settingsSource
+	automationSettings     atomic.Pointer[models.CrossSeedAutomationSettings]
+	automationSettingsLoad singleflight.Group
+	jackettService         *jackett.Service
+	arrService             arrLookupService
+	notifier               notifications.Notifier
+	systemNotices          *systemnotice.Module
+	gazelleNoticeMu        sync.Mutex
+	gazelleKeyGens         map[string]uint64
 
 	externalProgramStore *models.ExternalProgramStore
 	programRunner        programRunner
@@ -230,13 +208,12 @@ type Service struct {
 	seasonPackRunStore seasonPackRunCreator
 	seasonPackApplies  seasonPackApplies
 
-	backendPool atomic.Value
+	backendPool *fsops.Pool
 
-	injection             injector
-	completionSearch      completionSearcher
-	seasonPackAdd         seasonPackAdder
-	seasonPackLinkCreator func(ctx context.Context, plan *hardlinktree.TreePlan) (*fsops.TreeCreateResult, error)
-	filesShareAllocation  func(sourcePath, candidatePath string) (bool, error)
+	injection            injector
+	completionSearch     completionSearcher
+	seasonPackAdd        seasonPackAdder
+	filesShareAllocation func(sourcePath, candidatePath string) (bool, error)
 
 	settler *Settler
 	adder   *Adder
@@ -246,96 +223,115 @@ type Service struct {
 
 	metadataCredsRevisionLoader func(ctx context.Context) (time.Time, error)
 	metadataCredentialLoader    func(ctx context.Context) (apiKey, pin string, err error)
+	metadataTransport           http.RoundTripper
 	metadataService             *metadata.Service
 	metadataMu                  sync.RWMutex
 	metadataCredsRevision       time.Time
 	metadataCredsFingerprint    string
+	metadataLoadFailing         atomic.Bool
 
 	activityPublisher activity.Publisher
 }
 
-func NewService(
-	instanceStore *models.InstanceStore,
-	syncManager *qbittorrent.SyncManager,
-	filesManager *filesmanager.Service,
-	automationStore *models.CrossSeedStore,
-	blocklistStore *models.CrossSeedBlocklistStore,
-	jackettService *jackett.Service,
-	arrService *arr.Service,
-	externalProgramStore *models.ExternalProgramStore,
-	externalProgramService *externalprograms.Service,
-	completionStore *models.InstanceCrossSeedCompletionStore,
-	trackerCustomizationStore *models.TrackerCustomizationStore,
-	notifier notifications.Notifier,
-	systemNotices *systemnotice.Module,
-	recoverErroredTorrents bool,
-	seasonPackRunStore seasonPackRunCreator,
-	settler *Settler,
-	metadataCredsRevisionLoader func(ctx context.Context) (time.Time, error),
-	metadataCredentialLoader func(ctx context.Context) (apiKey, pin string, err error),
-) *Service {
-	searchCache := ttlcache.New[string, cachedTorrentSearchResults](
-		ttlcache.SetDefaultTTL(searchResultCacheTTL))
+type serviceSync interface {
+	qbittorrentSync
+	adderSync
+	partialPoolSync
+	alignerSync
+	copyGroupsSync
+	torrentLabels
+	SetFilesChangedHandler(handler func(instanceID int, hash string))
+}
 
-	asyncFilteringCache := ttlcache.New[string, *AsyncIndexerFilteringState](
-		ttlcache.SetDefaultTTL(searchResultCacheTTL),
-		ttlcache.DisableUpdateTime(true))
-	indexerDomainCache := ttlcache.New[string, string](
-		ttlcache.SetDefaultTTL(indexerDomainCacheTTL))
-	gazelleLocalCache := ttlcache.New[string, gazelleLocalResult](
-		ttlcache.SetDefaultTTL(gazelleLocalCacheTTL),
-		ttlcache.DisableUpdateTime(true))
-	contentFilesCache := ttlcache.New[string, qbt.TorrentFiles](
-		ttlcache.SetDefaultTTL(5 * time.Minute))
-	dedupCache := ttlcache.New[string, *dedupCacheEntry](
-		ttlcache.SetDefaultTTL(5 * time.Minute))
+var _ serviceSync = (*qbittorrent.SyncManager)(nil)
 
-	var arrLookup arrLookupService
-	if !isNilARRLookupService(arrService) {
-		arrLookup = arrService
-	}
+type settingsSource interface {
+	GetSettings(ctx context.Context) (*models.CrossSeedAutomationSettings, error)
+}
 
+type Parts struct {
+	Instances              instanceProvider
+	Sync                   serviceSync
+	FilesManager           *filesmanager.Service
+	CrossSeedStore         *models.CrossSeedStore
+	Settings               settingsSource
+	Blocklist              *models.CrossSeedBlocklistStore
+	Torznab                *jackett.Service
+	Arr                    arrLookupService
+	ExternalProgramStore   *models.ExternalProgramStore
+	ProgramRunner          programRunner
+	CompletionStore        *models.InstanceCrossSeedCompletionStore
+	TrackerCustomizations  trackerCustomizationProvider
+	Notifier               notifications.Notifier
+	SystemNotices          *systemnotice.Module
+	RecoverErroredTorrents bool
+	SeasonPackRuns         seasonPackRunCreator
+	Settler                *Settler
+	MetadataCredsRevision  func(ctx context.Context) (time.Time, error)
+	MetadataCredentials    func(ctx context.Context) (apiKey, pin string, err error)
+	MetadataTransport      http.RoundTripper
+	HelperTorrents         helperTorrents
+	MediaIDCache           mediaIDCache
+	BackendPool            *fsops.Pool
+	CrossSeedRoutes        *crossseedroute.Service
+	Activity               activity.Publisher
+}
+
+func NewService(p Parts) *Service {
 	svc := &Service{
-		instanceStore:                 instanceStore,
-		syncManager:                   syncManager,
-		filesManager:                  filesManager,
-		trackerCustomizationStore:     trackerCustomizationStore,
-		releaseCache:                  NewReleaseCache(),
-		searchResultCache:             searchCache,
-		asyncFilteringCache:           asyncFilteringCache,
-		gazelleLocalCache:             gazelleLocalCache,
-		indexerDomainCache:            indexerDomainCache,
+		instanceStore:             p.Instances,
+		syncManager:               p.Sync,
+		torrentLabels:             p.Sync,
+		helpers:                   p.HelperTorrents,
+		filesManager:              p.FilesManager,
+		mediaIDCacheStore:         p.MediaIDCache,
+		crossSeedRoutes:           p.CrossSeedRoutes,
+		trackerCustomizationStore: p.TrackerCustomizations,
+		releaseCache:              NewReleaseCache(),
+		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](
+			ttlcache.SetDefaultTTL(searchResultCacheTTL)),
+		asyncFilteringCache: ttlcache.New[string, *AsyncIndexerFilteringState](
+			ttlcache.SetDefaultTTL(searchResultCacheTTL),
+			ttlcache.DisableUpdateTime(true)),
+		gazelleLocalCache: ttlcache.New[string, gazelleLocalResult](
+			ttlcache.SetDefaultTTL(gazelleLocalCacheTTL),
+			ttlcache.DisableUpdateTime(true)),
+		indexerDomainCache: ttlcache.New[string, string](
+			ttlcache.SetDefaultTTL(indexerDomainCacheTTL)),
 		stringNormalizer:              stringutils.NewDefaultNormalizer(),
-		automationStore:               automationStore,
-		blocklistStore:                blocklistStore,
-		jackettService:                jackettService,
-		arrService:                    arrLookup,
-		notifier:                      notifier,
-		systemNotices:                 systemNotices,
-		externalProgramStore:          externalProgramStore,
-		completionStore:               completionStore,
-		recoverErroredTorrentsEnabled: recoverErroredTorrents,
-		seasonPackRunStore:            seasonPackRunStore,
+		automationStore:               p.CrossSeedStore,
+		settingsSource:                p.Settings,
+		blocklistStore:                p.Blocklist,
+		jackettService:                p.Torznab,
+		arrService:                    p.Arr,
+		notifier:                      p.Notifier,
+		systemNotices:                 p.SystemNotices,
+		externalProgramStore:          p.ExternalProgramStore,
+		programRunner:                 p.ProgramRunner,
+		completionStore:               p.CompletionStore,
+		recoverErroredTorrentsEnabled: p.RecoverErroredTorrents,
+		seasonPackRunStore:            p.SeasonPackRuns,
 		automationWake:                make(chan struct{}, 1),
 		scheduleWake:                  make(chan struct{}, 1),
 		domainMappings:                initializeDomainMappings(),
-		torrentFilesCache:             contentFilesCache,
-		dedupCache:                    dedupCache,
-		metrics:                       NewServiceMetrics(),
-		completionLanes:               make(map[int]*completionLane),
-		completionPollInterval:        defaultCompletionCheckingPollInterval,
-		completionTimeout:             defaultCompletionCheckingTimeout,
-		completionRetryDelay:          defaultCompletionCheckingRetryDelay,
-		completionMaxAttempts:         maxCompletionCheckingAttempts,
-		settler:                       settler,
-		metadataCredsRevisionLoader:   metadataCredsRevisionLoader,
-		metadataCredentialLoader:      metadataCredentialLoader,
-		metadataService:               metadata.NewService("", ""),
-		activityPublisher:             activity.NopPublisher{},
-		analyzeMediaFile:              analyzeMediaFile,
-	}
-	if externalProgramService != nil {
-		svc.programRunner = externalProgramService
+		torrentFilesCache: ttlcache.New[string, qbt.TorrentFiles](
+			ttlcache.SetDefaultTTL(5 * time.Minute)),
+		dedupCache: ttlcache.New[string, *dedupCacheEntry](
+			ttlcache.SetDefaultTTL(5 * time.Minute)),
+		metrics:                     NewServiceMetrics(),
+		completionLanes:             make(map[int]*completionLane),
+		completionPollInterval:      defaultCompletionCheckingPollInterval,
+		completionTimeout:           defaultCompletionCheckingTimeout,
+		completionRetryDelay:        defaultCompletionCheckingRetryDelay,
+		completionMaxAttempts:       maxCompletionCheckingAttempts,
+		backendPool:                 p.BackendPool,
+		settler:                     p.Settler,
+		metadataCredsRevisionLoader: p.MetadataCredsRevision,
+		metadataCredentialLoader:    p.MetadataCredentials,
+		metadataTransport:           p.MetadataTransport,
+		metadataService:             metadata.NewService("", "", p.MetadataTransport),
+		activityPublisher:           p.Activity,
+		analyzeMediaFile:            analyzeMediaFile,
 	}
 	if sharedextents.Supported {
 		svc.filesShareAllocation = sharedextents.FilesShareAllocation
@@ -343,16 +339,14 @@ func NewService(
 	svc.injection = svc
 	svc.completionSearch = svc
 	svc.seasonPackAdd = svc
-	svc.adder = NewAdder(syncManager, blocklistStore, settler, svc.ResumeBudgetBytes, svc.RunExternalProgram)
-	svc.aligner = NewAligner(syncManager)
-	if syncManager != nil {
-		syncManager.SetFilesChangedHandler(svc.forgetLocalRead)
-		svc.copyGroups = newCopyGroupsJob(svc, syncManager)
-	}
+	svc.adder = NewAdder(p.Sync, p.Blocklist, p.Settler, p.CrossSeedRoutes, svc.ResumeBudgetBytes, svc.RunExternalProgram)
+	svc.aligner = NewAligner(p.Sync)
+	p.Sync.SetFilesChangedHandler(svc.forgetLocalRead)
+	svc.copyGroups = newCopyGroupsJob(svc, p.Sync)
 	svc.partialPool = &partialPoolCoordinator{
-		automationStore: automationStore,
-		instanceStore:   instanceStore,
-		syncManager:     syncManager,
+		automationStore: p.CrossSeedStore,
+		instanceStore:   p.Instances,
+		syncManager:     p.Sync,
 		settings:        svc.GetAutomationSettings,
 		partialPoolWake: make(chan partialPoolWake, 100),
 	}
@@ -362,79 +356,48 @@ func NewService(
 
 func (s *Service) MetricsCollectors() []prometheus.Collector { return s.metrics.Collectors() }
 
-func NewServiceWithAutomationStore(automationStore *models.CrossSeedStore) *Service {
-	svc := &Service{automationStore: automationStore}
-	svc.injection = svc
-	svc.completionSearch = svc
-	svc.seasonPackAdd = svc
-	svc.partialPool = &partialPoolCoordinator{
-		automationStore: automationStore,
-		settings:        svc.GetAutomationSettings,
-		partialPoolWake: make(chan partialPoolWake, 100),
+func (s *Service) metadataLoadRecovered() {
+	if s.metadataLoadFailing.Load() {
+		s.metadataLoadFailing.Store(false)
 	}
-	return svc
 }
 
-func (s *Service) SetMediaIDCacheStore(store *models.MediaIDCacheStore) {
-	if s == nil || store == nil {
-		return
+func (s *Service) keepMetadataService(err error, msg string) *metadata.Service {
+	event := log.Trace()
+	if s.metadataLoadFailing.CompareAndSwap(false, true) {
+		event = log.Debug()
 	}
-	s.mediaIDCacheStore = store
-}
-
-func (s *Service) SetCrossSeedRoutes(routes *crossseedroute.Service) {
-	s.crossSeedRoutes = routes
-}
-
-func (s *Service) SetActivityPublisher(publisher activity.Publisher) {
-	if s == nil || publisher == nil {
-		return
-	}
-	s.activityPublisher = publisher
+	event.Err(err).Msg(msg)
+	s.metadataMu.RLock()
+	defer s.metadataMu.RUnlock()
+	return s.metadataService
 }
 
 func (s *Service) getMetadataService(ctx context.Context) *metadata.Service {
-	if s.metadataCredentialLoader == nil {
-		s.metadataMu.RLock()
+	revision, err := s.metadataCredsRevisionLoader(ctx)
+	if err != nil {
+		return s.keepMetadataService(err, "metadata: failed to load TVDB credential revision, using existing service")
+	}
+
+	s.metadataMu.RLock()
+	if revision.Equal(s.metadataCredsRevision) {
 		svc := s.metadataService
 		s.metadataMu.RUnlock()
+		s.metadataLoadRecovered()
 		return svc
 	}
-
-	var revision time.Time
-	if s.metadataCredsRevisionLoader != nil {
-		var err error
-		revision, err = s.metadataCredsRevisionLoader(ctx)
-		if err != nil {
-			log.Debug().Err(err).Msg("metadata: failed to load TVDB credential revision, using existing service")
-			s.metadataMu.RLock()
-			svc := s.metadataService
-			s.metadataMu.RUnlock()
-			return svc
-		}
-
-		s.metadataMu.RLock()
-		if revision.Equal(s.metadataCredsRevision) {
-			svc := s.metadataService
-			s.metadataMu.RUnlock()
-			return svc
-		}
-		s.metadataMu.RUnlock()
-	}
+	s.metadataMu.RUnlock()
 
 	apiKey, pin, err := s.metadataCredentialLoader(ctx)
 	if err != nil {
-		log.Debug().Err(err).Msg("metadata: failed to load TVDB credentials, using existing service")
-		s.metadataMu.RLock()
-		svc := s.metadataService
-		s.metadataMu.RUnlock()
-		return svc
+		return s.keepMetadataService(err, "metadata: failed to load TVDB credentials, using existing service")
 	}
+	s.metadataLoadRecovered()
 
 	fingerprint := metadataCredentialsFingerprint(apiKey, pin)
 
 	s.metadataMu.RLock()
-	if fingerprint == s.metadataCredsFingerprint && (s.metadataCredsRevisionLoader == nil || revision.Equal(s.metadataCredsRevision)) {
+	if fingerprint == s.metadataCredsFingerprint && revision.Equal(s.metadataCredsRevision) {
 		svc := s.metadataService
 		s.metadataMu.RUnlock()
 		return svc
@@ -444,12 +407,12 @@ func (s *Service) getMetadataService(ctx context.Context) *metadata.Service {
 	s.metadataMu.Lock()
 	defer s.metadataMu.Unlock()
 
-	if s.metadataCredsRevisionLoader != nil && metadataRevisionIsNewer(s.metadataCredsRevision, revision) {
+	if metadataRevisionIsNewer(s.metadataCredsRevision, revision) {
 		return s.metadataService
 	}
 
-	if fingerprint != s.metadataCredsFingerprint || (s.metadataCredsRevisionLoader != nil && !revision.Equal(s.metadataCredsRevision)) {
-		s.metadataService = metadata.NewService(apiKey, pin)
+	if fingerprint != s.metadataCredsFingerprint || !revision.Equal(s.metadataCredsRevision) {
+		s.metadataService = metadata.NewService(apiKey, pin, s.metadataTransport)
 		s.metadataCredsRevision = revision
 		s.metadataCredsFingerprint = fingerprint
 	}
@@ -466,49 +429,13 @@ func metadataRevisionIsNewer(cached, candidate time.Time) bool {
 	return cached.After(candidate)
 }
 
-func (s *Service) SetBackendPool(pool *fsops.Pool) {
-	s.backendPool.Store(pool)
-}
-
-func (s *Service) getBackendPool() *fsops.Pool {
-	v := s.backendPool.Load()
-	if v == nil {
-		return nil
-	}
-	return v.(*fsops.Pool)
-}
-
 func (s *Service) getBackendForInstance(ctx context.Context, instanceID int, capability models.FilesystemCapability) (fsops.Backend, error) {
-	pool := s.getBackendPool()
+	pool := s.backendPool
 	if pool == nil {
 		return nil, errors.New("backend pool not configured")
 	}
 	backend, _, err := pool.Require(ctx, instanceID, capability)
 	return backend, err
-}
-
-func (s *Service) HealthCheck(ctx context.Context) error {
-	_, err := s.instanceStore.List(ctx)
-	if err != nil {
-		return fmt.Errorf("instance store health check failed: %w", err)
-	}
-
-	if s.searchResultCache == nil || s.asyncFilteringCache == nil || s.indexerDomainCache == nil {
-		return errors.New("cache initialization failed")
-	}
-
-	if s.releaseCache == nil {
-		return errors.New("release cache initialization failed")
-	}
-
-	if s.automationSettingsLoader != nil {
-		_, err := s.automationSettingsLoader(ctx)
-		if err != nil {
-			return fmt.Errorf("automation settings loader failed: %w", err)
-		}
-	}
-
-	return nil
 }
 
 func activeInstancesOnly(instances []*models.Instance) []*models.Instance {
@@ -713,17 +640,15 @@ func (s *Service) getTorrentFilesCached(ctx context.Context, instanceID int, has
 		return nil, fmt.Errorf("%w: torrent hash is required", ErrInvalidRequest)
 	}
 
-	if s.torrentFilesCache != nil {
-		if cached, ok := s.torrentFilesCache.Get(key); ok {
-			log.Trace().
-				Int("instanceID", instanceID).
-				Str("hash", hash).
-				Msg("Using cached torrent files")
-			return cloneTorrentFiles(cached), nil
-		}
+	if cached, ok := s.torrentFilesCache.Get(key); ok {
+		log.Trace().
+			Int("instanceID", instanceID).
+			Str("hash", hash).
+			Msg("Using cached torrent files")
+		return cloneTorrentFiles(cached), nil
 	}
 
-	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash})
+	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, err
 	}
@@ -733,9 +658,7 @@ func (s *Service) getTorrentFilesCached(ctx context.Context, instanceID int, has
 		return nil, fmt.Errorf("torrent files not found for hash %s", hash)
 	}
 
-	if s.torrentFilesCache != nil {
-		_ = s.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
-	}
+	_ = s.torrentFilesCache.Set(key, cloneTorrentFiles(files), ttlcache.DefaultTTL)
 
 	log.Trace().
 		Int("instanceID", instanceID).
