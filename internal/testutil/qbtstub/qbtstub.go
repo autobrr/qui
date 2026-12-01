@@ -92,6 +92,7 @@ type Server struct {
 	Platform            string
 	Libtorrent          string
 	CategoriesStatus    int
+	PreferencesStatus   int
 	WebAPIVersion       string
 	WebAPIVersionStatus int
 	HangWebAPIVersion   bool
@@ -555,6 +556,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, map[string]any{"platform": s.Platform, "libtorrent": s.Libtorrent})
 	case "app/preferences":
+		if s.PreferencesStatus != 0 {
+			w.WriteHeader(s.PreferencesStatus)
+			return
+		}
 		downloadPath := s.DownloadPath
 		if downloadPath == "" {
 			downloadPath = join(s.savePath, "incomplete")

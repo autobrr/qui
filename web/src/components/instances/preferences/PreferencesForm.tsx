@@ -67,7 +67,7 @@ export function PreferencesForm({ instanceId, fields }: PreferencesFormProps) {
         await updatePreferences(changed as Partial<AppPreferences>)
       } catch (error) {
         console.error("Failed to save preferences:", error)
-        const held = error instanceof APIError && error.status === 409
+        const held = error instanceof APIError && error.code === "torrent_held"
         const reason = error instanceof Error ? formatErrorMessage(error.message) : undefined
         toast.error(t("preferences.toast.saveFailed"), {
           description: held ? t("preferences.toast.held") : reason,

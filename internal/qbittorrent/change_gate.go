@@ -114,7 +114,7 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 	if !checkHolds && !helperFiles && !endShares {
 		return admitted{}, nil
 	}
-	if keeps, err := sm.keepsDefaultPaths(ctx, instanceID, change, checkHolds); keeps || err != nil {
+	if keeps, err := sm.keepsDefaultPaths(ctx, instanceID, change); keeps || err != nil {
 		return admitted{}, err
 	}
 
@@ -183,16 +183,13 @@ func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change
 	return append(cached, fresh...), nil
 }
 
-func (sm *SyncManager) keepsDefaultPaths(ctx context.Context, instanceID int, change Change, checkHolds bool) (bool, error) {
+func (sm *SyncManager) keepsDefaultPaths(ctx context.Context, instanceID int, change Change) (bool, error) {
 	if change.Kind != ChangeSetPreferences {
 		return false, nil
 	}
 	current, err := sm.freshAppPreferences(ctx, instanceID)
 	if err != nil {
-		if checkHolds {
-			return false, &HoldCheckError{Err: err}
-		}
-		return false, nil
+		return false, &HoldCheckError{Err: err}
 	}
 	return !change.DefaultPaths.newIn(*current), nil
 }

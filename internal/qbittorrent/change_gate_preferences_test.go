@@ -5,6 +5,7 @@ package qbittorrent
 
 import (
 	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -165,5 +166,18 @@ func TestARejectedDefaultPathSaveLeavesTheShareRunning(t *testing.T) {
 
 	require.ErrorIs(t, err, prefcatalog.ErrInvalidPatch)
 	require.Empty(t, r.ender.ended, "a save that qui rejects ends no Share")
+	require.Zero(t, r.stub.Writes("app/setPreferences"))
+}
+
+func TestADefaultPathSaveIsRefusedWhenThePreferencesCannotBeRead(t *testing.T) {
+	t.Parallel()
+	r := newPreferencesRig(t, true, false)
+	r.stub.PreferencesStatus = http.StatusInternalServerError
+
+	err := r.sm.SetAppPreferences(t.Context(), r.instanceID, map[string]any{"save_path": r.p("torrents")}, userActor)
+
+	_, ok := errors.AsType[*HoldCheckError](err)
+	require.True(t, ok, "a save qui cannot compare with the current paths is refused, got %v", err)
+	require.Empty(t, r.ender.ended, "a save that may change nothing ends no Share")
 	require.Zero(t, r.stub.Writes("app/setPreferences"))
 }

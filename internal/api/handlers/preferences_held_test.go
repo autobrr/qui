@@ -70,6 +70,7 @@ func TestUpdatePreferences_RefusesANewDefaultSavePathWhileATransferHoldsAnAutoTM
 
 	require.Equal(t, http.StatusConflict, rec.Code)
 	require.Contains(t, rec.Body.String(), "a Transfer holds this torrent")
+	require.Contains(t, rec.Body.String(), `"code":"torrent_held"`)
 	require.Zero(t, stub.Writes("app/setPreferences"))
 
 	rec = patchPreferences(t, handler, instanceID, map[string]any{"dht": false})
