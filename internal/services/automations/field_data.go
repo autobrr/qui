@@ -68,8 +68,9 @@ type knownField struct {
 }
 
 var knownFields = func() []knownField {
-	var fields []knownField
-	for _, field := range fieldsWhere(func(spec FieldSpec) bool { return spec.known != nil }) {
+	names := fieldsWhere(func(spec FieldSpec) bool { return spec.known != nil })
+	fields := make([]knownField, 0, len(names))
+	for _, field := range names {
 		spec := ConditionFields[field]
 		fields = append(fields, knownField{
 			field:           field,
