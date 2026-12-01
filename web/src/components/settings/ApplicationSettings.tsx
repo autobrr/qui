@@ -60,8 +60,9 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     refetchInterval: 2 * 60 * 1000,
     retry: (failureCount, error) => !noCheckSucceeded(error) && failureCount < 3,
   })
-  const { data: bannerRelease } = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
-  const latest = latestVersionQuery.data ?? bannerRelease
+  const bannerQuery = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
+  const bannerIsNewer = bannerQuery.data && bannerQuery.dataUpdatedAt > latestVersionQuery.dataUpdatedAt
+  const latest = bannerIsNewer ? bannerQuery.data : latestVersionQuery.data
 
   const selfUpdate = useSelfUpdate()
   const { setConfirmOpen } = selfUpdate

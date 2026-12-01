@@ -33,7 +33,7 @@ const release = { tag_name: "v1.31.1", html_url: "https://example.invalid/releas
 
 let latest: () => Response
 
-function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; onWhatsNewOpened?: () => void } = {}) {
+function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void } = {}) {
   latest = answer
   let latestRequests = 0
   server.use(
@@ -45,7 +45,7 @@ function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRe
     })
   )
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })
-  if (options.bannerRelease) client.setQueryData(["latest-version"], options.bannerRelease)
+  if (options.bannerRelease) client.setQueryData(["latest-version"], options.bannerRelease, { updatedAt: options.bannerUpdatedAt })
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory({ initialEntries: ["/settings"] }) })
   render(
     <RouterContextProvider router={router}>
@@ -113,11 +113,42 @@ it("asks again every two minutes, so it learns of a check that succeeded later",
   expect(await screen.findByText("Update available")).toBeTruthy()
 })
 
-it("shows the release that the sidebar already knows and opens its notes", async () => {
-  const onWhatsNewOpened = vi.fn()
-  renderPanel(() => new HttpResponse(null, { status: 204 }), { bannerRelease: release, onWhatsNewOpened })
+it("shows a release that the sidebar learned after the last answer of the tab", async () => {
+  renderPanel(() => new HttpResponse(null, { status: 204 }))
+  expect(await screen.findByText("Up to date")).toBeTruthy()
+
+  act(() => {
+    client.setQueryData(["latest-version"], release)
+  })
 
   expect(await screen.findByText("Update available")).toBeTruthy()
   expect(screen.getByText("v1.31.1")).toBeTruthy()
+})
+
+it("says up to date when its own answer is newer than the release of the sidebar", async () => {
+  renderPanel(() => new HttpResponse(null, { status: 204 }), { bannerRelease: release, bannerUpdatedAt: 1 })
+
+  expect(await screen.findByText("Up to date")).toBeTruthy()
+  expect(screen.queryByText("v1.31.1")).toBeNull()
+})
+
+it("opens the notes of the release that the sidebar knows before the tab has an answer", async () => {
+  const onWhatsNewOpened = vi.fn()
+  renderPanel(() => HttpResponse.json({ error: "No update check has succeeded" }, { status: 503 }), { bannerRelease: release, onWhatsNewOpened })
+
+  expect(await screen.findByText("Could not check")).toBeTruthy()
   expect(onWhatsNewOpened).toHaveBeenCalled()
+})
+
+it("keeps its release when the sidebar later finds no update", async () => {
+  renderPanel(() => HttpResponse.json(release))
+  expect(await screen.findByText("Update available")).toBeTruthy()
+
+  await act(async () => {
+    client.setQueryData(["latest-version"], null, { updatedAt: Date.now() + 60_000 })
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+
+  expect(screen.getByText("Update available")).toBeTruthy()
+  expect(screen.getByText("v1.31.1")).toBeTruthy()
 })
