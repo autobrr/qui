@@ -128,7 +128,7 @@ func TestSyncManager_ClearTrackerHealthAndRefetch(t *testing.T) {
 				trackerHealthCache: map[int]*TrackerHealthSnapshot{1: before},
 			}
 
-			sm.clearTrackerHealthAndRefetch(1, tt.hashesToRemove)
+			sm.clearTrackerHealthAndRefetch(t.Context(), 1, tt.hashesToRemove)
 
 			after := sm.GetTrackerHealthSnapshot(1)
 			assert.Equal(t, tt.expectedUnreg, after.Count(TrackerHealthUnregistered), "Unregistered count")
@@ -156,14 +156,14 @@ func TestSyncManager_ClearTrackerHealthAndRefetch_NotifiesOnlyOnChange(t *testin
 		"error":        TrackerHealthError,
 	})
 
-	sm.clearTrackerHealthAndRefetch(1, []string{"down", "missing"})
+	sm.clearTrackerHealthAndRefetch(t.Context(), 1, []string{"down", "missing"})
 	assert.Equal(t, []int{1}, sink.getTrackerHealthUpdates())
 	assert.Equal(t, 0, sm.trackerHealthCache[1].Count(TrackerHealthDown))
 	assert.Empty(t, sm.trackerHealthCache[1].Health("down"))
 
-	sm.clearTrackerHealthAndRefetch(1, []string{"missing"})
-	sm.clearTrackerHealthAndRefetch(2, []string{"unregistered"})
-	sm.clearTrackerHealthAndRefetch(1, nil)
+	sm.clearTrackerHealthAndRefetch(t.Context(), 1, []string{"missing"})
+	sm.clearTrackerHealthAndRefetch(t.Context(), 2, []string{"unregistered"})
+	sm.clearTrackerHealthAndRefetch(t.Context(), 1, nil)
 	assert.Equal(t, []int{1}, sink.getTrackerHealthUpdates())
 }
 
@@ -199,7 +199,7 @@ func TestSyncManager_TrackerHealthCache_ConcurrentAccess(t *testing.T) {
 	for i := range 5 {
 		wg.Go(func() {
 			for j := range 20 {
-				sm.clearTrackerHealthAndRefetch(1, []string{fmt.Sprintf("hash%d", i*20+j)})
+				sm.clearTrackerHealthAndRefetch(t.Context(), 1, []string{fmt.Sprintf("hash%d", i*20+j)})
 			}
 		})
 	}
@@ -475,8 +475,7 @@ func TestSyncManager_SortTorrentsByStatus_StoppedAfterSeeding(t *testing.T) {
 	assert.Equal(t, []string{"seeding", "stopped", "stalled"}, hashes(torrents))
 }
 
-func TestSyncManager_FilterTorrentsBySearch_BracketsAndGlobs(t *testing.T) {
-	sm := &SyncManager{}
+func TestTorrentSearch_BracketsAndGlobs(t *testing.T) {
 	torrents := []qbt.Torrent{
 		{Name: "[Grp] Some Show - 05 [1080p].mkv", Category: "anime", Tags: "fansub, weekly"},
 		{Name: "Who Is It? [Grp]", Category: "music"},
@@ -504,7 +503,7 @@ func TestSyncManager_FilterTorrentsBySearch_BracketsAndGlobs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []string
-			for _, torrent := range sm.filterTorrentsBySearch(torrentRefs(torrents), tt.search) {
+			for _, torrent := range searchTorrents(torrentRefs(torrents), tt.search) {
 				got = append(got, torrent.Name)
 			}
 			assert.Equal(t, tt.want, got)
@@ -513,8 +512,6 @@ func TestSyncManager_FilterTorrentsBySearch_BracketsAndGlobs(t *testing.T) {
 }
 
 func TestSyncManager_SearchFunctionality(t *testing.T) {
-	sm := &SyncManager{}
-
 	torrents := []qbt.Torrent{
 		{Name: "Ubuntu.20.04.LTS.Desktop.amd64.iso", Category: "linux", Tags: "ubuntu,desktop", Hash: "aa11aa11"},
 		{Name: "Windows.10.Pro.x64.iso", Category: "windows", Tags: "microsoft,os", Hash: "bb22bb22"},
@@ -524,8 +521,8 @@ func TestSyncManager_SearchFunctionality(t *testing.T) {
 		{Name: "Music.Album.2023.FLAC", Category: "music", Tags: "flac,2023", Hash: "ff66ff66"},
 	}
 
-	t.Run("filterTorrentsBySearch exact match", func(t *testing.T) {
-		results := sm.filterTorrentsBySearch(torrentRefs(torrents), "ubuntu")
+	t.Run("search exact match", func(t *testing.T) {
+		results := searchTorrents(torrentRefs(torrents), "ubuntu")
 
 		assert.Len(t, results, 2, "Should find 2 Ubuntu torrents")
 
@@ -536,20 +533,20 @@ func TestSyncManager_SearchFunctionality(t *testing.T) {
 		}
 	})
 
-	t.Run("filterTorrentsBySearch hash match", func(t *testing.T) {
-		results := sm.filterTorrentsBySearch(torrentRefs(torrents), "dd44")
+	t.Run("search hash match", func(t *testing.T) {
+		results := searchTorrents(torrentRefs(torrents), "dd44")
 
 		assert.Len(t, results, 1, "Should find torrent by hash")
 		assert.Equal(t, "Movie.2023.1080p.BluRay.x264", results[0].Name)
 	})
 
-	t.Run("filterTorrentsBySearch non-hex search skips hash fields", func(t *testing.T) {
-		results := sm.filterTorrentsBySearch(torrentRefs(torrents), "x264")
+	t.Run("search non-hex search skips hash fields", func(t *testing.T) {
+		results := searchTorrents(torrentRefs(torrents), "x264")
 		assert.Len(t, results, 2, "Should match names, not hashes")
 	})
 
-	t.Run("filterTorrentsBySearch glob episode example skips season packs", func(t *testing.T) {
-		results := sm.filterTorrentsBySearch([]*qbt.Torrent{
+	t.Run("search glob episode example skips season packs", func(t *testing.T) {
+		results := searchTorrents([]*qbt.Torrent{
 			{Name: "Some.Show.S02E03.1080p.WEB-DL.DDP5.1.H.264-GRP"},
 			{Name: "Some.Show.S01.1080p.WEB-DL.DDP5.1.H.264-GRP"},
 		}, "*S[0-9][0-9]E[0-9][0-9]*")
@@ -613,11 +610,10 @@ func BenchmarkSyncManager_FilterTorrentsBySearch(b *testing.B) {
 	zerolog.SetGlobalLevel(zerolog.Disabled)
 	defer zerolog.SetGlobalLevel(oldLevel)
 
-	sm := &SyncManager{}
 	torrents := createTestTorrents(1000)
 
 	for b.Loop() {
-		results := sm.filterTorrentsBySearch(torrentRefs(torrents), "test-torrent-5")
+		results := searchTorrents(torrentRefs(torrents), "test-torrent-5")
 		if len(results) == 0 {
 			b.Fatal("Should find at least one match")
 		}

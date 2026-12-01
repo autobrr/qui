@@ -38,7 +38,7 @@ func TestMemoryBudget_StreamPayload(t *testing.T) {
 	manager := NewStreamManager(pool, sm, sm, fakeInstanceStore{})
 	t.Cleanup(func() { _ = manager.Shutdown(context.Background()) })
 	opts := StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 1, Sort: "added_on", Order: "desc", Limit: 300}}
-	group := &subscriptionGroup{key: streamOptionsKey(opts), options: opts}
+	group := &subscriptionGroup{key: streamGroupKey(opts), options: opts}
 
 	allocated := biglib.AllocatedBytes(5, func() {
 		payload := manager.buildGroupUpdatePayload(group, opts, &StreamMeta{InstanceID: 1, IncludeCounts: true})

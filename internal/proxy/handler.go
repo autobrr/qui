@@ -32,6 +32,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/internal/services/reannounce"
 	"github.com/autobrr/qui/pkg/httphelpers"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -77,7 +78,7 @@ type deleteNoter interface {
 }
 
 type sessionRefresher interface {
-	LoginCtx(context.Context) error
+	Login(context.Context) error
 }
 
 type proxyContext struct {
@@ -398,9 +399,23 @@ func (h *Handler) Routes(r chi.Router) {
 	proxyRouter := r.With(ClientAPIKeyMiddleware(h.clientAPIKeyStore))
 
 	proxyRouter.Route(proxyRoute, func(pr chi.Router) {
-		pr.Use(h.prepareProxyContextMiddleware, h.noteTorrentWrites)
-
-		pr.Post("/api/v2/torrents/reannounce", h.handleReannounce)
+		writes := map[string]http.HandlerFunc{
+			"/api/v2/torrents/reannounce":        h.handleReannounce,
+			"/api/v2/torrents/setLocation":       h.handleSetLocation,
+			"/api/v2/torrents/renameFile":        h.handleRenameFile,
+			"/api/v2/torrents/renameFolder":      h.handleRenameFolder,
+			"/api/v2/torrents/rename":            h.handleRenameTorrent,
+			"/api/v2/torrents/filePrio":          h.handleFilePrio,
+			"/api/v2/torrents/removeCategories":  h.handleRemoveCategories,
+			"/api/v2/torrents/delete":            h.handleDeleteTorrents,
+			"/api/v2/torrents/add":               h.handleAddTorrents,
+			"/api/v2/torrents/setCategory":       h.handleSetCategory,
+			"/api/v2/torrents/setAutoManagement": h.handleSetAutoManagement,
+			"/api/v2/torrents/editCategory":      h.handleEditCategory,
+			"/api/v2/torrents/setSavePath":       h.handleSetSavePath,
+			"/api/v2/torrents/setDownloadPath":   h.handleSetDownloadPath,
+		}
+		pr.Use(h.routeByForwardedPath, postOnly(writes), h.prepareProxyContextMiddleware, h.noteTorrentWrites)
 
 		pr.Post("/api/v2/auth/login", h.handleAuthLogin)
 		pr.Get("/api/v2/sync/maindata", h.handleSyncMainData)
@@ -413,17 +428,9 @@ func (h *Handler) Routes(r chi.Router) {
 		pr.Get("/api/v2/torrents/search", h.handleTorrentSearch)
 		pr.Get("/api/v2/torrents/mediainfo", h.handleTorrentMediaInfo)
 
-		pr.Post("/api/v2/torrents/setLocation", h.handleSetLocation)
-		pr.Post("/api/v2/torrents/renameFile", h.handleRenameFile)
-		pr.Post("/api/v2/torrents/renameFolder", h.handleRenameFolder)
-		pr.Post("/api/v2/torrents/delete", h.handleDeleteTorrents)
-		pr.Post("/api/v2/torrents/add", h.handleAddTorrents)
-
-		pr.Post("/api/v2/torrents/setCategory", h.handleSetCategory)
-		pr.Post("/api/v2/torrents/setAutoManagement", h.handleSetAutoManagement)
-		pr.Post("/api/v2/torrents/editCategory", h.handleEditCategory)
-		pr.Post("/api/v2/torrents/setSavePath", h.handleSetSavePath)
-		pr.Post("/api/v2/torrents/setDownloadPath", h.handleSetDownloadPath)
+		for path, handle := range writes {
+			pr.Post(path, handle)
+		}
 
 		pr.HandleFunc("/", h.ServeHTTP)
 		pr.HandleFunc("/*", h.ServeHTTP)
@@ -501,7 +508,7 @@ func (h *Handler) prepareProxyContext(r *http.Request) (*proxyContext, error) {
 	proxyCtx := &proxyContext{
 		instanceID:  instanceID,
 		instanceURL: instanceURL,
-		httpClient:  client.GetHTTPClient(),
+		httpClient:  client.HTTPClient(),
 		basicAuth:   basicAuth,
 		apiKey:      apiKey,
 		session:     client,
@@ -551,7 +558,7 @@ func (pc *proxyContext) refreshSession(ctx context.Context) error {
 	if pc == nil || pc.session == nil {
 		return errors.New("proxy session refresh unavailable")
 	}
-	return pc.session.LoginCtx(ctx)
+	return pc.session.Login(ctx)
 }
 
 func (h *Handler) writeProxyError(w http.ResponseWriter) {
@@ -575,7 +582,7 @@ func restoreBody(r *http.Request, body []byte) {
 	r.ContentLength = int64(len(body))
 }
 
-func uniqueHashes(values []string) []string {
+func uniqueHashesKeepingText(values []string) []string {
 	result := make([]string, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
 	for _, value := range values {
@@ -1014,7 +1021,7 @@ func parseHashesQueryValues(queryParams url.Values) []string {
 		return nil
 	}
 
-	return uniqueHashes(rawHashes)
+	return uniqueHashesKeepingText(rawHashes)
 }
 
 func mergeUniqueStringSlices(valueSets ...[]string) []string {
@@ -1224,7 +1231,7 @@ func (h *Handler) handleTorrentsInfo(w http.ResponseWriter, r *http.Request) {
 		Sort:               sort,
 		Order:              order,
 		Filters:            filters,
-		FullPasskeyAccess:  true,
+		Audience:           secrets.Full(),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -1310,10 +1317,6 @@ func (h *Handler) handleTorrentSearch(w http.ResponseWriter, r *http.Request) {
 		order = "desc"
 	}
 
-	if limit == 0 {
-		limit = 100000
-	}
-
 	log.Trace().
 		Int("instanceId", instanceID).
 		Str("client", clientAPIKey.ClientName).
@@ -1342,7 +1345,7 @@ func (h *Handler) handleTorrentSearch(w http.ResponseWriter, r *http.Request) {
 		Search:             search,
 		Filters:            filters,
 		SidebarCounts:      true,
-		FullPasskeyAccess:  true,
+		Audience:           secrets.Full(),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -1546,7 +1549,7 @@ func (h *Handler) handleTorrentFiles(w http.ResponseWriter, r *http.Request) {
 		Str("hash", hash).
 		Msg("Handling torrent files request via qui sync manager")
 
-	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash, qbittorrent.FileListRead{})
 	if err != nil {
 		log.Error().
 			Err(err).
@@ -1711,6 +1714,9 @@ func (h *Handler) handleSetLocation(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
+	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hashes")) {
+		return
+	}
 
 	hashes := r.Form.Get("hashes")
 
@@ -1754,9 +1760,9 @@ func (h *Handler) handleSetLocation(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupSetLocation, Hashes: splitHashes(form.get("hashes")),
-			Path: strings.TrimSpace(form.get("location"))}, true
+	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation,
+			Path: strings.TrimSpace(form.get("location"))}.On(splitHashes(form.get("hashes"))), true
 	})
 }
 
@@ -1783,7 +1789,7 @@ func (h *Handler) handleReannounce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	requested := uniqueHashes(strings.Split(r.Form.Get("hashes"), "|"))
+	requested := uniqueHashesKeepingText(strings.Split(r.Form.Get("hashes"), "|"))
 	if len(requested) == 0 {
 		restoreBody(r, bodyBytes)
 		h.proxy.ServeHTTP(w, r)
@@ -1832,6 +1838,9 @@ func (h *Handler) handleRenameFile(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to parse renameFile form")
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
+		return
+	}
+	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hash")) {
 		return
 	}
 
@@ -1885,6 +1894,9 @@ func (h *Handler) handleRenameFolder(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		log.Warn().Err(err).Int("instanceId", instanceID).Msg("Failed to parse renameFolder form")
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
+		return
+	}
+	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hash")) {
 		return
 	}
 
@@ -1973,8 +1985,13 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "qui cannot read the torrents and the deleteFiles value of this delete", http.StatusBadRequest)
 		return
 	}
+	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hashes")) {
+		return
+	}
 	if deleteFiles {
-		if err := h.syncManager.RefuseHelperFiles(ctx, instanceID, noted); err != nil {
+		change := qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On(noted)
+		actor := qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: clientAPIKey.ClientName}
+		if err := h.syncManager.CheckChange(ctx, instanceID, change, actor); err != nil {
 			log.Warn().Err(err).Int("instanceId", instanceID).Str("client", clientAPIKey.ClientName).
 				Msg("Refused a proxied delete with files")
 			http.Error(w, err.Error(), http.StatusConflict)
@@ -2025,8 +2042,8 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	h.deleteNoter.NoteProxiedDelete(ctx, instanceID, noted, clientAPIKey.ClientName)
-	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupDelete, Hashes: splitHashes(form.get("hashes"))},
+	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On(splitHashes(form.get("hashes"))),
 			strings.EqualFold(form.get("deleteFiles"), "true")
 	})
 }

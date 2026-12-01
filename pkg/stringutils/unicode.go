@@ -83,6 +83,8 @@ func normalized(s string) string {
 	s = strings.ReplaceAll(s, "`", "")
 
 	s = strings.ReplaceAll(s, ":", " ")
+	s = strings.ReplaceAll(s, "\uA789", " ")
+	s = strings.ReplaceAll(s, "\u2236", " ")
 
 	s = strings.ReplaceAll(s, "!", "")
 	s = strings.ReplaceAll(s, "?", "")

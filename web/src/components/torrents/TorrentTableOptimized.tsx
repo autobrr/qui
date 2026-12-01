@@ -26,8 +26,8 @@ import { usePersistedColumnSorting } from "@/hooks/usePersistedColumnSorting"
 import { usePersistedColumnVisibility } from "@/hooks/usePersistedColumnVisibility"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { useTorrentListEmptyMessage } from "@/hooks/useTorrentListEmptyMessage"
+import { useTorrentListNarrowing } from "@/hooks/useTorrentListNarrowing"
 import { TORRENT_STREAM_POLL_INTERVAL_SECONDS, useTorrentListController } from "@/hooks/useTorrentListController"
-import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
 import { getBackendSortField } from "@/lib/torrent-table/backend-sort-field"
 import { GROUPED_SELECT_COLUMN_WIDTH } from "@/lib/torrent-table/row-display"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
@@ -69,7 +69,7 @@ import { api } from "@/lib/api"
 import { recordColumnSetupInstance } from "@/lib/client-settings"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { useIncognitoMode } from "@/lib/incognito"
+import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { isAllInstancesScope } from "@/lib/instances"
 import { resolveFooterSpeeds } from "@/lib/scoped-speeds"
 import { formatSpeedWithUnit, useSpeedUnits } from "@/lib/speedUnits"
@@ -229,6 +229,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const [preferencesOpen, setPreferencesOpen] = useState(false)
 
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const { t } = useTranslation("torrents")
   const [statusBarContainer, setStatusBarContainer] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -468,9 +469,8 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     }
   }, [isLoading, torrents.length])
 
-  const hasSearchQuery = Boolean(effectiveSearch)
-  const hasFilterControls = hasSidebarFilters(filters) || columnFilters.length > 0
-  const emptyStateMessage = useTorrentListEmptyMessage(hasFilterControls, hasSearchQuery)
+  const narrowing = useTorrentListNarrowing(instanceId)
+  const emptyStateMessage = useTorrentListEmptyMessage(narrowing.active)
 
   const sortedTorrents = torrents
   const sortedColumnId = sorting[0]?.id ?? "added_on"
@@ -519,7 +519,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     isTorrentSelected,
     handleCheckboxPointerDown,
     handleCheckboxChange,
-    incognitoMode,
+    incognito,
     speedUnit,
     trackerIcons,
     formatTimestamp,
@@ -786,11 +786,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columnVisibility, effectiveColumnSizing])
 
-  const clearAllFilters = useCallback(() => {
-    setColumnFilters([])
-    onFilterChange?.(EMPTY_SIDEBAR_FILTERS)
-  }, [setColumnFilters, onFilterChange])
-
   useEffect(() => {
     if (parentRef.current) {
       parentRef.current.scrollTop = 0
@@ -917,14 +912,14 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const showCompactCheckbox = table.getColumn("select")?.getIsVisible() !== false
   const compactRowProps = useMemo<CompactRowSharedProps>(() => ({
     showCheckbox: showCompactCheckbox,
-    incognitoMode,
+    incognito,
     speedUnit,
     supportsTrackerHealth,
     trackerIcons,
     trackerCustomizationLookup,
     onCheckboxPointerDown: handleCheckboxPointerDown,
     onCheckboxChange: handleCheckboxChange,
-  }), [showCompactCheckbox, incognitoMode, speedUnit, supportsTrackerHealth, trackerIcons, trackerCustomizationLookup, handleCheckboxPointerDown, handleCheckboxChange])
+  }), [showCompactCheckbox, incognito, speedUnit, supportsTrackerHealth, trackerIcons, trackerCustomizationLookup, handleCheckboxPointerDown, handleCheckboxChange])
 
   return (
     <>
@@ -1110,7 +1105,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
           <TorrentDropZone
             ref={parentRef}
             {...themeArea("torrent-table")}
-            className="relative flex-1 overflow-auto scrollbar-thin select-none will-change-transform contain-paint"
+            className="relative flex-1 overflow-auto overscroll-y-none scrollbar-thin select-none will-change-transform contain-paint"
             role="grid"
             aria-label={t("tableView.tableAriaLabel")}
             aria-rowcount={copyGroupsReady ? -1 : totalCount}
@@ -1129,14 +1124,10 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
               <div
                 className={cn(
                   "absolute inset-0 flex items-center justify-center z-40 animate-in fade-in duration-300",
-                  !hasFilterControls && "pointer-events-none"
+                  narrowing.active.length === 0 && "pointer-events-none"
                 )}
               >
-                <TorrentListEmptyState
-                  hasFilters={hasFilterControls}
-                  hasSearch={hasSearchQuery}
-                  onClearFilters={clearAllFilters}
-                />
+                <TorrentListEmptyState narrowing={narrowing} />
               </div>
             )}
 

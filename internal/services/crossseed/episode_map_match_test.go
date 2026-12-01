@@ -49,13 +49,11 @@ func TestClassifyWebhookAnnouncementSourceEpisodeMap(t *testing.T) {
 			const sourceHash = "episode-map-source"
 			source := qbt.Torrent{Hash: sourceHash, Name: tt.sourceName, Size: episodeMapSize, TotalSize: episodeMapSize, Progress: 1}
 			instance := &models.Instance{ID: 1, Name: "main"}
-			svc := &Service{
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+			svc := testService(t, Parts{
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 					sourceHash: {{Name: tt.sourceName, Size: episodeMapSize}},
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			})
 			candidate := namedRelease{release: svc.releaseCache.Parse(tt.announceName), rawName: tt.announceName}
 
 			got := svc.classifyWebhookAnnouncementSource(context.Background(), 1, &source, candidate, tt.announceSize, announcementMatchPolicy{
@@ -147,17 +145,15 @@ func TestFindCandidatesEpisodeMapReachesFileValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			const (
 				instanceID = 1
-				sourceHash = "existing"
+				sourceHash = "c0de000000000000000000000000000000000001"
 			)
 			instance := &models.Instance{ID: instanceID, Name: "main"}
 			existing := qbt.Torrent{Hash: sourceHash, Name: tt.existingName, Size: episodeMapSize, TotalSize: episodeMapSize, Progress: 1}
 			files := map[string]qbt.TorrentFiles{sourceHash: {{Name: tt.existingName, Size: episodeMapSize}}}
-			svc := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			svc := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
+			})
 
 			response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
 				TorrentName:            tt.targetName,
@@ -167,7 +163,7 @@ func TestFindCandidatesEpisodeMapReachesFileValidation(t *testing.T) {
 					Class:               searchCandidateClassStrict,
 					SearchCandidateName: tt.targetName,
 					SourceInstanceID:    instanceID,
-					SourceHash:          sourceHash,
+					SourceHash:          mustParseHash(t, sourceHash),
 					EpisodeMap:          episodeMapS04E15,
 				},
 			})

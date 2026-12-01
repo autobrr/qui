@@ -11,15 +11,12 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/pkg/releases"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
-func newMatcherService() *Service {
-	return &Service{
-		releaseCache:     releases.NewDefaultParser(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+func newSizeContainmentMatcher() matcher {
+	return matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 }
 
 func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
@@ -118,7 +115,7 @@ func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc := newMatcherService().matcher()
+			svc := newSizeContainmentMatcher()
 			result := svc.getMatchTypeWithReason(tt.localRelease, tt.newRelease, tt.localFiles, tt.newFiles, 5.0)
 			if tt.want == "" {
 				require.Empty(t, result.MatchType)
@@ -133,26 +130,23 @@ func TestGetMatchTypeWithReason_SizeContainment(t *testing.T) {
 func TestFindBestCandidateMatch_SizeContainmentAgainstRenamedPack(t *testing.T) {
 	t.Parallel()
 
-	svc := newMatcherService()
-	svc.syncManager = &candidateSelectionSyncManager{
-		files: map[string]qbt.TorrentFiles{
-			"pack": {
-				{Name: "pack/first_renamed.mkv", Size: 1 << 30},
-				{Name: "pack/second_renamed.mkv", Size: 2 << 30},
-			},
+	svc, instanceID := candidateFilesService(t, map[string]qbt.TorrentFiles{
+		fakeHash("pack"): {
+			{Name: "pack/first_renamed.mkv", Size: 1 << 30},
+			{Name: "pack/second_renamed.mkv", Size: 2 << 30},
 		},
-	}
+	})
 
 	sourceRelease := rls.Release{Title: "Show", Series: 1, Episode: 1}
 	sourceFiles := qbt.TorrentFiles{{Name: "Show.S01E01.1080p.mkv", Size: 1 << 30}}
 
 	candidate := CrossSeedCandidate{
 		Torrents: []*qbt.Torrent{
-			{Hash: "pack", Name: "Show.S01.1080p.WEB-DL", Progress: 1.0},
+			{Hash: fakeHash("pack"), Name: "Show.S01.1080p.WEB-DL", Progress: 1.0},
 		},
 	}
 
-	filesByHash := svc.batchLoadCandidateFiles(context.Background(), 1, candidate.Torrents)
+	filesByHash := svc.batchLoadCandidateFiles(t.Context(), instanceID, candidate.Torrents, qbittorrent.FileListRead{})
 	require.NotEmpty(t, filesByHash)
 
 	matched, matchedFiles, matchType, rejectReason := svc.findBestCandidateMatch(
@@ -179,7 +173,7 @@ func TestGetMatchTypeFromTitle_RenamedPackFallback(t *testing.T) {
 		{Name: "pack/Show.S01E03.mkv", Size: 2 << 30},
 	}
 
-	svc := newMatcherService().matcher()
+	svc := newSizeContainmentMatcher()
 
 	got := svc.getMatchTypeFromTitle(&episode, &pack, renamedFiles)
 	require.Equal(t, "release-match", got, "renamed same-season pack must pass discovery for the file-level matcher")

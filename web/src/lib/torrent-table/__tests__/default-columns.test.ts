@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { createColumns } from "@/components/torrents/TorrentTableColumns"
 import { usePersistedColumnOrder } from "@/hooks/usePersistedColumnOrder"
 import i18n from "@/i18n"
+import { useIncognito } from "@/lib/incognito"
 import { DEFAULT_COLUMN_ORDER, DEFAULT_COLUMN_VISIBILITY, DEFAULT_UNIFIED_COLUMN_ORDER } from "@/lib/torrent-table/default-columns"
 
 const noop = () => {}
@@ -22,7 +23,7 @@ const SELECTION = {
 }
 
 function columnIds(isUnifiedView: boolean): string[] {
-  return createColumns({ incognitoMode: false, showInstanceColumn: isUnifiedView, selection: SELECTION }, i18n.getFixedT(null, "torrents"))
+  return createColumns({ incognito: renderHook(() => useIncognito()).result.current, showInstanceColumn: isUnifiedView, selection: SELECTION }, i18n.getFixedT(null, "torrents"))
     .map(col => col.id ?? (col as { accessorKey?: string }).accessorKey ?? "")
 }
 

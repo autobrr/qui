@@ -28,10 +28,12 @@ const (
 	ReasonAnonymousFull  = "anonymous_full"
 	ReasonSignInRequired = "sign_in_required"
 	ReasonAccountLimit   = "account_limit"
+	ReasonRateLimited    = "rate_limited"
 	ReasonReporterFull   = "reporter_full"
 	ReasonTooLarge       = "too_large"
 	ReasonTokenRejected  = "token_rejected"
 	ReasonUnavailable    = "unavailable"
+	ReasonSecretFound    = "secret_found"
 )
 
 const (
@@ -151,10 +153,17 @@ func (s *Service) Send(ctx context.Context, report Report, image *Image, shown S
 	if err != nil {
 		return nil, err
 	}
-	report = cleanReport(c, report)
+	report, err = cleanReport(c, report)
+	if err != nil {
+		return nil, err
+	}
 	body, err := encodeWithin(report, MaxReportSize)
 	if err != nil {
 		return nil, err
+	}
+	if part, err := c.partWithSecret(body); err != nil || part != "" {
+		log.Error().Err(err).Str("part", part).Str("startedFrom", report.StartedFrom).Msg("Problem report not sent: a secret was still in it after key removal")
+		return nil, &RefusalError{Status: http.StatusInternalServerError, Reason: ReasonSecretFound}
 	}
 
 	installKey, err := s.store.InstallKey(ctx)
@@ -190,6 +199,7 @@ func (s *Service) Send(ctx context.Context, report Report, image *Image, shown S
 		SentAt:          sentAt,
 		Status:          sent.Status,
 		StatusChangedAt: sentAt,
+		Sender:          sentBy(signIn),
 	}); err != nil {
 		return nil, err
 	}
@@ -197,13 +207,14 @@ func (s *Service) Send(ctx context.Context, report Report, image *Image, shown S
 	return sent, nil
 }
 
-func cleanReport(c cleaner, report Report) Report {
-	report.Text = c.clean(report.Text)
-	report.Qui = c.cleanValue(report.Qui)
-	report.Instances = c.cleanValue(report.Instances)
-	report.Notices = c.cleanValue(report.Notices)
-	report.Browser = c.cleanValue(report.Browser)
-	report.FailedRequests = c.cleanValue(report.FailedRequests)
+func sentBy(signIn *models.ProblemReportSignIn) *Sender {
+	if signIn == nil {
+		return &Sender{Anonymous: true}
+	}
+	return &Sender{Provider: signIn.Provider, Name: signIn.Name}
+}
+
+func cleanReport(c cleaner, report Report) (Report, error) {
 	switch report.Logs.Scope {
 	case LogScopeNone:
 		report.Logs.Lines = []string{}
@@ -212,15 +223,57 @@ func cleanReport(c cleaner, report Report) Report {
 			report.Logs.Lines = report.Logs.Lines[len(report.Logs.Lines)-warningLines:]
 		}
 	}
-	report.Logs.Lines = c.cleanAll(report.Logs.Lines)
-	if report.StartedFrom == StartedFromSearch {
-		report.Search = c.cleanValue(report.Search)
-		report.MatchPolicy = c.cleanValue(report.MatchPolicy)
-		report.SearchScope = c.cleanValue(report.SearchScope)
-	} else {
+	if report.StartedFrom != StartedFromSearch {
 		report.Search, report.MatchPolicy, report.SearchScope = nil, nil, nil
 	}
+	lines := make([]string, len(report.Logs.Lines))
+	for i, line := range report.Logs.Lines {
+		lines[i] = c.clean(line)
+	}
+	content := withoutEnvelope(report)
+	content.Logs.Lines = nil
+
+	body, err := json.Marshal(content)
+	if err != nil {
+		return Report{}, fmt.Errorf("encode the report: %w", err)
+	}
+	var parts map[string]json.RawMessage
+	if err := json.Unmarshal(body, &parts); err != nil {
+		return Report{}, fmt.Errorf("decode the report: %w", err)
+	}
+	for name, raw := range parts {
+		var part any
+		if err := decodeNumbers(raw, &part); err != nil {
+			return Report{}, err
+		}
+		if parts[name], err = json.Marshal(c.cleanValue(part)); err != nil {
+			return Report{}, fmt.Errorf("encode the cleaned report: %w", err)
+		}
+	}
+	if body, err = json.Marshal(parts); err != nil {
+		return Report{}, fmt.Errorf("encode the cleaned report: %w", err)
+	}
+	var cleaned Report
+	if err := decodeNumbers(body, &cleaned); err != nil {
+		return Report{}, err
+	}
+	cleaned.SubmissionID, cleaned.StartedFrom, cleaned.Logs.Scope = report.SubmissionID, report.StartedFrom, report.Logs.Scope
+	cleaned.Logs.Lines = lines
+	return cleaned, nil
+}
+
+func withoutEnvelope(report Report) Report {
+	report.SubmissionID, report.StartedFrom, report.Logs.Scope = "", "", ""
 	return report
+}
+
+func decodeNumbers(body []byte, into any) error {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(into); err != nil {
+		return fmt.Errorf("decode the report: %w", err)
+	}
+	return nil
 }
 
 func encodeWithin(report Report, limit int) ([]byte, error) {
@@ -290,7 +343,7 @@ func (s *Service) post(ctx context.Context, report []byte, image *Image, install
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(s.baseURL, "/")+"/api/reports", &body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/api/reports", &body)
 	if err != nil {
 		return "", err
 	}
@@ -323,6 +376,8 @@ func refusal(status int, reason string) *RefusalError {
 	case status == http.StatusTooManyRequests && reason == ReasonAnonymousFull,
 		status == http.StatusTooManyRequests && reason == ReasonAccountLimit:
 		return &RefusalError{Status: http.StatusTooManyRequests, Reason: reason}
+	case status == http.StatusTooManyRequests:
+		return &RefusalError{Status: http.StatusTooManyRequests, Reason: ReasonRateLimited}
 	case status == http.StatusForbidden && reason == ReasonSignInRequired:
 		return &RefusalError{Status: http.StatusForbidden, Reason: reason}
 	case status == http.StatusConflict && reason == ReasonReporterFull:

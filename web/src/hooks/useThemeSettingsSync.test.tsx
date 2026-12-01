@@ -8,6 +8,7 @@ import { renderHook, act, cleanup, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { setThemeLocalOnly, useThemeSettingsSync } from "./useThemeSettingsSync"
+import { MOBILE_QUERY } from "@/hooks/useMediaQuery"
 import { setStoredVariation } from "@/hooks/usePersistedThemeVariation"
 import { themes } from "@/config/themes"
 import type { ThemeSlots } from "@/types"
@@ -34,7 +35,7 @@ vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: mockUseActiv
 let viewportWidth = 1024
 const mediaListeners = new Set<() => void>()
 window.matchMedia = (query: string) => ({
-  matches: query === "(max-width: 767px)" && viewportWidth < 768,
+  matches: query === MOBILE_QUERY && viewportWidth < 768,
   media: query,
   onchange: null,
   addEventListener: (_: string, listener: () => void) => mediaListeners.add(listener),

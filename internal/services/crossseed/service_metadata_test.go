@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/metadata"
+	"github.com/autobrr/qui/internal/testutil"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestMetadataCredentialsFingerprint_IsOneWay(t *testing.T) {
@@ -35,17 +38,17 @@ func TestGetMetadataService_SkipsCredentialLoadWhenRevisionUnchanged(t *testing.
 	ctx := context.Background()
 	revision := time.Date(2026, time.April, 11, 12, 0, 0, 0, time.UTC)
 	loaderCalls := 0
-	svc := &Service{
-		metadataService: metadata.NewService("", ""),
-		metadataCredsRevisionLoader: func(context.Context) (time.Time, error) {
+	svc := testService(t, Parts{
+		MetadataCredsRevision: func(context.Context) (time.Time, error) {
 			return revision, nil
 		},
-		metadataCredentialLoader: func(context.Context) (string, string, error) {
+		MetadataCredentials: func(context.Context) (string, string, error) {
 			loaderCalls++
 			return "", "", nil
 		},
-		metadataCredsRevision: revision,
-	}
+	})
+	svc.metadataService = metadata.NewService("", "", testutil.NoNetwork{})
+	svc.metadataCredsRevision = revision
 
 	got := svc.getMetadataService(ctx)
 
@@ -59,19 +62,19 @@ func TestGetMetadataService_RefreshesServiceWhenRevisionChanges(t *testing.T) {
 	ctx := context.Background()
 	oldRevision := time.Date(2026, time.April, 10, 12, 0, 0, 0, time.UTC)
 	newRevision := oldRevision.Add(time.Hour)
-	oldService := metadata.NewService("", "")
+	oldService := metadata.NewService("", "", testutil.NoNetwork{})
 	loaderCalls := 0
-	svc := &Service{
-		metadataService: oldService,
-		metadataCredsRevisionLoader: func(context.Context) (time.Time, error) {
+	svc := testService(t, Parts{
+		MetadataCredsRevision: func(context.Context) (time.Time, error) {
 			return newRevision, nil
 		},
-		metadataCredentialLoader: func(context.Context) (string, string, error) {
+		MetadataCredentials: func(context.Context) (string, string, error) {
 			loaderCalls++
 			return "api-key", "1234", nil
 		},
-		metadataCredsRevision: oldRevision,
-	}
+	})
+	svc.metadataService = oldService
+	svc.metadataCredsRevision = oldRevision
 
 	got := svc.getMetadataService(ctx)
 
@@ -89,20 +92,20 @@ func TestGetMetadataService_DoesNotReplaceNewerCachedRevisionWithOlderSnapshot(t
 	ctx := context.Background()
 	olderRevision := time.Date(2026, time.April, 10, 12, 0, 0, 0, time.UTC)
 	newerRevision := olderRevision.Add(time.Hour)
-	newerService := metadata.NewService("newer-api-key", "9999")
+	newerService := metadata.NewService("newer-api-key", "9999", testutil.NoNetwork{})
 	loaderCalls := 0
-	svc := &Service{
-		metadataService: newerService,
-		metadataCredsRevisionLoader: func(context.Context) (time.Time, error) {
+	svc := testService(t, Parts{
+		MetadataCredsRevision: func(context.Context) (time.Time, error) {
 			return olderRevision, nil
 		},
-		metadataCredentialLoader: func(context.Context) (string, string, error) {
+		MetadataCredentials: func(context.Context) (string, string, error) {
 			loaderCalls++
 			return "older-api-key", "1234", nil
 		},
-		metadataCredsRevision:    newerRevision,
-		metadataCredsFingerprint: metadataCredentialsFingerprint("newer-api-key", "9999"),
-	}
+	})
+	svc.metadataService = newerService
+	svc.metadataCredsRevision = newerRevision
+	svc.metadataCredsFingerprint = metadataCredentialsFingerprint("newer-api-key", "9999")
 
 	got := svc.getMetadataService(ctx)
 
@@ -126,17 +129,72 @@ func (tvMazeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestSeasonTotalComesFromTVMazeOnlyWhenSonarrHasNone(t *testing.T) {
-	transport := http.DefaultTransport
-	t.Cleanup(func() { http.DefaultTransport = transport })
-	http.DefaultTransport = tvMazeTransport{}
+	t.Parallel()
 	for _, tt := range []struct{ sonarr, want int }{{sonarr: 5, want: 5}, {sonarr: 0, want: 3}} {
-		svc := &Service{
-			releaseCache:    NewReleaseCache(),
-			arrService:      &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: tt.sonarr}},
-			metadataService: metadata.NewService("", ""),
-		}
+		svc := testService(t, Parts{
+			Arr: &spyARRLookupService{seasonResult: &arr.SeasonEpisodeTotalResult{TotalEpisodes: tt.sonarr}},
+		})
+		svc.metadataService = metadata.NewService("", "", tvMazeTransport{})
 		season := svc.lookupSeasonPackEpisodeTotal(t.Context(), packShow, svc.matcher().parseSeasonPackName(packShow))
 
 		require.Equal(t, seasonLookup{total: tt.want, fromSonarr: true}, season)
+	}
+}
+
+func TestGetMetadataService_WritesAFailedCredentialLoadAtDebugOncePerSpell(t *testing.T) {
+	loadErr := errors.New("database is locked")
+	for _, tt := range []struct {
+		name     string
+		message  string
+		failRead func(*bool) Parts
+	}{
+		{
+			name:    "credential revision",
+			message: "metadata: failed to load TVDB credential revision, using existing service",
+			failRead: func(failing *bool) Parts {
+				return Parts{MetadataCredsRevision: func(context.Context) (time.Time, error) {
+					if *failing {
+						return time.Time{}, loadErr
+					}
+					return time.Time{}, nil
+				}}
+			},
+		},
+		{
+			name:    "credentials",
+			message: "metadata: failed to load TVDB credentials, using existing service",
+			failRead: func(failing *bool) Parts {
+				return Parts{
+					MetadataCredsRevision: func(context.Context) (time.Time, error) { return time.Unix(1, 0), nil },
+					MetadataCredentials: func(context.Context) (string, string, error) {
+						if *failing {
+							return "", "", loadErr
+						}
+						return "", "", nil
+					},
+				}
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			failing := true
+			svc := testService(t, tt.failRead(&failing))
+			existing := metadata.NewService("", "", testutil.NoNetwork{})
+			svc.metadataService = existing
+			checks := func() {
+				for range 4 {
+					require.Same(t, existing, svc.getMetadataService(t.Context()))
+				}
+			}
+
+			lines := logbudget.Count(t, checks)
+			require.Equal(t, logbudget.Lines{{Level: "debug", Message: tt.message}: 1, {Level: "trace", Message: tt.message}: 3}, lines)
+
+			failing = false
+			svc.getMetadataService(t.Context())
+			failing = true
+			svc.metadataService, svc.metadataCredsRevision = existing, time.Time{}
+			require.Equal(t, 1, logbudget.Count(t, checks)[logbudget.Line{Level: "debug", Message: tt.message}], "a failure after a load that worked is new")
+		})
 	}
 }

@@ -41,7 +41,7 @@ func (sm *SyncManager) InstanceFolders(ctx context.Context, d fsops.PathDialect,
 	if err != nil {
 		return InstanceFolders{}, fmt.Errorf("failed to read qBittorrent preferences: %w", err)
 	}
-	categories, err := client.GetCategoriesCtx(ctx)
+	categories, err := client.api.GetCategoriesCtx(ctx)
 	if err != nil {
 		return InstanceFolders{}, fmt.Errorf("failed to read qBittorrent categories: %w", err)
 	}
@@ -69,7 +69,7 @@ func (sm *SyncManager) CategorySaveFolder(ctx context.Context, d fsops.PathDiale
 	if err != nil {
 		return "", fmt.Errorf("failed to get client: %w", err)
 	}
-	categories, err := client.GetCategoriesCtx(ctx)
+	categories, err := client.api.GetCategoriesCtx(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to read qBittorrent categories: %w", err)
 	}
@@ -78,6 +78,17 @@ func (sm *SyncManager) CategorySaveFolder(ctx context.Context, d fsops.PathDiale
 		return "", err
 	}
 	return CategorySavePath(d, category, categories, d.Clean(prefs.SavePath), version.ruleFor(prefs)), nil
+}
+
+func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (func(category string) string, error) {
+	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	categories := readCategories(owner, false)
+	return func(category string) string {
+		return categories[category].SavePath
+	}, nil
 }
 
 func (v categoryVersion) ruleFor(prefs *qbt.AppPreferences) CategoryPathRule {

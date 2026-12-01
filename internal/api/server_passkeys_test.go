@@ -21,7 +21,10 @@ import (
 	"github.com/autobrr/qui/internal/backups"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/externalprograms"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -129,7 +132,14 @@ func newPasskeyRig(t *testing.T) *passkeyRig {
 	deps.ClientPool = clientPool
 	deps.SyncManager = syncManager
 	deps.BackupService = backups.NewService(backupStore, syncManager, backups.Config{DataDir: t.TempDir()}, nil)
-	deps.CrossSeedService = crossseed.NewService(instanceStore, syncManager, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	deps.CrossSeedService = crossseed.NewService(crossseed.Parts{
+		Instances: instanceStore, Sync: syncManager, Torznab: deps.JackettService,
+		ProgramRunner: externalprograms.NewService(nil, nil, nil), Notifier: deps.NotificationService, SystemNotices: deps.SystemNotices,
+		MetadataCredsRevision: func(context.Context) (time.Time, error) { return time.Time{}, nil },
+		MetadataCredentials:   func(context.Context) (string, string, error) { return "", "", nil },
+		MetadataTransport:     testutil.NoNetwork{},
+		HelperTorrents:        deps.Transfers, Activity: activity.NopPublisher{},
+	})
 
 	router, err := NewServer(deps).Handler()
 	require.NoError(t, err)
@@ -254,6 +264,14 @@ func TestReadKeyGetsNoTrackerPasskey(t *testing.T) {
 		require.Equal(t, http.StatusOK, status, body)
 		require.NotContains(t, body, pathPasskey)
 		require.Contains(t, body, pathOrigin)
+
+		writeKey := rig.key(t,
+			models.Permission{Area: models.AreaBackups, Level: models.LevelWrite},
+			models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite},
+		)
+		status, body = rig.fetch(t, http.MethodPost, path, writeKey, dryRun, nil)
+		require.Equal(t, http.StatusOK, status, body)
+		require.Contains(t, body, pathPasskey)
 
 		status, body = rig.fetch(t, http.MethodPost, path, "", dryRun, rig.cookie)
 		require.Equal(t, http.StatusOK, status, body)

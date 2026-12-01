@@ -246,8 +246,11 @@ func TestGetActivityStatusMergesCooldownScopes(t *testing.T) {
 	if !cooldown.CooldownEnd.Equal(grabUntil) {
 		t.Errorf("cooldown end = %s, want %s", cooldown.CooldownEnd, grabUntil)
 	}
-	if cooldown.Reason != "query,grab" {
-		t.Errorf("reason = %q, want %q", cooldown.Reason, "query,grab")
+	if !slices.Equal(cooldown.Scopes, []string{rateLimitScopeQuery, rateLimitScopeGrab}) {
+		t.Errorf("scopes = %v, want [query grab]", cooldown.Scopes)
+	}
+	if cooldown.Kind != WaitRateLimit {
+		t.Errorf("kind = %q, want %q", cooldown.Kind, WaitRateLimit)
 	}
 }
 
@@ -2480,7 +2483,7 @@ func TestExtractInfoHashFromAttributes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := extractInfoHashFromAttributes(tt.attrs)
-			if result != tt.expected {
+			if result.String() != tt.expected {
 				t.Errorf("extractInfoHashFromAttributes() = %q, want %q", result, tt.expected)
 			}
 		})
@@ -2538,7 +2541,7 @@ func TestExtractInfoHashFromMagnet(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := extractInfoHashFromMagnet(tt.magnet)
-			if result != tt.expected {
+			if result.String() != tt.expected {
 				t.Errorf("extractInfoHashFromMagnet() = %q, want %q", result, tt.expected)
 			}
 		})

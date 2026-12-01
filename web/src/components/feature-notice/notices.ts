@@ -5,6 +5,7 @@
 
 import type { ComponentType } from "react"
 
+import { hasSentProblemReport } from "@/components/problem-reports/report-sent"
 import { GroupCopiesNoticePicture } from "@/components/torrents/table/GroupCopiesNoticePicture"
 import { readGroupCopies } from "@/hooks/usePersistedGroupCopies"
 import { getDisplayProfiles } from "@/lib/client-settings"
@@ -33,6 +34,13 @@ export const FEATURE_NOTICES = [
     descriptionKey: "torrents:featureNotice.displayProfiles.description",
     actionLabelKey: "torrents:featureNotice.displayProfiles.action",
     isInUse: () => getDisplayProfiles().profiles.length > 1,
+  },
+  {
+    id: "problem-reports",
+    titleKey: "common:featureNotice.problemReports.title",
+    descriptionKey: "common:featureNotice.problemReports.description",
+    actionLabelKey: "common:problemReports.reportProblem",
+    isInUse: hasSentProblemReport,
   },
 ] as const satisfies readonly FeatureNoticeEntry[]
 

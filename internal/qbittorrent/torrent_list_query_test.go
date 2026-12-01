@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/internal/trackergroup"
 )
@@ -31,7 +32,7 @@ func listRows(sm *SyncManager, client *Client, torrents []qbt.Torrent, filters F
 		}
 	}
 	if filters.Expr != "" {
-		refs = sm.filterTorrentsByExpr(refs, filters.Expr, false)
+		refs = sm.filterTorrentsByExpr(refs, filters.Expr, secrets.Full())
 	}
 	return torrentValues(refs)
 }

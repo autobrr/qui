@@ -6,6 +6,8 @@ package qbittorrent
 import (
 	"context"
 	"errors"
+
+	"github.com/autobrr/qui/internal/secrets"
 )
 
 type TorrentListView struct {
@@ -20,12 +22,12 @@ type TorrentListView struct {
 	Search  string
 	Filters FilterOptions
 
-	NoRows            bool
-	SidebarCounts     bool
-	CopyGroups        bool
-	UniqueSize        bool
-	CacheOnly         bool
-	FullPasskeyAccess bool
+	NoRows        bool
+	SidebarCounts bool
+	CopyGroups    bool
+	UniqueSize    bool
+	CacheOnly     bool
+	Audience      secrets.Audience
 
 	WithHelperTorrents bool
 }
@@ -58,8 +60,6 @@ func (sm *SyncManager) ListTorrents(ctx context.Context, view TorrentListView) (
 		return nil, err
 	}
 
-	if !view.FullPasskeyAccess {
-		response = response.withoutTrackerPasskeys()
-	}
+	response.hideRowsFor(view.Audience)
 	return response, nil
 }

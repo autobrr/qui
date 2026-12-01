@@ -149,7 +149,7 @@ If the target has a Cross-seed instance, the cross-seeds of a group go to that C
 ## While a Transfer runs
 
 - The torrent on the source continues to seed during the copy.
-- qui and its automations refuse to delete, move, or rename a torrent that a Transfer holds.
+- qui and its automations refuse to delete, move, rename, recategorize, change the Auto TMM of, or change the file priority of a torrent that a Transfer holds. An automation skips that torrent and acts on the rest. The [Client proxy](./reverse-proxy.md#torrents-that-a-transfer-or-a-share-holds) refuses the same torrent writes from other apps.
 - If the source torrent changes during the copy, for example a move or a rename, the Transfer fails. If qBittorrent checks a torrent of the Transfer again, for example with **Recheck torrents on completion**, the Transfer waits for the check to end. It fails when the check of the source finds missing pieces. A check that runs for more than an hour is a temporary failure.
 - In one automation run, a Delete action wins over a Transfer. A Move action in the same run makes the Transfer wait.
 - If an instance is off, its Transfers wait. If you delete an instance, its Transfers fail.
@@ -189,7 +189,7 @@ The notification events **Transfer failed** and **Transfer finished** tell you a
 A helper torrent is a torrent that qui adds for a Transfer or a [Share](./shares.md). The Transfer torrent is a helper torrent. A torrent that only checks files on the target is also a helper torrent.
 
 - A helper torrent is private. It has no passkey, comment, web seed, "created by" line, or source tag.
-- The torrent list shows a badge on a helper torrent. qui refuses "delete with files" on it.
+- The torrent list shows a badge on a helper torrent. qui refuses "delete with files" on it. Only the Transfer or the Share that added it can delete, move, rename, recategorize, or change the Auto TMM or file priority of it.
 - qBittorrent's share limits do not apply to a helper torrent.
 - Automations, cross-seed, Dir Scan, orphan scan, Statistics, notifications, backups, reannounce, and External Programs ignore helper torrents. Orphan scan does not touch the folders of a running Transfer.
 

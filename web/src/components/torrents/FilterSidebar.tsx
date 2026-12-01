@@ -42,9 +42,8 @@ import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewSta
 import { usePersistedShowEmptyState } from "@/hooks/usePersistedShowEmptyState"
 import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
-import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
-import { getIncognitoCategories, getIncognitoTags, getIncognitoTrackers, getLinuxCount, useIncognitoMode } from "@/lib/incognito"
-import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
+import { hasSidebarFilters } from "@/lib/filter-views"
+import { useIncognito } from "@/lib/incognito"
 import { TRACKER_HEALTH_DISPLAY } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
 import { cn, formatBytes, takeTurns } from "@/lib/utils"
@@ -209,8 +208,7 @@ const FilterSidebarComponent = ({
   const instanceMeta = instances?.find(instance => instance.id === instanceId)
   const isInstanceActive = !isConcreteInstanceScope || (instanceMeta?.isActive ?? true)
 
-  const [incognitoMode] = useIncognitoMode()
-  const spreadsheetDisguise = useSpreadsheetDisguise()
+  const incognito = useIncognito()
   const { data: trackerIcons } = useTrackerIcons()
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: capabilities } = useInstanceCapabilities(
@@ -232,11 +230,7 @@ const FilterSidebarComponent = ({
 
   const { viewMode, cycleViewMode } = usePersistedCompactViewState(isMobile ? "mobile" : "desktop")
 
-  const getDisplayCount = useCallback((key: string, fallbackCount?: number): string => {
-    if (incognitoMode && fallbackCount !== undefined) {
-      return fallbackCount.toString()
-    }
-
+  const getDisplayCount = useCallback((key: string): string => {
     if (isLoading) {
       return "0"
     }
@@ -246,25 +240,25 @@ const FilterSidebarComponent = ({
     }
 
     return (torrentCounts[key] || 0).toString()
-  }, [incognitoMode, isLoading, torrentCounts])
+  }, [isLoading, torrentCounts])
 
   const getCategorySize = useCallback((categoryName: string): string | null => {
-    if (incognitoMode || isLoading || !categorySizes) {
+    if (isLoading || !categorySizes) {
       return null
     }
     const size = categorySizes[categoryName]
     if (!size) return null
     return formatBytes(size)
-  }, [incognitoMode, isLoading, categorySizes])
+  }, [isLoading, categorySizes])
 
   const getTagSize = useCallback((tagName: string): string | null => {
-    if (incognitoMode || isLoading || !tagSizes) {
+    if (isLoading || !tagSizes) {
       return null
     }
     const size = tagSizes[tagName]
     if (!size) return null
     return formatBytes(size)
-  }, [incognitoMode, isLoading, tagSizes])
+  }, [isLoading, tagSizes])
 
   const [expandedItems, setExpandedItems] = usePersistedAccordion()
 
@@ -529,20 +523,18 @@ const FilterSidebarComponent = ({
   const debouncedTrackerSearch = useDebounce(trackerSearch, 300)
 
   const categories = useMemo(() => {
-    if (incognitoMode) return getIncognitoCategories(spreadsheetDisguise)
     if (isLoading || isStaleData) return {}
     return propsCategories || {}
-  }, [incognitoMode, propsCategories, isLoading, isStaleData, spreadsheetDisguise])
+  }, [propsCategories, isLoading, isStaleData])
 
   const tags = useMemo(() => {
-    if (incognitoMode) return getIncognitoTags(spreadsheetDisguise)
     if (isLoading || isStaleData) return []
     return propsTags || []
-  }, [incognitoMode, propsTags, isLoading, isStaleData, spreadsheetDisguise])
+  }, [propsTags, isLoading, isStaleData])
 
   const hasReceivedData = useCallback((data: unknown) => {
-    return !incognitoMode && !isLoading && !isStaleData && data !== undefined
-  }, [incognitoMode, isLoading, isStaleData])
+    return !isLoading && !isStaleData && data !== undefined
+  }, [isLoading, isStaleData])
 
   const hasReceivedCategoriesData = hasReceivedData(propsCategories)
   const hasReceivedTagsData = hasReceivedData(propsTags)
@@ -581,22 +573,20 @@ const FilterSidebarComponent = ({
       merged.set(name, category)
     }
 
-    if (!incognitoMode) {
-      const counts = torrentCounts ?? {}
-      for (const key of Object.keys(counts)) {
-        if (!key.startsWith("category:")) {
-          continue
-        }
-        const categoryName = key.slice("category:".length)
-        if (!categoryName || merged.has(categoryName)) {
-          continue
-        }
-        merged.set(categoryName, { name: categoryName, savePath: "" })
+    const counts = torrentCounts ?? {}
+    for (const key of Object.keys(counts)) {
+      if (!key.startsWith("category:")) {
+        continue
       }
+      const categoryName = key.slice("category:".length)
+      if (!categoryName || merged.has(categoryName)) {
+        continue
+      }
+      merged.set(categoryName, { name: categoryName, savePath: "" })
     }
 
     return Array.from(merged.entries()).sort((a, b) => a[0].localeCompare(b[0]))
-  }, [categories, torrentCounts, subcategoriesEnabled, incognitoMode])
+  }, [categories, torrentCounts, subcategoriesEnabled])
 
   const syntheticCategorySet = useMemo(() => {
     if (!subcategoriesEnabled) {
@@ -627,8 +617,8 @@ const FilterSidebarComponent = ({
 
   const getCategoryCountForTree = useCallback((categoryName: string) => {
     const key = categoryName ? `category:${categoryName}` : "category:"
-    return getDisplayCount(key, incognitoMode ? getLinuxCount(categoryName, 50) : undefined)
-  }, [getDisplayCount, incognitoMode])
+    return getDisplayCount(key)
+  }, [getDisplayCount])
 
   const expandCategoryList = useCallback((list: string[]) => {
     if (!allowSubcategories || list.length === 0) {
@@ -742,7 +732,6 @@ const FilterSidebarComponent = ({
   const hiddenStatusCount = statusPartition.empty.length
 
   const trackers = useMemo(() => {
-    if (incognitoMode) return getIncognitoTrackers(spreadsheetDisguise)
     if (isLoading || isStaleData) return []
 
     const realTrackers = torrentCounts ? Object.keys(torrentCounts)
@@ -752,7 +741,7 @@ const FilterSidebarComponent = ({
       .sort() : []
 
     return realTrackers
-  }, [incognitoMode, torrentCounts, isLoading, isStaleData, spreadsheetDisguise])
+  }, [torrentCounts, isLoading, isStaleData])
 
   const trackerCustomizationMaps = useMemo(
     () => buildTrackerCustomizationMaps(trackerCustomizations),
@@ -805,10 +794,6 @@ const FilterSidebarComponent = ({
   }, [trackers, trackerCustomizationMaps])
 
   const getTrackerGroupCount = useCallback((domains: string[]): string => {
-    if (incognitoMode) {
-      return getLinuxCount(domains[0], 100).toString()
-    }
-
     if (isLoading) {
       return "0"
     }
@@ -819,7 +804,7 @@ const FilterSidebarComponent = ({
 
     const maxCount = Math.max(0, ...domains.map(d => torrentCounts[`tracker:${d}`] || 0))
     return maxCount.toString()
-  }, [incognitoMode, isLoading, torrentCounts])
+  }, [isLoading, torrentCounts])
 
   const VIRTUAL_THRESHOLD = 250
 
@@ -1529,9 +1514,9 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedCategorySearch.toLowerCase()
     return categoryEntriesForDisplay.filter(([name]) =>
-      name.toLowerCase().includes(searchLower)
+      incognito.category(name).toLowerCase().includes(searchLower)
     )
-  }, [categoryEntriesForDisplay, debouncedCategorySearch])
+  }, [categoryEntriesForDisplay, debouncedCategorySearch, incognito])
 
   const hiddenCategorySearchMatches = useMemo(() => {
     if (showHiddenCategories || !debouncedCategorySearch) {
@@ -1540,9 +1525,9 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedCategorySearch.toLowerCase()
     return categoryPartition.empty.filter(([name]) =>
-      name.toLowerCase().includes(searchLower)
+      incognito.category(name).toLowerCase().includes(searchLower)
     ).length
-  }, [categoryPartition.empty, debouncedCategorySearch, showHiddenCategories])
+  }, [categoryPartition.empty, debouncedCategorySearch, incognito, showHiddenCategories])
 
   const filteredTags = useMemo(() => {
     if (!debouncedTagSearch) {
@@ -1551,9 +1536,9 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedTagSearch.toLowerCase()
     return tagsForDisplay.filter(tag =>
-      tag.toLowerCase().includes(searchLower)
+      incognito.tag(tag).toLowerCase().includes(searchLower)
     )
-  }, [tagsForDisplay, debouncedTagSearch])
+  }, [tagsForDisplay, debouncedTagSearch, incognito])
 
   const hiddenTagSearchMatches = useMemo(() => {
     if (showHiddenTags || !debouncedTagSearch) {
@@ -1562,9 +1547,9 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedTagSearch.toLowerCase()
     return tagPartition.empty.filter(tag =>
-      tag.toLowerCase().includes(searchLower)
+      incognito.tag(tag).toLowerCase().includes(searchLower)
     ).length
-  }, [debouncedTagSearch, showHiddenTags, tagPartition.empty])
+  }, [debouncedTagSearch, incognito, showHiddenTags, tagPartition.empty])
 
   const filteredProcessedTrackers = useMemo(() => {
     if (!debouncedTrackerSearch) {
@@ -1573,10 +1558,10 @@ const FilterSidebarComponent = ({
 
     const searchLower = debouncedTrackerSearch.toLowerCase()
     return processedTrackers.filter(tracker =>
-      tracker.displayName.toLowerCase().includes(searchLower) ||
-      tracker.domains.some(d => d.toLowerCase().includes(searchLower))
+      incognito.tracker(tracker.displayName).toLowerCase().includes(searchLower) ||
+      tracker.domains.some(d => incognito.tracker(d).toLowerCase().includes(searchLower))
     )
-  }, [processedTrackers, debouncedTrackerSearch])
+  }, [processedTrackers, debouncedTrackerSearch, incognito])
 
   const nonEmptyFilteredProcessedTrackers = useMemo(() => {
     return filteredProcessedTrackers.filter(tracker => tracker.key !== "")
@@ -1616,10 +1601,6 @@ const FilterSidebarComponent = ({
     trackerVirtualizer.measure()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Virtualizers are stable refs, only re-measure on viewMode change
   }, [viewMode])
-
-  const clearSidebarFilters = () => {
-    applyFilterChange(EMPTY_SIDEBAR_FILTERS)
-  }
 
   const clearStatusFilter = () => {
     applyFilterChange({
@@ -1716,7 +1697,6 @@ const FilterSidebarComponent = ({
   }, [allowSubcategories, setCollapsedCategories])
 
   useEffect(() => {
-    if (incognitoMode) return
     if (!subcategoriesEnabled || collapsedCategories.size === 0) return
     if (Object.keys(categories).length === 0) return
 
@@ -1736,7 +1716,7 @@ const FilterSidebarComponent = ({
         return filtered
       })
     }
-  }, [categories, collapsedCategories, incognitoMode, subcategoriesEnabled, setCollapsedCategories])
+  }, [categories, collapsedCategories, subcategoriesEnabled, setCollapsedCategories])
 
   const hasActiveFilters = hasSidebarFilters(selectedFilters)
 
@@ -1777,11 +1757,7 @@ const FilterSidebarComponent = ({
                 <span className="text-xs text-muted-foreground animate-pulse">{t("filterSidebar.loading")}</span>
               )}
             </div>
-            <FilterClearButton
-              instanceId={instanceId}
-              hasSidebarFilters={hasActiveFilters}
-              onClearSidebar={clearSidebarFilters}
-            />
+            <FilterClearButton instanceId={instanceId} />
           </div>
 
           {isMobile && (
@@ -2057,7 +2033,7 @@ const FilterSidebarComponent = ({
                     </label>
                   )}
 
-                  {!hasReceivedCategoriesData && !incognitoMode && (
+                  {!hasReceivedCategoriesData && (
                     <div className="text-xs text-muted-foreground px-2 py-3 text-center italic animate-pulse">
                       {t("filterSidebar.loadingCategories")}
                     </div>
@@ -2116,7 +2092,7 @@ const FilterSidebarComponent = ({
                           if (!name) return null
                           const categoryState = getCategoryState(name)
                           const indentLevel = allowSubcategories ? Math.max(0, name.split("/").length - 1) : 0
-                          const displayName = allowSubcategories ? (name.split("/").pop() ?? name) : name
+                          const displayName = incognito.on ? incognito.category(name) : allowSubcategories ? (name.split("/").pop() ?? name) : name
                           const isSynthetic = syntheticCategorySet.has(name)
 
                           return (
@@ -2170,7 +2146,7 @@ const FilterSidebarComponent = ({
                                             categoryState === "exclude" ? "text-destructive" : "text-muted-foreground"
                                           )}
                                         >
-                                          {getDisplayCount(`category:${name}`, incognitoMode ? getLinuxCount(name, 50) : undefined)}
+                                          {getDisplayCount(`category:${name}`)}
                                         </span>
                                       </TooltipTrigger>
                                       {getCategorySize(name) && (
@@ -2241,7 +2217,7 @@ const FilterSidebarComponent = ({
                     filteredCategories.map(([name, category]: [string, Category]) => {
                       const categoryState = getCategoryState(name)
                       const indentLevel = allowSubcategories ? Math.max(0, name.split("/").length - 1) : 0
-                      const displayName = allowSubcategories ? (name.split("/").pop() ?? name) : name
+                      const displayName = incognito.on ? incognito.category(name) : allowSubcategories ? (name.split("/").pop() ?? name) : name
                       const isSynthetic = syntheticCategorySet.has(name)
                       return (
                         <ContextMenu key={name}>
@@ -2282,7 +2258,7 @@ const FilterSidebarComponent = ({
                                       categoryState === "exclude" ? "text-destructive" : "text-muted-foreground"
                                     )}
                                   >
-                                    {getDisplayCount(`category:${name}`, incognitoMode ? getLinuxCount(name, 50) : undefined)}
+                                    {getDisplayCount(`category:${name}`)}
                                   </span>
                                 </TooltipTrigger>
                                 {getCategorySize(name) && (
@@ -2464,7 +2440,7 @@ const FilterSidebarComponent = ({
                     </label>
                   )}
 
-                  {!hasReceivedTagsData && !incognitoMode && (
+                  {!hasReceivedTagsData && (
                     <div className="text-xs text-muted-foreground px-2 py-3 text-center italic animate-pulse">
                       {t("filterSidebar.loadingTags")}
                     </div>
@@ -2534,7 +2510,7 @@ const FilterSidebarComponent = ({
                                         tagState === "exclude" ? "text-destructive" : undefined
                                       )}
                                     >
-                                      {tag}
+                                      {incognito.tag(tag)}
                                     </TruncatedText>
                                     <Tooltip>
                                       <TooltipTrigger asChild openOnTap>
@@ -2544,7 +2520,7 @@ const FilterSidebarComponent = ({
                                             tagState === "exclude" ? "text-destructive" : "text-muted-foreground"
                                           )}
                                         >
-                                          {getDisplayCount(`tag:${tag}`, incognitoMode ? getLinuxCount(tag, 30) : undefined)}
+                                          {getDisplayCount(`tag:${tag}`)}
                                         </span>
                                       </TooltipTrigger>
                                       {getTagSize(tag) && (
@@ -2617,7 +2593,7 @@ const FilterSidebarComponent = ({
                                   tagState === "exclude" ? "text-destructive" : undefined
                                 )}
                               >
-                                {tag}
+                                {incognito.tag(tag)}
                               </TruncatedText>
                               <Tooltip>
                                 <TooltipTrigger asChild openOnTap>
@@ -2627,7 +2603,7 @@ const FilterSidebarComponent = ({
                                       tagState === "exclude" ? "text-destructive" : "text-muted-foreground"
                                     )}
                                   >
-                                    {getDisplayCount(`tag:${tag}`, incognitoMode ? getLinuxCount(tag, 30) : undefined)}
+                                    {getDisplayCount(`tag:${tag}`)}
                                   </span>
                                 </TooltipTrigger>
                                 {getTagSize(tag) && (
@@ -2729,11 +2705,11 @@ const FilterSidebarComponent = ({
                         noTrackerState === "exclude" ? "text-destructive" : "text-muted-foreground"
                       )}
                     >
-                      {getDisplayCount("tracker:", incognitoMode ? getLinuxCount("no-tracker", 50) : undefined)}
+                      {getDisplayCount("tracker:")}
                     </span>
                   </label>
 
-                  {!hasReceivedTrackersData && !incognitoMode && (
+                  {!hasReceivedTrackersData && (
                     <div className="text-xs text-muted-foreground px-2 py-3 text-center italic animate-pulse">
                       {t("filterSidebar.loadingTrackers")}
                     </div>
@@ -2785,15 +2761,15 @@ const FilterSidebarComponent = ({
                                       checked={getCheckboxVisualState(trackerState)}
                                       onCheckedChange={() => handleTrackerGroupCheckboxChange(trackerGroup.domains, trackerGroup.key)}
                                     />
-                                    <TrackerIconImage tracker={trackerGroup.iconDomain} trackerIcons={trackerIcons} />
+                                    <TrackerIconImage tracker={incognito.on ? incognito.tracker(trackerGroup.displayName) : trackerGroup.iconDomain} trackerIcons={trackerIcons} />
                                     <TruncatedText
                                       className={cn(
                                         "text-sm flex-1 min-w-0",
                                         trackerState === "exclude" ? "text-destructive" : undefined
                                       )}
-                                      tooltipContent={trackerGroup.isCustomized ? `${trackerGroup.displayName} (${trackerGroup.domains.join(", ")})` : undefined}
+                                      tooltipContent={trackerGroup.isCustomized ? `${incognito.tracker(trackerGroup.displayName)} (${trackerGroup.domains.map(incognito.tracker).join(", ")})` : undefined}
                                     >
-                                      {trackerGroup.displayName}
+                                      {incognito.tracker(trackerGroup.displayName)}
                                     </TruncatedText>
                                     <span
                                       className={cn(
@@ -2840,7 +2816,7 @@ const FilterSidebarComponent = ({
                                               setShowEditTrackerDialog(true)
                                             }}
                                           >
-                                            {domain}
+                                            {incognito.tracker(domain)}
                                           </ContextMenuItem>
                                         ))}
                                       </ContextMenuSubContent>
@@ -2873,15 +2849,15 @@ const FilterSidebarComponent = ({
                                 checked={getCheckboxVisualState(trackerState)}
                                 onCheckedChange={() => handleTrackerGroupCheckboxChange(trackerGroup.domains, trackerGroup.key)}
                               />
-                              <TrackerIconImage tracker={trackerGroup.iconDomain} trackerIcons={trackerIcons} />
+                              <TrackerIconImage tracker={incognito.on ? incognito.tracker(trackerGroup.displayName) : trackerGroup.iconDomain} trackerIcons={trackerIcons} />
                               <TruncatedText
                                 className={cn(
                                   "text-sm flex-1 min-w-0",
                                   trackerState === "exclude" ? "text-destructive" : undefined
                                 )}
-                                tooltipContent={trackerGroup.isCustomized ? `${trackerGroup.displayName} (${trackerGroup.domains.join(", ")})` : undefined}
+                                tooltipContent={trackerGroup.isCustomized ? `${incognito.tracker(trackerGroup.displayName)} (${trackerGroup.domains.map(incognito.tracker).join(", ")})` : undefined}
                               >
-                                {trackerGroup.displayName}
+                                {incognito.tracker(trackerGroup.displayName)}
                               </TruncatedText>
                               <span
                                 className={cn(
@@ -2928,7 +2904,7 @@ const FilterSidebarComponent = ({
                                         setShowEditTrackerDialog(true)
                                       }}
                                     >
-                                      {domain}
+                                      {incognito.tracker(domain)}
                                     </ContextMenuItem>
                                   ))}
                                 </ContextMenuSubContent>

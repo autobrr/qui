@@ -15,7 +15,7 @@ import { useFileRangeSelection } from "@/hooks/useFileRangeSelection"
 import type { FilePriorityValue } from "@/lib/file-priority"
 import { buildFileTree, DEFAULT_FILE_SORT, discPathOf, sortFileTree, toggleFileSort, type FileSortColumn, type FileTreeNode } from "@/lib/file-tree"
 import { reconcileExpandedFolders } from "@/lib/file-tree-expansion"
-import { getLinuxSavePath } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { cn, copyTextToClipboard, formatBytes, joinPath } from "@/lib/utils"
 import type { DiscScanRun, TorrentFile } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
@@ -29,7 +29,6 @@ interface TorrentFileTableProps {
   loading: boolean
   supportsFilePriority: boolean
   pendingFileIndices: Set<number>
-  incognitoMode: boolean
   torrentHash: string
   savePath?: string
   onToggleFile: (file: TorrentFile, selected: boolean) => void
@@ -88,7 +87,6 @@ export const TorrentFileTable = memo(function TorrentFileTable({
   loading,
   supportsFilePriority,
   pendingFileIndices,
-  incognitoMode,
   torrentHash,
   savePath,
   onToggleFile,
@@ -104,14 +102,15 @@ export const TorrentFileTable = memo(function TorrentFileTable({
   onShowDiscReport,
 }: TorrentFileTableProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set())
   const [searchQuery, setSearchQuery] = useState("")
   const [sort, setSort] = useState(DEFAULT_FILE_SORT)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   const { nodes, folderIds } = useMemo(
-    () => buildFileTree(files ?? [], incognitoMode, torrentHash),
-    [files, incognitoMode, torrentHash]
+    () => buildFileTree(files ?? [], incognito.filePath),
+    [files, incognito.filePath]
   )
   const tree = useMemo(() => sortFileTree(nodes, sort), [nodes, sort])
 
@@ -269,7 +268,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
 
       <div
         ref={scrollContainerRef}
-        className="flex-1 min-h-0 overflow-auto scrollbar-thin"
+        className="flex-1 min-h-0 overflow-auto overscroll-y-none scrollbar-thin"
       >
         <div className={cn("min-w-[500px]", supportsFilePriority && "min-w-[640px]")}>
           <div className="sticky top-0 z-10 bg-background border-b flex text-xs">
@@ -369,7 +368,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                         <DiscReportButton
                           className="ml-1 shrink-0"
                           status={discScans?.get(discPath)?.status}
-                          disabled={incognitoMode}
+                          disabled={incognito.on}
                           onClick={() => onShowDiscReport(discPath)}
                         />
                       )}
@@ -414,7 +413,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                     <ContextMenuContent>
                       <ContextMenuItem
                         onClick={async () => {
-                          const fullPath = incognitoMode? joinPath(getLinuxSavePath(torrentHash), node.name): savePath? joinPath(savePath, node.id): node.id
+                          const fullPath = savePath ? joinPath(savePath, node.id) : node.id
                           try {
                             await copyTextToClipboard(fullPath)
                             toast.success(isFile ? t("fileTable.filePathCopied") : t("fileTable.folderPathCopied"))
@@ -429,7 +428,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                       {isFile && onDownloadFile && node.file && (
                         <ContextMenuItem
                           onClick={() => onDownloadFile(node.file!)}
-                          disabled={incognitoMode}
+                          disabled={incognito.on}
                         >
                           <Download className="h-3.5 w-3.5 mr-2" />
                           {t("fileTable.download")}
@@ -438,7 +437,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                       {isFile && onShowMediaInfo && node.file && (
                         <ContextMenuItem
                           onClick={() => onShowMediaInfo(node.file!)}
-                          disabled={incognitoMode}
+                          disabled={incognito.on}
                         >
                           <Info className="h-3.5 w-3.5 mr-2" />
                           {t("fileTable.mediaInfo")}

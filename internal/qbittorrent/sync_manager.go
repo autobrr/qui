@@ -13,7 +13,6 @@ import (
 	"maps"
 	"net"
 	"net/url"
-	"path"
 	"runtime"
 	"slices"
 	"strconv"
@@ -21,13 +20,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode/utf8"
 
 	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/vm"
-	"github.com/lithammer/fuzzysearch/fuzzy"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/sync/errgroup"
@@ -35,6 +32,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent/prefcatalog"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/internal/services/trackericons"
 	"github.com/autobrr/qui/internal/trackergroup"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -71,13 +69,6 @@ type TorrentAddedHandler func(ctx context.Context, instanceID int, torrents []*q
 
 var urlCache = ttlcache.New[string, string](ttlcache.SetDefaultTTL(5 * time.Minute))
 
-type filesCacheContextKey struct{}
-type filesCacheMaxAgeContextKey struct{}
-type filesCacheModeContextKey struct{}
-type fileFetchLimitContextKey struct{}
-type postAddBulkActionRetryContextKey struct{}
-type postAddFileFetchRetryContextKey struct{}
-
 const (
 	bulkActionSyncRetryTimeout  = 5 * time.Second
 	bulkActionSyncRetryInterval = 250 * time.Millisecond
@@ -109,64 +100,6 @@ type ownerSyncer struct{ owner *syncowner.Owner }
 
 func (s ownerSyncer) Sync(ctx context.Context) error { return s.owner.Sync(ctx) }
 func (s ownerSyncer) snapshot() torrentIndex         { return snapshotIndex(s.owner.Snapshot()) }
-
-func WithForceFilesRefresh(ctx context.Context) context.Context {
-	return context.WithValue(ctx, filesCacheContextKey{}, true)
-}
-
-func WithFilesCacheMaxAge(ctx context.Context, maxAge time.Duration) context.Context {
-	return context.WithValue(ctx, filesCacheMaxAgeContextKey{}, maxAge)
-}
-
-func WithFilesUntilChanged(ctx context.Context) context.Context {
-	return context.WithValue(ctx, filesCacheModeContextKey{}, filesCacheUntilChanged)
-}
-
-func WithFilesUntilChangedOrStale(ctx context.Context) context.Context {
-	return context.WithValue(ctx, filesCacheModeContextKey{}, filesCacheUntilChangedOrStale)
-}
-
-func WithFileFetchLimit(ctx context.Context, limit int) context.Context {
-	return context.WithValue(ctx, fileFetchLimitContextKey{}, limit)
-}
-
-func WithPostAddBulkActionRetry(ctx context.Context) context.Context {
-	return context.WithValue(ctx, postAddBulkActionRetryContextKey{}, true)
-}
-
-func WithPostAddFileFetchRetry(ctx context.Context) context.Context {
-	return context.WithValue(ctx, postAddFileFetchRetryContextKey{}, true)
-}
-
-func forceFilesRefresh(ctx context.Context) bool {
-	value, ok := ctx.Value(filesCacheContextKey{}).(bool)
-	return ok && value
-}
-
-func filesCacheMaxAge(ctx context.Context) time.Duration {
-	value, _ := ctx.Value(filesCacheMaxAgeContextKey{}).(time.Duration)
-	return value
-}
-
-func filesCacheModeOf(ctx context.Context) filesCacheMode {
-	value, _ := ctx.Value(filesCacheModeContextKey{}).(filesCacheMode)
-	return value
-}
-
-func fileFetchLimit(ctx context.Context) int {
-	value, _ := ctx.Value(fileFetchLimitContextKey{}).(int)
-	return value
-}
-
-func postAddBulkActionRetry(ctx context.Context) bool {
-	value, ok := ctx.Value(postAddBulkActionRetryContextKey{}).(bool)
-	return ok && value
-}
-
-func postAddFileFetchRetry(ctx context.Context) bool {
-	value, ok := ctx.Value(postAddFileFetchRetryContextKey{}).(bool)
-	return ok && value
-}
 
 type CacheMetadata struct {
 	Source      string `json:"source"`
@@ -315,6 +248,9 @@ type TorrentResponse struct {
 	InstanceMeta           *InstanceMeta              `json:"instanceMeta,omitempty"`
 	WebAPIVersions         map[int]string             `json:"webAPIVersions,omitempty"`
 	CopyGroupsReady        *bool                      `json:"copyGroupsReady,omitempty"`
+
+	rowsHidden    bool
+	rowsHiddenFor secrets.Audience
 }
 
 type TorrentStats struct {
@@ -344,16 +280,23 @@ type DuplicateTorrentMatch struct {
 }
 
 type TrackerHealthSnapshot struct {
-	byHash map[string]TrackerHealth
-	counts map[TrackerHealth]int
+	byHash         map[string]TrackerHealth
+	counts         map[TrackerHealth]int
+	unregisteredBy map[string]unregisteredRow
+	since          map[string]time.Time
+	sinceLoaded    bool
 }
 
 func NewTrackerHealthSnapshot(byHash map[string]TrackerHealth) *TrackerHealthSnapshot {
+	return newTrackerHealthSnapshot(byHash, nil, nil, true)
+}
+
+func newTrackerHealthSnapshot(byHash map[string]TrackerHealth, unregisteredBy map[string]unregisteredRow, since map[string]time.Time, sinceLoaded bool) *TrackerHealthSnapshot {
 	counts := make(map[TrackerHealth]int, 3)
 	for _, health := range byHash {
 		counts[health]++
 	}
-	return &TrackerHealthSnapshot{byHash: byHash, counts: counts}
+	return &TrackerHealthSnapshot{byHash: byHash, counts: counts, unregisteredBy: unregisteredBy, since: since, sinceLoaded: sinceLoaded}
 }
 
 func (s *TrackerHealthSnapshot) Health(hash string) TrackerHealth {
@@ -422,7 +365,7 @@ type SyncManager struct {
 	trackerHealthCache        map[int]*TrackerHealthSnapshot
 	trackerHealthCancel       map[int]context.CancelFunc
 	trackerHealthKick         map[int]chan struct{}
-	trackerHealthSeen         map[int]chan seenTrackers
+	trackerHealthSeen         map[int]chan []seenTrackers
 	trackerHealthPassAt       map[int]time.Time
 	trackerHealthRefresh      time.Duration
 	trackerHealthKickSettle   time.Duration
@@ -430,6 +373,10 @@ type SyncManager struct {
 	trackerHealthDetailMaxAge time.Duration
 	trackerHealthFlagged      map[int]*trackerDetails
 	automationTrackerDetails  map[int]*trackerDetails
+	trackerHealthSince        map[int]*unregisteredSince
+	trackerHealthNow          func() time.Time
+	sinceStore                atomic.Pointer[UnregisteredSinceStore]
+	sinceStoreMu              sync.Mutex
 
 	validatedTrackerMu      sync.RWMutex
 	validatedTrackerMapping map[int]*ValidatedTrackerMapping
@@ -441,7 +388,8 @@ type SyncManager struct {
 	folderCleanup  atomic.Pointer[FolderCleanup]
 	deleteNoter    atomic.Pointer[DeleteNoter]
 	helperTorrents atomic.Pointer[HelperTorrents]
-	changeGuard    atomic.Pointer[TorrentChangeGuard]
+	holds          atomic.Pointer[Holds]
+	shareEnder     atomic.Pointer[ShareEnder]
 
 	syncEventSinkMu sync.RWMutex
 	syncEventSink   SyncEventSink
@@ -480,7 +428,7 @@ func NewSyncManager(clientPool *ClientPool, trackerCustomizationStore TrackerCus
 		trackerHealthCache:        make(map[int]*TrackerHealthSnapshot),
 		trackerHealthCancel:       make(map[int]context.CancelFunc),
 		trackerHealthKick:         make(map[int]chan struct{}),
-		trackerHealthSeen:         make(map[int]chan seenTrackers),
+		trackerHealthSeen:         make(map[int]chan []seenTrackers),
 		trackerHealthPassAt:       make(map[int]time.Time),
 		trackerHealthRefresh:      60 * time.Second,
 		trackerHealthKickSettle:   3 * time.Second,
@@ -488,6 +436,8 @@ func NewSyncManager(clientPool *ClientPool, trackerCustomizationStore TrackerCus
 		trackerHealthDetailMaxAge: 10 * time.Minute,
 		trackerHealthFlagged:      make(map[int]*trackerDetails),
 		automationTrackerDetails:  make(map[int]*trackerDetails),
+		trackerHealthSince:        make(map[int]*unregisteredSince),
+		trackerHealthNow:          time.Now,
 		validatedTrackerMapping:   make(map[int]*ValidatedTrackerMapping),
 		trackerDisplayNameCache:   ttlcache.New[string, map[string]string](ttlcache.SetDefaultTTL(60 * time.Second)),
 	}
@@ -594,7 +544,7 @@ func (sm *SyncManager) StartTrackerHealthRefresh(instanceID int) {
 	sm.trackerHealthCancel[instanceID] = cancel
 	kick := make(chan struct{}, 1)
 	sm.trackerHealthKick[instanceID] = kick
-	seen := make(chan seenTrackers, seenTrackersQueue)
+	seen := make(chan []seenTrackers, seenTrackersQueue)
 	sm.trackerHealthSeen[instanceID] = seen
 	sm.trackerHealthMu.Unlock()
 
@@ -628,7 +578,7 @@ func (sm *SyncManager) StopTrackerHealthRefresh(instanceID int) {
 	delete(sm.automationTrackerDetails, instanceID)
 }
 
-func (sm *SyncManager) trackerHealthRefreshLoop(ctx context.Context, instanceID int, kick <-chan struct{}, seen <-chan seenTrackers) {
+func (sm *SyncManager) trackerHealthRefreshLoop(ctx context.Context, instanceID int, kick <-chan struct{}, seen <-chan []seenTrackers) {
 	log.Debug().Int("instanceID", instanceID).Msg("Starting tracker health refresh loop")
 
 	sm.refreshTrackerHealthCounts(ctx, instanceID)
@@ -652,7 +602,7 @@ func (sm *SyncManager) trackerHealthRefreshLoop(ctx context.Context, instanceID 
 			lastKicked = time.Now()
 			sm.refreshTrackerHealthCounts(ctx, instanceID)
 		case s := <-seen:
-			sm.applySeenTrackers(ctx, instanceID, s)
+			sm.applySeenTrackers(ctx, instanceID, s...)
 		}
 	}
 }
@@ -668,7 +618,10 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 		return
 	}
 
-	torrents := snapshotTorrents(syncManager.Snapshot())
+	sm.loadUnregisteredSince(refreshCtx, instanceID)
+	snapshot := syncManager.Snapshot()
+	torrents := snapshotTorrents(snapshot)
+	synced := snapshot != nil
 	mainData := resolveMainData(syncManager, mainDataReadCached)
 
 	if !client.Supports(CapTrackerHealth) {
@@ -686,7 +639,7 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 	var details TrackerLookup
 	var fetchErr error
 	if client.Supports(CapAnnounceFlags) {
-		details, fetchErr = sm.hydrateTrackerDetails(refreshCtx, client, sm.trackerDetailsFor(sm.trackerHealthFlagged, instanceID), torrents, true)
+		details, _, fetchErr = sm.hydrateTrackerDetails(refreshCtx, client, sm.trackerDetailsFor(sm.trackerHealthFlagged, instanceID), torrents, flaggedOrUnregisteredSince(sm.unregisteredSinceHashes(instanceID)))
 	} else {
 		details, fetchErr = client.refreshTrackers(refreshCtx, torrents)
 	}
@@ -713,25 +666,35 @@ func (sm *SyncManager) refreshTrackerHealthCounts(ctx context.Context, instanceI
 		return
 	}
 
-	if sm.applyTrackerHealthRefreshResult(instanceID, torrents, details, mainData, started, client.Supports(CapAnnounceFlags)) {
+	changed := sm.applyTrackerHealthRefreshResult(instanceID, torrents, details, mainData, synced, started, client.Supports(CapAnnounceFlags))
+	sm.storeUnregisteredSince(ctx, instanceID)
+	if changed {
 		sm.notifyTrackerHealthUpdated(instanceID)
 	}
 }
 
-func (sm *SyncManager) applyTrackerHealthRefreshResult(instanceID int, torrents []*qbt.Torrent, details TrackerLookup, mainData *qbt.MainData, started time.Time, fetchedByHash bool) bool {
-	now := time.Now()
+func (sm *SyncManager) applyTrackerHealthRefreshResult(instanceID int, torrents []*qbt.Torrent, details TrackerLookup, mainData *qbt.MainData, synced bool, started time.Time, fetchedByHash bool) bool {
+	now := sm.healthNow()
 	byHash := make(map[string]TrackerHealth)
+	unregisteredBy := make(map[string]unregisteredRow)
 	for _, torrent := range torrents {
-		if health := trackerHealthOf(torrent, details.Trackers(torrent.Hash), now); health != "" {
+		trackers := details.Trackers(torrent.Hash)
+		health, by := trackerVerdictOf(torrent, trackers, now)
+		if health != "" {
 			byHash[torrent.Hash] = health
 		}
+		if by >= 0 {
+			unregisteredBy[torrent.Hash] = unregisteredRow{trackers: trackers, by: by}
+		}
 	}
-	snapshot := NewTrackerHealthSnapshot(byHash)
 	mapping := sm.trackerMappingFromMainData(torrents, mainData)
 
 	sm.trackerHealthMu.Lock()
+	sm.advanceUnregisteredSince(instanceID, torrents, details, byHash, synced, started, now)
+	state := sm.sinceFor(instanceID)
+	snapshot := newTrackerHealthSnapshot(byHash, unregisteredBy, state.times, state.loaded)
 	previous := sm.trackerHealthCache[instanceID]
-	healthChanged := previous == nil || !maps.Equal(previous.byHash, byHash)
+	healthChanged := previous == nil || !maps.Equal(previous.byHash, byHash) || !maps.Equal(previous.since, snapshot.since) || previous.sinceLoaded != snapshot.sinceLoaded
 	sm.trackerHealthCache[instanceID] = snapshot
 	sm.trackerHealthPassAt[instanceID] = started
 	sm.trackerHealthMu.Unlock()
@@ -773,34 +736,8 @@ func (sm *SyncManager) GetTrackerHealthSnapshot(instanceID int) *TrackerHealthSn
 	return sm.trackerHealthCache[instanceID]
 }
 
-func (sm *SyncManager) clearTrackerHealthAndRefetch(instanceID int, hashes []string) {
-	sm.trackerHealthMu.Lock()
-	for _, cache := range []*trackerDetails{sm.trackerHealthFlagged[instanceID], sm.automationTrackerDetails[instanceID]} {
-		if cache == nil {
-			continue
-		}
-		if cache.edited == nil {
-			cache.edited = make(map[string]struct{}, len(hashes))
-		}
-		for _, hash := range hashes {
-			cache.edited[hash] = struct{}{}
-		}
-	}
-
-	snapshot := sm.trackerHealthCache[instanceID]
-	changed := snapshot != nil && slices.ContainsFunc(hashes, func(hash string) bool { return snapshot.byHash[hash] != "" })
-	if changed {
-		byHash := maps.Clone(snapshot.byHash)
-		for _, hash := range hashes {
-			delete(byHash, hash)
-		}
-		sm.trackerHealthCache[instanceID] = NewTrackerHealthSnapshot(byHash)
-	}
-	sm.trackerHealthMu.Unlock()
-
-	if changed {
-		sm.notifyTrackerHealthUpdated(instanceID)
-	}
+func (sm *SyncManager) clearTrackerHealthAndRefetch(ctx context.Context, instanceID int, hashes []string) {
+	sm.forgetTrackerHealth(ctx, instanceID, hashes, true)
 }
 
 func (sm *SyncManager) getValidatedTrackerMapping(instanceID int) *ValidatedTrackerMapping {
@@ -1080,7 +1017,15 @@ func (sm *SyncManager) getTorrentFilesClient(ctx context.Context, instanceID int
 	if err != nil {
 		return nil, err
 	}
-	return client, nil
+	return clientTorrentFiles{Client: client}, nil
+}
+
+type clientTorrentFiles struct {
+	*Client
+}
+
+func (c clientTorrentFiles) GetFilesInformationCtx(ctx context.Context, hash string) (*qbt.TorrentFiles, error) {
+	return c.api.GetFilesInformationCtx(ctx, hash)
 }
 
 func (sm *SyncManager) getTorrentLookup(ctx context.Context, instanceID int) (torrentLookup, error) {
@@ -1254,17 +1199,9 @@ func (sm *SyncManager) getClientAndSyncManager(ctx context.Context, instanceID i
 	return client, syncManager, nil
 }
 
-func (sm *SyncManager) validateTorrentsExist(ctx context.Context, client *Client, requested []string, operation string) error {
+func (sm *SyncManager) validateTorrentsExist(client *Client, requested []string, operation string) error {
 	hashes := infohash.ParseAll(requested)
 	if !client.hasAnyTorrent(hashes) {
-		if client != nil && client.syncManager != nil && postAddBulkActionRetry(ctx) {
-			found, _ := bulkActionSyncRetry(context.WithoutCancel(ctx), ownerSyncer{client.syncManager}, hashes, client.instanceID, operation,
-				bulkActionAddRetryAttempts, bulkActionSyncRetryInterval, countListed(hashes))
-			if found > 0 {
-				return nil
-			}
-			return fmt.Errorf("no valid torrents found to %s", operation)
-		}
 		if client != nil && client.syncManager != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
@@ -1291,20 +1228,29 @@ func countListed(hashes []infohash.Hash) func(torrentIndex) (int, int) {
 	}
 }
 
-func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes []string, operation string, cleanup *FolderCleanupOp, call func(client *Client, ids []string) error) error {
+func (sm *SyncManager) editGated(ctx context.Context, instanceID int, hashes []string, operation string, change Change, actor Actor, call func(client *Client, ids []string) error) error {
+	if err := sm.passGate(ctx, instanceID, change.On(hashes), actor); err != nil {
+		return err
+	}
+	var cleanup *Change
+	if change.Kind.cleansFolders() {
+		cleanup = &change
+	}
+	return sm.editTorrents(ctx, instanceID, hashes, operation, cleanup, call)
+}
+
+func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes []string, operation string, cleanup *Change, call func(client *Client, ids []string) error) error {
 	client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return err
 	}
-	if err := sm.validateTorrentsExist(ctx, client, hashes, operation); err != nil {
+	if err := sm.validateTorrentsExist(client, hashes, operation); err != nil {
 		return err
 	}
 	ids := client.torrentIDs(hashes)
 	var folders FolderCleanupBatch
 	if cleanup != nil {
-		op := *cleanup
-		op.Hashes = ids
-		folders = sm.PrepareFolderCleanup(ctx, instanceID, op)
+		folders = sm.PrepareFolderCleanup(ctx, instanceID, cleanup.On(ids))
 	}
 	if err := call(client, ids); err != nil {
 		return err
@@ -1410,11 +1356,11 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 	}
 
 	if filters.Expr != "" {
-		filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, !view.FullPasskeyAccess)
+		filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience)
 	}
 
 	if view.Search != "" {
-		filteredTorrents = sm.filterTorrentsBySearch(filteredTorrents, view.Search)
+		filteredTorrents = searchTorrents(filteredTorrents, view.Search)
 	}
 
 	if view.Sort != "" && !view.NoRows {
@@ -1616,7 +1562,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		Filters:            view.Filters,
 		SidebarCounts:      view.SidebarCounts,
 		CacheOnly:          view.CacheOnly,
-		FullPasskeyAccess:  view.FullPasskeyAccess,
+		Audience:           view.Audience,
 		WithHelperTorrents: view.WithHelperTorrents,
 	}
 	var requestInstanceIDs []int
@@ -1889,10 +1835,10 @@ func (sm *SyncManager) BulkAction(ctx context.Context, instanceID int, hashes []
 	if action == "delete" || action == "deleteWithFiles" {
 		return fmt.Errorf("bulk action %s needs an actor, use DeleteTorrents", action)
 	}
-	return sm.bulkAction(ctx, instanceID, hashes, action, DeleteActor{})
+	return sm.bulkAction(ctx, instanceID, hashes, action, Actor{})
 }
 
-func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested []string, action string, actor DeleteActor) error {
+func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested []string, action string, actor Actor) error {
 	client, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return err
@@ -1924,27 +1870,22 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	snapshot := syncer.snapshot()
 	resolved, variants := resolveAllHashes(snapshot)
 	variantResolutions = variants
-	postAddRetry := postAddBulkActionRetry(ctx)
-	retryCtx := ctx
-	if postAddRetry {
-		retryCtx = context.WithoutCancel(ctx)
-	}
 
 	if resolved < len(hashes) || snapshot.Len() == 0 {
 		_, variantResolutions = bulkActionSyncRetry(
-			retryCtx,
+			ctx,
 			syncer,
 			hashes,
 			instanceID,
 			action,
-			bulkActionRetryAttempts(retryCtx, resolved, len(hashes)),
+			bulkActionRetryAttempts(len(hashes)),
 			bulkActionSyncRetryInterval,
 			resolveAllHashes,
 		)
 	}
 
 	if resolvedCount == 0 {
-		return fmt.Errorf("no valid torrents found for bulk action: %s", action)
+		return noValidTorrentsForBulkAction(action)
 	}
 
 	if variantResolutions > 0 {
@@ -1975,39 +1916,24 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 
 	var folders FolderCleanupBatch
 	if action == "deleteWithFiles" {
-		folders = sm.PrepareFolderCleanup(ctx, instanceID, FolderCleanupOp{Kind: FolderCleanupDelete, Hashes: canonicalHashes})
-	}
-
-	if action == "recheck" && postAddRetry {
-		if err := waitForPostAddRecheckReady(
-			retryCtx,
-			syncer,
-			targetHashes,
-			instanceID,
-			postAddRecheckReadyAttempts,
-			postAddRecheckReadyInterval,
-			postAddRecheckSyncTimeout,
-		); err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				return err
-			}
-			return fmt.Errorf("%w: %s", err, action)
-		}
+		folders = sm.PrepareFolderCleanup(ctx, instanceID, Change{Kind: ChangeDeleteWithFiles, Hashes: targetHashes})
 	}
 
 	sm.applyOptimisticCacheUpdate(instanceID, targetHashes, action, nil)
 
 	switch action {
 	case "pause":
-		err = client.PauseCtx(ctx, canonicalHashes)
-	case "resume":
-		err = client.ResumeCtx(ctx, canonicalHashes)
-	case "delete":
-		sm.beforeTorrentChange(ctx, instanceID, canonicalHashes, TorrentChangeDelete)
-		sm.noteDelete(instanceID, canonicalHashes, actor)
-		err = client.DeleteTorrentsCtx(ctx, canonicalHashes, false)
+		err = client.api.PauseCtx(ctx, canonicalHashes)
 		if err == nil {
-			sm.clearTrackerHealthAndRefetch(instanceID, canonicalHashes)
+			sm.forgetTrackerHealth(ctx, instanceID, canonicalHashes, false)
+		}
+	case "resume":
+		err = client.api.ResumeCtx(ctx, canonicalHashes)
+	case "delete":
+		sm.noteDelete(instanceID, canonicalHashes, actor)
+		err = client.api.DeleteTorrentsCtx(ctx, canonicalHashes, false)
+		if err == nil {
+			sm.clearTrackerHealthAndRefetch(ctx, instanceID, canonicalHashes)
 			sm.removeHashFromAllTrackerMappings(instanceID, canonicalHashes)
 			for _, hash := range targetHashes {
 				if invalidateErr := sm.InvalidateFileCache(ctx, instanceID, hash); invalidateErr != nil {
@@ -2017,12 +1943,11 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 			}
 		}
 	case "deleteWithFiles":
-		sm.beforeTorrentChange(ctx, instanceID, canonicalHashes, TorrentChangeDelete)
 		sm.noteDelete(instanceID, canonicalHashes, actor)
-		err = client.DeleteTorrentsCtx(ctx, canonicalHashes, true)
+		err = client.api.DeleteTorrentsCtx(ctx, canonicalHashes, true)
 		if err == nil {
 			folders.Queue()
-			sm.clearTrackerHealthAndRefetch(instanceID, canonicalHashes)
+			sm.clearTrackerHealthAndRefetch(ctx, instanceID, canonicalHashes)
 			sm.removeHashFromAllTrackerMappings(instanceID, canonicalHashes)
 			for _, hash := range targetHashes {
 				if invalidateErr := sm.InvalidateFileCache(ctx, instanceID, hash); invalidateErr != nil {
@@ -2032,28 +1957,22 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 			}
 		}
 	case "recheck":
-		recheckCtx := ctx
-		if postAddRetry {
-			var recheckCancel context.CancelFunc
-			recheckCtx, recheckCancel = context.WithTimeout(retryCtx, postAddRecheckSyncTimeout)
-			defer recheckCancel()
-		}
-		err = client.RecheckCtx(recheckCtx, canonicalHashes)
+		err = client.api.RecheckCtx(ctx, canonicalHashes)
 	case "reannounce":
-		err = client.ReAnnounceTorrentsCtx(ctx, canonicalHashes)
+		err = client.api.ReAnnounceTorrentsCtx(ctx, canonicalHashes)
 		if err == nil {
 			sm.KickTrackerHealthRefresh(instanceID)
 		}
 	case "increasePriority":
-		err = client.IncreasePriorityCtx(ctx, canonicalHashes)
+		err = client.api.IncreasePriorityCtx(ctx, canonicalHashes)
 	case "decreasePriority":
-		err = client.DecreasePriorityCtx(ctx, canonicalHashes)
+		err = client.api.DecreasePriorityCtx(ctx, canonicalHashes)
 	case "topPriority":
-		err = client.SetMaxPriorityCtx(ctx, canonicalHashes)
+		err = client.api.SetMaxPriorityCtx(ctx, canonicalHashes)
 	case "bottomPriority":
-		err = client.SetMinPriorityCtx(ctx, canonicalHashes)
+		err = client.api.SetMinPriorityCtx(ctx, canonicalHashes)
 	case "toggleSequentialDownload":
-		err = client.ToggleTorrentSequentialDownloadCtx(ctx, canonicalHashes)
+		err = client.api.ToggleTorrentSequentialDownloadCtx(ctx, canonicalHashes)
 	default:
 		return fmt.Errorf("unknown bulk action: %s", action)
 	}
@@ -2065,14 +1984,74 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	return err
 }
 
-func bulkActionRetryAttempts(ctx context.Context, resolved, requested int) int {
+func bulkActionRetryAttempts(requested int) int {
 	if requested == 0 {
 		return 0
 	}
-	if resolved < requested && postAddBulkActionRetry(ctx) {
-		return bulkActionAddRetryAttempts
-	}
 	return bulkActionSyncRetryAttempts
+}
+
+func (sm *SyncManager) AwaitAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return ctx.Err()
+	}
+	return awaitAdded(ctx, ownerSyncer{syncManager}, hashes, instanceID, bulkActionAddRetryAttempts, bulkActionSyncRetryInterval)
+}
+
+func awaitAdded(ctx context.Context, syncer bulkActionTorrentSyncer, hashes []infohash.Hash, instanceID, attempts int, interval time.Duration) error {
+	listed := countListed(hashes)
+	if found, _ := listed(syncer.snapshot()); found < len(hashes) {
+		bulkActionSyncRetry(ctx, syncer, hashes, instanceID, "await added", attempts, interval, listed)
+	}
+	return ctx.Err()
+}
+
+func (sm *SyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return err
+	}
+	syncer := ownerSyncer{syncManager}
+	if err := awaitAdded(ctx, syncer, hashes, instanceID, bulkActionAddRetryAttempts, bulkActionSyncRetryInterval); err != nil {
+		return err
+	}
+	listed := listedHashes(syncer.snapshot(), hashes)
+	if len(listed) == 0 {
+		return noValidTorrentsForBulkAction("recheck")
+	}
+	if err := waitForPostAddRecheckReady(ctx, syncer, listed, instanceID,
+		postAddRecheckReadyAttempts, postAddRecheckReadyInterval, postAddRecheckSyncTimeout); err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		return fmt.Errorf("%w: recheck", err)
+	}
+	recheckCtx, cancel := context.WithTimeout(ctx, postAddRecheckSyncTimeout)
+	defer cancel()
+	return sm.BulkAction(recheckCtx, instanceID, hashStrings(listed), "recheck")
+}
+
+func noValidTorrentsForBulkAction(action string) error {
+	return fmt.Errorf("no valid torrents found for bulk action: %s", action)
+}
+
+func hashStrings(hashes []infohash.Hash) []string {
+	values := make([]string, len(hashes))
+	for i, hash := range hashes {
+		values[i] = hash.String()
+	}
+	return values
+}
+
+func listedHashes(index torrentIndex, hashes []infohash.Hash) []infohash.Hash {
+	var listed []infohash.Hash
+	for i, torrent := range index.Torrents(hashes) {
+		if torrent != nil {
+			listed = append(listed, hashes[i])
+		}
+	}
+	return listed
 }
 
 func waitForPostAddRecheckReady(
@@ -2207,7 +2186,7 @@ func (sm *SyncManager) AddTorrent(ctx context.Context, instanceID int, fileConte
 		return nil, err
 	}
 
-	resp, err := client.AddTorrentFromMemoryCtx(ctx, fileContent, options)
+	resp, err := client.api.AddTorrentFromMemoryCtx(ctx, fileContent, options)
 	if err != nil {
 		return nil, err
 	}
@@ -2223,9 +2202,9 @@ func (sm *SyncManager) AddTorrentFromURLs(ctx context.Context, instanceID int, u
 		return nil, err
 	}
 
-	resp, err := client.AddTorrentsFromUrlsCtx(ctx, urls, options)
+	resp, err := client.api.AddTorrentsFromUrlsCtx(ctx, urls, options)
 	if err != nil {
-		return nil, fmt.Errorf("failed to add torrent(s) from %s: %w", addTorrentURLsErrorSummary(urls), err)
+		return nil, fmt.Errorf("failed to add torrent(s) from %s: %w", addTorrentURLsErrorSummary(urls), hideURLs(err, urls))
 	}
 
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_urls")
@@ -2289,41 +2268,12 @@ func (sm *SyncManager) GetTorrentProperties(ctx context.Context, instanceID int,
 		return nil, err
 	}
 
-	props, err := client.GetTorrentPropertiesCtx(ctx, hash)
+	props, err := client.api.GetTorrentPropertiesCtx(ctx, hash)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrent properties: %w", err)
 	}
 
 	return &props, nil
-}
-
-func (sm *SyncManager) GetTorrentTrackers(ctx context.Context, instanceID int, hash string) ([]qbt.TorrentTracker, error) {
-	client, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
-	if err != nil {
-		return nil, err
-	}
-
-	id, _ := infohash.Parse(hash)
-	noteRead := sm.beginTrackersRead(instanceID, syncManager, id)
-	trackers, err := client.GetTorrentTrackersCtx(ctx, hash)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get torrent trackers: %w", err)
-	}
-
-	if trackers != nil {
-		noteRead(trackers)
-	}
-
-	for _, tracker := range trackers {
-		if tracker.Url != "" {
-			domain := sm.ExtractDomainFromURL(tracker.Url)
-			if domain != "" && domain != "Unknown" {
-				trackericons.QueueFetch(domain, tracker.Url)
-			}
-		}
-	}
-
-	return trackers, nil
 }
 
 func (sm *SyncManager) GetTorrentWebSeeds(ctx context.Context, instanceID int, hash string) ([]qbt.WebSeed, error) {
@@ -2332,7 +2282,7 @@ func (sm *SyncManager) GetTorrentWebSeeds(ctx context.Context, instanceID int, h
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	webseeds, err := client.GetTorrentsWebSeedsCtx(ctx, hash)
+	webseeds, err := client.api.GetTorrentsWebSeedsCtx(ctx, hash)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrent web seeds: %w", err)
 	}
@@ -2364,7 +2314,7 @@ func (sm *SyncManager) GetTorrentPieceStates(ctx context.Context, instanceID int
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	pieceStates, err := client.GetTorrentPieceStatesCtx(ctx, hash)
+	pieceStates, err := client.api.GetTorrentPieceStatesCtx(ctx, hash)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrent piece states: %w", err)
 	}
@@ -2372,18 +2322,7 @@ func (sm *SyncManager) GetTorrentPieceStates(ctx context.Context, instanceID int
 	return pieceStates, nil
 }
 
-func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
-	attempts := 1
-	interval := time.Duration(0)
-	if postAddFileFetchRetry(ctx) {
-		attempts = bulkActionAddRetryAttempts
-		interval = bulkActionSyncRetryInterval
-	}
-
-	return sm.getTorrentFilesBatch(ctx, instanceID, hashes, attempts, interval)
-}
-
-func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, attempts int, interval time.Duration) (map[string]qbt.TorrentFiles, error) {
+func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read FileListRead) (map[string]qbt.TorrentFiles, error) {
 	start := time.Now()
 
 	client, err := sm.getTorrentFilesClient(ctx, instanceID)
@@ -2391,7 +2330,7 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 		return nil, err
 	}
 
-	canonical := uniqueHashStrings(hashes)
+	canonical := infohash.UniqueStrings(hashes)
 	if len(canonical) == 0 {
 		return map[string]qbt.TorrentFiles{}, nil
 	}
@@ -2403,17 +2342,18 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 	fm := sm.getFilesManager()
 	var prints map[string]int64
 
-	if fm != nil && !forceFilesRefresh(ctx) {
+	freshness := read.Freshness
+	if fm != nil && !freshness.fresh {
 		var (
 			cached   map[string]qbt.TorrentFiles
 			missing  []string
 			cacheErr error
 		)
-		if mode := filesCacheModeOf(ctx); mode != filesCacheByAge {
+		if mode := freshness.mode; mode != filesCacheByAge {
 			prints = readFilesPrints(client, canonical)
 			cached, missing, cacheErr = sm.cachedFilesUntilChanged(ctx, fm, instanceID, canonical, prints, mode)
 		} else {
-			cached, missing, cacheErr = fm.GetCachedFilesBatch(ctx, instanceID, canonical, filesCacheMaxAge(ctx))
+			cached, missing, cacheErr = fm.GetCachedFilesBatch(ctx, instanceID, canonical, freshness.maxAge)
 		}
 		if cacheErr != nil {
 			if len(canonical) > 1 {
@@ -2446,10 +2386,11 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 	defer sm.filesInvalidations.release()
 	g, gctx := errgroup.WithContext(ctx)
 	limit := fileFetchConcurrency(len(hashesToFetch))
-	if ctxLimit := fileFetchLimit(ctx); ctxLimit > 0 {
-		limit = min(limit, ctxLimit)
+	if read.FetchLimit > 0 {
+		limit = min(limit, read.FetchLimit)
 	}
 	g.SetLimit(limit)
+	attempts, interval := read.attempts()
 
 	var mu sync.Mutex
 	var fetchErrors []error
@@ -2462,7 +2403,7 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 			}
 			defer release()
 
-			files, fetchErr := fetchTorrentFilesWithRetry(gctx, client, hash, attempts, interval)
+			files, fetchErr := fetchTorrentFilesWithRetry(gctx, client, hash, attempts, interval, read.AfterAdd)
 			if fetchErr != nil {
 				if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) {
 					return fetchErr
@@ -2537,7 +2478,7 @@ func (sm *SyncManager) getTorrentFilesBatch(ctx context.Context, instanceID int,
 			Msg("GetTorrentFilesBatch completed")
 	}
 
-	if postAddFileFetchRetry(ctx) {
+	if read.AfterAdd {
 		return filesByHash, errors.Join(fetchErrors...)
 	}
 
@@ -2620,7 +2561,7 @@ func (sm *SyncManager) cachedFilesUntilChanged(ctx context.Context, fm FilesMana
 	return cached, missing, nil
 }
 
-func fetchTorrentFilesWithRetry(ctx context.Context, client torrentFilesClient, hash string, attempts int, interval time.Duration) (*qbt.TorrentFiles, error) {
+func fetchTorrentFilesWithRetry(ctx context.Context, client torrentFilesClient, hash string, attempts int, interval time.Duration, emptyIsMiss bool) (*qbt.TorrentFiles, error) {
 	var lastErr error
 	for attempt := range attempts {
 		if err := ctx.Err(); err != nil {
@@ -2633,7 +2574,7 @@ func fetchTorrentFilesWithRetry(ctx context.Context, client torrentFilesClient, 
 			lastErr = fmt.Errorf("fetch torrent files %s: %w", hash, err)
 		case files == nil:
 			lastErr = fmt.Errorf("fetch torrent files %s: empty response", hash)
-		case len(*files) == 0 && postAddFileFetchRetry(ctx):
+		case len(*files) == 0 && emptyIsMiss:
 			lastErr = fmt.Errorf("fetch torrent files %s: empty file list", hash)
 		default:
 			return files, nil
@@ -2661,8 +2602,8 @@ func fetchTorrentFilesWithRetry(ctx context.Context, client torrentFilesClient, 
 	return nil, lastErr
 }
 
-func (sm *SyncManager) GetTorrentFiles(ctx context.Context, instanceID int, hash string) (*qbt.TorrentFiles, error) {
-	filesByHash, err := sm.GetTorrentFilesBatch(ctx, instanceID, []string{hash})
+func (sm *SyncManager) GetTorrentFiles(ctx context.Context, instanceID int, hash string, read FileListRead) (*qbt.TorrentFiles, error) {
+	filesByHash, err := sm.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, read)
 	if err != nil {
 		return nil, err
 	}
@@ -2726,7 +2667,7 @@ func (sm *SyncManager) ExportTorrent(ctx context.Context, instanceID int, hash s
 		trackerDomain = sm.primaryTrackerDomain(torrent)
 	}
 
-	data, err := client.ExportTorrentCtx(ctx, exportID)
+	data, err := client.api.ExportTorrentCtx(ctx, exportID)
 	if err != nil {
 		return nil, "", "", fmt.Errorf("failed to export torrent: %w", err)
 	}
@@ -2889,21 +2830,7 @@ func ExtractDomainFromURL(urlStr string) string {
 }
 
 func IsPseudoTrackerLabel(value string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(value))
-	normalized = strings.Trim(normalized, "*")
-	normalized = strings.TrimSpace(normalized)
-	if strings.HasPrefix(normalized, "[") && strings.HasSuffix(normalized, "]") {
-		normalized = strings.TrimPrefix(normalized, "[")
-		normalized = strings.TrimSuffix(normalized, "]")
-		normalized = strings.TrimSpace(normalized)
-	}
-
-	switch normalized {
-	case "dht", "pex", "lsd":
-		return true
-	default:
-		return false
-	}
+	return secrets.IsPseudoTrackerLabel(value)
 }
 
 func (sm *SyncManager) recordTrackerTransition(client *Client, oldURL, newURL string, hashes []string) {
@@ -3033,7 +2960,7 @@ func (sm *SyncManager) trackerSources(client *Client, mainData *qbt.MainData) tr
 	return src
 }
 
-func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, hidePasskeys bool) []*qbt.Torrent {
+func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience) []*qbt.Torrent {
 	program, ok := sm.exprCache.Get(expression)
 	if !ok {
 		var err error
@@ -3051,11 +2978,7 @@ func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression 
 	failures := 0
 	var matched []int
 	for i := range torrents {
-		env := *torrents[i]
-		if hidePasskeys {
-			env = torrentWithoutPasskeys(torrents[i])
-			env.MagnetURI = ""
-		}
+		env := torrentShape.Hidden(audience, *torrents[i])
 		result, err := expr.Run(program, env)
 		if err != nil {
 			runErr = cmp.Or(runErr, err)
@@ -3364,7 +3287,7 @@ func (sm *SyncManager) ResumeWhenComplete(instanceID int, hashes []string, opts 
 				continue
 			}
 
-			if err := client.ResumeCtx(ctx, resumeList); err != nil {
+			if err := client.api.ResumeCtx(ctx, resumeList); err != nil {
 				log.Warn().Err(err).Int("instanceID", instanceID).Strs("hashes", resumeList).Msg("ResumeWhenComplete: resume failed")
 				continue
 			}
@@ -3547,212 +3470,6 @@ func (sm *SyncManager) TrackerURLs(ctx context.Context, instanceID int) TrackerL
 		}
 	}
 	return lookup
-}
-
-func (sm *SyncManager) TrackerDetails(ctx context.Context, instanceID int, torrents []*qbt.Torrent) (TrackerLookup, error) {
-	if len(torrents) == 0 {
-		return nil, nil
-	}
-
-	client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
-	if err != nil {
-		log.Debug().Err(err).Int("instanceID", instanceID).Msg("Skipping tracker hydration for automations")
-		return nil, nil
-	}
-
-	if client.Supports(CapAnnounceFlags) {
-		cache := sm.trackerDetailsFor(sm.automationTrackerDetails, instanceID)
-		lookup, err := sm.hydrateTrackerDetails(ctx, client, cache, torrents, false)
-		if err != nil {
-			return lookup, fmt.Errorf("fetch tracker details: %w", err)
-		}
-		return lookup, nil
-	}
-
-	return trackerDetailsFromManager(ctx, client, torrents), nil
-}
-
-func isSearchSeparator(c byte) bool {
-	switch c {
-	case '.', '_', '-', '[', ']', '(', ')', '{', '}', ' ', '\t', '\n', '\v', '\f', '\r':
-		return true
-	}
-	return false
-}
-
-func normalizeForSearch(text string) string {
-	for i := range len(text) {
-		if text[i] >= utf8.RuneSelf {
-			return normalizeForSearchUnicode(text)
-		}
-	}
-
-	var out strings.Builder
-	out.Grow(len(text))
-	pendingSpace := false
-	for i := range len(text) {
-		c := text[i]
-		if isSearchSeparator(c) {
-			pendingSpace = out.Len() > 0
-			continue
-		}
-		if pendingSpace {
-			out.WriteByte(' ')
-			pendingSpace = false
-		}
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
-		}
-		out.WriteByte(c)
-	}
-	return out.String()
-}
-
-func normalizeForSearchUnicode(text string) string {
-	replacers := []string{".", "_", "-", "[", "]", "(", ")", "{", "}"}
-	normalized := strings.ToLower(text)
-	for _, r := range replacers {
-		normalized = strings.ReplaceAll(normalized, r, " ")
-	}
-	return strings.Join(strings.Fields(normalized), " ")
-}
-
-func isASCIIFolded(s string) bool {
-	for i := range len(s) {
-		if s[i] >= utf8.RuneSelf || (s[i] >= 'A' && s[i] <= 'Z') {
-			return false
-		}
-	}
-	return true
-}
-
-func rankFuzzy(source, target string, sourceIsFolded bool) int {
-	if sourceIsFolded && isASCIIFolded(target) {
-		return fuzzy.RankMatch(source, target)
-	}
-	if rank := fuzzy.RankMatchNormalizedFold(source, target); rank >= 0 {
-		return rank
-	}
-	if fuzzy.MatchNormalizedFold(source, target) {
-		return 0
-	}
-	return -1
-}
-
-func (sm *SyncManager) filterTorrentsBySearch(torrents []*qbt.Torrent, search string) []*qbt.Torrent {
-	if search == "" {
-		return torrents
-	}
-
-	searchLower := strings.ToLower(search)
-
-	isGlob := strings.ContainsAny(search, "*?")
-	searchNormalized := normalizeForSearch(search)
-	searchWords := strings.Fields(searchNormalized)
-	searchIsFolded := isASCIIFolded(searchNormalized)
-
-	searchCouldBeHash := !strings.ContainsFunc(searchLower, func(r rune) bool {
-		return (r < '0' || r > '9') && (r < 'a' || r > 'f')
-	})
-
-	normalizedCache := make(map[string]string)
-	normalizeCached := func(value string) string {
-		if value == "" {
-			return ""
-		}
-		if cached, ok := normalizedCache[value]; ok {
-			return cached
-		}
-		normalized := normalizeForSearch(value)
-		normalizedCache[value] = normalized
-		return normalized
-	}
-
-	var matched []int
-	for i := range torrents {
-		torrent := torrents[i]
-
-		if isGlob && torrentMatchesGlob(torrent, searchLower) {
-			matched = append(matched, i)
-			continue
-		}
-
-		if stringutils.ContainsFold(torrent.Name, searchLower) ||
-			stringutils.ContainsFold(torrent.Category, searchLower) ||
-			stringutils.ContainsFold(torrent.Tags, searchLower) ||
-			(searchCouldBeHash &&
-				(stringutils.ContainsFold(torrent.Hash, searchLower) ||
-					stringutils.ContainsFold(torrent.InfohashV1, searchLower) ||
-					stringutils.ContainsFold(torrent.InfohashV2, searchLower))) {
-			matched = append(matched, i)
-			continue
-		}
-
-		nameNormalized := normalizeForSearch(torrent.Name)
-		categoryNormalized := normalizeCached(torrent.Category)
-		tagsNormalized := normalizeCached(torrent.Tags)
-
-		if strings.Contains(nameNormalized, searchNormalized) ||
-			strings.Contains(categoryNormalized, searchNormalized) ||
-			strings.Contains(tagsNormalized, searchNormalized) {
-			matched = append(matched, i)
-			continue
-		}
-
-		if len(searchWords) > 1 {
-			allWordsFound := true
-			for _, word := range searchWords {
-				if !strings.Contains(nameNormalized, word) &&
-					!strings.Contains(categoryNormalized, word) &&
-					!strings.Contains(tagsNormalized, word) {
-					allWordsFound = false
-					break
-				}
-			}
-			if allWordsFound {
-				matched = append(matched, i)
-				continue
-			}
-		}
-
-		if score := rankFuzzy(searchNormalized, nameNormalized, searchIsFolded); score >= 0 && score < 10 {
-			matched = append(matched, i)
-		}
-	}
-
-	if len(matched) == len(torrents) {
-		return torrents
-	}
-
-	filtered := make([]*qbt.Torrent, len(matched))
-	for i, idx := range matched {
-		filtered[i] = torrents[idx]
-	}
-
-	log.Trace().
-		Str("search", search).
-		Int("totalTorrents", len(torrents)).
-		Int("matchedTorrents", len(filtered)).
-		Msg("Search completed")
-
-	return filtered
-}
-
-func torrentMatchesGlob(torrent *qbt.Torrent, patternLower string) bool {
-	if matched, _ := path.Match(patternLower, strings.ToLower(torrent.Name)); matched {
-		return true
-	}
-	if torrent.Category != "" {
-		if matched, _ := path.Match(patternLower, strings.ToLower(torrent.Category)); matched {
-			return true
-		}
-	}
-	for tag := range strings.SplitSeq(strings.ToLower(torrent.Tags), ", ") {
-		if matched, _ := path.Match(patternLower, strings.TrimSpace(tag)); matched {
-			return true
-		}
-	}
-	return false
 }
 
 func hasNestedCategories(categories map[string]qbt.Category) bool {
@@ -4006,20 +3723,20 @@ func (sm *SyncManager) calculateStats(torrents []*qbt.Torrent, unique *uniqueSiz
 
 func (sm *SyncManager) AddTags(ctx context.Context, instanceID int, hashes []string, tags string) error {
 	return sm.editTorrents(ctx, instanceID, hashes, "add tags", nil, func(client *Client, hashes []string) error {
-		return client.AddTagsCtx(ctx, hashes, tags)
+		return client.api.AddTagsCtx(ctx, hashes, tags)
 	})
 }
 
 func (sm *SyncManager) RemoveTags(ctx context.Context, instanceID int, hashes []string, tags string) error {
 	return sm.editTorrents(ctx, instanceID, hashes, "remove tags", nil, func(client *Client, hashes []string) error {
-		return client.RemoveTagsCtx(ctx, hashes, tags)
+		return client.api.RemoveTagsCtx(ctx, hashes, tags)
 	})
 }
 
 func (sm *SyncManager) SetTags(ctx context.Context, instanceID int, hashes []string, tags string) error {
 	return sm.editTorrents(ctx, instanceID, hashes, "set tags", nil, func(client *Client, hashes []string) error {
 		if client.Supports(CapSetTags) {
-			return client.SetTags(ctx, hashes, tags)
+			return client.api.SetTags(ctx, hashes, tags)
 		}
 
 		return sm.setTagsFallback(ctx, instanceID, client, hashes, tags)
@@ -4051,14 +3768,14 @@ func (sm *SyncManager) setTagsFallback(ctx context.Context, instanceID int, clie
 
 	if len(existingTags) > 0 {
 		existingTagsStr := strings.Join(existingTags, ",")
-		if err := client.RemoveTagsCtx(ctx, hashes, existingTagsStr); err != nil {
+		if err := client.api.RemoveTagsCtx(ctx, hashes, existingTagsStr); err != nil {
 			return fmt.Errorf("failed to remove existing tags during fallback: %w", err)
 		}
 		log.Debug().Strs("removedTags", existingTags).Msg("SetTags fallback: removed existing tags")
 	}
 
 	if tags != "" {
-		if err := client.AddTagsCtx(ctx, hashes, tags); err != nil {
+		if err := client.api.AddTagsCtx(ctx, hashes, tags); err != nil {
 			return fmt.Errorf("failed to add new tags during fallback: %w", err)
 		}
 		newTags := strings.Split(tags, ",")
@@ -4078,30 +3795,29 @@ func (sm *SyncManager) SetComment(ctx context.Context, instanceID int, hashes []
 	}
 
 	return sm.editTorrents(ctx, instanceID, hashes, "set comment", nil, func(client *Client, hashes []string) error {
-		return client.SetCommentCtx(ctx, hashes, comment)
+		return client.api.SetCommentCtx(ctx, hashes, comment)
 	})
 }
 
-func (sm *SyncManager) SetCategory(ctx context.Context, instanceID int, hashes []string, category string) error {
-	cleanup := &FolderCleanupOp{Kind: FolderCleanupSetCategory, Hashes: hashes, Category: category}
-	return sm.editTorrents(ctx, instanceID, hashes, "set category", cleanup, func(client *Client, hashes []string) error {
-		return client.SetCategoryCtx(ctx, hashes, category)
+func (sm *SyncManager) SetCategory(ctx context.Context, instanceID int, hashes []string, category string, actor Actor) error {
+	return sm.editGated(ctx, instanceID, hashes, "set category", Change{Kind: ChangeSetCategory, Category: category}, actor, func(client *Client, hashes []string) error {
+		return client.api.SetCategoryCtx(ctx, hashes, category)
 	})
 }
 
-func (sm *SyncManager) SetAutoTMM(ctx context.Context, instanceID int, hashes []string, enable bool) error {
-	var cleanup *FolderCleanupOp
+func (sm *SyncManager) SetAutoTMM(ctx context.Context, instanceID int, hashes []string, enable bool, actor Actor) error {
+	change := Change{Kind: ChangeAutoTMMOff}
 	if enable {
-		cleanup = &FolderCleanupOp{Kind: FolderCleanupEnableATM, Hashes: hashes}
+		change.Kind = ChangeAutoTMMOn
 	}
-	return sm.editTorrents(ctx, instanceID, hashes, "set auto TMM", cleanup, func(client *Client, hashes []string) error {
-		return client.SetAutoManagementCtx(ctx, hashes, enable)
+	return sm.editGated(ctx, instanceID, hashes, "set auto TMM", change, actor, func(client *Client, hashes []string) error {
+		return client.api.SetAutoManagementCtx(ctx, hashes, enable)
 	})
 }
 
 func (sm *SyncManager) SetForceStart(ctx context.Context, instanceID int, hashes []string, enable bool) error {
 	return sm.editTorrents(ctx, instanceID, hashes, "set force start", nil, func(client *Client, hashes []string) error {
-		if err := client.SetForceStartCtx(ctx, hashes, enable); err != nil {
+		if err := client.api.SetForceStartCtx(ctx, hashes, enable); err != nil {
 			return err
 		}
 		if enable {
@@ -4117,7 +3833,7 @@ func (sm *SyncManager) CreateTags(ctx context.Context, instanceID int, tags []st
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := client.CreateTagsCtx(ctx, tags); err != nil {
+	if err := client.api.CreateTagsCtx(ctx, tags); err != nil {
 		return err
 	}
 
@@ -4132,7 +3848,7 @@ func (sm *SyncManager) DeleteTags(ctx context.Context, instanceID int, tags []st
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := client.DeleteTagsCtx(ctx, tags); err != nil {
+	if err := client.api.DeleteTagsCtx(ctx, tags); err != nil {
 		return err
 	}
 
@@ -4147,7 +3863,7 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := client.CreateCategoryCtx(ctx, name, path); err != nil {
+	if err := client.api.CreateCategoryCtx(ctx, name, path); err != nil {
 		return err
 	}
 
@@ -4165,20 +3881,20 @@ func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name st
 		return fmt.Errorf("failed to refresh qBittorrent capabilities: %w", err)
 	}
 
-	edit := func() error { return client.EditCategoryCtx(ctx, name, path) }
+	edit := func() error { return client.api.EditCategoryCtx(ctx, name, path) }
 	existed := false
 	if !client.Supports(CapPartialCategoryEdit) {
-		categories, err := client.GetCategoriesCtx(ctx)
+		categories, err := client.api.GetCategoriesCtx(ctx)
 		if err != nil {
 			return fmt.Errorf("failed to read category %q before editing it: %w", name, err)
 		}
 		var category qbt.Category
 		category, existed = categories[name]
 		opts := qbt.CategoryOptions{SavePath: path, DownloadPath: category.DownloadPath}
-		edit = func() error { return client.EditCategoryWithOptionsCtx(ctx, name, opts) }
+		edit = func() error { return client.api.EditCategoryWithOptionsCtx(ctx, name, opts) }
 	}
 
-	folders := sm.PrepareFolderCleanup(ctx, instanceID, FolderCleanupOp{Kind: FolderCleanupEditCategory, EditedCategory: name, Path: path})
+	folders := sm.PrepareFolderCleanup(ctx, instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path})
 	if err := edit(); err != nil {
 		if existed && errors.Is(err, qbt.ErrCategoryEditingFailed) {
 			return nil
@@ -4198,7 +3914,7 @@ func (sm *SyncManager) RemoveCategories(ctx context.Context, instanceID int, cat
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := client.RemoveCategoriesCtx(ctx, categories); err != nil {
+	if err := client.api.RemoveCategoriesCtx(ctx, categories); err != nil {
 		return err
 	}
 
@@ -4261,7 +3977,7 @@ func (sm *SyncManager) SetAppPreferences(ctx context.Context, instanceID int, pr
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := prefcatalog.Apply(ctx, client.Client, prefs); err != nil {
+	if err := prefcatalog.Apply(ctx, client.api, prefs); err != nil {
 		return fmt.Errorf("failed to set preferences: %w", err)
 	}
 
@@ -4283,7 +3999,7 @@ func (sm *SyncManager) GetNetworkBinding(ctx context.Context, instanceID int) ([
 		return nil, fmt.Errorf("failed to get app preferences: %w", err)
 	}
 
-	binding, err := prefcatalog.NetworkBinding(ctx, client.Client, *prefs)
+	binding, err := prefcatalog.NetworkBinding(ctx, client.api, *prefs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get network binding: %w", err)
 	}
@@ -4296,20 +4012,31 @@ func (sm *SyncManager) SendTestEmail(ctx context.Context, instanceID int) error 
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := client.SendTestEmailCtx(ctx); err != nil {
+	if err := client.api.SendTestEmailCtx(ctx); err != nil {
 		return fmt.Errorf("failed to send test email: %w", err)
 	}
 
 	return nil
 }
 
+var ErrNoClient = errors.New("failed to get client")
+
 func (sm *SyncManager) GetDirectoryContentCtx(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error) {
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get client: %w", err)
+	return listDirectory(ctx, client, err, dirPath, mode, withMetadata)
+}
+
+func (sm *SyncManager) AwaitDirectoryContent(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode) (any, error) {
+	client, err := sm.clientPool.AwaitClient(ctx, instanceID)
+	return listDirectory(ctx, client, err, dirPath, mode, false)
+}
+
+func listDirectory(ctx context.Context, client *Client, clientErr error, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error) {
+	if clientErr != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNoClient, clientErr)
 	}
 
-	content, err := client.ListDirectoryCtx(ctx, dirPath, mode, withMetadata)
+	content, err := client.api.ListDirectoryCtx(ctx, dirPath, mode, withMetadata)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get directory contents: %w", err)
 	}
@@ -4319,7 +4046,7 @@ func (sm *SyncManager) GetDirectoryContentCtx(ctx context.Context, instanceID in
 
 func (sm *SyncManager) AddPeersToTorrents(ctx context.Context, instanceID int, hashes []string, peers []string) error {
 	return sm.editTorrents(ctx, instanceID, hashes, "add peers", nil, func(client *Client, hashes []string) error {
-		if err := client.AddPeersForTorrentsCtx(ctx, hashes, peers); err != nil {
+		if err := client.api.AddPeersForTorrentsCtx(ctx, hashes, peers); err != nil {
 			return fmt.Errorf("failed to add peers: %w", err)
 		}
 		return nil
@@ -4332,7 +4059,7 @@ func (sm *SyncManager) BanPeers(ctx context.Context, instanceID int, peers []str
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := client.BanPeersCtx(ctx, peers); err != nil {
+	if err := client.api.BanPeersCtx(ctx, peers); err != nil {
 		return fmt.Errorf("failed to ban peers: %w", err)
 	}
 
@@ -4347,7 +4074,7 @@ func (sm *SyncManager) GetAlternativeSpeedLimitsMode(ctx context.Context, instan
 		return false, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	enabled, err := client.GetAlternativeSpeedLimitsModeCtx(ctx)
+	enabled, err := client.api.GetAlternativeSpeedLimitsModeCtx(ctx)
 	if err != nil {
 		return false, fmt.Errorf("failed to get alternative speed limits mode: %w", err)
 	}
@@ -4361,7 +4088,7 @@ func (sm *SyncManager) ToggleAlternativeSpeedLimits(ctx context.Context, instanc
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := client.ToggleAlternativeSpeedLimitsCtx(ctx); err != nil {
+	if err := client.api.ToggleAlternativeSpeedLimitsCtx(ctx); err != nil {
 		return fmt.Errorf("failed to toggle alternative speed limits: %w", err)
 	}
 
@@ -4370,7 +4097,7 @@ func (sm *SyncManager) ToggleAlternativeSpeedLimits(ctx context.Context, instanc
 	return nil
 }
 
-func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (map[string]string, error) {
+func (sm *SyncManager) GetActiveTrackers(ctx context.Context, instanceID int) (ActiveTrackers, error) {
 	_, syncManager, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return nil, err
@@ -4423,7 +4150,7 @@ func (sm *SyncManager) SetTorrentShareLimit(ctx context.Context, instanceID int,
 			ShareLimitAction:         action,
 			ShareLimitsMode:          mode,
 		}
-		if err := client.SetTorrentShareLimitCtx(ctx, hashes, opts); err != nil {
+		if err := client.api.SetTorrentShareLimitCtx(ctx, hashes, opts); err != nil {
 			return fmt.Errorf("failed to set torrent share limit: %w", err)
 		}
 		return nil
@@ -4432,7 +4159,7 @@ func (sm *SyncManager) SetTorrentShareLimit(ctx context.Context, instanceID int,
 
 func (sm *SyncManager) SetTorrentUploadLimit(ctx context.Context, instanceID int, hashes []string, limitKBs int64) error {
 	return sm.editTorrents(ctx, instanceID, hashes, "set upload limit", nil, func(client *Client, hashes []string) error {
-		if err := client.SetTorrentUploadLimitCtx(ctx, hashes, limitKBs*1024); err != nil {
+		if err := client.api.SetTorrentUploadLimitCtx(ctx, hashes, limitKBs*1024); err != nil {
 			return fmt.Errorf("failed to set torrent upload limit: %w", err)
 		}
 		return nil
@@ -4441,22 +4168,20 @@ func (sm *SyncManager) SetTorrentUploadLimit(ctx context.Context, instanceID int
 
 func (sm *SyncManager) SetTorrentDownloadLimit(ctx context.Context, instanceID int, hashes []string, limitKBs int64) error {
 	return sm.editTorrents(ctx, instanceID, hashes, "set download limit", nil, func(client *Client, hashes []string) error {
-		if err := client.SetTorrentDownloadLimitCtx(ctx, hashes, limitKBs*1024); err != nil {
+		if err := client.api.SetTorrentDownloadLimitCtx(ctx, hashes, limitKBs*1024); err != nil {
 			return fmt.Errorf("failed to set torrent download limit: %w", err)
 		}
 		return nil
 	})
 }
 
-func (sm *SyncManager) SetLocation(ctx context.Context, instanceID int, hashes []string, location string) error {
+func (sm *SyncManager) SetLocation(ctx context.Context, instanceID int, hashes []string, location string, actor Actor) error {
 	if strings.TrimSpace(location) == "" {
 		return errors.New("location cannot be empty")
 	}
 
-	cleanup := &FolderCleanupOp{Kind: FolderCleanupSetLocation, Hashes: hashes, Path: location}
-	return sm.editTorrents(ctx, instanceID, hashes, "set location", cleanup, func(client *Client, hashes []string) error {
-		sm.beforeTorrentChange(ctx, instanceID, hashes, TorrentChangeMove)
-		if err := client.SetLocationCtx(ctx, hashes, location); err != nil {
+	return sm.editGated(ctx, instanceID, hashes, "set location", Change{Kind: ChangeSetLocation, Path: location}, actor, func(client *Client, hashes []string) error {
+		if err := client.api.SetLocationCtx(ctx, hashes, location); err != nil {
 			return fmt.Errorf("failed to set torrent location: %w", err)
 		}
 
@@ -4473,7 +4198,7 @@ func (sm *SyncManager) SetLocation(ctx context.Context, instanceID int, hashes [
 	})
 }
 
-func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID int, hash string, indices []int, priority int) error {
+func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID int, hash string, indices []int, priority int, actor Actor) error {
 	if err := sm.checkVersion(ctx, instanceID, func(client *Client) error {
 		if !client.Supports(CapFilePriority) {
 			return errors.New("qBittorrent instance does not support file priority changes (requires WebAPI 2.2.0+)")
@@ -4483,7 +4208,7 @@ func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID in
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "set file priorities", nil, func(client *Client, forwarded []string) error {
+	return sm.editGated(ctx, instanceID, []string{hash}, "set file priorities", Change{Kind: ChangeFilePriority}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
 		if len(indices) == 0 {
 			return errors.New("at least one file index is required")
@@ -4503,7 +4228,7 @@ func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID in
 
 		idString := strings.Join(ids, "|")
 
-		if err := client.SetFilePriorityCtx(ctx, hash, idString, priority); err != nil {
+		if err := client.api.SetFilePriorityCtx(ctx, hash, idString, priority); err != nil {
 			switch {
 			case errors.Is(err, qbt.ErrInvalidPriority):
 				return fmt.Errorf("invalid file priority or file indices: %w", err)
@@ -4523,7 +4248,7 @@ func (sm *SyncManager) SetTorrentFilePriority(ctx context.Context, instanceID in
 	})
 }
 
-func (sm *SyncManager) RenameTorrent(ctx context.Context, instanceID int, hash, name string) error {
+func (sm *SyncManager) RenameTorrent(ctx context.Context, instanceID int, hash, name string, actor Actor) error {
 	if err := sm.checkVersion(ctx, instanceID, func(client *Client) error {
 		if !client.Supports(CapRenameTorrent) {
 			return errors.New("qBittorrent instance does not support torrent renaming (requires WebAPI 2.0.0+, qBittorrent 4.1.0+)")
@@ -4533,21 +4258,21 @@ func (sm *SyncManager) RenameTorrent(ctx context.Context, instanceID int, hash, 
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "rename torrent", nil, func(client *Client, forwarded []string) error {
+	return sm.editGated(ctx, instanceID, []string{hash}, "rename torrent", Change{Kind: ChangeRenameTorrent}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
 		trimmed := strings.TrimSpace(name)
 		if trimmed == "" {
 			return errors.New("torrent name cannot be empty")
 		}
 
-		if err := client.SetTorrentNameCtx(ctx, hash, trimmed); err != nil {
+		if err := client.api.SetTorrentNameCtx(ctx, hash, trimmed); err != nil {
 			return fmt.Errorf("failed to rename torrent: %w", err)
 		}
 		return nil
 	})
 }
 
-func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string) error {
+func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor Actor) error {
 	if err := sm.checkVersion(ctx, instanceID, func(client *Client) error {
 		if !client.Supports(CapRenameFile) {
 			return errors.New("qBittorrent instance does not support file renaming (requires WebAPI 2.4.0+, qBittorrent 4.2.1+)")
@@ -4557,18 +4282,16 @@ func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, ha
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "rename file", nil, func(client *Client, forwarded []string) error {
+	if strings.TrimSpace(oldPath) == "" {
+		return errors.New("original file path cannot be empty")
+	}
+	if strings.TrimSpace(newPath) == "" {
+		return errors.New("new file path cannot be empty")
+	}
+
+	return sm.editGated(ctx, instanceID, []string{hash}, "rename file", Change{Kind: ChangeRenameFile}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if strings.TrimSpace(oldPath) == "" {
-			return errors.New("original file path cannot be empty")
-		}
-
-		if strings.TrimSpace(newPath) == "" {
-			return errors.New("new file path cannot be empty")
-		}
-
-		sm.beforeTorrentChange(ctx, instanceID, []string{hash}, TorrentChangeRename)
-		if err := client.RenameFileCtx(ctx, hash, oldPath, newPath); err != nil {
+		if err := client.api.RenameFileCtx(ctx, hash, oldPath, newPath); err != nil {
 			return fmt.Errorf("failed to rename file: %w", err)
 		}
 
@@ -4583,7 +4306,7 @@ func (sm *SyncManager) RenameTorrentFile(ctx context.Context, instanceID int, ha
 	})
 }
 
-func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string) error {
+func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor Actor) error {
 	if err := sm.checkVersion(ctx, instanceID, func(client *Client) error {
 		if !client.Supports(CapRenameFolder) {
 			return errors.New("qBittorrent instance does not support folder renaming (requires WebAPI 2.7.0+, qBittorrent 4.3.3+)")
@@ -4593,18 +4316,16 @@ func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, 
 		return err
 	}
 
-	return sm.editTorrents(ctx, instanceID, []string{hash}, "rename folder", nil, func(client *Client, forwarded []string) error {
+	if strings.TrimSpace(oldPath) == "" {
+		return errors.New("original folder path cannot be empty")
+	}
+	if strings.TrimSpace(newPath) == "" {
+		return errors.New("new folder path cannot be empty")
+	}
+
+	return sm.editGated(ctx, instanceID, []string{hash}, "rename folder", Change{Kind: ChangeRenameFolder}, actor, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if strings.TrimSpace(oldPath) == "" {
-			return errors.New("original folder path cannot be empty")
-		}
-
-		if strings.TrimSpace(newPath) == "" {
-			return errors.New("new folder path cannot be empty")
-		}
-
-		sm.beforeTorrentChange(ctx, instanceID, []string{hash}, TorrentChangeRename)
-		if err := client.RenameFolderCtx(ctx, hash, oldPath, newPath); err != nil {
+		if err := client.api.RenameFolderCtx(ctx, hash, oldPath, newPath); err != nil {
 			return fmt.Errorf("failed to rename folder: %w", err)
 		}
 
@@ -4622,7 +4343,7 @@ func (sm *SyncManager) RenameTorrentFolder(ctx context.Context, instanceID int, 
 func (sm *SyncManager) EditTorrentTracker(ctx context.Context, instanceID int, hash, oldURL, newURL string) error {
 	return sm.editTorrents(ctx, instanceID, []string{hash}, "edit tracker", nil, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if err := client.EditTrackerCtx(ctx, hash, oldURL, newURL); err != nil {
+		if err := client.api.EditTrackerCtx(ctx, hash, oldURL, newURL); err != nil {
 			return fmt.Errorf("failed to edit tracker: %w", err)
 		}
 
@@ -4640,7 +4361,7 @@ func (sm *SyncManager) EditTorrentTracker(ctx context.Context, instanceID int, h
 			sm.updateTrackerMappingForEdit(instanceID, hash, oldDomain, newDomain)
 		}
 
-		sm.clearTrackerHealthAndRefetch(instanceID, []string{hash})
+		sm.clearTrackerHealthAndRefetch(ctx, instanceID, []string{hash})
 		return nil
 	})
 }
@@ -4648,7 +4369,7 @@ func (sm *SyncManager) EditTorrentTracker(ctx context.Context, instanceID int, h
 func (sm *SyncManager) AddTorrentTrackers(ctx context.Context, instanceID int, hash, urls string) error {
 	return sm.editTorrents(ctx, instanceID, []string{hash}, "add trackers", nil, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if err := client.AddTrackersCtx(ctx, hash, urls); err != nil {
+		if err := client.api.AddTrackersCtx(ctx, hash, urls); err != nil {
 			return fmt.Errorf("failed to add trackers: %w", err)
 		}
 
@@ -4665,7 +4386,7 @@ func (sm *SyncManager) AddTorrentTrackers(ctx context.Context, instanceID int, h
 			}
 		}
 
-		sm.clearTrackerHealthAndRefetch(instanceID, []string{hash})
+		sm.clearTrackerHealthAndRefetch(ctx, instanceID, []string{hash})
 		return nil
 	})
 }
@@ -4673,7 +4394,7 @@ func (sm *SyncManager) AddTorrentTrackers(ctx context.Context, instanceID int, h
 func (sm *SyncManager) RemoveTorrentTrackers(ctx context.Context, instanceID int, hash, urls string) error {
 	return sm.editTorrents(ctx, instanceID, []string{hash}, "remove trackers", nil, func(client *Client, forwarded []string) error {
 		hash := forwarded[0]
-		if err := client.RemoveTrackersCtx(ctx, hash, urls); err != nil {
+		if err := client.api.RemoveTrackersCtx(ctx, hash, urls); err != nil {
 			return fmt.Errorf("failed to remove trackers: %w", err)
 		}
 
@@ -4689,7 +4410,7 @@ func (sm *SyncManager) RemoveTorrentTrackers(ctx context.Context, instanceID int
 			}
 		}
 
-		sm.clearTrackerHealthAndRefetch(instanceID, []string{hash})
+		sm.clearTrackerHealthAndRefetch(ctx, instanceID, []string{hash})
 		return nil
 	})
 }
@@ -4710,7 +4431,7 @@ func (sm *SyncManager) BulkEditTrackers(ctx context.Context, instanceID int, has
 		var lastErr error
 
 		for _, hash := range hashes {
-			if err := client.EditTrackerCtx(ctx, hash, oldURL, newURL); err != nil {
+			if err := client.api.EditTrackerCtx(ctx, hash, oldURL, newURL); err != nil {
 				log.Debug().Err(err).Str("hash", hash).Msg("Failed to edit tracker for torrent")
 				lastErr = err
 				continue
@@ -4741,7 +4462,7 @@ func (sm *SyncManager) BulkEditTrackers(ctx context.Context, instanceID int, has
 			}
 		}
 
-		sm.clearTrackerHealthAndRefetch(instanceID, updatedHashes)
+		sm.clearTrackerHealthAndRefetch(ctx, instanceID, updatedHashes)
 		return nil
 	})
 }
@@ -4752,7 +4473,7 @@ func (sm *SyncManager) BulkAddTrackers(ctx context.Context, instanceID int, hash
 		var lastErr error
 
 		for _, hash := range hashes {
-			if err := client.AddTrackersCtx(ctx, hash, urls); err != nil {
+			if err := client.api.AddTrackersCtx(ctx, hash, urls); err != nil {
 				log.Debug().Err(err).Str("hash", hash).Msg("Failed to add trackers to torrent")
 				lastErr = err
 				continue
@@ -4781,7 +4502,7 @@ func (sm *SyncManager) BulkAddTrackers(ctx context.Context, instanceID int, hash
 			}
 		}
 
-		sm.clearTrackerHealthAndRefetch(instanceID, successfulHashes)
+		sm.clearTrackerHealthAndRefetch(ctx, instanceID, successfulHashes)
 		return nil
 	})
 }
@@ -4792,7 +4513,7 @@ func (sm *SyncManager) BulkRemoveTrackers(ctx context.Context, instanceID int, h
 		var lastErr error
 
 		for _, hash := range hashes {
-			if err := client.RemoveTrackersCtx(ctx, hash, urls); err != nil {
+			if err := client.api.RemoveTrackersCtx(ctx, hash, urls); err != nil {
 				log.Debug().Err(err).Str("hash", hash).Msg("Failed to remove trackers from torrent")
 				lastErr = err
 				continue
@@ -4821,7 +4542,7 @@ func (sm *SyncManager) BulkRemoveTrackers(ctx context.Context, instanceID int, h
 			}
 		}
 
-		sm.clearTrackerHealthAndRefetch(instanceID, successfulHashes)
+		sm.clearTrackerHealthAndRefetch(ctx, instanceID, successfulHashes)
 		return nil
 	})
 }
@@ -4832,7 +4553,7 @@ func (sm *SyncManager) CreateTorrent(ctx context.Context, instanceID int, params
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.CreateTorrentCtx(ctx, params)
+	return client.api.CreateTorrentCtx(ctx, params)
 }
 
 func (sm *SyncManager) GetTorrentCreationStatus(ctx context.Context, instanceID int, taskID string) ([]qbt.TorrentCreationTask, error) {
@@ -4841,7 +4562,7 @@ func (sm *SyncManager) GetTorrentCreationStatus(ctx context.Context, instanceID 
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.GetTorrentCreationStatusCtx(ctx, taskID)
+	return client.api.GetTorrentCreationStatusCtx(ctx, taskID)
 }
 
 func (sm *SyncManager) GetActiveTaskCount(ctx context.Context, instanceID int) int {
@@ -4858,7 +4579,7 @@ func (sm *SyncManager) GetTorrentCreationFile(ctx context.Context, instanceID in
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.GetTorrentFileCtx(ctx, taskID)
+	return client.api.GetTorrentFileCtx(ctx, taskID)
 }
 
 func (sm *SyncManager) DeleteTorrentCreationTask(ctx context.Context, instanceID int, taskID string) error {
@@ -4867,7 +4588,7 @@ func (sm *SyncManager) DeleteTorrentCreationTask(ctx context.Context, instanceID
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.DeleteTorrentCreationTaskCtx(ctx, taskID)
+	return client.api.DeleteTorrentCreationTaskCtx(ctx, taskID)
 }
 
 func (sm *SyncManager) GetFreeSpace(ctx context.Context, instanceID int) (int64, error) {
@@ -4899,7 +4620,7 @@ func (sm *SyncManager) GetFreeSpaceAtPath(ctx context.Context, instanceID int, p
 		return 0, ErrFreeSpaceAtPathUnsupported
 	}
 
-	freeSpace, err := client.GetFreeSpaceAtPathCtx(ctx, path)
+	freeSpace, err := client.api.GetFreeSpaceAtPathCtx(ctx, path)
 	if err != nil {
 		return 0, err
 	}
@@ -4910,13 +4631,22 @@ func (sm *SyncManager) GetFreeSpaceAtPath(ctx context.Context, instanceID int, p
 	return freeSpace, nil
 }
 
+func (sm *SyncManager) GetTransferInfo(ctx context.Context, instanceID int) (*qbt.TransferInfo, error) {
+	client, err := sm.clientPool.GetClient(ctx, instanceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get client: %w", err)
+	}
+
+	return client.api.GetTransferInfoCtx(ctx)
+}
+
 func (sm *SyncManager) GetRSSItems(ctx context.Context, instanceID int, withData bool) (qbt.RSSItems, error) {
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.GetRSSItemsCtx(ctx, withData)
+	return client.api.GetRSSItemsCtx(ctx, withData)
 }
 
 func (sm *SyncManager) AddRSSFolder(ctx context.Context, instanceID int, path string) error {
@@ -4925,7 +4655,7 @@ func (sm *SyncManager) AddRSSFolder(ctx context.Context, instanceID int, path st
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.AddRSSFolderCtx(ctx, path)
+	return client.api.AddRSSFolderCtx(ctx, path)
 }
 
 func (sm *SyncManager) AddRSSFeed(ctx context.Context, instanceID int, url, path string) error {
@@ -4934,7 +4664,7 @@ func (sm *SyncManager) AddRSSFeed(ctx context.Context, instanceID int, url, path
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.AddRSSFeedCtx(ctx, url, path)
+	return client.api.AddRSSFeedCtx(ctx, url, path)
 }
 
 func (sm *SyncManager) SetRSSFeedURL(ctx context.Context, instanceID int, path, url string) error {
@@ -4943,7 +4673,7 @@ func (sm *SyncManager) SetRSSFeedURL(ctx context.Context, instanceID int, path, 
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.SetRSSFeedURLCtx(ctx, path, url)
+	return client.api.SetRSSFeedURLCtx(ctx, path, url)
 }
 
 func (sm *SyncManager) RemoveRSSItem(ctx context.Context, instanceID int, path string) error {
@@ -4952,7 +4682,7 @@ func (sm *SyncManager) RemoveRSSItem(ctx context.Context, instanceID int, path s
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.RemoveRSSItemCtx(ctx, path)
+	return client.api.RemoveRSSItemCtx(ctx, path)
 }
 
 func (sm *SyncManager) MoveRSSItem(ctx context.Context, instanceID int, itemPath, destPath string) error {
@@ -4961,7 +4691,7 @@ func (sm *SyncManager) MoveRSSItem(ctx context.Context, instanceID int, itemPath
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.MoveRSSItemCtx(ctx, itemPath, destPath)
+	return client.api.MoveRSSItemCtx(ctx, itemPath, destPath)
 }
 
 func (sm *SyncManager) RefreshRSSItem(ctx context.Context, instanceID int, itemPath string) error {
@@ -4970,7 +4700,7 @@ func (sm *SyncManager) RefreshRSSItem(ctx context.Context, instanceID int, itemP
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.RefreshRSSItemCtx(ctx, itemPath)
+	return client.api.RefreshRSSItemCtx(ctx, itemPath)
 }
 
 func (sm *SyncManager) MarkRSSItemAsRead(ctx context.Context, instanceID int, itemPath, articleID string) error {
@@ -4979,7 +4709,7 @@ func (sm *SyncManager) MarkRSSItemAsRead(ctx context.Context, instanceID int, it
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.MarkRSSItemAsReadCtx(ctx, itemPath, articleID)
+	return client.api.MarkRSSItemAsReadCtx(ctx, itemPath, articleID)
 }
 
 func (sm *SyncManager) GetRSSRules(ctx context.Context, instanceID int) (qbt.RSSRules, error) {
@@ -4988,7 +4718,7 @@ func (sm *SyncManager) GetRSSRules(ctx context.Context, instanceID int) (qbt.RSS
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.GetRSSRulesCtx(ctx)
+	return client.api.GetRSSRulesCtx(ctx)
 }
 
 func (sm *SyncManager) SetRSSRule(ctx context.Context, instanceID int, ruleName string, rule qbt.RSSAutoDownloadRule) error {
@@ -5004,7 +4734,7 @@ func (sm *SyncManager) SetRSSRule(ctx context.Context, instanceID int, ruleName 
 		rule.TorrentContentLayout = rule.TorrentParams.ContentLayout
 	}
 
-	return client.SetRSSRuleCtx(ctx, ruleName, rule)
+	return client.api.SetRSSRuleCtx(ctx, ruleName, rule)
 }
 
 func (sm *SyncManager) RenameRSSRule(ctx context.Context, instanceID int, ruleName, newRuleName string) error {
@@ -5013,7 +4743,7 @@ func (sm *SyncManager) RenameRSSRule(ctx context.Context, instanceID int, ruleNa
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.RenameRSSRuleCtx(ctx, ruleName, newRuleName)
+	return client.api.RenameRSSRuleCtx(ctx, ruleName, newRuleName)
 }
 
 func (sm *SyncManager) RemoveRSSRule(ctx context.Context, instanceID int, ruleName string) error {
@@ -5022,7 +4752,7 @@ func (sm *SyncManager) RemoveRSSRule(ctx context.Context, instanceID int, ruleNa
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.RemoveRSSRuleCtx(ctx, ruleName)
+	return client.api.RemoveRSSRuleCtx(ctx, ruleName)
 }
 
 func (sm *SyncManager) GetRSSMatchingArticles(ctx context.Context, instanceID int, ruleName string) (qbt.RSSMatchingArticles, error) {
@@ -5031,7 +4761,7 @@ func (sm *SyncManager) GetRSSMatchingArticles(ctx context.Context, instanceID in
 		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 
-	return client.GetRSSMatchingArticlesCtx(ctx, ruleName)
+	return client.api.GetRSSMatchingArticlesCtx(ctx, ruleName)
 }
 
 func (sm *SyncManager) ReprocessRSSRules(ctx context.Context, instanceID int) (retErr error) {
@@ -5040,13 +4770,13 @@ func (sm *SyncManager) ReprocessRSSRules(ctx context.Context, instanceID int) (r
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	prefs, err := client.GetAppPreferencesCtx(ctx)
+	prefs, err := client.api.GetAppPreferencesCtx(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get app preferences: %w", err)
 	}
 	originalEnabled := prefs.RssAutoDownloadingEnabled
 	setAutoDownloading := func(enabled bool) error {
-		return prefcatalog.Apply(ctx, client.Client, map[string]any{"rss_auto_downloading_enabled": enabled})
+		return prefcatalog.Apply(ctx, client.api, map[string]any{"rss_auto_downloading_enabled": enabled})
 	}
 	defer client.InvalidateAppPreferencesCache()
 

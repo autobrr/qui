@@ -31,7 +31,7 @@ const (
 
 type copyGroupsSync interface {
 	ReadInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	LastSuccessfulSync(ctx context.Context, instanceID int) time.Time
 	SetCopyGroups(groups *qbittorrent.CopyGroups)
 }
@@ -78,9 +78,6 @@ func newCopyGroupsJob(svc *Service, sync copyGroupsSync) *copyGroupsJob {
 
 func (s *Service) StartCopyGroups(ctx context.Context) {
 	j := s.copyGroups
-	if j == nil {
-		return
-	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.cancel == nil {
@@ -91,9 +88,6 @@ func (s *Service) StartCopyGroups(ctx context.Context) {
 
 func (s *Service) StopCopyGroups() {
 	j := s.copyGroups
-	if j == nil {
-		return
-	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.cancel != nil {
@@ -352,10 +346,7 @@ func (j *copyGroupsJob) fingerprint(torrents []qbittorrent.CrossInstanceTorrentV
 	return sum
 }
 
-func filesContext(ctx context.Context) context.Context {
-	ctx = qbittorrent.WithFileFetchLimit(ctx, localReadFetchSlots)
-	return qbittorrent.WithFilesUntilChanged(ctx)
-}
+var copyGroupsFileRead = qbittorrent.FileListRead{Freshness: qbittorrent.FilesUntilChanged(), FetchLimit: localReadFetchSlots}
 
 func (j *copyGroupsJob) readFiles(ctx context.Context, instanceID int, torrents []qbittorrent.CrossInstanceTorrentView) (map[string]qbt.TorrentFiles, map[string]time.Time, error) {
 	failed := map[string]time.Time{}
@@ -364,14 +355,14 @@ func (j *copyGroupsJob) readFiles(ctx context.Context, instanceID int, torrents 
 	now := time.Now()
 	for i := range torrents {
 		t := torrents[i].Torrent
-		hash := normalizeHash(t.Hash)
+		hash := t.Hash
 		if t.ContentPath == "" {
 			continue
 		}
 		hashes = append(hashes, hash)
 		wanted = append(wanted, t)
 	}
-	files, err := j.sync.GetTorrentFilesBatch(filesContext(ctx), instanceID, hashes)
+	files, err := j.sync.GetTorrentFilesBatch(ctx, instanceID, hashes, copyGroupsFileRead)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, nil, ctxErr
 	}
@@ -379,7 +370,7 @@ func (j *copyGroupsJob) readFiles(ctx context.Context, instanceID int, torrents 
 		return nil, nil, err
 	}
 	for _, t := range wanted {
-		hash := normalizeHash(t.Hash)
+		hash := t.Hash
 		if len(files[hash]) > 0 {
 			continue
 		}
@@ -455,7 +446,7 @@ func newCopyGroupsReader(j *copyGroupsJob, run copyGroupsRun, retried map[int]co
 func (r *copyGroupsReader) read(ctx context.Context, instanceID int, torrents []qbittorrent.CrossInstanceTorrentView) (map[string]qbt.TorrentFiles, error) {
 	files, failed := r.files[instanceID], r.failed[instanceID]
 	torrents = slices.DeleteFunc(slices.Clone(torrents), func(t qbittorrent.CrossInstanceTorrentView) bool {
-		hash := normalizeHash(t.Hash)
+		hash := t.Hash
 		_, unread := failed[hash]
 		return unread || len(files[hash]) > 0
 	})
@@ -688,7 +679,7 @@ func (j *copyGroupsJob) retryReads(ctx context.Context, run copyGroupsRun) (map[
 		var due []qbittorrent.CrossInstanceTorrentView
 		hashes := map[string]bool{}
 		for _, t := range run.torrents[id] {
-			hash := normalizeHash(t.Hash)
+			hash := t.Hash
 			if retryAt, ok := run.failed[id][hash]; ok && !now.Before(retryAt) {
 				due = append(due, t)
 				hashes[hash] = true
@@ -778,7 +769,7 @@ func keepOfflineGroups(groups []CopyGroup, torrents map[int][]qbittorrent.CrossI
 	}
 	for instanceID, list := range torrents {
 		for i := range list {
-			hash := normalizeHash(list[i].Hash)
+			hash := list[i].Hash
 			if id, ok := old.id(instanceID, hash); ok {
 				set(instanceID, hash, id)
 			}

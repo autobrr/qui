@@ -45,9 +45,6 @@ type AutomationRunOptions struct {
 }
 
 func (s *Service) ensureIndexersConfigured(ctx context.Context) error {
-	if s.jackettService == nil {
-		return errors.New("jackett service not configured")
-	}
 	indexers, err := s.jackettService.GetEnabledIndexersInfo(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to load enabled torznab indexers: %w", err)
@@ -82,11 +79,6 @@ func (s *Service) StartAutomation(ctx context.Context) {
 	s.automationCancel = cancel
 
 	go s.libraryScheduleLoop(loopCtx)
-
-	if s.jackettService == nil {
-		log.Warn().Msg("Cross-seed RSS automation disabled: missing Jackett service")
-		return
-	}
 	go s.automationLoop(loopCtx)
 }
 
@@ -118,7 +110,7 @@ func (s *Service) CancelAutomationRun() bool {
 }
 
 func (s *Service) RunAutomation(ctx context.Context, opts AutomationRunOptions) (*models.CrossSeedRun, error) {
-	if s.automationStore == nil || s.jackettService == nil {
+	if s.automationStore == nil {
 		return nil, errors.New("cross-seed automation not configured")
 	}
 
@@ -131,9 +123,7 @@ func (s *Service) RunAutomation(ctx context.Context, opts AutomationRunOptions) 
 	s.runCancel = cancel
 	s.automationMu.Unlock()
 
-	if s.activityPublisher != nil {
-		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedStatus})
-	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedStatus})
 
 	defer func() {
 		s.automationMu.Lock()
@@ -142,9 +132,7 @@ func (s *Service) RunAutomation(ctx context.Context, opts AutomationRunOptions) 
 		cancel()
 		s.runActive.Store(false)
 
-		if s.activityPublisher != nil {
-			s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedStatus})
-		}
+		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedStatus})
 	}()
 
 	settings, err := s.GetAutomationSettings(ctx)
@@ -421,10 +409,6 @@ func (s *Service) computeNextRunDelay(ctx context.Context, settings *models.Cros
 }
 
 func (s *Service) signalAutomationWake() {
-	if s.automationWake == nil {
-		return
-	}
-
 	select {
 	case s.automationWake <- struct{}{}:
 	default:
@@ -648,17 +632,22 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 	candidateCount := len(candidatesResp.Candidates)
 	var boundMatches []boundAnnouncementMatch
-	seasonPackDivertible := candidatesResp.seasonPackEpisodeCandidates && settings.SeasonPackAutomationEnabled
-	if candidateCount == 0 && seasonPackDivertible && s.seasonPackFailCooldownActive(ctx, result.Title, minSearchCooldownMinutes*time.Minute) {
-		run.CandidatesSkipped++
-		run.Results = append(run.Results, models.CrossSeedRunResult{
-			InstanceName: result.Indexer,
-			IndexerName:  result.Indexer,
-			Success:      false,
-			Status:       "skipped",
-			Message:      "Season pack diversion recently failed for " + result.Title + "; waiting out cooldown",
-		})
-		return models.CrossSeedFeedItemStatusSkipped, nil, nil
+	seasonPackDivertible := candidatesResp.seasonPackUsableEpisodes > 0 && settings.SeasonPackAutomationEnabled
+	if candidateCount == 0 && seasonPackDivertible {
+		if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, result.Title, result.InfoHashV1, result.InfoHashV2, settings.TargetInstanceIDs)); waits {
+			run.CandidatesSkipped++
+			run.Results = append(run.Results, models.CrossSeedRunResult{
+				InstanceName: result.Indexer,
+				IndexerName:  result.Indexer,
+				Success:      false,
+				Status:       "skipped",
+				Message:      seasonPackWaitMessage(result.Title),
+			})
+			if hold.forGood {
+				return models.CrossSeedFeedItemStatusProcessed, nil, nil
+			}
+			return models.CrossSeedFeedItemStatusSkipped, nil, nil
+		}
 	}
 	if candidateCount == 0 && !seasonPackDivertible {
 		boundMatches, err = s.findRSSAnnouncementMatches(ctx, result, settings, autoCtx)
@@ -847,7 +836,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		invokeErr error
 	)
 	if len(boundMatches) == 0 {
-		resp, invokeErr = s.invokeCrossSeed(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
+		resp, invokeErr = s.injection.CrossSeed(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
 		if invokeErr != nil {
 			run.CandidatesFailed++
 			return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("cross-seed request: %w", invokeErr)
@@ -874,6 +863,9 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 	if len(resp.Results) == 0 {
 		run.CandidatesSkipped++
+		if resp.seasonPackHeldForGood {
+			itemStatus = models.CrossSeedFeedItemStatusProcessed
+		}
 		run.Results = append(run.Results, models.CrossSeedRunResult{
 			InstanceName: result.Indexer,
 			IndexerName:  result.Indexer,
@@ -922,7 +914,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	case itemHasFailure:
 		itemStatus = models.CrossSeedFeedItemStatusFailed
 		run.CandidatesFailed++
-	case itemHadExisting:
+	case itemHadExisting || resp.seasonPackHeldForGood:
 		itemStatus = models.CrossSeedFeedItemStatusProcessed
 		run.CandidatesSkipped++
 	default:
@@ -959,7 +951,7 @@ func (s *Service) markFeedItem(ctx context.Context, result jackett.SearchResult,
 }
 
 func (s *Service) buildAutomationSnapshots(ctx context.Context, targetInstanceIDs []int, settings *models.CrossSeedAutomationSettings) *automationSnapshots {
-	if s == nil || s.instanceStore == nil || s.syncManager == nil {
+	if s == nil {
 		return nil
 	}
 
@@ -1116,7 +1108,7 @@ func (s *Service) findRSSAnnouncementMatches(ctx context.Context, result jackett
 				instanceID:   snapshot.instance.ID,
 				instanceName: snapshot.instance.Name,
 				torrent:      torrent,
-				decision:     decision.decision.provenance().bindSource(snapshot.instance.ID, torrent.Hash),
+				decision:     decision.decision.provenance().bindSource(snapshot.instance.ID, parseHash(torrent.Hash)),
 			}
 			matches = append(matches, match)
 		}
@@ -1148,8 +1140,12 @@ func boundRSSPrecheckCandidates(matches []boundAnnouncementMatch) []CrossSeedCan
 }
 
 func (s *Service) automationCacheKey(name string, findIndividual bool) string {
-	if s == nil || s.releaseCache == nil || s.stringNormalizer == nil {
+	if s == nil {
 		return ""
+	}
+
+	if isTVSeasonPack(s.matcher().parseSeasonPackName(name)) {
+		return fmt.Sprintf("pack|%s|%t", name, findIndividual)
 	}
 
 	release := s.releaseCache.Parse(name)

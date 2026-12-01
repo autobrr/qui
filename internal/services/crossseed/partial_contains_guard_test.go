@@ -15,7 +15,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode(t *testing.T) {
@@ -24,7 +24,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	torrentName := "Movie.2024.1080p.WEB-DL-GROUP"
 
 	candidateFiles := qbt.TorrentFiles{
@@ -44,10 +44,10 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 
 	sync := &rootlessSavePathSyncManager{
 		files: map[string]qbt.TorrentFiles{
-			normalizeHash(matchedHash): candidateFiles,
+			matchedHash: candidateFiles,
 		},
 		props: map[string]*qbt.TorrentProperties{
-			normalizeHash(matchedHash): {SavePath: "/downloads"},
+			matchedHash: {SavePath: "/downloads"},
 		},
 	}
 
@@ -63,16 +63,12 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.SetBackendPool(pool)
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -80,13 +76,12 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		ctx,
 		candidate,
 		[]byte("torrent"),
-		newHash,
-		"",
+		mustParseHash(t, newHash),
+		infohash.Hash{},
 		torrentName,
 		&CrossSeedRequest{},
 		service.releaseCache.Parse(torrentName),
@@ -106,7 +101,7 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	torrentName := "Unparsable.Release.Name-XYZ"
 
 	candidateFiles := qbt.TorrentFiles{
@@ -126,10 +121,10 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 
 	sync := &rootlessSavePathSyncManager{
 		files: map[string]qbt.TorrentFiles{
-			normalizeHash(matchedHash): candidateFiles,
+			matchedHash: candidateFiles,
 		},
 		props: map[string]*qbt.TorrentProperties{
-			normalizeHash(matchedHash): {SavePath: "/downloads"},
+			matchedHash: {SavePath: "/downloads"},
 		},
 	}
 
@@ -145,16 +140,12 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.SetBackendPool(pool)
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -162,13 +153,12 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		ctx,
 		candidate,
 		[]byte("torrent"),
-		newHash,
-		"",
+		mustParseHash(t, newHash),
+		infohash.Hash{},
 		torrentName,
 		&CrossSeedRequest{},
 		service.releaseCache.Parse(torrentName),
@@ -188,7 +178,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	torrentName := "Movie.2024.1080p.WEB-DL-GROUP"
 
 	tempDir := t.TempDir()
@@ -217,10 +207,10 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 
 	sync := &rootlessSavePathSyncManager{
 		files: map[string]qbt.TorrentFiles{
-			normalizeHash(matchedHash): candidateFiles,
+			matchedHash: candidateFiles,
 		},
 		props: map[string]*qbt.TorrentProperties{
-			normalizeHash(matchedHash): {SavePath: downloadsDir},
+			matchedHash: {SavePath: downloadsDir},
 		},
 	}
 
@@ -238,17 +228,13 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.settler = idleSettler(service.syncManager)
-	service.SetBackendPool(pool)
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+		Settler:   idleSettler(sync),
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -256,13 +242,12 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		ctx,
 		candidate,
 		[]byte("torrent"),
-		newHash,
-		"",
+		mustParseHash(t, newHash),
+		infohash.Hash{},
 		torrentName,
 		&CrossSeedRequest{},
 		service.releaseCache.Parse(torrentName),
@@ -282,7 +267,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	torrentName := "Movie.2024.1080p.WEB-DL-GROUP"
 
 	candidateFiles := qbt.TorrentFiles{
@@ -302,10 +287,10 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 
 	sync := &rootlessSavePathSyncManager{
 		files: map[string]qbt.TorrentFiles{
-			normalizeHash(matchedHash): candidateFiles,
+			matchedHash: candidateFiles,
 		},
 		props: map[string]*qbt.TorrentProperties{
-			normalizeHash(matchedHash): {SavePath: "/downloads"},
+			matchedHash: {SavePath: "/downloads"},
 		},
 	}
 
@@ -323,16 +308,12 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 
 	pool := fsops.NewPool(instanceStore, local.NewBackend())
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.SetBackendPool(pool)
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.backendPool = pool
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -340,13 +321,12 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		ctx,
 		candidate,
 		[]byte("torrent"),
-		newHash,
-		"",
+		mustParseHash(t, newHash),
+		infohash.Hash{},
 		torrentName,
 		&CrossSeedRequest{},
 		service.releaseCache.Parse(torrentName),

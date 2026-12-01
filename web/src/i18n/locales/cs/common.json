@@ -41,8 +41,34 @@
   },
   "problemReports": {
     "reportProblem": "Nahlásit problém",
+    "reportThis": "Nahlásit",
     "subtitle": "Vaše hlášení dostanou správci qui.",
     "textLabel": "Vaše hlášení",
+    "image": {
+      "hint": "Vložte, přetáhněte nebo vyberte obrázek PNG, JPEG nebo WebP.",
+      "pick": "Vybrat obrázek",
+      "replace": "Nahradit",
+      "remove": "Odebrat",
+      "reading": "Připravuji obrázek…",
+      "preview": "Obrázek k odeslání",
+      "secrets": "qui z obrázku odstraní metadata, ale ne tajné údaje v něm. Před odesláním obrázek zkontrolujte.",
+      "errors": {
+        "unsupported": "Vyberte obrázek PNG, JPEG nebo WebP.",
+        "unreadable": "qui nemohl tento obrázek přečíst.",
+        "tooLarge": "Obrázek je větší než 10 MB."
+      }
+    },
+    "subject": {
+      "notice": "Systémové upozornění",
+      "noticeNote": "Upozornění výše. Vynechte ho, pokud chcete nahlásit něco jiného.",
+      "search": "Hledání cross-seedu pro {{name}}",
+      "searchSummary": "Výsledky: {{results}}, shody: {{matches}}",
+      "lookupSummary": "Dotazy na RED/OPS: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Podrobnosti hledání",
+      "note": "Z hledání výše, s nejvýše 5 odmítnutými názvy vydání pro každý důvod."
+    },
     "placeholders": {
       "menu": "Co se stalo a co jste očekávali?",
       "notice": "Co jste dělali, když se to stalo?",
@@ -81,6 +107,23 @@
       "openCount_one": "{{count}} otevřené",
       "openCount_few": "{{count}} otevřená",
       "openCount_other": "{{count}} otevřených",
+      "matchPolicy": "Pravidla shody",
+      "sizeTolerance": "Tolerance velikosti {{percent}} %",
+      "searchScope": "Rozsah hledání",
+      "scopeCounts": "Indexery: {{indexers}}, weby RED/OPS: {{sites}}",
+      "skipped": "přeskočeno",
+      "gazelleOff": "nedotázán: RED/OPS je vypnuté",
+      "gazelleNoKey": "nedotázán: chybí klíč API",
+      "policy": {
+        "titleRescue": "Zachránit neshody názvů",
+        "individualEpisodes": "Hledat jednotlivé epizody",
+        "allowMissingCandidateGroup": "Shoda bez skupiny vydání",
+        "skipSizeCheck": "Přeskočit kontrolu velikosti",
+        "skipRepackCompare": "Ignorovat rozdíly REPACK/PROPER",
+        "simplifyHdrCompare": "Zjednodušit shodování HDR",
+        "simplifyWebCompare": "Zjednodušit shodování WEB",
+        "skipYearCompare": "Ignorovat rozdíly v roce"
+      },
       "page": "Stránka",
       "browser": "Prohlížeč",
       "screen": "{{width}} × {{height}}, poměr pixelů {{ratio}}",
@@ -100,16 +143,17 @@
         "none": "Vynechat"
       },
       "notes": {
-        "warnings_one": "{{count}} nedávné varování nebo chyba. qui odstraňuje klíče a tajné údaje.",
-        "warnings_few": "{{count}} nedávná varování a chyby. qui odstraňuje klíče a tajné údaje.",
-        "warnings_other": "{{count}} nedávných varování a chyb. qui odstraňuje klíče a tajné údaje.",
-        "all_one": "{{count}} nedávný řádek na úrovni logu {{level}}. qui odstraňuje klíče a tajné údaje.",
-        "all_few": "{{count}} nedávné řádky na úrovni logu {{level}}. qui odstraňuje klíče a tajné údaje.",
-        "all_other": "{{count}} nedávných řádků na úrovni logu {{level}}. qui odstraňuje klíče a tajné údaje.",
+        "warnings_one": "{{count}} nedávné varování nebo chyba. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "warnings_few": "{{count}} nedávná varování a chyby. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "warnings_other": "{{count}} nedávných varování a chyb. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "all_one": "{{count}} nedávný řádek na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "all_few": "{{count}} nedávné řádky na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
+        "all_other": "{{count}} nedávných řádků na úrovni logu {{level}}. qui odstraňuje hesla, klíče a adresy, které ukládá, a text, který vypadá jako klíč.",
         "none": "K hlášení se nepřiloží žádné řádky logu."
       },
       "empty": "Žádné řádky logu.",
-      "debugMissing": "Úroveň logu je {{level}}, takže qui nezapisuje ladicí řádky. Chcete-li je přiložit, nastavte Úroveň logu na DEBUG v Nastavení > Logy, zopakujte problém a nahlaste ho znovu."
+      "debugMissing": "Úroveň logu je {{level}}, takže qui nezapisuje ladicí řádky. Chcete-li je přiložit, nastavte Úroveň logu na DEBUG v Nastavení > Logy, zopakujte problém a nahlaste ho znovu.",
+      "debugMissingSearch": "Úroveň logu je {{level}}, takže qui nezapisuje ladicí řádky o tomto hledání. Nastavte Úroveň logu na DEBUG v Nastavení > Logy, hledejte znovu a pak hledání nahlaste."
     },
     "privacy": {
       "anonymous": "Anonymně: bez jména a účtu. brrbin neukládá IP adresu.",
@@ -132,6 +176,7 @@
         "expired": "Přihlášení vypršelo. Přihlaste se znovu.",
         "popupBlocked": "Váš prohlížeč zablokoval přihlašovací okno. Povolte vyskakovací okna pro qui a pak se přihlaste znovu.",
         "unavailable": "brrbin vás teď nemůže přihlásit. Zkuste to později.",
+        "rateLimited": "Příliš mnoho pokusů z vaší sítě. Počkejte minutu a přihlaste se znovu.",
         "startFailed": "Přihlášení se nepodařilo spustit: {{message}}",
         "signOutFailed": "Nepodařilo se odhlásit: {{message}}"
       }
@@ -148,10 +193,12 @@
       },
       "signInRequired": "Pro odeslání tohoto hlášení se přihlaste. Váš text tu zůstane jako koncept.",
       "accountLimit": "Za poslední hodinu jste odeslali mnoho hlášení. Zkuste to později.",
+      "rateLimited": "Příliš mnoho pokusů z vaší sítě. Počkejte minutu a odešlete to znovu. Váš text tu zůstane jako koncept.",
       "reporterFull": "Vaše hlášení zabírají všechno místo, které brrbin dává jedné osobě. Smažte staré hlášení v Odeslaných hlášeních a odešlete znovu.",
       "tooLarge": "Hlášení je příliš velké. Vyberte méně řádků logu nebo menší obrázek.",
       "tokenRejected": "Vaše přihlášení skončilo. Přihlaste se znovu a pak odešlete.",
       "unavailable": "brrbin teď nemůže přijímat hlášení. Zkuste to později.",
+      "secretFound": "qui toto hlášení neodeslal, protože v něm po odstranění klíčů zůstal tajný údaj. Jde o chybu v qui.",
       "sendFailed": "Hlášení se nepodařilo odeslat: {{message}}"
     },
     "sentReports": {
@@ -168,6 +215,9 @@
         "closedNoReason": "Uzavřeno",
         "notSent": "Neodesláno"
       },
+      "sentAnonymously": "Odesláno anonymně",
+      "viewOnBrrbin": "Zobrazit na brrbin",
+      "viewOnBrrbinHint": "Pro otevření hlášení se přihlaste do brrbin přes {{provider}} jako {{name}}.",
       "delete": "Smazat hlášení",
       "deleteUnavailable": "brrbin teď nemůže mazat hlášení. Zkuste to později.",
       "deleteFailed": "Hlášení se nepodařilo smazat: {{message}}",
@@ -195,6 +245,8 @@
     "smartSearchTitle": "Inteligentní hledání:",
     "smartSearchGlob": "Vzorové hledání:",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "Skrýt shody:",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "Hrubé hledání:",
     "smartSearchFuzzyExample": "\"breaking bad\" najde \"Breaking.Bad\"",
     "smartSearchDots": "Zpracovává tečky, podtržítka a závorky",
@@ -275,7 +327,11 @@
     "copyValue": "Kopírovat {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Rozumím"
+    "gotIt": "Rozumím",
+    "problemReports": {
+      "title": "Nahlaste problém přímo z qui",
+      "description": "Řekněte správcům, co se pokazilo. qui přidá podrobnosti, které potřebují, a nic neodešle, dokud to neuděláte vy."
+    }
   },
   "placeholders": {
     "search": "Hledat...",
@@ -334,7 +390,66 @@
   "updateBanner": {
     "updateAvailable": "Aktualizace dostupná",
     "versionAvailable": "Verze {{version}} je nyní dostupná",
-    "dismiss": "Zavřít"
+    "dismiss": "Zavřít",
+    "updateTo": "Aktualizovat na {{version}}",
+    "whatsNew": "Co je nového"
+  },
+  "whatsNew": {
+    "title": "Co je nového ve verzi {{version}}",
+    "released": "Vydáno {{when}}",
+    "releasedWithCurrent": "Vydáno {{when}} · Používáte v{{version}}",
+    "empty": "Tato verze nemá poznámky k vydání.",
+    "allChanges": "Všechny změny",
+    "groups": {
+      "breaking": "Nekompatibilní změny",
+      "features": "Nové funkce",
+      "fixes": "Opravy chyb",
+      "improvements": "Vylepšení"
+    },
+    "general": "Obecné",
+    "areas": {
+      "api": "API",
+      "authentication": "Autentizace",
+      "automations": "Automatizace",
+      "backups": "Zálohy",
+      "clientMigration": "Migrace klientů",
+      "clientProxy": "Klient proxy",
+      "configuration": "Konfigurace",
+      "crossSeed": "Křížové sdílení",
+      "dashboard": "Domů",
+      "database": "Databáze",
+      "dirScan": "Skenovač adresářů",
+      "docker": "Docker",
+      "filesAndPaths": "Soubory a cesty",
+      "indexers": "Indexery",
+      "instances": "Instance",
+      "integrations": "Integrace",
+      "license": "Licence",
+      "liveUpdates": "Živé aktualizace",
+      "logs": "Logy",
+      "metrics": "Metriky",
+      "orphanScan": "Vyhledání sirotků",
+      "peers": "Peerové",
+      "preferences": "Předvolby",
+      "problemReports": "Hlášení problémů",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Hledat",
+      "selfUpdate": "Samoaktualizace",
+      "shares": "Sdílení",
+      "ssh": "SSH",
+      "statistics": "Statistiky",
+      "support": "Podpora",
+      "systemNotices": "Systémová upozornění",
+      "themes": "Motivy",
+      "torrents": "Torrenty",
+      "trackerIcons": "Ikony trackerů",
+      "transfers": "Přenosy",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Přispěvatelé:",
+    "fullNotes": "Úplné poznámky k vydání"
   },
   "systemNotice": {
     "needsAttention": "Vyžaduje pozornost",
@@ -398,9 +513,13 @@
         "menuFix": "Zkontrolovat nastavení hledání ve sdílených",
         "action": "Otevřít nastavení hledání ve sdílených",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "Torznab je v nastavení hledání ve sdílených vypnutý a není nastaven žádný klíč API pro RED ani OPS. Zapněte Torznab, nebo přidejte klíč pro RED nebo OPS v nastavení Gazelle (OPS/RED). qui to zkusí znovu každou hodinu.",
-            "menuFix": "Zapnout Torznab, nebo přidat klíč pro RED nebo OPS"
+          "torznab_pick_no_indexer": {
+            "fix": "Nastavení hledání ve sdílených vybírá jen indexery Torznab a není zapnutý žádný indexer Torznab. Zapněte indexer Torznab, nebo vyberte jiné weby v nastavení hledání ve sdílených. qui to zkusí znovu každou hodinu.",
+            "menuFix": "Zapnout indexer Torznab"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "Nastavení hledání ve sdílených vybírá jen RED nebo OPS a žádný vybraný web nemá klíč API. Přidejte klíč v nastavení Gazelle (OPS/RED), nebo vyberte jiné weby v nastavení hledání ve sdílených. qui to zkusí znovu každou hodinu.",
+            "menuFix": "Přidat klíč pro RED nebo OPS"
           },
           "no_indexer": {
             "fix": "Není zapnutý žádný indexer. Zapněte indexer Torznab, nebo přidejte klíč pro RED nebo OPS v nastavení Gazelle (OPS/RED). qui to zkusí znovu každou hodinu.",
@@ -431,11 +550,13 @@
     "nextStart": "Zmenšení proběhne při příštím spuštění qui",
     "failed": "Zmenšení se nepodařilo vyžádat"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui je nyní {{version}}",
+    "pageShows": "Tato stránka stále zobrazuje {{pageVersion}}",
+    "buildChanged": "Sestavení qui se změnilo",
+    "pageShowsPrevious": "Tato stránka stále zobrazuje předchozí rozhraní",
     "reload": "Znovu načíst",
-    "waitingDescription": "Znovu načtěte stránku, aby se použila nejnovější verze qui.",
-    "activatedTitle": "qui bylo aktualizováno",
-    "activatedDescription": "Až se vám to bude hodit, znovu načtěte stránku a dokončete instalaci nejnovější verze."
+    "reloading": "Načítání..."
   },
   "notFound": {
     "title": "Ajeje! Ztratil jsi se?",
@@ -592,5 +713,9 @@
     "moreActions": "Další akce",
     "enabled": "Povoleno",
     "clearSelection": "Zrušit výběr"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "Nedostupné v Prowlarru do {{time}}",
+    "prowlarrQueryLimit": "Dosažen limit dotazů Prowlarru"
   }
 }

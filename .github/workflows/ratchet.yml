@@ -104,7 +104,7 @@ jobs:
         if: steps.pick.outputs.file
         uses: golangci/golangci-lint-action@v9.3.0
         with:
-          version: v2.14.0
+          version: v2.15.0
           install-only: true
 
       # Claude Code scrubs credentials from the commands it starts only with

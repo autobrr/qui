@@ -45,6 +45,7 @@ const (
 type ExternalIDsResult struct {
 	IDs             *models.ExternalIDs `json:"ids,omitempty"`
 	Titles          []string            `json:"titles,omitempty"`
+	TitleSeasons    TitleSeasons        `json:"-"`
 	TitlesKnown     bool                `json:"-"`
 	EpisodeMap      *models.EpisodeMap  `json:"episode_map,omitempty"`
 	EpisodeMapKnown bool                `json:"-"`
@@ -69,6 +70,8 @@ type Service struct {
 
 	cleanupMu        sync.Mutex
 	nextCacheCleanup time.Time
+
+	instanceChanges
 }
 
 type askedInstance struct {
@@ -203,6 +206,7 @@ func (s *Service) lookupCache(ctx context.Context, titleHash, title string, cont
 	return &ExternalIDsResult{
 		IDs:             &cacheEntry.ExternalIDs,
 		Titles:          cacheEntry.Titles,
+		TitleSeasons:    cacheEntry.TitleSeasons,
 		TitlesKnown:     cacheEntry.HasTitles,
 		EpisodeMap:      cacheEntry.EpisodeMap,
 		EpisodeMapKnown: cacheEntry.HasEpisodeMap,
@@ -328,7 +332,7 @@ func (s *Service) cacheAndBuildResult(ctx context.Context, titleHash, title stri
 	titles := append([]string{}, result.Titles...)
 	writeCtx, cancel := detachedCacheWriteContext(ctx)
 	defer cancel()
-	if err := s.cacheStore.SetWithTitles(writeCtx, titleHash, string(contentType), &instanceID, result.IDs, titles, result.EpisodeMap, episodeMapKnown, false, cacheTTL(s.positiveTTL, result.Incomplete)); err != nil {
+	if err := s.cacheStore.SetWithTitles(writeCtx, titleHash, string(contentType), &instanceID, result.IDs, titles, result.TitleSeasons, result.EpisodeMap, episodeMapKnown, false, cacheTTL(s.positiveTTL, result.Incomplete)); err != nil {
 		log.Warn().Err(err).Msg("[ARR-LOOKUP] Failed to cache positive result")
 	}
 
@@ -349,6 +353,7 @@ func (s *Service) cacheAndBuildResult(ctx context.Context, titleHash, title stri
 	return &ExternalIDsResult{
 		IDs:             result.IDs,
 		Titles:          result.Titles,
+		TitleSeasons:    result.TitleSeasons,
 		TitlesKnown:     true,
 		EpisodeMap:      result.EpisodeMap,
 		EpisodeMapKnown: episodeMapKnown,
@@ -541,47 +546,49 @@ func (s *Service) DebugResolve(ctx context.Context, title string, contentType Co
 			result.InstancesAvailable = len(instances)
 
 			for _, instance := range instances {
-				instanceResult := DebugInstanceResult{
-					InstanceID:   instance.ID,
-					InstanceName: instance.Name,
-					InstanceType: string(instance.Type),
-				}
-
-				apiKey, err := s.instanceStore.GetDecryptedAPIKey(instance)
-				if err != nil {
-					instanceResult.Error = "failed to decrypt API key: " + err.Error()
-					result.InstanceResults = append(result.InstanceResults, instanceResult)
-					continue
-				}
-
-				var basicPass string
-				if instance.BasicUsername != nil && *instance.BasicUsername != "" {
-					basicPass, err = s.instanceStore.GetDecryptedBasicPassword(instance)
-					if err != nil {
-						instanceResult.Error = "failed to decrypt basic auth password: " + err.Error()
-						result.InstanceResults = append(result.InstanceResults, instanceResult)
-						continue
-					}
-				}
-				basicPassPtr := &basicPass
-				if basicPass == "" {
-					basicPassPtr = nil
-				}
-
-				client := NewClient(instance.BaseURL, apiKey, instance.BasicUsername, basicPassPtr, instance.Type, instance.TimeoutSeconds)
-				ids, err := client.ParseTitle(ctx, title)
-				if err != nil {
-					instanceResult.Error = err.Error()
-				} else {
-					instanceResult.IDs = ids
-				}
-
-				result.InstanceResults = append(result.InstanceResults, instanceResult)
+				result.InstanceResults = append(result.InstanceResults, s.debugResolveInstance(ctx, instance, title))
 			}
 		}
 	}
 
 	return result, nil
+}
+
+func (s *Service) debugResolveInstance(ctx context.Context, instance *models.ArrInstance, title string) DebugInstanceResult {
+	instanceResult := DebugInstanceResult{
+		InstanceID:   instance.ID,
+		InstanceName: instance.Name,
+		InstanceType: string(instance.Type),
+	}
+
+	apiKey, err := s.instanceStore.GetDecryptedAPIKey(instance)
+	if err != nil {
+		instanceResult.Error = "failed to decrypt API key: " + err.Error()
+		return instanceResult
+	}
+
+	var basicPass string
+	if instance.BasicUsername != nil && *instance.BasicUsername != "" {
+		basicPass, err = s.instanceStore.GetDecryptedBasicPassword(instance)
+		if err != nil {
+			instanceResult.Error = "failed to decrypt basic auth password: " + err.Error()
+			return instanceResult
+		}
+	}
+	basicPassPtr := &basicPass
+	if basicPass == "" {
+		basicPassPtr = nil
+	}
+
+	client := NewClient(instance.BaseURL, apiKey, instance.BasicUsername, basicPassPtr, instance.Type, instance.TimeoutSeconds)
+	ids, err := client.ParseTitle(ctx, title)
+	if err != nil {
+		instanceResult.Error = err.Error()
+	} else {
+		instanceResult.IDs = ids
+	}
+
+	return instanceResult
 }
 
 func (s *Service) getArrTypeForContent(contentType ContentType) models.ArrInstanceType {

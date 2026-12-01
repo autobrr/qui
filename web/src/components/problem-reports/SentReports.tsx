@@ -4,14 +4,14 @@
  */
 
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query"
-import { MessageSquareWarning, Trash2 } from "lucide-react"
+import { ExternalLink, MessageSquareWarning, Trash2 } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { clearProblemReportDraft, isNotSent, useProblemReportDraft, type ProblemReportDraft } from "@/components/problem-reports/draft"
 import { showProblemReportView } from "@/components/problem-reports/open"
-import { SEND_REPORT_KEY, SENT_REPORTS_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
+import { brrbinReportURL, SEND_REPORT_KEY, SENT_REPORTS_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -19,7 +19,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api, APIError } from "@/lib/api"
 import { parseJsonNumber, readClientSetting, useClientSetting, writeClientSetting } from "@/lib/client-settings"
 import { cn } from "@/lib/utils"
-import type { ListedProblemReport } from "@/types"
+import type { ListedProblemReport, ProblemReportSender, SentProblemReportList } from "@/types"
 
 const SEEN_AT_KEY = "qui-problem-reports-seen-at"
 const SEEN_AT = { defaultValue: null as number | null, parse: parseJsonNumber }
@@ -61,7 +61,7 @@ export function SentReportsEntry({ reports }: { reports: ListedProblemReport[] |
 export function SentReportsView() {
   const { t } = useTranslation("common")
   const { data } = useSentReports()
-  const reports = data ?? []
+  const reports = data?.reports ?? []
   const draft = useProblemReportDraft()
   const notSent = useNotSent(draft)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -70,8 +70,8 @@ export function SentReportsView() {
     headingRef.current?.focus()
   }, [])
   useEffect(() => {
-    if (!data || data.length === 0) return
-    const newest = Math.max(...data.map((report) => Date.parse(report.statusChangedAt)))
+    if (!data || data.reports.length === 0) return
+    const newest = Math.max(...data.reports.map((report) => Date.parse(report.statusChangedAt)))
     if (newest > (readClientSetting(SEEN_AT_KEY, SEEN_AT) ?? -Infinity)) writeClientSetting(SEEN_AT_KEY, newest)
   }, [data])
 
@@ -86,7 +86,7 @@ export function SentReportsView() {
       </div>
       <ul className="space-y-0.5 px-2 pb-3 pl-9 pt-3">
         {notSent && <NotSentRow text={draft.text} />}
-        {reports.map((report) => <SentReportRow key={report.id} report={report} />)}
+        {data?.reports.map((report) => <SentReportRow key={report.id} report={report} brrbinUrl={data.brrbinUrl} />)}
         {reports.length === 0 && !notSent && <li className="px-2 py-1.5 text-xs text-muted-foreground">{t("problemReports.sentReports.empty")}</li>}
       </ul>
       <div className="flex items-center gap-2 border-t px-4 py-2.5 pl-11">
@@ -106,7 +106,7 @@ function useNotSent(draft: ProblemReportDraft): boolean {
 function NotSentRow({ text }: { text: string }) {
   const { t } = useTranslation("common")
   return (
-    <li className="flex items-start gap-3 rounded-md px-2 py-1.5 hover:bg-accent/60">
+    <li className="flex items-start gap-3 px-2 py-1.5">
       <span className="mt-1.5 flex h-2 w-4 items-center justify-center">
         <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-warning ring-3 ring-warning/20" />
       </span>
@@ -145,7 +145,7 @@ function DeleteButton({ onClick, disabled }: { onClick: () => void; disabled?: b
   )
 }
 
-function SentReportRow({ report }: { report: ListedProblemReport }) {
+function SentReportRow({ report, brrbinUrl }: { report: ListedProblemReport; brrbinUrl: string }) {
   const { t } = useTranslation("common")
   const { formatDateOnly } = useDateTimeFormatters()
   const queryClient = useQueryClient()
@@ -153,7 +153,7 @@ function SentReportRow({ report }: { report: ListedProblemReport }) {
     mutationFn: () => api.deleteProblemReport(report.id),
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: SENT_REPORTS_KEY })
-      queryClient.setQueryData<ListedProblemReport[]>(SENT_REPORTS_KEY, (rows) => rows?.filter((row) => row.id !== report.id))
+      queryClient.setQueryData<SentProblemReportList>(SENT_REPORTS_KEY, (list) => list && { ...list, reports: list.reports.filter((row) => row.id !== report.id) })
     },
     onError: (error) => toast.error(error instanceof APIError && error.message === "unavailable"
       ? t("problemReports.sentReports.deleteUnavailable")
@@ -161,11 +161,14 @@ function SentReportRow({ report }: { report: ListedProblemReport }) {
   })
 
   return (
-    <li className="flex items-start gap-3 rounded-md px-2 py-1.5 hover:bg-accent/60">
+    <li className="flex items-start gap-3 px-2 py-1.5">
       <span className="mt-1.5 flex h-2 w-4 items-center justify-center"><StatusDot report={report} /></span>
       <span className="min-w-0 flex-1">
         <span className="block break-words text-sm font-medium">{report.title}</span>
-        <ReportStatus report={report} />
+        <span className="block break-words text-xs text-muted-foreground">
+          <ReportStatus report={report} />
+          {report.sender && <SentBy sender={report.sender} url={brrbinReportURL(brrbinUrl, report.id)} />}
+        </span>
       </span>
       <span className="mt-0.5 text-xs tabular-nums text-muted-foreground">{formatDateOnly(Math.floor(Date.parse(report.sentAt) / 1000))}</span>
       <DeleteButton onClick={() => deleteMutation.mutate()} disabled={deleteMutation.isPending} />
@@ -182,19 +185,38 @@ function ReportStatus({ report }: { report: ListedProblemReport }) {
       ? t("problemReports.sentReports.status.issueClosed", { number: issue.number })
       : t("problemReports.sentReports.status.issue", { number: issue.number })
     return (
-      <span className="block break-words text-xs text-foreground">
+      <span className="text-foreground">
         {issue.url ? <a href={issue.url} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">{text}</a> : text}
       </span>
     )
   }
+  if (report.status === "closed") {
+    return report.reason
+      ? t("problemReports.sentReports.status.closed", { reason: report.reason })
+      : t("problemReports.sentReports.status.closedNoReason")
+  }
+  return t("problemReports.sentReports.status.received")
+}
+
+function SentBy({ sender, url }: { sender: ProblemReportSender; url: string }) {
+  const { t } = useTranslation("common")
+  if (sender.anonymous) return <>{" · "}{t("problemReports.sentReports.sentAnonymously")}</>
+
   return (
-    <span className="block break-words text-xs text-muted-foreground">
-      {report.status === "closed"
-        ? report.reason
-          ? t("problemReports.sentReports.status.closed", { reason: report.reason })
-          : t("problemReports.sentReports.status.closedNoReason")
-        : t("problemReports.sentReports.status.received")}
-    </span>
+    <>
+      {" · "}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-foreground underline-offset-2 hover:underline">
+            {t("problemReports.sentReports.viewOnBrrbin")}
+            <ExternalLink className="size-3" aria-hidden />
+          </a>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-xs">
+          {t("problemReports.sentReports.viewOnBrrbinHint", { provider: t(`problemReports.sender.providers.${sender.provider}`), name: sender.name })}
+        </TooltipContent>
+      </Tooltip>
+    </>
   )
 }
 

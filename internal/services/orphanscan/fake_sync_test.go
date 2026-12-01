@@ -58,7 +58,7 @@ func (f *fakeSync) GetTorrentRefsFresh(ctx context.Context, instanceID int, filt
 	return refs, err
 }
 
-func (f *fakeSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *fakeSync) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if f.getTorrentFilesBatch == nil {
 		return nil, errNotStubbed
 	}

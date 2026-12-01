@@ -33,123 +33,6 @@ func (m *mockTrackerCustomizationStore) List(ctx context.Context) ([]*models.Tra
 	return m.customizations, nil
 }
 
-func TestResolveTrackerDisplayName(t *testing.T) {
-	tests := []struct {
-		name                  string
-		incomingTrackerDomain string
-		indexerName           string
-		customizations        []*models.TrackerCustomization
-		expected              string
-	}{
-		{
-			name:                  "matches customization by domain",
-			incomingTrackerDomain: "tracker.example.com",
-			indexerName:           "Example Tracker",
-			customizations: []*models.TrackerCustomization{
-				{DisplayName: "My Private Tracker", Domains: []string{"tracker.example.com"}},
-			},
-			expected: "My Private Tracker",
-		},
-		{
-			name:                  "falls back to indexer name when no customization",
-			incomingTrackerDomain: "tracker.example.com",
-			indexerName:           "Example Tracker",
-			customizations:        []*models.TrackerCustomization{},
-			expected:              "Example Tracker",
-		},
-		{
-			name:                  "falls back to domain when no indexer name",
-			incomingTrackerDomain: "tracker.example.com",
-			indexerName:           "",
-			customizations:        []*models.TrackerCustomization{},
-			expected:              "tracker.example.com",
-		},
-		{
-			name:                  "returns Unknown when no info available",
-			incomingTrackerDomain: "",
-			indexerName:           "",
-			customizations:        []*models.TrackerCustomization{},
-			expected:              "Unknown",
-		},
-		{
-			name:                  "case insensitive domain matching",
-			incomingTrackerDomain: "tracker.example.com",
-			indexerName:           "Fallback",
-			customizations: []*models.TrackerCustomization{
-				{DisplayName: "Matched Tracker", Domains: []string{"tracker.example.com"}},
-			},
-			expected: "Matched Tracker",
-		},
-		{
-			name:                  "empty domain uses indexer name",
-			incomingTrackerDomain: "",
-			indexerName:           "Indexer Name",
-			customizations: []*models.TrackerCustomization{
-				{DisplayName: "Unused", Domains: []string{"other.com"}},
-			},
-			expected: "Indexer Name",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			mockStore := &mockTrackerCustomizationStore{
-				customizations: tt.customizations,
-			}
-
-			s := &Service{
-				trackerCustomizationStore: mockStore,
-			}
-
-			req := &CrossSeedRequest{IndexerName: tt.indexerName}
-			result := s.resolveTrackerDisplayName(context.Background(), tt.incomingTrackerDomain, req)
-			assert.Equal(t, tt.expected, result)
-		})
-	}
-}
-
-func TestRankBaseDirs(t *testing.T) {
-	tests := []struct {
-		name   string
-		dirs   []string
-		source string
-		want   []string
-	}{
-		{
-			name:   "source disk first",
-			dirs:   []string{"/data/cross-seed", "/data2/cross-seed", "/data3/cross-seed"},
-			source: "/data2/movies/movie.mkv",
-			want:   []string{"/data2/cross-seed", "/data/cross-seed", "/data3/cross-seed"},
-		},
-		{
-			name:   "components, not raw string prefixes",
-			dirs:   []string{"/data/cross-seed", "/data10/cross-seed"},
-			source: "/data1/movies/movie.mkv",
-			want:   []string{"/data/cross-seed", "/data10/cross-seed"},
-		},
-		{
-			name:   "ties keep configured order",
-			dirs:   []string{"/mnt/b/cross-seed", "/mnt/a/cross-seed"},
-			source: "/mnt/c/movie.mkv",
-			want:   []string{"/mnt/b/cross-seed", "/mnt/a/cross-seed"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dirs := make([]string, len(tt.dirs))
-			for i, dir := range tt.dirs {
-				dirs[i] = filepath.FromSlash(dir)
-			}
-			got := rankBaseDirs(fsops.HostPaths, dirs, filepath.FromSlash(tt.source))
-			for i := range got {
-				got[i] = filepath.ToSlash(got[i])
-			}
-			assert.Equal(t, tt.want, got)
-		})
-	}
-}
-
 func crossDeviceLinkError(target string) error {
 	return fmt.Errorf("hardlink src -> %s: %w", target, &os.LinkError{Op: "link", Old: "src", New: target, Err: syscall.EXDEV})
 }
@@ -176,8 +59,8 @@ func TestProcessHardlinkMode_CrossDeviceTriesNextBaseDir(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(downloadsDir, "Movie"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Movie", "movie.mkv"), []byte("movie"), 0o600))
 
-	s := &Service{
-		instanceStore: &mockInstanceStore{
+	s := testService(t, Parts{
+		Instances: &mockInstanceStore{
 			instances: map[int]*models.Instance{
 				1: {
 					ID:                       1,
@@ -189,17 +72,17 @@ func TestProcessHardlinkMode_CrossDeviceTriesNextBaseDir(t *testing.T) {
 				},
 			},
 		},
-		syncManager: &rootlessSavePathSyncManager{},
-	}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, crossDeviceBackend{local.NewBackend(), []string{dirA}}))
+		Sync: &rootlessSavePathSyncManager{},
+	})
+	s.backendPool = fsops.NewPool(s.instanceStore, crossDeviceBackend{local.NewBackend(), []string{dirA}})
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	adds := withLinkAdder(s)
 	result := s.processHardlinkMode(
 		t.Context(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
-		[]byte("torrent"), "hash123", "TorrentName", &CrossSeedRequest{},
+		[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Movie")},
 		"exact", files, files,
 		&qbt.TorrentProperties{SavePath: downloadsDir},
@@ -222,25 +105,25 @@ func TestProcessHardlinkMode_ByTrackerUsesTrackerCustomization(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(downloadsDir, "Movie"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Movie", "movie.mkv"), []byte("movie"), 0o600))
 
-	s := &Service{
-		instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{1: {
+	s := testService(t, Parts{
+		Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: {
 			ID: 1, Name: "qbt1", HasLocalFilesystemAccess: true, UseHardlinks: true,
 			HardlinkBaseDir: linksDir, HardlinkDirPreset: "by-tracker",
 		}}},
-		trackerCustomizationStore: &mockTrackerCustomizationStore{customizations: []*models.TrackerCustomization{
+		TrackerCustomizations: &mockTrackerCustomizationStore{customizations: []*models.TrackerCustomization{
 			{DisplayName: "Custom", Domains: []string{"tracker.example.invalid"}},
 		}},
-		syncManager: &rootlessSavePathSyncManager{},
-	}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, local.NewBackend()))
+		Sync: &rootlessSavePathSyncManager{},
+	})
+	s.backendPool = fsops.NewPool(s.instanceStore, local.NewBackend())
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 	adds := withLinkAdder(s)
 	result := s.processHardlinkMode(
 		t.Context(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
-		catalogTorrent(t, "Movie", "", false), "hash123", "TorrentName", &CrossSeedRequest{IndexerName: "Indexer"},
+		catalogTorrent(t, "Movie", "", false), hash123, "TorrentName", &CrossSeedRequest{IndexerName: "Indexer"},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Movie")},
 		"exact", files, files,
 		&qbt.TorrentProperties{SavePath: downloadsDir},
@@ -295,17 +178,17 @@ func TestProcessLinkMode_RejectsUnsafeCandidatePathsWithoutFallback(t *testing.T
 				"//host/share/video.mkv",
 			} {
 				t.Run(name, func(t *testing.T) {
-					service := &Service{
-						instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{
+					service := testService(t, Parts{
+						Instances: &mockInstanceStore{instances: map[int]*models.Instance{
 							1: {ID: 1, UseHardlinks: true, UseReflinks: true, FallbackToRegularMode: true},
 						}},
-					}
+					})
 					process := service.processHardlinkMode
 					if mode == "reflink" {
 						process = service.processReflinkMode
 					}
-					result := process(t.Context(), linkCheck(1, "hash"), CrossSeedCandidate{InstanceID: 1},
-						nil, "hash", "Synthetic.Release", &CrossSeedRequest{}, &qbt.Torrent{}, "exact",
+					result := process(t.Context(), linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1},
+						nil, hash123, "Synthetic.Release", &CrossSeedRequest{}, &qbt.Torrent{}, "exact",
 						qbt.TorrentFiles{{Name: "Synthetic.Release/video.mkv", Size: 5}},
 						qbt.TorrentFiles{{Name: "Synthetic.Release/safe.mkv", Size: 3}, {Name: name, Size: 5}},
 						&qbt.TorrentProperties{SavePath: t.TempDir()}, "", "")
@@ -334,17 +217,17 @@ func TestProcessHardlinkMode_NotUsedWhenDisabled(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	withLinkAdder(s)
 	result := s.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{},
@@ -372,17 +255,17 @@ func TestProcessHardlinkMode_FailsWhenBaseDirEmpty(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	withLinkAdder(s)
 	result := s.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{},
@@ -425,49 +308,46 @@ func TestProcessHardlinkMode_ExecutesExternalProgramAfterSuccessfulAdd(t *testin
 	require.NoError(t, os.MkdirAll(filepath.Join(downloadsDir, "Movie"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Movie", "movie.mkv"), []byte("movie"), 0o600))
 
-	hookCallCount := 0
-	s := &Service{
-		instanceStore: &mockInstanceStore{
-			instances: map[int]*models.Instance{
-				1: {
-					ID:                       1,
-					Name:                     "qbt1",
-					HasLocalFilesystemAccess: true,
-					UseHardlinks:             true,
-					HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+	synctest.Test(t, func(t *testing.T) {
+		s := testService(t, Parts{
+			Instances: &mockInstanceStore{
+				instances: map[int]*models.Instance{
+					1: {
+						ID:                       1,
+						Name:                     "qbt1",
+						HasLocalFilesystemAccess: true,
+						UseHardlinks:             true,
+						HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+					},
 				},
 			},
-		},
-		syncManager: &rootlessSavePathSyncManager{},
-		postInjectionHook: func(_ context.Context, instanceID int, hashes []string) {
-			if instanceID == 1 && strings.Join(hashes, ",") == "hash123" {
-				hookCallCount++
-			}
-		},
-	}
-	s.SetBackendPool(fsops.NewPool(s.instanceStore, local.NewBackend()))
+			Sync: &rootlessSavePathSyncManager{},
+		})
+		s.backendPool = fsops.NewPool(s.instanceStore, local.NewBackend())
+		withLinkAdder(s)
+		programs := runProgramAfterAdd(s, qbt.Torrent{Hash: hash123})
+		result := s.processHardlinkMode(
+			context.Background(),
+			linkCheck(t, 1, hash123),
+			CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+			[]byte("torrent"),
+			hash123,
+			"TorrentName",
+			&CrossSeedRequest{},
+			&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Movie")},
+			"exact",
+			qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}},
+			qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}},
+			&qbt.TorrentProperties{SavePath: downloadsDir},
+			"category",
+			"category.cross",
+		)
+		synctest.Wait()
 
-	withLinkAdder(s)
-	result := s.processHardlinkMode(
-		context.Background(),
-		linkCheck(1, "hash123"),
-		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
-		[]byte("torrent"),
-		"hash123",
-		"TorrentName",
-		&CrossSeedRequest{},
-		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Movie")},
-		"exact",
-		qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}},
-		qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}},
-		&qbt.TorrentProperties{SavePath: downloadsDir},
-		"category",
-		"category.cross",
-	)
-
-	require.True(t, result.Success)
-	require.Equal(t, "added_hardlink", result.Result.Status)
-	require.Equal(t, 1, hookCallCount, "expected successful hardlink injection to run post-injection hooks once")
+		require.True(t, result.Success)
+		require.Equal(t, "added_hardlink", result.Result.Status)
+		require.Equal(t, []string{programRun(testProgramID, 1, hash123)}, programs.ran(), "a successful hardlink add runs the External Program once for the added torrent")
+	})
 }
 
 func TestProcessHardlinkMode_TitleRescueWaitsForFullRecheck(t *testing.T) {
@@ -477,37 +357,35 @@ func TestProcessHardlinkMode_TitleRescueWaitsForFullRecheck(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
 	syncManager := &rootlessSavePathSyncManager{}
-	service := &Service{
-		instanceStore: &mockInstanceStore{
-			instances: map[int]*models.Instance{
-				1: {
-					ID:                       1,
-					Name:                     "qbt1",
-					HasLocalFilesystemAccess: true,
-					UseHardlinks:             true,
-					HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+	synctest.Test(t, func(t *testing.T) {
+		service := testService(t, Parts{
+			Instances: &mockInstanceStore{
+				instances: map[int]*models.Instance{
+					1: {
+						ID:                       1,
+						Name:                     "qbt1",
+						HasLocalFilesystemAccess: true,
+						UseHardlinks:             true,
+						HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+					},
 				},
 			},
-		},
-		syncManager: syncManager,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
-	synctest.Test(t, func(t *testing.T) {
+			Sync: syncManager,
+		})
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+		service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 		script := startSettleScript(t, service,
-			scripted("hash123", qbt.TorrentStateCheckingUp, 0.5, 0),
-			scripted("hash123", qbt.TorrentStatePausedUp, 1, 0),
+			scripted(hash123, qbt.TorrentStateCheckingUp, 0.5, 0),
+			scripted(hash123, qbt.TorrentStatePausedUp, 1, 0),
 		)
 
 		withLinkAdder(service)
 		result := service.processHardlinkMode(
 			context.Background(),
-			linkCheck(1, "hash123"),
+			linkCheck(t, 1, hash123),
 			CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1", titleRescue: true},
 			[]byte("torrent"),
-			"hash123",
+			hash123,
 			"Renamed",
 			&CrossSeedRequest{SkipAutoResume: true},
 			&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Original")},
@@ -522,7 +400,7 @@ func TestProcessHardlinkMode_TitleRescueWaitsForFullRecheck(t *testing.T) {
 		require.True(t, result.Success, result.Result.Message)
 		require.Contains(t, result.Result.Message, "auto-resume skipped per settings")
 		actions, polled := script.wait()
-		require.Equal(t, []string{"recheck:hash123"}, actions, "a skipped title rescue is never resumed")
+		require.Equal(t, []string{"recheck:" + hash123}, actions, "a skipped title rescue is never resumed")
 		require.Equal(t, 2, polled, "the title rescue recheck is monitored")
 	})
 }
@@ -535,38 +413,36 @@ func TestProcessHardlinkMode_FailedRecheckIsQueued(t *testing.T) {
 			require.NoError(t, os.MkdirAll(filepath.Join(downloadsDir, "Original"), 0o755))
 			require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
-			service := &Service{
-				instanceStore: &mockInstanceStore{
-					instances: map[int]*models.Instance{
-						1: {
-							ID:                       1,
-							Name:                     "qbt1",
-							HasLocalFilesystemAccess: true,
-							UseHardlinks:             true,
-							HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+			synctest.Test(t, func(t *testing.T) {
+				service := testService(t, Parts{
+					Instances: &mockInstanceStore{
+						instances: map[int]*models.Instance{
+							1: {
+								ID:                       1,
+								Name:                     "qbt1",
+								HasLocalFilesystemAccess: true,
+								UseHardlinks:             true,
+								HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+							},
 						},
 					},
-				},
-				syncManager: &failingRecheckSyncManager{
-					qbittorrentSync: &rootlessSavePathSyncManager{},
-					recheckErr:      context.DeadlineExceeded,
-				},
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return models.DefaultCrossSeedAutomationSettings(), nil
-				},
-			}
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
-			stopped := scripted("hash123", qbt.TorrentStateStoppedUp, 1, 0)
-			synctest.Test(t, func(t *testing.T) {
+					Sync: &failingRecheckSyncManager{
+						serviceSync: &rootlessSavePathSyncManager{},
+						recheckErr:  context.DeadlineExceeded,
+					},
+				})
+				service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+				service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
+				stopped := scripted(hash123, qbt.TorrentStateStoppedUp, 1, 0)
 				script := startSettleScript(t, service, stopped, stopped)
 
 				withLinkAdder(service)
 				result := service.processHardlinkMode(
 					t.Context(),
-					linkCheck(1, "hash123"),
+					linkCheck(t, 1, hash123),
 					CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1", titleRescue: true},
 					[]byte("torrent"),
-					"hash123",
+					hash123,
 					"Renamed",
 					&CrossSeedRequest{SkipAutoResume: skipAutoResume},
 					&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Original")},
@@ -581,7 +457,7 @@ func TestProcessHardlinkMode_FailedRecheckIsQueued(t *testing.T) {
 				require.True(t, result.Success, result.Result.Message)
 				require.NotContains(t, result.Result.Message, "manual intervention required")
 				actions, _ := script.wait()
-				require.Equal(t, []string{"recheck:hash123", "recheck:hash123", "recheck:hash123"}, actions)
+				require.Equal(t, []string{"recheck:" + hash123, "recheck:" + hash123, "recheck:" + hash123}, actions)
 			})
 		})
 	}
@@ -602,45 +478,43 @@ func TestProcessHardlinkMode_RelaxedMatchWaitsForFullRecheck(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
 			syncManager := &rootlessSavePathSyncManager{}
-			service := &Service{
-				instanceStore: &mockInstanceStore{
-					instances: map[int]*models.Instance{
-						1: {
-							ID:                       1,
-							Name:                     "qbt1",
-							HasLocalFilesystemAccess: true,
-							UseHardlinks:             true,
-							HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+			synctest.Test(t, func(t *testing.T) {
+				service := testService(t, Parts{
+					Instances: &mockInstanceStore{
+						instances: map[int]*models.Instance{
+							1: {
+								ID:                       1,
+								Name:                     "qbt1",
+								HasLocalFilesystemAccess: true,
+								UseHardlinks:             true,
+								HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
+							},
 						},
 					},
-				},
-				syncManager: syncManager,
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return models.DefaultCrossSeedAutomationSettings(), nil
-				},
-			}
+					Sync: syncManager,
+				})
+				service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
-			synctest.Test(t, func(t *testing.T) {
-				script := startSettleScript(t, service, verifyScript("hash123")...)
+				service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
+				script := startSettleScript(t, service, verifyScript(hash123)...)
 
 				withLinkAdder(service)
 				result := service.processHardlinkMode(
 					context.Background(),
-					linkCheck(1, "hash123"),
+					linkCheck(t, 1, hash123),
 					CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 					[]byte("torrent"),
-					"hash123",
+					hash123,
 					"Renamed",
 					&CrossSeedRequest{
 						SearchDecision: searchDecisionProvenance{
 							Class:            searchCandidateClassExactSizeFallback,
 							SourceInstanceID: 1,
-							SourceHash:       "matched",
+							SourceHash:       mustParseHash(t, "c0de000000000000000000000000000000000002"),
 							Relaxed:          differencesOf(tt.difference),
 						},
 					},
-					&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Original")},
+					&qbt.Torrent{Hash: "c0de000000000000000000000000000000000002", ContentPath: filepath.Join(downloadsDir, "Original")},
 					"size",
 					qbt.TorrentFiles{{Name: "Renamed/new.mkv", Size: 5}},
 					qbt.TorrentFiles{{Name: "Original/old.mkv", Size: 5}},
@@ -651,7 +525,7 @@ func TestProcessHardlinkMode_RelaxedMatchWaitsForFullRecheck(t *testing.T) {
 
 				require.True(t, result.Success, result.Result.Message)
 				actions, _ := script.wait()
-				require.Equal(t, []string{"recheck:hash123", "resume:hash123"}, actions,
+				require.Equal(t, []string{"recheck:" + hash123, "resume:" + hash123}, actions,
 					"a relaxed match resumes only after an observed full recheck")
 			})
 		})
@@ -665,8 +539,8 @@ func TestProcessHardlinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
 	syncManager := &rootlessSavePathSyncManager{}
-	service := &Service{
-		instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{
+	service := testService(t, Parts{
+		Instances: &mockInstanceStore{instances: map[int]*models.Instance{
 			1: {
 				ID:                       1,
 				Name:                     "qbt1",
@@ -675,25 +549,25 @@ func TestProcessHardlinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 				HardlinkBaseDir:          filepath.Join(tempDir, "hardlinks"),
 			},
 		}},
-		syncManager: syncManager,
-	}
+		Sync: syncManager,
+	})
 
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, local.NewBackend()))
+	service.backendPool = fsops.NewPool(service.instanceStore, local.NewBackend())
 
 	adds := withLinkAdder(service)
 	result := service.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "newhash"),
+		linkCheck(t, 1, "feedfacefeedfacefeedfacefeedfacefeedface"),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"newhash",
+		"feedfacefeedfacefeedfacefeedfacefeedface",
 		"Renamed",
 		&CrossSeedRequest{
 			SkipRecheck: true,
 			SearchDecision: searchDecisionProvenance{
 				Class:            searchCandidateClassExactSizeFallback,
 				SourceInstanceID: 1,
-				SourceHash:       "bound",
+				SourceHash:       mustParseHash(t, "c0de000000000000000000000000000000000001"),
 				Relaxed:          differencesOf(differenceGroup),
 			},
 		},
@@ -714,8 +588,8 @@ func TestProcessHardlinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 func TestProcessReflinkMode_RelaxedGroupSkipRecheck(t *testing.T) {
 	tempDir := t.TempDir()
 	downloadsDir := filepath.Join(tempDir, "downloads")
-	s := &Service{
-		instanceStore: &mockInstanceStore{
+	s := testService(t, Parts{
+		Instances: &mockInstanceStore{
 			instances: map[int]*models.Instance{
 				1: {
 					ID:                       1,
@@ -726,27 +600,27 @@ func TestProcessReflinkMode_RelaxedGroupSkipRecheck(t *testing.T) {
 				},
 			},
 		},
-	}
+	})
 
 	files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 1000}}
 	withLinkAdder(s)
 	result := s.processReflinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{
 			SkipRecheck: true,
 			SearchDecision: searchDecisionProvenance{
 				Class:            searchCandidateClassExactSizeFallback,
 				SourceInstanceID: 1,
-				SourceHash:       "matched",
+				SourceHash:       mustParseHash(t, "c0de000000000000000000000000000000000002"),
 				Relaxed:          differencesOf(differenceGroup),
 			},
 		},
-		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Movie")},
+		&qbt.Torrent{Hash: "c0de000000000000000000000000000000000002", ContentPath: filepath.Join(downloadsDir, "Movie")},
 		"exact",
 		files,
 		files,
@@ -767,45 +641,43 @@ func TestProcessReflinkMode_RelaxedGroupWaitsForFullRecheck(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
 	syncManager := &rootlessSavePathSyncManager{}
-	service := &Service{
-		instanceStore: &mockInstanceStore{
-			instances: map[int]*models.Instance{
-				1: {
-					ID:                       1,
-					Name:                     "qbt1",
-					HasLocalFilesystemAccess: true,
-					UseReflinks:              true,
-					HardlinkBaseDir:          filepath.Join(tempDir, "reflinks"),
+	synctest.Test(t, func(t *testing.T) {
+		service := testService(t, Parts{
+			Instances: &mockInstanceStore{
+				instances: map[int]*models.Instance{
+					1: {
+						ID:                       1,
+						Name:                     "qbt1",
+						HasLocalFilesystemAccess: true,
+						UseReflinks:              true,
+						HardlinkBaseDir:          filepath.Join(tempDir, "reflinks"),
+					},
 				},
 			},
-		},
-		syncManager: syncManager,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
+			Sync: syncManager,
+		})
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()}))
-	synctest.Test(t, func(t *testing.T) {
-		script := startSettleScript(t, service, verifyScript("hash123")...)
+		service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
+		script := startSettleScript(t, service, verifyScript(hash123)...)
 
 		withLinkAdder(service)
 		result := service.processReflinkMode(
 			context.Background(),
-			linkCheck(1, "hash123"),
+			linkCheck(t, 1, hash123),
 			CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 			[]byte("torrent"),
-			"hash123",
+			hash123,
 			"Renamed",
 			&CrossSeedRequest{
 				SearchDecision: searchDecisionProvenance{
 					Class:            searchCandidateClassExactSizeFallback,
 					SourceInstanceID: 1,
-					SourceHash:       "matched",
+					SourceHash:       mustParseHash(t, "c0de000000000000000000000000000000000002"),
 					Relaxed:          differencesOf(differenceGroup),
 				},
 			},
-			&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Original")},
+			&qbt.Torrent{Hash: "c0de000000000000000000000000000000000002", ContentPath: filepath.Join(downloadsDir, "Original")},
 			"size",
 			qbt.TorrentFiles{{Name: "Renamed/new.mkv", Size: 5}},
 			qbt.TorrentFiles{{Name: "Original/old.mkv", Size: 5}},
@@ -817,7 +689,7 @@ func TestProcessReflinkMode_RelaxedGroupWaitsForFullRecheck(t *testing.T) {
 		require.True(t, result.Success, result.Result.Message)
 		require.FileExists(t, filepath.Join(tempDir, "reflinks", "Renamed", "new.mkv"))
 		actions, _ := script.wait()
-		require.Equal(t, []string{"recheck:hash123", "resume:hash123"}, actions,
+		require.Equal(t, []string{"recheck:" + hash123, "resume:" + hash123}, actions,
 			"a relaxed reflink match resumes only after an observed full recheck")
 	})
 }
@@ -829,8 +701,8 @@ func TestProcessReflinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Original", "old.mkv"), []byte("movie"), 0o600))
 
 	syncManager := &rootlessSavePathSyncManager{}
-	service := &Service{
-		instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{
+	service := testService(t, Parts{
+		Instances: &mockInstanceStore{instances: map[int]*models.Instance{
 			1: {
 				ID:                       1,
 				Name:                     "qbt1",
@@ -839,25 +711,25 @@ func TestProcessReflinkMode_UnboundRelaxationKeepsFastPath(t *testing.T) {
 				HardlinkBaseDir:          filepath.Join(tempDir, "reflinks"),
 			},
 		}},
-		syncManager: syncManager,
-	}
+		Sync: syncManager,
+	})
 
-	service.SetBackendPool(fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()}))
+	service.backendPool = fsops.NewPool(service.instanceStore, reflinkCapableBackend{local.NewBackend()})
 
 	adds := withLinkAdder(service)
 	result := service.processReflinkMode(
 		context.Background(),
-		linkCheck(1, "newhash"),
+		linkCheck(t, 1, "feedfacefeedfacefeedfacefeedfacefeedface"),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"newhash",
+		"feedfacefeedfacefeedfacefeedfacefeedface",
 		"Renamed",
 		&CrossSeedRequest{
 			SkipRecheck: true,
 			SearchDecision: searchDecisionProvenance{
 				Class:            searchCandidateClassExactSizeFallback,
 				SourceInstanceID: 1,
-				SourceHash:       "bound",
+				SourceHash:       mustParseHash(t, "c0de000000000000000000000000000000000001"),
 				Relaxed:          differencesOf(differenceGroup),
 			},
 		},
@@ -889,17 +761,17 @@ func TestProcessHardlinkMode_FailsWhenNoLocalAccess(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	withLinkAdder(s)
 	result := s.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{ContentPath: "/downloads/movie"},
@@ -930,17 +802,17 @@ func TestProcessHardlinkMode_FailsOnInfrastructureError(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	withLinkAdder(s)
 	result := s.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{ContentPath: "/also/nonexistent/path"},
@@ -973,9 +845,9 @@ func TestProcessHardlinkMode_SkipsWhenExtrasAndSkipRecheckEnabled(t *testing.T) 
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	sourceFiles := qbt.TorrentFiles{
 		{Name: "Movie/movie.mkv", Size: 1000},
@@ -989,10 +861,10 @@ func TestProcessHardlinkMode_SkipsWhenExtrasAndSkipRecheckEnabled(t *testing.T) 
 	withLinkAdder(s)
 	result := s.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{SkipRecheck: true},
 		&qbt.Torrent{ContentPath: "/downloads/Movie"},
@@ -1024,9 +896,9 @@ func TestProcessReflinkMode_SkipsWhenExtrasAndSkipRecheckEnabled(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	sourceFiles := qbt.TorrentFiles{
 		{Name: "Movie/movie.mkv", Size: 1000},
@@ -1040,10 +912,10 @@ func TestProcessReflinkMode_SkipsWhenExtrasAndSkipRecheckEnabled(t *testing.T) {
 	withLinkAdder(s)
 	result := s.processReflinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{SkipRecheck: true},
 		&qbt.Torrent{ContentPath: "/downloads/Movie"},
@@ -1086,16 +958,10 @@ func TestResumeBudgetBytes(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &Service{
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					if tt.loaderErr != nil {
-						return nil, tt.loaderErr
-					}
-					settings := models.DefaultCrossSeedAutomationSettings()
-					settings.AutoResumeMaxDownloadMB = tt.settingsMB
-					return settings, nil
-				},
-			}
+			s := testService(t, Parts{})
+			settings := models.DefaultCrossSeedAutomationSettings()
+			settings.AutoResumeMaxDownloadMB = tt.settingsMB
+			s.settingsSource = fixedSettings{settings: settings, err: tt.loaderErr}
 
 			assert.Equal(t, tt.want, s.ResumeBudgetBytes(context.Background()))
 		})
@@ -1109,8 +975,8 @@ func TestProcessHardlinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Movie", "subtitle.srt"), []byte("subtitle"), 0o600))
 
 	sync := &rootlessSavePathSyncManager{}
-	s := &Service{
-		instanceStore: &mockInstanceStore{
+	s := testService(t, Parts{
+		Instances: &mockInstanceStore{
 			instances: map[int]*models.Instance{
 				1: {
 					ID:                       1,
@@ -1121,16 +987,16 @@ func TestProcessHardlinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.
 				},
 			},
 		},
-		syncManager: sync,
-	}
+		Sync: sync,
+	})
 
 	withLinkAdder(s)
 	result := s.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Movie")},
@@ -1160,8 +1026,8 @@ func TestProcessReflinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.T
 	require.NoError(t, os.WriteFile(filepath.Join(downloadsDir, "Movie", "subtitle.srt"), []byte("subtitle"), 0o600))
 
 	sync := &rootlessSavePathSyncManager{}
-	s := &Service{
-		instanceStore: &mockInstanceStore{
+	s := testService(t, Parts{
+		Instances: &mockInstanceStore{
 			instances: map[int]*models.Instance{
 				1: {
 					ID:                       1,
@@ -1172,16 +1038,16 @@ func TestProcessReflinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.T
 				},
 			},
 		},
-		syncManager: sync,
-	}
+		Sync: sync,
+	})
 
 	withLinkAdder(s)
 	result := s.processReflinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{Hash: "matched", ContentPath: filepath.Join(downloadsDir, "Movie")},
@@ -1301,17 +1167,17 @@ func TestProcessHardlinkMode_FallbackEnabled(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	withLinkAdder(s)
 	result := s.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{ContentPath: "/downloads/movie"},
@@ -1340,17 +1206,17 @@ func TestProcessHardlinkMode_FallbackDisabled(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	withLinkAdder(s)
 	result := s.processHardlinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{ContentPath: "/downloads/movie"},
@@ -1382,17 +1248,17 @@ func TestProcessReflinkMode_FallbackEnabled(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	withLinkAdder(s)
 	result := s.processReflinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{ContentPath: "/downloads/movie"},
@@ -1421,17 +1287,17 @@ func TestProcessReflinkMode_FallbackDisabled(t *testing.T) {
 		},
 	}
 
-	s := &Service{
-		instanceStore: mockInstances,
-	}
+	s := testService(t, Parts{
+		Instances: mockInstances,
+	})
 
 	withLinkAdder(s)
 	result := s.processReflinkMode(
 		context.Background(),
-		linkCheck(1, "hash123"),
+		linkCheck(t, 1, hash123),
 		CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
 		[]byte("torrent"),
-		"hash123",
+		hash123,
 		"TorrentName",
 		&CrossSeedRequest{},
 		&qbt.Torrent{ContentPath: "/downloads/movie"},
@@ -1490,8 +1356,8 @@ func TestProcessLinkMode_RollsBackPartialTreeUnderCancelledContext(t *testing.T)
 			configure: func(i *models.Instance) { i.UseHardlinks = true },
 			backend:   local.NewBackend(),
 			process: func(s *Service, ctx context.Context, matched *qbt.Torrent, files qbt.TorrentFiles, props *qbt.TorrentProperties) (bool, bool) {
-				result := s.processHardlinkMode(ctx, linkCheck(1, "hash123"), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
-					[]byte("torrent"), "hash123", "TorrentName", &CrossSeedRequest{},
+				result := s.processHardlinkMode(ctx, linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+					[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 					matched, "exact", files, files, props, "category", "category.cross")
 				return result.Used, result.Success
 			},
@@ -1501,8 +1367,8 @@ func TestProcessLinkMode_RollsBackPartialTreeUnderCancelledContext(t *testing.T)
 			configure: func(i *models.Instance) { i.UseReflinks = true },
 			backend:   reflinkCapableBackend{local.NewBackend()},
 			process: func(s *Service, ctx context.Context, matched *qbt.Torrent, files qbt.TorrentFiles, props *qbt.TorrentProperties) (bool, bool) {
-				result := s.processReflinkMode(ctx, linkCheck(1, "hash123"), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
-					[]byte("torrent"), "hash123", "TorrentName", &CrossSeedRequest{},
+				result := s.processReflinkMode(ctx, linkCheck(t, 1, hash123), CrossSeedCandidate{InstanceID: 1, InstanceName: "qbt1"},
+					[]byte("torrent"), hash123, "TorrentName", &CrossSeedRequest{},
 					matched, "exact", files, files, props, "category", "category.cross")
 				return result.Used, result.Success
 			},
@@ -1533,12 +1399,12 @@ func TestProcessLinkMode_RollsBackPartialTreeUnderCancelledContext(t *testing.T)
 				HardlinkBaseDir:          linkBase,
 			}
 			tt.configure(instance)
-			s := &Service{
-				instanceStore: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
-				syncManager:   &rootlessSavePathSyncManager{},
-			}
-			s.adder = NewAdder(sync, nil, nil, s.ResumeBudgetBytes, s.RunExternalProgram)
-			s.SetBackendPool(fsops.NewPool(s.instanceStore, tt.backend))
+			s := testService(t, Parts{
+				Instances: &mockInstanceStore{instances: map[int]*models.Instance{1: instance}},
+				Sync:      &rootlessSavePathSyncManager{},
+			})
+			s.adder = NewAdder(sync, nil, nil, nil, s.ResumeBudgetBytes, s.RunExternalProgram)
+			s.backendPool = fsops.NewPool(s.instanceStore, tt.backend)
 
 			files := qbt.TorrentFiles{{Name: "Movie/movie.mkv", Size: 5}}
 			used, success := tt.process(s, ctx,

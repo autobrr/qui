@@ -205,6 +205,7 @@ func TestRequestSlots_ShorterCooldownKeepsTheLongerOne(t *testing.T) {
 }
 
 type stalledRecorder struct {
+	*mockTorznabIndexerStore
 	calls chan string
 	ended chan error
 }
@@ -482,4 +483,15 @@ func TestDirScanDownloadCancelledDuringWaitSendsNothing(t *testing.T) {
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 		assert.Empty(t, stub.times("download"))
 	})
+}
+
+func TestRequestSlots_A429HoldsTheScopeBeforeTheSlotWakesAWaiter(t *testing.T) {
+	slots := newRequestSlots(time.Second, nil, nil)
+	indexer := nativeIndexer()
+	var refusal error
+	slots.setOnFree(func() { refusal = slots.refusal(indexer, requestCaps) })
+
+	answer429(t, slots, indexer, requestSearch, "30")
+	var waitErr *RateLimitError
+	require.ErrorAs(t, refusal, &waitErr, "a capabilities request could go out between the 429 and its cooldown")
 }

@@ -4,7 +4,6 @@
  */
 
 import type { Torrent, TorrentResponse } from "@/types"
-import { getLinuxIsoName, getLinuxSavePath } from "./incognito"
 
 type HashSource = {
   hash?: string | null
@@ -73,9 +72,9 @@ export function getTorrentDisplayHash(primary?: HashSource | null, fallback?: Ha
   return resolveTorrentHashes(primary, fallback).canonicalHash
 }
 
-export function getTorrentFullPaths(torrents: Torrent[], incognitoMode: boolean): string[] {
+export function getTorrentFullPaths(torrents: Torrent[]): string[] {
   return torrents
-    .map(t => incognitoMode ? `${getLinuxSavePath(t.hash)}/${getLinuxIsoName(t.hash)}` : t.content_path.trim())
+    .map(t => t.content_path.trim())
     .filter(Boolean)
 }
 

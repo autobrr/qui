@@ -14,7 +14,6 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
@@ -64,7 +63,12 @@ type heldTorrent struct {
 	size           int64
 	keys           []string
 	title          *heldTitle
+	episode        seasonEpisode
 	waitsOnFiles   bool
+}
+
+type seasonEpisode struct {
+	season, episode int
 }
 
 type heldCandidates struct {
@@ -80,10 +84,7 @@ type heldTitlesQuery struct {
 	everyInstance bool
 }
 
-func (s *Service) StartHeldTitles(ctx context.Context, features *experimental.Features, reader heldTitlesSync, sinks syncSinks, sources []AlternateTitleSource) {
-	if !features.Enabled(experimental.HeldTitles) {
-		return
-	}
+func (s *Service) StartHeldTitles(ctx context.Context, reader heldTitlesSync, sinks syncSinks, sources []AlternateTitleSource) {
 	h := &heldTitles{svc: s, sync: reader, wake: make(chan struct{}, 1), instances: map[int]*heldInstance{}}
 	h.alternates = newAlternateTitleIndex(sources, h.buildsPending)
 	s.heldTitles = h
@@ -138,7 +139,8 @@ func (h *heldTitles) ready(ctx context.Context, instanceIDs []int) bool {
 
 func (h *heldTitles) candidates(query heldTitlesQuery, instanceIDs []int) map[int]heldCandidates {
 	keys := h.svc.matcher().titleKeys(query.announced)
-	for _, title := range h.alternates.namedByAny(keys) {
+	season := query.announced.release.Series
+	for _, title := range h.alternates.namedByAny(keys, season) {
 		keys = append(keys, title.identity.key)
 	}
 	keys = append(keys, query.addedKeys...)
@@ -152,7 +154,7 @@ func (h *heldTitles) candidates(query heldTitlesQuery, instanceIDs []int) map[in
 		}
 		held, waiting := inst.index.candidates(keys, query)
 		if len(held)+len(waiting) > 0 {
-			found[id] = heldCandidates{held: inst.torrents(held), waiting: inst.torrents(waiting), alternateTitles: inst.alternateTitles(held)}
+			found[id] = heldCandidates{held: inst.torrents(held), waiting: inst.torrents(waiting), alternateTitles: inst.alternateTitles(held, season)}
 		}
 	}
 	return found
@@ -177,7 +179,7 @@ func listed(index qbittorrent.HashIndex, hash string) (*qbt.Torrent, bool) {
 	return index.Listed(id)
 }
 
-func (inst *heldInstance) alternateTitles(hashes []string) map[*qbt.Torrent][]string {
+func (inst *heldInstance) alternateTitles(hashes []string, season int) map[*qbt.Torrent][]string {
 	titles := map[*qbt.Torrent][]string{}
 	index := qbittorrent.NewHashIndex(inst.snapshot)
 	for _, hash := range hashes {
@@ -185,7 +187,7 @@ func (inst *heldInstance) alternateTitles(hashes []string) map[*qbt.Torrent][]st
 		if !ok {
 			continue
 		}
-		if alternates := inst.index.alternates.of(inst.index.torrents[hash].title); len(alternates) > 0 {
+		if alternates := inst.index.alternates.of(inst.index.torrents[hash].title, season); len(alternates) > 0 {
 			titles[torrent] = alternates
 		}
 	}
@@ -200,9 +202,12 @@ func (x *heldIndex) candidates(keys []string, query heldTitlesQuery) (held, wait
 			*hashes = append(*hashes, hash)
 		}
 	}
+	announced := seasonEpisodeOf(query.announced.release)
 	for _, key := range keys {
 		for _, hash := range x.byKey[key] {
-			add(&held, hash)
+			if !x.torrents[hash].episode.otherThan(announced) {
+				add(&held, hash)
+			}
 		}
 	}
 	if query.titlesOnly {
@@ -302,6 +307,7 @@ func (h *heldTitles) read(instanceID int, torrent *qbt.Torrent) heldTorrent {
 	m := h.svc.matcher()
 	held := heldTorrent{name: torrent.Name, category: torrent.Category, size: searchSourceSize(torrent)}
 	read, askName := m.readName(torrent.Name), torrent.Name
+	held.episode = seasonEpisodeOf(read.release)
 	if nameNeedsFiles(read.release) {
 		named := read
 		var ok bool
@@ -319,6 +325,17 @@ func (h *heldTitles) read(instanceID int, torrent *qbt.Torrent) heldTorrent {
 		held.keys = append(held.keys, key)
 	}
 	return held
+}
+
+func seasonEpisodeOf(release *rls.Release) seasonEpisode {
+	if release.Series == 0 || release.Episode == 0 {
+		return seasonEpisode{}
+	}
+	return seasonEpisode{season: release.Series, episode: release.Episode}
+}
+
+func (e seasonEpisode) otherThan(announced seasonEpisode) bool {
+	return e != seasonEpisode{} && announced != seasonEpisode{} && e != announced
 }
 
 func seasonlessEpisodeKey(release *rls.Release) string {

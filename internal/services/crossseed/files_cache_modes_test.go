@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -81,43 +79,41 @@ func (r *filesCacheRig) age(t *testing.T, hash string, d time.Duration, withoutP
 	require.NoError(t, err)
 }
 
-func (r *filesCacheRig) fileRequests(ctx context.Context, t *testing.T, hashes ...string) int {
+func (r *filesCacheRig) fileRequests(t *testing.T, read qbittorrent.FileListRead, hashes ...string) int {
 	t.Helper()
 	before := r.stub.Calls("torrents/files")
-	files, err := r.sm.GetTorrentFilesBatch(ctx, r.instanceID, hashes)
+	files, err := r.sm.GetTorrentFilesBatch(t.Context(), r.instanceID, hashes, read)
 	require.NoError(t, err)
 	require.Len(t, files, len(hashes))
 	return r.stub.Calls("torrents/files") - before
 }
 
-func TestCopyGroupsFilesContextFetchesOnlyAMovedPrint(t *testing.T) {
+func TestCopyGroupsFileReadFetchesOnlyAMovedPrint(t *testing.T) {
 	t.Parallel()
 
 	moved := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Show.S01", Layout: qbtstub.RootFolder, Files: []string{"e01.mkv"}}
 	kept := qbtstub.Torrent{Hash: cacheModeHashB, Name: "Film.2020", Layout: qbtstub.SingleFile}
 	rig := newFilesCacheRig(t, moved, kept)
-	ctx := filesContext(t.Context())
 
-	require.Equal(t, 2, rig.fileRequests(ctx, t, cacheModeHashA, cacheModeHashB))
+	require.Equal(t, 2, rig.fileRequests(t, copyGroupsFileRead, cacheModeHashA, cacheModeHashB))
 
 	rig.rename(t, moved, "Show.S01.REPACK")
 	rig.age(t, cacheModeHashB, 100*time.Hour, false)
 
-	require.Equal(t, 1, rig.fileRequests(ctx, t, cacheModeHashA, cacheModeHashB), "only the moved print is fetched")
+	require.Equal(t, 1, rig.fileRequests(t, copyGroupsFileRead, cacheModeHashA, cacheModeHashB), "only the moved print is fetched")
 }
 
-func TestCopyGroupsFilesContextFetchesAListWithNoPrintOnce(t *testing.T) {
+func TestCopyGroupsFileReadFetchesAListWithNoPrintOnce(t *testing.T) {
 	t.Parallel()
 
 	kept := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Film.2020", Layout: qbtstub.SingleFile}
 	rig := newFilesCacheRig(t, kept)
-	ctx := filesContext(t.Context())
-	require.Equal(t, 1, rig.fileRequests(ctx, t, cacheModeHashA))
+	require.Equal(t, 1, rig.fileRequests(t, copyGroupsFileRead, cacheModeHashA))
 
 	rig.age(t, cacheModeHashA, 100*time.Hour, true)
 
-	require.Equal(t, 1, rig.fileRequests(ctx, t, cacheModeHashA), "a list with no print cannot show a change")
-	require.Zero(t, rig.fileRequests(ctx, t, cacheModeHashA), "the fetch stored a print")
+	require.Equal(t, 1, rig.fileRequests(t, copyGroupsFileRead, cacheModeHashA), "a list with no print cannot show a change")
+	require.Zero(t, rig.fileRequests(t, copyGroupsFileRead, cacheModeHashA), "the fetch stored a print")
 }
 
 func TestLocalReadsKeepTheirFilesAge(t *testing.T) {
@@ -125,12 +121,12 @@ func TestLocalReadsKeepTheirFilesAge(t *testing.T) {
 
 	folder := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Season 2", Layout: qbtstub.RootFolder, Files: []string{"e01.mkv"}}
 	rig := newFilesCacheRig(t, folder)
-	require.Equal(t, 1, rig.fileRequests(t.Context(), t, cacheModeHashA))
+	require.Equal(t, 1, rig.fileRequests(t, qbittorrent.FileListRead{}, cacheModeHashA))
 
 	rig.rename(t, folder, "Season 02")
 	rig.age(t, cacheModeHashA, 20*time.Hour, false)
 
-	svc := rig.localReadService()
+	svc := rig.localReadService(t)
 	before := rig.stub.Calls("torrents/files")
 	svc.fillLocalReads(t.Context(), rig.instanceID, []localTorrent{{hash: cacheModeHashA, name: "Season 2"}}, make(chan struct{}), true)
 	require.Equal(t, before, rig.stub.Calls("torrents/files"), "the first fill reads the 20 h old list")
@@ -141,8 +137,8 @@ func TestLocalReadRefreshKeepsAListWithAMatchingPrintUnderADay(t *testing.T) {
 
 	folder := qbtstub.Torrent{Hash: cacheModeHashA, Name: "Season 2", Layout: qbtstub.RootFolder, Files: []string{"e01.mkv"}}
 	rig := newFilesCacheRig(t, folder)
-	require.Equal(t, 1, rig.fileRequests(t.Context(), t, cacheModeHashA))
-	svc := rig.localReadService()
+	require.Equal(t, 1, rig.fileRequests(t, qbittorrent.FileListRead{}, cacheModeHashA))
+	svc := rig.localReadService(t)
 	refresh := func() int {
 		before := rig.stub.Calls("torrents/files")
 		svc.fillLocalReads(t.Context(), rig.instanceID, []localTorrent{{hash: cacheModeHashA, name: "Season 2"}}, make(chan struct{}), false)
@@ -156,13 +152,8 @@ func TestLocalReadRefreshKeepsAListWithAMatchingPrintUnderADay(t *testing.T) {
 	require.Equal(t, 1, refresh(), "a list past its backstop is fetched")
 }
 
-func (r *filesCacheRig) localReadService() *Service {
-	return &Service{
-		syncManager:      r.sm,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
-	}
+func (r *filesCacheRig) localReadService(tb testing.TB) *Service {
+	svc := testService(tb, Parts{Sync: r.sm})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	return svc
 }

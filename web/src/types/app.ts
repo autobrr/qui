@@ -10,7 +10,7 @@ export interface ApplicationDatabaseInfo {
   target: string
 }
 
-export type ExperimentalFeature = "problemReports" | "heldTitles"
+export type ExperimentalFeature = "problemReports"
 
 export interface ApplicationInfo {
   version: string
@@ -44,6 +44,14 @@ export interface VersionInfo {
   selfUpdate: boolean
   selfUpdateUnavailableReason: "" | "container" | "disabled" | "development" | "directory"
   restart: boolean
+}
+
+export interface LatestRelease {
+  tag_name: string
+  name?: string
+  html_url: string
+  published_at: string
+  body?: string
 }
 
 export interface SystemNotice {

@@ -11,7 +11,10 @@ export type RunState =
   | { kind: "running"; note?: string }
   | { kind: "cancelling" }
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
+type Translate = {
+  (key: string): string
+  (key: string, options: Record<string, unknown>): string
+}
 
 export interface RssRunInput {
   hasEnabledIndexers: boolean
