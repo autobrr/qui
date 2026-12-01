@@ -1179,11 +1179,7 @@
         "upToDateDetail": "Spouští se nejnovější verze",
         "notCheckedYet": "Neprovedený test pouze",
         "lastChecked": "Poslední kontrola {{date}}"
-      },
-      "problemReports": "Hlášení problémů",
-      "problemReportsOn": "Zapnuto",
-      "problemReportsOff": "Vypnuto",
-      "problemReportsSetInConfig": "Nastavuje se v konfiguraci qui"
+      }
     },
     "support": {
       "description": "qui je zdarma. Práci na něm platí podporovatelé a licence k motivům.",

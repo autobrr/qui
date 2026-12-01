@@ -13,7 +13,6 @@ import { Section } from "@/components/kit/Section"
 import { InstallUpdateButton } from "@/components/settings/InstallUpdateButton"
 import { RestartButton } from "@/components/settings/RestartButton"
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
-import { useProblemReportsStatusFacts } from "@/components/settings/useProblemReportsStatusFacts"
 import { SupportSettings } from "@/components/support/SupportSettings"
 import { Button } from "@/components/ui/button"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
@@ -69,7 +68,6 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
   }, [openWhatsNew, latestVersionQuery.data, onWhatsNewOpened])
 
   const info = appInfoQuery.data
-  const problemReportsFacts = useProblemReportsStatusFacts(info)
   const latest = latestVersionQuery.data
   if (latest) warmWhatsNew(latest.body)
   const refreshing = appInfoQuery.isFetching || latestVersionQuery.isFetching || currentUserQuery.isFetching
@@ -133,7 +131,6 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
           </span>
         ),
       },
-      ...problemReportsFacts,
     ]
   }
 

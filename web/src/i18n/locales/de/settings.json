@@ -1170,11 +1170,7 @@
         "upToDateDetail": "Neueste Version läuft",
         "notCheckedYet": "Noch nicht geprüft",
         "lastChecked": "Zuletzt geprüft {{date}}"
-      },
-      "problemReports": "Problemmeldungen",
-      "problemReportsOn": "An",
-      "problemReportsOff": "Aus",
-      "problemReportsSetInConfig": "In der qui-Konfiguration festgelegt"
+      }
     },
     "support": {
       "description": "qui ist kostenlos. Supporter und Design-Lizenzen bezahlen die Arbeit daran.",

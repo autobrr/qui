@@ -1170,11 +1170,7 @@
         "upToDateDetail": "È in esecuzione l'ultima versione",
         "notCheckedYet": "Non ancora verificato",
         "lastChecked": "Ultimo controllo {{date}}"
-      },
-      "problemReports": "Segnalazioni di problemi",
-      "problemReportsOn": "Attive",
-      "problemReportsOff": "Disattivate",
-      "problemReportsSetInConfig": "Impostato nella configurazione di qui"
+      }
     },
     "support": {
       "description": "qui è gratuito. I sostenitori e le licenze dei temi pagano il lavoro su qui.",

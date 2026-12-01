@@ -16,7 +16,6 @@ import { closeProblemReport, openProblemReport, readProblemReportOpenState } fro
 import { ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { hasSentProblemReport } from "@/components/problem-reports/report-sent"
 import { SidebarProblemReportButton } from "@/components/problem-reports/SidebarProblemReportButton"
-import { useProblemReportsStatusFacts } from "@/components/settings/useProblemReportsStatusFacts"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SystemNoticeDetail } from "@/components/ui/SystemNotice"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -286,41 +285,5 @@ describe("The Feature notice", () => {
     expect(reports).toHaveLength(2)
     expect(inUse()).toBe(true)
     expect(hasSentProblemReport()).toBe(true)
-  })
-})
-
-describe("The Settings row", () => {
-  function statusFacts(info: Info) {
-    const queryClient = newQueryClient()
-    queryClient.setQueryData(["application-info"], info)
-    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    return renderHook(() => useProblemReportsStatusFacts(info), { wrapper }).result.current
-  }
-
-  it("says On when the Experimental feature and the qui config are on", () => {
-    serve(on)
-
-    expect(statusFacts(on)).toEqual([{ label: "Problem reports", value: "On" }])
-  })
-
-  it("says Off, set in the qui config, when the qui config turns Problem reports off", () => {
-    const off: Info = { experimentalFeatures: ["problemReports"], problemReports: false }
-    serve(off)
-
-    expect(statusFacts(off)).toEqual([{ label: "Problem reports", value: "Off", hint: "Set in the qui config" }])
-  })
-
-  it("is hidden when the Experimental feature is off", () => {
-    const info: Info = { experimentalFeatures: [], problemReports: true }
-    serve(info)
-
-    expect(statusFacts(info)).toEqual([])
-  })
-
-  it("is hidden when isDemo is set", () => {
-    scenario.isDemo = true
-    serve(on)
-
-    expect(statusFacts(on)).toEqual([])
   })
 })

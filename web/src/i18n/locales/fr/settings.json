@@ -1170,11 +1170,7 @@
         "upToDateDetail": "Utilise la dernière version",
         "notCheckedYet": "Pas encore vérifié",
         "lastChecked": "Dernière vérification {{date}}"
-      },
-      "problemReports": "Signalements de problèmes",
-      "problemReportsOn": "Activé",
-      "problemReportsOff": "Désactivé",
-      "problemReportsSetInConfig": "Défini dans la configuration de qui"
+      }
     },
     "support": {
       "description": "qui est gratuit. Les mécènes et les licences des thèmes paient le travail sur qui.",

@@ -1170,11 +1170,7 @@
         "upToDateDetail": "Executando a versão mais recente",
         "notCheckedYet": "Não verificado ainda",
         "lastChecked": "Última verificação: {{date}}"
-      },
-      "problemReports": "Relatos de problemas",
-      "problemReportsOn": "Ativado",
-      "problemReportsOff": "Desativado",
-      "problemReportsSetInConfig": "Definido na configuração do qui"
+      }
     },
     "support": {
       "description": "O qui é gratuito. Apoiadores e licenças dos temas pagam o trabalho nele.",
