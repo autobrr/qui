@@ -275,18 +275,20 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 	scan2Queued := make(chan struct{})
 	completionQueued := make(chan struct{})
 	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, torrentBytes []byte, files map[string]int64, total int64) (*gazellemusic.Match, error) {
+		var name string
 		for file := range files {
-			mu.Lock()
-			arrived = append(arrived, label(file))
-			mu.Unlock()
-			switch label(file) {
-			case "scan2":
-				ctx = slotQueueProbe{Context: ctx, queued: sync.OnceFunc(func() { close(scan2Queued) })}
-			case "completion":
-				ctx = slotQueueProbe{Context: ctx, queued: sync.OnceFunc(func() { close(completionQueued) })}
-			case "scan3":
-				<-completionQueued
-			}
+			name = label(file)
+		}
+		mu.Lock()
+		arrived = append(arrived, name)
+		mu.Unlock()
+		switch name {
+		case "scan2":
+			ctx = slotQueueProbe{Context: ctx, queued: sync.OnceFunc(func() { close(scan2Queued) })}
+		case "completion":
+			ctx = slotQueueProbe{Context: ctx, queued: sync.OnceFunc(func() { close(completionQueued) })}
+		case "scan3":
+			<-completionQueued
 		}
 		return gazellemusic.FindMatch(ctx, client, torrentBytes, files, total)
 	}
