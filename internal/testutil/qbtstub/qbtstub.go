@@ -422,6 +422,9 @@ func (s *Server) categoryPath(name string) string {
 }
 
 func (s *Server) setCategory(t *Torrent, category string) {
+	if t.Category == category {
+		return
+	}
 	t.Category = category
 	if !t.AutoTMM {
 		return
@@ -433,8 +436,8 @@ func (s *Server) setCategory(t *Torrent, category string) {
 	s.moveATM(t, s.categoryPath(category))
 }
 
-func inCategoryTree(category, name string) bool {
-	return category == name || strings.HasPrefix(category, name+"/")
+func (s *Server) inCategoryTree(category, name string) bool {
+	return category == name || !s.SubcategoriesOff && strings.HasPrefix(category, name+"/")
 }
 
 func (s *Server) move(t *Torrent, dest string) {
@@ -750,13 +753,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	case "torrents/removeCategories":
 		for name := range strings.SplitSeq(param("categories"), "\n") {
+			destination := ""
+			if parent, _, found := strings.CutLast(name, "/"); found && s.webAPIAtLeast("2.15.0") {
+				destination = parent
+			}
 			for _, t := range s.torrents {
-				if t.Category != "" && inCategoryTree(t.Category, name) {
-					s.setCategory(t, "")
+				if t.Category != "" && s.inCategoryTree(t.Category, name) {
+					s.setCategory(t, destination)
 				}
 			}
-			maps.DeleteFunc(s.categories, func(c, _ string) bool { return inCategoryTree(c, name) })
-			maps.DeleteFunc(s.downloadPaths, func(c string, _ *qbt.CategoryDownloadPath) bool { return inCategoryTree(c, name) })
+			maps.DeleteFunc(s.categories, func(c, _ string) bool { return s.inCategoryTree(c, name) })
+			maps.DeleteFunc(s.downloadPaths, func(c string, _ *qbt.CategoryDownloadPath) bool { return s.inCategoryTree(c, name) })
 		}
 	case "torrents/setAutoManagement":
 		for _, t := range s.selected(param("hashes"), "|") {
