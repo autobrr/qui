@@ -88,7 +88,7 @@ func newHelperLinkRig(t *testing.T, routed bool) *helperLinkRig {
 			SourceInstanceID: sourceInstance.ID, CrossSeedInstanceID: otherInstance.ID,
 			Rows: []models.CrossSeedRouteRow{{BaseDir: links}},
 		}))
-		service.crossSeedRoutes = crossseedroute.NewService(routeStore, instances, clients, backends)
+		service.crossSeedRoutes = crossseedroute.NewService(routeStore, instances, clients, syncManager, backends)
 	}
 	return &helperLinkRig{service: service, sourceID: sourceInstance.ID, source: source}
 }

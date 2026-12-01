@@ -43,6 +43,20 @@
     "reportThis": "Report this",
     "subtitle": "Your report goes to the qui maintainers.",
     "textLabel": "Your report",
+    "image": {
+      "hint": "Paste, drop, or pick a PNG, JPEG, or WebP image.",
+      "pick": "Pick an image",
+      "replace": "Replace",
+      "remove": "Remove",
+      "reading": "Preparing the image…",
+      "preview": "The image to send",
+      "secrets": "qui removes the metadata of the image, but not secrets in it. Check the image before you send.",
+      "errors": {
+        "unsupported": "Pick a PNG, JPEG, or WebP image.",
+        "unreadable": "qui could not read this image.",
+        "tooLarge": "The image is larger than 10 MB."
+      }
+    },
     "subject": {
       "notice": "System notice",
       "noticeNote": "The notice above. Leave it out to report something else.",
@@ -193,6 +207,9 @@
         "closedNoReason": "Closed",
         "notSent": "Not sent"
       },
+      "sentAnonymously": "Sent anonymously",
+      "viewOnBrrbin": "View on brrbin",
+      "viewOnBrrbinHint": "Sign in to brrbin with {{provider}} as {{name}} to open this report.",
       "delete": "Delete report",
       "deleteUnavailable": "brrbin cannot delete reports right now. Try again later.",
       "deleteFailed": "Could not delete the report: {{message}}",
@@ -301,7 +318,11 @@
     "copyValue": "Copy {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Got it"
+    "gotIt": "Got it",
+    "problemReports": {
+      "title": "Report a problem from qui",
+      "description": "Tell the maintainers what went wrong. qui adds the details they need, and sends nothing until you do."
+    }
   },
   "placeholders": {
     "search": "Search...",
@@ -360,7 +381,66 @@
   "updateBanner": {
     "updateAvailable": "Update Available",
     "versionAvailable": "Version {{version}} is now available",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "updateTo": "Update to {{version}}",
+    "whatsNew": "What's new"
+  },
+  "whatsNew": {
+    "title": "What's new in {{version}}",
+    "released": "Released {{when}}",
+    "releasedWithCurrent": "Released {{when}} · You're on v{{version}}",
+    "empty": "This release has no notes.",
+    "allChanges": "All changes",
+    "groups": {
+      "breaking": "Breaking changes",
+      "features": "New features",
+      "fixes": "Bug fixes",
+      "improvements": "Improvements"
+    },
+    "general": "General",
+    "areas": {
+      "api": "API",
+      "authentication": "Authentication",
+      "automations": "Automations",
+      "backups": "Backups",
+      "clientMigration": "Client migration",
+      "clientProxy": "Client proxy",
+      "configuration": "Configuration",
+      "crossSeed": "Cross-seed",
+      "dashboard": "Dashboard",
+      "database": "Database",
+      "dirScan": "Dir Scan",
+      "docker": "Docker",
+      "filesAndPaths": "Files and paths",
+      "indexers": "Indexers",
+      "instances": "Instances",
+      "integrations": "Integrations",
+      "license": "License",
+      "liveUpdates": "Live updates",
+      "logs": "Logs",
+      "metrics": "Metrics",
+      "orphanScan": "Orphan scan",
+      "peers": "Peers",
+      "preferences": "Preferences",
+      "problemReports": "Problem reports",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Search",
+      "selfUpdate": "Self-update",
+      "shares": "Shares",
+      "ssh": "SSH",
+      "statistics": "Statistics",
+      "support": "Support",
+      "systemNotices": "System notices",
+      "themes": "Themes",
+      "torrents": "Torrents",
+      "trackerIcons": "Tracker icons",
+      "transfers": "Transfers",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Contributors:",
+    "fullNotes": "Full release notes"
   },
   "systemNotice": {
     "needsAttention": "Needs attention",
@@ -461,11 +541,13 @@
     "nextStart": "The shrink runs at the next start of qui",
     "failed": "Failed to request the shrink"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui is now {{version}}",
+    "pageShows": "This page still shows {{pageVersion}}",
+    "buildChanged": "The qui build changed",
+    "pageShowsPrevious": "This page still shows the previous interface",
     "reload": "Reload",
-    "waitingDescription": "Reload to apply the latest qui release.",
-    "activatedTitle": "qui updated",
-    "activatedDescription": "Reload when convenient to finish installing the latest release."
+    "reloading": "Reloading..."
   },
   "notFound": {
     "title": "Oops! Lost in the swarm?",

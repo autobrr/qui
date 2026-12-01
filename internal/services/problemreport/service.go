@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -60,6 +62,7 @@ type LogFacts struct {
 }
 
 type Facts struct {
+	BrrbinURL   string                            `json:"brrbinUrl"`
 	Qui         QuiFacts                          `json:"qui"`
 	Instances   []qbittorrent.InstanceReportFacts `json:"instances"`
 	Notices     []systemnotice.Notice             `json:"notices"`
@@ -115,18 +118,29 @@ type Sources struct {
 }
 
 type Service struct {
-	store   *models.ProblemReportStore
-	baseURL string
-	client  *http.Client
-	sources Sources
-	now     func() time.Time
+	store     *models.ProblemReportStore
+	baseURL   string
+	brrbinURL string
+	client    *http.Client
+	sources   Sources
+	now       func() time.Time
 
 	signInMu sync.Mutex
 	signIn   *signInAttempt
 }
 
 func NewService(baseURL string, client *http.Client, store *models.ProblemReportStore, sources Sources) *Service {
-	return &Service{store: store, baseURL: baseURL, client: client, sources: sources, now: time.Now}
+	baseURL = strings.TrimSuffix(baseURL, "/")
+	return &Service{store: store, baseURL: baseURL, brrbinURL: withoutUserinfo(baseURL), client: client, sources: sources, now: time.Now}
+}
+
+func withoutUserinfo(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	parsed.User = nil
+	return parsed.String()
 }
 
 func (s *Service) Facts(ctx context.Context, req FactsRequest) (*Facts, error) {
@@ -149,6 +163,7 @@ func (s *Service) Facts(ctx context.Context, req FactsRequest) (*Facts, error) {
 	}
 
 	facts := &Facts{
+		BrrbinURL: s.brrbinURL,
 		Qui:       s.sources.Qui(),
 		Instances: []qbittorrent.InstanceReportFacts{},
 		Notices:   s.sources.Notices.List(),

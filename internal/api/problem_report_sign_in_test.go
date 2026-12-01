@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/services/problemreport"
 	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/fakebrrbin"
@@ -201,8 +202,8 @@ func TestProblemReportSignInBlockedByAPlainTextRateLimit(t *testing.T) {
 func TestProblemReportSignInWhenBrrbinAnswersAStartThatQuiCannotUse(t *testing.T) {
 	for name, answer := range map[string]map[string]any{
 		"a script url":     {"url": "javascript:alert(1)", "pollToken": "poll1", "interval": 1},
-		"no poll token":    {"url": "https://bin.getqui.com/report-sign-in/poll1", "interval": 1},
-		"an interval of 0": {"url": "https://bin.getqui.com/report-sign-in/poll1", "pollToken": "poll1", "interval": 0},
+		"no poll token":    {"url": domain.DefaultBrrbinURL + "/report-sign-in/poll1", "interval": 1},
+		"an interval of 0": {"url": domain.DefaultBrrbinURL + "/report-sign-in/poll1", "pollToken": "poll1", "interval": 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rig := signInRig(t)

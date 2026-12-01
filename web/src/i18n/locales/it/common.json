@@ -43,6 +43,20 @@
     "reportThis": "Segnala",
     "subtitle": "La tua segnalazione va ai maintainer di qui.",
     "textLabel": "La tua segnalazione",
+    "image": {
+      "hint": "Incolla, trascina o scegli un'immagine PNG, JPEG o WebP.",
+      "pick": "Scegli un'immagine",
+      "replace": "Sostituisci",
+      "remove": "Rimuovi",
+      "reading": "Preparazione dell'immagine…",
+      "preview": "L'immagine da inviare",
+      "secrets": "qui rimuove i metadati dell'immagine, ma non i segreti al suo interno. Controlla l'immagine prima di inviarla.",
+      "errors": {
+        "unsupported": "Scegli un'immagine PNG, JPEG o WebP.",
+        "unreadable": "qui non è riuscito a leggere questa immagine.",
+        "tooLarge": "L'immagine supera i 10 MB."
+      }
+    },
     "subject": {
       "notice": "Avviso di sistema",
       "noticeNote": "L'avviso qui sopra. Escludilo per segnalare altro.",
@@ -193,6 +207,9 @@
         "closedNoReason": "Chiusa",
         "notSent": "Non inviato"
       },
+      "sentAnonymously": "Inviato in forma anonima",
+      "viewOnBrrbin": "Vedi su brrbin",
+      "viewOnBrrbinHint": "Accedi a brrbin con {{provider}} come {{name}} per aprire questa segnalazione.",
       "delete": "Elimina segnalazione",
       "deleteUnavailable": "brrbin non può eliminare segnalazioni in questo momento. Riprova più tardi.",
       "deleteFailed": "Impossibile eliminare la segnalazione: {{message}}",
@@ -301,7 +318,11 @@
     "copyValue": "Copia {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Ho capito"
+    "gotIt": "Ho capito",
+    "problemReports": {
+      "title": "Segnala un problema da qui",
+      "description": "Racconta ai maintainer cosa è andato storto. qui aggiunge i dettagli che servono e non invia nulla finché non lo fai tu."
+    }
   },
   "placeholders": {
     "search": "Cerca...",
@@ -360,7 +381,66 @@
   "updateBanner": {
     "updateAvailable": "Aggiornamento disponibile",
     "versionAvailable": "La versione {{version}} è ora disponibile",
-    "dismiss": "Ignora"
+    "dismiss": "Ignora",
+    "updateTo": "Aggiorna a {{version}}",
+    "whatsNew": "Novità"
+  },
+  "whatsNew": {
+    "title": "Novità di {{version}}",
+    "released": "Pubblicata {{when}}",
+    "releasedWithCurrent": "Pubblicata {{when}} · Stai usando la v{{version}}",
+    "empty": "Questa versione non ha note.",
+    "allChanges": "Tutte le modifiche",
+    "groups": {
+      "breaking": "Modifiche incompatibili",
+      "features": "Nuove funzionalità",
+      "fixes": "Correzioni di bug",
+      "improvements": "Miglioramenti"
+    },
+    "general": "Generale",
+    "areas": {
+      "api": "API",
+      "authentication": "Autenticazione",
+      "automations": "Automazioni",
+      "backups": "Backup",
+      "clientMigration": "Migrazione client",
+      "clientProxy": "Proxy client",
+      "configuration": "Configurazione",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "Dashboard",
+      "database": "Database",
+      "dirScan": "Scanner di directory",
+      "docker": "Docker",
+      "filesAndPaths": "File e percorsi",
+      "indexers": "Indexer",
+      "instances": "Istanze",
+      "integrations": "Integrazioni",
+      "license": "Licenza",
+      "liveUpdates": "Aggiornamenti in tempo reale",
+      "logs": "Log",
+      "metrics": "Metriche",
+      "orphanScan": "Scansione orfani",
+      "peers": "Peer",
+      "preferences": "Preferenze",
+      "problemReports": "Segnalazioni di problemi",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Ricerca",
+      "selfUpdate": "Aggiornamento automatico",
+      "shares": "Condivisioni",
+      "ssh": "SSH",
+      "statistics": "Statistiche",
+      "support": "Sostegno",
+      "systemNotices": "Avvisi di sistema",
+      "themes": "Temi",
+      "torrents": "Torrent",
+      "trackerIcons": "Icone tracker",
+      "transfers": "Trasferimenti",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Collaboratori:",
+    "fullNotes": "Note di rilascio complete"
   },
   "systemNotice": {
     "needsAttention": "Richiede attenzione",
@@ -461,11 +541,13 @@
     "nextStart": "La riduzione verrà eseguita al prossimo avvio di qui",
     "failed": "Impossibile richiedere la riduzione"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui è ora {{version}}",
+    "pageShows": "Questa pagina mostra ancora {{pageVersion}}",
+    "buildChanged": "La build di qui è cambiata",
+    "pageShowsPrevious": "Questa pagina mostra ancora l'interfaccia precedente",
     "reload": "Ricarica",
-    "waitingDescription": "Ricarica per applicare l'ultima versione di qui.",
-    "activatedTitle": "qui è stato aggiornato",
-    "activatedDescription": "Ricarica quando preferisci per completare l'installazione dell'ultima versione."
+    "reloading": "Ricaricamento..."
   },
   "notFound": {
     "title": "Ops! Persi nello sciame?",

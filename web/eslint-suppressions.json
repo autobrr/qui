@@ -133,7 +133,7 @@
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
-      "count": 2
+      "count": 1
     },
     "shadcn/no-restyle": {
       "count": 6
@@ -169,11 +169,6 @@
   },
   "src/components/display-profiles/DisplayProfileIconPicker.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/components/display-profiles/DisplayProfileSheet.tsx": {
-    "shadcn/no-arbitrary-values": {
       "count": 1
     }
   },
@@ -286,9 +281,6 @@
     }
   },
   "src/components/instances/preferences/OrphanScanPreviewDialog.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 1
     }
@@ -609,9 +601,6 @@
     }
   },
   "src/components/search/ChecklistPicker.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 1
     }
@@ -643,7 +632,7 @@
   },
   "src/components/settings/ApiKeysManager.tsx": {
     "shadcn/no-arbitrary-values": {
-      "count": 2
+      "count": 1
     },
     "shadcn/no-restyle": {
       "count": 3
@@ -842,7 +831,7 @@
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
-      "count": 6
+      "count": 4
     },
     "shadcn/no-raw-colors": {
       "count": 1
@@ -952,9 +941,6 @@
     "react-refresh/only-export-components": {
       "count": 1
     },
-    "shadcn/no-arbitrary-values": {
-      "count": 8
-    },
     "shadcn/no-restyle": {
       "count": 21
     }
@@ -970,9 +956,6 @@
     }
   },
   "src/components/torrents/DeleteTorrentDialog.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 3
     }
@@ -1086,9 +1069,6 @@
     },
     "qui/no-direct-effect": {
       "count": 11
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
     },
     "shadcn/no-restyle": {
       "count": 24

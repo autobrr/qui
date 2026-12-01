@@ -43,6 +43,20 @@
     "reportThis": "Relatar",
     "subtitle": "Seu relato vai para os mantenedores do qui.",
     "textLabel": "Seu relato",
+    "image": {
+      "hint": "Cole, solte ou escolha uma imagem PNG, JPEG ou WebP.",
+      "pick": "Escolher uma imagem",
+      "replace": "Substituir",
+      "remove": "Remover",
+      "reading": "Preparando a imagem…",
+      "preview": "A imagem a enviar",
+      "secrets": "O qui remove os metadados da imagem, mas não os segredos nela. Confira a imagem antes de enviar.",
+      "errors": {
+        "unsupported": "Escolha uma imagem PNG, JPEG ou WebP.",
+        "unreadable": "O qui não conseguiu ler esta imagem.",
+        "tooLarge": "A imagem tem mais de 10 MB."
+      }
+    },
     "subject": {
       "notice": "Aviso do sistema",
       "noticeNote": "O aviso acima. Deixe-o de fora para relatar outra coisa.",
@@ -193,6 +207,9 @@
         "closedNoReason": "Fechado",
         "notSent": "Não enviado"
       },
+      "sentAnonymously": "Enviado anonimamente",
+      "viewOnBrrbin": "Ver no brrbin",
+      "viewOnBrrbinHint": "Entre no brrbin com {{provider}} como {{name}} para abrir este relato.",
       "delete": "Excluir relato",
       "deleteUnavailable": "O brrbin não pode excluir relatos agora. Tente de novo mais tarde.",
       "deleteFailed": "Não foi possível excluir o relato: {{message}}",
@@ -301,7 +318,11 @@
     "copyValue": "Copiar {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Entendi"
+    "gotIt": "Entendi",
+    "problemReports": {
+      "title": "Relate um problema pelo qui",
+      "description": "Conte aos mantenedores o que deu errado. O qui adiciona os detalhes de que eles precisam e não envia nada até você enviar."
+    }
   },
   "placeholders": {
     "search": "Buscar...",
@@ -360,7 +381,66 @@
   "updateBanner": {
     "updateAvailable": "Atualização Disponível",
     "versionAvailable": "A versão {{version}} já está disponível",
-    "dismiss": "Dispensar"
+    "dismiss": "Dispensar",
+    "updateTo": "Atualizar para {{version}}",
+    "whatsNew": "Novidades"
+  },
+  "whatsNew": {
+    "title": "Novidades da {{version}}",
+    "released": "Lançada {{when}}",
+    "releasedWithCurrent": "Lançada {{when}} · Você usa a v{{version}}",
+    "empty": "Esta versão não tem notas.",
+    "allChanges": "Todas as alterações",
+    "groups": {
+      "breaking": "Alterações incompatíveis",
+      "features": "Novos recursos",
+      "fixes": "Correções de bugs",
+      "improvements": "Melhorias"
+    },
+    "general": "Geral",
+    "areas": {
+      "api": "API",
+      "authentication": "Autenticação",
+      "automations": "Automações",
+      "backups": "Backups",
+      "clientMigration": "Migração de clientes",
+      "clientProxy": "Proxy de Cliente",
+      "configuration": "Configuração",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "Painel",
+      "database": "Banco de dados",
+      "dirScan": "Scanner de Diretório",
+      "docker": "Docker",
+      "filesAndPaths": "Arquivos e caminhos",
+      "indexers": "Indexadores",
+      "instances": "Instâncias",
+      "integrations": "Integrações",
+      "license": "Licença",
+      "liveUpdates": "Atualizações ao vivo",
+      "logs": "Logs",
+      "metrics": "Métricas",
+      "orphanScan": "Varredura de Órfãos",
+      "peers": "Peers",
+      "preferences": "Preferências",
+      "problemReports": "Relatos de problemas",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Busca",
+      "selfUpdate": "Atualização automática",
+      "shares": "Compartilhamentos",
+      "ssh": "SSH",
+      "statistics": "Estatísticas",
+      "support": "Apoio",
+      "systemNotices": "Avisos do sistema",
+      "themes": "Temas",
+      "torrents": "Torrents",
+      "trackerIcons": "Ícones dos trackers",
+      "transfers": "Transferências",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Colaboradores:",
+    "fullNotes": "Notas da versão completas"
   },
   "systemNotice": {
     "needsAttention": "Requer atenção",
@@ -461,11 +541,13 @@
     "nextStart": "A redução será executada na próxima inicialização do qui",
     "failed": "Falha ao solicitar a redução"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "O qui agora é {{version}}",
+    "pageShows": "Esta página ainda mostra {{pageVersion}}",
+    "buildChanged": "A build do qui mudou",
+    "pageShowsPrevious": "Esta página ainda mostra a interface anterior",
     "reload": "Recarregar",
-    "waitingDescription": "Recarregue para aplicar a versão mais recente do qui.",
-    "activatedTitle": "qui atualizado",
-    "activatedDescription": "Recarregue quando for conveniente para concluir a instalação da versão mais recente."
+    "reloading": "Recarregando..."
   },
   "notFound": {
     "title": "Ops! Perdido no swarm?",

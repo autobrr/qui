@@ -10,6 +10,7 @@ import { Profiler } from "react"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { BELOW_LG_QUERY, NARROW_PHONE_QUERY } from "@/hooks/useMediaQuery"
 import "@/i18n"
 import { useIncognito } from "@/lib/incognito"
 import type { TransferRequest, TransferSummary } from "@/lib/transfers-api"
@@ -221,7 +222,7 @@ describe("the Transfer dialog", () => {
 
   it("shows the figures next to Start on a narrow screen, and lists the torrents on a tap", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 1023px)", media: query, addEventListener: () => {}, removeEventListener: () => {},
+      matches: query === BELOW_LG_QUERY, media: query, addEventListener: () => {}, removeEventListener: () => {},
     }))
     try {
       let answer: () => void = () => {}
@@ -272,7 +273,7 @@ describe("the Transfer dialog", () => {
     cleanup()
 
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.startsWith("(max-width:"), media: query, addEventListener: () => {}, removeEventListener: () => {},
+      matches: query === BELOW_LG_QUERY || query === NARROW_PHONE_QUERY, media: query, addEventListener: () => {}, removeEventListener: () => {},
     }))
     try {
       renderDialog()
