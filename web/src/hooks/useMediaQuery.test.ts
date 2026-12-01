@@ -38,13 +38,14 @@ function compare(value: number, operator: string, edge: number): boolean {
 }
 
 function matchesFeature(viewport: Viewport, feature: string): boolean {
-  if (feature === "(pointer: coarse)") return viewport.coarse
-  const range = /^\((width|height) (<=?|>=?) ([\d.]+)(rem|px)\)$/.exec(feature)
+  const pointer = /^\(\s*pointer\s*:\s*(coarse|fine)\s*\)$/.exec(feature)
+  if (pointer) return viewport.coarse === (pointer[1] === "coarse")
+  const range = /^\(\s*(width|height)\s*(<=?|>=?)\s*([\d.]+)(rem|px)\s*\)$/.exec(feature)
   if (range) {
     const edge = Number(range[3]) * (range[4] === "rem" ? ROOT_FONT_PX : 1)
     return compare(range[1] === "width" ? viewport.width : viewport.height, range[2], edge)
   }
-  const legacy = /^\((max|min)-(width|height): ([\d.]+)px\)$/.exec(feature)
+  const legacy = /^\(\s*(max|min)-(width|height)\s*:\s*([\d.]+)px\s*\)$/.exec(feature)
   if (legacy) {
     const value = legacy[2] === "width" ? viewport.width : viewport.height
     return compare(value, legacy[1] === "max" ? "<=" : ">=", Number(legacy[3]))
@@ -53,7 +54,7 @@ function matchesFeature(viewport: Viewport, feature: string): boolean {
 }
 
 function matches(viewport: Viewport, query: string): boolean {
-  return query.split(" and ").every((feature) => matchesFeature(viewport, feature))
+  return query.trim().split(/\s+and\s+/).every((feature) => matchesFeature(viewport, feature))
 }
 
 function breakpointOn(width: number, name: string): boolean {
@@ -81,8 +82,17 @@ describe("width queries", () => {
     }
   })
 
-  it("SIDEWAYS_PHONE_QUERY is the query of the sideways: CSS variant", () => {
-    expect(appCss).toContain(`@custom-variant sideways (@media ${SIDEWAYS_PHONE_QUERY});`)
+  it("the sideways: CSS variant matches the same screens as SIDEWAYS_PHONE_QUERY", () => {
+    const variant = /@custom-variant\s+sideways\s*\(\s*@media\s+([\s\S]+?)\s*\)\s*;/.exec(appCss)?.[1]
+    if (variant === undefined) throw new Error("index.css has no sideways: variant")
+    for (const width of widthsAround(1024)) {
+      for (const height of [400, 499, 499.5, 500, 900]) {
+        for (const coarse of [true, false]) {
+          const viewport = { width, height, coarse }
+          expect({ viewport, matches: matches(viewport, variant) }).toEqual({ viewport, matches: matches(viewport, SIDEWAYS_PHONE_QUERY) })
+        }
+      }
+    }
   })
 })
 
