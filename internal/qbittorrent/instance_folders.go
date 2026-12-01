@@ -4,6 +4,7 @@
 package qbittorrent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -89,6 +90,78 @@ func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (
 	return func(category string) string {
 		return categories[category].SavePath
 	}, nil
+}
+
+func (sm *SyncManager) editKeepsCategoryPaths(ctx context.Context, instanceID int, change Change) bool {
+	if change.Kind != ChangeEditCategory || change.KeepSavePath || change.EditDownloadPath {
+		return false
+	}
+	client, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil || !client.Supports(CapPartialCategoryEdit) {
+		return false
+	}
+	category, ok := readCategories(owner, false)[change.EditedCategory]
+	return ok && category.SavePath == change.Path
+}
+
+func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, change Change) (func(*qbt.Torrent) bool, bool) {
+	client, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return nil, false
+	}
+	categories := readCategories(owner, false)
+	if change.Kind == ChangeEditCategory {
+		if _, ok := categories[change.EditedCategory]; !ok {
+			return nil, false
+		}
+	}
+	prefs, err := client.refreshAppPreferences(ctx)
+	if err != nil {
+		return nil, false
+	}
+	relocates := prefs.CategoryChangedTmmEnabled
+	if change.Kind == ChangeRemoveCategories {
+		relocates = prefs.TorrentChangedTmmEnabled
+	}
+	if !relocates {
+		return func(*qbt.Torrent) bool { return true }, true
+	}
+	version, err := sm.categoryVersion(ctx, client, instanceID)
+	if err != nil {
+		return nil, false
+	}
+	rule := version.ruleFor(prefs)
+
+	if change.Kind == ChangeRemoveCategories {
+		if prefs.SavePath == "" {
+			return nil, false
+		}
+		return func(t *qbt.Torrent) bool {
+			if t.Progress < 1 && t.DownloadPath != "" {
+				return false
+			}
+			d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath))
+			defaultSave := d.Clean(prefs.SavePath)
+			return CategorySavePath(d, t.Category, categories, defaultSave, rule) == defaultSave
+		}, true
+	}
+
+	updated := maps.Clone(categories)
+	edited := updated[change.EditedCategory]
+	if !change.KeepSavePath {
+		edited.SavePath = change.Path
+	}
+	updated[change.EditedCategory] = edited
+	return func(t *qbt.Torrent) bool {
+		if change.EditDownloadPath && t.Progress < 1 {
+			return false
+		}
+		d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath, categories[change.EditedCategory].SavePath, edited.SavePath))
+		defaultSave := d.Clean(prefs.SavePath)
+		before := CategorySavePath(d, t.Category, categories, defaultSave, rule)
+		after := CategorySavePath(d, t.Category, updated, defaultSave, rule)
+		return before == after
+	}, true
 }
 
 func (v categoryVersion) ruleFor(prefs *qbt.AppPreferences) CategoryPathRule {
