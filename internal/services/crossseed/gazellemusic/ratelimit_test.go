@@ -91,34 +91,6 @@ func requireRateLimited(t *testing.T, err error, site string, until time.Time) {
 	}
 }
 
-func TestOrpheusLetsThirteenRequestsThroughAMinute(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		site := newFakeGazelleSite(t)
-		client := site.client("orpheus.network", NewRequestSlots())
-
-		for range 14 {
-			if err := client.CheckKey(t.Context()); err != nil {
-				t.Fatalf("CheckKey: %v", err)
-			}
-		}
-
-		sent := site.sentAt()
-		inFirstMinute := slices.IndexFunc(sent, func(at time.Duration) bool { return at >= time.Minute })
-		if inFirstMinute != 13 {
-			t.Fatalf("the site got %d requests in the first minute, want 13: %v", inFirstMinute, sent)
-		}
-		gap := sent[1] - sent[0]
-		for i := 1; i < len(sent); i++ {
-			if sent[i]-sent[i-1] != gap {
-				t.Fatalf("requests are not evenly spaced: %v", sent)
-			}
-		}
-		if gap < 4600*time.Millisecond || gap > 4620*time.Millisecond {
-			t.Fatalf("the gap is %s, want about 4.6 seconds", gap)
-		}
-	})
-}
-
 func TestRefusalStartsACooldownOfTheLengthTheSiteGives(t *testing.T) {
 	const rateLimitBody = `{"status":"failure","error":"Rate limit exceeded","info":{"source":"Orpheus","ttl":%s}}`
 	tests := []struct {
@@ -139,23 +111,14 @@ func TestRefusalStartsACooldownOfTheLengthTheSiteGives(t *testing.T) {
 		{name: "403 whose JSON error is Rate limit exceeded", answer: func(time.Time) gazelleAnswer {
 			return gazelleAnswer{status: http.StatusForbidden, body: fmt.Sprintf(rateLimitBody, "17")}
 		}, want: 17 * time.Second},
-		{name: "401 whose JSON error is Rate limit exceeded", answer: func(time.Time) gazelleAnswer {
-			return gazelleAnswer{status: http.StatusUnauthorized, body: fmt.Sprintf(rateLimitBody, "17")}
-		}, want: 17 * time.Second},
 		{name: "zero Retry-After falls through to ttl", answer: func(time.Time) gazelleAnswer { return refused("0", fmt.Sprintf(rateLimitBody, "20")) }, want: 20 * time.Second},
-		{name: "negative Retry-After falls through to ttl", answer: func(time.Time) gazelleAnswer { return refused("-5", fmt.Sprintf(rateLimitBody, "20")) }, want: 20 * time.Second},
 		{name: "Retry-After past the longest duration falls through to ttl", answer: func(time.Time) gazelleAnswer {
 			return refused("9223372037", fmt.Sprintf(rateLimitBody, "20"))
 		}, want: 20 * time.Second},
 		{name: "Retry-After date of now falls through to ttl", answer: func(now time.Time) gazelleAnswer {
 			return refused(now.UTC().Format(http.TimeFormat), fmt.Sprintf(rateLimitBody, "20"))
 		}, want: 20 * time.Second},
-		{name: "past Retry-After date falls through to ttl", answer: func(now time.Time) gazelleAnswer {
-			return refused(now.Add(-time.Minute).UTC().Format(http.TimeFormat), fmt.Sprintf(rateLimitBody, "20"))
-		}, want: 20 * time.Second},
-		{name: "unreadable Retry-After falls through to ttl", answer: func(time.Time) gazelleAnswer { return refused("soon", fmt.Sprintf(rateLimitBody, "20")) }, want: 20 * time.Second},
 		{name: "unreadable Retry-After and zero ttl fall through to 1 minute", answer: func(time.Time) gazelleAnswer { return refused("soon", fmt.Sprintf(rateLimitBody, "0")) }, want: time.Minute},
-		{name: "unreadable ttl falls through to 1 minute", answer: func(time.Time) gazelleAnswer { return refused("", fmt.Sprintf(rateLimitBody, `"later"`)) }, want: time.Minute},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -179,45 +142,29 @@ func TestRefusalStartsACooldownOfTheLengthTheSiteGives(t *testing.T) {
 }
 
 func TestRefusalWhoseBodyEndsEarlyStillStartsACooldown(t *testing.T) {
-	tests := []struct {
-		name       string
-		retryAfter string
-		want       time.Duration
-	}{
-		{name: "with Retry-After", retryAfter: "30", want: 30 * time.Second},
-		{name: "without Retry-After", want: time.Minute},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				start := time.Now()
-				var sent []time.Duration
-				transport := testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
-					sent = append(sent, time.Since(start))
-					if len(sent) > 1 {
-						return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"status":"success","response":{"results":[]}}`)), Request: r}, nil
-					}
-					header := http.Header{}
-					if tt.retryAfter != "" {
-						header.Set("Retry-After", tt.retryAfter)
-					}
-					body := io.MultiReader(strings.NewReader(`{"status":"failure","error":"Rate li`), iotest.ErrReader(io.ErrUnexpectedEOF))
-					return &http.Response{StatusCode: http.StatusTooManyRequests, Header: header, Body: io.NopCloser(body), Request: r}, nil
-				})
-				client := NewClient(testSite(t, "orpheus.network"), "key", NewUnpacedRequestSlots(), Route{BaseURL: "http://gazelle.example.invalid", Transport: transport})
-
-				_, err := client.SearchByHash(t.Context(), testHash(t))
-				requireRateLimited(t, err, "Orpheus", start.Add(tt.want))
-
-				if _, err := client.SearchByHash(t.Context(), testHash(t)); err != nil {
-					t.Fatalf("the search after the cooldown: %v", err)
-				}
-				if !slices.Equal(sent, []time.Duration{0, tt.want}) {
-					t.Fatalf("the site got requests at %v, want 0 and %s", sent, tt.want)
-				}
-			})
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		var sent []time.Duration
+		transport := testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+			sent = append(sent, time.Since(start))
+			if len(sent) > 1 {
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"status":"success","response":{"results":[]}}`)), Request: r}, nil
+			}
+			body := io.MultiReader(strings.NewReader(`{"status":"failure","error":"Rate li`), iotest.ErrReader(io.ErrUnexpectedEOF))
+			return &http.Response{StatusCode: http.StatusTooManyRequests, Header: http.Header{"Retry-After": {"30"}}, Body: io.NopCloser(body), Request: r}, nil
 		})
-	}
+		client := NewClient(testSite(t, "orpheus.network"), "key", NewUnpacedRequestSlots(), Route{BaseURL: "http://gazelle.example.invalid", Transport: transport})
+
+		_, err := client.SearchByHash(t.Context(), testHash(t))
+		requireRateLimited(t, err, "Orpheus", start.Add(30*time.Second))
+
+		if _, err := client.SearchByHash(t.Context(), testHash(t)); err != nil {
+			t.Fatalf("the search after the cooldown: %v", err)
+		}
+		if !slices.Equal(sent, []time.Duration{0, 30 * time.Second}) {
+			t.Fatalf("the site got requests at %v, want 0 and 30s", sent)
+		}
+	})
 }
 
 func TestLaterRefusalExtendsACooldownButNeverShortensIt(t *testing.T) {

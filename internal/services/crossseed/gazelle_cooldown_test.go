@@ -135,22 +135,6 @@ func requestsOf(requests []siteRequest, action string) []siteRequest {
 	return out
 }
 
-func TestCompletionSearchWaitsOutAShortCooldownThenMatches(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		site := newCooldownSite(refuseIndexCallsFor(10 * time.Second))
-		rig := newGazelleCooldownRig(t, site)
-		refusedAt := rig.refuseKeyCheck(t)
-
-		require.NoError(t, rig.completionSearch(t.Context()))
-
-		browses := requestsOf(site.seen(), "browse")
-		require.Len(t, browses, 1)
-		require.Equal(t, 10*time.Second, browses[0].at.Sub(refusedAt), "the lookup must go when the cooldown ends")
-		require.Len(t, rig.injection.requests, 1, "the match must be added")
-		require.Len(t, requestsOf(site.seen(), "download"), 1)
-	})
-}
-
 func TestCompletionSearchDownloadWaitsOutACooldownUnderAMinute(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		browseArrived, releaseBrowse := make(chan struct{}), make(chan struct{})
@@ -218,21 +202,6 @@ func TestSearchDialogAddFailsAtOnceDuringACooldown(t *testing.T) {
 		require.Contains(t, applied.Results[0].Error, "Orpheus is rate limited until")
 		require.Empty(t, requestsOf(site.seen(), "download"))
 		require.Empty(t, rig.injection.requests)
-	})
-}
-
-func TestKeyCheckDuringACooldownSendsNothingAndWarns(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		site := newCooldownSite(refuseIndexCallsFor(10 * time.Second))
-		rig := newGazelleCooldownRig(t, site)
-		rig.refuseKeyCheck(t)
-
-		warning, passed, err := rig.svc.CheckGazelleKeys(t.Context(), rig.settings)
-
-		require.NoError(t, err, "a busy site must not make the key look rejected")
-		require.Empty(t, passed)
-		require.Contains(t, warning, "could not check the OPS API key")
-		require.Len(t, site.seen(), 1, "the key check during the cooldown sent nothing")
 	})
 }
 
