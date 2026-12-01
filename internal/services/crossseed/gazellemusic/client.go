@@ -183,8 +183,8 @@ func (c *Client) TargetHashes(torrentBytes []byte) ([]infohash.Hash, error) {
 	return c.spec.TargetHashes(torrentBytes)
 }
 
-func (c *Client) request(ctx context.Context, method, endpoint string, params url.Values) ([]byte, int, error) {
-	if err := c.slots.take(ctx, c.host); err != nil {
+func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method, endpoint string, params url.Values) ([]byte, int, error) {
+	if err := c.slots.take(ctx, c.host, cooldownWait); err != nil {
 		return nil, 0, err
 	}
 	reqURL, err := url.Parse(c.baseURL)
@@ -207,9 +207,12 @@ func (c *Client) request(ctx context.Context, method, endpoint string, params ur
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, err)
+	body, readErr := io.ReadAll(resp.Body)
+	if cooldown, refused := refusalCooldown(resp, body, time.Now()); refused {
+		return body, resp.StatusCode, c.slots.refuse(c.host, cooldown)
+	}
+	if readErr != nil {
+		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, readErr)
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		text := strings.TrimSpace(string(body))
@@ -229,12 +232,12 @@ func (c *Client) request(ctx context.Context, method, endpoint string, params ur
 	return body, resp.StatusCode, nil
 }
 
-func (c *Client) ajax(ctx context.Context, action string, params url.Values) (*AjaxResponse, error) {
+func (c *Client) ajax(ctx context.Context, cooldownWait time.Duration, action string, params url.Values) (*AjaxResponse, error) {
 	if params == nil {
 		params = url.Values{}
 	}
 	params.Set("action", action)
-	body, _, err := c.request(ctx, http.MethodGet, "ajax.php", params)
+	body, _, err := c.request(ctx, cooldownWait, http.MethodGet, "ajax.php", params)
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +255,7 @@ func (c *Client) ajax(ctx context.Context, action string, params url.Values) (*A
 }
 
 func (c *Client) CheckKey(ctx context.Context) error {
-	_, err := c.ajax(ctx, "index", nil)
+	_, err := c.ajax(ctx, 0, "index", nil)
 	return err
 }
 
@@ -264,8 +267,8 @@ func (c *Client) SearchByHash(ctx context.Context, hash infohash.Hash) (*Torrent
 	params := url.Values{}
 	params.Set("hash", hash.Upper())
 
-	resp, err := c.ajax(ctx, "torrent", params)
-	if errors.Is(err, ErrAccessDenied) {
+	resp, err := c.ajax(ctx, waitWithinDeadline, "torrent", params)
+	if errors.Is(err, ErrAccessDenied) || IsRateLimited(err) {
 		return nil, err
 	}
 	if err != nil {
@@ -304,7 +307,7 @@ func (c *Client) SearchByFilename(ctx context.Context, filename string) ([]Torre
 	params := url.Values{}
 	params.Set("filelist", filename)
 
-	resp, err := c.ajax(ctx, "browse", params)
+	resp, err := c.ajax(ctx, waitWithinDeadline, "browse", params)
 	if err != nil {
 		return nil, err
 	}
@@ -328,12 +331,12 @@ func (c *Client) SearchByFilename(ctx context.Context, filename string) ([]Torre
 	return results, nil
 }
 
-func (c *Client) DownloadTorrent(ctx context.Context, torrentID int64) ([]byte, error) {
+func (c *Client) DownloadTorrent(ctx context.Context, torrentID int64, cooldownWait time.Duration) ([]byte, error) {
 	params := url.Values{}
 	params.Set("action", "download")
 	params.Set("id", strconv.FormatInt(torrentID, 10))
 
-	body, _, err := c.request(ctx, http.MethodGet, "ajax.php", params)
+	body, _, err := c.request(ctx, cooldownWait, http.MethodGet, "ajax.php", params)
 	if err != nil {
 		return nil, err
 	}

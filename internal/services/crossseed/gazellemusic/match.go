@@ -64,7 +64,7 @@ func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles m
 			continue
 		}
 		results, err := c.SearchByFilename(ctx, query)
-		if errors.Is(err, ErrAccessDenied) {
+		if errors.Is(err, ErrAccessDenied) || IsRateLimited(err) {
 			return nil, err
 		}
 		if err != nil {

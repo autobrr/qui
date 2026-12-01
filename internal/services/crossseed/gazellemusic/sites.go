@@ -40,8 +40,8 @@ var siteTable = []Site{
 	},
 	{
 		Host:            "orpheus.network",
-		RateLimit:       5,
-		RatePeriod:      10,
+		RateLimit:       13,
+		RatePeriod:      60,
 		SourceFlag:      "OPS",
 		LegacyFlags:     []string{"APL"},
 		DisplayName:     "Orpheus (API)",

@@ -638,7 +638,7 @@ func (s *Service) seasonPackAddedResult(ctx context.Context, torrentName string,
 	return added
 }
 
-func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownloadRequest) ([]byte, error) {
+func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownloadRequest, gazelleCooldownWait time.Duration) ([]byte, error) {
 	if gazellemusic.IsDownloadURL(req.DownloadURL) {
 		host, torrentID, ok := gazellemusic.ParseDownloadURL(req.DownloadURL)
 		if !ok {
@@ -656,7 +656,7 @@ func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownlo
 		if client == nil {
 			return nil, fmt.Errorf("gazelle API key not configured for %s", host)
 		}
-		return client.DownloadTorrent(ctx, torrentID)
+		return client.DownloadTorrent(ctx, torrentID, gazelleCooldownWait)
 	}
 
 	return s.jackettService.DownloadTorrent(ctx, req)

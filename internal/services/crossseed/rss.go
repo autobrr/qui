@@ -820,7 +820,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		GUID:        result.GUID,
 		Title:       result.Title,
 		Size:        result.Size,
-	})
+	}, gazelleDownloadCooldownWait)
 	if err != nil {
 		run.CandidatesFailed++
 		return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("download torrent: %w", err)

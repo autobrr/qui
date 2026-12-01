@@ -165,7 +165,13 @@ For example, if you set only the RED key:
 
 ## Rate limiting
 
-qui rate-limits requests to OPS/RED and shares the limit across the whole qui process. Multiple qBittorrent instances do not multiply API pressure.
+Each RED and OPS site has one Request slot shared across the whole qui process. Every request to that site takes it: searches, `.torrent` downloads, and API key checks, across every trigger (completion search, manual search in the dialog, Library Scan) and every qBittorrent instance. Multiple instances do not multiply API pressure. The slot opens at the site's pace: 13 evenly spaced requests a minute on Orpheus (about one every 4.6 seconds), and 10 requests in 10 seconds on Redacted (one a second). Requests take turns in the order they arrive.
+
+When a site refuses a request for its rate limit (HTTP 429, or a response with the error "Rate limit exceeded"), qui puts the site in a Rate-limit cooldown and sends it nothing until the cooldown ends. The cooldown lasts as long as the site's response says (the `Retry-After` header, or Orpheus's `ttl`), or 1 minute when the response gives no time. The cooldown lives in memory only, so after a restart qui learns it again from the next refusal. During a cooldown:
+
+- **Searches (completion search, manual search, Library Scan):** Each search has 45 seconds for its RED/OPS lookup. A lookup waits out a cooldown that ends within those 45 seconds, then asks. Otherwise it fails at once, and the search reports it as failed with the time the cooldown ends.
+- **Match downloads (completion search, Library Scan):** When a completion search or Library Scan finds a match, downloading the `.torrent` waits out a cooldown of up to 60 seconds. A longer cooldown fails the add.
+- **Search dialog Add button and settings API key check:** Neither waits out a cooldown. During a cooldown, **Add** fails at once, and the API key check sends nothing and shows the "could not check the key" warning instead of a rejected key. Both still wait for their turn at the site's pace: about 4.6 seconds on Orpheus for each request ahead of them.
 
 Gazelle and Torznab also differ in how qui applies time-based search constraints:
 

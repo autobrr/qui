@@ -1447,7 +1447,7 @@ func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, de
 		GUID:        match.GUID,
 		Title:       match.Title,
 		Size:        match.Size,
-	})
+	}, gazelleDownloadCooldownWait)
 	if err != nil {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = fmt.Sprintf("download failed: %v", err)

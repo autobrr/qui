@@ -157,7 +157,7 @@ func (s *Service) ApplyTorrentSearchResults(ctx context.Context, instanceID int,
 				GUID:        cachedResult.GUID,
 				Title:       cachedResult.Title,
 				Size:        cachedResult.Size,
-			})
+			}, 0)
 			if err != nil {
 				resultChan <- selectionResult{idx, TorrentSearchAddResult{
 					Title:   title,
