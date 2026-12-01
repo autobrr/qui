@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -302,6 +303,8 @@ func (h *JackettHandler) ListIndexers(w http.ResponseWriter, r *http.Request) {
 	RespondJSON(w, r, http.StatusOK, indexers)
 }
 
+const invalidBaseURLMessage = "base_url is not a valid URL"
+
 func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name            string                          `json:"name"`
@@ -352,6 +355,10 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 	if apiKey == "" {
 		RespondError(w, http.StatusBadRequest, "api_key is required")
+		return
+	}
+	if _, err := url.Parse(baseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
 		return
 	}
 
@@ -548,6 +555,10 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 		params.APIKey = creds.apiKey
 		params.BasicUsername = cmp.Or(creds.basicUsername, &empty)
 		params.BasicPassword = cmp.Or(creds.basicPassword, &empty)
+	}
+	if _, err := url.Parse(params.BaseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
+		return
 	}
 
 	indexer, err := h.indexerStore.Update(r.Context(), id, params)
