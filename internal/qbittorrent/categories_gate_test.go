@@ -81,6 +81,8 @@ func TestRemoveCategoriesPreservesSharesAtDefaultSavePath(t *testing.T) {
 func TestEditCategoryWithItsCurrentSavePathPassesAHeldTorrent(t *testing.T) {
 	t.Parallel()
 	r := newTriggerRig(t)
+	r.stub.WebAPIVersion = "2.16.2"
+	require.NoError(t, r.sm.clientPool.clients[r.instanceID].RefreshCapabilities(t.Context()))
 	r.stub.AddCategory("anime", r.p("torrents/anime"))
 	held := r.perRelease(hashA, "anime")
 	held.AutoTMM = true
@@ -123,4 +125,18 @@ func TestEditCategoryWithRelocationDisabledPreservesShares(t *testing.T) {
 	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor))
 	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 	require.Empty(t, ender.ended, "switching to manual mode without relocation keeps active Shares running")
+}
+
+func TestEditCategoryWithItsCurrentSavePathRefusesAHeldTorrentBeforePartialEdits(t *testing.T) {
+	t.Parallel()
+	r := newTriggerRig(t)
+	r.stub.AddCategory("anime", r.p("torrents/anime"))
+	held := r.perRelease(hashA, "anime")
+	held.AutoTMM = true
+	r.add(held)
+	r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
+
+	_, refused := errors.AsType[*HeldError](r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
+	require.True(t, refused, "before WebAPI 2.16.1 an edit without downloadPathEnabled resets the download path")
+	require.Zero(t, r.stub.Writes("torrents/editCategory"))
 }

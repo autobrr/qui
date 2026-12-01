@@ -96,8 +96,8 @@ func (sm *SyncManager) editKeepsCategoryPaths(ctx context.Context, instanceID in
 	if change.Kind != ChangeEditCategory || change.KeepSavePath || change.EditDownloadPath {
 		return false
 	}
-	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
-	if err != nil {
+	client, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil || !client.Supports(CapPartialCategoryEdit) {
 		return false
 	}
 	category, ok := readCategories(owner, false)[change.EditedCategory]
