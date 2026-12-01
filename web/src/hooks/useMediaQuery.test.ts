@@ -6,49 +6,97 @@
 import { renderHook } from "@testing-library/react"
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
+import { dirname, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 
-import { useIsMobile } from "./useMediaQuery"
+import { BELOW_LG_QUERY, MOBILE_QUERY, NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY, useIsMobile } from "./useMediaQuery"
 
 const ROOT_FONT_PX = 16
 const tailwindTheme = readFileSync(createRequire(import.meta.url).resolve("tailwindcss/theme.css"), "utf8")
-const tailwindMd = /--breakpoint-md:\s*([\d.]+rem);/.exec(tailwindTheme)?.[1]
+const appCss = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../index.css"), "utf8")
 
-function matchesAtWidth(width: number, query: string): boolean {
-  const range = /^\(width (<=?|>=?) ([\d.]+)rem\)$/.exec(query)
+function tailwindBreakpoint(name: string): string {
+  const value = new RegExp(`--breakpoint-${name}:\\s*([\\d.]+rem);`).exec(tailwindTheme)?.[1]
+  if (value === undefined) throw new Error(`tailwindcss/theme.css has no --breakpoint-${name}`)
+  return value
+}
+
+interface Viewport {
+  width: number
+  height: number
+  coarse: boolean
+}
+
+function compare(value: number, operator: string, edge: number): boolean {
+  switch (operator) {
+    case "<": return value < edge
+    case "<=": return value <= edge
+    case ">": return value > edge
+    default: return value >= edge
+  }
+}
+
+function matchesFeature(viewport: Viewport, feature: string): boolean {
+  if (feature === "(pointer: coarse)") return viewport.coarse
+  const range = /^\((width|height) (<=?|>=?) ([\d.]+)(rem|px)\)$/.exec(feature)
   if (range) {
-    const edge = Number(range[2]) * ROOT_FONT_PX
-    switch (range[1]) {
-      case "<": return width < edge
-      case "<=": return width <= edge
-      case ">": return width > edge
-      default: return width >= edge
-    }
+    const edge = Number(range[3]) * (range[4] === "rem" ? ROOT_FONT_PX : 1)
+    return compare(range[1] === "width" ? viewport.width : viewport.height, range[2], edge)
   }
-  const legacy = /^\((max|min)-width: ([\d.]+)px\)$/.exec(query)
+  const legacy = /^\((max|min)-(width|height): ([\d.]+)px\)$/.exec(feature)
   if (legacy) {
-    const edge = Number(legacy[2])
-    return legacy[1] === "max" ? width <= edge : width >= edge
+    const value = legacy[2] === "width" ? viewport.width : viewport.height
+    return compare(value, legacy[1] === "max" ? "<=" : ">=", Number(legacy[3]))
   }
-  throw new Error(`the fake matchMedia does not read ${query}`)
+  throw new Error(`the fake matchMedia does not read ${feature}`)
 }
 
-function stubViewportWidth(width: number) {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: matchesAtWidth(width, query),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }))
+function matches(viewport: Viewport, query: string): boolean {
+  return query.split(" and ").every((feature) => matchesFeature(viewport, feature))
 }
+
+function breakpointOn(width: number, name: string): boolean {
+  return matches({ width, height: 900, coarse: false }, `(width >= ${tailwindBreakpoint(name)})`)
+}
+
+function widthsAround(edge: number): number[] {
+  return [edge / 2, edge - 1, edge - 0.73, edge - 0.5, edge - 0.01, edge, edge + 0.5, edge * 2]
+}
+
+describe("width queries", () => {
+  it.each([
+    ["NARROW_PHONE_QUERY", NARROW_PHONE_QUERY, "sm", 640],
+    ["MOBILE_QUERY", MOBILE_QUERY, "md", 768],
+    ["BELOW_LG_QUERY", BELOW_LG_QUERY, "lg", 1024],
+  ])("%s matches exactly where Tailwind %s: classes are off", (_, query, breakpoint, edge) => {
+    for (const width of widthsAround(edge)) {
+      expect({ width, matches: matches({ width, height: 900, coarse: false }, query) }).toEqual({ width, matches: !breakpointOn(width, breakpoint) })
+    }
+  })
+
+  it("SIDEWAYS_PHONE_QUERY matches a short touch screen exactly where Tailwind lg: classes are off", () => {
+    for (const width of widthsAround(1024)) {
+      expect({ width, matches: matches({ width, height: 400, coarse: true }, SIDEWAYS_PHONE_QUERY) }).toEqual({ width, matches: !breakpointOn(width, "lg") })
+    }
+  })
+
+  it("SIDEWAYS_PHONE_QUERY is the query of the sideways: CSS variant", () => {
+    expect(appCss).toContain(`@custom-variant sideways (@media ${SIDEWAYS_PHONE_QUERY});`)
+  })
+})
 
 describe("useIsMobile", () => {
   it.each([390, 767, 767.27, 767.5, 767.99, 768, 1440])("at %s px wide, is true exactly when Tailwind md: classes are off", (width) => {
-    stubViewportWidth(width)
-    const mdOn = matchesAtWidth(width, `(width >= ${tailwindMd})`)
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: matches({ width, height: 900, coarse: false }, query),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
 
     const { result } = renderHook(() => useIsMobile())
 
-    expect(result.current).toBe(!mdOn)
+    expect(result.current).toBe(!breakpointOn(width, "md"))
   })
 })
