@@ -181,3 +181,16 @@ func TestADefaultPathSaveIsRefusedWhenThePreferencesCannotBeRead(t *testing.T) {
 	require.Empty(t, r.ender.ended, "a save that may change nothing ends no Share")
 	require.Zero(t, r.stub.Writes("app/setPreferences"))
 }
+
+func TestADefaultPathSaveIsRefusedWhenAShareRunsAndTheTorrentsCannotBeRead(t *testing.T) {
+	t.Parallel()
+	r := newPreferencesRig(t, true, false)
+	r.stub.FailSyncs = r.stub.Syncs() + 100
+
+	err := r.sm.SetAppPreferences(t.Context(), r.instanceID, map[string]any{"save_path": r.p("moved")}, userActor)
+
+	_, ok := errors.AsType[*HoldCheckError](err)
+	require.True(t, ok, "a save that may move a shared torrent qui cannot see is refused, got %v", err)
+	require.Empty(t, r.ender.ended, "a refused save ends no Share")
+	require.Zero(t, r.stub.Writes("app/setPreferences"))
+}
