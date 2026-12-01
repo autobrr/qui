@@ -832,6 +832,7 @@
       "failed": {
         "keyRejected": "failed: the site rejected the API key",
         "timedOut": "failed: timed out",
+        "rateLimited": "failed: rate limited until {{time}}",
         "other": "failed: {{detail}}"
       }
     },
