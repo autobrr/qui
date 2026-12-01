@@ -49,13 +49,13 @@ You can move a torrent from one qBittorrent instance to another while its files 
 - Set **Save path** to the folder where the target sees the torrent's files now. With Docker, the path inside the target container can differ from the path on the source.
 - Set **After the Transfer** to **Remove the torrent from the source and keep its files**. The default, **Remove the torrent and its files from the source**, is also safe because qui keeps files that it did not copy. See [Files that stay on the source](#files-that-stay-on-the-source). The keep-files value says what you want.
 
-qui checks the files at that path against the `.torrent` and copies nothing. If a file has the same name but other content, qui stops the Transfer and names the file. qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
+qui checks the files at that path against the `.torrent` and copies nothing. If qui has [file access](./instance-settings.md#local-filesystem-access) to the target and a file has the same name but other content, qui stops the Transfer and names the file. Without file access to the target, qBittorrent can replace such a file. qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
 
 When qui reaches the files of both instances on its own disk and both point to the same files, the Transfers page shows the way as **No copy**. In other cases, the Transfers page shows another way, such as **Copy over SFTP** or **BitTorrent**, but no bytes move for files that are already there.
 
 The [Requirements](#requirements) still apply. Both instances need qBittorrent 5.1 or newer, the torrent must be complete, and the target must not have the torrent.
 
-For qBittorrent older than 5.1, use the automation action [Export to Instance](./automations.md#export-to-instance). Set the save path to `{{ .CurrentSavePath }}` and leave **Skip checking** on, which is the default. `.CurrentSavePath` is the torrent's save path on the source, so it works only when the target sees the files at that same path. Export to Instance does not stop or remove the torrent on the source. Remove the torrent from the source yourself and keep its files.
+For qBittorrent older than 5.1, use the automation action [Export to Instance](./automations.md#export-to-instance). Set the save path to `{{ .CurrentSavePath }}` and leave **Skip checking** on, which is the default. `.CurrentSavePath` is the torrent's save path on the source, so it works only when the target sees the files at that same path. Export to Instance does not stop or remove the torrent on the source. Turn on **Paused**, so the torrent stays stopped on the target. Then remove the torrent from the source and keep its files, and start the torrent on the target.
 
 ## Ways
 
