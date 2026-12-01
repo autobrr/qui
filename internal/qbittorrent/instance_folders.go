@@ -119,6 +119,9 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 	if err != nil {
 		return nil, false
 	}
+	if !prefs.CategoryChangedTmmEnabled {
+		return func(*qbt.Torrent) bool { return true }, true
+	}
 	version, err := sm.categoryVersion(ctx, client, instanceID)
 	if err != nil {
 		return nil, false
@@ -137,10 +140,6 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 			defaultSave := d.Clean(prefs.SavePath)
 			return CategorySavePath(d, t.Category, categories, defaultSave, rule) == defaultSave
 		}, true
-	}
-
-	if !prefs.CategoryChangedTmmEnabled {
-		return func(*qbt.Torrent) bool { return true }, true
 	}
 
 	updated := maps.Clone(categories)

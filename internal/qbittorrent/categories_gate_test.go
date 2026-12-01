@@ -59,6 +59,9 @@ func TestEditCategoryWithRelocationDisabledPreservesShares(t *testing.T) {
 
 	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor))
 	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+	_, heldByGate := errors.AsType[*HeldError](r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"}, userActor))
+	require.False(t, heldByGate)
+	require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
 	require.Empty(t, ender.ended, "switching to manual mode without relocation keeps active Shares running")
 }
 
