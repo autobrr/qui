@@ -301,7 +301,11 @@
     "copyValue": "Copiar {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Entendi"
+    "gotIt": "Entendi",
+    "problemReports": {
+      "title": "Relate um problema pelo qui",
+      "description": "Conte aos mantenedores o que deu errado. O qui adiciona os detalhes de que eles precisam e não envia nada até você enviar."
+    }
   },
   "placeholders": {
     "search": "Buscar...",

@@ -1170,7 +1170,11 @@
         "upToDateDetail": "S'està executant l'última versió",
         "notCheckedYet": "Encara no s'ha comprovat",
         "lastChecked": "Última comprovació: {{date}}"
-      }
+      },
+      "problemReports": "Informes de problemes",
+      "problemReportsOn": "Activat",
+      "problemReportsOff": "Desactivat",
+      "problemReportsSetInConfig": "Es configura a la configuració de qui"
     },
     "support": {
       "description": "qui és gratuït. Els mecenes i les llicències dels temes paguen la feina que s'hi fa.",

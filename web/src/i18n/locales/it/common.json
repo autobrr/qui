@@ -301,7 +301,11 @@
     "copyValue": "Copia {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Ho capito"
+    "gotIt": "Ho capito",
+    "problemReports": {
+      "title": "Segnala un problema da qui",
+      "description": "Racconta ai maintainer cosa è andato storto. qui aggiunge i dettagli che servono e non invia nulla finché non lo fai tu."
+    }
   },
   "placeholders": {
     "search": "Cerca...",

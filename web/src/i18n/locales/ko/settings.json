@@ -1161,7 +1161,11 @@
         "upToDateDetail": "최신 버전을 실행 중입니다",
         "notCheckedYet": "아직 확인되지 않음",
         "lastChecked": "마지막 확인 {{date}}"
-      }
+      },
+      "problemReports": "문제 신고",
+      "problemReportsOn": "켜짐",
+      "problemReportsOff": "꺼짐",
+      "problemReportsSetInConfig": "qui 설정 파일에서 지정"
     },
     "support": {
       "description": "qui는 무료입니다. 후원자와 테마 라이선스가 qui 작업 비용을 냅니다.",

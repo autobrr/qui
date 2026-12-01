@@ -292,7 +292,11 @@
     "copyValue": "複製 {{label}}"
   },
   "featureNotice": {
-    "gotIt": "知道了"
+    "gotIt": "知道了",
+    "problemReports": {
+      "title": "在 qui 中直接回報問題",
+      "description": "告訴維護者出了什麼問題。qui 會附上他們需要的詳細資訊，在你傳送之前不會傳送任何內容。"
+    }
   },
   "placeholders": {
     "search": "搜尋...",

@@ -17,6 +17,8 @@ const fixture = vi.hoisted(() => ({
   navigate: vi.fn(),
   navigateWithSearch: vi.fn(),
   translation: { t: (key: string) => key },
+  problemReportsAvailable: true,
+  openProblemReport: vi.fn(),
 }))
 
 vi.mock("react-i18next", () => ({ useTranslation: () => fixture.translation }))
@@ -25,11 +27,14 @@ vi.mock("@/hooks/useInstances", () => ({ useInstances: () => fixture.instances }
 vi.mock("@/contexts/LayoutRouteContext", () => ({ useLayoutRoute: () => fixture.layoutRoute }))
 vi.mock("@/lib/incognito", () => ({ useIncognitoMode: () => fixture.incognito }))
 vi.mock("@/lib/router-search", () => ({ navigateWithSearch: fixture.navigateWithSearch }))
+vi.mock("@/hooks/useProblemReportsAvailable", () => ({ useProblemReportsAvailable: () => fixture.problemReportsAvailable }))
+vi.mock("@/components/problem-reports/open", () => ({ openProblemReport: fixture.openProblemReport }))
 vi.mock("./useThemeEntry", () => ({ useThemeEntry: () => ({ id: "action.theme", label: "Theme", icon: Circle }) }))
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  fixture.problemReportsAvailable = true
 })
 
 function runEntry(id: string) {
@@ -55,5 +60,22 @@ describe("useDestinations", () => {
     runEntry("automations.orphan-scan")
 
     expect(fixture.navigate).toHaveBeenCalledWith({ to: "/automations", search: { tab: "orphan-scan" } })
+  })
+
+  it("opens Report a problem from the menu starting point and closes the palette", () => {
+    const close = vi.fn()
+    const groups = renderHook(() => useDestinations(close)).result.current
+    findEntry(groups, "action.report-problem")?.run?.()
+
+    expect(close).toHaveBeenCalled()
+    expect(fixture.openProblemReport).toHaveBeenCalledWith()
+  })
+
+  it("leaves Report a problem out while problem reports are not available", () => {
+    fixture.problemReportsAvailable = false
+
+    const groups = renderHook(() => useDestinations(() => {})).result.current
+
+    expect(findEntry(groups, "action.report-problem")).toBeUndefined()
   })
 })

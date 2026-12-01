@@ -1170,7 +1170,11 @@
         "upToDateDetail": "Running the latest version",
         "notCheckedYet": "Not checked yet",
         "lastChecked": "Last checked {{date}}"
-      }
+      },
+      "problemReports": "Problem reports",
+      "problemReportsOn": "On",
+      "problemReportsOff": "Off",
+      "problemReportsSetInConfig": "Set in the qui config"
     },
     "support": {
       "description": "qui is free. Supporters and theme licenses pay for the work on it.",

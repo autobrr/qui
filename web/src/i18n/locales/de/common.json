@@ -301,7 +301,11 @@
     "copyValue": "{{label}} kopieren"
   },
   "featureNotice": {
-    "gotIt": "Verstanden"
+    "gotIt": "Verstanden",
+    "problemReports": {
+      "title": "Ein Problem direkt aus qui melden",
+      "description": "Sag den Maintainern, was schiefgelaufen ist. qui fügt die nötigen Details hinzu und sendet nichts, bevor du es tust."
+    }
   },
   "placeholders": {
     "search": "Suchen...",

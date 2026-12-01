@@ -301,7 +301,11 @@
     "copyValue": "Copia {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Entesos"
+    "gotIt": "Entesos",
+    "problemReports": {
+      "title": "Informa d'un problema des de qui",
+      "description": "Explica als mantenidors què ha fallat. qui hi afegeix els detalls que necessiten i no envia res fins que tu ho facis."
+    }
   },
   "placeholders": {
     "search": "Cerca...",

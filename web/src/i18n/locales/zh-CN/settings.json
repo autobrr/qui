@@ -1161,7 +1161,11 @@
         "upToDateDetail": "正在运行最新版本",
         "notCheckedYet": "尚未检查",
         "lastChecked": "上次检查 {{date}}"
-      }
+      },
+      "problemReports": "问题报告",
+      "problemReportsOn": "开启",
+      "problemReportsOff": "关闭",
+      "problemReportsSetInConfig": "在 qui 配置文件中设置"
     },
     "support": {
       "description": "qui 是免费的。赞助者和主题许可证支付 qui 的开发工作。",
