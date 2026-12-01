@@ -765,7 +765,6 @@
       "failed": {
         "keyRejected": "실패: 사이트에서 API 키를 거부함",
         "timedOut": "실패: 시간 초과",
-        "rateLimited": "실패: {{time}}까지 요청 제한됨",
         "other": "실패: {{detail}}"
       }
     },
