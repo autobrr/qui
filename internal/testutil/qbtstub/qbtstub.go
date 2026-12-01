@@ -437,7 +437,7 @@ func (s *Server) setCategory(t *Torrent, category string) {
 }
 
 func (s *Server) inCategoryTree(category, name string) bool {
-	return category == name || !s.SubcategoriesOff && strings.HasPrefix(category, name+"/")
+	return category == name || (!s.SubcategoriesOff || s.webAPIAtLeast("2.15.0")) && strings.HasPrefix(category, name+"/")
 }
 
 func (s *Server) move(t *Torrent, dest string) {
@@ -589,10 +589,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		if downloadPath == "" {
 			downloadPath = join(s.savePath, "incomplete")
 		}
-		writeJSON(w, map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
-			"temp_path_enabled": !s.DownloadPathOff, "use_subcategories": !s.SubcategoriesOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": !s.TorrentChangedTMMOff,
+		prefs := map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
+			"temp_path_enabled": !s.DownloadPathOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": !s.TorrentChangedTMMOff,
 			"category_changed_tmm_enabled": !s.CategoryChangedTMMOff, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
-			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)})
+			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)}
+		if !s.webAPIAtLeast("2.15.0") {
+			prefs["use_subcategories"] = !s.SubcategoriesOff
+		}
+		writeJSON(w, prefs)
 	case "sync/maindata":
 		s.syncs++
 		if ch, ok := s.synced[s.syncs]; ok {

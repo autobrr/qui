@@ -88,29 +88,48 @@ func post(t *testing.T, s *Server, endpoint string, form url.Values) {
 }
 
 func TestRemoveCategoriesTakesSubcategoriesOnlyWhenTheyAreOn(t *testing.T) {
-	for _, off := range []bool{false, true} {
-		root := t.TempDir()
-		s := New(t, root)
-		s.SubcategoriesOff = off
-		s.AddCategory("tv", "")
-		s.AddCategory("tv/hd", "")
-		s.SetCategoryDownloadPath("tv/hd", &qbt.CategoryDownloadPath{Enabled: true, Path: filepath.Join(root, "inc")})
-		hash := strings.Repeat("a", 40)
-		s.Add(Torrent{Hash: hash, Name: "Show", Category: "tv/hd", SavePath: filepath.Join(root, "tv", "hd")})
+	for name, tc := range map[string]struct {
+		webAPI string
+		off    bool
+		kept   bool
+	}{
+		"subcategories on":  {},
+		"subcategories off": {off: true, kept: true},
+		"Web API 2.15.0, which has no subcategory setting": {webAPI: "2.15.0", off: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			s := New(t, root)
+			s.WebAPIVersion, s.SubcategoriesOff = tc.webAPI, tc.off
+			s.AddCategory("tv", "")
+			s.AddCategory("tv/hd", "")
+			s.SetCategoryDownloadPath("tv/hd", &qbt.CategoryDownloadPath{Enabled: true, Path: filepath.Join(root, "inc")})
+			hash := strings.Repeat("a", 40)
+			s.Add(Torrent{Hash: hash, Name: "Show", Category: "tv/hd", SavePath: filepath.Join(root, "tv", "hd")})
 
-		post(t, s, "torrents/removeCategories", url.Values{"categories": {"tv"}})
+			post(t, s, "torrents/removeCategories", url.Values{"categories": {"tv"}})
 
-		s.mu.Lock()
-		_, kept := s.categories["tv/hd"]
-		category := s.torrents[hash].Category
-		s.mu.Unlock()
-		want := ""
-		if off {
-			want = "tv/hd"
-		}
-		require.Equal(t, want, category, "subcategories off: %v", off)
-		require.Equal(t, off, kept, "subcategories off: %v", off)
-		require.Equal(t, off, s.CategoryDownloadPath("tv/hd") != nil, "subcategories off: %v", off)
+			s.mu.Lock()
+			_, kept := s.categories["tv/hd"]
+			category := s.torrents[hash].Category
+			s.mu.Unlock()
+			want := ""
+			if tc.kept {
+				want = "tv/hd"
+			}
+			require.Equal(t, want, category)
+			require.Equal(t, tc.kept, kept)
+			require.Equal(t, tc.kept, s.CategoryDownloadPath("tv/hd") != nil)
+
+			resp, err := http.Get(s.URL + "/api/v2/app/preferences")
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			var prefs struct {
+				UseSubcategories *bool `json:"use_subcategories"`
+			}
+			require.NoError(t, json.UnmarshalRead(resp.Body, &prefs))
+			require.Equal(t, tc.webAPI == "", prefs.UseSubcategories != nil)
+		})
 	}
 }
 
