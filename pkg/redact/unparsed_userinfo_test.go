@@ -5,6 +5,7 @@ package redact
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"testing"
 
@@ -47,6 +48,37 @@ func TestURLStringKeepsAnUnparseableURLWithoutUserinfo(t *testing.T) {
 	} {
 		t.Run(raw, func(t *testing.T) {
 			require.Equal(t, raw, URLString(raw))
+		})
+	}
+}
+
+func TestStringRedactsAPasswordInAQuotedURLThatDoesNotParse(t *testing.T) {
+	raw := "http://rig:fake pass-0000@a b"
+	for name, text := range map[string]string{
+		"url.Error":  (&url.Error{Op: "parse", URL: raw, Err: errors.New(`invalid character " " in host name`)}).Error(),
+		"%q":         fmt.Sprintf("failed to build endpoint: %q", raw),
+		"two quoted": fmt.Sprintf("%q and %q", raw, "http://us er:fake@pass@[::1"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := String(text)
+			for _, secret := range []string{"fake pass", "pass-0000", "fake@pass"} {
+				require.NotContains(t, got, secret)
+			}
+			require.Contains(t, got, `"http://rig:REDACTED@a b"`)
+		})
+	}
+}
+
+func TestStringKeepsQuotedTextWithoutAPassword(t *testing.T) {
+	for _, text := range []string{
+		`Get "http://127.0.0.1:8080/api?t=caps": EOF`,
+		`parse "http://a b": invalid character " " in host name`,
+		`added "Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP" to "movies"`,
+		`fetch "http://a b/Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP.torrent": no such host`,
+		`say "hello world" and "bye"`,
+	} {
+		t.Run(text, func(t *testing.T) {
+			require.Equal(t, text, String(text))
 		})
 	}
 }

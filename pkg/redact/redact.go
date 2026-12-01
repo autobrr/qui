@@ -118,14 +118,21 @@ func URLError(err error) error {
 
 var userinfoPasswordRegex = regexp.MustCompile(`(://[^/:@\s]+):([^@\s]+)@`)
 
+var quotedURLInTextRegex = regexp.MustCompile(`"(?:https?|udp|wss?)://[^"\\\n]*"`)
+
 var unparsedUserinfoRegex = regexp.MustCompile(`(?s)^([^:/?#]+://[^/?#:@]*):.*@`)
 
 func String(s string) string {
 	if s == "" {
 		return s
 	}
-	result := urlInTextRegex.ReplaceAllStringFunc(s, URLString)
+	result := quotedURLInTextRegex.ReplaceAllStringFunc(s, quotedURLString)
+	result = urlInTextRegex.ReplaceAllStringFunc(result, URLString)
 	return regexRedact(result)
+}
+
+func quotedURLString(quoted string) string {
+	return `"` + URLString(quoted[1:len(quoted)-1]) + `"`
 }
 
 const sensitiveFieldName = `[A-Za-z0-9_.-]*(?i:key|pass|token|secret|auth)[A-Za-z0-9_.-]*`
