@@ -531,3 +531,8 @@ func TestSecretsRemovesTheJSONEscapedForm(t *testing.T) {
 		})
 	}
 }
+
+func TestURLStringRedactsAJackettDownloadKey(t *testing.T) {
+	raw := "http://127.0.0.1:9117/dl/fakeindexer/?jackett_apikey=abcdef0123456789abcdef0123456789&path=eA&file=Fake.Title.2020-FAKEGRP"
+	assert.NotContains(t, URLString(raw), "abcdef0123456789abcdef0123456789")
+}
