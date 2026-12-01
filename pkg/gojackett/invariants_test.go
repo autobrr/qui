@@ -58,7 +58,10 @@ func FuzzBuildURLKeepsBaseAndQuery(f *testing.F) {
 
 		params := map[string]string{key1: value1, key2: value2}
 		c := NewClient(Config{Host: host, DirectMode: direct})
-		raw := c.buildURL(endpoint, params)
+		raw, err := c.buildURL(endpoint, params)
+		if err != nil {
+			t.Fatalf("buildURL(%q, %q) failed on a host that parses: %v", host, endpoint, err)
+		}
 
 		got, err := url.Parse(raw)
 		if err != nil {
@@ -95,7 +98,16 @@ func FuzzBuildURLAnyHostGivesAParseableURL(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, host, endpoint, apiKey string) {
 		c := NewClient(Config{Host: host})
-		raw := c.buildURL(endpoint, map[string]string{"apikey": apiKey})
+		raw, err := c.buildURL(endpoint, map[string]string{"apikey": apiKey})
+		if _, parseErr := url.Parse(host); parseErr != nil {
+			if err == nil || err.Error() != "invalid host: the base URL does not parse" {
+				t.Fatalf("buildURL(%q, %q) = %q, %v; want the fixed invalid host error", host, endpoint, raw, err)
+			}
+			return
+		}
+		if err != nil {
+			t.Fatalf("buildURL(%q, %q) failed on a host that parses: %v", host, endpoint, err)
+		}
 		if _, err := http.NewRequestWithContext(t.Context(), http.MethodGet, raw, nil); err != nil {
 			t.Fatalf("buildURL(%q, %q) = %q, which the request builder rejects: %v", host, endpoint, raw, err)
 		}
