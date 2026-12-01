@@ -33,7 +33,7 @@ func newFuzzWriteStubService(t *testing.T, template string, torrents []stubTorre
 	require.NoError(t, err)
 	path := filepath.Join(dir, "qui.db")
 	require.NoError(t, os.WriteFile(path, body, 0o600))
-	db, err := database.New(path)
+	db, err := database.New(path, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
