@@ -2204,7 +2204,7 @@ func (sm *SyncManager) AddTorrentFromURLs(ctx context.Context, instanceID int, u
 
 	resp, err := client.api.AddTorrentsFromUrlsCtx(ctx, urls, options)
 	if err != nil {
-		return nil, fmt.Errorf("failed to add torrent(s) from %s: %w", addTorrentURLsErrorSummary(urls), err)
+		return nil, fmt.Errorf("failed to add torrent(s) from %s: %w", addTorrentURLsErrorSummary(urls), hideURLs(err, urls))
 	}
 
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_urls")

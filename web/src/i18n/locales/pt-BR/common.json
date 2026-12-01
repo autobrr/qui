@@ -43,6 +43,20 @@
     "reportThis": "Relatar",
     "subtitle": "Seu relato vai para os mantenedores do qui.",
     "textLabel": "Seu relato",
+    "image": {
+      "hint": "Cole, solte ou escolha uma imagem PNG, JPEG ou WebP.",
+      "pick": "Escolher uma imagem",
+      "replace": "Substituir",
+      "remove": "Remover",
+      "reading": "Preparando a imagem…",
+      "preview": "A imagem a enviar",
+      "secrets": "O qui remove os metadados da imagem, mas não os segredos nela. Confira a imagem antes de enviar.",
+      "errors": {
+        "unsupported": "Escolha uma imagem PNG, JPEG ou WebP.",
+        "unreadable": "O qui não conseguiu ler esta imagem.",
+        "tooLarge": "A imagem tem mais de 10 MB."
+      }
+    },
     "subject": {
       "notice": "Aviso do sistema",
       "noticeNote": "O aviso acima. Deixe-o de fora para relatar outra coisa.",
@@ -193,6 +207,9 @@
         "closedNoReason": "Fechado",
         "notSent": "Não enviado"
       },
+      "sentAnonymously": "Enviado anonimamente",
+      "viewOnBrrbin": "Ver no brrbin",
+      "viewOnBrrbinHint": "Entre no brrbin com {{provider}} como {{name}} para abrir este relato.",
       "delete": "Excluir relato",
       "deleteUnavailable": "O brrbin não pode excluir relatos agora. Tente de novo mais tarde.",
       "deleteFailed": "Não foi possível excluir o relato: {{message}}",
@@ -301,7 +318,11 @@
     "copyValue": "Copiar {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Entendi"
+    "gotIt": "Entendi",
+    "problemReports": {
+      "title": "Relate um problema pelo qui",
+      "description": "Conte aos mantenedores o que deu errado. O qui adiciona os detalhes de que eles precisam e não envia nada até você enviar."
+    }
   },
   "placeholders": {
     "search": "Buscar...",

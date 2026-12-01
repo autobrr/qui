@@ -42,6 +42,20 @@
     "reportThis": "신고",
     "subtitle": "신고 내용은 qui 관리자에게 전달됩니다.",
     "textLabel": "신고 내용",
+    "image": {
+      "hint": "PNG, JPEG 또는 WebP 이미지를 붙여넣거나, 끌어다 놓거나, 선택하세요.",
+      "pick": "이미지 선택",
+      "replace": "바꾸기",
+      "remove": "제거",
+      "reading": "이미지 준비 중…",
+      "preview": "보낼 이미지",
+      "secrets": "qui는 이미지의 메타데이터를 제거하지만, 이미지 속 비밀 정보는 제거하지 않습니다. 보내기 전에 이미지를 확인하세요.",
+      "errors": {
+        "unsupported": "PNG, JPEG 또는 WebP 이미지를 선택하세요.",
+        "unreadable": "qui가 이 이미지를 읽지 못했습니다.",
+        "tooLarge": "이미지가 10MB보다 큽니다."
+      }
+    },
     "subject": {
       "notice": "시스템 알림",
       "noticeNote": "위의 알림입니다. 다른 내용을 신고하려면 제외하세요.",
@@ -185,6 +199,9 @@
         "closedNoReason": "닫힘",
         "notSent": "전송되지 않음"
       },
+      "sentAnonymously": "익명으로 보냄",
+      "viewOnBrrbin": "brrbin에서 보기",
+      "viewOnBrrbinHint": "이 신고를 열려면 {{provider}}의 {{name}} 계정으로 brrbin에 로그인하세요.",
       "delete": "신고 삭제",
       "deleteUnavailable": "brrbin이 지금은 신고를 삭제할 수 없습니다. 나중에 다시 시도하세요.",
       "deleteFailed": "신고를 삭제하지 못했습니다: {{message}}",
@@ -292,7 +309,11 @@
     "copyValue": "{{label}} 복사"
   },
   "featureNotice": {
-    "gotIt": "확인"
+    "gotIt": "확인",
+    "problemReports": {
+      "title": "qui에서 바로 문제 신고",
+      "description": "무엇이 잘못됐는지 qui 관리자에게 알려 주세요. qui가 필요한 정보를 덧붙이며, 직접 보내기 전에는 아무것도 보내지 않습니다."
+    }
   },
   "placeholders": {
     "search": "검색...",

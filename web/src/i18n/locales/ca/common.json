@@ -43,6 +43,20 @@
     "reportThis": "Informa d'això",
     "subtitle": "El teu informe va als mantenidors de qui.",
     "textLabel": "El teu informe",
+    "image": {
+      "hint": "Enganxa, deixa anar o tria una imatge PNG, JPEG o WebP.",
+      "pick": "Tria una imatge",
+      "replace": "Substitueix",
+      "remove": "Elimina",
+      "reading": "S'està preparant la imatge…",
+      "preview": "La imatge que s'enviarà",
+      "secrets": "qui elimina les metadades de la imatge, però no els secrets que contingui. Revisa la imatge abans d'enviar-la.",
+      "errors": {
+        "unsupported": "Tria una imatge PNG, JPEG o WebP.",
+        "unreadable": "qui no ha pogut llegir aquesta imatge.",
+        "tooLarge": "La imatge fa més de 10 MB."
+      }
+    },
     "subject": {
       "notice": "Avís del sistema",
       "noticeNote": "L'avís de dalt. Deixa'l fora per informar d'una altra cosa.",
@@ -193,6 +207,9 @@
         "closedNoReason": "Tancat",
         "notSent": "No enviat"
       },
+      "sentAnonymously": "Enviat de forma anònima",
+      "viewOnBrrbin": "Mostra a brrbin",
+      "viewOnBrrbinHint": "Inicia la sessió a brrbin amb {{provider}} com a {{name}} per obrir aquest informe.",
       "delete": "Esborra l'informe",
       "deleteUnavailable": "brrbin no pot esborrar informes ara mateix. Torna-ho a provar més tard.",
       "deleteFailed": "No s'ha pogut esborrar l'informe: {{message}}",
@@ -301,7 +318,11 @@
     "copyValue": "Copia {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Entesos"
+    "gotIt": "Entesos",
+    "problemReports": {
+      "title": "Informa d'un problema des de qui",
+      "description": "Explica als mantenidors què ha fallat. qui hi afegeix els detalls que necessiten i no envia res fins que tu ho facis."
+    }
   },
   "placeholders": {
     "search": "Cerca...",

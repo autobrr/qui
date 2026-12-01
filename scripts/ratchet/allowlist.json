@@ -55,7 +55,6 @@
     "internal/services/automations/evaluator.go": 2,
     "internal/services/automations/processor.go": 5,
     "internal/services/automations/service.go": 3,
-    "internal/services/automations/validate.go": 1,
     "internal/services/crossseed/align.go": 3,
     "internal/services/crossseed/batch_matching.go": 2,
     "internal/services/crossseed/completion.go": 1,
@@ -91,8 +90,7 @@
     "internal/services/reannounce/service.go": 2,
     "internal/services/trackericons/service.go": 1,
     "internal/testutil/qbtstub/qbtstub.go": 1,
-    "pkg/hardlinktree/plan.go": 1,
-    "pkg/redact/redact.go": 1
+    "pkg/hardlinktree/plan.go": 1
   },
   "hashset": {
     "internal/api/handlers/torrents.go": 5,

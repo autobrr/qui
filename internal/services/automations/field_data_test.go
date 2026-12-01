@@ -158,8 +158,8 @@ func TestNeedsFor(t *testing.T) {
 }
 
 func TestConditionDataKnown_NoContextIsUnknown(t *testing.T) {
-	for field, data := range conditionFieldData {
-		if data.known != nil {
+	for field, spec := range ConditionFields {
+		if spec.known != nil {
 			require.False(t, conditionDataKnown(field, "hash", nil), field)
 		}
 	}

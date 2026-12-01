@@ -7755,20 +7755,19 @@ paths:
         Returns the Sent reports of this qui, the newest first, each with its Report status. When at least one report
         exists, qui first asks brrbin once for the statuses of the reports sent in the last 90 days, and stores each
         status that changed with the time of the change. A report that brrbin no longer has keeps its last status.
-        When brrbin fails, the route returns the stored statuses. It answers 404 while the problemReports Experimental
-        feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser can use this
-        route.
+        When brrbin fails, the route returns the stored statuses. The answer also holds the address of brrbin that
+        qui sends reports to, from which the web app builds the link of each report and the privacy link. It answers
+        404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in the
+        config. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
         '200':
-          description: Sent reports, the newest first
+          description: Sent reports, the newest first, and the brrbin address
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ListedProblemReport'
+                $ref: '#/components/schemas/SentProblemReportList'
         '403':
           description: Problem reports are off in the qui config
           content:
@@ -11501,9 +11500,12 @@ components:
 
     ProblemReportFacts:
       type: object
-      description: What qui's server adds to a Problem report, with every text part cleaned
-      required: [qui, instances, notices, logs]
+      description: What qui's server adds to a Problem report, with every text part cleaned, and the brrbin address that the report goes to
+      required: [brrbinUrl, qui, instances, notices, logs]
       properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
         qui:
           type: object
           required: [version, startedAt, os, arch, appContainer, database, logLevel, experimentalFeatures]
@@ -11705,6 +11707,23 @@ components:
           type: string
           format: date-time
           description: When qui last saw the status change. A new report has its sentAt.
+        sender:
+          $ref: '#/components/schemas/ProblemReportSender'
+          description: >-
+            Who sent the report: anonymous, or the GitHub or Discord name it was sent as. brrbin shows a report at
+            `<brrbinUrl>/r/<id>` to the account that sent it. Absent for a report sent before qui stored the sender.
+    SentProblemReportList:
+      type: object
+      description: The Sent reports of this qui and the brrbin address they went to
+      required: [brrbinUrl, reports]
+      properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListedProblemReport'
 
     ProblemReportSender:
       type: object

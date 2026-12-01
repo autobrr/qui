@@ -62,6 +62,9 @@ func FuzzNormalizePath(f *testing.F) {
 		if IsAbsolute(got) != absolute {
 			t.Fatalf("%q is absolute: %t, and it normalizes to %q, which is absolute: %t", p, absolute, got, !absolute)
 		}
+		if drive := IsWindowsDriveAbs(strings.ReplaceAll(p, `\`, "/")); IsWindowsDriveAbs(got) != drive {
+			t.Fatalf("%q is a drive path: %t, and it normalizes to %q, which is a drive path: %t", p, drive, got, !drive)
+		}
 		if absolute && slices.Contains(strings.Split(got, "/"), "..") {
 			t.Fatalf("the absolute path %q normalizes to %q, which climbs above its root", p, got)
 		}

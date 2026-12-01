@@ -42,6 +42,20 @@
     "reportThis": "回報此問題",
     "subtitle": "你的回報會傳送給 qui 維護者。",
     "textLabel": "你的回報",
+    "image": {
+      "hint": "貼上、拖放或選擇一張 PNG、JPEG 或 WebP 圖片。",
+      "pick": "選擇圖片",
+      "replace": "替換",
+      "remove": "移除",
+      "reading": "正在準備圖片…",
+      "preview": "要傳送的圖片",
+      "secrets": "qui 會移除圖片的中繼資料，但不會移除圖片中的機密資訊。傳送前請檢查圖片。",
+      "errors": {
+        "unsupported": "請選擇 PNG、JPEG 或 WebP 圖片。",
+        "unreadable": "qui 無法讀取這張圖片。",
+        "tooLarge": "圖片大於 10 MB。"
+      }
+    },
     "subject": {
       "notice": "系統通知",
       "noticeNote": "即上方的通知。如要回報其他問題，請將其排除。",
@@ -185,6 +199,9 @@
         "closedNoReason": "已關閉",
         "notSent": "未傳送"
       },
+      "sentAnonymously": "匿名傳送",
+      "viewOnBrrbin": "在 brrbin 上檢視",
+      "viewOnBrrbinHint": "請使用 {{provider}} 帳號 {{name}} 登入 brrbin 以開啟此回報。",
       "delete": "刪除回報",
       "deleteUnavailable": "brrbin 現在無法刪除回報。請稍後再試。",
       "deleteFailed": "無法刪除回報：{{message}}",
@@ -292,7 +309,11 @@
     "copyValue": "複製 {{label}}"
   },
   "featureNotice": {
-    "gotIt": "知道了"
+    "gotIt": "知道了",
+    "problemReports": {
+      "title": "在 qui 中直接回報問題",
+      "description": "告訴維護者出了什麼問題。qui 會附上他們需要的詳細資訊，在你傳送之前不會傳送任何內容。"
+    }
   },
   "placeholders": {
     "search": "搜尋...",

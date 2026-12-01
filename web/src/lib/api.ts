@@ -10,7 +10,6 @@ import type {
   AddRSSFolderRequest,
   AddTorrentResponse,
   ApplicationInfo,
-  ListedProblemReport,
   ProblemReportFacts,
   ProblemReportPayload,
   ProblemReportProvider,
@@ -18,6 +17,7 @@ import type {
   ProblemReportSignInState,
   ProblemReportSubject,
   SentProblemReport,
+  SentProblemReportList,
   AppPreferences,
   PreferenceField,
   NetworkBindingInterface,
@@ -2449,11 +2449,12 @@ class ApiClient {
     return this.request<ProblemReportFacts>(`/problem-reports/facts?${params}`)
   }
 
-  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender): Promise<SentProblemReport> {
+  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender, image?: Blob): Promise<SentProblemReport> {
     const endpoint = "/problem-reports"
     const formData = new FormData()
     formData.append("report", JSON.stringify(report))
     formData.append("sender", JSON.stringify(sender))
+    if (image) formData.append("image", image, "image")
 
     const response = await ssoSafeFetch(`${API_BASE}${endpoint}`, {
       method: "POST",
@@ -2469,8 +2470,8 @@ class ApiClient {
     return response.json()
   }
 
-  async getSentProblemReports(): Promise<ListedProblemReport[]> {
-    return this.request<ListedProblemReport[]>("/problem-reports")
+  async getSentProblemReports(): Promise<SentProblemReportList> {
+    return this.request<SentProblemReportList>("/problem-reports")
   }
 
   async deleteProblemReport(id: string): Promise<void> {

@@ -6,6 +6,7 @@
 import { openCommandPalette } from "@/components/command-palette/open"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
 import { SystemNoticeMenuItems } from "@/components/layout/SystemNoticeMenuItems"
+import { ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { openSupport } from "@/components/support/open"
 import { useSupportShortcutHidden } from "@/components/support/reminder"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
@@ -389,6 +390,7 @@ export function MobileFooterNav() {
                 {isSupporter ? t("support.supporter.title") : t("support.title")}
               </DropdownMenuItem>
             )}
+            <ProblemReportMenuItem />
 
             <DropdownMenuSeparator />
 
