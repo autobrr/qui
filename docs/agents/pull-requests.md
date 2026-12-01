@@ -16,16 +16,20 @@ Before you post or apply a review suggestion that changes or removes a code bran
 - When available, use the `simple-english`, `unslop`, and `stop-slop` skills for documentation prose.
 - Keep `README.md` concise; put feature deep-dives in `documentation/docs/`.
 - Netlify builds getqui.com from `main`, so a docs change merged to `develop` goes live with the next release, or earlier through a PR to `main` that cherry-picks the squashed commit (`main` is protected). After that PR merges, a maintainer merges `main` into `develop`.
+- A pull request writes no release notes page. `release-notes.yml` writes `documentation/blog/` from the published GitHub release, and the maintainer writes its Highlights. Text that users should read in the release notes goes in the Breaking change or Behaviour change section of the PR body.
 - Internal notes live in `docs/`. Git ignores `docs/` except the paths that `.gitignore` allows. To commit a new note, add a `!docs/<file>` line to `.gitignore`.
 
-## Title and body
+## Title, body, and labels
 
 - Fill `.github/pull_request_template.md` into the PR body; `gh pr create --body` does not auto-fill it.
+- Set labels with `gh pr create --label` when the PR opens. A check reads the labels of the event that started its run: the Match corpus check reads `corpus-change`, and the PR title check reads `BREAKING CHANGE`. Only a maintainer sets `BREAKING CHANGE`, `exceptions-approved`, and `bench-approved`.
 - The PR title becomes the squash commit subject, and GitHub adds " (#N)". Keep the title plus " (#N)" at 72 characters or less. Before you say that any PR is ready to merge, a contributor's PR too, check its title and offer a shorter one if it is too long.
 
 ## What CI runs
 
 CI runs `go test -race -timeout 20m` in `release.yml` on pull requests, on pushes to `main` and `develop`, and on tags. Three `Go tests` jobs split the packages between them, and the `Run tests` job fails when one of them fails and merges their coverage profiles. A change that touches only paths in the `paths-ignore` list of `release.yml` skips it. `lint.yml` runs `go vet ./...` on Windows for every PR, which compiles each package and its tests. No PR runs the tests on Windows: `windows-tests.yml` runs the native Windows `go test -count=1 ./...` once a night on `develop` (ADR 0088). For a PR that changes Windows-only code, a maintainer can run it on the branch with `gh workflow run windows-tests.yml --ref <branch>`. `test.yml` runs the Postgres tests, the migration parity check, the automations docs JSON examples test, and the generated JSON reference test, also on a PR that changes only `documentation/`.
+
+`mutation.yml` mutates the changed Go lines of each pull request (ADR 0085). Some minutes after the pull request opens, and after each push, it posts each line with a mutant that no test catches as a review thread, which says how to answer it. A pull request from a fork gets the list only in the job summary. Do not run `make mutation` on your machine: wait for the threads.
 
 When fixing a Windows CI failure, rerun the affected test on native Windows. When a change affects Windows runtime behavior, run a focused native check before merge. This includes shared code whose behavior depends on Windows paths, file locking, cleanup, or subprocess startup. Record the tested revision, Windows environment, command, and result, or link the native run.
 

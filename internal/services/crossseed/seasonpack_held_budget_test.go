@@ -84,15 +84,16 @@ func BenchmarkSeasonPackCheck(b *testing.B) {
 		heldTitles := library.checksPacks(library.heldTitles(b.Context(), b, library.releases, source))
 		waitForAlternateTitles(b, heldTitles)
 		for name, req := range packBudgetCases(b) {
-			b.Run(fmt.Sprintf("%d torrents/%s/full scan", size, name), func(b *testing.B) { benchmarkPackCheck(b, fullScan, req, 0) })
-			b.Run(fmt.Sprintf("%d torrents/%s/held titles", size, name), func(b *testing.B) { benchmarkPackCheck(b, heldTitles, req, 20*time.Millisecond) })
+			b.Run(fmt.Sprintf("%d torrents/%s/full scan", size, name), func(b *testing.B) { library.benchmarkPackCheck(b, fullScan, req, 0) })
+			b.Run(fmt.Sprintf("%d torrents/%s/held titles", size, name), func(b *testing.B) { library.benchmarkPackCheck(b, heldTitles, req, 20*time.Millisecond) })
 		}
 	}
 }
 
-func benchmarkPackCheck(b *testing.B, svc *Service, req *SeasonPackCheckRequest, target time.Duration) {
+func (l *bigHeldLibrary) benchmarkPackCheck(b *testing.B, svc *Service, req *SeasonPackCheckRequest, target time.Duration) {
 	b.Helper()
 	checkSeasonPack(b, svc, req)
+	l.syncNow(b)
 	b.ReportAllocs()
 	for b.Loop() {
 		checkSeasonPack(b, svc, req)

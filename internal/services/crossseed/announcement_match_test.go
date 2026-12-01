@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 type announcementLookupCountingSyncManager struct {
@@ -20,9 +21,9 @@ type announcementLookupCountingSyncManager struct {
 	lookups int
 }
 
-func (m *announcementLookupCountingSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *announcementLookupCountingSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	m.lookups++
-	return m.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return m.fakeSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func TestClassifyAnnouncementSourceKnownSize(t *testing.T) {

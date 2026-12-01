@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { TorznabSearchCacheMetadata } from "./indexers"
+import type { IndexerWait, TorznabSearchCacheMetadata } from "./indexers"
 import type { FailureReason, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
 
 export interface CrossSeedTorrentInfo {
@@ -129,6 +129,7 @@ export interface CrossSeedSearchIndexerOutcome {
   indexerId: number
   status: CrossSeedSearchIndexerStatus
   detail?: FailureReason
+  wait?: IndexerWait
   candidates: number
 }
 

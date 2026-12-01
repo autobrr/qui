@@ -181,8 +181,8 @@
         ],
         "modal": [
           "add-instance",
-          "install-update",
-          "theme-menu"
+          "theme-menu",
+          "whats-new"
         ],
         "payment_id": "string",
         "status": "string",
@@ -355,14 +355,21 @@
       "routes": [
         "/_authenticated/dashboard"
       ],
-      "steps": []
+      "steps": [
+        "In a phone-width viewport, open /dashboard and tap an instance row in the list \"Instances\" below the Library card. A sheet opens from the bottom with the name of the instance, its speeds, its all-time totals, and facts such as Host, Torrents, and Free space.",
+        "Tap \"Open torrents\" to go to the torrent list of the instance, or swipe the sheet down to close it."
+      ]
     },
     "web/src/components/display-profiles/DisplayProfileSheet.tsx#DisplayProfileSheet": {
       "routes": [
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId"
       ],
-      "steps": []
+      "steps": [
+        "In a phone-width viewport, open /instances/<id>, tap the sort button above the torrent cards (\"Sort: Recently Added\"), then tap \"Display profile\" at the top of the menu. A sheet titled \"Display profile\" opens from the bottom.",
+        "Tap a profile to use it in this browser. The sheet closes.",
+        "Or tap \"New profile from this setup…\" to open the dialog \"New profile\", or \"Manage profiles…\" to open /settings?tab=display-profiles. The X in the corner closes the sheet."
+      ]
     },
     "web/src/components/display-profiles/NewDisplayProfileDialog.tsx#NewDisplayProfileDialog": {
       "routes": [
@@ -476,6 +483,34 @@
         "/_authenticated/cross-seed",
         "/_authenticated/settings"
       ],
+      "steps": [
+        "Open /settings?tab=external-programs and click \"Add program\". The editor \"Add external program\" opens: a dialog on a computer, a sheet from the bottom of the screen at phone width. \"Block a hash\" on /cross-seed?tab=blocklist opens the same editor.",
+        "Fill in \"Name\" and \"Program path\", then click \"Add program\". The editor closes, a toast says \"External program created successfully\", and the program shows in the list.",
+        "\"Cancel\" or the X in the corner closes the editor and saves nothing."
+      ]
+    },
+    "web/src/components/kit/ResponsiveDialog.tsx#BottomSheet": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/cross-seed",
+        "/_authenticated/dashboard",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/search",
+        "/_authenticated/settings"
+      ],
+      "steps": []
+    },
+    "web/src/components/kit/ResponsiveDialog.tsx#ResponsiveDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/cross-seed",
+        "/_authenticated/dashboard",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/search",
+        "/_authenticated/settings"
+      ],
       "steps": []
     },
     "web/src/components/layout/Header.tsx#Header": {
@@ -494,13 +529,22 @@
       "routes": [
         "/_authenticated"
       ],
-      "steps": []
+      "steps": [
+        "Start qui with problemReports in experimentalFeatures, for example QUI__EXPERIMENTAL_FEATURES=problemReports.",
+        "Click the Report a problem icon in the sidebar footer. With the sidebar collapsed, pick Report a problem in the More actions menu at its foot. On a phone, pick it in the Settings menu of the bottom bar. Or press Ctrl+K and pick Report a problem.",
+        "Type what went wrong in \"Your report\" and press Send. The dialog closes and a toast says \"Report sent\".",
+        "Open the dialog again and click Sent reports. Each report shows its status, such as Received or Became issue #N."
+      ]
     },
     "web/src/components/search/ChecklistPicker.tsx#ChecklistPicker": {
       "routes": [
         "/_authenticated/search"
       ],
-      "steps": []
+      "steps": [
+        "In a phone-width viewport, open /search and tap \"Indexers\" next to \"Advanced\". A sheet titled \"Indexers to search\" lists each indexer with a checkbox.",
+        "Tick or untick indexers, or tap \"All\" or \"None\" in the header, then tap \"Done\" or swipe the sheet down.",
+        "After a search, a filter button above the results, such as \"Source\" or \"Group\", opens the same sheet with the values of that column. Tick a value and tap \"Done\": the results show only the matching rows, and the button shows the number of ticked values."
+      ]
     },
     "web/src/components/settings/ApiKeysManager.tsx#ApiKeysManager": {
       "routes": [
@@ -512,7 +556,10 @@
       "routes": [
         "/_authenticated/settings"
       ],
-      "steps": []
+      "steps": [
+        "In a phone-width viewport, open /settings?tab=api, tap \"Create API Key\", then tap \"Pick a template\" under \"Template\". A sheet titled \"Pick a template\" lists each template with a short description.",
+        "Tap a template, for example \"dashbrr\". The sheet closes, the button shows the name of the template with its description below it, and the Permissions of the template are ticked. Swipe the sheet down to close it without a pick."
+      ]
     },
     "web/src/components/settings/InstallUpdateButton.tsx#InstallUpdateButton": {
       "routes": [
@@ -580,7 +627,11 @@
       "routes": [
         "/_authenticated"
       ],
-      "steps": []
+      "steps": [
+        "Open /instances/<id>, right-click a torrent row, and click \"Delete\" at the bottom of the menu. The dialog asks \"Delete 1 torrent(s)?\".",
+        "Or tick the boxes of several rows and click the trash icon at the right end of the bar above the list. The title counts the ticked torrents.",
+        "Tick \"Also delete files from disk\" to remove the files too, then click \"Delete\". A toast confirms the delete. \"Cancel\" closes the dialog and keeps the torrents."
+      ]
     },
     "web/src/components/torrents/FilterViewsSection.tsx#FilterViewsSection": {
       "routes": [
@@ -686,7 +737,11 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId"
       ],
-      "steps": []
+      "steps": [
+        "In a phone-width viewport, long-press a torrent card to enter selection mode, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits\" or \"Set Speed Limits\". The sheet opens from the bottom.",
+        "Share limits: for \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\" and type a value, or tap \"Set all to Global\". Speed limits: turn on the upload or the download switch and type a limit in KB/s.",
+        "Tap \"Apply Limits\". The sheet closes and a toast confirms the change. \"Cancel\" or a swipe down closes the sheet and changes nothing."
+      ]
     },
     "web/src/components/torrents/TorrentDialogs.tsx#LocationWarningDialog": {
       "routes": [
@@ -803,7 +858,8 @@
       ],
       "steps": [
         "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar.",
-        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly."
+        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly.",
+        "Swipe the sheet down to close it."
       ]
     },
     "web/src/components/transfers/TransferDetailsDialog.tsx#TransferDetailsDialog": {
@@ -844,6 +900,17 @@
         "/add"
       ],
       "steps": []
+    },
+    "web/src/components/whats-new/WhatsNewDialog.tsx#WhatsNewDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/settings"
+      ],
+      "steps": [
+        "Start a qui build whose version is older than the latest release, with update checks on. The sidebar shows \"Update to\" and the new version.",
+        "Click \"Update to\" in the sidebar, or open /settings?tab=application and click \"What's new\" in the Update status row. In a phone-width viewport, open the menu in the bottom bar and tap \"Update Available\".",
+        "The dialog shows the Highlights of the release. Click \"New features\" or \"Bug fixes\" under \"All changes\" to see the changes by area, click \"Full release notes\" to open the release on GitHub, or click \"Install update\"."
+      ]
     },
     "web/src/layouts/AppLayout.tsx#AppLayoutContent": {
       "routes": [

@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -72,7 +73,7 @@ type seasonPackAdder interface {
 
 type qbittorrentSync interface {
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	ExportTorrent(ctx context.Context, instanceID int, hash string) ([]byte, string, string, error)
 	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 	GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error)
@@ -81,10 +82,10 @@ type qbittorrentSync interface {
 	GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error)
 	ExtractDomainFromURL(urlStr string) string
 	GetSyncOwner(ctx context.Context, instanceID int) (*syncowner.Owner, error)
-	RenameTorrent(ctx context.Context, instanceID int, hash, name string) error
+	RenameTorrent(ctx context.Context, instanceID int, hash, name string, actor qbittorrent.Actor) error
 	GetCategories(ctx context.Context, instanceID int) (map[string]qbt.Category, error)
 	CreateCategory(ctx context.Context, instanceID int, name string, path string) error
-	GetDirectoryContentCtx(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode, withMetadata bool) (any, error)
+	AwaitDirectoryContent(ctx context.Context, instanceID int, dirPath string, mode qbt.DirectoryContentMode) (any, error)
 }
 
 const (
@@ -222,10 +223,12 @@ type Service struct {
 
 	metadataCredsRevisionLoader func(ctx context.Context) (time.Time, error)
 	metadataCredentialLoader    func(ctx context.Context) (apiKey, pin string, err error)
+	metadataTransport           http.RoundTripper
 	metadataService             *metadata.Service
 	metadataMu                  sync.RWMutex
 	metadataCredsRevision       time.Time
 	metadataCredsFingerprint    string
+	metadataLoadFailing         atomic.Bool
 
 	activityPublisher activity.Publisher
 }
@@ -233,6 +236,7 @@ type Service struct {
 type serviceSync interface {
 	qbittorrentSync
 	adderSync
+	partialPoolSync
 	alignerSync
 	copyGroupsSync
 	torrentLabels
@@ -265,6 +269,7 @@ type Parts struct {
 	Settler                *Settler
 	MetadataCredsRevision  func(ctx context.Context) (time.Time, error)
 	MetadataCredentials    func(ctx context.Context) (apiKey, pin string, err error)
+	MetadataTransport      http.RoundTripper
 	HelperTorrents         helperTorrents
 	MediaIDCache           mediaIDCache
 	BackendPool            *fsops.Pool
@@ -323,7 +328,8 @@ func NewService(p Parts) *Service {
 		settler:                     p.Settler,
 		metadataCredsRevisionLoader: p.MetadataCredsRevision,
 		metadataCredentialLoader:    p.MetadataCredentials,
-		metadataService:             metadata.NewService("", ""),
+		metadataTransport:           p.MetadataTransport,
+		metadataService:             metadata.NewService("", "", p.MetadataTransport),
 		activityPublisher:           p.Activity,
 		analyzeMediaFile:            analyzeMediaFile,
 	}
@@ -350,32 +356,43 @@ func NewService(p Parts) *Service {
 
 func (s *Service) MetricsCollectors() []prometheus.Collector { return s.metrics.Collectors() }
 
+func (s *Service) metadataLoadRecovered() {
+	if s.metadataLoadFailing.Load() {
+		s.metadataLoadFailing.Store(false)
+	}
+}
+
+func (s *Service) keepMetadataService(err error, msg string) *metadata.Service {
+	event := log.Trace()
+	if s.metadataLoadFailing.CompareAndSwap(false, true) {
+		event = log.Debug()
+	}
+	event.Err(err).Msg(msg)
+	s.metadataMu.RLock()
+	defer s.metadataMu.RUnlock()
+	return s.metadataService
+}
+
 func (s *Service) getMetadataService(ctx context.Context) *metadata.Service {
 	revision, err := s.metadataCredsRevisionLoader(ctx)
 	if err != nil {
-		log.Debug().Err(err).Msg("metadata: failed to load TVDB credential revision, using existing service")
-		s.metadataMu.RLock()
-		svc := s.metadataService
-		s.metadataMu.RUnlock()
-		return svc
+		return s.keepMetadataService(err, "metadata: failed to load TVDB credential revision, using existing service")
 	}
 
 	s.metadataMu.RLock()
 	if revision.Equal(s.metadataCredsRevision) {
 		svc := s.metadataService
 		s.metadataMu.RUnlock()
+		s.metadataLoadRecovered()
 		return svc
 	}
 	s.metadataMu.RUnlock()
 
 	apiKey, pin, err := s.metadataCredentialLoader(ctx)
 	if err != nil {
-		log.Debug().Err(err).Msg("metadata: failed to load TVDB credentials, using existing service")
-		s.metadataMu.RLock()
-		svc := s.metadataService
-		s.metadataMu.RUnlock()
-		return svc
+		return s.keepMetadataService(err, "metadata: failed to load TVDB credentials, using existing service")
 	}
+	s.metadataLoadRecovered()
 
 	fingerprint := metadataCredentialsFingerprint(apiKey, pin)
 
@@ -395,7 +412,7 @@ func (s *Service) getMetadataService(ctx context.Context) *metadata.Service {
 	}
 
 	if fingerprint != s.metadataCredsFingerprint || !revision.Equal(s.metadataCredsRevision) {
-		s.metadataService = metadata.NewService(apiKey, pin)
+		s.metadataService = metadata.NewService(apiKey, pin, s.metadataTransport)
 		s.metadataCredsRevision = revision
 		s.metadataCredsFingerprint = fingerprint
 	}
@@ -631,7 +648,7 @@ func (s *Service) getTorrentFilesCached(ctx context.Context, instanceID int, has
 		return cloneTorrentFiles(cached), nil
 	}
 
-	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash})
+	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, err
 	}

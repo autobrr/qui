@@ -42,7 +42,7 @@ func newFoldersRig(stubs map[int]*qbtstub.Server) *foldersRig {
 			return rec.Result(), nil
 		})
 		qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid", APIKey: "test-key"}).WithHTTPClient(&http.Client{Transport: transport})
-		clients[id] = &Client{Client: qbtClient, isHealthy: true}
+		clients[id] = &Client{api: qbtClient, isHealthy: true}
 	}
 	r.sm = &SyncManager{clientPool: &ClientPool{clients: clients}}
 	return r
@@ -412,7 +412,7 @@ func TestInstanceFoldersKeepTheRulesOfTheVersionRead(t *testing.T) {
 	stub.WebAPIVersion = "2.16.2"
 	r := newFoldersRig(map[int]*qbtstub.Server{1: stub})
 	client := r.sm.clientPool.clients[1]
-	client.Client = client.WithHTTPClient(&http.Client{Transport: peerSyncTestTransport(func(req *http.Request) (*http.Response, error) {
+	client.api = client.api.WithHTTPClient(&http.Client{Transport: peerSyncTestTransport(func(req *http.Request) (*http.Response, error) {
 		rec := httptest.NewRecorder()
 		if req.URL.Path == "/api/v2/app/webapiVersion" && r.versionRequests.Add(1) > 1 {
 			rec.WriteHeader(http.StatusBadGateway)

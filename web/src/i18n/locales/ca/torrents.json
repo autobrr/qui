@@ -693,7 +693,6 @@
     "ratio": "Ràtio:",
     "added": "Afegit {{time}}",
     "actionsSheet": {
-      "description": "Trieu una acció per als torrents seleccionats",
       "back": "Enrere",
       "groups": {
         "control": "Control i opcions",

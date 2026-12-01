@@ -29,6 +29,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/torrentadd"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func (j *job) prove(ctx context.Context) error {
@@ -378,8 +379,10 @@ func (j *job) manage(ctx context.Context) error {
 	if len(hashes) == 0 {
 		return nil
 	}
-	err := j.svc.deps.Sync.SetAutoTMM(qbittorrent.WithPostAddBulkActionRetry(ctx), j.target.ID, hashes, true)
-	if err != nil {
+	if err := j.svc.deps.Sync.AwaitAdded(ctx, j.target.ID, infohash.ParseAll(hashes)); err != nil {
+		return err
+	}
+	if err := j.svc.deps.Sync.SetAutoTMM(ctx, j.target.ID, hashes, true, j.actor()); err != nil {
 		return temporary("qui cannot turn on Automatic Torrent Management for %s on %s: %v", j.torrents("the"), j.target.Name, err)
 	}
 	return nil
@@ -488,7 +491,6 @@ func commonRoot(names []string) string {
 }
 
 func (j *job) rename(ctx context.Context, p *part) error {
-	ctx = qbittorrent.WithPostAddBulkActionRetry(ctx)
 	want := names(p.plan)
 	sent := false
 	for poll := range j.svc.deps.Config.Polls {
@@ -497,7 +499,7 @@ func (j *job) rename(ctx context.Context, p *part) error {
 				return err
 			}
 		}
-		files, err := j.svc.deps.Sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(ctx), j.target.ID, p.Hash.String())
+		files, err := j.svc.deps.Sync.GetTorrentFiles(ctx, j.target.ID, p.Hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 		if err != nil || files == nil || len(*files) != len(want) {
 			return temporary("qui cannot read the files of the torrent on %s: %v", j.target.Name, err)
 		}
@@ -507,6 +509,9 @@ func (j *job) rename(ctx context.Context, p *part) error {
 		}
 		if sent {
 			continue
+		}
+		if err := j.svc.deps.Sync.AwaitAdded(ctx, j.target.ID, []infohash.Hash{p.Hash}); err != nil {
+			return err
 		}
 		if err := j.sendRenames(ctx, p, listed, want); err != nil {
 			return err
@@ -531,7 +536,7 @@ func (j *job) sendRenames(ctx context.Context, p *part, listed []qbt.TorrentFile
 				return err
 			}
 		}
-		if err := j.svc.deps.Sync.RenameTorrentFile(ctx, j.target.ID, p.Hash.String(), f.Name, want[i]); err != nil {
+		if err := j.svc.deps.Sync.RenameTorrentFile(ctx, j.target.ID, p.Hash.String(), f.Name, want[i], j.actor()); err != nil {
 			return temporary("qui cannot rename %s to %s on %s: %v", f.Name, want[i], j.target.Name, err)
 		}
 	}
@@ -701,7 +706,10 @@ func (j *job) removeFromSource(ctx context.Context, keep string) error {
 
 func (j *job) startTarget(ctx context.Context, p *part) error {
 	inst := j.instanceOf(p)
-	if err := j.svc.deps.Sync.BulkAction(qbittorrent.WithPostAddBulkActionRetry(ctx), inst.ID, []string{p.Hash.String()}, "resume"); err != nil {
+	if err := j.svc.deps.Sync.AwaitAdded(ctx, inst.ID, []infohash.Hash{p.Hash}); err != nil {
+		return err
+	}
+	if err := j.svc.deps.Sync.BulkAction(ctx, inst.ID, []string{p.Hash.String()}, "resume"); err != nil {
 		return temporary("qui cannot start %s on %s: %v", j.the(p, "the"), inst.Name, err)
 	}
 	cfg := j.svc.deps.Config
@@ -787,7 +795,7 @@ func (j *job) changedOnSource(ctx context.Context) string {
 		if present[i].SavePath != p.SourceSavePath {
 			return "a torrent moved on " + j.source.Name
 		}
-		files, err := j.svc.deps.Sync.GetTorrentFiles(qbittorrent.WithForceFilesRefresh(ctx), j.source.ID, p.Hash.String())
+		files, err := j.svc.deps.Sync.GetTorrentFiles(ctx, j.source.ID, p.Hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 		if err != nil || files == nil {
 			return "qui cannot read the names of the files on " + j.source.Name
 		}

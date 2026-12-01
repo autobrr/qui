@@ -107,7 +107,7 @@ func (s *Service) alignCrossSeed(
 		(!isSingleFileToFolder || !namesMatchIgnoringExtension(trimmedSourceName, trimmedMatchedName))
 
 	if shouldRename {
-		if err := s.syncManager.RenameTorrent(ctx, instanceID, activeHash, trimmedMatchedName); err != nil {
+		if err := s.syncManager.RenameTorrent(ctx, instanceID, activeHash, trimmedMatchedName, crossSeedActor); err != nil {
 			log.Warn().
 				Err(err).
 				Int("instanceID", instanceID).

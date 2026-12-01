@@ -132,6 +132,17 @@ func alternateHashes(snapshot *qbt.SyncSnapshot) map[infohash.Hash]*qbt.Torrent 
 	return alternates
 }
 
+func TorrentHashes(torrents []*qbt.Torrent) *infohash.Set {
+	hashes := infohash.NewSet()
+	for _, t := range torrents {
+		for _, raw := range [...]string{t.Hash, t.InfohashV1, t.InfohashV2} {
+			hash, _ := infohash.Parse(raw)
+			hashes.Add(hash)
+		}
+	}
+	return hashes
+}
+
 func foundTorrents(found []*qbt.Torrent) []*qbt.Torrent {
 	found = slices.DeleteFunc(found, func(t *qbt.Torrent) bool { return t == nil })
 	seen := make(map[*qbt.Torrent]struct{}, len(found))

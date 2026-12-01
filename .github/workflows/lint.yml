@@ -140,6 +140,9 @@ jobs:
           go-version-file: "go.mod"
           cache: true
 
+      - name: Check that no two ADRs share a number
+        run: go test -count=1 ./scripts/adr/
+
       # continue-on-error so a gofix failure reports itself without taking the
       # lint step with it: the job used to fail here and skip linting entirely.
       - name: Check gofix drift on changed Go files
@@ -188,7 +191,7 @@ jobs:
       - name: Lint backend
         uses: golangci/golangci-lint-action@v9.3.0
         with:
-          version: v2.14.0
+          version: v2.15.0
           # The backlog is zero as of this change, so the gate covers the whole
           # repo rather than only changed lines. That is what stops drift
           # accumulating unnoticed again — see #2380.

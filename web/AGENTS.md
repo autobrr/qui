@@ -12,6 +12,7 @@ Frontend rules for work under `web/`. Locale and translation rules live in `web/
 - Before you write or run a frontend test, read `docs/standards/frontend-tests.md`.
 - Before you build or change a tab of Settings, or a module in `src/components/kit/`, read `src/components/kit/AGENTS.md`.
 - Before you change when a tab of `TorrentDetailsPanel.tsx` or the piece bar fetches, or change a `useSyncStream` listener, read "Torrent details" in `docs/agents/frontend-notes.md`.
+- A query that should refresh when the server publishes an activity event gets its key prefix in `web/src/lib/activity-invalidation.ts`, under the event kind and in `ACTIVITY_FEATURE_PREFIXES`.
 - Before you add or review an API call, a page, or demo-only UI, read "getqui.com demo" in `docs/agents/frontend-notes.md`.
 
 ## i18n

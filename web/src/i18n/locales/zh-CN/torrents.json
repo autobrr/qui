@@ -1443,7 +1443,6 @@
     "ratio": "分享率：",
     "added": "添加于{{time}}",
     "actionsSheet": {
-      "description": "选择要对所选种子执行的操作",
       "back": "返回",
       "groups": {
         "control": "控制与选项",

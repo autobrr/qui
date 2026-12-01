@@ -199,7 +199,7 @@ func (f stubTorrentFiles) GetCachedInstanceTorrents(context.Context, int) ([]qbi
 	return []qbittorrent.CrossInstanceTorrentView{{TorrentView: &qbittorrent.TorrentView{Torrent: other}}}, f.err
 }
 
-func (f stubTorrentFiles) GetTorrentFilesBatch(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
+func (f stubTorrentFiles) GetTorrentFilesBatch(context.Context, int, []string, qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	return f.files, nil
 }
 

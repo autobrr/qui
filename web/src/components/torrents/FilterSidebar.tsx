@@ -42,7 +42,7 @@ import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewSta
 import { usePersistedShowEmptyState } from "@/hooks/usePersistedShowEmptyState"
 import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
-import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
+import { hasSidebarFilters } from "@/lib/filter-views"
 import { useIncognito } from "@/lib/incognito"
 import { TRACKER_HEALTH_DISPLAY } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
@@ -1602,10 +1602,6 @@ const FilterSidebarComponent = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Virtualizers are stable refs, only re-measure on viewMode change
   }, [viewMode])
 
-  const clearSidebarFilters = () => {
-    applyFilterChange(EMPTY_SIDEBAR_FILTERS)
-  }
-
   const clearStatusFilter = () => {
     applyFilterChange({
       ...selectedFilters,
@@ -1764,11 +1760,7 @@ const FilterSidebarComponent = ({
                 <span className="text-xs text-muted-foreground animate-pulse">{t("filterSidebar.loading")}</span>
               )}
             </div>
-            <FilterClearButton
-              instanceId={instanceId}
-              hasSidebarFilters={hasActiveFilters}
-              onClearSidebar={clearSidebarFilters}
-            />
+            <FilterClearButton instanceId={instanceId} />
           </div>
 
           {isMobile && (

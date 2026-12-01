@@ -53,6 +53,68 @@ func (r *rig) export(req transfer.ExportRequest) (*transfer.Record, transfer.Exp
 	return r.get(id), res
 }
 
+func TestCancelDuringTheWaitAfterAnExportAddSendsNoRecheck(t *testing.T) {
+	r := newRig(t, exportPolls)
+	s := newShow(t, showName)
+	r.seed(s)
+	write(t, filepath.Join(r.dstDir, showName), s.files)
+	r.dst.ListAfterSyncs = 5
+	added, waiting := false, make(chan struct{})
+	r.dst.OnAdd = func(string) { added = true }
+	r.dst.OnSync = func() {
+		if added {
+			added = false
+			close(waiting)
+		}
+	}
+	req := r.exportRequest(s)
+	req.Paused, req.SkipChecking = true, false
+
+	id, done, err := r.svc.Export(t.Context(), req)
+	require.NoError(t, err)
+	<-waiting
+	require.NoError(t, r.svc.Cancel(t.Context(), id))
+	res, ok := <-done
+	r.svc.Wait()
+
+	require.True(t, ok, "the rule gets a result")
+	require.Equal(t, "Cancelled.", res.Failure)
+	require.Zero(t, r.dst.Writes("torrents/recheck"))
+	require.False(t, r.dst.Has(s.hash), "the cancel took the torrent off the target")
+	require.Equal(t, transfer.StateCancelled, r.get(id).State)
+}
+
+func TestCancelBeforeTheTargetListsAnExportTorrentStillRemovesIt(t *testing.T) {
+	r := newRig(t, exportPolls)
+	s := newShow(t, showName)
+	r.seed(s)
+	write(t, filepath.Join(r.dstDir, showName), s.files)
+	r.dst.ListAfterSyncs = 10
+	added, waiting := false, make(chan struct{})
+	r.dst.OnAdd = func(string) { added = true }
+	r.dst.OnSync = func() {
+		if added {
+			added = false
+			close(waiting)
+		}
+	}
+	req := r.exportRequest(s)
+	req.Paused, req.SkipChecking = true, false
+
+	id, done, err := r.svc.Export(t.Context(), req)
+	require.NoError(t, err)
+	<-waiting
+	require.NoError(t, r.svc.Cancel(t.Context(), id))
+	res, ok := <-done
+	r.svc.Wait()
+
+	require.True(t, ok, "the rule gets a result")
+	require.Equal(t, "Cancelled.", res.Failure)
+	require.Zero(t, r.dst.Writes("torrents/recheck"))
+	require.False(t, r.dst.Has(s.hash), "the cancel took the torrent off the target")
+	require.Equal(t, transfer.StateCancelled, r.get(id).State)
+}
+
 func TestExportAddsTheTorrentAndKeepsTheSource(t *testing.T) {
 	r := newRig(t, exportPolls)
 	r.src.WebAPIVersion, r.dst.WebAPIVersion = "2.9.3", "2.9.3"
@@ -97,16 +159,16 @@ func TestExportAddsNothingWhenTheTargetHasTheTorrent(t *testing.T) {
 
 type deletes struct {
 	mu     sync.Mutex
-	actors []qbittorrent.DeleteActor
+	actors []qbittorrent.Actor
 }
 
-func (d *deletes) NoteDelete(_ int, _ []string, actor qbittorrent.DeleteActor) {
+func (d *deletes) NoteDelete(_ int, _ []string, actor qbittorrent.Actor) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.actors = append(d.actors, actor)
 }
 
-func (d *deletes) list() []qbittorrent.DeleteActor {
+func (d *deletes) list() []qbittorrent.Actor {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.actors)
@@ -131,7 +193,7 @@ func TestExportFailsAndTheNextRuleRunTriesAgain(t *testing.T) {
 	require.False(t, r.dst.Has(s.hash), "qui takes the failed torrent off the target")
 	require.Equal(t, "false", r.dst.LastParams("torrents/delete").Get("deleteFiles"))
 	require.Contains(t, logOf(record), "Removed the torrent from the target, and kept its files.")
-	require.Equal(t, []qbittorrent.DeleteActor{{Kind: qbittorrent.DeleteActorAutomation, RuleName: "export"}}, noted.list())
+	require.Equal(t, []qbittorrent.Actor{{Kind: qbittorrent.ActorAutomation, RuleName: "export"}}, noted.list())
 	require.Equal(t, map[string]string{showName + "/Show.S01E01.mkv": string(half["Show.S01E01.mkv"])}, tree(t, r.dstDir))
 	require.True(t, r.seeding(r.source.ID, s.hash), "the source seeds on")
 

@@ -24,10 +24,10 @@ import { useActiveTaskCount } from "@/hooks/useActiveTaskCount"
 import { useSwipeActions } from "@/hooks/useSwipeActions"
 import { useCopyGroupRows, type CopyGroupRow } from "@/hooks/useCopyGroupRows"
 import { useTorrentListController } from "@/hooks/useTorrentListController"
+import { useTorrentListNarrowing, type Narrowing } from "@/hooks/useTorrentListNarrowing"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { useClientSetting } from "@/lib/client-settings"
-import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
 import { buildTrackerCustomizationLookup, extractTrackerHost, getTrackerCustomizationsCacheKey, resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
@@ -152,6 +152,8 @@ interface MobileSortState {
   field: TorrentSortOptionValue
   order: "asc" | "desc"
 }
+
+const MOBILE_NARROWINGS: readonly Narrowing[] = ["sidebar", "search"]
 
 const DEFAULT_MOBILE_SORT_STATE: MobileSortState = {
   field: "added_on",
@@ -1042,13 +1044,7 @@ export function TorrentCardsMobile({
 
   const stateUnknownForSelection = isAllSelected && selectedTorrents.length < effectiveSelectionCount
 
-  const handleClearSearch = useCallback(() => {
-    if (routeSearch && Object.prototype.hasOwnProperty.call(routeSearch, "q")) {
-      const next = { ...(routeSearch || {}) }
-      delete next.q
-      navigateWithSearch({ navigate, search: next, replace: true })
-    }
-  }, [navigate, routeSearch])
+  const narrowing = useTorrentListNarrowing(instanceId, MOBILE_NARROWINGS)
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden" onPointerDownCapture={closeSwipedCard}>
@@ -1172,7 +1168,7 @@ export function TorrentCardsMobile({
             <Button
               variant="ghost"
               size="sm"
-              onClick={handleClearSearch}
+              onClick={() => narrowing.clear(["search"])}
               className="h-7 px-2 text-xs font-medium text-primary hover:text-primary"
               aria-label={t("mobileCards.clearSearchFilter")}
             >
@@ -1198,11 +1194,7 @@ export function TorrentCardsMobile({
       >
         {torrents.length === 0 && !isLoading && (
           <div className="flex h-full items-center justify-center px-4">
-            <TorrentListEmptyState
-              hasFilters={hasSidebarFilters(filters)}
-              hasSearch={Boolean(effectiveSearch)}
-              onClearFilters={onFilterChange ? () => onFilterChange(EMPTY_SIDEBAR_FILTERS) : undefined}
-            />
+            <TorrentListEmptyState narrowing={narrowing} />
           </div>
         )}
         <div

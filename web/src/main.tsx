@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client"
 import App from "./App.tsx"
 import { keepDocumentAtTop } from "@/lib/document-scroll"
 import { setupLaunchQueueConsumer } from "@/lib/launch-queue"
+import { markArrivalAfterReload } from "@/lib/page-version"
 import { initializePWANativeTheme } from "@/utils/pwaNativeTheme"
 import { initializeTheme } from "@/utils/theme"
 import { initI18n } from "./i18n"
@@ -15,6 +16,7 @@ import { setupPWAAutoUpdate } from "./pwa"
 import "./index.css"
 import "./spreadsheet-chrome.css"
 
+markArrivalAfterReload()
 setupLaunchQueueConsumer()
 keepDocumentAtTop()
 

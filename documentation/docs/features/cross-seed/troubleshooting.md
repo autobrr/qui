@@ -13,6 +13,8 @@ description: Why a cross-seed was not added, why rechecks happen, and how to fix
 
 Indexers limit request frequency. If you see an error such as `indexer TorrentLeech query rate-limited until ...`, qui uses the Retry-After value from the response, or 1 minute if the indexer sends none. It skips that indexer until the cooldown ends. qui tracks search (`query`) and download (`grab`) cooldowns separately. The **Scheduler Activity** panel on the Indexers page shows which indexers are in cooldown and when they become ready.
 
+If Prowlarr turned the indexer off after failures, the error reads `indexer ... is Unavailable in Prowlarr until ...`. Fix the indexer in Prowlarr and press **Test** there, and qui uses it again within a minute.
+
 ### Release didn't match
 
 qui uses strict matching to ensure that cross-seeds have identical files. Both releases must match on:

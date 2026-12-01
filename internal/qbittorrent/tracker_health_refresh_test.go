@@ -59,7 +59,7 @@ func newTrackerHealthRig(t *testing.T) *trackerHealthRig {
 	client, err := NewClientWithTimeout(1, srv.URL, "", "", "", nil, nil, false, time.Second, time.Second)
 	require.NoError(t, err)
 	t.Cleanup(client.optimisticUpdates.Close)
-	serveInProcess(client.Client, handler)
+	serveInProcess(client.api, handler)
 	require.NoError(t, client.SyncOwner().Sync(t.Context()))
 	require.True(t, client.Supports(CapTrackerHealth))
 

@@ -13,6 +13,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/redact"
 )
 
 type statusRecorder struct {
@@ -27,17 +28,20 @@ func (r *statusRecorder) WriteHeader(code int) {
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-func (h *Handler) interceptForFolderCleanup(w http.ResponseWriter, r *http.Request, opFor func(form qbtForm) (qbittorrent.FolderCleanupOp, bool)) {
+func (h *Handler) interceptForFolderCleanup(w http.ResponseWriter, r *http.Request, pick heldPick, opFor func(form qbtForm) (qbittorrent.Change, bool)) {
 	body, err := bufferRequestBody(r)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", r.URL.Path).Msg("Failed to read request body")
+		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", redact.ProxyPath(r.URL.Path)).Msg("Failed to read request body")
 		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
+		return
+	}
+	if h.refuseIfHeld(w, r, body, pick) {
 		return
 	}
 	h.forwardWithFolderCleanup(w, r, body, opFor)
 }
 
-func (h *Handler) forwardWithFolderCleanup(w http.ResponseWriter, r *http.Request, body []byte, opFor func(form qbtForm) (qbittorrent.FolderCleanupOp, bool)) {
+func (h *Handler) forwardWithFolderCleanup(w http.ResponseWriter, r *http.Request, body []byte, opFor func(form qbtForm) (qbittorrent.Change, bool)) {
 	ctx := r.Context()
 	instanceID := GetInstanceIDFromContext(ctx)
 	var folders qbittorrent.FolderCleanupBatch
@@ -80,32 +84,32 @@ func splitHashes(list string) []string {
 }
 
 func (h *Handler) handleSetCategory(w http.ResponseWriter, r *http.Request) {
-	h.interceptForFolderCleanup(w, r, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupSetCategory, Category: form.get("category")}.On(splitHashes(form.get("hashes"))), true
+	h.interceptForFolderCleanup(w, r, h.heldHashes("hashes"), func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetCategory, Category: form.get("category")}.On(splitHashes(form.get("hashes"))), true
 	})
 }
 
 func (h *Handler) handleSetAutoManagement(w http.ResponseWriter, r *http.Request) {
-	h.interceptForFolderCleanup(w, r, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupEnableATM}.On(splitHashes(form.get("hashes"))),
+	h.interceptForFolderCleanup(w, r, h.heldHashes("hashes"), func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeAutoTMMOn}.On(splitHashes(form.get("hashes"))),
 			strings.EqualFold(form.get("enable"), "true")
 	})
 }
 
 func (h *Handler) handleEditCategory(w http.ResponseWriter, r *http.Request) {
-	h.interceptForFolderCleanup(w, r, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupEditCategory, EditedCategory: form.get("category"), Path: form.get("savePath")}, true
+	h.interceptForFolderCleanup(w, r, h.heldCategoryPaths, func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeEditCategory, EditedCategory: form.get("category"), Path: form.get("savePath")}, true
 	})
 }
 
 func (h *Handler) handleSetSavePath(w http.ResponseWriter, r *http.Request) {
-	h.interceptForFolderCleanup(w, r, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupSetSavePath, Path: form.get("path")}.On(splitHashes(form.get("id"))), true
+	h.interceptForFolderCleanup(w, r, h.heldHashes("id"), func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetSavePath, Path: form.get("path")}.On(splitHashes(form.get("id"))), true
 	})
 }
 
 func (h *Handler) handleSetDownloadPath(w http.ResponseWriter, r *http.Request) {
-	h.interceptForFolderCleanup(w, r, func(form qbtForm) (qbittorrent.FolderCleanupOp, bool) {
-		return qbittorrent.FolderCleanupOp{Kind: qbittorrent.FolderCleanupSetDownloadPath, Path: form.get("path")}.On(splitHashes(form.get("id"))), true
+	h.interceptForFolderCleanup(w, r, h.heldHashes("id"), func(form qbtForm) (qbittorrent.Change, bool) {
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetDownloadPath, Path: form.get("path")}.On(splitHashes(form.get("id"))), true
 	})
 }

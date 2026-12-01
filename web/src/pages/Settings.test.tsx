@@ -37,7 +37,7 @@ it("opens update guidance from a menu link when application-info fails", async (
     })
   )
   function Page() {
-    const [search, setSearch] = useState<SettingsSearch>({ tab: "application", modal: "install-update" })
+    const [search, setSearch] = useState<SettingsSearch>({ tab: "application", modal: "whats-new" })
     return <Settings search={search} onSearchChange={(next) => { consumeRequest(next); setSearch(next) }} />
   }
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -49,6 +49,7 @@ it("opens update guidance from a menu link when application-info fails", async (
   )
 
   expect(await screen.findByText("Application info unavailable")).toBeTruthy()
+  fireEvent.click(await screen.findByRole("button", { name: "Install update" }))
   expect(await screen.findByText("Self-update is disabled in the qui configuration.")).toBeTruthy()
   expect(screen.getByRole("alertdialog")).toBeTruthy()
   expect(consumeRequest).toHaveBeenCalledWith({ tab: "application", modal: undefined })
