@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
+	"io/fs"
 	"maps"
 	"path/filepath"
 	"sort"
@@ -84,7 +85,7 @@ func newPostgres(dsn string, opts OpenOptions) (*DB, error) {
 		dialect:     DialectPostgres,
 	}
 
-	if err := db.migratePostgres(); err != nil {
+	if err := db.migratePostgres(opts.Migrations.Postgres); err != nil {
 		_ = writerConn.Close()
 		_ = readerPool.Close()
 		return nil, fmt.Errorf("run postgres migrations: %w", err)
@@ -172,7 +173,7 @@ func (p utcTimestampEncodePlan) Encode(value any, buf []byte) ([]byte, error) {
 	return p.next.Encode(ts, buf)
 }
 
-func (db *DB) migratePostgres() error {
+func (db *DB) migratePostgres(migrations fs.FS) error {
 	ctx := context.Background()
 
 	tx, err := db.writerConn.BeginTx(ctx, nil)
@@ -201,7 +202,7 @@ func (db *DB) migratePostgres() error {
 		return fmt.Errorf("normalize postgres migration filenames: %w", err)
 	}
 
-	entries, err := postgresMigrationsFS.ReadDir("postgres_migrations")
+	entries, err := fs.ReadDir(migrations, ".")
 	if err != nil {
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("commit empty migration tx: %w", err)
@@ -227,7 +228,7 @@ func (db *DB) migratePostgres() error {
 			continue
 		}
 
-		content, err := postgresMigrationsFS.ReadFile("postgres_migrations/" + filename)
+		content, err := fs.ReadFile(migrations, filename)
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", filename, err)
 		}

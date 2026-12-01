@@ -32,10 +32,6 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-func SQLiteMigrations() fs.FS {
-	return migrationsFS
-}
-
 type DB struct {
 	writerConn  *sql.DB
 	readerPool  *sql.DB
@@ -527,7 +523,8 @@ func openSQLiteReader(databasePath string) (*sql.DB, error) {
 	return readerPool, nil
 }
 
-func New(databasePath string) (*DB, error) {
+func openSQLite(opts OpenOptions) (*DB, error) {
+	databasePath := opts.SQLitePath
 	log.Info().Msgf("Initializing database at: %s", databasePath)
 
 	dir := filepath.Dir(databasePath)
@@ -603,7 +600,7 @@ func New(databasePath string) (*DB, error) {
 		writerSem:   make(chan struct{}, 1),
 	}
 
-	if err := db.migrate(); err != nil {
+	if err := db.migrate(opts.Migrations.SQLite); err != nil {
 		writerConn.Close()
 		readerPool.Close()
 		return nil, fmt.Errorf("failed to run migrations: %w", err)
@@ -1145,7 +1142,7 @@ func (db *DB) Conn() *sql.DB {
 	return db.writerConn
 }
 
-func (db *DB) migrate() error {
+func (db *DB) migrate(migrations fs.FS) error {
 	ctx := context.Background()
 
 	if _, err := db.writerConn.ExecContext(ctx, `
@@ -1162,7 +1159,7 @@ func (db *DB) migrate() error {
 		return fmt.Errorf("failed to normalize migration filenames: %w", err)
 	}
 
-	entries, err := migrationsFS.ReadDir("migrations")
+	entries, err := fs.ReadDir(migrations, ".")
 	if err != nil {
 		return fmt.Errorf("failed to read migrations directory: %w", err)
 	}
@@ -1185,7 +1182,7 @@ func (db *DB) migrate() error {
 		return nil
 	}
 
-	if err := db.applyAllMigrations(ctx, pendingMigrations); err != nil {
+	if err := db.applyAllMigrations(ctx, migrations, pendingMigrations); err != nil {
 		return fmt.Errorf("failed to apply migrations: %w", err)
 	}
 
@@ -1245,7 +1242,7 @@ func (db *DB) findPendingMigrations(ctx context.Context, allFiles []string) ([]s
 	return pendingMigrations, nil
 }
 
-func (db *DB) applyAllMigrations(ctx context.Context, migrations []string) error {
+func (db *DB) applyAllMigrations(ctx context.Context, migrationSet fs.FS, migrations []string) error {
 	needsForeignKeysOff := map[string]bool{
 		"010_add_files_cache_and_string_interning.sql": true,
 	}
@@ -1276,7 +1273,7 @@ func (db *DB) applyAllMigrations(ctx context.Context, migrations []string) error
 				}
 			}()
 
-			if err := db.applyMigrationWithForeignKeysOff(ctx, filename); err != nil {
+			if err := db.applyMigrationWithForeignKeysOff(ctx, migrationSet, filename); err != nil {
 				return err
 			}
 
@@ -1285,7 +1282,7 @@ func (db *DB) applyAllMigrations(ctx context.Context, migrations []string) error
 				return fmt.Errorf("failed to begin new transaction after %s: %w", filename, err)
 			}
 		} else {
-			if err := execMigration(ctx, tx, filename); err != nil {
+			if err := execMigration(ctx, tx, migrationSet, filename); err != nil {
 				return err
 			}
 		}
@@ -1300,12 +1297,12 @@ func (db *DB) applyAllMigrations(ctx context.Context, migrations []string) error
 	return nil
 }
 
-func (db *DB) applyMigrationWithForeignKeysOff(ctx context.Context, filename string) error {
+func (db *DB) applyMigrationWithForeignKeysOff(ctx context.Context, migrationSet fs.FS, filename string) error {
 	if _, err := db.writerConn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
 		return fmt.Errorf("failed to disable foreign keys for %s: %w", filename, err)
 	}
 
-	if err := db.execMigrationInOwnTx(ctx, filename); err != nil {
+	if err := db.execMigrationInOwnTx(ctx, migrationSet, filename); err != nil {
 		return err
 	}
 
@@ -1315,7 +1312,7 @@ func (db *DB) applyMigrationWithForeignKeysOff(ctx context.Context, filename str
 	return nil
 }
 
-func (db *DB) execMigrationInOwnTx(ctx context.Context, filename string) error {
+func (db *DB) execMigrationInOwnTx(ctx context.Context, migrationSet fs.FS, filename string) error {
 	fkTx, err := db.writerConn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to begin migration transaction for %s: %w", filename, err)
@@ -1329,7 +1326,7 @@ func (db *DB) execMigrationInOwnTx(ctx context.Context, filename string) error {
 		}
 	}()
 
-	if err := execMigration(ctx, fkTx, filename); err != nil {
+	if err := execMigration(ctx, fkTx, migrationSet, filename); err != nil {
 		return err
 	}
 
@@ -1340,8 +1337,8 @@ func (db *DB) execMigrationInOwnTx(ctx context.Context, filename string) error {
 	return nil
 }
 
-func execMigration(ctx context.Context, tx *sql.Tx, filename string) error {
-	content, err := migrationsFS.ReadFile("migrations/" + filename)
+func execMigration(ctx context.Context, tx *sql.Tx, migrationSet fs.FS, filename string) error {
+	content, err := fs.ReadFile(migrationSet, filename)
 	if err != nil {
 		return fmt.Errorf("failed to read migration file %s: %w", filename, err)
 	}
