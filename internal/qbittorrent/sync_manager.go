@@ -3873,7 +3873,8 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 }
 
 func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name string, path string, actor Actor) error {
-	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path}, actor); err != nil {
+	change := Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path, KeepDownloadPath: true}
+	if err := sm.passGate(ctx, instanceID, change, actor); err != nil {
 		return err
 	}
 
@@ -3898,7 +3899,7 @@ func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name st
 		edit = func() error { return client.api.EditCategoryWithOptionsCtx(ctx, name, opts) }
 	}
 
-	folders := sm.PrepareFolderCleanup(ctx, instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path})
+	folders := sm.PrepareFolderCleanup(ctx, instanceID, change)
 	if err := edit(); err != nil {
 		if existed && errors.Is(err, qbt.ErrCategoryEditingFailed) {
 			return nil

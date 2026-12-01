@@ -76,6 +76,7 @@ type Change struct {
 	Path             string
 	KeepSavePath     bool
 	EditDownloadPath bool
+	KeepDownloadPath bool
 	Category         string
 	EditedCategory   string
 	Categories       []string

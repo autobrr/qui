@@ -6,9 +6,11 @@ package qbittorrent
 import (
 	"cmp"
 	"errors"
+	"net/http"
 	"path/filepath"
 	"testing"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
@@ -116,18 +118,41 @@ func TestRemoveCategoryEndsSharesOnlyWhenQBittorrentRelocatesTheTorrent(t *testi
 	}
 }
 
-func TestEditCategoryWithItsCurrentSavePathRefusesAHeldTorrentBeforePartialEdits(t *testing.T) {
-	t.Parallel()
-	r := newTriggerRig(t)
-	r.stub.AddCategory("anime", r.p("torrents/anime"))
-	held := r.perRelease(hashA, "anime")
-	held.AutoTMM = true
-	r.add(held)
-	r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
+func rawCategoryEdit(r *triggerRig, name, path string) error {
+	return r.sm.PassGate(r.t.Context(), r.instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path}, userActor)
+}
 
-	_, refused := errors.AsType[*HeldError](r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
-	require.True(t, refused, "before WebAPI 2.16.1 an edit without downloadPathEnabled resets the download path")
-	require.Zero(t, r.stub.Writes("torrents/editCategory"))
+func TestEditCategoryWithItsCurrentSavePathBeforePartialEditsRefusesAHeldTorrentOnlyWhenTheEditCanResetItsDownloadPath(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		edit    func(r *triggerRig, path string) error
+		refused bool
+	}{
+		"qui sends the download options of the category back": {edit: func(r *triggerRig, path string) error {
+			return r.sm.EditCategory(r.t.Context(), r.instanceID, "anime", path, userActor)
+		}},
+		"a client leaves the download options out": {edit: func(r *triggerRig, path string) error {
+			return rawCategoryEdit(r, "anime", path)
+		}, refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			r.stub.AddCategory("anime", r.p("torrents/anime"))
+			held := r.perRelease(hashA, "anime")
+			held.AutoTMM = true
+			r.add(held)
+			r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
+
+			err := tc.edit(r, r.p("torrents/anime"))
+
+			_, refused := errors.AsType[*HeldError](err)
+			require.Equal(t, tc.refused, refused, "got %v", err)
+			if !tc.refused {
+				require.NoError(t, err)
+			}
+		})
+	}
 }
 
 func TestEditCategoryEndsTheShareOfAnIncompleteTorrentWhenTheEditCanResetItsDownloadPath(t *testing.T) {
@@ -136,11 +161,13 @@ func TestEditCategoryEndsTheShareOfAnIncompleteTorrentWhenTheEditCanResetItsDown
 	for name, tc := range map[string]struct {
 		webAPI     string
 		incomplete bool
+		qui        bool
 		want       []endedShares
 	}{
 		"an incomplete torrent before WebAPI 2.16.1": {incomplete: true, want: moved},
 		"a complete torrent before WebAPI 2.16.1":    {},
 		"an incomplete torrent on WebAPI 2.16.1":     {webAPI: "2.16.2", incomplete: true},
+		"qui's edit before WebAPI 2.16.1":            {incomplete: true, qui: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -157,9 +184,13 @@ func TestEditCategoryEndsTheShareOfAnIncompleteTorrentWhenTheEditCanResetItsDown
 			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
 			r.sm.SetShareEnder(ender)
 
-			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
+			if tc.qui {
+				require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
+				require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+			} else {
+				require.NoError(t, rawCategoryEdit(r, "anime", r.p("torrents/anime")))
+			}
 
-			require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 			require.Equal(t, tc.want, ender.ended)
 		})
 	}
@@ -229,6 +260,9 @@ func TestRemoveSubcategoryEndsTheShareWhenTheTorrentMovesToTheFolderOfItsParent(
 		"qBittorrent 5.2 leaves the parent when another removed category is not its own": {
 			webAPI: "2.15.1", parentPath: "torrents/tv", childPath: "torrents/tv", removed: []string{"tv/hd", "movies"},
 		},
+		"qBittorrent 4.5, which hides its subcategory setting, may clear the subcategory when its parent goes": {
+			webAPI: "2.8.19", subcategoriesOff: true, parentPath: "torrents/tv", childPath: "torrents/hd", removed: []string{"tv"}, want: moved,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -252,6 +286,81 @@ func TestRemoveSubcategoryEndsTheShareWhenTheTorrentMovesToTheFolderOfItsParent(
 
 			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
 			require.Equal(t, tc.want, ender.ended)
+		})
+	}
+}
+
+func TestRemoveCategoryFollowsTheVersionItReadAfterAFailedVersionRead(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		removed string
+		folder  string
+		ended   bool
+	}{
+		"qBittorrent 5.2 clears the subcategory when its parent goes":         {removed: "tv", folder: "torrents/tv/hd", ended: true},
+		"qBittorrent 5.2 gives the torrent the parent that shares its folder": {removed: "tv/hd", folder: "torrents/tv"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			r.stub.WebAPIVersion = "2.15.1"
+			client := r.sm.clientPool.clients[r.instanceID]
+			require.NoError(t, client.RefreshCapabilities(t.Context()))
+			_, err := r.sm.CategoryPathRule(t.Context(), r.instanceID, &qbt.AppPreferences{})
+			require.NoError(t, err)
+			r.stub.WebAPIVersionStatus = http.StatusBadGateway
+			require.Error(t, client.RefreshCapabilities(t.Context()))
+			require.False(t, client.Supports(CapSubcategoriesAlwaysEnabled))
+			r.stub.AddCategory("tv/hd", r.p(tc.folder))
+			torrent := r.perRelease(hashA, "tv/hd")
+			torrent.AutoTMM, torrent.SavePath = true, r.p(tc.folder)
+			r.add(torrent)
+			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
+			r.sm.SetShareEnder(ender)
+
+			require.NoError(t, r.sm.RemoveCategories(t.Context(), r.instanceID, []string{tc.removed}, userActor))
+
+			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
+			var want []endedShares
+			if tc.ended {
+				want = []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
+			}
+			require.Equal(t, want, ender.ended)
+		})
+	}
+}
+
+func TestRemoveCategoryRefusesAHeldTorrentInASubcategoryOnlyWhenTheSubcategoryCanGo(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		webAPI           string
+		subcategoriesOff bool
+		refused          bool
+	}{
+		"qBittorrent 5.1 with subcategories off keeps the subcategory": {subcategoriesOff: true},
+		"qBittorrent 5.1 with subcategories on clears the subcategory": {refused: true},
+		"qBittorrent 4.5 hides its subcategory setting":                {webAPI: "2.8.19", subcategoriesOff: true, refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			r.stub.WebAPIVersion, r.stub.SubcategoriesOff = tc.webAPI, tc.subcategoriesOff
+			require.NoError(t, r.sm.clientPool.clients[r.instanceID].RefreshCapabilities(t.Context()))
+			r.stub.AddCategory("tv/hd", "")
+			r.add(r.perRelease(hashA, "tv/hd"))
+			r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
+
+			err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"}, userActor)
+
+			_, refused := errors.AsType[*HeldError](err)
+			require.Equal(t, tc.refused, refused, "got %v", err)
+			wantWrites := 1
+			if tc.refused {
+				wantWrites = 0
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, wantWrites, r.stub.Writes("torrents/removeCategories"))
 		})
 	}
 }

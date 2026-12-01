@@ -178,10 +178,15 @@ func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change
 			return nil, nil
 		}
 		torrents, err := sm.GetTorrentRefsFresh(ctx, instanceID, filter)
-		if err == nil && sm.editKeepsCategoryPaths(ctx, instanceID, change) {
-			return nil, nil
+		if err != nil || sm.editKeepsCategoryPaths(ctx, instanceID, change) {
+			return nil, err
 		}
-		return torrents, err
+		if change.Kind == ChangeRemoveCategories && sm.subcategoriesOff(ctx, instanceID) {
+			return slices.DeleteFunc(torrents, func(t *qbt.Torrent) bool {
+				return !slices.Contains(change.Categories, t.Category)
+			}), nil
+		}
+		return torrents, nil
 	}
 	filter.Hashes = change.Hashes
 	if readFresh {

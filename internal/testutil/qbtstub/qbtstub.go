@@ -593,7 +593,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			"temp_path_enabled": !s.DownloadPathOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": !s.TorrentChangedTMMOff,
 			"category_changed_tmm_enabled": !s.CategoryChangedTMMOff, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
 			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)}
-		if !s.webAPIAtLeast("2.15.0") {
+		if s.webAPIAtLeast("2.9.0") && !s.webAPIAtLeast("2.15.0") {
 			prefs["use_subcategories"] = !s.SubcategoriesOff
 		}
 		writeJSON(w, prefs)
