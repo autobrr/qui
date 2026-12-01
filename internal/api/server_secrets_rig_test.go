@@ -21,7 +21,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ssh"
 
@@ -31,7 +30,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/automations"
 	"github.com/autobrr/qui/internal/services/orphanscan"
-	"github.com/autobrr/qui/internal/update"
 )
 
 type secretAudience int
@@ -256,8 +254,6 @@ func newSecretsRig(t *testing.T) *secretsRig {
 	deps.Config.Config.DatabaseEngine = "postgres"
 	deps.Config.Config.DatabaseDSN = "host=db.example.invalid user=qui dbname=qui password=" + rig.plant("database DSN password", shownToNobody)
 	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports)})
-	deps.UpdateService = update.NewService(zerolog.Nop(), true, "dev", "")
-	deps.UpdateService.CheckUpdates(ctx)
 	deps.InstanceCrossSeedCompletionStore = models.NewInstanceCrossSeedCompletionStore(db)
 	deps.SeasonPackRunStore = models.NewSeasonPackRunStore(db)
 	deps.OrphanScanStore = models.NewOrphanScanStore(db)
