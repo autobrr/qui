@@ -116,8 +116,6 @@
   "scan": {
     "title": "Exploració de la biblioteca",
     "description": "Recorre els torrents que ja sembres a la instància seleccionada, agrupa el contingut idèntic en la còpia més antiga i consulta Torznab un cop per cada release única. Si Gazelle està activat, també s'intenta la coincidència per l'API de RED/OPS.",
-    "runSparingly": "Fes-la servir amb moderació",
-    "runSparinglyDescription": "Aquesta exploració a fons toca tots els torrents que sembres i pot forçar els trackers, malgrat els temps d'espera integrats. Per a la cobertura habitual, val més fer servir els anuncis d'autobrr o l'automatització d'RSS, i reservar les cerques manuals per a passades de posada al dia ocasionals.",
     "intervalLabel": "Interval entre torrents (segons)",
     "waitTimeDescription": "Temps d'espera abans d'explorar el torrent sembrat següent. Mínim: {{min}} segons.",
     "gazelleOnlyNote": " Es recomanen 10 s o més; aquest ritme és per torrent, i cada torrent pot generar diverses crides a l'API de Gazelle.",

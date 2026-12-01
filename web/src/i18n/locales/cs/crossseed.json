@@ -116,8 +116,6 @@
   "scan": {
     "title": "Hledání ve sdílených",
     "description": "Procházení torrentů, které již seedujete na vybrané instanci, zhustí identický obsah na nejstarší kopii a jednou se dotáže Torznab na unikátní release. Pokud je Gazelle zapnuto, RED/OPS API shodovaní také proběhne.",
-    "runSparingly": "Spouštět opatrně",
-    "runSparinglyDescription": "Toto hloubkové hledání se dotýká každého torrentu, který již seedujete, a může zatěžovat trackery i přes nastavené čekání. Preferujte oznámení autobrr nebo automatizaci přes rutinní RSS a používejte manuální hledání jen příležitostně.",
     "intervalLabel": "Interval mezi torrenty (sekundy)",
     "waitTimeDescription": "Čekání před hledáním dalšího seedovaného torrentu. Minimum {{min}} sekund.",
     "gazelleOnlyNote": " Doporučeno 10s+; to je rychlost pro každý torrent, a každý torrent může vyvolat několik API volání Gazelle.",

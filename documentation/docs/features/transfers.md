@@ -11,7 +11,7 @@ A Transfer moves a torrent and its files from one qBittorrent instance to anothe
 
 A Transfer also moves each torrent on the source instance that reads the same files, for example a cross-seed. A cross-seed that reads the files through hardlinks stays on the source in two cases. The first is a [Transfer torrent](#transfer-torrent). The second is a source whose files qui reaches [over SSH](#cross-seeds-on-hardlinks). The source is the instance that has the torrent now. The target is the instance that gets it.
 
-To move only a torrent whose files are already on the target, use [Export to Instance](./automations.md#export-to-instance).
+If the target already has the files, or both instances read the same disk, a Transfer moves the torrent and copies nothing. See [Keep the files where they are](#keep-the-files-where-they-are). For qBittorrent older than 5.1, use [Export to Instance](./automations.md#export-to-instance).
 
 ## Requirements
 
@@ -42,6 +42,21 @@ qui runs three Transfers at a time for each source instance. The other Transfers
 
 On qBittorrent 5.1 and 5.2 with no file access to the target, qBittorrent reports the free space only at its default save path. For another save path, the summary shows "Free space unknown".
 
+## Keep the files where they are
+
+You can move a torrent from one qBittorrent instance to another while its files stay where they are. This works when both instances read the same disk, or when the target already has the files. Use a Transfer:
+
+- Set **Save path** to the folder where the target sees the torrent's files now. With Docker, the path inside the target container can differ from the path on the source.
+- Set **After the Transfer** to **Remove the torrent from the source and keep its files**. The default, **Remove the torrent and its files from the source**, is also safe because qui keeps files that it did not copy. See [Files that stay on the source](#files-that-stay-on-the-source). The keep-files value says what you want.
+
+qui checks the files at that path against the `.torrent` and copies nothing. If qui has [file access](./instance-settings.md#local-filesystem-access) to the target and a file has the same name but other content, qui stops the Transfer and names the file. Without file access to the target, qBittorrent can replace such a file. With both Remove values, qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
+
+When qui reaches the files of both instances on its own disk and both point to the same files, the Transfers page shows the way as **No copy**. In other cases, the Transfers page shows another way, such as **Copy over SFTP** or **BitTorrent**, but no bytes move for files that are already there.
+
+The [Requirements](#requirements) still apply. Both instances need qBittorrent 5.1 or newer, the torrent must be complete, and the target must not have the torrent.
+
+For qBittorrent older than 5.1, use the automation action [Export to Instance](./automations.md#export-to-instance). Set the save path to `{{ .CurrentSavePath }}` and leave **Skip checking** on, which is the default. `.CurrentSavePath` is the torrent's save path on the source, so it works only when the target sees the files at that same path. Export to Instance does not stop or remove the torrent on the source. Turn on **Paused**, so the torrent stays stopped on the target. Then remove the torrent from the source and keep its files, and start the torrent on the target.
+
 ## Ways
 
 The way is how the files go from the source to the target. The **Way** field has three values:
@@ -59,7 +74,7 @@ With **Auto**, qui selects the way from the [file access](./instance-settings.md
 | SSH | SSH | **BitTorrent**, with a copy over SFTP as the fallback. |
 | No file access on one side | Any | **BitTorrent**. |
 
-If the two instances see the same files at the same place, no bytes move. The Transfers page shows the way as **No copy**.
+When the files of both instances are on qui's own disk and the target path holds the same files as the source, no bytes move. The Transfers page shows the way as **No copy** only in that case. In other cases, qui checks the files already on the target and copies only the missing ones. See [Keep the files where they are](#keep-the-files-where-they-are).
 
 ### Copy through qui
 
