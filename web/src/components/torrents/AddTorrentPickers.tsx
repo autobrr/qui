@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/responsive-command-popover"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { parseTypedTags } from "@/lib/add-torrent-tags"
+import { useIncognito } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
 import type { Category } from "@/types"
 import { Check, ChevronsUpDown, Plus, Tag, X } from "lucide-react"
@@ -26,10 +27,13 @@ const MAX_TAG_CHIPS = 8
 
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare
 
-// Every word must appear, so "movies x265" finds "movies/x265".
 function matches(value: string, query: string) {
   const name = value.toLowerCase()
   return query.toLowerCase().split(/\s+/).every(word => name.includes(word))
+}
+
+function matchesShown(value: string, shown: string, query: string) {
+  return matches(value, query) || matches(shown, query)
 }
 
 interface CategoryPickerProps {
@@ -41,16 +45,15 @@ interface CategoryPickerProps {
 
 export function CategoryPicker({ id, categories, value, onChange }: CategoryPickerProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
 
   const sorted = useMemo(
-    () => Object.values(categories ?? {}).sort((a, b) => byName(a.name, b.name)),
-    [categories]
+    () => Object.values(categories ?? {}).map(cat => ({ cat, shown: incognito.category(cat.name) })).sort((a, b) => byName(a.shown, b.shown)),
+    [categories, incognito]
   )
 
-  // Clear the search on open, not on close: after a tap closes the sheet, the browser's late click
-  // would land on whatever row a reset list put under the finger.
   const handleOpenChange = (next: boolean) => {
     if (next) setQuery("")
     setOpen(next)
@@ -77,7 +80,7 @@ export function CategoryPicker({ id, categories, value, onChange }: CategoryPick
           className="w-full justify-between font-normal h-10"
         >
           <span className={cn("truncate", !value && "text-muted-foreground")}>
-            {value || t("addTorrentDialog.options.noCategory")}
+            {value ? incognito.category(value) : t("addTorrentDialog.options.noCategory")}
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -103,15 +106,15 @@ export function CategoryPicker({ id, categories, value, onChange }: CategoryPick
                 label={<span className="text-muted-foreground">{t("addTorrentDialog.options.noCategory")}</span>}
               />
             )}
-            {sorted.filter(cat => matches(cat.name, query)).map(cat => (
+            {sorted.filter(({ cat, shown }) => matchesShown(cat.name, shown, query)).map(({ cat, shown }) => (
               <PickerItem
                 searching={query.trim() !== ""}
                 key={cat.name}
                 value={cat.name}
                 selected={cat.name === value}
                 onSelect={() => pick(cat.name)}
-                label={<CategoryName name={cat.name} />}
-                hint={cat.savePath}
+                label={<CategoryName name={shown} />}
+                hint={incognito.savePath(cat.savePath)}
               />
             ))}
           </PickerList>
@@ -144,12 +147,11 @@ interface TagPickerProps {
 
 export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
-  // Tags chosen before the picker opened stay at the top, so a tap does not move rows under the finger.
   const [pinned, setPinned] = useState<string[]>([])
   const [navigated, setNavigated] = useState(false)
-  // Mirrors cmdk's highlighted row, so Return in the search can add it without ever removing it.
   const [active, setActive] = useState("")
 
   const known = useMemo(() => new Set(availableTags ?? []), [availableTags])
@@ -167,9 +169,8 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
   const typedTags = parseTypedTags(trimmed)
   const isList = typedTags.length > 1
   const searchTerm = isList ? trimmed : typedTags[0] ?? ""
-  const visible = searchTerm ? ordered.filter(tag => matches(tag, searchTerm)) : ordered
+  const visible = searchTerm ? ordered.filter(tag => matchesShown(tag, incognito.tag(tag), searchTerm)) : ordered
   const canAdd = isList ? typedTags.some(tag => !selectedSet.has(tag)) : typedTags.length === 1 && !ordered.includes(typedTags[0])
-  // The newest picks stay visible when the rest collapse into "+N more".
   const shownChips = value.length > MAX_TAG_CHIPS ? value.slice(-(MAX_TAG_CHIPS - 1)) : value
 
   const handleOpenChange = (next: boolean) => {
@@ -185,7 +186,6 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
     onChange(selectedSet.has(tag) ? value.filter(v => v !== tag) : [...value, tag])
   }
 
-  // A finished pick starts over: a later Return on the empty search must not toggle a row again.
   const clearSearch = () => {
     setQuery("")
     setNavigated(false)
@@ -227,7 +227,6 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
         <ResponsiveCommand shouldFilter={false} value={active} onValueChange={setActive}>
           <PickerDone
             onDone={() => {
-              // Like Return: typed text becomes a tag only when no existing tag matches it.
               if (visible.length === 0 && canAdd) addTyped()
               handleOpenChange(false)
             }}
@@ -241,10 +240,8 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
             }}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") setNavigated(true)
-              // Return that confirms input-method text is not a pick; cmdk skips it the same way (Safari reports keyCode 229).
               if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return
               if (!trimmed) {
-                // Until the user moves with the arrow keys, Return on an empty search must not toggle the top row.
                 if (!navigated) e.preventDefault()
                 return
               }
@@ -270,7 +267,7 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
                   value={tag}
                   selected={selectedSet.has(tag)}
                   onSelect={() => toggle(tag)}
-                  label={<TruncatedText openOnTap={false}>{tag}</TruncatedText>}
+                  label={<TruncatedText openOnTap={false}>{incognito.tag(tag)}</TruncatedText>}
                   hint={known.has(tag) ? undefined : t("addTorrentDialog.options.newTag")}
                 />
               ))}
@@ -290,14 +287,14 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
               key={tag}
               className="inline-flex h-8 max-w-full items-center rounded-md border bg-secondary pl-2.5 text-xs text-secondary-foreground sm:h-7 sm:pl-2"
             >
-              <TruncatedText>{tag}</TruncatedText>
+              <TruncatedText>{incognito.tag(tag)}</TruncatedText>
               {!known.has(tag) && (
-                <span className="ml-1 text-[10px] text-muted-foreground">{t("addTorrentDialog.options.newTag")}</span>
+                <span className="ml-1 text-10 text-muted-foreground">{t("addTorrentDialog.options.newTag")}</span>
               )}
               <button
                 type="button"
                 onClick={() => toggle(tag)}
-                aria-label={t("addTorrentDialog.options.removeTag", { tag })}
+                aria-label={t("addTorrentDialog.options.removeTag", { tag: incognito.tag(tag) })}
                 className="relative flex h-8 w-10 shrink-0 items-center justify-center rounded-r-md text-muted-foreground after:absolute after:-inset-y-1 after:inset-x-0 hover:bg-destructive/10 hover:text-destructive sm:h-7 sm:w-7 sm:after:hidden"
               >
                 <X className="h-3.5 w-3.5" />
@@ -321,12 +318,10 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
   )
 }
 
-// cmdk handles Enter on its root and would act on the highlighted row instead of the focused button.
 const keepEnterOnButton = (e: React.KeyboardEvent) => {
   if (e.key === "Enter") e.stopPropagation()
 }
 
-// Sits outside the scrolling list, so it shows even when many tags match the search.
 function AddTypedRow({ label, onClick }: { label: string; onClick: () => void }) {
   const isMobile = useResponsiveMobile()
   return (
@@ -360,7 +355,6 @@ function PickerItem({ value, selected, onSelect, label, hint, searching = false 
 }) {
   const { t } = useTranslation("torrents")
   const isMobile = useResponsiveMobile()
-  // On touch the highlight only matters once Return can act on it.
   return (
     <ResponsiveCommandItem value={value} onSelect={onSelect} disableHighlight={isMobile && !searching} className="group gap-2">
       <span className={cn("flex shrink-0 items-center justify-center", isMobile ? "h-5 w-5" : "h-4 w-4")}>
@@ -372,7 +366,7 @@ function PickerItem({ value, selected, onSelect, label, hint, searching = false 
       </span>
       {selected && <span className="sr-only">{t("addTorrentDialog.options.selectedState")}</span>}
       {searching && (
-        <kbd aria-hidden className="hidden shrink-0 rounded border px-1 font-sans text-[10px] text-muted-foreground group-data-[selected=true]:inline">↵</kbd>
+        <kbd aria-hidden className="hidden shrink-0 rounded border px-1 font-sans text-10 text-muted-foreground group-data-[selected=true]:inline">↵</kbd>
       )}
     </ResponsiveCommandItem>
   )
@@ -383,7 +377,6 @@ function PickerDone({ onDone, onClear }: { onDone: () => void; onClear?: () => v
   const isMobile = useResponsiveMobile()
   if (!isMobile) return null
   return (
-    // Sits above the search so the keyboard never covers it.
     <div className="flex items-center justify-end gap-2 border-b px-4 py-2">
       {onClear && (
         <Button type="button" variant="ghost" className="h-10 mr-auto px-3" onClick={onClear} onKeyDown={keepEnterOnButton}>

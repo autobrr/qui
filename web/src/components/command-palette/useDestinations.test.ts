@@ -6,6 +6,7 @@
 import { cleanup, renderHook } from "@testing-library/react"
 import { Circle } from "lucide-react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { closeProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { findEntry } from "./palette"
 import { useDestinations } from "./useDestinations"
 
@@ -17,6 +18,7 @@ const fixture = vi.hoisted(() => ({
   navigate: vi.fn(),
   navigateWithSearch: vi.fn(),
   translation: { t: (key: string) => key },
+  problemReportsAvailable: true,
 }))
 
 vi.mock("react-i18next", () => ({ useTranslation: () => fixture.translation }))
@@ -25,11 +27,14 @@ vi.mock("@/hooks/useInstances", () => ({ useInstances: () => fixture.instances }
 vi.mock("@/contexts/LayoutRouteContext", () => ({ useLayoutRoute: () => fixture.layoutRoute }))
 vi.mock("@/lib/incognito", () => ({ useIncognitoMode: () => fixture.incognito }))
 vi.mock("@/lib/router-search", () => ({ navigateWithSearch: fixture.navigateWithSearch }))
+vi.mock("@/hooks/useProblemReportsAvailable", () => ({ useProblemReportsAvailable: () => fixture.problemReportsAvailable }))
 vi.mock("./useThemeEntry", () => ({ useThemeEntry: () => ({ id: "action.theme", label: "Theme", icon: Circle }) }))
 
 afterEach(() => {
   cleanup()
+  closeProblemReport()
   vi.clearAllMocks()
+  fixture.problemReportsAvailable = true
 })
 
 function runEntry(id: string) {
@@ -38,7 +43,6 @@ function runEntry(id: string) {
 }
 
 describe("useDestinations", () => {
-  // regression: #4229
   it("keeps the search of the open list when Add torrent of that instance opens the dialog", () => {
     runEntry("instance.1.add")
 
@@ -52,10 +56,26 @@ describe("useDestinations", () => {
     expect(fixture.navigate).toHaveBeenCalledWith({ to: "/instances/$instanceId", params: { instanceId: "2" }, search: { modal: "add-torrent" } })
   })
 
-  // regression: #4260
   it("opens a section of Automations", () => {
     runEntry("automations.orphan-scan")
 
     expect(fixture.navigate).toHaveBeenCalledWith({ to: "/automations", search: { tab: "orphan-scan" } })
+  })
+
+  it("opens Report a problem from the menu starting point and closes the palette", () => {
+    const close = vi.fn()
+    const groups = renderHook(() => useDestinations(close)).result.current
+    findEntry(groups, "action.report-problem")?.run?.()
+
+    expect(close).toHaveBeenCalled()
+    expect(readProblemReportOpenState()).toEqual({ open: true, subject: { startedFrom: "menu" }, view: "compose" })
+  })
+
+  it("leaves Report a problem out while problem reports are not available", () => {
+    fixture.problemReportsAvailable = false
+
+    const groups = renderHook(() => useDestinations(() => {})).result.current
+
+    expect(findEntry(groups, "action.report-problem")).toBeUndefined()
   })
 })

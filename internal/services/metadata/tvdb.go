@@ -20,7 +20,7 @@ import (
 const (
 	tvdbBaseURL       = "https://api4.thetvdb.com/v4"
 	tvdbTokenBuffer   = 24 * time.Hour
-	tvdbTokenLifetime = 30 * 24 * time.Hour // TVDB tokens are valid ~30 days
+	tvdbTokenLifetime = 30 * 24 * time.Hour
 )
 
 type tvdbProvider struct {
@@ -34,11 +34,11 @@ type tvdbProvider struct {
 	client *http.Client
 }
 
-func newTVDBProvider(apiKey, pin string) *tvdbProvider {
+func newTVDBProvider(apiKey, pin string, transport http.RoundTripper) *tvdbProvider {
 	return &tvdbProvider{
 		apiKey: apiKey,
 		pin:    pin,
-		client: &http.Client{Timeout: 15 * time.Second},
+		client: &http.Client{Timeout: 15 * time.Second, Transport: transport},
 	}
 }
 

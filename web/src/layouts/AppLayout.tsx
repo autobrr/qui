@@ -7,6 +7,7 @@ import { Outlet, useLocation } from "@tanstack/react-router"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { CommandPalette } from "@/components/command-palette/CommandPalette"
 import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
+import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { Header } from "@/components/layout/Header"
 import { Sidebar } from "@/components/layout/Sidebar"
 import { ProblemReportDialogRoot } from "@/components/problem-reports/ProblemReportDialog"
@@ -60,9 +61,7 @@ function AppLayoutContent() {
   const topBarShowsSideways = isInstanceRoute || spreadsheetDisguise
 
   return (
-    // Where no top bar shows (the classes of Header and SpreadsheetRibbonTabs), the fade gap goes inside main instead, so it scrolls away with the page.
-    // Off an instance route, each page has 1rem of top padding of its own, so main adds a smaller part of the gap.
-    <div className={cn("flex h-[calc(100dvh-var(--app-inset-top))] bg-background md:pt-(--app-fade-gap)", !topBarShowsSideways && "sideways:pt-0")}>
+    <div className={cn("flex min-h-0 flex-1 md:pt-(--app-fade-gap)", !topBarShowsSideways && "sideways:pt-0")}>
       <div
         ref={dockedSidebarRef}
         inert={sidebarHidden}
@@ -124,7 +123,6 @@ function AppLayoutContent() {
         </main>
       </div>
 
-      {/* Mobile Footer Navigation */}
       <MobileFooterNav />
 
       <CommandPalette />
@@ -135,7 +133,6 @@ function AppLayoutContent() {
 }
 
 export function AppLayout() {
-  // Registers and applies stored custom themes for authenticated users.
   useCustomThemes()
   return (
     <LayoutRouteProvider>
@@ -143,7 +140,10 @@ export function AppLayout() {
         <BulkActionProvider>
           <MobileScrollProvider>
             <DatabaseShrinkProvider>
-              <AppLayoutContent />
+              <div data-page-version-arrival className="flex h-[calc(100dvh-var(--app-inset-top))] flex-col bg-background">
+                <PageVersionBar />
+                <AppLayoutContent />
+              </div>
             </DatabaseShrinkProvider>
           </MobileScrollProvider>
         </BulkActionProvider>

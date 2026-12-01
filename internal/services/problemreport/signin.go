@@ -30,11 +30,7 @@ const (
 
 const signInLifetime = 15 * time.Minute
 
-type Sender struct {
-	Anonymous bool   `json:"anonymous"`
-	Provider  string `json:"provider,omitempty"`
-	Name      string `json:"name,omitempty"`
-}
+type Sender = models.ProblemReportSender
 
 type SignInState struct {
 	State  string `json:"state"`
@@ -91,14 +87,21 @@ func (s *Service) StartSignIn(ctx context.Context, provider string) (string, err
 	var start signInStart
 	status, err := s.signInCall(attemptCtx, installKey, "/api/report-sign-in", map[string]string{"provider": provider}, &start)
 	interval := time.Duration(start.Interval * float64(time.Second))
-	if err != nil || status != http.StatusOK || !isWebURL(start.URL) || start.PollToken == "" || interval <= 0 {
+	started := err == nil && status == http.StatusOK && isWebURL(start.URL) && start.PollToken != "" && interval > 0
+	if !started {
 		log.Warn().Err(err).Int("status", status).Str("provider", provider).Msg("brrbin did not start a Problem report sign-in")
-		s.signInMu.Lock()
-		if s.signIn == attempt {
-			s.signIn = nil
-		}
-		s.signInMu.Unlock()
+	}
+	s.signInMu.Lock()
+	current := s.signIn == attempt
+	if current && !started {
+		s.signIn = nil
+	}
+	s.signInMu.Unlock()
+	if !started || !current {
 		cancel()
+		if status == http.StatusTooManyRequests {
+			return "", &RefusalError{Status: http.StatusTooManyRequests, Reason: ReasonRateLimited}
+		}
 		return "", &RefusalError{Status: http.StatusBadGateway, Reason: ReasonUnavailable}
 	}
 	go s.pollSignIn(attemptCtx, attempt, installKey, start.PollToken, interval)

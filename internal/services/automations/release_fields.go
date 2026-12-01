@@ -6,7 +6,6 @@ package automations
 import (
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -30,12 +29,9 @@ func torrentContentType(t qbt.Torrent, ctx *EvalContext) string {
 	return string(info.ContentType)
 }
 
-// torrentEffectiveName returns a stable-ish "item" identifier derived from the parsed title
-// (not including tracker-specific garbage). Used for grouping and filtering.
 func torrentEffectiveName(t qbt.Torrent, ctx *EvalContext) string {
 	r := parsedTorrentRelease(t, ctx)
 
-	// Prefer parsed title, fall back to normalized raw name.
 	title := strings.TrimSpace(r.Title)
 	if title == "" {
 		return stringutils.NormalizeForMatching(t.Name)
@@ -46,13 +42,10 @@ func torrentEffectiveName(t qbt.Torrent, ctx *EvalContext) string {
 		base = strings.ToLower(title)
 	}
 
-	// Episode == 0 means "season pack" in rls conventions.
 	if r.Series > 0 {
 		if r.Episode > 0 {
 			return fmt.Sprintf("%s|s%02de%02d", base, r.Series, r.Episode)
 		}
-		// A multi-episode range ("S01E05E06") also parses with Episode 0, but it
-		// is its own item: it must not share the season pack's group.
 		if releases.IsEpisodeRange(r) {
 			eps := make([]int, 0, 4)
 			for _, se := range r.SeriesEpisodes() {
@@ -95,12 +88,12 @@ func torrentRlsCodec(t qbt.Torrent, ctx *EvalContext) string {
 
 func torrentRlsHDR(t qbt.Torrent, ctx *EvalContext) string {
 	r := parsedTorrentRelease(t, ctx)
-	return joinUpperSortedUnique(r.HDR)
+	return releases.JoinUpperSortedUnique(r.HDR)
 }
 
 func torrentRlsAudio(t qbt.Torrent, ctx *EvalContext) string {
 	r := parsedTorrentRelease(t, ctx)
-	return joinUpperSortedUnique(r.Audio)
+	return releases.JoinUpperSortedUnique(r.Audio)
 }
 
 func torrentRlsChannels(t qbt.Torrent, ctx *EvalContext) string {
@@ -113,29 +106,6 @@ func torrentRlsGroup(t qbt.Torrent, ctx *EvalContext) string {
 	return strings.ToUpper(strings.TrimSpace(r.Group))
 }
 
-// torrentRlsYear returns the release year parsed from the torrent name.
-// Returns 0 when no year could be parsed; the evaluator treats 0 as unknown (no match).
 func torrentRlsYear(t qbt.Torrent, ctx *EvalContext) int64 {
 	return int64(parsedTorrentRelease(t, ctx).Year)
-}
-
-func joinUpperSortedUnique(slice []string) string {
-	if len(slice) == 0 {
-		return ""
-	}
-	seen := make(map[string]struct{}, len(slice))
-	out := make([]string, 0, len(slice))
-	for _, s := range slice {
-		n := strings.ToUpper(strings.TrimSpace(s))
-		if n == "" {
-			continue
-		}
-		if _, ok := seen[n]; ok {
-			continue
-		}
-		seen[n] = struct{}{}
-		out = append(out, n)
-	}
-	sort.Strings(out)
-	return strings.Join(out, " ")
 }

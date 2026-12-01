@@ -19,7 +19,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
@@ -40,13 +40,13 @@ func TestEnsembleSeasonPseudoHash(t *testing.T) {
 
 	rejected := []string{
 		"",
-		"abcdef1234567890",      // real torrent hash
-		"season:",               // no title, no season
-		"season::s01",           // empty title
-		"season:show title",     // no season suffix
-		"season:show title:sxx", // non-numeric season
-		"season:show title:s-1", // negative season
-		"pack:show title:s01",   // wrong prefix
+		"abcdef1234567890",
+		"season:",
+		"season::s01",
+		"season:show title",
+		"season:show title:sxx",
+		"season:show title:s-1",
+		"pack:show title:s01",
 	}
 	for _, hash := range rejected {
 		_, ok := parseEnsembleSeasonPseudoHash(hash)
@@ -60,10 +60,7 @@ func TestEnsembleSeasonPseudoHash(t *testing.T) {
 func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 	t.Parallel()
 
-	service := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{})
 	norm := service.stringNormalizer.Normalize
 
 	episode := func(name string) qbt.Torrent {
@@ -73,7 +70,7 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 	tests := []struct {
 		name       string
 		torrents   []qbt.Torrent
-		packSource []qbt.Torrent // defaults to torrents when nil
+		packSource []qbt.Torrent
 		wantHashes []string
 		wantNames  []string
 	}{
@@ -110,7 +107,6 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 				{Hash: "partial", Name: "Show.Title.S01E03.1080p.WEB.H264-GRP", Progress: 0.5},
 			},
 		},
-		// regression: #3707
 		{
 			name: "moving episode does not count toward the group",
 			torrents: []qbt.Torrent{
@@ -120,8 +116,6 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 			},
 		},
 		{
-			// The two-parter must not suppress the group as a seeded pack, and it
-			// must count episodes 1 and 2, or the group stays below the floor.
 			name: "a seeded two-parter does not suppress and counts each episode it names",
 			torrents: []qbt.Torrent{
 				episode("Show.Title.S01E01E02.1080p.WEB.H264-GRP"),
@@ -221,12 +215,11 @@ func TestBuildEnsembleSeasonCandidates(t *testing.T) {
 	}
 }
 
-// newEnsembleSearchState builds a Service + running search-run state backed by
-// a migrated SQLite store, mirroring the refreshSearchQueue test harness.
-func newEnsembleSearchState(t *testing.T, dbName string, torrents []qbt.Torrent, ensemble bool) (*Service, *searchRunState, int) {
+func newEnsembleSearchState(t *testing.T, torrents []qbtstub.Torrent, ensemble bool) (*Service, *searchRunState, int) {
 	t.Helper()
 	ctx := context.Background()
-	db := testdb.NewMigratedSQLite(t, dbName)
+	rig := newFilesCacheRig(t, torrents...)
+	db := rig.db
 
 	key := make([]byte, 32)
 	for i := range key {
@@ -234,23 +227,14 @@ func newEnsembleSearchState(t *testing.T, dbName string, torrents []qbt.Torrent,
 	}
 	store, err := models.NewCrossSeedStore(db, key)
 	require.NoError(t, err)
-	instanceStore, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
-	require.NoError(t, err)
-	instance, err := instanceStore.Create(ctx, "Test", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
-	require.NoError(t, err)
-
-	sync := newEpisodeSyncManager()
-	sync.torrents[instance.ID] = torrents
-
-	service := &Service{
-		automationStore:  store,
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		CrossSeedStore: store,
+		Settings:       store,
+		Sync:           rig.sm,
+	})
 
 	run, err := store.CreateSearchRun(ctx, &models.CrossSeedSearchRun{
-		InstanceID:      instance.ID,
+		InstanceID:      rig.instanceID,
 		Status:          models.CrossSeedSearchRunStatusRunning,
 		StartedAt:       time.Now().UTC(),
 		Filters:         models.CrossSeedSearchFilters{},
@@ -264,29 +248,29 @@ func newEnsembleSearchState(t *testing.T, dbName string, torrents []qbt.Torrent,
 	state := &searchRunState{
 		run: run,
 		opts: SearchRunOptions{
-			InstanceID:           instance.ID,
+			InstanceID:           rig.instanceID,
 			CooldownMinutes:      720,
 			EnsembleSeasonSearch: ensemble,
 		},
 		resolvedTorznabIndexerIDs: []int{10},
 	}
-	return service, state, instance.ID
+	return service, state, rig.instanceID
 }
 
 func TestRefreshSearchQueue_EnsembleInjection(t *testing.T) {
 	t.Parallel()
 
-	episodes := []qbt.Torrent{
-		{Hash: "ep1", Name: "Show.Title.S01E01.1080p.WEB.H264-GRP", Progress: 1.0},
-		{Hash: "ep2", Name: "Show.Title.S01E02.1080p.WEB.H264-GRP", Progress: 1.0},
-		{Hash: "ep3", Name: "Show.Title.S01E03.1080p.WEB.H264-GRP", Progress: 1.0},
+	episodes := []qbtstub.Torrent{
+		{Hash: fakeHash("ep1"), Name: "Show.Title.S01E01.1080p.WEB.H264-GRP"},
+		{Hash: fakeHash("ep2"), Name: "Show.Title.S01E02.1080p.WEB.H264-GRP"},
+		{Hash: fakeHash("ep3"), Name: "Show.Title.S01E03.1080p.WEB.H264-GRP"},
 	}
 	pseudoHash := "season:" + stringutils.NewDefaultNormalizer().Normalize("Show Title") + ":s01"
 
 	t.Run("toggle on appends virtual entry after real torrents", func(t *testing.T) {
 		t.Parallel()
 		ctx := context.Background()
-		service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-inject", episodes, true)
+		service, state, _ := newEnsembleSearchState(t, episodes, true)
 
 		require.NoError(t, service.refreshSearchQueue(ctx, state))
 
@@ -298,7 +282,7 @@ func TestRefreshSearchQueue_EnsembleInjection(t *testing.T) {
 	t.Run("toggle off injects nothing", func(t *testing.T) {
 		t.Parallel()
 		ctx := context.Background()
-		service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-off", episodes, false)
+		service, state, _ := newEnsembleSearchState(t, episodes, false)
 
 		require.NoError(t, service.refreshSearchQueue(ctx, state))
 
@@ -308,7 +292,7 @@ func TestRefreshSearchQueue_EnsembleInjection(t *testing.T) {
 	t.Run("existing search history cools down the virtual entry", func(t *testing.T) {
 		t.Parallel()
 		ctx := context.Background()
-		service, state, instanceID := newEnsembleSearchState(t, "crossseed-ensemble-cooldown", episodes, true)
+		service, state, instanceID := newEnsembleSearchState(t, episodes, true)
 
 		store := service.automationStore
 		require.NoError(t, store.UpsertSearchHistory(ctx, instanceID, pseudoHash, time.Now().UTC().Add(-1*time.Hour)))
@@ -324,12 +308,12 @@ func TestRefreshSearchQueue_EnsembleInjection(t *testing.T) {
 func TestRefreshSearchQueue_SkipIndividualEpisodes(t *testing.T) {
 	t.Parallel()
 
-	mixed := []qbt.Torrent{
-		{Hash: "ep1", Name: "Show.Title.S01E01.1080p.WEB.H264-GRP", Progress: 1.0},
-		{Hash: "ep2", Name: "Show.Title.S01E02.1080p.WEB.H264-GRP", Progress: 1.0},
-		{Hash: "ep3", Name: "Show.Title.S01E03.1080p.WEB.H264-GRP", Progress: 1.0},
-		{Hash: "anime1", Name: "[Grp] Anime Show - 042 (1080p) [ABCD1234]", Progress: 1.0},
-		{Hash: "movie1", Name: "Some.Movie.2020.1080p.BluRay.x264-GRP", Progress: 1.0},
+	mixed := []qbtstub.Torrent{
+		{Hash: fakeHash("ep1"), Name: "Show.Title.S01E01.1080p.WEB.H264-GRP"},
+		{Hash: fakeHash("ep2"), Name: "Show.Title.S01E02.1080p.WEB.H264-GRP"},
+		{Hash: fakeHash("ep3"), Name: "Show.Title.S01E03.1080p.WEB.H264-GRP"},
+		{Hash: fakeHash("anime1"), Name: "[Grp] Anime Show - 042 (1080p) [ABCD1234]"},
+		{Hash: fakeHash("movie1"), Name: "Some.Movie.2020.1080p.BluRay.x264-GRP"},
 	}
 	pseudoHash := "season:" + stringutils.NewDefaultNormalizer().Normalize("Show Title") + ":s01"
 
@@ -344,30 +328,30 @@ func TestRefreshSearchQueue_SkipIndividualEpisodes(t *testing.T) {
 	t.Run("flag on excludes episodes but still forms ensemble groups", func(t *testing.T) {
 		t.Parallel()
 		ctx := context.Background()
-		service, state, _ := newEnsembleSearchState(t, "crossseed-skipep-ensemble", mixed, true)
+		service, state, _ := newEnsembleSearchState(t, mixed, true)
 		state.opts.SkipIndividualEpisodes = true
 
 		require.NoError(t, service.refreshSearchQueue(ctx, state))
 
-		require.Equal(t, []string{"movie1", pseudoHash}, queueHashes(state))
+		require.Equal(t, []string{fakeHash("movie1"), pseudoHash}, queueHashes(state))
 	})
 
 	t.Run("flag on without ensemble leaves only non-episode torrents", func(t *testing.T) {
 		t.Parallel()
 		ctx := context.Background()
-		service, state, _ := newEnsembleSearchState(t, "crossseed-skipep-noensemble", mixed, false)
+		service, state, _ := newEnsembleSearchState(t, mixed, false)
 		state.opts.SkipIndividualEpisodes = true
 
 		require.NoError(t, service.refreshSearchQueue(ctx, state))
 
-		require.Equal(t, []string{"movie1"}, queueHashes(state))
+		require.Equal(t, []string{fakeHash("movie1")}, queueHashes(state))
 	})
 }
 
 func TestProcessEnsembleSeasonCandidate_NoIndexers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-noindexers", nil, true)
+	service, state, _ := newEnsembleSearchState(t, nil, true)
 	state.resolvedTorznabIndexerIDs = []int{}
 
 	torrent := &qbt.Torrent{Hash: "season:show title:s01", Name: "Show Title S01", Progress: 1.0}
@@ -379,11 +363,9 @@ func TestProcessEnsembleSeasonCandidate_NoIndexers(t *testing.T) {
 	require.Equal(t, "no eligible indexers", state.run.Results[len(state.run.Results)-1].Message)
 }
 
-// A failed ensemble search reached no indexer, so it must not count as a
-// Torznab source that keeps a Gazelle-denied run from failing.
 func TestProcessEnsembleSeasonCandidate_FailedSearchIsNotTorznabSearch(t *testing.T) {
 	t.Parallel()
-	service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-torznab-searched", nil, true)
+	service, state, _ := newEnsembleSearchState(t, nil, true)
 	service.jackettService = jackett.NewService(&failingListIndexerStore{failingEnabledIndexerStore{err: errors.New("unreachable")}})
 
 	torrent := &qbt.Torrent{Hash: "season:show title:s01", Name: "Show Title S01", Progress: 1.0}
@@ -418,7 +400,7 @@ func TestProcessEnsembleSeasonCandidate_WireRequest(t *testing.T) {
 		indexers = append(indexers, indexer)
 	}
 
-	service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-wire-request", nil, true)
+	service, state, _ := newEnsembleSearchState(t, nil, true)
 	service.jackettService = newJackettServiceWithIndexers(indexers)
 	state.resolvedTorznabIndexerIDs = []int{1, 2, 3, 4}
 
@@ -443,7 +425,6 @@ func TestProcessEnsembleSeasonCandidate_WireRequest(t *testing.T) {
 	require.Equal(t, map[string]int{"Azure and Compass II": 4, "Azure & Compass II": 4}, queries)
 }
 
-// packSearchResult builds a torznab search result for a season pack candidate.
 func packSearchResult(title, guid string) jackett.SearchResult {
 	return jackett.SearchResult{
 		Indexer:     "Example",
@@ -453,21 +434,6 @@ func packSearchResult(title, guid string) jackett.SearchResult {
 		GUID:        guid,
 		Size:        3 << 30,
 	}
-}
-
-// existingHashSyncManager reports one infohash as already present in the client.
-type existingHashSyncManager struct {
-	*episodeSyncManager
-	existing string
-}
-
-func (m *existingHashSyncManager) HasTorrentByAnyHash(_ context.Context, _ int, hashes []string) (*qbt.Torrent, bool, error) {
-	for _, h := range hashes {
-		if h == m.existing {
-			return &qbt.Torrent{Hash: h}, true, nil
-		}
-	}
-	return nil, false, nil
 }
 
 func TestApplyEnsembleSearchResults(t *testing.T) {
@@ -530,9 +496,6 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			wantFailed:    1,
 		},
 		{
-			// Gachiakuta case: the same pack carries a distinct GUID per
-			// indexer; duplicates must not consume cap slots and starve
-			// later variants.
 			name: "duplicate names across indexers share one cap slot",
 			key:  key,
 			results: []jackett.SearchResult{
@@ -569,11 +532,11 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			results: []jackett.SearchResult{
 				func() jackett.SearchResult {
 					r := packResult("existing")
-					r.InfoHashV1 = "deadbeef"
+					r.InfoHashV1 = "deadbeef00000000000000000000000000000000"
 					return r
 				}(),
 			},
-			existingHash: "deadbeef",
+			existingHash: "deadbeef00000000000000000000000000000000",
 			wantSkipped:  1,
 			wantMessage:  "no season pack candidates",
 		},
@@ -590,29 +553,23 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			service, state, _ := newEnsembleSearchState(t, "crossseed-ensemble-apply", nil, true)
-
+			var seeded []qbtstub.Torrent
 			if tt.existingHash != "" {
-				service.syncManager = &existingHashSyncManager{
-					episodeSyncManager: newEpisodeSyncManager(),
-					existing:           tt.existingHash,
-				}
+				seeded = append(seeded, qbtstub.Torrent{Hash: tt.existingHash, Name: "Show.Title.S01.1080p.WEB.H264-GRP"})
 			}
+			service, state, _ := newEnsembleSearchState(t, seeded, true)
 
-			var downloads []string
-			service.torrentDownloadFunc = func(_ context.Context, req jackett.TorrentDownloadRequest) ([]byte, error) {
-				downloads = append(downloads, req.GUID)
-				return []byte("torrent"), nil
-			}
-			service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+			torznab := newTorznabServer(t, 10)
+			service.jackettService = torznab.jackett
+			service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 				require.NotEmpty(t, req.TorrentData)
 				return &CrossSeedResponse{Success: tt.applySuccess}, nil
-			}
+			})
 
 			groupTorrent := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(tt.key), Name: torrent.Name, Progress: 1.0}
-			service.applyEnsembleSearchResults(ctx, state, groupTorrent, tt.key, "query", &jackett.SearchResponse{Results: tt.results}, time.Now().UTC())
+			service.applyEnsembleSearchResults(ctx, state, groupTorrent, tt.key, "query", &jackett.SearchResponse{Results: torznab.downloadFromGUIDs(tt.results)}, time.Now().UTC())
 
-			require.Equal(t, tt.wantDownloads, downloads, "downloaded candidates mismatch")
+			require.Equal(t, tt.wantDownloads, torznab.downloads(), "downloaded candidates mismatch")
 			require.Equal(t, tt.wantAdded, state.run.CrossSeedsAdded)
 			require.Equal(t, tt.wantFailed, state.run.TorrentsFailed)
 			require.Equal(t, tt.wantSkipped, state.run.TorrentsSkipped)
@@ -627,9 +584,6 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 func TestCanonicalReleaseNameKey(t *testing.T) {
 	t.Parallel()
 
-	// Cooldowns are recorded under the torrent's internal (dotted) name but
-	// checked against feed/indexer titles, which restyle separators between
-	// AND inside tokens (field case: BeyondHD's "DDP 5.1" vs "DDP5.1").
 	require.Equal(t,
 		canonicalReleaseNameKey("Stranger.Things.S05.2160p.NF.WEB-DL.DDP5.1.Atmos.H.265-Draken02"),
 		canonicalReleaseNameKey("Stranger Things S05 2160p NF WEB-DL DDP 5.1 Atmos H.265-Draken02"))
@@ -639,19 +593,9 @@ func TestCanonicalReleaseNameKey(t *testing.T) {
 	require.NotEqual(t,
 		canonicalReleaseNameKey("Show.Title.S01.1080p.WEB.H264-GRP"),
 		canonicalReleaseNameKey("Show.Title.S01.1080p.WEB.H264-OTHER"))
-	// Documented tradeoff, not a bug: the mapping is many-to-one, so names
-	// differing only in token boundaries collide. Accepted because real
-	// variants differ by tokens and a collision costs one cooldown window.
 	require.Equal(t, canonicalReleaseNameKey("ab-c"), canonicalReleaseNameKey("a-bc"))
-	require.Equal(t, "packfail:showtitles011080pwebh264grp", seasonPackFailKey("Show.Title.S01.1080p.WEB.H264-GRP"))
 
-	// Names with no ASCII alphanumerics must not all collapse onto one key.
 	require.NotEqual(t, canonicalReleaseNameKey("進撃の巨人"), canonicalReleaseNameKey("鬼滅の刃"))
-
-	// Punctuation-only names carry no identity: no key, no cooldown
-	// bookkeeping, so "!!!" can never suppress "???".
-	require.Empty(t, seasonPackFailKey("!!!"))
-	require.Empty(t, seasonPackFailKey("???"))
 }
 
 func TestIsSeasonRangePack(t *testing.T) {
@@ -673,66 +617,5 @@ func TestIsSeasonRangePack(t *testing.T) {
 	}
 	for _, tt := range tests {
 		require.Equal(t, tt.want, isSeasonRangePack(tt.name), "name: %s", tt.name)
-	}
-}
-
-// TestApplyEnsembleSearchResults_PackFailCooldown covers the ensemble side of
-// the failed-diversion cooldown: a cooling release name is skipped before its
-// .torrent download and does not consume a cap slot; an expired stamp retries.
-func TestApplyEnsembleSearchResults_PackFailCooldown(t *testing.T) {
-	t.Parallel()
-
-	key := ensembleGroupKey{normalizedTitle: stringutils.NewDefaultNormalizer().Normalize("Show Title"), season: 1}
-	cooledTitle := "Show.Title.S01.1080p.WEB.H264-GRP"
-
-	tests := []struct {
-		name          string
-		stampAge      time.Duration
-		wantDownloads []string
-	}{
-		{
-			// Cooled name skipped pre-download; the three fresh variants all
-			// get cap slots, proving the skip does not consume one.
-			name:          "cooling name is skipped without consuming a cap slot",
-			stampAge:      time.Hour,
-			wantDownloads: []string{"fresh-a", "fresh-b", "fresh-c"},
-		},
-		{
-			// All four names admissible again; the cap trims to three.
-			name:          "expired stamp retries the name",
-			stampAge:      13 * time.Hour,
-			wantDownloads: []string{"cooled", "fresh-a", "fresh-b"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			ctx := context.Background()
-			service, state, instanceID := newEnsembleSearchState(t, "crossseed-ensemble-packfail", nil, true)
-
-			require.NoError(t, service.automationStore.UpsertSearchHistory(
-				ctx, instanceID, seasonPackFailKey(cooledTitle), time.Now().UTC().Add(-tt.stampAge)))
-
-			var downloads []string
-			service.torrentDownloadFunc = func(_ context.Context, req jackett.TorrentDownloadRequest) ([]byte, error) {
-				downloads = append(downloads, req.GUID)
-				return []byte("torrent"), nil
-			}
-			service.crossSeedInvoker = func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
-				return &CrossSeedResponse{Success: false}, nil
-			}
-
-			results := []jackett.SearchResult{
-				packSearchResult(cooledTitle, "cooled"),
-				packSearchResult("Show.Title.S01.720p.WEB.H264-A", "fresh-a"),
-				packSearchResult("Show.Title.S01.2160p.WEB.H265-B", "fresh-b"),
-				packSearchResult("Show.Title.S01.1080p.BluRay.x264-C", "fresh-c"),
-			}
-			torrent := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(key), Name: "Show Title S01", Progress: 1.0}
-			service.applyEnsembleSearchResults(ctx, state, torrent, key, "query", &jackett.SearchResponse{Results: results}, time.Now().UTC())
-
-			require.Equal(t, tt.wantDownloads, downloads)
-		})
 	}
 }

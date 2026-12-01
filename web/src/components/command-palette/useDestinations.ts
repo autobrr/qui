@@ -6,20 +6,21 @@
 import { AUTOMATIONS_NAV_GROUPS, DEFAULT_AUTOMATIONS_TAB } from "@/components/automations/tabs"
 import { CROSS_SEED_NAV_GROUPS, DEFAULT_CROSS_SEED_TAB } from "@/components/cross-seed/tabs"
 import { NAV_ITEMS } from "@/components/layout/navigation"
+import { openProblemReport } from "@/components/problem-reports/open"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS } from "@/components/settings/tabs"
 import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { useInstances } from "@/hooks/useInstances"
+import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { isDemo } from "@/lib/demo"
 import { useIncognitoMode } from "@/lib/incognito"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
 import { useLocation, useNavigate } from "@tanstack/react-router"
-import { EyeOff, GitBranch, HardDrive, Plus, Rss, Settings, Zap } from "lucide-react"
+import { EyeOff, GitBranch, HardDrive, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { PaletteEntry, PaletteGroup } from "./palette"
 import { useThemeEntry } from "./useThemeEntry"
 
-/** The instances, pages and actions that the palette opens. `close` shuts the palette. */
 export function useDestinations(close: () => void): PaletteGroup[] {
   const { t } = useTranslation(["common", "settings", "crossseed", "rss", "dashboard", "search", "automations", "instances", "torrents"])
   const navigate = useNavigate()
@@ -28,6 +29,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
   const { state: layoutRoute } = useLayoutRoute()
   const [incognito, setIncognito] = useIncognitoMode()
   const themeEntry = useThemeEntry(close)
+  const problemReportsAvailable = useProblemReportsAvailable()
 
   const pathname = location.pathname
   const routeSearch = location.search as Record<string, unknown>
@@ -37,9 +39,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     action()
   }
 
-  // The header of a torrent list of one instance has the Add torrent button, and this id is that instance.
   const listInstanceId = layoutRoute.showInstanceControls && layoutRoute.instanceId !== null && layoutRoute.instanceId > 0 ? layoutRoute.instanceId : null
-  // The list that is open keeps its search under the dialog.
   const addTorrent = (instanceId: number) => go(() => instanceId === listInstanceId
     ? navigateWithSearch({ navigate, search: { ...routeSearch, modal: "add-torrent" } })
     : navigate({ to: "/instances/$instanceId", params: { instanceId: String(instanceId) }, search: { modal: "add-torrent" } }))
@@ -65,7 +65,6 @@ export function useDestinations(close: () => void): PaletteGroup[] {
             label: t("common:header.addTorrent"),
             icon: Plus,
             trail: instance.name,
-            // A search already finds the Add torrent action of the list that is open.
             ownListOnly: instance.id === listInstanceId,
             run: addTorrent(instance.id),
           },
@@ -96,7 +95,6 @@ export function useDestinations(close: () => void): PaletteGroup[] {
         icon: Settings,
         trail: [t("common:nav.settings"), groupLabel].filter(Boolean).join(" › "),
         current: pathname === "/settings" && (tab ?? DEFAULT_SETTINGS_TAB) === entry.tab,
-        // The Logs page of the sidebar is this section.
         ownListOnly: entry.tab === "logs",
         run: go(() => navigate({ to: "/settings", search: { tab: entry.tab } })),
       })),
@@ -161,7 +159,6 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     rss: rssSections,
     settings: settingsSections,
   }
-  // Only the torrent lists run in the demo.
   const pageEntries: PaletteEntry[] = isDemo ? [] : NAV_ITEMS.map(item => ({
     id: `page.${item.id}`,
     label: t(`common:${item.titleKey}`),
@@ -192,6 +189,14 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     },
     themeEntry
   )
+  if (problemReportsAvailable) {
+    actionEntries.push({
+      id: "action.report-problem",
+      label: t("common:problemReports.reportProblem"),
+      icon: MessageSquareWarning,
+      run: go(() => openProblemReport()),
+    })
+  }
 
   return [
     { id: "instances", label: t("common:sidebar.instances"), entries: instanceEntries },

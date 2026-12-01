@@ -16,12 +16,16 @@ import (
 
 const defaultCheckInterval = 2 * time.Hour
 
+type releaseSource interface {
+	CheckNewVersion(ctx context.Context, version string) (bool, *version.Release, error)
+}
+
 type Service struct {
 	log            zerolog.Logger
 	currentVersion string
 
 	mu             sync.RWMutex
-	releaseChecker *version.Checker
+	releaseChecker releaseSource
 	latestRelease  *version.Release
 	lastChecked    time.Time
 	lastTag        string
@@ -40,7 +44,6 @@ func NewService(log zerolog.Logger, enabled bool, currentVersion, userAgent stri
 
 func (s *Service) Start(ctx context.Context) {
 	go func() {
-		// Run an initial check shortly after startup so the banner can appear quickly.
 		s.initialCheck(ctx)
 
 		ticker := time.NewTicker(defaultCheckInterval)
@@ -104,14 +107,12 @@ func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, e
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.lastTag == release.TagName {
-		s.lastChecked = time.Now()
-		return s.latestRelease, nil
-	}
-
-	s.lastTag = release.TagName
 	s.lastChecked = time.Now()
 	s.latestRelease = release
+	if s.lastTag == release.TagName {
+		return release, nil
+	}
+	s.lastTag = release.TagName
 
 	s.log.Info().Str("tag", release.TagName).Msg("new qui release detected")
 

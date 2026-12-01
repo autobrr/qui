@@ -51,7 +51,9 @@ import { useInstances } from "@/hooks/useInstances"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { previewRowCount } from "@/lib/delete-wait"
 import { downloadBlob, toCsv, type CsvColumn } from "@/lib/csv-export"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
@@ -59,14 +61,16 @@ import { cn, copyTextToClipboard, formatBytes, parseTrackerDomains } from "@/lib
 import {
   fromImportFormat,
   getRuleTagActions,
+  invalidateWorkflows,
   loadWorkflowNames,
   parseImportJSON,
+  pendingDeletesQueryKey,
   toCopyInput,
   toDuplicateInput,
   toExportFormat,
   toExportJSON
 } from "@/lib/workflow-utils"
-import type { Automation, AutomationActivity, AutomationPreviewResult, AutomationPreviewTorrent, InstanceResponse, PreviewView, RuleCondition } from "@/types"
+import type { Automation, AutomationActivity, AutomationPreviewResult, AutomationPreviewTorrent, InstanceResponse, PendingDeleteGroup, PreviewView, RuleCondition } from "@/types"
 import type { DragEndEvent } from "@dnd-kit/core"
 import {
   DndContext,
@@ -86,19 +90,19 @@ import {
 import { CSS } from "@dnd-kit/utilities"
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
 import { ArrowDown, ArrowUp, Braces, Clock, CopyPlus, Download, Folder, GripVertical, Info, Loader2, MoreVertical, Move, Pause, Play, Pencil, Plus, RefreshCcw, Scale, Search, Send, Tag, Terminal, Trash2, Upload, Zap } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
 import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
+import { DeletePreviewCounts } from "./DeletePreviewCounts"
+import { PendingDeletesDialog } from "./PendingDeletesDialog"
+import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
 import { WorkflowDialog } from "./WorkflowDialog"
 import { WorkflowJsonEditDialog } from "./WorkflowJsonEditDialog"
 import { RunWorkflowNowDialog, type RunWorkflowNowTarget } from "./RunWorkflowNowDialog"
 import { WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
 
-/**
- * Recursively checks if a condition tree uses a specific field.
- */
 function conditionUsesField(condition: RuleCondition | null | undefined, field: string): boolean {
   if (!condition) return false
   if (condition.field === field) return true
@@ -141,7 +145,6 @@ function computeActivityStats(events: AutomationActivity[]): ActivityStats {
   return { deletionsToday, failedToday, lastActivity }
 }
 
-/** Format share limit value for display: -2 = "Global", -1 = "Unlimited", >= 0 = number with optional precision */
 function formatShareLimit(value: number | undefined, isRatio: boolean): string | null {
   if (value === undefined) return null
   if (value === -2) return i18n.t("preferences.workflowsOverview.shareLimit.global", { ns: "instances" })
@@ -149,14 +152,13 @@ function formatShareLimit(value: number | undefined, isRatio: boolean): string |
   return isRatio ? value.toFixed(2) : String(value)
 }
 
-/** Format speed limit for compact badge display: 0 = "∞", > 0 = number */
 function formatSpeedLimitCompact(kiB: number): string {
   if (kiB === 0) return "∞"
   return String(kiB)
 }
 
 function formatAction(action: AutomationActivity["action"]): string {
-  const actionKeys: Record<string, string> = {
+  const actionKeys: Record<AutomationActivity["action"], string> = {
     deleted_ratio: "ratioLimit",
     deleted_seeding: "seedingTime",
     deleted_unregistered: "unregistered",
@@ -177,6 +179,9 @@ function formatAction(action: AutomationActivity["action"]): string {
     exported_to_instance: "exportToInstance",
     transferred_to_instance: "transferToInstance",
     dry_run_no_match: "dryRun",
+    delete_waiting: "deleteWaiting",
+    unregistered_wait_started: "unregisteredWaitStarted",
+    unregistered_wait_ended: "unregisteredWaitEnded",
     rule_skipped: "ruleSkipped",
   }
   const key = actionKeys[action]
@@ -188,10 +193,10 @@ function getOutcomeBadgeText(event: AutomationActivity): string {
   const ns = "instances"
   if (event.outcome === "dry-run") return i18n.t(`${s}.dryRun`, { ns })
   if (event.outcome === "skipped") return i18n.t(`${s}.skipped`, { ns })
-  if (event.action === "external_program") return i18n.t(`${s}.${event.outcome === "success" ? "executed" : "failed"}`, { ns })
-  if (event.action === "exported_to_instance") return i18n.t(`${s}.${event.outcome === "success" ? "exported" : "failed"}`, { ns })
-  if (event.action === "transferred_to_instance") return i18n.t(`${s}.${event.outcome === "success" ? "transferStarted" : "failed"}`, { ns })
-  return i18n.t(`${s}.${event.outcome === "success" ? "removed" : "failed"}`, { ns })
+  if (event.action === "external_program") return i18n.t(`${s}.${event.outcome === "success" ? "executed" : "outcomeFailed"}`, { ns })
+  if (event.action === "exported_to_instance") return i18n.t(`${s}.${event.outcome === "success" ? "exported" : "outcomeFailed"}`, { ns })
+  if (event.action === "transferred_to_instance") return i18n.t(`${s}.${event.outcome === "success" ? "transferStarted" : "outcomeFailed"}`, { ns })
+  return i18n.t(`${s}.${event.outcome === "success" ? "removed" : "outcomeFailed"}`, { ns })
 }
 
 function sumRecordValues(values: Record<string, number> | undefined): number {
@@ -309,6 +314,8 @@ const runSummaryActions = new Set<AutomationActivity["action"]>([
   "auto_managed",
   "moved",
   "exported_to_instance",
+  "unregistered_wait_started",
+  "unregistered_wait_ended",
 ])
 
 function isRunSummary(event: AutomationActivity): boolean {
@@ -323,11 +330,8 @@ export function WorkflowsOverview() {
   const { instances } = useInstances()
   const queryClient = useQueryClient()
 
-  // Keep the shared SSE stream open so automation-activity events invalidate
-  // the matching react-query keys; this replaces the idle activity polling.
   useActivityStream()
 
-  // Warm the JSON editor chunk so the Import and Edit dialogs rarely show the textarea fallback.
   useEffect(() => {
     void preloadJsonEditor()
   }, [])
@@ -394,29 +398,28 @@ export function WorkflowsOverview() {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.reorderFailed"))
     },
     onSettled: (_, __, { instanceId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["automations", instanceId] })
+      invalidateWorkflows(queryClient, instanceId)
     },
   })
 
   const [jsonEdit, setJsonEdit] = useState<Automation | null>(null)
 
-  // Import dialog state
   const [importDialogOpen, setImportDialogOpen] = useState(false)
   const [importInstanceId, setImportInstanceId] = useState<number | null>(null)
   const [importJSON, setImportJSON] = useState("")
   const [importError, setImportError] = useState<string | null>(null)
 
-  // Activity-related state
   const { formatISOTimestamp } = useDateTimeFormatters()
   const [activityFilterMap, setActivityFilterMap] = useState<Record<number, "all" | "success" | "errors">>({})
   const [activitySearchMap, setActivitySearchMap] = useState<Record<number, string>>({})
   const [clearDaysMap, setClearDaysMap] = useState<Record<number, string>>({})
   const [displayLimitMap, setDisplayLimitMap] = useState<Record<number, number>>({})
   const [activityRunDialog, setActivityRunDialog] = useState<{ instanceId: number; activity: AutomationActivity } | null>(null)
+  const [pendingDeletesDialog, setPendingDeletesDialog] = useState<{ instanceId: number; ruleId: number; ruleName: string } | null>(null)
 
-  // Tracker customizations for display names and icons
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
+  const incognito = useIncognito()
 
   const domainToCustomization = useMemo(() => {
     const map = new Map<string, { displayName: string; domains: string[] }>()
@@ -432,6 +435,10 @@ export function WorkflowsOverview() {
   }, [trackerCustomizations])
 
   const getTrackerDisplay = useCallback((domain: string): { displayName: string; iconDomain: string; isCustomized: boolean } => {
+    if (incognito.on) {
+      const fake = incognito.tracker(domain)
+      return { displayName: fake, iconDomain: fake, isCustomized: false }
+    }
     const customization = domainToCustomization.get(domain.toLowerCase())
     if (customization) {
       return {
@@ -445,14 +452,14 @@ export function WorkflowsOverview() {
       iconDomain: domain,
       isCustomized: false,
     }
-  }, [domainToCustomization, trackerIcons])
+  }, [domainToCustomization, incognito, trackerIcons])
 
   const deleteRule = useMutation({
     mutationFn: ({ instanceId, ruleId }: { instanceId: number; ruleId: number }) =>
       api.deleteAutomation(instanceId, ruleId),
     onSuccess: (_, { instanceId }) => {
       toast.success(t("preferences.workflowsOverview.toast.workflowDeleted"))
-      void queryClient.invalidateQueries({ queryKey: ["automations", instanceId] })
+      invalidateWorkflows(queryClient, instanceId)
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.deleteAutomationFailed"))
@@ -463,7 +470,7 @@ export function WorkflowsOverview() {
     mutationFn: ({ instanceId, rule }: { instanceId: number; rule: Automation }) =>
       api.updateAutomation(instanceId, rule.id, { ...rule, enabled: !rule.enabled }),
     onSuccess: (_, { instanceId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["automations", instanceId] })
+      invalidateWorkflows(queryClient, instanceId)
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.toggleRuleFailed"))
@@ -516,12 +523,10 @@ export function WorkflowsOverview() {
         throw error
       }
     },
-    // A cancelled dialog does not cancel the request, so only apply a result to the rule it was started for.
     onSuccess: (preview, { instanceId, rule }) => {
       setEnableConfirm(prev => prev?.instanceId === instanceId && prev.rule.id === rule.id ? { ...prev, preview, isInitialLoading: false } : prev)
     },
     onError: (error, { instanceId, rule }) => {
-      // Keep the dialog open: the user can still enable the rule without a preview.
       const message = error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.previewFailed")
       setEnableConfirm(prev => prev?.instanceId === instanceId && prev.rule.id === rule.id ? { ...prev, isInitialLoading: false, error: message } : prev)
     },
@@ -539,6 +544,7 @@ export function WorkflowsOverview() {
             ...prev.preview,
             examples: [...prev.preview.examples, ...preview.examples],
             totalMatches: preview.totalMatches,
+            waitingCount: preview.waitingCount,
           },
         }
       })
@@ -552,7 +558,7 @@ export function WorkflowsOverview() {
     mutationFn: ({ instanceId, payload }: { instanceId: number; payload: Parameters<typeof api.createAutomation>[1] }) =>
       api.createAutomation(instanceId, payload),
     onSuccess: (_, { instanceId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["automations", instanceId] })
+      invalidateWorkflows(queryClient, instanceId)
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.createFailed"))
@@ -568,7 +574,6 @@ export function WorkflowsOverview() {
     }
   }, [queryClient, t])
 
-  // Export workflow to clipboard
   const handleExport = useCallback(async (rule: Automation) => {
     const exportData = toExportFormat(rule)
     const json = toExportJSON(exportData)
@@ -580,7 +585,6 @@ export function WorkflowsOverview() {
     }
   }, [t])
 
-  // Duplicate workflow in the same instance
   const handleDuplicate = useCallback(async (instanceId: number, rule: Automation) => {
     const existingNames = await getExistingNames(instanceId)
     if (!existingNames) return
@@ -595,7 +599,6 @@ export function WorkflowsOverview() {
     )
   }, [getExistingNames, createWorkflow, t])
 
-  // Copy workflow to another instance
   const handleCopyToInstance = useCallback(async (sourceRule: Automation, targetInstanceId: number) => {
     const existingNames = await getExistingNames(targetInstanceId)
     if (!existingNames) return
@@ -614,7 +617,6 @@ export function WorkflowsOverview() {
     )
   }, [getExistingNames, createWorkflow, instances, t])
 
-  // Open import dialog
   const openImportDialog = (instanceId: number) => {
     setImportInstanceId(instanceId)
     setImportJSON("")
@@ -622,7 +624,6 @@ export function WorkflowsOverview() {
     setImportDialogOpen(true)
   }
 
-  // Handle import
   const handleImport = useCallback(async () => {
     if (!importInstanceId) return
 
@@ -652,7 +653,6 @@ export function WorkflowsOverview() {
     )
   }, [importInstanceId, importJSON, getExistingNames, createWorkflow, t])
 
-  // Check if a rule is a delete or category rule (both need previews)
   const isDeleteRule = (rule: Automation): boolean => {
     return rule.conditions?.delete?.enabled === true
   }
@@ -661,41 +661,33 @@ export function WorkflowsOverview() {
     return rule.conditions?.category?.enabled === true
   }
 
-  // Tag rules preview like category rules; delete/category take dispatch precedence (matches backend)
   const isTagRule = (rule: Automation): boolean => {
     if (isDeleteRule(rule) || isCategoryRule(rule)) return false
     return getRuleTagActions(rule).some(action => action?.enabled)
   }
 
-  // The condition of the action that the preview runs, for its columns
   const previewCondition = (rule: Automation) => {
     if (isDeleteRule(rule)) return rule.conditions?.delete?.condition
     if (isCategoryRule(rule)) return rule.conditions?.category?.condition
     return getRuleTagActions(rule).find(action => action?.enabled && action?.condition)?.condition
   }
 
-  // Handle toggle - show preview when enabling delete, category, or tag rules
   const handleToggle = (instanceId: number, rule: Automation) => {
     if (!rule.enabled && (isDeleteRule(rule) || isCategoryRule(rule) || isTagRule(rule))) {
-      // Enabling a delete, category, or tag rule - show preview first
-      // Reset preview view to "needed" when starting a new preview
       setPreviewView("needed")
       setIsLoadingPreviewView(false)
       setEnableConfirm({ instanceId, rule, preview: null, isInitialLoading: true })
       previewRule.mutate({ instanceId, rule, view: "needed" })
     } else {
-      // Disabling or non-destructive rule - just toggle
       toggleEnabled.mutate({ instanceId, rule })
     }
   }
 
-  // Check if a delete rule uses FREE_SPACE field
   const ruleUsesFreeSpace = (rule: Automation): boolean => {
     if (!isDeleteRule(rule)) return false
     return conditionUsesField(rule.conditions?.delete?.condition, "FREE_SPACE")
   }
 
-  // Handler for switching preview view - refetches with new view and resets pagination
   const handlePreviewViewChange = async (newView: PreviewView) => {
     if (!enableConfirm) return
     setPreviewView(newView)
@@ -716,7 +708,6 @@ export function WorkflowsOverview() {
     }
   }
 
-  // CSV columns for automation preview export
   const csvColumns: CsvColumn<AutomationPreviewTorrent>[] = [
     { header: t("preferences.workflowDialog.csv.name"), accessor: item => item.name },
     { header: t("preferences.workflowDialog.csv.hash"), accessor: item => item.hash },
@@ -729,6 +720,7 @@ export function WorkflowsOverview() {
     { header: t("preferences.workflowDialog.csv.state"), accessor: item => item.state },
     { header: t("preferences.workflowDialog.csv.addedOn"), accessor: item => item.addedOn },
     { header: t("preferences.workflowDialog.csv.path"), accessor: item => item.contentPath ?? "" },
+    ...(enableConfirm?.rule.conditions?.delete?.enabled ? [{ header: t("preferences.workflowDialog.csv.deletes"), accessor: (item: AutomationPreviewTorrent) => item.waitsUntil ? new Date(item.waitsUntil * 1000).toISOString() : t("preferences.workflowDialog.csv.deletesNow") }] : []),
   ]
 
   const handleExportPreviewCsv = async () => {
@@ -739,7 +731,7 @@ export function WorkflowsOverview() {
       const pageSize = 500
       const allItems: AutomationPreviewTorrent[] = []
       let offset = 0
-      const total = enableConfirm.preview.totalMatches
+      const total = previewRowCount(enableConfirm.preview)
 
       while (allItems.length < total) {
         const result = await api.previewAutomation(enableConfirm.instanceId, {
@@ -788,7 +780,6 @@ export function WorkflowsOverview() {
     [instances]
   )
 
-  // Fetch rules for all active instances
   const rulesQueries = useQueries({
     queries: activeInstances.map((instance) => ({
       queryKey: ["automations", instance.id],
@@ -797,7 +788,6 @@ export function WorkflowsOverview() {
     })),
   })
 
-  // Fetch activity for all active instances
   const activityQueries = useQueries({
     queries: activeInstances.map((instance) => ({
       queryKey: ["automation-activity", instance.id],
@@ -806,6 +796,19 @@ export function WorkflowsOverview() {
       staleTime: 5000,
     })),
   })
+
+  const pendingDeleteQueries = useQueries({
+    queries: activeInstances.map((instance) => ({
+      queryKey: pendingDeletesQueryKey(instance.id),
+      queryFn: () => api.getPendingDeletes(instance.id),
+      staleTime: 5000,
+    })),
+  })
+
+  const pendingDeletesOf = (instanceId: number, ruleId: number): PendingDeleteGroup | undefined => {
+    const index = activeInstances.findIndex((instance) => instance.id === instanceId)
+    return pendingDeleteQueries[index]?.data?.rules.find((group) => group.ruleId === ruleId)
+  }
 
   const handleDeleteOldActivity = async (instanceId: number, days: number) => {
     try {
@@ -819,35 +822,38 @@ export function WorkflowsOverview() {
     }
   }
 
-  const outcomeClasses: Record<AutomationActivity["outcome"], string> = {
-    success: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
-    failed: "bg-destructive/10 text-destructive border-destructive/30",
-    "dry-run": "bg-sky-500/10 text-sky-500 border-sky-500/20",
-    skipped: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+  const outcomeBadges: Record<AutomationActivity["outcome"], Pick<ComponentProps<typeof Badge>, "variant" | "className">> = {
+    success: { variant: "success" },
+    failed: { variant: "outline", className: "bg-destructive/10 text-destructive border-destructive/30" },
+    "dry-run": { variant: "info" },
+    skipped: { variant: "warning" },
   }
 
   const actionClasses: Record<AutomationActivity["action"], string> = {
-    deleted_ratio: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-    deleted_seeding: "bg-purple-500/10 text-purple-500 border-purple-500/20",
-    deleted_unregistered: "bg-orange-500/10 text-orange-500 border-orange-500/20",
-    deleted_condition: "bg-cyan-500/10 text-cyan-500 border-cyan-500/20",
+    deleted_ratio: "bg-chart-5/10 border-chart-5/20",
+    deleted_seeding: "bg-chart-5/10 border-chart-5/20",
+    deleted_unregistered: "bg-chart-5/10 border-chart-5/20",
+    deleted_condition: "bg-chart-5/10 border-chart-5/20",
     delete_failed: "bg-destructive/10 text-destructive border-destructive/30",
-    limit_failed: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20",
-    tags_changed: "bg-indigo-500/10 text-indigo-500 border-indigo-500/20",
-    category_changed: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
-    speed_limits_changed: "bg-sky-500/10 text-sky-500 border-sky-500/20",
-    share_limits_changed: "bg-violet-500/10 text-violet-500 border-violet-500/20",
-    paused: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-    resumed: "bg-lime-500/10 text-lime-500 border-lime-500/20",
-    rechecked: "bg-orange-500/10 text-orange-500 border-orange-500/20",
-    reannounced: "bg-fuchsia-500/10 text-fuchsia-500 border-fuchsia-500/20",
-    moved: "bg-green-500/10 text-green-500 border-green-500/20",
-    external_program: "bg-teal-500/10 text-teal-500 border-teal-500/20",
-    auto_managed: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-    exported_to_instance: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-    transferred_to_instance: "bg-indigo-500/10 text-indigo-500 border-indigo-500/20",
-    dry_run_no_match: "bg-slate-500/10 text-slate-500 border-slate-500/20",
-    rule_skipped: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+    limit_failed: "bg-warning/10 text-warning border-warning/20",
+    tags_changed: "bg-chart-3/10 border-chart-3/20",
+    category_changed: "bg-chart-3/10 border-chart-3/20",
+    speed_limits_changed: "bg-chart-3/10 border-chart-3/20",
+    share_limits_changed: "bg-chart-3/10 border-chart-3/20",
+    paused: "bg-chart-4/10 border-chart-4/20",
+    resumed: "bg-chart-4/10 border-chart-4/20",
+    rechecked: "bg-chart-4/10 border-chart-4/20",
+    reannounced: "bg-chart-4/10 border-chart-4/20",
+    moved: "bg-chart-2/10 border-chart-2/20",
+    external_program: "bg-chart-1/10 border-chart-1/20",
+    auto_managed: "bg-chart-3/10 border-chart-3/20",
+    exported_to_instance: "bg-chart-2/10 border-chart-2/20",
+    transferred_to_instance: "bg-chart-2/10 border-chart-2/20",
+    dry_run_no_match: "bg-muted text-muted-foreground border-muted-foreground/30",
+    delete_waiting: "bg-muted text-muted-foreground border-muted-foreground/30",
+    unregistered_wait_started: "bg-warning/10 text-warning border-warning/20",
+    unregistered_wait_ended: "bg-muted text-muted-foreground border-muted-foreground/30",
+    rule_skipped: "bg-warning/10 text-warning border-warning/20",
   }
 
   const openCreateDialog = (instanceId: number) => {
@@ -907,7 +913,6 @@ export function WorkflowsOverview() {
             const sortedRules = [...rules].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
             const enabledRulesCount = rules.filter(r => r.enabled).length
 
-            // Activity data for this instance
             const activityQuery = activityQueries[index]
             const events = activityQuery?.data ?? []
             const activityStats = computeActivityStats(events)
@@ -915,14 +920,14 @@ export function WorkflowsOverview() {
             const activitySearchTerm = (activitySearchMap[instance.id] ?? "").toLowerCase().trim()
             const displayLimit = displayLimitMap[instance.id] ?? 50
 
-            // Filter events
             const allFilteredEvents = events.filter((e) => {
               if (activityFilter === "success" && e.outcome !== "success" && e.outcome !== "dry-run") return false
               if (activityFilter === "errors" && e.outcome !== "failed") return false
               if (activitySearchTerm) {
                 const nameMatch = e.torrentName?.toLowerCase().includes(activitySearchTerm)
                 const hashMatch = e.hash.toLowerCase().includes(activitySearchTerm)
-                const ruleMatch = e.ruleName?.toLowerCase().includes(activitySearchTerm)
+                const ruleMatch = [e.ruleName, ...(e.details?.rules ?? []).map((rule) => rule.name)]
+                  .some((name) => name?.toLowerCase().includes(activitySearchTerm))
                 if (!nameMatch && !hashMatch && !ruleMatch) return false
               }
               return true
@@ -937,20 +942,17 @@ export function WorkflowsOverview() {
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="font-medium truncate">{instance.name}</span>
                       {rules.length > 0 && (
-                        <Badge variant="outline" className={cn(
-                          "text-xs",
-                          enabledRulesCount > 0 && "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                        )}>
+                        <Badge variant={enabledRulesCount > 0 ? "success" : "outline"}>
                           {t("preferences.workflowsOverview.activeCount", { enabled: enabledRulesCount, total: rules.length })}
                         </Badge>
                       )}
                       {activityStats.deletionsToday > 0 && (
-                        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-xs">
+                        <Badge variant="success">
                           {t("preferences.workflowsOverview.today", { count: activityStats.deletionsToday })}
                         </Badge>
                       )}
                       {activityStats.failedToday > 0 && (
-                        <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30 text-xs">
+                        <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30">
                           {t("preferences.workflowsOverview.failed", { count: activityStats.failedToday })}
                         </Badge>
                       )}
@@ -968,7 +970,6 @@ export function WorkflowsOverview() {
 
                 <AccordionContent className="px-6 pb-4">
                   <div className="space-y-4">
-                    {/* Rules list */}
                     {rulesQuery?.isError ? (
                       <div className="h-[100px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
                         <p className="text-sm text-destructive">{t("preferences.workflowsOverview.failedToLoadRules")}</p>
@@ -1041,6 +1042,8 @@ export function WorkflowsOverview() {
                                     onCopyToInstance={(targetId) => handleCopyToInstance(rule, targetId)}
                                     onEditJson={() => setJsonEdit(rule)}
                                     onExport={() => handleExport(rule)}
+                                    pendingDeleteCount={rule.enabled && !rule.dryRun && rule.conditions?.delete?.enabled ? pendingDeletesOf(instance.id, rule.id)?.torrents.length ?? 0 : 0}
+                                    onShowPendingDeletes={() => setPendingDeletesDialog({ instanceId: instance.id, ruleId: rule.id, ruleName: rule.name })}
                                     disableDrag={sortedRules.length < 2 || reorderRules.isPending}
                                   />
                                 )
@@ -1070,9 +1073,7 @@ export function WorkflowsOverview() {
                       </div>
                     )}
 
-                    {/* Activity Section */}
                     <div className="space-y-3">
-                      {/* Activity filters */}
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="text-xs text-muted-foreground">
@@ -1167,7 +1168,6 @@ export function WorkflowsOverview() {
                         </div>
                       </div>
 
-                      {/* Search filter */}
                       <div className="relative">
                         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
@@ -1182,7 +1182,6 @@ export function WorkflowsOverview() {
                         />
                       </div>
 
-                      {/* Activity list */}
                       {activityQuery?.isError ? (
                         <div className="h-[100px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
                           <p className="text-sm text-destructive">{t("preferences.workflowsOverview.failedToLoadActivity")}</p>
@@ -1285,6 +1284,14 @@ export function WorkflowsOverview() {
                                           <span className="font-medium text-sm block">
                                             {t("preferences.workflowsOverview.summary.transferredDryRun", { count: event.details?.count ?? 0 })}
                                           </span>
+                                        ) : event.action === "delete_waiting" ? (
+                                          <span className="font-medium text-sm block">
+                                            {t("preferences.workflowsOverview.summary.deleteWaiting", { count: event.details?.count ?? 0 })}
+                                          </span>
+                                        ) : event.action.startsWith("unregistered_wait_") && event.hash === "" ? (
+                                          <span className="font-medium text-sm block">
+                                            {t("preferences.workflowsOverview.summary.torrents", { count: event.details?.count ?? 0 })}
+                                          </span>
                                         ) : event.action === "dry_run_no_match" ? (
                                           <span className="font-medium text-sm block">
                                             {t("preferences.workflowsOverview.noDryRunMatches")}
@@ -1295,7 +1302,7 @@ export function WorkflowsOverview() {
                                           </span>
                                         ) : (
                                           <TruncatedText className="font-medium text-sm block cursor-default">
-                                            {event.torrentName || event.hash}
+                                            {incognito.torrentName({ hash: event.hash, name: event.torrentName ?? "" }) || incognito.hash(event.hash)}
                                           </TruncatedText>
                                         )}
                                       </div>
@@ -1303,7 +1310,7 @@ export function WorkflowsOverview() {
                                         <Badge
                                           variant="outline"
                                           className={cn(
-                                            "text-[10px] px-1.5 py-0 h-5 shrink-0",
+                                            "text-10 px-1.5 py-0 h-5 shrink-0",
                                             actionClasses[event.action]
                                           )}
                                         >
@@ -1311,10 +1318,10 @@ export function WorkflowsOverview() {
                                         </Badge>
                                         {(!runSummaryActions.has(event.action) || event.outcome === "dry-run") && (
                                           <Badge
-                                            variant="outline"
+                                            variant={outcomeBadges[event.outcome].variant}
                                             className={cn(
-                                              "text-[10px] px-1.5 py-0 h-5 shrink-0",
-                                              outcomeClasses[event.outcome]
+                                              "text-10 px-1.5 py-0 h-5 shrink-0",
+                                              outcomeBadges[event.outcome].className
                                             )}
                                           >
                                             {getOutcomeBadgeText(event)}
@@ -1326,7 +1333,7 @@ export function WorkflowsOverview() {
                                     <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                                       {event.hash && (
                                         <div className="flex items-center gap-1 bg-muted/60 px-1.5 py-0.5 rounded">
-                                          <span className="font-mono">{event.hash.substring(0, 7)}</span>
+                                          <span className="font-mono">{incognito.hash(event.hash).substring(0, 7)}</span>
                                           <CopyButton value={event.hash} label={t("preferences.activityRunDialog.hash")} className="size-5 text-muted-foreground hover:text-foreground" iconClassName="h-3 w-3" />
                                         </div>
                                       )}
@@ -1343,7 +1350,7 @@ export function WorkflowsOverview() {
                                                     <span className="text-xs font-medium cursor-default">{tracker.displayName}</span>
                                                   </TooltipTrigger>
                                                   <TooltipContent>
-                                                    <p className="text-xs">{t("preferences.workflowsOverview.original", { domain: event.trackerDomain })}</p>
+                                                    <p className="text-xs">{t("preferences.workflowsOverview.original", { domain: incognito.tracker(event.trackerDomain) })}</p>
                                                   </TooltipContent>
                                                 </Tooltip>
                                               ) : (
@@ -1361,8 +1368,12 @@ export function WorkflowsOverview() {
 
                                     {event.reason && event.outcome === "failed" && (
                                       <div className="text-xs bg-muted/40 p-2 rounded">
-                                        <span>{event.reason}</span>
+                                        <span>{incognito.reason(event.reason)}</span>
                                       </div>
+                                    )}
+
+                                    {event.details?.unregistered && (
+                                      <UnregisteredDeleteFacts facts={event.details.unregistered} />
                                     )}
 
                                     {(event.details || event.ruleName) && (
@@ -1400,7 +1411,7 @@ export function WorkflowsOverview() {
                                         {event.details?.filesKept !== undefined && (() => {
                                           const { filesKept, deleteMode } = event.details
                                           let label: string
-                                          const badgeClassName = "text-[10px] px-1.5 py-0 h-5"
+                                          const badgeClassName = "text-10 px-1.5 py-0 h-5"
 
                                           if (deleteMode === "delete") {
                                             label = t("preferences.workflowsOverview.torrentOnly")
@@ -1429,26 +1440,45 @@ export function WorkflowsOverview() {
                                           return (
                                             <div className="flex flex-wrap gap-1.5">
                                               {addedTags.map(([tag, count]) => (
-                                                <Badge key={`add-${tag}`} variant="outline" className="text-[10px] px-1.5 py-0 h-5 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                                                  +{tag} ({count})
+                                                <Badge key={`add-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
+                                                  +{incognito.tag(tag)} ({count})
                                                 </Badge>
                                               ))}
                                               {removedTags.map(([tag, count]) => (
-                                                <Badge key={`rm-${tag}`} variant="outline" className="text-[10px] px-1.5 py-0 h-5 bg-red-500/10 text-red-500 border-red-500/20">
-                                                  -{tag} ({count})
+                                                <Badge key={`rm-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-5/10 border-chart-5/20">
+                                                  -{incognito.tag(tag)} ({count})
                                                 </Badge>
                                               ))}
                                             </div>
                                           )
                                         })()}
+                                        {(event.action === "unregistered_wait_started" || event.action === "unregistered_wait_ended") && (
+                                          <div className="flex flex-wrap gap-1.5 empty:hidden">
+                                            {!event.ruleName && event.details?.rules?.map((rule) => (
+                                              <Badge key={rule.id} variant="outline" size="sm">
+                                                {event.hash ? rule.name : `${rule.name} (${rule.count})`}
+                                              </Badge>
+                                            ))}
+                                            {(event.details?.causes?.stopped ?? 0) > 0 && (
+                                              <Badge variant="outline" size="sm">
+                                                {t("preferences.workflowsOverview.waitEndedCauses.stopped", { count: event.details?.causes?.stopped })}
+                                              </Badge>
+                                            )}
+                                            {(event.details?.causes?.trackerWorks ?? 0) > 0 && (
+                                              <Badge variant="outline" size="sm">
+                                                {t("preferences.workflowsOverview.waitEndedCauses.trackerWorks", { count: event.details?.causes?.trackerWorks })}
+                                              </Badge>
+                                            )}
+                                          </div>
+                                        )}
                                         {event.action === "category_changed" && event.details?.categories && (() => {
                                           const categories = Object.entries(event.details.categories as Record<string, number>)
 
                                           return (
                                             <div className="flex flex-wrap gap-1.5">
                                               {categories.map(([category, count]) => (
-                                                <Badge key={category} variant="outline" className="text-[10px] px-1.5 py-0 h-5 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                                                  {category} ({count})
+                                                <Badge key={category} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
+                                                  {incognito.category(category)} ({count})
                                                 </Badge>
                                               ))}
                                             </div>
@@ -1462,12 +1492,11 @@ export function WorkflowsOverview() {
                                               {limits.map(([key, count]) => {
                                                 const [type, limitKiB] = key.split(":")
                                                 const numKiB = Number(limitKiB)
-                                                // 0 = Unlimited in qBittorrent per-torrent speed limits
                                                 const label = numKiB === 0
                                                   ? t("preferences.workflowsOverview.unlimited")
                                                   : formatSpeedWithUnit(numKiB * 1024, "bytes")
                                                 return (
-                                                  <Badge key={key} variant="outline" className="text-[10px] px-1.5 py-0 h-5 bg-sky-500/10 text-sky-500 border-sky-500/20">
+                                                  <Badge key={key} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
                                                     {type === "upload" ? "↑" : "↓"} {label} ({count})
                                                   </Badge>
                                                 )
@@ -1489,7 +1518,7 @@ export function WorkflowsOverview() {
                                                   parts.push(`${hours}h`)
                                                 }
                                                 return (
-                                                  <Badge key={key} variant="outline" className="text-[10px] px-1.5 py-0 h-5 bg-violet-500/10 text-violet-500 border-violet-500/20">
+                                                  <Badge key={key} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
                                                     {parts.join(" / ") || t("preferences.workflowsOverview.limit")} ({count})
                                                   </Badge>
                                                 )
@@ -1508,8 +1537,8 @@ export function WorkflowsOverview() {
                                           return (
                                             <div className="flex flex-wrap gap-1.5">
                                               {paths.map(([path, count]) => (
-                                                <Badge key={path} variant="outline" className="text-[10px] px-1.5 py-0 h-5 bg-green-500/10 text-green-500 border-green-500/20">
-                                                  {path} ({count})
+                                                <Badge key={path} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-2/10 border-chart-2/20">
+                                                  {incognito.savePath(path)} ({count})
                                                 </Badge>
                                               ))}
                                             </div>
@@ -1570,6 +1599,19 @@ export function WorkflowsOverview() {
         />
       )}
 
+      {pendingDeletesDialog && (
+        <PendingDeletesDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setPendingDeletesDialog(null)
+            }
+          }}
+          ruleName={pendingDeletesDialog.ruleName}
+          torrents={pendingDeletesOf(pendingDeletesDialog.instanceId, pendingDeletesDialog.ruleId)?.torrents ?? []}
+        />
+      )}
+
       <RunWorkflowNowDialog target={runNowTarget} onClose={() => setRunNowTarget(null)} />
 
       <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
@@ -1589,7 +1631,7 @@ export function WorkflowsOverview() {
                   setDeleteConfirm(null)
                 }
               }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              variant="destructive"
             >
               {t("preferences.workflowsOverview.deleteDialog.delete")}
             </AlertDialogAction>
@@ -1604,7 +1646,7 @@ export function WorkflowsOverview() {
           enableConfirm && isCategoryRule(enableConfirm.rule)? t("preferences.workflowsOverview.enableCategoryRule", { category: enableConfirm.rule.conditions?.category?.category }): enableConfirm && isTagRule(enableConfirm.rule)? t("preferences.workflowsOverview.enableTagRule"): t("preferences.workflowsOverview.enableDeleteRule")
         }
         description={
-          enableConfirm?.preview && enableConfirm.preview.totalMatches > 0 ? (
+          enableConfirm?.preview && previewRowCount(enableConfirm.preview) > 0 ? (
             enableConfirm && isCategoryRule(enableConfirm.rule) ? (
               <>
                 <p>
@@ -1630,9 +1672,7 @@ export function WorkflowsOverview() {
               </>
             ) : (
               <>
-                <p className="text-destructive font-medium">
-                  {t("preferences.workflowDialog.preview.deleteEnabledSummary", { name: enableConfirm.rule.name, count: enableConfirm.preview.totalMatches })}
-                </p>
+                <DeletePreviewCounts preview={enableConfirm.preview} enabled name={enableConfirm.rule.name} />
                 <p className="text-muted-foreground text-sm">{t("preferences.workflowsOverview.enableRuleImmediately")}</p>
               </>
             )
@@ -1729,6 +1769,8 @@ interface RulePreviewProps {
   onCopyToInstance: (targetInstanceId: number) => void
   onEditJson: () => void
   onExport: () => void
+  pendingDeleteCount: number
+  onShowPendingDeletes: () => void
 }
 
 interface SortableRulePreviewProps extends Omit<RulePreviewProps, "dragHandle"> {
@@ -1748,6 +1790,8 @@ function SortableRulePreview({
   onCopyToInstance,
   onEditJson,
   onExport,
+  pendingDeleteCount,
+  onShowPendingDeletes,
   disableDrag,
 }: SortableRulePreviewProps) {
   const { t } = useTranslation("instances")
@@ -1770,7 +1814,7 @@ function SortableRulePreview({
   }
 
   return (
-    <div ref={setNodeRef} style={style} className={cn(isDragging && "opacity-70")}>
+    <div ref={setNodeRef} style={style} className={cn("@container", isDragging && "opacity-70")}>
       <RulePreview
         rule={rule}
         otherInstances={otherInstances}
@@ -1784,6 +1828,8 @@ function SortableRulePreview({
         onCopyToInstance={onCopyToInstance}
         onEditJson={onEditJson}
         onExport={onExport}
+        pendingDeleteCount={pendingDeleteCount}
+        onShowPendingDeletes={onShowPendingDeletes}
         dragHandle={(
           <Button
             type="button"
@@ -1821,6 +1867,8 @@ function RulePreview({
   onCopyToInstance,
   onEditJson,
   onExport,
+  pendingDeleteCount,
+  onShowPendingDeletes,
 }: RulePreviewProps) {
   const { t } = useTranslation("instances")
   const trackers = parseTrackerDomains(rule)
@@ -1843,7 +1891,7 @@ function RulePreview({
 
   return (
     <div className={cn(
-      "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_1fr_auto] items-center gap-3",
+      "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] @xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2",
       !rule.enabled && "opacity-60"
     )}>
       {dragHandle ?? <div className="h-7 w-7" />}
@@ -1861,15 +1909,15 @@ function RulePreview({
           {rule.name}
         </TruncatedText>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="col-span-full order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end">
         {isAllTrackers ? (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
             {t("preferences.workflows.allTrackers")}
           </Badge>
         ) : trackers.length > 0 && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Badge variant="outline" className="text-[10px] px-1.5 h-5 cursor-help">
+              <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-help">
                 {t("preferences.workflowsOverview.trackers", { count: trackers.length })}
               </Badge>
             </TooltipTrigger>
@@ -1879,93 +1927,103 @@ function RulePreview({
           </Tooltip>
         )}
         {!hasAnyCondition && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
             {t("preferences.workflowsOverview.allTorrents")}
           </Badge>
         )}
         {rule.conditions?.speedLimits?.enabled && rule.conditions.speedLimits.uploadKiB !== undefined && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <ArrowUp className="h-3 w-3" />
             {formatSpeedLimitCompact(rule.conditions.speedLimits.uploadKiB)}
           </Badge>
         )}
         {rule.conditions?.speedLimits?.enabled && rule.conditions.speedLimits.downloadKiB !== undefined && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <ArrowDown className="h-3 w-3" />
             {formatSpeedLimitCompact(rule.conditions.speedLimits.downloadKiB)}
           </Badge>
         )}
         {rule.conditions?.shareLimits?.enabled && rule.conditions.shareLimits.ratioLimit !== undefined && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <Scale className="h-3 w-3" />
             {formatShareLimit(rule.conditions.shareLimits.ratioLimit, true)}
           </Badge>
         )}
         {rule.conditions?.shareLimits?.enabled && rule.conditions.shareLimits.seedingTimeMinutes !== undefined && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <Clock className="h-3 w-3" />
             {formatShareLimit(rule.conditions.shareLimits.seedingTimeMinutes, false)}{rule.conditions.shareLimits.seedingTimeMinutes >= 0 ? t("preferences.workflows.minuteSuffix") : ""}
           </Badge>
         )}
         {rule.conditions?.pause?.enabled && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <Pause className="h-3 w-3" />
             {t("preferences.workflows.pause")}
           </Badge>
         )}
         {rule.conditions?.resume?.enabled && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <Play className="h-3 w-3" />
             {t("preferences.workflowsOverview.resume")}
           </Badge>
         )}
         {rule.conditions?.recheck?.enabled && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <RefreshCcw className="h-3 w-3" />
             {t("preferences.workflows.recheck")}
           </Badge>
         )}
         {rule.conditions?.reannounce?.enabled && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <RefreshCcw className="h-3 w-3" />
             {t("preferences.workflows.reannounce")}
           </Badge>
         )}
         {rule.conditions?.delete?.enabled && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default text-destructive border-destructive/50">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default text-destructive border-destructive/50">
             <Trash2 className="h-3 w-3" />
             {rule.conditions.delete.mode === "deleteWithFilesPreserveCrossSeeds"? t("preferences.workflowsOverview.xsSafe"): rule.conditions.delete.mode === "deleteWithFilesIncludeCrossSeeds"? t("preferences.workflowsOverview.plusXs"): rule.conditions.delete.mode === "deleteWithFiles"? t("preferences.workflowsOverview.plusFiles"): ""}
           </Badge>
         )}
+        {pendingDeleteCount > 0 && (
+          <Badge asChild variant="warning" size="sm" className="cursor-pointer">
+            <button type="button" onClick={onShowPendingDeletes}>
+              <Clock className="h-3 w-3" />
+              {t("preferences.pendingDeletes.count", { count: pendingDeleteCount })}
+            </button>
+          </Badge>
+        )}
         {tagActions.some((action) => action.enabled) && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <Tag className="h-3 w-3" />
             {t("preferences.workflowsOverview.tagActions", { count: tagActions.length })}
           </Badge>
         )}
         {rule.conditions?.category?.enabled && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default text-emerald-600 border-emerald-600/50">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default bg-chart-3/10 border-chart-3/50">
             <Folder className="h-3 w-3" />
             {rule.conditions.category.category || t("preferences.workflowDialog.uncategorized")}
           </Badge>
         )}
         {rule.conditions?.move?.enabled && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <Move className="h-3 w-3" />
             {rule.conditions.move.path}
           </Badge>
         )}
         {rule.conditions?.externalProgram?.enabled && (
-          <Badge variant="outline" className="text-[10px] px-1.5 h-5 gap-0.5 cursor-default">
+          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
             <Terminal className="h-3 w-3" />
             {t("preferences.workflowsOverview.program")}
           </Badge>
         )}
+      </div>
+      <div className="flex items-center gap-1.5">
         <Button
           variant="ghost"
           size="icon"
           onClick={onEdit}
-          className="h-7 w-7 ml-1"
+          className="h-7 w-7"
         >
           <Pencil className="h-3.5 w-3.5" />
         </Button>

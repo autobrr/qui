@@ -18,14 +18,15 @@ import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { usePersistedTabState } from "@/hooks/usePersistedTabState"
 import { useTorrentDetailTab } from "@/hooks/useTorrentDetailTab"
 import { useQueueLimits } from "@/hooks/usePreferenceValues"
+import { useUnregisteredDeleteWarning } from "@/hooks/useUnregisteredDeleteWarning"
 import { api } from "@/lib/api"
 import { getMatchTypeLabel, useLocalCrossSeedMatches } from "@/lib/cross-seed-utils"
 import { DEFAULT_FILE_SORT } from "@/lib/file-tree"
-import { getLinuxCategory, getLinuxComment, getLinuxCreatedBy, getLinuxFileName, getLinuxHash, getLinuxIsoName, getLinuxRatio, getLinuxSavePath, getLinuxTags, getLinuxTracker, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { matchPeerClient } from "@/lib/peer-client-icons"
 import { formatSpeedWithUnit, useSpeedUnits } from "@/lib/speedUnits"
-import { canBanPeer, getPeerDisplayAddress } from "@/lib/torrent-peer-address"
+import { canBanPeer } from "@/lib/torrent-peer-address"
 import { getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
 import { resolveTorrentHashes } from "@/lib/torrent-utils"
@@ -38,9 +39,11 @@ import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { scheduleTorrentListRefetches } from "./bulk-actions/bulk-action-requests"
+import { CategoryTagBadges } from "./details/CategoryTagBadges"
 import { CrossSeedTable, GeneralTabHorizontal, PeersTable, TorrentFileTable, TrackersTable, WebSeedsTable } from "./details"
 import { PeerClientIcon } from "./details/PeerClientIcon"
-import { MobileCategoryTagsRow, MobileDetailsHeader, MobileInfoBlock, MobileInfoGroup, MobileInfoRow, MobilePane, MobilePeerRow, MobileSectionTitle, MobileTrackerList, MobileWebSeedList } from "./details/MobileDetails"
+import { RecentlyUnregisteredWarning } from "./RecentlyUnregisteredWarning"
+import { MobileDetailsHeader, MobileInfoBlock, MobileInfoGroup, MobileInfoRow, MobilePane, MobilePeerRow, MobileSectionTitle, MobileTrackerList, MobileWebSeedList } from "./details/MobileDetails"
 import { EditTrackerDialog, RenameTorrentFileDialog, RenameTorrentFolderDialog } from "./TorrentDialogs"
 import { TorrentDiscReportDialog } from "./TorrentDiscReportDialog"
 import { TorrentFileMediaInfoDialog } from "./TorrentFileMediaInfoDialog"
@@ -73,7 +76,6 @@ const MOBILE_SECTIONS = [
   { value: "crossseed", icon: Link2, labelKey: "detailsPanel.tabs.crossSeed" },
 ] as const
 
-// A mobile section fills the space between the tags row and the section bar
 const MOBILE_SECTION = "m-0 flex min-h-0 flex-1 flex-col"
 
 
@@ -82,19 +84,14 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   const { t } = useTranslation("torrents")
   const [storedTab, setActiveTab] = usePersistedTabState<TabValue>(TAB_STORAGE_KEY, DEFAULT_TAB, isTabValue)
   const isMobile = layout === "mobile"
-  // The mobile layout has no HTTP Sources tab: the web seeds show under Trackers
   const activeTab = isMobile && storedTab === "webseeds" ? "trackers" : storedTab
 
-  // Apply initialTab override when provided
   useEffect(() => {
     if (initialTab && isTabValue(initialTab)) {
       setActiveTab(initialTab)
       onInitialTabConsumed?.()
     }
   }, [initialTab, onInitialTabConsumed, setActiveTab])
-
-  // Note: Escape key handling is now unified in Torrents.tsx
-  // to close panel and clear selection atomically
 
   const [showAddPeersDialog, setShowAddPeersDialog] = useState(false)
   const { formatTimestamp } = useDateTimeFormatters()
@@ -106,9 +103,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   const { data: capabilities } = useInstanceCapabilities(instanceId)
   const queryClient = useQueryClient()
   const [speedUnit] = useSpeedUnits()
-  const [incognitoMode] = useIncognitoMode()
-  const displayName = incognitoMode ? getLinuxIsoName(torrent?.hash ?? "") : torrent?.name
-  const incognitoHash = incognitoMode && torrent?.hash ? getLinuxHash(torrent.hash) : undefined
+  const incognito = useIncognito()
   const [pendingFileIndices, setPendingFileIndices] = useState<Set<number>>(() => new Set())
   const [fileSort, setFileSort] = useState(DEFAULT_FILE_SORT)
   const supportsFilePriority = capabilities?.supportsFilePriority ?? false
@@ -119,18 +114,17 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   const [deleteCrossSeedFiles, setDeleteCrossSeedFiles] = useState(false)
   const [showDeleteCurrentDialog, setShowDeleteCurrentDialog] = useState(false)
   const [deleteCurrentFiles, setDeleteCurrentFiles] = useState(false)
+  const currentTorrents = useMemo(() => torrent ? [torrent] : [], [torrent])
+  const unregisteredWarning = useUnregisteredDeleteWarning({ open: showDeleteCurrentDialog, instanceId, torrents: currentTorrents })
   const [showEditTrackerDialog, setShowEditTrackerDialog] = useState(false)
   const [trackerToEdit, setTrackerToEdit] = useState<TorrentTracker | null>(null)
   const supportsTrackerEditing = capabilities?.supportsTrackerEditing ?? false
-  // Wait for component animation before enabling queries when torrent changes
   useEffect(() => {
     setIsReady(false)
-    // Small delay to ensure parent component animations complete
     const timer = setTimeout(() => setIsReady(true), 150)
     return () => clearTimeout(timer)
   }, [torrent?.hash])
 
-  // Clear cross-seed selection when torrent changes
   useEffect(() => {
     setSelectedCrossSeedTorrents(new Set())
   }, [torrent?.hash])
@@ -151,40 +145,32 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
 
 
 
-  // Use the cross-seed hook to find matching torrents (uses backend API with rls library)
   const { matchingTorrents, matchesError, isLoadingMatches, allInstances } = useLocalCrossSeedMatches(instanceId, torrent, isCrossSeedTabActive)
 
-  // Build instance lookup map for CrossSeedTable
   const instanceById = useMemo(
     () => new Map(allInstances.map(i => [i.id, i])),
     [allInstances]
   )
 
-  // Create a stable key string for detecting changes in matching torrents
   const matchingTorrentsKeys = useMemo(() => {
     return matchingTorrents.map(t => `${t.instanceId}-${t.hash}`).sort().join(",")
   }, [matchingTorrents])
 
-  // Prune stale selections when matching torrents change
   useEffect(() => {
     const validKeysArray = matchingTorrentsKeys.split(",").filter(k => k)
 
     setSelectedCrossSeedTorrents(prev => {
       if (validKeysArray.length === 0 && prev.size === 0) {
-        // Already empty, no change needed
         return prev
       }
 
       if (validKeysArray.length === 0) {
-        // No matches, clear all selections
         return new Set()
       }
 
-      // Remove selections for torrents that no longer exist in matches
       const validKeys = new Set(validKeysArray)
       const updated = new Set(Array.from(prev).filter(key => validKeys.has(key)))
 
-      // Only update if something changed to avoid infinite loops
       return updated.size !== prev.size ? updated : prev
     })
   }, [matchingTorrentsKeys])
@@ -197,7 +183,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     if (!liveTorrent) return torrent
     return { ...torrent, ...liveTorrent }
   }, [torrent, liveTorrent])
-  // The row has no reannounce before qBittorrent 5.0, and the General tab then shows no Reannounce row.
   const reannounceIn = displayTorrent?.reannounce !== undefined
     ? formatReannounceIn(displayTorrent.state, displayTorrent.reannounce, t)
     : undefined
@@ -274,10 +259,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       return
     }
 
-    // Only touch files that actually need changing, mirroring handleSelectAllFiles
-    // and handleToggleFolderDownload. This preserves High/Maximum priority on
-    // already-selected files (a blanket priority:1 would downgrade them to Normal)
-    // and skips no-op churn for files already in the desired state.
     const rangeSet = new Set(indices)
     const targetIndices = files
       .filter(file => rangeSet.has(file.index))
@@ -323,7 +304,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       return
     }
 
-    // Find all files under this folder
     const folderPrefix = folderPath + "/"
     const indices = files
       .filter(f => f.name.startsWith(folderPrefix))
@@ -354,7 +334,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       return
     }
 
-    // Apply to every descendant file that isn't already at the target priority.
     const folderPrefix = folderPath + "/"
     const indices = files
       .filter(f => f.name.startsWith(folderPrefix))
@@ -368,30 +347,22 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     setFilePriorityMutation.mutate({ indices, priority, hash: torrent.hash })
   }, [files, setFilePriorityMutation, supportsFilePriority, torrent])
 
-  // Fetch torrent peers with optimized refetch
   const isPeersTabActive = activeTab === "peers"
 
-  // flag-icons inlines 400 flags as data URIs, 73% of the boot stylesheet; load it with the tab.
-  // Not emoji flags: Windows has no flag glyphs and shows the letters, such as "US".
   useEffect(() => {
-    // offline PWA: the CSS is not precached, flags just render unstyled
     if (isPeersTabActive) void import("flag-icons/css/flag-icons.min.css").catch(() => {})
   }, [isPeersTabActive])
 
   const { data: peersData, isLoading: loadingPeers } = useTorrentDetailTab(instanceId, isPeersTabActive ? readyHash : null, "peers")
-  // Always loaded: the HTTP Sources tab shows only when the torrent has web seeds.
   const { data: webseedsData, isLoading: loadingWebseeds } = useTorrentDetailTab(instanceId, readyHash, "webseeds")
   const hasWebseeds = (webseedsData?.length ?? 0) > 0
 
-  // Redirect away from webseeds tab if it becomes hidden (e.g., switching to a torrent without web seeds).
-  // Before isReady the query is disabled and has no data, so wait for it.
   useEffect(() => {
     if (isReady && activeTab === "webseeds" && !hasWebseeds && !loadingWebseeds) {
       setActiveTab("general")
     }
   }, [isReady, activeTab, hasWebseeds, loadingWebseeds, setActiveTab])
 
-  // Add peers mutation
   const addPeersMutation = useMutation({
     mutationFn: async (peers: string[]) => {
       if (!torrent) throw new Error("No torrent selected")
@@ -408,7 +379,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     },
   })
 
-  // Ban peer mutation
   const banPeerMutation = useMutation({
     mutationFn: async (peer: string) => {
       await api.banPeers(instanceId, [peer])
@@ -424,7 +394,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     },
   })
 
-  // Edit tracker mutation - for single torrent tracker URL editing
   const editTrackerMutation = useMutation({
     mutationFn: async ({ oldURL, newURL }: { oldURL: string; newURL: string }) => {
       if (!torrent) throw new Error("No torrent selected")
@@ -448,13 +417,11 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     },
   })
 
-  // Handle edit tracker click
   const handleEditTrackerClick = useCallback((tracker: TorrentTracker) => {
     setTrackerToEdit(tracker)
     setShowEditTrackerDialog(true)
   }, [])
 
-  // Get tracker domain from URL for display
   const getTrackerDomain = useCallback((url: string): string => {
     try {
       return new URL(url).hostname
@@ -463,11 +430,9 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     }
   }, [])
 
-  // Rename file state
   const [showRenameFileDialog, setShowRenameFileDialog] = useState(false)
   const [renameFilePath, setRenameFilePath] = useState<string | null>(null)
 
-  // Rename file mutation
   const renameFileMutation = useMutation<void, unknown, { hash: string; oldPath: string; newPath: string }>({
     mutationFn: async ({ hash, oldPath, newPath }) => {
       await api.renameTorrentFile(instanceId, hash, oldPath, newPath)
@@ -476,9 +441,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       toast.success(t("detailsPanel.toast.fileRenamed"))
       setShowRenameFileDialog(false)
       setRenameFilePath(null)
-      // Small delay to let qBittorrent process the rename internally
       await new Promise(resolve => setTimeout(resolve, 500))
-      // Invalidate to trigger refetch with fresh data
       await queryClient.invalidateQueries({ queryKey: ["torrent-files", instanceId, variables.hash] })
     },
     onError: (error) => {
@@ -487,11 +450,9 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     },
   })
 
-  // Rename folder state
   const [showRenameFolderDialog, setShowRenameFolderDialog] = useState(false)
   const [renameFolderPath, setRenameFolderPath] = useState<string | null>(null)
 
-  // Rename folder mutation
   const renameFolderMutation = useMutation<void, unknown, { hash: string; oldPath: string; newPath: string }>({
     mutationFn: async ({ hash, oldPath, newPath }) => {
       await api.renameTorrentFolder(instanceId, hash, oldPath, newPath)
@@ -500,9 +461,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       toast.success(t("detailsPanel.toast.folderRenamed"))
       setShowRenameFolderDialog(false)
       setRenameFolderPath(null)
-      // Small delay to let qBittorrent process the rename internally
       await new Promise(resolve => setTimeout(resolve, 500))
-      // Invalidate to trigger refetch with fresh data
       await queryClient.invalidateQueries({ queryKey: ["torrent-files", instanceId, variables.hash] })
     },
     onError: (error) => {
@@ -516,9 +475,8 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     await queryClient.invalidateQueries({ queryKey: ["torrent-files", instanceId, torrent.hash] })
   }, [instanceId, queryClient, torrent])
 
-  // Handle copy peer address
   const handleCopyPeer = useCallback(async (peer: SortedPeer) => {
-    if (incognitoMode) return
+    if (incognito.on) return
     try {
       await copyTextToClipboard(peer.key)
       toast.success(t("peersTable.toast.ipCopied"))
@@ -526,22 +484,19 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       console.error("Failed to copy to clipboard:", err)
       toast.error(t("detailsPanel.toast.copyFailed"))
     }
-  }, [incognitoMode, t])
+  }, [incognito.on, t])
 
-  // Handle ban peer click
   const handleBanPeerClick = useCallback((peer: SortedPeer) => {
     setPeerToBan(peer)
     setShowBanPeerDialog(true)
   }, [])
 
-  // Handle ban peer confirmation
   const handleBanPeerConfirm = useCallback(() => {
     if (peerToBan && canBanPeer(peerToBan)) {
       banPeerMutation.mutate(peerToBan.key)
     }
   }, [peerToBan, banPeerMutation])
 
-  // Handle add peers submit
   const handleAddPeersSubmit = useCallback(() => {
     const peers = peersToAdd.split(/[\n,]/).map(p => p.trim()).filter(p => p)
     if (peers.length > 0) {
@@ -549,7 +504,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     }
   }, [peersToAdd, addPeersMutation])
 
-  // Handle cross-seed torrent selection
   const handleToggleCrossSeedSelection = useCallback((key: string) => {
     setSelectedCrossSeedTorrents(prev => {
       const next = new Set(prev)
@@ -571,7 +525,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     setSelectedCrossSeedTorrents(new Set())
   }, [])
 
-  // Handle cross-seed deletion
   const handleDeleteCrossSeed = useCallback(async () => {
     const torrentsToDelete = matchingTorrents.filter(m =>
       selectedCrossSeedTorrents.has(`${m.instanceId}-${m.hash}`)
@@ -580,7 +533,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     if (torrentsToDelete.length === 0) return
 
     try {
-      // Group by instance for efficient bulk deletion
       const byInstance = new Map<number, string[]>()
       for (const t of torrentsToDelete) {
         const hashes = byInstance.get(t.instanceId) || []
@@ -588,7 +540,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         byInstance.set(t.instanceId, hashes)
       }
 
-      // Delete from each instance
       await Promise.all(
         Array.from(byInstance.entries()).map(([instId, hashes]) =>
           api.bulkAction(instId, {
@@ -603,8 +554,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         count: torrentsToDelete.length,
       }))
 
-      // An immediate refetch can race the backend's debounced post-delete sync
-      // and resurrect the deleted rows; go through the delayed backstop instead.
       scheduleTorrentListRefetches(queryClient, deleteCrossSeedFiles ? 5000 : 2000)
 
       setSelectedCrossSeedTorrents(new Set())
@@ -626,20 +575,15 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         deleteFiles: deleteCurrentFiles,
       })
 
-      toast.success(t("detailsPanel.toast.deletedTorrent", { name: torrent.name }))
-      // An immediate refetch can race the backend's debounced post-delete sync
-      // and resurrect the deleted row; go through the delayed backstop instead.
+      toast.success(t("detailsPanel.toast.deletedTorrent", { name: incognito.torrentName(torrent) }))
       scheduleTorrentListRefetches(queryClient, deleteCurrentFiles ? 5000 : 2000)
       setShowDeleteCurrentDialog(false)
-
-      // Close the details panel by clearing selection (parent component should handle this)
-      // The user will be returned to the torrent list
     } catch (error) {
       toast.error(t("detailsPanel.toast.deleteFailed", {
         error: error instanceof Error ? error.message : t("detailsPanel.unknownError"),
       }))
     }
-  }, [torrent, instanceId, deleteCurrentFiles, queryClient, t])
+  }, [torrent, instanceId, deleteCurrentFiles, queryClient, incognito, t])
 
   const handleRenameFileDialogOpenChange = useCallback((open: boolean) => {
     setShowRenameFileDialog(open)
@@ -654,17 +598,15 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     setShowRenameFileDialog(true)
   }, [refreshTorrentFiles])
 
-  // Handle rename file
   const handleRenameFileConfirm = useCallback(({ oldPath, newPath }: { oldPath: string; newPath: string }) => {
     if (!torrent) return
     renameFileMutation.mutate({ hash: torrent.hash, oldPath, newPath })
   }, [renameFileMutation, torrent])
 
-  // Handle download content file
   const handleDownloadFile = useCallback((file: TorrentFile) => {
-    if (!torrent || incognitoMode) return
+    if (!torrent || incognito.on) return
     api.downloadContentFile(instanceId, torrent.hash, file.index)
-  }, [instanceId, torrent, incognitoMode])
+  }, [instanceId, torrent, incognito.on])
 
   const [showMediaInfoDialog, setShowMediaInfoDialog] = useState(false)
   const [mediaInfoFile, setMediaInfoFile] = useState<TorrentFile | null>(null)
@@ -689,15 +631,12 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   const [discReportPath, setDiscReportPath] = useState<string | null>(null)
   const { runsByPath: discRuns, start: { mutate: startDiscScan, reset: resetDiscScan } } = discScans
   const handleShowDiscReport = useCallback((discPath: string) => {
-    // A Disc with no run, or with a canceled one, starts its scan on the click.
-    // A finished or failed run opens as it is, and the dialog offers Rescan.
     resetDiscScan()
     const status = discRuns.get(discPath)?.status
     if (status === undefined || status === "canceled") startDiscScan({ discPath, force: false })
     setDiscReportPath(discPath)
   }, [discRuns, startDiscScan, resetDiscScan])
 
-  // Handle rename folder
   const handleRenameFolderConfirm = useCallback(({ oldPath, newPath }: { oldPath: string; newPath: string }) => {
     if (!torrent) return
     renameFolderMutation.mutate({ hash: torrent.hash, oldPath, newPath })
@@ -709,7 +648,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     setShowRenameFolderDialog(true)
   }, [refreshTorrentFiles])
 
-  // Extract all unique folder paths (including subfolders) from file paths
   const folders = useMemo(() => {
     const folderSet = new Set<string>()
     if (files) {
@@ -717,7 +655,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         const parts = file.name.split("/").filter(Boolean)
         if (parts.length <= 1) return
 
-        // Build all folder paths progressively
         let current = ""
         for (let i = 0; i < parts.length - 1; i++) {
           current = current ? `${current}/${parts[i]}` : parts[i]
@@ -732,13 +669,14 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
 
   if (!torrent) return null
 
-  const displayCreatedBy = incognitoMode && properties?.created_by ? getLinuxCreatedBy(torrent.hash) : properties?.created_by
-  const displayComment = incognitoMode && properties?.comment ? getLinuxComment(torrent.hash) : properties?.comment
-  const displayInfohashV1 = incognitoMode && resolvedInfohashV1 ? incognitoHash : resolvedInfohashV1
-  const displayInfohashV2 = incognitoMode && resolvedInfohashV2 ? incognitoHash : resolvedInfohashV2
-  const displaySavePath = incognitoMode && properties?.save_path ? getLinuxSavePath(torrent.hash) : properties?.save_path
+  const displayName = incognito.torrentName(torrent)
+  const displayCreatedBy = incognito.createdBy(properties?.created_by ?? "")
+  const displayComment = incognito.comment(properties?.comment ?? "")
+  const displayInfohashV1 = incognito.hash(resolvedInfohashV1 ?? "")
+  const displayInfohashV2 = incognito.hash(resolvedInfohashV2 ?? "")
+  const displaySavePath = incognito.savePath(properties?.save_path ?? "")
   const tempPathEnabled = Boolean(properties?.download_path)
-  const displayTempPath = incognitoMode && properties?.download_path ? getLinuxSavePath(torrent.hash) : properties?.download_path
+  const displayTempPath = incognito.savePath(properties?.download_path ?? "")
 
   const formatLimitLabel = (limit: number | null | undefined) => {
     if (limit == null || !Number.isFinite(limit) || limit <= 0) {
@@ -750,7 +688,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   const downloadLimitLabel = formatLimitLabel(properties?.dl_limit ?? torrent.dl_limit)
   const uploadLimitLabel = formatLimitLabel(properties?.up_limit ?? torrent.up_limit)
 
-  // Show minimal loading state while waiting for initial data
   const isInitialLoad = !isReady || (loadingProperties && !properties)
   if (isInitialLoad) {
     return (
@@ -762,7 +699,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
 
   const dialogs = (
     <>
-      {/* Add Peers Dialog */}
       <Dialog open={showAddPeersDialog} onOpenChange={setShowAddPeersDialog}>
         <DialogContent>
           <DialogHeader>
@@ -798,7 +734,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         </DialogContent>
       </Dialog>
 
-      {/* Ban Peer Confirmation Dialog */}
       <Dialog open={showBanPeerDialog} onOpenChange={setShowBanPeerDialog}>
         <DialogContent>
           <DialogHeader>
@@ -811,7 +746,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
             <div className="space-y-2 text-sm">
               <div>
                 <span className="text-muted-foreground">{t("detailsPanel.banPeerPermanent.ipAddress")}</span>
-                <span className="ml-2 font-mono">{getPeerDisplayAddress(peerToBan, incognitoMode)}</span>
+                <span className="ml-2 font-mono">{incognito.peerAddress(peerToBan.key)}</span>
               </div>
               {peerToBan.client && (
                 <div>
@@ -849,7 +784,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         </DialogContent>
       </Dialog>
 
-      {/* Delete Cross-Seed Torrents Dialog */}
       <Dialog open={showDeleteCrossSeedDialog} onOpenChange={setShowDeleteCrossSeedDialog}>
         <DialogContent>
           <DialogHeader>
@@ -898,16 +832,16 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         </DialogContent>
       </Dialog>
 
-      {/* Delete Current Torrent Dialog */}
       <Dialog open={showDeleteCurrentDialog} onOpenChange={setShowDeleteCurrentDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("detailsPanel.crossSeed.deleteThisTorrent")}</DialogTitle>
             <DialogDescription className="wrap-anywhere">
-              {t("detailsPanel.deleteCurrent.description", { name: incognitoMode ? getLinuxFileName(torrent?.hash ?? "", 0) : torrent?.name })}
+              {t("detailsPanel.deleteCurrent.description", { name: displayName })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            <RecentlyUnregisteredWarning warning={unregisteredWarning} total={1} />
             <div className="flex items-center space-x-2">
               <Checkbox
                 id="delete-current-files"
@@ -947,7 +881,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         </DialogContent>
       </Dialog>
 
-      {/* Rename File Dialog */}
       <RenameTorrentFileDialog
         open={showRenameFileDialog}
         onOpenChange={handleRenameFileDialogOpenChange}
@@ -958,7 +891,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         initialPath={renameFilePath ?? undefined}
       />
 
-      {/* Rename Folder Dialog */}
       <RenameTorrentFolderDialog
         open={showRenameFolderDialog}
         onOpenChange={setShowRenameFolderDialog}
@@ -969,7 +901,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
         initialPath={renameFolderPath ?? undefined}
       />
 
-      {/* Edit Tracker Dialog */}
       <EditTrackerDialog
         open={showEditTrackerDialog}
         onOpenChange={setShowEditTrackerDialog}
@@ -1010,39 +941,36 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       <div {...themeArea("details-panel")} className="h-full flex flex-col">
         <Tabs value={activeTab} onValueChange={handleTabChange} className="flex-1 flex flex-col overflow-hidden">
           <MobileDetailsHeader
-            name={displayName ?? ""}
+            name={displayName}
             status={getStatusBadgeProps(displayTorrent!, capabilities?.supportsTrackerHealth ?? false, t)}
             progress={displayTorrent!.progress}
             size={formatBytes(displayTorrent!.size)}
-            ratio={incognitoMode ? getLinuxRatio(torrent.hash) : displayTorrent!.ratio}
+            ratio={incognito.ratio(displayTorrent!)}
             onBack={onClose}
           />
-          <MobileCategoryTagsRow
-            category={(incognitoMode ? getLinuxCategory(torrent.hash) : displayTorrent!.category) ?? ""}
-            tags={(incognitoMode ? getLinuxTags(torrent.hash) : displayTorrent!.tags) ?? ""}
-          />
+          <CategoryTagBadges torrent={displayTorrent!} className="flex max-h-24 shrink-0 flex-wrap gap-1.5 overflow-y-auto border-b px-4 py-2.5" />
 
           <TabsContent value="general" className={MOBILE_SECTION}>
             <MobilePane>
               {loadingProperties && !properties ? spinner : properties ? (
                 <div className="space-y-5 p-4">
                   <MobileInfoGroup title={t("detailsPanel.sections.generalInformation")}>
-                    <MobileInfoBlock label={t("detailsPanel.labels.torrentName")} copyValue={displayName}>
+                    <MobileInfoBlock label={t("detailsPanel.labels.torrentName")} copyValue={torrent.name}>
                       {displayName || t("generalTab.na")}
                     </MobileInfoBlock>
-                    <MobileInfoBlock label={t("detailsPanel.labels.infoHashV1")} mono copyValue={displayInfohashV1}>
+                    <MobileInfoBlock label={t("detailsPanel.labels.infoHashV1")} mono copyValue={resolvedInfohashV1}>
                       {displayInfohashV1 || t("generalTab.na")}
                     </MobileInfoBlock>
                     {displayInfohashV2 && (
-                      <MobileInfoBlock label={t("detailsPanel.labels.infoHashV2")} mono copyValue={displayInfohashV2}>
+                      <MobileInfoBlock label={t("detailsPanel.labels.infoHashV2")} mono copyValue={resolvedInfohashV2}>
                         {displayInfohashV2}
                       </MobileInfoBlock>
                     )}
-                    <MobileInfoBlock label={t("detailsPanel.labels.savePath")} mono copyValue={displaySavePath}>
+                    <MobileInfoBlock label={t("detailsPanel.labels.savePath")} mono copyValue={properties.save_path}>
                       {displaySavePath || t("generalTab.na")}
                     </MobileInfoBlock>
                     {tempPathEnabled && displayTempPath && (
-                      <MobileInfoBlock label={t("detailsPanel.labels.downloadPath")} mono copyValue={displayTempPath}>
+                      <MobileInfoBlock label={t("detailsPanel.labels.downloadPath")} mono copyValue={properties.download_path}>
                         {displayTempPath}
                       </MobileInfoBlock>
                     )}
@@ -1068,14 +996,14 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                   <MobileInfoGroup title={t("generalTab.network")}>
                     <MobileInfoRow
                       label={t("detailsPanel.labels.downloadSpeed")}
-                      valueClassName="text-green-500"
+                      valueClassName="text-chart-text-2"
                       sub={`${t("detailsPanel.labels.average", { value: formatSpeedWithUnit(properties.dl_speed_avg || 0, speedUnit) })} · ${t("detailsPanel.labels.limit", { value: downloadLimitLabel })}`}
                     >
                       {formatSpeedWithUnit(properties.dl_speed || 0, speedUnit)}
                     </MobileInfoRow>
                     <MobileInfoRow
                       label={t("detailsPanel.labels.uploadSpeed")}
-                      valueClassName="text-blue-500"
+                      valueClassName="text-chart-text-3"
                       sub={`${t("detailsPanel.labels.average", { value: formatSpeedWithUnit(properties.up_speed_avg || 0, speedUnit) })} · ${t("detailsPanel.labels.limit", { value: uploadLimitLabel })}`}
                     >
                       {formatSpeedWithUnit(properties.up_speed || 0, speedUnit)}
@@ -1089,7 +1017,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                       <MobileInfoRow label={t("detailsPanel.labels.priority")}>
                         {displayTorrent?.priority && displayTorrent.priority > 0 ? displayTorrent.priority : t("detailsPanel.values.normal")}
                         {(displayTorrent?.state === "queuedDL" || displayTorrent?.state === "queuedUP") && (
-                          <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">
+                          <Badge variant="secondary" className="ml-2 h-5 px-1.5">
                             {t("detailsPanel.values.queued", { state: displayTorrent.state === "queuedDL" ? "DL" : "UP" })}
                           </Badge>
                         )}
@@ -1126,13 +1054,11 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               {trackers && trackers.length > 0 ? (
                 <MobileTrackerList
                   trackers={trackers}
-                  torrentHash={torrent.hash}
-                  incognitoMode={incognitoMode}
                   onEditTracker={handleEditTrackerClick}
                   supportsTrackerEditing={supportsTrackerEditing}
                 />
               ) : loadingTrackers ? spinner : empty(t("trackersTable.noTrackersFound"))}
-              {hasWebseeds && <MobileWebSeedList urls={webseedsData!.map(webseed => webseed.url)} incognitoMode={incognitoMode} />}
+              {hasWebseeds && <MobileWebSeedList urls={webseedsData!.map(webseed => webseed.url)} />}
             </MobilePane>
           </TabsContent>
 
@@ -1153,7 +1079,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                   <div className="divide-y rounded-lg border bg-card/50">
                     {peerList.map((peer) => {
                       const progressValue = peer.progress || 0
-                      // Match qBittorrent's own WebUI: one decimal, and 99.9% until the peer has every piece
                       let progressPercent = Math.round(progressValue * 1000) / 10
                       if (progressPercent === 100 && progressValue !== 1) {
                         progressPercent = 99.9
@@ -1163,7 +1088,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                           key={peer.key}
                           content={
                             <>
-                              <DropdownMenuItem onClick={() => handleCopyPeer(peer)} disabled={incognitoMode}>
+                              <DropdownMenuItem onClick={() => handleCopyPeer(peer)} disabled={incognito.on}>
                                 <Copy className="h-4 w-4 mr-2" />
                                 {t("detailsPanel.actions.copyIpPort")}
                               </DropdownMenuItem>
@@ -1180,7 +1105,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                           }
                         >
                           <MobilePeerRow
-                            address={getPeerDisplayAddress(peer, incognitoMode)}
+                            address={incognito.peerAddress(peer.key)}
                             countryCode={peer.country_code}
                             country={peer.country}
                             client={peer.client?.trim() || matchPeerClient(peer.client, peer.peer_id_client).name || t("detailsPanel.values.unknownClient")}
@@ -1201,7 +1126,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
             </MobilePane>
           </TabsContent>
 
-          {/* No MobilePane: the virtual file tree needs its own scroll area with a fixed height */}
           <TabsContent value="content" className={MOBILE_SECTION}>
             {loadingFiles && !files ? spinner : files && files.length > 0 ? (
               <>
@@ -1229,7 +1153,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                     sort={fileSort}
                     supportsFilePriority={supportsFilePriority}
                     pendingFileIndices={pendingFileIndices}
-                    incognitoMode={incognitoMode}
                     torrentHash={torrent.hash}
                     savePath={properties?.save_path}
                     onToggleFile={handleToggleFileDownload}
@@ -1272,30 +1195,28 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                 </div>
               )}
             >
-              {/* A refetch that fails keeps the last data: the error wins, so the stale matches and their delete actions go away */}
               {matchesError ? (
                 <div className="flex h-32 items-center justify-center text-sm text-destructive">{t("crossSeedTable.loadFailed")}</div>
               ) : matchingTorrents.length > 0 ? (
                 <div className="p-4">
                   <div className="divide-y rounded-lg border bg-card/50">
                     {matchingTorrents.map((match) => {
-                      const matchName = incognitoMode ? getLinuxFileName(match.hash, 0) : match.name
+                      const matchName = incognito.torrentName(match)
                       const progressPercent = match.progress * 100
                       const torrentKey = `${match.instanceId}-${match.hash}`
                       const isSelected = selectedCrossSeedTorrents.has(torrentKey)
                       const status = getStatusBadgeProps(match, true, t)
-                      let trackerHostname = match.tracker
+                      let trackerHostname: string
                       try {
                         trackerHostname = new URL(match.tracker).hostname
                       } catch {
-                        // Keep the value when it is not a URL
+                        trackerHostname = match.tracker
                       }
                       return (
                         <div
                           key={torrentKey}
                           className={cn("flex cursor-pointer select-none items-center gap-3 py-2.5 pl-3 pr-1", isSelected && "bg-primary/5")}
                           onClick={(e) => {
-                            // The check box toggles itself
                             if ((e.target as HTMLElement).closest("[role=\"checkbox\"]")) return
                             handleToggleCrossSeedSelection(torrentKey)
                           }}
@@ -1308,12 +1229,12 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-start gap-2">
                               <p className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-medium leading-snug">{breakableName(matchName)}</p>
-                              <Badge variant={status.variant} className={cn("h-5 shrink-0 px-1.5 text-xs", status.className)}>{status.label}</Badge>
+                              <Badge variant={status.variant} className={cn("h-5 shrink-0 px-1.5", status.className)}>{status.label}</Badge>
                             </div>
                             <p className="truncate text-xs text-muted-foreground">
-                              {[match.instanceName, getMatchTypeLabel(match.matchType, t).label, incognitoMode ? getLinuxTracker(`${match.hash}-0`) : trackerHostname].filter(Boolean).join(" · ")}
+                              {[match.instanceName, getMatchTypeLabel(match.matchType, t).label, incognito.tracker(trackerHostname)].filter(Boolean).join(" · ")}
                             </p>
-                            <p className={cn("text-xs tabular-nums", progressPercent === 100 ? "text-green-500" : "text-muted-foreground")}>
+                            <p className={cn("text-xs tabular-nums", progressPercent === 100 ? "text-success" : "text-muted-foreground")}>
                               {Math.floor(progressPercent * 10) / 10}% · {formatBytes(match.size)}
                             </p>
                           </div>
@@ -1409,14 +1330,9 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               speedUnit={speedUnit}
               downloadLimit={properties?.dl_limit ?? displayTorrent!.dl_limit ?? 0}
               uploadLimit={properties?.up_limit ?? displayTorrent!.up_limit ?? 0}
-              displayName={displayName}
-              displaySavePath={displaySavePath || ""}
-              displayTempPath={displayTempPath}
               tempPathEnabled={tempPathEnabled}
-              displayInfohashV1={displayInfohashV1 || ""}
-              displayInfohashV2={displayInfohashV2}
-              displayComment={displayComment}
-              displayCreatedBy={displayCreatedBy}
+              infohashV1={resolvedInfohashV1 ?? ""}
+              infohashV2={resolvedInfohashV2}
               queueingEnabled={queueLimits.enabled}
               reannounceIn={reannounceIn}
             />
@@ -1426,7 +1342,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
             <TrackersTable
               trackers={trackers}
               loading={loadingTrackers}
-              incognitoMode={incognitoMode}
               onEditTracker={handleEditTrackerClick}
               supportsTrackerEditing={supportsTrackerEditing}
             />
@@ -1454,7 +1369,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                   loading={loadingPeers}
                   speedUnit={speedUnit}
                   showFlags={true}
-                  incognitoMode={incognitoMode}
                   onBanPeer={handleBanPeerClick}
                 />
               </div>
@@ -1465,7 +1379,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
             <WebSeedsTable
               webseeds={webseedsData}
               loading={loadingWebseeds}
-              incognitoMode={incognitoMode}
             />
           </TabsContent>
 
@@ -1475,7 +1388,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               loading={loadingFiles}
               supportsFilePriority={supportsFilePriority}
               pendingFileIndices={pendingFileIndices}
-              incognitoMode={incognitoMode}
               torrentHash={torrent.hash}
               savePath={properties?.save_path}
               onToggleFile={handleToggleFileDownload}
@@ -1497,7 +1409,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               matches={matchingTorrents}
               loading={isLoadingMatches}
               loadFailed={!!matchesError}
-              incognitoMode={incognitoMode}
               selectedTorrents={selectedCrossSeedTorrents}
               onToggleSelection={handleToggleCrossSeedSelection}
               onSelectAll={handleSelectAllCrossSeed}

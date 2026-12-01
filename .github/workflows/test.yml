@@ -33,8 +33,18 @@ jobs:
           path: ~/.cache/qui/embedded-postgres/*/*/archives
           key: embedded-postgres-${{ runner.os }}-${{ hashFiles('go.mod', 'internal/testutil/postgres/main.go') }}
 
+      - name: Fetch the Go modules and the embedded Postgres binary
+        run: |
+          go mod download
+          go run ./internal/testutil/postgres -count=1 -run '^$' ./internal/testutil/testdb
+
+      - name: Build the outside network block
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          go build -o "$RUNNER_TEMP/noegress" ./scripts/noegress
+
       - name: Run tests (Postgres integration)
-        run: make test-postgres
+        run: '"$RUNNER_TEMP/noegress" make test-postgres'
 
   # release.yml skips Go tests on a PR that changes only documentation/.
   automation-docs-examples:
@@ -56,6 +66,34 @@ jobs:
 
       - name: Test automation docs JSON examples and generated files
         run: go test -count=1 -run '^(TestAutomationDocsExamples|TestGeneratedFilesAreCurrent)$' ./internal/api/handlers ./internal/automationsgen
+
+  arr-capture:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: scripts/arrcapture/go.mod
+          cache: false
+
+      - name: Test the capture command
+        working-directory: scripts/arrcapture
+        run: |
+          go vet ./...
+          drift=$(go fix -diff ./...)
+          if [[ -n "$drift" ]]; then
+            echo "$drift"
+            exit 1
+          fi
+          go test -count=1 ./...
 
   migration-parity:
     runs-on: ubuntu-latest

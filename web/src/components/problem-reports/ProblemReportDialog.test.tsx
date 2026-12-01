@@ -11,13 +11,15 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
 import { closeProblemReport } from "@/components/problem-reports/open"
 import { ProblemReportButton, ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
-import { SENDER_KEY } from "@/components/problem-reports/sender"
+import { reportKey, subjectReport } from "@/components/problem-reports/subject"
+import { SENDER_KEY, senderKey } from "@/components/problem-reports/sender"
 import { SENT_REPORTS_KEY } from "@/components/problem-reports/sent-reports"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api } from "@/lib/api"
 import { _resetClientSettingsForTests, parseJsonNumber, readClientSetting, writeClientSetting } from "@/lib/client-settings"
+import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type {
   ApplicationInfo,
@@ -32,6 +34,7 @@ const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), 
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }))
 
 const baseFacts: ProblemReportFacts = {
+  brrbinUrl: BRRBIN_URL,
   qui: {
     version: "1.2.3",
     startedAt: "2026-11-19T08:00:00Z",
@@ -52,12 +55,12 @@ function serve(facts: ProblemReportFacts = baseFacts, info: Partial<ApplicationI
     http.get("*/api/application/info", () => HttpResponse.json(info)),
     http.get("*/api/problem-reports/facts", () => HttpResponse.json(facts)),
     http.get("*/api/problem-reports/sender", () => HttpResponse.json({ anonymous: true })),
-    http.get("*/api/problem-reports", () => HttpResponse.json([]))
+    http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList()))
   )
 }
 
 const octocat: ProblemReportSender = { anonymous: false, provider: "github", name: "octocat" }
-const signInURL = "https://bin.getqui.com/report-sign-in/p1"
+const signInURL = `${BRRBIN_URL}/report-sign-in/p1`
 
 function serveSender(...senders: ProblemReportSender[]) {
   let calls = 0
@@ -80,22 +83,37 @@ function serveSignIn(states: ProblemReportSignInState[], start: () => Response =
   return calls
 }
 
+function fakePopup() {
+  return { opener: window as Window | null, location: { href: "" }, close: vi.fn() }
+}
+
 function stubPopup() {
-  const popup = { opener: window as Window | null, location: { href: "" }, close: vi.fn() }
+  const popup = fakePopup()
   const open = vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window)
   return { popup, open }
+}
+
+function holdSignInStart(urls: string[]) {
+  let releaseFirst = () => {}
+  const heldFirst = new Promise<void>((resolve) => { releaseFirst = resolve })
+  let starts = 0
+  server.use(http.post("*/api/problem-reports/sign-in", async () => {
+    const start = starts++
+    if (start === 0) await heldFirst
+    return HttpResponse.json({ url: urls[start] })
+  }))
+  return { releaseFirst, starts: () => starts }
 }
 
 function openSenderMenu(sender: string) {
   fireEvent.keyDown(screen.getByRole("button", { name: sender }), { key: "Enter" })
 }
 
-/** Answers the list route with reports, and counts its calls. */
-function serveSentReports(reports: ListedProblemReport[]) {
+function serveSentReports(reports: ListedProblemReport[], brrbinUrl = BRRBIN_URL) {
   const calls = { count: 0 }
   server.use(http.get("*/api/problem-reports", () => {
     calls.count++
-    return HttpResponse.json(reports)
+    return HttpResponse.json(sentReportList(reports, brrbinUrl))
   }))
   return calls
 }
@@ -104,7 +122,6 @@ function withQui(qui: Partial<ProblemReportFacts["qui"]>): ProblemReportFacts {
   return { ...baseFacts, qui: { ...baseFacts.qui, ...qui } }
 }
 
-/** Records each report and its sender that reach the send route, and answers with the next answer, or 201. */
 function serveSend(answers: Response[] = []) {
   const reports: ProblemReportPayload[] = []
   const senders: ProblemReportSender[] = []
@@ -159,13 +176,6 @@ function pickLogScope(name: string) {
 }
 
 beforeAll(() => {
-  // jsdom has no ResizeObserver, and the Radix popper of the tooltip measures its anchor with one.
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  })
-  // The Radix select scrolls its picked option into view and captures the pointer, which jsdom lacks.
   Element.prototype.scrollIntoView = () => {}
   Element.prototype.hasPointerCapture = () => false
   Element.prototype.releasePointerCapture = () => {}
@@ -263,7 +273,6 @@ describe("ProblemReportDialog", () => {
 
     const { textField, sendButton } = await openDialog()
     fireEvent.click(screen.getByRole("button", { name: "Details" }))
-    // regression: #4288
     expect(screen.getByText(new RegExp(`Browser: ${escapeRegExp(navigator.userAgent)}`))).not.toBeNull()
     fireEvent.change(textField, { target: { value: "Torrents vanish" } })
     fireEvent.click(sendButton())
@@ -279,7 +288,6 @@ describe("ProblemReportDialog", () => {
     expect(report.logs).toEqual({ scope: "all", lines: ["DBG sync done", "INF started", "WRN disk almost full"] })
     expect(report.qui).toEqual(baseFacts.qui)
     expect(report.instances).toEqual(baseFacts.instances)
-    // regression: #4288
     expect(report.browser.userAgent).toBe(navigator.userAgent)
     expect(report.browser).toEqual({
       route: window.location.pathname,
@@ -374,9 +382,11 @@ describe("ProblemReportDialog", () => {
     [429, "anonymous_full", "Anonymous reports are full for todaySign in to send now, or try again tomorrow. Your text stays here as a draft."],
     [403, "sign_in_required", "Sign in to send this report. Your text stays here as a draft."],
     [429, "account_limit", "You sent many reports in the last hour. Try again later."],
+    [429, "rate_limited", "Too many tries from your network. Wait a minute, then send again. Your text stays here as a draft."],
     [409, "reporter_full", "Your reports use all the room brrbin gives one person. Delete an old report in Sent reports, then send again."],
     [413, "too_large", "The report is too large. Pick fewer log lines or a smaller image."],
     [502, "unavailable", "brrbin cannot take reports right now. Try again later."],
+    [500, "secret_found", "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui."],
   ])("for a %i %s refusal, shows its message and keeps the text", async (status, reason, message) => {
     serve()
     serveSend([HttpResponse.json({ error: reason }, { status })])
@@ -392,7 +402,6 @@ describe("ProblemReportDialog", () => {
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 
-  // regression: #4288
   it("retries a refused report with the same submission id", async () => {
     serve()
     const { reports } = serveSend([
@@ -412,7 +421,25 @@ describe("ProblemReportDialog", () => {
     expect(reports[1].submissionId).toBe(reports[0].submissionId)
   })
 
-  // regression: #4288
+  it("sends a report that failed anonymously under a new submission id once the user signed in", async () => {
+    serve()
+    const { reports, senders } = serveSend([HttpResponse.json({ error: "send the report: database is locked" }, { status: 500 })])
+    const queryClient = mount()
+
+    const { textField, sendButton } = await openDialog()
+    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
+    fireEvent.click(sendButton())
+    await screen.findByRole("alert")
+    serveSender(octocat)
+    await act(() => queryClient.invalidateQueries({ queryKey: SENDER_KEY }))
+    await screen.findByRole("button", { name: "octocat" })
+    fireEvent.click(sendButton())
+
+    await waitFor(() => expect(reports).toHaveLength(2))
+    expect(senders).toEqual([{ anonymous: true }, octocat])
+    expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+  })
+
   it("keeps a newer report open when an earlier Send succeeds after its dialog closed", async () => {
     serve()
     let answer: (response: Response) => void = () => {}
@@ -497,7 +524,7 @@ describe("Draft", () => {
     localStorage.setItem("qui-problem-report-draft", JSON.stringify({
       text: "Torrents vanish",
       logScope: "none",
-      attempt: { submissionId, text: "Torrents vanish", logScope: "none" },
+      attempt: { submissionId, text: "Torrents vanish", logScope: "none", reportKey: reportKey(subjectReport({ startedFrom: "menu" }, true, baseFacts)) + senderKey({ anonymous: true }) },
     }))
     serve()
     const { reports } = serveSend()
@@ -625,7 +652,6 @@ describe("Draft", () => {
     expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
   })
 
-  // regression: #4381
   it("shows the draft that another tab stored while the dialog was closed", async () => {
     serve()
     mount()
@@ -641,7 +667,6 @@ describe("Draft", () => {
     expect(second.textField.value).toBe("Uploads stall")
   })
 
-  // regression: #4381
   it("keeps a draft that another tab changed when a Send from a closed dialog succeeds", async () => {
     serve()
     let answer: (response: Response) => void = () => {}
@@ -744,6 +769,21 @@ describe("Sender", () => {
     expect(screen.getByRole("button", { name: "Anonymous" })).not.toBeNull()
   })
 
+  it("closes the popup and says to wait when a rate limit blocks the sign-in start", async () => {
+    serve()
+    serveSignIn([], () => HttpResponse.json({ error: "rate_limited" }, { status: 429 }))
+    const { popup } = stubPopup()
+    mount()
+
+    await openDialog()
+    openSenderMenu("Anonymous")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with GitHub" }))
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Too many tries from your network. Wait a minute, then sign in again.")
+    expect(popup.close).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("button", { name: "Anonymous" })).not.toBeNull()
+  })
+
   it("starts no sign-in and says so when the browser blocks the popup", async () => {
     serve()
     const signIn = serveSignIn([])
@@ -759,7 +799,6 @@ describe("Sender", () => {
     expect(screen.getByRole("button", { name: "Anonymous" })).not.toBeNull()
   })
 
-  // regression: #4360
   it("keeps watching a pending sign-in when the browser blocks the popup of another one", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     serve()
@@ -817,7 +856,60 @@ describe("Sender", () => {
     expect(signIn.signOuts).toBe(1)
   })
 
-  // regression: #4360
+  it("closes the popup and stays Anonymous when the sign-in starts after the user picked Anonymous", async () => {
+    serve()
+    const signIn = serveSignIn([{ state: "pending" }])
+    const start = holdSignInStart([signInURL])
+    const { popup } = stubPopup()
+    const queryClient = mount()
+
+    await openDialog()
+    openSenderMenu("Anonymous")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with GitHub" }))
+    await waitFor(() => expect(start.starts()).toBe(1))
+    openSenderMenu("Waiting for GitHub")
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Anonymous" }))
+    await screen.findByRole("button", { name: "Anonymous" })
+    await waitFor(() => expect(signIn.signOuts).toBe(1))
+
+    start.releaseFirst()
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0))
+
+    expect(popup.location.href).toBe("")
+    expect(popup.close).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("button", { name: "Anonymous" })).not.toBeNull()
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(signIn.reads).toBe(0)
+  })
+
+  it("closes the popup of a sign-in that a newer sign-in replaced, and waits for the newer one", async () => {
+    serve()
+    serveSignIn([{ state: "pending" }])
+    const discordURL = `${BRRBIN_URL}/report-sign-in/p2`
+    const start = holdSignInStart([signInURL, discordURL])
+    const first = fakePopup()
+    const second = fakePopup()
+    vi.spyOn(window, "open").mockReturnValueOnce(first as unknown as Window).mockReturnValueOnce(second as unknown as Window)
+    const queryClient = mount()
+
+    await openDialog()
+    openSenderMenu("Anonymous")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with GitHub" }))
+    await waitFor(() => expect(start.starts()).toBe(1))
+    openSenderMenu("Waiting for GitHub")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with Discord" }))
+    await waitFor(() => expect(second.location.href).toBe(discordURL))
+
+    start.releaseFirst()
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0))
+
+    expect(first.location.href).toBe("")
+    expect(first.close).toHaveBeenCalledTimes(1)
+    expect(second.close).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Waiting for Discord" })).not.toBeNull()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
   it("signs out and sends as Anonymous again", async () => {
     serve()
     serveSender(octocat)
@@ -838,7 +930,6 @@ describe("Sender", () => {
     await waitFor(() => expect(senders).toEqual([{ anonymous: true }]))
   })
 
-  // regression: #4360
   it("stays Anonymous after a sign-out when a sender read from before it answers later", async () => {
     serve()
     let releaseRead = () => {}
@@ -869,7 +960,6 @@ describe("Sender", () => {
     expect(screen.getByText(/^Anonymous: no name, no account\./)).not.toBeNull()
   })
 
-  // regression: #4360
   it("sends as Anonymous while qui has not answered which sender it holds", async () => {
     serve()
     server.use(http.get("*/api/problem-reports/sender", async () => {
@@ -950,6 +1040,55 @@ describe("Sent reports", () => {
     expect(calls.count).toBe(2)
   })
 
+  it("links a report sent signed in to brrbin, notes an anonymous one, and adds nothing to an older one", async () => {
+    serve()
+    serveSentReports([
+      listed({ id: "r3", title: "Uploads stall", sender: octocat }),
+      listed({ id: "r2", title: "Torrents vanish", status: "issue", issue: { number: 4321, url: issueURL, closed: false }, sender: { anonymous: true } }),
+      listed({ id: "r1", title: "Sent before qui stored the sender" }),
+    ])
+    mount()
+
+    await openDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+
+    const rows = Array.from((await screen.findByRole("list")).querySelectorAll("li"))
+    const link = screen.getByRole("link", { name: "View on brrbin" })
+    expect(link.getAttribute("href")).toBe(`${BRRBIN_URL}/r/r3`)
+    expect(link.getAttribute("target")).toBe("_blank")
+    expect(rows[0].contains(link)).toBe(true)
+    expect(rows[0].textContent).toContain("Received · View on brrbin")
+    expect(rows[1].textContent).toContain("Became issue #4321 · Sent anonymously")
+    expect(rows[1].querySelector(`a[href^="${BRRBIN_URL}"]`)).toBeNull()
+    expect(rows[2].textContent).not.toContain("·")
+    fireEvent.keyDown(link, { key: "Tab" })
+    act(() => link.focus())
+    expect((await screen.findByRole("tooltip")).textContent).toContain("Sign in to brrbin with GitHub as octocat to open this report.")
+  })
+
+  it("builds the report link and the privacy link from the brrbin address that qui sends", async () => {
+    const elsewhere = "https://reports.example.test"
+    serve({ ...baseFacts, brrbinUrl: elsewhere })
+    serveSentReports([listed({ id: "r1", title: "Uploads stall", sender: octocat })], elsewhere)
+    mount()
+
+    await openDialog()
+    expect((await screen.findByRole("link", { name: "Privacy policy" })).getAttribute("href")).toBe(`${elsewhere}/privacy`)
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+
+    expect((await screen.findByRole("link", { name: "View on brrbin" })).getAttribute("href")).toBe(`${elsewhere}/r/r1`)
+  })
+
+  it.each(["*/api/problem-reports", "*/api/problem-reports/facts"])("shows the privacy link when the request to %s fails", async (failed) => {
+    serve()
+    server.use(http.get(failed, () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
+    mount()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Report a problem" }))
+
+    expect((await screen.findByRole("link", { name: "Privacy policy" })).getAttribute("href")).toBe(`${BRRBIN_URL}/privacy`)
+  })
+
   it("counts each status that changed since Sent reports last opened, and opening it clears the number", async () => {
     serve()
     const changedAt = "2026-11-19T10:00:00Z"
@@ -991,7 +1130,6 @@ describe("Sent reports", () => {
     }
   })
 
-  // regression: #4302
   it("keeps a newer seen time that another browser stored when Sent reports shows older statuses", async () => {
     serve()
     serveSentReports([listed({ id: "r1", title: "Uploads stall", status: "issue", issue: { number: 4321, url: issueURL, closed: false }, statusChangedAt: "2026-11-19T10:00:00Z" })])
@@ -1073,7 +1211,6 @@ describe("Sent reports", () => {
     expect(screen.getByText("Torrents vanish")).not.toBeNull()
   })
 
-  // regression: #4302
   it("keeps a deleted row gone when a list that Sent reports asked for during the Delete answers later", async () => {
     serve()
     const rows = [listed({ id: "r2", title: "Uploads stall" }), listed({ id: "r1", title: "Torrents vanish" })]
@@ -1081,9 +1218,8 @@ describe("Sent reports", () => {
     const heldList = new Promise<void>((resolve) => { releaseList = resolve })
     let lists = 0
     server.use(http.get("*/api/problem-reports", async () => {
-      // The third list, from the second open of Sent reports, read its rows before the Delete ended.
       if (++lists === 3) await heldList
-      return HttpResponse.json(rows)
+      return HttpResponse.json(sentReportList(rows))
     }))
     let releaseDelete = () => {}
     const heldDelete = new Promise<void>((resolve) => { releaseDelete = resolve })

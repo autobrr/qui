@@ -11,21 +11,22 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
 var sensitiveParams = []string{"apikey", "api_key", "passkey", "token", "password", "authkey", "torrent_pass"}
 
-var sensitiveParamRegex = regexp.MustCompile(`(?i)(apikey|api_key|passkey|token|password|authkey|torrent_pass)=([^&\s]*)`)
+var sensitiveParamName = `(?i:` + strings.Join(sensitiveParams, "|") + `)`
+
+var sensitiveParamNameRegex = regexp.MustCompile(sensitiveParamName)
+
+var sensitiveParamRegex = regexp.MustCompile(`(` + sensitiveParamName + `)=([^&\s]*)`)
 
 var proxyPathRegex = regexp.MustCompile(`(/proxy/)([^/]+)(/|$)`)
 
-// pathTokenRegex matches path segments that look like credentials: long,
-// unbroken alphanumeric tokens (tracker passkeys, Discord webhook tokens).
-// Real path segments (file names, endpoints) virtually always contain dots,
-// spaces, or are shorter than this.
-var pathTokenRegex = regexp.MustCompile(`^[A-Za-z0-9_-]{24,}$`)
+var pathTokenRegex = regexp.MustCompile(`^(.*\.)?[A-Za-z0-9_-]{24,}$`)
 
 var urlInTextRegex = regexp.MustCompile(`(?:https?|udp|wss?)://[^\s"'<>]+|magnet:\?[^\s"'<>]+`)
 
@@ -36,7 +37,7 @@ func URLString(raw string) string {
 
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return regexRedact(raw)
+		return unparsedURLRedacted(raw)
 	}
 
 	modified := false
@@ -61,7 +62,7 @@ func URLString(raw string) string {
 		segmentModified := false
 		for i, segment := range segments {
 			if pathTokenRegex.MatchString(segment) {
-				segments[i] = "REDACTED"
+				segments[i] = pathTokenRegex.ReplaceAllString(segment, "${1}REDACTED")
 				segmentModified = true
 			}
 		}
@@ -72,25 +73,14 @@ func URLString(raw string) string {
 		}
 	}
 
-	// Redact sensitive query parameters, and recurse into query values that
-	// are themselves URLs (magnet tr= announce URLs carry passkeys)
 	query := parsed.Query()
 	for key, values := range query {
-		redactedWholeParam := false
-		for _, param := range sensitiveParams {
-			if strings.EqualFold(key, param) {
-				query[key] = []string{"REDACTED"}
-				modified = true
-				redactedWholeParam = true
-				break
-			}
-		}
-		if redactedWholeParam {
+		if sensitiveParamNameRegex.MatchString(key) {
+			query[key] = []string{"REDACTED"}
+			modified = true
 			continue
 		}
 		for i, value := range values {
-			// Any scheme, not just http(s): magnet tr= values are often
-			// udp:// announce URLs carrying a passkey in the path.
 			if strings.Contains(value, "://") {
 				if redacted := URLString(value); redacted != value {
 					values[i] = redacted
@@ -126,27 +116,35 @@ func URLError(err error) error {
 
 var userinfoPasswordRegex = regexp.MustCompile(`(://[^/:@\s]+):([^@\s]+)@`)
 
+var quotedURLInTextRegex = regexp.MustCompile(`"(?:https?|udp|wss?)://(?:[^"\\\n]|\\.)*"`)
+
 func String(s string) string {
 	if s == "" {
 		return s
 	}
-	result := urlInTextRegex.ReplaceAllStringFunc(s, URLString)
+	result := quotedURLInTextRegex.ReplaceAllStringFunc(s, quotedURLString)
+	result = urlInTextRegex.ReplaceAllStringFunc(result, URLString)
 	return regexRedact(result)
+}
+
+func quotedURLString(quoted string) string {
+	unquoted, err := strconv.Unquote(quoted)
+	if err != nil || !strings.Contains(quoted, `\`) {
+		return `"` + URLString(quoted[1:len(quoted)-1]) + `"`
+	}
+	redacted := URLString(unquoted)
+	if redacted == unquoted {
+		return quoted
+	}
+	return strconv.Quote(redacted)
 }
 
 const sensitiveFieldName = `[A-Za-z0-9_.-]*(?i:key|pass|token|secret|auth)[A-Za-z0-9_.-]*`
 
-// sensitiveJSONFieldName also allows a space, for a quoted JSON name such as
-// "API Key".
 const sensitiveJSONFieldName = `[A-Za-z0-9_. -]*(?i:key|pass|token|secret|auth)[A-Za-z0-9_. -]*`
 
-// escapedQuotedValue matches a quoted value inside a JSON string, \"...\",
-// up to the first escaped quote that is not itself escaped.
 const escapedQuotedValue = `\\"(?:[^"\\]|\\[^"\\]|\\\\(?:\\\\|\\"|[^"\\]))*\\"`
 
-// flatJSONItem matches one part of a flat list or object: a character, an
-// escape such as \n, or a whole quoted string, so that a bracket inside a
-// string does not end the list.
 const flatJSONItem = `(?:[^\[\]{}"\\]|\\[^"\[\]{}]|"(?:[^"\\]|\\.)*"|` + escapedQuotedValue + `)`
 
 var (
@@ -158,31 +156,20 @@ var (
 	keyValueSecretRegex    = regexp.MustCompile(`(^|[^A-Za-z0-9_.\-/@])(` + sensitiveFieldName + `:[ \t]*)(?:\[` + flatJSONItem + `*\]|\{` + flatJSONItem + `*\}|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|` + escapedQuotedValue + `|[^\s,;"'}\]]+)`)
 )
 
-// Text redacts what String does, plus the value of each JSON field and
-// `key: value` pair whose name holds key, pass, token, secret or auth (any
-// case), and the value of an Authorization header of any scheme. It is meant
-// for log lines and text that a user pastes, so it may redact a value that
-// is not a secret.
 func Text(s string) string {
 	if s == "" {
 		return s
 	}
-	// The field passes run before String, because a query parameter pattern
-	// in String would also take the quote that ends a field value.
 	result := jsonSecretFlatRegex.ReplaceAllString(s, `${1}${2}"REDACTED${2}"`)
 	result = jsonSecretStringRegex.ReplaceAllString(result, `${1}"REDACTED"`)
 	result = jsonSecretScalarRegex.ReplaceAllString(result, `${1}REDACTED`)
 	result = escapedJSONSecretRegex.ReplaceAllString(result, `${1}\"REDACTED\"`)
-	// URLs are redacted before the key: value pass, because that pass stops
-	// at a comma and would cut a URL whose password holds one.
 	result = urlInTextRegex.ReplaceAllStringFunc(result, URLString)
 	result = authorizationRegex.ReplaceAllString(result, `${1}REDACTED`)
 	result = keyValueSecretRegex.ReplaceAllString(result, `${1}${2}REDACTED`)
 	return String(result)
 }
 
-// minSecretLength is the shortest value that Secrets removes. A shorter value
-// also matches common words.
 const minSecretLength = 6
 
 func Secrets(s string, secrets []string) string {
@@ -206,7 +193,6 @@ func SecretsReplacer(secrets []string) *strings.Replacer {
 	if len(values) == 0 {
 		return nil
 	}
-	// Longest first, so a secret that holds another secret is removed whole.
 	slices.SortFunc(values, func(a, b string) int {
 		return cmp.Or(cmp.Compare(len(b), len(a)), strings.Compare(a, b))
 	})
@@ -219,16 +205,13 @@ func SecretsReplacer(secrets []string) *strings.Replacer {
 	return strings.NewReplacer(pairs...)
 }
 
-// jsonEscapedForms returns how a JSON string writes secret, when that differs
-// from secret: a log line of zerolog escapes a quote or a backslash, and
-// encoding/json also escapes <, >, & and the line separators U+2028 and U+2029.
 func jsonEscapedForms(secret string) []string {
 	var forms []string
 	for _, escapeHTML := range []bool{false, true} {
 		for _, escapeJS := range []bool{false, true} {
 			quoted, err := json.Marshal(secret, jsontext.EscapeForHTML(escapeHTML), jsontext.EscapeForJS(escapeJS))
 			if err != nil {
-				return nil // invalid UTF-8, which a JSON string does not hold as is
+				return nil
 			}
 			if form := string(quoted[1 : len(quoted)-1]); form != secret {
 				forms = append(forms, form)
@@ -236,6 +219,35 @@ func jsonEscapedForms(secret string) []string {
 		}
 	}
 	return forms
+}
+
+func unparsedURLRedacted(raw string) string {
+	redacted := regexRedact(unparsedUserinfoRedacted(raw))
+	if _, err := url.Parse(redacted); err == nil {
+		return URLString(redacted)
+	}
+	return redacted
+}
+
+func unparsedUserinfoRedacted(raw string) string {
+	_, rest, ok := strings.Cut(raw, "://")
+	if !ok {
+		return raw
+	}
+	authority := rest
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		authority = rest[:end]
+	}
+	at := strings.LastIndex(authority, "@")
+	if at < 0 {
+		return raw
+	}
+	colon := strings.Index(authority[:at], ":")
+	if colon < 0 {
+		return raw
+	}
+	start := len(raw) - len(rest)
+	return raw[:start+colon+1] + "REDACTED" + raw[start+at:]
 }
 
 func regexRedact(s string) string {

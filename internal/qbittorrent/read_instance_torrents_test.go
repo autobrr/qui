@@ -53,7 +53,6 @@ func TestRideOnSyncs(t *testing.T) {
 	}
 }
 
-// newWriteRig is a sync manager over a qBittorrent stub that holds hashA and accepts each write.
 func newWriteRig(t *testing.T) *SyncManager {
 	t.Helper()
 
@@ -84,10 +83,10 @@ func TestWritesSetTheWriteTime(t *testing.T) {
 		write func(ctx context.Context, sm *SyncManager) error
 	}{
 		{"set location", func(ctx context.Context, sm *SyncManager) error {
-			return sm.SetLocation(ctx, 1, []string{hashA}, "/data/movies")
+			return sm.SetLocation(ctx, 1, []string{hashA}, "/data/movies", userActor)
 		}},
 		{"set category", func(ctx context.Context, sm *SyncManager) error {
-			return sm.SetCategory(ctx, 1, []string{hashA}, "movies")
+			return sm.SetCategory(ctx, 1, []string{hashA}, "movies", userActor)
 		}},
 		{"bulk action", func(ctx context.Context, sm *SyncManager) error {
 			return sm.BulkAction(ctx, 1, []string{hashA}, "pause")
@@ -120,11 +119,9 @@ func TestHintMainDataRefreshSetsNoWriteTime(t *testing.T) {
 func TestReadInstanceTorrentsRidesOnTrackerHealthSyncs(t *testing.T) {
 	t.Parallel()
 
-	// The go-qbittorrent and qui sync managers start cache goroutines that never
-	// end, so they must not start inside the bubble.
 	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
 	client := &Client{
-		Client:            qbtClient,
+		api:               qbtClient,
 		instanceID:        1,
 		syncManager:       syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](),

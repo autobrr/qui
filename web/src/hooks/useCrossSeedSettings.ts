@@ -5,8 +5,9 @@
 
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
-import type { Category, CrossSeedAutomationSettingsPatch } from "@/types"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { GAZELLE_SITES_KEY } from "@/lib/site-pick"
+import type { Category, CrossSeedAutomationSettingsPatch, CrossSeedSearchStatus } from "@/types"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -41,7 +42,6 @@ export function useCrossSeedSearchSettings() {
   })
 }
 
-/** Saves one card's fields. The PATCH keeps every field the payload leaves out. */
 export function usePatchCrossSeedSettings() {
   const { t } = useTranslation("crossseed")
   const queryClient = useQueryClient()
@@ -55,6 +55,7 @@ export function usePatchCrossSeedSettings() {
       }
       queryClient.setQueryData(CROSS_SEED_SETTINGS_KEY, data)
       void queryClient.refetchQueries({ queryKey: CROSS_SEED_STATUS_KEY })
+      void queryClient.invalidateQueries({ queryKey: GAZELLE_SITES_KEY })
     },
     onError: (error: Error) => {
       toast.error(error.message)
@@ -62,13 +63,27 @@ export function usePatchCrossSeedSettings() {
   })
 }
 
+const CROSS_SEED_SEARCH_STATUS_KEY = ["cross-seed", "search-status"] as const
+
+function runningInstanceId(status: CrossSeedSearchStatus | undefined): number | undefined {
+  return status?.running ? status.run?.instanceId : undefined
+}
+
+export const crossSeedSearchStatusQuery = queryOptions({
+  queryKey: CROSS_SEED_SEARCH_STATUS_KEY,
+  queryFn: async ({ client, signal }) => {
+    const endedInstanceId = runningInstanceId(client.getQueryData<CrossSeedSearchStatus>(CROSS_SEED_SEARCH_STATUS_KEY))
+    const status = await api.getCrossSeedSearchStatus()
+    if (endedInstanceId != null && runningInstanceId(status) == null && !signal.aborted) {
+      void client.invalidateQueries({ queryKey: ["cross-seed", "search-runs", endedInstanceId] })
+    }
+    return status
+  },
+  refetchInterval: (query) => query.state.data?.running ? 5_000 : false,
+})
+
 export function useCrossSeedSearchStatus() {
-  return useQuery({
-    queryKey: ["cross-seed", "search-status"],
-    queryFn: () => api.getCrossSeedSearchStatus(),
-    // Poll only while a search is actively running for smooth live progress; events drive idle transitions.
-    refetchInterval: (query) => query.state.data?.running ? 5_000 : false,
-  })
+  return useQuery(crossSeedSearchStatusQuery)
 }
 
 export function useActiveInstances() {
@@ -84,17 +99,8 @@ export function useActiveInstances() {
   return { instances, activeInstances, activeInstanceIds }
 }
 
-export function useEnabledIndexers() {
-  const { data: indexers } = useQuery({
-    queryKey: ["torznab", "indexers"],
-    queryFn: () => api.listTorznabIndexers(),
-  })
-  return useMemo(() => (indexers ?? []).filter(indexer => indexer.enabled), [indexers])
-}
-
 type AggregatedInstanceMetadata = { categories: Record<string, Category>; tags: string[] }
 
-/** Categories and tags merged across the given instances, for source filter pickers. */
 export function useAggregatedInstanceMetadata(instanceIds: number[]) {
   return useQuery({
     queryKey: ["cross-seed", "instance-metadata", instanceIds],

@@ -11,6 +11,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstances } from "@/hooks/useInstances"
 import { useClientSetting } from "@/lib/client-settings"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
+import { useIncognito } from "@/lib/incognito"
 import type { SeasonPackRun } from "@/types"
 import { ChevronDown, History, Loader2, RefreshCw, Search } from "lucide-react"
 import { Fragment, useMemo, useState } from "react"
@@ -97,9 +98,9 @@ export function SeasonPackRunsPanel({
   formatDateValue,
 }: SeasonPackRunsPanelProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { instances } = useInstances()
   const [open, setOpen] = useState(false)
-  // An instance that no longer exists keeps its id.
   const instanceName = (id: number) => instances?.find(instance => instance.id === id)?.name ?? String(id)
   const isRouted = (run: SeasonPackRun) =>
     run.instanceId !== undefined && run.addedInstanceId !== undefined && run.addedInstanceId !== run.instanceId
@@ -121,7 +122,6 @@ export function SeasonPackRunsPanel({
     return query ? runs.filter(run => run.torrentName.toLowerCase().includes(query)) : runs
   }, [runs, search])
 
-  // The empty-state links count only runs that match the name search, so a link never opens an empty list.
   const searchedCounts = useMemo(() => countByStatusFilter(searchedRuns), [searchedRuns])
 
   const filteredRuns = useMemo(
@@ -143,7 +143,7 @@ export function SeasonPackRunsPanel({
             <History className="h-4 w-4 text-muted-foreground shrink-0" />
             <span className="text-sm font-medium">{t("seasonPackRuns.title")}</span>
             {runs.length > 0 ? (
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary">
                 {t("seasonPackRuns.runsCount", { count: runs.length })}
                 {statusCounts.applied > 0 && ` • ${t("seasonPackRuns.appliedCount", { count: statusCounts.applied })}`}
                 {statusCounts.failed > 0 && ` • ${t("seasonPackRuns.failedCount", { count: statusCounts.failed })}`}
@@ -236,13 +236,12 @@ export function SeasonPackRunsPanel({
                             <Badge variant="outline" className="uppercase">{t(`seasonPackRuns.phases.${run.phase}`, run.phase)}</Badge>
                             {reasonLabel && <span className="text-xs text-muted-foreground">· {reasonLabel}</span>}
                           </div>
-                          <TruncatedText className="block text-sm font-medium">{run.torrentName}</TruncatedText>
-                          {run.message && <p className="line-clamp-2 text-xs text-muted-foreground">{run.message}</p>}
+                          <TruncatedText className="block text-sm font-medium">{incognito.torrentName({ hash: "", name: run.torrentName })}</TruncatedText>
+                          {run.message && <p className="line-clamp-2 text-xs text-muted-foreground">{incognito.reason(run.message)}</p>}
                         </div>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground md:w-80 md:grid-cols-3">
                           <span>{t("seasonPackRuns.coverage")} <span className="font-medium text-foreground">{formatSeasonPackCoverage(run)}</span></span>
                           <span>{t("seasonPackRuns.episodes")} <span className="font-medium text-foreground">{run.matchedEpisodes}/{run.totalEpisodes || "?"}</span></span>
-                          {/* A routed label is long, so it takes the full row and the column keeps its width. */}
                           <span className={isRouted(run) ? "col-span-2 md:col-span-3" : undefined}>{t("seasonPackRuns.instance")} <span className="font-medium text-foreground">{instanceLabel(run)}</span></span>
                           <span>{t("seasonPackRuns.mode")} <span className="font-medium text-foreground">{run.linkMode || "—"}</span></span>
                           <span className="col-span-2 md:col-span-2">{formatDateValue(run.createdAt)}</span>

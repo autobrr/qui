@@ -5,9 +5,10 @@
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Progress } from "@/components/ui/progress"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { canBanPeer, getPeerDisplayAddress } from "@/lib/torrent-peer-address"
+import { useIncognito } from "@/lib/incognito"
+import { canBanPeer } from "@/lib/torrent-peer-address"
 import { matchPeerClient } from "@/lib/peer-client-icons"
 import { getPeerFlagDetails } from "@/lib/torrent-peer-flags"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
@@ -33,13 +34,11 @@ interface PeersTableProps {
   loading: boolean
   speedUnit: SpeedUnit
   showFlags: boolean
-  incognitoMode: boolean
   onBanPeer?: (peer: SortedPeer) => void
 }
 
 const columnHelper = createColumnHelper<typeof sortableDetailsTableFeatures, SortedPeer>()
 
-// Sorting function that pushes 0/null/undefined values to the bottom
 const zeroLastSortingFn: SortFn<typeof sortableDetailsTableFeatures, SortedPeer> = (rowA, rowB, columnId) => {
   const a = (rowA.getValue(columnId) as number | undefined | null) ?? 0
   const b = (rowB.getValue(columnId) as number | undefined | null) ?? 0
@@ -53,10 +52,10 @@ export const PeersTable = memo(function PeersTable({
   loading,
   speedUnit,
   showFlags,
-  incognitoMode,
   onBanPeer,
 }: PeersTableProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [sorting, setSorting] = useState<SortingState>([{ id: "progress", desc: true }])
 
   const columns = useMemo(() => columnHelper.columns([
@@ -84,12 +83,11 @@ export const PeersTable = memo(function PeersTable({
       header: t("peersTable.address"),
       cell: (info) => (
         <span className="font-mono text-xs">
-          {getPeerDisplayAddress(info.row.original, incognitoMode)}
+          {incognito.peerAddress(info.row.original.key)}
         </span>
       ),
       size: 150,
     }),
-    // Sort by the shown name, so a peer that sends only a peer ID sorts with its client.
     columnHelper.accessor((row) => matchPeerClient(row.client, row.peer_id_client).name, {
       id: "client",
       header: t("peersTable.client"),
@@ -115,7 +113,7 @@ export const PeersTable = memo(function PeersTable({
         return (
           <div className="flex items-center gap-2">
             <Progress value={progress} className="h-1.5 w-16" />
-            <span className="tabular-nums text-[10px] w-10">
+            <span className="tabular-nums text-10 w-10">
               {progress.toFixed(1)}%
             </span>
           </div>
@@ -126,7 +124,7 @@ export const PeersTable = memo(function PeersTable({
     columnHelper.accessor("dl_speed", {
       header: t("peersTable.downSpeed"),
       cell: (info) => (
-        <span className="tabular-nums text-green-500">
+        <span className="tabular-nums text-chart-text-2">
           {formatSpeedWithUnit(info.getValue() || 0, speedUnit)}
         </span>
       ),
@@ -137,7 +135,7 @@ export const PeersTable = memo(function PeersTable({
     columnHelper.accessor("up_speed", {
       header: t("peersTable.upSpeed"),
       cell: (info) => (
-        <span className="tabular-nums text-blue-500">
+        <span className="tabular-nums text-chart-text-3">
           {formatSpeedWithUnit(info.getValue() || 0, speedUnit)}
         </span>
       ),
@@ -177,7 +175,7 @@ export const PeersTable = memo(function PeersTable({
           return (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="font-mono text-[10px] text-muted-foreground cursor-help">
+                <span className="font-mono text-10 text-muted-foreground cursor-help">
                   {flags}
                 </span>
               </TooltipTrigger>
@@ -196,7 +194,7 @@ export const PeersTable = memo(function PeersTable({
         size: 60,
       }),
     ] : []),
-  ]), [speedUnit, showFlags, incognitoMode, t])
+  ]), [speedUnit, showFlags, incognito, t])
 
   const data = useMemo(() => peers || [], [peers])
 
@@ -209,7 +207,7 @@ export const PeersTable = memo(function PeersTable({
   })
 
   const handleCopyAddress = (peer: SortedPeer) => {
-    if (incognitoMode) return
+    if (incognito.on) return
     copyTextToClipboard(peer.key)
     toast.success(t("peersTable.toast.ipCopied"))
   }
@@ -231,75 +229,71 @@ export const PeersTable = memo(function PeersTable({
   }
 
   return (
-    <ScrollArea className="h-full">
-      <div className="min-w-[700px]">
-        <table className="w-full text-xs">
-          <thead className="sticky top-0 z-10 bg-background border-b">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    className={cn(
-                      "px-2 py-2 text-left font-medium text-muted-foreground select-none",
-                      header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
-                    )}
-                    style={{ width: header.getSize() }}
-                    onClick={header.column.getToggleSortingHandler()}
-                  >
-                    <div className="flex items-center gap-1">
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                      {header.column.getCanSort() && (
-                        <SortIcon sorted={header.column.getIsSorted()} />
-                      )}
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <ContextMenu key={row.id}>
-                <ContextMenuTrigger asChild>
-                  <tr className="border-b border-border/50 hover:bg-muted/30 cursor-default">
-                    {row.getAllCells().map((cell) => (
-                      <td
-                        key={cell.id}
-                        className="px-2 py-1.5"
-                        style={{ width: cell.column.getSize() }}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                </ContextMenuTrigger>
-                <ContextMenuContent>
-                  <ContextMenuItem
-                    onClick={() => handleCopyAddress(row.original)}
-                    disabled={incognitoMode}
-                  >
-                    <Copy className="h-3.5 w-3.5 mr-2" />
-                    {t("peersTable.copyIpAddress")}
-                  </ContextMenuItem>
-                  {onBanPeer && canBanPeer(row.original) && (
-                    <>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem
-                        onClick={() => onBanPeer(row.original)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Ban className="h-3.5 w-3.5 mr-2" />
-                        {t("peersTable.banPeer")}
-                      </ContextMenuItem>
-                    </>
+    <Table stickyHeader containerClassName="h-full scrollbar-thin" className="min-w-[700px] text-xs">
+      <TableHeader>
+        {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id} className="hover:bg-transparent">
+            {headerGroup.headers.map((header) => (
+              <TableHead
+                key={header.id}
+                className={cn(
+                  "h-auto px-2 py-2 text-muted-foreground select-none",
+                  header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
+                )}
+                style={{ width: header.getSize() }}
+                onClick={header.column.getToggleSortingHandler()}
+              >
+                <div className="flex items-center gap-1">
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                  {header.column.getCanSort() && (
+                    <SortIcon sorted={header.column.getIsSorted()} />
                   )}
-                </ContextMenuContent>
-              </ContextMenu>
+                </div>
+              </TableHead>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </ScrollArea>
+          </TableRow>
+        ))}
+      </TableHeader>
+      <TableBody>
+        {table.getRowModel().rows.map((row) => (
+          <ContextMenu key={row.id}>
+            <ContextMenuTrigger asChild>
+              <TableRow className="border-border/50 hover:bg-muted/30 cursor-default">
+                {row.getAllCells().map((cell) => (
+                  <TableCell
+                    key={cell.id}
+                    className="px-2 py-1.5 whitespace-normal"
+                    style={{ width: cell.column.getSize() }}
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+              <ContextMenuItem
+                onClick={() => handleCopyAddress(row.original)}
+                disabled={incognito.on}
+              >
+                <Copy className="h-3.5 w-3.5 mr-2" />
+                {t("peersTable.copyIpAddress")}
+              </ContextMenuItem>
+              {onBanPeer && canBanPeer(row.original) && (
+                <>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    onClick={() => onBanPeer(row.original)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Ban className="h-3.5 w-3.5 mr-2" />
+                    {t("peersTable.banPeer")}
+                  </ContextMenuItem>
+                </>
+              )}
+            </ContextMenuContent>
+          </ContextMenu>
+        ))}
+      </TableBody>
+    </Table>
   )
 })

@@ -156,6 +156,15 @@
     "hideAffected": "隱藏受影響的種子",
     "more": "+ {{count}} 更多"
   },
+  "unregisteredWarning": {
+    "title": "最近才未註冊",
+    "single": "首次發現未註冊：{{since}}。",
+    "all_other": "全部 {{count}} 個種子均在最近 2 天內首次發現未註冊（最早：{{since}}）。",
+    "someOne_other": "{{count}} 個種子中有 1 個首次發現未註冊（{{since}}）。",
+    "some_other": "{{count}} 個種子中有 {{matched}} 個在最近 2 天內首次發現未註冊（最早：{{since}}）。",
+    "tracker_other": "{{host}}：{{count}} 個種子",
+    "moreTrackers_other": "以及另外 {{count}} 個 Tracker"
+  },
   "recheckDialog": {
     "title": "強制重新檢查 {{count}} 個種子？",
     "description": "這將強制 qBittorrent 重新檢查所選種子的所有分塊。此過程可能需要一些時間，並會臨時暫停種子。",
@@ -686,6 +695,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "還有 {{count}} 個相同原因的候選",
       "copyReport": "複製報告",
+      "reportSearch": "回報此搜尋",
       "copied": "報告已複製到剪貼簿",
       "copyFailed": "無法複製報告",
       "rejectedCount_other": "拒絕了 {{count}} 個候選",
@@ -1380,6 +1390,7 @@
     },
     "footer": {
       "adding": "正在新增...",
+      "addingBatch": "正在新增第 {{current}} 批，共 {{total}} 批...",
       "add": "新增種子",
       "cancel": "取消",
       "addCount_other": "新增 {{count}} 個種子"
@@ -1391,6 +1402,8 @@
       "addedMany": "{{count}} 個種子新增成功",
       "failedMany": "新增 {{count}} 個種子失敗",
       "partialSuccess": "已新增 {{added}} 個，失敗 {{failed}} 個",
+      "batchFailed": "已新增 {{added}} 個，共 {{total}} 個種子",
+      "batchFailedDescription": "第 {{batch}} 批（共 {{batches}} 批）失敗：{{error}}。其餘檔案仍在清單中，可以再次新增。",
       "rejectedOne": "1 個檔案被拒絕（不是 .torrent 檔案）",
       "rejectedMany": "{{count}} 個檔案被拒絕（不是 .torrent 檔案）"
     }
@@ -1418,8 +1431,6 @@
     "clear": "清除",
     "loadMore": "載入更多",
     "more": "更多",
-    "enableTmmMixed": "啟用自動種子管理（混合）",
-    "disableTmmMixed": "停用自動種子管理（混合）",
     "incognito": "隱身模式",
     "add": "新增",
     "tasks": "任務",
@@ -1430,7 +1441,68 @@
       "allSelectedCount": "全部 {{count}} 個已選"
     },
     "ratio": "分享率：",
-    "added": "新增於{{time}}"
+    "added": "新增於{{time}}",
+    "actionsSheet": {
+      "back": "返回",
+      "groups": {
+        "control": "控制與選項",
+        "limits": "限制與路徑",
+        "transfer": "傳輸、分享與匯出"
+      },
+      "summaries": {
+        "flagsMixed_other": "{{count}} 項混合",
+        "flagsOn": "{{flags}} 已開啟",
+        "flagsAllOff": "全部關閉",
+        "queue": "置頂 · 提高 · 降低 · 置底",
+        "singleTorrentOnly": "僅限單一種子",
+        "limits": "分享 · 限速 · 路徑",
+        "actionsCount_other": "{{count}} 項操作",
+        "toolsCount_other": "{{count}} 項工具"
+      },
+      "flags": {
+        "sequentialDownload": "依序下載",
+        "autoTmm": "自動種子管理",
+        "on": "開啟",
+        "off": "關閉",
+        "mixedShort": "混合",
+        "enableAll": "全部開啟",
+        "disableAll": "全部關閉",
+        "flagMixedPrompt": "{{label}}狀態混合",
+        "shortForce": "強制",
+        "shortSeq": "依序",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "已釘選 · {{count}} / {{max}}",
+        "edit": "編輯",
+        "done": "完成",
+        "pinAction": "釘選{{action}}",
+        "unpinAction": "取消釘選{{action}}",
+        "maxReached": "最多可釘選 {{max}} 項操作，請先取消釘選一項",
+        "hint": "點按任意操作旁的圖釘圖示，即可將其加入快捷列（最多 {{max}} 項）。",
+        "singleOnlyHint": "僅在選取單一種子時可用。"
+      },
+      "shortLabels": {
+        "recheck": "重新校驗",
+        "reannounce": "重新回報",
+        "forceStart": "強制開始",
+        "sequentialDownload": "依序下載",
+        "autoTmm": "自動 TMM",
+        "topPriority": "置頂",
+        "increasePriority": "提高",
+        "decreasePriority": "降低",
+        "bottomPriority": "置底",
+        "filterCrossSeeds": "篩選輔種",
+        "searchCrossSeeds": "搜尋輔種",
+        "manualCrossSeed": "手動輔種",
+        "setShareLimit": "分享限制",
+        "setSpeedLimits": "速度限制",
+        "setLocation": "儲存路徑",
+        "transfer": "傳輸",
+        "share": "分享",
+        "export": "匯出"
+      }
+    }
   },
   "tableView": {
     "ascending": "升序",

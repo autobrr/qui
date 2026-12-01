@@ -4,32 +4,23 @@
  */
 
 import * as PopperPrimitive from "@radix-ui/react-popper"
-import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useCallback, useId, useState, useSyncExternalStore, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import { subscribeClientSettings, useClientSetting, useClientSettingsLoaded } from "@/lib/client-settings"
+import { isClientSettingsLoaded, readClientSetting, subscribeClientSettings, subscribeClientSettingsLoaded, useClientSetting, useClientSettingsLoaded } from "@/lib/client-settings"
 import { isDemo } from "@/lib/demo"
 import { cn } from "@/lib/utils"
-import { getDueNoticeId, SEEN_SETTING, seenKey } from "./due-notice"
+import { getDueNoticeId, markFeatureNoticeSeen, SEEN_SETTING, seenKey } from "./due-notice"
 import { FEATURE_NOTICES, type FeatureNoticeEntry, type FeatureNoticeId } from "./notices"
 
 interface FeatureNoticeProps {
   id: FeatureNoticeId
-  /** Turns the feature on. Called from the primary button of the bubble. */
   onAction: () => void
-  /** The side of the control that the bubble prefers. */
   side?: "top" | "bottom"
-  /** The control the bubble points at. It must take a ref and a className. */
   children: ReactNode
 }
 
-/**
- * Points a one-time bubble at the wrapped control while its notice is due. The
- * notice counts as seen after Got it, the primary button, or once the feature
- * is in use while the control is in the page. A control that opens calls
- * markFeatureNoticeSeen from its open handler.
- */
 export function FeatureNotice(props: FeatureNoticeProps) {
   if (isDemo) return props.children
   return <FeatureNoticeBubble {...props} />
@@ -44,13 +35,24 @@ function FeatureNoticeBubble({ id, onAction, side = "bottom", children }: Featur
   const [control, setControl] = useState<HTMLElement | null>(null)
   const present = control !== null
 
-  useEffect(() => {
-    if (loaded && present && inUse && !seen) setSeen(true)
-  }, [loaded, present, inUse, seen, setSeen])
+  const anchorRef = useCallback((element: HTMLElement | null) => {
+    if (!element) return
+    setControl(element)
+    const markSeenWhileInUse = () => {
+      if (isClientSettingsLoaded() && notice.isInUse() && !readClientSetting(seenKey(id), SEEN_SETTING)) markFeatureNoticeSeen(id)
+    }
+    markSeenWhileInUse()
+    const stopSettings = subscribeClientSettings(markSeenWhileInUse)
+    const stopLoaded = subscribeClientSettingsLoaded(markSeenWhileInUse)
+    return () => {
+      stopSettings()
+      stopLoaded()
+      setControl(null)
+    }
+  }, [id, notice])
 
   const open = loaded && present && !seen && !inUse && getDueNoticeId() === id
 
-  // The bubble goes away with its buttons. A button that had focus hands it to the control.
   const close = (button: HTMLElement) => {
     if (button === document.activeElement) control?.focus()
     setSeen(true)
@@ -60,7 +62,7 @@ function FeatureNoticeBubble({ id, onAction, side = "bottom", children }: Featur
     <PopperPrimitive.Root>
       <PopperPrimitive.Anchor
         asChild
-        ref={setControl}
+        ref={anchorRef}
         className={open ? "motion-safe:animate-feature-notice-pulse motion-reduce:ring-2 motion-reduce:ring-primary/30" : undefined}
       >
         {children}
@@ -91,8 +93,6 @@ function NoticeBubble({ notice, side, onDismiss, onAction }: NoticeBubbleProps) 
   const { t } = useTranslation()
   const titleId = useId()
 
-  // Popper, not Popover: the bubble takes no focus, keeps no Esc key or outside click, and is not a dialog.
-  // No portal: the bubble follows its control in the tab order.
   return (
     <PopperPrimitive.Content
       side={side}

@@ -12,11 +12,9 @@ import (
 	"strings"
 )
 
-// SQLite has SQLITE_MAX_VARIABLE_NUMBER limit (default 999, but can be higher).
-// Use a conservative value so batch queries also stay portable in tests and tooling.
 const maxParams = 900
 
-func InternStrings(ctx context.Context, tx TxQuerier, values ...string) ([]int64, error) {
+func InternStrings(ctx context.Context, tx queryExecutor, values ...string) ([]int64, error) {
 	if len(values) == 0 {
 		return []int64{}, nil
 	}
@@ -95,7 +93,7 @@ func InternStrings(ctx context.Context, tx TxQuerier, values ...string) ([]int64
 	return result, nil
 }
 
-func InternStringNullable(ctx context.Context, tx TxQuerier, values ...*string) ([]sql.NullInt64, error) {
+func InternStringNullable(ctx context.Context, tx queryExecutor, values ...*string) ([]sql.NullInt64, error) {
 	if len(values) == 0 {
 		return []sql.NullInt64{}, nil
 	}
@@ -142,15 +140,7 @@ func InternStringNullable(ctx context.Context, tx TxQuerier, values ...*string) 
 	return results, nil
 }
 
-// InternEmptyString ensures the empty string exists in string_pool and returns its ID.
-// This is needed for special cases like localhost bypass auth where an empty username
-// is a valid, intentional value (not NULL). The empty string is created if it doesn't exist.
-//
-// Unlike InternStrings which rejects empty strings (treating them as invalid input),
-// this function specifically handles the case where empty string is a meaningful value.
-func InternEmptyString(ctx context.Context, tx TxQuerier) (int64, error) {
-	// SELECT first: a conflicting INSERT would still burn a Postgres sequence
-	// value (see InternStrings).
+func InternEmptyString(ctx context.Context, tx queryExecutor) (int64, error) {
 	var id int64
 	err := tx.QueryRowContext(ctx, "SELECT id FROM string_pool WHERE value = ''").Scan(&id)
 	if err == nil {
@@ -173,7 +163,7 @@ func InternEmptyString(ctx context.Context, tx TxQuerier) (int64, error) {
 	return id, nil
 }
 
-func GetStringID(ctx context.Context, tx TxQuerier, values ...string) ([]sql.NullInt64, error) {
+func GetStringID(ctx context.Context, tx queryExecutor, values ...string) ([]sql.NullInt64, error) {
 	if len(values) == 0 {
 		return []sql.NullInt64{}, nil
 	}
@@ -230,7 +220,7 @@ func GetStringID(ctx context.Context, tx TxQuerier, values ...string) ([]sql.Nul
 	return results, nil
 }
 
-func getSingleStringID(ctx context.Context, tx TxQuerier, value string) ([]sql.NullInt64, error) {
+func getSingleStringID(ctx context.Context, tx queryExecutor, value string) ([]sql.NullInt64, error) {
 	if value == "" {
 		return []sql.NullInt64{{Valid: false}}, nil
 	}
@@ -247,7 +237,7 @@ func getSingleStringID(ctx context.Context, tx TxQuerier, value string) ([]sql.N
 	return []sql.NullInt64{{Int64: id, Valid: true}}, nil
 }
 
-func queryStringIDChunk(ctx context.Context, tx TxQuerier, chunk []string, valueToID map[string]int64) error {
+func queryStringIDChunk(ctx context.Context, tx queryExecutor, chunk []string, valueToID map[string]int64) error {
 	args := make([]any, len(chunk))
 	for j, v := range chunk {
 		args[j] = v

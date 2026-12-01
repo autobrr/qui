@@ -4,22 +4,22 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render as rtlRender, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render as rtlRender, renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactElement } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useIncognito } from "@/lib/incognito"
 import type { OrphanScanRun } from "@/types"
 
-const { getOrphanScanRun } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn() }))
+const { getOrphanScanRun, incognito } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn(), incognito: { on: false } }))
 vi.mock("@/lib/api", () => ({ api: { getOrphanScanRun } }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 function render(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return { client, ...rtlRender(<QueryClientProvider client={client}><TooltipProvider>{ui}</TooltipProvider></QueryClientProvider>) }
 }
 
-// OrphanScanRunItem only needs a translator; keep the module's other exports
-// (initReactI18next is pulled in through the import graph).
 vi.mock("react-i18next", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-i18next")>()
   return {
@@ -59,6 +59,7 @@ function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
 afterEach(() => {
   cleanup()
   getOrphanScanRun.mockReset()
+  incognito.on = false
   vi.useRealTimers()
 })
 
@@ -84,12 +85,25 @@ describe("OrphanScanRunItem", () => {
 
     fireEvent.click(container.querySelector("button")!)
     fireEvent.click(container.querySelector("button")!)
-    // A run status event and a stream reconnect invalidate these prefixes.
     await client.invalidateQueries({ queryKey: ["orphan-scan", 1] })
     await client.invalidateQueries({ queryKey: ["orphan-scan"] })
     await vi.advanceTimersByTimeAsync(5_000)
     expect(getOrphanScanRun).toHaveBeenCalledTimes(1)
     expect(getOrphanScanRun).toHaveBeenCalledWith(1, 1, { limit: 1 })
+  })
+
+  it("shows fake scan paths and hides the error text of a failed run in incognito mode", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const run = makeRun({ status: "failed", scanPathCount: 1, errorMessage: "walk /srv/planted: permission denied" })
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths: ["/srv/planted"], files: [] })
+    const { container } = render(<OrphanScanRunItem run={run} />)
+
+    fireEvent.click(container.querySelector("button")!)
+
+    await waitFor(() => expect(container.textContent).toContain(fake.savePath("/srv/planted")))
+    expect(container.textContent).toContain(fake.reason(run.errorMessage ?? ""))
+    expect(container.textContent).not.toContain("planted")
   })
 
   it("shows an error line when the scan paths fail to load", async () => {
@@ -113,7 +127,6 @@ describe("OrphanScanRunItem", () => {
   it("renders a run with no error and no scan paths as a plain row", () => {
     const { container } = render(<OrphanScanRunItem run={makeRun()} />)
 
-    // No trigger means no chevron and nothing to expand.
     expect(container.querySelector("button")).toBeNull()
   })
   it.each([

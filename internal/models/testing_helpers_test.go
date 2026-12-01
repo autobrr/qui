@@ -10,12 +10,10 @@ import (
 	"github.com/autobrr/qui/internal/dbinterface"
 )
 
-// mockQuerier wraps sql.DB to implement dbinterface.Querier for tests
 type mockQuerier struct {
 	*sql.DB
 }
 
-// mockTx wraps sql.Tx to implement dbinterface.TxQuerier for tests
 type mockTx struct {
 	*sql.Tx
 }
@@ -40,10 +38,18 @@ func (m *mockTx) Rollback() error {
 	return m.Tx.Rollback()
 }
 
+func (m *mockTx) Dialect() string {
+	return "sqlite"
+}
+
 func newMockQuerier(db *sql.DB) *mockQuerier {
 	return &mockQuerier{
 		DB: db,
 	}
+}
+
+func (m *mockQuerier) Dialect() string {
+	return "sqlite"
 }
 
 func (m *mockQuerier) GetOrCreateStringID() string {

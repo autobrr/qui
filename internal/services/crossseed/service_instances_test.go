@@ -54,9 +54,9 @@ func TestResolveInstances_SkipsDisabledInstances(t *testing.T) {
 	active := &models.Instance{ID: 1, Name: "active", IsActive: true}
 	disabled := &models.Instance{ID: 2, Name: "disabled", IsActive: false}
 
-	svc := &Service{
-		instanceStore: newOrderedInstanceStore(active, disabled),
-	}
+	svc := testService(t, Parts{
+		Instances: newOrderedInstanceStore(active, disabled),
+	})
 
 	tests := []struct {
 		name      string
@@ -106,13 +106,12 @@ func TestFindCrossSeeds_SkipsDisabledInstances(t *testing.T) {
 		sourceTorrent: source,
 	}
 
-	svc := &Service{
-		instanceStore: newOrderedInstanceStore(active, disabled),
-		syncManager:   syncManager,
-		releaseCache:  NewReleaseCache(),
-	}
+	svc := testService(t, Parts{
+		Instances: newOrderedInstanceStore(active, disabled),
+		Sync:      syncManager,
+	})
 
-	resp, err := svc.FindCrossSeeds(context.Background(), active.ID, source.Hash)
+	resp, err := svc.FindCrossSeeds(context.Background(), active.ID, mustParseHash(t, source.Hash))
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	require.Equal(t, []int{active.ID}, syncManager.cachedInstanceIDs)

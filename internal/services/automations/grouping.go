@@ -34,17 +34,14 @@ const (
 	groupAmbiguousSkip          = "skip"
 )
 
-// GroupKeys are the values of a group definition's keys. buildGroupKey reads each one.
 var GroupKeys = []string{
 	groupKeyContentPath, groupKeySavePath, groupKeyEffectiveName, groupKeyContentType, groupKeyTrackerDomain,
 	groupKeyRlsSource, groupKeyRlsResolution, groupKeyRlsCodec, groupKeyRlsHDR, groupKeyRlsAudio,
 	groupKeyRlsChannels, groupKeyRlsGroup, groupKeyHardlinkSignature,
 }
 
-// GroupAmbiguousPolicies are the values of a group definition's ambiguousPolicy.
 var GroupAmbiguousPolicies = []string{groupAmbiguousVerifyOverlap, groupAmbiguousSkip}
 
-// Built-in group IDs.
 const (
 	GroupCrossSeedContentPath     = "cross_seed_content_path"
 	GroupCrossSeedContentSavePath = "cross_seed_content_save_path"
@@ -53,7 +50,6 @@ const (
 	GroupHardlinkSignature        = "hardlink_signature"
 )
 
-// BuiltinGroupIDs are the group IDs that a rule can use without a group definition.
 var BuiltinGroupIDs = []string{
 	GroupCrossSeedContentPath, GroupCrossSeedContentSavePath, GroupReleaseItem, GroupTrackerReleaseItem, GroupHardlinkSignature,
 }
@@ -129,8 +125,6 @@ func activateRuleGrouping(evalCtx *EvalContext, rule *models.Automation, torrent
 		defaultGroupID = strings.TrimSpace(rule.Conditions.Grouping.DefaultGroupID)
 	}
 
-	// Backward-compatible fallback: old grouped conditions without an explicit groupId
-	// and without a configured default should still evaluate against a useful grouping.
 	if defaultGroupID == "" && usage.hasUnscoped {
 		defaultGroupID = GroupCrossSeedContentSavePath
 	}
@@ -386,7 +380,6 @@ func appendUniqueGroupID(groupIDs []string, groupID string) []string {
 	return append(groupIDs, groupID)
 }
 
-// groupDefinition returns the custom group with this id, else the built-in group. It returns nil for an unknown id.
 func groupDefinition(cfg *models.GroupingConfig, id string) *models.GroupDefinition {
 	if def := findGroupDefinition(cfg, id); def != nil {
 		return def
@@ -461,14 +454,12 @@ func buildGroupIndex(groupID string, def *models.GroupDefinition, torrents []*qb
 		idx.keyByHash[t.Hash] = key
 		idx.hashesByKey[key] = append(idx.hashesByKey[key], t.Hash)
 
-		// Mark ambiguity for contentPath-based groups when ContentPath == SavePath.
 		if containsKey(keys, groupKeyContentPath) && normalizePath(t.ContentPath) == normalizePath(t.SavePath) {
 			idx.ambiguousKeys[key] = struct{}{}
 		}
 	}
 
 	for key, hashes := range idx.hashesByKey {
-		// Stable order for deterministic behavior.
 		sort.Strings(hashes)
 		idx.hashesByKey[key] = hashes
 		for _, h := range hashes {
@@ -486,94 +477,58 @@ func buildGroupKey(keys []string, t qbt.Torrent, scope *ruleScope, evalCtx *Eval
 
 	parts := make([]string, 0, len(keys))
 	for _, k := range keys {
+		var v string
+		var ok bool
 		switch k {
 		case groupKeyContentPath:
-			v := normalizePath(t.ContentPath)
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, v)
+			v = normalizePath(t.ContentPath)
+			ok = v != ""
 		case groupKeySavePath:
-			v := normalizePath(t.SavePath)
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, v)
+			v = normalizePath(t.SavePath)
+			ok = v != ""
 		case groupKeyEffectiveName:
-			v := strings.TrimSpace(torrentEffectiveName(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentEffectiveName(t, evalCtx))
 		case groupKeyContentType:
-			v := strings.TrimSpace(torrentContentType(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentContentType(t, evalCtx))
 		case groupKeyTrackerDomain:
-			domains := scope.trackerDomains(&t)
-			if len(domains) == 0 {
-				return "", false
+			if domains := scope.trackerDomains(&t); len(domains) > 0 {
+				v, ok = strings.ToLower(domains[0]), true
 			}
-			parts = append(parts, strings.ToLower(domains[0]))
 		case groupKeyRlsSource:
-			v := strings.TrimSpace(torrentRlsSource(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsSource(t, evalCtx))
 		case groupKeyRlsResolution:
-			v := strings.TrimSpace(torrentRlsResolution(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsResolution(t, evalCtx))
 		case groupKeyRlsCodec:
-			v := strings.TrimSpace(torrentRlsCodec(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsCodec(t, evalCtx))
 		case groupKeyRlsHDR:
-			v := strings.TrimSpace(torrentRlsHDR(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsHDR(t, evalCtx))
 		case groupKeyRlsAudio:
-			v := strings.TrimSpace(torrentRlsAudio(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsAudio(t, evalCtx))
 		case groupKeyRlsChannels:
-			v := strings.TrimSpace(torrentRlsChannels(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsChannels(t, evalCtx))
 		case groupKeyRlsGroup:
-			v := strings.TrimSpace(torrentRlsGroup(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsGroup(t, evalCtx))
 		case groupKeyHardlinkSignature:
-			if evalCtx == nil || evalCtx.HardlinkSignatureByHash == nil {
-				return "", false
+			if evalCtx != nil && evalCtx.HardlinkSignatureByHash != nil {
+				v = strings.TrimSpace(evalCtx.HardlinkSignatureByHash[t.Hash])
+				ok = v != ""
 			}
-			v := strings.TrimSpace(evalCtx.HardlinkSignatureByHash[t.Hash])
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, v)
-		default:
+		}
+		if !ok {
 			return "", false
 		}
+		parts = append(parts, v)
 	}
 
 	return strings.Join(parts, "|"), true
+}
+
+func lowerTrimmedPart(v string) (string, bool) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", false
+	}
+	return strings.ToLower(v), true
 }
 
 func containsKey(list []string, want string) bool {

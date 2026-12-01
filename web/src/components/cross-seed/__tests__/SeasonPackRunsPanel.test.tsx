@@ -6,7 +6,7 @@
 import type { SeasonPackRun } from "@/types"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -20,20 +20,20 @@ vi.mock("@/lib/api", () => ({
   api: { getInstances: () => Promise.resolve([{ id: 1, name: "lib" }, { id: 2, name: "seeds" }]) },
 }))
 
-import { SeasonPackRunsPanel } from "../SeasonPackRunsPanel"
-
-beforeEach(() => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  })
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => {
+  const off: [boolean, (value: boolean) => void] = [false, () => {}]
+  const on: [boolean, (value: boolean) => void] = [true, () => {}]
+  return { useIncognitoMode: () => incognitoState.on ? on : off }
 })
 
+import { planted, plantedValuesIn } from "@/test/planted"
+import { SeasonPackRunsPanel } from "../SeasonPackRunsPanel"
+
 afterEach(() => {
+  incognitoState.on = false
   cleanup()
   vi.unstubAllGlobals()
-  // The panel keeps its status filters in localStorage.
   localStorage.clear()
 })
 
@@ -72,10 +72,17 @@ describe("SeasonPackRunsPanel instances", () => {
 
   it("labels the reason of a failed routed apply", async () => {
     renderPanel(makeRun({ status: "failed", reason: "crossseed_instance_unavailable", instanceId: 1, addedInstanceId: 2 }))
-    // The panel shows only applied runs by default.
     fireEvent.click(screen.getByRole("button", { name: /^seasonPackRuns\.statusLabels\.failed / }))
 
     expect(screen.getByText("· crossseed:routeStatus.unavailable")).toBeTruthy()
     expect(await screen.findByText("crossseed:route.foundOnRoutedTo:lib->seeds")).toBeTruthy()
+  })
+
+  it("shows no planted torrent name or message in incognito mode", async () => {
+    incognitoState.on = true
+    renderPanel(makeRun({ torrentName: planted.name, message: planted.message, instanceId: 1, addedInstanceId: 1 }))
+
+    expect(await screen.findByText("lib")).toBeTruthy()
+    expect(plantedValuesIn(document.body.textContent)).toEqual([])
   })
 })

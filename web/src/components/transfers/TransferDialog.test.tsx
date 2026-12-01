@@ -4,14 +4,15 @@
  */
 
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { Profiler } from "react"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { BELOW_LG_QUERY, NARROW_PHONE_QUERY } from "@/hooks/useMediaQuery"
 import "@/i18n"
-import { getLinuxIsoName } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { TransferRequest, TransferSummary } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
@@ -21,11 +22,11 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
 
 const incognito = vi.hoisted(() => ({ on: false }))
-vi.mock("@/lib/incognito", async importOriginal => {
-  const off: [boolean, (value: boolean) => void] = [false, () => {}]
-  const on: [boolean, (value: boolean) => void] = [true, () => {}]
-  return { ...await importOriginal<typeof import("@/lib/incognito")>(), useIncognitoMode: () => incognito.on ? on : off }
-})
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+
+function fakeName(hash: string): string {
+  return renderHook(() => useIncognito()).result.current.torrentName({ hash, name: "" })
+}
 
 const GiB = 1024 * 1024 * 1024
 
@@ -36,17 +37,11 @@ let starts: TransferRequest[]
 let commits: number
 
 beforeAll(() => {
-  // Radix Select asks for pointer capture and scrolls its options into view; jsdom has neither.
   Element.prototype.hasPointerCapture = () => false
   Element.prototype.scrollIntoView = () => {}
 })
 
 beforeEach(() => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  })
   summary = {
     way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, hints: [],
     members: [
@@ -81,7 +76,6 @@ afterEach(() => {
 
 const newQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-/** The list clears its selection on this call. */
 const onStarted = vi.fn()
 
 function renderDialog(queryClient = newQueryClient()) {
@@ -107,7 +101,6 @@ async function pickTarget(name: string) {
 const summaryPanel = () => document.querySelector<HTMLElement>("section[aria-labelledby='transfer-summary-title']")!
 const summaryText = () => summaryPanel().textContent ?? ""
 const figureLabels = () => Array.from(summaryPanel().querySelectorAll("dt"), label => label.textContent)
-/** The value under one label of the figures at the top of the summary. */
 const figure = (label: string) =>
   Array.from(summaryPanel().querySelectorAll("dt")).find(term => term.textContent === label)?.nextElementSibling?.textContent ?? null
 const memberRow = (name: string) => Array.from(summaryPanel().querySelectorAll("li")).find(row => row.firstElementChild?.textContent === name)?.textContent ?? null
@@ -176,7 +169,6 @@ describe("the Transfer dialog", () => {
       "The target has less free space than the Transfer needs.",
       "qui cannot see the files on homelab, so a file with other content at the same path can be replaced.",
     ])
-    // The user reads each warning after the summary and before Start.
     for (const alert of alerts) {
       expect(summaryPanel().compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(alert.compareDocumentPosition(startButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -207,7 +199,6 @@ describe("the Transfer dialog", () => {
     expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csCross-seed")
   })
 
-  // regression: #4242
   it("names the target of the summary that shows while the summary of the next target loads", async () => {
     summary = { ...summary, noFileAccess: true }
     renderDialog()
@@ -229,10 +220,9 @@ describe("the Transfer dialog", () => {
     await waitFor(() => expect(screen.getByText(/qui cannot see the files on crossbox/)).toBeTruthy())
   })
 
-  // regression: #4242
   it("shows the figures next to Start on a narrow screen, and lists the torrents on a tap", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 1023px)", media: query, addEventListener: () => {}, removeEventListener: () => {},
+      matches: query === BELOW_LG_QUERY, media: query, addEventListener: () => {}, removeEventListener: () => {},
     }))
     try {
       let answer: () => void = () => {}
@@ -273,8 +263,6 @@ describe("the Transfer dialog", () => {
     }
   })
 
-  // regression: #4242
-  // regression: #4242
   it("shows one line of each warning on a phone until a tap opens them, and shows them in full on a wide screen", async () => {
     summary = { ...summary, noFileAccess: true }
     const text = "qui cannot see the files on homelab, so a file with other content at the same path can be replaced."
@@ -285,7 +273,7 @@ describe("the Transfer dialog", () => {
     cleanup()
 
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.startsWith("(max-width:"), media: query, addEventListener: () => {}, removeEventListener: () => {},
+      matches: query === BELOW_LG_QUERY || query === NARROW_PHONE_QUERY, media: query, addEventListener: () => {}, removeEventListener: () => {},
     }))
     try {
       renderDialog()
@@ -323,7 +311,6 @@ describe("the Transfer dialog", () => {
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
     expect(summaryPanel().getAttribute("aria-busy")).toBe("false")
 
-    // The next summary loads behind the last one, and Start waits for it.
     fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "kept" } })
     await waitFor(() => expect(summaries).toHaveLength(2))
     expect(figureLabels()).toEqual(labels)
@@ -335,7 +322,6 @@ describe("the Transfer dialog", () => {
     expect(summaryPanel().getAttribute("aria-busy")).toBe("false")
   })
 
-  // regression: #4242
   it("keeps Start off while the browser is offline and the summary of the last form shows", async () => {
     const queryClient = newQueryClient()
     renderDialog(queryClient)
@@ -345,7 +331,6 @@ describe("the Transfer dialog", () => {
     onlineManager.setOnline(false)
     try {
       fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "kept" } })
-      // The summary of the new form waits for the network, and the last summary stays in place.
       await waitFor(() => expect(queryClient.getQueryCache().findAll({ queryKey: ["transfers", "summary"] })
         .some(query => query.state.fetchStatus === "paused")).toBe(true))
       expect(figure("Torrents")).toBe("2")
@@ -376,7 +361,6 @@ describe("the Transfer dialog", () => {
     expect(startButton().disabled).toBe(true)
   })
 
-  // regression: #4242
   it("starts the Transfer into a target category whose name equals the value of No category", async () => {
     server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({ __none__: { name: "__none__", savePath: "" } })))
     renderDialog()
@@ -391,9 +375,7 @@ describe("the Transfer dialog", () => {
     expect(starts[0].category).toBe("__none__")
   })
 
-  // regression: #4242
   it("renders nothing more while the form stays as it is", async () => {
-    // The categories and tags of the target are in the cache, so no load of them ends during the wait.
     const queryClient = newQueryClient()
     queryClient.setQueryData(["instance-metadata", 2], { categories: { tv: { name: "tv", savePath: "" } }, tags: [] })
     renderDialog(queryClient)
@@ -404,7 +386,6 @@ describe("the Transfer dialog", () => {
     expect(commits).toBe(settled)
   })
 
-  // regression: #4242
   it("leaves the next dialog open when the answer of a start comes after the user closed this one", async () => {
     let answer = () => {}
     const held = new Promise<void>(resolve => { answer = resolve })
@@ -419,7 +400,6 @@ describe("the Transfer dialog", () => {
     fireEvent.click(startButton())
     await waitFor(() => expect(starts).toHaveLength(1))
 
-    // The torrent list unmounts the dialog when the user closes it.
     cleanup()
     answer()
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn."))
@@ -427,20 +407,19 @@ describe("the Transfer dialog", () => {
     expect(onStarted).not.toHaveBeenCalled()
   })
 
-  // regression: #4242
   it("shows made-up names in incognito mode, and hides the reason of a refusal", async () => {
     incognito.on = true
     const onOpenChange = renderDialog()
     const dialog = await screen.findByRole("dialog")
-    expect(dialog.textContent).toContain(getLinuxIsoName("aaaa"))
+    expect(dialog.textContent).toContain(fakeName("aaaa"))
     await pickTarget("homelab")
     await waitFor(() => expect(summaryText()).toContain("Copy over SFTP"))
-    expect(summaryText()).toContain(getLinuxIsoName("bbbb"))
+    expect(summaryText()).toContain(fakeName("bbbb"))
     expect(dialog.textContent).not.toContain("Show.S01")
 
     fireEvent.click(startButton())
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(toast.success.mock.calls[0][0]).toContain(getLinuxIsoName("aaaa"))
+    expect(toast.success.mock.calls[0][0]).toContain(fakeName("aaaa"))
 
     refusal = "Only complete torrents can move, and Show.S01.1080p-GRP is not complete."
     await pickTarget("crossbox")

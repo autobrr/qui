@@ -499,7 +499,21 @@
       "exportCSV": "Exporta a CSV",
       "saveWithoutPreview": "Desa sense previsualitzar",
       "previewFailed": "Ha fallat la previsualització: {{error}}",
-      "skipPreviewHint": "La regla actuarà igualment sobre tots els torrents coincidents a la propera execució. Pots desar-la sense esperar la previsualització."
+      "skipPreviewHint": "La regla actuarà igualment sobre tots els torrents coincidents a la propera execució. Pots desar-la sense esperar la previsualització.",
+      "deletes": "Eliminació",
+      "deletesNow": "Ara",
+      "waitsUntil": "Després de {{time}}",
+      "waitsForTracker": "Quan el tracker torni a respondre no registrat"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} en espera",
+      "count_other": "{{count}} en espera",
+      "title": "Pendent d'eliminar: {{name}}",
+      "description": "Aquesta regla elimina cada torrent quan se li acaba el temps, tret que un tracker torni a funcionar o el torrent s'aturi.",
+      "message": "Missatge del tracker",
+      "unregisteredSince": "Sense registrar des de",
+      "nextRun": "A la propera execució",
+      "empty": "Cap torrent espera aquesta regla."
     },
     "workflowsOverview": {
       "title": "Workflows",
@@ -509,6 +523,7 @@
       "activeCount": "{{enabled}}/{{total}} actives",
       "today": "{{count}} avui",
       "failed": "{{count}} fallits",
+      "outcomeFailed": "Fallit",
       "failedToLoadRules": "No s'han pogut carregar les regles",
       "checkConnection": "Comprova la connexió amb la instància.",
       "loadingRules": "S'estan carregant les regles...",
@@ -545,6 +560,10 @@
       "original": "Original: {{domain}}",
       "programLabel": "Programa: {{name}}",
       "ruleLabel": "Regla: {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Aturat: {{count}}",
+        "trackerWorks": "El tracker torna a funcionar o s'han editat els trackers: {{count}}"
+      },
       "trackers": "{{count}} tracker",
       "trackers_other": "{{count}} trackers",
       "limit": "Límit",
@@ -592,7 +611,10 @@
         "dryRun": "Execució de prova",
         "exportToInstance": "Exporta a una instància",
         "transferToInstance": "Transfereix a una instància",
-        "ruleSkipped": "Regla no executada"
+        "ruleSkipped": "Regla no executada",
+        "deleteWaiting": "Pendent d'eliminar",
+        "unregisteredWaitStarted": "Espera iniciada",
+        "unregisteredWaitEnded": "Espera acabada"
       },
       "shareLimit": {
         "global": "Global",
@@ -647,7 +669,11 @@
         "exportFailed_one": "No s'ha pogut exportar {{count}} torrent",
         "exportFailed_other": "No s'han pogut exportar {{count}} torrents",
         "transferredDryRun_one": "{{count}} torrent es transferiria",
-        "transferredDryRun_other": "{{count}} torrents es transferirien"
+        "transferredDryRun_other": "{{count}} torrents es transferirien",
+        "deleteWaiting_one": "{{count}} torrent esperaria a ser eliminat",
+        "deleteWaiting_other": "{{count}} torrents esperarien a ser eliminats",
+        "torrents_one": "{{count}} torrent",
+        "torrents_other": "{{count}} torrents"
       },
       "deleteDialog": {
         "title": "Elimina la regla",
@@ -924,7 +950,12 @@
         "includeHardlinkedCopies": "Inclou-hi les còpies amb hardlink",
         "includeHardlinkedCopiesDescription": "Elimina també els torrents que comparteixen els mateixos fitxers subjacents mitjançant hardlinks. Només inclou els hardlinks que són del tot dins de qBittorrent; mai no segueix els hardlinks de fora.",
         "localAccessRequired": "Cal tenir activat l'«Accés al sistema de fitxers local» a la configuració de la instància.",
-        "remoteNotAvailable": "No disponible en instàncies remotes"
+        "remoteNotAvailable": "No disponible en instàncies remotes",
+        "wait": "No registrat durant almenys",
+        "waitHelp": "La regla només elimina un torrent quan porta aquest temps sense registrar. 0 l'elimina a la primera coincidència.",
+        "rawTrackerHint": "Aquesta condició elimina a la primera coincidència. Només la condició No registrat espera abans d'eliminar.",
+        "waitLocked": "Per definir un altre temps, canvia la condició a No registrat.",
+        "waitUnit": "Unitat del temps sense registrar"
       },
       "move": {
         "newSavePath": "Camí de desada nou",
@@ -1052,7 +1083,9 @@
         "state": "Estat",
         "addedOn": "Data d'addició",
         "path": "Camí",
-        "score": "Puntuació"
+        "score": "Puntuació",
+        "deletes": "Eliminació",
+        "deletesNow": "Ara"
       },
       "preview": {
         "confirmDeleteRule": "Confirma la regla d'eliminació",
@@ -1070,7 +1103,9 @@
         "and": "i",
         "crossSeeds": "{{count}} cross-seed",
         "crossSeeds_other": "{{count}} cross-seed",
-        "toCategory": "a la categoria"
+        "toCategory": "a la categoria",
+        "waitingSummary_one": "{{count}} torrent encara no porta prou temps sense registrar, així que aquesta regla encara no l'elimina.",
+        "waitingSummary_other": "{{count}} torrents encara no porten prou temps sense registrar, així que aquesta regla encara no els elimina."
       },
       "customGroup": {
         "title": "Afegeix un grup personalitzat",
@@ -1121,7 +1156,8 @@
           "noMatches": "Cap coincidència",
           "exportedToInstance": "Exporta a una instància",
           "transferredToInstance": "Transfereix a una instància",
-          "ruleSkipped": "Regla no executada"
+          "ruleSkipped": "Regla no executada",
+          "deleteWaiting": "Pendent d'eliminar"
         },
         "actionFallback": "Acció desconeguda ({{action}})",
         "summary": {
@@ -1140,7 +1176,9 @@
           "noMatches": "Cap torrent no ha coincidit amb aquesta execució de prova",
           "impacted": "{{count}} torrent afectat",
           "impacted_other": "{{count}} torrents afectats",
-          "completed": "S'ha completat l'execució de prova"
+          "completed": "S'ha completat l'execució de prova",
+          "deleteWaiting_one": "{{count}} torrent esperaria a ser eliminat",
+          "deleteWaiting_other": "{{count}} torrents esperarien a ser eliminats"
         }
       },
       "toast": {
@@ -1340,10 +1378,14 @@
       "selectedTags_one": "Només es tindrà en compte {{count}} etiqueta seleccionada.",
       "selectedTags_other": "Només es tindran en compte {{count}} etiquetes seleccionades."
     },
+    "unregisteredDeleteFacts": {
+      "since": "No registrat des del {{time}}",
+      "tracker": "Tracker: {{host}}",
+      "message": "Missatge: {{message}}"
+    },
     "activityRunDialog": {
       "run": "execució",
       "dryRunNote": "Execució de prova: no s'ha aplicat cap canvi.",
-      "storedInMemory": "desat temporalment a la memòria",
       "name": "Nom",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -1354,7 +1396,7 @@
       "added": "Afegit",
       "original": "Original: {{domain}}",
       "loading": "S'està carregant...",
-      "notAvailable": "Els detalls de l'execució no estan disponibles (només hi són a la memòria).",
+      "noActivityTorrents": "No s'ha desat cap llista de torrents per a aquesta entrada.",
       "failedToLoad": "No s'han pogut carregar els detalls de l'execució.",
       "noTorrents": "No s'ha registrat cap torrent en aquesta execució.",
       "torrentCount": "{{count}} torrent",
@@ -1382,7 +1424,10 @@
         "dry_run_no_match": "Execució de prova (cap coincidència)",
         "exported_to_instance": "Exporta a una instància",
         "transferred_to_instance": "Transfereix a una instància",
-        "rule_skipped": "Regla no executada"
+        "rule_skipped": "Regla no executada",
+        "delete_waiting": "Execució de prova (pendent d'eliminar)",
+        "unregistered_wait_started": "Ha començat a esperar per eliminar",
+        "unregistered_wait_ended": "Ja no espera per eliminar"
       }
     },
     "orphanScanOverview": {
@@ -1483,6 +1528,7 @@
       "itemsCount_other": "{{count}} elements · {{size}}",
       "deleteItems": "Elimina",
       "remoteDeleteUnavailable": "Aquesta exploració no pot suprimir, perquè la instància remota no informa de la identitat dels fitxers o l'exploració no l'ha pogut llegir per a tots els fitxers. Exporta la llista per suprimir tu mateix els fitxers al servidor.",
+      "localDeleteUnavailable": "Aquesta exploració no pot suprimir, perquè no ha pogut llegir la identitat de tots els fitxers (per exemple, per carpetes il·legibles o per permisos). Exporta la llista o corregeix els permisos de les carpetes i fes una exploració nova.",
       "directory": "Directori",
       "noItems": "No hi ha res per mostrar."
     },

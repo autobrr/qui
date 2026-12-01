@@ -5,7 +5,8 @@
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useIncognitoMode } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { copyTextToClipboard } from "@/lib/utils"
 import type { WebSeed } from "@/types"
@@ -23,7 +24,6 @@ import { toast } from "sonner"
 interface WebSeedsTableProps {
   webseeds: WebSeed[] | undefined
   loading: boolean
-  incognitoMode: boolean
 }
 
 const webSeedTableFeatures = tableFeatures({})
@@ -32,9 +32,9 @@ const columnHelper = createColumnHelper<typeof webSeedTableFeatures, WebSeed>()
 export const WebSeedsTable = memo(function WebSeedsTable({
   webseeds,
   loading,
-  incognitoMode,
 }: WebSeedsTableProps) {
   const { t } = useTranslation("torrents")
+  const [incognitoMode] = useIncognitoMode()
   const [searchQuery, setSearchQuery] = useState("")
 
   const columns = useMemo(() => columnHelper.columns([
@@ -100,7 +100,6 @@ export const WebSeedsTable = memo(function WebSeedsTable({
 
   return (
     <div className="h-full flex flex-col">
-      {/* Toolbar */}
       <div className="flex items-center gap-2 px-3 py-1.5 border-b text-xs min-h-9">
         <div className="relative">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
@@ -125,50 +124,46 @@ export const WebSeedsTable = memo(function WebSeedsTable({
         </span>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0">
-        <div className="min-w-[300px]">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 z-10 bg-background border-b">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      className="px-2 py-2 text-left font-medium text-muted-foreground select-none"
-                    >
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                    </th>
+      <Table stickyHeader containerClassName="flex-1 min-h-0 scrollbar-thin" className="min-w-[300px] text-xs">
+        <TableHeader>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id} className="hover:bg-transparent">
+              {headerGroup.headers.map((header) => (
+                <TableHead
+                  key={header.id}
+                  className="h-auto px-2 py-2 text-muted-foreground select-none"
+                >
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <ContextMenu key={row.id}>
+              <ContextMenuTrigger asChild>
+                <TableRow className="border-border/50 hover:bg-muted/30 cursor-default">
+                  {row.getAllCells().map((cell) => (
+                    <TableCell key={cell.id} className="px-2 py-1.5 whitespace-normal">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
                   ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {table.getRowModel().rows.map((row) => (
-                <ContextMenu key={row.id}>
-                  <ContextMenuTrigger asChild>
-                    <tr className="border-b border-border/50 hover:bg-muted/30 cursor-default">
-                      {row.getAllCells().map((cell) => (
-                        <td key={cell.id} className="px-2 py-1.5">
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </td>
-                      ))}
-                    </tr>
-                  </ContextMenuTrigger>
-                  <ContextMenuContent>
-                    <ContextMenuItem
-                      onClick={() => handleCopyUrl(row.original)}
-                      disabled={incognitoMode}
-                    >
-                      <Copy className="h-3.5 w-3.5 mr-2" />
-                      {t("webSeedsTable.copyUrl")}
-                    </ContextMenuItem>
-                  </ContextMenuContent>
-                </ContextMenu>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ScrollArea>
+                </TableRow>
+              </ContextMenuTrigger>
+              <ContextMenuContent>
+                <ContextMenuItem
+                  onClick={() => handleCopyUrl(row.original)}
+                  disabled={incognitoMode}
+                >
+                  <Copy className="h-3.5 w-3.5 mr-2" />
+                  {t("webSeedsTable.copyUrl")}
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   )
 })

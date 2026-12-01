@@ -1,6 +1,11 @@
+import json
+import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
 
-from mutation_threads import body, mutants, posted_keys, review, summary
+from mutation_threads import body, logged_report, mutants, posted_keys, review, stopped_summary, summary
 
 SOURCE = {
     "pkg/a/a.go": [
@@ -15,6 +20,18 @@ SOURCE = {
         "}",
     ],
 }
+
+
+LOG = "\n".join(
+    [
+        "Gathering coverage... done",
+        "      KILLED CONDITIONALS_NEGATION at pkg/a/a.go:4:11",
+        "\x1b[31m       LIVED\x1b[0m CONDITIONALS_BOUNDARY at pkg/a/a.go:4:21\r",
+        "       LIVED ARITHMETIC_BASE at pkg/a/a.go:8:12",
+        " NOT COVERED CONDITIONALS_BOUNDARY at pkg/a/a.go:4:11",
+        "make: *** [Makefile:151: mutation-go] Interrupt",
+    ]
+)
 
 
 def report(*rows, path="pkg/a/a.go"):
@@ -76,6 +93,19 @@ class MutantsTest(unittest.TestCase):
                 "a `ARITHMETIC_BASE` change at column 1",
             ],
         )
+
+
+class LoggedReportTest(unittest.TestCase):
+    def test_a_run_that_stopped_early_lists_the_uncaught_mutants_that_it_logged(self):
+        found = mutants(logged_report(LOG), read())
+        self.assertEqual([(m.line, m.change) for m in found], [(4, "`<` at column 21 becomes `<=`"), (8, "`+` at column 12 becomes `-`")])
+
+    def test_a_logged_mutant_gets_the_key_of_the_same_mutant_in_a_report(self):
+        full = mutants(report(("CONDITIONALS_BOUNDARY", "LIVED", 4, 21), ("ARITHMETIC_BASE", "LIVED", 8, 12)), read())
+        self.assertEqual(mutants(logged_report(LOG), read()), full)
+
+    def test_a_run_that_stopped_before_its_first_mutant_logged_none(self):
+        self.assertEqual(logged_report("Gathering coverage...\n"), {"files": []})
 
 
 class ReviewTest(unittest.TestCase):
@@ -147,6 +177,38 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("- `pkg/a/a.go:4`: `>=` at column 11 becomes `>`\n- `pkg/a/a.go:8`: `+` at column 12 becomes `-`\n", text)
         self.assertNotIn("was caught", text)
         self.assertEqual(summary([]), "Each mutant on a changed Go line that a test runs was caught.\n")
+
+    def test_a_stopped_run_says_how_many_mutants_it_made(self):
+        logged = logged_report(LOG)
+        text = stopped_summary(mutants(logged, read()), logged)
+        self.assertTrue(text.startswith("**Mutation testing hit its time limit after 4 mutants.**"))
+        self.assertIn("- `pkg/a/a.go:8`: `+` at column 12 becomes `-`\n", text)
+        empty = stopped_summary([], logged_report("Gathering coverage...\n"))
+        self.assertTrue(empty.startswith("**Mutation testing hit its time limit after 0 mutants.**"))
+        self.assertNotIn("was caught", empty)
+
+
+class MainTest(unittest.TestCase):
+    def run_script(self, flag, text):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "pkg/a").mkdir(parents=True)
+            (root / "pkg/a/a.go").write_text("\n".join(SOURCE["pkg/a/a.go"]))
+            (root / "input").write_text(text)
+            (root / "posted.jsonl").write_text("")
+            script = pathlib.Path(__file__).with_name("mutation_threads.py")
+            args = [sys.executable, "-B", str(script), flag, str(root / "input"), "--root", str(root)]
+            args += ["--posted", str(root / "posted.jsonl"), "--commit", "head", "--review", str(root / "review.json")]
+            out = subprocess.run(args, check=True, capture_output=True, text=True).stdout
+            return out, json.loads((root / "review.json").read_text())
+
+    def test_a_report_and_a_stopped_log_give_the_same_threads(self):
+        full = json.dumps(report(("CONDITIONALS_BOUNDARY", "LIVED", 4, 21), ("ARITHMETIC_BASE", "LIVED", 8, 12)))
+        out, threads = self.run_script("--report", full)
+        stopped_out, stopped_threads = self.run_script("--stopped-log", LOG)
+        self.assertTrue(out.startswith("No test fails"))
+        self.assertTrue(stopped_out.startswith("**Mutation testing hit its time limit after 4 mutants.**"))
+        self.assertEqual(stopped_threads, threads)
 
 
 if __name__ == "__main__":

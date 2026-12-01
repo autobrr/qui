@@ -4,13 +4,13 @@
  */
 
 import { ShareOptionFields } from "@/components/shares/ShareOptionFields"
-import { useIncognitoDisplay } from "@/components/transfers/use-incognito-display"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { APIError } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import {
   getShareSettings,
   shareSettingsQueryKey,
@@ -22,6 +22,7 @@ import {
   type StartSharesResponse
 } from "@/lib/shares-api"
 import { copyTextToClipboard, formatBytes } from "@/lib/utils"
+import type { TFunction } from "i18next"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Copy, Download, Loader2, TriangleAlert } from "lucide-react"
@@ -38,18 +39,12 @@ interface ShareDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   instanceId: number
-  /** One Share starts for each torrent. */
   torrents: ShareDialogTorrent[]
 }
 
-/**
- * The Share dialog: three fields filled in from the defaults of Settings →
- * Shares, then a result step with the .torrent of each Share and a message to
- * send with it. qui hosts no download link: the user sends both.
- */
 export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareDialogProps) {
   const { t } = useTranslation("shares")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const settingsQuery = useQuery({ queryKey: shareSettingsQueryKey, queryFn: getShareSettings, enabled: open })
 
   return (
@@ -57,7 +52,7 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></DialogTitle>
-          <DialogDescription>{t("dialog.description", { count: torrents.length, name: torrents[0] ? display.name(torrents[0]) : "" })}</DialogDescription>
+          <DialogDescription>{t("dialog.description", { count: torrents.length, name: torrents[0] ? incognito.torrentName(torrents[0]) : "" })}</DialogDescription>
         </DialogHeader>
         {settingsQuery.isPending && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
         {settingsQuery.isError && <p className="text-sm text-destructive">{t("settings.loadFailed")}</p>}
@@ -69,7 +64,6 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
   )
 }
 
-/** The days of the field, or null for text that is not a whole number of 1 or more. */
 function daysOf(text: string): number | null {
   const days = Number(text.trim())
   return Number.isInteger(days) && days >= 1 ? days : null
@@ -84,7 +78,7 @@ interface ShareFlowProps {
 
 function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) {
   const { t } = useTranslation("shares")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
   const [days, setDays] = useState(String(settings.defaults.days))
   const [endAtFirstDownload, setEndAtFirstDownload] = useState(settings.defaults.endAtFirstDownload)
@@ -97,7 +91,6 @@ function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) 
       hashes: torrents.map((torrent) => torrent.hash),
       days: shareDays,
       endAtFirstDownload,
-      // The lock needs the announces that only qui's own tracker sees.
       firstDownloaderOnly: firstDownloaderOnly && !outside,
     }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: sharesQueryKey }),
@@ -126,7 +119,6 @@ function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) 
             if (change.firstDownloaderOnly !== undefined) setFirstDownloaderOnly(change.firstDownloaderOnly)
           }}
         />
-        {/* A standing warning, not news: role "note" keeps screen readers from announcing it. */}
         <Alert role="note">
           <TriangleAlert className="h-4 w-4" />
           <AlertDescription>{t("dialog.warning")}</AlertDescription>
@@ -134,7 +126,7 @@ function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) 
         {mutation.isError && (
           <Alert variant="destructive">
             <AlertDescription>
-              {display.text(mutation.error.message)}
+              {incognito.reason(mutation.error.message)}
               {Array.isArray(refused) && refused.length > 1 && <RefusedList refused={refused} torrents={torrents} />}
             </AlertDescription>
           </Alert>
@@ -154,17 +146,16 @@ function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) 
   )
 }
 
-/** The tracker of a new Share, with a link to Settings → Shares, where the user sets it. */
 function TrackerInUse({ settings, onClose }: { settings: ShareSettings; onClose: () => void }) {
   const { t } = useTranslation("shares")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   let text: string
   switch (settings.trackerInUse) {
     case "own":
-      text = t("dialog.tracker.own", { address: display.tracker(settings.publicAddress) })
+      text = t("dialog.tracker.own", { address: incognito.tracker(settings.publicAddress) })
       break
     case "outside":
-      text = t("dialog.tracker.outside", { url: display.tracker(settings.trackerUrl) })
+      text = t("dialog.tracker.outside", { url: incognito.tracker(settings.trackerUrl) })
       break
     default:
       text = t("settings.inUse.none")
@@ -184,13 +175,13 @@ function TrackerInUse({ settings, onClose }: { settings: ShareSettings; onClose:
 
 function RefusedList({ refused, torrents }: { refused: StartSharesResponse["refused"]; torrents: ShareDialogTorrent[] }) {
   const { t } = useTranslation("shares")
-  const display = useIncognitoDisplay()
-  const nameOf = (hash: string) => display.name(torrents.find((torrent) => torrent.hash === hash) ?? { hash, name: hash })
+  const incognito = useIncognito()
+  const nameOf = (hash: string) => incognito.torrentName(torrents.find((torrent) => torrent.hash === hash) ?? { hash, name: hash })
   return (
     <ul aria-label={t("dialog.refused")} className="mt-2 list-disc space-y-1 pl-5">
       {refused.map((entry) => (
         <li key={entry.hash} className="break-words">
-          {t("dialog.refusedEntry", { name: nameOf(entry.hash), reason: display.text(entry.reason) })}
+          {t("dialog.refusedEntry", { name: nameOf(entry.hash), reason: incognito.reason(entry.reason) })}
         </li>
       ))}
     </ul>
@@ -223,7 +214,7 @@ function ShareResult({ response, torrents, onClose }: { response: StartSharesRes
 function ShareResultRow({ share }: { share: Share }) {
   const { t } = useTranslation("shares")
   const { formatDate } = useDateTimeFormatters()
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
 
   const copyMessage = async () => {
     try {
@@ -237,7 +228,7 @@ function ShareResultRow({ share }: { share: Share }) {
 
   return (
     <li className="space-y-2 rounded-md border p-3">
-      <p className="text-sm font-medium break-all">{display.name(share)}</p>
+      <p className="text-sm font-medium break-all">{incognito.torrentName(share)}</p>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline" size="sm">
           <a href={shareTorrentUrl(share.id)} download>
@@ -254,8 +245,7 @@ function ShareResultRow({ share }: { share: Share }) {
   )
 }
 
-/** The text that the user sends with the .torrent: what it is, which clients open it, and when it stops working. */
-function shareMessage(share: Share, t: (key: string, values?: Record<string, unknown>) => string, formatDate: (date: Date) => string): string {
+function shareMessage(share: Share, t: TFunction<"shares">, formatDate: (date: Date) => string): string {
   const parts = [t("message.intro", { name: share.name, size: formatBytes(share.size), date: formatDate(new Date(share.expiresAt)) })]
   if (share.endAtFirstDownload) {
     parts.push(t("message.endAtFirstDownload"))
