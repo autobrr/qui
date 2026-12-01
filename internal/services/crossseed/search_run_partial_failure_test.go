@@ -43,9 +43,6 @@ func (g *hashFilteringSyncManager) GetTorrentRefs(_ context.Context, _ int, opts
 
 func newSearchRunLoopFixture(t *testing.T, dbName string, syncManager *hashFilteringSyncManager) (*Service, *searchRunState) {
 	t.Helper()
-	prevInterval := minSearchIntervalSecondsGazelleOnly
-	minSearchIntervalSecondsGazelleOnly = 0
-	t.Cleanup(func() { minSearchIntervalSecondsGazelleOnly = prevInterval })
 	ctx := context.Background()
 	db := testdb.NewMigratedSQLite(t, dbName)
 

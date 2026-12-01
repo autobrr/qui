@@ -547,12 +547,13 @@ func (s *Service) gazelleTorznabIndexers(ctx context.Context) map[int]string {
 }
 
 type GazelleSiteFacts struct {
-	Site               string `json:"site"`
-	Name               string `json:"name"`
-	ShortName          string `json:"shortName"`
-	IndexerID          int    `json:"indexerId"`
-	Active             bool   `json:"active"`
-	ReplacedIndexerIDs []int  `json:"replacedIndexerIds"`
+	Site                   string  `json:"site"`
+	Name                   string  `json:"name"`
+	ShortName              string  `json:"shortName"`
+	IndexerID              int     `json:"indexerId"`
+	Active                 bool    `json:"active"`
+	ReplacedIndexerIDs     []int   `json:"replacedIndexerIds"`
+	RequestIntervalSeconds float64 `json:"requestIntervalSeconds"`
 }
 
 func (s *Service) GazelleSites(ctx context.Context) ([]GazelleSiteFacts, error) {
@@ -570,12 +571,13 @@ func (s *Service) GazelleSites(ctx context.Context) ([]GazelleSiteFacts, error) 
 	for _, site := range sites {
 		active := !clients.disabled() && slices.Contains(keys, site.Host)
 		facts := GazelleSiteFacts{
-			Site:               site.Host,
-			Name:               site.DisplayName,
-			ShortName:          site.ShortName,
-			IndexerID:          site.IndexerID,
-			Active:             active,
-			ReplacedIndexerIDs: []int{},
+			Site:                   site.Host,
+			Name:                   site.DisplayName,
+			ShortName:              site.ShortName,
+			IndexerID:              site.IndexerID,
+			Active:                 active,
+			ReplacedIndexerIDs:     []int{},
+			RequestIntervalSeconds: site.RequestInterval().Seconds(),
 		}
 		if active {
 			facts.ReplacedIndexerIDs = append(facts.ReplacedIndexerIDs, replacedTorznabIndexers(torznabIndexers, site.Host)...)

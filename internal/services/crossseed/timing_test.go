@@ -43,13 +43,13 @@ func TestNormalizeSearchRunTimingWithTorznab(t *testing.T) {
 	}
 }
 
-func TestNormalizeSearchRunTimingUsesGazelleFloorForARedOpsOnlyRun(t *testing.T) {
+func TestNormalizeSearchRunTimingGivesARedOpsOnlyRunNoInterval(t *testing.T) {
 	t.Parallel()
 
-	gotInterval, gotCooldown := normalizeSearchRunTiming(1, 1, true)
+	gotInterval, gotCooldown := normalizeSearchRunTiming(300, 1, true)
 
-	if gotInterval != minSearchIntervalSecondsGazelleOnly {
-		t.Fatalf("interval: got %d want %d", gotInterval, minSearchIntervalSecondsGazelleOnly)
+	if gotInterval != 0 {
+		t.Fatalf("interval: got %d want 0", gotInterval)
 	}
 	if gotCooldown != minSearchCooldownMinutes {
 		t.Fatalf("cooldown: got %d want %d", gotCooldown, minSearchCooldownMinutes)

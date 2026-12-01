@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const defaultSearchSettings = vi.hoisted(() => ({
   instanceId: 1,
@@ -41,7 +41,7 @@ const mocks = vi.hoisted(() => ({
   instances: [{ id: 1, name: "main", isActive: true }],
   searchRuns: [] as unknown[],
   indexers: [] as { id: number; indexer_id: string; name: string; base_url: string; enabled: boolean }[],
-  gazelleSites: [] as { site: string; name: string; shortName: string; indexerId: number; active: boolean; replacedIndexerIds: number[] }[],
+  gazelleSites: [] as { site: string; name: string; shortName: string; indexerId: number; active: boolean; replacedIndexerIds: number[]; requestIntervalSeconds?: number }[],
   gazelleSitesResponse: null as (() => Promise<never>) | null,
   patchSearch: vi.fn(),
   patchSettings: vi.fn(),
@@ -55,6 +55,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) => {
       if (opts && "time" in opts) return `${key}:${String(opts.time)}`
+      if (opts && "remaining" in opts) return `${key}:${String(opts.remaining)}@${String(opts.interval ?? opts.seconds)}`
       if (opts && "message" in opts) return `${key}:${String(opts.message)}`
       if (opts && "limit" in opts) return `${key}:${String(opts.limit)}/${String(opts.count)}`
       if (opts && "filters" in opts) return `${key}:${String(opts.filters)}`
@@ -123,8 +124,8 @@ afterEach(() => {
   mocks.searchRuns = []
 })
 
-const redSite = { site: "redacted.sh", name: "Redacted (API)", shortName: "Redacted", indexerId: -1001 }
-const opsSite = { site: "orpheus.network", name: "Orpheus (API)", shortName: "Orpheus", indexerId: -1002 }
+const redSite = { site: "redacted.sh", name: "Redacted (API)", shortName: "Redacted", indexerId: -1001, requestIntervalSeconds: 1 }
+const opsSite = { site: "orpheus.network", name: "Orpheus (API)", shortName: "Orpheus", indexerId: -1002, requestIntervalSeconds: 60 / 13 }
 
 function renderTab() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -300,6 +301,72 @@ describe("LibraryTab RED/OPS-only pick", () => {
   })
 })
 
+describe("LibraryTab interval of a RED/OPS-only pick", () => {
+  const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView")
+  beforeEach(() => {
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
+  })
+  afterEach(() => {
+    if (scrollIntoView) Object.defineProperty(Element.prototype, "scrollIntoView", scrollIntoView)
+    else Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+  })
+
+  function pickRedOnly() {
+    Object.assign(mocks.settings, { gazelleEnabled: true, redactedApiKey: "red" })
+    mocks.indexers = [enabledIndexer]
+    mocks.gazelleSites = [{ ...redSite, active: true, replacedIndexerIds: [] }]
+    mocks.searchSettings = { ...defaultSearchSettings, gazelleSites: [redSite.site], intervalSeconds: 10 }
+  }
+
+  it("hides the interval and its presets, and shows the saved value again when a Torznab indexer is picked", async () => {
+    pickRedOnly()
+    renderTab()
+
+    const picker = (await screen.findByText(redSite.name)).closest("button")
+    if (!picker) throw new Error("no site picker")
+    expect(screen.queryByLabelText("scan.intervalLabel")).toBeNull()
+    expect(screen.queryByRole("button", { name: "60s" })).toBeNull()
+
+    fireEvent.click(picker)
+    fireEvent.click(await screen.findByRole("option", { name: enabledIndexer.name }))
+
+    expect(inputValue("scan.intervalLabel")).toBe("10")
+    expect(screen.getByRole("button", { name: "60s" })).toBeTruthy()
+  })
+
+  it("saves and starts with a saved interval below the Torznab minimum", async () => {
+    pickRedOnly()
+    mocks.patchSearch.mockResolvedValue(mocks.searchSettings)
+    mocks.patchSettings.mockResolvedValue(mocks.settings)
+    mocks.startRun.mockResolvedValue({ id: 1 })
+    renderTab()
+    await screen.findByText(redSite.name)
+
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+    await waitFor(() => expect(mocks.patchSearch).toHaveBeenCalledTimes(1))
+    expect(mocks.patchSearch.mock.calls[0][0]).toMatchObject({ indexerIds: [], gazelleSites: [redSite.site], intervalSeconds: 10 })
+
+    fireEvent.click(screen.getByRole("button", { name: "scan.startRun" }))
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText("validation.minIntervalSeconds")).toBeNull()
+  })
+
+  it.each([
+    { name: "Orpheus and Redacted", sites: [redSite, opsSite], detail: "scan.etaPace:100@9", eta: "2026-01-01T00:15:23.076Z" },
+    { name: "Redacted alone", sites: [redSite], detail: "scan.etaPace:100@2", eta: "2026-01-01T00:03:20.000Z" },
+  ])("estimates the finish of a Gazelle-only run from the pace of the slowest picked site: $name", async ({ sites, detail, eta }) => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-01-01T00:00:00Z"))
+    Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops", redactedApiKey: "red" })
+    mocks.gazelleSites = [{ ...redSite, active: true, replacedIndexerIds: [] }, { ...opsSite, active: true, replacedIndexerIds: [] }]
+    mocks.searchSettings = { ...defaultSearchSettings, gazelleSites: sites.map(site => site.site) }
+    mocks.searchStatus = { running: true, run: { ...runRecord([]), status: "running", totalTorrents: 100, processed: 0, intervalSeconds: 0 } }
+    renderTab()
+
+    expect(await screen.findByText(detail)).toBeTruthy()
+    expect(screen.getByText(eta)).toBeTruthy()
+  })
+})
+
 const enabledIndexer = { id: 3, indexer_id: "other", name: "Other", base_url: "https://other.example.invalid", enabled: true }
 
 async function findSave() {
@@ -332,7 +399,7 @@ describe("LibraryTab saved fields", () => {
     renderTab()
     const save = await findSave()
 
-    expect(inputValue("scan.intervalLabel")).toBe("10")
+    expect(screen.queryByLabelText("scan.intervalLabel")).toBeNull()
     expect(screen.getByRole("switch", { name: "scan.skipIndividualEpisodesLabel" }).getAttribute("aria-checked")).toBe("true")
     expect(screen.getByRole("switch", { name: "scan.schedule.enableLabel" }).getAttribute("aria-checked")).toBe("true")
     expect(inputValue("scan.maxAddedAgeLabel")).toBe("30")

@@ -60,6 +60,7 @@ export interface CrossSeedGazelleSite {
   indexerId: number
   active: boolean
   replacedIndexerIds: number[]
+  requestIntervalSeconds: number
 }
 
 export interface CrossSeedGazelleSiteSummary {

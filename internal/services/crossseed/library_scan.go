@@ -32,8 +32,6 @@ type dedupCacheEntry struct {
 	duplicateHashes map[string][]string
 }
 
-var minSearchIntervalSecondsGazelleOnly = 5
-
 type SearchRunOptions struct {
 	triggerDefaults
 
@@ -106,11 +104,12 @@ type searchRunState struct {
 }
 
 func normalizeSearchRunTiming(intervalSeconds, cooldownMinutes int, gazelleOnly bool) (int, int) {
-	minIntervalSeconds := minSearchIntervalSecondsTorznab
 	if gazelleOnly {
-		minIntervalSeconds = minSearchIntervalSecondsGazelleOnly
+		intervalSeconds = 0
+	} else {
+		intervalSeconds = max(intervalSeconds, minSearchIntervalSecondsTorznab)
 	}
-	return max(intervalSeconds, minIntervalSeconds), max(cooldownMinutes, minSearchCooldownMinutes)
+	return intervalSeconds, max(cooldownMinutes, minSearchCooldownMinutes)
 }
 
 func (s *Service) updateSearchRunWithRetry(ctx context.Context, run *models.CrossSeedSearchRun) error {
@@ -1157,6 +1156,10 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		return false, nil
 	}
 
+	if err := s.waitOutGazelleCooldowns(ctx, state, scope.gazelleHosts()); err != nil {
+		return false, err
+	}
+
 	searchCtx := jackett.WithSearchPriority(ctx, jackett.RateLimitPriorityBackground)
 	searchResp, err := s.searchTorrentMatches(searchCtx, state.opts.InstanceID, torrent.Hash, TorrentSearchOptions{
 		FindIndividualEpisodes: state.opts.findIndividualEpisodes,
@@ -1588,6 +1591,27 @@ func (s *Service) setCurrentCandidate(state *searchRunState, torrent *qbt.Torren
 		state.currentCandidate = status
 	}
 	s.searchMu.Unlock()
+}
+
+func (s *Service) waitOutGazelleCooldowns(ctx context.Context, state *searchRunState, hosts []string) error {
+	for {
+		until := s.gazelleSlots.CooldownEnd(hosts)
+		wait := time.Until(until)
+		if wait <= 0 {
+			return nil
+		}
+		log.Debug().Str("kind", string(state.opts.Kind)).Strs("sites", hosts).Time("until", until).Msg("[CROSSSEED-SEARCH] Waiting out a RED/OPS rate-limit cooldown before the next torrent")
+		s.setNextWake(state, until)
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			s.setNextWake(state, time.Time{})
+			return ctx.Err()
+		case <-t.C:
+		}
+		s.setNextWake(state, time.Time{})
+	}
 }
 
 func (s *Service) setNextWake(state *searchRunState, next time.Time) {

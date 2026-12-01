@@ -32,7 +32,7 @@ import { APIError, api } from "@/lib/api"
 import { crossSeedRouteText, normalizeStringList, parseNonNegativeInt } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import { libraryRunState } from "@/lib/run-state"
-import { redOpsOnlyPick, redOpsPickWithoutKey, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
+import { redOpsOnlyPick, redOpsPickWithoutKey, redOpsSecondsPerTorrent, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
 import type {
   CrossSeedGazelleLookupReason,
   CrossSeedGazelleSiteSummary,
@@ -51,7 +51,6 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 const MIN_SEEDED_SEARCH_INTERVAL_SECONDS = 60
-const MIN_GAZELLE_ONLY_SEARCH_INTERVAL_SECONDS = 5
 const MIN_SEEDED_SEARCH_COOLDOWN_MINUTES = 720
 const MIN_SCHEDULE_VALUE = 1
 
@@ -264,7 +263,6 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
 
   const seededSearchRedOpsOnly = redOpsOnlyPick(seededSearchPick)
   const seededSearchNeedsGazelle = sitePick.loaded && redOpsPickWithoutKey(seededSearchPick, sitePick.sites)
-  const seededSearchGazelleOnlyRun = seededSearchRedOpsOnly && !seededSearchNeedsGazelle
 
   const runState = libraryRunState({
     hasInstance: Boolean(searchInstanceId),
@@ -275,8 +273,6 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
     hasSearchSource: hasEnabledIndexers || gazelleSavedConfigured,
     scheduledRun: activeSearchRun?.kind === "scheduled",
   }, t)
-  const seededSearchIntervalMinimum = seededSearchRedOpsOnly ? MIN_GAZELLE_ONLY_SEARCH_INTERVAL_SECONDS : MIN_SEEDED_SEARCH_INTERVAL_SECONDS
-
   const seededSearchIndexerPlaceholder = t(seededSearchHasOptions ? "scan.indexers.placeholderAllEnabled" : "scan.indexers.placeholderNoTorznabConfigured")
 
   const seededSearchIndexerHelpText = (() => {
@@ -297,14 +293,14 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
     if (red) return t("scan.gazelleStatus.enabledRedMissingOps")
     return t("scan.gazelleStatus.enabledKeysMissing")
   }, [settings, t])
-  const seededSearchIntervalPresets = seededSearchRedOpsOnly ? [10, 30, 60] : [60, 120, 300]
+  const seededSearchIntervalPresets = [60, 120, 300]
 
   const seededSearchFlowSummary = seededSearchSelected.length > 0 ? t("overview.seededSearch.pickedDescription") : gazelleSavedConfigured ? (gazelleSavedFullyConfigured ? t("overview.seededSearch.gazelleFullDescription") : t("overview.seededSearch.gazellePartialDescription")) : t("overview.seededSearch.noGazelleDescription")
 
   const validate = (withSchedule: boolean): boolean => {
     const errors: Record<string, string> = {}
-    if (searchIntervalSeconds < seededSearchIntervalMinimum) {
-      errors.searchIntervalSeconds = t("validation.minIntervalSeconds", { min: seededSearchIntervalMinimum })
+    if (!seededSearchRedOpsOnly && searchIntervalSeconds < MIN_SEEDED_SEARCH_INTERVAL_SECONDS) {
+      errors.searchIntervalSeconds = t("validation.minIntervalSeconds", { min: MIN_SEEDED_SEARCH_INTERVAL_SECONDS })
     }
     if (searchCooldownMinutes < MIN_SEEDED_SEARCH_COOLDOWN_MINUTES) {
       errors.searchCooldownMinutes = t("validation.minCooldown", { min: MIN_SEEDED_SEARCH_COOLDOWN_MINUTES })
@@ -364,17 +360,19 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       return null
     }
     const total = activeSearchRun.totalTorrents ?? 0
-    const interval = searchStatus?.effectiveIntervalSeconds ?? activeSearchRun.intervalSeconds ?? 0
-    if (total === 0 || interval <= 0) {
+    const runInterval = searchStatus?.effectiveIntervalSeconds ?? activeSearchRun.intervalSeconds ?? 0
+    const paced = runInterval <= 0
+    const secondsPerTorrent = paced ? redOpsSecondsPerTorrent(seededSearchPick, sitePick.sites) : runInterval
+    if (total === 0 || secondsPerTorrent <= 0) {
       return null
     }
     const remaining = Math.max(total - activeSearchRun.processed, 0)
     if (remaining === 0) {
       return null
     }
-    const eta = new Date(Date.now() + remaining * interval * 1000)
-    return { eta, remaining, interval }
-  }, [activeSearchRun, searchStatus?.effectiveIntervalSeconds])
+    const eta = new Date(Date.now() + remaining * secondsPerTorrent * 1000)
+    return { eta, remaining, paced, seconds: Math.round(secondsPerTorrent) }
+  }, [activeSearchRun, searchStatus?.effectiveIntervalSeconds, seededSearchPick, sitePick.sites])
 
   const searchRunStats = useMemo(() => {
     if (!searchRuns || searchRuns.length === 0) {
@@ -395,45 +393,43 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="search-interval">{t("scan.intervalLabel")}</Label>
-              <FieldHelp>
-                {t("scan.waitTimeDescription", { min: seededSearchIntervalMinimum })}
-                {seededSearchGazelleOnlyRun && t("scan.gazelleOnlyNote")}
-              </FieldHelp>
+          {!seededSearchRedOpsOnly && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="search-interval">{t("scan.intervalLabel")}</Label>
+                <FieldHelp>{t("scan.waitTimeDescription", { min: MIN_SEEDED_SEARCH_INTERVAL_SECONDS })}</FieldHelp>
+              </div>
+              <Input
+                id="search-interval"
+                type="number"
+                min={MIN_SEEDED_SEARCH_INTERVAL_SECONDS}
+                value={searchIntervalSeconds}
+                onChange={event => {
+                  setSearchIntervalSeconds(Number(event.target.value) || MIN_SEEDED_SEARCH_INTERVAL_SECONDS)
+                  if (validationErrors.searchIntervalSeconds) {
+                    setValidationErrors(prev => ({ ...prev, searchIntervalSeconds: "" }))
+                  }
+                }}
+                className={validationErrors.searchIntervalSeconds ? "border-destructive" : ""}
+              />
+              {validationErrors.searchIntervalSeconds && (
+                <p className="text-sm text-destructive">{validationErrors.searchIntervalSeconds}</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {seededSearchIntervalPresets.map(seconds => (
+                  <Button
+                    key={seconds}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSearchIntervalSeconds(seconds)}
+                  >
+                    {seconds}s
+                  </Button>
+                ))}
+              </div>
             </div>
-            <Input
-              id="search-interval"
-              type="number"
-              min={seededSearchIntervalMinimum}
-              value={searchIntervalSeconds}
-              onChange={event => {
-                setSearchIntervalSeconds(Number(event.target.value) || seededSearchIntervalMinimum)
-                if (validationErrors.searchIntervalSeconds) {
-                  setValidationErrors(prev => ({ ...prev, searchIntervalSeconds: "" }))
-                }
-              }}
-              className={validationErrors.searchIntervalSeconds ? "border-destructive" : ""}
-            />
-            {validationErrors.searchIntervalSeconds && (
-              <p className="text-sm text-destructive">{validationErrors.searchIntervalSeconds}</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {seededSearchIntervalPresets.map(seconds => (
-                <Button
-                  key={seconds}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSearchIntervalSeconds(seconds)}
-                  disabled={seconds < seededSearchIntervalMinimum}
-                >
-                  {seconds}s
-                </Button>
-              ))}
-            </div>
-          </div>
+          )}
           <div className="space-y-3">
             <div className="flex items-center gap-1.5">
               <Label htmlFor="search-cooldown">{t("scan.cooldownLabel")}</Label>
@@ -641,7 +637,9 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                   <span className="font-medium">
                     {formatDateValue(estimatedCompletionInfo.eta)}
                     <span className="text-xs text-muted-foreground font-normal ml-2">
-                      {t("scan.etaDetail", { remaining: estimatedCompletionInfo.remaining, interval: estimatedCompletionInfo.interval })}
+                      {estimatedCompletionInfo.paced
+                        ? t("scan.etaPace", { remaining: estimatedCompletionInfo.remaining, seconds: estimatedCompletionInfo.seconds })
+                        : t("scan.etaDetail", { remaining: estimatedCompletionInfo.remaining, interval: estimatedCompletionInfo.seconds })}
                     </span>
                   </span>
                 </div>

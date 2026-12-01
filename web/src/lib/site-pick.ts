@@ -30,6 +30,7 @@ export interface RedOpsSite {
   indexerId: number
   active?: boolean
   replacedIndexerIds?: number[]
+  requestIntervalSeconds?: number
 }
 
 export interface SiteOption {
@@ -70,6 +71,11 @@ export function sitePickOptions(
 
 export function redOpsOnlyPick(pick: SitePick): boolean {
   return pick.indexerIds.length === 0 && pick.gazelleSites.length > 0
+}
+
+export function redOpsSecondsPerTorrent(pick: SitePick, sites: readonly RedOpsSite[]): number {
+  const picked = sites.filter(site => pick.gazelleSites.length > 0 ? pick.gazelleSites.includes(site.site) : site.active !== false)
+  return 2 * Math.max(0, ...picked.map(site => site.requestIntervalSeconds ?? 0))
 }
 
 export function redOpsPickWithoutKey(pick: SitePick, sites: readonly RedOpsSite[]): boolean {

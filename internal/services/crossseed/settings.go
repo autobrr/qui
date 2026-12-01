@@ -173,7 +173,10 @@ func (s *Service) normalizeSearchSettings(settings *models.CrossSeedSearchSettin
 	settings.ExcludeCategories = normalizeStringSlice(settings.ExcludeCategories)
 	settings.ExcludeTags = normalizeStringSlice(settings.ExcludeTags)
 	settings.SitePick = settings.Clean()
-	settings.IntervalSeconds, settings.CooldownMinutes = normalizeSearchRunTiming(settings.IntervalSeconds, settings.CooldownMinutes, redOpsOnlyPick(settings.SitePick))
+	if !redOpsOnlyPick(settings.SitePick) {
+		settings.IntervalSeconds = max(settings.IntervalSeconds, minSearchIntervalSecondsTorznab)
+	}
+	settings.CooldownMinutes = max(settings.CooldownMinutes, minSearchCooldownMinutes)
 	settings.MaxAddedAgeDays = max(settings.MaxAddedAgeDays, 0)
 	settings.ScheduleIntervalHours = min(max(settings.ScheduleIntervalHours, 1), maxScheduleIntervalHours)
 	settings.ScheduleMaxSearches = max(settings.ScheduleMaxSearches, 1)

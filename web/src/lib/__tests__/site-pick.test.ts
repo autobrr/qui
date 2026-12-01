@@ -29,8 +29,8 @@ function indexer(id: number, name: string, enabled = true): TorznabIndexer {
 const indexers = [indexer(7, "Music Indexer"), indexer(8, "Redacted"), indexer(9, "Off Indexer", false)]
 
 const sites: CrossSeedGazelleSite[] = [
-  { site: "redacted.sh", name: "Redacted (API)", shortName: "RED", indexerId: -1001, active: true, replacedIndexerIds: [8] },
-  { site: "orpheus.network", name: "Orpheus (API)", shortName: "OPS", indexerId: -1002, active: true, replacedIndexerIds: [] },
+  { site: "redacted.sh", name: "Redacted (API)", shortName: "RED", indexerId: -1001, active: true, replacedIndexerIds: [8], requestIntervalSeconds: 1 },
+  { site: "orpheus.network", name: "Orpheus (API)", shortName: "OPS", indexerId: -1002, active: true, replacedIndexerIds: [], requestIntervalSeconds: 60 / 13 },
 ]
 
 const labels = (options: ReturnType<typeof sitePickOptions>) => options.map(option => option.label)
