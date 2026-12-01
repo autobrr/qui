@@ -116,8 +116,6 @@
   "scan": {
     "title": "Library Scan",
     "description": "Walk the torrents you already seed on the selected instance, collapse identical content down to the oldest copy, and query Torznab once per unique release. If Gazelle is enabled, RED/OPS API matching is also attempted.",
-    "runSparingly": "Run sparingly",
-    "runSparinglyDescription": "This deep scan touches every torrent you seed and can stress trackers despite the built-in cooldowns. Prefer autobrr announces or RSS automation for routine coverage and reserve manual search runs for occasional catch-up passes.",
     "intervalLabel": "Interval between torrents (seconds)",
     "waitTimeDescription": "Wait time before scanning the next seeded torrent. Minimum {{min}} seconds.",
     "gazelleOnlyNote": " Recommended 10s+; this is per-torrent pacing, and each torrent can trigger multiple Gazelle API calls.",

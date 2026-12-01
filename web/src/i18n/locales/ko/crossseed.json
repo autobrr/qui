@@ -116,8 +116,6 @@
   "scan": {
     "title": "라이브러리 스캔",
     "description": "선택한 인스턴스에서 이미 시드 중인 토렌트를 순회하고, 동일한 콘텐츠를 가장 오래된 사본으로 통합한 후, 고유한 릴리스마다 Torznab을 한 번 쿼리합니다. Gazelle이 활성화된 경우 RED/OPS API 일치도 시도됩니다.",
-    "runSparingly": "신중하게 실행",
-    "runSparinglyDescription": "이 심층 스캔은 시드 중인 모든 토렌트를 확인하며 내장된 대기 시간에도 불구하고 트래커에 부담을 줄 수 있습니다. 일상적인 커버리지에는 autobrr 공지나 RSS 자동화를 사용하고, 수동 검색 실행은 가끔 보충하는 용도로 남겨 두세요.",
     "intervalLabel": "토렌트 간 간격(초)",
     "waitTimeDescription": "다음 시드 중인 토렌트를 스캔하기 전 대기 시간입니다. 최소 {{min}}초.",
     "gazelleOnlyNote": " 10초 이상 권장. 이는 토렌트별 속도 조절이며, 각 토렌트가 여러 Gazelle API 호출을 유발할 수 있습니다.",

@@ -116,8 +116,6 @@
   "scan": {
     "title": "Busca na Biblioteca",
     "description": "Varre os torrents que você já semeia na instância selecionada, reduz o conteúdo idêntico à cópia mais antiga e consulta o Torznab uma vez por lançamento único. Se o Gazelle estiver ativado, a correspondência com a API RED/OPS também será tentada.",
-    "runSparingly": "Execute com moderação",
-    "runSparinglyDescription": "Esta varredura profunda toca em todos os torrents que você semeia e pode sobrecarregar trackers, apesar dos tempos de espera embutidos. Prefira anúncios do autobrr ou automação RSS para cobertura de rotina e reserve buscas manuais para atualizações ocasionais.",
     "intervalLabel": "Intervalo entre torrents (segundos)",
     "waitTimeDescription": "Tempo de espera antes de varrer o próximo torrent semeado. Mínimo de {{min}} segundos.",
     "gazelleOnlyNote": " Recomendado 10s+; isso é um ritmo por torrent, e cada torrent pode desencadear múltiplas chamadas à API do Gazelle.",
