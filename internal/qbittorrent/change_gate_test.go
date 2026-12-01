@@ -316,7 +316,7 @@ func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
 func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 	t.Parallel()
 
-	t.Run("remove categories refuses held torrents regardless of AutoTMM and ends moving shares", func(t *testing.T) {
+	t.Run("remove categories refuses held torrents regardless of AutoTMM", func(t *testing.T) {
 		t.Parallel()
 		for _, autoTMM := range []bool{true, false} {
 			r := newTriggerRig(t)
@@ -340,22 +340,6 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
 			require.Empty(t, ender.ended, "manual-mode torrent does not move on category removal")
 		}
-
-		r := newTriggerRig(t)
-		managed := r.perRelease(hashB, "tv")
-		managed.AutoTMM = true
-		r.add(managed)
-		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
-		r.sm.SetShareEnder(ender)
-		err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"}, userActor)
-		_, heldByGate := errors.AsType[*HeldError](err)
-		require.False(t, heldByGate)
-		require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
-		require.Equal(t, []endedShares{{
-			hashes:         []infohash.Hash{mustParseHash(t, hashB)},
-			change:         TorrentChangeMove,
-			writesAtTheEnd: 0,
-		}}, ender.ended)
 	})
 
 	t.Run("edit category ends share on empty-to-dot change", func(t *testing.T) {

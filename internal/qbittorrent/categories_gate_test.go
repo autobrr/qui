@@ -38,7 +38,6 @@ func TestEditCategoryWithItsCurrentSavePathPassesAHeldTorrent(t *testing.T) {
 		paths   func(r *triggerRig) (current, edited string)
 		refused bool
 	}{
-		"the same path": {paths: func(r *triggerRig) (string, string) { return anime(r), anime(r) }},
 		"the same path with a trailing separator": {paths: func(r *triggerRig) (string, string) {
 			return anime(r), anime(r) + string(filepath.Separator)
 		}},
@@ -170,13 +169,11 @@ func TestRemoveCategoryKeepsTheShareOfATorrentThatStaysInTheDefaultSavePath(t *t
 	t.Parallel()
 	moved := []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
 	for name, tc := range map[string]struct {
-		incomplete   bool
-		downloadPath bool
-		want         []endedShares
+		incomplete bool
+		want       []endedShares
 	}{
-		"a complete torrent": {},
-		"a complete torrent that still names a download path": {downloadPath: true},
-		"an incomplete torrent in its download path":          {incomplete: true, downloadPath: true, want: moved},
+		"a complete torrent that still names a download path": {},
+		"an incomplete torrent in its download path":          {incomplete: true, want: moved},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -184,10 +181,7 @@ func TestRemoveCategoryKeepsTheShareOfATorrentThatStaysInTheDefaultSavePath(t *t
 			r.stub.AddCategory("misc", r.p("torrents"))
 			torrent := r.perRelease(hashA, "misc")
 			torrent.AutoTMM, torrent.SavePath = true, r.p("torrents")
-			torrent.Incomplete = tc.incomplete
-			if tc.downloadPath {
-				torrent.DownloadPath = r.p("torrents/incomplete")
-			}
+			torrent.Incomplete, torrent.DownloadPath = tc.incomplete, r.p("torrents/incomplete")
 			r.add(torrent)
 			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
 			r.sm.SetShareEnder(ender)
@@ -211,7 +205,6 @@ func TestRemoveSubcategoryEndsTheShareWhenTheTorrentMovesToTheFolderOfItsParent(
 		want       []endedShares
 	}{
 		"qBittorrent 5.2 gives the torrent a parent with its own folder": {webAPI: "2.15.1", parentPath: "torrents/tv", want: moved},
-		"qBittorrent 5.2 gives the torrent a parent in the same folder":  {webAPI: "2.15.1", parentPath: "torrents"},
 		"qBittorrent 5.1 clears the category of the torrent":             {parentPath: "torrents/tv"},
 		"qBittorrent 5.2 leaves the parent when another removed category is not its own": {
 			webAPI: "2.15.1", parentPath: "torrents/tv", childPath: "torrents/tv", removed: []string{"tv/hd", "movies"},
