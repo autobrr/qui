@@ -279,7 +279,7 @@ func TestProcessAutomationCandidate_NonInstanceResultsLeaveInstanceNameEmpty(t *
 
 	const matchedTitle = "Quiet.Meridian.2025.1080p.WEB-DL.H.264-LUMA"
 	instance := &models.Instance{ID: 1, Name: "main", IsActive: true}
-	local := qbt.Torrent{Hash: "local", Name: matchedTitle, Size: 1024, TotalSize: 1024, Progress: 1}
+	local := qbt.Torrent{Hash: fakeHash("local"), Name: matchedTitle, Size: 1024, TotalSize: 1024, Progress: 1}
 
 	tests := []struct {
 		name             string
