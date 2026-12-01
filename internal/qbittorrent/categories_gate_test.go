@@ -169,11 +169,12 @@ func TestRemoveCategoryKeepsTheShareOfATorrentThatStaysInTheDefaultSavePath(t *t
 	t.Parallel()
 	moved := []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
 	for name, tc := range map[string]struct {
-		incomplete bool
-		want       []endedShares
+		incomplete   bool
+		downloadPath string
+		want         []endedShares
 	}{
-		"a complete torrent that still names a download path": {},
-		"an incomplete torrent in its download path":          {incomplete: true, want: moved},
+		"a complete torrent that still names a download path":         {downloadPath: "torrents/incomplete"},
+		"an incomplete torrent in a category without a download path": {incomplete: true, want: moved},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -181,7 +182,10 @@ func TestRemoveCategoryKeepsTheShareOfATorrentThatStaysInTheDefaultSavePath(t *t
 			r.stub.AddCategory("misc", r.p("torrents"))
 			torrent := r.perRelease(hashA, "misc")
 			torrent.AutoTMM, torrent.SavePath = true, r.p("torrents")
-			torrent.Incomplete, torrent.DownloadPath = tc.incomplete, r.p("torrents/incomplete")
+			torrent.Incomplete = tc.incomplete
+			if tc.downloadPath != "" {
+				torrent.DownloadPath = r.p(tc.downloadPath)
+			}
 			r.add(torrent)
 			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
 			r.sm.SetShareEnder(ender)
@@ -211,6 +215,12 @@ func TestRemoveSubcategoryEndsTheShareWhenTheTorrentMovesToTheFolderOfItsParent(
 		},
 		"qBittorrent 5.1 with subcategories off keeps the subcategory when its parent goes": {
 			subcategoriesOff: true, parentPath: "torrents/tv", childPath: "torrents/hd", removed: []string{"tv"},
+		},
+		"qBittorrent 5.2 clears the subcategory when its parent goes, with no subcategory setting": {
+			webAPI: "2.15.1", parentPath: "torrents/tv", childPath: "torrents/hd", removed: []string{"tv"}, want: moved,
+		},
+		"qBittorrent 4.6 with subcategories on clears the subcategory when its parent goes": {
+			webAPI: "2.9.3", parentPath: "torrents/tv", childPath: "torrents/hd", removed: []string{"tv"}, want: moved,
 		},
 		"qBittorrent 5.1 with subcategories off clears the category that goes": {
 			subcategoriesOff: true, parentPath: "torrents/tv", childPath: "torrents/hd", want: moved,

@@ -145,14 +145,15 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 			return nil, false
 		}
 		toParent := client.Supports(CapRemoveCategoryToParent)
+		subcategories := client.Supports(CapSubcategoriesAlwaysEnabled) || prefs.UseSubcategories
 		return func(t *qbt.Torrent) bool {
-			if t.Progress < 1 && t.DownloadPath != "" {
+			if t.Progress < 1 {
 				return false
 			}
 			d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath))
 			defaultSave := d.Clean(prefs.SavePath)
 			from := CategorySavePath(d, t.Category, categories, defaultSave, rule)
-			return !slices.ContainsFunc(categoriesAfterEachRemoval(t.Category, change.Categories, toParent, rule), func(category string) bool {
+			return !slices.ContainsFunc(categoriesAfterEachRemoval(t.Category, change.Categories, toParent, subcategories, rule), func(category string) bool {
 				return CategorySavePath(d, category, categories, defaultSave, rule) != from
 			})
 		}, true
@@ -177,10 +178,10 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 	}, true
 }
 
-func categoriesAfterEachRemoval(category string, removed []string, toParent bool, rule CategoryPathRule) []string {
+func categoriesAfterEachRemoval(category string, removed []string, toParent, subcategories bool, rule CategoryPathRule) []string {
 	var steps []string
 	for _, name := range removed {
-		if inCategoryTree(category, name) && (rule.Nest || category == name) {
+		if inCategoryTree(category, name) && (subcategories || category == name) {
 			category = ""
 			if toParent {
 				category = parentCategory(name, rule)
