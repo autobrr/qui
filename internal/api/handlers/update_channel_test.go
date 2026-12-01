@@ -4,10 +4,13 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
@@ -48,4 +51,44 @@ func TestUpdateChannelRefusesAnUnknownChannel(t *testing.T) {
 	handler.Update(put, httptest.NewRequest(http.MethodPut, "/api/update-channel", strings.NewReader(`{"channel":"beta"}`)))
 	require.Equal(t, http.StatusBadRequest, put.Code)
 	require.Equal(t, version.ChannelStable, service.Channel())
+}
+
+type heldChannelStore struct {
+	mu      sync.Mutex
+	saved   version.Channel
+	writes  int
+	release chan struct{}
+}
+
+func (s *heldChannelStore) SetChannel(_ context.Context, channel version.Channel) error {
+	s.mu.Lock()
+	s.saved = channel
+	s.writes++
+	first := s.writes == 1
+	s.mu.Unlock()
+	if first {
+		<-s.release
+	}
+	return nil
+}
+
+func TestUpdateChannelOverlappingSavesLeaveTheSavedChannelRunning(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := &heldChannelStore{release: make(chan struct{})}
+		service := update.NewService(zerolog.Nop(), false, "v1.37.2", "qui-test", version.ChannelStable)
+		handler := NewUpdateChannelHandler(store, service, version.ChannelStable)
+		save := func(channel string) {
+			handler.Update(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "/api/update-channel", strings.NewReader(`{"channel":"`+channel+`"}`)))
+		}
+
+		var saves sync.WaitGroup
+		saves.Go(func() { save("nightly") })
+		synctest.Wait()
+		saves.Go(func() { save("stable") })
+		synctest.Wait()
+		close(store.release)
+		saves.Wait()
+
+		require.Equal(t, store.saved, service.Channel())
+	})
 }

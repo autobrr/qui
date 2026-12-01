@@ -27,10 +27,11 @@ type UpdateChannelHandler struct {
 	store        updateChannelStore
 	service      updateChannelService
 	buildChannel version.Channel
+	saving       chan struct{}
 }
 
 func NewUpdateChannelHandler(store updateChannelStore, service updateChannelService, buildChannel version.Channel) *UpdateChannelHandler {
-	return &UpdateChannelHandler{store: store, service: service, buildChannel: buildChannel}
+	return &UpdateChannelHandler{store: store, service: service, buildChannel: buildChannel, saving: make(chan struct{}, 1)}
 }
 
 type UpdateChannelRequest struct {
@@ -52,12 +53,21 @@ func (h *UpdateChannelHandler) Update(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "channel must be stable or nightly")
 		return
 	}
-	if err := h.store.SetChannel(r.Context(), req.Channel); err != nil {
+	if err := h.save(r.Context(), req.Channel); err != nil {
 		log.Error().Err(err).Str("channel", string(req.Channel)).Msg("could not save the update channel")
 		RespondError(w, http.StatusInternalServerError, "Failed to save the update channel")
 		return
 	}
-	h.service.SetChannel(req.Channel)
 	h.service.CheckUpdates(r.Context())
 	RespondJSON(w, r, http.StatusOK, UpdateChannelResponse{Channel: req.Channel, BuildChannel: h.buildChannel})
+}
+
+func (h *UpdateChannelHandler) save(ctx context.Context, channel version.Channel) error {
+	h.saving <- struct{}{}
+	defer func() { <-h.saving }()
+	if err := h.store.SetChannel(ctx, channel); err != nil {
+		return err
+	}
+	h.service.SetChannel(channel)
+	return nil
 }
