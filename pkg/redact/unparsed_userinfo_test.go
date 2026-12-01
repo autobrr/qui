@@ -42,6 +42,27 @@ func TestURLStringRedactsAPasswordInUserinfoThatDoesNotParse(t *testing.T) {
 	}
 }
 
+func TestURLStringRedactsAQuerySecretWithAnAtSignAfterABadEscape(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{"http://host:9117/%zz?password=left@right-secret", "http://host:9117/%zz?password=REDACTED"},
+		{"http://host:9117/%zz?apikey=left@right-secret&t=caps", "http://host:9117/%zz?apikey=REDACTED&t=caps"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.raw, func(t *testing.T) {
+			_, err := url.Parse(tt.raw)
+			require.Error(t, err)
+			require.Equal(t, tt.want, URLString(tt.raw))
+
+			redacted := URLError(&url.Error{Op: "parse", URL: tt.raw, Err: errors.New("invalid URL escape")}).Error()
+			require.Contains(t, redacted, tt.want)
+			require.NotContains(t, redacted, "right-secret")
+		})
+	}
+}
+
 func TestURLStringKeepsAnUnparseableURLWithoutUserinfo(t *testing.T) {
 	for _, raw := range []string{
 		"http://a b",
