@@ -7,13 +7,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 )
 
-const defaultCooldown = time.Minute
+const (
+	defaultCooldown      = time.Minute
+	maxRetryAfterSeconds = math.MaxInt64 / int64(time.Second)
+)
 
 type RateLimitedError struct {
 	Site  string
@@ -59,7 +63,7 @@ func refusalCooldown(resp *http.Response, body []byte, now time.Time) (time.Dura
 func retryAfter(value string, now time.Time) (time.Duration, bool) {
 	value = strings.TrimSpace(value)
 	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil {
-		return time.Duration(seconds) * time.Second, seconds > 0
+		return time.Duration(seconds) * time.Second, seconds > 0 && seconds <= maxRetryAfterSeconds
 	}
 	if at, err := http.ParseTime(value); err == nil {
 		wait := at.Sub(now)

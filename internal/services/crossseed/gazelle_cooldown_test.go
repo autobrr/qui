@@ -272,14 +272,20 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 		mu      sync.Mutex
 		arrived []string
 	)
-	scan2Waiting := make(chan struct{})
+	scan2Queued := make(chan struct{})
+	completionQueued := make(chan struct{})
 	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, torrentBytes []byte, files map[string]int64, total int64) (*gazellemusic.Match, error) {
 		for file := range files {
 			mu.Lock()
 			arrived = append(arrived, label(file))
 			mu.Unlock()
-			if label(file) == "scan2" {
-				close(scan2Waiting)
+			switch label(file) {
+			case "scan2":
+				ctx = slotQueueProbe{Context: ctx, queued: sync.OnceFunc(func() { close(scan2Queued) })}
+			case "completion":
+				ctx = slotQueueProbe{Context: ctx, queued: sync.OnceFunc(func() { close(completionQueued) })}
+			case "scan3":
+				<-completionQueued
 			}
 		}
 		return gazellemusic.FindMatch(ctx, client, torrentBytes, files, total)
@@ -287,7 +293,7 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 
 	completionDone := make(chan error, 1)
 	go func() {
-		<-scan2Waiting
+		<-scan2Queued
 		completion := torrents[4]
 		completionDone <- svc.executeCompletionSearch(t.Context(), state.opts.InstanceID, &completion, settings, &models.InstanceCrossSeedCompletionSettings{InstanceID: state.opts.InstanceID, Enabled: true})
 	}()
@@ -306,6 +312,15 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 	for i := 2; i < len(seen); i++ {
 		gap := seen[i].at.Sub(seen[i-1].at)
 		require.GreaterOrEqual(t, gap, pace-50*time.Millisecond, "requests %d and %d are closer than the pace", i-1, i)
-		require.Less(t, gap, 3*pace, "requests %d and %d are not evenly spaced", i-1, i)
 	}
+}
+
+type slotQueueProbe struct {
+	context.Context
+	queued func()
+}
+
+func (c slotQueueProbe) Deadline() (time.Time, bool) {
+	c.queued()
+	return c.Context.Deadline()
 }

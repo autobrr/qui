@@ -207,12 +207,12 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, err)
-	}
+	body, readErr := io.ReadAll(resp.Body)
 	if cooldown, refused := refusalCooldown(resp, body, time.Now()); refused {
 		return body, resp.StatusCode, c.slots.refuse(c.host, cooldown)
+	}
+	if readErr != nil {
+		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, readErr)
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		text := strings.TrimSpace(string(body))
