@@ -46,6 +46,9 @@ func (sm *SyncManager) PrepareFolderCleanup(ctx context.Context, instanceID int,
 }
 
 func (sm *SyncManager) PrepareProxiedFolderCleanup(ctx context.Context, instanceID int, op Change) FolderCleanupBatch {
+	if !op.Kind.cleansFolders() {
+		return FolderCleanupBatch{}
+	}
 	return sm.prepareFolderCleanup(ctx, instanceID, op, true)
 }
 
