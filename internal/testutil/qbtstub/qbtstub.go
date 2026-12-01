@@ -406,7 +406,10 @@ func (s *Server) apiFiles(t *Torrent) []map[string]any {
 
 func (s *Server) categoryPath(name string) string {
 	if p := s.categories[name]; p != "" {
-		return p
+		if path.IsAbs(p) || filepath.IsAbs(p) {
+			return p
+		}
+		return join(s.savePath, p)
 	}
 	if name == "" {
 		return s.savePath
