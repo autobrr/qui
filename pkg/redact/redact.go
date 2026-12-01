@@ -32,7 +32,7 @@ func URLString(raw string) string {
 
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return regexRedact(raw)
+		return regexRedact(unparsedUserinfoRegex.ReplaceAllString(raw, "${1}:REDACTED@"))
 	}
 
 	modified := false
@@ -117,6 +117,8 @@ func URLError(err error) error {
 }
 
 var userinfoPasswordRegex = regexp.MustCompile(`(://[^/:@\s]+):([^@\s]+)@`)
+
+var unparsedUserinfoRegex = regexp.MustCompile(`(?s)^([^:/?#]+://[^/?#:@]*):.*@`)
 
 func String(s string) string {
 	if s == "" {
