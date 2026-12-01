@@ -2252,12 +2252,12 @@ func TestFieldValuesRejectCompletionSentinels(t *testing.T) {
 	for _, sentinel := range []int64{28800, 4294967295, -1, 0} {
 		torrent := qbt.Torrent{CompletionOn: sentinel}
 		require.Zero(t, ConditionFields[models.FieldCompletionOn].Sort.Number(torrent, evalCtx), "numeric, sentinel %d", sentinel)
-		require.Zero(t, getAgeFieldValue(evalCtx, models.FieldCompletionOnAge, torrent), "age, sentinel %d", sentinel)
+		require.Zero(t, ConditionFields[models.FieldCompletionOnAge].Sort.Number(torrent, evalCtx), "age, sentinel %d", sentinel)
 	}
 
 	completed := qbt.Torrent{CompletionOn: 1699990000}
 	require.InDelta(t, float64(1699990000), ConditionFields[models.FieldCompletionOn].Sort.Number(completed, evalCtx), 0)
-	require.InDelta(t, float64(10000), getAgeFieldValue(evalCtx, models.FieldCompletionOnAge, completed), 0)
+	require.InDelta(t, float64(10000), ConditionFields[models.FieldCompletionOnAge].Sort.Number(completed, evalCtx), 0)
 }
 
 func testCrossSeedGroups(torrents []qbt.Torrent) *crossSeedGroups {

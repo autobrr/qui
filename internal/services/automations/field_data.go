@@ -4,6 +4,8 @@
 package automations
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/autobrr/qui/internal/models"
@@ -26,58 +28,9 @@ type RuleNeeds struct {
 	TrackerEntries        bool
 }
 
-type fieldData struct {
-	trustedIdentity bool
-	read            bool
-	need            func(n *RuleNeeds)
-	known           func(ctx *EvalContext, hash string) bool
-}
+func needTrackerNames(n *RuleNeeds) { n.TrackerNames, n.TrackerURLs = true, true }
 
-var conditionFieldData = map[ConditionField]fieldData{
-	FieldHardlinkScope: {
-		trustedIdentity: true,
-		need:            func(n *RuleNeeds) { n.HardlinkScope = true },
-		known: func(ctx *EvalContext, hash string) bool {
-			_, ok := ctx.HardlinkScopeByHash[hash]
-			return ok
-		},
-	},
-	FieldHardlinkScopeCross: {
-		trustedIdentity: true,
-		need:            func(n *RuleNeeds) { n.HardlinkCrossScope = true },
-		known: func(ctx *EvalContext, hash string) bool {
-			_, ok := ctx.HardlinkCrossScopeByHash[hash]
-			return ok
-		},
-	},
-	FieldHasMissingFiles: {
-		read: true,
-		need: func(n *RuleNeeds) { n.MissingFiles = true },
-		known: func(ctx *EvalContext, hash string) bool {
-			_, ok := ctx.HasMissingFilesByHash[hash]
-			return ok
-		},
-	},
-	FieldHasSkippedFiles: {need: func(n *RuleNeeds) { n.SkippedFiles = true }},
-	FieldSeasonPackStatus: {
-		need:  func(n *RuleNeeds) { n.SeasonPack = true },
-		known: func(ctx *EvalContext, _ string) bool { return ctx.SeasonPackSet != nil },
-	},
-	FieldSeasonPackStatusAnyInstance: {
-		need:  func(n *RuleNeeds) { n.SeasonPackAnyInstance = true },
-		known: func(ctx *EvalContext, _ string) bool { return ctx.SeasonPackSetAnyInstance != nil },
-	},
-	FieldExistsOnSameInstance:   {need: func(n *RuleNeeds) { n.CrossMatch.SameExists = true }, known: sameInstanceCrossSeedKnown},
-	FieldSeedingOnSameInstance:  {need: func(n *RuleNeeds) { n.CrossMatch.SameSeeding = true }, known: sameInstanceCrossSeedKnown},
-	FieldCrossSeedTags:          {need: func(n *RuleNeeds) { n.CrossMatch.SameTags = true }, known: sameInstanceCrossSeedKnown},
-	FieldExistsOnOtherInstance:  {need: func(n *RuleNeeds) { n.CrossMatch.OtherExists = true }, known: otherInstanceCrossSeedKnown},
-	FieldSeedingOnOtherInstance: {need: func(n *RuleNeeds) { n.CrossMatch.OtherSeeding = true }, known: otherInstanceCrossSeedKnown},
-	FieldFreeSpace:              {need: func(n *RuleNeeds) { n.FreeSpace = true }},
-	FieldTracker:                {need: func(n *RuleNeeds) { n.TrackerNames, n.TrackerURLs = true, true }},
-	FieldTrackers:               {need: func(n *RuleNeeds) { n.TrackerNames, n.TrackerURLs = true, true }},
-	FieldTrackerStatus:          {need: func(n *RuleNeeds) { n.TrackerEntries = true }},
-	FieldTrackerMessage:         {need: func(n *RuleNeeds) { n.TrackerEntries = true }},
-}
+func needTrackerEntries(n *RuleNeeds) { n.TrackerEntries = true }
 
 func sameInstanceCrossSeedKnown(ctx *EvalContext, hash string) bool {
 	_, unknown := ctx.SameInstanceCrossSeedUnknown[hash]
@@ -89,42 +42,73 @@ func otherInstanceCrossSeedKnown(ctx *EvalContext, hash string) bool {
 	return !unknown
 }
 
-func conditionDataKnown(field ConditionField, hash string, ctx *EvalContext) bool {
-	switch field {
-	case FieldExistsOnSameInstance, FieldSeedingOnSameInstance, FieldCrossSeedTags,
-		FieldExistsOnOtherInstance, FieldSeedingOnOtherInstance:
-		if ctx != nil {
-			ctx.crossSeeds.askFacts(hash)
+func fieldsWhere(keep func(spec FieldSpec) bool) []ConditionField {
+	var fields []ConditionField
+	for _, field := range slices.Sorted(maps.Keys(ConditionFields)) {
+		if keep(ConditionFields[field]) {
+			fields = append(fields, field)
 		}
-	case FieldHardlinkScope, FieldHardlinkScopeCross, FieldHasMissingFiles,
-		FieldSeasonPackStatus, FieldSeasonPackStatusAnyInstance:
-	default:
-		return true
 	}
-	data, ok := conditionFieldData[field]
-	if !ok || data.known == nil {
-		return true
+	return fields
+}
+
+var crossSeedFactFields = fieldsWhere(func(spec FieldSpec) bool { return spec.crossSeedFact })
+
+var ruleGroupFields = fieldsWhere(func(spec FieldSpec) bool { return spec.ruleGroup })
+
+func isRuleGroupField(field ConditionField) bool { return slices.Contains(ruleGroupFields, field) }
+
+type knownField struct {
+	field           ConditionField
+	trustedIdentity bool
+	read            bool
+	crossSeedFact   bool
+	known           func(ctx *EvalContext, hash string) bool
+	confirmed       func(ctx *EvalContext) map[string]struct{}
+}
+
+var knownFields = func() []knownField {
+	names := fieldsWhere(func(spec FieldSpec) bool { return spec.known != nil })
+	fields := make([]knownField, 0, len(names))
+	for _, field := range names {
+		spec := ConditionFields[field]
+		fields = append(fields, knownField{
+			field:           field,
+			trustedIdentity: spec.Requires == RequiresLocalAccess,
+			read:            spec.Requires == RequiresFilesystemAccess,
+			crossSeedFact:   spec.crossSeedFact,
+			known:           spec.known,
+			confirmed:       spec.confirmed,
+		})
 	}
+	return fields
+}()
+
+func conditionDataKnown(field ConditionField, hash string, ctx *EvalContext) bool {
+	for i := range knownFields {
+		if knownFields[i].field == field {
+			return knownFields[i].knownFor(hash, ctx)
+		}
+	}
+	return true
+}
+
+func (f *knownField) knownFor(hash string, ctx *EvalContext) bool {
 	if ctx == nil ||
-		data.trustedIdentity && !ctx.InstanceHasTrustedIdentity ||
-		data.read && !ctx.InstanceCanRead {
+		f.trustedIdentity && !ctx.InstanceHasTrustedIdentity ||
+		f.read && !ctx.InstanceCanRead {
 		return false
 	}
-	if data.known(ctx, hash) {
+	if f.crossSeedFact {
+		ctx.crossSeeds.askFacts(hash)
+	}
+	if f.known(ctx, hash) {
 		return true
 	}
-	var confirmed map[string]struct{}
-	switch field { //nolint:exhaustive // Only these fields have a set of confirmed hashes.
-	case FieldExistsOnSameInstance:
-		confirmed = ctx.SameInstanceCrossSeedHashSet
-	case FieldSeedingOnSameInstance:
-		confirmed = ctx.SameInstanceCrossSeedSeedingHashSet
-	case FieldExistsOnOtherInstance:
-		confirmed = ctx.CrossInstanceHashSet
-	case FieldSeedingOnOtherInstance:
-		confirmed = ctx.CrossInstanceSeedingHashSet
+	if f.confirmed == nil {
+		return false
 	}
-	_, matched := confirmed[hash]
+	_, matched := f.confirmed(ctx)[hash]
 	return matched
 }
 
@@ -200,8 +184,8 @@ func previewNeeds(rule *models.Automation) RuleNeeds {
 }
 
 func (n *RuleNeeds) addField(field ConditionField) {
-	if data, ok := conditionFieldData[field]; ok && data.need != nil {
-		data.need(n)
+	if need := ConditionFields[field].need; need != nil {
+		need(n)
 	}
 }
 

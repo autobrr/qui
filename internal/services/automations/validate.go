@@ -163,16 +163,16 @@ func validateRuleSettings(rule *models.Automation, conditions *models.ActionCond
 }
 
 func validateFileConditionAccess(conditions *models.ActionConditions, capabilities models.FilesystemCapabilities, isRemote bool) error {
-	missing := func(want func(fieldData) bool) bool {
-		for field, data := range conditionFieldData {
-			if want(data) && actionConditionsUseField(conditions, field) {
+	missing := func(want Requirement) bool {
+		for field, spec := range ConditionFields {
+			if spec.Requires == want && actionConditionsUseField(conditions, field) {
 				return true
 			}
 		}
 		return false
 	}
-	needsTrusted := !capabilities.TrustedIdentity && missing(func(d fieldData) bool { return d.trustedIdentity })
-	needsRead := !capabilities.Read && missing(func(d fieldData) bool { return d.read })
+	needsTrusted := !capabilities.TrustedIdentity && missing(RequiresLocalAccess)
+	needsRead := !capabilities.Read && missing(RequiresFilesystemAccess)
 	switch {
 	case (needsTrusted || needsRead) && isRemote:
 		return ruleError("This file condition is not available on remote instances.")
@@ -362,7 +362,7 @@ func validateConditionTreeGroupIDs(cond *models.RuleCondition, known func(string
 		return "", nil
 	}
 
-	if cond.Field == models.FieldGroupSize || cond.Field == models.FieldIsGrouped {
+	if isRuleGroupField(cond.Field) {
 		groupID := strings.TrimSpace(cond.GroupID)
 		if groupID != "" {
 			if !known(groupID) {
