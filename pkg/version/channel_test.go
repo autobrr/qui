@@ -41,10 +41,10 @@ func TestANightlyMovesToTheStableReleaseOfItsVersion(t *testing.T) {
 }
 
 func TestCheckNewVersionAsksTheMirrorForTheChannel(t *testing.T) {
-	var queries []string
+	var queries, paths []string
 	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		queries = append(queries, r.URL.RawQuery)
-		require.Equal(t, "/repos/autobrr/qui/releases/latest", r.URL.Path)
+		paths = append(paths, r.URL.Path)
 		_, _ = w.Write([]byte(`{"tag_name":"v1.38.0-nightly.20261201"}`))
 	}))
 	t.Cleanup(mirror.Close)
@@ -62,4 +62,5 @@ func TestCheckNewVersionAsksTheMirrorForTheChannel(t *testing.T) {
 	require.False(t, newer)
 
 	require.Equal(t, []string{"channel=nightly", ""}, queries)
+	require.Equal(t, []string{"/repos/autobrr/qui/releases/latest", "/repos/autobrr/qui/releases/latest"}, paths)
 }
