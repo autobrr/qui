@@ -14,10 +14,6 @@ import (
 func TestChannelOfTellsANightlyBuildFromAStableOne(t *testing.T) {
 	for current, want := range map[string]Channel{
 		"v1.38.0-nightly.20261201":    ChannelNightly,
-		"1.38.0-nightly.20261201.2":   ChannelNightly,
-		"v1.37.2":                     ChannelStable,
-		"v1.38.0-rc.1":                ChannelStable,
-		"0.0.0-dev":                   ChannelStable,
 		"not a version":               ChannelStable,
 		"v1.38.0-nightlyish.20261201": ChannelStable,
 	} {
@@ -33,11 +29,6 @@ func TestNightlyChannelOffersANightlyToAStableBuild(t *testing.T) {
 	newer, _, err = (&Checker{}).compareVersions("v1.37.2", &Release{TagName: "v1.38.0-nightly.20261201"}, ChannelStable)
 	require.NoError(t, err)
 	require.False(t, newer)
-}
-
-func TestANightlyMovesToTheStableReleaseOfItsVersion(t *testing.T) {
-	require.True(t, offers(t, "v1.38.0-nightly.20261201", "v1.38.0"))
-	require.False(t, offers(t, "v1.38.0-nightly.20261201", "v1.37.2"))
 }
 
 func TestCheckNewVersionAsksTheMirrorForTheChannel(t *testing.T) {

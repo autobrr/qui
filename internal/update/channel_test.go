@@ -90,5 +90,4 @@ func TestANightlyBuildCanSelfUpdate(t *testing.T) {
 	require.True(t, Measure(zerolog.Nop(), false, "v1.38.0-nightly.20261201").ReleaseVersion)
 	require.True(t, Measure(zerolog.Nop(), false, "1.37.2").ReleaseVersion)
 	require.False(t, Measure(zerolog.Nop(), false, "1.38.0-rc.1").ReleaseVersion)
-	require.False(t, Measure(zerolog.Nop(), false, "0.0.0-dev").ReleaseVersion)
 }

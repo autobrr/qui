@@ -76,6 +76,7 @@ it("saves the picked channel and shows the update of that channel", async () => 
   renderSettings()
   const select = await screen.findByLabelText("Update channel")
   await screen.findByText("no update")
+  expect(screen.queryByText(/This nightly build stays installed/)).toBeNull()
 
   fireEvent.change(select, { target: { value: "nightly" } })
 
@@ -120,11 +121,4 @@ it("tells a nightly build on Stable that it stays on its build until a newer sta
   renderSettings()
 
   expect(await screen.findByText(/This nightly build stays installed until a newer stable release ships/)).toBeTruthy()
-})
-
-it("gives no such note to a stable build", async () => {
-  renderSettings()
-  await screen.findByLabelText("Update channel")
-
-  expect(screen.queryByText(/This nightly build stays installed/)).toBeNull()
 })
