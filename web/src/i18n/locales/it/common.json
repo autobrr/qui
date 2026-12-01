@@ -207,6 +207,9 @@
         "closedNoReason": "Chiusa",
         "notSent": "Non inviato"
       },
+      "sentAnonymously": "Inviato in forma anonima",
+      "viewOnBrrbin": "Vedi su brrbin",
+      "viewOnBrrbinHint": "Accedi a brrbin con {{provider}} come {{name}} per aprire questa segnalazione.",
       "delete": "Elimina segnalazione",
       "deleteUnavailable": "brrbin non può eliminare segnalazioni in questo momento. Riprova più tardi.",
       "deleteFailed": "Impossibile eliminare la segnalazione: {{message}}",

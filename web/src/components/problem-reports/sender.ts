@@ -33,6 +33,10 @@ export interface SenderControls {
 
 class PopupBlockedError extends Error {}
 
+export function senderKey(sender: ProblemReportSender): string {
+  return sender.anonymous ? "anonymous" : `${sender.provider}:${sender.name}`
+}
+
 export function useSender(): SenderControls {
   const { t } = useTranslation("common")
   const queryClient = useQueryClient()

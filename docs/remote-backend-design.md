@@ -1,6 +1,8 @@
 # Remote Filesystem Backend Design (SSH/SFTP-native)
 
-Status: largely built; kept as the design reference. Supersedes the remote-helper design
+Status: built. This document describes the rollout as merged on 2026-11-30
+(#2916) and is not updated after that. Later decisions are in `docs/adr/`.
+Supersedes the remote-helper design
 (PR #1913, closed but kept as reference — it documents the deployable-agent
 tier and its NDJSON wire protocol, which remain the fallback if this design
 hits a performance wall).
@@ -19,8 +21,9 @@ uses native SSH primitives on a single connection:
 - exec sessions (additional channels on the same connection) for what it
   cannot, when the key permits exec,
 - a capability probe at connect time that decides which tier the instance
-  gets. Only the tier is stored, in `instances.ssh_tier`, and every connect
-  probes the host again and writes it.
+  gets. The tier is stored in `instances.ssh_tier`, and whether the server
+  has the hardlink extension in `instances.ssh_hardlink`. Every connect
+  probes the host again and writes both.
 
 Rationale: no binaries to build per arch or keep in lockstep with qui;
 shared seedboxes essentially always offer SFTP but do not always allow exec;
@@ -50,8 +53,8 @@ surfaced in the UI, not silent.
 
 **SFTP+exec** (tier `exec`): the key runs a shell with GNU `find` and
 `stat`. Identity comes from `find`/`stat`, and `SameFilesystem` is
-exact. Only the tier is stored, not each probe flag, because no other flag
-changes a capability yet. Reflink is not probed, and reflinks are off on
+exact. Of the probe flags, only the tier and the hardlink extension are
+stored, because no other flag changes what the UI shows. Reflink is not probed, and reflinks are off on
 every remote tier. A host without the GNU tools gets tier `sftp`. The login
 shell never reads a command: each session asks for the bare word `sh` and
 writes the command to its stdin (ADR 0071), so fish, tcsh, and nushell hosts
@@ -107,8 +110,8 @@ the single calls answer. If not, each path that is left gets its own
 The exec tier uses `find` and not `xargs -0 stat`, because `find` prints the
 same record as the walk, so one parser reads both. Cross-seed hardlink
 matching uses `LstatBatch` since #2726. A 20-file pack takes about 200 ms at
-100 ms of delay, not about 6 s. The missing-files condition (#2933) will be the
-first caller of `StatAll`. The hardlink index keeps one `Lstat` per file. It
+100 ms of delay, not about 6 s. The missing-files condition (#2933), Dir Scan and
+orphan scan call `StatAll` or `LstatAll`. The hardlink index keeps one `Lstat` per file. It
 needs trusted identity, which only a local instance has, and a local backend
 has no batch.
 
@@ -222,8 +225,8 @@ stream of another file (found natively by Audionut on #3140), the other
 reserved characters, control characters, a trailing dot or space, and the
 reserved device names. The partial pool,
 `hardlinktree.Create`, reflink creation and the shared-allocation check are
-host code and run only for local instances. Managed-delete cleanup (#2947),
-and the sync manager still use host `filepath`.
+host code and run only for local instances. Managed-delete cleanup (#2947)
+uses the dialect of its backend too.
 
 ## Path and Command Safety
 
@@ -388,8 +391,8 @@ with no helper process to manage. A running exec counts as use, so the idle
 close does not cut a long `find`. Every connect runs the GNU probe and
 writes the tier to the row when it changed, so an existing instance moves to
 `exec` on its first connect, and a key that lost its shell moves back to
-`sftp`. A probe that gets no answer writes nothing, and that connection
-runs no exec. An exec that a caller started on the stored `exec` tier, on a
+`sftp`. A probe that gets no answer keeps the stored tier and still writes
+the hardlink flag, and that connection runs no exec. An exec that a caller started on the stored `exec` tier, on a
 connection whose probe found `sftp`, fails with `fsops.ErrUnsupported`.
 
 ## Schema
@@ -401,13 +404,14 @@ its algorithm under the same AEAD (AAD: instance id + field + host +
 port). Not a fingerprint column: the `HostKeyAlgorithms` preference and
 the mismatch flow both need the full key, and fingerprints are
 display-only (see Security). No helper-deploy columns. Of the probe
-results, only the tier is stored (`ssh_tier`, `sftp` or `exec`): the SSH
-test route, the pin routes and every pool connect write it again. `FilesystemAccessMode` resolves to local | remote | none.
+results, the tier (`ssh_tier`, `sftp` or `exec`) and the hardlink extension
+(`ssh_hardlink`) are stored: the SSH test route, the pin routes and every
+pool connect write them again. `FilesystemAccessMode` resolves to local | remote | none.
 This is the slimmed scope for #1917, which also carries the credential
 store that owns these columns: the AEAD write and read path, and a pin
 the store sets once, drops when the host or port changes, and keeps when
-the credentials are cleared. Replacing a live pin lands with the mismatch
-flow in a later PR. Columns without the code that owns them cannot be
+the credentials are cleared. Replacing a live pin landed with the mismatch
+flow in #3732. Columns without the code that owns them cannot be
 tested end to end, and the AAD binding is only real once something
 applies it. Note that the AAD carries the instance id, so credentials can
 only be encrypted after the row exists — the endpoints below all operate
@@ -433,11 +437,12 @@ need insert-then-update in one transaction.
 
 ## Frontend
 
-SSH configuration on the instance form; the test flow confirms the host-key
-fingerprint and shows the probed tier. The UI draws the capabilities of an
-instance from the stored tier, so it needs no connection to do so.
-Reflinks are off on every remote tier. Instances on the SFTP-only tier show
-a degraded-mode indicator naming what's off (hardlink dedup, reflinks).
+SSH configuration is a tab of the instance preferences dialog; the test flow
+confirms the host-key fingerprint and shows the probed tier. The UI draws the
+limits of an instance from the stored tier and hardlink flag, so it needs no
+connection to do so. Every remote instance shows its limits: reflinks are off
+on every remote tier, the SFTP-only tier has no file identity, and a server
+without the hardlink extension has no link trees.
 
 ## Windows Remotes
 
@@ -519,10 +524,11 @@ scratch directories and a temporarily added, uniquely tagged
    routes. (#2916 Decisions)
 5. Feature rollout per service, degraded-mode UX. Consumers admit an
    instance on a filesystem capability (`Pool.Require`,
-   `models.FilesystemCapabilitiesOf`): automations
-   (missing-files condition; the hardlink index, which gates on Identity
-   and which 3e opens to exec-tier remotes, while the automations fields
-   that read it gate on `TrustedIdentity`; rule save and dry-run
+   `models.FilesystemCapabilitiesOf`, which also grants `ReadBytes` and
+   `WriteBytes` to local and remote instances for Transfers): automations
+   (missing-files condition; the hardlink index, which gates on
+   `TrustedIdentity` like the automations fields that read it, so it runs
+   only for local instances; rule save and dry-run
    validation), dirscan, cross-seed (link mode, manual assemble,
    mediainfo, season pack, partial pool, local-match detection), the sync
    manager's hardlink base dir, the disc-scan route (which requires
@@ -532,12 +538,10 @@ scratch directories and a temporarily added, uniquely tagged
    path source: its preview and scheduled-run paths call `Statfs` only
    after `Pool.Require` grants the Read capability, and rule save
    validation also checks Read. A remote-mode instance has Read, so it
-   already reports remote free space, and that is the intended figure. A gate
-   reads the instance before the work starts, so the reads after it
-   resolve backend and mode from one later read and refuse every mode but
-   local. Missing files does that through
-   `Pool.Resolve`. An instance whose local access was turned off after the
-   gate is then refused rather than read over SSH at a local path. Dirscan
+   already reports remote free space, and that is the intended figure. The
+   missing-files condition admits an instance on Read and stats on the
+   backend that `Pool.Require` returns, so it runs on remote instances.
+   Dirscan
    admits an instance on Read and walks the backend `Pool.Require` returns.
    It fails a remote walk whose SSH endpoint changed under it, and refuses
    each add whose row left the mode or endpoint the run walked (#2919). Orphan
@@ -556,10 +560,16 @@ scratch directories and a temporarily added, uniquely tagged
    it, so a consumer that skips per-directory errors still learns the tree
    was cut short.
 
+Every step above has merged.
+
 Helper/agent tier: explicitly deferred. If SFTP+exec hits a real
 performance wall, #1913 has the protocol design ready.
 
-## Open Questions
+## Not Planned
 
-1. BSD/macOS remotes get tier `sftp`, like every non-GNU host. Is a BSD
-   exec dialect worth adding?
+Each item waits for a user request. None has a ticket.
+
+1. A BSD exec dialect. BSD and macOS remotes get tier `sftp`, like every
+   non-GNU host, and work there without file identity.
+2. The Windows name check for a Windows SSH host (see Windows Remotes). It
+   waits until a user reports a Windows SSH host.

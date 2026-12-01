@@ -22,6 +22,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import "@/i18n"
 import { _resetClientSettingsForTests, applyServerSettings, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { ApplicationInfo, ProblemReportFacts, ProblemReportPayload, ProblemReportSubject, SystemNotice } from "@/types"
 
@@ -48,6 +49,7 @@ const OTHER_NOTICES_SEEN = Object.fromEntries(FEATURE_NOTICES.filter((entry) => 
 const NOTICE_TITLE = "Report a problem from qui"
 
 const facts: ProblemReportFacts = {
+  brrbinUrl: BRRBIN_URL,
   qui: { version: "1.2.3", startedAt: "2026-11-19T08:00:00Z", os: "linux", arch: "amd64", appContainer: false, database: "sqlite", logLevel: "DEBUG", experimentalFeatures: ["problemReports"] },
   instances: [],
   notices: [],
@@ -60,7 +62,7 @@ function serve(info: Info) {
     http.put("*/api/client-settings", () => HttpResponse.json({})),
     http.get("*/api/problem-reports/facts", () => HttpResponse.json(facts)),
     http.get("*/api/problem-reports/sender", () => HttpResponse.json({ anonymous: true })),
-    http.get("*/api/problem-reports", () => HttpResponse.json([]))
+    http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList()))
   )
 }
 

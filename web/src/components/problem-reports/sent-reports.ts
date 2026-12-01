@@ -20,3 +20,11 @@ export function useSentReports() {
     retry: false,
   })
 }
+
+export function brrbinReportURL(brrbinUrl: string, id: string): string {
+  return `${brrbinUrl}/r/${encodeURIComponent(id)}`
+}
+
+export function brrbinPrivacyURL(brrbinUrl: string): string {
+  return `${brrbinUrl}/privacy`
+}

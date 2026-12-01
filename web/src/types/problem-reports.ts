@@ -95,6 +95,7 @@ export interface ProblemReportNoticeFacts {
 }
 
 export interface ProblemReportFacts {
+  brrbinUrl: string
   qui: ProblemReportQuiFacts
   instances: ProblemReportInstanceFacts[]
   notices: ProblemReportNoticeFacts[]
@@ -155,4 +156,10 @@ export interface ListedProblemReport {
   issue?: { number: number; url: string; closed: boolean }
   reason?: string
   statusChangedAt: string
+  sender?: ProblemReportSender
+}
+
+export interface SentProblemReportList {
+  brrbinUrl: string
+  reports: ListedProblemReport[]
 }

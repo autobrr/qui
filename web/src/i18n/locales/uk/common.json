@@ -223,6 +223,9 @@
         "closedNoReason": "Закрито",
         "notSent": "Не надіслано"
       },
+      "sentAnonymously": "Надіслано анонімно",
+      "viewOnBrrbin": "Переглянути на brrbin",
+      "viewOnBrrbinHint": "Щоб відкрити цей звіт, увійдіть у brrbin через {{provider}} як {{name}}.",
       "delete": "Видалити звіт",
       "deleteUnavailable": "brrbin зараз не може видаляти звіти. Спробуйте пізніше.",
       "deleteFailed": "Не вдалося видалити звіт: {{message}}",

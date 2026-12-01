@@ -3197,8 +3197,7 @@ func ruleUsesHardlinkSignatureGrouping(rule *models.Automation) bool {
 		if cond == nil {
 			return false
 		}
-		if (cond.Field == models.FieldGroupSize || cond.Field == models.FieldIsGrouped) &&
-			groupUsesHardlinkSignature(cond.GroupID) {
+		if isRuleGroupField(cond.Field) && groupUsesHardlinkSignature(cond.GroupID) {
 			return true
 		}
 		return slices.ContainsFunc(cond.Conditions, conditionTreeUsesHardlinkSignature)
@@ -3833,8 +3832,7 @@ func ruleUsesRuleScopedSortingContext(rule *models.Automation) bool {
 	}
 
 	return sortingConfigUsesField(rule.SortingConfig, FieldFreeSpace) ||
-		sortingConfigUsesField(rule.SortingConfig, FieldGroupSize) ||
-		sortingConfigUsesField(rule.SortingConfig, FieldIsGrouped)
+		slices.ContainsFunc(ruleGroupFields, func(f ConditionField) bool { return sortingConfigUsesField(rule.SortingConfig, f) })
 }
 
 func sortingConfigEqual(a, b *models.SortingConfig) bool {
