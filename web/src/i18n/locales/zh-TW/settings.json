@@ -1150,20 +1150,17 @@
       "commit": "提交",
       "buildDate": "構建日期",
       "updateStatus": "更新狀態",
+      "availableUpdate": "可用更新",
+      "lastChecked": "上次檢查",
       "statuses": {
         "disabled": "已停用",
-        "disabledDetail": "更新檢查已停用",
         "devBuild": "開發版本",
         "checking": "檢查中...",
-        "checkingDetail": "正在檢查更新",
-        "updateAvailable": "有可用更新",
         "upToDate": "已是最新",
-        "upToDateDetail": "正在執行最新版本",
         "couldNotCheck": "無法檢查",
         "couldNotCheckDetail": "尚無成功的更新檢查",
         "requestFailedDetail": "對 qui 的請求失敗",
-        "notCheckedYet": "尚未檢查",
-        "lastChecked": "上次檢查 {{date}}"
+        "notCheckedYet": "尚未檢查"
       }
     },
     "channel": {

@@ -1159,20 +1159,17 @@
       "commit": "Commit",
       "buildDate": "Data della build",
       "updateStatus": "Stato aggiornamento",
+      "availableUpdate": "Aggiornamento disponibile",
+      "lastChecked": "Ultimo controllo",
       "statuses": {
         "disabled": "Disabilitato",
-        "disabledDetail": "Il controllo degli aggiornamenti è disabilitato",
         "devBuild": "Build di sviluppo",
         "checking": "Verifica in corso...",
-        "checkingDetail": "Controllo degli aggiornamenti in corso",
-        "updateAvailable": "Aggiornamento disponibile",
         "upToDate": "Aggiornato",
-        "upToDateDetail": "È in esecuzione l'ultima versione",
         "couldNotCheck": "Impossibile verificare",
         "couldNotCheckDetail": "Nessun controllo degli aggiornamenti è riuscito",
         "requestFailedDetail": "La richiesta a qui non è riuscita",
-        "notCheckedYet": "Non ancora verificato",
-        "lastChecked": "Ultimo controllo {{date}}"
+        "notCheckedYet": "Non ancora verificato"
       }
     },
     "channel": {

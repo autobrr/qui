@@ -1159,20 +1159,17 @@
       "commit": "Commit",
       "buildDate": "Date de build",
       "updateStatus": "Statut de mise à jour",
+      "availableUpdate": "Mise à jour disponible",
+      "lastChecked": "Dernière vérification",
       "statuses": {
         "disabled": "Désactivé",
-        "disabledDetail": "La vérification des mises à jour est désactivée",
         "devBuild": "Build de dev",
         "checking": "Vérification...",
-        "checkingDetail": "Vérification des mises à jour",
-        "updateAvailable": "Mise à jour disponible",
         "upToDate": "À jour",
-        "upToDateDetail": "Utilise la dernière version",
         "couldNotCheck": "Vérification impossible",
         "couldNotCheckDetail": "Aucune vérification des mises à jour n'a réussi",
         "requestFailedDetail": "La requête vers qui a échoué",
-        "notCheckedYet": "Pas encore vérifié",
-        "lastChecked": "Dernière vérification {{date}}"
+        "notCheckedYet": "Pas encore vérifié"
       }
     },
     "channel": {

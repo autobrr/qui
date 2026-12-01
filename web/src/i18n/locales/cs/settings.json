@@ -1168,20 +1168,17 @@
       "commit": "Commit",
       "buildDate": "Datum sestavení",
       "updateStatus": "Stav aktualizace",
+      "availableUpdate": "Dostupná aktualizace",
+      "lastChecked": "Poslední kontrola",
       "statuses": {
         "disabled": "Vypnuto",
-        "disabledDetail": "Aktualizace jsou vypnuté",
         "devBuild": "Vývojová verze",
         "checking": "Kontroluji...",
-        "checkingDetail": "Kontroluji aktualizace",
-        "updateAvailable": "Aktualizace jsou dostupné",
         "upToDate": "Aktuální",
-        "upToDateDetail": "Spouští se nejnovější verze",
         "couldNotCheck": "Nelze ověřit",
         "couldNotCheckDetail": "Žádná kontrola aktualizací neuspěla",
         "requestFailedDetail": "Požadavek na qui selhal",
-        "notCheckedYet": "Neprovedený test pouze",
-        "lastChecked": "Poslední kontrola {{date}}"
+        "notCheckedYet": "Neprovedený test pouze"
       }
     },
     "channel": {

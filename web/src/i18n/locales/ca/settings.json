@@ -1159,20 +1159,17 @@
       "commit": "Commit",
       "buildDate": "Data de compilació",
       "updateStatus": "Estat de l'actualització",
+      "availableUpdate": "Actualització disponible",
+      "lastChecked": "Última comprovació",
       "statuses": {
         "disabled": "Desactivada",
-        "disabledDetail": "La comprovació d'actualitzacions està desactivada",
         "devBuild": "Compilació de desenvolupament",
         "checking": "S'està comprovant...",
-        "checkingDetail": "S'estan comprovant les actualitzacions",
-        "updateAvailable": "Actualització disponible",
         "upToDate": "Al dia",
-        "upToDateDetail": "S'està executant l'última versió",
         "couldNotCheck": "No s'ha pogut comprovar",
         "couldNotCheckDetail": "Cap comprovació d'actualitzacions no ha tingut èxit",
         "requestFailedDetail": "La sol·licitud a qui ha fallat",
-        "notCheckedYet": "Encara no s'ha comprovat",
-        "lastChecked": "Última comprovació: {{date}}"
+        "notCheckedYet": "Encara no s'ha comprovat"
       }
     },
     "channel": {

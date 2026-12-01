@@ -87,14 +87,14 @@ it("says up to date after a check that found no newer release", async () => {
 it("says an update is available when the check found a newer release", async () => {
   renderPanel(() => HttpResponse.json(release))
 
-  expect(await screen.findByText("Update available")).toBeTruthy()
+  expect(await screen.findByText("Available update")).toBeTruthy()
   expect(screen.getByText("v1.31.1")).toBeTruthy()
   expect(screen.queryByText("Could not check")).toBeNull()
 })
 
 it("says it could not check when a refresh fails after it found a newer release", async () => {
   renderPanel(() => HttpResponse.json(release))
-  expect(await screen.findByText("Update available")).toBeTruthy()
+  expect(await screen.findByText("Available update")).toBeTruthy()
 
   latest = () => HttpResponse.error()
   await act(() => client.refetchQueries({ queryKey: ["latest-version", "update-check"] }))
@@ -111,7 +111,7 @@ it("asks again every two minutes, so it learns of a check that succeeded later",
   latest = () => HttpResponse.json(release)
   await act(() => vi.advanceTimersByTimeAsync(2 * 60 * 1000))
 
-  expect(await screen.findByText("Update available")).toBeTruthy()
+  expect(await screen.findByText("Available update")).toBeTruthy()
 })
 
 it("shows a release that the sidebar learned after the last answer of the tab", async () => {
@@ -122,7 +122,7 @@ it("shows a release that the sidebar learned after the last answer of the tab", 
     client.setQueryData(["latest-version"], release)
   })
 
-  expect(await screen.findByText("Update available")).toBeTruthy()
+  expect(await screen.findByText("Available update")).toBeTruthy()
   expect(screen.getByText("v1.31.1")).toBeTruthy()
 })
 
@@ -143,13 +143,13 @@ it("opens the notes of the release that the sidebar knows before the tab has an 
 
 it("keeps its release when the sidebar later finds no update", async () => {
   renderPanel(() => HttpResponse.json(release))
-  expect(await screen.findByText("Update available")).toBeTruthy()
+  expect(await screen.findByText("Available update")).toBeTruthy()
 
   await act(async () => {
     client.setQueryData(["latest-version"], null, { updatedAt: Date.now() + 60_000 })
     await new Promise(resolve => setTimeout(resolve, 0))
   })
 
-  expect(screen.getByText("Update available")).toBeTruthy()
+  expect(screen.getByText("Available update")).toBeTruthy()
   expect(screen.getByText("v1.31.1")).toBeTruthy()
 })

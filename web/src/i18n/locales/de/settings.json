@@ -1159,20 +1159,17 @@
       "commit": "Commit",
       "buildDate": "Build-Datum",
       "updateStatus": "Update-Status",
+      "availableUpdate": "Verfügbares Update",
+      "lastChecked": "Zuletzt geprüft",
       "statuses": {
         "disabled": "Deaktiviert",
-        "disabledDetail": "Update-Prüfung ist deaktiviert",
         "devBuild": "Dev-Build",
         "checking": "Wird geprüft...",
-        "checkingDetail": "Suche nach Updates",
-        "updateAvailable": "Update verfügbar",
         "upToDate": "Aktuell",
-        "upToDateDetail": "Neueste Version läuft",
         "couldNotCheck": "Prüfung nicht möglich",
         "couldNotCheckDetail": "Keine Update-Prüfung war erfolgreich",
         "requestFailedDetail": "Die Anfrage an qui ist fehlgeschlagen",
-        "notCheckedYet": "Noch nicht geprüft",
-        "lastChecked": "Zuletzt geprüft {{date}}"
+        "notCheckedYet": "Noch nicht geprüft"
       }
     },
     "channel": {
