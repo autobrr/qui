@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { buildCrossSeedTraceReport, CrossSeedDialog, type CrossSeedDialogProps } from "./CrossSeedDialog"
 
 const { toast } = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock("react-i18next", async (importOriginal) => ({ ...(await importOriginal<object>()), useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }) }))
+vi.mock("react-i18next", async (importOriginal) => ({ ...(await importOriginal<object>()), useTranslation: () => ({ t: (key: string, options?: { time?: string }) => options?.time ? `${key} ${options.time}` : key, i18n: { language: "en" } }) }))
 vi.mock("sonner", () => ({ toast }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, search }: { children: React.ReactNode; search?: { tab?: string } }) => <a data-tab={search?.tab}>{children}</a>,
@@ -443,6 +443,13 @@ describe("CrossSeedDialog search scope", () => {
     expect(entryRow("Redacted (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.keyRejected")
     expect(entryRow("Orpheus (API)")?.getAttribute("data-status")).toBe("no_match")
     expect(getByText("crossSeedDialog.trace.copyReport")).toBeTruthy()
+  })
+
+  it("shows when the cooldown of a rate-limited site ends", () => {
+    const lookups: CrossSeedGazelleLookup[] = [{ ...ops, status: "failed", reason: "rate_limited", detail: "Orpheus is rate limited until 2026-12-01T14:17:12Z", retryAt: "2026-12-01T14:17:12Z" }]
+    render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
+
+    expect(entryRow("Orpheus (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.rateLimited 14:17:12")
   })
 
   it("shows no indexers and no search button without RED/OPS keys or Torznab indexers", () => {
