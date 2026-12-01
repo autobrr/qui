@@ -37,11 +37,7 @@ func URLString(raw string) string {
 
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		redacted := regexRedact(unparsedUserinfoRedacted(raw))
-		if _, err := url.Parse(redacted); err == nil {
-			return URLString(redacted)
-		}
-		return redacted
+		return unparsedURLRedacted(raw)
 	}
 
 	modified := false
@@ -223,6 +219,14 @@ func jsonEscapedForms(secret string) []string {
 		}
 	}
 	return forms
+}
+
+func unparsedURLRedacted(raw string) string {
+	redacted := regexRedact(unparsedUserinfoRedacted(raw))
+	if _, err := url.Parse(redacted); err == nil {
+		return URLString(redacted)
+	}
+	return redacted
 }
 
 func unparsedUserinfoRedacted(raw string) string {
