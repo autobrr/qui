@@ -51,7 +51,7 @@ func TestExecuteJob_RunsEveryRetryAndSaysWhenTheyRunOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 		svc.executeJob(t.Context(), instanceID, hash, "Synthetic seed", "tracker.test")
-		require.Equal(t, 50*7*time.Second, time.Since(start), "the job waits out each of the 50 default retries")
+		require.Equal(t, 51*7*time.Second, time.Since(start), "the job waits out each of the 50 default retries and reads the result of the last")
 		event := jobEnd(t, svc, instanceID)
 		require.Equal(t, ActivityOutcomeFailed, event.Outcome)
 		require.Equal(t, "reannounce failed: no working tracker after 50 retries", event.Reason)
@@ -86,15 +86,15 @@ func TestJobDeadline_LeavesRoomForEveryRetry(t *testing.T) {
 		intervalSeconds int
 		want            time.Duration
 	}{
-		{name: "defaults", maxRetries: 50, intervalSeconds: 7, want: 350*time.Second + jobSetupAllowance},
-		{name: "most retries and a long interval", maxRetries: 50, intervalSeconds: 3600, want: 50*time.Hour + jobSetupAllowance},
-		{name: "one retry", maxRetries: 1, intervalSeconds: 5, want: 5*time.Second + jobSetupAllowance},
+		{name: "defaults", maxRetries: 50, intervalSeconds: 7, want: 51*17*time.Second + 5*time.Minute},
+		{name: "most retries and a long interval", maxRetries: 50, intervalSeconds: 3600, want: 51*(time.Hour+10*time.Second) + 5*time.Minute},
+		{name: "one retry", maxRetries: 1, intervalSeconds: 5, want: 2*15*time.Second + 5*time.Minute},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			settings := &models.InstanceReannounceSettings{MaxRetries: tc.maxRetries, ReannounceIntervalSeconds: tc.intervalSeconds}
 			deadline := jobDeadline(settings)
 			require.Equal(t, tc.want, deadline)
-			require.Greater(t, deadline, time.Duration(tc.maxRetries)*time.Duration(tc.intervalSeconds)*time.Second)
+			require.Greater(t, deadline, time.Duration(tc.maxRetries+1)*time.Duration(tc.intervalSeconds)*time.Second)
 		})
 	}
 }

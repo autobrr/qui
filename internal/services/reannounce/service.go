@@ -90,7 +90,10 @@ const defaultHistorySize = 50
 
 const maxConcurrentJobsPerInstance = 4
 
-const jobSetupAllowance = 5 * time.Minute
+const (
+	jobSetupAllowance     = 5 * time.Minute
+	retryRequestAllowance = 10 * time.Second
+)
 
 type MonitoredTorrentState string
 
@@ -489,7 +492,8 @@ func (s *Service) enqueue(instanceID int, hash string, torrentName string, track
 }
 
 func jobDeadline(settings *models.InstanceReannounceSettings) time.Duration {
-	return time.Duration(settings.MaxRetries)*retryInterval(settings) + jobSetupAllowance
+	checks := time.Duration(settings.MaxRetries + 1)
+	return checks*(retryInterval(settings)+retryRequestAllowance) + jobSetupAllowance
 }
 
 func retryInterval(settings *models.InstanceReannounceSettings) time.Duration {
@@ -924,7 +928,7 @@ func (s *Service) currentTime() time.Time {
 
 func (s *Service) effectiveDebounceWindow(settings *models.InstanceReannounceSettings) time.Duration {
 	if settings != nil && settings.Aggressive {
-		if interval := retryInterval(settings); interval > 0 {
+		if interval := time.Duration(settings.ReannounceIntervalSeconds) * time.Second; interval > 0 {
 			return interval
 		}
 	}

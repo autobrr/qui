@@ -107,7 +107,7 @@ func (sm *SyncManager) TrackerDetails(ctx context.Context, instanceID int, torre
 var errNoWorkingTracker = errors.New("no working tracker")
 
 func (sm *SyncManager) ReannounceUntilTrackerWorks(ctx context.Context, instanceID int, hash string, attempts int, interval time.Duration) error {
-	for range attempts {
+	for attempt := range attempts + 1 {
 		wait := time.NewTimer(interval)
 		select {
 		case <-ctx.Done():
@@ -120,11 +120,11 @@ func (sm *SyncManager) ReannounceUntilTrackerWorks(ctx context.Context, instance
 		if err != nil {
 			return err
 		}
-		if trackers == nil {
-			continue
-		}
 		if reannounceTrackerWorks(trackers) {
 			return nil
+		}
+		if trackers == nil || attempt == attempts {
+			continue
 		}
 
 		client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
