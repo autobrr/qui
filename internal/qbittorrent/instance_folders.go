@@ -119,7 +119,11 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 	if err != nil {
 		return nil, false
 	}
-	if !prefs.CategoryChangedTmmEnabled {
+	relocates := prefs.CategoryChangedTmmEnabled
+	if change.Kind == ChangeRemoveCategories {
+		relocates = prefs.TorrentChangedTmmEnabled
+	}
+	if !relocates {
 		return func(*qbt.Torrent) bool { return true }, true
 	}
 	version, err := sm.categoryVersion(ctx, client, instanceID)

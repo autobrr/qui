@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -87,6 +88,7 @@ type Server struct {
 	DownloadPathOff       bool
 	SubcategoriesOff      bool
 	CategoryChangedTMMOff bool
+	TorrentChangedTMMOff  bool
 	AutoManagement        bool
 	RefreshInterval       int
 	StaleSyncs            int
@@ -418,6 +420,22 @@ func (s *Server) categoryPath(name string) string {
 	return join(s.savePath, name)
 }
 
+func (s *Server) setCategory(t *Torrent, category string) {
+	t.Category = category
+	if !t.AutoTMM {
+		return
+	}
+	if s.TorrentChangedTMMOff {
+		t.AutoTMM = false
+		return
+	}
+	s.moveATM(t, s.categoryPath(category))
+}
+
+func inCategoryTree(category, name string) bool {
+	return category == name || strings.HasPrefix(category, name+"/")
+}
+
 func (s *Server) move(t *Torrent, dest string) {
 	from := *t
 	t.SavePath, t.DownloadPath = dest, ""
@@ -564,7 +582,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			downloadPath = join(s.savePath, "incomplete")
 		}
 		writeJSON(w, map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
-			"temp_path_enabled": !s.DownloadPathOff, "use_subcategories": !s.SubcategoriesOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": true,
+			"temp_path_enabled": !s.DownloadPathOff, "use_subcategories": !s.SubcategoriesOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": !s.TorrentChangedTMMOff,
 			"category_changed_tmm_enabled": !s.CategoryChangedTMMOff, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
 			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)})
 	case "sync/maindata":
@@ -723,10 +741,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusConflict)
 				return
 			}
-			t.Category = category
-			if t.AutoTMM {
-				s.moveATM(t, s.categoryPath(category))
+			s.setCategory(t, category)
+		}
+	case "torrents/removeCategories":
+		for name := range strings.SplitSeq(param("categories"), "\n") {
+			for _, t := range s.torrents {
+				if t.Category != "" && inCategoryTree(t.Category, name) {
+					s.setCategory(t, "")
+				}
 			}
+			maps.DeleteFunc(s.categories, func(c, _ string) bool { return inCategoryTree(c, name) })
+			maps.DeleteFunc(s.downloadPaths, func(c string, _ *qbt.CategoryDownloadPath) bool { return inCategoryTree(c, name) })
 		}
 	case "torrents/setAutoManagement":
 		for _, t := range s.selected(param("hashes"), "|") {

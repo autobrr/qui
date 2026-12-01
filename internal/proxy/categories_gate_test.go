@@ -80,7 +80,7 @@ func TestProxyRemoveCategoriesShareGate(t *testing.T) {
 	r := newProxyRigWorker(t, false)
 	r.stub.AddCategory("flat", r.p("torrents"))
 	flat := r.perRelease(proxyHashA, "flat")
-	flat.AutoTMM = true
+	flat.SavePath, flat.AutoTMM = r.p("torrents"), true
 	moving := r.perRelease(proxyHashB, "tv")
 	moving.AutoTMM = true
 	r.add(flat, moving)

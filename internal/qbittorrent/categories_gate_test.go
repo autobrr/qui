@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -59,10 +60,39 @@ func TestEditCategoryWithRelocationDisabledPreservesShares(t *testing.T) {
 
 	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor))
 	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
-	_, heldByGate := errors.AsType[*HeldError](r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"}, userActor))
-	require.False(t, heldByGate)
-	require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
 	require.Empty(t, ender.ended, "switching to manual mode without relocation keeps active Shares running")
+}
+
+func TestRemoveCategoryEndsSharesOnlyWhenQBittorrentRelocatesTheTorrent(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		configure func(*qbtstub.Server)
+		moves     bool
+	}{
+		{"relocation on torrent category change is off", func(s *qbtstub.Server) { s.TorrentChangedTMMOff = true }, false},
+		{"only relocation on category save path change is off", func(s *qbtstub.Server) { s.CategoryChangedTMMOff = true }, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			tc.configure(r.stub)
+			managed := r.perRelease(hashA, "tv")
+			managed.AutoTMM = true
+			r.add(managed)
+			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
+			r.sm.SetShareEnder(ender)
+
+			require.NoError(t, r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"}, userActor))
+			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
+			var want []endedShares
+			if tc.moves {
+				want = []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
+			}
+			require.Equal(t, want, ender.ended)
+		})
+	}
 }
 
 func TestEditCategoryWithItsCurrentSavePathRefusesAHeldTorrentBeforePartialEdits(t *testing.T) {
