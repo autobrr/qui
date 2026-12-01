@@ -1180,6 +1180,9 @@
       "stable": "Estável",
       "nightly": "Nightly",
       "stableOnNightlyBuild": "Esta build nightly continua instalada até sair uma versão estável mais nova. O qui nunca volta para uma versão anterior, porque uma nightly pode alterar o banco de dados de formas que uma versão mais antiga não consegue ler.",
+      "confirmNightlyTitle": "Mudar para Nightly?",
+      "confirmNightlyDescription": "As builds nightly vêm do código de desenvolvimento mais recente. Depois de instalar uma, o qui não consegue voltar para Estável até sair a próxima versão estável. Para manter um caminho de volta, faça antes um backup da pasta de configuração do qui.",
+      "confirmNightly": "Mudar para Nightly",
       "saved": "Canal de atualização salvo",
       "saveFailed": "Não foi possível salvar o canal de atualização"
     },

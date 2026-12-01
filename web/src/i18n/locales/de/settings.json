@@ -1180,6 +1180,9 @@
       "stable": "Stabil",
       "nightly": "Nightly",
       "stableOnNightlyBuild": "Dieser Nightly-Build bleibt installiert, bis ein neueres stabiles Release erscheint. qui stuft nie herunter, weil ein Nightly die Datenbank so ändern kann, dass ein älteres Release sie nicht lesen kann.",
+      "confirmNightlyTitle": "Zu Nightly wechseln?",
+      "confirmNightlyDescription": "Nightly-Builds entstehen aus dem neuesten Entwicklungscode. Sobald du einen installierst, kann qui erst mit dem nächsten stabilen Release zu Stabil zurückkehren. Um dir einen Weg zurück offenzuhalten, sichere zuerst den Konfigurationsordner von qui.",
+      "confirmNightly": "Zu Nightly wechseln",
       "saved": "Update-Kanal gespeichert",
       "saveFailed": "Update-Kanal konnte nicht gespeichert werden"
     },

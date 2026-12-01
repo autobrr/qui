@@ -1180,6 +1180,9 @@
       "stable": "Stable",
       "nightly": "Nightly",
       "stableOnNightlyBuild": "This nightly build stays installed until a newer stable release ships. qui never downgrades, because a nightly can change the database in ways that an older release cannot read.",
+      "confirmNightlyTitle": "Switch to Nightly?",
+      "confirmNightlyDescription": "Nightly builds come from the latest development code. After you install one, qui can't go back to Stable until the next stable release comes out. To keep a way back, back up the qui config folder first.",
+      "confirmNightly": "Switch to Nightly",
       "saved": "Update channel saved",
       "saveFailed": "Could not save the update channel"
     },

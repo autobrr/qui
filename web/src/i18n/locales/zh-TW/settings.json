@@ -1171,6 +1171,9 @@
       "stable": "穩定版",
       "nightly": "Nightly",
       "stableOnNightlyBuild": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。",
+      "confirmNightlyTitle": "切換到 Nightly？",
+      "confirmNightlyDescription": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。為保留退路，請先備份 qui 設定資料夾。",
+      "confirmNightly": "切換到 Nightly",
       "saved": "已儲存更新頻道",
       "saveFailed": "無法儲存更新頻道"
     },

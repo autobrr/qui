@@ -4,9 +4,11 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Field } from "@/components/kit/Field"
 import { Section } from "@/components/kit/Section"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -27,6 +29,7 @@ function isUpdateChannel(value: string): value is UpdateChannel {
 export function UpdateChannelSettings() {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
+  const [confirmNightly, setConfirmNightly] = useState(false)
   const channelQuery = useQuery({
     queryKey: UPDATE_CHANNEL_QUERY_KEY,
     queryFn: () => api.getUpdateChannel(),
@@ -45,9 +48,14 @@ export function UpdateChannelSettings() {
 
   const settings = channelQuery.data
   const save = (value: string) => {
-    if (settings && isUpdateChannel(value) && value !== settings.channel) {
-      mutation.mutate(value)
+    if (!settings || !isUpdateChannel(value) || value === settings.channel) {
+      return
     }
+    if (value === "nightly") {
+      setConfirmNightly(true)
+      return
+    }
+    mutation.mutate(value)
   }
   const stuckOnNightly = settings?.channel === "stable" && settings.buildChannel === "nightly"
 
@@ -75,6 +83,14 @@ export function UpdateChannelSettings() {
           )}
         </Field>
       )}
+      <ConfirmDialog
+        open={confirmNightly}
+        onOpenChange={setConfirmNightly}
+        title={t("application.channel.confirmNightlyTitle")}
+        description={t("application.channel.confirmNightlyDescription")}
+        confirmLabel={t("application.channel.confirmNightly")}
+        onConfirm={() => mutation.mutateAsync("nightly")}
+      />
     </Section>
   )
 }

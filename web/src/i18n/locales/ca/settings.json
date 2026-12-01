@@ -1180,6 +1180,9 @@
       "stable": "Estable",
       "nightly": "Nightly",
       "stableOnNightlyBuild": "Aquesta compilació nightly es manté instal·lada fins que surti una versió estable més nova. qui no torna mai a una versió anterior, perquè una nightly pot canviar la base de dades de maneres que una versió anterior no pot llegir.",
+      "confirmNightlyTitle": "Canviar a Nightly?",
+      "confirmNightlyDescription": "Les compilacions nightly surten del codi de desenvolupament més recent. Un cop n'instal·lis una, qui no pot tornar a Estable fins que surti la propera versió estable. Per conservar una manera de tornar enrere, fes primer una còpia de seguretat de la carpeta de configuració de qui.",
+      "confirmNightly": "Canvia a Nightly",
       "saved": "Canal d'actualitzacions desat",
       "saveFailed": "No s'ha pogut desar el canal d'actualitzacions"
     },

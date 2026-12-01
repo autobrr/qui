@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import type { ChangeEvent, ReactNode } from "react"
 import { beforeEach, expect, it, vi } from "vitest"
@@ -72,15 +72,45 @@ beforeEach(() => {
   )
 })
 
-it("saves the picked channel and shows the update of that channel", async () => {
+it("asks before it switches from Stable to Nightly and saves nothing until the user confirms", async () => {
+  renderSettings()
+  const select = await screen.findByLabelText("Update channel")
+  await screen.findByText("no update")
+
+  fireEvent.change(select, { target: { value: "nightly" } })
+
+  const dialog = await screen.findByRole("alertdialog")
+  expect(within(dialog).getByText("Switch to Nightly?")).toBeTruthy()
+  expect(within(dialog).getByText(/back up the qui config folder first/)).toBeTruthy()
+  expect(saved).toEqual([])
+  expect(screen.getByLabelText<HTMLSelectElement>("Update channel").value).toBe("stable")
+})
+
+it("keeps Stable and saves nothing when the user cancels the switch to Nightly", async () => {
+  renderSettings()
+  const select = await screen.findByLabelText("Update channel")
+  await screen.findByText("no update")
+
+  fireEvent.change(select, { target: { value: "nightly" } })
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }))
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+  expect(saved).toEqual([])
+  expect(latestRequests).toBe(1)
+  expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("stable")
+})
+
+it("saves Nightly when the user confirms and shows the update of that channel", async () => {
   renderSettings()
   const select = await screen.findByLabelText("Update channel")
   await screen.findByText("no update")
   expect(screen.queryByText(/This nightly build stays installed/)).toBeNull()
 
   fireEvent.change(select, { target: { value: "nightly" } })
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Switch to Nightly" }))
 
   expect(await screen.findByText("v1.38.0-nightly.20261201")).toBeTruthy()
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
   expect(saved).toEqual([{ channel: "nightly" }])
   expect(latestRequests).toBe(2)
   expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("nightly")
@@ -104,6 +134,21 @@ it("drops the update of the old channel when the check of the new channel fails"
 
   expect(await screen.findByText("no update")).toBeTruthy()
   expect(latestRequests).toBe(2)
+})
+
+it("switches back from Nightly to Stable without a question", async () => {
+  renderSettings()
+  const select = await screen.findByLabelText("Update channel")
+  fireEvent.change(select, { target: { value: "nightly" } })
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Switch to Nightly" }))
+  await screen.findByText("v1.38.0-nightly.20261201")
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+
+  fireEvent.change(select, { target: { value: "stable" } })
+
+  expect(await screen.findByText("no update")).toBeTruthy()
+  expect(screen.queryByRole("alertdialog")).toBeNull()
+  expect(saved).toEqual([{ channel: "nightly" }, { channel: "stable" }])
 })
 
 it("saves nothing when the user picks the channel that already shows", async () => {

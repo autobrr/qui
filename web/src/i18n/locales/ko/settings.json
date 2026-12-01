@@ -1171,6 +1171,9 @@
       "stable": "안정",
       "nightly": "Nightly",
       "stableOnNightlyBuild": "이 nightly 빌드는 더 새로운 안정 릴리스가 나올 때까지 설치된 상태로 유지됩니다. nightly가 이전 릴리스에서 읽을 수 없는 방식으로 데이터베이스를 바꿀 수 있으므로 qui는 다운그레이드하지 않습니다.",
+      "confirmNightlyTitle": "Nightly로 전환할까요?",
+      "confirmNightlyDescription": "Nightly 빌드는 최신 개발 코드로 만들어집니다. Nightly 빌드를 설치하면 다음 안정 릴리스가 나올 때까지 qui는 안정 채널로 돌아갈 수 없습니다. 되돌릴 방법을 남겨 두려면 먼저 qui 설정 폴더를 백업하세요.",
+      "confirmNightly": "Nightly로 전환",
       "saved": "업데이트 채널을 저장했습니다",
       "saveFailed": "업데이트 채널을 저장하지 못했습니다"
     },
