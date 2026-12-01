@@ -159,19 +159,33 @@ func View(prefs qbt.AppPreferences, libtorrentVersion, platform string) ([]Field
 	return fields, nil
 }
 
-func Apply(ctx context.Context, client *qbt.Client, patch map[string]any) error {
-	payload := make(map[string]any, len(patch))
+type Patch map[string]any
+
+func Apply(ctx context.Context, client *qbt.Client, patch Patch) error {
+	payload, err := Check(patch)
+	if err != nil {
+		return err
+	}
+	return payload.Apply(ctx, client)
+}
+
+func Check(patch Patch) (Patch, error) {
+	payload := make(Patch, len(patch))
 	for key, value := range patch {
 		checked, err := check(key, value)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if checked == "" && byKey[key].Control == ControlPassword {
 			continue
 		}
 		payload[key] = checked
 	}
-	return client.SetPreferencesCtx(ctx, payload)
+	return payload, nil
+}
+
+func (p Patch) Apply(ctx context.Context, client *qbt.Client) error {
+	return client.SetPreferencesCtx(ctx, p)
 }
 
 func check(key string, value any) (any, error) {

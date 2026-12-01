@@ -3972,6 +3972,10 @@ func (sm *SyncManager) GetPreferenceView(ctx context.Context, instanceID int) ([
 }
 
 func (sm *SyncManager) SetAppPreferences(ctx context.Context, instanceID int, prefs map[string]any, actor Actor) error {
+	payload, err := prefcatalog.Check(prefs)
+	if err != nil {
+		return fmt.Errorf("failed to set preferences: %w", err)
+	}
 	var paths DefaultPaths
 	if value, ok := prefs["save_path"].(string); ok {
 		paths.SavePath = new(value)
@@ -3989,7 +3993,7 @@ func (sm *SyncManager) SetAppPreferences(ctx context.Context, instanceID int, pr
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
-	if err := prefcatalog.Apply(ctx, client.api, prefs); err != nil {
+	if err := payload.Apply(ctx, client.api); err != nil {
 		return fmt.Errorf("failed to set preferences: %w", err)
 	}
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent/prefcatalog"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -153,5 +154,16 @@ func TestADefaultPathSaveIsRefusedWhenTheHoldCheckCannotReadTheTorrents(t *testi
 
 	_, ok := errors.AsType[*HoldCheckError](err)
 	require.True(t, ok, "a failed check refuses the save, got %v", err)
+	require.Zero(t, r.stub.Writes("app/setPreferences"))
+}
+
+func TestARejectedDefaultPathSaveLeavesTheShareRunning(t *testing.T) {
+	t.Parallel()
+	r := newPreferencesRig(t, true, false)
+
+	err := r.sm.SetAppPreferences(t.Context(), r.instanceID, map[string]any{"save_path": r.p("moved"), "not_a_preference": 1}, userActor)
+
+	require.ErrorIs(t, err, prefcatalog.ErrInvalidPatch)
+	require.Empty(t, r.ender.ended, "a save that qui rejects ends no Share")
 	require.Zero(t, r.stub.Writes("app/setPreferences"))
 }
