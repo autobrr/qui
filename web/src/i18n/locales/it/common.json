@@ -43,6 +43,20 @@
     "reportThis": "Segnala",
     "subtitle": "La tua segnalazione va ai maintainer di qui.",
     "textLabel": "La tua segnalazione",
+    "image": {
+      "hint": "Incolla, trascina o scegli un'immagine PNG, JPEG o WebP.",
+      "pick": "Scegli un'immagine",
+      "replace": "Sostituisci",
+      "remove": "Rimuovi",
+      "reading": "Preparazione dell'immagine…",
+      "preview": "L'immagine da inviare",
+      "secrets": "qui rimuove i metadati dell'immagine, ma non i segreti al suo interno. Controlla l'immagine prima di inviarla.",
+      "errors": {
+        "unsupported": "Scegli un'immagine PNG, JPEG o WebP.",
+        "unreadable": "qui non è riuscito a leggere questa immagine.",
+        "tooLarge": "L'immagine supera i 10 MB."
+      }
+    },
     "subject": {
       "notice": "Avviso di sistema",
       "noticeNote": "L'avviso qui sopra. Escludilo per segnalare altro.",
@@ -301,7 +315,11 @@
     "copyValue": "Copia {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Ho capito"
+    "gotIt": "Ho capito",
+    "problemReports": {
+      "title": "Segnala un problema da qui",
+      "description": "Racconta ai maintainer cosa è andato storto. qui aggiunge i dettagli che servono e non invia nulla finché non lo fai tu."
+    }
   },
   "placeholders": {
     "search": "Cerca...",

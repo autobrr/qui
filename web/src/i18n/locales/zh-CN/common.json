@@ -42,6 +42,20 @@
     "reportThis": "报告此问题",
     "subtitle": "你的报告会发送给 qui 维护者。",
     "textLabel": "你的报告",
+    "image": {
+      "hint": "粘贴、拖放或选择一张 PNG、JPEG 或 WebP 图片。",
+      "pick": "选择图片",
+      "replace": "替换",
+      "remove": "移除",
+      "reading": "正在准备图片…",
+      "preview": "要发送的图片",
+      "secrets": "qui 会移除图片的元数据，但不会移除图片中的机密信息。发送前请检查图片。",
+      "errors": {
+        "unsupported": "请选择 PNG、JPEG 或 WebP 图片。",
+        "unreadable": "qui 无法读取这张图片。",
+        "tooLarge": "图片大于 10 MB。"
+      }
+    },
     "subject": {
       "notice": "系统通知",
       "noticeNote": "即上方的通知。如要报告其他问题，请将其排除。",
@@ -292,7 +306,11 @@
     "copyValue": "复制 {{label}}"
   },
   "featureNotice": {
-    "gotIt": "知道了"
+    "gotIt": "知道了",
+    "problemReports": {
+      "title": "在 qui 中直接报告问题",
+      "description": "告诉维护者出了什么问题。qui 会附上他们需要的详细信息，在你发送之前不会发送任何内容。"
+    }
   },
   "placeholders": {
     "search": "搜索...",

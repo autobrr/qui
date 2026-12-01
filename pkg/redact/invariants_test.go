@@ -46,6 +46,9 @@ func FuzzStringSecondPassRedactsNothingMore(f *testing.F) {
 	for _, seed := range []string{
 		`Get "http://127.0.0.1/api?apikey=abcdef123456": EOF`,
 		"token=abc passkey=def http://u:p@127.0.0.1/x",
+		`parse "http://rig:fake pass@a b": invalid character " " in host name`,
+		"http://:%@/000000000000000000000000",
+		`parse "http://rig:fake pass\\word@a b": invalid character " " in host name`,
 	} {
 		f.Add(seed)
 	}
@@ -135,6 +138,35 @@ func FuzzURLStringRemovesASecretInEachKnownPosition(f *testing.F) {
 		} {
 			if strings.Contains(got, secret) {
 				t.Fatalf("%s of %q = %q still holds %q", name, raw, got, secret)
+			}
+		}
+	})
+}
+
+var unparsedUserinfoSeparators = []string{"", " ", "@", "%zz", ":"}
+
+var unparsedUserinfoUsers = []string{"user", "us er", "", "alice@example.com"}
+
+var unparsedUserinfoHosts = []string{"a b", "[::1", "127.0.0.1:8080", "a b/Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP"}
+
+func FuzzURLStringRemovesAPasswordFromUserinfo(f *testing.F) {
+	f.Add("deadbeef01", "cafebabe02", uint8(1), uint8(0), uint8(0))
+	f.Add("deadbeef01", "cafebabe02", uint8(2), uint8(1), uint8(1))
+	f.Add("deadbeef01", "cafebabe02", uint8(0), uint8(2), uint8(2))
+	f.Add("deadbeef01", "cafebabe02", uint8(6), uint8(0), uint8(3))
+	f.Fuzz(func(t *testing.T, leftSeed, rightSeed string, separator, user, host uint8) {
+		left := secretFromBytes(leftSeed, 6)
+		right := secretFromBytes(rightSeed, 6)
+		password := left + unparsedUserinfoSeparators[int(separator)%len(unparsedUserinfoSeparators)] + right
+		raw := "http://" + unparsedUserinfoUsers[int(user)%len(unparsedUserinfoUsers)] + ":" + password + "@" + unparsedUserinfoHosts[int(host)%len(unparsedUserinfoHosts)]
+		for name, got := range map[string]string{
+			"URLString": URLString(raw),
+			"URLError":  URLError(&url.Error{Op: "parse", URL: raw, Err: errors.New("invalid")}).Error(),
+		} {
+			for _, part := range []string{left, right} {
+				if strings.Contains(got, part) {
+					t.Fatalf("%s of %q = %q still holds %q", name, raw, got, part)
+				}
 			}
 		}
 	})

@@ -43,6 +43,20 @@
     "reportThis": "Melden",
     "subtitle": "Deine Meldung geht an die qui-Maintainer.",
     "textLabel": "Deine Meldung",
+    "image": {
+      "hint": "Füge ein PNG-, JPEG- oder WebP-Bild ein, zieh es hierher oder wähle es aus.",
+      "pick": "Bild auswählen",
+      "replace": "Ersetzen",
+      "remove": "Entfernen",
+      "reading": "Bild wird vorbereitet…",
+      "preview": "Das Bild, das gesendet wird",
+      "secrets": "qui entfernt die Metadaten des Bildes, aber keine Geheimnisse darin. Prüfe das Bild vor dem Senden.",
+      "errors": {
+        "unsupported": "Wähle ein PNG-, JPEG- oder WebP-Bild.",
+        "unreadable": "qui konnte dieses Bild nicht lesen.",
+        "tooLarge": "Das Bild ist größer als 10 MB."
+      }
+    },
     "subject": {
       "notice": "Systemhinweis",
       "noticeNote": "Der Hinweis oben. Lass ihn weg, um etwas anderes zu melden.",
@@ -301,7 +315,11 @@
     "copyValue": "{{label}} kopieren"
   },
   "featureNotice": {
-    "gotIt": "Verstanden"
+    "gotIt": "Verstanden",
+    "problemReports": {
+      "title": "Ein Problem direkt aus qui melden",
+      "description": "Sag den Maintainern, was schiefgelaufen ist. qui fügt die nötigen Details hinzu und sendet nichts, bevor du es tust."
+    }
   },
   "placeholders": {
     "search": "Suchen...",
