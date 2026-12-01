@@ -44,6 +44,20 @@
     "reportThis": "Nahlásit",
     "subtitle": "Vaše hlášení dostanou správci qui.",
     "textLabel": "Vaše hlášení",
+    "image": {
+      "hint": "Vložte, přetáhněte nebo vyberte obrázek PNG, JPEG nebo WebP.",
+      "pick": "Vybrat obrázek",
+      "replace": "Nahradit",
+      "remove": "Odebrat",
+      "reading": "Připravuji obrázek…",
+      "preview": "Obrázek k odeslání",
+      "secrets": "qui z obrázku odstraní metadata, ale ne tajné údaje v něm. Před odesláním obrázek zkontrolujte.",
+      "errors": {
+        "unsupported": "Vyberte obrázek PNG, JPEG nebo WebP.",
+        "unreadable": "qui nemohl tento obrázek přečíst.",
+        "tooLarge": "Obrázek je větší než 10 MB."
+      }
+    },
     "subject": {
       "notice": "Systémové upozornění",
       "noticeNote": "Upozornění výše. Vynechte ho, pokud chcete nahlásit něco jiného.",

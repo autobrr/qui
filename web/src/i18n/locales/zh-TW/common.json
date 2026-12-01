@@ -42,6 +42,20 @@
     "reportThis": "回報此問題",
     "subtitle": "你的回報會傳送給 qui 維護者。",
     "textLabel": "你的回報",
+    "image": {
+      "hint": "貼上、拖放或選擇一張 PNG、JPEG 或 WebP 圖片。",
+      "pick": "選擇圖片",
+      "replace": "替換",
+      "remove": "移除",
+      "reading": "正在準備圖片…",
+      "preview": "要傳送的圖片",
+      "secrets": "qui 會移除圖片的中繼資料，但不會移除圖片中的機密資訊。傳送前請檢查圖片。",
+      "errors": {
+        "unsupported": "請選擇 PNG、JPEG 或 WebP 圖片。",
+        "unreadable": "qui 無法讀取這張圖片。",
+        "tooLarge": "圖片大於 10 MB。"
+      }
+    },
     "subject": {
       "notice": "系統通知",
       "noticeNote": "即上方的通知。如要回報其他問題，請將其排除。",
