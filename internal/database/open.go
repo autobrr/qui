@@ -6,6 +6,7 @@ package database
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"strconv"
 	"strings"
@@ -28,6 +29,30 @@ type OpenOptions struct {
 	MaxOpenConns     int
 	MaxIdleConns     int
 	ConnMaxLifetime  time.Duration
+	Version          string
+	Migrations       Migrations
+}
+
+type Migrations struct {
+	SQLite   fs.FS
+	Postgres fs.FS
+}
+
+var embeddedMigrations = Migrations{
+	SQLite:   mustSub(migrationsFS, "migrations"),
+	Postgres: mustSub(postgresMigrationsFS, "postgres_migrations"),
+}
+
+func EmbeddedMigrations() Migrations {
+	return embeddedMigrations
+}
+
+func mustSub(fsys fs.FS, dir string) fs.FS {
+	sub, err := fs.Sub(fsys, dir)
+	if err != nil {
+		panic(fmt.Sprintf("embedded migrations %s: %v", dir, err))
+	}
+	return sub
 }
 
 func Open(opts OpenOptions) (*DB, error) {
@@ -41,7 +66,7 @@ func Open(opts OpenOptions) (*DB, error) {
 		if strings.TrimSpace(opts.SQLitePath) == "" {
 			return nil, errors.New("sqlite database path is required")
 		}
-		return New(opts.SQLitePath)
+		return openSQLite(opts)
 	case DialectPostgres:
 		dsn := strings.TrimSpace(opts.PostgresDSN)
 		if dsn == "" {
@@ -56,7 +81,16 @@ func Open(opts OpenOptions) (*DB, error) {
 	}
 }
 
-func OpenFromConfig(cfg *domain.Config, sqlitePath string) (*DB, error) {
+func New(databasePath, version string) (*DB, error) {
+	return Open(OpenOptions{
+		Engine:     string(DialectSQLite),
+		SQLitePath: databasePath,
+		Version:    version,
+		Migrations: EmbeddedMigrations(),
+	})
+}
+
+func OpenFromConfig(cfg *domain.Config, sqlitePath, version string) (*DB, error) {
 	if cfg == nil {
 		return nil, errors.New("nil config")
 	}
@@ -75,6 +109,8 @@ func OpenFromConfig(cfg *domain.Config, sqlitePath string) (*DB, error) {
 		MaxOpenConns:     cfg.DatabaseMaxOpenConns,
 		MaxIdleConns:     cfg.DatabaseMaxIdleConns,
 		ConnMaxLifetime:  time.Duration(cfg.DatabaseConnMaxLifetime) * time.Second,
+		Version:          version,
+		Migrations:       EmbeddedMigrations(),
 	})
 }
 

@@ -25,7 +25,7 @@ func TestSQLiteToPostgresMigrationKeepsEachInstantPostgresIntegration(t *testing
 			t.Cleanup(cancel)
 
 			sqlitePath := filepath.Join(t.TempDir(), "fixture.db")
-			sqliteDB, err := New(sqlitePath)
+			sqliteDB, err := New(sqlitePath, "")
 			require.NoError(t, err)
 			_, err = sqliteDB.Conn().ExecContext(ctx, `CREATE TABLE utc_migration (label TEXT PRIMARY KEY, ts TIMESTAMP)`)
 			require.NoError(t, err)
@@ -35,7 +35,7 @@ func TestSQLiteToPostgresMigrationKeepsEachInstantPostgresIntegration(t *testing
 			require.NoError(t, err)
 			require.NoError(t, sqliteDB.Close())
 
-			pgDB, err := Open(OpenOptions{Engine: string(DialectPostgres), PostgresDSN: testDSN})
+			pgDB, err := Open(OpenOptions{Engine: string(DialectPostgres), PostgresDSN: testDSN, Migrations: EmbeddedMigrations()})
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, pgDB.Close()) })
 			_, err = pgDB.ExecContext(ctx, `CREATE TABLE utc_migration (label TEXT PRIMARY KEY, ts TIMESTAMP)`)

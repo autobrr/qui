@@ -4,10 +4,73 @@
 package database
 
 import (
+	"io/fs"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 )
+
+func TestOpenSQLiteWithShorterMigrationSetThenFullSetAppliesTheRest(t *testing.T) {
+	t.Parallel()
+
+	full := EmbeddedMigrations()
+	files, err := fs.Glob(full.SQLite, "*.sql")
+	if err != nil {
+		t.Fatalf("list migrations: %v", err)
+	}
+	const leftOut = 3
+	shorter := files[:len(files)-leftOut]
+	shorterSet := fstest.MapFS{}
+	for _, name := range shorter {
+		body, err := fs.ReadFile(full.SQLite, name)
+		if err != nil {
+			t.Fatalf("read migration %s: %v", name, err)
+		}
+		shorterSet[name] = &fstest.MapFile{Data: body}
+	}
+
+	path := filepath.Join(t.TempDir(), "qui.db")
+	open := func(migrations Migrations) []string {
+		t.Helper()
+		db, err := Open(OpenOptions{Engine: string(DialectSQLite), SQLitePath: path, Migrations: migrations})
+		if err != nil {
+			t.Fatalf("open database: %v", err)
+		}
+		defer db.Close()
+		return appliedMigrations(t, db)
+	}
+
+	if got := open(Migrations{SQLite: shorterSet}); !slices.Equal(got, shorter) {
+		t.Fatalf("applied after shorter set = %v, want %v", got, shorter)
+	}
+	if got := open(full); !slices.Equal(got, files) {
+		t.Fatalf("applied after full set = %v, want %v", got, files)
+	}
+}
+
+func appliedMigrations(t *testing.T, db *DB) []string {
+	t.Helper()
+	rows, err := db.Conn().QueryContext(t.Context(), "SELECT filename FROM migrations ORDER BY filename")
+	if err != nil {
+		t.Fatalf("read migrations: %v", err)
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan migration: %v", err)
+		}
+		names = append(names, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate migrations: %v", err)
+	}
+	return names
+}
 
 func TestBuildPostgresDSN(t *testing.T) {
 	t.Parallel()

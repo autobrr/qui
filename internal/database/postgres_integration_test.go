@@ -69,7 +69,7 @@ func TestMigratedSQLiteFilesmanagerCleanupPostgresIntegration(t *testing.T) {
 	t.Cleanup(cancel)
 
 	sqlitePath := filepath.Join(t.TempDir(), "fixture.db")
-	sqliteDB, err := New(sqlitePath)
+	sqliteDB, err := New(sqlitePath, "")
 	require.NoError(t, err)
 
 	var (
@@ -132,6 +132,7 @@ func TestMigratedSQLiteFilesmanagerCleanupPostgresIntegration(t *testing.T) {
 	pgDB, err := Open(OpenOptions{
 		Engine:      string(DialectPostgres),
 		PostgresDSN: testDSN,
+		Migrations:  EmbeddedMigrations(),
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() {
@@ -159,6 +160,7 @@ func openPostgresTestDB(t *testing.T) (*DB, context.Context) {
 	db, err := Open(OpenOptions{
 		Engine:      string(DialectPostgres),
 		PostgresDSN: testDSN,
+		Migrations:  EmbeddedMigrations(),
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() {
