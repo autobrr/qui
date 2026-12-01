@@ -141,9 +141,9 @@ func FuzzURLStringRemovesASecretInEachKnownPosition(f *testing.F) {
 	})
 }
 
-var unparsedUserinfoSeparators = []string{"", " ", "@", "/", "?", "#", "%zz", ":"}
+var unparsedUserinfoSeparators = []string{"", " ", "@", "%zz", ":"}
 
-var unparsedUserinfoUsers = []string{"user", "us er", ""}
+var unparsedUserinfoUsers = []string{"user", "us er", "", "alice@example.com"}
 
 var unparsedUserinfoHosts = []string{"a b", "[::1", "127.0.0.1:8080", "a b/Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP"}
 

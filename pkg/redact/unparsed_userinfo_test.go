@@ -25,6 +25,10 @@ func TestURLStringRedactsAPasswordInUserinfoThatDoesNotParse(t *testing.T) {
 		{"http://user:fake#pass@a b", "http://user:REDACTED@a b"},
 		{"http://user:fake pass@[::1", "http://user:REDACTED@[::1"},
 		{"http://user:fake%zzpass@jackett.local", "http://user:REDACTED@jackett.local"},
+		{"http://user:pw@a b/api?password=left@right-secret", "http://user:REDACTED@a b/api?password=REDACTED"},
+		{"http://user:pw@a b/proxy/left@right-secret/announce", "http://user:REDACTED@a b/proxy/REDACTED/announce"},
+		{"http://alice@example.com:fake pass@a b", "http://alice@example.com:REDACTED@a b"},
+		{"http://user:pw@a b/api?t=search&q=rig@example", "http://user:REDACTED@a b/api?t=search&q=rig@example"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {

@@ -32,7 +32,7 @@ func URLString(raw string) string {
 
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return regexRedact(unparsedUserinfoRegex.ReplaceAllString(raw, "${1}:REDACTED@"))
+		return regexRedact(unparsedUserinfoRedacted(raw))
 	}
 
 	modified := false
@@ -119,8 +119,6 @@ func URLError(err error) error {
 var userinfoPasswordRegex = regexp.MustCompile(`(://[^/:@\s]+):([^@\s]+)@`)
 
 var quotedURLInTextRegex = regexp.MustCompile(`"(?:https?|udp|wss?)://[^"\\\n]*"`)
-
-var unparsedUserinfoRegex = regexp.MustCompile(`(?s)^([^:/?#]+://[^/?#:@]*):.*@`)
 
 func String(s string) string {
 	if s == "" {
@@ -215,6 +213,27 @@ func jsonEscapedForms(secret string) []string {
 		}
 	}
 	return forms
+}
+
+func unparsedUserinfoRedacted(raw string) string {
+	_, rest, ok := strings.Cut(raw, "://")
+	if !ok {
+		return raw
+	}
+	authority := rest
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		authority = rest[:end]
+	}
+	at := strings.LastIndex(authority, "@")
+	if at < 0 {
+		return raw
+	}
+	colon := strings.Index(authority[:at], ":")
+	if colon < 0 {
+		return raw
+	}
+	start := len(raw) - len(rest)
+	return raw[:start+colon+1] + "REDACTED" + raw[start+at:]
 }
 
 func regexRedact(s string) string {
