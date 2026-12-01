@@ -104,6 +104,8 @@ func (sm *SyncManager) TrackerDetails(ctx context.Context, instanceID int, torre
 	return trackerDetailsFromManager(ctx, client, torrents), nil
 }
 
+var errNoWorkingTracker = errors.New("no working tracker")
+
 func (sm *SyncManager) ReannounceUntilTrackerWorks(ctx context.Context, instanceID int, hash string, attempts int, interval time.Duration) error {
 	for range attempts {
 		wait := time.NewTimer(interval)
@@ -133,7 +135,7 @@ func (sm *SyncManager) ReannounceUntilTrackerWorks(ctx context.Context, instance
 			return fmt.Errorf("failed to reannounce torrent: %w", err)
 		}
 	}
-	return nil
+	return fmt.Errorf("%w after %d retries", errNoWorkingTracker, attempts)
 }
 
 func reannounceTrackerWorks(trackers []qbt.TorrentTracker) bool {

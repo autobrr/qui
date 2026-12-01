@@ -133,7 +133,9 @@ func TestReannounceStopsAfterTheAttemptCountAndReannouncesBetweenReads(t *testin
 	synctest.Test(t, func(t *testing.T) {
 		rig.serveInProcess(t)
 		start := time.Now()
-		require.NoError(t, rig.sm.ReannounceUntilTrackerWorks(t.Context(), 1, flagsHashError, 3, time.Minute))
+		err := rig.sm.ReannounceUntilTrackerWorks(t.Context(), 1, flagsHashError, 3, time.Minute)
+		require.ErrorIs(t, err, errNoWorkingTracker)
+		require.EqualError(t, err, "no working tracker after 3 retries")
 		require.Equal(t, 3*time.Minute, time.Since(start))
 		read, reannounce := "trackers "+flagsHashError, "reannounce "+flagsHashError
 		require.Equal(t, []string{read, reannounce, read, reannounce, read, reannounce}, rig.takeCalls())
@@ -170,7 +172,7 @@ func TestReannounceReadShowsUnregisteredBeforeTheNextPass(t *testing.T) {
 		require.Equal(t, TrackerHealthError, rig.health(t)[flagsHashError])
 		rig.turnUnregistered(flagsHashError)
 		seen := rig.seenQueue()
-		require.NoError(t, rig.sm.ReannounceUntilTrackerWorks(t.Context(), 1, flagsHashError, 1, time.Minute))
+		require.ErrorIs(t, rig.sm.ReannounceUntilTrackerWorks(t.Context(), 1, flagsHashError, 1, time.Minute), errNoWorkingTracker)
 		require.Equal(t, []string{"trackers " + flagsHashError, "reannounce " + flagsHashError}, rig.takeCalls())
 
 		rig.sm.applySeenTrackers(t.Context(), 1, takeSeen(t, seen)...)

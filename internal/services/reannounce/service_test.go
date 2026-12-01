@@ -669,11 +669,13 @@ func newScanTestService(t *testing.T, version string, torrents map[string]qbt.To
 		case "/api/v2/torrents/trackers":
 			torrent := torrents[strings.ToLower(r.URL.Query().Get("hash"))]
 			assert.NoError(t, json.MarshalWrite(w, torrent.Trackers))
+		case "/api/v2/torrents/reannounce":
 		default:
 			t.Errorf("unexpected qBittorrent request: %s", r.URL.Path)
 			http.NotFound(w, r)
 		}
 	}))
+	server.Config.SetKeepAlivesEnabled(false)
 	t.Cleanup(server.Close)
 	db := testdb.NewMigratedSQLite(t, "reannounce-scan")
 	instances, err := models.NewInstanceStore(db, make([]byte, 32))

@@ -90,6 +90,8 @@ const defaultHistorySize = 50
 
 const maxConcurrentJobsPerInstance = 4
 
+const jobSetupAllowance = 5 * time.Minute
+
 type MonitoredTorrentState string
 
 const (
@@ -486,10 +488,16 @@ func (s *Service) enqueue(instanceID int, hash string, torrentName string, track
 	return true
 }
 
+func jobDeadline(settings *models.InstanceReannounceSettings) time.Duration {
+	return time.Duration(settings.MaxRetries)*retryInterval(settings) + jobSetupAllowance
+}
+
+func retryInterval(settings *models.InstanceReannounceSettings) time.Duration {
+	return time.Duration(settings.ReannounceIntervalSeconds) * time.Second
+}
+
 func (s *Service) executeJob(parentCtx context.Context, instanceID int, hash string, torrentName string, initialTrackers string) {
-	ctx, cancel := context.WithTimeout(parentCtx, 5*time.Minute)
-	defer cancel()
-	settings := s.getSettings(ctx, instanceID)
+	settings := s.getSettings(parentCtx, instanceID)
 	if settings == nil {
 		settings = models.DefaultInstanceReannounceSettings(instanceID)
 	}
@@ -497,6 +505,8 @@ func (s *Service) executeJob(parentCtx context.Context, instanceID int, hash str
 		s.recordActivity(instanceID, hash, torrentName, initialTrackers, ActivityOutcomeSkipped, "monitoring disabled or no matching scope")
 		return
 	}
+	ctx, cancel := context.WithTimeout(parentCtx, jobDeadline(settings))
+	defer cancel()
 	if _, err := s.clientPool.GetClient(ctx, instanceID); err != nil {
 		log.Debug().Err(err).Int("instanceID", instanceID).Str("hash", hash).Msg("reannounce: client unavailable")
 		s.recordActivity(instanceID, hash, torrentName, initialTrackers, ActivityOutcomeFailed, fmt.Sprintf("client unavailable: %v", err))
@@ -531,8 +541,7 @@ func (s *Service) executeJob(parentCtx context.Context, instanceID int, hash str
 	}
 	s.recordActivity(instanceID, hash, torrentName, freshTrackers, ActivityOutcomeStarted, fmt.Sprintf("reannounce job started (max %d retries)", settings.MaxRetries))
 
-	interval := time.Duration(settings.ReannounceIntervalSeconds) * time.Second
-	if err := s.syncManager.ReannounceUntilTrackerWorks(ctx, instanceID, hash, settings.MaxRetries, interval); err != nil {
+	if err := s.syncManager.ReannounceUntilTrackerWorks(ctx, instanceID, hash, settings.MaxRetries, retryInterval(settings)); err != nil {
 		log.Debug().Err(err).Int("instanceID", instanceID).Str("hash", hash).Msg("reannounce: retry failed")
 		s.recordActivity(instanceID, hash, torrentName, freshTrackers, ActivityOutcomeFailed, fmt.Sprintf("reannounce failed: %v", err))
 		return
@@ -915,7 +924,7 @@ func (s *Service) currentTime() time.Time {
 
 func (s *Service) effectiveDebounceWindow(settings *models.InstanceReannounceSettings) time.Duration {
 	if settings != nil && settings.Aggressive {
-		if interval := time.Duration(settings.ReannounceIntervalSeconds) * time.Second; interval > 0 {
+		if interval := retryInterval(settings); interval > 0 {
 			return interval
 		}
 	}
