@@ -63,7 +63,11 @@ func (h *UpdateChannelHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *UpdateChannelHandler) save(ctx context.Context, channel version.Channel) error {
-	h.saving <- struct{}{}
+	select {
+	case h.saving <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 	defer func() { <-h.saving }()
 	if err := h.store.SetChannel(ctx, channel); err != nil {
 		return err

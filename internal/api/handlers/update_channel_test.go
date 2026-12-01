@@ -92,3 +92,47 @@ func TestUpdateChannelOverlappingSavesLeaveTheSavedChannelRunning(t *testing.T) 
 		require.Equal(t, store.saved, service.Channel())
 	})
 }
+
+func TestUpdateChannelCanceledSaveLeavesTheQueueAndKeepsTheSlotHeld(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := &heldChannelStore{release: make(chan struct{})}
+		service := update.NewService(zerolog.Nop(), false, "v1.37.2", "qui-test", version.ChannelStable)
+		handler := NewUpdateChannelHandler(store, service, version.ChannelStable)
+		save := func(ctx context.Context, channel string) {
+			request := httptest.NewRequestWithContext(ctx, http.MethodPut, "/api/update-channel", strings.NewReader(`{"channel":"`+channel+`"}`))
+			handler.Update(httptest.NewRecorder(), request)
+		}
+
+		var saves sync.WaitGroup
+		saves.Go(func() { save(t.Context(), "nightly") })
+		synctest.Wait()
+
+		canceled, cancel := context.WithCancel(t.Context())
+		cancel()
+		returned := make(chan struct{})
+		saves.Go(func() {
+			save(canceled, "stable")
+			close(returned)
+		})
+		synctest.Wait()
+		canceledLeftTheQueue := false
+		select {
+		case <-returned:
+			canceledLeftTheQueue = true
+		default:
+		}
+
+		saves.Go(func() { save(t.Context(), "stable") })
+		synctest.Wait()
+		store.mu.Lock()
+		writesWhileHeld := store.writes
+		store.mu.Unlock()
+
+		close(store.release)
+		saves.Wait()
+		require.True(t, canceledLeftTheQueue, "a canceled save still waits for the save slot")
+		require.Equal(t, 1, writesWhileHeld, "a save ran while the first save held the slot")
+		require.Equal(t, 2, store.writes)
+		require.Equal(t, version.ChannelStable, service.Channel())
+	})
+}
