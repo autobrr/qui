@@ -37,7 +37,7 @@ type healthChecker interface {
 
 type syncReader interface {
 	GetTorrentRefsFresh(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
 	InstanceFolders(ctx context.Context, d fsops.PathDialect, instanceID int) (qbittorrent.InstanceFolders, error)
 }
 
@@ -250,17 +250,46 @@ func scanRootsFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent) []strin
 	return roots
 }
 
+type rootSide uint8
+
+const (
+	sideA rootSide = 1 << iota
+	sideB
+)
+
 func scanRootsOverlap(d fsops.PathDialect, a, b []string) bool {
 	if len(a) == 0 || len(b) == 0 {
 		return false
 	}
 
-	isEmpty := func(p string) bool { return p == "" }
-	normA := slices.DeleteFunc(normalizePaths(d, a), isEmpty)
-	normB := slices.DeleteFunc(normalizePaths(d, b), isEmpty)
-	for _, na := range normA {
-		for _, nb := range normB {
-			if na == nb || isPathUnderNormalized(d, na, nb) || isPathUnderNormalized(d, nb, na) {
+	sep := d.Separator()
+	roots := make(map[string]rootSide, len(a)+len(b))
+	rootEndsWithSep := false
+	add := func(paths []string, side rootSide) {
+		for _, p := range paths {
+			if norm := fsops.NormalizePath(d, p); norm != "" {
+				roots[norm] |= side
+				rootEndsWithSep = rootEndsWithSep || strings.HasSuffix(norm, sep)
+			}
+		}
+	}
+	add(a, sideA)
+	add(b, sideB)
+	onOtherSide := func(prefix string, side rootSide) bool { return roots[prefix]&^side != 0 }
+	for p, side := range roots {
+		if side == sideA|sideB {
+			return true
+		}
+		for i := 0; ; i += len(sep) {
+			next := strings.Index(p[i:], sep)
+			if next < 0 {
+				break
+			}
+			i += next
+			if onOtherSide(p[:i], side) {
+				return true
+			}
+			if rootEndsWithSep && onOtherSide(p[:i+len(sep)], side) {
 				return true
 			}
 		}
@@ -276,6 +305,10 @@ func (s *Service) Start(ctx context.Context) {
 		log.Error().Err(err).Msg("orphanscan: failed to recover stuck runs")
 	}
 	go s.loop(ctx)
+}
+
+func (s *Service) WaitForRuns() {
+	s.runs.Wait()
 }
 
 func (s *Service) loop(ctx context.Context) {
@@ -755,8 +788,8 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 
 	var allOrphans []OrphanFile
 
-	expectedAbsent := make(map[string]struct{}, len(result.declaredOnlyRoots))
-	for _, root := range result.declaredOnlyRoots {
+	expectedAbsent := make(map[string]struct{})
+	for _, root := range slices.Concat(result.declaredOnlyRoots, result.unwrittenRoots) {
 		expectedAbsent[root] = struct{}{}
 	}
 	walkErrors, missingRoots := unreachableCoveredRoots(ctx, scanRoots, walkRoots, expectedAbsent, backend)
@@ -1759,13 +1792,23 @@ func scanIgnorePaths(ctx context.Context, configured, scanRoots []string, result
 }
 
 func dedupeCaseVariantRoots(ctx context.Context, roots []string, backend fsops.Backend, instance *models.Instance) []string {
+	kept, _ := dedupeCaseVariantRootAliases(ctx, roots, backend, instance)
+	return kept
+}
+
+func dedupeCaseVariantRootAliases(ctx context.Context, roots []string, backend fsops.Backend, instance *models.Instance) (kept []string, mergedInto map[string]string) {
 	if len(roots) < 2 {
-		return roots
+		return roots, nil
 	}
 
+	type firstRoot struct {
+		root string
+		info *fsops.LstatInfo
+	}
 	d := backend.Paths()
-	kept := make([]string, 0, len(roots))
-	seen := make(map[string]*fsops.LstatInfo, len(roots))
+	kept = make([]string, 0, len(roots))
+	mergedInto = make(map[string]string)
+	seen := make(map[string]firstRoot, len(roots))
 	exact := make(map[string]struct{}, len(roots))
 	for _, root := range roots {
 		cleaned := d.Clean(root)
@@ -1778,17 +1821,18 @@ func dedupeCaseVariantRoots(ctx context.Context, roots []string, backend fsops.B
 		norm := fsops.NormalizePath(d, root)
 		info, _ := backend.Lstat(ctx, root)
 
-		if prev, ok := seen[norm]; ok && prev != nil && info != nil && sameRootIdentity(prev, info, instance) {
+		if prev, ok := seen[norm]; ok && prev.info != nil && info != nil && sameRootIdentity(prev.info, info, instance) {
 			log.Debug().Str("root", root).Msg("orphanscan: dropped scan root that is the same directory as an earlier root")
+			mergedInto[root] = prev.root
 			continue
 		}
 
 		kept = append(kept, root)
 		if _, ok := seen[norm]; !ok {
-			seen[norm] = info
+			seen[norm] = firstRoot{root: root, info: info}
 		}
 	}
-	return kept
+	return kept, mergedInto
 }
 
 func addAbsoluteScanRoot(d fsops.PathDialect, scanRoots map[string]struct{}, root string) {
@@ -1867,6 +1911,7 @@ type buildFileMapResult struct {
 	metadataRoots     []string
 	categoryPaths     []string
 	declaredOnlyRoots []string
+	unwrittenRoots    []string
 	torrentCount      int
 	torrentPaths      []string
 	peerRoots         []string
@@ -1889,6 +1934,7 @@ func buildFileMapFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent, file
 	scanRoots := make(map[string]struct{})
 	skippedRoots := make(map[string]struct{})
 	metadataRoots := make(map[string]struct{})
+	written := make(map[string]struct{})
 	stableMissingFiles := 0
 	var torrentPaths []string
 
@@ -1938,6 +1984,12 @@ func buildFileMapFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent, file
 		if actualSavePath != "" && actualSavePath != savePath {
 			add(actualSavePath)
 		}
+		first, second := writtenRoots(torrent, savePath, actualSavePath)
+		for _, root := range [...]string{first, second} {
+			if root != "" {
+				written[root] = struct{}{}
+			}
+		}
 	}
 
 	if stableMissingFiles > 0 {
@@ -1948,12 +2000,13 @@ func buildFileMapFromTorrents(d fsops.PathDialect, torrents []*qbt.Torrent, file
 	scanRootList := filterCoveredScanRoots(d, sortedRoots(scanRoots), skippedRootList)
 
 	return &buildFileMapResult{
-		fileMap:       tfm,
-		scanRoots:     scanRootList,
-		skippedRoots:  skippedRootList,
-		metadataRoots: sortedRoots(metadataRoots),
-		torrentCount:  len(torrents),
-		torrentPaths:  torrentPaths,
+		fileMap:        tfm,
+		scanRoots:      scanRootList,
+		skippedRoots:   skippedRootList,
+		metadataRoots:  sortedRoots(metadataRoots),
+		unwrittenRoots: rootsNoTorrentWroteTo(scanRootList, written),
+		torrentCount:   len(torrents),
+		torrentPaths:   torrentPaths,
 	}, nil
 }
 
@@ -2057,8 +2110,7 @@ func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scan
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
 
-	filesCtx := qbittorrent.WithForceFilesRefresh(ctx)
-	filesByHash, err := s.sync.GetTorrentFilesBatch(filesCtx, instanceID, torrentHashes(torrents))
+	filesByHash, err := s.sync.GetTorrentFilesBatch(ctx, instanceID, torrentHashes(torrents), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrent files: %w", err)
 	}
@@ -2068,7 +2120,9 @@ func (s *Service) buildInstanceFileMap(ctx context.Context, instanceID int, scan
 		return nil, err
 	}
 	result.transferFolders = transferFolders
-	result.scanRoots = dedupeCaseVariantRoots(ctx, result.scanRoots, backend, scanned)
+	var mergedInto map[string]string
+	result.scanRoots, mergedInto = dedupeCaseVariantRootAliases(ctx, result.scanRoots, backend, scanned)
+	result.unwrittenRoots = rootsNoMergedAliasWroteTo(result.unwrittenRoots, mergedInto)
 	return result, nil
 }
 
@@ -2141,7 +2195,7 @@ func (s *Service) mergeRouted(ctx context.Context, instanceID int, d fsops.PathD
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	routed, err := s.crossSeedRoutes.LoadRouted(ctx, freshTorrents{s.sync}, instanceID)
+	routed, err := s.crossSeedRoutes.LoadRouted(ctx, freshTorrents{s.sync}, instanceID, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	switch {
 	case errors.Is(err, crossseedroute.ErrUnavailable):
 		return fmt.Errorf("%w. Enable it in qui or clear the cross-seed route of this instance", crossseedroute.CrossSeedUnavailable(err))
@@ -2169,8 +2223,8 @@ func (r freshTorrents) GetAllTorrentRefs(ctx context.Context, instanceID int) ([
 	return r.sync.GetTorrentRefsFresh(ctx, instanceID, qbittorrent.TorrentRefFilter{WithHelperTorrents: true})
 }
 
-func (r freshTorrents) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
-	return r.sync.GetTorrentFilesBatch(qbittorrent.WithForceFilesRefresh(ctx), instanceID, hashes)
+func (r freshTorrents) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	return r.sync.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func torrentHashes(torrents []*qbt.Torrent) []string {

@@ -112,6 +112,8 @@ If the value is rounded or unequal, qui cannot approve that fallback. It only pa
 
 If the value is `0`, qui uses a narrow name-only preflight. This preflight can approve the action download, but it cannot approve an add.
 
+For music, the preflight also rejects a format that differs from your torrent's name: FLAC against MP3, a different MP3 bitrate such as 320 against V0, or 16-bit against 24-bit FLAC when your torrent's name states the bit depth. If your torrent's name has no artist and no format, a matching album title alone is not enough.
+
 If you enable **Skip recheck**, `/check` rejects title, season, episode, and split release-group fallbacks before autobrr downloads the torrent file.
 
 ### 3. Configure Retry Handling

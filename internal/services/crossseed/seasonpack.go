@@ -24,6 +24,7 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/pkg/hardlinktree"
@@ -948,7 +949,7 @@ func (s *Service) lookupSeasonPackEpisodeTotal(ctx context.Context, torrentName 
 	if s.arrService != nil {
 		result, err := s.arrService.LookupSeasonEpisodeTotal(ctx, torrentName, packRelease.Series)
 		if err != nil {
-			log.Debug().Err(err).Str("torrentName", torrentName).Int("season", packRelease.Series).
+			log.Trace().Err(err).Str("torrentName", torrentName).Int("season", packRelease.Series).
 				Msg("season pack: failed to resolve Sonarr season total")
 		} else if result != nil {
 			season = seasonLookup{total: result.TotalEpisodes, titles: result.Titles, fromSonarr: true}
@@ -963,7 +964,7 @@ func (s *Service) lookupSeasonPackEpisodeTotal(ctx context.Context, torrentName 
 		for _, showTitle := range seasonPackMetadataTitles(packRelease) {
 			total, err := metaSvc.LookupEpisodeTotal(ctx, showTitle, packRelease.Series)
 			if err != nil {
-				log.Debug().Err(err).Str("torrentName", torrentName).Str("title", showTitle).Int("season", packRelease.Series).
+				log.Trace().Err(err).Str("torrentName", torrentName).Str("title", showTitle).Int("season", packRelease.Series).
 					Msg("season pack: metadata provider lookup failed")
 			} else if total > 0 {
 				season.total = total
@@ -1190,7 +1191,7 @@ func (s *Service) resolveSeasonPackLocalFilesForCandidates(
 		}
 	}
 
-	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{})
 	if err != nil {
 		return nil, nil, fmt.Errorf("load matched episode files: %w", err)
 	}

@@ -1435,7 +1435,7 @@ func (f *fakeSyncManager) GetTorrentRefs(_ context.Context, instanceID int, filt
 	return nil, fmt.Errorf("instance %d not found", instanceID)
 }
 
-func (f *fakeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *fakeSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if len(f.files) == 0 {
 		return nil, errors.New("files not configured")
 	}
@@ -1488,7 +1488,11 @@ func (f *fakeSyncManager) BulkAction(_ context.Context, _ int, _ []string, _ str
 	return errors.New("BulkAction not implemented in fakeSyncManager")
 }
 
-func (f *fakeSyncManager) RenameTorrent(_ context.Context, _ int, _, _ string) error {
+func (f *fakeSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return f.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
+}
+
+func (f *fakeSyncManager) RenameTorrent(_ context.Context, _ int, _, _ string, _ internalqb.Actor) error {
 	return errors.New("RenameTorrent not implemented in fakeSyncManager")
 }
 
@@ -1686,6 +1690,10 @@ func (m *mockRecoverSyncManager) BulkAction(_ context.Context, instanceID int, h
 		}
 	}
 	return nil
+}
+
+func (m *mockRecoverSyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
 func (m *mockRecoverSyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
@@ -1905,7 +1913,7 @@ func (f *infohashTestSyncManager) GetTorrentRefs(_ context.Context, instanceID i
 	return testTorrentRefs(copied), nil
 }
 
-func (f *infohashTestSyncManager) GetTorrentFilesBatch(_ context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *infohashTestSyncManager) GetTorrentFilesBatch(_ context.Context, instanceID int, hashes []string, _ internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	result := make(map[string]qbt.TorrentFiles, len(hashes))
 	if instFiles, ok := f.files[instanceID]; ok {
 		for _, h := range hashes {

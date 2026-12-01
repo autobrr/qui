@@ -237,3 +237,8 @@ func logRSSPaths(event *zerolog.Event, err error, fields ...string) *zerolog.Eve
 	}
 	return event
 }
+
+func logRSSFeedURL(event *zerolog.Event, err error, feedURL string) *zerolog.Event {
+	hidden := secrets.StandIn(feedURL)
+	return event.Str(zerolog.ErrorFieldName, strings.ReplaceAll(err.Error(), feedURL, hidden)).Str("url", hidden)
+}

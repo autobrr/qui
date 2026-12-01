@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -43,8 +44,14 @@ func TestSearchIndexerErrorsKeepsFirstError(t *testing.T) {
 	capture.record(3, 8, nil)
 	capture.record(4, 0, errors.New("no indexer id"))
 
+	until := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	capture.record(5, 9, fmt.Errorf("search: %w", &jackett.RateLimitError{IndexerName: "Synthetic", Kind: jackett.WaitProwlarrUnavailable, RetryAt: until}))
+
 	snap := capture.snapshot()
-	assert.Equal(t, map[int]string{7: "connection refused"}, snap)
+	assert.Equal(t, "connection refused", snap[7].detail)
+	assert.Nil(t, snap[7].wait)
+	assert.Equal(t, &jackett.IndexerWait{Kind: jackett.WaitProwlarrUnavailable, Until: until}, snap[9].wait)
+	assert.Len(t, snap, 2)
 }
 
 func TestBuildSearchIndexerOutcomes(t *testing.T) {
@@ -52,7 +59,7 @@ func TestBuildSearchIndexerOutcomes(t *testing.T) {
 		name       string
 		requested  []int
 		covered    []int
-		errs       map[int]string
+		errs       map[int]searchIndexerError
 		excluded   map[int]string
 		candidates map[int]int
 		want       []SearchIndexerOutcome
@@ -63,9 +70,9 @@ func TestBuildSearchIndexerOutcomes(t *testing.T) {
 		},
 		{
 			name:       "statuses partition the requested set",
-			requested:  []int{4, 1, 2, 3},
+			requested:  []int{4, 1, 2, 3, 5},
 			covered:    []int{1},
-			errs:       map[int]string{2: "timeout"},
+			errs:       map[int]searchIndexerError{2: {detail: "timeout"}, 5: {detail: "unavailable", wait: &jackett.IndexerWait{Kind: jackett.WaitProwlarrUnavailable}}},
 			excluded:   map[int]string{3: "already seeded from this tracker"},
 			candidates: map[int]int{1: 6},
 			want: []SearchIndexerOutcome{
@@ -73,6 +80,7 @@ func TestBuildSearchIndexerOutcomes(t *testing.T) {
 				{IndexerID: 2, Status: searchIndexerStatusError, Detail: "timeout"},
 				{IndexerID: 3, Status: searchIndexerStatusExcluded, Detail: "already seeded from this tracker"},
 				{IndexerID: 4, Status: searchIndexerStatusNotCovered},
+				{IndexerID: 5, Status: searchIndexerStatusError, Detail: "unavailable", Wait: &jackett.IndexerWait{Kind: jackett.WaitProwlarrUnavailable}},
 			},
 		},
 		{

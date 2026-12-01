@@ -34,6 +34,7 @@ type LatestVersionResponse struct {
 	Name        string `json:"name,omitempty"`
 	HTMLURL     string `json:"html_url"`
 	PublishedAt string `json:"published_at"`
+	Body        string `json:"body,omitempty"`
 }
 
 type VersionResponse struct {
@@ -78,6 +79,9 @@ func (h *VersionHandler) GetLatestVersion(w http.ResponseWriter, r *http.Request
 
 	if release.Name != nil {
 		response.Name = *release.Name
+	}
+	if release.Body != nil {
+		response.Body = *release.Body
 	}
 
 	RespondJSON(w, r, http.StatusOK, response)

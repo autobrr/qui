@@ -333,7 +333,7 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 			switch change.Field {
 			case "category":
 				desired := normalizeCategoryPtr(asString(change.Desired))
-				if err := s.torrentWriter.SetCategory(ctx, instanceID, []string{update.Hash}, desired); err != nil {
+				if err := s.torrentWriter.SetCategory(ctx, instanceID, []string{update.Hash}, desired, restoreActor); err != nil {
 					appendRestoreError(errs, "set_category", update.Hash, err)
 				} else {
 					supportedApplied = true
@@ -378,13 +378,13 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 		return warnings, nil
 	}
 
-	if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, deleteTargets, false, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorBackupRestore}); err != nil {
+	if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, deleteTargets, false, restoreActor); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Strs("hashes", deleteTargets).Msg("Restore: bulk torrent delete failed, retry individually")
 		for _, hash := range deleteTargets {
 			if err := ctx.Err(); err != nil {
 				return warnings, err
 			}
-			if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, []string{hash}, false, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorBackupRestore}); err != nil {
+			if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, []string{hash}, false, restoreActor); err != nil {
 				appendRestoreError(errs, "delete_torrent", hash, err)
 				continue
 			}
@@ -488,3 +488,5 @@ func asStringSlice(value any) []string {
 		return nil
 	}
 }
+
+var restoreActor = qbittorrent.Actor{Kind: qbittorrent.ActorBackupRestore}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 )
 
@@ -59,7 +60,7 @@ func TestTransferChecksATorrentThatItRenamed(t *testing.T) {
 			r.connect()
 			data := numbered("E01", 40)
 			hash := r.seedOneFile(data, "", episode)
-			require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, hash, episode, "Season 1/Pilot.mkv"))
+			require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, hash, episode, "Season 1/Pilot.mkv", qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 
 			record := r.run(transfer.Request{SourceInstanceID: r.source.ID, Hash: hash, TargetInstanceID: r.target.ID})
 
@@ -92,7 +93,7 @@ func TestTransferFailsWhenTheCheckAfterTheRenameFails(t *testing.T) {
 	r := newRig(t)
 	data := numbered("E01", 40)
 	hash := r.seedOneFile(data, "", episode)
-	require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, hash, episode, "Pilot.mkv"))
+	require.NoError(t, r.sync.RenameTorrentFile(t.Context(), r.source.ID, hash, episode, "Pilot.mkv", qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 	r.dst.OnWrite = func(endpoint string) {
 		if endpoint == "torrents/recheck" {
 			require.NoError(t, os.WriteFile(filepath.Join(r.dstDir, "Pilot.mkv"), numbered("XXX", 40), 0o600))
@@ -112,7 +113,7 @@ func TestTransferFailsWhenTheCheckAfterTheRenameFails(t *testing.T) {
 func (r *rig) seedMovedFolder(data []byte) string {
 	r.t.Helper()
 	hash := r.seedOneFile(data, "Subfolder", "Show.S01E01/"+episode)
-	require.NoError(r.t, r.sync.RenameTorrentFile(r.t.Context(), r.source.ID, hash, "Show.S01E01/"+episode, "Show/"+episode))
+	require.NoError(r.t, r.sync.RenameTorrentFile(r.t.Context(), r.source.ID, hash, "Show.S01E01/"+episode, "Show/"+episode, qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 	other := numbered("XXX", len(data))
 	write(r.t, filepath.Join(r.dstDir, "Show.S01E01"), map[string][]byte{episode: other})
 	return hash

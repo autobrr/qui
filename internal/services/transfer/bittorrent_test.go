@@ -191,6 +191,23 @@ func TestTransferTorrentWritesTheTemporaryNamesOfTheCopy(t *testing.T) {
 	r.requireNoHelpers(record)
 }
 
+func TestTransferTorrentRenamesATransferTorrentThatTheSourceListsLate(t *testing.T) {
+	r := newRigOn(t, overSFTP, onDisk)
+	r.connect()
+	s := newShow(t, showName)
+	r.seed(s)
+	r.src.ListAfterSyncs = 5
+	req := r.request(s)
+	req.Options.ForcedWay = transfer.WayBitTorrent
+
+	record := r.run(req)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, transfer.WayBitTorrent, record.Way)
+	require.Equal(t, 2, r.src.Writes("torrents/renameFile"))
+	require.Equal(t, contents(s, showName), tree(t, r.dstDir))
+}
+
 func TestTransferTorrentConnectsAfterTheCheckOnTheSource(t *testing.T) {
 	r := newRigOn(t, overSFTP, onDisk)
 	r.connect()

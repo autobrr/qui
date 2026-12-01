@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -19,6 +21,7 @@ import (
 	localbackend "github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 	"github.com/autobrr/qui/internal/testutil/sshtest"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/hardlink"
@@ -145,7 +148,7 @@ type crossFilesReader struct {
 	files    qbt.TorrentFiles
 }
 
-func (r crossFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (r crossFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	out := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, hash := range hashes {
 		out[hash] = r.files
@@ -233,4 +236,64 @@ func TestCrossScopeInstancesAreTrustedOnly(t *testing.T) {
 	ids, err := service.listCrossScopeInstances(t.Context(), rule.ID)
 	require.NoError(t, err)
 	require.Equal(t, []int{local.ID}, ids)
+}
+
+const lstatBudgetExhausted = "automations: cross-instance Lstat budget exhausted, some deficits may be unresolved"
+
+func crossScanLog(t *testing.T, instanceID int, fn func()) logbudget.Lines {
+	t.Helper()
+	tag := `"instanceID":` + strconv.Itoa(instanceID) + `,`
+	return logbudget.CountWhere(t, func(text string) bool { return strings.Contains(text, tag) }, fn)
+}
+
+func TestCrossScopeResolvesADeficitThatAnotherLocalInstanceLinks(t *testing.T) {
+	const instanceID = 956
+	dir := t.TempDir()
+	fid := createFile(t, filepath.Join(dir, "movie.mkv"))
+	service, _ := newLocalGateService(t, instanceID, &switchableRow{row: localRow},
+		crossFilesReader{savePath: dir, files: qbt.TorrentFiles{{Name: "movie.mkv"}}})
+	deficits := map[fsops.FileKey]*fileIDTracker{testFileKey(fid, nil): {nlink: 2, uniquePathCount: 1}}
+	state := &hardlinkBuildState{seenPaths: map[string]struct{}{}}
+
+	var stats crossScan
+	lines := crossScanLog(t, instanceID, func() {
+		stats = service.scanOtherInstancesForDeficits(t.Context(), instanceID, []int{instanceID + 1}, deficits, state)
+	})
+
+	require.Equal(t, 1, stats.scanned)
+	require.Equal(t, 1, stats.lstatCalls)
+	require.Empty(t, deficits, "the link on the other instance is the second of two")
+	require.Zero(t, lines.Message(lstatBudgetExhausted))
+}
+
+type missingFiles struct {
+	fsops.Backend
+}
+
+func (missingFiles) Lstat(_ context.Context, p string) (*fsops.LstatInfo, error) {
+	return nil, &fs.PathError{Op: "lstat", Path: p, Err: fs.ErrNotExist}
+}
+
+func TestCrossScopeStopsAtTheLstatBudget(t *testing.T) {
+	const instanceID = 957
+	dir := t.TempDir()
+	fid := createFile(t, filepath.Join(dir, "movie.mkv"))
+	files := make(qbt.TorrentFiles, maxCrossInstanceLstatCalls+1)
+	for i := range files {
+		files[i].Name = "missing-" + strconv.Itoa(i) + ".mkv"
+	}
+	service, _ := newLocalGateService(t, instanceID, &switchableRow{row: localRow}, crossFilesReader{savePath: dir, files: files})
+	service.backendPool = fsops.NewPoolWithRemote(&switchableRow{row: localRow}, missingFiles{localbackend.NewBackend()}, nil)
+	deficits := map[fsops.FileKey]*fileIDTracker{testFileKey(fid, nil): {nlink: 2, uniquePathCount: 1}}
+	state := &hardlinkBuildState{seenPaths: map[string]struct{}{}}
+
+	var stats crossScan
+	lines := crossScanLog(t, instanceID, func() {
+		stats = service.scanOtherInstancesForDeficits(t.Context(), instanceID, []int{instanceID + 1}, deficits, state)
+	})
+
+	require.Equal(t, maxCrossInstanceLstatCalls, stats.lstatCalls)
+	require.Equal(t, maxCrossInstanceLstatCalls, stats.lstatErrors)
+	require.Len(t, deficits, 1)
+	require.Equal(t, 1, lines.Message(lstatBudgetExhausted))
 }

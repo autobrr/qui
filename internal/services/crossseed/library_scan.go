@@ -646,7 +646,7 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 	}
 
 	if len(contested) > 0 {
-		filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, contested)
+		filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, contested, qbittorrent.FileListRead{})
 		if err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to batch fetch torrent files for deduplication")
 		}

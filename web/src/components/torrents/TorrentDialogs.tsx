@@ -13,9 +13,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog"
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import {
   Dialog,
   DialogContent,
@@ -1669,25 +1669,24 @@ interface LimitSheetProps {
 
 function LimitSheet({ open, onOpenChange, title, description, headerAction, unresolvedMessage, cancelLabel, confirmLabel, confirmDisabled, onConfirm, children }: LimitSheetProps) {
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[92dvh]">
-        <DrawerHeader className="flex items-start justify-between gap-3 text-left">
-          <div className="space-y-1">
-            <DrawerTitle className="text-base">{title}</DrawerTitle>
-            <DrawerDescription>{description}</DrawerDescription>
-          </div>
-          {headerAction}
-        </DrawerHeader>
-        <div className="min-h-0 flex-1 divide-y overflow-y-auto px-4">{children}</div>
-        <div className="shrink-0 space-y-2 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      headerAction={headerAction}
+      footer={
+        <div className="space-y-2">
           {unresolvedMessage && <p className="text-xs text-warning">{unresolvedMessage}</p>}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)}>{cancelLabel}</Button>
             <Button className="h-11" disabled={confirmDisabled} onClick={onConfirm}>{confirmLabel}</Button>
           </div>
         </div>
-      </DrawerContent>
-    </Drawer>
+      }
+    >
+      <div className="divide-y">{children}</div>
+    </BottomSheet>
   )
 }
 

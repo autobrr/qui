@@ -6,15 +6,17 @@
 import { AUTOMATIONS_NAV_GROUPS, DEFAULT_AUTOMATIONS_TAB } from "@/components/automations/tabs"
 import { CROSS_SEED_NAV_GROUPS, DEFAULT_CROSS_SEED_TAB } from "@/components/cross-seed/tabs"
 import { NAV_ITEMS } from "@/components/layout/navigation"
+import { openProblemReport } from "@/components/problem-reports/open"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS } from "@/components/settings/tabs"
 import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { useInstances } from "@/hooks/useInstances"
+import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { isDemo } from "@/lib/demo"
 import { useIncognitoMode } from "@/lib/incognito"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
 import { useLocation, useNavigate } from "@tanstack/react-router"
-import { EyeOff, GitBranch, HardDrive, Plus, Rss, Settings, Zap } from "lucide-react"
+import { EyeOff, GitBranch, HardDrive, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { PaletteEntry, PaletteGroup } from "./palette"
 import { useThemeEntry } from "./useThemeEntry"
@@ -27,6 +29,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
   const { state: layoutRoute } = useLayoutRoute()
   const [incognito, setIncognito] = useIncognitoMode()
   const themeEntry = useThemeEntry(close)
+  const problemReportsAvailable = useProblemReportsAvailable()
 
   const pathname = location.pathname
   const routeSearch = location.search as Record<string, unknown>
@@ -186,6 +189,14 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     },
     themeEntry
   )
+  if (problemReportsAvailable) {
+    actionEntries.push({
+      id: "action.report-problem",
+      label: t("common:problemReports.reportProblem"),
+      icon: MessageSquareWarning,
+      run: go(() => openProblemReport()),
+    })
+  }
 
   return [
     { id: "instances", label: t("common:sidebar.instances"), entries: instanceEntries },

@@ -22,6 +22,7 @@ import {
   type StartSharesResponse
 } from "@/lib/shares-api"
 import { copyTextToClipboard, formatBytes } from "@/lib/utils"
+import type { TFunction } from "i18next"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Copy, Download, Loader2, TriangleAlert } from "lucide-react"
@@ -244,7 +245,7 @@ function ShareResultRow({ share }: { share: Share }) {
   )
 }
 
-function shareMessage(share: Share, t: (key: string, values?: Record<string, unknown>) => string, formatDate: (date: Date) => string): string {
+function shareMessage(share: Share, t: TFunction<"shares">, formatDate: (date: Date) => string): string {
   const parts = [t("message.intro", { name: share.name, size: formatBytes(share.size), date: formatDate(new Date(share.expiresAt)) })]
   if (share.endAtFirstDownload) {
     parts.push(t("message.endAtFirstDownload"))

@@ -6,7 +6,6 @@ package qbittorrent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -28,34 +27,6 @@ func (sm *SyncManager) SetHelperTorrents(helpers HelperTorrents) {
 func (sm *SyncManager) helpers() HelperTorrents {
 	if helpers := sm.helperTorrents.Load(); helpers != nil {
 		return *helpers
-	}
-	return nil
-}
-
-func (sm *SyncManager) RefuseHelperFiles(ctx context.Context, instanceID int, hashes []string) error {
-	helpers := sm.helpers()
-	if helpers == nil || helpers.HelperKinds(instanceID) == nil {
-		return nil
-	}
-	if len(hashes) == 1 && hashes[0] == "all" {
-		torrents, err := sm.GetTorrentRefsFresh(ctx, instanceID, TorrentRefFilter{WithHelperTorrents: true})
-		if err != nil {
-			return fmt.Errorf("read the torrents of instance %d: %w", instanceID, err)
-		}
-		hashes = make([]string, 0, len(torrents))
-		for _, torrent := range torrents {
-			hashes = append(hashes, torrent.Hash)
-		}
-	}
-	kinds := helpers.HelperKinds(instanceID)
-	if kinds == nil {
-		return nil
-	}
-	if i := slices.IndexFunc(hashes, func(hash string) bool {
-		id, err := infohash.Parse(hash)
-		return err == nil && kinds[id.String()] != ""
-	}); i >= 0 {
-		return fmt.Errorf("%w: %s", ErrHelperTorrentFiles, hashes[i])
 	}
 	return nil
 }

@@ -200,7 +200,10 @@ export async function invalidateInstanceCaches(queryClient: QueryClient, instanc
   ])
 }
 
-type Translate = (key: string, options?: Record<string, unknown>) => string
+type Translate = {
+  (key: string): string
+  (key: string, options: Record<string, unknown>): string
+}
 
 export function actionRefetchDelay(action: TorrentAction) {
   return action === "resume" || action === "forceStart" ? 2000 : 1000

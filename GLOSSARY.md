@@ -61,6 +61,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Torrent details
 
+- **Files cache**: The copy of each torrent's file list that qui keeps, so that a read does not always ask qBittorrent. A read takes a copy up to five minutes old, unless it must see the current list, as the Files tab does after the torrent changes. _Avoid_: file list cache.
 - **Piece bar**: The bar in the General tab of a torrent that is not complete. It shows where the finished and downloading pieces are. When one column holds more than one piece, the column fills from the bottom to the share of finished pieces, with the share of downloading pieces on top. _Avoid_: progress bar (that is the progress column in the torrent list).
 
 ## Statistics
@@ -181,9 +182,10 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 ## Indexers
 
 - **Native indexer**: An indexer that qui reaches at the tracker's own Torznab endpoint, with no Prowlarr or Jackett between them. _Avoid_: Direct indexer.
-- **Request slot**: The right to send one request to one indexer now. Each indexer has one. qui refuses it during a Rate-limit cooldown. On a Native indexer, a search and a Dir Scan download wait for it. _Avoid_: rate limiter, pacing.
+- **Request slot**: The right to send one request to one indexer now. Each indexer has one. qui refuses it during a Rate-limit cooldown and while the indexer is Unavailable in Prowlarr. On a Native indexer, a search and a Dir Scan download wait for it. _Avoid_: rate limiter, pacing.
 - **Request gap**: The 60 seconds that qui waits after a Native indexer answers a search or a Dir Scan download. Then qui sends the next search or Dir Scan download to that indexer. An indexer behind Prowlarr or Jackett has no Request gap. It is not the interval between two items of a Library Scan or a Dir Scan. _Avoid_: minimum interval, pacing.
-- **Rate-limit cooldown**: The time qui blocks an indexer after it answers 429. It lasts as long as the `Retry-After` header says, or 1 minute when the answer has none. Searches and capabilities requests share one cooldown. Torrent downloads have their own, so a 429 on a search does not block a download. _Avoid_: Cooldown (alone), rate limit.
+- **Rate-limit cooldown**: The time qui blocks an indexer after it answers 429. It lasts as long as the `Retry-After` header says, or 1 minute when the answer has none. Searches and capabilities requests share one cooldown. Torrent downloads have their own, so a 429 on a search does not block a download. An indexer that is Unavailable in Prowlarr has no Rate-limit cooldown. _Avoid_: Cooldown (alone), rate limit.
+- **Unavailable in Prowlarr**: The state of an indexer behind Prowlarr that Prowlarr has turned off after failures, until a time that Prowlarr sets. qui sends it no search, capabilities request, or download until Prowlarr turns it back on. _Avoid_: Disabled, rate-limited, backoff.
 
 ## Cross-seed scans
 
@@ -307,6 +309,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Sent reports**: The list in the report dialog of the Problem reports that this qui sent, each with its Report status, plus a draft that could not be sent. _Avoid_: history, inbox.
 - **Report status**: Where a Problem report stands: Received, Became issue #N, Issue #N closed, Closed with a reason, or Not sent. qui reads it from brrbin when the user opens the report dialog or Sent reports. _Avoid_: state.
 - **Install key**: The secret that tells brrbin which qui install sent a Problem report. qui makes it, stores it encrypted, and never shows it. _Avoid_: install ID, device ID, client token.
+- **Submission id**: The identity of one send of a Problem report. A second send of the same draft, with nothing changed, keeps it, so the maintainers get one report. A change to the text or the logs gives the next send a new one. _Avoid_: report ID, request ID.
 - **Sender**: Who a Problem report comes from: Anonymous, or a GitHub or Discord name after a sign-in. _Avoid_: author, account.
 
 ## Running on Windows
@@ -339,4 +342,6 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Share**: Giving the files of one torrent to someone whose client qui does not manage. Only a click starts a Share. It ends when the recipient has the files, when it expires, or when the user stops it. _Avoid_: Transfer (that moves between two instances qui manages), send, share limit (that is qBittorrent's ratio and seeding-time limit).
 - **Share torrent**: A private copy of a torrent, with a new infohash and the same pieces, that the user's client seeds for a Share. Only the Share tracker knows it. _Avoid_: Transfer torrent.
 - **Helper torrent**: A torrent that qui adds to qBittorrent for a Transfer or a Share. Its files belong to another torrent. Transfer torrents and Share torrents are Helper torrents. _Avoid_: shadow torrent, temp torrent.
+- **Hold**: What a running Transfer has on its torrents, and what a Transfer or a Share has on its Helper torrents. qui refuses to delete, move, rename, recategorize, change the Auto TMM of, or change the file priority of a held torrent, unless the Transfer or the Share that holds it makes the change. _Avoid_: claim, lock.
+- **Real torrent**: The user's own torrent whose files a Share gives, or whose files a Helper torrent uses. A change that can move, delete, or rename its files ends each Share of it first. _Avoid_: original torrent, parent torrent.
 - **Share tracker**: The tracker that lets the client of a Share's recipient find the user's client. It is qui's own tracker or a URL from Settings, and it answers only for active Shares. _Avoid_: privtracker, embedded tracker (that is qBittorrent's open tracker).

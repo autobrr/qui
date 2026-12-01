@@ -17,6 +17,7 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -46,7 +47,7 @@ type pendingRename struct {
 	to     string
 }
 
-func (f *alignerFake) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f *alignerFake) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.filesCalls++
@@ -77,11 +78,11 @@ func (f *alignerFake) GetTorrentFilesBatch(_ context.Context, _ int, hashes []st
 	return out, nil
 }
 
-func (f *alignerFake) RenameTorrentFile(_ context.Context, _ int, _, oldPath, newPath string) error {
+func (f *alignerFake) RenameTorrentFile(_ context.Context, _ int, _, oldPath, newPath string, _ qbittorrent.Actor) error {
 	return f.rename(false, oldPath, newPath)
 }
 
-func (f *alignerFake) RenameTorrentFolder(_ context.Context, _ int, _, oldPath, newPath string) error {
+func (f *alignerFake) RenameTorrentFolder(_ context.Context, _ int, _, oldPath, newPath string, _ qbittorrent.Actor) error {
 	return f.rename(true, oldPath, newPath)
 }
 

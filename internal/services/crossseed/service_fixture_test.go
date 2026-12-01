@@ -19,6 +19,7 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/systemnotice"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -58,6 +59,9 @@ func testService(tb testing.TB, p Parts) *Service {
 	}
 	if p.MetadataCredentials == nil {
 		p.MetadataCredentials = func(context.Context) (string, string, error) { return "", "", nil }
+	}
+	if p.MetadataTransport == nil {
+		p.MetadataTransport = testutil.NoNetwork{}
 	}
 	svc := NewService(p)
 	svc.metadataService = nil
@@ -100,7 +104,7 @@ func (emptySync) GetTorrentRefs(context.Context, int, qbittorrent.TorrentRefFilt
 	return nil, nil
 }
 
-func (emptySync) GetTorrentFilesBatch(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
+func (emptySync) GetTorrentFilesBatch(context.Context, int, []string, qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	return map[string]qbt.TorrentFiles{}, nil
 }
 
@@ -124,7 +128,9 @@ func (emptySync) AddTorrent(context.Context, int, []byte, map[string]string) (*q
 	return &qbt.TorrentAddResponse{}, nil
 }
 
-func (emptySync) BulkAction(context.Context, int, []string, string) error { return nil }
+func (emptySync) BulkAction(context.Context, int, []string, string) error        { return nil }
+func (emptySync) AwaitAdded(ctx context.Context, _ int, _ []infohash.Hash) error { return ctx.Err() }
+func (emptySync) RecheckAdded(context.Context, int, []infohash.Hash) error       { return nil }
 
 func (emptySync) GetCachedInstanceTorrents(context.Context, int) ([]qbittorrent.CrossInstanceTorrentView, error) {
 	return nil, nil
@@ -134,11 +140,17 @@ func (emptySync) ExtractDomainFromURL(string) string { return "" }
 
 func (emptySync) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) { return nil, nil }
 
-func (emptySync) RenameTorrent(context.Context, int, string, string) error { return nil }
+func (emptySync) RenameTorrent(context.Context, int, string, string, qbittorrent.Actor) error {
+	return nil
+}
 
-func (emptySync) RenameTorrentFile(context.Context, int, string, string, string) error { return nil }
+func (emptySync) RenameTorrentFile(context.Context, int, string, string, string, qbittorrent.Actor) error {
+	return nil
+}
 
-func (emptySync) RenameTorrentFolder(context.Context, int, string, string, string) error { return nil }
+func (emptySync) RenameTorrentFolder(context.Context, int, string, string, string, qbittorrent.Actor) error {
+	return nil
+}
 
 func (emptySync) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
 	return map[string]qbt.Category{}, nil
@@ -146,7 +158,7 @@ func (emptySync) GetCategories(context.Context, int) (map[string]qbt.Category, e
 
 func (emptySync) CreateCategory(context.Context, int, string, string) error { return nil }
 
-func (emptySync) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
+func (emptySync) AwaitDirectoryContent(context.Context, int, string, qbt.DirectoryContentMode) (any, error) {
 	return []string{}, nil
 }
 

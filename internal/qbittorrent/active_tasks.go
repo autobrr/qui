@@ -13,7 +13,7 @@ import (
 const activeTaskCountTTL = 10 * time.Second
 
 func (c *Client) GetActiveTaskCount(ctx context.Context) int {
-	if c == nil || c.Client == nil || !c.Supports(CapTorrentCreation) {
+	if c == nil || c.api == nil || !c.Supports(CapTorrentCreation) {
 		return 0
 	}
 
@@ -41,7 +41,7 @@ func (c *Client) GetActiveTaskCount(ctx context.Context) int {
 }
 
 func (c *Client) fetchActiveTaskCount(ctx context.Context) (int, error) {
-	tasks, err := c.GetTorrentCreationStatusCtx(ctx, "")
+	tasks, err := c.api.GetTorrentCreationStatusCtx(ctx, "")
 	if err != nil {
 		return 0, err
 	}

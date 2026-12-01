@@ -66,7 +66,7 @@ func newSSHFixture(t *testing.T, name string) *sshFixture {
 	t.Cleanup(sshPool.Close)
 	handler := NewInstancesHandler(store, nil, nil, clientPool, nil, nil, sshpool.NewDialer(store), sshPool)
 	t.Cleanup(handler.connectionTests.Wait)
-	handler.SetCrossSeedRoutes(crossseedroute.NewService(models.NewCrossSeedRouteStore(db), store, clientPool, fsops.NewPool(store, local.NewBackend())))
+	handler.SetCrossSeedRoutes(crossseedroute.NewService(models.NewCrossSeedRouteStore(db), store, clientPool, internalqbittorrent.NewSyncManager(clientPool, nil), fsops.NewPool(store, local.NewBackend())))
 
 	router := chi.NewRouter()
 	router.Get("/api/instances", handler.ListInstances)
@@ -186,6 +186,7 @@ func TestConfirmHostKeyTwiceConflicts(t *testing.T) {
 
 	second := f.do(http.MethodPost, "/ssh-host-key", hostKeyBody(f.server.HostKey))
 	assert.Equal(t, http.StatusConflict, second.Code, "re-pinning must be asked for by name, not fallen into")
+	assert.JSONEq(t, `{"error":"ssh host key is already pinned","code":"ssh_host_key_already_pinned"}`, second.Body.String())
 }
 
 func TestReplaceHostKeyWithoutPinConflicts(t *testing.T) {
@@ -194,6 +195,7 @@ func TestReplaceHostKeyWithoutPinConflicts(t *testing.T) {
 
 	response := f.do(http.MethodPost, "/ssh-host-key/replace", hostKeyBody(f.server.HostKey))
 	assert.Equal(t, http.StatusConflict, response.Code, "a replacement the user never compared is a silent TOFU")
+	assert.JSONEq(t, `{"error":"ssh host key is not pinned","code":"ssh_host_key_not_pinned"}`, response.Body.String())
 }
 
 func TestRotatedHostKeyMismatchesThenReplaces(t *testing.T) {
@@ -399,6 +401,7 @@ func TestReplaceRejectsKeyTheHostDoesNotPresent(t *testing.T) {
 	other := sshtest.NewSigner().PublicKey()
 	response := f.do(http.MethodPost, "/ssh-host-key/replace", hostKeyBody(other))
 	assert.Equal(t, http.StatusConflict, response.Code, "a pin is only ever written for a key the host actually presented")
+	assert.JSONEq(t, `{"error":"Host presented a different key than the one being confirmed","code":"ssh_host_key_mismatch"}`, response.Body.String())
 }
 
 func TestPinRejectsMalformedHostKey(t *testing.T) {
@@ -706,6 +709,7 @@ func TestSSHChangesWaitForAnOrphanDeletion(t *testing.T) {
 	replace := f.do(http.MethodPost, "/ssh-host-key/replace", hostKeyBody(f.server.HostKey))
 	require.Equal(t, http.StatusConflict, replace.Code, replace.Body.String())
 	require.Contains(t, replace.Body.String(), "orphan scan is deleting")
+	require.NotContains(t, replace.Body.String(), `"code"`)
 
 	cleared := f.do(http.MethodDelete, "/ssh-credentials", "")
 	require.Equal(t, http.StatusConflict, cleared.Code, cleared.Body.String())
@@ -745,4 +749,11 @@ func TestSSHChangesInvalidateThePoolUnderTheOrphanScanLock(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, f.do(change.method, change.path, change.body).Code, change.path)
 		require.True(t, closedUnderLock, "%s %s", change.method, change.path)
 	}
+}
+
+func TestSSHPinConflictNamesAnEndpointChange(t *testing.T) {
+	rec := httptest.NewRecorder()
+	respondSSHPinConflict(rec, models.ErrSSHEndpointChanged)
+	assert.Equal(t, http.StatusConflict, rec.Code)
+	assert.JSONEq(t, `{"error":"ssh endpoint changed while pinning the host key","code":"ssh_endpoint_changed"}`, rec.Body.String())
 }

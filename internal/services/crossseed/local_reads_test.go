@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -249,7 +250,7 @@ func TestCheckWebhookDropsReadOfTorrentRenamedDuringWait(t *testing.T) {
 	recorder.serve = func(ctx context.Context, hashes []string) (map[string]qbt.TorrentFiles, error) {
 		recorder.cached[localReadsInstance.ID] = buildCrossInstanceViews(localReadsInstance, []qbt.Torrent{renamed})
 		require.NoError(t, svc.syncManager.(*heldFakeSyncs).sync(ctx, localReadsInstance.ID))
-		return recorder.fakeSyncManager.GetTorrentFilesBatch(ctx, localReadsInstance.ID, hashes)
+		return recorder.fakeSyncManager.GetTorrentFilesBatch(ctx, localReadsInstance.ID, hashes, qbittorrent.FileListRead{})
 	}
 
 	resp := checkPack(t, svc)
@@ -289,7 +290,7 @@ func TestCheckWebhookDropsRememberedReadForgottenDuringWait(t *testing.T) {
 	recorder.cached[localReadsInstance.ID] = buildCrossInstanceViews(localReadsInstance, []qbt.Torrent{folder, other})
 	recorder.serve = func(ctx context.Context, hashes []string) (map[string]qbt.TorrentFiles, error) {
 		svc.forgetLocalRead(localReadsInstance.ID, folder.Hash)
-		return recorder.fakeSyncManager.GetTorrentFilesBatch(ctx, localReadsInstance.ID, hashes)
+		return recorder.fakeSyncManager.GetTorrentFilesBatch(ctx, localReadsInstance.ID, hashes, qbittorrent.FileListRead{})
 	}
 	resp := checkPack(t, svc)
 

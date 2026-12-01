@@ -995,7 +995,7 @@ func (g *gazelleSkipHashSyncManager) GetTorrentRefs(_ context.Context, _ int, _ 
 	return testTorrentRefs(copied), nil
 }
 
-func (g *gazelleSkipHashSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (g *gazelleSkipHashSyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	out := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, h := range hashes {
 		key := strings.ToLower(strings.TrimSpace(h))
