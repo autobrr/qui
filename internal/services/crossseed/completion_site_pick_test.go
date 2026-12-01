@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -78,11 +77,6 @@ func newCompletionSitePickRig(t *testing.T, asks *sitePickAsks) (*Service, *qbt.
 		_, _ = fmt.Fprint(w, `{"status":"success","response":{"results":[]}}`)
 	}))
 	t.Cleanup(gazelleAPI.Close)
-	prevNewClient := newGazelleClient
-	newGazelleClient = func(host, _, apiKey string) (*gazellemusic.Client, error) {
-		return gazellemusic.NewClient(host, gazelleAPI.URL, apiKey)
-	}
-	t.Cleanup(func() { newGazelleClient = prevNewClient })
 
 	torznabFake := func(searches *atomic.Int32) *httptest.Server {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -126,7 +120,8 @@ func newCompletionSitePickRig(t *testing.T, asks *sitePickAsks) (*Service, *qbt.
 	}, ttlcache.DefaultTTL)
 
 	service := testService(t, Parts{
-		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
+		Instances:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
+		GazelleRoute: fakeGazelleRoute(gazelleAPI.URL, http.DefaultTransport),
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{ID: 7, Name: "Music Indexer", BaseURL: musicIndexer.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5, Enabled: true},
 			{ID: 8, Name: "Redacted", BaseURL: redTorznab.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5, Enabled: true},

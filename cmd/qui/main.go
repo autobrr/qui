@@ -46,6 +46,7 @@ import (
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/automations"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/dbshrink"
 	"github.com/autobrr/qui/internal/services/dirscan"
@@ -802,6 +803,7 @@ func (app *Application) runServer() {
 		MetadataCredsRevision:  crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt,
 		MetadataCredentials:    crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
 		MetadataTransport:      http.DefaultTransport,
+		GazelleRoute:           gazellemusic.SiteRoute,
 		HelperTorrents:         transfers,
 		MediaIDCache:           models.NewMediaIDCacheStore(db),
 		BackendPool:            backendPool,

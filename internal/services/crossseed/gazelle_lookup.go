@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/autobrr/qui/internal/domain"
-	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 )
@@ -156,26 +154,6 @@ func (s *Service) closeKeyRejectedNotices(lookups []GazelleLookup, clients *gaze
 	for _, l := range lookups {
 		if l.Status == GazelleMatch || l.Status == GazelleNoMatch {
 			s.setKeyRejectedNotice(gazelleLookupSite(l), clients.keyGens[l.Site], false, "")
-		}
-	}
-}
-
-func (s *Service) GazelleKeysSaved(settings *models.CrossSeedAutomationSettings, checked []string) {
-	if settings == nil {
-		return
-	}
-	s.gazelleNoticeMu.Lock()
-	defer s.gazelleNoticeMu.Unlock()
-	for _, site := range gazellemusic.Sites() {
-		key := strings.TrimSpace(settings.GazelleAPIKey(site.SettingsName))
-		if !settings.GazelleEnabled || key == "" || !domain.IsRedactedString(key) {
-			if s.gazelleKeyGens == nil {
-				s.gazelleKeyGens = map[string]uint64{}
-			}
-			s.gazelleKeyGens[site.Host]++
-		}
-		if !settings.GazelleEnabled || key == "" || slices.Contains(checked, site.Host) {
-			s.systemNotices.Close(keyRejectedNotice(site))
 		}
 	}
 }

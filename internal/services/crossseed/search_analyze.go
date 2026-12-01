@@ -20,8 +20,6 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
 
-	"github.com/autobrr/qui/internal/domain"
-	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
@@ -31,8 +29,6 @@ import (
 )
 
 var findGazelleMatch = gazellemusic.FindMatch
-
-var newGazelleClient = gazellemusic.NewClient
 
 func (s *Service) selectContentDetectionRelease(torrentName string, sourceRelease *rls.Release, files qbt.TorrentFiles) (*rls.Release, bool) {
 	if sourceRelease == nil {
@@ -819,61 +815,6 @@ func (c *gazelleClientSet) deniedMessage() (message string, allDenied bool) {
 	}
 	slices.Sort(lines)
 	return strings.Join(lines, "; "), len(c.denied) == len(c.queried)
-}
-
-func (s *Service) buildGazelleClientSet(ctx context.Context, settings *models.CrossSeedAutomationSettings) (*gazelleClientSet, error) {
-	out := &gazelleClientSet{byHost: map[string]*gazellemusic.Client{}, keyErrs: map[string]error{}}
-	if s == nil {
-		return out, nil
-	}
-	out.keyGens = s.gazelleKeyGensNow()
-	if settings == nil {
-		loaded, err := s.GetAutomationSettings(ctx)
-		if err != nil {
-			return out, err
-		}
-		if loaded == nil {
-			loaded = models.DefaultCrossSeedAutomationSettings()
-		}
-		settings = loaded
-	}
-	if !settings.GazelleEnabled {
-		out.off = true
-		return out, nil
-	}
-
-	keys := models.GazelleAPIKeys{Keys: map[string]string{}}
-	if s.automationStore == nil {
-		for _, site := range gazellemusic.Sites() {
-			if key := strings.TrimSpace(settings.GazelleAPIKey(site.SettingsName)); key != "" && !domain.IsRedactedString(key) {
-				keys.Keys[site.SettingsName] = key
-			}
-		}
-	} else {
-		stored, err := s.automationStore.GetDecryptedGazelleAPIKeys(ctx)
-		if err != nil {
-			return out, err
-		}
-		keys = stored
-	}
-
-	for _, site := range gazellemusic.Sites() {
-		if err := keys.Errs[site.SettingsName]; err != nil {
-			out.keyErrs[site.Host] = err
-			continue
-		}
-		key := strings.TrimSpace(keys.Keys[site.SettingsName])
-		if key == "" {
-			continue
-		}
-		client, err := newGazelleClient(site.Host, "", key)
-		if err != nil {
-			log.Warn().Err(err).Str("host", site.Host).Msg("[CROSSSEED-GAZELLE] Failed to initialize client")
-			continue
-		}
-		out.byHost[site.Host] = client
-	}
-	return out, nil
 }
 
 func (s *Service) waitForContentFilteringCompletion(ctx context.Context, state *AsyncIndexerFilteringState) (bool, time.Duration, bool) {

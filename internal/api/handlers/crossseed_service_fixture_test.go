@@ -5,12 +5,14 @@ package handlers
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
@@ -51,7 +53,18 @@ func newCrossSeedService(t *testing.T, p crossseed.Parts) *crossseed.Service {
 	if p.MetadataTransport == nil {
 		p.MetadataTransport = testutil.NoNetwork{}
 	}
+	if p.GazelleRoute == nil {
+		p.GazelleRoute = func(gazellemusic.Site) gazellemusic.Route {
+			return gazellemusic.Route{BaseURL: "http://gazelle.example.invalid", Transport: testutil.NoNetwork{}}
+		}
+	}
 	return crossseed.NewService(p)
+}
+
+func gazelleSiteAt(baseURL string) func(gazellemusic.Site) gazellemusic.Route {
+	return func(gazellemusic.Site) gazellemusic.Route {
+		return gazellemusic.Route{BaseURL: baseURL, Transport: http.DefaultTransport}
+	}
 }
 
 type noCrossSeedInstances struct{}

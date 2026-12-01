@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"slices"
 	"sync"
 	"testing"
@@ -35,9 +36,8 @@ func TestSearchRunLoop_AsksTheRedOpsSitesOfTheSitePick(t *testing.T) {
 				torrents:    []qbt.Torrent{torrent},
 				filesByHash: map[string]qbt.TorrentFiles{torrent.Hash: {{Name: name + "/01 - Track.flac", Size: 1_000}}},
 			})
-			redClient, err := gazellemusic.NewClient("redacted.sh", gazelleTestServer.URL, "red-key")
-			require.NoError(t, err)
-			state.gazelleClients.byHost["redacted.sh"] = redClient
+			svc.gazelleRoute = fakeGazelleRoute(gazelleTestServer.URL, http.DefaultTransport)
+			state.gazelleClients.byHost["redacted.sh"] = svc.newGazelleClient(mustGazelleSite(t, "redacted.sh"), "red-key")
 			state.opts.SitePick = tc.pick
 			var (
 				mu          sync.Mutex

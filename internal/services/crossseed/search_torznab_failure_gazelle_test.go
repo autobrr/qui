@@ -196,8 +196,7 @@ func slowGazelleClients(t *testing.T) (clients *gazelleClientSet, started <-chan
 	}))
 	t.Cleanup(server.Close)
 
-	client, err := gazellemusic.NewClient("orpheus.network", server.URL, "ops-key")
-	require.NoError(t, err)
+	client := fakeGazelleClient("orpheus.network", server.URL, "ops-key")
 	return &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"orpheus.network": client}}, startedCh, active
 }
 

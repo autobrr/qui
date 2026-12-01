@@ -33,10 +33,6 @@ type gazelleSiteAnswers map[string]func(ctx context.Context) (*gazellemusic.Matc
 
 func newGazelleSeamService(t *testing.T, tracker string, settings *models.CrossSeedAutomationSettings, answers gazelleSiteAnswers) *Service {
 	t.Helper()
-	prevNewClient := newGazelleClient
-	newGazelleClient = func(host, _, apiKey string) (*gazellemusic.Client, error) {
-		return gazellemusic.NewClient(host, "http://127.0.0.1:1", apiKey)
-	}
 	prevFindMatch := findGazelleMatch
 	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64) (*gazellemusic.Match, error) {
 		if answer := answers[client.Host()]; answer != nil {
@@ -44,10 +40,7 @@ func newGazelleSeamService(t *testing.T, tracker string, settings *models.CrossS
 		}
 		return nil, ctx.Err()
 	}
-	t.Cleanup(func() {
-		newGazelleClient = prevNewClient
-		findGazelleMatch = prevFindMatch
-	})
+	t.Cleanup(func() { findGazelleMatch = prevFindMatch })
 
 	source := qbt.Torrent{Hash: gazelleSeamHash, Name: gazelleSeamName, Size: 123, Progress: 1, Tracker: tracker}
 	svc := testService(t, Parts{

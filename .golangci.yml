@@ -272,6 +272,18 @@ linters:
         - pattern: ^.+\.([Uu]nique|[Dd]istinct|[Dd]edupe?)(Hashes|HashStrings)$
           pkg: ^github\.com/autobrr/qui/
           msg: dedupe torrent hashes with infohash.Unique or infohash.UniqueStrings, and keep a set of them in an infohash.Set
+        - pattern: ^gazellemusic\.NewClient$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed/gazellemusic$
+          msg: only the RED/OPS client builder of the cross-seed service builds a RED/OPS client, so that every request takes the site's Request slot
+        - pattern: ^gazellemusic\.New(Unpaced)?RequestSlots$
+          pkg: ^github\.com/autobrr/qui/internal/services/crossseed/gazellemusic$
+          msg: only crossseed.NewService makes a Request slot set, so that each RED/OPS site has one Request slot in the running qui
+        - pattern: ^\(?\*?models\.CrossSeedAutomationSettings\)?\.(RedactedAPIKey|OrpheusAPIKey|GazelleAPIKey)$
+          pkg: ^github\.com/autobrr/qui/internal/models$
+          msg: only the RED/OPS key code of the cross-seed service, the settings store, and the settings save read or write a stored RED/OPS API key, so that every request with it takes the site's Request slot
+        - pattern: ^\(?\*?models\.CrossSeedStore\)?\.(GetDecryptedGazelleAPIKeys|GetStoredGazelleAPIKeys)$
+          pkg: ^github\.com/autobrr/qui/internal/models$
+          msg: only the RED/OPS key code of the cross-seed service, the settings store, and the settings save read or write a stored RED/OPS API key, so that every request with it takes the site's Request slot
         - pattern: ^\(?\*?qbittorrent\.TrackerHealthSnapshot\)?\.(Health|UnregisteredSince|UnregisteredSinceLoaded|UnregisteredBy)$
           pkg: ^github\.com/autobrr/qui/internal/qbittorrent$
           msg: under automations, read tracker health through internal/services/automations/verdict, which gives a delete the waited verdict (ADR 0100)
@@ -524,6 +536,20 @@ linters:
         linters:
           - forbidigo
         text: free space ledger
+
+      # Every request to a RED/OPS site takes the site's Request slot.
+      - path: internal/services/crossseed/gazelle_keys\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: only the RED/OPS client builder of the cross-seed service builds a RED/OPS client
+      - path: internal/services/crossseed/service\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: only crossseed\.NewService makes a Request slot set
+      - path: internal/models/crossseed\.go$|internal/services/crossseed/gazelle_keys\.go$|internal/api/handlers/crossseed_gazelle_keys\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: only the RED/OPS key code of the cross-seed service, the settings store, and the settings save read or write a stored RED/OPS API key
 
       # Only the site table reads the raw facts about the RED/OPS sites.
       - path: internal/services/crossseed/gazellemusic/sites\.go$|_test\.go$
