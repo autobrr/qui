@@ -199,6 +199,9 @@
         "closedNoReason": "닫힘",
         "notSent": "전송되지 않음"
       },
+      "sentAnonymously": "익명으로 보냄",
+      "viewOnBrrbin": "brrbin에서 보기",
+      "viewOnBrrbinHint": "이 신고를 열려면 {{provider}}의 {{name}} 계정으로 brrbin에 로그인하세요.",
       "delete": "신고 삭제",
       "deleteUnavailable": "brrbin이 지금은 신고를 삭제할 수 없습니다. 나중에 다시 시도하세요.",
       "deleteFailed": "신고를 삭제하지 못했습니다: {{message}}",

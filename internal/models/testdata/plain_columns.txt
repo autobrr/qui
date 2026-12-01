@@ -545,6 +545,8 @@ problem_reports.id
 problem_reports.issue_closed
 problem_reports.issue_number
 problem_reports.issue_url
+problem_reports.sender
+problem_reports.sender_name
 problem_reports.sent_at
 problem_reports.status
 problem_reports.status_changed_at

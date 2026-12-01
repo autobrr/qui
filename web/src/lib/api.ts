@@ -10,7 +10,6 @@ import type {
   AddRSSFolderRequest,
   AddTorrentResponse,
   ApplicationInfo,
-  ListedProblemReport,
   ProblemReportFacts,
   ProblemReportPayload,
   ProblemReportProvider,
@@ -18,6 +17,7 @@ import type {
   ProblemReportSignInState,
   ProblemReportSubject,
   SentProblemReport,
+  SentProblemReportList,
   AppPreferences,
   PreferenceField,
   NetworkBindingInterface,
@@ -2470,8 +2470,8 @@ class ApiClient {
     return response.json()
   }
 
-  async getSentProblemReports(): Promise<ListedProblemReport[]> {
-    return this.request<ListedProblemReport[]>("/problem-reports")
+  async getSentProblemReports(): Promise<SentProblemReportList> {
+    return this.request<SentProblemReportList>("/problem-reports")
   }
 
   async deleteProblemReport(id: string): Promise<void> {

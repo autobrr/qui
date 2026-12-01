@@ -207,6 +207,9 @@
         "closedNoReason": "Fermé",
         "notSent": "Non envoyé"
       },
+      "sentAnonymously": "Envoyé anonymement",
+      "viewOnBrrbin": "Voir sur brrbin",
+      "viewOnBrrbinHint": "Connectez-vous à brrbin avec {{provider}} en tant que {{name}} pour ouvrir ce rapport.",
       "delete": "Supprimer le rapport",
       "deleteUnavailable": "brrbin ne peut pas supprimer de rapports pour le moment. Réessayez plus tard.",
       "deleteFailed": "Impossible de supprimer le rapport : {{message}}",

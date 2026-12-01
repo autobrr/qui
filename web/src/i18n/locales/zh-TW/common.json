@@ -199,6 +199,9 @@
         "closedNoReason": "已關閉",
         "notSent": "未傳送"
       },
+      "sentAnonymously": "匿名傳送",
+      "viewOnBrrbin": "在 brrbin 上檢視",
+      "viewOnBrrbinHint": "請使用 {{provider}} 帳號 {{name}} 登入 brrbin 以開啟此回報。",
       "delete": "刪除回報",
       "deleteUnavailable": "brrbin 現在無法刪除回報。請稍後再試。",
       "deleteFailed": "無法刪除回報：{{message}}",

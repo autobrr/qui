@@ -207,6 +207,9 @@
         "closedNoReason": "Geschlossen",
         "notSent": "Nicht gesendet"
       },
+      "sentAnonymously": "Anonym gesendet",
+      "viewOnBrrbin": "Auf brrbin ansehen",
+      "viewOnBrrbinHint": "Melde dich bei brrbin mit {{provider}} als {{name}} an, um diese Meldung zu öffnen.",
       "delete": "Meldung löschen",
       "deleteUnavailable": "brrbin kann gerade keine Meldungen löschen. Versuche es später erneut.",
       "deleteFailed": "Die Meldung konnte nicht gelöscht werden: {{message}}",

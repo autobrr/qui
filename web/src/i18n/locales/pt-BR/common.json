@@ -207,6 +207,9 @@
         "closedNoReason": "Fechado",
         "notSent": "Não enviado"
       },
+      "sentAnonymously": "Enviado anonimamente",
+      "viewOnBrrbin": "Ver no brrbin",
+      "viewOnBrrbinHint": "Entre no brrbin com {{provider}} como {{name}} para abrir este relato.",
       "delete": "Excluir relato",
       "deleteUnavailable": "O brrbin não pode excluir relatos agora. Tente de novo mais tarde.",
       "deleteFailed": "Não foi possível excluir o relato: {{message}}",

@@ -215,6 +215,9 @@
         "closedNoReason": "Uzavřeno",
         "notSent": "Neodesláno"
       },
+      "sentAnonymously": "Odesláno anonymně",
+      "viewOnBrrbin": "Zobrazit na brrbin",
+      "viewOnBrrbinHint": "Pro otevření hlášení se přihlaste do brrbin přes {{provider}} jako {{name}}.",
       "delete": "Smazat hlášení",
       "deleteUnavailable": "brrbin teď nemůže mazat hlášení. Zkuste to později.",
       "deleteFailed": "Hlášení se nepodařilo smazat: {{message}}",
