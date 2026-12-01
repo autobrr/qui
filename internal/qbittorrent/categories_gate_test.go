@@ -109,3 +109,18 @@ func TestCategoryWritesReadNothingWhenNothingIsHeldAndNoShareRuns(t *testing.T) 
 	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 	require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
 }
+
+func TestEditCategoryWithRelocationDisabledPreservesShares(t *testing.T) {
+	t.Parallel()
+	r := newTriggerRig(t)
+	r.stub.CategoryChangedTMMOff = true
+	managed := r.perRelease(hashA, "tv")
+	managed.AutoTMM = true
+	r.add(managed)
+	ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+	r.sm.SetShareEnder(ender)
+
+	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor))
+	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+	require.Empty(t, ender.ended, "switching to manual mode without relocation keeps active Shares running")
+}

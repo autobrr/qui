@@ -71,47 +71,48 @@ type Torrent struct {
 
 type Server struct {
 	*httptest.Server
-	t                   *testing.T
-	mu                  sync.Mutex
-	rid                 int
-	torrents            map[string]*Torrent
-	categories          map[string]string
-	addedTags           map[string][]string
-	downloadPaths       map[string]*qbt.CategoryDownloadPath
-	savePath            string
-	ConflictAfter       int
-	Reject              int
-	SlowMoves           bool
-	ScanDirs            map[string]any
-	DownloadPath        string
-	DownloadPathOff     bool
-	SubcategoriesOff    bool
-	AutoManagement      bool
-	RefreshInterval     int
-	StaleSyncs          int
-	Platform            string
-	Libtorrent          string
-	CategoriesStatus    int
-	WebAPIVersion       string
-	WebAPIVersionStatus int
-	HangWebAPIVersion   bool
-	PartialUpdates      bool
-	LeaveOutNew         bool
-	FailSyncs           int
-	CheckSyncs          int
-	RecheckSyncs        int
-	ListAfterSyncs      int
-	StaleFileLists      int
-	HashCheck           bool
-	IncompleteFilesExt  bool
-	OnAdd               func(hash string)
-	DropAddAnswers      int
-	OnWrite             func(endpoint string)
-	OnSync              func()
-	ListenPort          int
-	BittorrentProtocol  int
-	FreeSpace           int64
-	Unreachable         bool
+	t                     *testing.T
+	mu                    sync.Mutex
+	rid                   int
+	torrents              map[string]*Torrent
+	categories            map[string]string
+	addedTags             map[string][]string
+	downloadPaths         map[string]*qbt.CategoryDownloadPath
+	savePath              string
+	ConflictAfter         int
+	Reject                int
+	SlowMoves             bool
+	ScanDirs              map[string]any
+	DownloadPath          string
+	DownloadPathOff       bool
+	SubcategoriesOff      bool
+	CategoryChangedTMMOff bool
+	AutoManagement        bool
+	RefreshInterval       int
+	StaleSyncs            int
+	Platform              string
+	Libtorrent            string
+	CategoriesStatus      int
+	WebAPIVersion         string
+	WebAPIVersionStatus   int
+	HangWebAPIVersion     bool
+	PartialUpdates        bool
+	LeaveOutNew           bool
+	FailSyncs             int
+	CheckSyncs            int
+	RecheckSyncs          int
+	ListAfterSyncs        int
+	StaleFileLists        int
+	HashCheck             bool
+	IncompleteFilesExt    bool
+	OnAdd                 func(hash string)
+	DropAddAnswers        int
+	OnWrite               func(endpoint string)
+	OnSync                func()
+	ListenPort            int
+	BittorrentProtocol    int
+	FreeSpace             int64
+	Unreachable           bool
 
 	swarm                  *Swarm
 	externalV4, externalV6 string
@@ -564,7 +565,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
 			"temp_path_enabled": !s.DownloadPathOff, "use_subcategories": !s.SubcategoriesOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": true,
-			"category_changed_tmm_enabled": true, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
+			"category_changed_tmm_enabled": !s.CategoryChangedTMMOff, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
 			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)})
 	case "sync/maindata":
 		s.syncs++
@@ -852,7 +853,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, t := range s.torrents {
 			if t.AutoTMM && t.Category == name {
-				s.moveATM(t, s.categoryPath(name))
+				if s.CategoryChangedTMMOff {
+					t.AutoTMM = false
+				} else {
+					s.moveATM(t, s.categoryPath(name))
+				}
 			}
 		}
 	default:

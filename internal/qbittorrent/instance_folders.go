@@ -139,6 +139,10 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 		}, true
 	}
 
+	if !prefs.CategoryChangedTmmEnabled {
+		return func(*qbt.Torrent) bool { return true }, true
+	}
+
 	updated := maps.Clone(categories)
 	edited := updated[change.EditedCategory]
 	if !change.KeepSavePath {
