@@ -58,7 +58,9 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
           <div className="pl-5 pr-2 py-2 space-y-1 border-l-2 border-muted ml-1.5 mt-1 max-h-48 overflow-y-auto">
             {successResults.map((result, i) => (
               <div key={`${result.instanceId}-${i}`} className="flex items-center gap-2 text-xs">
-                <Badge variant="default" size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{instanceLabel(result)}</TruncatedText></Badge>
+                {instanceLabel(result) && (
+                  <Badge variant="default" size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{instanceLabel(result)}</TruncatedText></Badge>
+                )}
                 {result.indexerName && (
                   <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
                 )}
@@ -76,7 +78,9 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
                   return (
                     <div key={`failed-${result.instanceId}-${i}`} className="flex flex-col gap-0.5 text-xs">
                       <div className="flex items-center gap-2">
-                        <Badge variant="destructive" size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{instanceLabel(result)}</TruncatedText></Badge>
+                        {instanceLabel(result) && (
+                          <Badge variant="destructive" size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{instanceLabel(result)}</TruncatedText></Badge>
+                        )}
                         {result.indexerName && (
                           <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
                         )}
