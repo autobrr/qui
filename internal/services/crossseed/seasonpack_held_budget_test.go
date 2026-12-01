@@ -93,9 +93,7 @@ func BenchmarkSeasonPackCheck(b *testing.B) {
 func (l *bigHeldLibrary) benchmarkPackCheck(b *testing.B, svc *Service, req *SeasonPackCheckRequest, target time.Duration) {
 	b.Helper()
 	checkSeasonPack(b, svc, req)
-	owner, err := l.syncs.GetSyncOwner(b.Context(), l.instance.ID)
-	require.NoError(b, err)
-	awaitPendingSyncs(owner)
+	l.syncNow(b)
 	b.ReportAllocs()
 	for b.Loop() {
 		checkSeasonPack(b, svc, req)
