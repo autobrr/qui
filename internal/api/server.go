@@ -60,6 +60,7 @@ import (
 	"github.com/autobrr/qui/internal/update"
 	"github.com/autobrr/qui/internal/web"
 	"github.com/autobrr/qui/internal/web/swagger"
+	"github.com/autobrr/qui/pkg/version"
 	webfs "github.com/autobrr/qui/web"
 )
 
@@ -100,6 +101,7 @@ type Server struct {
 	automationService                *automations.Service
 	trackerCustomizationStore        *models.TrackerCustomizationStore
 	dashboardSettingsStore           *models.DashboardSettingsStore
+	updateSettingsStore              *models.UpdateSettingsStore
 	clientSettingsStore              *models.ClientSettingsStore
 	themeSettingsStore               *models.ThemeSettingsStore
 	filterViewStore                  *models.FilterViewStore
@@ -163,6 +165,7 @@ type Dependencies struct {
 	AutomationService                *automations.Service
 	TrackerCustomizationStore        *models.TrackerCustomizationStore
 	DashboardSettingsStore           *models.DashboardSettingsStore
+	UpdateSettingsStore              *models.UpdateSettingsStore
 	ClientSettingsStore              *models.ClientSettingsStore
 	ThemeSettingsStore               *models.ThemeSettingsStore
 	FilterViewStore                  *models.FilterViewStore
@@ -245,6 +248,7 @@ func NewServer(deps *Dependencies) *Server {
 		automationService:                deps.AutomationService,
 		trackerCustomizationStore:        deps.TrackerCustomizationStore,
 		dashboardSettingsStore:           deps.DashboardSettingsStore,
+		updateSettingsStore:              deps.UpdateSettingsStore,
 		clientSettingsStore:              deps.ClientSettingsStore,
 		themeSettingsStore:               deps.ThemeSettingsStore,
 		filterViewStore:                  deps.FilterViewStore,
@@ -468,6 +472,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	rssHandler := handlers.NewRSSHandler(s.syncManager)
 	rssSSEHandler := handlers.NewRSSSSEHandler(s.syncManager, s.shuttingDown)
 	dashboardSettingsHandler := handlers.NewDashboardSettingsHandler(s.dashboardSettingsStore)
+	updateChannelHandler := handlers.NewUpdateChannelHandler(s.updateSettingsStore, s.updateService, version.ChannelOf(s.version))
 	clientSettingsHandler := handlers.NewClientSettingsHandler(s.clientSettingsStore, s.activityHub)
 	filterViewHandler := handlers.NewFilterViewHandler(s.filterViewStore)
 	logExclusionsHandler := handlers.NewLogExclusionsHandler(s.logExclusionsStore)
@@ -634,6 +639,8 @@ func (s *Server) Handler() (*chi.Mux, error) {
 
 			r.Get("/version", versionHandler.GetVersion)
 			r.Get("/version/latest", versionHandler.GetLatestVersion)
+			r.With(settings.Read).Get("/update-channel", updateChannelHandler.Get)
+			r.With(settings.Write).Put("/update-channel", updateChannelHandler.Update)
 			r.With(system.Read).Get("/system-notices", systemNoticeHandler.List)
 			r.With(settings.Write).Delete("/system-notices/{kind}", systemNoticeHandler.Dismiss)
 			r.With(system.Read).Get("/application/info", applicationHandler.GetInfo)

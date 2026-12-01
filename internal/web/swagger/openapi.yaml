@@ -7040,6 +7040,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/update-channel:
+    get:
+      tags:
+        - System
+      summary: Get the update channel
+      description: Returns the update channel that the update check and Self-update use, and the channel of the running build. Until the user picks a channel, qui uses the channel of its build.
+      responses:
+        '200':
+          description: The update channel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateChannelResponse'
+    put:
+      tags:
+        - System
+      summary: Set the update channel
+      description: Saves the update channel and runs an update check on it. On Stable, a nightly build stays on its version until a newer stable release ships.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChannelRequest'
+      responses:
+        '200':
+          description: The saved update channel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateChannelResponse'
+        '400':
+          description: The channel is not stable or nightly
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The channel could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/version:
     get:
       tags:
@@ -11762,6 +11806,32 @@ components:
           type: string
           description: Why brrbin refused the sign-in, for example discord_not_member. Present when the state is refused.
 
+    UpdateChannelRequest:
+      type: object
+      required:
+        - channel
+      properties:
+        channel:
+          type: string
+          enum: [stable, nightly]
+          description: Stable gets the tagged releases. Nightly gets a build of develop each night that has changes, and the stable releases.
+          example: nightly
+    UpdateChannelResponse:
+      type: object
+      required:
+        - channel
+        - buildChannel
+      properties:
+        channel:
+          type: string
+          enum: [stable, nightly]
+          description: The channel that the update check and Self-update use
+          example: nightly
+        buildChannel:
+          type: string
+          enum: [stable, nightly]
+          description: The channel of the running build. A nightly build reports nightly.
+          example: stable
     VersionResponse:
       type: object
       description: The version qui is currently running and whether a newer release is available

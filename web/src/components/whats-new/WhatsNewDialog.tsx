@@ -97,6 +97,7 @@ function ReleaseNotesBody({ body }: { body: string }) {
         <section key={section.title} className="flex flex-col gap-3">
           <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{section.title}</h3>
           {section.highlights ? <HighlightList highlights={section.highlights} /> : <ReleaseMarkdown markdown={section.markdown} />}
+          {section.highlights && section.afterHighlights && <ReleaseMarkdown markdown={section.afterHighlights} />}
         </section>
       ))}
 

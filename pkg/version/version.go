@@ -59,11 +59,27 @@ type Asset struct {
 	BrowserDownloadURL string    `json:"browser_download_url"`
 }
 
+type Channel string
+
+const (
+	ChannelStable  Channel = "stable"
+	ChannelNightly Channel = "nightly"
+)
+
+func ChannelOf(version string) Channel {
+	v, err := goversion.NewVersion(version)
+	if err == nil && (v.Prerelease() == "nightly" || strings.HasPrefix(v.Prerelease(), "nightly.")) {
+		return ChannelNightly
+	}
+	return ChannelStable
+}
+
 type Checker struct {
 	Owner     string
 	Repo      string
 	UserAgent string
 
+	baseURL    string
 	httpClient *http.Client
 }
 
@@ -72,14 +88,18 @@ func NewChecker(owner, repo, userAgent string) *Checker {
 		Owner:     owner,
 		Repo:      repo,
 		UserAgent: userAgent,
+		baseURL:   "https://api.autobrr.com",
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
 	}
 }
 
-func (c *Checker) get(ctx context.Context) (*Release, error) {
-	url := fmt.Sprintf("https://api.autobrr.com/repos/%s/%s/releases/latest", c.Owner, c.Repo)
+func (c *Checker) get(ctx context.Context, channel Channel) (*Release, error) {
+	url := fmt.Sprintf("%s/repos/%s/%s/releases/latest", c.baseURL, c.Owner, c.Repo)
+	if channel == ChannelNightly {
+		url += "?channel=nightly"
+	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -111,17 +131,17 @@ func (c *Checker) get(ctx context.Context) (*Release, error) {
 	return &release, nil
 }
 
-func (c *Checker) CheckNewVersion(ctx context.Context, version string) (bool, *Release, error) {
+func (c *Checker) CheckNewVersion(ctx context.Context, version string, channel Channel) (bool, *Release, error) {
 	if IsDevelop(version) {
 		return false, nil, nil
 	}
 
-	release, err := c.get(ctx)
+	release, err := c.get(ctx, channel)
 	if err != nil {
 		return false, nil, err
 	}
 
-	newAvailable, _, err := c.compareVersions(version, release)
+	newAvailable, _, err := c.compareVersions(version, release, channel)
 	if err != nil {
 		return false, nil, err
 	}
@@ -133,7 +153,7 @@ func (c *Checker) CheckNewVersion(ctx context.Context, version string) (bool, *R
 	return true, release, nil
 }
 
-func (c *Checker) compareVersions(version string, release *Release) (bool, string, error) {
+func (c *Checker) compareVersions(version string, release *Release, channel Channel) (bool, string, error) {
 	currentVersion, err := goversion.NewVersion(version)
 	if err != nil {
 		return false, "", fmt.Errorf("error parsing current version: %w", err)
@@ -144,7 +164,7 @@ func (c *Checker) compareVersions(version string, release *Release) (bool, strin
 		return false, "", fmt.Errorf("error parsing release version: %w", err)
 	}
 
-	if len(currentVersion.Prerelease()) == 0 && len(releaseVersion.Prerelease()) > 0 {
+	if channel == ChannelStable && len(currentVersion.Prerelease()) == 0 && len(releaseVersion.Prerelease()) > 0 {
 		return false, "", nil
 	}
 

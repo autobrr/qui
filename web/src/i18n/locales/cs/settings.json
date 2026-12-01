@@ -1184,6 +1184,17 @@
         "lastChecked": "Poslední kontrola {{date}}"
       }
     },
+    "channel": {
+      "title": "Aktualizace",
+      "description": "Vyberte, které verze qui nabízí jako aktualizace.",
+      "label": "Kanál aktualizací",
+      "help": "Stabilní nabízí každé označené vydání. Nightly nabízí podepsané sestavení nejnovějšího vývojového kódu každou noc, kdy se změní.",
+      "stable": "Stabilní",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Toto nightly sestavení zůstane nainstalované, dokud nevyjde novější stabilní vydání. qui se nikdy nevrací na starší verzi, protože nightly může změnit databázi způsobem, který starší vydání nepřečte.",
+      "saved": "Kanál aktualizací uložen",
+      "saveFailed": "Kanál aktualizací se nepodařilo uložit"
+    },
     "support": {
       "description": "qui je zdarma. Práci na něm platí podporovatelé a licence k motivům.",
       "open": "Jak podpořit qui",

@@ -85,7 +85,7 @@ func (h *SystemHandler) Update(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, update.ErrReleaseNotFound):
 			status = http.StatusNotFound
-		case errors.Is(err, update.ErrNotNewer):
+		case errors.Is(err, update.ErrNotNewer), errors.Is(err, update.ErrStableChannel):
 			status = http.StatusConflict
 		case errors.Is(err, update.ErrSwap):
 			status = http.StatusInternalServerError

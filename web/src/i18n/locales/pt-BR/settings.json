@@ -1175,6 +1175,17 @@
         "lastChecked": "Última verificação: {{date}}"
       }
     },
+    "channel": {
+      "title": "Atualizações",
+      "description": "Escolha quais versões o qui oferece como atualizações.",
+      "label": "Canal de atualização",
+      "help": "Estável oferece cada versão com tag. Nightly oferece uma build assinada do código de desenvolvimento mais recente a cada noite em que ele muda.",
+      "stable": "Estável",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Esta build nightly continua instalada até sair uma versão estável mais nova. O qui nunca volta para uma versão anterior, porque uma nightly pode alterar o banco de dados de formas que uma versão mais antiga não consegue ler.",
+      "saved": "Canal de atualização salvo",
+      "saveFailed": "Não foi possível salvar o canal de atualização"
+    },
     "support": {
       "description": "O qui é gratuito. Apoiadores e licenças dos temas pagam o trabalho nele.",
       "open": "Formas de apoiar o qui",

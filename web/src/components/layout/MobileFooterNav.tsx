@@ -39,7 +39,7 @@ import { useCustomThemes } from "@/hooks/useCustomThemes"
 import { useHasPremiumAccess } from "@/hooks/useLicense"
 import type { Theme } from "@/config/themes"
 import { api } from "@/lib/api"
-import { getAppVersion } from "@/lib/build-info"
+import { getVersionLabel } from "@/lib/build-info"
 import { demoLinks, isDemo } from "@/lib/demo"
 import { changeLanguage, languageNames, supportedLanguages } from "@/i18n"
 import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
@@ -139,7 +139,7 @@ export function MobileFooterNav() {
   const [showThemeDialog, setShowThemeDialog] = useState(false)
   const supportShortcutHidden = useSupportShortcutHidden()
   const { isSupporter } = useHasPremiumAccess()
-  const appVersion = getAppVersion()
+  const appVersion = getVersionLabel()
 
   const { data: updateInfo } = useQuery({
     queryKey: ["latest-version"],

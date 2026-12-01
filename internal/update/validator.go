@@ -16,7 +16,7 @@ import (
 //go:embed release_signing_cert.pem
 var releaseSigningCertificate []byte
 
-func (u *Updater) newSelfUpdater(backup string) (*selfupdate.Updater, *archiveSource, error) {
+func (u *Updater) newSelfUpdater(backup string, prerelease bool) (*selfupdate.Updater, *archiveSource, error) {
 	validator, err := newReleaseValidator(u.certificate)
 	if err != nil {
 		return nil, nil, err
@@ -33,6 +33,7 @@ func (u *Updater) newSelfUpdater(backup string) (*selfupdate.Updater, *archiveSo
 		Source:      archive,
 		Validator:   validator,
 		OldSavePath: backup,
+		Prerelease:  prerelease,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("could not create updater: %w", err)

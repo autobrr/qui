@@ -1175,6 +1175,17 @@
         "lastChecked": "Last checked {{date}}"
       }
     },
+    "channel": {
+      "title": "Updates",
+      "description": "Choose which releases qui offers as updates.",
+      "label": "Update channel",
+      "help": "Stable offers each tagged release. Nightly offers a signed build of the latest development code on each night that it changes.",
+      "stable": "Stable",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "This nightly build stays installed until a newer stable release ships. qui never downgrades, because a nightly can change the database in ways that an older release cannot read.",
+      "saved": "Update channel saved",
+      "saveFailed": "Could not save the update channel"
+    },
     "support": {
       "description": "qui is free. Supporters and theme licenses pay for the work on it.",
       "open": "Ways to support qui",

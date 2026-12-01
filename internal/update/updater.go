@@ -18,6 +18,8 @@ import (
 	"github.com/creativeprojects/go-selfupdate"
 	selfupdateapply "github.com/creativeprojects/go-selfupdate/update"
 	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/pkg/version"
 )
 
 const releaseChecksumsAsset = "checksums.txt"
@@ -25,6 +27,7 @@ const releaseChecksumsAsset = "checksums.txt"
 var (
 	ErrReleaseNotFound = errors.New("release not found")
 	ErrNotNewer        = errors.New("release is not newer than the running version")
+	ErrStableChannel   = errors.New("the Stable update channel takes no prerelease")
 	ErrSwap            = errors.New("could not replace the binary")
 )
 
@@ -34,6 +37,7 @@ type Config struct {
 	Repository string
 	Version    string
 	BinaryPath string
+	Channel    func() version.Channel
 }
 
 type Result struct {
@@ -67,7 +71,7 @@ func (u *Updater) Run(ctx context.Context) error {
 	}
 
 	backup := backupPath(binary, current)
-	updater, archive, err := u.newSelfUpdater(savePath(backup))
+	updater, archive, err := u.newSelfUpdater(savePath(backup), u.config.Channel() == version.ChannelNightly)
 	if err != nil {
 		return err
 	}
@@ -105,7 +109,16 @@ func (u *Updater) Install(ctx context.Context, tag string) (Result, error) {
 		return Result{}, fmt.Errorf("could not parse version: %w", err)
 	}
 
-	updater, archive, err := u.newSelfUpdater(savePath(backupPath(u.config.BinaryPath, current)))
+	target, err := semver.NewVersion(tag)
+	if err != nil {
+		return Result{}, fmt.Errorf("could not parse version %s: %w", tag, err)
+	}
+	nightly := u.config.Channel() == version.ChannelNightly
+	if target.Prerelease() != "" && !nightly {
+		return Result{}, fmt.Errorf("%w: %s", ErrStableChannel, tag)
+	}
+
+	updater, archive, err := u.newSelfUpdater(savePath(backupPath(u.config.BinaryPath, current)), nightly)
 	if err != nil {
 		return Result{}, err
 	}

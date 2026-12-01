@@ -39,6 +39,7 @@ function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRe
   server.use(
     http.get("*/api/application/info", () => HttpResponse.json(appInfo)),
     http.get("*/api/auth/me", () => HttpResponse.json({ username: "demo", auth_method: "builtin" })),
+    http.get("*/api/update-channel", () => HttpResponse.json({ channel: "stable", buildChannel: "stable" })),
     http.get("*/api/version/latest", () => {
       latestRequests++
       return latest()

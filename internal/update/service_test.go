@@ -16,7 +16,7 @@ import (
 )
 
 func TestServiceSetEnabledDuringCheckUpdates(t *testing.T) {
-	svc := NewService(zerolog.Nop(), false, "v1.0.0", "qui-test")
+	svc := NewService(zerolog.Nop(), false, "v1.0.0", "qui-test", version.ChannelStable)
 	svc.releaseChecker = nil
 
 	var wg sync.WaitGroup
@@ -29,7 +29,7 @@ type releaseSequence struct {
 	releases []*version.Release
 }
 
-func (s *releaseSequence) CheckNewVersion(context.Context, string) (bool, *version.Release, error) {
+func (s *releaseSequence) CheckNewVersion(context.Context, string, version.Channel) (bool, *version.Release, error) {
 	release := s.releases[0]
 	s.releases = s.releases[1:]
 	return true, release, nil
@@ -37,7 +37,7 @@ func (s *releaseSequence) CheckNewVersion(context.Context, string) (bool, *versi
 
 func TestCheckUpdateAvailableShowsTheEditedNotesOfTheSameRelease(t *testing.T) {
 	edited := "Highlights and a fixed upgrade step"
-	svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test")
+	svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test", version.ChannelStable)
 	svc.releaseChecker = &releaseSequence{releases: []*version.Release{
 		{TagName: "v1.1.0", Body: new("Highlights")},
 		{TagName: "v1.1.0", Body: new(edited)},
@@ -61,7 +61,7 @@ type scriptedChecker struct {
 	results []checkResult
 }
 
-func (s *scriptedChecker) CheckNewVersion(context.Context, string) (bool, *version.Release, error) {
+func (s *scriptedChecker) CheckNewVersion(context.Context, string, version.Channel) (bool, *version.Release, error) {
 	result := s.results[0]
 	s.results = s.results[1:]
 	return result.newer, result.release, result.err
@@ -91,7 +91,7 @@ func TestLastCheckTellsANewerReleaseNoneAndNoCheckApart(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test")
+			svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test", version.ChannelStable)
 			svc.releaseChecker = &scriptedChecker{results: tt.results}
 
 			for range tt.results {
@@ -106,7 +106,7 @@ func TestLastCheckTellsANewerReleaseNoneAndNoCheckApart(t *testing.T) {
 }
 
 func TestLastCheckForgetsTheCheckWhenChecksTurnOff(t *testing.T) {
-	svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test")
+	svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test", version.ChannelStable)
 	svc.releaseChecker = &scriptedChecker{results: []checkResult{{}}}
 	svc.CheckUpdates(t.Context())
 
@@ -121,13 +121,13 @@ type checkerThatTurnsChecksOff struct {
 	svc *Service
 }
 
-func (c checkerThatTurnsChecksOff) CheckNewVersion(context.Context, string) (bool, *version.Release, error) {
+func (c checkerThatTurnsChecksOff) CheckNewVersion(context.Context, string, version.Channel) (bool, *version.Release, error) {
 	c.svc.SetEnabled(false)
 	return true, &version.Release{TagName: "v1.1.0"}, nil
 }
 
 func TestLastCheckIgnoresACheckThatEndsAfterChecksTurnOff(t *testing.T) {
-	svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test")
+	svc := NewService(zerolog.Nop(), true, "v1.0.0", "qui-test", version.ChannelStable)
 	svc.releaseChecker = checkerThatTurnsChecksOff{svc: svc}
 
 	svc.CheckUpdates(t.Context())
@@ -138,7 +138,7 @@ func TestLastCheckIgnoresACheckThatEndsAfterChecksTurnOff(t *testing.T) {
 }
 
 func TestLastCheckReportsNoCheckOnADevelopmentBuild(t *testing.T) {
-	svc := NewService(zerolog.Nop(), true, "pr-4870", "qui-test")
+	svc := NewService(zerolog.Nop(), true, "pr-4870", "qui-test", version.ChannelStable)
 	svc.releaseChecker = &scriptedChecker{results: []checkResult{{}}}
 
 	svc.CheckUpdates(t.Context())

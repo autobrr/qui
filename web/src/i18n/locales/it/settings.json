@@ -1175,6 +1175,17 @@
         "lastChecked": "Ultimo controllo {{date}}"
       }
     },
+    "channel": {
+      "title": "Aggiornamenti",
+      "description": "Scegli quali versioni qui offre come aggiornamenti.",
+      "label": "Canale di aggiornamento",
+      "help": "Stabile offre ogni release con tag. Nightly offre una build firmata dell'ultimo codice di sviluppo ogni notte in cui cambia.",
+      "stable": "Stabile",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Questa build nightly resta installata finché non esce una release stabile più recente. qui non torna mai a una versione precedente, perché una nightly può modificare il database in modi che una release più vecchia non sa leggere.",
+      "saved": "Canale di aggiornamento salvato",
+      "saveFailed": "Impossibile salvare il canale di aggiornamento"
+    },
     "support": {
       "description": "qui è gratuito. I sostenitori e le licenze dei temi pagano il lavoro su qui.",
       "open": "Modi per sostenere qui",

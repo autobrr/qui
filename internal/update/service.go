@@ -17,7 +17,7 @@ import (
 const defaultCheckInterval = 2 * time.Hour
 
 type releaseSource interface {
-	CheckNewVersion(ctx context.Context, version string) (bool, *version.Release, error)
+	CheckNewVersion(ctx context.Context, current string, channel version.Channel) (bool, *version.Release, error)
 }
 
 type Service struct {
@@ -26,17 +26,19 @@ type Service struct {
 
 	mu             sync.RWMutex
 	releaseChecker releaseSource
+	channel        version.Channel
 	latestRelease  *version.Release
 	lastChecked    time.Time
 	lastTag        string
 	isEnabled      atomic.Bool
 }
 
-func NewService(log zerolog.Logger, enabled bool, currentVersion, userAgent string) *Service {
+func NewService(log zerolog.Logger, enabled bool, currentVersion, userAgent string, channel version.Channel) *Service {
 	svc := &Service{
 		log:            log.With().Str("component", "update").Logger(),
 		currentVersion: currentVersion,
 		releaseChecker: version.NewChecker("autobrr", "qui", userAgent),
+		channel:        channel,
 	}
 	svc.isEnabled.Store(enabled)
 	return svc
@@ -100,9 +102,10 @@ func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, e
 		return nil, nil
 	}
 
-	s.log.Trace().Msg("checking for updates")
+	channel := s.Channel()
+	s.log.Trace().Str("channel", string(channel)).Msg("checking for updates")
 
-	newAvailable, release, err := s.releaseChecker.CheckNewVersion(ctx, s.currentVersion)
+	newAvailable, release, err := s.releaseChecker.CheckNewVersion(ctx, s.currentVersion, channel)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +113,7 @@ func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, e
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if !s.isEnabled.Load() {
+	if !s.isEnabled.Load() || s.channel != channel {
 		return nil, nil
 	}
 
@@ -126,7 +129,7 @@ func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, e
 	}
 	s.lastTag = release.TagName
 
-	s.log.Info().Str("tag", release.TagName).Msg("new qui release detected")
+	s.log.Info().Str("tag", release.TagName).Str("channel", string(channel)).Msg("new qui release detected")
 
 	return release, nil
 }
@@ -140,4 +143,22 @@ func (s *Service) SetEnabled(enabled bool) {
 		s.lastChecked = time.Time{}
 		s.mu.Unlock()
 	}
+}
+
+func (s *Service) Channel() version.Channel {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.channel
+}
+
+func (s *Service) SetChannel(channel version.Channel) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.channel == channel {
+		return
+	}
+	s.channel = channel
+	s.latestRelease = nil
+	s.lastTag = ""
+	s.lastChecked = time.Time{}
 }

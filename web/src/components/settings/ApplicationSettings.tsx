@@ -13,6 +13,7 @@ import { Section } from "@/components/kit/Section"
 import { InstallUpdateButton } from "@/components/settings/InstallUpdateButton"
 import { RestartButton } from "@/components/settings/RestartButton"
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
+import { UpdateChannelSettings } from "@/components/settings/UpdateChannelSettings"
 import { SupportSettings } from "@/components/support/SupportSettings"
 import { Button } from "@/components/ui/button"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
@@ -164,6 +165,8 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
       >
         <Facts items={buildFacts()} />
       </Section>
+
+      <UpdateChannelSettings />
 
       <SupportSettings />
 

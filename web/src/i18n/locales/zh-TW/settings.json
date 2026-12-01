@@ -1166,6 +1166,17 @@
         "lastChecked": "上次檢查 {{date}}"
       }
     },
+    "channel": {
+      "title": "更新",
+      "description": "選擇 qui 提供哪些版本作為更新。",
+      "label": "更新頻道",
+      "help": "穩定版提供每個帶標籤的發行版。Nightly 在最新開發程式碼有變動的每晚提供一個已簽署的建置。",
+      "stable": "穩定版",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。",
+      "saved": "已儲存更新頻道",
+      "saveFailed": "無法儲存更新頻道"
+    },
     "support": {
       "description": "qui 是免費的。贊助者和主題授權支付 qui 的開發工作。",
       "open": "支援 qui 的方式",

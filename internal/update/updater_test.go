@@ -29,7 +29,7 @@ import (
 )
 
 func TestNewSelfUpdater(t *testing.T) {
-	updater, _, err := NewUpdater(Config{Repository: "autobrr/qui", Version: "1.30.0"}).newSelfUpdater("")
+	updater, _, err := NewUpdater(Config{Repository: "autobrr/qui", Version: "1.30.0"}).newSelfUpdater("", false)
 	require.NoError(t, err)
 	require.NotNil(t, updater)
 }
@@ -110,15 +110,16 @@ func (a fakeAsset) GetSize() int                  { return len(a.data) }
 func (a fakeAsset) GetBrowserDownloadURL() string { return "http://127.0.0.1/" + a.name }
 
 type fakeRelease struct {
-	id     int64
-	tag    string
-	assets []fakeAsset
+	id         int64
+	tag        string
+	prerelease bool
+	assets     []fakeAsset
 }
 
 func (r fakeRelease) GetID() int64              { return r.id }
 func (r fakeRelease) GetTagName() string        { return r.tag }
 func (r fakeRelease) GetDraft() bool            { return false }
-func (r fakeRelease) GetPrerelease() bool       { return false }
+func (r fakeRelease) GetPrerelease() bool       { return r.prerelease }
 func (r fakeRelease) GetPublishedAt() time.Time { return time.Time{} }
 func (r fakeRelease) GetReleaseNotes() string   { return "" }
 func (r fakeRelease) GetName() string           { return r.tag }
@@ -215,7 +216,7 @@ func newInstallFixture(t *testing.T) installFixture {
 		signedRelease(t, key, 1, "1.30.0", []byte("qui 1.30.0 again")),
 	}}
 
-	updater := NewUpdater(Config{Repository: "autobrr/qui", Version: "1.30.0", BinaryPath: binary})
+	updater := NewUpdater(Config{Repository: "autobrr/qui", Version: "1.30.0", BinaryPath: binary, Channel: stableChannel})
 	updater.source = source
 	updater.certificate = certificate
 

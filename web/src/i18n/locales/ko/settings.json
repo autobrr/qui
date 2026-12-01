@@ -1166,6 +1166,17 @@
         "lastChecked": "마지막 확인 {{date}}"
       }
     },
+    "channel": {
+      "title": "업데이트",
+      "description": "qui가 업데이트로 제공할 릴리스를 선택합니다.",
+      "label": "업데이트 채널",
+      "help": "안정 채널은 태그가 지정된 모든 릴리스를 제공합니다. Nightly는 최신 개발 코드가 바뀐 날마다 밤에 서명된 빌드를 제공합니다.",
+      "stable": "안정",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "이 nightly 빌드는 더 새로운 안정 릴리스가 나올 때까지 설치된 상태로 유지됩니다. nightly가 이전 릴리스에서 읽을 수 없는 방식으로 데이터베이스를 바꿀 수 있으므로 qui는 다운그레이드하지 않습니다.",
+      "saved": "업데이트 채널을 저장했습니다",
+      "saveFailed": "업데이트 채널을 저장하지 못했습니다"
+    },
     "support": {
       "description": "qui는 무료입니다. 후원자와 테마 라이선스가 qui 작업 비용을 냅니다.",
       "open": "qui 후원 방법",

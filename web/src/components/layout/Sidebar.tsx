@@ -39,7 +39,7 @@ import { useTheme } from "@/hooks/useTheme"
 import { changeLanguage, languageNames, supportedLanguages } from "@/i18n"
 import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
-import { getAppVersion } from "@/lib/build-info"
+import { getVersionLabel } from "@/lib/build-info"
 import { demoLinks, isDemo } from "@/lib/demo"
 import { useInstanceMark } from "@/lib/instance-marks"
 import { ALL_INSTANCES_ID, instanceInitials, normalizeUnifiedInstanceIds } from "@/lib/instances"
@@ -192,7 +192,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
 
   const { state: crossSeedInstanceState } = useCrossSeedInstanceState()
 
-  const appVersion = getAppVersion()
+  const appVersion = getVersionLabel()
 
   const brand = (
     <span className="flex items-center gap-2">
