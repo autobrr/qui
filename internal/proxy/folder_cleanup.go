@@ -97,8 +97,12 @@ func (h *Handler) handleSetAutoManagement(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handler) handleEditCategory(w http.ResponseWriter, r *http.Request) {
-	h.interceptForFolderCleanup(w, r, h.heldCategoryPaths, func(form qbtForm) (qbittorrent.Change, bool) {
-		return qbittorrent.Change{Kind: qbittorrent.ChangeEditCategory, EditedCategory: form.get("category"), Path: form.get("savePath")}, true
+	body, ok := h.readAndPassGate(w, r, editCategoryChange)
+	if !ok {
+		return
+	}
+	h.forwardWithFolderCleanup(w, r, body, func(form qbtForm) (qbittorrent.Change, bool) {
+		return editCategoryChange(url.Values(form))
 	})
 }
 

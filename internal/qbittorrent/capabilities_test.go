@@ -56,6 +56,7 @@ func TestClientSupports(t *testing.T) {
 		{CapAnnounceFlags, []string{"2.11.6"}, []string{"2.11.7"}},
 		{CapSetComment, []string{"2.12.0"}, []string{"2.12.1"}},
 		{CapSubcategoriesAlwaysEnabled, []string{"2.14.1"}, []string{"2.15.0"}},
+		{CapRemoveCategoryToParent, []string{"2.14.1"}, []string{"2.15.0"}},
 		{CapShareLimitsAction, []string{"2.15.0"}, []string{"2.15.1"}},
 		{CapProcessInfo, []string{"2.15.0"}, []string{"2.15.1"}},
 		{CapListCreatedBy, []string{"2.15.0"}, []string{"2.15.1"}},

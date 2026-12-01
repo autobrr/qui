@@ -79,6 +79,77 @@ func TestEditCategoryFollowsTheVersion(t *testing.T) {
 	})
 }
 
+func post(t *testing.T, s *Server, endpoint string, form url.Values) {
+	t.Helper()
+	resp, err := http.Post(s.URL+"/api/v2/"+endpoint, "application/x-www-form-urlencoded", strings.NewReader(form.Encode()))
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+}
+
+func TestRemoveCategoriesTakesSubcategoriesOnlyWhenTheyAreOn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		webAPI string
+		off    bool
+		kept   bool
+	}{
+		"subcategories on":  {},
+		"subcategories off": {off: true, kept: true},
+		"Web API 2.15.0, which has no subcategory setting": {webAPI: "2.15.0", off: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			s := New(t, root)
+			s.WebAPIVersion, s.SubcategoriesOff = tc.webAPI, tc.off
+			s.AddCategory("tv", "")
+			s.AddCategory("tv/hd", "")
+			s.SetCategoryDownloadPath("tv/hd", &qbt.CategoryDownloadPath{Enabled: true, Path: filepath.Join(root, "inc")})
+			hash := strings.Repeat("a", 40)
+			s.Add(Torrent{Hash: hash, Name: "Show", Category: "tv/hd", SavePath: filepath.Join(root, "tv", "hd")})
+
+			post(t, s, "torrents/removeCategories", url.Values{"categories": {"tv"}})
+
+			s.mu.Lock()
+			_, kept := s.categories["tv/hd"]
+			category := s.torrents[hash].Category
+			s.mu.Unlock()
+			want := ""
+			if tc.kept {
+				want = "tv/hd"
+			}
+			require.Equal(t, want, category)
+			require.Equal(t, tc.kept, kept)
+			require.Equal(t, tc.kept, s.CategoryDownloadPath("tv/hd") != nil)
+
+			resp, err := http.Get(s.URL + "/api/v2/app/preferences")
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			var prefs struct {
+				UseSubcategories *bool `json:"use_subcategories"`
+			}
+			require.NoError(t, json.UnmarshalRead(resp.Body, &prefs))
+			require.Equal(t, tc.webAPI == "", prefs.UseSubcategories != nil)
+		})
+	}
+}
+
+func TestSetCategoryToTheCurrentCategoryChangesNothing(t *testing.T) {
+	root := t.TempDir()
+	s := New(t, root)
+	s.TorrentChangedTMMOff = true
+	s.AddCategory("tv", "")
+	hash := strings.Repeat("a", 40)
+	s.Add(Torrent{Hash: hash, Name: "Show", Category: "tv", SavePath: filepath.Join(root, "elsewhere"), AutoTMM: true})
+
+	post(t, s, "torrents/setCategory", url.Values{"hashes": {hash}, "category": {"tv"}})
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	require.Equal(t, 1, s.writes["torrents/setCategory"])
+	require.True(t, s.torrents[hash].AutoTMM)
+	require.Equal(t, filepath.Join(root, "elsewhere"), s.torrents[hash].SavePath)
+}
+
 func TestHashCheckFindsDamagedPieces(t *testing.T) {
 	dir := t.TempDir()
 	s := New(t, dir)

@@ -4,6 +4,7 @@
 package qbittorrent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -27,9 +28,10 @@ type InstanceFolders struct {
 }
 
 type categoryVersion struct {
-	rule     CategoryPathRule
-	optional bool
-	at       time.Time
+	rule               CategoryPathRule
+	subcategorySetting bool
+	removesToParent    bool
+	at                 time.Time
 }
 
 func (sm *SyncManager) InstanceFolders(ctx context.Context, d fsops.PathDialect, instanceID int) (InstanceFolders, error) {
@@ -91,12 +93,131 @@ func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (
 	}, nil
 }
 
+func (sm *SyncManager) editKeepsCategoryPaths(ctx context.Context, instanceID int, change Change) bool {
+	if change.Kind != ChangeEditCategory || change.KeepSavePath {
+		return false
+	}
+	client, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil || editChangesDownloadPath(client, change) {
+		return false
+	}
+	category, ok := readCategories(owner, false)[change.EditedCategory]
+	return ok && sameCategorySavePath(category.SavePath, change.Path)
+}
+
+func editChangesDownloadPath(client *Client, change Change) bool {
+	return change.EditDownloadPath || !change.KeepDownloadPath && !client.Supports(CapPartialCategoryEdit)
+}
+
+func (sm *SyncManager) subcategoriesOff(ctx context.Context, instanceID int) bool {
+	client, err := sm.clientPool.GetClient(ctx, instanceID)
+	if err != nil {
+		return false
+	}
+	prefs, err := client.refreshAppPreferences(ctx)
+	if err != nil {
+		return false
+	}
+	version, err := sm.categoryVersion(ctx, client, instanceID)
+	return err == nil && version.subcategoriesOff(prefs)
+}
+
+func sameCategorySavePath(current, edited string) bool {
+	if current == "" || edited == "" {
+		return current == edited
+	}
+	d := fsops.ClientPaths(current)
+	return d.Clean(current) == d.Clean(edited)
+}
+
+func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, change Change) (func(*qbt.Torrent) bool, bool) {
+	client, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return nil, false
+	}
+	categories := readCategories(owner, false)
+	if change.Kind == ChangeEditCategory {
+		if _, ok := categories[change.EditedCategory]; !ok {
+			return nil, false
+		}
+	}
+	prefs, err := client.refreshAppPreferences(ctx)
+	if err != nil {
+		return nil, false
+	}
+	relocates := prefs.CategoryChangedTmmEnabled
+	if change.Kind == ChangeRemoveCategories {
+		relocates = prefs.TorrentChangedTmmEnabled
+	}
+	if !relocates {
+		return func(*qbt.Torrent) bool { return true }, true
+	}
+	version, err := sm.categoryVersion(ctx, client, instanceID)
+	if err != nil {
+		return nil, false
+	}
+	rule := version.ruleFor(prefs)
+
+	if change.Kind == ChangeRemoveCategories {
+		if prefs.SavePath == "" {
+			return nil, false
+		}
+		return func(t *qbt.Torrent) bool {
+			if t.Progress < 1 {
+				return false
+			}
+			d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath))
+			defaultSave := d.Clean(prefs.SavePath)
+			from := CategorySavePath(d, t.Category, categories, defaultSave, rule)
+			return !slices.ContainsFunc(categoriesAfterEachRemoval(t.Category, change.Categories, version.removesToParent, rule), func(category string) bool {
+				return CategorySavePath(d, category, categories, defaultSave, rule) != from
+			})
+		}, true
+	}
+
+	updated := maps.Clone(categories)
+	edited := updated[change.EditedCategory]
+	if !change.KeepSavePath {
+		edited.SavePath = change.Path
+	}
+	updated[change.EditedCategory] = edited
+	downloadPathChanges := editChangesDownloadPath(client, change)
+	return func(t *qbt.Torrent) bool {
+		if downloadPathChanges && t.Progress < 1 {
+			return false
+		}
+		d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath, categories[change.EditedCategory].SavePath, edited.SavePath))
+		defaultSave := d.Clean(prefs.SavePath)
+		before := CategorySavePath(d, t.Category, categories, defaultSave, rule)
+		after := CategorySavePath(d, t.Category, updated, defaultSave, rule)
+		return before == after
+	}, true
+}
+
+func categoriesAfterEachRemoval(category string, removed []string, toParent bool, rule CategoryPathRule) []string {
+	var steps []string
+	for _, name := range removed {
+		if inCategoryTree(category, name) {
+			category = ""
+			if toParent {
+				category = parentCategory(name, rule)
+			}
+			steps = append(steps, category)
+		}
+	}
+	return steps
+}
+
 func (v categoryVersion) ruleFor(prefs *qbt.AppPreferences) CategoryPathRule {
 	rule := v.rule
-	if v.optional && !prefs.UseSubcategories {
+	if v.subcategoriesOff(prefs) {
 		rule.Nest = false
 	}
 	return rule
+}
+
+func (v categoryVersion) subcategoriesOff(prefs *qbt.AppPreferences) bool {
+	return v.subcategorySetting && !prefs.UseSubcategories
 }
 
 func (sm *SyncManager) categoryVersion(ctx context.Context, client *Client, instanceID int) (categoryVersion, error) {
@@ -115,15 +236,15 @@ func (sm *SyncManager) categoryVersion(ctx context.Context, client *Client, inst
 	}
 	nests := client.Supports(CapCategorySavePathNesting)
 	fileNames := client.Supports(CapCategoryFileNames)
-	optional := nests && !client.Supports(CapSubcategoriesAlwaysEnabled)
 	platform, err := categoryFolderPlatform(ctx, client, fileNames)
 	if err != nil {
 		return categoryVersion{}, err
 	}
 	v = categoryVersion{
-		rule:     CategoryPathRule{Nest: nests, FileName: fileNames, Platform: platform, InheritsDownloadPath: nests},
-		optional: optional,
-		at:       time.Now(),
+		rule:               CategoryPathRule{Nest: nests, FileName: fileNames, Platform: platform, InheritsDownloadPath: nests},
+		subcategorySetting: client.Supports(CapSubcategories) && !client.Supports(CapSubcategoriesAlwaysEnabled),
+		removesToParent:    client.Supports(CapRemoveCategoryToParent),
+		at:                 time.Now(),
 	}
 
 	sm.categoryVersionsMu.Lock()
