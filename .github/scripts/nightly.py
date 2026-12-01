@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 STABLE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)")
 NIGHTLY = re.compile(r"^v(\d+)\.(\d+)\.(\d+)-nightly\.(\d{8})(?:\.(\d+))?$")
 KEEP = 3
 
@@ -26,6 +27,10 @@ DEPS_SUBJECT = re.compile(r"^chore\(deps\)[:(!]")
 def stable_key(tag):
     match = STABLE.match(tag)
     return tuple(int(part) for part in match.groups()) if match else None
+
+
+def release_key(tag):
+    return tuple(int(part) for part in RELEASE.match(tag).groups())
 
 
 def nightly_key(tag):
@@ -58,7 +63,7 @@ def plan(tags, commit_of, head, today):
 
 
 def previous_stable(tags, current):
-    older = [tag for tag in stables(tags) if stable_key(tag) < stable_key(current)]
+    older = [tag for tag in stables(tags) if stable_key(tag) < release_key(current)]
     return older[0] if older else ""
 
 

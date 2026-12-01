@@ -67,6 +67,10 @@ class TestPreviousStable(unittest.TestCase):
         tags = ["v1.37.1", "v1.37.2", "v1.38.0"]
         self.assertEqual(previous_stable(tags, "v1.37.2"), "v1.37.1")
 
+    def test_a_release_candidate_compares_with_the_stable_release_before_it(self):
+        tags = ["v1.37.1", "v1.37.2", "v1.38.0-nightly.20261201", "v1.38.0-rc.1"]
+        self.assertEqual(previous_stable(tags, "v1.38.0-rc.1"), "v1.37.2")
+
 
 class TestStaleNightlies(unittest.TestCase):
     def test_keeps_the_last_three(self):
