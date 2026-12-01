@@ -13235,6 +13235,9 @@ components:
           nullable: true
         effectiveIntervalSeconds:
           type: integer
+        secondsPerTorrent:
+          type: number
+          description: For a Gazelle-only run, which has no interval, about two requests at the pace of the slowest RED/OPS site that the run asks
         nextScheduledRunAt:
           type: string
           format: date-time
@@ -13376,9 +13379,6 @@ components:
           description: Torznab indexers of an active site, which every search leaves out
           items:
             type: integer
-        requestIntervalSeconds:
-          type: number
-          description: Seconds between two requests at the pace of the site's Request slot
 
     CrossSeedGazelleSiteSummary:
       type: object

@@ -67,6 +67,7 @@ type SearchRunStatus struct {
 	RecentResults            []models.CrossSeedSearchResult `json:"recentResults"`
 	NextRunAt                *time.Time                     `json:"nextRunAt,omitempty"`
 	EffectiveIntervalSeconds int                            `json:"effectiveIntervalSeconds,omitempty"`
+	SecondsPerTorrent        float64                        `json:"secondsPerTorrent,omitzero"`
 	NextScheduledRunAt       *time.Time                     `json:"nextScheduledRunAt,omitempty"`
 }
 
@@ -101,6 +102,7 @@ type searchRunState struct {
 	searches int
 
 	gazelleClients *gazelleClientSet
+	gazellePace    time.Duration
 }
 
 func normalizeSearchRunTiming(intervalSeconds, cooldownMinutes int, gazelleOnly bool) (int, int) {
@@ -234,6 +236,9 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	}
 
 	state.resolvedTorznabIndexerIDs = torznabIDs
+	if opts.IntervalSeconds == 0 {
+		state.gazellePace = sites.gazellePace(usableKeys)
+	}
 
 	runCtx, cancel := context.WithCancel(context.Background())
 	s.searchCancel = cancel
@@ -265,6 +270,7 @@ func (s *Service) GetSearchRunStatus(ctx context.Context) (*SearchRunStatus, err
 		status.Running = true
 		status.Run = cloneSearchRun(state.run)
 		status.EffectiveIntervalSeconds = state.opts.IntervalSeconds
+		status.SecondsPerTorrent = state.gazellePace.Seconds()
 		if state.currentCandidate != nil {
 			candidate := *state.currentCandidate
 			status.CurrentTorrent = &candidate

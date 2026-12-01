@@ -62,7 +62,6 @@ export interface CrossSeedGazelleSite {
   indexerId: number
   active: boolean
   replacedIndexerIds: number[]
-  requestIntervalSeconds: number
 }
 
 export interface CrossSeedGazelleSiteSummary {
@@ -497,6 +496,7 @@ export interface CrossSeedSearchStatus {
   nextRunAt?: string
   nextScheduledRunAt?: string
   effectiveIntervalSeconds?: number
+  secondsPerTorrent?: number
 }
 
 export interface SeasonPackRun {

@@ -41,7 +41,7 @@ const mocks = vi.hoisted(() => ({
   instances: [{ id: 1, name: "main", isActive: true }],
   searchRuns: [] as unknown[],
   indexers: [] as { id: number; indexer_id: string; name: string; base_url: string; enabled: boolean }[],
-  gazelleSites: [] as { site: string; name: string; shortName: string; indexerId: number; active: boolean; replacedIndexerIds: number[]; requestIntervalSeconds?: number }[],
+  gazelleSites: [] as { site: string; name: string; shortName: string; indexerId: number; active: boolean; replacedIndexerIds: number[] }[],
   gazelleSitesResponse: null as (() => Promise<never>) | null,
   patchSearch: vi.fn(),
   patchSettings: vi.fn(),
@@ -124,8 +124,8 @@ afterEach(() => {
   mocks.searchRuns = []
 })
 
-const redSite = { site: "redacted.sh", name: "Redacted (API)", shortName: "Redacted", indexerId: -1001, requestIntervalSeconds: 1 }
-const opsSite = { site: "orpheus.network", name: "Orpheus (API)", shortName: "Orpheus", indexerId: -1002, requestIntervalSeconds: 60 / 13 }
+const redSite = { site: "redacted.sh", name: "Redacted (API)", shortName: "Redacted", indexerId: -1001 }
+const opsSite = { site: "orpheus.network", name: "Orpheus (API)", shortName: "Orpheus", indexerId: -1002 }
 
 function renderTab() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -352,17 +352,17 @@ describe("LibraryTab interval of a RED/OPS-only pick", () => {
   })
 
   it.each([
-    { name: "Orpheus and Redacted", sites: [redSite, opsSite], detail: "scan.etaPace:100@9", eta: "2026-01-01T00:15:23.076Z" },
-    { name: "Redacted alone", sites: [redSite], detail: "scan.etaPace:100@2", eta: "2026-01-01T00:03:20.000Z" },
-  ])("estimates the finish of a Gazelle-only run from the pace of the slowest picked site: $name", async ({ sites, detail, eta }) => {
+    { name: "at the pace of the running scan", nextRunAt: undefined, eta: "2026-01-01T00:03:20.000Z" },
+    { name: "after a RED/OPS cooldown", nextRunAt: "2026-01-01T00:20:00Z", eta: "2026-01-01T00:23:20.000Z" },
+  ])("estimates the finish of a Gazelle-only run from its status, whatever the Site pick says: $name", async ({ nextRunAt, eta }) => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-01-01T00:00:00Z"))
     Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops", redactedApiKey: "red" })
     mocks.gazelleSites = [{ ...redSite, active: true, replacedIndexerIds: [] }, { ...opsSite, active: true, replacedIndexerIds: [] }]
-    mocks.searchSettings = { ...defaultSearchSettings, gazelleSites: sites.map(site => site.site) }
-    mocks.searchStatus = { running: true, run: { ...runRecord([]), status: "running", totalTorrents: 100, processed: 0, intervalSeconds: 0 } }
+    mocks.searchSettings = { ...defaultSearchSettings, gazelleSites: [opsSite.site] }
+    mocks.searchStatus = { running: true, nextRunAt, secondsPerTorrent: 2, run: { ...runRecord([]), status: "running", totalTorrents: 100, processed: 0, intervalSeconds: 0 } }
     renderTab()
 
-    expect(await screen.findByText(detail)).toBeTruthy()
+    expect(await screen.findByText("scan.etaPace:100@2")).toBeTruthy()
     expect(screen.getByText(eta)).toBeTruthy()
   })
 })

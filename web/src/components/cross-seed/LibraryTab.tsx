@@ -32,7 +32,7 @@ import { APIError, api } from "@/lib/api"
 import { crossSeedRouteText, normalizeStringList, parseNonNegativeInt } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import { libraryRunState } from "@/lib/run-state"
-import { redOpsOnlyPick, redOpsPickWithoutKey, redOpsSecondsPerTorrent, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
+import { redOpsOnlyPick, redOpsPickWithoutKey, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
 import type {
   CrossSeedGazelleLookupReason,
   CrossSeedGazelleSiteSummary,
@@ -362,7 +362,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
     const total = activeSearchRun.totalTorrents ?? 0
     const runInterval = searchStatus?.effectiveIntervalSeconds ?? activeSearchRun.intervalSeconds ?? 0
     const paced = runInterval <= 0
-    const secondsPerTorrent = paced ? redOpsSecondsPerTorrent(seededSearchPick, sitePick.sites) : runInterval
+    const secondsPerTorrent = paced ? searchStatus?.secondsPerTorrent ?? 0 : runInterval
     if (total === 0 || secondsPerTorrent <= 0) {
       return null
     }
@@ -370,9 +370,10 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
     if (remaining === 0) {
       return null
     }
-    const eta = new Date(Date.now() + remaining * secondsPerTorrent * 1000)
+    const start = Math.max(Date.now(), searchStatus?.nextRunAt ? Date.parse(searchStatus.nextRunAt) : 0)
+    const eta = new Date(start + remaining * secondsPerTorrent * 1000)
     return { eta, remaining, paced, seconds: Math.round(secondsPerTorrent) }
-  }, [activeSearchRun, searchStatus?.effectiveIntervalSeconds, seededSearchPick, sitePick.sites])
+  }, [activeSearchRun, searchStatus?.effectiveIntervalSeconds, searchStatus?.secondsPerTorrent, searchStatus?.nextRunAt])
 
   const searchRunStats = useMemo(() => {
     if (!searchRuns || searchRuns.length === 0) {

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -284,6 +285,16 @@ func (r resolvedSitePick) asksGazelle(keys []string) bool {
 	return len(keys) > 0 && r.pick.Every() || slices.ContainsFunc(r.pick.GazelleSites, func(host string) bool { return slices.Contains(keys, host) })
 }
 
+func (r resolvedSitePick) gazellePace(keys []string) time.Duration {
+	var slowest time.Duration
+	for _, site := range gazellemusic.Sites() {
+		if slices.Contains(keys, site.Host) && (r.pick.Every() || slices.Contains(r.pick.GazelleSites, site.Host)) {
+			slowest = max(slowest, site.RequestInterval())
+		}
+	}
+	return 2 * slowest
+}
+
 func (s *Service) runIndexerIDs(ctx context.Context, r resolvedSitePick, gazelleKeys []string) ([]int, error) {
 	ids := withoutGazelleTorznabIndexers(r.indexerIDs, r.gazelleTorznabIndexers, gazelleKeys)
 	if r.torznabErr != nil || len(ids) == 0 || r.pick.Every() {
@@ -547,13 +558,12 @@ func (s *Service) gazelleTorznabIndexers(ctx context.Context) map[int]string {
 }
 
 type GazelleSiteFacts struct {
-	Site                   string  `json:"site"`
-	Name                   string  `json:"name"`
-	ShortName              string  `json:"shortName"`
-	IndexerID              int     `json:"indexerId"`
-	Active                 bool    `json:"active"`
-	ReplacedIndexerIDs     []int   `json:"replacedIndexerIds"`
-	RequestIntervalSeconds float64 `json:"requestIntervalSeconds"`
+	Site               string `json:"site"`
+	Name               string `json:"name"`
+	ShortName          string `json:"shortName"`
+	IndexerID          int    `json:"indexerId"`
+	Active             bool   `json:"active"`
+	ReplacedIndexerIDs []int  `json:"replacedIndexerIds"`
 }
 
 func (s *Service) GazelleSites(ctx context.Context) ([]GazelleSiteFacts, error) {
@@ -571,13 +581,12 @@ func (s *Service) GazelleSites(ctx context.Context) ([]GazelleSiteFacts, error) 
 	for _, site := range sites {
 		active := !clients.disabled() && slices.Contains(keys, site.Host)
 		facts := GazelleSiteFacts{
-			Site:                   site.Host,
-			Name:                   site.DisplayName,
-			ShortName:              site.ShortName,
-			IndexerID:              site.IndexerID,
-			Active:                 active,
-			ReplacedIndexerIDs:     []int{},
-			RequestIntervalSeconds: site.RequestInterval().Seconds(),
+			Site:               site.Host,
+			Name:               site.DisplayName,
+			ShortName:          site.ShortName,
+			IndexerID:          site.IndexerID,
+			Active:             active,
+			ReplacedIndexerIDs: []int{},
 		}
 		if active {
 			facts.ReplacedIndexerIDs = append(facts.ReplacedIndexerIDs, replacedTorznabIndexers(torznabIndexers, site.Host)...)

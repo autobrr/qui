@@ -176,16 +176,21 @@ func TestLibraryScan_DoesNotWaitOnACooldownOutsideItsScope(t *testing.T) {
 	require.Len(t, ops.seen(), 1, "the scan sends Orpheus nothing")
 }
 
-func TestGazelleSites_GiveThePaceOfEachSite(t *testing.T) {
-	svc := newGazelleSeamService(t, otherTracker, bothGazelleKeys(), nil)
-
-	sites, err := svc.GazelleSites(t.Context())
-
-	require.NoError(t, err)
-	paces := map[string]float64{}
-	for _, site := range sites {
-		paces[site.Site] = site.RequestIntervalSeconds
+func TestResolvedSitePickGazellePace_TwoRequestsAtThePaceOfTheSlowestAskedSite(t *testing.T) {
+	both := []string{opsHost, redHost}
+	tests := []struct {
+		name string
+		pick models.SitePick
+		keys []string
+		want time.Duration
+	}{
+		{name: "every site with both keys", pick: models.SitePick{}, keys: both, want: 2 * ((time.Minute + 12) / 13)},
+		{name: "Redacted alone", pick: models.SitePick{GazelleSites: []string{redHost}}, keys: both, want: 2 * time.Second},
+		{name: "both picked, only a Redacted key", pick: models.SitePick{GazelleSites: both}, keys: []string{redHost}, want: 2 * time.Second},
 	}
-	require.InDelta(t, 60.0/13, paces[opsHost], 0.001, "Orpheus takes 13 requests a minute")
-	require.InDelta(t, 1.0, paces[redHost], 0.001, "Redacted takes 10 requests in 10 seconds")
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, resolvedSitePick{pick: tc.pick}.gazellePace(tc.keys))
+		})
+	}
 }
