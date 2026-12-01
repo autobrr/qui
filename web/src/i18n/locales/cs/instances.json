@@ -1871,7 +1871,8 @@
       "saveFailed": "Předvolby se nepodařilo uložit",
       "testEmailQueued": "qBittorrent zařadil testovací e-mail do fronty",
       "testEmailQueuedDescription": "qBittorrent použije uložená nastavení. Zkontrolujte doručenou poštu a v logu qBittorrentu chyby.",
-      "testEmailFailed": "Testovací e-mail se nepodařilo odeslat"
+      "testEmailFailed": "Testovací e-mail se nepodařilo odeslat",
+      "held": "Přenos nebo sdílení používá torrent s Auto TMM na této instanci a nová výchozí cesta pro ukládání nebo stahování by ho přesunula nebo mu vypnula Auto TMM. Uložte znovu, až přenos nebo sdílení skončí."
     },
     "ssh": {
       "localWins": "Lokální přístup k souborům je zapnutý, takže qui čte soubory této instance lokálně a tato nastavení SSH nepoužívá.",

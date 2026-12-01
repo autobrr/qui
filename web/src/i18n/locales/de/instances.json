@@ -1829,7 +1829,8 @@
       "saveFailed": "Die Einstellungen konnten nicht gespeichert werden",
       "testEmailQueued": "qBittorrent hat die Test-E-Mail in die Warteschlange gestellt",
       "testEmailQueuedDescription": "qBittorrent verwendet die gespeicherten Einstellungen. Prüfe deinen Posteingang und das qBittorrent-Log auf Fehler.",
-      "testEmailFailed": "Die Test-E-Mail konnte nicht gesendet werden"
+      "testEmailFailed": "Die Test-E-Mail konnte nicht gesendet werden",
+      "held": "Ein Transfer oder eine Freigabe nutzt einen Torrent mit Auto TMM auf dieser Instanz, und ein neuer Standard-Speicherpfad oder Download-Pfad würde ihn verschieben oder sein Auto TMM ausschalten. Speichere erneut, wenn der Transfer oder die Freigabe endet."
     },
     "ssh": {
       "localWins": "Lokaler Dateisystemzugriff ist aktiv, daher liest qui die Dateien dieser Instanz lokal und verwendet diese SSH-Einstellungen nicht.",

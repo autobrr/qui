@@ -1829,7 +1829,8 @@
       "saveFailed": "Failed to save the preferences",
       "testEmailQueued": "qBittorrent queued the test email",
       "testEmailQueuedDescription": "qBittorrent uses the saved settings. Check your inbox, and check the qBittorrent log for errors.",
-      "testEmailFailed": "Failed to send the test email"
+      "testEmailFailed": "Failed to send the test email",
+      "held": "A Transfer or a Share uses a torrent with Auto TMM on this instance, and a new default save path or download path would move it or turn off its Auto TMM. Save again after the Transfer or the Share ends."
     },
     "ssh": {
       "localWins": "Local Filesystem Access is on, so qui reads this instance's files locally and does not use these SSH settings.",

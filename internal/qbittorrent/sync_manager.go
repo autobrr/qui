@@ -3971,7 +3971,19 @@ func (sm *SyncManager) GetPreferenceView(ctx context.Context, instanceID int) ([
 	return prefcatalog.View(*prefs, libtorrentVersion, platform)
 }
 
-func (sm *SyncManager) SetAppPreferences(ctx context.Context, instanceID int, prefs map[string]any) error {
+func (sm *SyncManager) SetAppPreferences(ctx context.Context, instanceID int, prefs map[string]any, actor Actor) error {
+	var paths DefaultPaths
+	if value, ok := prefs["save_path"].(string); ok {
+		paths.SavePath = new(value)
+	}
+	if value, ok := prefs["temp_path"].(string); ok {
+		paths.TempPath = new(value)
+	}
+	if paths.set() {
+		if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeSetPreferences, DefaultPaths: paths}, actor); err != nil {
+			return err
+		}
+	}
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("failed to get client: %w", err)

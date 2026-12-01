@@ -1829,7 +1829,8 @@
       "saveFailed": "No s'han pogut desar les preferències",
       "testEmailQueued": "El qBittorrent ha posat a la cua el correu de prova",
       "testEmailQueuedDescription": "El qBittorrent fa servir la configuració desada. Comproveu la safata d'entrada i el registre del qBittorrent per si hi ha errors.",
-      "testEmailFailed": "No s'ha pogut enviar el correu de prova"
+      "testEmailFailed": "No s'ha pogut enviar el correu de prova",
+      "held": "Una transferència o una compartició fa servir un torrent amb Auto TMM en aquesta instància, i un nou camí per defecte de desament o de baixada el mouria o li desactivaria l'Auto TMM. Desa de nou quan acabi la transferència o la compartició."
     },
     "ssh": {
       "localWins": "L'accés al sistema de fitxers local està activat, així que qui llegeix els fitxers d'aquesta instància localment i no fa servir aquesta configuració SSH.",

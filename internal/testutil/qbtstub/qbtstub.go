@@ -788,6 +788,18 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.addPeers(w, param)
 	case "app/getFreeSpaceAtPath":
 		s.freeSpaceAt(w, r)
+	case "app/setPreferences":
+		var prefs struct {
+			SavePath *string `json:"save_path"`
+			TempPath *string `json:"temp_path"`
+		}
+		assert.NoError(s.t, json.Unmarshal([]byte(param("json")), &prefs))
+		if prefs.SavePath != nil {
+			s.savePath = *prefs.SavePath
+		}
+		if prefs.TempPath != nil {
+			s.DownloadPath = *prefs.TempPath
+		}
 	case "torrents/renameFile":
 		s.renameFile(w, param)
 	case "torrents/recheck":

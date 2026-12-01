@@ -1794,7 +1794,8 @@
       "saveFailed": "환경 설정을 저장하지 못했습니다",
       "testEmailQueued": "qBittorrent가 테스트 이메일을 대기열에 넣었습니다",
       "testEmailQueuedDescription": "qBittorrent는 저장된 설정을 사용합니다. 받은 편지함과 qBittorrent 로그에서 오류를 확인하세요.",
-      "testEmailFailed": "테스트 이메일을 보내지 못했습니다"
+      "testEmailFailed": "테스트 이메일을 보내지 못했습니다",
+      "held": "이 인스턴스에서 전송 또는 공유가 Auto TMM 토렌트를 사용 중이며, 새 기본 저장 경로나 다운로드 경로는 이 토렌트를 이동하거나 Auto TMM을 끕니다. 전송 또는 공유가 끝난 뒤 다시 저장하세요."
     },
     "ssh": {
       "localWins": "로컬 파일시스템 접근이 켜져 있어 qui는 이 인스턴스의 파일을 로컬에서 읽으며 이 SSH 설정을 사용하지 않습니다.",
