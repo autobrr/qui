@@ -121,6 +121,13 @@ func TestStringRedactsAPasswordWithAnEscapeInAQuotedURL(t *testing.T) {
 	}
 }
 
+func TestStringRedactsAPasswordInAQuotedURLWithAnInvalidEscape(t *testing.T) {
+	text := `fetch "http://rig:fake pass@a b/Fake\qShow": no such host`
+	want := `fetch "http://rig:REDACTED@a b/Fake\qShow": no such host`
+	require.Equal(t, want, String(text))
+	require.Equal(t, want, String(want))
+}
+
 func TestStringKeepsQuotedTextWithoutAPassword(t *testing.T) {
 	for _, text := range []string{
 		`Get "http://127.0.0.1:8080/api?t=caps": EOF`,
