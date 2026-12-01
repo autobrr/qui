@@ -20,16 +20,10 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const musicQuerySourceHash = "5f2b1c4d3e6a7089bacd1122334455667788990a"
 
-// A category mapping rule forces music on a name that parses with TV structure,
-// such as a disc image with no audio extension. The request on the wire keeps the
-// album title in the query and sends no season or episode.
-// TestBuildTorznabRequest holds the other query rules.
-// TestDetermineContentTypeWithFiles holds the file signal that forces music.
 func TestSearchTorrentMatches_ForcedMusicBuildsMusicQuery(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -85,9 +79,9 @@ func TestSearchTorrentMatches_ForcedMusicBuildsMusicQuery(t *testing.T) {
 			instance, err := instanceStore.Create(ctx, "Test", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
 			require.NoError(t, err)
 
-			svc := &Service{
-				instanceStore: instanceStore,
-				jackettService: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
+			svc := testService(t, Parts{
+				Instances: instanceStore,
+				Torznab: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
 					{
 						ID:           1,
 						Name:         "Generic Indexer",
@@ -98,18 +92,14 @@ func TestSearchTorrentMatches_ForcedMusicBuildsMusicQuery(t *testing.T) {
 						Categories:   []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 3000, CategoryName: "Audio"}},
 					},
 				}}}, jackett.WithMinRequestInterval(time.Millisecond)),
-				syncManager: &gazelleSkipHashSyncManager{
+				Sync: &gazelleSkipHashSyncManager{
 					torrents: []qbt.Torrent{sourceTorrent},
 					filesByHash: map[string]qbt.TorrentFiles{
 						strings.ToLower(musicQuerySourceHash): sourceFiles,
 					},
 				},
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return settings, nil
-				},
-			}
+			})
+			svc.settingsSource = fixedSettings{settings: settings}
 
 			sourceRelease := svc.releaseCache.Parse(tt.sourceName)
 			require.True(t, sourceRelease.Series > 0 || sourceRelease.Episode > 0,
@@ -120,8 +110,6 @@ func TestSearchTorrentMatches_ForcedMusicBuildsMusicQuery(t *testing.T) {
 			require.NotEqual(t, "music", DetermineContentTypeWithFiles(contentDetectionRelease, sourceFiles).ContentType,
 				"fixture only exercises the rule while the file signal does not already say music")
 
-			// nil gazelle clients: this source is not a gazelle tracker, and a client set here
-			// would send the fixture out to the real RED/OPS hosts.
 			_, err = svc.searchTorrentMatches(ctx, instance.ID, musicQuerySourceHash, TorrentSearchOptions{}, searchScope{torznabIndexerIDs: []int{1}}, nil)
 			require.NoError(t, err)
 

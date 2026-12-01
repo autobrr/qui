@@ -13,6 +13,7 @@
     "seededSearch": {
       "gazelleFullDescription": "Gazelle vérifie RED/OPS pour chaque torrent source. Torznab interroge les indexeurs non-OPS/RED sélectionnés.",
       "gazellePartialDescription": "Gazelle vérifie les sites configurés pour chaque torrent source. Torznab interroge les indexeurs sélectionnés.",
+      "pickedDescription": "Chaque recherche interroge uniquement les sites sélectionnés.",
       "noGazelleDescription": "Sans Gazelle, toute correspondance repose sur les indexeurs Torznab."
     }
   },
@@ -93,8 +94,15 @@
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtrez les torrents locaux pris en compte lorsqu'autobrr appelle le point de terminaison webhook /apply.",
-    "emptyFiltersNote": "Des filtres vides signifient que tous les torrents sont vérifiés. Si vous configurez à la fois des filtres de catégories et de tags, les torrents doivent correspondre aux deux."
+    "description": "autobrr appelle /check pour demander à qui si vous avez une correspondance pour une annonce, et /apply pour ajouter le cross-seed.",
+    "filters": {
+      "heading": "Filtres de torrents locaux",
+      "description": "Ces filtres s'appliquent à vos torrents locaux, pas à la release annoncée. Des filtres vides vérifient tous les torrents, et si vous définissez des filtres de catégories et de tags, un torrent doit correspondre aux deux."
+    },
+    "seasonPacksOnly": {
+      "title": "Ignorer les épisodes individuels dans autobrr",
+      "description": "Si vous excluez des épisodes ici, qui ne peut pas les utiliser pour assembler des packs de saison. Définissez plutôt Episodes sur 0 dans votre filtre autobrr pour qui. Laissez Seasons vide, car les films n'ont pas de saison et toute valeur dans Seasons les exclut."
+    }
   },
   "completion": {
     "title": "À la fin du téléchargement",
@@ -124,8 +132,7 @@
     "selectAnInstance": "Sélectionnez une instance",
     "addInstanceToSearch": "Ajoutez une instance pour rechercher les torrents que vous seedez déjà.",
     "torznabIndexers": "Indexeurs Torznab",
-    "torznabIndexersNonOpsRed": "Indexeurs Torznab (non-OPS/RED)",
-    "torznab": "Torznab",
+    "indexersAndRedOps": "Indexeurs et sites RED/OPS",
     "status": "Statut",
     "currentlyProcessing": "En cours de traitement :",
     "progress": "Progression :",
@@ -155,21 +162,11 @@
     "failedCount": "{{count}} échec(s)",
     "runError": "Erreur : {{message}}",
     "indexers": {
-      "placeholderTorznabDisabledGazelleOnly": "Torznab désactivé (uniquement Gazelle)",
-      "placeholderTorznabDisabledEnableGazelle": "Torznab désactivé (activer Gazelle)",
-      "placeholderAllEnabledNonOpsRed": "Tous les indexeurs non-OPS/RED activés (laisser vide pour tous)",
       "placeholderAllEnabled": "Tous les indexeurs activés (laisser vide pour tous)",
-      "placeholderOnlyOpsRedEnabled": "Seuls OPS/RED sont activés (Gazelle)",
       "placeholderNoTorznabConfigured": "Aucun indexeur Torznab configuré",
-      "helpTorznabDisabledGazelleCheck": "Torznab désactivé. Gazelle vérifiera RED/OPS pour chaque torrent source.",
-      "helpTorznabDisabledEnableGazelle": "Torznab désactivé. Activez Gazelle (OPS/RED) pour lancer la recherche de torrents en seed en mode exclusivement Gazelle.",
-      "helpOnlyOpsRedEnabled": "Seuls les indexeurs Torznab OPS/RED sont activés. Torznab ne sera pas utilisé ici ; Gazelle continue de vérifier RED/OPS.",
-      "helpNoNonOpsRedTorznab": "Il n'y a aucun indexeur Torznab autre que OPS/RED. Gazelle continuera de vérifier RED/OPS pour chaque torrent source.",
       "helpNoTorznabConfigured": "Aucun indexeur Torznab configuré.",
       "helpAllEnabledNonOpsRedQueried": "Tous les indexeurs Torznab non-OPS/RED activés seront interrogés. Gazelle vérifiera également RED/OPS.",
       "helpAllEnabledTorznabQueried": "Tous les indexeurs Torznab activés seront interrogés.",
-      "helpSelectedTorznabQueriedGazelle_one": "Seul {{count}} indexeur Torznab sélectionné sera interrogé. Gazelle continuera de vérifier RED/OPS.",
-      "helpSelectedTorznabQueriedGazelle_other": "Seuls {{count}} indexeurs Torznab sélectionnés seront interrogés. Gazelle continuera de vérifier RED/OPS.",
       "helpSelectedQueried_one": "Seul {{count}} indexeur sélectionné sera interrogé.",
       "helpSelectedQueried_other": "Seuls {{count}} indexeurs sélectionnés seront interrogés."
     },
@@ -367,7 +364,6 @@
       "title": "Comportement post-injection",
       "description": "Contrôlez ce qui se passe après l'injection réussie de torrents cross-seed.",
       "seededSearchDescription": "Reprendre automatiquement la recherche en seed et les torrents injectés par boîte de dialogue",
-      "webhookDescription": "Reprendre automatiquement les torrents du webhook /apply",
       "pooledPartialCompletion": "Regrouper automatiquement les torrents contenant des données supplémentaires",
       "pooledPartialCompletionDescription": "Utilise la limite de téléchargement existante pour le démarrage automatique et coordonne un seul téléchargement par groupe de cross-seeds associés afin de gérer les fichiers supplémentaires dans les cross-seeds.",
       "maxAutoResumeDownload": "Téléchargement maximal au démarrage automatique (MiB)",
@@ -460,8 +456,8 @@
     "enableAutomationAfterIndexers": "Activez l'automatisation RSS uniquement après avoir configuré les indexeurs Torznab.",
     "saveSettingsFirst": "Sauvegardez les paramètres pour appliquer les instances à rechercher mises à jour avant l'exécution.",
     "selectInstanceToRun": "Sélectionnez une instance pour l'exécution",
-    "seededSearchNeedsGazelle": "La recherche de torrents en seed nécessite Gazelle",
-    "enableGazelleDescription": "Activez la correspondance Gazelle (OPS/RED) avant de lancer avec Torznab désactivé.",
+    "seededSearchNeedsGazelle": "Les sites RED/OPS choisis n’ont pas de clé API",
+    "enableGazelleDescription": "Ajoutez la clé API dans les paramètres Gazelle (OPS/RED), ou choisissez d’autres sites.",
     "seededSearchNeedsTorznabOrGazelle": "La recherche nécessite Torznab ou Gazelle",
     "configureTorznabOrGazelle": "Configurez au moins un indexeur Torznab, ou activez Gazelle pour les torrents OPS/RED.",
     "selectAtLeastOneInstance": "Sélectionnez au moins une instance pour l'automatisation RSS.",
@@ -513,28 +509,39 @@
     "atLeast": "Doit être d'au moins {{min}}"
   },
   "blocklist": {
-    "title": "Liste de blocage Cross-Seed",
     "noInstancesDescription": "Ajoutez des instances pour gérer les infohash bloqués.",
-    "description": "Empêchez des infohash spécifiques d'être injectés par instance.",
     "instanceLabel": "Instance",
-    "selectInstance": "Sélectionner une instance",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "ex. 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "Note (optionnelle)",
     "notePlaceholder": "Pourquoi ce hash est-il bloqué ?",
-    "add": "Ajouter",
-    "blockedHashes": "Hash bloqués",
-    "blockedHashesDescription": "Les entrées ne sont appliquées qu'à l'instance sélectionnée.",
-    "noBlockedInfohashes": "Aucun infohash bloqué.",
-    "tableInfohash": "Infohash",
-    "tableNote": "Note",
-    "tableAdded": "Ajouté",
-    "removeAriaLabel": "Supprimer {{hash}} de la liste de blocage",
+    "sectionTitle": "Torrents bloqués",
+    "sectionDescription": "Le cross-seed n'ajoute jamais ces torrents à cette instance.",
+    "blockHash": "Bloquer un hash",
+    "emptyTitle": "Aucun torrent bloqué",
+    "emptyDescription": "Bloquez un cross-seed depuis les résultats de recherche ou la fenêtre de suppression, ou ajoutez un hash ici.",
+    "blockedAt": "Bloqué le {{date}}",
+    "copyHash": "Copier le hash",
+    "remove": "Retirer",
+    "removeDialog": {
+      "title": "Retirer de la liste de blocage ?",
+      "description": "Le cross-seed peut de nouveau ajouter {{name}} à {{instance}}."
+    },
+    "addDialog": {
+      "title": "Bloquer un hash",
+      "description": "Le cross-seed n'ajoute jamais le torrent avec ce hash à l'instance.",
+      "submit": "Bloquer"
+    },
+    "editDialog": {
+      "title": "Modifier la note",
+      "save": "Enregistrer"
+    },
     "toast": {
       "addedToBlocklist": "Ajouté à la liste de blocage",
       "removedFromBlocklist": "Supprimé de la liste de blocage",
-      "selectAnInstance": "Sélectionnez une instance",
-      "invalidInfohash": "L'infohash doit faire 40 ou 64 caractères hexadécimaux"
+      "invalidInfohash": "L'infohash doit faire 40 ou 64 caractères hexadécimaux",
+      "noteSaved": "Note enregistrée",
+      "hashCopied": "Hash copié"
     }
   },
   "routeConfirm": {

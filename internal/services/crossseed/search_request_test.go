@@ -4,20 +4,17 @@
 package crossseed
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"sync"
 	"testing"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestBuildTorznabRequest(t *testing.T) {
@@ -42,9 +39,8 @@ func TestBuildTorznabRequest(t *testing.T) {
 	tvdb := &models.ExternalIDs{TVDbID: 424242}
 
 	tests := []struct {
-		name  string
-		input torznabRequestInput
-		// want gets the fields that every request shares from the input of the row.
+		name          string
+		input         torznabRequestInput
 		want          jackett.TorznabSearchRequest
 		wantAltTitle  string
 		wantAltSeason *int
@@ -200,7 +196,6 @@ func TestBuildTorznabRequest(t *testing.T) {
 	}
 }
 
-// The search dialog sends the query that the user typed to the indexer.
 func TestSearchTorrentMatches_DialogSendsTypedQuery(t *testing.T) {
 	const (
 		sourceHash = "4c1b7f0e9d3a2865bd10c7e4f2a93b6d8e015c72"
@@ -222,26 +217,20 @@ func TestSearchTorrentMatches_DialogSendsTypedQuery(t *testing.T) {
 
 	instance := &models.Instance{ID: 1, Name: "main"}
 	source := qbt.Torrent{Hash: sourceHash, Name: sourceName, Size: 1000, TotalSize: 1000, Progress: 1, Tracker: "https://example.invalid/announce"}
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{{
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{{
 			ID: 1, Name: "TV Indexer", Enabled: true, BaseURL: tracker.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5,
 			Capabilities: []string{"search", "tv-search", "tv-search-q", "tv-search-season", "tv-search-ep"},
 			Categories:   []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 5000, CategoryName: "TV"}},
 		}}),
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 			sourceHash: {{Name: sourceName + ".mkv", Size: 1000}},
 		}),
-		asyncFilteringCache: ttlcache.New[string, *AsyncIndexerFilteringState](),
-		releaseCache:        NewReleaseCache(),
-		searchResultCache:   ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
+	})
+	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
-	_, err := svc.SearchTorrentMatches(t.Context(), instance.ID, sourceHash, TorrentSearchOptions{Query: "  typed words  "})
+	_, err := svc.SearchTorrentMatches(t.Context(), instance.ID, mustParseHash(t, sourceHash), TorrentSearchOptions{Query: "  typed words  "})
 	require.NoError(t, err)
 
 	mu.Lock()

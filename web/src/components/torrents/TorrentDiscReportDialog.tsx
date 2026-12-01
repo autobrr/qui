@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { DiscScans } from "@/hooks/useDiscScans"
@@ -18,10 +18,6 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-// DiscReportButton is the BDInfo action on a Disc node in the Content tab. Its
-// icon tells the state: no report yet, a scan queued or running, a report
-// cached, or a failed scan. A canceled run looks like "no report", and a click
-// on it starts a new scan.
 export function DiscReportButton({
   status,
   disabled,
@@ -50,7 +46,7 @@ export function DiscReportButton({
             type="button"
             className={cn(
               "p-0.5 rounded transition-colors",
-              status === "completed" ? "text-green-500" : status === "failed" ? "text-destructive" : "text-muted-foreground",
+              status === "completed" ? "text-success" : status === "failed" ? "text-destructive" : "text-muted-foreground",
               disabled ? "pointer-events-none opacity-50" : "hover:bg-muted/80 hover:text-foreground"
             )}
             onClick={onClick}
@@ -72,12 +68,6 @@ interface TorrentDiscReportDialogProps {
   scans: DiscScans
 }
 
-// TorrentDiscReportDialog shows one Disc scan: its place in the queue, its
-// progress, its error, or the cached Disc report with a Quick Summary tab and a
-// Forum tab. The run comes from the scans of the torrent, so activity refetches
-// move the dialog from state to state without a query of its own. On a phone
-// it is a bottom sheet that shows only the Quick Summary; the Forum block is a
-// fixed-width table that no phone can show, so it is copy-only there.
 export function TorrentDiscReportDialog({ discPath, onClose, scans }: TorrentDiscReportDialogProps) {
   const { t } = useTranslation("torrents")
   const isMobile = useIsMobile()
@@ -136,15 +126,15 @@ export function TorrentDiscReportDialog({ discPath, onClose, scans }: TorrentDis
 
   if (isMobile) {
     return (
-      <Sheet open={discPath !== null} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" className="max-h-[85dvh] pb-8">
-          <SheetHeader className="min-w-0 pb-0">
-            <SheetTitle>{t("discScan.action")}</SheetTitle>
-            {discName && <SheetDescription className="font-mono truncate">{discName}</SheetDescription>}
-          </SheetHeader>
-          <div className="min-h-0 overflow-y-auto px-4">{body()}</div>
-        </SheetContent>
-      </Sheet>
+      <BottomSheet
+        open={discPath !== null}
+        onOpenChange={onOpenChange}
+        closeButton
+        title={t("discScan.action")}
+        description={discName && <span className="block truncate font-mono">{discName}</span>}
+      >
+        {body()}
+      </BottomSheet>
     )
   }
 

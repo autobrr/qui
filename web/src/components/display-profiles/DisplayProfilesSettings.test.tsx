@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { MOBILE_QUERY } from "@/hooks/useMediaQuery"
 import { changeLanguage } from "@/i18n"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
@@ -37,7 +38,6 @@ function renderSettings(): void {
   render(<TooltipProvider><DisplayProfilesSettings /></TooltipProvider>)
 }
 
-/** Default, Laptop, and Phone with its own sort and filters, with this browser on Laptop. */
 function renderWithThreeProfiles(): void {
   const laptop = createDisplayProfile("Laptop")
   setDisplayProfileOwnSortAndFilters(createDisplayProfile("Phone"), true)
@@ -49,7 +49,6 @@ function list(): HTMLElement {
   return screen.getByRole("list", { name: "Display profiles" })
 }
 
-/** The Close button in the footer of an editor. The X in the corner has the same name. */
 function footerClose(dialog: HTMLElement): HTMLElement {
   return within(dialog).getAllByRole("button", { name: "Close" }).find((button) => button.dataset.slot !== "dialog-close")!
 }
@@ -58,7 +57,6 @@ function row(name: string): HTMLElement {
   return within(list()).getByRole("button", { name: new RegExp(`^${name}`) })
 }
 
-/** The editor, a region named after the profile that it shows. */
 function editor(): HTMLElement {
   return screen.getByRole("region")
 }
@@ -66,11 +64,9 @@ function editor(): HTMLElement {
 beforeEach(() => {
   localStorage.clear()
   _resetClientSettingsForTests()
-  // The first read of the server ended, so the section takes changes.
   markClientSettingsUnavailable()
 })
 
-/** The controls that change a profile, in the editor and in the header. */
 function profileActions(): HTMLButtonElement[] {
   const inEditor = within(editor())
   return [
@@ -298,7 +294,7 @@ describe("DisplayProfilesSettings in another language", () => {
 
 describe("DisplayProfilesSettings below 768 px", () => {
   beforeEach(() => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 767px)", addEventListener: () => {}, removeEventListener: () => {} }))
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === MOBILE_QUERY, addEventListener: () => {}, removeEventListener: () => {} }))
   })
 
   afterEach(() => {

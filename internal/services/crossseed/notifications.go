@@ -17,7 +17,7 @@ import (
 )
 
 func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeedRun, runErr error) {
-	if s == nil || s.notifier == nil || run == nil {
+	if s == nil || run == nil {
 		return
 	}
 
@@ -98,7 +98,7 @@ func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeed
 }
 
 func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, canceled bool) {
-	if s == nil || s.notifier == nil || state == nil || state.run == nil {
+	if s == nil || state == nil || state.run == nil {
 		return
 	}
 
@@ -106,8 +106,6 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	if state.run.Status != models.CrossSeedSearchRunStatusSuccess {
 		eventType = notifications.EventCrossSeedSearchFailed
 	}
-	// A scheduled run follows the RSS rule: a quiet run sends nothing. A run
-	// with an error, such as Torznab indexers that did not load, is not quiet.
 	if eventType == notifications.EventCrossSeedSearchSucceeded && state.run.Kind == models.CrossSeedSearchRunKindScheduled &&
 		state.run.CrossSeedsAdded == 0 && state.run.TorrentsFailed == 0 &&
 		(state.run.ErrorMessage == nil || strings.TrimSpace(*state.run.ErrorMessage) == "") {
@@ -287,7 +285,7 @@ func formatSamplesForMessage(samples []string, maxCount int) string {
 }
 
 func (s *Service) notifyWebhookApply(ctx context.Context, req *AutobrrApplyRequest, resp *CrossSeedResponse, runErr error, startedAt time.Time) {
-	if s == nil || s.notifier == nil || req == nil {
+	if s == nil || req == nil {
 		return
 	}
 
@@ -386,7 +384,7 @@ func (s *Service) notifyWebhookApply(ctx context.Context, req *AutobrrApplyReque
 }
 
 func (s *Service) notifyWebhookCheckFailure(ctx context.Context, req *WebhookCheckRequest, err error, startedAt time.Time) {
-	if s == nil || s.notifier == nil || req == nil || err == nil {
+	if s == nil || req == nil || err == nil {
 		return
 	}
 	if errors.Is(err, ErrInvalidWebhookRequest) {

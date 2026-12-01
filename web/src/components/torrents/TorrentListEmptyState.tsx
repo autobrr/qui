@@ -5,25 +5,26 @@
 
 import { Button } from "@/components/ui/button"
 import { useTorrentListEmptyMessage } from "@/hooks/useTorrentListEmptyMessage"
+import type { TorrentListNarrowing } from "@/hooks/useTorrentListNarrowing"
 import { useTranslation } from "react-i18next"
 
 interface TorrentListEmptyStateProps {
-  hasFilters: boolean
-  hasSearch: boolean
-  onClearFilters?: () => void
+  narrowing: TorrentListNarrowing
 }
 
-/** Tells the user why the torrent list is empty, and offers to clear the filters when they hide every torrent. */
-export function TorrentListEmptyState({ hasFilters, hasSearch, onClearFilters }: TorrentListEmptyStateProps) {
+export function TorrentListEmptyState({ narrowing: { active, clear } }: TorrentListEmptyStateProps) {
   const { t } = useTranslation("torrents")
-  const message = useTorrentListEmptyMessage(hasFilters, hasSearch)
+  const message = useTorrentListEmptyMessage(active)
+  const hasSearch = active.includes("search")
+  const hasFilters = active.length > (hasSearch ? 1 : 0)
+  const label = hasFilters && hasSearch? t("filterSidebar.clearFiltersAndSearch"): hasFilters? t("columnFilter.clearFilters"): t("common:header.clearSearch")
 
   return (
     <div className="text-center animate-in zoom-in-95 duration-300 text-muted-foreground space-y-3">
       <p>{message}</p>
-      {hasFilters && onClearFilters && (
-        <Button size="sm" variant="outline" onClick={onClearFilters}>
-          {t("columnFilter.clearFilters")}
+      {active.length > 0 && (
+        <Button size="sm" variant="outline" onClick={() => clear(active)}>
+          {label}
         </Button>
       )}
     </div>

@@ -164,6 +164,25 @@
     "hideAffected": "Skrýt ovlivněné torrenty",
     "more": "+ {{count}} dalších"
   },
+  "unregisteredWarning": {
+    "title": "Nedávno neregistrované",
+    "single": "Poprvé zaznamenáno jako neregistrovaný {{since}}.",
+    "all_one": "Všechen {{count}} torrent byl poprvé zaznamenán jako neregistrovaný v posledních 2 dnech (nejstarší: {{since}}).",
+    "all_few": "Všechny {{count}} torrenty byly poprvé zaznamenány jako neregistrované v posledních 2 dnech (nejstarší: {{since}}).",
+    "all_other": "Všech {{count}} torrentů bylo poprvé zaznamenáno jako neregistrované v posledních 2 dnech (nejstarší: {{since}}).",
+    "someOne_one": "1 z {{count}} torrentu byl poprvé zaznamenán jako neregistrovaný {{since}}.",
+    "someOne_few": "1 ze {{count}} torrentů byl poprvé zaznamenán jako neregistrovaný {{since}}.",
+    "someOne_other": "1 z {{count}} torrentů byl poprvé zaznamenán jako neregistrovaný {{since}}.",
+    "some_one": "{{matched}} z {{count}} torrentu bylo poprvé zaznamenáno jako neregistrované v posledních 2 dnech (nejstarší: {{since}}).",
+    "some_few": "{{matched}} ze {{count}} torrentů bylo poprvé zaznamenáno jako neregistrované v posledních 2 dnech (nejstarší: {{since}}).",
+    "some_other": "{{matched}} z {{count}} torrentů bylo poprvé zaznamenáno jako neregistrované v posledních 2 dnech (nejstarší: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} torrent",
+    "tracker_few": "{{host}}: {{count}} torrenty",
+    "tracker_other": "{{host}}: {{count}} torrentů",
+    "moreTrackers_one": "a {{count}} další tracker",
+    "moreTrackers_few": "a {{count}} další trackery",
+    "moreTrackers_other": "a {{count}} dalších trackerů"
+  },
   "recheckDialog": {
     "title": "Vynutit opětovné ověření {{count}} torrent(y)?",
     "description": "Vynutí qBittorrent opětovně ověřit všechny části vybraných torrentů. Tento proces může trvat nějakou dobu a torrenty budou dočasně pozastaveny.",
@@ -802,6 +821,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} dalších se stejným důvodem",
       "copyReport": "Kopírovat report",
+      "reportSearch": "Nahlásit toto hledání",
       "copied": "Report zkopírován do schránky",
       "copyFailed": "Report se nepodařilo zkopírovat",
       "rejectedCount_one": "Odmítnutí kandidáti: {{count}}",
@@ -1538,6 +1558,7 @@
     },
     "footer": {
       "adding": "Přidávání...",
+      "addingBatch": "Přidávání dávky {{current}} z {{total}}...",
       "add": "Přidat torrent",
       "cancel": "Zrušit",
       "addCount_one": "Přidat {{count}} torrent",
@@ -1551,6 +1572,8 @@
       "addedMany": "{{count}} torrenty byly úspěšně přidány",
       "failedMany": "Nepodařilo se přidat {{count}} torrent(ů)",
       "partialSuccess": "Přidáno {{added}}, nepodařilo se přidat {{failed}}",
+      "batchFailed": "Přidáno {{added}} z {{total}} torrentů",
+      "batchFailedDescription": "Dávka {{batch}} z {{batches}} selhala: {{error}}. Zbytek zůstává v seznamu, takže je můžete přidat znovu.",
       "rejectedOne": "1 soubor odmítnut (ne .torrent soubor)",
       "rejectedMany": "{{count}} soubory odmítnuty (ne .torrent soubory)"
     }
@@ -1578,8 +1601,6 @@
     "clear": "Vymazat",
     "loadMore": "Načíst více",
     "more": "Více",
-    "enableTmmMixed": "Povolit TMM (smíšené)",
-    "disableTmmMixed": "Vypnout TMM (smíšené)",
     "incognito": "Anonymní",
     "add": "Přidat",
     "tasks": "Úlohy",
@@ -1590,7 +1611,74 @@
       "allSelectedCount": "Všechny {{count}} vybrány(o)"
     },
     "ratio": "Poměr:",
-    "added": "Přidáno {{time}}"
+    "added": "Přidáno {{time}}",
+    "actionsSheet": {
+      "back": "Zpět",
+      "groups": {
+        "control": "Ovládání a příznaky",
+        "limits": "Limity a umístění",
+        "transfer": "Přenos, sdílení a export"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} smíšený",
+        "flagsMixed_few": "{{count}} smíšené",
+        "flagsMixed_other": "{{count}} smíšených",
+        "flagsOn": "{{flags}} zap.",
+        "flagsAllOff": "Vše vypnuto",
+        "queue": "Nahoru · Výš · Níž · Dolů",
+        "singleTorrentOnly": "Jen 1 torrent",
+        "limits": "Sdílení · Rychlost · Cesta",
+        "actionsCount_one": "{{count}} akce",
+        "actionsCount_few": "{{count}} akce",
+        "actionsCount_other": "{{count}} akcí",
+        "toolsCount_one": "{{count}} nástroj",
+        "toolsCount_few": "{{count}} nástroje",
+        "toolsCount_other": "{{count}} nástrojů"
+      },
+      "flags": {
+        "sequentialDownload": "Sekvenční stahování",
+        "autoTmm": "Auto TMM",
+        "on": "Zap.",
+        "off": "Vyp.",
+        "mixedShort": "Mix",
+        "enableAll": "Zapnout vše",
+        "disableAll": "Vypnout vše",
+        "flagMixedPrompt": "{{label}} má smíšený stav",
+        "shortForce": "Vynutit",
+        "shortSeq": "Sekv.",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Připnuté · {{count}} / {{max}}",
+        "edit": "Upravit",
+        "done": "Hotovo",
+        "pinAction": "Připnout {{action}}",
+        "unpinAction": "Odepnout {{action}}",
+        "maxReached": "Lze připnout nejvýše {{max}} akcí — nejprve jednu odepněte",
+        "hint": "Klepnutím na špendlík u libovolné akce ji přidáte do rychlé lišty (až {{max}}).",
+        "singleOnlyHint": "Dostupné pouze při výběru jednoho torrentu."
+      },
+      "shortLabels": {
+        "recheck": "Zkontrolovat",
+        "reannounce": "Znovu ohlásit",
+        "forceStart": "Vynutit",
+        "sequentialDownload": "Sekvenční",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Nejvyšší",
+        "increasePriority": "Zvýšit",
+        "decreasePriority": "Snížit",
+        "bottomPriority": "Nejnižší",
+        "filterCrossSeeds": "Filtr CS",
+        "searchCrossSeeds": "Hledat CS",
+        "manualCrossSeed": "Ruční CS",
+        "setShareLimit": "Limit sdíl.",
+        "setSpeedLimits": "Rychlost",
+        "setLocation": "Umístění",
+        "transfer": "Přenést",
+        "share": "Sdílet",
+        "export": "Export"
+      }
+    }
   },
   "tableView": {
     "ascending": "vzestupně",

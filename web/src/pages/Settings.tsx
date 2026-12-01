@@ -36,7 +36,6 @@ import { useTranslation } from "react-i18next"
 
 interface SettingsProps {
   search: SettingsSearch
-  /** Replaces the current history entry, unless replace is false. */
   onSearchChange: (search: SettingsSearch, options?: { replace: boolean }) => void
 }
 
@@ -64,7 +63,7 @@ export function Settings({ search, onSearchChange }: SettingsProps) {
       {(activeTab) => (
         <>
           {activeTab === "application" && (
-            <ApplicationInfoPanel openUpdate={search.modal === "install-update"} onUpdateOpened={() => onSearchChange({ ...search, modal: undefined })} />
+            <ApplicationInfoPanel openWhatsNew={search.modal === "whats-new"} onWhatsNewOpened={() => onSearchChange({ ...search, modal: undefined })} />
           )}
 
           {activeTab === "instances" && (

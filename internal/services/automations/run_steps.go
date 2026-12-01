@@ -16,34 +16,25 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
-// stepRun is one pass of the batch steps over a Run plan. The live form sends the writes to
-// qBittorrent and records the torrents that qBittorrent accepted. The dry-run form sends
-// nothing and records the planned torrents.
 type stepRun struct {
 	s             *Service
 	instanceID    int
 	torrentByHash map[string]*qbt.Torrent
-	// scope gives the tracker that an activity row shows.
-	scope  *ruleScope
-	dryRun bool
-	// summary feeds the notification of a live run. A dry run has none.
-	summary *automationSummary
-	// resetTags are the managed tags that a live run deletes from qBittorrent before the tags step (ADR 0028).
-	resetTags []string
-	// activities are the rows that a dry run wrote.
-	activities []*models.AutomationActivity
+	scope         *ruleScope
+	dryRun        bool
+	summary       *automationSummary
+	resetTags     []string
+	activities    []*models.AutomationActivity
 }
 
-// planStep carries out the part of the Run plan in fields.
 type planStep struct {
-	fields []string // the runPlan fields that the step reads
+	fields []string
 	run    func(r *stepRun, ctx context.Context, plan *runPlan)
 }
 
-// planSteps lists the batch steps in the order that both forms of the run call them.
-// External programs, exports and deletions keep their own code.
 var planSteps = []planStep{
 	{fields: []string{"uploadLimits", "downloadLimits"}, run: (*stepRun).speedLimits},
 	{fields: []string{"shareLimits"}, run: (*stepRun).shareLimits},
@@ -71,40 +62,42 @@ func (r *stepRun) runSteps(ctx context.Context, plan *runPlan) {
 	}
 }
 
-// write sends the torrents to qBittorrent in batches and returns the torrents of the batches
-// that qBittorrent accepted. A dry run sends nothing and returns all the torrents.
 func (r *stepRun) write(hashes []string, send func(batch []string) error) []string {
-	if r.dryRun || len(hashes) == 0 {
-		return hashes
-	}
-	var accepted []string
-	for _, batch := range limitHashBatch(hashes, r.s.cfg.MaxBatchHashes) {
-		if send(batch) == nil {
-			accepted = append(accepted, batch...)
-		}
-	}
+	accepted, _ := r.writeOrRefuse(hashes, send)
 	return accepted
 }
 
-// stepActivity is one Activity row that a step writes.
+func (r *stepRun) writeOrRefuse(hashes []string, send func(batch []string) error) (accepted, refused []string) {
+	if r.dryRun || len(hashes) == 0 {
+		return hashes, nil
+	}
+	for _, batch := range limitHashBatch(hashes, r.s.cfg.MaxBatchHashes) {
+		sent, _, err := writeSkippingHeld(batch, send)
+		if err == nil {
+			accepted = append(accepted, sent...)
+		} else {
+			refused = append(refused, sent...)
+		}
+	}
+	return accepted, refused
+}
+
 type stepActivity struct {
-	action  string
-	outcome string // empty: success in a live run, dry run in a dry run
+	action  models.ActivityAction
+	outcome models.ActivityOutcome
 	hash    string
 	reason  string
 	details any
-	count   int // the torrents that the run summary counts
+	count   int
 	rules   map[ruleRef]int
-	hashes  []string // the torrents of the sample names
-	items   func() []ActivityRunTorrent
+	hashes  []string
+	items   func() []models.ActivityTorrent
 }
 
-// record writes the Activity. A live run also adds it to the run summary with the rule counts
-// and the sample names.
 func (r *stepRun) record(ctx context.Context, a stepActivity) {
 	detailsJSON, err := json.Marshal(a.details)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", a.action).Msg("automations: failed to marshal activity details")
+		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", string(a.action)).Msg("automations: failed to marshal activity details")
 		return
 	}
 	outcome := a.outcome
@@ -132,24 +125,20 @@ func (r *stepRun) record(ctx context.Context, a stepActivity) {
 	if r.s.activityStore == nil {
 		return
 	}
-	activityID, err := r.s.activityStore.CreateWithID(ctx, activity)
-	if err != nil {
-		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", a.action).Msg("automations: failed to record activity")
+	var torrents []models.ActivityTorrent
+	if a.items != nil {
+		torrents = a.items()
+	}
+	if err := r.s.activityStore.Create(ctx, activity, torrents); err != nil {
+		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", string(a.action)).Msg("automations: failed to record activity")
 		return
 	}
 	if r.dryRun {
 		r.activities = append(r.activities, activity)
 	}
-	if r.s.activityRuns == nil || a.items == nil {
-		return
-	}
-	if items := a.items(); len(items) > 0 {
-		r.s.activityRuns.Put(activityID, r.instanceID, items)
-	}
 }
 
-// recordCount writes the Activity of an Action that only counts its torrents.
-func (r *stepRun) recordCount(ctx context.Context, action string, hashes []string, rules map[string]ruleRef) {
+func (r *stepRun) recordCount(ctx context.Context, action models.ActivityAction, hashes []string, rules map[string]ruleRef) {
 	if len(hashes) == 0 {
 		return
 	}
@@ -159,18 +148,17 @@ func (r *stepRun) recordCount(ctx context.Context, action string, hashes []strin
 		count:   len(hashes),
 		rules:   buildRuleCountsFromHashes(hashes, rules),
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildRunItemsFromHashes(hashes, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildRunItemsFromHashes(hashes, r.torrentByHash, r.scope) },
 	})
 }
 
-// speedLimits sets the upload and download limits and writes one Activity for both.
 func (r *stepRun) speedLimits(ctx context.Context, plan *runPlan) {
 	upload := r.speedLimit(ctx, "upload", plan.uploadLimits, r.s.syncManager.SetTorrentUploadLimit)
 	download := r.speedLimit(ctx, "download", plan.downloadLimits, r.s.syncManager.SetTorrentDownloadLimit)
 	if len(upload) == 0 && len(download) == 0 {
 		return
 	}
-	limits := make(map[string]int) // "upload:1024" -> count, "download:2048" -> count
+	limits := make(map[string]int)
 	for limit, hashes := range upload {
 		limits[fmt.Sprintf("upload:%d", limit)] = len(hashes)
 	}
@@ -194,13 +182,12 @@ func (r *stepRun) speedLimits(ctx context.Context, plan *runPlan) {
 		count:   uploadWrites + downloadWrites,
 		rules:   rules,
 		hashes:  slices.Concat(uploadHashes, downloadHashes),
-		items: func() []ActivityRunTorrent {
+		items: func() []models.ActivityTorrent {
 			return buildSpeedLimitRunItems(upload, download, r.torrentByHash, r.scope)
 		},
 	})
 }
 
-// speedLimit sets one direction of the speed limits. Each refused batch writes a failed row.
 func (r *stepRun) speedLimit(
 	ctx context.Context,
 	limitType string,
@@ -233,8 +220,6 @@ func (r *stepRun) speedLimit(
 	return accepted
 }
 
-// shareLimits sets the share limits. The Activity counts the torrents by ratio, seeding time
-// and inactive time, so groups that differ only in the share action or the mode add up.
 func (r *stepRun) shareLimits(ctx context.Context, plan *runPlan) {
 	planned := plan.shareLimits
 	ruleMaps := []map[string]ruleRef{planned.ratioRules, planned.seedingRules, planned.actionRules, planned.modeRules}
@@ -275,14 +260,13 @@ func (r *stepRun) shareLimits(ctx context.Context, plan *runPlan) {
 		count:   writes,
 		rules:   buildRuleCountsFromHashMaps(hashes, ruleMaps...),
 		hashes:  hashes,
-		items: func() []ActivityRunTorrent {
+		items: func() []models.ActivityTorrent {
 			return buildShareLimitRunItems(accepted, r.torrentByHash, r.scope)
 		},
 	})
 }
 
-// bulk carries out pause, resume, recheck or reannounce. A refused batch only logs.
-func (r *stepRun) bulk(ctx context.Context, action, done, activityAction string, planned plannedTorrents) {
+func (r *stepRun) bulk(ctx context.Context, action, done string, activityAction models.ActivityAction, planned plannedTorrents) {
 	accepted := r.write(planned.hashes, func(batch []string) error {
 		err := r.s.syncManager.BulkAction(ctx, r.instanceID, batch, action)
 		if err != nil {
@@ -295,13 +279,12 @@ func (r *stepRun) bulk(ctx context.Context, action, done, activityAction string,
 	r.recordCount(ctx, activityAction, accepted, planned.rules)
 }
 
-// autoManage turns automatic torrent management on or off. A refused batch only logs.
 func (r *stepRun) autoManage(ctx context.Context, plan *runPlan) {
 	accepted := make([]string, 0, len(plan.autoManage.byTarget[true])+len(plan.autoManage.byTarget[false]))
 	for _, enable := range []bool{true, false} {
 		mode := map[bool]string{true: "enabled", false: "disabled"}[enable]
 		accepted = append(accepted, r.write(plan.autoManage.byTarget[enable], func(batch []string) error {
-			err := r.s.syncManager.SetAutoTMM(ctx, r.instanceID, batch, enable)
+			err := r.s.syncManager.SetAutoTMM(ctx, r.instanceID, batch, enable, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Int("count", len(batch)).Msg("automations: auto management action failed")
 			} else {
@@ -313,7 +296,6 @@ func (r *stepRun) autoManage(ctx context.Context, plan *runPlan) {
 	r.recordCount(ctx, models.ActivityActionAutoManaged, accepted, plan.autoManage.rules)
 }
 
-// tags resets the managed tags in a live run, then changes the tags. A refused batch only logs.
 func (r *stepRun) tags(ctx context.Context, plan *runPlan) {
 	if len(r.resetTags) > 0 {
 		if err := r.s.syncManager.DeleteTags(ctx, r.instanceID, r.resetTags); err != nil {
@@ -333,8 +315,8 @@ func (r *stepRun) tags(ctx context.Context, plan *runPlan) {
 		return
 	}
 
-	added := make(map[string]int)   // tag -> count of torrents
-	removed := make(map[string]int) // tag -> count of torrents
+	added := make(map[string]int)
+	removed := make(map[string]int)
 	rules := make(map[ruleRef]int)
 	for _, change := range accepted {
 		for _, tag := range change.toAdd {
@@ -357,7 +339,7 @@ func (r *stepRun) tags(ctx context.Context, plan *runPlan) {
 		count:   len(accepted),
 		rules:   rules,
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildTagRunItems(accepted, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildTagRunItems(accepted, r.torrentByHash, r.scope) },
 	})
 	if !r.dryRun {
 		r.summary.addTagCounts(added, removed)
@@ -365,12 +347,11 @@ func (r *stepRun) tags(ctx context.Context, plan *runPlan) {
 	}
 }
 
-// category sets the category. A refused batch only logs.
 func (r *stepRun) category(ctx context.Context, plan *runPlan) {
 	accepted := make(map[string][]string)
 	for _, category := range slices.Sorted(maps.Keys(plan.category.byTarget)) {
 		ok := r.write(plan.category.byTarget[category], func(batch []string) error {
-			err := r.s.syncManager.SetCategory(ctx, r.instanceID, batch, category)
+			err := r.s.syncManager.SetCategory(ctx, r.instanceID, batch, category, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Str("category", category).Int("count", len(batch)).Msg("automations: set category failed")
 			} else {
@@ -392,20 +373,18 @@ func (r *stepRun) category(ctx context.Context, plan *runPlan) {
 		count:   writes,
 		rules:   buildRuleCountsFromHashes(hashes, plan.category.rules),
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildCategoryRunItems(accepted, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildCategoryRunItems(accepted, r.torrentByHash, r.scope) },
 	})
 }
 
-// move sets the save path. All refused batches of the run write one failed row.
 func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 	accepted := make(map[string][]string)
 	refused := make(map[string][]string)
 	for _, path := range slices.Sorted(maps.Keys(plan.move.byTarget)) {
-		ok := r.write(plan.move.byTarget[path], func(batch []string) error {
-			err := r.s.syncManager.SetLocation(ctx, r.instanceID, batch, path)
+		ok, failed := r.writeOrRefuse(plan.move.byTarget[path], func(batch []string) error {
+			err := r.s.syncManager.SetLocation(ctx, r.instanceID, batch, path, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Str("path", path).Strs("hashes", batch).Msg("automations: move failed")
-				refused[path] = append(refused[path], batch...)
 			} else {
 				log.Debug().Int("instanceID", r.instanceID).Str("path", path).Strs("hashes", batch).Msg("automations: moved torrent")
 			}
@@ -413,6 +392,9 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 		})
 		if len(ok) > 0 {
 			accepted[path] = ok
+		}
+		if len(failed) > 0 {
+			refused[path] = failed
 		}
 	}
 	if len(accepted) > 0 {
@@ -423,7 +405,7 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 			count:   writes,
 			rules:   buildRuleCountsFromHashes(hashes, plan.move.rules),
 			hashes:  hashes,
-			items:   func() []ActivityRunTorrent { return buildMoveRunItems(accepted, r.torrentByHash, r.scope) },
+			items:   func() []models.ActivityTorrent { return buildMoveRunItems(accepted, r.torrentByHash, r.scope) },
 		})
 	}
 	if len(refused) > 0 {
@@ -439,18 +421,14 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 	}
 }
 
-// flattenHashes returns each torrent of the targets once, and the number of writes. A
-// cross-seed can join two category targets in one run: its rule counts it once, and the
-// Activity counts both writes.
 func flattenHashes[K comparable](byTarget map[K][]string) (unique []string, writes int) {
 	var all []string
 	for _, hashes := range byTarget {
 		all = append(all, hashes...)
 	}
-	return dedupeHashes(all), len(all)
+	return infohash.UniqueStrings(all), len(all)
 }
 
-// countByTarget returns the number of torrents of each target.
 func countByTarget(byTarget map[string][]string) map[string]int {
 	counts := make(map[string]int, len(byTarget))
 	for target, hashes := range byTarget {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/models"
+	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -37,15 +38,13 @@ func newTestCrossSeedHandler(t *testing.T) (*CrossSeedHandler, *models.CrossSeed
 	t.Helper()
 
 	store := newTestCrossSeedStore(t)
-	svc := crossseed.NewServiceWithAutomationStore(store)
+	svc := newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store, Settings: store})
 	return &CrossSeedHandler{service: svc}, store
 }
 
 func TestAutomationSettingsTitleRescuePatch(t *testing.T) {
 	handler, store := newTestCrossSeedHandler(t)
 
-	// Enable then disable in order: the false patch must count as a real
-	// update, not an empty request.
 	steps := []struct {
 		name string
 		body string
@@ -237,9 +236,9 @@ func TestAutomationSettingsAutoResumeBudget(t *testing.T) {
 		name       string
 		method     string
 		body       string
-		setup      string // optional PUT body applied first
+		setup      string
 		want       int
-		wantStatus int // 0 means 200 OK
+		wantStatus int
 	}{
 		{
 			name:   "put without the field keeps the default",
@@ -407,7 +406,7 @@ func TestAutomationSettingsSecretsAcrossSessionSecretChange(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	handler := &CrossSeedHandler{service: crossseed.NewServiceWithAutomationStore(newStore)}
+	handler := &CrossSeedHandler{service: newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: newStore, Settings: newStore})}
 	patch := func(body string) {
 		t.Helper()
 		req := httptest.NewRequestWithContext(ctx, http.MethodPatch, "/api/cross-seed/settings", strings.NewReader(body))
@@ -423,7 +422,6 @@ func TestAutomationSettingsSecretsAcrossSessionSecretChange(t *testing.T) {
 		require.Equal(t, map[string]string{models.GazelleKeyRedacted: "red", models.GazelleKeyOrpheus: "ops"}, keys.Keys)
 	}
 
-	// An unrelated save under the new key keeps every secret, so restoring the old key brings them back.
 	patch(`{"runIntervalMinutes":240}`)
 	requireOldGazelleKeys()
 	tvdbKey, tvdbPin, err := oldStore.GetDecryptedSeasonPackTVDBCredentials(ctx)
@@ -431,7 +429,6 @@ func TestAutomationSettingsSecretsAcrossSessionSecretChange(t *testing.T) {
 	require.Equal(t, "tvdb", tvdbKey)
 	require.Equal(t, "pin", tvdbPin)
 
-	// The old PIN cannot block a new key, and the new key deletes no other secret.
 	patch(`{"seasonPackTvdbApiKey":"new-tvdb"}`)
 	tvdbKey, tvdbPin, err = newStore.GetDecryptedSeasonPackTVDBCredentials(ctx)
 	require.NoError(t, err)
@@ -443,8 +440,6 @@ func TestAutomationSettingsSecretsAcrossSessionSecretChange(t *testing.T) {
 	require.Equal(t, domain.RedactedStr, settings.SeasonPackTVDBPIN)
 }
 
-// putFieldsSettings holds the settings that PUT could not carry before #3691,
-// with the lists set away from their defaults and every boolean false.
 func putFieldsSettings() *models.CrossSeedAutomationSettings {
 	s := models.DefaultCrossSeedAutomationSettings()
 	s.RSSSourceCategories = []string{"movies"}
@@ -493,9 +488,7 @@ func settingsBodyWithoutTimestamps(t *testing.T, body string) map[string]any {
 	return fields
 }
 
-// regression: #3691
 func TestAutomationSettingsPutRoundTripKeepsEveryField(t *testing.T) {
-	// One boolean true per row, so a dropped or swapped boolean changes the body.
 	rows := map[string]func(*models.CrossSeedAutomationSettings){
 		"inheritSourceTags":            func(s *models.CrossSeedAutomationSettings) { s.InheritSourceTags = true },
 		"skipAutoResumeRss":            func(s *models.CrossSeedAutomationSettings) { s.SkipAutoResumeRSS = true },
@@ -522,7 +515,6 @@ func TestAutomationSettingsPutRoundTripKeepsEveryField(t *testing.T) {
 	}
 }
 
-// regression: #3691
 func TestAutomationSettingsPutWithoutFieldsKeepsDefaults(t *testing.T) {
 	tests := []struct {
 		name     string

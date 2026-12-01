@@ -5,6 +5,7 @@
 
 import type { ComponentType } from "react"
 
+import { hasSentProblemReport } from "@/components/problem-reports/report-sent"
 import { GroupCopiesNoticePicture } from "@/components/torrents/table/GroupCopiesNoticePicture"
 import { readGroupCopies } from "@/hooks/usePersistedGroupCopies"
 import { getDisplayProfiles } from "@/lib/client-settings"
@@ -14,13 +15,10 @@ export interface FeatureNoticeEntry {
   titleKey: string
   descriptionKey: string
   actionLabelKey: string
-  /** A small drawing of what the feature does, shown above the title. Hide it from screen readers. */
   Picture?: ComponentType
-  /** True when the user already uses the feature. Reads Client settings; checked again after each change. */
   isInUse: () => boolean
 }
 
-/** In ship order, oldest first. Three entries at most: to add a fourth, delete the oldest. */
 export const FEATURE_NOTICES = [
   {
     id: "group-copies",
@@ -36,6 +34,13 @@ export const FEATURE_NOTICES = [
     descriptionKey: "torrents:featureNotice.displayProfiles.description",
     actionLabelKey: "torrents:featureNotice.displayProfiles.action",
     isInUse: () => getDisplayProfiles().profiles.length > 1,
+  },
+  {
+    id: "problem-reports",
+    titleKey: "common:featureNotice.problemReports.title",
+    descriptionKey: "common:featureNotice.problemReports.description",
+    actionLabelKey: "common:problemReports.reportProblem",
+    isInUse: hasSentProblemReport,
   },
 ] as const satisfies readonly FeatureNoticeEntry[]
 

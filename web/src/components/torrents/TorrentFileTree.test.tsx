@@ -10,10 +10,13 @@ import type { TorrentFile } from "@/types"
 import { TorrentFileSortBar, TorrentFileTree } from "./TorrentFileTree"
 import "@/i18n"
 
+const translation = vi.hoisted(() => ({ t: (key: string) => key }))
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => translation,
 }))
+
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [true, () => {}] }))
 
 afterEach(cleanup)
 
@@ -51,7 +54,6 @@ describe("TorrentFileSortBar", () => {
 })
 
 describe("TorrentFileTree", () => {
-  // regression: #4358
   it("shows the label of a disabled rename button on a tap in incognito mode, and the folder stays open", () => {
     const touchWindow = window as Window & { ontouchstart?: unknown }
     touchWindow.ontouchstart = null
@@ -68,7 +70,6 @@ describe("TorrentFileTree", () => {
             sort={{ column: "name", direction: "asc" }}
             supportsFilePriority={false}
             pendingFileIndices={new Set()}
-            incognitoMode
             torrentHash="abc"
             onToggleFile={() => {}}
             onToggleFileRange={() => {}}

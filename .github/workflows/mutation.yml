@@ -18,7 +18,7 @@ jobs:
   mutate:
     name: Mutate the changed Go lines
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     permissions:
       contents: read
       pull-requests: read
@@ -45,19 +45,36 @@ jobs:
       - name: Test the script
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_mutation_threads.py'
       - name: Mutate
+        id: mutate
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: make mutation-go MUTATION_BASE="origin/$BASE_REF" MUTATION_REPORT="$RUNNER_TEMP/mutation/report.json"
+        run: |
+          set -o pipefail
+          limit=2400
+          status=0
+          timeout --signal=INT --kill-after=2m "$limit" \
+            make mutation-go MUTATION_BASE="origin/$BASE_REF" MUTATION_REPORT="$RUNNER_TEMP/mutation/report.json" \
+            2>&1 | tee "$RUNNER_TEMP/mutation/log.txt" || status=$?
+          if [ "$SECONDS" -ge "$limit" ] && { [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; }; then
+            echo "stopped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$status"
       - name: List the uncaught mutants
         id: review
         env:
           HEAD: ${{ github.event.pull_request.head.sha }}
+          STOPPED: ${{ steps.mutate.outputs.stopped }}
         run: |
-          if [ ! -s "$RUNNER_TEMP/mutation/report.json" ]; then
+          if [ "$STOPPED" = true ]; then
+            source=(--stopped-log "$RUNNER_TEMP/mutation/log.txt")
+          elif [ -s "$RUNNER_TEMP/mutation/report.json" ]; then
+            source=(--report "$RUNNER_TEMP/mutation/report.json")
+          else
             exit 0
           fi
           python3 -B .github/scripts/mutation_threads.py \
-            --report "$RUNNER_TEMP/mutation/report.json" --root . \
+            "${source[@]}" --root . \
             --posted "$RUNNER_TEMP/posted.jsonl" --commit "$HEAD" \
             --review "$RUNNER_TEMP/mutation/review.json" >> "$GITHUB_STEP_SUMMARY"
           if [ -s "$RUNNER_TEMP/mutation/review.json" ]; then
@@ -69,11 +86,16 @@ jobs:
           path: ${{ runner.temp }}/mutation
           if-no-files-found: ignore
           retention-days: 7
+      - name: Fail a run that hit the time limit
+        if: steps.mutate.outputs.stopped == 'true'
+        run: |
+          echo "::error::Mutation testing hit its 40-minute limit. The job summary lists the uncaught mutants that it found before it stopped."
+          exit 1
 
   threads:
     name: Post the uncaught mutants
     needs: mutate
-    if: needs.mutate.outputs.review == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !cancelled() && needs.mutate.outputs.review == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

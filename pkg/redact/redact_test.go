@@ -513,7 +513,6 @@ func TestSecrets(t *testing.T) {
 	assert.Equal(t, "cfg dump: <<REDACTED>>|pw=REDACTED|REDACTED;abc stays;hunter2 stays", got)
 }
 
-// regression: #4288
 func TestSecretsRemovesTheJSONEscapedForm(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -531,4 +530,9 @@ func TestSecretsRemovesTheJSONEscapedForm(t *testing.T) {
 			assert.Equal(t, tt.want, Secrets(tt.input, []string{tt.secret}))
 		})
 	}
+}
+
+func TestURLStringRedactsAJackettDownloadKey(t *testing.T) {
+	raw := "http://127.0.0.1:9117/dl/fakeindexer/?jackett_apikey=abcdef0123456789abcdef0123456789&path=eA&file=Fake.Title.2020-FAKEGRP"
+	assert.NotContains(t, URLString(raw), "abcdef0123456789abcdef0123456789")
 }

@@ -168,6 +168,30 @@
     "hideAffected": "Приховати уражені торенти",
     "more": "+ ще {{count}}"
   },
+  "unregisteredWarning": {
+    "title": "Нещодавно незареєстровані",
+    "single": "Уперше помічено як незареєстрований {{since}}.",
+    "all_one": "Усі {{count}} торент уперше помічено як незареєстровані за останні 2 дні (найдавніший: {{since}}).",
+    "all_few": "Усі {{count}} торенти уперше помічено як незареєстровані за останні 2 дні (найдавніший: {{since}}).",
+    "all_many": "Усі {{count}} торентів уперше помічено як незареєстровані за останні 2 дні (найдавніший: {{since}}).",
+    "all_other": "Усі {{count}} торента уперше помічено як незареєстровані за останні 2 дні (найдавніший: {{since}}).",
+    "someOne_one": "1 з {{count}} торента уперше помічено як незареєстрований {{since}}.",
+    "someOne_few": "1 з {{count}} торентів уперше помічено як незареєстрований {{since}}.",
+    "someOne_many": "1 з {{count}} торентів уперше помічено як незареєстрований {{since}}.",
+    "someOne_other": "1 з {{count}} торента уперше помічено як незареєстрований {{since}}.",
+    "some_one": "{{matched}} з {{count}} торента уперше помічено як незареєстровані за останні 2 дні (найдавніший: {{since}}).",
+    "some_few": "{{matched}} з {{count}} торентів уперше помічено як незареєстровані за останні 2 дні (найдавніший: {{since}}).",
+    "some_many": "{{matched}} з {{count}} торентів уперше помічено як незареєстровані за останні 2 дні (найдавніший: {{since}}).",
+    "some_other": "{{matched}} з {{count}} торента уперше помічено як незареєстровані за останні 2 дні (найдавніший: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} торент",
+    "tracker_few": "{{host}}: {{count}} торенти",
+    "tracker_many": "{{host}}: {{count}} торентів",
+    "tracker_other": "{{host}}: {{count}} торента",
+    "moreTrackers_one": "і ще {{count}} трекер",
+    "moreTrackers_few": "і ще {{count}} трекери",
+    "moreTrackers_many": "і ще {{count}} трекерів",
+    "moreTrackers_other": "і ще {{count}} трекера"
+  },
   "recheckDialog": {
     "title": "Примусово повторно перевірити {{count}} торент(ів)?",
     "description": "Це змусить qBittorrent повторно перевірити усі частини вибраних торентів. Цей процес може зайняти деякий час і тимчасово призупинить торенти.",
@@ -860,6 +884,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} ще з цієї причини",
       "copyReport": "Копіювати звіт",
+      "reportSearch": "Повідомити про цей пошук",
       "copied": "Звіт скопійовано в буфер обміну",
       "copyFailed": "Не вдалося скопіювати звіт",
       "rejectedCount_one": "Відхилені кандидати: {{count}}",
@@ -1621,6 +1646,7 @@
     },
     "footer": {
       "adding": "Додавання...",
+      "addingBatch": "Додавання пакета {{current}} з {{total}}...",
       "add": "Додати торент",
       "cancel": "Скасувати",
       "addCount_one": "Додати {{count}} торрент",
@@ -1635,6 +1661,8 @@
       "addedMany": "{{count}} торентів успішно додано",
       "failedMany": "Не вдалося додати торент(и) {{count}}",
       "partialSuccess": "Додано {{added}}, не вдалося {{failed}}",
+      "batchFailed": "Додано {{added}} з {{total}} торентів",
+      "batchFailedDescription": "Пакет {{batch}} з {{batches}} не вдалося додати: {{error}}. Решта лишається у списку, тож їх можна додати знову.",
       "rejectedOne": "1 файл відхилено (не файл.torrent)",
       "rejectedMany": "Файли {{count}} відхилено (не файли.torrent)"
     }
@@ -1662,8 +1690,6 @@
     "clear": "Очистити",
     "loadMore": "Завантажити більше",
     "more": "більше",
-    "enableTmmMixed": "Увімкнути TMM (змішаний)",
-    "disableTmmMixed": "Вимкнути TMM (змішаний)",
     "incognito": "Інкогніто",
     "add": "Додати",
     "tasks": "Завдання",
@@ -1674,7 +1700,77 @@
       "allSelectedCount": "Вибрано усі {{count}}"
     },
     "ratio": "Співвідношення:",
-    "added": "Додано {{time}}"
+    "added": "Додано {{time}}",
+    "actionsSheet": {
+      "back": "Назад",
+      "groups": {
+        "control": "Керування та прапорці",
+        "limits": "Обмеження та розташування",
+        "transfer": "Перенесення, спільний доступ та експорт"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} змішаний",
+        "flagsMixed_few": "{{count}} змішані",
+        "flagsMixed_many": "{{count}} змішаних",
+        "flagsMixed_other": "{{count}} змішаних",
+        "flagsOn": "{{flags}} увімк.",
+        "flagsAllOff": "Усе вимк.",
+        "queue": "Вгору · Вище · Нижче · Вниз",
+        "singleTorrentOnly": "Лише 1 торент",
+        "limits": "Роздача · Швидкість · Шлях",
+        "actionsCount_one": "{{count}} дія",
+        "actionsCount_few": "{{count}} дії",
+        "actionsCount_many": "{{count}} дій",
+        "actionsCount_other": "{{count}} дій",
+        "toolsCount_one": "{{count}} інструмент",
+        "toolsCount_few": "{{count}} інструменти",
+        "toolsCount_many": "{{count}} інструментів",
+        "toolsCount_other": "{{count}} інструментів"
+      },
+      "flags": {
+        "sequentialDownload": "Послідовне завантаження",
+        "autoTmm": "Авто TMM",
+        "on": "Увімк.",
+        "off": "Вимк.",
+        "mixedShort": "Зміш.",
+        "enableAll": "Увімкнути всі",
+        "disableAll": "Вимкнути всі",
+        "flagMixedPrompt": "{{label}} має змішаний стан",
+        "shortForce": "Примус.",
+        "shortSeq": "Посл.",
+        "shortTmm": "TMM"
+      },
+      "pinned": {
+        "title": "Закріплені · {{count}} / {{max}}",
+        "edit": "Змінити",
+        "done": "Готово",
+        "pinAction": "Закріпити {{action}}",
+        "unpinAction": "Відкріпити {{action}}",
+        "maxReached": "Можна закріпити до {{max}} дій — спершу відкріпіть одну",
+        "hint": "Натисніть значок шпильки біля будь-якої дії, щоб додати її на швидку панель (до {{max}}).",
+        "singleOnlyHint": "Доступно лише коли вибрано один торент."
+      },
+      "shortLabels": {
+        "recheck": "Перевірити",
+        "reannounce": "Оголосити",
+        "forceStart": "Примусово",
+        "sequentialDownload": "Послідовно",
+        "autoTmm": "Авто TMM",
+        "topPriority": "Найвищий",
+        "increasePriority": "Вище",
+        "decreasePriority": "Нижче",
+        "bottomPriority": "Найнижчий",
+        "filterCrossSeeds": "Фільтр CS",
+        "searchCrossSeeds": "Пошук CS",
+        "manualCrossSeed": "CS вручну",
+        "setShareLimit": "Ліміт розд.",
+        "setSpeedLimits": "Швидкість",
+        "setLocation": "Шлях",
+        "transfer": "Перенести",
+        "share": "Поділитися",
+        "export": "Експорт"
+      }
+    }
   },
   "tableView": {
     "ascending": "висхідний",

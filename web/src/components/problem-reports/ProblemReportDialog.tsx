@@ -4,24 +4,29 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import type { TFunction } from "i18next"
-import { ChevronRight, Loader2, MessageSquareWarning } from "lucide-react"
+import { Loader2, MessageSquareWarning } from "lucide-react"
 import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import {
   finishProblemReportDraftSend,
+  newSubmissionId,
   startProblemReportDraftSend,
   updateProblemReportDraft,
   useProblemReportDraft,
   type ProblemReportAttempt
 } from "@/components/problem-reports/draft"
 import { closeProblemReport, openProblemReport, useProblemReportOpenState } from "@/components/problem-reports/open"
-import { SENDER_KEY, useSender, type SenderControls } from "@/components/problem-reports/sender"
+import { Refusal } from "@/components/problem-reports/Refusal"
+import { useReportImage } from "@/components/problem-reports/report-image"
+import { ReportImageField } from "@/components/problem-reports/ReportImage"
+import { CauseBox, Disclose, SubjectBlock, SubjectPart, SubjectToggle, type SubjectPartProps } from "@/components/problem-reports/ReportSubject"
+import { SENDER_KEY, senderKey, useSender, type SenderControls } from "@/components/problem-reports/sender"
 import { SenderMenu, SignInNote } from "@/components/problem-reports/SenderMenu"
-import { SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
+import { brrbinPrivacyURL, SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
 import { SentReportsEntry, SentReportsView } from "@/components/problem-reports/SentReports"
+import { reportKey, searchFactRows, subjectReport, type FactRow } from "@/components/problem-reports/subject"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -33,6 +38,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api, APIError } from "@/lib/api"
+import { withV } from "@/lib/build-info"
 import { failedRequests, type FailedRequest } from "@/lib/failed-requests"
 import { cn } from "@/lib/utils"
 import type {
@@ -41,14 +47,13 @@ import type {
   ProblemReportFacts,
   ProblemReportLogScope,
   ProblemReportSender,
-  ProblemReportStartedFrom
+  ProblemReportStartedFrom,
+  ProblemReportSubject
 } from "@/types"
 
-const PRIVACY_URL = "https://bin.getqui.com/privacy"
 const WIDE_QUERY = "(min-width: 1024px)"
 const PINNED_LOGS_QUERY = "(min-height: 640px)"
 
-/** The icon button that opens the report dialog. Renders nothing while Problem reports are unavailable. */
 export function ProblemReportButton({ className }: { className?: string }) {
   const { t } = useTranslation("common")
   const available = useProblemReportsAvailable()
@@ -57,7 +62,7 @@ export function ProblemReportButton({ className }: { className?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className={className} onClick={() => openProblemReport("menu")} aria-label={t("problemReports.reportProblem")}>
+        <Button variant="ghost" size="icon" className={className} onClick={() => openProblemReport()} aria-label={t("problemReports.reportProblem")}>
           <MessageSquareWarning className="h-3.5 w-3.5" />
         </Button>
       </TooltipTrigger>
@@ -68,23 +73,21 @@ export function ProblemReportButton({ className }: { className?: string }) {
   )
 }
 
-/** The menu row that opens the report dialog. Renders nothing while Problem reports are unavailable. */
 export function ProblemReportMenuItem() {
   const { t } = useTranslation("common")
   const available = useProblemReportsAvailable()
   if (!available) return null
 
   return (
-    <DropdownMenuItem onSelect={() => openProblemReport("menu")}>
+    <DropdownMenuItem onSelect={() => openProblemReport()}>
       <MessageSquareWarning className="h-4 w-4" />
       {t("problemReports.reportProblem")}
     </DropdownMenuItem>
   )
 }
 
-/** The one report dialog of the app. Every entry point opens it through `openProblemReport`. */
 export function ProblemReportDialogRoot() {
-  const { open, startedFrom, view } = useProblemReportOpenState()
+  const { open, subject, view } = useProblemReportOpenState()
   const wide = useMediaQuery(WIDE_QUERY)
   const sent = view === "sent"
 
@@ -97,7 +100,7 @@ export function ProblemReportDialogRoot() {
         )}
       >
         <div className={sent ? "hidden" : "contents"}>
-          <ProblemReportForm startedFrom={startedFrom} wide={wide} hidden={sent} />
+          <ProblemReportForm subject={subject} wide={wide} hidden={sent} />
         </div>
         {sent && <SentReportsView />}
       </DialogContent>
@@ -105,34 +108,34 @@ export function ProblemReportDialogRoot() {
   )
 }
 
-function ProblemReportForm({ startedFrom, wide, hidden }: { startedFrom: ProblemReportStartedFrom; wide: boolean; hidden: boolean }) {
+function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSubject; wide: boolean; hidden: boolean }) {
   const { t } = useTranslation("common")
   const queryClient = useQueryClient()
   const textRef = useRef<HTMLTextAreaElement>(null)
   const { text, logScope, attempt } = useProblemReportDraft()
-  // Read once, so that what the dialog shows is what Send posts.
   const [browser] = useState(browserFacts)
   const [failed] = useState(failedRequests)
+  const [subjectKept, setSubjectKept] = useState(true)
 
   const factsQuery = useQuery({
-    queryKey: ["problem-reports", "facts", startedFrom],
-    queryFn: () => api.getProblemReportFacts(startedFrom),
+    queryKey: ["problem-reports", "facts", subject.startedFrom, factsSearchKey(subject)],
+    queryFn: () => api.getProblemReportFacts(subject),
     gcTime: 0,
   })
   const senderControls = useSender()
+  const shownSender: ProblemReportSender = senderControls.sender ?? { anonymous: true }
   const sendMutation = useMutation({
     mutationKey: SEND_REPORT_KEY,
-    mutationFn: ({ facts, sent }: { facts: ProblemReportFacts; sent: ProblemReportAttempt }) => api.sendProblemReport({
+    mutationFn: ({ facts, sent, image }: { facts: ProblemReportFacts; sent: ProblemReportAttempt; image?: Blob }) => api.sendProblemReport({
       submissionId: sent.submissionId,
       text: sent.text,
-      startedFrom,
+      ...subjectReport(subject, subjectKept, facts),
       qui: facts.qui,
       instances: facts.instances,
-      notices: facts.notices,
       browser,
       failedRequests: [...failed],
       logs: { scope: sent.logScope, lines: logLines(facts, sent.logScope) },
-    }, senderControls.sender ?? { anonymous: true }),
+    }, shownSender, image),
     onSuccess: (_report, { sent }) => {
       finishProblemReportDraftSend(sent)
       toast.success(t("problemReports.sent"))
@@ -141,16 +144,15 @@ function ProblemReportForm({ startedFrom, wide, hidden }: { startedFrom: Problem
       if (error instanceof APIError && error.message === "token_rejected") void queryClient.invalidateQueries({ queryKey: SENDER_KEY })
     },
   })
-  // Here, and not in the action bar, because a change of layout mounts the action bar again.
   const sentReports = useSentReports()
+  const image = useReportImage(senderControls.sender?.anonymous === false, sendMutation.isPending)
 
   const facts = factsQuery.data
-  const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending
+  const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending && image.state.phase !== "reading"
   const send = () => {
-    if (canSend) sendMutation.mutate({ facts, sent: startProblemReportDraftSend(newSubmissionId) }, { onSuccess: closeProblemReport })
+    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key + senderKey(shownSender)) }, { onSuccess: closeProblemReport })
   }
 
-  // autoFocus works only on mount, so the text takes the focus back after Sent reports.
   const wasHidden = useRef(hidden)
   useEffect(() => {
     if (wasHidden.current && !hidden) textRef.current?.focus()
@@ -159,14 +161,16 @@ function ProblemReportForm({ startedFrom, wide, hidden }: { startedFrom: Problem
 
   const setText = (next: string) => updateProblemReportDraft({ text: next })
   const setLogScope = (next: ProblemReportLogScope) => updateProblemReportDraft({ logScope: next })
-  const report: Report = { startedFrom, text, setText, logScope, setLogScope, facts, browser, failed, sending: sendMutation.isPending, send, textRef }
+  const startedFrom = facts ? subjectReport(subject, subjectKept, facts).startedFrom : subject.startedFrom
+  const keep = { subject, kept: subjectKept, onKeptChange: setSubjectKept, disabled: sendMutation.isPending }
+  const report: Report = { startedFrom, keep, text, setText, logScope, setLogScope, facts, browser, failed, sending: sendMutation.isPending, send, textRef }
   const notes = (
     <>
       {factsQuery.isError && (
         <p role="alert" className="text-xs text-destructive">{t("problemReports.factsFailed", { message: factsQuery.error.message })}</p>
       )}
       <SignInNote signIn={senderControls.signIn} />
-      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} />}
+      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} brrbinUrl={facts?.brrbinUrl ?? sentReports.data?.brrbinUrl} />}
       {facts?.qui.newerRelease && <NewerRelease running={facts.qui.version} newer={facts.qui.newerRelease} />}
     </>
   )
@@ -177,18 +181,20 @@ function ProblemReportForm({ startedFrom, wide, hidden }: { startedFrom: Problem
       newerRelease={facts?.qui.newerRelease !== undefined}
       onSend={send}
       senderControls={senderControls}
-      sentReports={sentReports.data}
+      sentReports={sentReports.data?.reports}
     />
   )
 
   if (wide) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div tabIndex={-1} {...image.zone} className="flex min-h-0 flex-1 flex-col outline-none">
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,25rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
           <div className="flex min-h-0 flex-col overflow-y-auto">
             <Header asTitle={!hidden} />
             <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pl-11 pt-3">
+              <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
               <ReportText report={report} className="min-h-32 flex-1" />
+              <ReportImageField controls={image} />
               {notes}
             </div>
           </div>
@@ -200,10 +206,12 @@ function ProblemReportForm({ startedFrom, wide, hidden }: { startedFrom: Problem
   }
 
   return (
-    <div>
+    <div tabIndex={-1} {...image.zone} className="outline-none">
       <Header asTitle={!hidden} />
       <div className="space-y-3 px-4 pb-4 pl-11 pt-3">
+        <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
         <ReportText report={report} className="min-h-24" />
+        <ReportImageField controls={image} />
         <SentWithIt report={report} loading={factsQuery.isPending} />
         {notes}
       </div>
@@ -214,6 +222,7 @@ function ProblemReportForm({ startedFrom, wide, hidden }: { startedFrom: Problem
 
 interface Report {
   startedFrom: ProblemReportStartedFrom
+  keep: SubjectPartProps
   text: string
   setText: (text: string) => void
   logScope: ProblemReportLogScope
@@ -226,7 +235,6 @@ interface Report {
   textRef: RefObject<HTMLTextAreaElement | null>
 }
 
-/** asTitle is false while Sent reports shows, which then holds the one title of the dialog. */
 function Header({ asTitle }: { asTitle: boolean }) {
   const { t } = useTranslation("common")
   const Title = asTitle ? DialogTitle : "p"
@@ -257,7 +265,7 @@ function ReportText({ report, className }: { report: Report; className?: string 
       }}
       placeholder={t(`problemReports.placeholders.${report.startedFrom}`)}
       disabled={report.sending}
-      className={cn("resize-none text-[13px] leading-relaxed", className)}
+      className={cn("resize-none text-13 leading-relaxed", className)}
     />
   )
 }
@@ -283,17 +291,21 @@ function ActionBar({ canSend, sending, newerRelease, onSend, senderControls, sen
   )
 }
 
-function PrivacyLine({ sender }: { sender: ProblemReportSender }) {
+function PrivacyLine({ sender, brrbinUrl }: { sender: ProblemReportSender; brrbinUrl: string | undefined }) {
   const { t } = useTranslation("common")
   return (
     <p className="text-xs leading-5 text-muted-foreground text-pretty">
       {sender.anonymous
         ? t("problemReports.privacy.anonymous")
         : t("problemReports.privacy.signedIn", { provider: t(`problemReports.sender.providers.${sender.provider}`), name: sender.name })}
-      {" "}
-      <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
-        {t("problemReports.privacy.link")}
-      </a>
+      {brrbinUrl !== undefined && (
+        <>
+          {" "}
+          <a href={brrbinPrivacyURL(brrbinUrl)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+            {t("problemReports.privacy.link")}
+          </a>
+        </>
+      )}
     </p>
   )
 }
@@ -313,18 +325,6 @@ function NewerRelease({ running, newer }: { running: string; newer: { version: s
   )
 }
 
-function Refusal({ error }: { error: Error }) {
-  const { t } = useTranslation("common")
-  const { title, body } = refusalMessage(t, error)
-  return (
-    <div role="alert" className="relative">
-      <span className="absolute -left-6 top-1.5 inline-flex h-2 w-2 rounded-full bg-yellow-500 ring-[3px] ring-yellow-500/20" />
-      {title && <p className="text-sm font-semibold leading-snug">{title}</p>}
-      <p className={cn("text-[13px] leading-relaxed", title ? "mt-0.5 text-muted-foreground" : "text-foreground")}>{body}</p>
-    </div>
-  )
-}
-
 function SentWithIt({ report, loading }: { report: Report; loading: boolean }) {
   const { t } = useTranslation("common")
   const [open, setOpen] = useState<null | "details" | "logs">(null)
@@ -334,7 +334,7 @@ function SentWithIt({ report, loading }: { report: Report; loading: boolean }) {
   const logsOpen = open === "logs" && report.logScope !== "none"
 
   return (
-    <div className="space-y-1.5 text-[13px]">
+    <div className="space-y-1.5 text-13">
       <p className="text-xs text-muted-foreground">{t("problemReports.sentWithIt")}</p>
       {loading ? (
         <p className="text-xs text-muted-foreground">{t("problemReports.loadingFacts")}</p>
@@ -345,13 +345,14 @@ function SentWithIt({ report, loading }: { report: Report; loading: boolean }) {
             <Disclose open={open === "details"} onClick={() => toggle("details")} label={t("problemReports.details")} />
           </div>
           {open === "details" && <CauseBox value={rowsText(rows)} copyLabel={t("problemReports.details")} />}
+          <SubjectToggle {...report.keep} />
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn("min-w-0 flex-1", report.logScope === "none" && "text-muted-foreground line-through")}>{t("problemReports.logs.title")}</span>
             <LogScope report={report} />
             <Disclose open={logsOpen} onClick={() => toggle("logs")} label={t("problemReports.view")} disabled={report.logScope === "none"} />
           </div>
           {logsOpen && <LogBox lines={logLines(facts, report.logScope)} />}
-          <LogNotes facts={facts} logScope={report.logScope} />
+          <LogNotes facts={facts} logScope={report.logScope} startedFrom={report.startedFrom} />
         </>
       )}
     </div>
@@ -375,15 +376,16 @@ function WhatGetsSent({ report, loading }: { report: Report; loading: boolean })
       ) : facts && (
         <>
           <div className={cn("border-y", pinned && "min-h-0 flex-1 overflow-y-auto")}>
+            <SubjectPart {...report.keep} />
             <Rows rows={rows} className="border-y-0" />
           </div>
           <div className={cn("space-y-2 px-4 pb-4", pinned ? "shrink-0 pt-3" : "pt-4")}>
-            <div className="flex items-center gap-2 text-[13px]">
+            <div className="flex items-center gap-2 text-13">
               <span className={cn("min-w-0 flex-1 font-medium", report.logScope === "none" && "text-muted-foreground line-through")}>{t("problemReports.logs.title")}</span>
               <LogScope report={report} />
             </div>
             {report.logScope !== "none" && <LogBox lines={logLines(facts, report.logScope)} compact={pinned} />}
-            <LogNotes facts={facts} logScope={report.logScope} />
+            <LogNotes facts={facts} logScope={report.logScope} startedFrom={report.startedFrom} />
           </div>
         </>
       )}
@@ -407,7 +409,7 @@ function LogScope({ report }: { report: Report }) {
   )
 }
 
-function LogNotes({ facts, logScope }: { facts: ProblemReportFacts; logScope: ProblemReportLogScope }) {
+function LogNotes({ facts, logScope, startedFrom }: { facts: ProblemReportFacts; logScope: ProblemReportLogScope; startedFrom: ProblemReportStartedFrom }) {
   const { t } = useTranslation("common")
   const count = logLines(facts, logScope).length
   return (
@@ -420,16 +422,14 @@ function LogNotes({ facts, logScope }: { facts: ProblemReportFacts; logScope: Pr
             : t("problemReports.logs.notes.none")}
       </p>
       {!logsHoldDebug(facts.qui.logLevel) && (
-        <p className="text-xs text-muted-foreground">{t("problemReports.logs.debugMissing", { level: facts.qui.logLevel })}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(startedFrom === "search" ? "problemReports.logs.debugMissingSearch" : "problemReports.logs.debugMissing", { level: facts.qui.logLevel })}
+        </p>
       )}
     </>
   )
 }
 
-/**
- * The cause box of a System notice, with one block per log line, so that a wrapped line hangs under its own start.
- * Memoized: each keystroke in the text re-renders the form, and the box can hold 1,000 lines.
- */
 const LogBox = memo(function LogBox({ lines, compact }: { lines: string[]; compact?: boolean }) {
   const { t } = useTranslation("common")
   if (lines.length === 0) {
@@ -445,38 +445,6 @@ const LogBox = memo(function LogBox({ lines, compact }: { lines: string[]; compa
   )
 })
 
-function CauseBox({ value, copyLabel }: { value: string; copyLabel: string }) {
-  return (
-    <div className="flex items-start gap-1 rounded-md border bg-muted/40 py-1 pl-2.5 pr-1">
-      <code className="min-w-0 flex-1 break-words whitespace-pre-wrap py-0.5 font-mono text-[11px] leading-relaxed text-muted-foreground">{value}</code>
-      <CopyButton value={value} label={copyLabel} className="size-6" iconClassName="size-3" />
-    </div>
-  )
-}
-
-function Disclose({ open, onClick, label, disabled }: { open: boolean; onClick: () => void; label: string; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={open}
-      disabled={disabled}
-      className="flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-    >
-      {label}
-      <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} />
-    </button>
-  )
-}
-
-interface FactRow {
-  label: string
-  value: string
-  secondary?: string
-  mono?: boolean
-  lines?: string[]
-}
-
 function Rows({ rows, className }: { rows: FactRow[]; className?: string }) {
   return (
     <dl className={cn("divide-y border-y", className)}>
@@ -484,7 +452,7 @@ function Rows({ rows, className }: { rows: FactRow[]; className?: string }) {
         <div key={row.label} className="flex items-baseline gap-3 px-4 py-2">
           <dt className="w-28 shrink-0 text-xs uppercase text-muted-foreground xl:w-36">{row.label}</dt>
           <dd className="min-w-0 flex-1">
-            <p className={cn("break-words", row.mono ? "font-mono text-xs" : "text-[13px] font-medium")}>{row.value}</p>
+            <p className={cn("break-words", row.mono ? "font-mono text-xs" : "text-13 font-medium")}>{row.value}</p>
             {row.secondary && <p className="break-words text-xs text-muted-foreground">{row.secondary}</p>}
             {row.lines?.map((line, index) => <p key={index} className="break-words font-mono text-[11px] text-muted-foreground">{line}</p>)}
           </dd>
@@ -501,12 +469,13 @@ function rowsText(rows: FactRow[]): string {
   ]).join("\n")
 }
 
-function useFactRows({ facts, browser, failed }: Report): FactRow[] {
+function useFactRows({ facts, browser, failed, keep: { subject, kept } }: Report): FactRow[] {
   const { t } = useTranslation("common")
   const { formatISOTimestamp } = useDateTimeFormatters()
   return useMemo(() => {
     if (!facts) return []
     const { qui } = facts
+    const { notices } = subjectReport(subject, kept, facts)
     const none = t("problemReports.facts.none")
 
     return [
@@ -538,13 +507,14 @@ function useFactRows({ facts, browser, failed }: Report): FactRow[] {
       })),
       {
         label: t("problemReports.facts.notices"),
-        value: facts.notices.length > 0 ? t("problemReports.facts.openCount", { count: facts.notices.length }) : none,
-        lines: facts.notices.map((notice) => [
+        value: notices.length > 0 ? t("problemReports.facts.openCount", { count: notices.length }) : none,
+        lines: notices.map((notice) => [
           t([`systemNotice.kinds.${notice.kind}.title`, "systemNotice.unknown.title"]),
           formatISOTimestamp(notice.openedAt),
           notice.cause,
         ].join(" · ")),
       },
+      ...searchFactRows(facts, t),
       { label: t("problemReports.facts.page"), value: browser.route, mono: true },
       {
         label: t("problemReports.facts.browser"),
@@ -563,7 +533,13 @@ function useFactRows({ facts, browser, failed }: Report): FactRow[] {
         ].join(" · ")),
       },
     ]
-  }, [facts, browser, failed, t, formatISOTimestamp])
+  }, [facts, subject, kept, browser, failed, t, formatISOTimestamp])
+}
+
+function factsSearchKey(subject: ProblemReportSubject) {
+  if (subject.startedFrom !== "search") return null
+  const { instanceId, hash, pick, findIndividualEpisodes } = subject.search
+  return { instanceId, hash, pick, findIndividualEpisodes }
 }
 
 function logLines(facts: ProblemReportFacts, scope: ProblemReportLogScope): string[] {
@@ -577,36 +553,9 @@ function logLines(facts: ProblemReportFacts, scope: ProblemReportLogScope): stri
   }
 }
 
-/** True when the Log level writes debug lines. qui reads an unknown level as INFO. */
 function logsHoldDebug(level: string): boolean {
   const normalized = level.trim().toLowerCase()
   return normalized === "debug" || normalized === "trace"
-}
-
-function withV(version: string): string {
-  return /^\d/.test(version) ? `v${version}` : version
-}
-
-function refusalMessage(t: TFunction<"common">, error: Error): { title?: string; body: string } {
-  const reason = error instanceof APIError ? error.message : undefined
-  switch (reason) {
-    case "anonymous_full":
-      return { title: t("problemReports.errors.anonymousFull.title"), body: t("problemReports.errors.anonymousFull.body") }
-    case "sign_in_required":
-      return { body: t("problemReports.errors.signInRequired") }
-    case "account_limit":
-      return { body: t("problemReports.errors.accountLimit") }
-    case "reporter_full":
-      return { body: t("problemReports.errors.reporterFull") }
-    case "too_large":
-      return { body: t("problemReports.errors.tooLarge") }
-    case "token_rejected":
-      return { body: t("problemReports.errors.tokenRejected") }
-    case "unavailable":
-      return { body: t("problemReports.errors.unavailable") }
-    default:
-      return { body: t("problemReports.errors.sendFailed", { message: error.message }) }
-  }
 }
 
 function browserFacts(): ProblemReportBrowserFacts {
@@ -617,13 +566,4 @@ function browserFacts(): ProblemReportBrowserFacts {
     viewportHeight: window.innerHeight,
     devicePixelRatio: window.devicePixelRatio,
   }
-}
-
-function newSubmissionId(): string {
-  // getRandomValues, not randomUUID: randomUUID needs a secure context, and qui often runs on plain http.
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }

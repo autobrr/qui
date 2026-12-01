@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { FailureReason, FilePath, SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
+
 export type DirScanMatchMode = "strict" | "flexible"
 
 export type DirScanFileStatus =
@@ -57,10 +59,10 @@ export interface DirScanSettingsUpdate {
 
 export interface DirScanDirectory {
   id: number
-  path: string
-  qbitPathPrefix?: string
-  category?: string
-  tags: string[]
+  path: SavePath
+  qbitPathPrefix?: SavePath
+  category?: TorrentCategory
+  tags: TorrentTag[]
   allowedDownloadClients: string[]
   enabled: boolean
   arrInstanceId?: number
@@ -108,13 +110,11 @@ export interface DirScanRun {
   filesSkipped: number
   matchesFound: number
   torrentsAdded: number
-  errorMessage?: string
+  errorMessage?: FailureReason
   startedAt: string
   completedAt?: string
 }
 
-// The queued and running runs of a directory, or its most recent run when
-// none is active. A full scan and a webhook scan can run at the same time.
 export interface DirScanStatus {
   runs: DirScanRun[]
 }
@@ -137,29 +137,29 @@ export interface DirScanRunInjection {
   runId: number
   directoryId: number
   status: DirScanRunInjectionStatus
-  searcheeName: string
-  torrentName: string
-  infoHash: string
+  searcheeName: TorrentName
+  torrentName: TorrentName
+  infoHash: TorrentHash
   contentType: string
-  indexerName?: string
-  trackerDomain?: string
-  trackerDisplayName?: string
+  indexerName?: TrackerAddress
+  trackerDomain?: TrackerAddress
+  trackerDisplayName?: TrackerAddress
   linkMode?: string
-  savePath?: string
-  category?: string
-  tags: string[]
-  errorMessage?: string
+  savePath?: SavePath
+  category?: TorrentCategory
+  tags: TorrentTag[]
+  errorMessage?: FailureReason
   createdAt: string
 }
 
 export interface DirScanFile {
   id: number
   directoryId: number
-  filePath: string
+  filePath: FilePath
   fileSize: number
   fileModTime: string
   status: DirScanFileStatus
-  matchedTorrentHash?: string
+  matchedTorrentHash?: TorrentHash
   matchedIndexerId?: number
   lastProcessedAt?: string
 }

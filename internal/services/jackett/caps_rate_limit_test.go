@@ -72,7 +72,6 @@ func TestDetectRateLimitUsesStructuredRetryAfter(t *testing.T) {
 	}
 }
 
-// countCapsWarnings counts the caps-blind warnings emitted while the test runs.
 func countCapsWarnings(t *testing.T) *atomic.Int32 {
 	t.Helper()
 
@@ -97,8 +96,6 @@ func assertSingleCapsFetch(t *testing.T, requests <-chan string) {
 	}
 }
 
-// A rate-limited caps fetch must skip the indexer and engage the backoff
-// ladder instead of failing open (rationale at the skip site in service.go).
 func TestApplyIndexerRestrictionsCapsFetchRateLimit(t *testing.T) {
 	tests := []struct {
 		name             string
@@ -129,8 +126,6 @@ func TestApplyIndexerRestrictionsCapsFetchRateLimit(t *testing.T) {
 			wantCapsWarnings: 1,
 		},
 		{
-			// A 200 that advertises no search modes stores nothing and returns no
-			// error, so the search degrades exactly as a failed fetch does.
 			name:             "caps 200 without search modes warns",
 			capsStatus:       http.StatusOK,
 			capsBody:         emptyCapsXML,
@@ -215,6 +210,9 @@ func TestQueryCooldownDoesNotBlockTorrentDownload(t *testing.T) {
 
 	var downloadCalls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		if r.URL.Query().Get("t") == "caps" {
 			w.Header().Set("Retry-After", "120")
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -250,7 +248,6 @@ func TestQueryCooldownDoesNotBlockTorrentDownload(t *testing.T) {
 	assert.Equal(t, int32(1), downloadCalls.Load())
 }
 
-// One indexer that cannot serve caps must not fill the log.
 func TestCapsUnavailableWarningIsSuppressedWithinCooldown(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -286,6 +283,9 @@ func TestCapsUnavailableWarningIsSuppressedWithinCooldown(t *testing.T) {
 func TestSearchMultipleIndexersCapsRateLimitIsNotCovered(t *testing.T) {
 	requests := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		requests <- r.URL.RequestURI()
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
@@ -355,7 +355,10 @@ func TestScheduledSearchSkipsKnownQueryCooldown(t *testing.T) {
 	t.Parallel()
 
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		requests.Add(1)
 		w.Header().Set("Retry-After", "60")
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -405,7 +408,10 @@ func TestSyncIndexerCapsRateLimitSetsQueryCooldown(t *testing.T) {
 	t.Parallel()
 
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		requests.Add(1)
 		w.Header().Set("Retry-After", "45")
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -439,7 +445,10 @@ func TestSearchMultipleIndexersReturnsEarliestCooldown(t *testing.T) {
 	t.Parallel()
 
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		retryAfter := "60"
 		if requests.Add(1) == 1 {
 			retryAfter = "10"
@@ -470,6 +479,9 @@ func TestSearchMultipleIndexersReturnsEarliestCooldown(t *testing.T) {
 func TestScheduledSearchCapsRateLimitIsNotCovered(t *testing.T) {
 	requests := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answeredEmptyProwlarrStatus(w, r) {
+			return
+		}
 		requests <- r.URL.RequestURI()
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
@@ -523,4 +535,12 @@ func TestScheduledSearchCapsRateLimitIsNotCovered(t *testing.T) {
 		t.Fatal("scheduled search timed out")
 	}
 	assertSingleCapsFetch(t, requests)
+}
+
+func answeredEmptyProwlarrStatus(w http.ResponseWriter, r *http.Request) bool {
+	if r.URL.Path != "/api/v1/indexerstatus" {
+		return false
+	}
+	_, _ = w.Write([]byte("[]"))
+	return true
 }

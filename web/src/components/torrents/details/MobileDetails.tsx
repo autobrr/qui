@@ -3,29 +3,22 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-// The parts of the torrent details view on the mobile layout.
-
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { TapMenu } from "@/components/ui/tap-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { getLinuxTracker } from "@/lib/incognito"
+import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { getTrackerStatusBadge, isValidTrackerUrl } from "@/lib/tracker-utils"
 import { breakableName, cn, copyTextToClipboard } from "@/lib/utils"
 import type { TorrentTracker } from "@/types"
-import { ChevronLeft, Copy, Edit, Folder, Tag } from "lucide-react"
+import { ChevronLeft, Copy, Edit } from "lucide-react"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-/**
- * The one layout of each mobile section: an optional fixed header, a single
- * scroll area, and an optional fixed footer. A section passes its title and
- * actions here, never inside its scroll area.
- */
 export function MobilePane({ header, footer, children }: { header?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -54,7 +47,6 @@ export function MobileInfoGroup({ title, children }: { title: string; children: 
   )
 }
 
-/** A label and a short value on one line. */
 export function MobileInfoRow({ label, children, sub, valueClassName }: { label: string; children: ReactNode; sub?: ReactNode; valueClassName?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 px-3 py-2">
@@ -67,7 +59,6 @@ export function MobileInfoRow({ label, children, sub, valueClassName }: { label:
   )
 }
 
-/** The label above the value, for names, hashes, and paths. */
 export function MobileInfoBlock({ label, children, mono, copyValue }: { label: string; children: ReactNode; mono?: boolean; copyValue?: string }) {
   return (
     <div className="flex items-center gap-1 py-1.5 pl-3 pr-1">
@@ -102,7 +93,7 @@ export function MobileDetailsHeader({ name, status, progress, size, ratio, onBac
       <div className="min-w-0 flex-1">
         <h2 className="line-clamp-2 break-words text-sm font-semibold leading-tight">{breakableName(name)}</h2>
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-          <Badge variant={status.variant} className={cn("h-5 shrink-0 px-1.5 text-xs", status.className)}>{status.label}</Badge>
+          <Badge variant={status.variant} className={cn("h-5 shrink-0 px-1.5", status.className)}>{status.label}</Badge>
           <span className="truncate">
             {percent}% · {size} · {t("generalTab.ratio")} {ratio < 0 ? "∞" : ratio.toFixed(2)}
           </span>
@@ -112,27 +103,6 @@ export function MobileDetailsHeader({ name, status, progress, size, ratio, onBac
   )
 }
 
-export function MobileCategoryTagsRow({ category, tags }: { category: string; tags: string }) {
-  const tagList = tags.split(",").map(tag => tag.trim()).filter(Boolean)
-  if (!category && tagList.length === 0) return null
-  return (
-    // About three rows of badges: many tags must leave room for the section
-    <div className="flex max-h-24 shrink-0 flex-wrap gap-1.5 overflow-y-auto border-b px-4 py-2.5">
-      {category && (
-        <Badge variant="secondary" className="gap-1 text-xs">
-          <Folder className="size-3" />{category}
-        </Badge>
-      )}
-      {tagList.map(tag => (
-        <Badge key={tag} variant="outline" className="gap-1 text-xs">
-          <Tag className="size-3" />{tag}
-        </Badge>
-      ))}
-    </div>
-  )
-}
-
-// qBittorrent lists DHT, PeX, and LSD as trackers, first and often as working
 const PSEUDO_TRACKER = /^\*\* \[(DHT|PeX|LSD)\] \*\*$/
 
 function trackerHost(url: string): string {
@@ -143,25 +113,23 @@ function trackerHost(url: string): string {
   }
 }
 
-// Working first, disabled last, the others in their order
 function trackerRank(status: number): number {
   return status === 2 ? 0 : status === 0 ? 2 : 1
 }
 
 interface MobileTrackerListProps {
   trackers: TorrentTracker[]
-  torrentHash: string
-  incognitoMode: boolean
   onEditTracker: (tracker: TorrentTracker) => void
   supportsTrackerEditing: boolean
 }
 
-export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEditTracker, supportsTrackerEditing }: MobileTrackerListProps) {
+export function MobileTrackerList({ trackers, onEditTracker, supportsTrackerEditing }: MobileTrackerListProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const indexed = trackers.map((tracker, index) => ({ tracker, index }))
   const real = indexed.filter(({ tracker }) => !PSEUDO_TRACKER.test(tracker.url)).sort((a, b) => trackerRank(a.tracker.status) - trackerRank(b.tracker.status))
   const pseudo = indexed.filter(({ tracker }) => PSEUDO_TRACKER.test(tracker.url))
-  const message = (tracker: TorrentTracker) => incognitoMode && tracker.msg ? t("detailsPanel.trackerMessageHidden") : tracker.msg
+  const message = (tracker: TorrentTracker) => incognito.trackerMessage(tracker.msg)
   const pseudoMessage = pseudo.length > 0 ? message(pseudo[0].tracker) : ""
 
   return (
@@ -169,7 +137,7 @@ export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEdit
       {real.length > 0 && (
         <div className="divide-y rounded-lg border bg-card/50">
           {real.map(({ tracker, index }) => {
-            const url = incognitoMode ? getLinuxTracker(`${torrentHash}-${index}`) : tracker.url
+            const url = incognito.tracker(tracker.url)
             const msg = message(tracker)
             const row = (
               <div className={cn("space-y-1.5 px-3 py-2.5", tracker.status === 0 && "opacity-60")}>
@@ -208,7 +176,7 @@ export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEdit
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-muted-foreground">
           {pseudo.map(({ tracker, index }) => (
             <span key={index} className="flex items-center gap-1.5">
-              {tracker.url.replace(/[*[\] ]/g, "")}
+              {incognito.tracker(tracker.url).replace(/[*[\] ]/g, "")}
               {getTrackerStatusBadge(tracker.status, true)}
             </span>
           ))}
@@ -247,25 +215,26 @@ export function MobilePeerRow({ address, countryCode, country, client, clientIco
         )}
         <span className="min-w-0 flex-1 truncate font-mono text-sm">{address}</span>
         <span className="shrink-0 text-xs tabular-nums">
-          {downSpeed && <span className="text-green-500">↓ {downSpeed}</span>}
+          {downSpeed && <span className="text-chart-text-2">↓ {downSpeed}</span>}
           {downSpeed && upSpeed && " "}
-          {upSpeed && <span className="text-blue-500">↑ {upSpeed}</span>}
+          {upSpeed && <span className="text-chart-text-3">↑ {upSpeed}</span>}
         </span>
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         {clientIcon}
         <span className="min-w-0 flex-1 truncate">{[client, connection, flags].filter(Boolean).join(" · ")}</span>
         <div className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-muted">
-          <div className={cn("h-full", isSeeder ? "bg-green-500" : "bg-foreground/60")} style={{ width: `${progressPercent}%` }} />
+          <div className={cn("h-full", isSeeder ? "bg-success" : "bg-foreground/60")} style={{ width: `${progressPercent}%` }} />
         </div>
-        <span className={cn("w-11 shrink-0 text-right tabular-nums", isSeeder && "text-green-500")}>{progressPercent}%</span>
+        <span className={cn("w-11 shrink-0 text-right tabular-nums", isSeeder && "text-success")}>{progressPercent}%</span>
       </div>
     </div>
   )
 }
 
-export function MobileWebSeedList({ urls, incognitoMode }: { urls: string[]; incognitoMode: boolean }) {
+export function MobileWebSeedList({ urls }: { urls: string[] }) {
   const { t } = useTranslation("torrents")
+  const [incognitoMode] = useIncognitoMode()
   const copyUrl = async (url: string) => {
     try {
       await copyTextToClipboard(url)

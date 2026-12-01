@@ -27,7 +27,7 @@ INTERNAL_WEB_DIR = internal/web
 # Go build flags
 LDFLAGS = -ldflags "-X github.com/autobrr/qui/internal/buildinfo.Version=$(VERSION) -X github.com/autobrr/qui/internal/buildinfo.Commit=$(GIT_COMMIT) -X github.com/autobrr/qui/internal/buildinfo.Date=$(BUILD_DATE)"
 
-.PHONY: all build frontend backend dev dev-backend dev-frontend dev-expose clean test test-postgres test-frontend test-frontend-changed help lint lint-full lint-ratchet lint-version typecheck-frontend check-i18n check-feature-map check-regression-marker lint-json lint-fix fmt gofix-changed gofix-check-changed check-mojibake generate precommit deps docs-dev docs-build mutation mutation-go mutation-web
+.PHONY: all build frontend backend dev dev-backend dev-frontend dev-expose clean test test-postgres test-frontend test-frontend-changed help lint lint-go lint-web lint-full lint-ratchet lint-version typecheck-frontend check-i18n check-feature-map lint-json lint-fix fmt gofix-changed gofix-check-changed check-mojibake generate precommit prepush deps docs-dev docs-build mutation mutation-go mutation-web bench-compare
 
 # Default target
 all: build
@@ -99,19 +99,28 @@ test-frontend:
 	@echo "Running frontend tests..."
 	cd $(WEB_DIR) && pnpm test
 
-# Run the frontend tests when the branch changes a file under web/, or a file outside web/ that a file under web/src names by a relative path.
 test-frontend-changed:
 	@base=$$(git merge-base origin/develop HEAD 2>/dev/null || true); \
-		if [ -n "$$base" ]; then \
-			roots=$$(git ls-tree --name-only HEAD | grep -vx '$(WEB_DIR)' | paste -sd'|' -); \
-			read_by_web=$$(grep -rhoE "(\.\./)+($$roots)(/[A-Za-z0-9_./-]*)?" $(WEB_DIR)/src | sed -E 's#^(\.\./)+##' | sort -u | paste -sd'|' -); \
-			changed=$$({ git diff --name-only "$$base"; git ls-files --others --exclude-standard; } | grep -E "^($(WEB_DIR)/|$$read_by_web)" || true); \
-			if [ -z "$$changed" ]; then \
-				echo "No changed file under $(WEB_DIR)/ and none that $(WEB_DIR)/src reads, skipping the frontend tests."; \
-				exit 0; \
-			fi; \
+		if [ -z "$$base" ]; then \
+			$(MAKE) test-frontend; \
+			exit; \
 		fi; \
-		$(MAKE) test-frontend
+		roots=$$(git ls-tree --name-only HEAD | grep -vx '$(WEB_DIR)' | paste -sd'|' -); \
+		read_by_web=$$(grep -rhoE "(\.\./)+($$roots)(/[A-Za-z0-9_./-]*)?" $(WEB_DIR)/src | sed -E 's#^(\.\./)+##' | sort -u | paste -sd'|' -); \
+		changed=$$({ git diff --name-only "$$base"; git ls-files --others --exclude-standard; } | grep -E "^($(WEB_DIR)/|$$read_by_web)" | sort -u || true); \
+		if [ -z "$$changed" ]; then \
+			echo "No changed file under $(WEB_DIR)/ and none that $(WEB_DIR)/src reads, skipping the frontend tests."; \
+			exit 0; \
+		fi; \
+		outside=$$(printf '%s\n' "$$changed" | grep -v '^$(WEB_DIR)/src/' || true); \
+		if [ -n "$$outside" ]; then \
+			echo "Running the whole frontend suite, because the branch changes files outside $(WEB_DIR)/src that the frontend reads:"; \
+			printf '  %s\n' $$outside; \
+			$(MAKE) test-frontend; \
+			exit; \
+		fi; \
+		echo "Running the frontend tests of the changed files under $(WEB_DIR)/src..."; \
+		cd $(WEB_DIR) && pnpm exec vitest related --run --passWithNoTests $$(printf '%s\n' "$$changed" | sed 's#^$(WEB_DIR)/##')
 
 # Validate OpenAPI specification
 test-openapi:
@@ -160,19 +169,27 @@ mutation-web:
 		cd "$$run/wt/$(WEB_DIR)" && pnpm install --frozen-lockfile --prefer-offline --silent && \
 			pnpm exec stryker run --mutate "$$files"
 
-# Format changed code only (fast, for iteration)
+BENCH_BASE ?= origin/develop
+
+bench-compare:
+	@go run ./scripts/benchcompare compare -base $(BENCH_BASE)
+
+CHANGED_FILES = { base=$$(git merge-base origin/develop HEAD 2>/dev/null || echo HEAD); git diff --name-only --diff-filter=d "$$base"; git ls-files --others --exclude-standard; } | sort -u
+CHANGED_GO_FIX_FILES = $(CHANGED_FILES) | grep '\.go$$' | grep -v '^scripts/arrcapture/' || true
+
+# Format the files changed since the origin/develop merge base (fast, for iteration)
 fmt:
 	@echo "Formatting changed Go code..."
-	@gofiles=$$({ git diff --name-only --diff-filter=d; git diff --name-only --cached --diff-filter=d; } | sort -u | grep '\.go$$' || true); \
+	@gofiles=$$($(CHANGED_FILES) | grep '\.go$$' || true); \
 		if [ -n "$$gofiles" ]; then echo "$$gofiles" | xargs gofmt -w; fi
 	@echo "Formatting changed frontend code..."
-	@webfiles=$$({ git diff --name-only --diff-filter=d -- '$(WEB_DIR)/'; git diff --name-only --cached --diff-filter=d -- '$(WEB_DIR)/'; } | sort -u | sed 's|^$(WEB_DIR)/||' | grep -E '\.(ts|tsx|js|jsx|mjs)$$' || true); \
+	@webfiles=$$($(CHANGED_FILES) | grep '^$(WEB_DIR)/' | sed 's|^$(WEB_DIR)/||' | grep -E '\.(ts|tsx|js|jsx|mjs)$$' || true); \
 		if [ -n "$$webfiles" ]; then cd $(WEB_DIR) && echo "$$webfiles" | xargs pnpm eslint --fix; fi
 
 # Apply go fix to changed Go files only
 gofix-changed:
 	@echo "Running go fix on changed Go files..."
-	@gofiles=$$({ git diff --name-only --diff-filter=d; git diff --name-only --cached --diff-filter=d; } | sort -u | grep '\.go$$' || true); \
+	@gofiles=$$($(CHANGED_GO_FIX_FILES)); \
 		if [ -z "$$gofiles" ]; then \
 			echo "No changed Go files for go fix."; \
 			exit 0; \
@@ -201,7 +218,7 @@ gofix-changed:
 gofix-check-changed:
 	@echo "Checking go fix drift on changed Go files..."
 	@tmp=$$(mktemp); \
-		gofiles=$$({ git diff --name-only --diff-filter=d; git diff --name-only --cached --diff-filter=d; } | sort -u | grep '\.go$$' || true); \
+		gofiles=$$($(CHANGED_GO_FIX_FILES)); \
 		if [ -z "$$gofiles" ]; then \
 			rm -f "$$tmp"; \
 			echo "No changed Go files for go fix check."; \
@@ -243,7 +260,7 @@ MOJIBAKE_LEAD4 = (ð|ñ|ò|ó|ô)
 MOJIBAKE_RE = $(MOJIBAKE_LEAD2)$(MOJIBAKE_CONT)|$(MOJIBAKE_LEAD3)$(MOJIBAKE_CONT)$(MOJIBAKE_CONT)|$(MOJIBAKE_LEAD4)$(MOJIBAKE_CONT)$(MOJIBAKE_CONT)$(MOJIBAKE_CONT)
 
 check-mojibake:
-	@if git grep -nIE '$(MOJIBAKE_RE)' -- . ':!*pnpm-lock.yaml' ':!go.sum' ':!Makefile'; then \
+	@if git grep --untracked -nIE '$(MOJIBAKE_RE)' -- . ':!*pnpm-lock.yaml' ':!go.sum' ':!Makefile'; then \
 		echo "Mojibake found. Restore the original UTF-8 characters."; \
 		exit 1; \
 	fi
@@ -256,6 +273,10 @@ generate:
 precommit: check-mojibake generate fmt gofix-changed lint lint-ratchet typecheck-frontend check-i18n check-feature-map test-frontend-changed
 	@echo "Pre-commit checks passed."
 
+# The checks before a push, picked from the files that the branch changes: the Go part, the web part, or only the docs, script, and workflow checks
+prepush:
+	@sh scripts/prepush.sh
+
 # Warn when the local golangci-lint is not the version that CI pins, because lint and lint-ratchet can then find problems that CI does not
 lint-version:
 	@pin=$$(sed -n 's/^ *version: \(v[0-9.]*\)$$/\1/p' .github/workflows/lint.yml | head -1); \
@@ -265,11 +286,15 @@ lint-version:
 	fi
 
 # Lint new Go issues since the origin/develop merge-base, then all frontend files
-lint: lint-version
+lint: lint-go lint-web
+
+lint-go: lint-version
 	@echo "Linting changed Go code..."
 	golangci-lint run --new-from-merge-base=origin/develop --timeout=5m
 	@echo "Finding unused Go code in the whole repo..."
 	golangci-lint run --enable-only=unused --timeout=5m ./...
+
+lint-web:
 	@echo "Linting frontend..."
 	cd $(WEB_DIR) && pnpm lint
 
@@ -293,12 +318,6 @@ check-i18n:
 check-feature-map:
 	@echo "Checking the feature map..."
 	cd $(WEB_DIR) && pnpm check:feature-map --base "$$(git merge-base origin/develop HEAD || echo origin/develop)"
-
-# The Regression marker check that CI runs on a pull request: a fix adds no test case to a file without // regression: #N. TITLE defaults to the subject of the first commit of the branch
-check-regression-marker:
-	@base=$$(git merge-base origin/develop HEAD || echo origin/develop); \
-	title=$${TITLE:-$$(git log --reverse --format=%s "$$base..HEAD" | head -1)}; \
-	python3 -B .github/scripts/check_regression_marker.py --title "$$title" --number "$${NUMBER:-N}" "$$base" HEAD
 
 # Hold the linters in scripts/ratchet/golangci.yml to their shrink-only allowlist
 lint-ratchet: lint-version
@@ -358,15 +377,17 @@ help:
 	@echo "  make test           - Run all Go tests with race detection"
 	@echo "  make test-postgres  - Run Postgres integration tests with a temporary server"
 	@echo "  make test-frontend  - Run frontend vitest suite"
-	@echo "  make test-frontend-changed - Run frontend vitest suite when the branch changes web/ or a file that web/src reads"
+	@echo "  make test-frontend-changed - Run the vitest tests of the changed web/src files, or the whole suite when the branch changes another file that the frontend reads"
 	@echo "  make test-openapi   - Validate OpenAPI specification"
 	@echo "  make mutation       - Mutation test changed Go lines and TypeScript files (MUTATION_BASE=origin/develop)"
+	@echo "  make bench-compare  - Compare the Go benchmarks that the branch touches with the merge base (BENCH_BASE=origin/develop)"
 	@echo ""
 	@echo "Linting:"
 	@echo "  make lint           - Lint changed files only (fast, for iteration)"
+	@echo "  make lint-go        - The Go half of make lint"
+	@echo "  make lint-web       - The frontend half of make lint"
 	@echo "  make lint-full      - Lint entire codebase"
 	@echo "  make lint-ratchet   - Lower the lint ratchet allowlist, and check that it only shrinks"
-	@echo "  make check-regression-marker - Fail a fix whose new tests lack // regression: #N (TITLE, NUMBER)"
 	@echo "  make lint-json      - Generate JSON lint report for AI agents"
 	@echo "  make lint-fix       - Auto-fix linting issues where possible"
 	@echo ""
@@ -375,7 +396,8 @@ help:
 	@echo "  make gofix-changed  - Apply go fix to changed Go files only"
 	@echo "  make gofix-check-changed - Check go fix drift on changed Go files only"
 	@echo "  make generate       - Write generated files (automation rule JSON reference, query builder fields, API key areas)"
-	@echo "  make precommit      - Run local pre-commit gate (generate + fmt + gofix + lint + lint-ratchet + frontend type and i18n checks + frontend tests when web/ or internal/ changed)"
+	@echo "  make precommit      - Run local pre-commit gate (generate + fmt + gofix + lint + lint-ratchet + frontend type and i18n checks + frontend tests of the changed files)"
+	@echo "  make prepush        - Run the checks before a push, picked from the changed files: the Go part, the web part, or only the docs, workflow, and script checks"
 	@echo ""
 	@echo "Documentation:"
 	@echo "  make docs-dev       - Run documentation development server"

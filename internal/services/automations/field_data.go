@@ -4,88 +4,33 @@
 package automations
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/autobrr/qui/internal/models"
 )
 
-// RuleNeeds is the prepared data that a rule set reads. buildEvalContext loads
-// only what it asks for.
 type RuleNeeds struct {
-	HardlinkScope      bool
-	HardlinkCrossScope bool
-	HardlinkSignature  bool
-	MissingFiles       bool
-	SkippedFiles       bool
-	CrossMatch         CrossMatchNeeds
-	// TagCrossSeeds is set when a tag action includes cross-seeds.
+	HardlinkScope         bool
+	HardlinkCrossScope    bool
+	HardlinkSignature     bool
+	MissingFiles          bool
+	SkippedFiles          bool
+	CrossMatch            CrossMatchNeeds
 	TagCrossSeeds         bool
 	SeasonPack            bool
 	SeasonPackAnyInstance bool
 	FreeSpace             bool
 	TrackerNames          bool
-	SavePaths             bool // .CategorySavePath or .DefaultSavePath in a move or export path
-	TrackerURLs           bool // the URL of each tracker, from MainData
-	TrackerEntries        bool // the per-torrent tracker list with status and message
+	SavePaths             bool
+	TrackerURLs           bool
+	TrackerEntries        bool
 }
 
-// fieldData is the prepared data one condition field reads. A field without a
-// row reads only the torrent and is always known.
-type fieldData struct {
-	trustedIdentity bool // needs models.FilesystemCapabilitiesOf(instance).TrustedIdentity
-	read            bool // needs models.FilesystemCapabilitiesOf(instance).Read
-	// need marks the data in RuleNeeds.
-	need func(n *RuleNeeds)
-	// known reports whether ctx holds the field's data for the torrent. A row
-	// without it is always known.
-	known func(ctx *EvalContext, hash string) bool
-}
+func needTrackerNames(n *RuleNeeds) { n.TrackerNames, n.TrackerURLs = true, true }
 
-var conditionFieldData = map[ConditionField]fieldData{
-	FieldHardlinkScope: {
-		trustedIdentity: true,
-		need:            func(n *RuleNeeds) { n.HardlinkScope = true },
-		known: func(ctx *EvalContext, hash string) bool {
-			_, ok := ctx.HardlinkScopeByHash[hash]
-			return ok
-		},
-	},
-	FieldHardlinkScopeCross: {
-		trustedIdentity: true,
-		need:            func(n *RuleNeeds) { n.HardlinkCrossScope = true },
-		known: func(ctx *EvalContext, hash string) bool {
-			_, ok := ctx.HardlinkCrossScopeByHash[hash]
-			return ok
-		},
-	},
-	FieldHasMissingFiles: {
-		read: true,
-		need: func(n *RuleNeeds) { n.MissingFiles = true },
-		known: func(ctx *EvalContext, hash string) bool {
-			_, ok := ctx.HasMissingFilesByHash[hash]
-			return ok
-		},
-	},
-	FieldHasSkippedFiles: {need: func(n *RuleNeeds) { n.SkippedFiles = true }},
-	FieldSeasonPackStatus: {
-		need:  func(n *RuleNeeds) { n.SeasonPack = true },
-		known: func(ctx *EvalContext, _ string) bool { return ctx.SeasonPackSet != nil },
-	},
-	FieldSeasonPackStatusAnyInstance: {
-		need:  func(n *RuleNeeds) { n.SeasonPackAnyInstance = true },
-		known: func(ctx *EvalContext, _ string) bool { return ctx.SeasonPackSetAnyInstance != nil },
-	},
-	FieldExistsOnSameInstance:   {need: func(n *RuleNeeds) { n.CrossMatch.SameExists = true }, known: sameInstanceCrossSeedKnown},
-	FieldSeedingOnSameInstance:  {need: func(n *RuleNeeds) { n.CrossMatch.SameSeeding = true }, known: sameInstanceCrossSeedKnown},
-	FieldCrossSeedTags:          {need: func(n *RuleNeeds) { n.CrossMatch.SameTags = true }, known: sameInstanceCrossSeedKnown},
-	FieldExistsOnOtherInstance:  {need: func(n *RuleNeeds) { n.CrossMatch.OtherExists = true }, known: otherInstanceCrossSeedKnown},
-	FieldSeedingOnOtherInstance: {need: func(n *RuleNeeds) { n.CrossMatch.OtherSeeding = true }, known: otherInstanceCrossSeedKnown},
-	FieldFreeSpace:              {need: func(n *RuleNeeds) { n.FreeSpace = true }},
-	FieldTracker:                {need: func(n *RuleNeeds) { n.TrackerNames, n.TrackerURLs = true, true }},
-	FieldTrackers:               {need: func(n *RuleNeeds) { n.TrackerNames, n.TrackerURLs = true, true }},
-	FieldTrackerStatus:          {need: func(n *RuleNeeds) { n.TrackerEntries = true }},
-	FieldTrackerMessage:         {need: func(n *RuleNeeds) { n.TrackerEntries = true }},
-}
+func needTrackerEntries(n *RuleNeeds) { n.TrackerEntries = true }
 
 func sameInstanceCrossSeedKnown(ctx *EvalContext, hash string) bool {
 	_, unknown := ctx.SameInstanceCrossSeedUnknown[hash]
@@ -97,52 +42,76 @@ func otherInstanceCrossSeedKnown(ctx *EvalContext, hash string) bool {
 	return !unknown
 }
 
-func conditionDataKnown(field ConditionField, hash string, ctx *EvalContext) bool {
-	// The switch skips the map lookup for the common field that reads only the
-	// torrent; this runs for every leaf on every torrent.
-	switch field {
-	case FieldExistsOnSameInstance, FieldSeedingOnSameInstance, FieldCrossSeedTags,
-		FieldExistsOnOtherInstance, FieldSeedingOnOtherInstance:
-		if ctx != nil {
-			ctx.crossSeeds.askFacts(hash)
+func fieldsWhere(keep func(spec FieldSpec) bool) []ConditionField {
+	var fields []ConditionField
+	for _, field := range slices.Sorted(maps.Keys(ConditionFields)) {
+		if keep(ConditionFields[field]) {
+			fields = append(fields, field)
 		}
-	case FieldHardlinkScope, FieldHardlinkScopeCross, FieldHasMissingFiles,
-		FieldSeasonPackStatus, FieldSeasonPackStatusAnyInstance:
-	default:
-		return true
 	}
-	data, ok := conditionFieldData[field]
-	if !ok || data.known == nil {
-		return true
+	return fields
+}
+
+var crossSeedFactFields = fieldsWhere(func(spec FieldSpec) bool { return spec.crossSeedFact })
+
+var ruleGroupFields = fieldsWhere(func(spec FieldSpec) bool { return spec.ruleGroup })
+
+func isRuleGroupField(field ConditionField) bool { return slices.Contains(ruleGroupFields, field) }
+
+type knownField struct {
+	field           ConditionField
+	trustedIdentity bool
+	read            bool
+	crossSeedFact   bool
+	known           func(ctx *EvalContext, hash string) bool
+	confirmed       func(ctx *EvalContext) map[string]struct{}
+}
+
+var knownFields = func() []knownField {
+	names := fieldsWhere(func(spec FieldSpec) bool { return spec.known != nil })
+	fields := make([]knownField, 0, len(names))
+	for _, field := range names {
+		spec := ConditionFields[field]
+		fields = append(fields, knownField{
+			field:           field,
+			trustedIdentity: spec.Requires == RequiresLocalAccess,
+			read:            spec.Requires == RequiresFilesystemAccess,
+			crossSeedFact:   spec.crossSeedFact,
+			known:           spec.known,
+			confirmed:       spec.confirmed,
+		})
 	}
+	return fields
+}()
+
+func conditionDataKnown(field ConditionField, hash string, ctx *EvalContext) bool {
+	for i := range knownFields {
+		if knownFields[i].field == field {
+			return knownFields[i].knownFor(hash, ctx)
+		}
+	}
+	return true
+}
+
+func (f *knownField) knownFor(hash string, ctx *EvalContext) bool {
 	if ctx == nil ||
-		data.trustedIdentity && !ctx.InstanceHasTrustedIdentity ||
-		data.read && !ctx.InstanceCanRead {
+		f.trustedIdentity && !ctx.InstanceHasTrustedIdentity ||
+		f.read && !ctx.InstanceCanRead {
 		return false
 	}
-	if data.known(ctx, hash) {
+	if f.crossSeedFact {
+		ctx.crossSeeds.askFacts(hash)
+	}
+	if f.known(ctx, hash) {
 		return true
 	}
-	// An unread extra candidate cannot undo a confirmed positive match.
-	var confirmed map[string]struct{}
-	switch field { //nolint:exhaustive // Only these fields have a set of confirmed hashes.
-	case FieldExistsOnSameInstance:
-		confirmed = ctx.SameInstanceCrossSeedHashSet
-	case FieldSeedingOnSameInstance:
-		confirmed = ctx.SameInstanceCrossSeedSeedingHashSet
-	case FieldExistsOnOtherInstance:
-		confirmed = ctx.CrossInstanceHashSet
-	case FieldSeedingOnOtherInstance:
-		confirmed = ctx.CrossInstanceSeedingHashSet
+	if f.confirmed == nil {
+		return false
 	}
-	_, matched := confirmed[hash]
+	_, matched := f.confirmed(ctx)[hash]
 	return matched
 }
 
-// NeedsFor reports the data that the enabled rules read: through the conditions
-// of their enabled actions and their sorting, and through includeHardlinks,
-// hardlink signature grouping, tracker display names in tags and path
-// templates, and save paths in path templates.
 func NeedsFor(rules []*models.Automation) RuleNeeds {
 	var needs RuleNeeds
 	for _, rule := range rules {
@@ -159,7 +128,6 @@ func NeedsFor(rules []*models.Automation) RuleNeeds {
 			needs.HardlinkSignature = true
 		}
 		if ac := rule.Conditions; ac != nil {
-			// includeHardlinks expands a delete only in the include-cross-seeds mode.
 			if del := ac.Delete; del != nil && del.Enabled && del.IncludeHardlinks && del.Mode == DeleteModeWithFilesIncludeCrossSeeds {
 				needs.HardlinkScope = true
 			}
@@ -175,8 +143,6 @@ func NeedsFor(rules []*models.Automation) RuleNeeds {
 	return needs
 }
 
-// addCrossSeedActions marks what the actions of a rule read from the run
-// session.
 func (n *RuleNeeds) addCrossSeedActions(ac *models.ActionConditions) {
 	if deleteKeepsFilesForOtherInstances(ac.Delete) {
 		n.CrossMatch.SameContent = true
@@ -206,15 +172,11 @@ func tagsIncludeCrossSeeds(ac *models.ActionConditions) bool {
 	return false
 }
 
-// deleteKeepsFilesForOtherInstances reports whether the delete mode keeps the
-// files that a torrent on another instance needs.
 func deleteKeepsFilesForOtherInstances(del *models.DeleteAction) bool {
 	return del != nil && del.Enabled &&
 		(del.Mode == DeleteModeWithFilesPreserveCrossSeeds || del.Mode == DeleteModeWithFilesIncludeCrossSeeds)
 }
 
-// previewNeeds is NeedsFor of one rule as if it were enabled: the preview shows
-// what the rule would do once it runs.
 func previewNeeds(rule *models.Automation) RuleNeeds {
 	enabled := *rule
 	enabled.Enabled = true
@@ -222,8 +184,8 @@ func previewNeeds(rule *models.Automation) RuleNeeds {
 }
 
 func (n *RuleNeeds) addField(field ConditionField) {
-	if data, ok := conditionFieldData[field]; ok && data.need != nil {
-		data.need(n)
+	if need := ConditionFields[field].need; need != nil {
+		need(n)
 	}
 }
 
@@ -256,9 +218,6 @@ func (n *RuleNeeds) addSorting(config *models.SortingConfig) {
 	}
 }
 
-// ruleTemplatesUseTrackerName reports whether an enabled action needs the tracker display-name map
-// outside its condition. The "Tracker" match pairs with the key pathTemplateData passes to path
-// templates, so it also catches {{ index . "Tracker" }}.
 func ruleTemplatesUseTrackerName(ac *models.ActionConditions) bool {
 	if move := ac.Move; move != nil && move.Enabled && strings.Contains(move.Path, "Tracker") {
 		return true

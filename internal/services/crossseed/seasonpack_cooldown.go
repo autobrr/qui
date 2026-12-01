@@ -5,83 +5,179 @@ package crossseed
 
 import (
 	"context"
-	"regexp"
-	"strings"
 	"time"
 
 	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/pkg/infohash"
+	"github.com/autobrr/qui/pkg/releases"
 )
 
-// Season-pack diversion failures cool down by normalized release name, not by
-// result GUID: the same pack circulates under one name with a distinct GUID
-// per indexer, and a per-GUID key would re-download it from every other
-// indexer. Rows reuse cross_seed_search_history under a "packfail:" pseudo-key
-// (the same trick as the "season:" ensemble pseudo-hashes, zero migrations).
-// The verdict is global — coverage is computed across all eligible instances —
-// so reads take the latest row for the key regardless of which instance owns
-// it; the instance column only satisfies the table's FK.
-const seasonPackFailHashPrefix = "packfail:"
+const seasonPackCooldownWait = 12 * time.Hour
 
-var releaseNameKeyRe = regexp.MustCompile(`[^\p{L}\p{N}]+`)
-
-// canonicalReleaseNameKey strips case and separator differences so a feed
-// title ("Show Title S01 ... DDP 5.1 ...") and the torrent's internal name
-// ("Show.Title.S01...DDP5.1...") key identically: cooldowns are recorded
-// under the latter but checked against the former, and indexers restyle
-// separators inside tokens too (BeyondHD's "DDP 5.1"), so separators are
-// removed rather than collapsed. That mapping is many-to-one by design:
-// distinct releases with the same letter-digit sequence under different
-// boundaries would share a key, which at worst skips one attempt for one
-// cooldown window. Real variants differ by tokens (group, codec, REPACK),
-// while same-release respacing recurs hourly in feeds, so the collapse is
-// the cheaper side of the trade.
-func canonicalReleaseNameKey(name string) string {
-	return releaseNameKeyRe.ReplaceAllString(strings.ToLower(name), "")
+type seasonPackIdentity struct {
+	name     string
+	release  string
+	hash     infohash.Hash
+	eligible []*models.Instance
 }
 
-// seasonPackFailKey returns "" for names with no letters or digits at all:
-// they carry no identity, and a shared bare key would let one such name
-// suppress another. Callers skip cooldown bookkeeping on "".
-func seasonPackFailKey(torrentName string) string {
-	key := canonicalReleaseNameKey(torrentName)
-	if key == "" {
-		return ""
-	}
-	return seasonPackFailHashPrefix + key
+type seasonPackHold struct {
+	scope   models.SeasonPackCooldownScope
+	forGood bool
+	until   time.Time
 }
 
-// seasonPackFailCooldownActive reports whether a season pack release name
-// failed diversion within the cooldown window. Callers check this before
-// downloading a .torrent whose only purpose is another diversion attempt.
-func (s *Service) seasonPackFailCooldownActive(ctx context.Context, torrentName string, cooldown time.Duration) bool {
-	key := seasonPackFailKey(torrentName)
-	if s.automationStore == nil || cooldown <= 0 || key == "" {
-		return false
+func (s *Service) seasonPackIdentity(name string, hash infohash.Hash, eligible []*models.Instance) seasonPackIdentity {
+	return seasonPackIdentity{
+		name:     name,
+		release:  releases.SeasonPackKey(s.matcher().parseSeasonPackName(name)),
+		hash:     hash,
+		eligible: eligible,
 	}
-	last, found, err := s.automationStore.GetLatestSearchHistory(ctx, key)
+}
+
+func seasonPackWaitMessage(name string) string {
+	return "Season pack diversion recently failed for " + name + "; waiting out cooldown"
+}
+
+func (s *Service) listingSeasonPack(ctx context.Context, title, infoHashV1, infoHashV2 string, instanceIDs []int) seasonPackIdentity {
+	var hash infohash.Hash
+	if hashes := torrentSearchResultInfoHashes(infoHashV1, infoHashV2); len(hashes) > 0 {
+		hash = hashes[0]
+	}
+	return s.seasonPackIdentity(title, hash, s.linkEligibleInstances(ctx, instanceIDs))
+}
+
+func (s *Service) linkEligibleInstances(ctx context.Context, instanceIDs []int) []*models.Instance {
+	instances, err := s.resolveInstances(ctx, instanceIDs)
 	if err != nil {
-		log.Debug().Err(err).Str("torrentName", torrentName).Msg("failed to read season pack failure cooldown")
-		return false
+		log.Warn().Err(err).Ints("instanceIDs", instanceIDs).Msg("season pack: instances for the cooldown not resolved")
 	}
-	return found && time.Since(last) < cooldown
+	return filterLinkEligible(instances)
 }
 
-// recordSeasonPackFailCooldown stamps a failed diversion for a release name.
-// The first valid instance in the response owns the row (the verdict itself is
-// not tied to one instance). invalid_torrent deliberately never lands here:
-// the same name from another indexer can serve a valid payload.
-func (s *Service) recordSeasonPackFailCooldown(ctx context.Context, torrentName string, response *CrossSeedResponse) {
-	key := seasonPackFailKey(torrentName)
+func (s *Service) seasonPackWait(ctx context.Context, pack seasonPackIdentity) (seasonPackHold, bool) {
+	now := time.Now().UTC()
+	hold, waits := seasonPackHold{}, false
+	if cooldown, found := s.seasonPackCooldown(ctx, models.SeasonPackCooldownTorrent, pack.hash.String()); found &&
+		(cooldown.HeldForGood || now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait))) {
+		hold, waits = seasonPackHold{scope: cooldown.Scope, forGood: cooldown.HeldForGood, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
+	} else if cooldown, found := s.seasonPackCooldown(ctx, models.SeasonPackCooldownRelease, pack.release); found &&
+		now.Before(cooldown.FailedAt.Add(seasonPackCooldownWait)) && s.heldUsableEpisodes(ctx, pack.name, pack.eligible) <= cooldown.UsableEpisodes {
+		hold, waits = seasonPackHold{scope: cooldown.Scope, until: cooldown.FailedAt.Add(seasonPackCooldownWait)}, true
+	}
+	if waits {
+		event := log.Trace().Str("torrentName", pack.name).Str("scope", string(hold.scope))
+		if hold.forGood {
+			event.Bool("forGood", true).Msg("season pack: held for good after a failed add")
+		} else {
+			event.Time("until", hold.until).Msg("season pack: waiting out its cooldown")
+		}
+	}
+	return hold, waits
+}
+
+func (s *Service) seasonPackCooldown(ctx context.Context, scope models.SeasonPackCooldownScope, key string) (models.SeasonPackCooldown, bool) {
 	if s.automationStore == nil || key == "" {
+		return models.SeasonPackCooldown{}, false
+	}
+	cooldown, found, err := s.automationStore.GetSeasonPackCooldown(ctx, scope, key)
+	if err != nil {
+		log.Warn().Err(err).Str("scope", string(scope)).Msg("season pack: cooldown not read")
+	}
+	return cooldown, found
+}
+
+func (s *Service) recordSeasonPackOutcome(ctx context.Context, pack seasonPackIdentity, result *seasonPackApplyResult) {
+	cooldown, starts := seasonPackCooldownOf(pack, result)
+	if !starts || s.automationStore == nil {
 		return
 	}
-	for i := range response.Results {
-		if response.Results[i].InstanceID <= 0 {
-			continue
-		}
-		if err := s.automationStore.UpsertSearchHistory(ctx, response.Results[i].InstanceID, key, time.Now().UTC()); err != nil {
-			log.Debug().Err(err).Str("torrentName", torrentName).Msg("failed to record season pack failure cooldown")
-		}
+	if cooldown.Scope == models.SeasonPackCooldownRelease {
+		cooldown.UsableEpisodes = s.heldUsableEpisodes(ctx, pack.name, pack.eligible)
+	}
+	cooldown.FailedAt = time.Now().UTC()
+	if err := s.automationStore.RecordSeasonPackCooldown(ctx, cooldown, cooldown.FailedAt.Add(-seasonPackCooldownWait)); err != nil {
+		log.Warn().Err(err).Str("torrentName", pack.name).Str("reason", result.reason).Msg("season pack: cooldown not recorded")
+	}
+}
+
+func (s *Service) recordSubmittedSeasonPackOutcome(ctx context.Context, req seasonPackRequest, result *seasonPackApplyResult) {
+	if result.applied {
 		return
 	}
+	var hash infohash.Hash
+	if torrentBytes, err := s.decodeTorrentData(req.torrentData); err == nil {
+		if meta, err := ParseTorrentMetadataWithInfo(torrentBytes); err == nil {
+			if seasonPackHeldForGood(result) && s.ownNameReadsEpisodes(meta) {
+				return
+			}
+			hash = primaryTorrentHash(meta)
+		}
+	}
+	s.recordSeasonPackOutcome(ctx, s.seasonPackIdentity(req.name, hash, s.linkEligibleInstances(ctx, req.instanceIDs)), result)
+}
+
+func (s *Service) recordPreparedSeasonPackOutcome(ctx context.Context, prep *seasonPackPrep, result *seasonPackApplyResult) {
+	if result.applied || seasonPackHeldForGood(result) && s.ownNameReadsEpisodes(prep.meta) {
+		return
+	}
+	s.recordSeasonPackOutcome(ctx, s.seasonPackIdentity(prep.packName, primaryTorrentHash(prep.meta), prep.eligible), result)
+}
+
+func (s *Service) ownNameReadsEpisodes(meta TorrentMetadata) bool {
+	m := s.matcher()
+	return len(m.extractPackEpisodes(meta.Files, m.parseSeasonPackName(meta.Name))) > 0
+}
+
+func seasonPackCooldownOf(pack seasonPackIdentity, result *seasonPackApplyResult) (models.SeasonPackCooldown, bool) {
+	switch {
+	case result == nil || result.applied:
+		return models.SeasonPackCooldown{}, false
+	case result.reason == "drifted":
+		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownRelease, Key: pack.release}, true
+	case pack.hash.IsZero():
+		return models.SeasonPackCooldown{}, false
+	case result.reason == "layout_mismatch", result.reason == "already_exists":
+		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownTorrent, Key: pack.hash.String()}, true
+	case seasonPackHeldForGood(result):
+		return models.SeasonPackCooldown{Scope: models.SeasonPackCooldownTorrent, Key: pack.hash.String(), HeldForGood: true}, true
+	}
+	return models.SeasonPackCooldown{}, false
+}
+
+func seasonPackHeldForGood(result *seasonPackApplyResult) bool {
+	return result != nil && result.reason == "invalid_torrent" && result.message == seasonPackNoEpisodeFiles
+}
+
+func (s *Service) seasonPackWaits(ctx context.Context, pack seasonPackIdentity, response *CrossSeedResponse) bool {
+	if s.seasonPackBlockedEverywhere(ctx, pack.eligible, pack.hash) {
+		log.Trace().Str("torrentName", pack.name).Msg("season pack: skipped, on the cross-seed blocklist of every instance")
+		response.seasonPackSkip = "Season pack " + pack.name + " is on the cross-seed blocklist of every instance"
+		return true
+	}
+	hold, waits := s.seasonPackWait(ctx, pack)
+	if waits {
+		response.seasonPackSkip = seasonPackWaitMessage(pack.name)
+	}
+	response.seasonPackHeldForGood = hold.forGood
+	return waits
+}
+
+func (s *Service) seasonPackBlockedEverywhere(ctx context.Context, eligible []*models.Instance, hash infohash.Hash) bool {
+	if s.blocklistStore == nil || hash.IsZero() || len(eligible) == 0 {
+		return false
+	}
+	for _, instance := range eligible {
+		route, _, err := s.savedRouteOf(ctx, instance.ID)
+		if err != nil {
+			return false
+		}
+		if _, blocked, err := s.blocklistStore.FindBlocked(ctx, route.receiverOf(instance.ID), []infohash.Hash{hash}); err != nil || !blocked {
+			return false
+		}
+	}
+	return true
 }

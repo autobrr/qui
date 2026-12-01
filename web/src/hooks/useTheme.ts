@@ -10,9 +10,8 @@ export function useTheme() {
   const [theme, setThemeState] = useState(() => getCurrentTheme().id)
   const [mode, setModeState] = useState(() => getCurrentThemeMode())
   const [variation, setVariationState] = useState(() => getThemeVariation())
-  // A system switch in auto mode keeps the mode and the theme, so the resolved
-  // light or dark is state of its own, to render again on that switch.
   const [dark, setDarkState] = useState(() => isDarkMode(getCurrentThemeMode()))
+  const [lightOnly, setLightOnlyState] = useState(() => getCurrentTheme().lightOnly === true)
 
   useEffect(() => {
     const handleThemeChange = (event: CustomEvent) => {
@@ -21,9 +20,9 @@ export function useTheme() {
       setModeState(newMode)
       setVariationState(newVariant)
       setDarkState(isDarkMode(newMode))
+      setLightOnlyState(newTheme.lightOnly === true)
     }
 
-    // Listen for theme changes
     window.addEventListener("themechange", handleThemeChange as EventListener)
 
     return () => {
@@ -35,8 +34,8 @@ export function useTheme() {
     theme,
     mode,
     variation,
-    /** True when the mode setting paints themes dark now, with auto resolved by the system. */
     dark,
+    lightOnly,
     setTheme: setThemeUtil,
     setThemeMode: setThemeModeUtil,
     setVariation: setThemeVariationUtil,

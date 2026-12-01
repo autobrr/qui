@@ -14,7 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/services/problemreport"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/fakebrrbin"
 )
 
@@ -187,11 +189,21 @@ func TestProblemReportSignInWhenBrrbinCannotStartOne(t *testing.T) {
 	assert.Equal(t, problemreport.SignInState{State: problemreport.SignInExpired}, rig.signInState(), "qui holds no sign-in")
 }
 
+func TestProblemReportSignInBlockedByAPlainTextRateLimit(t *testing.T) {
+	rig := signInRig(t)
+	rig.fake.RateLimit(true)
+
+	status, body := rig.call(http.MethodPost, "/api/problem-reports/sign-in", `{"provider":"github"}`)
+	assert.Equal(t, http.StatusTooManyRequests, status)
+	assert.JSONEq(t, `{"error":"rate_limited"}`, body)
+	assert.Equal(t, problemreport.SignInState{State: problemreport.SignInExpired}, rig.signInState(), "qui holds no sign-in")
+}
+
 func TestProblemReportSignInWhenBrrbinAnswersAStartThatQuiCannotUse(t *testing.T) {
 	for name, answer := range map[string]map[string]any{
 		"a script url":     {"url": "javascript:alert(1)", "pollToken": "poll1", "interval": 1},
-		"no poll token":    {"url": "https://bin.getqui.com/report-sign-in/poll1", "interval": 1},
-		"an interval of 0": {"url": "https://bin.getqui.com/report-sign-in/poll1", "pollToken": "poll1", "interval": 0},
+		"no poll token":    {"url": domain.DefaultBrrbinURL + "/report-sign-in/poll1", "interval": 1},
+		"an interval of 0": {"url": domain.DefaultBrrbinURL + "/report-sign-in/poll1", "pollToken": "poll1", "interval": 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rig := signInRig(t)
@@ -252,14 +264,13 @@ func TestProblemReportSignOutDropsAPendingSignIn(t *testing.T) {
 	assert.Equal(t, problemreport.Sender{Anonymous: true}, rig.sender())
 }
 
-// regression: #4360
-func TestProblemReportSignOutDropsASignInThatIsStillStarting(t *testing.T) {
-	rig := signInRig(t)
+func (rig *reportRig) startDuringSignOut() int {
+	rig.t.Helper()
 	received, release := rig.fake.HoldSignInStarts()
 	defer release()
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, rig.srv.URL+"/api/problem-reports/sign-in", strings.NewReader(`{"provider":"github"}`))
-	require.NoError(t, err)
+	req, err := http.NewRequestWithContext(rig.t.Context(), http.MethodPost, rig.srv.URL+"/api/problem-reports/sign-in", strings.NewReader(`{"provider":"github"}`))
+	require.NoError(rig.t, err)
 	req.AddCookie(rig.cookie)
 	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	started := make(chan int, 1)
@@ -275,9 +286,23 @@ func TestProblemReportSignOutDropsASignInThatIsStillStarting(t *testing.T) {
 	<-received
 
 	status, body := rig.call(http.MethodDelete, "/api/problem-reports/sign-in", "")
-	require.Equal(t, http.StatusNoContent, status, body)
+	require.Equal(rig.t, http.StatusNoContent, status, body)
 	release()
+	return <-started
+}
 
-	assert.Equal(t, http.StatusBadGateway, <-started, "the sign-out ended the start, so the browser closes the popup")
+func TestProblemReportSignOutDropsASignInThatIsStillStarting(t *testing.T) {
+	rig := signInRig(t)
+	assert.Equal(t, http.StatusBadGateway, rig.startDuringSignOut(), "the sign-out ended the start, so the browser closes the popup")
+	assert.Equal(t, problemreport.SignInState{State: problemreport.SignInExpired}, rig.signInState(), "qui polls no sign-in after the sign-out")
+}
+
+func TestProblemReportSignOutDropsAStartThatBrrbinAnswersAfterTheSignOut(t *testing.T) {
+	answerAfterCancel := testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return http.DefaultTransport.RoundTrip(r.WithContext(context.WithoutCancel(r.Context())))
+	})
+	rig := newReportRig(t, reportRigOptions{client: &http.Client{Transport: answerAfterCancel}})
+	rig.fake.SignInInterval = 0.001
+	assert.Equal(t, http.StatusBadGateway, rig.startDuringSignOut(), "the sign-out dropped the start, so the browser closes the popup")
 	assert.Equal(t, problemreport.SignInState{State: problemreport.SignInExpired}, rig.signInState(), "qui polls no sign-in after the sign-out")
 }

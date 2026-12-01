@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func (rig *flagsRig) seenQueue() chan seenTrackers {
-	seen := make(chan seenTrackers, 1)
+func (rig *flagsRig) seenQueue() chan []seenTrackers {
+	seen := make(chan []seenTrackers, 1)
 	rig.sm.trackerHealthMu.Lock()
 	rig.sm.trackerHealthSeen[1] = seen
 	rig.sm.trackerHealthMu.Unlock()
@@ -42,11 +42,12 @@ func (rig *flagsRig) queueTrackersRead(t *testing.T, hash string) seenTrackers {
 	return takeRead(t, seen)
 }
 
-func takeRead(t *testing.T, seen chan seenTrackers) seenTrackers {
+func takeRead(t *testing.T, seen chan []seenTrackers) seenTrackers {
 	t.Helper()
 	select {
 	case read := <-seen:
-		return read
+		require.Len(t, read, 1)
+		return read[0]
 	default:
 		t.Fatal("the trackers read queued nothing")
 		return seenTrackers{}
@@ -58,7 +59,6 @@ func (rig *flagsRig) readTrackers(t *testing.T, hash string) {
 	rig.sm.applySeenTrackers(t.Context(), 1, rig.queueTrackersRead(t, hash))
 }
 
-// regression: #4371
 func TestTrackersReadUpdatesLabelBeforeDetailsExpire(t *testing.T) {
 	t.Parallel()
 
@@ -81,7 +81,6 @@ func TestTrackersReadUpdatesLabelBeforeDetailsExpire(t *testing.T) {
 	require.Equal(t, TrackerHealthUnregistered, rig.health(t)[flagsHashError], "the next pass keeps the label of the read")
 }
 
-// regression: #4371
 func TestTrackersReadGivesNoLabelWithoutAnnounceFlags(t *testing.T) {
 	t.Parallel()
 
@@ -97,7 +96,6 @@ func TestTrackersReadGivesNoLabelWithoutAnnounceFlags(t *testing.T) {
 	require.NotContains(t, rig.health(t), flagsHashHealthy, "qBittorrent reports no announce problem, as the pass reads it")
 }
 
-// regression: #4371
 func TestTrackersReadIsDroppedWhenFlagsChangeBeforeItApplies(t *testing.T) {
 	t.Parallel()
 
@@ -119,7 +117,6 @@ func TestTrackersReadIsDroppedWhenFlagsChangeBeforeItApplies(t *testing.T) {
 	require.Equal(t, TrackerHealthDown, rig.health(t)[flagsHashError])
 }
 
-// regression: #4371
 func TestTrackersReadKeepsTheFlagsFromBeforeTheRequest(t *testing.T) {
 	t.Parallel()
 
@@ -128,7 +125,7 @@ func TestTrackersReadKeepsTheFlagsFromBeforeTheRequest(t *testing.T) {
 	seen := rig.seenQueue()
 	client, owner, err := rig.sm.getClientAndSyncManager(t.Context(), 1)
 	require.NoError(t, err)
-	noteRead := rig.sm.beginTrackersRead(1, owner, flagsHashError)
+	noteRead := rig.sm.beginTrackersRead(1, owner, testHash(flagsHashError))
 	stale := []qbt.TorrentTracker{{Url: "https://error.example.invalid/announce", Status: qbt.TrackerStatusNotWorking, Message: "Unregistered torrent"}}
 
 	rig.changeErrorTorrentToDown()
@@ -139,7 +136,6 @@ func TestTrackersReadKeepsTheFlagsFromBeforeTheRequest(t *testing.T) {
 	require.Equal(t, TrackerHealthError, rig.health(t)[flagsHashError], "a response that started before the flag change sets no label")
 }
 
-// regression: #4371
 func TestTrackersReadIsDroppedWhenAPassFetchedNewerDetails(t *testing.T) {
 	t.Parallel()
 
@@ -166,7 +162,6 @@ func TestTrackersReadIsDroppedWhenAPassFetchedNewerDetails(t *testing.T) {
 	require.Equal(t, TrackerHealthUnregistered, rig.health(t)[flagsHashError], "the next pass keeps the details of the earlier pass")
 }
 
-// regression: #4371
 func TestOlderTrackersReadIsDroppedWhenItFinishesLast(t *testing.T) {
 	t.Parallel()
 
@@ -192,7 +187,6 @@ func TestOlderTrackersReadIsDroppedWhenItFinishesLast(t *testing.T) {
 	require.Equal(t, TrackerHealthUnregistered, rig.health(t)[flagsHashError], "the next pass keeps the details of the newer read")
 }
 
-// regression: #4371
 func TestTrackersReadAppliesAfterAPassThatReusedOlderDetails(t *testing.T) {
 	t.Parallel()
 
@@ -212,7 +206,6 @@ func TestTrackersReadAppliesAfterAPassThatReusedOlderDetails(t *testing.T) {
 	require.Equal(t, TrackerHealthUnregistered, rig.health(t)[flagsHashError], "the read is newer than the details the pass reused")
 }
 
-// regression: #4371
 func TestTrackersReadIsDroppedWhenAPassFetchedNewerTrackersOn51(t *testing.T) {
 	t.Parallel()
 

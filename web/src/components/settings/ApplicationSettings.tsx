@@ -4,7 +4,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query"
-import { RefreshCw } from "lucide-react"
+import { Download, RefreshCw, Sparkles } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -15,6 +15,8 @@ import { RestartButton } from "@/components/settings/RestartButton"
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
 import { SupportSettings } from "@/components/support/SupportSettings"
 import { Button } from "@/components/ui/button"
+import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
+import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSelfUpdate } from "@/hooks/useSelfUpdate"
 import { api } from "@/lib/api"
@@ -34,8 +36,7 @@ function formatSessionAuth(user: User | undefined): string {
   return username ? `${method} (${username})` : method
 }
 
-/** The Application tab: the build of qui and its updates, the support shortcut, the runtime, the sign-in setup, and the storage paths. */
-export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdate: boolean; onUpdateOpened: () => void }) {
+export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openWhatsNew: boolean; onWhatsNewOpened: () => void }) {
   const { t } = useTranslation("settings")
   const { formatISOTimestamp, formatTimestamp } = useDateTimeFormatters()
   const appInfoQuery = useQuery({
@@ -57,15 +58,18 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
   const selfUpdate = useSelfUpdate()
   const { setConfirmOpen } = selfUpdate
 
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false)
+
   useEffect(() => {
-    if (openUpdate && latestVersionQuery.data) {
-      setConfirmOpen(true)
-      onUpdateOpened()
+    if (openWhatsNew && latestVersionQuery.data) {
+      setWhatsNewOpen(true)
+      onWhatsNewOpened()
     }
-  }, [openUpdate, latestVersionQuery.data, setConfirmOpen, onUpdateOpened])
+  }, [openWhatsNew, latestVersionQuery.data, onWhatsNewOpened])
 
   const info = appInfoQuery.data
   const latest = latestVersionQuery.data
+  if (latest) warmWhatsNew(latest.body)
   const refreshing = appInfoQuery.isFetching || latestVersionQuery.isFetching || currentUserQuery.isFetching
   const refresh = () => {
     void appInfoQuery.refetch()
@@ -73,9 +77,8 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
     void currentUserQuery.refetch()
   }
 
-  // The install dialog lives in the button, so the button must stay on the page when the info fails to load.
   const installButton = (className: string) => latest && (
-    <InstallUpdateButton selfUpdate={selfUpdate} release={latest} className={className} />
+    <InstallUpdateButton selfUpdate={selfUpdate} release={latest} className={className} onShowNotes={() => setWhatsNewOpen(true)} />
   )
 
   const updateStatus = (): { label: string; detail?: string } => {
@@ -112,14 +115,21 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
       {
         label: t("application.build.updateStatus"),
         value: status.label,
-        // On a phone the install button sits beside the hint, so the date gets a line of its own.
         hint: (
           <>
             {status.detail && <span className="max-sm:block">{status.detail}<span aria-hidden="true" className="max-sm:hidden"> · </span></span>}
             {checked}
           </>
         ),
-        action: installButton("shrink-0 max-sm:h-10 sm:-my-1.5"),
+        action: latest && (
+          <span className="flex shrink-0 items-center gap-2">
+            <Button variant="ghost" size="sm" className="max-sm:h-10 sm:-my-1.5" onClick={() => setWhatsNewOpen(true)}>
+              <Sparkles />
+              {t("common:updateBanner.whatsNew")}
+            </Button>
+            {installButton("shrink-0 max-sm:h-10 sm:-my-1.5")}
+          </span>
+        ),
       },
     ]
   }
@@ -188,12 +198,25 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
         </>
       )}
 
+      {latest && (
+        <LazyWhatsNewDialog
+          release={latest}
+          currentVersion={selfUpdate.currentVersion}
+          open={whatsNewOpen}
+          onOpenChange={setWhatsNewOpen}
+          action={(
+            <Button variant="outline" size="sm" onClick={() => { setWhatsNewOpen(false); setConfirmOpen(true) }}>
+              <Download />
+              {t("application.update.button")}
+            </Button>
+          )}
+        />
+      )}
       <RestartOverlay state={selfUpdate.overlay} update={selfUpdate.update} />
     </>
   )
 }
 
-/** The uptime from the last load of the info, counted up each second. */
 function LiveUptime({ seconds, since }: { seconds: number; since: number }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {

@@ -81,6 +81,7 @@ import i18n from "@/i18n"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { api } from "@/lib/api"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
+import { useIncognito, type IncognitoView } from "@/lib/incognito"
 import {
   isRunActive,
   useCancelDirScan,
@@ -112,7 +113,6 @@ interface DirScanTabProps {
   instances: Instance[]
 }
 
-// Helper to format relative time from a string or Date
 function formatRelativeTimeStr(date: string | Date): string {
   return formatRelativeTime(typeof date === "string" ? new Date(date) : date)
 }
@@ -148,6 +148,7 @@ function RunFilesBadge({ run }: { run: DirScanRun }) {
 
 export function DirScanTab({ instances }: DirScanTabProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { formatISOTimestamp } = useDateTimeFormatters()
   const [selectedDirectoryId, setSelectedDirectoryId] = useState<number | null>(null)
   const [showSettingsDialog, setShowSettingsDialog] = useState(false)
@@ -155,12 +156,10 @@ export function DirScanTab({ instances }: DirScanTabProps) {
   const [editingDirectory, setEditingDirectory] = useState<DirScanDirectory | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
 
-  // Queries
   const { data: settings, isLoading: settingsLoading } = useDirScanSettings()
   const { data: directories = [], isLoading: directoriesLoading } = useDirScanDirectories()
   const updateSettings = useUpdateDirScanSettings()
 
-  // Get status for each directory
   const scanTargets = useMemo(
     () => instances.filter((i) => i.capabilities.read),
     [instances]
@@ -175,12 +174,12 @@ export function DirScanTab({ instances }: DirScanTabProps) {
             toast.success(enabled ? t("dirScan.toast.scannerEnabled") : t("dirScan.toast.scannerDisabled"))
           },
           onError: (error) => {
-            toast.error(t("dirScan.toast.failedToUpdateSettings", { error: error.message }))
+            toast.error(t("dirScan.toast.failedToUpdateSettings", { error: incognito.reason(error.message) }))
           },
         }
       )
     },
-    [t, updateSettings]
+    [t, incognito, updateSettings]
   )
 
   const handleAddDirectory = useCallback(() => {
@@ -203,7 +202,6 @@ export function DirScanTab({ instances }: DirScanTabProps) {
 
   return (
     <div className="space-y-6">
-      {/* Header with Enable Switch */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -239,11 +237,10 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         </CardHeader>
       </Card>
 
-      {/* No Local Access Warning */}
       {scanTargets.length === 0 && (
-        <Card className="border-yellow-500/50 bg-yellow-500/5">
+        <Card className="border-warning/50 bg-warning/5">
           <CardContent className="flex items-center gap-3 py-4">
-            <AlertTriangle className="size-5 text-yellow-500" />
+            <AlertTriangle className="size-5 text-warning" />
             <p className="text-sm text-muted-foreground">
               {t("dirScan.noLocalAccessWarning")}
             </p>
@@ -251,7 +248,6 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         </Card>
       )}
 
-      {/* Directories List */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div className="space-y-1.5">
@@ -294,7 +290,6 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         </CardContent>
       </Card>
 
-      {/* Selected Directory Details */}
       {selectedDirectoryId && (
         <DirectoryDetails
           directoryId={selectedDirectoryId}
@@ -303,7 +298,6 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         />
       )}
 
-      {/* Settings Dialog */}
       <SettingsDialog
         open={showSettingsDialog}
         onOpenChange={setShowSettingsDialog}
@@ -311,7 +305,6 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         instances={scanTargets}
       />
 
-      {/* Directory Dialog */}
       <DirectoryDialog
         open={showDirectoryDialog}
         onOpenChange={setShowDirectoryDialog}
@@ -319,7 +312,6 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         instances={scanTargets}
       />
 
-      {/* Delete Confirmation */}
       <DeleteDirectoryDialog
         directoryId={deleteConfirmId}
         onOpenChange={(open) => !open && setDeleteConfirmId(null)}
@@ -328,7 +320,6 @@ export function DirScanTab({ instances }: DirScanTabProps) {
   )
 }
 
-// Directory Card Component
 interface DirectoryCardProps {
   directory: DirScanDirectory
   instances: Instance[]
@@ -349,6 +340,7 @@ function DirectoryCard({
   formatRelativeTime,
 }: DirectoryCardProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { data: status } = useDirScanStatus(directory.id)
   const triggerScan = useTriggerDirScan(directory.id)
   const cancelScan = useCancelDirScan(directory.id)
@@ -360,22 +352,21 @@ function DirectoryCard({
 
   const runs = useMemo(() => status?.runs ?? [], [status])
   const activeRuns = useMemo(() => runs.filter(isRunActive), [runs])
-  // A webhook scan runs beside a full scan, so the card can show Scan and Pause at once.
   const fullScanActive = activeRuns.some((run) => run.triggeredBy !== "webhook")
 
   const handleTrigger = useCallback(() => {
     triggerScan.mutate(undefined, {
       onSuccess: () => toast.success(t("dirScan.toast.scanStarted")),
-      onError: (error) => toast.error(t("dirScan.toast.scanStartFailed", { error: error.message })),
+      onError: (error) => toast.error(t("dirScan.toast.scanStartFailed", { error: incognito.reason(error.message) })),
     })
-  }, [t, triggerScan])
+  }, [t, incognito, triggerScan])
 
   const handleCancel = useCallback(() => {
     cancelScan.mutate(undefined, {
       onSuccess: () => toast.success(t("dirScan.toast.scanCanceled")),
-      onError: (error) => toast.error(t("dirScan.toast.scanCancelFailed", { error: error.message })),
+      onError: (error) => toast.error(t("dirScan.toast.scanCancelFailed", { error: incognito.reason(error.message) })),
     })
-  }, [t, cancelScan])
+  }, [t, incognito, cancelScan])
 
   return (
     <div
@@ -387,9 +378,9 @@ function DirectoryCard({
       <div className="grid grid-cols-[1fr_auto] items-start gap-4">
         <div className="min-w-0 space-y-2">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-sm truncate">{directory.path}</span>
+            <span className="font-mono text-sm truncate">{incognito.savePath(directory.path)}</span>
             {!directory.enabled && (
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary">
                 {t("dirScan.disabled")}
               </Badge>
             )}
@@ -397,7 +388,7 @@ function DirectoryCard({
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>{targetInstance?.name ? t("dirScan.target", { name: targetInstance.name }) : t("dirScan.targetUnknown")}</span>
             <span>{t("dirScan.interval", { minutes: directory.scanIntervalMinutes })}</span>
-            {directory.category && <span>{t("dirScan.category", { category: directory.category })}</span>}
+            {directory.category && <span>{t("dirScan.category", { category: incognito.category(directory.category) })}</span>}
             {directory.lastScanAt && (
               <span>{t("dirScan.lastScan", { time: formatRelativeTime(directory.lastScanAt) })}</span>
             )}
@@ -455,17 +446,16 @@ function DirectoryCard({
   )
 }
 
-// Status Badge Component
 function DirectoryStatusBadge({ run }: { run: DirScanRun }) {
   const { t } = useTranslation("crossseed")
   const statusConfig: Record<DirScanRunStatus, { icon: React.ReactNode; color: string; label: string }> = {
-    queued: { icon: <Clock className="size-3" />, color: "text-blue-500", label: t("dirScan.statusLabels.queued") },
-    scanning: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-blue-500", label: t("dirScan.statusLabels.scanning") },
-    searching: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-blue-500", label: t("dirScan.statusLabels.searching") },
-    injecting: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-blue-500", label: t("dirScan.statusLabels.injecting") },
-    success: { icon: <CheckCircle2 className="size-3" />, color: "text-green-500", label: t("dirScan.statusLabels.success") },
-    failed: { icon: <XCircle className="size-3" />, color: "text-red-500", label: t("dirScan.statusLabels.failed") },
-    canceled: { icon: <Clock className="size-3" />, color: "text-yellow-500", label: t("dirScan.statusLabels.canceled") },
+    queued: { icon: <Clock className="size-3" />, color: "text-info", label: t("dirScan.statusLabels.queued") },
+    scanning: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-info", label: t("dirScan.statusLabels.scanning") },
+    searching: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-info", label: t("dirScan.statusLabels.searching") },
+    injecting: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-info", label: t("dirScan.statusLabels.injecting") },
+    success: { icon: <CheckCircle2 className="size-3" />, color: "text-success", label: t("dirScan.statusLabels.success") },
+    failed: { icon: <XCircle className="size-3" />, color: "text-destructive", label: t("dirScan.statusLabels.failed") },
+    canceled: { icon: <Clock className="size-3" />, color: "text-warning", label: t("dirScan.statusLabels.canceled") },
   }
 
   const config = statusConfig[run.status]
@@ -491,27 +481,22 @@ function DirectoryStatusBadge({ run }: { run: DirScanRun }) {
   )
 }
 
-// Directory Details Component
 interface DirectoryDetailsProps {
   directoryId: number
   formatDateTime: (date: string) => string
   formatRelativeTime: (date: string | Date) => string
 }
 
-function formatTrackerName(injection: DirScanRunInjection): string {
-  return (
-    injection.trackerDisplayName ||
-    injection.indexerName ||
-    injection.trackerDomain ||
-    i18n.t("dirScan.unknown", { ns: "crossseed" })
-  )
+function formatTrackerName(injection: DirScanRunInjection, incognito: IncognitoView): string {
+  const tracker = injection.trackerDisplayName || injection.indexerName || injection.trackerDomain
+  return tracker ? incognito.tracker(tracker) : i18n.t("dirScan.unknown", { ns: "crossseed" })
 }
 
 function InjectionStatusBadge({ injection }: { injection: DirScanRunInjection }) {
   const { t } = useTranslation("crossseed")
   const isFailed = injection.status === "failed"
   return (
-    <span className={`inline-flex items-center gap-1 text-xs ${isFailed ? "text-red-500" : "text-green-500"}`}>
+    <span className={`inline-flex items-center gap-1 text-xs ${isFailed ? "text-destructive" : "text-success"}`}>
       {isFailed ? <XCircle className="size-3" /> : <CheckCircle2 className="size-3" />}
       <span>{isFailed ? t("dirScan.statusLabels.failed") : t("dirScan.statusLabels.added")}</span>
     </span>
@@ -534,6 +519,7 @@ function RunRow({
   formatRelativeTime: (date: string | Date) => string
 }) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { data: injections = [], isLoading } = useDirScanRunInjections(directoryId, run.id, {
     enabled: expanded,
     active: expanded && isRunActive(run),
@@ -565,7 +551,7 @@ function RunRow({
                   <Info className="size-3.5 text-muted-foreground" />
                 </TooltipTrigger>
                 <TooltipContent className="max-w-lg whitespace-pre-wrap">
-                  {run.errorMessage}
+                  {incognito.reason(run.errorMessage)}
                 </TooltipContent>
               </Tooltip>
             )}
@@ -622,10 +608,10 @@ function RunRow({
                         </TableCell>
                         <TableCell className="max-w-[520px]">
                           <TruncatedText className="block">
-                            {inj.torrentName}
+                            {incognito.torrentName({ hash: inj.infoHash, name: inj.torrentName })}
                           </TruncatedText>
                           <div className="text-xs text-muted-foreground">
-                            <span className="font-mono">{inj.infoHash.slice(0, 8)}</span>
+                            <span className="font-mono">{incognito.hash(inj.infoHash).slice(0, 8)}</span>
                           </div>
                           {inj.status === "failed" && inj.errorMessage && (
                             <details className="mt-1">
@@ -633,12 +619,12 @@ function RunRow({
                                 {t("dirScan.showError")}
                               </summary>
                               <pre className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
-                                {inj.errorMessage}
+                                {incognito.reason(inj.errorMessage)}
                               </pre>
                             </details>
                           )}
                         </TableCell>
-                        <TableCell>{formatTrackerName(inj)}</TableCell>
+                        <TableCell>{formatTrackerName(inj, incognito)}</TableCell>
                         <TableCell>{t(`common:contentTypeLabels.${inj.contentType}`, inj.contentType)}</TableCell>
                         <TableCell>{inj.linkMode ? t(`dirScan.linkModeLabels.${inj.linkMode}`, inj.linkMode) : "-"}</TableCell>
                         <TableCell>
@@ -664,6 +650,7 @@ function RunRow({
 
 function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: DirectoryDetailsProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { data: runs = [], isLoading } = useDirScanRuns(directoryId, { limit: 10 })
   const resetFiles = useResetDirScanFiles(directoryId)
   const requeueNoMatch = useRequeueDirScanNoMatch(directoryId)
@@ -677,10 +664,10 @@ function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: D
         setShowResetDialog(false)
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.resetFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.resetFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, resetFiles])
+  }, [t, incognito, resetFiles])
 
   const handleRequeueNoMatch = useCallback(() => {
     requeueNoMatch.mutate(undefined, {
@@ -688,10 +675,10 @@ function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: D
         toast.success(t("dirScan.requeueNoMatchSuccess", { count: response.requeued }))
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.requeueFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.requeueFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, requeueNoMatch])
+  }, [t, incognito, requeueNoMatch])
 
   if (isLoading) {
     return (
@@ -811,7 +798,6 @@ function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: D
   )
 }
 
-// Settings Dialog
 interface SettingsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -839,6 +825,7 @@ function buildSettingsFormState(settings: SettingsDialogProps["settings"]) {
 
 function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDialogProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { formatDate } = useDateTimeFormatters()
   const updateSettings = useUpdateDirScanSettings()
   const [form, setForm] = useState(() => buildSettingsFormState(settings))
@@ -937,15 +924,13 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
         onOpenChange(false)
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.settingsSaveFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.settingsSaveFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, form, updateSettings, onOpenChange])
+  }, [t, incognito, form, updateSettings, onOpenChange])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* The first focusable element is the Match Mode FieldHelp trigger; default auto-focus would open its tooltip on every dialog open.
-          Focus the dialog itself so the focus trap keeps an anchor. */}
       <DialogContent
         className="max-w-lg max-h-[90dvh] flex flex-col"
         onOpenAutoFocus={(event) => {
@@ -1218,7 +1203,6 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
   )
 }
 
-// Directory Dialog
 interface DirectoryDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -1228,6 +1212,7 @@ interface DirectoryDialogProps {
 
 function DirectoryDialog({ open, onOpenChange, directory, instances }: DirectoryDialogProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const createDirectory = useCreateDirScanDirectory()
   const updateDirectory = useUpdateDirScanDirectory(directory?.id ?? 0)
   const isEditing = directory !== null
@@ -1246,12 +1231,10 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
     skipIndividualEpisodes: directory?.skipIndividualEpisodes ?? false,
   }))
 
-  // Track acknowledgment of regular mode warning
   const [regularModeAcknowledged, setRegularModeAcknowledged] = useState(false)
 
   const { data: targetInstanceMetadata, isError: targetInstanceMetadataError } = useInstanceMetadata(form.targetInstanceId)
 
-  // Check if target instance is in regular mode (not using hardlinks or reflinks)
   const targetInstance = useMemo(
     () => instances.find((i) => i.id === form.targetInstanceId),
     [instances, form.targetInstanceId]
@@ -1268,10 +1251,8 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
     [targetInstanceMetadata?.tags, form.tags]
   )
 
-  // Reset form when directory or dialog state changes
   useEffect(() => {
     if (!open) return
-    // Reset acknowledgment when dialog opens
     setRegularModeAcknowledged(false)
     if (directory) {
       setForm({
@@ -1300,7 +1281,6 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
     }
   }, [open, directory, defaultTargetInstanceId])
 
-  // Reset acknowledgment when instance changes to regular mode
   useEffect(() => {
     if (isRegularMode) {
       setRegularModeAcknowledged(false)
@@ -1308,7 +1288,6 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
   }, [form.targetInstanceId, isRegularMode])
 
   const handleSave = useCallback(() => {
-    // Ensure scanIntervalMinutes is clamped to minimum 60
     const clampedForm = {
       ...form,
       scanIntervalMinutes: Math.max(form.scanIntervalMinutes ?? 1440, 60),
@@ -1321,7 +1300,7 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(t("dirScan.toast.directoryUpdateFailed", { error: error.message }))
+          toast.error(t("dirScan.toast.directoryUpdateFailed", { error: incognito.reason(error.message) }))
         },
       })
     } else {
@@ -1331,11 +1310,11 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(t("dirScan.toast.directoryCreateFailed", { error: error.message }))
+          toast.error(t("dirScan.toast.directoryCreateFailed", { error: incognito.reason(error.message) }))
         },
       })
     }
-  }, [t, isEditing, form, createDirectory, updateDirectory, onOpenChange])
+  }, [t, incognito, isEditing, form, createDirectory, updateDirectory, onOpenChange])
 
   const isPending = createDirectory.isPending || updateDirectory.isPending
 
@@ -1518,11 +1497,10 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
             <Label htmlFor="dir-enabled">{t("dirScan.directoryDialog.enabledLabel")}</Label>
           </div>
 
-          {/* Regular mode warning */}
           {isRegularMode && (
-            <div className="rounded-lg border border-yellow-500/50 bg-yellow-500/5 p-4 space-y-3">
+            <div className="rounded-lg border border-warning/50 bg-warning/5 p-4 space-y-3">
               <div className="flex items-start gap-3">
-                <AlertTriangle className="size-5 text-yellow-500 shrink-0 mt-0.5" />
+                <AlertTriangle className="size-5 text-warning shrink-0 mt-0.5" />
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-foreground">
                     {t("dirScan.directoryDialog.regularModeTitle")}
@@ -1577,7 +1555,6 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
   )
 }
 
-// Delete Confirmation Dialog
 interface DeleteDirectoryDialogProps {
   directoryId: number | null
   onOpenChange: (open: boolean) => void
@@ -1585,6 +1562,7 @@ interface DeleteDirectoryDialogProps {
 
 function DeleteDirectoryDialog({ directoryId, onOpenChange }: DeleteDirectoryDialogProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const deleteDirectory = useDeleteDirScanDirectory()
 
   const handleDelete = useCallback(() => {
@@ -1595,10 +1573,10 @@ function DeleteDirectoryDialog({ directoryId, onOpenChange }: DeleteDirectoryDia
         onOpenChange(false)
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.directoryDeleteFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.directoryDeleteFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, directoryId, deleteDirectory, onOpenChange])
+  }, [t, incognito, directoryId, deleteDirectory, onOpenChange])
 
   return (
     <AlertDialog open={directoryId !== null} onOpenChange={onOpenChange}>
@@ -1613,7 +1591,7 @@ function DeleteDirectoryDialog({ directoryId, onOpenChange }: DeleteDirectoryDia
           <AlertDialogCancel>{t("dirScan.deleteDialog.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            variant="destructive"
           >
             {deleteDirectory.isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
             {t("dirScan.deleteDialog.delete")}
@@ -1624,7 +1602,6 @@ function DeleteDirectoryDialog({ directoryId, onOpenChange }: DeleteDirectoryDia
   )
 }
 
-// Helper function
 function formatDuration(ms: number): string {
   if (ms < 1000) return "<1s"
   const seconds = Math.floor(ms / 1000)

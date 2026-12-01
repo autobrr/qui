@@ -13,6 +13,8 @@ description: Why a cross-seed was not added, why rechecks happen, and how to fix
 
 Indexers limit request frequency. If you see an error such as `indexer TorrentLeech query rate-limited until ...`, qui uses the Retry-After value from the response, or 1 minute if the indexer sends none. It skips that indexer until the cooldown ends. qui tracks search (`query`) and download (`grab`) cooldowns separately. The **Scheduler Activity** panel on the Indexers page shows which indexers are in cooldown and when they become ready.
 
+If Prowlarr turned the indexer off after failures, the error reads `indexer ... is Unavailable in Prowlarr until ...`. Fix the indexer in Prowlarr and press **Test** there, and qui uses it again within a minute.
+
 ### Release didn't match
 
 qui uses strict matching to ensure that cross-seeds have identical files. Both releases must match on:
@@ -130,7 +132,7 @@ qui does not log a candidate that it rejects because it is another show, or beca
 
 For regular cross-seed search, look for `[CROSSSEED-SEARCH] Candidate rejected` entries. Each entry names the indexer, the rejected candidate, the two sizes, and the reason. The entry `[CROSSSEED-SEARCH] Release filtering rejection summary` reports the count for each reason and the parsed fields of the source release.
 
-For the **autobrr webhook check**, look for `Webhook check: rejected near miss` entries. A near miss is a rejected torrent that has the same release group as the announce. For a fansub release, such as `[SubsPlease] Show - 01`, the tag in brackets counts as the group. Each entry names the announced release (`incomingName`), the torrent in qBittorrent (`existingName`), and the reason (`rejectReason`). qui writes the first 5 near misses of each check, at `DEBUG` and at `TRACE`. The `Webhook check completed` entry gives the number of all near misses in `nearMisses`. qui does not log the rejected torrents of other groups, because most torrents in a library have no relation to the announce.
+For the **autobrr webhook check**, look for `Webhook check: rejected near miss` entries. A near miss is a rejected torrent that has the same release group as the announce. For a fansub release, such as `[SubsPlease] Show - 01`, the tag in brackets counts as the group. Each entry names the announced release (`incomingName`), the torrent in qBittorrent (`existingName`), and the reason (`rejectReason`). When a webhook source filter skips a torrent of the same group, qui writes `Webhook check: source filter skipped near miss` instead, with the `category` and `tags` of the torrent. qui writes the first 5 near misses of each check, at `DEBUG` and at `TRACE`. The `Webhook check completed` entry gives the number of all near misses in `nearMisses`. qui does not log the rejected torrents of other groups, because most torrents in a library have no relation to the announce.
 
 For content-prefilter decisions, `DEBUG` is enough. Look for messages such as:
 

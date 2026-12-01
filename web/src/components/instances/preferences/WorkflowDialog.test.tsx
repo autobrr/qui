@@ -74,7 +74,6 @@ const key = (suffix: string) => `preferences.workflowDialog.${suffix}`
 
 describe("WorkflowDialog category validation", () => {
   it("rejects an unselected category for save and dry run, but accepts Uncategorized", async () => {
-    // Radix scrolls focused select options; jsdom has no layout.
     Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
@@ -126,9 +125,7 @@ describe("WorkflowDialog include hardlinks", () => {
   it.each([
     { name: "a local instance", hasLocalFilesystemAccess: true, filesystemMode: "local", capabilities: { read: true, identity: true, trustedIdentity: true, write: true, content: true }, enabled: true },
     { name: "a remote instance", hasLocalFilesystemAccess: false, filesystemMode: "remote", capabilities: { ...noCapabilities, read: true }, enabled: false },
-    // Identity a remote host reports never adds torrents to a delete.
     { name: "a remote instance with the identity capability", hasLocalFilesystemAccess: false, filesystemMode: "remote", capabilities: { ...noCapabilities, read: true, identity: true }, enabled: false },
-    // The setting is off here, so only the capability can offer the option.
     { name: "an instance with the trusted identity capability", hasLocalFilesystemAccess: false, filesystemMode: "local", capabilities: { ...noCapabilities, read: true, identity: true, trustedIdentity: true }, enabled: true },
   ])("follows the trusted identity capability for $name", ({ hasLocalFilesystemAccess, filesystemMode, capabilities, enabled }) => {
     mocks.instancesQuery.data = [{ id: 1, hasLocalFilesystemAccess, filesystemMode, capabilities }]
@@ -169,7 +166,6 @@ describe("WorkflowDialog tracker pattern", () => {
     for (const chip of chips) {
       expect(screen.getAllByText(chip).length).toBeGreaterThan(0)
     }
-    // The selected mode button has the secondary variant; mixed selects neither.
     const selectedModes = ["trackerMatchInclude", "trackerMatchExclude"].filter((m) =>
       screen.queryByRole("button", { name: key(m) })?.className.includes("bg-secondary"))
     expect(selectedModes).toEqual(mode ? [mode] : [])
@@ -185,7 +181,6 @@ describe("WorkflowDialog tracker pattern", () => {
 })
 
 function renderDialog(dialogRule: Automation | null, instances: unknown[] = []) {
-  // Radix scrolls focused select options; jsdom has no layout.
   Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
   mocks.instancesQuery.data = instances
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -205,7 +200,6 @@ async function optionLabels(trigger: HTMLElement) {
   return screen.getAllByRole("option").map(option => option.textContent)
 }
 
-// Labels in actionRunOrder, without delete.
 const combinableLabels = ["speedLimits", "shareLimits", "pause", "resume", "recheck", "reannounce", "autoManagement", "tag", "category", "move", "externalProgram", "exportToInstance", "transferToInstance"]
   .map(action => key(`actions.${action}`))
 
@@ -253,6 +247,121 @@ describe("WorkflowDialog action order", () => {
   })
 })
 
+describe("WorkflowDialog Delete wait", () => {
+  const unregistered: RuleCondition = { field: "IS_UNREGISTERED", operator: "EQUAL", value: "true" }
+  const ratio: RuleCondition = { field: "RATIO", operator: "GREATER_THAN", value: "2" }
+  const deleteRule = (condition: RuleCondition, extra: Partial<Automation> = {}, unregisteredWaitSeconds?: number): Automation => ({
+    ...rule,
+    conditions: { schemaVersion: "1", delete: { enabled: true, mode: "deleteWithFiles", condition, unregisteredWaitSeconds } },
+    ...extra,
+  })
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(1100))
+  const savedDelete = async () => {
+    fireEvent.change(screen.getByLabelText(key("nameLabel")), { target: { value: "Renamed" } })
+    fireEvent.click(screen.getByRole("button", { name: key("save") }))
+    await settle()
+    expect(mocks.save).toHaveBeenCalledTimes(1)
+    return mocks.save.mock.calls[0][2].conditions.delete
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mocks.save.mockResolvedValue(rule)
+    mocks.preview.mockResolvedValue({ totalMatches: 0, examples: [] })
+    mocks.validateRegex.mockResolvedValue({ valid: true, errors: [] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    { name: "a score that reads Unregistered", dialogRule: deleteRule(ratio, { sortingConfig: { schemaVersion: "1", type: "score", direction: "DESC", scoreRules: [{ type: "conditional", conditional: { score: 10, condition: unregistered } }] } }), shown: true },
+    { name: "a delete condition on ratio only", dialogRule: deleteRule(ratio), shown: false },
+  ])("shows the field for $name: $shown", ({ dialogRule, shown }) => {
+    const client = renderDialog(dialogRule)
+
+    expect(screen.queryByLabelText(key("delete.wait")) !== null).toBe(shown)
+    client.clear()
+  })
+
+  it("renames a stored State unregistered rule without a change to its conditions", async () => {
+    const legacy: RuleCondition = { field: "STATE", operator: "EQUAL", value: "unregistered" }
+    const client = renderDialog(deleteRule(legacy))
+
+    expect(await savedDelete()).toEqual({ enabled: true, mode: "deleteWithFiles", condition: legacy })
+    client.clear()
+  })
+
+  it.each([
+    { name: "a stored State unregistered rule", condition: { field: "STATE", operator: "EQUAL", value: "unregistered" } satisfies RuleCondition, locked: true },
+    { name: "an Unregistered rule", condition: unregistered, locked: false },
+  ])("locks the field at 2 days for $name: $locked", ({ condition, locked }) => {
+    const client = renderDialog(deleteRule(condition))
+
+    const field = screen.getByLabelText(key("delete.wait")) as HTMLInputElement
+    expect([field.value, field.disabled, screen.queryByText(key("delete.waitLocked")) !== null]).toEqual(["2", locked, locked])
+    client.clear()
+  })
+
+  it.each([
+    { name: "a stored wait of 0", stored: 0, typed: undefined, want: 0 },
+    { name: "3 days", stored: undefined, typed: "3", want: 3 * 24 * 3600 },
+    { name: "an empty field, which means the default", stored: 3600, typed: "", want: undefined },
+  ])("saves $name", async ({ stored, typed, want }) => {
+    const client = renderDialog(deleteRule(unregistered, {}, stored))
+
+    if (typed !== undefined) fireEvent.change(screen.getByLabelText(key("delete.wait")), { target: { value: typed } })
+    expect((await savedDelete()).unregisteredWaitSeconds).toBe(want)
+    client.clear()
+  })
+
+  it("shows a stored wait of 36 hours in hours", () => {
+    const client = renderDialog(deleteRule(unregistered, {}, 36 * 3600))
+
+    expect((screen.getByLabelText(key("delete.wait")) as HTMLInputElement).value).toBe("36")
+    client.clear()
+  })
+
+  it("lists only the torrents the rule deletes now under the live count, and counts the waiting ones apart", async () => {
+    mocks.preview.mockResolvedValue({ totalMatches: 1, waitingCount: 1, examples: [{ name: "Due.Show.S01E01", hash: "a" }, { name: "Waiting.Show.S01E02", hash: "b", waitsUntil: 4102444800 }] })
+    const client = renderDialog(deleteRule(unregistered))
+    await settle()
+
+    expect(screen.getByText("Due.Show.S01E01")).toBeTruthy()
+    expect(screen.queryByText("Waiting.Show.S01E02")).toBeNull()
+    expect(screen.getByText(key("preview.waitingSummary"))).toBeTruthy()
+    client.clear()
+  })
+
+  it("saves no wait for a rule that does not read the verdict", async () => {
+    const client = renderDialog(deleteRule(ratio, {}, 3600))
+
+    expect(await savedDelete()).not.toHaveProperty("unregisteredWaitSeconds", expect.anything())
+    client.clear()
+  })
+})
+
+describe("WorkflowDialog raw tracker hint", () => {
+  const message: RuleCondition = { field: "TRACKER_MESSAGE", operator: "CONTAINS", value: "unregistered" }
+  const status: RuleCondition = { field: "TRACKER_STATUS", operator: "EQUAL", value: "tracker_error" }
+  const ratio: RuleCondition = { field: "RATIO", operator: "GREATER_THAN", value: "2" }
+  const nested: RuleCondition = { operator: "AND", conditions: [ratio, { operator: "OR", conditions: [ratio, status] }] }
+  const withConditions = (conditions: Omit<Automation["conditions"], "schemaVersion">): Automation => ({ ...rule, conditions: { schemaVersion: "1", ...conditions } })
+
+  it.each([
+    { name: "a delete rule on Tracker message", dialogRule: withConditions({ delete: { enabled: true, mode: "delete", condition: message } }), hints: 1 },
+    { name: "a delete rule on Tracker status in a nested group", dialogRule: withConditions({ delete: { enabled: true, mode: "delete", condition: nested } }), hints: 1 },
+    { name: "a delete rule on ratio only", dialogRule: withConditions({ delete: { enabled: true, mode: "delete", condition: ratio } }), hints: 0 },
+    { name: "a tag rule on Tracker message", dialogRule: withConditions({ tags: [{ enabled: true, tags: ["dead"], mode: "add", condition: message }] }), hints: 0 },
+  ])("shows $hints hints for $name", ({ dialogRule, hints }) => {
+    const client = renderDialog(dialogRule)
+
+    expect(screen.queryAllByText(key("delete.rawTrackerHint"))).toHaveLength(hints)
+    client.clear()
+  })
+})
+
 describe("WorkflowDialog Transfer to Instance", () => {
   const renderRule = (conditions: Automation["conditions"]) => {
     mocks.instancesQuery.data = [{ id: 1, name: "Source", capabilities: noCapabilities }, { id: 2, name: "Archive", capabilities: noCapabilities }]
@@ -287,7 +396,6 @@ describe("WorkflowDialog Transfer to Instance", () => {
   })
 
   it("asks for a target instance before a save", async () => {
-    // Radix scrolls focused select options; jsdom has no layout.
     Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
     const client = renderRule({ schemaVersion: "1", pause: { enabled: true } })
 
@@ -334,7 +442,6 @@ describe("WorkflowDialog move path on a disabled rule", () => {
 
     expect(mocks.dryRun).not.toHaveBeenCalled()
     expect(screen.getByText(key("move.errors.mustBeAbsolute"))).not.toBeNull()
-    // The error explains the dry run; saving the disabled rule stays allowed.
     expect(screen.getByRole("button", { name: key("save") }).hasAttribute("disabled")).toBe(false)
     client.clear()
   })
@@ -352,7 +459,6 @@ describe("WorkflowDialog move path on a disabled rule", () => {
   })
 })
 
-// regression: #3859
 describe("WorkflowDialog Save flow", () => {
   const actions: Record<string, Automation["conditions"]> = {
     delete: {
@@ -382,7 +488,6 @@ describe("WorkflowDialog Save flow", () => {
     vi.useRealTimers()
   })
 
-  // Past the 400 ms debounce of the live preview and the 1 s minimum of the preview dialog.
   const settle = () => act(() => vi.advanceTimersByTimeAsync(1100))
 
   async function openEditor(dialogRule?: Automation) {
@@ -731,7 +836,6 @@ describe("WorkflowDialog Save flow", () => {
   })
 })
 
-// regression: #3012
 describe("WorkflowDialog mixed action conditions", () => {
   const packed: RuleCondition = { field: "NAME", operator: "CONTAINS", value: "packed" }
   const unpacked: RuleCondition = { field: "NAME", operator: "CONTAINS", value: "unpacked" }
@@ -762,7 +866,6 @@ describe("WorkflowDialog mixed action conditions", () => {
   })
 })
 
-// regression: #4188
 describe("WorkflowDialog switched-off actions", () => {
   const shown: RuleCondition = { field: "NAME", operator: "CONTAINS", value: "shown" }
   const other: RuleCondition = { field: "RATIO", operator: "GREATER_THAN", value: "3" }
@@ -857,9 +960,7 @@ describe("WorkflowDialog free space source", () => {
     mocks.save.mockResolvedValue(rule)
   })
 
-  // regression: #4092
   it("keeps a saved allowance source while the capabilities load", async () => {
-    // The capabilities query has no data yet: mocks.query.data is undefined.
     const client = renderDialog(allowanceRule({
       schemaVersion: "1",
       pause: { enabled: true, condition: { field: "FREE_SPACE", operator: "LESS_THAN", value: "1000" } },
@@ -879,19 +980,85 @@ describe("WorkflowDialog free space source", () => {
     client.clear()
   })
 
-  // regression: #4092
   it("refuses an allowance that rounds to zero bytes", async () => {
     const client = renderDialog(allowanceRule({
       schemaVersion: "1",
       pause: { enabled: true, condition: { field: "FREE_SPACE", operator: "LESS_THAN", value: "1000" } },
     }), [localInstance])
 
-    // This figure is 0.1 bytes in TiB. A save would send no source, and the rule would read qBittorrent's free space.
     fireEvent.change(screen.getByLabelText(key("freeSpace.allowanceLabel")), { target: { value: "0.0000000000001" } })
     fireEvent.click(screen.getByRole("button", { name: key("save") }))
 
     expect(await screen.findByText(key("freeSpace.errors.allowanceRequired"))).toBeTruthy()
     expect(mocks.save).not.toHaveBeenCalled()
+    client.clear()
+  })
+})
+
+describe("WorkflowDialog live preview", () => {
+  const noActionError = "Preview requires a delete, category, or tag action to be enabled"
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(1100))
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mocks.preview.mockImplementation(async (_instanceId: number, payload: Automation) => {
+      if (!payload.conditions.tags?.some(tag => tag.enabled)) throw new Error(noActionError)
+      return { totalMatches: 0, examples: [] }
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function addBlankTagAction() {
+    const client = renderDialog(rule)
+    await settle()
+    fireEvent.keyDown(screen.getByText(key("actions.addAction")), { key: "ArrowDown" })
+    await settle()
+    fireEvent.click(screen.getByRole("option", { name: key("actions.tag") }))
+    await settle()
+    return client
+  }
+
+  it("asks for no preview and shows no error while the Tag action has no tag", async () => {
+    const client = await addBlankTagAction()
+
+    expect(mocks.preview).not.toHaveBeenCalled()
+    expect(screen.queryByText(noActionError)).toBeNull()
+    expect(screen.getByText(key("addConditionsToPreview"))).toBeTruthy()
+    client.clear()
+  })
+
+  it("asks for a preview of the tag action once the user picks a tag", async () => {
+    const client = await addBlankTagAction()
+    mocks.preview.mockClear()
+
+    fireEvent.click(screen.getByText(key("tag.selectTags")))
+    await settle()
+    fireEvent.change(screen.getByPlaceholderText("placeholders.search"), { target: { value: "sorted" } })
+    await settle()
+    fireEvent.click(screen.getByText(/actions\.create/))
+    await settle()
+
+    expect(mocks.preview).toHaveBeenCalledTimes(1)
+    expect(mocks.preview.mock.calls[0][1].conditions.tags).toEqual([expect.objectContaining({ enabled: true, tags: ["sorted"] })])
+    expect(screen.queryByText(noActionError)).toBeNull()
+    expect(screen.queryByText(key("addConditionsToPreview"))).toBeNull()
+    client.clear()
+  })
+
+  it("asks for a preview when the Tag action uses the tracker as a tag", async () => {
+    const client = await addBlankTagAction()
+    mocks.preview.mockClear()
+
+    fireEvent.click(screen.getByRole("switch", { name: key("tag.useTrackerName") }))
+    await settle()
+
+    expect(mocks.preview).toHaveBeenCalledTimes(1)
+    expect(mocks.preview.mock.calls[0][1].conditions.tags).toEqual([expect.objectContaining({ enabled: true, tags: [], useTrackerAsTag: true })])
+    expect(screen.queryByText(noActionError)).toBeNull()
+    expect(screen.queryByText(key("addConditionsToPreview"))).toBeNull()
     client.clear()
   })
 })

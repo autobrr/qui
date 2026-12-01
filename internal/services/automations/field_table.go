@@ -16,18 +16,16 @@ import (
 	"github.com/autobrr/qui/pkg/releases"
 )
 
-// ValueType is the kind of value that a condition field compares. Each value is a JSON string in the rule.
 type ValueType string
 
 const (
 	ValueString  ValueType = "string"
-	ValueEnum    ValueType = "enum"    // one of FieldSpec.Values
-	ValueBoolean ValueType = "boolean" // "true" or "false"
+	ValueEnum    ValueType = "enum"
+	ValueBoolean ValueType = "boolean"
 	ValueInteger ValueType = "integer"
-	ValueNumber  ValueType = "number" // a decimal number
+	ValueNumber  ValueType = "number"
 )
 
-// Unit is the unit of a numeric condition value.
 type Unit string
 
 const (
@@ -35,17 +33,12 @@ const (
 	UnitBytes          Unit = "bytes"
 	UnitBytesPerSecond Unit = "bytesPerSecond"
 	UnitSeconds        Unit = "seconds"
-	UnitFraction       Unit = "fraction" // 0 to 1; a value above 1 is read as a percentage
+	UnitFraction       Unit = "fraction"
 )
 
-// Requirement is what an instance must have before a field has data. The zero value means nothing.
 type Requirement struct {
-	// Key names the requirement in the rule builder: a field of the instance capabilities
-	// response for a version requirement, or an instance capability for an access requirement.
-	Key string
-	// Label is what the docs show.
-	Label string
-	// Capability is the version table entry of a version requirement, and nil for an access requirement.
+	Key        string
+	Label      string
 	Capability *qbittorrent.Capability
 }
 
@@ -58,34 +51,30 @@ var (
 	RequiresFilesystemAccess = Requirement{Key: "read", Label: "filesystem access"}
 )
 
-// FieldSpec describes one condition field.
 type FieldSpec struct {
 	Type      ValueType
 	Unit      Unit
 	Operators []ConditionOperator
-	// Values lists the values that EQUAL and NOT_EQUAL accept without regex. Empty means any value.
-	Values   []string
-	Requires Requirement
-	// Legacy marks a field that the rule builder no longer offers. Stored rules still use it.
-	Legacy bool
-	// Sort is what a workflow sorts or scores torrents by. A field without it cannot sort.
-	Sort SortValue
-	// NoValue reports that one torrent has no value for the field on an instance that sends the
-	// field. Nil means that each torrent has a value. The Rule scope and the condition evaluation
-	// read it (ADR 0039).
-	NoValue func(t qbt.Torrent) bool
+	Values    []string
+	Requires  Requirement
+	Legacy    bool
+	Sort      SortValue
+	NoValue   func(t qbt.Torrent) bool
+
+	need          func(n *RuleNeeds)
+	known         func(ctx *EvalContext, hash string) bool
+	confirmed     func(ctx *EvalContext) map[string]struct{}
+	crossSeedFact bool
+	ruleGroup     bool
 }
 
-// SortValue reads the Sort value of a field, a number or lowercase text. At most one reader is set.
 type SortValue struct {
 	Number func(t qbt.Torrent, ctx *EvalContext) float64
 	Text   func(t qbt.Torrent) string
 }
 
-// Sortable reports whether a workflow can sort by the field.
 func (s FieldSpec) Sortable() bool { return s.Sort.Number != nil || s.Sort.Text != nil }
 
-// Scorable reports whether a score rule can multiply the field.
 func (s FieldSpec) Scorable() bool { return s.Sort.Number != nil }
 
 func (s FieldSpec) requires(r Requirement) FieldSpec {
@@ -103,40 +92,59 @@ func (s FieldSpec) sortNumber(read func(t qbt.Torrent, ctx *EvalContext) float64
 	return s
 }
 
-// sortText sets a reader that returns lowercase text, so that the sort ignores case.
 func (s FieldSpec) sortText(read func(t qbt.Torrent) string) FieldSpec {
 	s.Sort.Text = read
 	return s
 }
 
-// sortAge reads the Sort value of a legacy age field: the seconds since its timestamp.
-func sortAge(field ConditionField) func(qbt.Torrent, *EvalContext) float64 {
-	return func(t qbt.Torrent, ctx *EvalContext) float64 { return getAgeFieldValue(ctx, field, t) }
+func (s FieldSpec) sortAge(stamp func(t qbt.Torrent) int64) FieldSpec {
+	return s.sortNumber(func(t qbt.Torrent, ctx *EvalContext) float64 {
+		if ts := stamp(t); ts > 0 {
+			return float64(getNowUnix(ctx) - ts)
+		}
+		return 0
+	})
 }
 
-// positive returns v, or 0 when qBittorrent reports no value.
+func (s FieldSpec) needs(need func(n *RuleNeeds)) FieldSpec {
+	s.need = need
+	return s
+}
+
+func (s FieldSpec) knownBy(known func(ctx *EvalContext, hash string) bool) FieldSpec {
+	s.known = known
+	return s
+}
+
+func (s FieldSpec) confirmedBy(confirmed func(ctx *EvalContext) map[string]struct{}) FieldSpec {
+	s.confirmed = confirmed
+	return s
+}
+
+func (s FieldSpec) crossSeedFacts() FieldSpec {
+	s.crossSeedFact = true
+	return s
+}
+
+func (s FieldSpec) groupField() FieldSpec {
+	s.ruleGroup = true
+	return s
+}
+
 func positive(v int64) float64 { return float64(max(v, 0)) }
 
-// ContentLayouts are the values of exportToInstance.contentLayout. An empty value keeps the target's default.
 var ContentLayouts = []string{"Original", "Subfolder", "NoSubfolder"}
 
-// TransferAfters are the values of transferToInstance.after. An empty value means 'removeWithFiles'.
 var TransferAfters = []string{string(transfer.AfterRemoveWithFiles), string(transfer.AfterKeepFiles), string(transfer.AfterKeepSeeding)}
 
-// TransferWays are the values of transferToInstance.way, the keys of
-// transfer.ForcedWays. An empty value means 'auto'.
 var TransferWays = []string{"auto", "copy", "bittorrent"}
 
-// TagModes are the values of tags[].mode.
 var TagModes = []string{models.TagModeFull, models.TagModeAdd, models.TagModeRemove}
 
-// DeleteModes are the values of delete.mode. An empty value means 'delete'.
 var DeleteModes = []string{models.DeleteModeKeepFiles, models.DeleteModeWithFiles, models.DeleteModeWithFilesPreserveCrossSeeds, models.DeleteModeWithFilesIncludeCrossSeeds}
 
-// ShareLimitActions are the values of shareLimits.shareLimitAction. An empty value or 'Default' uses the global setting.
 var ShareLimitActions = []string{qbt.ShareLimitActionStop, qbt.ShareLimitActionRemove, qbt.ShareLimitActionRemoveWithContent, qbt.ShareLimitActionEnableSuperSeeding}
 
-// ShareLimitsModes are the values of shareLimits.shareLimitsMode. An empty value or 'Default' uses the global setting.
 var ShareLimitsModes = []string{qbt.ShareLimitsModeMatchAny, qbt.ShareLimitsModeMatchAll}
 
 var (
@@ -180,7 +188,6 @@ func booleanField() FieldSpec {
 	return FieldSpec{Type: ValueBoolean, Operators: equalOperators, Values: booleanValues}
 }
 
-// ConditionFields describes every condition field. The rule check reads it.
 var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldName: FieldSpec{
 		Type:      ValueString,
@@ -196,7 +203,7 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldContentPath:   stringField().sortText(func(t qbt.Torrent) string { return strings.ToLower(t.ContentPath) }),
 	models.FieldDownloadPath:  stringField(),
 	models.FieldCreatedBy:     stringField().requires(RequiresListCreatedBy),
-	models.FieldTrackers:      {Type: ValueString, Operators: stringOperators, Legacy: true},
+	models.FieldTrackers:      FieldSpec{Type: ValueString, Operators: stringOperators, Legacy: true}.needs(needTrackerNames),
 	models.FieldContentType:   {Type: ValueString, Operators: stringOperators, Values: contentTypes},
 	models.FieldEffectiveName: stringField(),
 
@@ -209,9 +216,9 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldRlsGroup:       stringField(),
 	models.FieldRlsYear:        numberField(ValueInteger, UnitNone),
 	models.FieldState:          enumField(torrentStates).sortText(func(t qbt.Torrent) string { return strings.ToLower(string(t.State)) }),
-	models.FieldTracker:        stringField().sortText(func(t qbt.Torrent) string { return strings.ToLower(t.Tracker) }),
-	models.FieldTrackerStatus:  {Type: ValueEnum, Operators: equalOperators, Values: trackerStatuses, Requires: RequiresTrackerHealth},
-	models.FieldTrackerMessage: {Type: ValueString, Operators: stringOperators, Requires: RequiresTrackerHealth},
+	models.FieldTracker:        stringField().needs(needTrackerNames).sortText(func(t qbt.Torrent) string { return strings.ToLower(t.Tracker) }),
+	models.FieldTrackerStatus:  enumField(trackerStatuses).requires(RequiresTrackerHealth).needs(needTrackerEntries),
+	models.FieldTrackerMessage: stringField().requires(RequiresTrackerHealth).needs(needTrackerEntries),
 	models.FieldComment:        stringField().requires(RequiresListFieldsV5).sortText(func(t qbt.Torrent) string { return strings.ToLower(t.Comment) }),
 
 	models.FieldSize:              numberField(ValueInteger, UnitBytes).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return float64(t.Size) }),
@@ -222,21 +229,17 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldUploaded:          numberField(ValueInteger, UnitBytes).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return float64(t.Uploaded) }),
 	models.FieldUploadedSession:   numberField(ValueInteger, UnitBytes),
 	models.FieldAmountLeft:        numberField(ValueInteger, UnitBytes).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return float64(t.AmountLeft) }),
-	// The sort reads the free space at the start of the run. A Condition reads the Projected free space.
-	models.FieldFreeSpace: numberField(ValueInteger, UnitBytes).sortNumber(func(_ qbt.Torrent, ctx *EvalContext) float64 {
+	models.FieldFreeSpace: numberField(ValueInteger, UnitBytes).needs(func(n *RuleNeeds) { n.FreeSpace = true }).sortNumber(func(_ qbt.Torrent, ctx *EvalContext) float64 {
 		if ctx == nil || ctx.activeFreeSpace == nil {
 			return 0
 		}
 		return positive(ctx.activeFreeSpace.startFreeSpace())
 	}),
 
-	// The sort reads the timestamp. A Condition compares the age.
 	models.FieldAddedOn: numberField(ValueInteger, UnitSeconds).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return positive(t.AddedOn) }),
-	// The sort reads the timestamp. A Condition compares the age.
 	models.FieldCompletionOn: numberField(ValueInteger, UnitSeconds).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 {
 		return float64(qbittorrent.NormalizeCompletionTimestamp(t.CompletionOn))
 	}),
-	// The sort reads the timestamp. A Condition compares the age.
 	models.FieldLastActivity:             numberField(ValueInteger, UnitSeconds).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return positive(t.LastActivity) }),
 	models.FieldSeenComplete:             numberField(ValueInteger, UnitSeconds),
 	models.FieldETA:                      numberField(ValueInteger, UnitSeconds),
@@ -248,18 +251,17 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldSeedingTimeLimit:         numberField(ValueInteger, UnitSeconds),
 	models.FieldInactiveSeedingTimeLimit: numberField(ValueInteger, UnitSeconds),
 
-	models.FieldAddedOnAge:      FieldSpec{Type: ValueInteger, Unit: UnitSeconds, Operators: numberOperators, Legacy: true}.sortNumber(sortAge(models.FieldAddedOnAge)),
-	models.FieldCompletionOnAge: FieldSpec{Type: ValueInteger, Unit: UnitSeconds, Operators: numberOperators, Legacy: true}.sortNumber(sortAge(models.FieldCompletionOnAge)),
-	models.FieldLastActivityAge: FieldSpec{Type: ValueInteger, Unit: UnitSeconds, Operators: numberOperators, Legacy: true}.sortNumber(sortAge(models.FieldLastActivityAge)),
+	models.FieldAddedOnAge:      FieldSpec{Type: ValueInteger, Unit: UnitSeconds, Operators: numberOperators, Legacy: true}.sortAge(func(t qbt.Torrent) int64 { return t.AddedOn }),
+	models.FieldCompletionOnAge: FieldSpec{Type: ValueInteger, Unit: UnitSeconds, Operators: numberOperators, Legacy: true}.sortAge(func(t qbt.Torrent) int64 { return qbittorrent.NormalizeCompletionTimestamp(t.CompletionOn) }),
+	models.FieldLastActivityAge: FieldSpec{Type: ValueInteger, Unit: UnitSeconds, Operators: numberOperators, Legacy: true}.sortAge(func(t qbt.Torrent) int64 { return t.LastActivity }),
 
 	models.FieldRatio:            numberField(ValueNumber, UnitNone).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return t.Ratio }),
 	models.FieldRatioLimit:       numberField(ValueNumber, UnitNone),
 	models.FieldMaxRatio:         numberField(ValueNumber, UnitNone),
 	models.FieldUploadedOverSize: numberField(ValueNumber, UnitNone),
-	// The sort and the score read 0 to 100. A Condition compares 0 to 1.
-	models.FieldProgress:     numberField(ValueNumber, UnitFraction).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return t.Progress * 100 }),
-	models.FieldAvailability: numberField(ValueNumber, UnitNone).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return t.Availability }),
-	models.FieldPopularity:   numberField(ValueNumber, UnitNone).requires(RequiresListFieldsV5),
+	models.FieldProgress:         numberField(ValueNumber, UnitFraction).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return t.Progress * 100 }),
+	models.FieldAvailability:     numberField(ValueNumber, UnitNone).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return t.Availability }),
+	models.FieldPopularity:       numberField(ValueNumber, UnitNone).requires(RequiresListFieldsV5),
 
 	models.FieldDlSpeed: numberField(ValueInteger, UnitBytesPerSecond).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return float64(t.DlSpeed) }),
 	models.FieldUpSpeed: numberField(ValueInteger, UnitBytesPerSecond).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return float64(t.UpSpeed) }),
@@ -272,27 +274,33 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldNumIncomplete: numberField(ValueInteger, UnitNone).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return float64(t.NumIncomplete) }),
 	models.FieldTrackersCount: numberField(ValueInteger, UnitNone).sortNumber(func(t qbt.Torrent, _ *EvalContext) float64 { return float64(t.TrackersCount) }),
 	models.FieldPriority:      numberField(ValueInteger, UnitNone),
-	models.FieldGroupSize:     numberField(ValueInteger, UnitNone),
+	models.FieldGroupSize:     numberField(ValueInteger, UnitNone).groupField(),
 
-	// A magnet link has no private value until its metadata arrives.
-	models.FieldPrivate:                booleanField().requires(RequiresListFieldsV5).noValue(func(t qbt.Torrent) bool { return qbittorrent.PrivateUnknown(&t) }),
-	models.FieldAutoManaged:            booleanField(),
-	models.FieldFirstLastPiecePrio:     booleanField(),
-	models.FieldForceStart:             booleanField(),
-	models.FieldSequentialDownload:     booleanField(),
-	models.FieldSuperSeeding:           booleanField(),
-	models.FieldIsUnregistered:         {Type: ValueBoolean, Operators: equalOperators, Values: booleanValues, Requires: RequiresTrackerHealth},
-	models.FieldHasMissingFiles:        {Type: ValueBoolean, Operators: equalOperators, Values: booleanValues, Requires: RequiresFilesystemAccess},
-	models.FieldHasSkippedFiles:        booleanField(),
-	models.FieldIsGrouped:              booleanField(),
-	models.FieldExistsOnOtherInstance:  booleanField(),
-	models.FieldSeedingOnOtherInstance: booleanField(),
-	models.FieldExistsOnSameInstance:   booleanField(),
-	models.FieldSeedingOnSameInstance:  booleanField(),
-	models.FieldCrossSeedTags:          stringField(),
+	models.FieldPrivate:            booleanField().requires(RequiresListFieldsV5).noValue(func(t qbt.Torrent) bool { return qbittorrent.PrivateUnknown(&t) }),
+	models.FieldAutoManaged:        booleanField(),
+	models.FieldFirstLastPiecePrio: booleanField(),
+	models.FieldForceStart:         booleanField(),
+	models.FieldSequentialDownload: booleanField(),
+	models.FieldSuperSeeding:       booleanField(),
+	models.FieldIsUnregistered:     booleanField().requires(RequiresTrackerHealth),
+	models.FieldHasMissingFiles: booleanField().requires(RequiresFilesystemAccess).needs(func(n *RuleNeeds) { n.MissingFiles = true }).
+		knownBy(func(ctx *EvalContext, hash string) bool { _, ok := ctx.HasMissingFilesByHash[hash]; return ok }),
+	models.FieldHasSkippedFiles: booleanField().needs(func(n *RuleNeeds) { n.SkippedFiles = true }),
+	models.FieldIsGrouped:       booleanField().groupField(),
+	models.FieldExistsOnOtherInstance: booleanField().crossSeedFacts().needs(func(n *RuleNeeds) { n.CrossMatch.OtherExists = true }).
+		knownBy(otherInstanceCrossSeedKnown).confirmedBy(func(ctx *EvalContext) map[string]struct{} { return ctx.CrossInstanceHashSet }),
+	models.FieldSeedingOnOtherInstance: booleanField().crossSeedFacts().needs(func(n *RuleNeeds) { n.CrossMatch.OtherSeeding = true }).
+		knownBy(otherInstanceCrossSeedKnown).confirmedBy(func(ctx *EvalContext) map[string]struct{} { return ctx.CrossInstanceSeedingHashSet }),
+	models.FieldExistsOnSameInstance: booleanField().crossSeedFacts().needs(func(n *RuleNeeds) { n.CrossMatch.SameExists = true }).
+		knownBy(sameInstanceCrossSeedKnown).confirmedBy(func(ctx *EvalContext) map[string]struct{} { return ctx.SameInstanceCrossSeedHashSet }),
+	models.FieldSeedingOnSameInstance: booleanField().crossSeedFacts().needs(func(n *RuleNeeds) { n.CrossMatch.SameSeeding = true }).
+		knownBy(sameInstanceCrossSeedKnown).confirmedBy(func(ctx *EvalContext) map[string]struct{} { return ctx.SameInstanceCrossSeedSeedingHashSet }),
+	models.FieldCrossSeedTags: stringField().crossSeedFacts().needs(func(n *RuleNeeds) { n.CrossMatch.SameTags = true }).knownBy(sameInstanceCrossSeedKnown),
 
-	models.FieldSeasonPackStatus:            enumField(seasonPackStatuses),
-	models.FieldSeasonPackStatusAnyInstance: enumField(seasonPackStatuses),
+	models.FieldSeasonPackStatus: enumField(seasonPackStatuses).needs(func(n *RuleNeeds) { n.SeasonPack = true }).
+		knownBy(func(ctx *EvalContext, _ string) bool { return ctx.SeasonPackSet != nil }),
+	models.FieldSeasonPackStatusAnyInstance: enumField(seasonPackStatuses).needs(func(n *RuleNeeds) { n.SeasonPackAnyInstance = true }).
+		knownBy(func(ctx *EvalContext, _ string) bool { return ctx.SeasonPackSetAnyInstance != nil }),
 
 	models.FieldSystemHour:      numberField(ValueInteger, UnitNone).sortNumber(func(_ qbt.Torrent, ctx *EvalContext) float64 { return float64(evaluateTime(ctx).Hour()) }),
 	models.FieldSystemMinute:    numberField(ValueInteger, UnitNone).sortNumber(func(_ qbt.Torrent, ctx *EvalContext) float64 { return float64(evaluateTime(ctx).Minute()) }),
@@ -301,18 +309,17 @@ var ConditionFields = map[ConditionField]FieldSpec{
 	models.FieldSystemMonth:     numberField(ValueInteger, UnitNone).sortNumber(func(_ qbt.Torrent, ctx *EvalContext) float64 { return float64(evaluateTime(ctx).Month()) }),
 	models.FieldSystemYear:      numberField(ValueInteger, UnitNone).sortNumber(func(_ qbt.Torrent, ctx *EvalContext) float64 { return float64(evaluateTime(ctx).Year()) }),
 
-	models.FieldHardlinkScope:      {Type: ValueEnum, Operators: equalOperators, Values: hardlinkScopes, Requires: RequiresLocalAccess},
-	models.FieldHardlinkScopeCross: {Type: ValueEnum, Operators: equalOperators, Values: hardlinkScopes, Requires: RequiresLocalAccess},
+	models.FieldHardlinkScope: enumField(hardlinkScopes).requires(RequiresLocalAccess).needs(func(n *RuleNeeds) { n.HardlinkScope = true }).
+		knownBy(func(ctx *EvalContext, hash string) bool { _, ok := ctx.HardlinkScopeByHash[hash]; return ok }),
+	models.FieldHardlinkScopeCross: enumField(hardlinkScopes).requires(RequiresLocalAccess).needs(func(n *RuleNeeds) { n.HardlinkCrossScope = true }).
+		knownBy(func(ctx *EvalContext, hash string) bool { _, ok := ctx.HardlinkCrossScopeByHash[hash]; return ok }),
 }
 
-// noValueField is a field whose row has a NoValue test.
 type noValueField struct {
 	field   ConditionField
 	noValue func(t qbt.Torrent) bool
 }
 
-// noValueFields holds the rows with a NoValue test. The condition evaluation reads it for each
-// leaf of each torrent, so it is a short list and not a lookup in ConditionFields.
 var noValueFields = func() []noValueField {
 	var fields []noValueField
 	for _, field := range slices.Sorted(maps.Keys(ConditionFields)) {
@@ -323,7 +330,6 @@ var noValueFields = func() []noValueField {
 	return fields
 }()
 
-// fieldHasNoValue reports whether the torrent has no value for the field.
 func fieldHasNoValue(field ConditionField, t *qbt.Torrent) bool {
 	for _, f := range noValueFields {
 		if f.field == field {

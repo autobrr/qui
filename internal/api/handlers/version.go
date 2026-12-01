@@ -11,9 +11,6 @@ import (
 	"github.com/autobrr/qui/pkg/version"
 )
 
-// latestReleaseProvider exposes the cached latest release discovered by the
-// update service. It is satisfied by *update.Service and kept intentionally
-// small so the version handler can be exercised without a live update check.
 type latestReleaseProvider interface {
 	GetLatestRelease(ctx context.Context) *version.Release
 }
@@ -37,11 +34,9 @@ type LatestVersionResponse struct {
 	Name        string `json:"name,omitempty"`
 	HTMLURL     string `json:"html_url"`
 	PublishedAt string `json:"published_at"`
+	Body        string `json:"body,omitempty"`
 }
 
-// VersionResponse reports the version qui is currently running plus whether a
-// newer release has been detected. Intended for monitoring tools (e.g. Argus)
-// that track the deployed version of a service.
 type VersionResponse struct {
 	Version                     string `json:"version"`
 	LatestVersion               string `json:"latestVersion,omitempty"`
@@ -51,10 +46,6 @@ type VersionResponse struct {
 	Restart                     bool   `json:"restart"`
 }
 
-// GetVersion returns the version qui is currently running. When the update
-// service has detected a newer release, LatestVersion and UpdateAvailable are
-// populated from the cached result; otherwise UpdateAvailable is false and
-// LatestVersion is omitted.
 func (h *VersionHandler) GetVersion(w http.ResponseWriter, r *http.Request) {
 	response := VersionResponse{
 		Version:                     h.currentVersion,
@@ -68,7 +59,7 @@ func (h *VersionHandler) GetVersion(w http.ResponseWriter, r *http.Request) {
 		response.UpdateAvailable = true
 	}
 
-	RespondJSON(w, http.StatusOK, response)
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *VersionHandler) GetLatestVersion(w http.ResponseWriter, r *http.Request) {
@@ -89,6 +80,9 @@ func (h *VersionHandler) GetLatestVersion(w http.ResponseWriter, r *http.Request
 	if release.Name != nil {
 		response.Name = *release.Name
 	}
+	if release.Body != nil {
+		response.Body = *release.Body
+	}
 
-	RespondJSON(w, http.StatusOK, response)
+	RespondJSON(w, r, http.StatusOK, response)
 }

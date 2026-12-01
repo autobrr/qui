@@ -44,11 +44,12 @@ test("read fails on a Route that the router did not make", () => {
 
 test("read lists each dialog with the routes that load its file", () => {
   const { dialogs, loadedBy } = project("dialogs", {
-    "src/routes/home.tsx": "import { createFileRoute } from \"@/router\"\nimport { Shared } from \"@/components/Shared\"\nimport type { Props } from \"@/components/TypeOnly\"\nexport const Route = createFileRoute(\"/home\")({})\nexport const page = (props: Props) => <Shared {...props} />\n",
+    "src/routes/home.tsx": "import { createFileRoute } from \"@/router\"\nimport { Shared } from \"@/components/Shared\"\nimport { Panel } from \"@/components/Panel\"\nimport type { Props } from \"@/components/TypeOnly\"\nexport const Route = createFileRoute(\"/home\")({})\nexport const page = (props: Props) => <Shared {...props} />\n",
     "src/routes/settings.tsx": "import { createFileRoute } from \"@/router\"\nimport { Shared } from \"@/components/Shared\"\nexport { Moved } from \"@/components/Moved\"\nexport type { Props } from \"@/components/TypeOnly\"\nexport const Route = createFileRoute(\"/settings\")({})\nexport const load = () => import(\"@/components/Lazy\")\nexport const page = <Shared />\n",
     "src/components/Shared.tsx": "import { helper } from \"./helper\"\nexport function Shared() { return <DialogContent>{helper}</DialogContent> }\nexport const Second = () => <div><SheetContent /></div>, plain = () => <div />\nexport function Card() { return <CardContent /> }\n",
     "src/components/helper.ts": "export const helper = 1\n",
     "src/components/Moved.tsx": "export const Moved = () => <DrawerContent />\n",
+    "src/components/Panel.tsx": "export const Panel = () => <BottomSheet title=\"a\" />\nexport function Picker() { return <ResponsiveDialog>{null}</ResponsiveDialog> }\n",
     "src/components/Lazy.tsx": "export default function LazyDialog() { return <AlertDialogContent /> }\n",
     "src/components/TypeOnly.tsx": "export type Props = object\nexport function Hidden() { return <DialogContent /> }\n",
     "src/components/Unused.tsx": "export function Unused() { return <DialogContent /> }\n",
@@ -57,6 +58,8 @@ test("read lists each dialog with the routes that load its file", () => {
     "src/components/Shared.tsx#Shared": { routes: ["/home", "/settings"] },
     "src/components/Shared.tsx#Second": { routes: ["/home", "/settings"] },
     "src/components/Moved.tsx#Moved": { routes: ["/settings"] },
+    "src/components/Panel.tsx#Panel": { routes: ["/home"] },
+    "src/components/Panel.tsx#Picker": { routes: ["/home"] },
     "src/components/Lazy.tsx#LazyDialog": { routes: ["/settings"] },
   })
   assert.deepEqual(loadedBy["src/components/helper.ts"], ["/home", "/settings"])

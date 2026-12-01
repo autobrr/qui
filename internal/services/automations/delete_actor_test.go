@@ -19,10 +19,9 @@ import (
 type recordedDelete struct {
 	hashes      []string
 	deleteFiles bool
-	actor       qbittorrent.DeleteActor
+	actor       qbittorrent.Actor
 }
 
-// recordingDeleter records each delete and passes it on to the sync manager.
 type recordingDeleter struct {
 	torrentDeleter
 
@@ -30,7 +29,7 @@ type recordingDeleter struct {
 	deletes []recordedDelete
 }
 
-func (d *recordingDeleter) DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.DeleteActor) error {
+func (d *recordingDeleter) DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.Actor) error {
 	d.mu.Lock()
 	d.deletes = append(d.deletes, recordedDelete{hashes: slices.Clone(hashes), deleteFiles: deleteFiles, actor: actor})
 	d.mu.Unlock()
@@ -51,15 +50,14 @@ func namedDeleteRule(id int, name, mode, tag string) *models.Automation {
 	return rule
 }
 
-// Each delete of a run names the rule that chose its torrents.
 func TestApplyRules_EachDeleteNamesItsRule(t *testing.T) {
 	const (
 		x = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 		y = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 		z = "cccccccccccccccccccccccccccccccccccccccc"
 	)
-	byRule := func(name string) qbittorrent.DeleteActor {
-		return qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorAutomation, RuleName: name}
+	byRule := func(name string) qbittorrent.Actor {
+		return qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: name}
 	}
 
 	tests := []struct {
