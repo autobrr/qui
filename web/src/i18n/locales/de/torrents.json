@@ -832,6 +832,7 @@
       "failed": {
         "keyRejected": "fehlgeschlagen: die Seite hat den API-Schlüssel abgelehnt",
         "timedOut": "fehlgeschlagen: Zeitüberschreitung",
+        "rateLimited": "fehlgeschlagen: Ratenlimit bis {{time}}",
         "other": "fehlgeschlagen: {{detail}}"
       }
     },

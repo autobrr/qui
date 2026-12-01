@@ -576,6 +576,9 @@ func (s *Service) askGazelleSite(
 			Str("targetHost", host).
 			Str("hash", sourceTorrent.Hash).
 			Msg("[CROSSSEED-GAZELLE] Search failed")
+		if limited, ok := errors.AsType[*gazellemusic.RateLimitedError](matchErr); ok {
+			return lookup.rateLimited(limited), nil
+		}
 		if errors.Is(matchErr, context.DeadlineExceeded) {
 			return lookup.failed(GazelleReasonTimedOut, matchErr.Error()), nil
 		}
