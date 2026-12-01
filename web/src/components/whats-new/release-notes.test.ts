@@ -100,12 +100,10 @@ describe("parseReleaseNotes", () => {
     expect(section.markdown).toBe(notes.replace("## Highlights", "").trim())
   })
 
-  it("reads a nightly: the fix count below the highlights, and the changes in a folded section", () => {
+  it("reads a nightly: the highlights, and the changes in a folded section", () => {
     const nightly = `## Highlights
 
 - **Faster Transfers.** Up to 3 at once.
-
-Plus 2 more fixes.
 
 <details>
 <summary>All changes</summary>
@@ -123,9 +121,8 @@ Plus 2 more fixes.
     expect(notes.sections).toEqual([{
       title: "Highlights",
       tone: "plain",
-      markdown: "- **Faster Transfers.** Up to 3 at once.\n\nPlus 2 more fixes.",
+      markdown: "- **Faster Transfers.** Up to 3 at once.",
       highlights: [{ title: "Faster Transfers", markdown: "Up to 3 at once." }],
-      afterHighlights: "Plus 2 more fixes.",
     }])
     expect(notes.groups).toEqual([{
       kind: "fixes",

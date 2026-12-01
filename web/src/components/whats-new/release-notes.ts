@@ -18,7 +18,6 @@ export interface NoteSection {
   tone: NoteTone
   markdown: string
   highlights?: Highlight[]
-  afterHighlights?: string
 }
 
 export type ChangeKind = "breaking" | "features" | "fixes" | "improvements"
@@ -84,12 +83,11 @@ function parseHighlight(body: string, item: ListItem): Highlight | undefined {
   return { title, markdown: parts.filter(Boolean).join("\n\n") }
 }
 
-function parseHighlights(body: string, nodes: RootContent[]): { highlights: Highlight[]; after: string } | undefined {
-  const [list, ...after] = nodes
-  if (list?.type !== "list" || after.some(node => node.type !== "paragraph")) return undefined
+function parseHighlights(body: string, nodes: RootContent[]): Highlight[] | undefined {
+  const [list, ...others] = nodes
+  if (list?.type !== "list" || others.length > 0) return undefined
   const highlights = list.children.map(item => parseHighlight(body, item))
-  if (!highlights.every((highlight): highlight is Highlight => highlight !== undefined)) return undefined
-  return { highlights, after: slice(body, after) }
+  return highlights.every((highlight): highlight is Highlight => highlight !== undefined) ? highlights : undefined
 }
 
 function parseChanges(body: string, lists: List[], types?: Set<string>): Change[] {
@@ -129,10 +127,8 @@ export function parseReleaseNotes(body: string): ReleaseNotes {
       const nodes = current.nodes.filter(node => node.type !== "html")
       const markdown = slice(body, nodes)
       if (markdown) {
-        const parsed = parseHighlights(body, nodes)
-        const highlights = parsed?.highlights.map(highlight => ({ ...highlight, markdown: withDefinitions(highlight.markdown) }))
-        const afterHighlights = parsed?.after ? withDefinitions(parsed.after) : undefined
-        sections.push({ title, tone: noticeTitle.test(title) ? "notice" : "plain", markdown: withDefinitions(markdown), highlights, afterHighlights })
+        const highlights = parseHighlights(body, nodes)?.map(highlight => ({ ...highlight, markdown: withDefinitions(highlight.markdown) }))
+        sections.push({ title, tone: noticeTitle.test(title) ? "notice" : "plain", markdown: withDefinitions(markdown), highlights })
       }
     }
   }

@@ -79,18 +79,9 @@ def check_sections(text):
 
 def compose_body(sections, body):
     changelog, marker, footer = body.partition("**Full Changelog**")
-    fixes = 0
-    group = ""
-    for line in changelog.splitlines():
-        if line.startswith("### "):
-            group = line[4:].strip()
-        elif group == "Bug Fixes" and line.startswith("* "):
-            fixes += 1
     parts = []
     if sections.strip():
         parts.append(sections.strip() + "\n")
-    if fixes:
-        parts.append(f"Plus {fixes} more fix{'es' if fixes > 1 else ''}.\n")
     parts.append("<details>\n<summary>All changes</summary>\n\n" + changelog.rstrip("\n") + "\n\n</details>\n")
     return "\n".join(parts) + ("\n" + marker + footer if marker else "")
 
