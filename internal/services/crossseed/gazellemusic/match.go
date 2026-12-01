@@ -38,25 +38,44 @@ type Match struct {
 var ErrInconsistentIdentity = errors.New("hash lookup returned inconsistent target identity")
 
 func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles map[string]int64, totalSize int64) (*Match, error) {
-	if torrentBytes != nil {
-		if hashes, err := c.TargetHashes(torrentBytes); err == nil {
-			for _, targetHash := range hashes {
-				res, err := c.SearchByHash(ctx, targetHash)
-				if err != nil {
-					return nil, err
-				}
-				if res != nil {
-					if res.InfoHash.IsZero() {
-						res.InfoHash = targetHash
-					}
-					if !validIdentity(res.TorrentID, res.Size, res.InfoHash) || res.InfoHash != targetHash {
-						return nil, ErrInconsistentIdentity
-					}
-					return &Match{Host: c.Host(), SourceFlag: c.SourceFlag(), TorrentID: res.TorrentID, GroupID: res.GroupID, Size: res.Size, Title: res.Title, Kind: MatchHash, TargetHash: res.InfoHash, QueriedHash: targetHash}, nil
-				}
-			}
-		}
+	var currentFlagHash, oldFlagHashes []infohash.Hash
+	if hashes, err := c.TargetHashes(torrentBytes); err == nil && len(hashes) > 0 {
+		currentFlagHash, oldFlagHashes = hashes[:1], hashes[1:]
 	}
+	if match, err := findByHash(ctx, c, currentFlagHash); match != nil || err != nil {
+		return match, err
+	}
+	match, decided, searchErr := findByFilename(ctx, c, localFiles, totalSize)
+	if decided {
+		return match, searchErr
+	}
+	if match, err := findByHash(ctx, c, oldFlagHashes); match != nil || err != nil {
+		return match, err
+	}
+	return nil, searchErr
+}
+
+func findByHash(ctx context.Context, c *Client, hashes []infohash.Hash) (*Match, error) {
+	for _, targetHash := range hashes {
+		res, err := c.SearchByHash(ctx, targetHash)
+		if err != nil {
+			return nil, err
+		}
+		if res == nil {
+			continue
+		}
+		if res.InfoHash.IsZero() {
+			res.InfoHash = targetHash
+		}
+		if !validIdentity(res.TorrentID, res.Size, res.InfoHash) || res.InfoHash != targetHash {
+			return nil, ErrInconsistentIdentity
+		}
+		return &Match{Host: c.Host(), SourceFlag: c.SourceFlag(), TorrentID: res.TorrentID, GroupID: res.GroupID, Size: res.Size, Title: res.Title, Kind: MatchHash, TargetHash: res.InfoHash, QueriedHash: targetHash}, nil
+	}
+	return nil, nil
+}
+
+func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64, totalSize int64) (match *Match, decided bool, err error) {
 	var lookupErr error
 	for _, fname := range selectSearchFilenames(localFiles, 5) {
 		query := makeSearchQuery(fname)
@@ -65,7 +84,7 @@ func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles m
 		}
 		results, err := c.SearchByFilename(ctx, query)
 		if errors.Is(err, ErrAccessDenied) || IsRateLimited(err) {
-			return nil, err
+			return nil, true, err
 		}
 		if err != nil {
 			lookupErr = err
@@ -73,17 +92,14 @@ func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles m
 		}
 		for _, r := range results {
 			if totalSize > 0 && r.Size == totalSize && r.TorrentID > 0 {
-				return &Match{Host: c.Host(), SourceFlag: c.SourceFlag(), TorrentID: r.TorrentID, GroupID: r.GroupID, Size: r.Size, Title: r.Title, Kind: MatchSize}, nil
+				return &Match{Host: c.Host(), SourceFlag: c.SourceFlag(), TorrentID: r.TorrentID, GroupID: r.GroupID, Size: r.Size, Title: r.Title, Kind: MatchSize}, true, nil
 			}
 		}
-		if len(results) > maxSearchResults {
-			continue
-		}
-		if isMusicFile(fname) {
-			break
+		if len(results) <= maxSearchResults && isMusicFile(fname) {
+			return nil, true, lookupErr
 		}
 	}
-	return nil, lookupErr
+	return nil, false, lookupErr
 }
 
 func validIdentity(id, size int64, hash infohash.Hash) bool {
