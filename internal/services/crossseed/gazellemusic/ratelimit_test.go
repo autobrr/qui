@@ -144,6 +144,28 @@ func TestRefusalStartsACooldownOfTheLengthTheSiteGives(t *testing.T) {
 	}
 }
 
+func TestRefusalKeepsTheLongestWaitADurationHolds(t *testing.T) {
+	const longest = 9223372036
+	body := func(ttl string) []byte {
+		return fmt.Appendf(nil, `{"status":"failure","error":"Rate limit exceeded","info":{"source":"Orpheus","ttl":%s}}`, ttl)
+	}
+	refusal := func(retryAfter string) *http.Response {
+		resp := &http.Response{StatusCode: http.StatusTooManyRequests, Header: http.Header{}}
+		if retryAfter != "" {
+			resp.Header.Set("Retry-After", retryAfter)
+		}
+		return resp
+	}
+	now := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	if wait, ok := refusalCooldown(refusal("9223372036"), body("20"), now); !ok || wait != longest*time.Second {
+		t.Fatalf("Retry-After of %d seconds gave a cooldown of %s, want %d seconds", longest, wait, longest)
+	}
+	if wait, ok := refusalCooldown(refusal(""), body("9223372036"), now); !ok || wait != longest*time.Second {
+		t.Fatalf("ttl of %d seconds gave a cooldown of %s, want %d seconds", longest, wait, longest)
+	}
+}
+
 func TestRefusalWhoseBodyEndsEarlyStillStartsACooldown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
