@@ -101,7 +101,15 @@ func (sm *SyncManager) editKeepsCategoryPaths(ctx context.Context, instanceID in
 		return false
 	}
 	category, ok := readCategories(owner, false)[change.EditedCategory]
-	return ok && category.SavePath == change.Path
+	return ok && sameCategorySavePath(category.SavePath, change.Path)
+}
+
+func sameCategorySavePath(current, edited string) bool {
+	if current == "" || edited == "" {
+		return current == edited
+	}
+	d := fsops.ClientPaths(current)
+	return d.Clean(current) == d.Clean(edited)
 }
 
 func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, change Change) (func(*qbt.Torrent) bool, bool) {
@@ -136,13 +144,15 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 		if prefs.SavePath == "" {
 			return nil, false
 		}
+		toParent := client.Supports(CapRemoveCategoryToParent)
 		return func(t *qbt.Torrent) bool {
 			if t.Progress < 1 && t.DownloadPath != "" {
 				return false
 			}
 			d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath))
 			defaultSave := d.Clean(prefs.SavePath)
-			return CategorySavePath(d, t.Category, categories, defaultSave, rule) == defaultSave
+			destination := categoryAfterRemoval(t.Category, change.Categories, toParent, rule)
+			return CategorySavePath(d, t.Category, categories, defaultSave, rule) == CategorySavePath(d, destination, categories, defaultSave, rule)
 		}, true
 	}
 
@@ -152,8 +162,9 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 		edited.SavePath = change.Path
 	}
 	updated[change.EditedCategory] = edited
+	downloadPathChanges := change.EditDownloadPath || !client.Supports(CapPartialCategoryEdit)
 	return func(t *qbt.Torrent) bool {
-		if change.EditDownloadPath && t.Progress < 1 {
+		if downloadPathChanges && t.Progress < 1 {
 			return false
 		}
 		d := fsops.ClientPaths(cmp.Or(t.SavePath, prefs.SavePath, categories[change.EditedCategory].SavePath, edited.SavePath))
@@ -162,6 +173,18 @@ func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, 
 		after := CategorySavePath(d, t.Category, updated, defaultSave, rule)
 		return before == after
 	}, true
+}
+
+func categoryAfterRemoval(category string, removed []string, toParent bool, rule CategoryPathRule) string {
+	for _, name := range removed {
+		if inCategoryTree(category, name) {
+			category = ""
+			if toParent {
+				category = parentCategory(name, rule)
+			}
+		}
+	}
+	return category
 }
 
 func (v categoryVersion) ruleFor(prefs *qbt.AppPreferences) CategoryPathRule {

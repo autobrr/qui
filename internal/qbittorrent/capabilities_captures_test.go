@@ -26,6 +26,8 @@ var captureSkips = map[Capability]string{
 		"linuxserver builds with libtorrent 2.0 and a torrent with one tracker",
 	CapFreeSpaceAtPath: "no feature probe calls app/getFreeSpaceAtPath; the route captures in testdata/webapi " +
 		"list it for 5.3.0 (Web API 2.16.2) and not for 5.2.4 (2.15.1)",
+	CapRemoveCategoryToParent: "no feature probe removes a subcategory; qBittorrent commit 57c99b54c, first in 5.2.0 " +
+		"(Web API 2.15.1), gives the torrents of a removed category its parent, and 5.1.4 (2.11.4) clears their category",
 }
 
 var endpointEntries = map[string]Capability{

@@ -4,7 +4,9 @@
 package qbittorrent
 
 import (
+	"cmp"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -31,21 +33,41 @@ func TestEditCategorySubcategoriesOffPreservesChildShares(t *testing.T) {
 
 func TestEditCategoryWithItsCurrentSavePathPassesAHeldTorrent(t *testing.T) {
 	t.Parallel()
-	r := newTriggerRig(t)
-	r.stub.WebAPIVersion = "2.16.2"
-	require.NoError(t, r.sm.clientPool.clients[r.instanceID].RefreshCapabilities(t.Context()))
-	r.stub.AddCategory("anime", r.p("torrents/anime"))
-	held := r.perRelease(hashA, "anime")
-	held.AutoTMM = true
-	r.add(held)
-	r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
+	anime := func(r *triggerRig) string { return r.p("torrents/anime") }
+	for name, tc := range map[string]struct {
+		paths   func(r *triggerRig) (current, edited string)
+		refused bool
+	}{
+		"the same path": {paths: func(r *triggerRig) (string, string) { return anime(r), anime(r) }},
+		"the same path with a trailing separator": {paths: func(r *triggerRig) (string, string) {
+			return anime(r), anime(r) + string(filepath.Separator)
+		}},
+		"another path":                    {paths: func(r *triggerRig) (string, string) { return anime(r), r.p("torrents/anime-new") }, refused: true},
+		"an empty path again":             {paths: func(*triggerRig) (string, string) { return "", "" }},
+		"a dot in place of an empty path": {paths: func(*triggerRig) (string, string) { return "", "." }, refused: true},
+		"an empty path in place of a dot": {paths: func(*triggerRig) (string, string) { return ".", "" }, refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			r.stub.WebAPIVersion = "2.16.2"
+			require.NoError(t, r.sm.clientPool.clients[r.instanceID].RefreshCapabilities(t.Context()))
+			current, edited := tc.paths(r)
+			r.stub.AddCategory("anime", current)
+			held := r.perRelease(hashA, "anime")
+			held.AutoTMM = true
+			r.add(held)
+			r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
 
-	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
-	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+			err := r.sm.EditCategory(t.Context(), r.instanceID, "anime", edited, userActor)
 
-	_, refused := errors.AsType[*HeldError](r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime-new"), userActor))
-	require.True(t, refused)
-	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+			_, refused := errors.AsType[*HeldError](err)
+			require.Equal(t, tc.refused, refused, "got %v", err)
+			if !tc.refused {
+				require.NoError(t, err)
+			}
+		})
+	}
 }
 
 func TestEditCategoryWithRelocationDisabledPreservesShares(t *testing.T) {
@@ -107,4 +129,116 @@ func TestEditCategoryWithItsCurrentSavePathRefusesAHeldTorrentBeforePartialEdits
 	_, refused := errors.AsType[*HeldError](r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
 	require.True(t, refused, "before WebAPI 2.16.1 an edit without downloadPathEnabled resets the download path")
 	require.Zero(t, r.stub.Writes("torrents/editCategory"))
+}
+
+func TestEditCategoryEndsTheShareOfAnIncompleteTorrentWhenTheEditCanResetItsDownloadPath(t *testing.T) {
+	t.Parallel()
+	moved := []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
+	for name, tc := range map[string]struct {
+		webAPI     string
+		incomplete bool
+		want       []endedShares
+	}{
+		"an incomplete torrent before WebAPI 2.16.1": {incomplete: true, want: moved},
+		"a complete torrent before WebAPI 2.16.1":    {},
+		"an incomplete torrent on WebAPI 2.16.1":     {webAPI: "2.16.2", incomplete: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			r.stub.WebAPIVersion, r.stub.Platform = tc.webAPI, "linux"
+			require.NoError(t, r.sm.clientPool.clients[r.instanceID].RefreshCapabilities(t.Context()))
+			r.stub.AddCategory("anime", "anime")
+			torrent := r.perRelease(hashA, "anime")
+			torrent.AutoTMM, torrent.SavePath = true, r.p("torrents/anime")
+			if tc.incomplete {
+				torrent.Incomplete, torrent.DownloadPath = true, r.p("torrents/incomplete")
+			}
+			r.add(torrent)
+			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+			r.sm.SetShareEnder(ender)
+
+			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
+
+			require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+			require.Equal(t, tc.want, ender.ended)
+		})
+	}
+}
+
+func TestRemoveCategoryKeepsTheShareOfATorrentThatStaysInTheDefaultSavePath(t *testing.T) {
+	t.Parallel()
+	moved := []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
+	for name, tc := range map[string]struct {
+		incomplete   bool
+		downloadPath bool
+		want         []endedShares
+	}{
+		"a complete torrent": {},
+		"a complete torrent that still names a download path": {downloadPath: true},
+		"an incomplete torrent in its download path":          {incomplete: true, downloadPath: true, want: moved},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			r.stub.AddCategory("misc", r.p("torrents"))
+			torrent := r.perRelease(hashA, "misc")
+			torrent.AutoTMM, torrent.SavePath = true, r.p("torrents")
+			torrent.Incomplete = tc.incomplete
+			if tc.downloadPath {
+				torrent.DownloadPath = r.p("torrents/incomplete")
+			}
+			r.add(torrent)
+			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
+			r.sm.SetShareEnder(ender)
+
+			require.NoError(t, r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"misc"}, userActor))
+
+			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
+			require.Equal(t, tc.want, ender.ended)
+		})
+	}
+}
+
+func TestRemoveSubcategoryEndsTheShareWhenTheTorrentMovesToTheFolderOfItsParent(t *testing.T) {
+	t.Parallel()
+	moved := []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
+	for name, tc := range map[string]struct {
+		webAPI     string
+		parentPath string
+		childPath  string
+		removed    []string
+		want       []endedShares
+	}{
+		"qBittorrent 5.2 gives the torrent a parent with its own folder": {webAPI: "2.15.1", parentPath: "torrents/tv", want: moved},
+		"qBittorrent 5.2 gives the torrent a parent in the same folder":  {webAPI: "2.15.1", parentPath: "torrents"},
+		"qBittorrent 5.1 clears the category of the torrent":             {parentPath: "torrents/tv"},
+		"qBittorrent 5.2 leaves the parent when another removed category is not its own": {
+			webAPI: "2.15.1", parentPath: "torrents/tv", childPath: "torrents/tv", removed: []string{"tv/hd", "movies"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTriggerRig(t)
+			r.stub.WebAPIVersion = tc.webAPI
+			require.NoError(t, r.sm.clientPool.clients[r.instanceID].RefreshCapabilities(t.Context()))
+			childPath := r.p(cmp.Or(tc.childPath, "torrents"))
+			r.stub.AddCategory("tv", r.p(tc.parentPath))
+			r.stub.AddCategory("tv/hd", childPath)
+			torrent := r.perRelease(hashA, "tv/hd")
+			torrent.AutoTMM, torrent.SavePath = true, childPath
+			r.add(torrent)
+			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
+			r.sm.SetShareEnder(ender)
+
+			removed := tc.removed
+			if removed == nil {
+				removed = []string{"tv/hd"}
+			}
+			require.NoError(t, r.sm.RemoveCategories(t.Context(), r.instanceID, removed, userActor))
+
+			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
+			require.Equal(t, tc.want, ender.ended)
+		})
+	}
 }

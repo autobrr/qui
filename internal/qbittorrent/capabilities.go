@@ -41,6 +41,7 @@ const (
 	CapFreeSpaceAtPath
 	CapExportOmitsTrackers
 	CapTransferAndShare
+	CapRemoveCategoryToParent
 )
 
 type versionRange struct {
@@ -77,6 +78,7 @@ var capabilityVersions = map[Capability]versionRange{
 	CapListFieldsV5:               since("2.11.2"),
 	CapListCreatedBy:              since("2.15.1"),
 	CapPartialCategoryEdit:        since("2.16.1"),
+	CapRemoveCategoryToParent:     since("2.15.0"),
 	CapProcessInfo:                since("2.15.1"),
 	CapFreeSpaceAtPath:            since("2.15.2"),
 	CapTransferAndShare:           since("2.11.3"),
