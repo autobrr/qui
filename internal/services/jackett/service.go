@@ -3499,21 +3499,16 @@ func (s *Service) GetOptimalCategoriesForIndexers(ctx context.Context, requested
 		return requestedCategories
 	}
 
-	commonCategories := make(map[int]int)
-
+	supportedCategories := make(map[int]struct{})
 	for _, indexer := range indexers {
-		mappedCategories := s.MapCategoriesToIndexerCapabilities(ctx, indexer, requestedCategories)
-		for _, cat := range mappedCategories {
-			commonCategories[cat]++
+		for _, cat := range s.MapCategoriesToIndexerCapabilities(ctx, indexer, requestedCategories) {
+			supportedCategories[cat] = struct{}{}
 		}
 	}
 
-	threshold := max(
-		len(indexers)/2, 1)
-
 	optimalCategories := make([]int, 0, len(requestedCategories))
 	for _, requestedCat := range requestedCategories {
-		if count, exists := commonCategories[requestedCat]; exists && count >= threshold {
+		if _, supported := supportedCategories[requestedCat]; supported {
 			optimalCategories = append(optimalCategories, requestedCat)
 		}
 	}

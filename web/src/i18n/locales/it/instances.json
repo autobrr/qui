@@ -1829,7 +1829,8 @@
       "saveFailed": "Impossibile salvare le preferenze",
       "testEmailQueued": "qBittorrent ha messo in coda l'email di prova",
       "testEmailQueuedDescription": "qBittorrent usa le impostazioni salvate. Controlla la posta in arrivo e il log di qBittorrent per eventuali errori.",
-      "testEmailFailed": "Impossibile inviare l'email di prova"
+      "testEmailFailed": "Impossibile inviare l'email di prova",
+      "held": "Un trasferimento o una condivisione usa un torrent con Auto TMM su questa istanza, e un nuovo percorso predefinito di salvataggio o di download lo sposterebbe o ne disattiverebbe l'Auto TMM. Salva di nuovo al termine del trasferimento o della condivisione."
     },
     "ssh": {
       "localWins": "L'accesso al filesystem locale è attivo, quindi qui legge i file di questa istanza in locale e non usa queste impostazioni SSH.",

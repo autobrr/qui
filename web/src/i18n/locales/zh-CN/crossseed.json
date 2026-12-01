@@ -116,8 +116,6 @@
   "scan": {
     "title": "做种库扫描",
     "description": "遍历你在所选实例上已做种的种子，将相同内容合并为最早的副本，并对每个唯一发布进行一次 Torznab 查询。如果启用了 Gazelle，还会尝试 RED/OPS API 匹配。",
-    "runSparingly": "请谨慎使用",
-    "runSparinglyDescription": "此深度扫描会遍历你做种的每个种子，即使有内置冷却时间也可能对 Tracker 造成压力。日常覆盖请优先使用 autobrr 公告或 RSS 自动化，将手动搜索保留给偶尔的补充扫描。",
     "intervalLabel": "种子间扫描间隔（秒）",
     "waitTimeDescription": "扫描下一个做种种子前的等待时间。最小 {{min}} 秒。",
     "gazelleOnlyNote": " 建议 10 秒以上；这是每个种子的节奏控制，每个种子可能触发多个 Gazelle API 调用。",
