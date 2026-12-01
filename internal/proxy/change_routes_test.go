@@ -4,6 +4,7 @@
 package proxy
 
 import (
+	"encoding/json/v2"
 	"net/http"
 	"net/url"
 	"slices"
@@ -80,7 +81,7 @@ func TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent(t *testing.T) {
 		"location": {r.p("torrents/movies")}, "path": {r.p("torrents/movies")}, "category": {"tv"},
 		"categories": {"tv"}, "savePath": {r.p("torrents/tv2")}, "enable": {"true"}, "name": {"New"},
 		"oldPath": {"Show.S01E01.mkv"}, "newPath": {"b.mkv"}, "priority": {"0"},
-		"json": {`{"save_path":"` + r.p("torrents/moved") + `"}`},
+		"json": {`{"save_path":` + jsonString(t, r.p("torrents/moved")) + `}`},
 	}.Encode()
 
 	for _, endpoint := range qbtWriteEndpoints {
@@ -101,6 +102,13 @@ func TestProxyParsesEachQBittorrentWriteThatCanChangeATorrent(t *testing.T) {
 
 func preferencesForm(prefs string) string {
 	return url.Values{"json": {prefs}}.Encode()
+}
+
+func jsonString(t *testing.T, value string) string {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	require.NoError(t, err)
+	return string(encoded)
 }
 
 func TestProxyRefusesAPreferenceSaveWithANewDefaultPathWhileAHeldTorrentUsesAutoTMM(t *testing.T) {
@@ -148,16 +156,16 @@ func TestProxyRefusesAPreferenceSaveWithANewDefaultPathWhileAShareHoldsAnAutoTMM
 
 func TestProxyForwardsAPreferenceSaveThatMovesNoHeldTorrent(t *testing.T) {
 	t.Parallel()
-	current := func(r *proxyRig) string {
-		return `{"save_path":"` + r.p("torrents") + `","temp_path":"` + r.p("torrents/incomplete") + `","dht":false}`
+	current := func(t *testing.T, r *proxyRig) string {
+		return `{"save_path":` + jsonString(t, r.p("torrents")) + `,"temp_path":` + jsonString(t, r.p("torrents/incomplete")) + `,"dht":false}`
 	}
 	for name, tc := range map[string]struct {
-		prefs  func(r *proxyRig) string
+		prefs  func(t *testing.T, r *proxyRig) string
 		manual bool
 	}{
 		"current save path and download path": {prefs: current},
-		"neither path":                        {prefs: func(*proxyRig) string { return `{"dht":false}` }},
-		"held torrent in manual mode":         {prefs: func(*proxyRig) string { return `{"save_path":"/data/moved-by-proxy"}` }, manual: true},
+		"neither path":                        {prefs: func(*testing.T, *proxyRig) string { return `{"dht":false}` }},
+		"held torrent in manual mode":         {prefs: func(*testing.T, *proxyRig) string { return `{"save_path":"/data/moved-by-proxy"}` }, manual: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -166,7 +174,7 @@ func TestProxyForwardsAPreferenceSaveThatMovesNoHeldTorrent(t *testing.T) {
 				r.stub.Edit(heldV1, func(torrent *qbtstub.Torrent) { torrent.AutoTMM = false })
 			}
 
-			rec := r.post(r.handler.handleSetPreferences, "app/setPreferences", preferencesForm(tc.prefs(r)))
+			rec := r.post(r.handler.handleSetPreferences, "app/setPreferences", preferencesForm(tc.prefs(t, r)))
 
 			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 			require.Equal(t, 1, r.stub.Calls("app/setPreferences"))
@@ -302,4 +310,39 @@ func TestProxiedWriteThatCanEndNoShareReadsNoTorrentList(t *testing.T) {
 	require.Equal(t, 1, r.stub.Calls("torrents/rename"))
 	require.Equal(t, 1, r.stub.Calls("torrents/filePrio"))
 	require.Equal(t, reads, r.stub.Calls("sync/maindata"))
+}
+
+func TestProxiedWriteToAllTorrentsIsRefusedWhileAShareRunsAndQuiCannotReadTheList(t *testing.T) {
+	t.Parallel()
+	for _, write := range []struct {
+		handle   func(*Handler) http.HandlerFunc
+		endpoint string
+		body     func(r *proxyRig) string
+	}{
+		{func(h *Handler) http.HandlerFunc { return h.handleSetLocation }, "torrents/setLocation",
+			func(r *proxyRig) string {
+				return url.Values{"hashes": {"all"}, "location": {r.p("torrents/movies")}}.Encode()
+			}},
+		{func(h *Handler) http.HandlerFunc { return h.handleDeleteTorrents }, "torrents/delete",
+			func(*proxyRig) string { return "hashes=all&deleteFiles=false" }},
+		{func(h *Handler) http.HandlerFunc { return h.handleSetCategory }, "torrents/setCategory",
+			func(*proxyRig) string { return "hashes=all&category=movies" }},
+	} {
+		t.Run(write.endpoint, func(t *testing.T) {
+			t.Parallel()
+			r := newProxyRigWorker(t, false)
+			torrent := r.perRelease(proxyHashA, "tv")
+			torrent.AutoTMM = true
+			r.add(torrent)
+			ender := &fakeProxyShareEnder{active: true, stub: r.stub, endpoint: write.endpoint}
+			r.handler.syncManager.SetShareEnder(ender)
+			r.stub.FailSyncs = r.stub.Syncs() + 100
+
+			rec := r.post(write.handle(r.handler), write.endpoint, write.body(r))
+
+			require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
+			require.Zero(t, r.stub.Calls(write.endpoint), "qBittorrent gets no write that can move the files of a running Share")
+			require.Empty(t, ender.ended)
+		})
+	}
 }

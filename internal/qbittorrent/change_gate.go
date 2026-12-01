@@ -141,7 +141,7 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 	}
 	torrents, err := sm.namedTorrents(ctx, instanceID, change, endShares)
 	if err != nil {
-		if checkHolds || helperFiles || (!change.All && len(change.Hashes) == 0) {
+		if checkHolds || helperFiles || len(change.Hashes) == 0 {
 			return admitted{}, &HoldCheckError{Err: err}
 		}
 		log.Debug().Err(err).Int("instanceID", instanceID).Str("change", change.Kind.String()).
