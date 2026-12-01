@@ -61,8 +61,8 @@ func (h *PreferencesHandler) UpdatePreferences(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	if err := h.syncManager.SetAppPreferences(r.Context(), instanceID, prefs); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "preferences:set") {
+	if err := h.syncManager.SetAppPreferences(r.Context(), instanceID, prefs, userActor); err != nil {
+		if respondIfInstanceDisabled(w, err, instanceID, "preferences:set") || respondIfRefused(w, err, instanceID, "preferences:set") {
 			return
 		}
 		if errors.Is(err, prefcatalog.ErrInvalidPatch) {

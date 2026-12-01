@@ -1794,7 +1794,8 @@
       "saveFailed": "保存首选项失败",
       "testEmailQueued": "qBittorrent 已将测试邮件加入队列",
       "testEmailQueuedDescription": "qBittorrent 使用已保存的设置。请检查收件箱，并在 qBittorrent 日志中查看错误。",
-      "testEmailFailed": "发送测试邮件失败"
+      "testEmailFailed": "发送测试邮件失败",
+      "held": "此实例上的一个传输或分享正在使用启用 Auto TMM 的种子，新的默认保存路径或下载路径会移动它或关闭它的 Auto TMM。请在传输或分享结束后再保存。"
     },
     "ssh": {
       "localWins": "本地文件系统访问已开启，qui 会在本地读取此实例的文件，不使用这些 SSH 设置。",

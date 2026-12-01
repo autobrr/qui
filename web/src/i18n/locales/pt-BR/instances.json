@@ -1829,7 +1829,8 @@
       "saveFailed": "Falha ao salvar as preferências",
       "testEmailQueued": "O qBittorrent colocou o e-mail de teste na fila",
       "testEmailQueuedDescription": "O qBittorrent usa as configurações salvas. Verifique sua caixa de entrada e o log do qBittorrent para ver erros.",
-      "testEmailFailed": "Falha ao enviar o e-mail de teste"
+      "testEmailFailed": "Falha ao enviar o e-mail de teste",
+      "held": "Uma transferência ou um compartilhamento usa um torrent com Auto TMM nesta instância, e um novo caminho padrão de salvamento ou de download o moveria ou desativaria o Auto TMM dele. Salve de novo quando a transferência ou o compartilhamento terminar."
     },
     "ssh": {
       "localWins": "O Acesso ao Sistema de Arquivos Local está ativado, então o qui lê os arquivos desta instância localmente e não usa estas configurações SSH.",
