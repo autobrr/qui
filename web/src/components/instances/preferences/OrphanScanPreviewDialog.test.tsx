@@ -21,13 +21,14 @@ vi.mock("@/hooks/useDateTimeFormatters", () => ({
   useDateTimeFormatters: () => ({ formatISOTimestamp: (iso: string) => `pref:${iso}` }),
 }))
 
-const { runQuery, confirmMutation } = vi.hoisted(() => {
+const { files, runQuery, confirmMutation } = vi.hoisted(() => {
   const files: OrphanScanFile[] = [
     { id: 1, runId: 1, filePath: "/data/a.mkv", fileSize: 10, isAbandonedDir: false, status: "pending", modifiedAt: "2026-01-02T03:04:05Z" },
     { id: 2, runId: 1, filePath: "/data/b.mkv", fileSize: 20, isAbandonedDir: false, status: "pending" },
     { id: 3, runId: 1, filePath: "/data/leftover", fileSize: 0, isAbandonedDir: true, status: "pending" },
   ]
   return {
+    files,
     runQuery: { data: { files, id: 1, status: "preview_ready", filesFound: 2, partial: false, errorMessage: "", filesystemMode: "local", identityComplete: true } },
     confirmMutation: { isPending: false, mutate: vi.fn() },
   }
@@ -43,6 +44,8 @@ import "@/i18n"
 
 beforeEach(() => {
   incognito.on = false
+  runQuery.data.files = files
+  runQuery.data.filesFound = 2
   runQuery.data.partial = false
   runQuery.data.errorMessage = ""
   runQuery.data.filesystemMode = "local"
@@ -175,4 +178,20 @@ it("shows fake paths and hides the error messages in incognito mode", () => {
   expect(text).toContain(fake.filePath("/data/a.mkv"))
   expect(text).toContain(fake.filePath("/data/leftover"))
   expect(text).toContain("preferences.orphanScanOverview.statusPartial")
+})
+
+it("adds the next page under the rows already shown and skips a row it already shows", () => {
+  runQuery.data.filesFound = 4
+  runQuery.data.files = [files[0], files[1]]
+  const { getByRole } = render(
+    <TooltipProvider>
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+    </TooltipProvider>
+  )
+
+  runQuery.data = { ...runQuery.data, files: [files[1], files[2]] }
+  fireEvent.click(getByRole("button", { name: "preferences.orphanScanPreview.loadMore" }))
+
+  const paths = [...document.body.querySelectorAll("tbody td:nth-child(1)")].map((td) => td.textContent)
+  expect(paths).toEqual(["/data/a.mkv", "/data/b.mkv", "/data/leftover"])
 })
