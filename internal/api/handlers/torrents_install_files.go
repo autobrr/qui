@@ -26,8 +26,10 @@ func (h *TorrentsHandler) isInstallFile(info fs.FileInfo) bool {
 		return false
 	}
 	databasePath := h.installPaths.GetDatabasePath()
-	files := []string{h.installPaths.GetConfigPath(), databasePath, databasePath + "-wal", databasePath + "-shm", databasePath + "-journal"}
-	files = append(files, preMigrationCopies(filepath.Dir(databasePath))...)
+	files := slices.Concat(
+		[]string{h.installPaths.GetConfigPath(), databasePath, databasePath + "-wal", databasePath + "-shm", databasePath + "-journal"},
+		preMigrationCopies(filepath.Dir(databasePath)),
+	)
 	return slices.ContainsFunc(files, func(path string) bool {
 		installed, err := os.Stat(path)
 		return err == nil && os.SameFile(info, installed)
