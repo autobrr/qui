@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useRef, useState, type ClipboardEvent, type DragEvent } from "react"
+import { useState, type ClipboardEvent, type DragEvent } from "react"
 
 import { drawOnCanvas, readAsDataURL } from "@/components/problem-reports/canvas-image"
+import { newSubmissionId } from "@/components/problem-reports/draft"
 import { encodeReportImage, type ReportImageRefusal } from "@/components/problem-reports/image"
 
 type ReportImageState =
   | { phase: "empty" }
   | { phase: "reading" }
-  | { phase: "ready"; image: Blob; preview: string }
+  | { phase: "ready"; image: Blob; preview: string; key: string }
   | { phase: "refused"; refusal: ReportImageRefusal }
 
 export interface ReportImageControls {
@@ -19,6 +20,7 @@ export interface ReportImageControls {
   disabled: boolean
   state: ReportImageState
   image: Blob | undefined
+  key: string
   add: (file: File) => void
   remove: () => void
   zone: {
@@ -32,34 +34,29 @@ const EMPTY: ReportImageState = { phase: "empty" }
 
 export function useReportImage(available: boolean, disabled: boolean): ReportImageControls {
   const [state, setState] = useState<ReportImageState>(EMPTY)
-  const latest = useRef(0)
   if (!available && state !== EMPTY) setState(EMPTY)
 
   const take = (file: File) => {
-    const id = ++latest.current
-    setState({ phase: "reading" })
+    const reading: ReportImageState = { phase: "reading" }
+    setState(reading)
     void encodeReportImage(file, drawOnCanvas)
-      .then(async (result) => result.ok
-        ? { phase: "ready" as const, image: result.image, preview: await readAsDataURL(result.image) }
-        : { phase: "refused" as const, refusal: result.refusal })
-      .catch(() => ({ phase: "refused" as const, refusal: "unreadable" as const }))
-      .then((next) => {
-        if (id === latest.current) setState(next)
-      })
+      .then(async (result): Promise<ReportImageState> => result.ok
+        ? { phase: "ready", image: result.image, preview: await readAsDataURL(result.image), key: newSubmissionId() }
+        : { phase: "refused", refusal: result.refusal })
+      .catch((): ReportImageState => ({ phase: "refused", refusal: "unreadable" }))
+      .then((next) => setState((current) => current === reading ? next : current))
   }
   const add = (file: File) => {
     if (available && !disabled) take(file)
   }
-  const remove = () => {
-    latest.current++
-    setState(EMPTY)
-  }
+  const remove = () => setState(EMPTY)
 
   return {
     available,
     disabled,
     state,
     image: state.phase === "ready" ? state.image : undefined,
+    key: state.phase === "ready" ? state.key : "",
     add,
     remove,
     zone: {

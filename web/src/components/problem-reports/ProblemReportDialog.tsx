@@ -11,6 +11,7 @@ import { toast } from "sonner"
 
 import {
   finishProblemReportDraftSend,
+  newSubmissionId,
   startProblemReportDraftSend,
   updateProblemReportDraft,
   useProblemReportDraft,
@@ -149,7 +150,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const facts = factsQuery.data
   const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending && image.state.phase !== "reading"
   const send = () => {
-    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts))) }, { onSuccess: closeProblemReport })
+    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key) }, { onSuccess: closeProblemReport })
   }
 
   const wasHidden = useRef(hidden)
@@ -561,12 +562,4 @@ function browserFacts(): ProblemReportBrowserFacts {
     viewportHeight: window.innerHeight,
     devicePixelRatio: window.devicePixelRatio,
   }
-}
-
-function newSubmissionId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }

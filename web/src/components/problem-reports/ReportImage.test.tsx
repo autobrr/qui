@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -12,16 +12,20 @@ import { _resetProblemReportDraftForTests } from "@/components/problem-reports/d
 import type { ReportImageType } from "@/components/problem-reports/image"
 import { closeProblemReport, openProblemReport } from "@/components/problem-reports/open"
 import { ProblemReportDialogRoot } from "@/components/problem-reports/ProblemReportDialog"
+import { useReportImage } from "@/components/problem-reports/report-image"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import { api } from "@/lib/api"
+import { api, APIError } from "@/lib/api"
 import { _resetClientSettingsForTests } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import type { ProblemReportFacts, ProblemReportSender } from "@/types"
 
-const canvas = vi.hoisted(() => ({ outputs: {} as Partial<Record<string, Blob>> }))
+const canvas = vi.hoisted(() => ({ outputs: {} as Partial<Record<string, Blob>>, drawn: Promise.resolve() }))
 vi.mock("@/components/problem-reports/canvas-image", () => ({
-  drawOnCanvas: async () => async (type: ReportImageType) => canvas.outputs[type] ?? null,
+  drawOnCanvas: async () => {
+    await canvas.drawn
+    return async (type: ReportImageType) => canvas.outputs[type] ?? null
+  },
   readAsDataURL: async () => "data:image/webp;base64,AA==",
 }))
 
@@ -74,6 +78,7 @@ function image(size: number, type: string, name = "screen") {
 
 beforeEach(() => {
   canvas.outputs = { "image/png": image(500, "image/png"), "image/webp": image(300, "image/webp") }
+  canvas.drawn = Promise.resolve()
 })
 
 afterEach(() => {
@@ -176,5 +181,43 @@ describe("Report image", () => {
     openProblemReport()
     await screen.findByRole("button", { name: "Pick an image" })
     expect(screen.queryByRole("img", { name: "The image to send" })).toBeNull()
+  })
+
+  it("drops an image that was still being read when the sender signed out, also after a new sign-in", async () => {
+    let draw = () => {}
+    canvas.drawn = new Promise((resolve) => { draw = resolve })
+    const { result, rerender } = renderHook(({ available }) => useReportImage(available, false), { initialProps: { available: true } })
+
+    act(() => result.current.add(image(400, "image/png")))
+    expect(result.current.state.phase).toBe("reading")
+    rerender({ available: false })
+    rerender({ available: true })
+    await act(async () => draw())
+
+    expect(result.current.state.phase).toBe("empty")
+    expect(result.current.image).toBeUndefined()
+  })
+
+  it("sends a new submission id when the image changes after a failed Send, and keeps it for an unchanged retry", async () => {
+    const sent = serve(octocat)
+    sent.mockRejectedValueOnce(new APIError("unavailable", 503)).mockRejectedValueOnce(new APIError("unavailable", 503))
+    const textField = await openDialog("octocat")
+    fireEvent.change(textField, { target: { value: "The list is empty" } })
+    const send = async (calls: number) => {
+      await waitFor(() => expect((screen.getByRole("button", { name: /^Send/ }) as HTMLButtonElement).disabled).toBe(false))
+      fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
+      await waitFor(() => expect(sent).toHaveBeenCalledTimes(calls))
+    }
+
+    await send(1)
+    fireEvent.paste(textField, { clipboardData: { files: [image(400, "image/png")] } })
+    await screen.findByRole("img", { name: "The image to send" })
+    await send(2)
+    await send(3)
+
+    const ids = sent.mock.calls.map(([report]) => report.submissionId)
+    expect(ids[1]).not.toBe(ids[0])
+    expect(ids[2]).toBe(ids[1])
+    expect(sent.mock.calls[2][2]).toBe(canvas.outputs["image/webp"])
   })
 })
