@@ -16,6 +16,8 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
+var ErrInvalidCategoryName = errors.New("category name cannot contain newlines")
+
 type Holds interface {
 	HoldsAny(instanceID int) bool
 	Hold(instanceID int, hash infohash.Hash, actor Actor) error
@@ -83,6 +85,15 @@ func (sm *SyncManager) HasHolds(instanceID int) bool {
 	return holds != nil && holds.HoldsAny(instanceID)
 }
 
+func (sm *SyncManager) HasGateWork(instanceID int) bool {
+	holds, ender := sm.gateParts()
+	return (holds != nil && holds.HoldsAny(instanceID)) || (ender != nil && ender.SharesActive(instanceID))
+}
+
+func (sm *SyncManager) PassGate(ctx context.Context, instanceID int, change Change, actor Actor) error {
+	return sm.passGate(ctx, instanceID, change, actor)
+}
+
 func (sm *SyncManager) CheckHeld(ctx context.Context, instanceID int, requested []infohash.Hash, actor Actor) (heldErr, verifyErr error) {
 	err := sm.CheckChange(ctx, instanceID, Change{Kind: ChangeSetLocation, Hashes: requested}, actor)
 	if check, ok := errors.AsType[*HoldCheckError](err); ok {
@@ -143,7 +154,7 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 	}
 	torrents, err := sm.namedTorrents(ctx, instanceID, change, endShares)
 	if err != nil {
-		if checkHolds || helperFiles || change.Kind == ChangeSetPreferences {
+		if checkHolds || helperFiles || (!change.All && len(change.Hashes) == 0) {
 			return admitted{}, &HoldCheckError{Err: err}
 		}
 		log.Debug().Err(err).Int("instanceID", instanceID).Str("change", change.Kind.String()).
@@ -159,10 +170,23 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change Change, readFresh bool) ([]*qbt.Torrent, error) {
 	filter := TorrentRefFilter{WithHelperTorrents: true}
 	if change.All || len(change.Hashes) == 0 {
-		if !change.All && change.Kind != ChangeEditCategory && change.Kind != ChangeSetPreferences {
+		switch {
+		case change.All, change.Kind == ChangeSetPreferences:
+		case change.Kind == ChangeEditCategory && change.EditedCategory != "":
+		case change.Kind == ChangeRemoveCategories && len(change.Categories) > 0:
+		default:
 			return nil, nil
 		}
-		return sm.GetTorrentRefsFresh(ctx, instanceID, filter)
+		torrents, err := sm.GetTorrentRefsFresh(ctx, instanceID, filter)
+		if err != nil || sm.editKeepsCategoryPaths(ctx, instanceID, change) {
+			return nil, err
+		}
+		if named := change.namedCategories(); named != nil && sm.subcategoriesOff(ctx, instanceID) {
+			return slices.DeleteFunc(torrents, func(t *qbt.Torrent) bool {
+				return !slices.Contains(named, t.Category)
+			}), nil
+		}
+		return torrents, nil
 	}
 	filter.Hashes = change.Hashes
 	if readFresh {
@@ -266,6 +290,12 @@ func (sm *SyncManager) endShares(ctx context.Context, instanceID int, change Cha
 
 func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int, change Change) func(*qbt.Torrent) bool {
 	moves := func(*qbt.Torrent) bool { return false }
+	if change.Kind == ChangeEditCategory || change.Kind == ChangeRemoveCategories {
+		if stays, ok := sm.categoryChangeStays(ctx, instanceID, change); ok {
+			return stays
+		}
+		return moves
+	}
 	if change.Kind != ChangeSetCategory && change.Kind != ChangeAutoTMMOn {
 		return moves
 	}

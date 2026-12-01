@@ -3611,6 +3611,10 @@ paths:
       responses:
         '200':
           description: Category updated
+        '409':
+          description: A Transfer or a Share holds a torrent in this category. The message says why.
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds a torrent in this category.
     delete:
       tags:
         - Categories
@@ -3634,6 +3638,12 @@ paths:
       responses:
         '200':
           description: Categories deleted
+        '400':
+          description: The body is not valid JSON, names no category, or a category name contains a line break.
+        '409':
+          description: A Transfer or a Share holds a torrent in one of these categories. The message says why.
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds a torrent in these categories.
 
   /api/instances/{instanceID}/tags:
     get:

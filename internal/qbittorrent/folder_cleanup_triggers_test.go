@@ -266,7 +266,7 @@ func TestFolderCleanupTriggerEditCategory(t *testing.T) {
 			Layout: qbtstub.NoRootFolder, Files: []string{"c.mkv"}},
 	)
 
-	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/new")))
+	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/new"), userActor))
 	r.requireGone("torrents/old")
 	require.FileExists(t, r.p("torrents/new/A/a.mkv"))
 	require.FileExists(t, r.p("torrents/new/B/b.mkv"))
@@ -288,7 +288,7 @@ func TestEditCategoryKeepsTheDownloadPath(t *testing.T) {
 			r := newTriggerRig(t)
 			r.stub.AddCategory("archive", r.p("torrents/old/archive"))
 			r.stub.SetCategoryDownloadPath("archive", tc.option)
-			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/new")))
+			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/new"), userActor))
 			require.Equal(t, tc.option, r.stub.CategoryDownloadPath("archive"))
 		})
 	}
@@ -301,7 +301,7 @@ func TestEditCategoryReadsTheDownloadPathFresh(t *testing.T) {
 	r.stub.SetCategoryDownloadPath("archive", &qbt.CategoryDownloadPath{Enabled: true, Path: "/data/incomplete/archive"})
 	r.add()
 	r.stub.SetCategoryDownloadPath("archive", nil)
-	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/new")))
+	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/new"), userActor))
 	require.Nil(t, r.stub.CategoryDownloadPath("archive"))
 }
 
@@ -314,7 +314,7 @@ func TestEditCategoryAcceptsAnEditThatChangesNothing(t *testing.T) {
 			r := newTriggerRig(t)
 			r.stub.AddCategory("archive", r.p("torrents/old/archive"))
 			r.stub.SetCategoryDownloadPath("archive", option)
-			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/old/archive")+strings.TrimPrefix(path, "torrents/old/archive")))
+			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/old/archive")+strings.TrimPrefix(path, "torrents/old/archive"), userActor))
 			require.Equal(t, 1, r.stub.Conflicts("torrents/editCategory"))
 			require.Equal(t, option, r.stub.CategoryDownloadPath("archive"))
 		})
@@ -341,7 +341,7 @@ func TestEditCategoryFails(t *testing.T) {
 			r.stub.AddCategory("archive", r.p("torrents/old/archive"))
 			r.stub.SetCategoryDownloadPath("archive", option)
 			tc.fail(r.stub)
-			require.Error(t, r.sm.EditCategory(t.Context(), r.instanceID, tc.category, r.p("torrents/new")))
+			require.Error(t, r.sm.EditCategory(t.Context(), r.instanceID, tc.category, r.p("torrents/new"), userActor))
 			require.Equal(t, tc.sendsEdit, r.stub.Writes("torrents/editCategory") > 0)
 			require.Equal(t, option, r.stub.CategoryDownloadPath("archive"))
 		})
@@ -374,7 +374,7 @@ func TestEditCategoryFollowsTheVersion(t *testing.T) {
 			if tc.sendsSavePathOnly {
 				r.stub.CategoriesStatus = http.StatusInternalServerError
 			}
-			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/new")))
+			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "archive", r.p("torrents/new"), userActor))
 			require.Equal(t, !tc.sendsSavePathOnly, strings.Contains(r.stub.LastBody("torrents/editCategory"), "downloadPathEnabled"))
 			require.Equal(t, option, r.stub.CategoryDownloadPath("archive"))
 		})
@@ -420,7 +420,7 @@ func TestFolderCleanupTriggerSlowATMMove(t *testing.T) {
 					Layout: qbtstub.NoRootFolder, Files: []string{"a.mkv"}}
 			},
 			op: func(r *triggerRig) error {
-				return r.sm.EditCategory(r.t.Context(), r.instanceID, "archive", r.p("torrents/new"))
+				return r.sm.EditCategory(r.t.Context(), r.instanceID, "archive", r.p("torrents/new"), userActor)
 			},
 			left:  "torrents/old",
 			moved: "torrents/new/a.mkv",

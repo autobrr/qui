@@ -3872,7 +3872,12 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 	return nil
 }
 
-func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name string, path string) error {
+func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name string, path string, actor Actor) error {
+	change := Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path, KeepDownloadPath: true}
+	if err := sm.passGate(ctx, instanceID, change, actor); err != nil {
+		return err
+	}
+
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("failed to get client: %w", err)
@@ -3894,7 +3899,7 @@ func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name st
 		edit = func() error { return client.api.EditCategoryWithOptionsCtx(ctx, name, opts) }
 	}
 
-	folders := sm.PrepareFolderCleanup(ctx, instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path})
+	folders := sm.PrepareFolderCleanup(ctx, instanceID, change)
 	if err := edit(); err != nil {
 		if existed && errors.Is(err, qbt.ErrCategoryEditingFailed) {
 			return nil
@@ -3908,7 +3913,16 @@ func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name st
 	return nil
 }
 
-func (sm *SyncManager) RemoveCategories(ctx context.Context, instanceID int, categories []string) error {
+func (sm *SyncManager) RemoveCategories(ctx context.Context, instanceID int, categories []string, actor Actor) error {
+	for _, cat := range categories {
+		if strings.ContainsAny(cat, "\r\n") {
+			return ErrInvalidCategoryName
+		}
+	}
+	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeRemoveCategories, Categories: categories}, actor); err != nil {
+		return err
+	}
+
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("failed to get client: %w", err)

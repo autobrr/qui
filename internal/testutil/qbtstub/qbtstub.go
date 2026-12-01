@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -71,48 +72,50 @@ type Torrent struct {
 
 type Server struct {
 	*httptest.Server
-	t                   *testing.T
-	mu                  sync.Mutex
-	rid                 int
-	torrents            map[string]*Torrent
-	categories          map[string]string
-	addedTags           map[string][]string
-	downloadPaths       map[string]*qbt.CategoryDownloadPath
-	savePath            string
-	ConflictAfter       int
-	Reject              int
-	SlowMoves           bool
-	ScanDirs            map[string]any
-	DownloadPath        string
-	DownloadPathOff     bool
-	SubcategoriesOff    bool
-	AutoManagement      bool
-	RefreshInterval     int
-	StaleSyncs          int
-	Platform            string
-	Libtorrent          string
-	CategoriesStatus    int
-	PreferencesStatus   int
-	WebAPIVersion       string
-	WebAPIVersionStatus int
-	HangWebAPIVersion   bool
-	PartialUpdates      bool
-	LeaveOutNew         bool
-	FailSyncs           int
-	CheckSyncs          int
-	RecheckSyncs        int
-	ListAfterSyncs      int
-	StaleFileLists      int
-	HashCheck           bool
-	IncompleteFilesExt  bool
-	OnAdd               func(hash string)
-	DropAddAnswers      int
-	OnWrite             func(endpoint string)
-	OnSync              func()
-	ListenPort          int
-	BittorrentProtocol  int
-	FreeSpace           int64
-	Unreachable         bool
+	t                     *testing.T
+	mu                    sync.Mutex
+	rid                   int
+	torrents              map[string]*Torrent
+	categories            map[string]string
+	addedTags             map[string][]string
+	downloadPaths         map[string]*qbt.CategoryDownloadPath
+	savePath              string
+	ConflictAfter         int
+	Reject                int
+	SlowMoves             bool
+	ScanDirs              map[string]any
+	DownloadPath          string
+	DownloadPathOff       bool
+	SubcategoriesOff      bool
+	CategoryChangedTMMOff bool
+	TorrentChangedTMMOff  bool
+	AutoManagement        bool
+	RefreshInterval       int
+	StaleSyncs            int
+	Platform              string
+	Libtorrent            string
+	CategoriesStatus      int
+	PreferencesStatus     int
+	WebAPIVersion         string
+	WebAPIVersionStatus   int
+	HangWebAPIVersion     bool
+	PartialUpdates        bool
+	LeaveOutNew           bool
+	FailSyncs             int
+	CheckSyncs            int
+	RecheckSyncs          int
+	ListAfterSyncs        int
+	StaleFileLists        int
+	HashCheck             bool
+	IncompleteFilesExt    bool
+	OnAdd                 func(hash string)
+	DropAddAnswers        int
+	OnWrite               func(endpoint string)
+	OnSync                func()
+	ListenPort            int
+	BittorrentProtocol    int
+	FreeSpace             int64
+	Unreachable           bool
 
 	swarm                  *Swarm
 	externalV4, externalV6 string
@@ -407,12 +410,34 @@ func (s *Server) apiFiles(t *Torrent) []map[string]any {
 
 func (s *Server) categoryPath(name string) string {
 	if p := s.categories[name]; p != "" {
-		return p
+		if path.IsAbs(p) || filepath.IsAbs(p) {
+			return p
+		}
+		return join(s.savePath, p)
 	}
 	if name == "" {
 		return s.savePath
 	}
 	return join(s.savePath, name)
+}
+
+func (s *Server) setCategory(t *Torrent, category string) {
+	if t.Category == category {
+		return
+	}
+	t.Category = category
+	if !t.AutoTMM {
+		return
+	}
+	if s.TorrentChangedTMMOff {
+		t.AutoTMM = false
+		return
+	}
+	s.moveATM(t, s.categoryPath(category))
+}
+
+func (s *Server) inCategoryTree(category, name string) bool {
+	return category == name || (!s.SubcategoriesOff || s.webAPIAtLeast("2.15.0")) && strings.HasPrefix(category, name+"/")
 }
 
 func (s *Server) move(t *Torrent, dest string) {
@@ -564,10 +589,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		if downloadPath == "" {
 			downloadPath = join(s.savePath, "incomplete")
 		}
-		writeJSON(w, map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
-			"temp_path_enabled": !s.DownloadPathOff, "use_subcategories": !s.SubcategoriesOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": true,
-			"category_changed_tmm_enabled": true, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
-			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)})
+		prefs := map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
+			"temp_path_enabled": !s.DownloadPathOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": !s.TorrentChangedTMMOff,
+			"category_changed_tmm_enabled": !s.CategoryChangedTMMOff, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
+			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)}
+		if s.webAPIAtLeast("2.9.0") && !s.webAPIAtLeast("2.15.0") {
+			prefs["use_subcategories"] = !s.SubcategoriesOff
+		}
+		writeJSON(w, prefs)
 	case "sync/maindata":
 		s.syncs++
 		if ch, ok := s.synced[s.syncs]; ok {
@@ -724,10 +753,21 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusConflict)
 				return
 			}
-			t.Category = category
-			if t.AutoTMM {
-				s.moveATM(t, s.categoryPath(category))
+			s.setCategory(t, category)
+		}
+	case "torrents/removeCategories":
+		for name := range strings.SplitSeq(param("categories"), "\n") {
+			destination := ""
+			if parent, _, found := strings.CutLast(name, "/"); found && s.webAPIAtLeast("2.15.0") {
+				destination = parent
 			}
+			for _, t := range s.torrents {
+				if t.Category != "" && s.inCategoryTree(t.Category, name) {
+					s.setCategory(t, destination)
+				}
+			}
+			maps.DeleteFunc(s.categories, func(c, _ string) bool { return s.inCategoryTree(c, name) })
+			maps.DeleteFunc(s.downloadPaths, func(c string, _ *qbt.CategoryDownloadPath) bool { return s.inCategoryTree(c, name) })
 		}
 	case "torrents/setAutoManagement":
 		for _, t := range s.selected(param("hashes"), "|") {
@@ -866,7 +906,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, t := range s.torrents {
 			if t.AutoTMM && t.Category == name {
-				s.moveATM(t, s.categoryPath(name))
+				if s.CategoryChangedTMMOff {
+					t.AutoTMM = false
+				} else {
+					s.moveATM(t, s.categoryPath(name))
+				}
 			}
 		}
 	default:

@@ -136,7 +136,7 @@ func (s *Service) applyCategoryPlan(ctx context.Context, plan *RestorePlan, appl
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := s.categoryWriter.EditCategory(ctx, instanceID, update.Name, update.DesiredPath); err != nil {
+		if err := s.categoryWriter.EditCategory(ctx, instanceID, update.Name, update.DesiredPath, restoreActor); err != nil {
 			appendRestoreError(errs, "update_category", update.Name, err)
 			log.Warn().Err(err).Int("instanceID", instanceID).Str("category", update.Name).Msg("Restore: update category failed")
 			continue
@@ -152,13 +152,13 @@ func (s *Service) applyCategoryPlan(ctx context.Context, plan *RestorePlan, appl
 		return err
 	}
 
-	if err := s.categoryWriter.RemoveCategories(ctx, instanceID, plan.Categories.Delete); err != nil {
+	if err := s.categoryWriter.RemoveCategories(ctx, instanceID, plan.Categories.Delete, restoreActor); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Strs("categories", plan.Categories.Delete).Msg("Restore: batch category removal failed, retry individually")
 		for _, name := range plan.Categories.Delete {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := s.categoryWriter.RemoveCategories(ctx, instanceID, []string{name}); err != nil {
+			if err := s.categoryWriter.RemoveCategories(ctx, instanceID, []string{name}, restoreActor); err != nil {
 				appendRestoreError(errs, "delete_category", name, err)
 				continue
 			}

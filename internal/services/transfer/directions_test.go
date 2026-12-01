@@ -18,6 +18,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 )
 
@@ -172,7 +173,7 @@ func TestTransferWithNoCopyLeavesTheFilesToASourceThatKeepsSeeding(t *testing.T)
 			record := r.run(req)
 			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 			require.Equal(t, transfer.WayNone, record.Way)
-			require.NoError(t, r.sync.EditCategory(t.Context(), r.target.ID, "tv", r.dstDir))
+			require.NoError(t, r.sync.EditCategory(t.Context(), r.target.ID, "tv", r.dstDir, qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
 
 			stays, leaves := r.srcDir, r.dstDir
 			if tc.moved {

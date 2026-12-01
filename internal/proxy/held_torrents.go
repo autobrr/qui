@@ -6,6 +6,7 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"errors"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -32,7 +33,10 @@ func (h *Handler) handleFilePrio(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleRemoveCategories(w http.ResponseWriter, r *http.Request) {
-	h.forwardUnlessHeld(w, r, h.heldCategories("categories"))
+	if _, ok := h.readAndPassGate(w, r, removeCategoriesChange); !ok {
+		return
+	}
+	h.proxy.ServeHTTP(w, r)
 }
 
 func (h *Handler) forwardUnlessHeld(w http.ResponseWriter, r *http.Request, pick heldPick) {
@@ -48,10 +52,41 @@ func (h *Handler) forwardUnlessHeld(w http.ResponseWriter, r *http.Request, pick
 	h.proxy.ServeHTTP(w, r)
 }
 
+func (h *Handler) readAndPassGate(w http.ResponseWriter, r *http.Request, changeFor func(url.Values) (qbittorrent.Change, bool)) ([]byte, bool) {
+	body, err := bufferRequestBody(r)
+	if err != nil {
+		log.Warn().Err(err).Int("instanceId", GetInstanceIDFromContext(r.Context())).Str("path", redact.ProxyPath(r.URL.Path)).Msg("Failed to read request body")
+		http.Error(w, "Failed to read request body", http.StatusInternalServerError)
+		return nil, false
+	}
+	refused := h.gateRequest(w, r, body, h.syncManager.HasGateWork, func(ctx context.Context, instanceID int, form url.Values, actor qbittorrent.Actor) error {
+		change, ok := changeFor(form)
+		if !ok {
+			return nil
+		}
+		return h.syncManager.PassGate(ctx, instanceID, change, actor)
+	})
+	return body, !refused
+}
+
 func (h *Handler) refuseIfHeld(w http.ResponseWriter, r *http.Request, body []byte, pick heldPick) bool {
+	return h.gateRequest(w, r, body, h.syncManager.HasHolds, func(ctx context.Context, instanceID int, form url.Values, actor qbittorrent.Actor) error {
+		requested, verifyErr := pick(ctx, instanceID, form)
+		if verifyErr != nil {
+			return &qbittorrent.HoldCheckError{Err: verifyErr}
+		}
+		heldErr, checkErr := h.syncManager.CheckHeld(ctx, instanceID, requested, actor)
+		if checkErr != nil {
+			return &qbittorrent.HoldCheckError{Err: checkErr}
+		}
+		return heldErr
+	})
+}
+
+func (h *Handler) gateRequest(w http.ResponseWriter, r *http.Request, body []byte, active func(int) bool, check func(context.Context, int, url.Values, qbittorrent.Actor) error) bool {
 	ctx := r.Context()
 	instanceID := GetInstanceIDFromContext(ctx)
-	if !h.syncManager.HasHolds(instanceID) {
+	if !active(instanceID) {
 		return false
 	}
 	keyName := GetClientAPIKeyFromContext(ctx).ClientName
@@ -63,22 +98,45 @@ func (h *Handler) refuseIfHeld(w http.ResponseWriter, r *http.Request, body []by
 		http.Error(w, "qui cannot read the torrents of this request", http.StatusBadRequest)
 		return true
 	}
-	requested, verifyErr := pick(ctx, instanceID, form)
-	var heldErr error
-	if verifyErr == nil {
-		heldErr, verifyErr = h.syncManager.CheckHeld(ctx, instanceID, requested, qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName})
-	}
-	switch {
-	case heldErr != nil:
-		logger.Warn().Err(heldErr).Msg("Refused a proxied write to a torrent that a Transfer or a Share holds")
-		http.Error(w, heldErr.Error(), http.StatusConflict)
-	case verifyErr != nil:
-		logger.Warn().Str("error", redact.String(verifyErr.Error())).Msg("Refused a proxied write because qui cannot check its torrents for a Transfer or a Share")
-		http.Error(w, "qui cannot check whether a Transfer or a Share holds this torrent", http.StatusServiceUnavailable)
-	default:
+	err := check(ctx, instanceID, form, qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName})
+	if err == nil {
 		return false
 	}
+	if checkErr, ok := errors.AsType[*qbittorrent.HoldCheckError](err); ok {
+		logger.Warn().Str("error", redact.String(checkErr.Err.Error())).Msg("Refused a proxied write because qui cannot check its torrents for a Transfer or a Share")
+		http.Error(w, "qui cannot check whether a Transfer or a Share holds this torrent", http.StatusServiceUnavailable)
+		return true
+	}
+	logger.Warn().Err(err).Msg("Refused a proxied write to a torrent that a Transfer or a Share holds")
+	http.Error(w, err.Error(), http.StatusConflict)
 	return true
+}
+
+func removeCategoriesChange(form url.Values) (qbittorrent.Change, bool) {
+	var names []string
+	for _, list := range form["categories"] {
+		names = slices.AppendSeq(names, strings.SplitSeq(list, "\n"))
+	}
+	names = slices.DeleteFunc(names, func(name string) bool { return name == "" })
+	if len(names) == 0 {
+		return qbittorrent.Change{}, false
+	}
+	return qbittorrent.Change{Kind: qbittorrent.ChangeRemoveCategories, Categories: names}, true
+}
+
+func editCategoryChange(form url.Values) (qbittorrent.Change, bool) {
+	hasSavePath := form.Has("savePath")
+	hasDownloadPath := form.Has("downloadPathEnabled")
+	if !hasSavePath && !hasDownloadPath {
+		return qbittorrent.Change{}, false
+	}
+	return qbittorrent.Change{
+		Kind:             qbittorrent.ChangeEditCategory,
+		EditedCategory:   qbtForm(form).get("category"),
+		Path:             qbtForm(form).get("savePath"),
+		KeepSavePath:     !hasSavePath,
+		EditDownloadPath: hasDownloadPath,
+	}, true
 }
 
 func bodyForm(r *http.Request, body []byte) (url.Values, bool) {
@@ -113,35 +171,6 @@ func (h *Handler) heldHashes(field string) heldPick {
 		}
 		return infohash.Unique(raws), nil
 	}
-}
-
-func (h *Handler) heldCategories(field string) heldPick {
-	return func(ctx context.Context, instanceID int, form url.Values) ([]infohash.Hash, error) {
-		return h.categoryHashes(ctx, instanceID, form[field], false)
-	}
-}
-
-func (h *Handler) heldCategoryPaths(ctx context.Context, instanceID int, form url.Values) ([]infohash.Hash, error) {
-	if !form.Has("savePath") && !form.Has("downloadPathEnabled") {
-		return nil, nil
-	}
-	return h.categoryHashes(ctx, instanceID, form["category"], true)
-}
-
-func (h *Handler) categoryHashes(ctx context.Context, instanceID int, lists []string, autoManagedOnly bool) ([]infohash.Hash, error) {
-	var names []string
-	for _, list := range lists {
-		names = slices.AppendSeq(names, strings.SplitSeq(list, "\n"))
-	}
-	names = slices.DeleteFunc(names, func(name string) bool { return name == "" })
-	if len(names) == 0 {
-		return nil, nil
-	}
-	return h.instanceHashes(ctx, instanceID, func(t *qbt.Torrent) bool {
-		return (t.AutoManaged || !autoManagedOnly) && slices.ContainsFunc(names, func(name string) bool {
-			return t.Category == name || strings.HasPrefix(t.Category, name+"/")
-		})
-	})
 }
 
 func (h *Handler) instanceHashes(ctx context.Context, instanceID int, keep func(*qbt.Torrent) bool) ([]infohash.Hash, error) {

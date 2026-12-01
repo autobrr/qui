@@ -312,3 +312,72 @@ func TestAShareEndsOnlyWhenTheFilesLeaveTheirFolder(t *testing.T) {
 		})
 	}
 }
+
+func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
+	t.Parallel()
+
+	t.Run("remove categories refuses held torrents regardless of AutoTMM", func(t *testing.T) {
+		t.Parallel()
+		for _, autoTMM := range []bool{true, false} {
+			r := newTriggerRig(t)
+			held := r.perRelease(hashA, "tv/hd")
+			held.AutoTMM = autoTMM
+			r.add(held, r.perRelease(hashB, "movies"))
+			holds := &fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}}
+			ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
+			r.sm.SetHolds(holds)
+			r.sm.SetShareEnder(ender)
+
+			err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies", "tv"}, userActor)
+			_, ok := errors.AsType[*HeldError](err)
+			require.True(t, ok, "got %v", err)
+			require.Zero(t, r.stub.Writes("torrents/removeCategories"))
+			require.Empty(t, ender.ended)
+
+			err = r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies"}, userActor)
+			_, heldByGate := errors.AsType[*HeldError](err)
+			require.False(t, heldByGate)
+			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
+			require.Empty(t, ender.ended, "manual-mode torrent does not move on category removal")
+		}
+	})
+
+	t.Run("edit category ends share on empty-to-dot change", func(t *testing.T) {
+		t.Parallel()
+		r := newTriggerRig(t)
+		r.stub.AddCategory("defaultcat", "")
+		dotTorrent := r.perRelease(hashA, "defaultcat")
+		dotTorrent.AutoTMM = true
+		r.add(dotTorrent)
+		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+		r.sm.SetShareEnder(ender)
+
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "defaultcat", ".", userActor))
+		require.Equal(t, []endedShares{{
+			hashes:         []infohash.Hash{mustParseHash(t, hashA)},
+			change:         TorrentChangeMove,
+			writesAtTheEnd: 0,
+		}}, ender.ended)
+	})
+
+	t.Run("category changes fail closed when share active and sync fails", func(t *testing.T) {
+		t.Parallel()
+		r := newTriggerRig(t)
+		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
+		r.sm.SetShareEnder(ender)
+		r.stub.FailSyncs = r.stub.Syncs() + 100
+
+		err := r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor)
+		_, isCheckErr := errors.AsType[*HoldCheckError](err)
+		require.True(t, isCheckErr, "got %v", err)
+		require.Zero(t, r.stub.Writes("torrents/editCategory"))
+
+		r2 := newTriggerRig(t)
+		r2.sm.SetShareEnder(&fakeShareEnder{active: true, stub: r2.stub, endpoint: "torrents/removeCategories"})
+		r2.stub.FailSyncs = r2.stub.Syncs() + 100
+		err = r2.sm.RemoveCategories(t.Context(), r2.instanceID, []string{"tv"}, userActor)
+		_, isCheckErr = errors.AsType[*HoldCheckError](err)
+		require.True(t, isCheckErr, "got %v", err)
+		require.Zero(t, r2.stub.Writes("torrents/removeCategories"))
+	})
+}
