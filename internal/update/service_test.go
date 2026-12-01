@@ -136,3 +136,14 @@ func TestLastCheckIgnoresACheckThatEndsAfterChecksTurnOff(t *testing.T) {
 	require.Nil(t, release)
 	require.False(t, checked)
 }
+
+func TestLastCheckReportsNoCheckOnADevelopmentBuild(t *testing.T) {
+	svc := NewService(zerolog.Nop(), true, "pr-4870", "qui-test")
+	svc.releaseChecker = &scriptedChecker{results: []checkResult{{}}}
+
+	svc.CheckUpdates(t.Context())
+
+	release, checked := svc.LastCheck(t.Context())
+	require.Nil(t, release)
+	require.False(t, checked)
+}

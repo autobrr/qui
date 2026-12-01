@@ -96,6 +96,10 @@ func (s *Service) CheckUpdates(ctx context.Context) {
 }
 
 func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, error) {
+	if version.IsDevelop(s.currentVersion) {
+		return nil, nil
+	}
+
 	s.log.Trace().Msg("checking for updates")
 
 	newAvailable, release, err := s.releaseChecker.CheckNewVersion(ctx, s.currentVersion)
