@@ -174,7 +174,11 @@ func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change
 		default:
 			return nil, nil
 		}
-		return sm.GetTorrentRefsFresh(ctx, instanceID, filter)
+		torrents, err := sm.GetTorrentRefsFresh(ctx, instanceID, filter)
+		if err == nil && sm.editKeepsCategoryPaths(ctx, instanceID, change) {
+			return nil, nil
+		}
+		return torrents, err
 	}
 	filter.Hashes = change.Hashes
 	if readFresh {
@@ -281,7 +285,6 @@ func (sm *SyncManager) staysInCategoryFolder(ctx context.Context, instanceID int
 			category = change.Category
 		}
 		d := fsops.ClientPaths(t.SavePath)
-		folder, _ := ownFolder(category)
-		return d.Clean(folder) == d.Clean(t.SavePath)
+		return d.Clean(ownFolder(category)) == d.Clean(t.SavePath)
 	}
 }

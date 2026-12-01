@@ -329,7 +329,7 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 			r.sm.SetHolds(holds)
 			r.sm.SetShareEnder(ender)
 
-			err := r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"))
+			err := r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor)
 			heldErr, ok := errors.AsType[*HeldError](err)
 			require.True(t, ok, "got %v", err)
 			require.ErrorIs(t, err, errHeldForTest)
@@ -337,7 +337,7 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 			require.Zero(t, r.stub.Writes("torrents/editCategory"))
 			require.Empty(t, ender.ended)
 
-			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "movies", r.p("torrents/movies-new")))
+			require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "movies", r.p("torrents/movies-new"), userActor))
 			require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 		}
 	})
@@ -356,15 +356,15 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 		r.sm.SetHolds(holds)
 		r.sm.SetShareEnder(ender)
 
-		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new")))
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor))
 		require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 		require.Empty(t, ender.ended)
 
-		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime")))
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
 		require.Equal(t, 2, r.stub.Writes("torrents/editCategory"))
 		require.Empty(t, ender.ended, "an unchanged savePath moves nothing and keeps the Share running")
 
-		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime-new")))
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime-new"), userActor))
 		require.Equal(t, []endedShares{{
 			hashes:         []infohash.Hash{mustParseHash(t, hashB)},
 			change:         TorrentChangeMove,
@@ -384,13 +384,13 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 			r.sm.SetHolds(holds)
 			r.sm.SetShareEnder(ender)
 
-			err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies", "tv"})
+			err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies", "tv"}, userActor)
 			_, ok := errors.AsType[*HeldError](err)
 			require.True(t, ok, "got %v", err)
 			require.Zero(t, r.stub.Writes("torrents/removeCategories"))
 			require.Empty(t, ender.ended)
 
-			err = r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies"})
+			err = r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"movies"}, userActor)
 			_, heldByGate := errors.AsType[*HeldError](err)
 			require.False(t, heldByGate)
 			require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
@@ -403,7 +403,7 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 		r.add(managed)
 		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
 		r.sm.SetShareEnder(ender)
-		err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"})
+		err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"}, userActor)
 		_, heldByGate := errors.AsType[*HeldError](err)
 		require.False(t, heldByGate)
 		require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
@@ -427,10 +427,10 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
 		r.sm.SetShareEnder(ender)
 
-		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new")))
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor))
 		require.Empty(t, ender.ended, "child category with explicit savePath stays in place")
 
-		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "defaultcat", "."))
+		require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "defaultcat", ".", userActor))
 		require.Equal(t, []endedShares{{
 			hashes:         []infohash.Hash{mustParseHash(t, hashA)},
 			change:         TorrentChangeMove,
@@ -445,7 +445,7 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 		r.sm.SetShareEnder(ender)
 		r.stub.FailSyncs = r.stub.Syncs() + 100
 
-		err := r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"))
+		err := r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor)
 		_, isCheckErr := errors.AsType[*HoldCheckError](err)
 		require.True(t, isCheckErr, "got %v", err)
 		require.Zero(t, r.stub.Writes("torrents/editCategory"))
@@ -453,13 +453,13 @@ func TestCategoryChangesRespectHoldsAndShares(t *testing.T) {
 		r2 := newTriggerRig(t)
 		r2.sm.SetShareEnder(&fakeShareEnder{active: true, stub: r2.stub, endpoint: "torrents/removeCategories"})
 		r2.stub.FailSyncs = r2.stub.Syncs() + 100
-		err = r2.sm.RemoveCategories(t.Context(), r2.instanceID, []string{"tv"})
+		err = r2.sm.RemoveCategories(t.Context(), r2.instanceID, []string{"tv"}, userActor)
 		_, isCheckErr = errors.AsType[*HoldCheckError](err)
 		require.True(t, isCheckErr, "got %v", err)
 		require.Zero(t, r2.stub.Writes("torrents/removeCategories"))
 
 		for _, bad := range []string{"movies\ntv", "movies\rtv"} {
-			require.ErrorIs(t, r.sm.RemoveCategories(t.Context(), r.instanceID, []string{bad}), ErrInvalidCategoryName)
+			require.ErrorIs(t, r.sm.RemoveCategories(t.Context(), r.instanceID, []string{bad}, userActor), ErrInvalidCategoryName)
 		}
 		require.Zero(t, r.stub.Writes("torrents/removeCategories"))
 	})

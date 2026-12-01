@@ -23,7 +23,7 @@ func TestEditCategorySubcategoriesOffPreservesChildShares(t *testing.T) {
 	ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
 	r.sm.SetShareEnder(ender)
 
-	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new")))
+	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor))
 	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 	require.Empty(t, ender.ended, "child category stays flat when subcategories are off")
 }
@@ -37,7 +37,7 @@ func TestEditCategoryEffectiveInheritedPathPreservesShares(t *testing.T) {
 	ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/editCategory"}
 	r.sm.SetShareEnder(ender)
 
-	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv")))
+	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv"), userActor))
 	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
 	require.Empty(t, ender.ended, "explicit override matching effective inherited folder moves nothing")
 }
@@ -55,7 +55,7 @@ func TestRemoveCategoriesPreservesSharesAtDefaultSavePath(t *testing.T) {
 	ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/removeCategories"}
 	r.sm.SetShareEnder(ender)
 
-	err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"flat", "dotcat"})
+	err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"flat", "dotcat"}, userActor)
 	_, heldByGate := errors.AsType[*HeldError](err)
 	require.False(t, heldByGate)
 	require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
@@ -68,7 +68,7 @@ func TestRemoveCategoriesPreservesSharesAtDefaultSavePath(t *testing.T) {
 	ender2 := &fakeShareEnder{active: true, stub: r2.stub, endpoint: "torrents/removeCategories"}
 	r2.sm.SetShareEnder(ender2)
 
-	err = r2.sm.RemoveCategories(t.Context(), r2.instanceID, []string{"tv"})
+	err = r2.sm.RemoveCategories(t.Context(), r2.instanceID, []string{"tv"}, userActor)
 	_, heldByGate = errors.AsType[*HeldError](err)
 	require.False(t, heldByGate)
 	require.Equal(t, []endedShares{{
@@ -76,4 +76,36 @@ func TestRemoveCategoriesPreservesSharesAtDefaultSavePath(t *testing.T) {
 		change:         TorrentChangeMove,
 		writesAtTheEnd: 0,
 	}}, ender2.ended)
+}
+
+func TestEditCategoryWithItsCurrentSavePathPassesAHeldTorrent(t *testing.T) {
+	t.Parallel()
+	r := newTriggerRig(t)
+	r.stub.AddCategory("anime", r.p("torrents/anime"))
+	held := r.perRelease(hashA, "anime")
+	held.AutoTMM = true
+	r.add(held)
+	r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
+
+	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime"), userActor))
+	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+
+	_, refused := errors.AsType[*HeldError](r.sm.EditCategory(t.Context(), r.instanceID, "anime", r.p("torrents/anime-new"), userActor))
+	require.True(t, refused)
+	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+}
+
+func TestCategoryWritesReadNothingWhenNothingIsHeldAndNoShareRuns(t *testing.T) {
+	t.Parallel()
+	r := newTriggerRig(t)
+	managed := r.perRelease(hashA, "tv")
+	managed.AutoTMM = true
+	r.add(managed)
+	r.stub.FailSyncs = r.stub.Syncs() + 100
+
+	require.NoError(t, r.sm.EditCategory(t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor))
+	_, checked := errors.AsType[*HoldCheckError](r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"}, userActor))
+	require.False(t, checked)
+	require.Equal(t, 1, r.stub.Writes("torrents/editCategory"))
+	require.Equal(t, 1, r.stub.Writes("torrents/removeCategories"))
 }

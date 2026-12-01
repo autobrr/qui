@@ -101,8 +101,8 @@ type backupReader interface {
 
 type backupCategoryMutator interface {
 	CreateCategory(ctx context.Context, instanceID int, name string, path string) error
-	EditCategory(ctx context.Context, instanceID int, name string, path string) error
-	RemoveCategories(ctx context.Context, instanceID int, categories []string) error
+	EditCategory(ctx context.Context, instanceID int, name string, path string, actor qbittorrent.Actor) error
+	RemoveCategories(ctx context.Context, instanceID int, categories []string, actor qbittorrent.Actor) error
 }
 
 type backupTagMutator interface {

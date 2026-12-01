@@ -81,16 +81,27 @@ func (sm *SyncManager) CategorySaveFolder(ctx context.Context, d fsops.PathDiale
 	return CategorySavePath(d, category, categories, d.Clean(prefs.SavePath), version.ruleFor(prefs)), nil
 }
 
-func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (func(category string) (string, bool), error) {
+func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (func(category string) string, error) {
 	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return nil, err
 	}
 	categories := readCategories(owner, false)
-	return func(category string) (string, bool) {
-		cat, ok := categories[category]
-		return cat.SavePath, ok
+	return func(category string) string {
+		return categories[category].SavePath
 	}, nil
+}
+
+func (sm *SyncManager) editKeepsCategoryPaths(ctx context.Context, instanceID int, change Change) bool {
+	if change.Kind != ChangeEditCategory || change.KeepSavePath || change.EditDownloadPath {
+		return false
+	}
+	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return false
+	}
+	category, ok := readCategories(owner, false)[change.EditedCategory]
+	return ok && category.SavePath == change.Path
 }
 
 func (sm *SyncManager) categoryChangeStays(ctx context.Context, instanceID int, change Change) (func(*qbt.Torrent) bool, bool) {

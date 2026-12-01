@@ -1610,7 +1610,7 @@ func (h *TorrentsHandler) EditCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.syncManager.EditCategory(r.Context(), instanceID, req.Name, req.SavePath); err != nil {
+	if err := h.syncManager.EditCategory(r.Context(), instanceID, req.Name, req.SavePath, userActor); err != nil {
 		if respondIfRefused(w, err, instanceID, "torrents:editCategory") || respondIfInstanceDisabled(w, err, instanceID, "torrents:editCategory") {
 			return
 		}
@@ -1644,7 +1644,7 @@ func (h *TorrentsHandler) RemoveCategories(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := h.syncManager.RemoveCategories(r.Context(), instanceID, req.Categories); err != nil {
+	if err := h.syncManager.RemoveCategories(r.Context(), instanceID, req.Categories, userActor); err != nil {
 		if errors.Is(err, qbittorrent.ErrInvalidCategoryName) {
 			RespondError(w, http.StatusBadRequest, err.Error())
 			return

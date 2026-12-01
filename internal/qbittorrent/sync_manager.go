@@ -3872,8 +3872,8 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 	return nil
 }
 
-func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name string, path string) error {
-	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path}, Actor{Kind: ActorUser}); err != nil {
+func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name string, path string, actor Actor) error {
+	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path}, actor); err != nil {
 		return err
 	}
 
@@ -3912,13 +3912,13 @@ func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name st
 	return nil
 }
 
-func (sm *SyncManager) RemoveCategories(ctx context.Context, instanceID int, categories []string) error {
+func (sm *SyncManager) RemoveCategories(ctx context.Context, instanceID int, categories []string, actor Actor) error {
 	for _, cat := range categories {
 		if strings.ContainsAny(cat, "\r\n") {
 			return ErrInvalidCategoryName
 		}
 	}
-	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeRemoveCategories, Categories: categories}, Actor{Kind: ActorUser}); err != nil {
+	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeRemoveCategories, Categories: categories}, actor); err != nil {
 		return err
 	}
 
