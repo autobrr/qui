@@ -330,24 +330,39 @@ func TestRemoveCategoryFollowsTheVersionItReadAfterAFailedVersionRead(t *testing
 	}
 }
 
-func TestRemoveCategoryRefusesAHeldTorrentInASubcategoryOnlyWhenTheSubcategoryCanGo(t *testing.T) {
+func TestParentCategoryChangeRefusesAHeldTorrentInASubcategoryOnlyWithSubcategoriesOn(t *testing.T) {
 	t.Parallel()
+	remove := func(r *triggerRig) error {
+		return r.sm.RemoveCategories(r.t.Context(), r.instanceID, []string{"tv"}, userActor)
+	}
+	edit := func(r *triggerRig) error {
+		return r.sm.EditCategory(r.t.Context(), r.instanceID, "tv", r.p("torrents/tv-new"), userActor)
+	}
 	for name, tc := range map[string]struct {
+		change           func(r *triggerRig) error
+		endpoint         string
 		subcategoriesOff bool
 		refused          bool
 	}{
-		"qBittorrent 5.1 with subcategories off keeps the subcategory": {subcategoriesOff: true},
-		"qBittorrent 5.1 with subcategories on clears the subcategory": {refused: true},
+		"a delete with subcategories off keeps the subcategory": {change: remove, endpoint: "torrents/removeCategories", subcategoriesOff: true},
+		"a delete with subcategories on clears the subcategory": {change: remove, endpoint: "torrents/removeCategories", refused: true},
+		"an edit with subcategories off leaves the folder of the subcategory": {
+			change: edit, endpoint: "torrents/editCategory", subcategoriesOff: true,
+		},
+		"an edit with subcategories on changes the folder of the subcategory": {change: edit, endpoint: "torrents/editCategory", refused: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newTriggerRig(t)
 			r.stub.SubcategoriesOff = tc.subcategoriesOff
+			r.stub.AddCategory("tv", r.p("torrents/tv"))
 			r.stub.AddCategory("tv/hd", "")
-			r.add(r.perRelease(hashA, "tv/hd"))
+			held := r.perRelease(hashA, "tv/hd")
+			held.AutoTMM = true
+			r.add(held)
 			r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
 
-			err := r.sm.RemoveCategories(t.Context(), r.instanceID, []string{"tv"}, userActor)
+			err := tc.change(r)
 
 			_, refused := errors.AsType[*HeldError](err)
 			require.Equal(t, tc.refused, refused, "got %v", err)
@@ -357,7 +372,7 @@ func TestRemoveCategoryRefusesAHeldTorrentInASubcategoryOnlyWhenTheSubcategoryCa
 			} else {
 				require.NoError(t, err)
 			}
-			require.Equal(t, wantWrites, r.stub.Writes("torrents/removeCategories"))
+			require.Equal(t, wantWrites, r.stub.Writes(tc.endpoint))
 		})
 	}
 }

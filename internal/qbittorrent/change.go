@@ -175,6 +175,17 @@ func (c Change) inEditedCategory(t *qbt.Torrent) bool {
 	return t.AutoManaged && inCategoryTree(t.Category, c.EditedCategory)
 }
 
+func (c Change) namedCategories() []string {
+	switch c.Kind {
+	case ChangeEditCategory:
+		return []string{c.EditedCategory}
+	case ChangeRemoveCategories:
+		return c.Categories
+	default:
+		return nil
+	}
+}
+
 func (c Change) inRemovedCategories(t *qbt.Torrent) bool {
 	return slices.ContainsFunc(c.Categories, func(name string) bool {
 		return inCategoryTree(t.Category, name)

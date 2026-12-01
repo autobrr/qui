@@ -181,9 +181,9 @@ func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change
 		if err != nil || sm.editKeepsCategoryPaths(ctx, instanceID, change) {
 			return nil, err
 		}
-		if change.Kind == ChangeRemoveCategories && sm.subcategoriesOff(ctx, instanceID) {
+		if named := change.namedCategories(); named != nil && sm.subcategoriesOff(ctx, instanceID) {
 			return slices.DeleteFunc(torrents, func(t *qbt.Torrent) bool {
-				return !slices.Contains(change.Categories, t.Category)
+				return !slices.Contains(named, t.Category)
 			}), nil
 		}
 		return torrents, nil
