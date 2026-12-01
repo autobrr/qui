@@ -43,6 +43,20 @@
     "reportThis": "Signaler",
     "subtitle": "Votre rapport est envoyé aux mainteneurs de qui.",
     "textLabel": "Votre rapport",
+    "image": {
+      "hint": "Collez, déposez ou choisissez une image PNG, JPEG ou WebP.",
+      "pick": "Choisir une image",
+      "replace": "Remplacer",
+      "remove": "Retirer",
+      "reading": "Préparation de l'image…",
+      "preview": "L'image à envoyer",
+      "secrets": "qui retire les métadonnées de l'image, mais pas les secrets qu'elle contient. Vérifiez l'image avant de l'envoyer.",
+      "errors": {
+        "unsupported": "Choisissez une image PNG, JPEG ou WebP.",
+        "unreadable": "qui n'a pas pu lire cette image.",
+        "tooLarge": "L'image dépasse 10 Mo."
+      }
+    },
     "subject": {
       "notice": "Avis système",
       "noticeNote": "L'avis ci-dessus. Retirez-le pour signaler autre chose.",
@@ -301,7 +315,11 @@
     "copyValue": "Copier {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Compris"
+    "gotIt": "Compris",
+    "problemReports": {
+      "title": "Signaler un problème depuis qui",
+      "description": "Dites aux mainteneurs ce qui n'a pas marché. qui ajoute les détails utiles et n'envoie rien tant que vous ne l'avez pas fait."
+    }
   },
   "placeholders": {
     "search": "Rechercher...",

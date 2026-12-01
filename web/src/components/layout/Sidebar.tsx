@@ -18,7 +18,8 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { NAV_ITEMS } from "@/components/layout/navigation"
-import { ProblemReportButton, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
+import { ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
+import { SidebarProblemReportButton } from "@/components/problem-reports/SidebarProblemReportButton"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { UnifiedScopeDropdownSection } from "@/components/layout/UnifiedScopeDropdownSection"
 import { Logo } from "@/components/ui/Logo"
@@ -505,7 +506,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
             </DropdownMenuContent>
           </DropdownMenu>
           <div inert={iconOnly} className={cn("flex shrink-0 items-center gap-0.5", labelClassName)}>
-            <ProblemReportButton className={footerButtonClassName} />
+            <SidebarProblemReportButton className={footerButtonClassName} expanded={!iconOnly && !flyout} />
             <DropdownMenu>
               <Tooltip>
                 <TooltipTrigger asChild>

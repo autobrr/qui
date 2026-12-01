@@ -2449,11 +2449,12 @@ class ApiClient {
     return this.request<ProblemReportFacts>(`/problem-reports/facts?${params}`)
   }
 
-  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender): Promise<SentProblemReport> {
+  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender, image?: Blob): Promise<SentProblemReport> {
     const endpoint = "/problem-reports"
     const formData = new FormData()
     formData.append("report", JSON.stringify(report))
     formData.append("sender", JSON.stringify(sender))
+    if (image) formData.append("image", image, "image")
 
     const response = await ssoSafeFetch(`${API_BASE}${endpoint}`, {
       method: "POST",
