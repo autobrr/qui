@@ -72,13 +72,13 @@ func TestMigrationIdempotency(t *testing.T) {
 	ctx := t.Context()
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 
-	db1, err := New(dbPath)
+	db1, err := New(dbPath, "")
 	require.NoError(t, err, "Failed to initialize database first time")
 	var count1 int
 	require.NoError(t, db1.Conn().QueryRowContext(ctx, "SELECT COUNT(*) FROM migrations").Scan(&count1))
 	require.NoError(t, db1.Close())
 
-	db2, err := New(dbPath)
+	db2, err := New(dbPath, "")
 	require.NoError(t, err, "Failed to initialize database second time")
 	t.Cleanup(func() {
 		require.NoError(t, db2.Close())
@@ -412,7 +412,7 @@ func openTestDatabase(t *testing.T) *DB {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	require.NoError(t, os.WriteFile(dbPath, data, 0o600))
 
-	db, err := New(dbPath)
+	db, err := New(dbPath, "")
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, db.Close())
@@ -421,7 +421,7 @@ func openTestDatabase(t *testing.T) *DB {
 }
 
 func buildTestTemplate(path string) error {
-	db, err := New(path)
+	db, err := New(path, "")
 	if err != nil {
 		return err
 	}
@@ -1048,7 +1048,7 @@ func TestGetStmtConcurrentMissSharesOneStatement(t *testing.T) {
 func TestWriterLockWaitHonorsContext(t *testing.T) {
 	log.Logger = log.Output(io.Discard)
 	dbPath := filepath.Join(t.TempDir(), "test.db")
-	db, err := New(dbPath)
+	db, err := New(dbPath, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 
@@ -1111,7 +1111,7 @@ func TestWriterLockWaitHonorsContext(t *testing.T) {
 
 func TestNewStartsWhileAnotherConnectionReadsTheWAL(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
-	db, err := New(dbPath)
+	db, err := New(dbPath, "")
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 
@@ -1131,7 +1131,7 @@ func TestNewStartsWhileAnotherConnectionReadsTheWAL(t *testing.T) {
 	var held int
 	require.NoError(t, holder.QueryRowContext(t.Context(), "SELECT count(*) FROM string_pool").Scan(&held))
 
-	db, err = New(dbPath)
+	db, err = New(dbPath, "")
 	require.NoError(t, err)
 
 	_, err = holder.ExecContext(t.Context(), "ROLLBACK")

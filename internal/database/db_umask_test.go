@@ -19,7 +19,7 @@ func TestNew_DatabaseFilesOwnerOnly(t *testing.T) {
 	defer syscall.Umask(old)
 
 	dbPath := filepath.Join(t.TempDir(), "test.db")
-	db, err := New(dbPath)
+	db, err := New(dbPath, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 

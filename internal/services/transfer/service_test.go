@@ -383,7 +383,7 @@ func newRigOn(t *testing.T, source, target side, options ...func(*transfer.Confi
 
 func openDB(t *testing.T, path string) *database.DB {
 	t.Helper()
-	db, err := database.New(path)
+	db, err := database.New(path, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	return db

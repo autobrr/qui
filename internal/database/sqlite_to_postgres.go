@@ -224,6 +224,7 @@ func bootstrapPostgresSchema(pgDSN string) error {
 	bootstrapDB, err := Open(OpenOptions{
 		Engine:      string(DialectPostgres),
 		PostgresDSN: pgDSN,
+		Migrations:  EmbeddedMigrations(),
 	})
 	if err != nil {
 		return fmt.Errorf("bootstrap postgres schema: %w", err)

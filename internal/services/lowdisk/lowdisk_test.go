@@ -278,14 +278,14 @@ func TestADismissSurvivesARestart(t *testing.T) {
 	path := testdb.CloneMigratedSQLite(t, "lowdisk-restart")
 	disk := &fakeDisk{free: lowFree, total: 10 * gb}
 
-	db, err := database.Open(database.OpenOptions{Engine: string(database.DialectSQLite), SQLitePath: path})
+	db, err := database.New(path, "")
 	require.NoError(t, err)
 	monitor, notices, _ := newMonitor(t, db, disk)
 	require.NoError(t, monitor.Check(t.Context()))
 	require.NoError(t, notices.Dismiss(t.Context(), systemnotice.LowDisk))
 	require.NoError(t, db.Close())
 
-	db, err = database.Open(database.OpenOptions{Engine: string(database.DialectSQLite), SQLitePath: path})
+	db, err = database.New(path, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	monitor, notices, _ = newMonitor(t, db, disk)

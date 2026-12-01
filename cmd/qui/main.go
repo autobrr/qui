@@ -252,7 +252,7 @@ If no --config-dir is specified, uses the OS-specific default location:
 				cfg.SetDataDir(dataDir)
 			}
 
-			db, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath())
+			db, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
 			if err != nil {
 				return fmt.Errorf("failed to initialize database: %w", err)
 			}
@@ -345,7 +345,7 @@ If no --config-dir is specified, uses the OS-specific default location:
 				}
 			}
 
-			db, err := database.OpenFromConfig(cfg.Config, dbPath)
+			db, err := database.OpenFromConfig(cfg.Config, dbPath, buildinfo.Version)
 			if err != nil {
 				return fmt.Errorf("failed to initialize database: %w", err)
 			}
@@ -614,7 +614,7 @@ func (app *Application) runServer() {
 		Str("base_url", dodoClient.BaseURL()).
 		Msg("Initialized Dodo Payments client")
 
-	db, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath())
+	db, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize database")
 	}

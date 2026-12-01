@@ -140,7 +140,7 @@ func databasePath(configDir string) string {
 
 func openDatabase(t *testing.T, path string) *database.DB {
 	t.Helper()
-	db, err := database.New(path)
+	db, err := database.New(path, "")
 	require.NoError(t, err)
 	return db
 }

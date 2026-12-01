@@ -87,7 +87,7 @@ func BenchmarkFullMigrationTestDB(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		db, err := database.New(filepath.Join(parent, fmt.Sprintf("full-%d.db", i)))
+		db, err := database.New(filepath.Join(parent, fmt.Sprintf("full-%d.db", i)), "")
 		if err != nil {
 			b.Fatalf("create full migration db: %v", err)
 		}
@@ -112,7 +112,7 @@ func BenchmarkClonedMigratedTestDB(b *testing.B) {
 		if err := copyFile(templatePath, dbPath); err != nil {
 			b.Fatalf("clone migrated template: %v", err)
 		}
-		db, err := database.New(dbPath)
+		db, err := database.New(dbPath, "")
 		if err != nil {
 			b.Fatalf("open cloned migration db: %v", err)
 		}
