@@ -1168,6 +1168,8 @@
         "updateAvailable": "Update verfügbar",
         "upToDate": "Aktuell",
         "upToDateDetail": "Neueste Version läuft",
+        "couldNotCheck": "Prüfung fehlgeschlagen",
+        "couldNotCheckDetail": "Keine Update-Prüfung war erfolgreich",
         "notCheckedYet": "Noch nicht geprüft",
         "lastChecked": "Zuletzt geprüft {{date}}"
       }

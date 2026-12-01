@@ -1168,6 +1168,8 @@
         "updateAvailable": "Mise à jour disponible",
         "upToDate": "À jour",
         "upToDateDetail": "Utilise la dernière version",
+        "couldNotCheck": "Vérification impossible",
+        "couldNotCheckDetail": "Aucune vérification des mises à jour n'a réussi",
         "notCheckedYet": "Pas encore vérifié",
         "lastChecked": "Dernière vérification {{date}}"
       }

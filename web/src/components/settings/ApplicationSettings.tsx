@@ -19,7 +19,7 @@ import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSelfUpdate } from "@/hooks/useSelfUpdate"
-import { api } from "@/lib/api"
+import { APIError, api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { cn, formatDuration } from "@/lib/utils"
 import type { User } from "@/types"
@@ -50,9 +50,10 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     staleTime: 60 * 1000,
   })
   const latestVersionQuery = useQuery({
-    queryKey: ["latest-version"],
-    queryFn: () => api.getLatestVersion(),
+    queryKey: ["latest-version", "update-check"],
+    queryFn: () => api.getUpdateCheck(),
     staleTime: 5 * 60 * 1000,
+    retry: (failureCount, error) => !(error instanceof APIError && error.status === 503) && failureCount < 3,
   })
 
   const selfUpdate = useSelfUpdate()
@@ -93,6 +94,9 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     }
     if (latest) {
       return { label: t("application.build.statuses.updateAvailable"), detail: latest.tag_name }
+    }
+    if (latestVersionQuery.isError) {
+      return { label: t("application.build.statuses.couldNotCheck"), detail: t("application.build.statuses.couldNotCheckDetail") }
     }
     return { label: t("application.build.statuses.upToDate"), detail: t("application.build.statuses.upToDateDetail") }
   }

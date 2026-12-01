@@ -1168,6 +1168,8 @@
         "updateAvailable": "Update available",
         "upToDate": "Up to date",
         "upToDateDetail": "Running the latest version",
+        "couldNotCheck": "Could not check",
+        "couldNotCheckDetail": "No update check has succeeded",
         "notCheckedYet": "Not checked yet",
         "lastChecked": "Last checked {{date}}"
       }

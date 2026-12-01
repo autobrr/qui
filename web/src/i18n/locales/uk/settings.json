@@ -1186,6 +1186,8 @@
         "updateAvailable": "Оновлення доступне",
         "upToDate": "Актуально",
         "upToDateDetail": "Працює остання версія",
+        "couldNotCheck": "Не вдалося перевірити",
+        "couldNotCheckDetail": "Жодна перевірка оновлень не була успішною",
         "notCheckedYet": "Ще не перевірено",
         "lastChecked": "Востаннє перевірено {{date}}"
       }
