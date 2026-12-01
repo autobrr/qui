@@ -53,7 +53,7 @@ func refusalCooldown(resp *http.Response, body []byte, now time.Time) (time.Dura
 	}
 	var info refusalInfo
 	if json.Unmarshal(answer.Info, &info) == nil {
-		if seconds, err := info.TTL.Float64(); err == nil && seconds > 0 {
+		if seconds, err := info.TTL.Float64(); err == nil && seconds > 0 && seconds <= float64(maxRetryAfterSeconds) {
 			return time.Duration(seconds * float64(time.Second)), true
 		}
 	}

@@ -248,9 +248,6 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 		for file := range files {
 			name = label(file)
 		}
-		mu.Lock()
-		arrived = append(arrived, name)
-		mu.Unlock()
 		switch name {
 		case "scan2":
 			ctx = slotQueueProbe{Context: ctx, queued: sync.OnceFunc(func() { close(scan2Queued) })}
@@ -259,6 +256,9 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 		case "scan3":
 			<-completionQueued
 		}
+		mu.Lock()
+		arrived = append(arrived, name)
+		mu.Unlock()
 		return gazellemusic.FindMatch(ctx, client, torrentBytes, files, total)
 	}
 

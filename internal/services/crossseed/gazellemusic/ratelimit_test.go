@@ -115,6 +115,9 @@ func TestRefusalStartsACooldownOfTheLengthTheSiteGives(t *testing.T) {
 		{name: "Retry-After past the longest duration falls through to ttl", answer: func(time.Time) gazelleAnswer {
 			return refused("9223372037", fmt.Sprintf(rateLimitBody, "20"))
 		}, want: 20 * time.Second},
+		{name: "ttl past the longest duration falls through to 1 minute", answer: func(time.Time) gazelleAnswer {
+			return refused("", fmt.Sprintf(rateLimitBody, "9223372037"))
+		}, want: time.Minute},
 		{name: "Retry-After date of now falls through to ttl", answer: func(now time.Time) gazelleAnswer {
 			return refused(now.UTC().Format(http.TimeFormat), fmt.Sprintf(rateLimitBody, "20"))
 		}, want: 20 * time.Second},
