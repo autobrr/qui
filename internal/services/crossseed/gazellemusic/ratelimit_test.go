@@ -247,6 +247,43 @@ func TestRequestWaitingAtThePaceSendsNothingUntilTheCooldownEnds(t *testing.T) {
 	})
 }
 
+func TestCallerThatMayNotWaitGoesWhenTheCooldownEndsBeforeItsTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		site := newFakeGazelleSite(t, gazelleAnswer{status: http.StatusTooManyRequests, retryAfter: "5", release: release})
+		client := site.client("orpheus.network", NewRequestSlots())
+
+		refusedErr := make(chan error, 1)
+		go func() { refusedErr <- client.CheckKey(t.Context()) }()
+		synctest.Wait()
+		searchErr := make(chan error, 1)
+		go func() {
+			_, err := client.SearchByHash(t.Context(), testHash(t))
+			searchErr <- err
+		}()
+		synctest.Wait()
+		downloadErr := make(chan error, 1)
+		go func() {
+			_, err := client.DownloadTorrent(t.Context(), 1, 0)
+			downloadErr <- err
+		}()
+		synctest.Wait()
+
+		close(release)
+		requireRateLimited(t, <-refusedErr, "Orpheus", time.Now().Add(5*time.Second))
+		if err := <-searchErr; err != nil {
+			t.Fatalf("the waiting search: %v", err)
+		}
+		if err := <-downloadErr; err != nil {
+			t.Fatalf("the download whose turn came after the cooldown: %v", err)
+		}
+		gap := 4615384616 * time.Nanosecond
+		if sent := site.sentAt(); !slices.Equal(sent, []time.Duration{0, 5 * time.Second, 5*time.Second + gap}) {
+			t.Fatalf("the site got requests at %v", sent)
+		}
+	})
+}
+
 func TestCooldownThatEndsBeforeTheDeadlineIsWaitedOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		site := newFakeGazelleSite(t, refused("20", ""))

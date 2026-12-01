@@ -17,8 +17,8 @@ When the Request gap ends, the first caller to ask gets the slot. A fairness rul
 
 No lint rule guards the module. All sends to an indexer are in one large service file, so a rule on the file path catches almost no wrong call.
 
-## Amendment 2026-12-01: RED/OPS sites have a Request slot, and only downloads with no person waiting sit out a cooldown
+## Amendment 2026-12-01: RED/OPS sites have a Request slot, and only the search dialog's Add and the key check never wait out a cooldown
 
 A RED/OPS site has a Request slot that every request waits for at the site's pace: searches, API key checks, and torrent downloads too. Orpheus opens it 13 times a minute, evenly spaced, and Redacted 10 times in 10 seconds. A refusal for the rate limit starts a Rate-limit cooldown that blocks every request to the site.
 
-A download with no person waiting, in a completion search or a Library Scan, waits out a cooldown of up to 60 seconds. The search dialog's Add and the API key check never wait out a cooldown: they fail at once, so an Add click still never hangs on one. Both still wait for their turn at the pace, at most about 4.6 seconds on Orpheus. Indexers keep the rules above.
+A download with no person waiting, in a completion search or a Library Scan, waits out a cooldown of up to 60 seconds. The search dialog's Add and the API key check never wait out a cooldown: they fail at once, so an Add click still never hangs on one. Both still wait for their turn at the pace: about 4.6 seconds on Orpheus for each request ahead of them. Indexers keep the rules above.

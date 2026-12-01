@@ -171,7 +171,7 @@ When a site refuses a request for its rate limit (HTTP 429, or a response with t
 
 - **Searches (completion search, manual search, Library Scan):** Each search has 45 seconds for its RED/OPS lookup. A lookup waits out a cooldown that ends within those 45 seconds, then asks. Otherwise it fails at once, and the search reports it as failed with the time the cooldown ends.
 - **Match downloads (completion search, Library Scan):** When a completion search or Library Scan finds a match, downloading the `.torrent` waits out a cooldown of up to 60 seconds. A longer cooldown fails the add.
-- **Search dialog Add button and settings API key check:** Neither waits out a cooldown. During a cooldown, **Add** fails at once, and the API key check sends nothing and shows the "could not check the key" warning instead of a rejected key. Both still wait for their turn at the site's pace (at most about 4.6 seconds on Orpheus).
+- **Search dialog Add button and settings API key check:** Neither waits out a cooldown. During a cooldown, **Add** fails at once, and the API key check sends nothing and shows the "could not check the key" warning instead of a rejected key. Both still wait for their turn at the site's pace: about 4.6 seconds on Orpheus for each request ahead of them.
 
 Gazelle and Torznab also differ in how qui applies time-based search constraints:
 

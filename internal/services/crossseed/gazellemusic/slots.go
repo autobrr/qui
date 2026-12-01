@@ -111,14 +111,12 @@ func (s *siteSlot) take(ctx context.Context, cooldownWait time.Duration) error {
 func (s *siteSlot) turn(ctx context.Context, ticket uint64, cooldownWait time.Duration) (time.Time, error) {
 	now := time.Now()
 	deadline, hasDeadline := ctx.Deadline()
+	ahead := time.Duration(slices.Index(s.queue, ticket)) * s.interval
 	start := later(now, s.lastSent.Add(s.interval))
-	if now.Before(s.cooldownEnd) {
-		if s.cooldownEnd.Sub(now) > cooldownWait || (hasDeadline && !s.cooldownEnd.Before(deadline)) {
-			return time.Time{}, &RateLimitedError{Site: s.name, Until: s.cooldownEnd}
-		}
-		start = later(start, s.cooldownEnd)
+	if s.cooldownEnd.After(start.Add(ahead)) && (s.cooldownEnd.Sub(now) > cooldownWait || (hasDeadline && !s.cooldownEnd.Before(deadline))) {
+		return time.Time{}, &RateLimitedError{Site: s.name, Until: s.cooldownEnd}
 	}
-	turn := start.Add(time.Duration(slices.Index(s.queue, ticket)) * s.interval)
+	turn := later(start, s.cooldownEnd).Add(ahead)
 	if hasDeadline && turn.After(deadline) {
 		return time.Time{}, fmt.Errorf("rate limit wait failed: %w: the turn at %s comes after the deadline", context.DeadlineExceeded, turn.Format(time.RFC3339))
 	}
