@@ -1168,6 +1168,9 @@
         "updateAvailable": "Actualització disponible",
         "upToDate": "Al dia",
         "upToDateDetail": "S'està executant l'última versió",
+        "couldNotCheck": "No s'ha pogut comprovar",
+        "couldNotCheckDetail": "Cap comprovació d'actualitzacions no ha tingut èxit",
+        "requestFailedDetail": "La sol·licitud a qui ha fallat",
         "notCheckedYet": "Encara no s'ha comprovat",
         "lastChecked": "Última comprovació: {{date}}"
       }

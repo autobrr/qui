@@ -7019,7 +7019,7 @@ paths:
       tags:
         - System
       summary: Check for latest version
-      description: Check if a newer version of qui is available
+      description: Returns the result of the last successful update check. A failed check keeps the result of the check before it.
       responses:
         '200':
           description: Update available - newer version found
@@ -7028,7 +7028,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/LatestVersionResponse'
         '204':
-          description: No update available - current version is latest
+          description: No update available - the last update check found no newer version
+        '503':
+          description: No update check has succeeded, because update checks are off, the first check has not run yet, or every check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/version:
     get:

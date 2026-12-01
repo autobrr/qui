@@ -78,6 +78,12 @@ func (s *Service) GetLatestRelease(_ context.Context) *version.Release {
 	return s.latestRelease
 }
 
+func (s *Service) LastCheck(_ context.Context) (*version.Release, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.latestRelease, !s.lastChecked.IsZero()
+}
+
 func (s *Service) CheckUpdates(ctx context.Context) {
 	if !s.isEnabled.Load() {
 		s.log.Trace().Msg("skipping update check - disabled in config")
@@ -90,6 +96,10 @@ func (s *Service) CheckUpdates(ctx context.Context) {
 }
 
 func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, error) {
+	if version.IsDevelop(s.currentVersion) {
+		return nil, nil
+	}
+
 	s.log.Trace().Msg("checking for updates")
 
 	newAvailable, release, err := s.releaseChecker.CheckNewVersion(ctx, s.currentVersion)
@@ -97,17 +107,19 @@ func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, e
 		return nil, err
 	}
 
-	if !newAvailable || release == nil {
-		s.mu.Lock()
-		s.latestRelease = nil
-		s.mu.Unlock()
-		return nil, nil
-	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if !s.isEnabled.Load() {
+		return nil, nil
+	}
+
 	s.lastChecked = time.Now()
+	if !newAvailable || release == nil {
+		s.latestRelease = nil
+		return nil, nil
+	}
+
 	s.latestRelease = release
 	if s.lastTag == release.TagName {
 		return release, nil

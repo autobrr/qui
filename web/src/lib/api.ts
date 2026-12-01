@@ -2511,12 +2511,15 @@ class ApiClient {
 
   async getLatestVersion(): Promise<LatestRelease | null> {
     try {
-      const response = await this.request<LatestRelease | null>("/version/latest")
-
-      return response ?? null
+      return await this.getUpdateCheck()
     } catch {
       return null
     }
+  }
+
+  async getUpdateCheck(): Promise<LatestRelease | null> {
+    const response = await this.request<LatestRelease | null>("/version/latest")
+    return response ?? null
   }
 
   async getSystemNotices(): Promise<SystemNotice[]> {
