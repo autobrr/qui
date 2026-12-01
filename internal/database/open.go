@@ -55,16 +55,16 @@ func mustSub(fsys fs.FS, dir string) fs.FS {
 	return sub
 }
 
-func Open(opts OpenOptions) (*DB, error) {
+func Open(opts OpenOptions) (*DB, PreMigrationCopy, error) {
 	dialect, err := parseDialect(opts.Engine)
 	if err != nil {
-		return nil, err
+		return nil, PreMigrationCopy{}, err
 	}
 
 	switch dialect {
 	case DialectSQLite:
 		if strings.TrimSpace(opts.SQLitePath) == "" {
-			return nil, errors.New("sqlite database path is required")
+			return nil, PreMigrationCopy{}, errors.New("sqlite database path is required")
 		}
 		return openSQLite(opts)
 	case DialectPostgres:
@@ -73,26 +73,28 @@ func Open(opts OpenOptions) (*DB, error) {
 			dsn = buildPostgresDSN(opts)
 		}
 		if dsn == "" {
-			return nil, errors.New("postgres dsn is required")
+			return nil, PreMigrationCopy{}, errors.New("postgres dsn is required")
 		}
-		return newPostgres(dsn, opts)
+		db, err := newPostgres(dsn, opts)
+		return db, PreMigrationCopy{}, err
 	default:
-		return nil, fmt.Errorf("unsupported database engine %q", opts.Engine)
+		return nil, PreMigrationCopy{}, fmt.Errorf("unsupported database engine %q", opts.Engine)
 	}
 }
 
 func New(databasePath, version string) (*DB, error) {
-	return Open(OpenOptions{
+	db, _, err := Open(OpenOptions{
 		Engine:     string(DialectSQLite),
 		SQLitePath: databasePath,
 		Version:    version,
 		Migrations: EmbeddedMigrations(),
 	})
+	return db, err
 }
 
-func OpenFromConfig(cfg *domain.Config, sqlitePath, version string) (*DB, error) {
+func OpenFromConfig(cfg *domain.Config, sqlitePath, version string) (*DB, PreMigrationCopy, error) {
 	if cfg == nil {
-		return nil, errors.New("nil config")
+		return nil, PreMigrationCopy{}, errors.New("nil config")
 	}
 
 	return Open(OpenOptions{

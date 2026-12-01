@@ -294,6 +294,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 ## Updating qui
 
 - **Self-update**: qui replaces its own binary with a verified release, then restarts. _Avoid_: Upgrade, auto-update.
+- **Pre-migration copy**: The copy of the SQLite database that qui saves just before it applies a migration, so that the older version can run again. _Avoid_: backup (that is the Backups feature for torrents and the `.bak` binary of a Self-update), snapshot (that is the Sync snapshot).
 - **Update channel**: The releases that the update check and Self-update offer: Stable, the tagged releases, or Nightly, which adds the Nightly builds. It defaults to the channel of the running build. _Avoid_: Release track, branch.
 - **Nightly**: A signed prerelease that the release workflow builds from `develop` each night that `develop` moved, versioned as the next minor with the date, such as `v1.38.0-nightly.20261201`. _Avoid_: Beta, develop build (that is the `:develop` image of each push).
 - **Restart**: qui shuts down the same way it does on SIGTERM and starts again as the same process. _Avoid_: Reload (suggests a config re-read without a restart).

@@ -85,7 +85,7 @@ func NewMigratedPostgres(t testing.TB, name string) *database.DB {
 		adminPool.Close()
 		t.Fatalf("configure PostgreSQL test schema: %v", err)
 	}
-	db, err := database.Open(database.OpenOptions{Engine: string(database.DialectPostgres), PostgresDSN: testDSN, Migrations: database.EmbeddedMigrations()})
+	db, _, err := database.Open(database.OpenOptions{Engine: string(database.DialectPostgres), PostgresDSN: testDSN, Migrations: database.EmbeddedMigrations()})
 	if err != nil {
 		_, _ = adminPool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE")
 		adminPool.Close()

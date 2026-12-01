@@ -129,7 +129,7 @@ func TestMigratedSQLiteFilesmanagerCleanupPostgresIntegration(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, report.Applied)
 
-	pgDB, err := Open(OpenOptions{
+	pgDB, _, err := Open(OpenOptions{
 		Engine:      string(DialectPostgres),
 		PostgresDSN: testDSN,
 		Migrations:  EmbeddedMigrations(),
@@ -157,7 +157,7 @@ func openPostgresTestDB(t *testing.T) (*DB, context.Context) {
 	t.Helper()
 
 	ctx, testDSN := openPostgresTestSchema(t)
-	db, err := Open(OpenOptions{
+	db, _, err := Open(OpenOptions{
 		Engine:      string(DialectPostgres),
 		PostgresDSN: testDSN,
 		Migrations:  EmbeddedMigrations(),
@@ -251,4 +251,43 @@ func TestImportForeignKeysIgnoreOtherSchemasPostgresIntegration(t *testing.T) {
 	fks, err := postgresForeignKeysForTable(ctx, tx, "linker")
 	require.NoError(t, err)
 	require.Empty(t, fks, "a foreign key into another schema must not filter the copy against a local table")
+}
+
+func TestVersionRecordPostgresIntegration(t *testing.T) {
+	t.Parallel()
+
+	ctx, dsn := openPostgresTestSchema(t)
+	open := func(version string, extra ...string) PreMigrationCopy {
+		t.Helper()
+		set := migrationSetWithExtras(t, EmbeddedMigrations().Postgres, extra...)
+		db, copied, err := Open(OpenOptions{Engine: string(DialectPostgres), PostgresDSN: dsn, Version: version, Migrations: Migrations{Postgres: set}})
+		require.NoError(t, err)
+		require.NoError(t, db.Close())
+		return copied
+	}
+	record := func() (string, *string) {
+		t.Helper()
+		pool, err := pgxpool.New(ctx, dsn)
+		require.NoError(t, err)
+		defer pool.Close()
+		var opened string
+		var stable *string
+		require.NoError(t, pool.QueryRow(ctx, "SELECT last_opened, last_stable FROM database_version WHERE id = 1").Scan(&opened, &stable))
+		return opened, stable
+	}
+
+	require.Zero(t, open("v1.38.0"))
+	opened, stable := record()
+	require.Equal(t, "1.38.0", opened)
+	require.Equal(t, new("1.38.0"), stable)
+
+	require.Zero(t, open("v1.39.0-nightly.20261201"))
+	opened, stable = record()
+	require.Equal(t, "1.39.0-nightly.20261201", opened)
+	require.Equal(t, new("1.38.0"), stable)
+
+	require.Zero(t, open("v1.39.0-nightly.20261202", "a"))
+	opened, stable = record()
+	require.Equal(t, "1.39.0-nightly.20261202", opened)
+	require.Nil(t, stable)
 }
