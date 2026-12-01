@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { LicenseError, LicensePortalLink } from "@/components/themes/LicenseError"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -30,7 +30,6 @@ type SupportDialogProps = {
 
 const LICENSE_PLAN = "license"
 const LINK = "-my-2 py-2 underline underline-offset-4 hover:text-foreground"
-const PHONE_BOTTOM = "pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
 
 function focusContent(event: Event) {
   event.preventDefault()
@@ -44,27 +43,30 @@ export function SupportDialogRoot() {
 export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
   const { t } = useTranslation("common")
   const isPhone = useIsPhone()
+  const { isSupporter } = useHasPremiumAccess()
+  const state = useSupportState(open)
+  const close = () => onOpenChange(false)
 
   if (isPhone) {
     return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="max-h-[94dvh] outline-none" onOpenAutoFocus={focusContent}>
-          <DrawerTitle className="sr-only">{t("support.title")}</DrawerTitle>
-          <DrawerDescription className="sr-only">{t("support.description")}</DrawerDescription>
-          <DrawerClose asChild>
-            <button
-              type="button"
-              aria-label={t("actions.close")}
-              className="absolute top-0 right-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </DrawerClose>
-          <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-5">
-            <SupportBody onClose={() => onOpenChange(false)} />
-          </div>
-        </DrawerContent>
-      </Drawer>
+      <BottomSheet
+        open={open}
+        onOpenChange={onOpenChange}
+        titleHidden
+        title={t("support.title")}
+        description={t("support.description")}
+        footer={isSupporter || state.addingKey ? undefined : <Checkout planId={state.planId} onAddKey={() => state.setAddingKey(true)} />}
+      >
+        <button
+          type="button"
+          aria-label={t("actions.close")}
+          onClick={close}
+          className="absolute top-0 right-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <SupportBody state={state} inlineCheckout={false} onClose={close} />
+      </BottomSheet>
     )
   }
 
@@ -77,9 +79,66 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
       >
         <DialogTitle className="sr-only">{t("support.title")}</DialogTitle>
         <DialogDescription className="sr-only">{t("support.description")}</DialogDescription>
-        <SupportBody onClose={() => onOpenChange(false)} />
+        <SupportBody state={state} inlineCheckout onClose={close} />
       </DialogContent>
     </Dialog>
+  )
+}
+
+type SupportState = {
+  planId: string
+  setPlanId: (planId: string) => void
+  addingKey: boolean
+  setAddingKey: (addingKey: boolean) => void
+}
+
+function useSupportState(open: boolean): SupportState {
+  const [planId, setPlanId] = useState<string>(DODO_SUPPORTER_PLANS[0].id)
+  const [addingKey, setAddingKey] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setPlanId(DODO_SUPPORTER_PLANS[0].id)
+      setAddingKey(false)
+    }
+  }
+  return { planId, setPlanId, addingKey, setAddingKey }
+}
+
+function useSupporterPlan(planId: string) {
+  const { hasPremiumAccess } = useHasPremiumAccess()
+  const { data: licenses } = useLicenseDetails()
+  const themeLicense = licenses?.find((license) => license.productName !== SUPPORTER_PRODUCT_NAME)
+  const licensed = hasPremiumAccess || Boolean(themeLicense)
+  const selectedId = licensed && planId === LICENSE_PLAN ? DODO_SUPPORTER_PLANS[0].id : planId
+  const supporterPlan = DODO_SUPPORTER_PLANS.find((plan) => plan.id === selectedId)
+  return { licenses, licensed, selectedId, supporterPlan }
+}
+
+function Checkout({ planId, onAddKey }: { planId: string; onAddKey: () => void }) {
+  const { t } = useTranslation("common")
+  const { licenses, supporterPlan } = useSupporterPlan(planId)
+
+  return (
+    <div className="space-y-2">
+      <Button className="h-12 w-full justify-between px-4 aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:h-11" asChild>
+        {supporterPlan ? (
+          <a href={supporterPlan.url} target="_blank" rel="noopener noreferrer" onClick={isDemo ? undefined : onAddKey}>
+            <span className="font-medium">{t("support.checkout")}</span>
+            <span className="tabular-nums opacity-90">{t("support.plans.yearly", { price: supporterPlan.price })}</span>
+          </a>
+        ) : (
+          <a href={licenses ? themeLicenseCheckoutUrl() : undefined} aria-disabled={!licenses || undefined}>
+            <span className="font-medium">{t("support.checkout")}</span>
+            <span className="tabular-nums opacity-90">{t("support.fromPrice", { price: THEME_LICENSE_MIN_PRICE })}</span>
+          </a>
+        )}
+      </Button>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {supporterPlan ? t("support.terms.yearly", { price: supporterPlan.price }) : t("support.terms.license", { price: THEME_LICENSE_MIN_PRICE })}
+      </p>
+    </div>
   )
 }
 
@@ -111,23 +170,20 @@ function ReleaseMap({ days }: { days: number[] }) {
   )
 }
 
-function SupportBody({ onClose }: { onClose: () => void }) {
+function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; inlineCheckout: boolean; onClose: () => void }) {
   const { t } = useTranslation("common")
-  const isPhone = useIsPhone()
-  const { hasPremiumAccess, isSupporter } = useHasPremiumAccess()
+  const { isSupporter } = useHasPremiumAccess()
   const reminder = useSupportReminder()
   const [reminderDays] = useState(reminder.due ? reminder.days : null)
-  const { data: licenses } = useLicenseDetails()
   const deleteLicense = useDeleteLicense()
-  const [addingKey, setAddingKey] = useState(false)
-  const [planId, setPlanId] = useState<string>(DODO_SUPPORTER_PLANS[0].id)
+  const { planId, setPlanId, addingKey, setAddingKey } = state
+  const { licenses, licensed, selectedId, supporterPlan } = useSupporterPlan(planId)
 
   useEffect(() => {
     if (reminder.due) answerReminder()
   }, [reminder.due])
 
   const supporterKey = licenses?.find((license) => license.productName === SUPPORTER_PRODUCT_NAME)
-  const themeLicense = licenses?.find((license) => license.productName !== SUPPORTER_PRODUCT_NAME)
   const removeKey = supporterKey && (
     <button
       type="button"
@@ -141,7 +197,7 @@ function SupportBody({ onClose }: { onClose: () => void }) {
 
   if (isSupporter) {
     return (
-      <div className={cn("space-y-4", isPhone && PHONE_BOTTOM)}>
+      <div className="space-y-4">
         <Heading>
           <Heart className="h-4 w-4 fill-current text-red-500" />
           {t("support.supporter.title")}
@@ -163,16 +219,13 @@ function SupportBody({ onClose }: { onClose: () => void }) {
 
   if (addingKey) {
     return (
-      <div className={cn("space-y-4", isPhone && PHONE_BOTTOM)}>
+      <div className="space-y-4">
         <Heading>{t("support.addKey")}</Heading>
         <SupporterKeyForm onDone={() => setAddingKey(false)} />
       </div>
     )
   }
 
-  const licensed = hasPremiumAccess || Boolean(themeLicense)
-  const selectedId = licensed && planId === LICENSE_PLAN ? DODO_SUPPORTER_PLANS[0].id : planId
-  const supporterPlan = DODO_SUPPORTER_PLANS.find((plan) => plan.id === selectedId)
   const releaseDays = import.meta.env.VITE_RELEASE_DAYS ?? []
 
   const row = (id: string, title: string, note: string, tag?: string) => (
@@ -237,24 +290,7 @@ function SupportBody({ onClose }: { onClose: () => void }) {
         )}
       </RadioGroup>
 
-      <div className={cn("space-y-2", isPhone && "sticky bottom-0 order-last -mx-5 border-t bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]")}>
-        <Button className="h-12 w-full justify-between px-4 aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:h-11" asChild>
-          {supporterPlan ? (
-            <a href={supporterPlan.url} target="_blank" rel="noopener noreferrer" onClick={isDemo ? undefined : () => setAddingKey(true)}>
-              <span className="font-medium">{t("support.checkout")}</span>
-              <span className="tabular-nums opacity-90">{t("support.plans.yearly", { price: supporterPlan.price })}</span>
-            </a>
-          ) : (
-            <a href={licenses ? themeLicenseCheckoutUrl() : undefined} aria-disabled={!licenses || undefined}>
-              <span className="font-medium">{t("support.checkout")}</span>
-              <span className="tabular-nums opacity-90">{t("support.fromPrice", { price: THEME_LICENSE_MIN_PRICE })}</span>
-            </a>
-          )}
-        </Button>
-        <p className="text-xs leading-5 text-muted-foreground">
-          {supporterPlan ? t("support.terms.yearly", { price: supporterPlan.price }) : t("support.terms.license", { price: THEME_LICENSE_MIN_PRICE })}
-        </p>
-      </div>
+      {inlineCheckout && <Checkout planId={planId} onAddKey={() => setAddingKey(true)} />}
 
       <div className="space-y-2.5 text-xs leading-5 text-muted-foreground max-sm:space-y-3 max-sm:text-13">
         <p>{supporterPlan ? t("support.perks.yearly") : t("support.perks.license")}</p>

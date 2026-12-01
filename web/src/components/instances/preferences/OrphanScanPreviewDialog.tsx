@@ -15,7 +15,7 @@ import { useIncognito } from "@/lib/incognito"
 import { formatBytes } from "@/lib/utils"
 import type { OrphanScanFile } from "@/types"
 import { Download, Folder, Loader2, Trash2 } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -28,6 +28,16 @@ interface OrphanScanPreviewDialogProps {
 
 const PAGE_SIZE = 200
 
+interface LoadedFiles {
+  page?: OrphanScanFile[]
+  files: OrphanScanFile[]
+}
+
+function appendNewFiles(files: OrphanScanFile[], page: OrphanScanFile[]): OrphanScanFile[] {
+  const seen = new Set(files.map((f) => f.id))
+  return [...files, ...page.filter((f) => !seen.has(f.id))]
+}
+
 export function OrphanScanPreviewDialog({
   open,
   onOpenChange,
@@ -38,7 +48,7 @@ export function OrphanScanPreviewDialog({
   const { formatISOTimestamp } = useDateTimeFormatters()
   const incognito = useIncognito()
   const [offset, setOffset] = useState(0)
-  const [files, setFiles] = useState<OrphanScanFile[]>([])
+  const [loaded, setLoaded] = useState<LoadedFiles>({ files: [] })
   const [isExporting, setIsExporting] = useState(false)
 
   const runQuery = useOrphanScanRun(instanceId, runId, {
@@ -49,19 +59,11 @@ export function OrphanScanPreviewDialog({
 
   const confirmMutation = useConfirmOrphanScanDeletion(instanceId)
 
-  useEffect(() => {
-    const page = runQuery.data?.files
-    if (!page) return
-
-    setFiles((prev) => {
-      const seen = new Set(prev.map((f) => f.id))
-      const next = [...prev]
-      for (const item of page) {
-        if (!seen.has(item.id)) next.push(item)
-      }
-      return next
-    })
-  }, [runQuery.data])
+  const page = runQuery.data?.files
+  if (page && page !== loaded.page) {
+    setLoaded({ page, files: appendNewFiles(loaded.files, page) })
+  }
+  const files = loaded.files
 
   const run = runQuery.data
   const totalItems = run?.filesFound ?? 0

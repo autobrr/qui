@@ -5,7 +5,6 @@
 
 import { RunFooter } from "@/components/cross-seed/RunFooter"
 import { AutoResumeSwitch, SourceFilterFields, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -46,7 +45,7 @@ import type {
 } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, Clock, History, Loader2, Rocket, XCircle } from "lucide-react"
+import { CalendarClock, CheckCircle2, ChevronDown, Clock, History, Loader2, Rocket, XCircle } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -395,14 +394,6 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
         <CardDescription>{t("scan.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        <Alert className="border-destructive/20 bg-destructive/10 text-destructive mb-8">
-          <AlertTriangle className="h-4 w-4 !text-destructive" />
-          <AlertTitle>{t("scan.runSparingly")}</AlertTitle>
-          <AlertDescription>
-            {t("scan.runSparinglyDescription")}
-          </AlertDescription>
-        </Alert>
-
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-3">
             <div className="flex items-center gap-1.5">

@@ -70,7 +70,7 @@ func buildProcessInfo(supported bool, fetch func() (qbt.ProcessInfo, error)) *Ap
 }
 
 func (c *Client) GetAppInfo(ctx context.Context) (*AppInfo, error) {
-	if c == nil || c.Client == nil {
+	if c == nil || c.api == nil {
 		return nil, errors.New("qbittorrent client unavailable")
 	}
 
@@ -114,7 +114,7 @@ func (c *Client) refreshAppInfo(ctx context.Context) (*AppInfo, error) {
 	requestCtx, cancel := context.WithTimeout(ctx, appInfoRequestTimeout)
 	defer cancel()
 
-	version, err := c.GetAppVersionCtx(requestCtx)
+	version, err := c.api.GetAppVersionCtx(requestCtx)
 	if err != nil {
 		return nil, fmt.Errorf("get app version: %w", err)
 	}
@@ -123,7 +123,7 @@ func (c *Client) refreshAppInfo(ctx context.Context) (*AppInfo, error) {
 		return nil, fmt.Errorf("get web API version: %w", err)
 	}
 
-	buildInfo, err := c.GetBuildInfoCtx(requestCtx)
+	buildInfo, err := c.api.GetBuildInfoCtx(requestCtx)
 	if err != nil {
 		return nil, fmt.Errorf("get build info: %w", err)
 	}
@@ -141,7 +141,7 @@ func (c *Client) refreshAppInfo(ctx context.Context) (*AppInfo, error) {
 			Platform:   buildInfo.Platform,
 		},
 		ProcessInfo: buildProcessInfo(c.Supports(CapProcessInfo), func() (qbt.ProcessInfo, error) {
-			return c.GetProcessInfoCtx(requestCtx)
+			return c.api.GetProcessInfoCtx(requestCtx)
 		}),
 	}
 

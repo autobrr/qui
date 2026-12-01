@@ -232,7 +232,7 @@ export function CustomThemeEditor({ target, onClose }: CustomThemeEditorProps) {
                 {state.phase.kind === "editing" && state.phase.error ? null : previewProblem && previewProblem.kind !== "empty" ? (
                   <p className="flex items-start gap-1.5 text-xs text-warning">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>{t(PROBLEM_KEYS[previewProblem.kind], "line" in previewProblem ? { line: previewProblem.line } : undefined)}</span>
+                    <span>{t(PROBLEM_KEYS[previewProblem.kind], "line" in previewProblem ? { line: previewProblem.line } : {})}</span>
                   </p>
                 ) : (
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

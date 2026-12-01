@@ -54,6 +54,7 @@ const SYNCED_KEYS = new Set<string>([
   "qui-support-reminder-off",
   "qui-support-reminder-due",
   "qui-problem-reports-seen-at",
+  "qui-problem-report-sent",
   "qui-search-type",
   "qui-mobile-pinned-actions",
 ])

@@ -149,6 +149,13 @@ The run also fails if qui cannot establish torrent ownership.
 qui ignores a missing default or category path only if no torrent uses the same path as a scan root.
 Otherwise, qui reports the path as unavailable.
 
+qBittorrent creates a save path folder only when a torrent first writes to it.
+A missing folder does not make the scan partial when every torrent of this instance in it is queued or downloading and has nothing downloaded yet.
+This also covers the **Keep incomplete torrents in** folder of such a torrent.
+When **Keep incomplete torrents in** is on, an unfinished torrent with data is in that folder, so its missing save path does not make the scan partial either.
+Any other torrent in a missing folder still makes the scan partial.
+This includes a stopped torrent with nothing downloaded, a checking, moving or erroring torrent, a torrent that qBittorrent reports with missing files, and any torrent with data in that folder.
+
 ## Settings
 
 | Setting | Description | Default |

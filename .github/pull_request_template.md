@@ -6,7 +6,7 @@ Fixes # (issue)
 
 ## Breaking change
 
-<!--- Write "No breaking change." unless existing users must act after they update, or something they rely on stops working. Examples: an API field or a setting is removed, saved data can't go back to an older version. Otherwise say what they must do. A maintainer then adds the BREAKING CHANGE label and puts ! in the title, for example feat(api)!: ... The PR title check fails until the PR has both. --->
+<!--- Write only "No breaking change." unless existing users must act after they update, or something they rely on stops working. Examples: an API field or a setting is removed, saved data can't go back to an older version. Any other text in this section, even after "No breaking change.", counts as a breaking change. When something breaks, say what users must do. A maintainer then adds the BREAKING CHANGE label and puts ! in the title, for example feat(api)!: ... The PR title check fails until the PR has both. --->
 
 ## Behaviour change
 

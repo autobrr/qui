@@ -53,7 +53,7 @@ type stubSessionRefresher struct {
 	login      func(context.Context) error
 }
 
-func (s *stubSessionRefresher) LoginCtx(ctx context.Context) error {
+func (s *stubSessionRefresher) Login(ctx context.Context) error {
 	s.loginCalls++
 	if s.login != nil {
 		return s.login(ctx)

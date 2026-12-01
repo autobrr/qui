@@ -108,3 +108,42 @@ func TestIs(t *testing.T) {
 	assert.False(t, h.Is(v1Lower+"00"))
 	assert.False(t, Hash{}.Is(""))
 }
+
+func FuzzParseAcceptsExactlyTrimmedHexOfFortyOrSixtyFourCharacters(f *testing.F) {
+	f.Add(v1Lower)
+	f.Add(" \t" + strings.ToUpper(v2Lower) + "\n")
+	f.Add(v1Lower[:39] + "g")
+	f.Add(v1Lower[:39] + "|")
+	f.Add(" " + v1Lower + "\u0085")
+	f.Add(v2Lower[:63])
+	f.Fuzz(func(t *testing.T, input string) {
+		trimmed := strings.TrimSpace(input)
+		hex := len(trimmed) == 40 || len(trimmed) == 64
+		for i := range len(trimmed) {
+			hex = hex && strings.IndexByte("0123456789abcdefABCDEF", trimmed[i]) >= 0
+		}
+		h, err := Parse(input)
+		if !hex {
+			require.ErrorIs(t, err, ErrInvalid)
+			assert.True(t, h.IsZero())
+			return
+		}
+		require.NoError(t, err)
+		assert.Equal(t, strings.ToLower(trimmed), h.String())
+		assert.Equal(t, len(trimmed) == 64, h.IsV2())
+		assert.Equal(t, strings.ToLower(trimmed[:40]), h.TorrentID().String())
+		assert.False(t, h.TorrentID().IsV2())
+	})
+}
+
+func FuzzIsAgreesWithParse(f *testing.F) {
+	f.Add(v1Lower, " "+strings.ToUpper(v1Lower))
+	f.Add(v2Lower, v2Lower[:40])
+	f.Add("", "")
+	f.Add(v1Lower, v1Lower[:39]+"K")
+	f.Fuzz(func(t *testing.T, a, b string) {
+		h, _ := Parse(a)
+		other, err := Parse(b)
+		assert.Equal(t, !h.IsZero() && err == nil && other == h, h.Is(b))
+	})
+}

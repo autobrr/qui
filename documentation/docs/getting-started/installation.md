@@ -57,7 +57,7 @@ On Windows, follow [Updating](./windows.md#updating) in the Windows guide.
 
 ### Update from the web UI
 
-When a new release is available, click **Install update** in the update banner or in the **Update status** row of **Settings → Application**. The dialog shows the current version, the new version, and a link to the release notes. After you confirm, qui downloads the release, checks its signature, replaces its binary, and restarts. The page reloads when qui is back.
+When a new release is available, the sidebar shows **Update to** and the new version. On a phone, the menu in the bottom bar shows **Update Available**. Click it to see **What's new** in that release, then click **Install update**. You can also click **What's new** or **Install update** in the **Update status** row of **Settings → Application**. The install dialog shows the current version and the new version. After you confirm, qui downloads the release, checks its signature, replaces its binary, and restarts. The page reloads when qui is back.
 
 When a new release is available, qui shows **Install update** for every setup. If automatic installation is unavailable, the dialog explains why. It gives manual update steps and a link to the relevant guide.
 

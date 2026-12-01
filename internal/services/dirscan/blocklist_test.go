@@ -211,7 +211,7 @@ func dirScanRoutes(t *testing.T, db *database.DB, link dirScanLink) *crossseedro
 	clients, err := qbittorrent.NewClientPool(instances, models.NewInstanceErrorStore(db), 60*time.Second)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clients.Close() })
-	return crossseedroute.NewService(store, instances, clients, nil)
+	return crossseedroute.NewService(store, instances, clients, qbittorrent.NewSyncManager(clients, nil), nil)
 }
 
 type cacheTouchDB struct {

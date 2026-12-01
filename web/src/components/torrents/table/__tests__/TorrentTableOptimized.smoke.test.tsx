@@ -9,6 +9,7 @@ import { MobileScrollProvider } from "@/contexts/MobileScrollContext"
 import { TorrentSelectionProvider, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import { BulkActionProvider } from "@/components/torrents/bulk-actions/BulkActionProvider"
 import { useBulkActions } from "@/components/torrents/bulk-actions/bulk-actions-context"
+import { MOBILE_QUERY } from "@/hooks/useMediaQuery"
 import { usePersistedColumnFilters } from "@/hooks/usePersistedColumnFilters"
 import { usePersistedColumnSorting } from "@/hooks/usePersistedColumnSorting"
 import { api } from "@/lib/api"
@@ -915,7 +916,7 @@ describe("TorrentTableOptimized Group copies switch", () => {
 
   it("asks for groups and shows the switch on a phone", () => {
     window.matchMedia = ((query: string) => ({
-      matches: query === "(max-width: 767px)",
+      matches: query === MOBILE_QUERY,
       media: query,
       addEventListener() {},
       removeEventListener() {},

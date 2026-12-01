@@ -13,8 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog"
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { CrossSeedWarning } from "./CrossSeedWarning"
 import { DeleteFilesPreference } from "./DeleteFilesPreference"
@@ -161,20 +161,18 @@ export function DeleteTorrentDialog({
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={changeOpen} dismissible={!isPending}>
-        <DrawerContent
-          className="max-h-[92dvh]"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            cancelRef.current?.focus({ preventScroll: true })
-          }}
-        >
-          <DrawerHeader className="text-left">
-            <DrawerTitle>{title}</DrawerTitle>
-            <DrawerDescription>{description}</DrawerDescription>
-          </DrawerHeader>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">{body}</div>
-          <div className="grid shrink-0 grid-cols-2 gap-2 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <BottomSheet
+        open={open}
+        onOpenChange={onOpenChange}
+        dismissible={!isPending}
+        title={title}
+        description={description}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          cancelRef.current?.focus({ preventScroll: true })
+        }}
+        footer={
+          <div className="grid grid-cols-2 gap-2">
             <Button ref={cancelRef} variant="outline" className="h-11" disabled={isPending} onClick={() => onOpenChange(false)}>
               {t("deleteDialog.cancel")}
             </Button>
@@ -189,8 +187,10 @@ export function DeleteTorrentDialog({
               {confirmLabel}
             </Button>
           </div>
-        </DrawerContent>
-      </Drawer>
+        }
+      >
+        <div className="space-y-4">{body}</div>
+      </BottomSheet>
     )
   }
 

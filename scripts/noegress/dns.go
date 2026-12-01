@@ -16,12 +16,13 @@ import (
 )
 
 type lookups struct {
+	self  string
 	mu    sync.Mutex
 	hosts map[string]struct{}
 }
 
 func (l *lookups) add(host string) {
-	if !outsideHost(host) {
+	if host == l.self || !outsideHost(host) {
 		return
 	}
 	l.mu.Lock()

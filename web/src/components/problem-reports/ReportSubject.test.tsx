@@ -15,6 +15,7 @@ import { searchSubject } from "@/components/problem-reports/search-subject"
 import { SystemNoticeDetail } from "@/components/ui/SystemNotice"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { CrossSeedSearchDecisionTrace, ProblemReportFacts, ProblemReportPayload, SystemNotice } from "@/types"
 
@@ -22,6 +23,7 @@ const recording: SystemNotice = { kind: "recording_stopped", severity: "error", 
 const lowDisk: SystemNotice = { kind: "low_disk", severity: "warning", cause: "5% free", openedAt: "2026-11-19T07:00:00Z" }
 
 const facts: ProblemReportFacts = {
+  brrbinUrl: BRRBIN_URL,
   qui: {
     version: "1.2.3",
     startedAt: "2026-11-19T08:00:00Z",
@@ -74,7 +76,7 @@ function serve(served: ProblemReportFacts = facts, answers: Response[] = []) {
       return HttpResponse.json(served)
     }),
     http.get("*/api/problem-reports/sender", () => HttpResponse.json({ anonymous: true })),
-    http.get("*/api/problem-reports", () => HttpResponse.json([])),
+    http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList())),
     http.post("*/api/problem-reports", async ({ request }) => {
       const report = JSON.parse((await request.formData()).get("report") as string) as ProblemReportPayload
       reports.push(report)

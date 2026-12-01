@@ -86,7 +86,7 @@ func newRouteFixture(t *testing.T, offline bool) *routeFixture {
 		baseDir:   baseDir,
 		files:     map[string]qbt.TorrentFiles{},
 	}
-	f.svc.SetCrossSeedRoutes(crossseedroute.NewService(routeStore, instances, clients, fsops.NewPool(instances, local.NewBackend())))
+	f.svc.SetCrossSeedRoutes(crossseedroute.NewService(routeStore, instances, clients, qbittorrent.NewSyncManager(clients, nil), fsops.NewPool(instances, local.NewBackend())))
 
 	sync := stubSync(f.svc)
 	sync.listInstances = func(ctx context.Context) ([]*models.Instance, error) { return instances.List(ctx) }

@@ -4,6 +4,7 @@
  */
 
 import { api } from "@/lib/api"
+import { serverBuildQuery } from "@/lib/page-version"
 import { resolveStreamRow } from "@/lib/torrent-utils"
 import { isClientConnectionErrorCode, isStreamUsable, STREAM_ERROR_DISCONNECTED, STREAM_ERROR_RETRY_EXHAUSTED, streamFallbackPollInterval } from "@/lib/sync-stream-state"
 import {
@@ -15,7 +16,7 @@ import {
   type StreamParams,
   type StreamState
 } from "@/contexts/SyncStreamContext"
-import type { TorrentStreamPayload } from "@/types"
+import type { ApplicationInfo, TorrentStreamPayload } from "@/types"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { act, cleanup, render } from "@testing-library/react"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
@@ -1632,6 +1633,83 @@ describe("SyncStreamContext activity channel", () => {
     )
     expect(invalidatedKeys).toContainEqual(["instance-backups"])
     expect(invalidatedKeys).toContainEqual(["tracker-icons"])
+  })
+})
+
+describe("SyncStreamContext server build", () => {
+  async function openActivityStream() {
+    vi.spyOn(api, "getApplicationInfo")
+      .mockResolvedValueOnce({ version: "1.14.2" } as unknown as ApplicationInfo)
+      .mockResolvedValue({ version: "1.15.0" } as unknown as ApplicationInfo)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    function ActivityConsumer() {
+      useActivityStream()
+      return null
+    }
+
+    function BuildConsumer() {
+      const { data } = useQuery(serverBuildQuery)
+      return <output>{data?.version}</output>
+    }
+
+    const view = render(
+      <QueryClientProvider client={client}>
+        <SyncStreamProvider>
+          <ActivityConsumer />
+          <BuildConsumer />
+        </SyncStreamProvider>
+      </QueryClientProvider>
+    )
+    flushConnectionQueue()
+
+    const first = MockEventSource.instances[0]
+    act(() => {
+      first.emitOpen()
+      first.emit("connection", { connectionId: "first" })
+    })
+    await settle()
+    const shownBuild = () => view.container.querySelector("output")?.textContent
+    return { first, shownBuild }
+  }
+
+  async function settle() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+  }
+
+  it("shows the new server build when the browser reconnects the stream by itself", async () => {
+    const { first, shownBuild } = await openActivityStream()
+    expect(shownBuild()).toBe("1.14.2")
+
+    act(() => {
+      first.emitTransientError()
+      first.emitOpen()
+    })
+    await settle()
+
+    expect(shownBuild()).toBe("1.15.0")
+  })
+
+  it("shows the new server build when the stream opens after a failed attempt", async () => {
+    const { first, shownBuild } = await openActivityStream()
+    expect(shownBuild()).toBe("1.14.2")
+
+    act(() => {
+      first.emitError()
+    })
+    act(() => {
+      vi.advanceTimersByTime(4000)
+    })
+    const second = MockEventSource.instances[MockEventSource.instances.length - 1]
+    expect(second).not.toBe(first)
+    act(() => {
+      second.emitOpen()
+    })
+    await settle()
+
+    expect(shownBuild()).toBe("1.15.0")
   })
 })
 

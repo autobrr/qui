@@ -6,6 +6,7 @@
 import { api, type StreamSubscription } from "@/lib/api"
 import { invalidateAllActivity, invalidateForActivity } from "@/lib/activity-invalidation"
 import { applyStreamDelta, normalizeStreamedSnapshot } from "@/lib/cross-instance-torrents"
+import { serverBuildQuery } from "@/lib/page-version"
 import { isClientConnectionErrorCode, STREAM_ERROR_DISCONNECTED, STREAM_ERROR_RETRY_EXHAUSTED, STREAM_ERROR_UNSUPPORTED } from "@/lib/sync-stream-state"
 import type { ActivityEvent, ActivityStreamPayload, TorrentFilters, TorrentResponse, TorrentStreamMeta, TorrentStreamPayload, TorrentStreamVersion } from "@/types"
 import { useQueryClient } from "@tanstack/react-query"
@@ -796,6 +797,9 @@ export function SyncStreamProvider({ children }: { children: React.ReactNode }) 
         resetStaleTimer()
         if (!connection.recovering) {
           clearConnectionRetryState()
+        }
+        if (openedAfterFailures || connection.connectionId !== undefined) {
+          void queryClientRef.current.invalidateQueries({ queryKey: serverBuildQuery.queryKey })
         }
         if (activityCountRef.current > 0) {
           if (activityReconnectArmedRef.current || openedAfterFailures) {

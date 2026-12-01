@@ -5,6 +5,7 @@
 
 import { useSyncExternalStore } from "react"
 
+import { markFeatureNoticeSeen } from "@/components/feature-notice/due-notice"
 import { updateProblemReportDraft } from "@/components/problem-reports/draft"
 import type { ProblemReportSubject } from "@/types"
 
@@ -26,6 +27,7 @@ function setState(next: ProblemReportOpenState) {
 
 export function openProblemReport(subject: ProblemReportSubject = { startedFrom: "menu" }) {
   if (subject.startedFrom === "search") updateProblemReportDraft({ logScope: "all" })
+  markFeatureNoticeSeen("problem-reports")
   setState({ open: true, subject, view: "compose" })
 }
 

@@ -326,7 +326,7 @@ func BenchmarkFilteredList(b *testing.B) {
 			{"completed+tag", FilterOptions{Status: []string{"completed"}, Tags: []string{"permaseed"}}},
 		} {
 			b.Run(fmt.Sprintf("%d/%s", size, tc.name), func(b *testing.B) {
-				view := TorrentListView{InstanceID: 1, Limit: 300, Sort: "added_on", Order: "desc", Filters: tc.filters, SidebarCounts: true, CacheOnly: true, Audience: secrets.Full()}
+				view := TorrentListView{InstanceID: 1, Limit: 300, Sort: "added_on", Order: "desc", Filters: tc.filters, SidebarCounts: true, CacheOnly: true, Audience: secrets.Full(), WithHelperTorrents: true}
 				resp, err := sm.ListTorrents(b.Context(), view)
 				if err != nil || resp.Counts == nil {
 					b.Fatal("warm-up request failed", err)

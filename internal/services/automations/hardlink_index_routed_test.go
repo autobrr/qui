@@ -108,7 +108,7 @@ func newRoutedRig(t *testing.T, crossSeedLocal bool) *routedRig {
 		filesReader:     reader,
 		routedTorrents:  reader,
 		backendPool:     backends,
-		crossSeedRoutes: crossseedroute.NewService(routeStore, instances, clients, backends),
+		crossSeedRoutes: crossseedroute.NewService(routeStore, instances, clients, qbittorrent.NewSyncManager(clients, nil), backends),
 	}
 	return &routedRig{
 		t:         t,
@@ -383,7 +383,7 @@ func TestHardlinkIndexRoutedListsUseTheCrossSeedPrint(t *testing.T) {
 		filesReader:     syncManager,
 		routedTorrents:  syncManager,
 		backendPool:     backends,
-		crossSeedRoutes: crossseedroute.NewService(routeStore, instances, clients, backends),
+		crossSeedRoutes: crossseedroute.NewService(routeStore, instances, clients, syncManager, backends),
 	}
 
 	index := service.GetHardlinkIndex(ctx, sourceInstance.ID, torrentRefs([]qbt.Torrent{source}))

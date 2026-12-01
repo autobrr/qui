@@ -43,6 +43,20 @@
     "reportThis": "Signaler",
     "subtitle": "Votre rapport est envoyé aux mainteneurs de qui.",
     "textLabel": "Votre rapport",
+    "image": {
+      "hint": "Collez, déposez ou choisissez une image PNG, JPEG ou WebP.",
+      "pick": "Choisir une image",
+      "replace": "Remplacer",
+      "remove": "Retirer",
+      "reading": "Préparation de l'image…",
+      "preview": "L'image à envoyer",
+      "secrets": "qui retire les métadonnées de l'image, mais pas les secrets qu'elle contient. Vérifiez l'image avant de l'envoyer.",
+      "errors": {
+        "unsupported": "Choisissez une image PNG, JPEG ou WebP.",
+        "unreadable": "qui n'a pas pu lire cette image.",
+        "tooLarge": "L'image dépasse 10 Mo."
+      }
+    },
     "subject": {
       "notice": "Avis système",
       "noticeNote": "L'avis ci-dessus. Retirez-le pour signaler autre chose.",
@@ -193,6 +207,9 @@
         "closedNoReason": "Fermé",
         "notSent": "Non envoyé"
       },
+      "sentAnonymously": "Envoyé anonymement",
+      "viewOnBrrbin": "Voir sur brrbin",
+      "viewOnBrrbinHint": "Connectez-vous à brrbin avec {{provider}} en tant que {{name}} pour ouvrir ce rapport.",
       "delete": "Supprimer le rapport",
       "deleteUnavailable": "brrbin ne peut pas supprimer de rapports pour le moment. Réessayez plus tard.",
       "deleteFailed": "Impossible de supprimer le rapport : {{message}}",
@@ -301,7 +318,11 @@
     "copyValue": "Copier {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Compris"
+    "gotIt": "Compris",
+    "problemReports": {
+      "title": "Signaler un problème depuis qui",
+      "description": "Dites aux mainteneurs ce qui n'a pas marché. qui ajoute les détails utiles et n'envoie rien tant que vous ne l'avez pas fait."
+    }
   },
   "placeholders": {
     "search": "Rechercher...",
@@ -360,7 +381,66 @@
   "updateBanner": {
     "updateAvailable": "Mise à jour disponible",
     "versionAvailable": "La version {{version}} est maintenant disponible",
-    "dismiss": "Fermer"
+    "dismiss": "Fermer",
+    "updateTo": "Mettre à jour vers {{version}}",
+    "whatsNew": "Nouveautés"
+  },
+  "whatsNew": {
+    "title": "Nouveautés de {{version}}",
+    "released": "Publiée {{when}}",
+    "releasedWithCurrent": "Publiée {{when}} · Vous utilisez la v{{version}}",
+    "empty": "Cette version n'a pas de notes.",
+    "allChanges": "Toutes les modifications",
+    "groups": {
+      "breaking": "Changements incompatibles",
+      "features": "Nouvelles fonctionnalités",
+      "fixes": "Corrections de bugs",
+      "improvements": "Améliorations"
+    },
+    "general": "Général",
+    "areas": {
+      "api": "API",
+      "authentication": "Authentification",
+      "automations": "Automatisations",
+      "backups": "Sauvegardes",
+      "clientMigration": "Migration de clients",
+      "clientProxy": "Proxy Client",
+      "configuration": "Configuration",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "Tableau de bord",
+      "database": "Base de données",
+      "dirScan": "Analyse de répertoires",
+      "docker": "Docker",
+      "filesAndPaths": "Fichiers et chemins",
+      "indexers": "Indexeurs",
+      "instances": "Instances",
+      "integrations": "Intégrations",
+      "license": "Licence",
+      "liveUpdates": "Mises à jour en direct",
+      "logs": "Journaux",
+      "metrics": "Métriques",
+      "orphanScan": "Analyse d'orphelins",
+      "peers": "Pairs",
+      "preferences": "Préférences",
+      "problemReports": "Signalements de problèmes",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Recherche",
+      "selfUpdate": "Mise à jour automatique",
+      "shares": "Partages",
+      "ssh": "SSH",
+      "statistics": "Statistiques",
+      "support": "Soutien",
+      "systemNotices": "Avis système",
+      "themes": "Thèmes",
+      "torrents": "Torrents",
+      "trackerIcons": "Icônes de tracker",
+      "transfers": "Transferts",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Contributeurs :",
+    "fullNotes": "Notes de version complètes"
   },
   "systemNotice": {
     "needsAttention": "Requiert votre attention",
@@ -461,11 +541,13 @@
     "nextStart": "La réduction aura lieu au prochain démarrage de qui",
     "failed": "Impossible de demander la réduction"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui est maintenant en {{version}}",
+    "pageShows": "Cette page affiche encore {{pageVersion}}",
+    "buildChanged": "Le build de qui a changé",
+    "pageShowsPrevious": "Cette page affiche encore l'ancienne interface",
     "reload": "Recharger",
-    "waitingDescription": "Rechargez pour appliquer la dernière version de qui.",
-    "activatedTitle": "qui a été mis à jour",
-    "activatedDescription": "Rechargez quand cela vous convient pour terminer l'installation de la dernière version."
+    "reloading": "Rechargement..."
   },
   "notFound": {
     "title": "Oups ! Perdu dans l'essaim ?",

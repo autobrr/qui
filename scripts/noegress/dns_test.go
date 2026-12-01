@@ -20,7 +20,7 @@ func TestServeDNSAnswersNoSuchHostAndNamesOnlyOutsideHosts(t *testing.T) {
 	conn, err := new(net.ListenConfig).ListenPacket(t.Context(), "udp", "127.0.0.1:0")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
-	seen := &lookups{}
+	seen := &lookups{self: "ip-10-0-131-102"}
 	go serveDNS(conn, seen)
 
 	resolver := &net.Resolver{
@@ -29,7 +29,7 @@ func TestServeDNSAnswersNoSuchHostAndNamesOnlyOutsideHosts(t *testing.T) {
 			return new(net.Dialer).DialContext(ctx, "udp", conn.LocalAddr().String())
 		},
 	}
-	for _, host := range []string{"API.TVMaze.com.", "cdn.tracker.example.invalid.", "fixture.test.", "app.localhost.", "www.example."} {
+	for _, host := range []string{"API.TVMaze.com.", "cdn.tracker.example.invalid.", "fixture.test.", "app.localhost.", "www.example.", "IP-10-0-131-102."} {
 		_, err := resolver.LookupNetIP(t.Context(), "ip4", host)
 		dnsErr, ok := errors.AsType[*net.DNSError](err)
 		require.True(t, ok, "%s: %v", host, err)

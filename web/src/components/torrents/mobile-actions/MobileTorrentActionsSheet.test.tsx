@@ -91,6 +91,21 @@ describe("MobileTorrentActionsSheet", () => {
     expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "delete" })
   })
 
+  it("shows no close button, and Back in a group returns to the group list", () => {
+    const { dialog } = renderSheet()
+    const sheet = dialog()
+    expect(sheet.queryByRole("button", { name: /close/i })).toBeNull()
+
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.limits/ }))
+    const back = sheet.getByRole("button", { name: "mobileCards.actionsSheet.back" })
+    expect(sheet.queryByRole("button", { name: "managementBar.delete" })).toBeNull()
+
+    fireEvent.click(back)
+    expect(sheet.queryByRole("button", { name: "mobileCards.actionsSheet.back" })).toBeNull()
+    expect(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.limits/ })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "managementBar.delete" })).toBeTruthy()
+  })
+
   it("drills into a group, pins up to 3 actions, and enforces the cap", () => {
     const { dialog } = renderSheet()
     const sheet = dialog()

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
-import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { BELOW_LG_QUERY, NARROW_PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { useIncognito } from "@/lib/incognito"
 import { transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
@@ -33,10 +33,6 @@ interface TransferDialogProps {
   name: string
 }
 
-const STACKED_QUERY = "(max-width: 1023px)"
-
-const PHONE_QUERY = "(max-width: 639px)"
-
 const fadeBelow = "[mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]"
 
 export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId, hash, name }: TransferDialogProps) {
@@ -45,7 +41,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const instanceName = useInstanceName()
   const shownName = incognito.torrentName({ hash, name })
   const queryClient = useQueryClient()
-  const stacked = useMediaQuery(STACKED_QUERY)
+  const stacked = useMediaQuery(BELOW_LG_QUERY)
   const { instances } = useInstances()
   const targets = useMemo(() => instances?.filter(instance => instance.id !== sourceInstanceId), [instances, sourceInstanceId])
   const [value, setValue] = useState<TransferFormValue>(emptyTransferForm)
@@ -366,7 +362,7 @@ function useMoreBelow(ref: RefObject<HTMLElement | null>, content: unknown): boo
 
 function Warnings({ warnings }: { warnings: string[] }) {
   const { t } = useTranslation("transfers")
-  const phone = useMediaQuery(PHONE_QUERY)
+  const phone = useMediaQuery(NARROW_PHONE_QUERY)
   const [open, setOpen] = useState(false)
   const listId = useId()
   const notes = warnings.map(warning => <Note key={warning} tone="warning" oneLine={phone && !open}>{warning}</Note>)

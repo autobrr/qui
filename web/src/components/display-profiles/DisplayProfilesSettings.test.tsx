@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { MOBILE_QUERY } from "@/hooks/useMediaQuery"
 import { changeLanguage } from "@/i18n"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
@@ -293,7 +294,7 @@ describe("DisplayProfilesSettings in another language", () => {
 
 describe("DisplayProfilesSettings below 768 px", () => {
   beforeEach(() => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 767px)", addEventListener: () => {}, removeEventListener: () => {} }))
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === MOBILE_QUERY, addEventListener: () => {}, removeEventListener: () => {} }))
   })
 
   afterEach(() => {

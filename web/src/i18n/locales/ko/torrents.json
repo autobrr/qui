@@ -1443,7 +1443,6 @@
     "ratio": "비율:",
     "added": "{{time}} 추가됨",
     "actionsSheet": {
-      "description": "선택한 토렌트에 실행할 작업을 선택하세요",
       "back": "뒤로",
       "groups": {
         "control": "제어 및 플래그",

@@ -29,7 +29,7 @@ func (sm *SyncManager) GetTorrentTrackers(ctx context.Context, instanceID int, h
 
 	id, _ := infohash.Parse(hash)
 	noteRead := sm.beginTrackersRead(instanceID, syncManager, id)
-	trackers, err := client.GetTorrentTrackersCtx(ctx, hash)
+	trackers, err := client.api.GetTorrentTrackersCtx(ctx, hash)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get torrent trackers: %w", err)
 	}
@@ -104,8 +104,10 @@ func (sm *SyncManager) TrackerDetails(ctx context.Context, instanceID int, torre
 	return trackerDetailsFromManager(ctx, client, torrents), nil
 }
 
+var errNoWorkingTracker = errors.New("no working tracker")
+
 func (sm *SyncManager) ReannounceUntilTrackerWorks(ctx context.Context, instanceID int, hash string, attempts int, interval time.Duration) error {
-	for range attempts {
+	for attempt := range attempts + 1 {
 		wait := time.NewTimer(interval)
 		select {
 		case <-ctx.Done():
@@ -118,22 +120,22 @@ func (sm *SyncManager) ReannounceUntilTrackerWorks(ctx context.Context, instance
 		if err != nil {
 			return err
 		}
-		if trackers == nil {
-			continue
-		}
 		if reannounceTrackerWorks(trackers) {
 			return nil
+		}
+		if trackers == nil || attempt == attempts {
+			continue
 		}
 
 		client, _, err := sm.getClientAndSyncManager(ctx, instanceID)
 		if err != nil {
 			return err
 		}
-		if err := client.ReAnnounceTorrentsCtx(ctx, []string{hash}); err != nil {
+		if err := client.api.ReAnnounceTorrentsCtx(ctx, []string{hash}); err != nil {
 			return fmt.Errorf("failed to reannounce torrent: %w", err)
 		}
 	}
-	return nil
+	return fmt.Errorf("%w after %d retries", errNoWorkingTracker, attempts)
 }
 
 func reannounceTrackerWorks(trackers []qbt.TorrentTracker) bool {
@@ -161,7 +163,7 @@ func hasLibraryUnregisteredWord(message string) bool {
 func readTrackerRows(ctx context.Context, client *Client, hashes []string) iter.Seq2[[]qbt.Torrent, error] {
 	return func(yield func([]qbt.Torrent, error) bool) {
 		for chunk := range slices.Chunk(hashes, trackerDetailChunkSize) {
-			rows, err := client.GetTorrentsCtx(ctx, qbt.TorrentFilterOptions{Hashes: chunk, IncludeTrackers: true})
+			rows, err := client.api.GetTorrentsCtx(ctx, qbt.TorrentFilterOptions{Hashes: chunk, IncludeTrackers: true})
 			if !yield(rows, err) || err != nil {
 				return
 			}

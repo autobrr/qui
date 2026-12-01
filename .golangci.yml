@@ -434,9 +434,10 @@ linters:
           - forbidigo
         text: preference catalog
 
-      # Only the edit path in the sync manager edits torrents. The rule does not
-      # catch a call through an interface, and it does not guard the sync manager
-      # file itself: a new edit method there must go through editTorrents.
+      # Only the edit path in the sync manager edits torrents. Only code inside
+      # internal/qbittorrent can reach the go-qbittorrent client, and the rule
+      # does not guard the sync manager file itself: a new edit method there must
+      # go through editTorrents.
       - path: internal/qbittorrent/sync_manager\.go$|_test\.go$
         linters:
           - forbidigo

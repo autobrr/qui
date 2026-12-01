@@ -78,7 +78,7 @@ type deleteNoter interface {
 }
 
 type sessionRefresher interface {
-	LoginCtx(context.Context) error
+	Login(context.Context) error
 }
 
 type proxyContext struct {
@@ -508,7 +508,7 @@ func (h *Handler) prepareProxyContext(r *http.Request) (*proxyContext, error) {
 	proxyCtx := &proxyContext{
 		instanceID:  instanceID,
 		instanceURL: instanceURL,
-		httpClient:  client.GetHTTPClient(),
+		httpClient:  client.HTTPClient(),
 		basicAuth:   basicAuth,
 		apiKey:      apiKey,
 		session:     client,
@@ -558,7 +558,7 @@ func (pc *proxyContext) refreshSession(ctx context.Context) error {
 	if pc == nil || pc.session == nil {
 		return errors.New("proxy session refresh unavailable")
 	}
-	return pc.session.LoginCtx(ctx)
+	return pc.session.Login(ctx)
 }
 
 func (h *Handler) writeProxyError(w http.ResponseWriter) {

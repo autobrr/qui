@@ -45,6 +45,20 @@
     "reportThis": "Повідомити",
     "subtitle": "Ваш звіт надійде супровідникам qui.",
     "textLabel": "Ваш звіт",
+    "image": {
+      "hint": "Вставте, перетягніть або виберіть зображення PNG, JPEG чи WebP.",
+      "pick": "Вибрати зображення",
+      "replace": "Замінити",
+      "remove": "Прибрати",
+      "reading": "Готуємо зображення…",
+      "preview": "Зображення для надсилання",
+      "secrets": "qui видаляє метадані зображення, але не секрети в ньому. Перевірте зображення перед надсиланням.",
+      "errors": {
+        "unsupported": "Виберіть зображення PNG, JPEG чи WebP.",
+        "unreadable": "qui не вдалося прочитати це зображення.",
+        "tooLarge": "Зображення більше за 10 МБ."
+      }
+    },
     "subject": {
       "notice": "Системне сповіщення",
       "noticeNote": "Сповіщення вище. Вимкніть його, щоб повідомити про інше.",
@@ -209,6 +223,9 @@
         "closedNoReason": "Закрито",
         "notSent": "Не надіслано"
       },
+      "sentAnonymously": "Надіслано анонімно",
+      "viewOnBrrbin": "Переглянути на brrbin",
+      "viewOnBrrbinHint": "Щоб відкрити цей звіт, увійдіть у brrbin через {{provider}} як {{name}}.",
       "delete": "Видалити звіт",
       "deleteUnavailable": "brrbin зараз не може видаляти звіти. Спробуйте пізніше.",
       "deleteFailed": "Не вдалося видалити звіт: {{message}}",
@@ -319,7 +336,11 @@
     "copyValue": "Копіювати {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Зрозуміло"
+    "gotIt": "Зрозуміло",
+    "problemReports": {
+      "title": "Повідомте про проблему прямо з qui",
+      "description": "Розкажіть супровідникам, що пішло не так. qui додасть потрібні їм подробиці й нічого не надішле, доки ви цього не зробите."
+    }
   },
   "placeholders": {
     "search": "Пошук...",
@@ -378,7 +399,66 @@
   "updateBanner": {
     "updateAvailable": "Доступне оновлення",
     "versionAvailable": "Версія {{version}} тепер доступна",
-    "dismiss": "Закрити"
+    "dismiss": "Закрити",
+    "updateTo": "Оновити до {{version}}",
+    "whatsNew": "Що нового"
+  },
+  "whatsNew": {
+    "title": "Що нового у {{version}}",
+    "released": "Випущено {{when}}",
+    "releasedWithCurrent": "Випущено {{when}} · У вас v{{version}}",
+    "empty": "Ця версія не має приміток.",
+    "allChanges": "Усі зміни",
+    "groups": {
+      "breaking": "Несумісні зміни",
+      "features": "Нові функції",
+      "fixes": "Виправлення помилок",
+      "improvements": "Покращення"
+    },
+    "general": "Загальне",
+    "areas": {
+      "api": "API",
+      "authentication": "Автентифікація",
+      "automations": "Автоматизації",
+      "backups": "Резервні копії",
+      "clientMigration": "Міграція клієнтів",
+      "clientProxy": "Клієнтський проксі",
+      "configuration": "Конфігурація",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "Панель керування",
+      "database": "База даних",
+      "dirScan": "Сканер директорій",
+      "docker": "Docker",
+      "filesAndPaths": "Файли та шляхи",
+      "indexers": "Індексатори",
+      "instances": "Екземпляри",
+      "integrations": "Інтеграції",
+      "license": "Ліцензія",
+      "liveUpdates": "Оновлення в реальному часі",
+      "logs": "Журнал",
+      "metrics": "Метрики",
+      "orphanScan": "Орфанне сканування",
+      "peers": "Піри",
+      "preferences": "Налаштування",
+      "problemReports": "Повідомлення про проблеми",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Пошук",
+      "selfUpdate": "Самооновлення",
+      "shares": "Спільний доступ",
+      "ssh": "SSH",
+      "statistics": "Статистика",
+      "support": "Підтримка",
+      "systemNotices": "Системні сповіщення",
+      "themes": "Теми",
+      "torrents": "Торенти",
+      "trackerIcons": "Значки трекерів",
+      "transfers": "Перенесення",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Учасники:",
+    "fullNotes": "Повні примітки до релізу"
   },
   "systemNotice": {
     "needsAttention": "Потребує уваги",
@@ -479,11 +559,13 @@
     "nextStart": "Стиснення виконається під час наступного запуску qui",
     "failed": "Не вдалося запросити стиснення"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui тепер {{version}}",
+    "pageShows": "Ця сторінка досі показує {{pageVersion}}",
+    "buildChanged": "Збірку qui змінено",
+    "pageShowsPrevious": "Ця сторінка досі показує попередній інтерфейс",
     "reload": "Перезавантажити",
-    "waitingDescription": "Перезавантажте сторінку, щоб застосувати найновіший випуск qui.",
-    "activatedTitle": "qui оновлено",
-    "activatedDescription": "Перезавантажте сторінку, коли буде зручно, щоб завершити встановлення найновішого випуску."
+    "reloading": "Перезавантаження..."
   },
   "notFound": {
     "title": "Упс! Загубився в рої?",

@@ -777,7 +777,7 @@ func (app *Application) runServer() {
 	backendPool := fsops.NewPoolWithRemote(instanceStore, localbackend.NewBackend(), func(inst *models.Instance) fsops.Backend {
 		return remotebackend.New(sshPool, inst)
 	})
-	crossSeedRoutes := crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instanceStore, clientPool, backendPool)
+	crossSeedRoutes := crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instanceStore, clientPool, syncManager, backendPool)
 	crossSeedService := crossseed.NewService(crossseed.Parts{
 		Instances:              instanceStore,
 		Sync:                   syncManager,

@@ -8,7 +8,7 @@ import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
 import { StreamChart } from "@/components/dashboard/StreamChart"
 import { SizeCalculatingMark } from "@/components/dashboard/UniqueSize"
 import { Button } from "@/components/ui/button"
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -185,9 +185,7 @@ export function InstanceList({ statsData, layerOf, days, dayUploaded }: Instance
   return (
     <>
       <InstanceLines statsData={statsData} layerOf={layerOf} onOpen={setSheetId} />
-      <Drawer open={sheet !== undefined} onOpenChange={isOpen => !isOpen && setSheetId(null)}>
-        {sheet && <InstanceSheet d={sheet} layer={layerOf.get(sheet.instance.id) ?? OTHER_LAYER} day={days?.get(sheet.instance.id)} hasHistory={days !== undefined} onClose={() => setSheetId(null)} />}
-      </Drawer>
+      <InstanceSheet d={sheet} layer={sheet ? layerOf.get(sheet.instance.id) ?? OTHER_LAYER : OTHER_LAYER} day={sheet ? days?.get(sheet.instance.id) : undefined} hasHistory={days !== undefined} onClose={() => setSheetId(null)} />
     </>
   )
 }
@@ -575,32 +573,36 @@ function AltSpeedSwitch(props: AltSpeedProps) {
   )
 }
 
-function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardInstanceStats; layer: number; day?: InstanceDay; hasHistory: boolean; onClose: () => void }) {
+function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardInstanceStats | undefined; layer: number; day?: InstanceDay; hasHistory: boolean; onClose: () => void }) {
   const [incognito] = useIncognitoMode()
-  const health = instanceHealth(d)
   return (
-    <DrawerContent>
-      <DrawerHeader className="text-left">
-        <DrawerTitle className="flex items-center gap-2 text-xl">
+    <BottomSheet
+      open={d !== undefined}
+      onOpenChange={isOpen => !isOpen && onClose()}
+      title={d && (
+        <span className="flex items-center gap-2">
           <Swatch d={d} layer={layer} />
           <InstanceMarkIcon instanceId={d.instance.id} problem={!d.instance.connected} className="size-5" />
           <span className="truncate">{d.instance.name}</span>
-        </DrawerTitle>
-        <DrawerDescription className="truncate">{incognito ? MASK : d.instance.host}</DrawerDescription>
-      </DrawerHeader>
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        {health === "offline" ? <OfflineDetails d={d} onClose={onClose} /> : (
-          <>
-            <div className="space-y-1.5">
-              <DetailSpeeds d={d} />
-              <TransferTotals d={d} day={day} hasHistory={hasHistory} />
-            </div>
-            <DetailIssues d={d} />
-            <DetailFacts d={d} />
-            <DetailActions d={d} onClose={onClose} />
-          </>
-        )}
-      </div>
-    </DrawerContent>
+        </span>
+      )}
+      description={d && <span className="block truncate">{incognito ? MASK : d.instance.host}</span>}
+    >
+      {d && (
+        <div className="space-y-4">
+          {instanceHealth(d) === "offline" ? <OfflineDetails d={d} onClose={onClose} /> : (
+            <>
+              <div className="space-y-1.5">
+                <DetailSpeeds d={d} />
+                <TransferTotals d={d} day={day} hasHistory={hasHistory} />
+              </div>
+              <DetailIssues d={d} />
+              <DetailFacts d={d} />
+              <DetailActions d={d} onClose={onClose} />
+            </>
+          )}
+        </div>
+      )}
+    </BottomSheet>
   )
 }

@@ -2644,7 +2644,7 @@ func partialPoolTestSnapshot(member *models.CrossSeedPartialPoolMember, amountLe
 	return snapshot
 }
 
-func (*recheckResumeSyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
+func (*recheckResumeSyncManager) AwaitDirectoryContent(context.Context, int, string, qbt.DirectoryContentMode) (any, error) {
 	return nil, nil
 }
 

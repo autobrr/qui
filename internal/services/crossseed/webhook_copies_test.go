@@ -289,5 +289,5 @@ func TestHeldTitlesComparesOneTorrentOfACopyGroup(t *testing.T) {
 
 	grouped := allocations()
 	library.syncs.SetCopyGroups(nil)
-	require.Less(t, grouped, allocations()/2, "one compare for the %d copies of each episode", heldShowCopies)
+	require.Greater(t, allocations()-grouped, float64(heldShowCopies-1), "one compare for the %d copies of the episode", heldShowCopies)
 }

@@ -63,7 +63,7 @@ export function Settings({ search, onSearchChange }: SettingsProps) {
       {(activeTab) => (
         <>
           {activeTab === "application" && (
-            <ApplicationInfoPanel openUpdate={search.modal === "install-update"} onUpdateOpened={() => onSearchChange({ ...search, modal: undefined })} />
+            <ApplicationInfoPanel openWhatsNew={search.modal === "whats-new"} onWhatsNewOpened={() => onSearchChange({ ...search, modal: undefined })} />
           )}
 
           {activeTab === "instances" && (

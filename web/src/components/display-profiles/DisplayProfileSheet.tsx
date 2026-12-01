@@ -9,9 +9,9 @@ import { Plus, Settings2 } from "lucide-react"
 import { useState, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 
 import { useNamedDisplayProfiles } from "./display-profile-names"
 import { DisplayProfileList } from "./DisplayProfileList"
@@ -56,29 +56,16 @@ export function DisplayProfileSheet({ open, onOpenChange, returnFocusRef }: Disp
 
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="bottom"
-          className="max-h-[85dvh] gap-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-          onOpenAutoFocus={returnFocus.remember}
-          onCloseAutoFocus={(event) => (newProfileOpen ? event.preventDefault() : returnFocus.restore(event))}
-        >
-          <SheetHeader className="pb-2">
-            <SheetTitle>{t("displayProfiles.menuLabel")}</SheetTitle>
-            <SheetDescription>{t("displayProfiles.sheetDescription")}</SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 overflow-y-auto px-4">
-            <DisplayProfileList
-              selectedId={active.id}
-              rowsDisabled={!settled}
-              onSelect={(profile) => {
-                pick(profile.id)
-                onOpenChange(false)
-              }}
-              onNewProfile={openNewProfile}
-            />
-          </div>
-          <div className="mt-2 flex flex-col border-t px-2 pt-2">
+      <BottomSheet
+        open={open}
+        onOpenChange={onOpenChange}
+        closeButton
+        title={t("displayProfiles.menuLabel")}
+        description={t("displayProfiles.sheetDescription")}
+        onOpenAutoFocus={returnFocus.remember}
+        onCloseAutoFocus={(event) => (newProfileOpen ? event.preventDefault() : returnFocus.restore(event))}
+        footer={
+          <div className="-mx-2 flex flex-col">
             <button
               type="button"
               disabled={!settled}
@@ -98,8 +85,18 @@ export function DisplayProfileSheet({ open, onOpenChange, returnFocusRef }: Disp
               {t("displayProfiles.manage")}
             </Link>
           </div>
-        </SheetContent>
-      </Sheet>
+        }
+      >
+        <DisplayProfileList
+          selectedId={active.id}
+          rowsDisabled={!settled}
+          onSelect={(profile) => {
+            pick(profile.id)
+            onOpenChange(false)
+          }}
+          onNewProfile={openNewProfile}
+        />
+      </BottomSheet>
       <NewDisplayProfileDialog open={newProfileOpen} onOpenChange={setNewProfileOpen} returnFocusRef={returnFocusRef} />
     </>
   )

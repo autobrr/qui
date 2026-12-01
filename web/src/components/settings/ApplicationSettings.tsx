@@ -4,7 +4,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query"
-import { RefreshCw } from "lucide-react"
+import { Download, RefreshCw, Sparkles } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -15,9 +15,11 @@ import { RestartButton } from "@/components/settings/RestartButton"
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
 import { SupportSettings } from "@/components/support/SupportSettings"
 import { Button } from "@/components/ui/button"
+import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
+import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSelfUpdate } from "@/hooks/useSelfUpdate"
-import { api } from "@/lib/api"
+import { APIError, api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { cn, formatDuration } from "@/lib/utils"
 import type { User } from "@/types"
@@ -27,6 +29,10 @@ function isDevVersion(version?: string): boolean {
   return value === "0.0.0-dev" || value.includes("dev") || value === "main"
 }
 
+function noCheckSucceeded(error: unknown): boolean {
+  return error instanceof APIError && error.status === 503
+}
+
 function formatSessionAuth(user: User | undefined): string {
   if (!user) return "—"
   const method = user.auth_method?.trim() || "builtin"
@@ -34,7 +40,7 @@ function formatSessionAuth(user: User | undefined): string {
   return username ? `${method} (${username})` : method
 }
 
-export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdate: boolean; onUpdateOpened: () => void }) {
+export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openWhatsNew: boolean; onWhatsNewOpened: () => void }) {
   const { t } = useTranslation("settings")
   const { formatISOTimestamp, formatTimestamp } = useDateTimeFormatters()
   const appInfoQuery = useQuery({
@@ -48,23 +54,30 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
     staleTime: 60 * 1000,
   })
   const latestVersionQuery = useQuery({
-    queryKey: ["latest-version"],
-    queryFn: () => api.getLatestVersion(),
+    queryKey: ["latest-version", "update-check"],
+    queryFn: () => api.getUpdateCheck(),
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 2 * 60 * 1000,
+    retry: (failureCount, error) => !noCheckSucceeded(error) && failureCount < 3,
   })
+  const bannerQuery = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
+  const bannerIsNewer = bannerQuery.data && bannerQuery.dataUpdatedAt > latestVersionQuery.dataUpdatedAt
+  const latest = bannerIsNewer ? bannerQuery.data : latestVersionQuery.data
 
   const selfUpdate = useSelfUpdate()
   const { setConfirmOpen } = selfUpdate
 
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false)
+
   useEffect(() => {
-    if (openUpdate && latestVersionQuery.data) {
-      setConfirmOpen(true)
-      onUpdateOpened()
+    if (openWhatsNew && latest) {
+      setWhatsNewOpen(true)
+      onWhatsNewOpened()
     }
-  }, [openUpdate, latestVersionQuery.data, setConfirmOpen, onUpdateOpened])
+  }, [openWhatsNew, latest, onWhatsNewOpened])
 
   const info = appInfoQuery.data
-  const latest = latestVersionQuery.data
+  if (latest) warmWhatsNew(latest.body)
   const refreshing = appInfoQuery.isFetching || latestVersionQuery.isFetching || currentUserQuery.isFetching
   const refresh = () => {
     void appInfoQuery.refetch()
@@ -73,7 +86,7 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
   }
 
   const installButton = (className: string) => latest && (
-    <InstallUpdateButton selfUpdate={selfUpdate} release={latest} className={className} />
+    <InstallUpdateButton selfUpdate={selfUpdate} release={latest} className={className} onShowNotes={() => setWhatsNewOpen(true)} />
   )
 
   const updateStatus = (): { label: string; detail?: string } => {
@@ -85,6 +98,10 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
     }
     if (latestVersionQuery.isLoading || latestVersionQuery.isFetching) {
       return { label: t("application.build.statuses.checking"), detail: t("application.build.statuses.checkingDetail") }
+    }
+    if (latestVersionQuery.isError) {
+      const detail = noCheckSucceeded(latestVersionQuery.error) ? t("application.build.statuses.couldNotCheckDetail") : t("application.build.statuses.requestFailedDetail")
+      return { label: t("application.build.statuses.couldNotCheck"), detail }
     }
     if (latest) {
       return { label: t("application.build.statuses.updateAvailable"), detail: latest.tag_name }
@@ -116,7 +133,15 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
             {checked}
           </>
         ),
-        action: installButton("shrink-0 max-sm:h-10 sm:-my-1.5"),
+        action: latest && (
+          <span className="flex shrink-0 items-center gap-2">
+            <Button variant="ghost" size="sm" className="max-sm:h-10 sm:-my-1.5" onClick={() => setWhatsNewOpen(true)}>
+              <Sparkles />
+              {t("common:updateBanner.whatsNew")}
+            </Button>
+            {installButton("shrink-0 max-sm:h-10 sm:-my-1.5")}
+          </span>
+        ),
       },
     ]
   }
@@ -185,6 +210,20 @@ export function ApplicationInfoPanel({ openUpdate, onUpdateOpened }: { openUpdat
         </>
       )}
 
+      {latest && (
+        <LazyWhatsNewDialog
+          release={latest}
+          currentVersion={selfUpdate.currentVersion}
+          open={whatsNewOpen}
+          onOpenChange={setWhatsNewOpen}
+          action={(
+            <Button variant="outline" size="sm" onClick={() => { setWhatsNewOpen(false); setConfirmOpen(true) }}>
+              <Download />
+              {t("application.update.button")}
+            </Button>
+          )}
+        />
+      )}
       <RestartOverlay state={selfUpdate.overlay} update={selfUpdate.update} />
     </>
   )

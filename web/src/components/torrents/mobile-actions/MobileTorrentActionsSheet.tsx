@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
 import type { Torrent } from "@/types"
@@ -289,103 +289,87 @@ export function MobileTorrentActionsSheet({
   const editingPins = sheetState.view === "root" && sheetState.editingPins
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent
-        side="bottom"
-        className="max-h-[85dvh] gap-0 rounded-t-2xl pb-4"
-        style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
-      >
-        <div className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-border" aria-hidden="true" />
-        <SheetHeader className="pt-2 pb-3 pr-12">
-          {activeGroup ? (
-            <div className="flex items-center gap-2">
-              <Button
+    <BottomSheet
+      open={open}
+      onOpenChange={handleOpenChange}
+      title={activeGroup
+        ? groupTitle(activeGroup.id, t)
+        : isAllSelected
+          ? t("mobileCards.actionsForAll", { count: effectiveSelectionCount })
+          : t("mobileCards.actionsForCount", { count: effectiveSelectionCount })}
+      headerStart={activeGroup && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="xs"
+          onClick={() => dispatch({ type: "back" })}
+        >
+          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("mobileCards.actionsSheet.back")}
+        </Button>
+      )}
+    >
+      {activeGroup ? (
+        <MobileActionGroupList
+          groupId={activeGroup.id}
+          items={activeGroup.items}
+          effectiveSelectionCount={effectiveSelectionCount}
+          flagStates={flagStates}
+          pinnedActions={pinnedActions}
+          settingsSettled={settingsSettled}
+          isDisabled={isDisabled}
+          onRunAction={runAction}
+          onRunBulk={runBulk}
+          onTogglePin={handleTogglePin}
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="divide-y divide-border overflow-hidden rounded-lg border bg-secondary/40">
+            {visibleGroups.map((group) => (
+              <button
+                key={group.id}
                 type="button"
-                variant="secondary"
-                size="xs"
-                onClick={() => dispatch({ type: "back" })}
+                onClick={() => dispatch({ type: "openGroup", group: group.id })}
+                className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left transition-colors hover:bg-muted cursor-pointer"
               >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("mobileCards.actionsSheet.back")}
-              </Button>
-              <SheetTitle>{groupTitle(activeGroup.id, t)}</SheetTitle>
-            </div>
-          ) : (
-            <SheetTitle>
-              {isAllSelected
-                ? t("mobileCards.actionsForAll", { count: effectiveSelectionCount })
-                : t("mobileCards.actionsForCount", { count: effectiveSelectionCount })}
-            </SheetTitle>
-          )}
-          <SheetDescription className="sr-only">
-            {t("mobileCards.actionsSheet.description")}
-          </SheetDescription>
-        </SheetHeader>
+                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
+                  {renderGroupIcon(group.id)}
+                  <span className="truncate">{groupTitle(group.id, t)}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {renderGroupSummary(group.id, group.items.length)}
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                </span>
+              </button>
+            ))}
+          </div>
 
-        <div className="min-h-0 overflow-y-auto px-4 pb-1">
-          {activeGroup ? (
-            <MobileActionGroupList
-              groupId={activeGroup.id}
-              items={activeGroup.items}
-              effectiveSelectionCount={effectiveSelectionCount}
-              flagStates={flagStates}
-              pinnedActions={pinnedActions}
-              settingsSettled={settingsSettled}
-              isDisabled={isDisabled}
-              onRunAction={runAction}
-              onRunBulk={runBulk}
-              onTogglePin={handleTogglePin}
-            />
-          ) : (
-            <div className="flex flex-col gap-3">
-              <div className="divide-y divide-border overflow-hidden rounded-lg border bg-secondary/40">
-                {visibleGroups.map((group) => (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() => dispatch({ type: "openGroup", group: group.id })}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left transition-colors hover:bg-muted cursor-pointer"
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
-                      {renderGroupIcon(group.id)}
-                      <span className="truncate">{groupTitle(group.id, t)}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5">
-                      {renderGroupSummary(group.id, group.items.length)}
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    </span>
-                  </button>
-                ))}
-              </div>
+          <MobilePinnedActionsTray
+            pinnedActions={pinnedActions}
+            isOffered={isOffered}
+            effectiveSelectionCount={effectiveSelectionCount}
+            flagStates={flagStates}
+            editingPins={editingPins}
+            activeMixedFlag={activeMixedFlag}
+            settingsSettled={settingsSettled}
+            isDisabled={isDisabled}
+            onToggleEditPins={() => dispatch({ type: "toggleEditPins" })}
+            onTogglePin={handleTogglePin}
+            onRunAction={runAction}
+            onRunBulk={runBulk}
+          />
 
-              <MobilePinnedActionsTray
-                pinnedActions={pinnedActions}
-                isOffered={isOffered}
-                effectiveSelectionCount={effectiveSelectionCount}
-                flagStates={flagStates}
-                editingPins={editingPins}
-                activeMixedFlag={activeMixedFlag}
-                settingsSettled={settingsSettled}
-                isDisabled={isDisabled}
-                onToggleEditPins={() => dispatch({ type: "toggleEditPins" })}
-                onTogglePin={handleTogglePin}
-                onRunAction={runAction}
-                onRunBulk={runBulk}
-              />
-
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => runBulk({ action: "delete" })}
-                className="mt-0.5 w-full"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                {t("managementBar.delete")}
-              </Button>
-            </div>
-          )}
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => runBulk({ action: "delete" })}
+            className="mt-0.5 w-full"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            {t("managementBar.delete")}
+          </Button>
         </div>
-      </SheetContent>
-    </Sheet>
+      )}
+    </BottomSheet>
   )
 }

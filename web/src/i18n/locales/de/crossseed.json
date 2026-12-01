@@ -116,8 +116,6 @@
   "scan": {
     "title": "Bibliotheks-Scan",
     "description": "Durchgehe die Torrents, die du auf der ausgewählten Instanz bereits seedest, fasse identische Inhalte auf die älteste Kopie zusammen und frage Torznab einmal pro eindeutigem Release ab. Wenn Gazelle aktiviert ist, wird zusätzlich der RED/OPS-API-Abgleich versucht.",
-    "runSparingly": "Sparsam ausführen",
-    "runSparinglyDescription": "Dieser gründliche Scan berührt jeden Torrent, den du seedest, und kann trotz der eingebauten Cooldowns Tracker belasten. Nutze für die laufende Abdeckung lieber autobrr-Announces oder die RSS-Automatisierung und reserviere manuelle Suchläufe für gelegentliche Aufholdurchläufe.",
     "intervalLabel": "Intervall zwischen Torrents (Sekunden)",
     "waitTimeDescription": "Wartezeit, bevor der nächste geseedete Torrent gescannt wird. Mindestens {{min}} Sekunden.",
     "gazelleOnlyNote": " Empfohlen 10s+; dies ist die Taktung pro Torrent, und jeder Torrent kann mehrere Gazelle-API-Aufrufe auslösen.",

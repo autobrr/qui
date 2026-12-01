@@ -10,7 +10,6 @@ import type {
   AddRSSFolderRequest,
   AddTorrentResponse,
   ApplicationInfo,
-  ListedProblemReport,
   ProblemReportFacts,
   ProblemReportPayload,
   ProblemReportProvider,
@@ -18,6 +17,7 @@ import type {
   ProblemReportSignInState,
   ProblemReportSubject,
   SentProblemReport,
+  SentProblemReportList,
   AppPreferences,
   PreferenceField,
   NetworkBindingInterface,
@@ -170,7 +170,8 @@ import type {
   TransferHistoryQuery,
   TransferHistoryRow,
   TransferHistoryDeletesAnswer,
-  TransferHistoryDeletesQuery
+  TransferHistoryDeletesQuery,
+  LatestRelease
 } from "@/types"
 import type {
   ArrInstance,
@@ -438,7 +439,23 @@ async function extractErrorData(response: Response): Promise<{ message: string; 
   }
 }
 
+let writesInFlight = 0
+
+export function writeInFlight(): boolean {
+  return writesInFlight > 0
+}
+
 async function ssoSafeFetch(url: string, options: RequestInit): Promise<Response> {
+  if (options.method === undefined || options.method === "GET") return fetchPastSSO(url, options)
+  writesInFlight++
+  try {
+    return await fetchPastSSO(url, options)
+  } finally {
+    writesInFlight--
+  }
+}
+
+async function fetchPastSSO(url: string, options: RequestInit): Promise<Response> {
   const isLoginRequest = url.includes("/api/auth/login")
   const isSetupCheck = url.includes("/api/auth/check-setup")
 
@@ -488,12 +505,16 @@ function cancelledByCaller(signal: AbortSignal | null | undefined): boolean {
 export class APIError extends Error {
   status: number
   data?: unknown
+  code?: string
 
   constructor(message: string, status: number, data?: unknown) {
     super(message)
     this.name = "APIError"
     this.status = status
     this.data = data
+    if (typeof data === "object" && data !== null && "code" in data && typeof data.code === "string") {
+      this.code = data.code
+    }
   }
 }
 
@@ -2428,11 +2449,12 @@ class ApiClient {
     return this.request<ProblemReportFacts>(`/problem-reports/facts?${params}`)
   }
 
-  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender): Promise<SentProblemReport> {
+  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender, image?: Blob): Promise<SentProblemReport> {
     const endpoint = "/problem-reports"
     const formData = new FormData()
     formData.append("report", JSON.stringify(report))
     formData.append("sender", JSON.stringify(sender))
+    if (image) formData.append("image", image, "image")
 
     const response = await ssoSafeFetch(`${API_BASE}${endpoint}`, {
       method: "POST",
@@ -2448,8 +2470,8 @@ class ApiClient {
     return response.json()
   }
 
-  async getSentProblemReports(): Promise<ListedProblemReport[]> {
-    return this.request<ListedProblemReport[]>("/problem-reports")
+  async getSentProblemReports(): Promise<SentProblemReportList> {
+    return this.request<SentProblemReportList>("/problem-reports")
   }
 
   async deleteProblemReport(id: string): Promise<void> {
@@ -2487,24 +2509,17 @@ class ApiClient {
     })
   }
 
-  async getLatestVersion(): Promise<{
-    tag_name: string
-    name?: string
-    html_url: string
-    published_at: string
-  } | null> {
+  async getLatestVersion(): Promise<LatestRelease | null> {
     try {
-      const response = await this.request<{
-        tag_name: string
-        name?: string
-        html_url: string
-        published_at: string
-      } | null>("/version/latest")
-
-      return response ?? null
+      return await this.getUpdateCheck()
     } catch {
       return null
     }
+  }
+
+  async getUpdateCheck(): Promise<LatestRelease | null> {
+    const response = await this.request<LatestRelease | null>("/version/latest")
+    return response ?? null
   }
 
   async getSystemNotices(): Promise<SystemNotice[]> {

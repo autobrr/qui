@@ -231,10 +231,10 @@ func BenchmarkWebhookCheck(b *testing.B) {
 			waitForAlternateTitles(b, heldTitles)
 			for _, name := range []string{"no match", "held title", "held show"} {
 				req := library.announces()[name]
-				b.Run(name+"/full scan", func(b *testing.B) { benchmarkCheck(b, fullScan, fullScanner{fullScan}.match, req, func() {}) })
-				b.Run(name+"/held titles", func(b *testing.B) { benchmarkCheck(b, heldTitles, heldTitles.webhookMatchHeld, req, func() {}) })
+				b.Run(name+"/full scan", func(b *testing.B) { library.benchmarkCheck(b, fullScan, fullScanner{fullScan}.match, req, func() {}) })
+				b.Run(name+"/held titles", func(b *testing.B) { library.benchmarkCheck(b, heldTitles, heldTitles.webhookMatchHeld, req, func() {}) })
 				b.Run(name+"/held titles, names not parsed yet", func(b *testing.B) {
-					benchmarkCheck(b, heldTitles, heldTitles.webhookMatchHeld, req, library.forgetNames)
+					library.benchmarkCheck(b, heldTitles, heldTitles.webhookMatchHeld, req, library.forgetNames)
 				})
 			}
 			b.Run("start", func(b *testing.B) {
@@ -263,7 +263,7 @@ func BenchmarkWebhookCheck(b *testing.B) {
 	}
 }
 
-func benchmarkCheck(b *testing.B, svc *Service, match webhookMatcher, req *WebhookCheckRequest, before func()) {
+func (l *bigHeldLibrary) benchmarkCheck(b *testing.B, svc *Service, match webhookMatcher, req *WebhookCheckRequest, before func()) {
 	b.Helper()
 	check := func() {
 		if _, err := svc.checkWebhook(b.Context(), req, match); err != nil {
@@ -271,6 +271,7 @@ func benchmarkCheck(b *testing.B, svc *Service, match webhookMatcher, req *Webho
 		}
 	}
 	check()
+	l.syncNow(b)
 	b.ReportAllocs()
 	for b.Loop() {
 		b.StopTimer()
@@ -285,4 +286,11 @@ func benchmarkCheck(b *testing.B, svc *Service, match webhookMatcher, req *Webho
 	if took := b.Elapsed() / time.Duration(b.N); svc.heldTitles != nil && took > target {
 		b.Errorf("a check takes %v, want under %v", took, target)
 	}
+}
+
+func (l *bigHeldLibrary) syncNow(b *testing.B) {
+	b.Helper()
+	owner, err := l.syncs.GetSyncOwner(b.Context(), l.instance.ID)
+	require.NoError(b, err)
+	require.NoError(b, owner.Sync(b.Context()))
 }

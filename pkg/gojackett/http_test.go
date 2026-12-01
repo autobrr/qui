@@ -112,3 +112,30 @@ func TestRetryDoReturnsOn5xxWithoutReadingBody(t *testing.T) {
 	require.Error(t, err)
 	require.Less(t, time.Since(start), 5*time.Second, "drained a 5xx body until the client timeout")
 }
+
+func TestBuildURL(t *testing.T) {
+	t.Parallel()
+
+	params := map[string]string{"t": "search"}
+	cases := []struct {
+		name     string
+		host     string
+		direct   bool
+		endpoint string
+		want     string
+	}{
+		{"direct keeps the host path for an empty endpoint", "http://torznab.local/feed/", true, "", "http://torznab.local/feed/?t=search"},
+		{"direct keeps the host path for a slash endpoint", "http://torznab.local/feed", true, "/", "http://torznab.local/feed?t=search"},
+		{"direct joins a named endpoint", "http://torznab.local/feed", true, "api", "http://torznab.local/feed/api?t=search"},
+		{"jackett joins the indexer API path", "http://jackett.local:9117", false, "fake/results/torznab/api", "http://jackett.local:9117/api/v2.0/indexers/fake/results/torznab/api?t=search"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			client := NewClient(Config{Host: tc.host, DirectMode: tc.direct})
+			got, err := client.buildURL(tc.endpoint, params)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}

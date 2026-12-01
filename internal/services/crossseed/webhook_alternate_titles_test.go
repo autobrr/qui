@@ -177,12 +177,18 @@ func TestHeldTitlesFetchAfterABuild(t *testing.T) {
 	rig.waitReady(held)
 	h := held.heldTitles
 	h.mu.Lock()
-	h.instances[1].needsBuild = true
+	h.instances[1].building = true
 	h.mu.Unlock()
+	queue := h.alternates.queues[0]
 	holdName(h.alternates, heldQuayName, 1)
-	require.Eventually(t, func() bool { return len(h.alternates.queues[0].wake) == 0 }, 30*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(queue.wake) == 0 }, 30*time.Second, 5*time.Millisecond)
+	queue.wakeRun()
+	require.Eventually(t, func() bool { return len(queue.wake) == 0 }, 30*time.Second, 5*time.Millisecond)
 	require.Empty(t, source.askedTitles())
 
+	h.mu.Lock()
+	h.instances[1].building, h.instances[1].needsBuild = false, true
+	h.mu.Unlock()
 	h.wakeLoop()
 
 	requireAlternateTitles(t, held, "bernsteinkai")

@@ -67,7 +67,7 @@ func TestPeerSyncManagerIdleExpiry(t *testing.T) {
 				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 			}),
 		})
-		client := &Client{Client: qbtClient, peerSyncManager: make(map[infohash.Hash]*peerSyncEntry)}
+		client := &Client{api: qbtClient, peerSyncManager: make(map[infohash.Hash]*peerSyncEntry)}
 		active := client.GetOrCreatePeerSyncManager(testHash(activeHash))
 		idle := client.GetOrCreatePeerSyncManager(testHash(idleHash))
 		require.NoError(t, active.Sync(t.Context()))
@@ -201,7 +201,7 @@ func TestGetTorrentPeersSyncsAndMergesWithoutProxyWarmup(t *testing.T) {
 	defer srv.Close()
 
 	client := &Client{
-		Client:          qbt.NewClient(qbt.Config{Host: srv.URL, APIKey: "test-key"}),
+		api:             qbt.NewClient(qbt.Config{Host: srv.URL, APIKey: "test-key"}),
 		isHealthy:       true,
 		peerSyncManager: make(map[infohash.Hash]*peerSyncEntry),
 	}
@@ -272,7 +272,7 @@ func TestClientCheckedGetterDoesNotConvoyCapabilityReaders(t *testing.T) {
 	syncOpts := qbt.DefaultSyncOptions()
 	syncOpts.DynamicSync = true
 	client := &Client{
-		Client:      qbtClient,
+		api:         qbtClient,
 		syncManager: syncowner.New(qbtClient, syncOpts),
 		version:     semver.MustParse("2.16.0"),
 	}
@@ -458,7 +458,7 @@ func TestNewClientWithTimeoutTransportIndependentOfLoginBudget(t *testing.T) {
 	client, err := NewClientWithTimeout(1, srv.URL, "user", "pass", "", nil, nil, true, 3*time.Second, 60*time.Second)
 
 	require.NoError(t, err)
-	require.Equal(t, 60*time.Second, client.GetHTTPClient().Timeout, "transport timeout must come from the pool, not the creation budget")
+	require.Equal(t, 60*time.Second, client.api.GetHTTPClient().Timeout, "transport timeout must come from the pool, not the creation budget")
 }
 
 func TestTruncateWebAPIVersion(t *testing.T) {
@@ -480,7 +480,7 @@ func TestRefreshCapabilitiesBoundsOversizedBodyInError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := &Client{Client: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 1})}
+	client := &Client{api: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 1})}
 
 	err := client.RefreshCapabilities(context.Background())
 
@@ -628,7 +628,7 @@ func TestClientHealthCheckKeepsHealthOnDeadline(t *testing.T) {
 		qbtClient := newInProcessQbtClient(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 			<-r.Context().Done()
 		}))
-		client := &Client{Client: qbtClient, instanceID: 42, isHealthy: true}
+		client := &Client{api: qbtClient, instanceID: 42, isHealthy: true}
 
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
@@ -642,7 +642,7 @@ func TestClientHealthCheckKeepsHealthOnDeadline(t *testing.T) {
 func TestClientHealthCheckMarksUnhealthyOnHardFailure(t *testing.T) {
 	t.Parallel()
 
-	client := &Client{Client: qbt.NewClient(qbt.Config{Host: "http://127.0.0.1:1", Timeout: 60}), instanceID: 42, isHealthy: true}
+	client := &Client{api: qbt.NewClient(qbt.Config{Host: "http://127.0.0.1:1", Timeout: 60}), instanceID: 42, isHealthy: true}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -864,7 +864,7 @@ func TestSyncPeersSerializesConcurrentReaders(t *testing.T) {
 		}))
 
 		client := &Client{
-			Client:          qbtClient,
+			api:             qbtClient,
 			peerSyncManager: make(map[infohash.Hash]*peerSyncEntry),
 		}
 
@@ -915,7 +915,7 @@ func TestSyncPeersLeavesWhenCallerGoesAway(t *testing.T) {
 	t.Cleanup(func() { close(release) })
 
 	client := &Client{
-		Client:          qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}),
+		api:             qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}),
 		peerSyncManager: make(map[infohash.Hash]*peerSyncEntry),
 	}
 

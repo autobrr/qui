@@ -243,7 +243,7 @@ func (h *InstancesHandler) GetTransferInfo(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	info, err := client.GetTransferInfoCtx(ctx)
+	info, err := h.syncManager.GetTransferInfo(ctx, instanceID)
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("Failed to get transfer info")
 		RespondError(w, http.StatusInternalServerError, "Failed to get transfer info")

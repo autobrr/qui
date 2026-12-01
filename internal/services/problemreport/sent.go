@@ -41,9 +41,15 @@ type ListedReport struct {
 	Issue           *Issue    `json:"issue,omitzero"`
 	Reason          string    `json:"reason,omitempty"`
 	StatusChangedAt time.Time `json:"statusChangedAt"`
+	Sender          *Sender   `json:"sender,omitzero"`
 }
 
-func (s *Service) SentReports(ctx context.Context) ([]ListedReport, error) {
+type SentReportList struct {
+	BrrbinURL string         `json:"brrbinUrl"`
+	Reports   []ListedReport `json:"reports"`
+}
+
+func (s *Service) SentReports(ctx context.Context) (*SentReportList, error) {
 	rows, err := s.store.SentReports(ctx)
 	if err != nil {
 		return nil, err
@@ -61,11 +67,11 @@ func (s *Service) SentReports(ctx context.Context) ([]ListedReport, error) {
 		}
 	}
 
-	listed := make([]ListedReport, len(rows))
+	list := &SentReportList{BrrbinURL: s.brrbinURL, Reports: make([]ListedReport, len(rows))}
 	for i, row := range rows {
-		listed[i] = listedReport(row)
+		list.Reports[i] = listedReport(row)
 	}
-	return listed, nil
+	return list, nil
 }
 
 func (s *Service) refreshStatuses(ctx context.Context, rows []models.SentProblemReport, ids []string) error {
@@ -149,6 +155,7 @@ func listedReport(row models.SentProblemReport) ListedReport {
 		SentAt:          row.SentAt.UTC(),
 		Status:          row.Status,
 		StatusChangedAt: row.StatusChangedAt.UTC(),
+		Sender:          row.Sender,
 	}
 	if row.IssueNumber != nil {
 		listed.Issue = &Issue{Number: *row.IssueNumber, Closed: row.IssueClosed}
@@ -218,7 +225,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 func (s *Service) callBrrbin(ctx context.Context, installKey, method, path, token string, jsonBody []byte) (int, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(s.baseURL, "/")+path, bytes.NewReader(jsonBody))
+	req, err := http.NewRequestWithContext(ctx, method, s.baseURL+path, bytes.NewReader(jsonBody))
 	if err != nil {
 		return 0, nil, err
 	}

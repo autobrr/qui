@@ -116,8 +116,6 @@
   "scan": {
     "title": "Analyse de la bibliothèque",
     "description": "Parcourez les torrents que vous seedez déjà sur l'instance sélectionnée, regroupez les contenus identiques vers la copie la plus ancienne, et interrogez Torznab une fois par release unique. Si Gazelle est activé, une correspondance API RED/OPS est également tentée.",
-    "runSparingly": "À utiliser avec parcimonie",
-    "runSparinglyDescription": "Cette analyse approfondie touche chaque torrent en seed et peut surcharger les trackers malgré les délais intégrés. Préférez les annonces autobrr ou l'automatisation RSS pour une couverture régulière et réservez les recherches manuelles pour des rattrapages occasionnels.",
     "intervalLabel": "Intervalle entre les torrents (secondes)",
     "waitTimeDescription": "Temps d'attente avant d'analyser le prochain torrent en seed. Minimum {{min}} secondes.",
     "gazelleOnlyNote": " Recommandé 10s+ ; il s'agit d'un rythme par torrent, et chaque torrent peut déclencher plusieurs appels API Gazelle.",

@@ -12,7 +12,7 @@ import (
 )
 
 type latestReleaseProvider interface {
-	GetLatestRelease(ctx context.Context) *version.Release
+	LastCheck(ctx context.Context) (*version.Release, bool)
 }
 
 type VersionHandler struct {
@@ -34,6 +34,7 @@ type LatestVersionResponse struct {
 	Name        string `json:"name,omitempty"`
 	HTMLURL     string `json:"html_url"`
 	PublishedAt string `json:"published_at"`
+	Body        string `json:"body,omitempty"`
 }
 
 type VersionResponse struct {
@@ -53,7 +54,7 @@ func (h *VersionHandler) GetVersion(w http.ResponseWriter, r *http.Request) {
 		Restart:                     h.availability.Restart,
 	}
 
-	if release := h.updateService.GetLatestRelease(r.Context()); release != nil {
+	if release, _ := h.updateService.LastCheck(r.Context()); release != nil {
 		response.LatestVersion = release.TagName
 		response.UpdateAvailable = true
 	}
@@ -62,9 +63,11 @@ func (h *VersionHandler) GetVersion(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *VersionHandler) GetLatestVersion(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	release := h.updateService.GetLatestRelease(ctx)
+	release, checked := h.updateService.LastCheck(r.Context())
+	if !checked {
+		RespondError(w, http.StatusServiceUnavailable, "No update check has succeeded")
+		return
+	}
 	if release == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -78,6 +81,9 @@ func (h *VersionHandler) GetLatestVersion(w http.ResponseWriter, r *http.Request
 
 	if release.Name != nil {
 		response.Name = *release.Name
+	}
+	if release.Body != nil {
+		response.Body = *release.Body
 	}
 
 	RespondJSON(w, r, http.StatusOK, response)

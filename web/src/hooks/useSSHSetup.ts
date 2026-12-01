@@ -43,8 +43,15 @@ export function sshSetupReducer(state: SSHSetupState, action: SSHSetupAction): S
   }
 }
 
-function isHostKeyConflict(message: string): boolean {
-  return /host key|endpoint changed|different key/i.test(message)
+const STALE_PIN_CODES = new Set([
+  "ssh_host_key_mismatch",
+  "ssh_host_key_already_pinned",
+  "ssh_host_key_not_pinned",
+  "ssh_endpoint_changed",
+])
+
+function isStalePin(error: unknown): boolean {
+  return error instanceof APIError && error.code !== undefined && STALE_PIN_CODES.has(error.code)
 }
 
 function errorText(error: unknown): string {
@@ -109,7 +116,7 @@ export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
         await api.confirmSSHHostKey(instanceId, hostKey)
       }
     } catch (error) {
-      if (!(error instanceof APIError && error.status === 409 && isHostKeyConflict(error.message))) {
+      if (!isStalePin(error)) {
         dispatch({ type: "failed", error: errorText(error) })
         return
       }

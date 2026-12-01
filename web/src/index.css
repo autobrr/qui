@@ -20,7 +20,7 @@
 }
 
 /* Hide scrollbars on mobile devices */
-@media (max-width: 768px) {
+@media (width < 48rem) {
   /* Hide scrollbar for Chrome, Safari and Opera */
   *::-webkit-scrollbar {
     display: none;
@@ -56,7 +56,7 @@
 
 @custom-variant dark (&:is(.dark *));
 /* A phone turned sideways, as useIsPhone in hooks/useMediaQuery.ts reads it. */
-@custom-variant sideways (@media (pointer: coarse) and (max-height: 499px) and (max-width: 1023px));
+@custom-variant sideways (@media (pointer: coarse) and (max-height: 499px) and (width < 64rem));
 /* A window too short for the compact rows of the sidebar. */
 @custom-variant short (@media (max-height: 760px));
 
@@ -290,6 +290,17 @@
     padding-right: env(safe-area-inset-right);
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-page-version="leaving"] body {
+      opacity: 0;
+      transition: opacity 150ms ease-in;
+    }
+
+    html[data-page-version="arrived"] [data-page-version-arrival] {
+      animation: page-version-arrive 250ms ease-out;
+    }
+  }
+
   /* Apply font families from theme */
   .font-sans {
     font-family: var(--font-sans);
@@ -426,6 +437,10 @@
   body {
     @apply bg-background text-foreground;
   }
+  button:not(:disabled):not([aria-disabled="true"]),
+  [role="button"]:not(:disabled):not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 /* Auto-hiding scrollbars for table - show on hover or when scrolling */
@@ -479,5 +494,11 @@
 
   .dark .text-instance-mark {
     color: oklch(from var(--primary) 0.75 clamp(0.07, c, 0.17) var(--mark-hue));
+  }
+}
+
+@keyframes page-version-arrive {
+  from {
+    opacity: 0;
   }
 }

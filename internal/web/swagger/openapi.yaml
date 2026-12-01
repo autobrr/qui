@@ -1409,7 +1409,7 @@ paths:
         '404':
           description: Instance not found
         '409':
-          description: The host presented a different key, the instance is already pinned, or its endpoint changed
+          description: The host presented a different key (`code` is `ssh_host_key_mismatch`), the instance is already pinned (`ssh_host_key_already_pinned`), or its endpoint changed (`ssh_endpoint_changed`)
         '502':
           description: The host could not be reached or the SSH handshake failed
         '500':
@@ -1445,7 +1445,7 @@ paths:
         '404':
           description: Instance not found
         '409':
-          description: The host presented a different key, the instance is not pinned, its endpoint changed, or an orphan scan deletion is running on it
+          description: The host presented a different key (`code` is `ssh_host_key_mismatch`), the instance is not pinned (`ssh_host_key_not_pinned`), its endpoint changed (`ssh_endpoint_changed`), or an orphan scan deletion is running on it (no `code`)
         '502':
           description: The host could not be reached or the SSH handshake failed
         '500':
@@ -4328,11 +4328,15 @@ paths:
           description: The patch has a rejected key or value. The body names the key and the reason.
         '403':
           description: 'The patch holds `add_trackers` or `add_trackers_url`, and the API key needs `Torrents: write`. qui checks this before it checks the values, and saves nothing.'
+        '409':
+          description: The patch sets a new `save_path` or `temp_path`, and a Transfer or a Share holds a torrent with Auto TMM on, which the new path would move or take out of Auto TMM. qui saves nothing of the patch. The message says why, and `code` is `torrent_held`. A disabled instance also answers 409, with no `code`.
         '500':
           description: |
             The save failed in qBittorrent, or reading the new preferences failed, and the body is
             plain text. Or, for an API key without `Torrents: write`, qui could not hide a tracker
             line of the new view, and the body is `{"error":"Failed to encode response"}`.
+        '503':
+          description: The patch sets a new `save_path` or `temp_path`, and qui cannot read the current preferences or check whether a Transfer or a Share holds a torrent with Auto TMM on. qui saves nothing and ends no Share.
 
   /api/instances/{instanceID}/preferences/test-email:
     post:
@@ -7019,7 +7023,7 @@ paths:
       tags:
         - System
       summary: Check for latest version
-      description: Check if a newer version of qui is available
+      description: Returns the result of the last successful update check. A failed check keeps the result of the check before it.
       responses:
         '200':
           description: Update available - newer version found
@@ -7028,7 +7032,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/LatestVersionResponse'
         '204':
-          description: No update available - current version is latest
+          description: No update available - the last update check found no newer version
+        '503':
+          description: No update check has succeeded, because update checks are off, the first check has not run yet, or every check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/version:
     get:
@@ -7755,20 +7765,19 @@ paths:
         Returns the Sent reports of this qui, the newest first, each with its Report status. When at least one report
         exists, qui first asks brrbin once for the statuses of the reports sent in the last 90 days, and stores each
         status that changed with the time of the change. A report that brrbin no longer has keeps its last status.
-        When brrbin fails, the route returns the stored statuses. It answers 404 while the problemReports Experimental
-        feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser can use this
-        route.
+        When brrbin fails, the route returns the stored statuses. The answer also holds the address of brrbin that
+        qui sends reports to, from which the web app builds the link of each report and the privacy link. It answers
+        404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in the
+        config. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
         '200':
-          description: Sent reports, the newest first
+          description: Sent reports, the newest first, and the brrbin address
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ListedProblemReport'
+                $ref: '#/components/schemas/SentProblemReportList'
         '403':
           description: Problem reports are off in the qui config
           content:
@@ -9517,6 +9526,9 @@ components:
       properties:
         error:
           type: string
+        code:
+          type: string
+          description: A stable name for the cause, on the responses that say they send one. Absent on every other error.
 
     TransferRequest:
       type: object
@@ -11399,6 +11411,10 @@ components:
           format: date-time
           description: When the release was published
           example: "2025-09-23T10:30:00Z"
+        body:
+          type: string
+          description: The release notes in GitHub Markdown
+          example: "## Highlights\n- **Faster Transfers.**"
 
     ApplicationInfo:
       type: object
@@ -11494,9 +11510,12 @@ components:
 
     ProblemReportFacts:
       type: object
-      description: What qui's server adds to a Problem report, with every text part cleaned
-      required: [qui, instances, notices, logs]
+      description: What qui's server adds to a Problem report, with every text part cleaned, and the brrbin address that the report goes to
+      required: [brrbinUrl, qui, instances, notices, logs]
       properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
         qui:
           type: object
           required: [version, startedAt, os, arch, appContainer, database, logLevel, experimentalFeatures]
@@ -11698,6 +11717,23 @@ components:
           type: string
           format: date-time
           description: When qui last saw the status change. A new report has its sentAt.
+        sender:
+          $ref: '#/components/schemas/ProblemReportSender'
+          description: >-
+            Who sent the report: anonymous, or the GitHub or Discord name it was sent as. brrbin shows a report at
+            `<brrbinUrl>/r/<id>` to the account that sent it. Absent for a report sent before qui stored the sender.
+    SentProblemReportList:
+      type: object
+      description: The Sent reports of this qui and the brrbin address they went to
+      required: [brrbinUrl, reports]
+      properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListedProblemReport'
 
     ProblemReportSender:
       type: object

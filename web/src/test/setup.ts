@@ -30,6 +30,10 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+const noMotion = new CSSStyleSheet()
+noMotion.replaceSync("*, *::before, *::after { animation: none !important; transition: none !important; }")
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, noMotion]
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" })
 })

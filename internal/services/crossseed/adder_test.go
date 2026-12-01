@@ -804,7 +804,7 @@ func adderRoutes(t *testing.T, db *database.DB, link adderLink) *crossseedroute.
 	clients, err := qbittorrent.NewClientPool(instances, models.NewInstanceErrorStore(db), 60*time.Second)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clients.Close() })
-	return crossseedroute.NewService(store, instances, clients, nil)
+	return crossseedroute.NewService(store, instances, clients, qbittorrent.NewSyncManager(clients, nil), nil)
 }
 
 func closedDB(t *testing.T) *database.DB {

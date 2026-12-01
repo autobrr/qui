@@ -49,11 +49,48 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 	}
 	conditions.Normalize()
 
+	if err := validateInstanceTargets(conditions, rule.InstanceID); err != nil {
+		return err
+	}
+	if err := validateDeleteAction(conditions); err != nil {
+		return err
+	}
+	if err := validateRuleSettings(rule, conditions); err != nil {
+		return err
+	}
+
+	var capabilities models.FilesystemCapabilities
+	if instance != nil {
+		capabilities = models.FilesystemCapabilitiesOf(instance)
+	}
+	isRemote := instance != nil && models.FilesystemAccessMode(instance) == models.FilesystemModeRemote
+
+	if err := validateFileConditionAccess(conditions, capabilities, isRemote); err != nil {
+		return err
+	}
+	if err := validateDeleteMode(conditions); err != nil {
+		return err
+	}
+	if err := validateIncludeHardlinks(conditions.Delete, capabilities, isRemote); err != nil {
+		return err
+	}
+	if err := validateRuleFreeSpaceSource(rule, instance); err != nil {
+		return err
+	}
+
+	if err := conditions.ExternalProgram.Validate(); err != nil {
+		return ruleError("External program action requires a valid program selection")
+	}
+
+	return nil
+}
+
+func validateInstanceTargets(conditions *models.ActionConditions, instanceID int) error {
 	if export := conditions.ExportToInstance; export != nil && export.Enabled {
 		if export.TargetInstanceID <= 0 {
 			return ruleError("Export to instance requires a target instance")
 		}
-		if export.TargetInstanceID == rule.InstanceID {
+		if export.TargetInstanceID == instanceID {
 			return ruleError("Export target cannot be the same as the source instance")
 		}
 	}
@@ -62,32 +99,42 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 		if transfer.Enabled && transfer.TargetInstanceID <= 0 {
 			return ruleError("Transfer to instance requires a target instance")
 		}
-		if transfer.Enabled && transfer.TargetInstanceID == rule.InstanceID {
+		if transfer.Enabled && transfer.TargetInstanceID == instanceID {
 			return ruleError("Transfer target cannot be the same as the source instance")
 		}
 	}
+	return nil
+}
 
-	if del := conditions.Delete; del != nil && del.UnregisteredWaitSeconds != nil {
+func validateDeleteAction(conditions *models.ActionConditions) error {
+	del := conditions.Delete
+	if del == nil {
+		return nil
+	}
+	if del.UnregisteredWaitSeconds != nil {
 		if seconds := *del.UnregisteredWaitSeconds; seconds < 0 || seconds > int(models.MaxUnregisteredWait/time.Second) {
 			return ruleError("unregisteredWaitSeconds must be between 0 and 31536000 (365 days)")
 		}
 	}
-
-	if del := conditions.Delete; del != nil && del.Enabled {
-		if del.Condition == nil {
-			return ruleError("Delete action requires at least one condition")
-		}
-		enabled := 0
-		for c := range conditions.Conditions() {
-			if c.Enabled {
-				enabled++
-			}
-		}
-		if enabled > 1 || len(conditions.TagActions()) > 0 {
-			return ruleError("Delete action cannot be combined with other actions")
+	if !del.Enabled {
+		return nil
+	}
+	if del.Condition == nil {
+		return ruleError("Delete action requires at least one condition")
+	}
+	enabled := 0
+	for c := range conditions.Conditions() {
+		if c.Enabled {
+			enabled++
 		}
 	}
+	if enabled > 1 || len(conditions.TagActions()) > 0 {
+		return ruleError("Delete action cannot be combined with other actions")
+	}
+	return nil
+}
 
+func validateRuleSettings(rule *models.Automation, conditions *models.ActionConditions) error {
 	if rule.IntervalSeconds != nil && *rule.IntervalSeconds < 60 {
 		return ruleError("intervalSeconds must be at least 60")
 	}
@@ -102,31 +149,30 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 		}
 	}
 
-	if rule.Enabled {
-		if err := validateMovePath(conditions.Move); err != nil {
-			return err
-		}
-		if regexErrs := ConditionRegexErrors(conditions); len(regexErrs) > 0 {
-			firstErr := regexErrs[0]
-			return ruleError(fmt.Sprintf("Invalid regex pattern in %s: %s (Go/RE2 does not support Perl features like lookahead/lookbehind)", firstErr.Field, firstErr.Message))
-		}
+	if !rule.Enabled {
+		return nil
 	}
+	if err := validateMovePath(conditions.Move); err != nil {
+		return err
+	}
+	if regexErrs := ConditionRegexErrors(conditions); len(regexErrs) > 0 {
+		firstErr := regexErrs[0]
+		return ruleError(fmt.Sprintf("Invalid regex pattern in %s: %s (Go/RE2 does not support Perl features like lookahead/lookbehind)", firstErr.Field, firstErr.Message))
+	}
+	return nil
+}
 
-	var capabilities models.FilesystemCapabilities
-	if instance != nil {
-		capabilities = models.FilesystemCapabilitiesOf(instance)
-	}
-	isRemote := instance != nil && models.FilesystemAccessMode(instance) == models.FilesystemModeRemote
-	missing := func(want func(fieldData) bool) bool {
-		for field, data := range conditionFieldData {
-			if want(data) && actionConditionsUseField(conditions, field) {
+func validateFileConditionAccess(conditions *models.ActionConditions, capabilities models.FilesystemCapabilities, isRemote bool) error {
+	missing := func(want Requirement) bool {
+		for field, spec := range ConditionFields {
+			if spec.Requires == want && actionConditionsUseField(conditions, field) {
 				return true
 			}
 		}
 		return false
 	}
-	needsTrusted := !capabilities.TrustedIdentity && missing(func(d fieldData) bool { return d.trustedIdentity })
-	needsRead := !capabilities.Read && missing(func(d fieldData) bool { return d.read })
+	needsTrusted := !capabilities.TrustedIdentity && missing(RequiresLocalAccess)
+	needsRead := !capabilities.Read && missing(RequiresFilesystemAccess)
 	switch {
 	case (needsTrusted || needsRead) && isRemote:
 		return ruleError("This file condition is not available on remote instances.")
@@ -135,7 +181,10 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 	case needsRead:
 		return ruleError("File conditions need access to the instance's files. Enable Local Filesystem Access, or set up SSH access, in instance settings first.")
 	}
+	return nil
+}
 
+func validateDeleteMode(conditions *models.ActionConditions) error {
 	if deleteUsesKeepFilesWithFreeSpace(conditions) {
 		return ruleError("Free Space delete rules must use 'Remove with files' or 'Preserve cross-seeds'. Keep-files mode cannot satisfy a free space target because no disk space is freed.")
 	}
@@ -152,32 +201,36 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 			return ruleError(msg)
 		}
 	}
+	return nil
+}
 
-	if del := conditions.Delete; del != nil && del.IncludeHardlinks {
-		if del.Mode != models.DeleteModeWithFilesIncludeCrossSeeds {
-			return ruleError("includeHardlinks is only valid when delete mode is 'Remove with files (include cross-seeds)'")
-		}
-		if !capabilities.TrustedIdentity {
-			if isRemote {
-				return ruleError("includeHardlinks is not available on remote instances.")
-			}
-			return ruleError("includeHardlinks requires Local Filesystem Access to be enabled on this instance")
-		}
+func validateIncludeHardlinks(del *models.DeleteAction, capabilities models.FilesystemCapabilities, isRemote bool) error {
+	if del == nil || !del.IncludeHardlinks {
+		return nil
 	}
-
-	if source := rule.FreeSpaceSource; source != nil {
-		if (source.Type == models.FreeSpaceSourcePath || source.Type == models.FreeSpaceSourceAllowance) && windowsLocalPathSource(instance) {
-			return ruleError(errMsgWindowsPathSourceNotSupported)
-		}
-		if msg, err := validateFreeSpaceSource(source, instance, ruleUsesCondition(rule, FieldFreeSpace)); err != nil {
-			return ruleError(msg)
-		}
+	if del.Mode != models.DeleteModeWithFilesIncludeCrossSeeds {
+		return ruleError("includeHardlinks is only valid when delete mode is 'Remove with files (include cross-seeds)'")
 	}
-
-	if err := conditions.ExternalProgram.Validate(); err != nil {
-		return ruleError("External program action requires a valid program selection")
+	if capabilities.TrustedIdentity {
+		return nil
 	}
+	if isRemote {
+		return ruleError("includeHardlinks is not available on remote instances.")
+	}
+	return ruleError("includeHardlinks requires Local Filesystem Access to be enabled on this instance")
+}
 
+func validateRuleFreeSpaceSource(rule *models.Automation, instance *models.Instance) error {
+	source := rule.FreeSpaceSource
+	if source == nil {
+		return nil
+	}
+	if (source.Type == models.FreeSpaceSourcePath || source.Type == models.FreeSpaceSourceAllowance) && windowsLocalPathSource(instance) {
+		return ruleError(errMsgWindowsPathSourceNotSupported)
+	}
+	if msg, err := validateFreeSpaceSource(source, instance, ruleUsesCondition(rule, FieldFreeSpace)); err != nil {
+		return ruleError(msg)
+	}
 	return nil
 }
 
@@ -309,7 +362,7 @@ func validateConditionTreeGroupIDs(cond *models.RuleCondition, known func(string
 		return "", nil
 	}
 
-	if cond.Field == models.FieldGroupSize || cond.Field == models.FieldIsGrouped {
+	if isRuleGroupField(cond.Field) {
 		groupID := strings.TrimSpace(cond.GroupID)
 		if groupID != "" {
 			if !known(groupID) {

@@ -301,6 +301,6 @@ func TestExecuteCompletionSearch_OPSSourceAsksREDThroughTheAPIAndTorznab(t *test
 	require.Zero(t, redTorznabSearches.Load(), "RED has a key, so its Torznab indexer must not be asked")
 }
 
-func (*completionGazelleSyncMock) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
+func (*completionGazelleSyncMock) AwaitDirectoryContent(context.Context, int, string, qbt.DirectoryContentMode) (any, error) {
 	return nil, nil
 }

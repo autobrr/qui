@@ -20,11 +20,12 @@ import type { SelfUpdate } from "@/hooks/useSelfUpdate"
 
 interface InstallUpdateButtonProps {
   selfUpdate: SelfUpdate
-  release: { tag_name: string; html_url: string }
+  release: { tag_name: string }
   className?: string
+  onShowNotes?: () => void
 }
 
-export function InstallUpdateButton({ selfUpdate, release, className }: InstallUpdateButtonProps) {
+export function InstallUpdateButton({ selfUpdate, release, className, onShowNotes }: InstallUpdateButtonProps) {
   const { t } = useTranslation("settings")
   const {
     selfUpdateAvailable, selfUpdateUnavailableReason, supportChecking, supportCheckFailed, retrySupportCheck,
@@ -70,10 +71,11 @@ export function InstallUpdateButton({ selfUpdate, release, className }: InstallU
                 <dd className="font-mono text-sm font-semibold">{release.tag_name}</dd>
               </div>
             </dl>
-            <a className="ml-auto inline-flex items-center gap-1 text-sm underline" href={release.html_url} target="_blank" rel="noopener noreferrer">
-              {t("application.update.releaseNotes")}
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            {onShowNotes && (
+              <button type="button" className="ml-auto text-sm underline" onClick={() => { setConfirmOpen(false); onShowNotes() }}>
+                {t("application.update.releaseNotes")}
+              </button>
+            )}
           </div>
           {supported && (
             <p className="flex gap-2 text-xs text-muted-foreground">

@@ -117,9 +117,17 @@ The unit of a run is a search candidate: one source torrent, or one season group
 - **Results**: Each processed candidate lands in one bucket: with cross-seeds, skipped, or failed. The three buckets add up to the processed count when the run completes. A candidate with one added cross-seed and one failed apply counts as with cross-seeds. The failed apply stays in the run details.
 - **Cross-seeds added**: Successful adds into the client. One candidate can add several cross-seeds, so this number can be larger than the candidate count.
 
-:::warning
-Start a manual run sparingly. A manual run touches every matching torrent and queries Torznab and Gazelle for each one. Use RSS automation or autobrr for routine coverage. The schedule keeps each run small with the age window and the search limit.
-:::
+#### Search limits
+
+qui keeps to the limits below during a Library Scan. Each tracker sets its own rules, so read the rules of your trackers.
+
+- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds, or 5 seconds when a run picks only OPS/RED sites. qui holds RED to 10 lookups in 10 seconds and OPS to 5 lookups in 10 seconds.
+- qui skips a torrent that it searched within the **Cooldown**, which is at least 12 hours.
+- When an indexer answers with HTTP 429, qui waits before it asks that indexer again. qui waits for the time in the Retry-After header, or 1 minute without one.
+- qui reuses Torznab search results for at least 24 hours. See [Search cache](../search.md#search-cache).
+- The schedule is off by default. **Max searches per run** defaults to 400, and **Only torrents added in the last (days)** defaults to 14. Both apply only to scheduled runs.
+
+Start a manual run once to catch up. Then turn on the schedule, or use RSS or autobrr, for new torrents. A manual run has no search limit.
 
 ### Auto-Search on Completion
 

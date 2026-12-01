@@ -3,12 +3,15 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { Toaster as Sonner } from "sonner"
 
-const Toaster = ({ ...props }: ToasterProps) => {
+import { useTheme } from "@/hooks/useTheme"
+
+const Toaster = () => {
+  const { dark, lightOnly } = useTheme()
   return (
     <Sonner
-      theme="system"
+      theme={dark && !lightOnly ? "dark" : "light"}
       className="toaster group"
       mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
       style={
@@ -18,7 +21,6 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-border": "var(--border)",
         } as React.CSSProperties
       }
-      {...props}
     />
   )
 }

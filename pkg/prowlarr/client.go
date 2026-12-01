@@ -89,10 +89,24 @@ func NewClient(cfg Config) *Client {
 		apiKey:     cfg.APIKey,
 		basicUser:  strings.TrimSpace(cfg.BasicUser),
 		basicPass:  strings.TrimSpace(cfg.BasicPass),
-		httpClient: client,
+		httpClient: withoutAPIKeyOffHost(client),
 		userAgent:  ua,
 		version:    version,
 	}
+}
+
+func withoutAPIKeyOffHost(client *http.Client) *http.Client {
+	guarded := *client
+	guarded.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) {
+			req.Header.Del("X-Api-Key")
+		}
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return nil
+	}
+	return &guarded
 }
 
 type Indexer struct {

@@ -165,7 +165,7 @@ func databaseInfo(cfg *domain.Config, appCfg *config.AppConfig) ApplicationDatab
 func normalizeDatabaseEngine(raw string) string {
 	engine := strings.ToLower(strings.TrimSpace(raw))
 	switch engine {
-	case "", "sqlite":
+	case "":
 		return "sqlite"
 	case "postgresql":
 		return "postgres"

@@ -46,6 +46,14 @@ export interface VersionInfo {
   restart: boolean
 }
 
+export interface LatestRelease {
+  tag_name: string
+  name?: string
+  html_url: string
+  published_at: string
+  body?: string
+}
+
 export interface SystemNotice {
   kind: string
   severity: "error" | "warning"

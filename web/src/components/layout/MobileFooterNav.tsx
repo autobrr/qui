@@ -6,6 +6,7 @@
 import { openCommandPalette } from "@/components/command-palette/open"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
 import { SystemNoticeMenuItems } from "@/components/layout/SystemNoticeMenuItems"
+import { ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { openSupport } from "@/components/support/open"
 import { useSupportShortcutHidden } from "@/components/support/reminder"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
@@ -63,6 +64,7 @@ import { useOpenSystemNotice, useSystemNotices } from "@/hooks/useSystemNotices"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useSearch } from "@tanstack/react-router"
 import { themeArea } from "@/lib/theme-areas"
+import { warmWhatsNew } from "@/components/whats-new/warm"
 import {
   Archive,
   ArrowRightLeft,
@@ -243,7 +245,7 @@ export function MobileFooterNav() {
 
         <MobileClientsTab />
 
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(open) => { if (open && updateInfo) warmWhatsNew(updateInfo.body) }}>
           <DropdownMenuTrigger asChild>
             <button
               className={cn(
@@ -276,7 +278,7 @@ export function MobileFooterNav() {
             {updateInfo && (
               <>
                 <DropdownMenuItem asChild>
-                  <Link to="/settings" search={{ tab: "application", modal: "install-update" }} className={updateItemClass}>{updateItemLabel}</Link>
+                  <Link to="/settings" search={{ tab: "application", modal: "whats-new" }} className={updateItemClass}>{updateItemLabel}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
@@ -388,6 +390,7 @@ export function MobileFooterNav() {
                 {isSupporter ? t("support.supporter.title") : t("support.title")}
               </DropdownMenuItem>
             )}
+            <ProblemReportMenuItem />
 
             <DropdownMenuSeparator />
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -49,7 +50,7 @@ type peerSyncEntry struct {
 }
 
 type Client struct {
-	*qbt.Client
+	api                  *qbt.Client
 	instanceID           int
 	version              *semver.Version
 	lastHealthCheck      time.Time
@@ -130,7 +131,7 @@ func newClient(ctx context.Context, instanceID int, instanceHost, username, pass
 	}
 
 	client := &Client{
-		Client:          qbtClient,
+		api:             qbtClient,
 		instanceID:      instanceID,
 		lastHealthCheck: time.Now(),
 		isHealthy:       true,
@@ -181,6 +182,14 @@ func newClient(ctx context.Context, instanceID int, instanceHost, username, pass
 
 func (c *Client) GetInstanceID() int {
 	return c.instanceID
+}
+
+func (c *Client) HTTPClient() *http.Client {
+	return c.api.GetHTTPClient()
+}
+
+func (c *Client) Login(ctx context.Context) error {
+	return c.api.LoginCtx(ctx)
 }
 
 func (c *Client) GetLastHealthCheck() time.Time {
@@ -345,7 +354,7 @@ func (c *Client) setVersion(version *semver.Version) *semver.Version {
 }
 
 func (c *Client) fetchWebAPIVersion(ctx context.Context) (*semver.Version, error) {
-	raw, err := c.GetWebAPIVersionCtx(ctx)
+	raw, err := c.api.GetWebAPIVersionCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -769,7 +778,7 @@ func (c *Client) GetOrCreatePeerSyncManager(hash infohash.Hash) *qbt.PeerSyncMan
 	peerSyncOpts := qbt.DefaultPeerSyncOptions()
 	peerSyncOpts.AutoSync = false
 	entry := &peerSyncEntry{
-		manager:  c.NewPeerSyncManager(hash.String(), peerSyncOpts),
+		manager:  c.api.NewPeerSyncManager(hash.String(), peerSyncOpts),
 		lastUsed: time.Now(),
 	}
 	entry.timer = time.AfterFunc(peerSyncIdleTimeout, func() {

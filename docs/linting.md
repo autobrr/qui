@@ -30,6 +30,10 @@ A local golangci-lint that is newer than the pin can find problems that the pinn
 
 Bump the CI pin in its own PR. Run `make lint-full` first, because `make lint` reports only new issues, and a new golangci-lint version can find issues in old code.
 
+## A Copy of the Config
+
+The `path` and `path-except` rules in the `exclusions` of `.golangci.yml` match paths relative to the folder of the config file. In a copy outside the repo root, for example the config of the merge base in a scratch folder, those rules no longer match, and the copy reports false forbidigo hits. Add `relative-path-mode: wd` under `run:` in the copy, and run golangci-lint from the repo root.
+
 ## Prove a New Rule
 
 To prove that a new forbidigo or depguard rule fires, add a temporary violation and lint the package.
@@ -151,6 +155,7 @@ A new rule that old code breaks starts the same way: add its name to `suppressed
   - `<Badge variant="success">`, `variant="warning"`, and `variant="info"`: a status badge, tinted with the status color of the theme (a 10 % fill, a 20 % border, and text in the color). It takes `size="sm"` too.
   - `<Label size="sm">`: 12 px text without the tight line height of a plain label, for a field in a dense form, such as the actions of a workflow.
   - `<Button size="xs">`: 12 px text, 28 px high, for a small button.
+  - `<Button variant="inverted">`: a button on a surface in the primary color, with the two colors of a plain button swapped, as in the notice of a newer qui.
   - `<AlertDialogAction variant="destructive">`: the button of a confirmation that runs a destructive step, such as a delete, the cancel of a run, or a replaced SSH host key. Its classes are the ones that the confirmations had before the option, not the ones of `<Button variant="destructive">`, which has white text, another focus ring, and a 60 % fill in dark mode. `shadcn/no-restyle` does not check `AlertDialogAction` yet.
 - **Options of Alert:** `<Alert variant="success">`, `variant="warning"`, and `variant="info"` draw a 50 % border, a 10 % tint, the icon, and the text in the status color. `shadcn/no-restyle` does not check `Alert` yet: its pattern would hold 9 restyles of today in `CrossSeedPage.tsx` and `RSSPage.tsx`, and the held total of a rule only shrinks.
 - **Looks with no option:** a badge with 10 px text and `px-1.5` or `uppercase`, a label with `text-sm` or `gap-1`, a button that builds the `xs` size by hand, a status badge with a 40 % or 50 % border, a status badge with a solid fill or with no fill, and a status button, solid or outline. The maintainer struck these looks, so the existing places stay held, and a new place uses the nearest option.

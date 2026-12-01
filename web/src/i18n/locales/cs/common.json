@@ -44,6 +44,20 @@
     "reportThis": "Nahlásit",
     "subtitle": "Vaše hlášení dostanou správci qui.",
     "textLabel": "Vaše hlášení",
+    "image": {
+      "hint": "Vložte, přetáhněte nebo vyberte obrázek PNG, JPEG nebo WebP.",
+      "pick": "Vybrat obrázek",
+      "replace": "Nahradit",
+      "remove": "Odebrat",
+      "reading": "Připravuji obrázek…",
+      "preview": "Obrázek k odeslání",
+      "secrets": "qui z obrázku odstraní metadata, ale ne tajné údaje v něm. Před odesláním obrázek zkontrolujte.",
+      "errors": {
+        "unsupported": "Vyberte obrázek PNG, JPEG nebo WebP.",
+        "unreadable": "qui nemohl tento obrázek přečíst.",
+        "tooLarge": "Obrázek je větší než 10 MB."
+      }
+    },
     "subject": {
       "notice": "Systémové upozornění",
       "noticeNote": "Upozornění výše. Vynechte ho, pokud chcete nahlásit něco jiného.",
@@ -201,6 +215,9 @@
         "closedNoReason": "Uzavřeno",
         "notSent": "Neodesláno"
       },
+      "sentAnonymously": "Odesláno anonymně",
+      "viewOnBrrbin": "Zobrazit na brrbin",
+      "viewOnBrrbinHint": "Pro otevření hlášení se přihlaste do brrbin přes {{provider}} jako {{name}}.",
       "delete": "Smazat hlášení",
       "deleteUnavailable": "brrbin teď nemůže mazat hlášení. Zkuste to později.",
       "deleteFailed": "Hlášení se nepodařilo smazat: {{message}}",
@@ -310,7 +327,11 @@
     "copyValue": "Kopírovat {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Rozumím"
+    "gotIt": "Rozumím",
+    "problemReports": {
+      "title": "Nahlaste problém přímo z qui",
+      "description": "Řekněte správcům, co se pokazilo. qui přidá podrobnosti, které potřebují, a nic neodešle, dokud to neuděláte vy."
+    }
   },
   "placeholders": {
     "search": "Hledat...",
@@ -369,7 +390,66 @@
   "updateBanner": {
     "updateAvailable": "Aktualizace dostupná",
     "versionAvailable": "Verze {{version}} je nyní dostupná",
-    "dismiss": "Zavřít"
+    "dismiss": "Zavřít",
+    "updateTo": "Aktualizovat na {{version}}",
+    "whatsNew": "Co je nového"
+  },
+  "whatsNew": {
+    "title": "Co je nového ve verzi {{version}}",
+    "released": "Vydáno {{when}}",
+    "releasedWithCurrent": "Vydáno {{when}} · Používáte v{{version}}",
+    "empty": "Tato verze nemá poznámky k vydání.",
+    "allChanges": "Všechny změny",
+    "groups": {
+      "breaking": "Nekompatibilní změny",
+      "features": "Nové funkce",
+      "fixes": "Opravy chyb",
+      "improvements": "Vylepšení"
+    },
+    "general": "Obecné",
+    "areas": {
+      "api": "API",
+      "authentication": "Autentizace",
+      "automations": "Automatizace",
+      "backups": "Zálohy",
+      "clientMigration": "Migrace klientů",
+      "clientProxy": "Klient proxy",
+      "configuration": "Konfigurace",
+      "crossSeed": "Křížové sdílení",
+      "dashboard": "Domů",
+      "database": "Databáze",
+      "dirScan": "Skenovač adresářů",
+      "docker": "Docker",
+      "filesAndPaths": "Soubory a cesty",
+      "indexers": "Indexery",
+      "instances": "Instance",
+      "integrations": "Integrace",
+      "license": "Licence",
+      "liveUpdates": "Živé aktualizace",
+      "logs": "Logy",
+      "metrics": "Metriky",
+      "orphanScan": "Vyhledání sirotků",
+      "peers": "Peerové",
+      "preferences": "Předvolby",
+      "problemReports": "Hlášení problémů",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Hledat",
+      "selfUpdate": "Samoaktualizace",
+      "shares": "Sdílení",
+      "ssh": "SSH",
+      "statistics": "Statistiky",
+      "support": "Podpora",
+      "systemNotices": "Systémová upozornění",
+      "themes": "Motivy",
+      "torrents": "Torrenty",
+      "trackerIcons": "Ikony trackerů",
+      "transfers": "Přenosy",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Přispěvatelé:",
+    "fullNotes": "Úplné poznámky k vydání"
   },
   "systemNotice": {
     "needsAttention": "Vyžaduje pozornost",
@@ -470,11 +550,13 @@
     "nextStart": "Zmenšení proběhne při příštím spuštění qui",
     "failed": "Zmenšení se nepodařilo vyžádat"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui je nyní {{version}}",
+    "pageShows": "Tato stránka stále zobrazuje {{pageVersion}}",
+    "buildChanged": "Sestavení qui se změnilo",
+    "pageShowsPrevious": "Tato stránka stále zobrazuje předchozí rozhraní",
     "reload": "Znovu načíst",
-    "waitingDescription": "Znovu načtěte stránku, aby se použila nejnovější verze qui.",
-    "activatedTitle": "qui bylo aktualizováno",
-    "activatedDescription": "Až se vám to bude hodit, znovu načtěte stránku a dokončete instalaci nejnovější verze."
+    "reloading": "Načítání..."
   },
   "notFound": {
     "title": "Ajeje! Ztratil jsi se?",

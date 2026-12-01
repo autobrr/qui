@@ -38,7 +38,7 @@ func NewService(tvdbAPIKey, tvdbPIN string, transport http.RoundTripper) *Servic
 
 func (s *Service) LookupEpisodeTotal(ctx context.Context, title string, seasonNumber int) (int, error) {
 	if count, ok := s.cache.Get(title, seasonNumber); ok {
-		log.Debug().Str("title", title).Int("season", seasonNumber).Int("count", count).Msg("metadata: cache hit")
+		log.Trace().Str("title", title).Int("season", seasonNumber).Int("count", count).Msg("metadata: cache hit")
 		return count, nil
 	}
 

@@ -65,32 +65,32 @@ func (c *Client) getRawCtx(ctx context.Context, reqURL string) (*http.Response, 
 }
 
 func (c *Client) getCtx(ctx context.Context, endpoint string, opts map[string]string) (*http.Response, error) {
-	return c.getRawCtx(ctx, c.buildURL(endpoint, opts))
+	reqURL, err := c.buildURL(endpoint, opts)
+	if err != nil {
+		return nil, err
+	}
+	return c.getRawCtx(ctx, reqURL)
 }
 
-func (c *Client) buildURL(endpoint string, params map[string]string) string {
-	var joinedURL string
+func (c *Client) buildURL(endpoint string, params map[string]string) (string, error) {
+	parsedURL, err := url.Parse(c.cfg.Host)
+	if err != nil {
+		return "", errors.New("invalid host: the base URL does not parse")
+	}
 
-	if c.cfg.DirectMode {
-		if endpoint != "" && endpoint != "/" {
-			joinedURL, _ = url.JoinPath(c.cfg.Host, endpoint)
-		} else {
-			joinedURL = c.cfg.Host
-		}
-	} else {
-		apiBase := "/api/v2.0/indexers/"
-		joinedURL, _ = url.JoinPath(c.cfg.Host, apiBase, endpoint)
+	if !c.cfg.DirectMode {
+		parsedURL = parsedURL.JoinPath("/api/v2.0/indexers/", endpoint)
+	} else if endpoint != "" && endpoint != "/" {
+		parsedURL = parsedURL.JoinPath(endpoint)
 	}
 
 	queryParams := url.Values{}
 	for key, value := range params {
 		queryParams.Add(key, value)
 	}
-
-	parsedURL, _ := url.Parse(joinedURL)
 	parsedURL.RawQuery = queryParams.Encode()
 
-	return parsedURL.String()
+	return parsedURL.String(), nil
 }
 
 func drainAndClose(body io.ReadCloser) {

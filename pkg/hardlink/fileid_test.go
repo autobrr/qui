@@ -4,7 +4,9 @@
 package hardlink
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -71,4 +73,40 @@ func TestFileIDZero(t *testing.T) {
 	require.True(t, FileIDFromBytes([]byte{1, 2, 3}).IsZero(), "a pre-tag row decodes to no identity")
 	require.True(t, FileIDFromBytes(make([]byte, 16)).IsZero(), "a pre-tag unix row decodes to no identity")
 	require.False(t, UnixFileID(0, 0).IsZero(), "a real dev 0 ino 0 is still an identity")
+}
+
+func fuzzFileID(kind uint8, a uint64, raw []byte) FileID {
+	var identifier [16]byte
+	copy(identifier[:], raw)
+	switch kind % 4 {
+	case 0:
+		return UnixFileID(a, binary.BigEndian.Uint64(identifier[:8]))
+	case 1:
+		return WindowsFileID(a, identifier)
+	case 2:
+		return RemoteFileID(raw)
+	default:
+		return FileIDFromBytes(raw)
+	}
+}
+
+func FuzzFileIDBytesAreAnInjectiveSortKey(f *testing.F) {
+	f.Add(uint8(0), uint64(1), []byte{0, 0, 0, 0, 0, 0, 0, 2}, uint8(1), uint64(1), []byte{0, 0, 0, 0, 0, 0, 0, 2})
+	f.Add(uint8(2), uint64(0), []byte{9}, uint8(2), uint64(0), []byte{9, 0})
+	f.Add(uint8(3), uint64(0), make([]byte, 25), uint8(0), uint64(0), []byte{})
+	f.Add(uint8(3), uint64(0), append([]byte{7}, make([]byte, 24)...), uint8(1), uint64(0), []byte{})
+	f.Fuzz(func(t *testing.T, kindA uint8, numA uint64, rawA []byte, kindB uint8, numB uint64, rawB []byte) {
+		a, b := fuzzFileID(kindA, numA, rawA), fuzzFileID(kindB, numB, rawB)
+		for _, id := range []FileID{a, b} {
+			require.Equal(t, id, FileIDFromBytes(id.Bytes()))
+			h := sha256.New()
+			id.WriteToHash(h)
+			want := sha256.Sum256(id.Bytes())
+			require.Equal(t, want[:], h.Sum(nil))
+		}
+		order := bytes.Compare(a.Bytes(), b.Bytes())
+		require.Equal(t, order == 0, a == b)
+		require.Equal(t, order < 0, a.Less(b))
+		require.Equal(t, order > 0, b.Less(a))
+	})
 }

@@ -121,7 +121,7 @@ func TestReadInstanceTorrentsRidesOnTrackerHealthSyncs(t *testing.T) {
 
 	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
 	client := &Client{
-		Client:            qbtClient,
+		api:               qbtClient,
 		instanceID:        1,
 		syncManager:       syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
 		optimisticUpdates: ttlcache.New[string, *OptimisticTorrentUpdate](),

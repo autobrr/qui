@@ -254,6 +254,9 @@ func FuzzTorrentFilePathMatchesReference(f *testing.F) {
 		if got, want := TorrentPathName(root), filter(root); got != want {
 			t.Fatalf("TorrentPathName(%q) = %q, want %q", root, got, want)
 		}
+		if once, twice := TorrentPathName(root), TorrentPathName(TorrentPathName(root)); once != twice {
+			t.Fatalf("TorrentPathName(%q) = %q, and applied again gives %q", root, once, twice)
+		}
 		parts := []string{filter(root)}
 		refused := false
 		for _, c := range []string{dir, file} {
@@ -342,8 +345,16 @@ func FuzzIsolationFolder(f *testing.F) {
 		got := IsolationFolder(name)
 		call := fmt.Sprintf("IsolationFolder(%q)", name)
 		checkPathSegment(t, call, got)
-		if hashed := HashedIsolationFolder("0123456789abcdef0123456789abcdef01234567", name); len(hashed) > 255 {
-			t.Fatalf("HashedIsolationFolder of %q has %d bytes, more than the 255 of a file name", name, len(hashed))
+		for _, hash := range []string{"0123456789abcdef0123456789abcdef01234567", ""} {
+			hashed := HashedIsolationFolder(hash, name)
+			if len(hashed) > 255 {
+				t.Fatalf("HashedIsolationFolder of %q has %d bytes, more than the 255 of a file name", name, len(hashed))
+			}
+			hashedCall := fmt.Sprintf("HashedIsolationFolder(%q, %q)", hash, name)
+			checkPathSegment(t, hashedCall, hashed)
+			if IsWindowsDeviceName(hashed) {
+				t.Fatalf("%s = %q is a Windows device name", hashedCall, hashed)
+			}
 		}
 		if utf8.ValidString(name) && !utf8.ValidString(got) {
 			t.Fatalf("%s = %q cuts a character in two", call, got)

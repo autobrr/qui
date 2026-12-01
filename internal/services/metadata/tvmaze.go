@@ -52,7 +52,7 @@ func (p *tvmazeProvider) EpisodesInSeason(ctx context.Context, title string, sea
 
 		normalized := normalizeTitle(title)
 		if normalized != title {
-			log.Debug().Str("original", title).Str("normalized", normalized).Msg("tvmaze: retrying with normalized title")
+			log.Trace().Str("original", title).Str("normalized", normalized).Msg("tvmaze: retrying with normalized title")
 
 			showID, err = p.searchShow(ctx, normalized)
 			if err != nil {

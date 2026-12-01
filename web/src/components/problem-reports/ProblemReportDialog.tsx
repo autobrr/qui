@@ -4,7 +4,6 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import type { TFunction } from "i18next"
 import { Loader2, MessageSquareWarning } from "lucide-react"
 import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { Trans, useTranslation } from "react-i18next"
@@ -12,16 +11,20 @@ import { toast } from "sonner"
 
 import {
   finishProblemReportDraftSend,
+  newSubmissionId,
   startProblemReportDraftSend,
   updateProblemReportDraft,
   useProblemReportDraft,
   type ProblemReportAttempt
 } from "@/components/problem-reports/draft"
 import { closeProblemReport, openProblemReport, useProblemReportOpenState } from "@/components/problem-reports/open"
+import { Refusal } from "@/components/problem-reports/Refusal"
+import { useReportImage } from "@/components/problem-reports/report-image"
+import { ReportImageField } from "@/components/problem-reports/ReportImage"
 import { CauseBox, Disclose, SubjectBlock, SubjectPart, SubjectToggle, type SubjectPartProps } from "@/components/problem-reports/ReportSubject"
-import { SENDER_KEY, useSender, type SenderControls } from "@/components/problem-reports/sender"
+import { SENDER_KEY, senderKey, useSender, type SenderControls } from "@/components/problem-reports/sender"
 import { SenderMenu, SignInNote } from "@/components/problem-reports/SenderMenu"
-import { SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
+import { brrbinPrivacyURL, SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
 import { SentReportsEntry, SentReportsView } from "@/components/problem-reports/SentReports"
 import { reportKey, searchFactRows, subjectReport, type FactRow } from "@/components/problem-reports/subject"
 import { Button } from "@/components/ui/button"
@@ -35,6 +38,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api, APIError } from "@/lib/api"
+import { withV } from "@/lib/build-info"
 import { failedRequests, type FailedRequest } from "@/lib/failed-requests"
 import { cn } from "@/lib/utils"
 import type {
@@ -47,7 +51,6 @@ import type {
   ProblemReportSubject
 } from "@/types"
 
-const PRIVACY_URL = "https://bin.getqui.com/privacy"
 const WIDE_QUERY = "(min-width: 1024px)"
 const PINNED_LOGS_QUERY = "(min-height: 640px)"
 
@@ -120,9 +123,10 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
     gcTime: 0,
   })
   const senderControls = useSender()
+  const shownSender: ProblemReportSender = senderControls.sender ?? { anonymous: true }
   const sendMutation = useMutation({
     mutationKey: SEND_REPORT_KEY,
-    mutationFn: ({ facts, sent }: { facts: ProblemReportFacts; sent: ProblemReportAttempt }) => api.sendProblemReport({
+    mutationFn: ({ facts, sent, image }: { facts: ProblemReportFacts; sent: ProblemReportAttempt; image?: Blob }) => api.sendProblemReport({
       submissionId: sent.submissionId,
       text: sent.text,
       ...subjectReport(subject, subjectKept, facts),
@@ -131,7 +135,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
       browser,
       failedRequests: [...failed],
       logs: { scope: sent.logScope, lines: logLines(facts, sent.logScope) },
-    }, senderControls.sender ?? { anonymous: true }),
+    }, shownSender, image),
     onSuccess: (_report, { sent }) => {
       finishProblemReportDraftSend(sent)
       toast.success(t("problemReports.sent"))
@@ -141,11 +145,12 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
     },
   })
   const sentReports = useSentReports()
+  const image = useReportImage(senderControls.sender?.anonymous === false, sendMutation.isPending)
 
   const facts = factsQuery.data
-  const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending
+  const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending && image.state.phase !== "reading"
   const send = () => {
-    if (canSend) sendMutation.mutate({ facts, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts))) }, { onSuccess: closeProblemReport })
+    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key + senderKey(shownSender)) }, { onSuccess: closeProblemReport })
   }
 
   const wasHidden = useRef(hidden)
@@ -165,7 +170,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
         <p role="alert" className="text-xs text-destructive">{t("problemReports.factsFailed", { message: factsQuery.error.message })}</p>
       )}
       <SignInNote signIn={senderControls.signIn} />
-      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} />}
+      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} brrbinUrl={facts?.brrbinUrl ?? sentReports.data?.brrbinUrl} />}
       {facts?.qui.newerRelease && <NewerRelease running={facts.qui.version} newer={facts.qui.newerRelease} />}
     </>
   )
@@ -176,19 +181,20 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
       newerRelease={facts?.qui.newerRelease !== undefined}
       onSend={send}
       senderControls={senderControls}
-      sentReports={sentReports.data}
+      sentReports={sentReports.data?.reports}
     />
   )
 
   if (wide) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div tabIndex={-1} {...image.zone} className="flex min-h-0 flex-1 flex-col outline-none">
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,25rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
           <div className="flex min-h-0 flex-col overflow-y-auto">
             <Header asTitle={!hidden} />
             <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pl-11 pt-3">
               <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
               <ReportText report={report} className="min-h-32 flex-1" />
+              <ReportImageField controls={image} />
               {notes}
             </div>
           </div>
@@ -200,11 +206,12 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   }
 
   return (
-    <div>
+    <div tabIndex={-1} {...image.zone} className="outline-none">
       <Header asTitle={!hidden} />
       <div className="space-y-3 px-4 pb-4 pl-11 pt-3">
         <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
         <ReportText report={report} className="min-h-24" />
+        <ReportImageField controls={image} />
         <SentWithIt report={report} loading={factsQuery.isPending} />
         {notes}
       </div>
@@ -284,17 +291,21 @@ function ActionBar({ canSend, sending, newerRelease, onSend, senderControls, sen
   )
 }
 
-function PrivacyLine({ sender }: { sender: ProblemReportSender }) {
+function PrivacyLine({ sender, brrbinUrl }: { sender: ProblemReportSender; brrbinUrl: string | undefined }) {
   const { t } = useTranslation("common")
   return (
     <p className="text-xs leading-5 text-muted-foreground text-pretty">
       {sender.anonymous
         ? t("problemReports.privacy.anonymous")
         : t("problemReports.privacy.signedIn", { provider: t(`problemReports.sender.providers.${sender.provider}`), name: sender.name })}
-      {" "}
-      <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
-        {t("problemReports.privacy.link")}
-      </a>
+      {brrbinUrl !== undefined && (
+        <>
+          {" "}
+          <a href={brrbinPrivacyURL(brrbinUrl)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+            {t("problemReports.privacy.link")}
+          </a>
+        </>
+      )}
     </p>
   )
 }
@@ -311,18 +322,6 @@ function NewerRelease({ running, newer }: { running: string; newer: { version: s
         }}
       />
     </p>
-  )
-}
-
-function Refusal({ error }: { error: Error }) {
-  const { t } = useTranslation("common")
-  const { title, body } = refusalMessage(t, error)
-  return (
-    <div role="alert" className="relative">
-      <span className="absolute -left-6 top-1.5 inline-flex h-2 w-2 rounded-full bg-warning ring-3 ring-warning/20" />
-      {title && <p className="text-sm font-semibold leading-snug">{title}</p>}
-      <p className={cn("text-13 leading-relaxed", title ? "mt-0.5 text-muted-foreground" : "text-foreground")}>{body}</p>
-    </div>
   )
 }
 
@@ -559,36 +558,6 @@ function logsHoldDebug(level: string): boolean {
   return normalized === "debug" || normalized === "trace"
 }
 
-function withV(version: string): string {
-  return /^\d/.test(version) ? `v${version}` : version
-}
-
-function refusalMessage(t: TFunction<"common">, error: Error): { title?: string; body: string } {
-  const reason = error instanceof APIError ? error.message : undefined
-  switch (reason) {
-    case "anonymous_full":
-      return { title: t("problemReports.errors.anonymousFull.title"), body: t("problemReports.errors.anonymousFull.body") }
-    case "sign_in_required":
-      return { body: t("problemReports.errors.signInRequired") }
-    case "account_limit":
-      return { body: t("problemReports.errors.accountLimit") }
-    case "rate_limited":
-      return { body: t("problemReports.errors.rateLimited") }
-    case "reporter_full":
-      return { body: t("problemReports.errors.reporterFull") }
-    case "too_large":
-      return { body: t("problemReports.errors.tooLarge") }
-    case "token_rejected":
-      return { body: t("problemReports.errors.tokenRejected") }
-    case "unavailable":
-      return { body: t("problemReports.errors.unavailable") }
-    case "secret_found":
-      return { body: t("problemReports.errors.secretFound") }
-    default:
-      return { body: t("problemReports.errors.sendFailed", { message: error.message }) }
-  }
-}
-
 function browserFacts(): ProblemReportBrowserFacts {
   return {
     route: window.location.pathname,
@@ -597,12 +566,4 @@ function browserFacts(): ProblemReportBrowserFacts {
     viewportHeight: window.innerHeight,
     devicePixelRatio: window.devicePixelRatio,
   }
-}
-
-function newSubmissionId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }

@@ -21,6 +21,7 @@ The same run on 8 merged pull requests (4360, 4371, 4379, 4396, 4401, 4403, 4426
 - Lines that the coverage run did not reach are left out. gremlins reads coverage for each package alone, so a helper in `internal/testutil` that other packages call counts as not reached, and Go records no coverage for the condition of a `case`. 31 of the 100 lines above were such helpers.
 - gremlins runs the tests once for coverage before it makes a mutant, and that run takes most of the time. It cannot read the coverage file of the `Run tests` job, so the Go tests run twice on a pull request, in two jobs at the same time.
 - The job fails when a Go test fails in the coverage run. A flaky test can thus fail this job when `Run tests` passes.
+- The mutation step stops after 40 minutes. gremlins writes its report only at the end, so the job then reads the mutants from the log that it printed so far. The summary and the threads list the uncaught ones. The summary notes that the run stopped, and the job fails because the run is incomplete.
 - The frontend has no job yet. `make mutation-web` took 4 minutes on 5 files and reported 222 uncaught mutants, which is too many threads to answer.
 
 ## Considered options

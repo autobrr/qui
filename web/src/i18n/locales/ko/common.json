@@ -42,6 +42,20 @@
     "reportThis": "신고",
     "subtitle": "신고 내용은 qui 관리자에게 전달됩니다.",
     "textLabel": "신고 내용",
+    "image": {
+      "hint": "PNG, JPEG 또는 WebP 이미지를 붙여넣거나, 끌어다 놓거나, 선택하세요.",
+      "pick": "이미지 선택",
+      "replace": "바꾸기",
+      "remove": "제거",
+      "reading": "이미지 준비 중…",
+      "preview": "보낼 이미지",
+      "secrets": "qui는 이미지의 메타데이터를 제거하지만, 이미지 속 비밀 정보는 제거하지 않습니다. 보내기 전에 이미지를 확인하세요.",
+      "errors": {
+        "unsupported": "PNG, JPEG 또는 WebP 이미지를 선택하세요.",
+        "unreadable": "qui가 이 이미지를 읽지 못했습니다.",
+        "tooLarge": "이미지가 10MB보다 큽니다."
+      }
+    },
     "subject": {
       "notice": "시스템 알림",
       "noticeNote": "위의 알림입니다. 다른 내용을 신고하려면 제외하세요.",
@@ -185,6 +199,9 @@
         "closedNoReason": "닫힘",
         "notSent": "전송되지 않음"
       },
+      "sentAnonymously": "익명으로 보냄",
+      "viewOnBrrbin": "brrbin에서 보기",
+      "viewOnBrrbinHint": "이 신고를 열려면 {{provider}}의 {{name}} 계정으로 brrbin에 로그인하세요.",
       "delete": "신고 삭제",
       "deleteUnavailable": "brrbin이 지금은 신고를 삭제할 수 없습니다. 나중에 다시 시도하세요.",
       "deleteFailed": "신고를 삭제하지 못했습니다: {{message}}",
@@ -292,7 +309,11 @@
     "copyValue": "{{label}} 복사"
   },
   "featureNotice": {
-    "gotIt": "확인"
+    "gotIt": "확인",
+    "problemReports": {
+      "title": "qui에서 바로 문제 신고",
+      "description": "무엇이 잘못됐는지 qui 관리자에게 알려 주세요. qui가 필요한 정보를 덧붙이며, 직접 보내기 전에는 아무것도 보내지 않습니다."
+    }
   },
   "placeholders": {
     "search": "검색...",
@@ -351,7 +372,66 @@
   "updateBanner": {
     "updateAvailable": "업데이트 사용 가능",
     "versionAvailable": "버전 {{version}}을(를) 지금 사용할 수 있습니다",
-    "dismiss": "닫기"
+    "dismiss": "닫기",
+    "updateTo": "{{version}}(으)로 업데이트",
+    "whatsNew": "업데이트 내용"
+  },
+  "whatsNew": {
+    "title": "{{version}} 업데이트 내용",
+    "released": "{{when}} 출시",
+    "releasedWithCurrent": "{{when}} 출시 · 현재 v{{version}} 사용 중",
+    "empty": "이 릴리스에는 릴리스 노트가 없습니다.",
+    "allChanges": "모든 변경 사항",
+    "groups": {
+      "breaking": "호환되지 않는 변경 사항",
+      "features": "새로운 기능",
+      "fixes": "버그 수정",
+      "improvements": "개선 사항"
+    },
+    "general": "일반",
+    "areas": {
+      "api": "API",
+      "authentication": "인증",
+      "automations": "자동화",
+      "backups": "백업",
+      "clientMigration": "클라이언트 마이그레이션",
+      "clientProxy": "클라이언트 프록시",
+      "configuration": "구성",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "대시보드",
+      "database": "데이터베이스",
+      "dirScan": "디렉터리 스캐너",
+      "docker": "Docker",
+      "filesAndPaths": "파일 및 경로",
+      "indexers": "인덱서",
+      "instances": "인스턴스",
+      "integrations": "통합",
+      "license": "라이선스",
+      "liveUpdates": "실시간 업데이트",
+      "logs": "로그",
+      "metrics": "메트릭",
+      "orphanScan": "고아 항목 스캔",
+      "peers": "피어",
+      "preferences": "환경 설정",
+      "problemReports": "문제 신고",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "검색",
+      "selfUpdate": "자체 업데이트",
+      "shares": "공유",
+      "ssh": "SSH",
+      "statistics": "통계",
+      "support": "후원",
+      "systemNotices": "시스템 알림",
+      "themes": "테마",
+      "torrents": "토렌트",
+      "trackerIcons": "트래커 아이콘",
+      "transfers": "전송",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "기여자:",
+    "fullNotes": "전체 릴리스 노트"
   },
   "systemNotice": {
     "needsAttention": "확인 필요",
@@ -452,11 +532,13 @@
     "nextStart": "축소는 qui가 다음에 시작할 때 실행됩니다",
     "failed": "축소를 요청하지 못했습니다"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui가 이제 {{version}}입니다",
+    "pageShows": "이 페이지는 아직 {{pageVersion}}을(를) 표시합니다",
+    "buildChanged": "qui 빌드가 변경되었습니다",
+    "pageShowsPrevious": "이 페이지는 아직 이전 인터페이스를 표시합니다",
     "reload": "새로고침",
-    "waitingDescription": "최신 qui 릴리스를 적용하려면 새로고침하세요.",
-    "activatedTitle": "qui가 업데이트됨",
-    "activatedDescription": "편할 때 새로고침하여 최신 릴리스 설치를 완료하세요."
+    "reloading": "새로고침 중..."
   },
   "notFound": {
     "title": "이런! 군집 속에서 길을 잃으셨나요?",

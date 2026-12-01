@@ -76,9 +76,11 @@ type TorrentsHandler struct {
 
 var userActor = qbittorrent.Actor{Kind: qbittorrent.ActorUser}
 
+const heldCode = "torrent_held"
+
 func respondIfRefused(w http.ResponseWriter, err error, instanceID int, operation string) bool {
 	if held, ok := errors.AsType[*qbittorrent.HeldError](err); ok {
-		RespondError(w, http.StatusConflict, held.Error())
+		RespondErrorCode(w, http.StatusConflict, heldCode, held.Error())
 		return true
 	}
 	if check, ok := errors.AsType[*qbittorrent.HoldCheckError](err); ok {

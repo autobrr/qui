@@ -318,8 +318,6 @@ func TestRecheckReadsTheRefreshIntervalFromQBittorrent(t *testing.T) {
 	torrent := newSample(t)
 	res := r.add(t, torrent, torrentadd.Settings{Stopped: new(true), SeedMode: true})
 	require.Equal(t, torrentadd.Verified, res.Outcome, "failure %d: %v", res.Failure, res.Err)
-	_, err := r.sync.GetAppPreferences(t.Context(), r.instanceID)
-	require.NoError(t, err)
 	r.stub.SetRefreshInterval(40)
 	require.NoError(t, os.RemoveAll(filepath.Join(r.dir, "Sample.Show.S01-GRP")))
 

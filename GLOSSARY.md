@@ -61,6 +61,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Torrent details
 
+- **Files cache**: The copy of each torrent's file list that qui keeps, so that a read does not always ask qBittorrent. A read takes a copy up to five minutes old, unless it must see the current list, as the Files tab does after the torrent changes. _Avoid_: file list cache.
 - **Piece bar**: The bar in the General tab of a torrent that is not complete. It shows where the finished and downloading pieces are. When one column holds more than one piece, the column fills from the bottom to the share of finished pieces, with the share of downloading pieces on top. _Avoid_: progress bar (that is the progress column in the torrent list).
 
 ## Statistics
@@ -308,6 +309,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Sent reports**: The list in the report dialog of the Problem reports that this qui sent, each with its Report status, plus a draft that could not be sent. _Avoid_: history, inbox.
 - **Report status**: Where a Problem report stands: Received, Became issue #N, Issue #N closed, Closed with a reason, or Not sent. qui reads it from brrbin when the user opens the report dialog or Sent reports. _Avoid_: state.
 - **Install key**: The secret that tells brrbin which qui install sent a Problem report. qui makes it, stores it encrypted, and never shows it. _Avoid_: install ID, device ID, client token.
+- **Submission id**: The identity of one send of a Problem report. A second send of the same draft, with nothing changed, keeps it, so the maintainers get one report. A change to the text or the logs gives the next send a new one. _Avoid_: report ID, request ID.
 - **Sender**: Who a Problem report comes from: Anonymous, or a GitHub or Discord name after a sign-in. _Avoid_: author, account.
 
 ## Running on Windows

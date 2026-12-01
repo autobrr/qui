@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/metadata"
 	"github.com/autobrr/qui/internal/testutil"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 func TestMetadataCredentialsFingerprint_IsOneWay(t *testing.T) {
@@ -136,5 +138,63 @@ func TestSeasonTotalComesFromTVMazeOnlyWhenSonarrHasNone(t *testing.T) {
 		season := svc.lookupSeasonPackEpisodeTotal(t.Context(), packShow, svc.matcher().parseSeasonPackName(packShow))
 
 		require.Equal(t, seasonLookup{total: tt.want, fromSonarr: true}, season)
+	}
+}
+
+func TestGetMetadataService_WritesAFailedCredentialLoadAtDebugOncePerSpell(t *testing.T) {
+	loadErr := errors.New("database is locked")
+	for _, tt := range []struct {
+		name     string
+		message  string
+		failRead func(*bool) Parts
+	}{
+		{
+			name:    "credential revision",
+			message: "metadata: failed to load TVDB credential revision, using existing service",
+			failRead: func(failing *bool) Parts {
+				return Parts{MetadataCredsRevision: func(context.Context) (time.Time, error) {
+					if *failing {
+						return time.Time{}, loadErr
+					}
+					return time.Time{}, nil
+				}}
+			},
+		},
+		{
+			name:    "credentials",
+			message: "metadata: failed to load TVDB credentials, using existing service",
+			failRead: func(failing *bool) Parts {
+				return Parts{
+					MetadataCredsRevision: func(context.Context) (time.Time, error) { return time.Unix(1, 0), nil },
+					MetadataCredentials: func(context.Context) (string, string, error) {
+						if *failing {
+							return "", "", loadErr
+						}
+						return "", "", nil
+					},
+				}
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			failing := true
+			svc := testService(t, tt.failRead(&failing))
+			existing := metadata.NewService("", "", testutil.NoNetwork{})
+			svc.metadataService = existing
+			checks := func() {
+				for range 4 {
+					require.Same(t, existing, svc.getMetadataService(t.Context()))
+				}
+			}
+
+			lines := logbudget.Count(t, checks)
+			require.Equal(t, logbudget.Lines{{Level: "debug", Message: tt.message}: 1, {Level: "trace", Message: tt.message}: 3}, lines)
+
+			failing = false
+			svc.getMetadataService(t.Context())
+			failing = true
+			svc.metadataService, svc.metadataCredsRevision = existing, time.Time{}
+			require.Equal(t, 1, logbudget.Count(t, checks)[logbudget.Line{Level: "debug", Message: tt.message}], "a failure after a load that worked is new")
+		})
 	}
 }
