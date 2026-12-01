@@ -1079,12 +1079,12 @@ describe("Sent reports", () => {
     expect((await screen.findByRole("link", { name: "View on brrbin" })).getAttribute("href")).toBe(`${elsewhere}/r/r1`)
   })
 
-  it("shows the privacy link when the Sent reports request fails", async () => {
+  it.each(["*/api/problem-reports", "*/api/problem-reports/facts"])("shows the privacy link when the request to %s fails", async (failed) => {
     serve()
-    server.use(http.get("*/api/problem-reports", () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
+    server.use(http.get(failed, () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
     mount()
 
-    await openDialog()
+    fireEvent.click(await screen.findByRole("button", { name: "Report a problem" }))
 
     expect((await screen.findByRole("link", { name: "Privacy policy" })).getAttribute("href")).toBe(`${BRRBIN_URL}/privacy`)
   })

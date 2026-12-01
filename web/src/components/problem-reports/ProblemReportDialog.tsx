@@ -170,7 +170,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
         <p role="alert" className="text-xs text-destructive">{t("problemReports.factsFailed", { message: factsQuery.error.message })}</p>
       )}
       <SignInNote signIn={senderControls.signIn} />
-      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} brrbinUrl={facts?.brrbinUrl} />}
+      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} brrbinUrl={facts?.brrbinUrl ?? sentReports.data?.brrbinUrl} />}
       {facts?.qui.newerRelease && <NewerRelease running={facts.qui.version} newer={facts.qui.newerRelease} />}
     </>
   )
