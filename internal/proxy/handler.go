@@ -414,6 +414,7 @@ func (h *Handler) Routes(r chi.Router) {
 			"/api/v2/torrents/editCategory":      h.handleEditCategory,
 			"/api/v2/torrents/setSavePath":       h.handleSetSavePath,
 			"/api/v2/torrents/setDownloadPath":   h.handleSetDownloadPath,
+			"/api/v2/app/setPreferences":         h.handleSetPreferences,
 		}
 		pr.Use(h.routeByForwardedPath, postOnly(writes), h.prepareProxyContextMiddleware, h.noteTorrentWrites)
 
@@ -1714,9 +1715,11 @@ func (h *Handler) handleSetLocation(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hashes")) {
+	write, ok := h.admitWrite(w, r, bodyBytes, setLocationChange)
+	if !ok {
 		return
 	}
+	defer write.release()
 
 	hashes := r.Form.Get("hashes")
 
@@ -1760,10 +1763,7 @@ func (h *Handler) handleSetLocation(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.Change, bool) {
-		return qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation,
-			Path: strings.TrimSpace(form.get("location"))}.On(splitHashes(form.get("hashes"))), true
-	})
+	h.forwardWithFolderCleanup(w, r, write)
 }
 
 func (h *Handler) handleReannounce(w http.ResponseWriter, r *http.Request) {
@@ -1840,9 +1840,11 @@ func (h *Handler) handleRenameFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hash")) {
+	write, ok := h.admitWrite(w, r, bodyBytes, hashChange(qbittorrent.ChangeRenameFile))
+	if !ok {
 		return
 	}
+	defer write.release()
 
 	hash := r.Form.Get("hash")
 
@@ -1896,9 +1898,11 @@ func (h *Handler) handleRenameFolder(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form data", http.StatusBadRequest)
 		return
 	}
-	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hash")) {
+	write, ok := h.admitWrite(w, r, bodyBytes, hashChange(qbittorrent.ChangeRenameFolder))
+	if !ok {
 		return
 	}
+	defer write.release()
 
 	hash := r.Form.Get("hash")
 
@@ -1935,29 +1939,24 @@ func (h *Handler) handleRenameFolder(w http.ResponseWriter, r *http.Request) {
 	h.proxy.ServeHTTP(w, r)
 }
 
-func deleteHashes(r *http.Request, body []byte) (hashes []string, deleteFiles bool, ok bool) {
+func deleteHashes(r *http.Request, body []byte) ([]string, bool) {
 	if form, ok := parseQBTForm(r, body); ok {
-		return splitHashes(form.get("hashes")), strings.EqualFold(form.get("deleteFiles"), "true"), true
+		return splitHashes(form.get("hashes")), true
 	}
 	mediaType, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "multipart/form-data" {
-		return nil, false, false
+		return nil, false
 	}
 	form, err := multipart.NewReader(bytes.NewReader(body), params["boundary"]).ReadForm(int64(len(body)))
 	if err != nil {
-		return nil, false, false
+		return nil, false
 	}
 	defer func() { _ = form.RemoveAll() }()
-	last := func(field string) string {
-		if values := form.Value[field]; len(values) > 0 {
-			return values[len(values)-1]
-		}
-		return ""
+	values := form.Value["hashes"]
+	if len(values) == 0 {
+		return nil, false
 	}
-	if len(form.Value["hashes"]) == 0 {
-		return nil, false, false
-	}
-	return splitHashes(last("hashes")), strings.EqualFold(last("deleteFiles"), "true"), true
+	return splitHashes(values[len(values)-1]), true
 }
 
 func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
@@ -1978,26 +1977,18 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	noted, deleteFiles, parsed := deleteHashes(r, bodyBytes)
+	noted, parsed := deleteHashes(r, bodyBytes)
 	if !parsed {
 		log.Warn().Int("instanceId", instanceID).Str("client", clientAPIKey.ClientName).
 			Msg("Refused a proxied delete that qui cannot read")
 		http.Error(w, "qui cannot read the torrents and the deleteFiles value of this delete", http.StatusBadRequest)
 		return
 	}
-	if h.refuseIfHeld(w, r, bodyBytes, h.heldHashes("hashes")) {
+	write, ok := h.admitWrite(w, r, bodyBytes, deleteChange)
+	if !ok {
 		return
 	}
-	if deleteFiles {
-		change := qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On(noted)
-		actor := qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: clientAPIKey.ClientName}
-		if err := h.syncManager.CheckChange(ctx, instanceID, change, actor); err != nil {
-			log.Warn().Err(err).Int("instanceId", instanceID).Str("client", clientAPIKey.ClientName).
-				Msg("Refused a proxied delete with files")
-			http.Error(w, err.Error(), http.StatusConflict)
-			return
-		}
-	}
+	defer write.release()
 
 	hashes := r.Form.Get("hashes")
 
@@ -2042,8 +2033,5 @@ func (h *Handler) handleDeleteTorrents(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	h.deleteNoter.NoteProxiedDelete(ctx, instanceID, noted, clientAPIKey.ClientName)
-	h.forwardWithFolderCleanup(w, r, bodyBytes, func(form qbtForm) (qbittorrent.Change, bool) {
-		return qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On(splitHashes(form.get("hashes"))),
-			strings.EqualFold(form.get("deleteFiles"), "true")
-	})
+	h.forwardWithFolderCleanup(w, r, write)
 }

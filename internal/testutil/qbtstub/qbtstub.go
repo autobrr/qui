@@ -838,7 +838,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			SavePath *string `json:"save_path"`
 			TempPath *string `json:"temp_path"`
 		}
-		assert.NoError(s.t, json.Unmarshal([]byte(param("json")), &prefs))
+		if json.Unmarshal([]byte(param("json")), &prefs) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		if prefs.SavePath != nil {
 			s.savePath = *prefs.SavePath
 		}
