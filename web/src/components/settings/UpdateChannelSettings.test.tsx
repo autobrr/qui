@@ -60,7 +60,7 @@ beforeEach(() => {
     http.put("*/api/update-channel", async ({ request }) => {
       const body = await request.json()
       saved.push(body)
-      channel = "nightly"
+      channel = channel === "stable" ? "nightly" : "stable"
       return HttpResponse.json({ channel, buildChannel })
     }),
     http.get("*/api/version/latest", () => {
@@ -83,6 +83,26 @@ it("saves the picked channel and shows the update of that channel", async () => 
   expect(saved).toEqual([{ channel: "nightly" }])
   expect(latestRequests).toBe(2)
   expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("nightly")
+})
+
+it("drops the update of the old channel when the check of the new channel fails", async () => {
+  channel = "nightly"
+  server.use(
+    http.get("*/api/version/latest", () => {
+      latestRequests++
+      return channel === "nightly"
+        ? HttpResponse.json({ tag_name: "v1.38.0-nightly.20261201", html_url: "https://example.invalid", published_at: "2026-12-01T02:40:00Z", body: "" })
+        : HttpResponse.json({ error: "No update check has succeeded" }, { status: 503 })
+    })
+  )
+  renderSettings()
+  const select = await screen.findByLabelText("Update channel")
+  await screen.findByText("v1.38.0-nightly.20261201")
+
+  fireEvent.change(select, { target: { value: "stable" } })
+
+  expect(await screen.findByText("no update")).toBeTruthy()
+  expect(latestRequests).toBe(2)
 })
 
 it("saves nothing when the user picks the channel that already shows", async () => {
