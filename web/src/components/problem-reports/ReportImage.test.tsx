@@ -17,7 +17,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api, APIError } from "@/lib/api"
 import { _resetClientSettingsForTests } from "@/lib/client-settings"
-import { sentReportList } from "@/test/brrbin"
+import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { ProblemReportFacts, ProblemReportSender } from "@/types"
 
@@ -31,6 +31,7 @@ vi.mock("@/components/problem-reports/canvas-image", () => ({
 }))
 
 const facts: ProblemReportFacts = {
+  brrbinUrl: BRRBIN_URL,
   qui: {
     version: "1.2.3",
     startedAt: "2026-11-19T08:00:00Z",

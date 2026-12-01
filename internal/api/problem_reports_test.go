@@ -84,6 +84,7 @@ type reportRigOptions struct {
 	problemReportsOff bool
 	client            *http.Client
 	brrbinSlash       bool
+	brrbinUserinfo    string
 }
 
 func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
@@ -94,6 +95,9 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 	t.Cleanup(brrbin.Close)
 	rig.brrbin = brrbin.URL
 	configuredURL := brrbin.URL
+	if opts.brrbinUserinfo != "" {
+		configuredURL = strings.Replace(configuredURL, "://", "://"+opts.brrbinUserinfo+"@", 1)
+	}
 	if opts.brrbinSlash {
 		configuredURL += "/"
 	}
@@ -312,6 +316,8 @@ func TestProblemReportFacts(t *testing.T) {
 	require.Len(t, facts.Notices, 1)
 	assert.NotContains(t, facts.Notices[0].Cause, "127.0.0.1")
 
+	assert.Equal(t, rig.brrbin, facts.BrrbinURL)
+	facts.BrrbinURL = ""
 	raw, err := json.Marshal(facts)
 	require.NoError(t, err)
 	for _, private := range []string{"127.0.0.1", "qbittorrent:8080", reportInstanceUser, rig.stub.DefaultSavePath()} {
@@ -843,10 +849,12 @@ func TestProblemReportSentReportsNameTheSenderAndTheBrrbinAddress(t *testing.T) 
 	}, senders)
 }
 
-func TestProblemReportSentReportsGiveTheBrrbinAddressWithoutATrailingSlash(t *testing.T) {
-	rig := newReportRig(t, reportRigOptions{brrbinSlash: true})
-	rig.sendReport("11111111-1111-4111-8111-111111111111", "Torrents vanish")
+func TestProblemReportGivesTheBrrbinAddressWithoutItsUserinfoOrATrailingSlash(t *testing.T) {
+	rig := newReportRig(t, reportRigOptions{brrbinSlash: true, brrbinUserinfo: "reporter:brrbin-password-123"})
 
+	status, facts := rig.facts("startedFrom=menu")
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, rig.brrbin, facts.BrrbinURL)
 	assert.Equal(t, rig.brrbin, rig.sentReportList().BrrbinURL)
 }
 

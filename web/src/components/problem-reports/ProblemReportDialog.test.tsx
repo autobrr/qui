@@ -12,7 +12,7 @@ import { _resetProblemReportDraftForTests } from "@/components/problem-reports/d
 import { closeProblemReport } from "@/components/problem-reports/open"
 import { ProblemReportButton, ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { reportKey, subjectReport } from "@/components/problem-reports/subject"
-import { SENDER_KEY } from "@/components/problem-reports/sender"
+import { SENDER_KEY, senderKey } from "@/components/problem-reports/sender"
 import { SENT_REPORTS_KEY } from "@/components/problem-reports/sent-reports"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -34,6 +34,7 @@ const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), 
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }))
 
 const baseFacts: ProblemReportFacts = {
+  brrbinUrl: BRRBIN_URL,
   qui: {
     version: "1.2.3",
     startedAt: "2026-11-19T08:00:00Z",
@@ -420,6 +421,25 @@ describe("ProblemReportDialog", () => {
     expect(reports[1].submissionId).toBe(reports[0].submissionId)
   })
 
+  it("sends a report that failed anonymously under a new submission id once the user signed in", async () => {
+    serve()
+    const { reports, senders } = serveSend([HttpResponse.json({ error: "send the report: database is locked" }, { status: 500 })])
+    const queryClient = mount()
+
+    const { textField, sendButton } = await openDialog()
+    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
+    fireEvent.click(sendButton())
+    await screen.findByRole("alert")
+    serveSender(octocat)
+    await act(() => queryClient.invalidateQueries({ queryKey: SENDER_KEY }))
+    await screen.findByRole("button", { name: "octocat" })
+    fireEvent.click(sendButton())
+
+    await waitFor(() => expect(reports).toHaveLength(2))
+    expect(senders).toEqual([{ anonymous: true }, octocat])
+    expect(reports[1].submissionId).not.toBe(reports[0].submissionId)
+  })
+
   it("keeps a newer report open when an earlier Send succeeds after its dialog closed", async () => {
     serve()
     let answer: (response: Response) => void = () => {}
@@ -504,7 +524,7 @@ describe("Draft", () => {
     localStorage.setItem("qui-problem-report-draft", JSON.stringify({
       text: "Torrents vanish",
       logScope: "none",
-      attempt: { submissionId, text: "Torrents vanish", logScope: "none", reportKey: reportKey(subjectReport({ startedFrom: "menu" }, true, baseFacts)) },
+      attempt: { submissionId, text: "Torrents vanish", logScope: "none", reportKey: reportKey(subjectReport({ startedFrom: "menu" }, true, baseFacts)) + senderKey({ anonymous: true }) },
     }))
     serve()
     const { reports } = serveSend()
@@ -1048,7 +1068,7 @@ describe("Sent reports", () => {
 
   it("builds the report link and the privacy link from the brrbin address that qui sends", async () => {
     const elsewhere = "https://reports.example.test"
-    serve()
+    serve({ ...baseFacts, brrbinUrl: elsewhere })
     serveSentReports([listed({ id: "r1", title: "Uploads stall", sender: octocat })], elsewhere)
     mount()
 
@@ -1057,6 +1077,16 @@ describe("Sent reports", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
 
     expect((await screen.findByRole("link", { name: "View on brrbin" })).getAttribute("href")).toBe(`${elsewhere}/r/r1`)
+  })
+
+  it("shows the privacy link when the Sent reports request fails", async () => {
+    serve()
+    server.use(http.get("*/api/problem-reports", () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
+    mount()
+
+    await openDialog()
+
+    expect((await screen.findByRole("link", { name: "Privacy policy" })).getAttribute("href")).toBe(`${BRRBIN_URL}/privacy`)
   })
 
   it("counts each status that changed since Sent reports last opened, and opening it clears the number", async () => {

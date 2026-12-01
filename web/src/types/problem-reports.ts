@@ -95,6 +95,7 @@ export interface ProblemReportNoticeFacts {
 }
 
 export interface ProblemReportFacts {
+  brrbinUrl: string
   qui: ProblemReportQuiFacts
   instances: ProblemReportInstanceFacts[]
   notices: ProblemReportNoticeFacts[]

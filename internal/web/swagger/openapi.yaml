@@ -11500,9 +11500,12 @@ components:
 
     ProblemReportFacts:
       type: object
-      description: What qui's server adds to a Problem report, with every text part cleaned
-      required: [qui, instances, notices, logs]
+      description: What qui's server adds to a Problem report, with every text part cleaned, and the brrbin address that the report goes to
+      required: [brrbinUrl, qui, instances, notices, logs]
       properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
         qui:
           type: object
           required: [version, startedAt, os, arch, appContainer, database, logLevel, experimentalFeatures]
@@ -11716,7 +11719,7 @@ components:
       properties:
         brrbinUrl:
           type: string
-          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key, without a trailing slash
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
         reports:
           type: array
           items:

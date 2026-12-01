@@ -22,7 +22,7 @@ import { Refusal } from "@/components/problem-reports/Refusal"
 import { useReportImage } from "@/components/problem-reports/report-image"
 import { ReportImageField } from "@/components/problem-reports/ReportImage"
 import { CauseBox, Disclose, SubjectBlock, SubjectPart, SubjectToggle, type SubjectPartProps } from "@/components/problem-reports/ReportSubject"
-import { SENDER_KEY, useSender, type SenderControls } from "@/components/problem-reports/sender"
+import { SENDER_KEY, senderKey, useSender, type SenderControls } from "@/components/problem-reports/sender"
 import { SenderMenu, SignInNote } from "@/components/problem-reports/SenderMenu"
 import { brrbinPrivacyURL, SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
 import { SentReportsEntry, SentReportsView } from "@/components/problem-reports/SentReports"
@@ -123,6 +123,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
     gcTime: 0,
   })
   const senderControls = useSender()
+  const shownSender: ProblemReportSender = senderControls.sender ?? { anonymous: true }
   const sendMutation = useMutation({
     mutationKey: SEND_REPORT_KEY,
     mutationFn: ({ facts, sent, image }: { facts: ProblemReportFacts; sent: ProblemReportAttempt; image?: Blob }) => api.sendProblemReport({
@@ -134,7 +135,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
       browser,
       failedRequests: [...failed],
       logs: { scope: sent.logScope, lines: logLines(facts, sent.logScope) },
-    }, senderControls.sender ?? { anonymous: true }, image),
+    }, shownSender, image),
     onSuccess: (_report, { sent }) => {
       finishProblemReportDraftSend(sent)
       toast.success(t("problemReports.sent"))
@@ -149,7 +150,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const facts = factsQuery.data
   const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending && image.state.phase !== "reading"
   const send = () => {
-    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key) }, { onSuccess: closeProblemReport })
+    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key + senderKey(shownSender)) }, { onSuccess: closeProblemReport })
   }
 
   const wasHidden = useRef(hidden)
@@ -169,7 +170,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
         <p role="alert" className="text-xs text-destructive">{t("problemReports.factsFailed", { message: factsQuery.error.message })}</p>
       )}
       <SignInNote signIn={senderControls.signIn} />
-      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} brrbinUrl={sentReports.data?.brrbinUrl} />}
+      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} brrbinUrl={facts?.brrbinUrl} />}
       {facts?.qui.newerRelease && <NewerRelease running={facts.qui.version} newer={facts.qui.newerRelease} />}
     </>
   )

@@ -67,7 +67,7 @@ func (s *Service) SentReports(ctx context.Context) (*SentReportList, error) {
 		}
 	}
 
-	list := &SentReportList{BrrbinURL: s.baseURL, Reports: make([]ListedReport, len(rows))}
+	list := &SentReportList{BrrbinURL: s.brrbinURL, Reports: make([]ListedReport, len(rows))}
 	for i, row := range rows {
 		list.Reports[i] = listedReport(row)
 	}
