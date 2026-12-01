@@ -147,6 +147,9 @@ func TestRefusalStartsACooldownOfTheLengthTheSiteGives(t *testing.T) {
 		{name: "Retry-After past the longest duration falls through to ttl", answer: func(time.Time) gazelleAnswer {
 			return refused("9223372037", fmt.Sprintf(rateLimitBody, "20"))
 		}, want: 20 * time.Second},
+		{name: "Retry-After date of now falls through to ttl", answer: func(now time.Time) gazelleAnswer {
+			return refused(now.UTC().Format(http.TimeFormat), fmt.Sprintf(rateLimitBody, "20"))
+		}, want: 20 * time.Second},
 		{name: "past Retry-After date falls through to ttl", answer: func(now time.Time) gazelleAnswer {
 			return refused(now.Add(-time.Minute).UTC().Format(http.TimeFormat), fmt.Sprintf(rateLimitBody, "20"))
 		}, want: 20 * time.Second},
@@ -266,6 +269,22 @@ func TestDuringACooldownNoRequestThatMayNotWaitIsSent(t *testing.T) {
 		}
 		if sent := site.sentAt(); len(sent) != 1 {
 			t.Fatalf("the site got %d requests during the cooldown, want none after the refusal", len(sent)-1)
+		}
+	})
+}
+
+func TestDownloadThatMayWaitAsLongAsTheCooldownWaitsItOut(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		site := newFakeGazelleSite(t, refused("30", ""))
+		client := site.client("orpheus.network", NewRequestSlots())
+		requireRateLimited(t, client.CheckKey(t.Context()), "Orpheus", start.Add(30*time.Second))
+
+		if _, err := client.DownloadTorrent(t.Context(), 1, 30*time.Second); err != nil {
+			t.Fatalf("the download that may wait out the whole cooldown: %v", err)
+		}
+		if sent := site.sentAt(); !slices.Equal(sent, []time.Duration{0, 30 * time.Second}) {
+			t.Fatalf("the site got requests at %v, want the refused one and the download when the cooldown ended", sent)
 		}
 	})
 }
