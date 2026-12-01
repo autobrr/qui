@@ -94,6 +94,31 @@ func TestStringRedactsAPasswordInAQuotedURLThatDoesNotParse(t *testing.T) {
 	}
 }
 
+func TestStringRedactsAPasswordWithAnEscapeInAQuotedURL(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{"http://rig:fake pass\\word@a b", `"http://rig:REDACTED@a b"`},
+		{`http://rig:fake pass"word@a b`, `"http://rig:REDACTED@a b"`},
+		{"http://rig:fake pass@a b/Fake\\Show", `"http://rig:REDACTED@a b/Fake\\Show"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.raw, func(t *testing.T) {
+			for _, text := range []string{
+				fmt.Sprintf("%q", tt.raw),
+				(&url.Error{Op: "parse", URL: tt.raw, Err: errors.New(`invalid character " " in host name`)}).Error(),
+			} {
+				got := String(text)
+				require.NotContains(t, got, "fake pass")
+				require.NotContains(t, got, "word@")
+				require.Contains(t, got, tt.want)
+				require.Equal(t, got, String(got))
+			}
+		})
+	}
+}
+
 func TestStringKeepsQuotedTextWithoutAPassword(t *testing.T) {
 	for _, text := range []string{
 		`Get "http://127.0.0.1:8080/api?t=caps": EOF`,
@@ -101,6 +126,8 @@ func TestStringKeepsQuotedTextWithoutAPassword(t *testing.T) {
 		`added "Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP" to "movies"`,
 		`fetch "http://a b/Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP.torrent": no such host`,
 		`say "hello world" and "bye"`,
+		`fetch "http://a b/Fake\\Show\tS01E01": no such host`,
+		`fetch "http://a b/Fake\x01Show": no such host`,
 	} {
 		t.Run(text, func(t *testing.T) {
 			require.Equal(t, text, String(text))

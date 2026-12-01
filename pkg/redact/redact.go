@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -122,7 +123,7 @@ func URLError(err error) error {
 
 var userinfoPasswordRegex = regexp.MustCompile(`(://[^/:@\s]+):([^@\s]+)@`)
 
-var quotedURLInTextRegex = regexp.MustCompile(`"(?:https?|udp|wss?)://[^"\\\n]*"`)
+var quotedURLInTextRegex = regexp.MustCompile(`"(?:https?|udp|wss?)://(?:[^"\\\n]|\\.)*"`)
 
 func String(s string) string {
 	if s == "" {
@@ -134,7 +135,15 @@ func String(s string) string {
 }
 
 func quotedURLString(quoted string) string {
-	return `"` + URLString(quoted[1:len(quoted)-1]) + `"`
+	unquoted, err := strconv.Unquote(quoted)
+	if err != nil || !strings.Contains(quoted, `\`) {
+		return `"` + URLString(quoted[1:len(quoted)-1]) + `"`
+	}
+	redacted := URLString(unquoted)
+	if redacted == unquoted {
+		return quoted
+	}
+	return strconv.Quote(redacted)
 }
 
 const sensitiveFieldName = `[A-Za-z0-9_.-]*(?i:key|pass|token|secret|auth)[A-Za-z0-9_.-]*`
