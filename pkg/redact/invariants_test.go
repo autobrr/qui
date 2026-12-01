@@ -47,6 +47,7 @@ func FuzzStringSecondPassRedactsNothingMore(f *testing.F) {
 		`Get "http://127.0.0.1/api?apikey=abcdef123456": EOF`,
 		"token=abc passkey=def http://u:p@127.0.0.1/x",
 		`parse "http://rig:fake pass@a b": invalid character " " in host name`,
+		"http://:%@/000000000000000000000000",
 	} {
 		f.Add(seed)
 	}

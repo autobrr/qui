@@ -32,7 +32,11 @@ func URLString(raw string) string {
 
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return regexRedact(unparsedUserinfoRedacted(raw))
+		redacted := regexRedact(unparsedUserinfoRedacted(raw))
+		if _, err := url.Parse(redacted); err == nil {
+			return URLString(redacted)
+		}
+		return redacted
 	}
 
 	modified := false
