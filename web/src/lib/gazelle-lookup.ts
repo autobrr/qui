@@ -24,6 +24,7 @@ const notAskedKeys: Partial<Record<CrossSeedGazelleLookupReason, string>> = {
 const failedKeys: Partial<Record<CrossSeedGazelleLookupReason, string>> = {
   key_rejected: "crossSeedDialog.gazelle.failed.keyRejected",
   timed_out: "crossSeedDialog.gazelle.failed.timedOut",
+  rate_limited: "crossSeedDialog.gazelle.failed.rateLimited",
 }
 
 export function gazelleLookupTextKey(lookup: Pick<CrossSeedGazelleLookup, "status" | "reason">): string {
