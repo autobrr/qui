@@ -16,6 +16,8 @@ import (
 	"golang.org/x/net/idna"
 )
 
+const DefaultBrrbinURL = "https://bin.getqui.com"
+
 type Config struct {
 	Version              string
 	Host                 string   `toml:"host" mapstructure:"host"`

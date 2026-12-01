@@ -30,11 +30,7 @@ const (
 
 const signInLifetime = 15 * time.Minute
 
-type Sender struct {
-	Anonymous bool   `json:"anonymous"`
-	Provider  string `json:"provider,omitempty"`
-	Name      string `json:"name,omitempty"`
-}
+type Sender = models.ProblemReportSender
 
 type SignInState struct {
 	State  string `json:"state"`
