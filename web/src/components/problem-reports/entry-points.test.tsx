@@ -241,6 +241,19 @@ describe("The Feature notice", () => {
     expect(readRaw(seenKey("problem-reports"))).toBe("true")
   })
 
+  it("returns keyboard focus to the Report a problem button after Got it", async () => {
+    serve(on)
+    loadClientSettings()
+    mount(<SidebarProblemReportButton className="" expanded />)
+
+    const gotIt = within(await screen.findByRole("region", { name: NOTICE_TITLE })).getByRole("button", { name: "Got it" })
+    gotIt.focus()
+    fireEvent.click(gotIt)
+
+    expect(noticeBubble()).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Report a problem" }))
+  })
+
   it("reads as in use after the first successful Send, and not after a Send that failed", async () => {
     const answers = [
       HttpResponse.json({ error: "brrbin_unavailable" }, { status: 503 }),

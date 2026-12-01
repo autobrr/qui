@@ -6,6 +6,7 @@
 import { cleanup, renderHook } from "@testing-library/react"
 import { Circle } from "lucide-react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { closeProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { findEntry } from "./palette"
 import { useDestinations } from "./useDestinations"
 
@@ -18,7 +19,6 @@ const fixture = vi.hoisted(() => ({
   navigateWithSearch: vi.fn(),
   translation: { t: (key: string) => key },
   problemReportsAvailable: true,
-  openProblemReport: vi.fn(),
 }))
 
 vi.mock("react-i18next", () => ({ useTranslation: () => fixture.translation }))
@@ -28,11 +28,11 @@ vi.mock("@/contexts/LayoutRouteContext", () => ({ useLayoutRoute: () => fixture.
 vi.mock("@/lib/incognito", () => ({ useIncognitoMode: () => fixture.incognito }))
 vi.mock("@/lib/router-search", () => ({ navigateWithSearch: fixture.navigateWithSearch }))
 vi.mock("@/hooks/useProblemReportsAvailable", () => ({ useProblemReportsAvailable: () => fixture.problemReportsAvailable }))
-vi.mock("@/components/problem-reports/open", () => ({ openProblemReport: fixture.openProblemReport }))
 vi.mock("./useThemeEntry", () => ({ useThemeEntry: () => ({ id: "action.theme", label: "Theme", icon: Circle }) }))
 
 afterEach(() => {
   cleanup()
+  closeProblemReport()
   vi.clearAllMocks()
   fixture.problemReportsAvailable = true
 })
@@ -68,7 +68,7 @@ describe("useDestinations", () => {
     findEntry(groups, "action.report-problem")?.run?.()
 
     expect(close).toHaveBeenCalled()
-    expect(fixture.openProblemReport).toHaveBeenCalledWith()
+    expect(readProblemReportOpenState()).toEqual({ open: true, subject: { startedFrom: "menu" }, view: "compose" })
   })
 
   it("leaves Report a problem out while problem reports are not available", () => {
