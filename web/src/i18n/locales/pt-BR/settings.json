@@ -1168,6 +1168,9 @@
         "updateAvailable": "Atualização Disponível",
         "upToDate": "Atualizado",
         "upToDateDetail": "Executando a versão mais recente",
+        "couldNotCheck": "Não foi possível verificar",
+        "couldNotCheckDetail": "Nenhuma verificação de atualização foi bem-sucedida",
+        "requestFailedDetail": "A solicitação ao qui falhou",
         "notCheckedYet": "Não verificado ainda",
         "lastChecked": "Última verificação: {{date}}"
       }

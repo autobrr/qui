@@ -4338,11 +4338,15 @@ paths:
           description: The patch has a rejected key or value. The body names the key and the reason.
         '403':
           description: 'The patch holds `add_trackers` or `add_trackers_url`, and the API key needs `Torrents: write`. qui checks this before it checks the values, and saves nothing.'
+        '409':
+          description: The patch sets a new `save_path` or `temp_path`, and a Transfer or a Share holds a torrent with Auto TMM on, which the new path would move or take out of Auto TMM. qui saves nothing of the patch. The message says why, and `code` is `torrent_held`. A disabled instance also answers 409, with no `code`.
         '500':
           description: |
             The save failed in qBittorrent, or reading the new preferences failed, and the body is
             plain text. Or, for an API key without `Torrents: write`, qui could not hide a tracker
             line of the new view, and the body is `{"error":"Failed to encode response"}`.
+        '503':
+          description: The patch sets a new `save_path` or `temp_path`, and qui cannot read the current preferences or check whether a Transfer or a Share holds a torrent with Auto TMM on. qui saves nothing and ends no Share.
 
   /api/instances/{instanceID}/preferences/test-email:
     post:
@@ -7029,7 +7033,7 @@ paths:
       tags:
         - System
       summary: Check for latest version
-      description: Check if a newer version of qui is available
+      description: Returns the result of the last successful update check. A failed check keeps the result of the check before it.
       responses:
         '200':
           description: Update available - newer version found
@@ -7038,7 +7042,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/LatestVersionResponse'
         '204':
-          description: No update available - current version is latest
+          description: No update available - the last update check found no newer version
+        '503':
+          description: No update check has succeeded, because update checks are off, the first check has not run yet, or every check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/version:
     get:

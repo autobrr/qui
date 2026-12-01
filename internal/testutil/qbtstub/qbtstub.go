@@ -95,6 +95,7 @@ type Server struct {
 	Platform              string
 	Libtorrent            string
 	CategoriesStatus      int
+	PreferencesStatus     int
 	WebAPIVersion         string
 	WebAPIVersionStatus   int
 	HangWebAPIVersion     bool
@@ -577,6 +578,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, map[string]any{"platform": s.Platform, "libtorrent": s.Libtorrent})
 	case "app/preferences":
+		if s.PreferencesStatus != 0 {
+			w.WriteHeader(s.PreferencesStatus)
+			return
+		}
 		downloadPath := s.DownloadPath
 		if downloadPath == "" {
 			downloadPath = join(s.savePath, "incomplete")
@@ -817,6 +822,18 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.addPeers(w, param)
 	case "app/getFreeSpaceAtPath":
 		s.freeSpaceAt(w, r)
+	case "app/setPreferences":
+		var prefs struct {
+			SavePath *string `json:"save_path"`
+			TempPath *string `json:"temp_path"`
+		}
+		assert.NoError(s.t, json.Unmarshal([]byte(param("json")), &prefs))
+		if prefs.SavePath != nil {
+			s.savePath = *prefs.SavePath
+		}
+		if prefs.TempPath != nil {
+			s.DownloadPath = *prefs.TempPath
+		}
 	case "torrents/renameFile":
 		s.renameFile(w, param)
 	case "torrents/recheck":

@@ -125,6 +125,9 @@ func (sm *SyncManager) admit(ctx context.Context, instanceID int, change Change,
 	if !checkHolds && !helperFiles && !endShares {
 		return admitted{}, nil
 	}
+	if keeps, err := sm.keepsDefaultPaths(ctx, instanceID, change); keeps || err != nil {
+		return admitted{}, err
+	}
 
 	refuse := func(torrents []*qbt.Torrent, requested []infohash.Hash) error {
 		var helpers *infohash.Set
@@ -171,6 +174,7 @@ func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change
 		case change.All:
 		case change.Kind == ChangeEditCategory && change.EditedCategory != "":
 		case change.Kind == ChangeRemoveCategories && len(change.Categories) > 0:
+		case change.Kind == ChangeSetPreferences:
 		default:
 			return nil, nil
 		}
@@ -197,6 +201,25 @@ func (sm *SyncManager) namedTorrents(ctx context.Context, instanceID int, change
 		return nil, err
 	}
 	return append(cached, fresh...), nil
+}
+
+func (sm *SyncManager) keepsDefaultPaths(ctx context.Context, instanceID int, change Change) (bool, error) {
+	if change.Kind != ChangeSetPreferences {
+		return false, nil
+	}
+	current, err := sm.freshAppPreferences(ctx, instanceID)
+	if err != nil {
+		return false, &HoldCheckError{Err: err}
+	}
+	return !change.DefaultPaths.newIn(*current), nil
+}
+
+func (sm *SyncManager) freshAppPreferences(ctx context.Context, instanceID int) (*qbt.AppPreferences, error) {
+	client, err := sm.clientPool.GetClient(ctx, instanceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get client: %w", err)
+	}
+	return client.refreshAppPreferences(ctx)
 }
 
 func heldIn(change Change, torrents []*qbt.Torrent, requested []infohash.Hash, hold func(infohash.Hash) error) error {

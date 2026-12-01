@@ -19,7 +19,7 @@ import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSelfUpdate } from "@/hooks/useSelfUpdate"
-import { api } from "@/lib/api"
+import { APIError, api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { cn, formatDuration } from "@/lib/utils"
 import type { User } from "@/types"
@@ -27,6 +27,10 @@ import type { User } from "@/types"
 function isDevVersion(version?: string): boolean {
   const value = version?.trim().toLowerCase() || ""
   return value === "0.0.0-dev" || value.includes("dev") || value === "main"
+}
+
+function noCheckSucceeded(error: unknown): boolean {
+  return error instanceof APIError && error.status === 503
 }
 
 function formatSessionAuth(user: User | undefined): string {
@@ -50,10 +54,15 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     staleTime: 60 * 1000,
   })
   const latestVersionQuery = useQuery({
-    queryKey: ["latest-version"],
-    queryFn: () => api.getLatestVersion(),
+    queryKey: ["latest-version", "update-check"],
+    queryFn: () => api.getUpdateCheck(),
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 2 * 60 * 1000,
+    retry: (failureCount, error) => !noCheckSucceeded(error) && failureCount < 3,
   })
+  const bannerQuery = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
+  const bannerIsNewer = bannerQuery.data && bannerQuery.dataUpdatedAt > latestVersionQuery.dataUpdatedAt
+  const latest = bannerIsNewer ? bannerQuery.data : latestVersionQuery.data
 
   const selfUpdate = useSelfUpdate()
   const { setConfirmOpen } = selfUpdate
@@ -61,14 +70,13 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
   const [whatsNewOpen, setWhatsNewOpen] = useState(false)
 
   useEffect(() => {
-    if (openWhatsNew && latestVersionQuery.data) {
+    if (openWhatsNew && latest) {
       setWhatsNewOpen(true)
       onWhatsNewOpened()
     }
-  }, [openWhatsNew, latestVersionQuery.data, onWhatsNewOpened])
+  }, [openWhatsNew, latest, onWhatsNewOpened])
 
   const info = appInfoQuery.data
-  const latest = latestVersionQuery.data
   if (latest) warmWhatsNew(latest.body)
   const refreshing = appInfoQuery.isFetching || latestVersionQuery.isFetching || currentUserQuery.isFetching
   const refresh = () => {
@@ -90,6 +98,10 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     }
     if (latestVersionQuery.isLoading || latestVersionQuery.isFetching) {
       return { label: t("application.build.statuses.checking"), detail: t("application.build.statuses.checkingDetail") }
+    }
+    if (latestVersionQuery.isError) {
+      const detail = noCheckSucceeded(latestVersionQuery.error) ? t("application.build.statuses.couldNotCheckDetail") : t("application.build.statuses.requestFailedDetail")
+      return { label: t("application.build.statuses.couldNotCheck"), detail }
     }
     if (latest) {
       return { label: t("application.build.statuses.updateAvailable"), detail: latest.tag_name }

@@ -109,7 +109,7 @@
     "internal/clientmigrate/deluge.go": 4,
     "internal/config/config.go": 1,
     "internal/qbittorrent/client.go": 1,
-    "internal/qbittorrent/prefcatalog/catalog.go": 3,
+    "internal/qbittorrent/prefcatalog/catalog.go": 2,
     "internal/qbittorrent/sync_manager.go": 3,
     "internal/services/automations/processor.go": 5,
     "internal/services/automations/run_steps.go": 2,

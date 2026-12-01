@@ -415,14 +415,16 @@ func TestProcessEnsembleSeasonCandidate_WireRequest(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	queries := make(map[string]int)
+	categoryLists := make(map[string]int)
 	for _, p := range params {
 		queries[p.Get("q")]++
+		categoryLists[p.Get("cat")]++
 		require.Equal(t, "2", p.Get("season"))
 		require.Empty(t, p.Get("ep"))
 		require.Empty(t, p.Get("year"))
-		require.Equal(t, "5000", p.Get("cat"))
 	}
 	require.Equal(t, map[string]int{"Azure and Compass II": 4, "Azure & Compass II": 4}, queries)
+	require.Equal(t, map[string]int{"5000,5010,5020,5030,5040,5045,5070,5080": 2, "5000": 6}, categoryLists)
 }
 
 func packSearchResult(title, guid string) jackett.SearchResult {

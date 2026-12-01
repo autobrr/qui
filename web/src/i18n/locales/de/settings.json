@@ -1168,6 +1168,9 @@
         "updateAvailable": "Update verfügbar",
         "upToDate": "Aktuell",
         "upToDateDetail": "Neueste Version läuft",
+        "couldNotCheck": "Prüfung nicht möglich",
+        "couldNotCheckDetail": "Keine Update-Prüfung war erfolgreich",
+        "requestFailedDetail": "Die Anfrage an qui ist fehlgeschlagen",
         "notCheckedYet": "Noch nicht geprüft",
         "lastChecked": "Zuletzt geprüft {{date}}"
       }

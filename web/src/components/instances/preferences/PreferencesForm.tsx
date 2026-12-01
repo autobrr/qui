@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { TabsContent } from "@/components/ui/tabs"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstancePreferences, valuesOf } from "@/hooks/useInstancePreferences"
-import { api } from "@/lib/api"
+import { api, APIError } from "@/lib/api"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import type { AppPreferences, PreferenceField } from "@/types"
 import { useQueryClient } from "@tanstack/react-query"
@@ -67,8 +67,10 @@ export function PreferencesForm({ instanceId, fields }: PreferencesFormProps) {
         await updatePreferences(changed as Partial<AppPreferences>)
       } catch (error) {
         console.error("Failed to save preferences:", error)
+        const held = error instanceof APIError && error.code === "torrent_held"
+        const reason = error instanceof Error ? formatErrorMessage(error.message) : undefined
         toast.error(t("preferences.toast.saveFailed"), {
-          description: error instanceof Error ? formatErrorMessage(error.message) : undefined,
+          description: held ? t("preferences.toast.held") : reason,
         })
         return
       }

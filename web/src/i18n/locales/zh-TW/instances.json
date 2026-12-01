@@ -1794,7 +1794,8 @@
       "saveFailed": "無法儲存偏好設定",
       "testEmailQueued": "qBittorrent 已將測試郵件加入佇列",
       "testEmailQueuedDescription": "qBittorrent 使用已儲存的設定。請檢查收件匣，並在 qBittorrent 記錄中查看錯誤。",
-      "testEmailFailed": "傳送測試郵件失敗"
+      "testEmailFailed": "傳送測試郵件失敗",
+      "held": "此實例上的一個傳輸或分享正在使用啟用 Auto TMM 的種子，新的預設儲存路徑或下載路徑會移動它或關閉它的 Auto TMM。請在傳輸或分享結束後再儲存。"
     },
     "ssh": {
       "localWins": "本機檔案系統存取已開啟，qui 會在本機讀取此實例的檔案，不使用這些 SSH 設定。",
