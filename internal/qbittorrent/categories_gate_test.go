@@ -198,14 +198,24 @@ func TestRemoveSubcategoryEndsTheShareWhenTheTorrentMovesToTheFolderOfItsParent(
 	t.Parallel()
 	moved := []endedShares{{hashes: []infohash.Hash{mustParseHash(t, hashA)}, change: TorrentChangeMove}}
 	for name, tc := range map[string]struct {
-		webAPI     string
-		parentPath string
-		childPath  string
-		removed    []string
-		want       []endedShares
+		webAPI           string
+		subcategoriesOff bool
+		parentPath       string
+		childPath        string
+		removed          []string
+		want             []endedShares
 	}{
 		"qBittorrent 5.2 gives the torrent a parent with its own folder": {webAPI: "2.15.1", parentPath: "torrents/tv", want: moved},
-		"qBittorrent 5.1 clears the category of the torrent":             {parentPath: "torrents/tv"},
+		"qBittorrent 5.2 moves the torrent to the folder of the parent and back when both go": {
+			webAPI: "2.15.1", parentPath: "torrents/tv", removed: []string{"tv/hd", "tv"}, want: moved,
+		},
+		"qBittorrent 5.1 with subcategories off keeps the subcategory when its parent goes": {
+			subcategoriesOff: true, parentPath: "torrents/tv", childPath: "torrents/hd", removed: []string{"tv"},
+		},
+		"qBittorrent 5.1 with subcategories off clears the category that goes": {
+			subcategoriesOff: true, parentPath: "torrents/tv", childPath: "torrents/hd", want: moved,
+		},
+		"qBittorrent 5.1 clears the category of the torrent": {parentPath: "torrents/tv"},
 		"qBittorrent 5.2 leaves the parent when another removed category is not its own": {
 			webAPI: "2.15.1", parentPath: "torrents/tv", childPath: "torrents/tv", removed: []string{"tv/hd", "movies"},
 		},
@@ -213,7 +223,7 @@ func TestRemoveSubcategoryEndsTheShareWhenTheTorrentMovesToTheFolderOfItsParent(
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newTriggerRig(t)
-			r.stub.WebAPIVersion = tc.webAPI
+			r.stub.WebAPIVersion, r.stub.SubcategoriesOff = tc.webAPI, tc.subcategoriesOff
 			require.NoError(t, r.sm.clientPool.clients[r.instanceID].RefreshCapabilities(t.Context()))
 			childPath := r.p(cmp.Or(tc.childPath, "torrents"))
 			r.stub.AddCategory("tv", r.p(tc.parentPath))
