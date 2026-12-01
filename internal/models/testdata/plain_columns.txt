@@ -269,6 +269,9 @@ dashboard_settings.section_order
 dashboard_settings.section_visibility
 dashboard_settings.updated_at
 dashboard_settings.user_id
+database_version.id
+database_version.last_opened
+database_version.last_stable
 dir_scan_directories.allowed_download_clients
 dir_scan_directories.arr_instance_id
 dir_scan_directories.category

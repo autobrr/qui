@@ -58,6 +58,14 @@ func preMigrationCopyName(record versionRecord, now time.Time) string {
 	return unversionedCopyPrefix + date + copySuffix
 }
 
+func IsPreMigrationCopy(name string) bool {
+	if strings.HasPrefix(name, tempCopyPrefix) {
+		return true
+	}
+	_, ok := parseCopyName(name)
+	return ok
+}
+
 func parseCopyName(name string) (copyFile, bool) {
 	rest, ok := strings.CutPrefix(name, copyPrefix)
 	if !ok {
