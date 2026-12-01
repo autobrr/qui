@@ -116,8 +116,6 @@
   "scan": {
     "title": "Scansione della libreria",
     "description": "Scorre i torrent che già distribuisci sull'istanza selezionata, raggruppa i contenuti identici verso la copia più vecchia e interroga Torznab una volta per ogni release unica. Se Gazelle è abilitato, viene tentata anche la corrispondenza tramite API RED/OPS.",
-    "runSparingly": "Usa con parsimonia",
-    "runSparinglyDescription": "Questa scansione approfondita interessa ogni torrent che distribuisci e può sovraccaricare i tracker nonostante i tempi di attesa integrati. Preferisci gli annunci di autobrr o l'automazione RSS per una copertura regolare e riserva le ricerche manuali a recuperi occasionali.",
     "intervalLabel": "Intervallo tra i torrent (secondi)",
     "waitTimeDescription": "Tempo di attesa prima di scansionare il prossimo torrent in distribuzione. Minimo {{min}} secondi.",
     "gazelleOnlyNote": " Consigliato 10s+; questo è il ritmo per torrent, e ogni torrent può attivare più chiamate all'API Gazelle.",

@@ -160,7 +160,11 @@ func torznabContentTypeInfo(classified releases.ContentTypeInfo) ContentTypeInfo
 		info.Categories = []int{7000, 7030}
 		info.SearchType = "book"
 		info.RequiredCaps = []string{"book-search"}
-	case releases.ContentTypeGame, releases.ContentTypeApp:
+	case releases.ContentTypeGame:
+		info.Categories = []int{1000, 4000}
+		info.SearchType = "search"
+		info.RequiredCaps = []string{}
+	case releases.ContentTypeApp:
 		info.Categories = []int{4000}
 		info.SearchType = "search"
 		info.RequiredCaps = []string{}

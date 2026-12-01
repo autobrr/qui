@@ -56,6 +56,7 @@ var walkCannotAnswer = map[routeKey]string{
 	{http.MethodGet, "/api/themes/custom"}:                                                      "needs a license",
 	{http.MethodGet, "/api/peer-client-icons/{name}"}:                                           "the rig has no cached icon",
 	{http.MethodGet, "/api/logs/files/{filename}"}:                                              "the rig writes no log file",
+	{http.MethodGet, "/api/version/latest"}:                                                     "the rig checks for no release",
 	{http.MethodGet, "/api/instances/{instanceID}/cross-seed/status"}:                           "the route is not implemented",
 	{http.MethodGet, "/api/instances/{instanceID}/automations/activity/{activityId}"}:           "run details stay in memory, and the rig runs no automation",
 	{http.MethodGet, "/api/instances/{instanceID}/mediainfo"}:                                   "needs the content file on disk",

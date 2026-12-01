@@ -112,7 +112,7 @@ func (c *Checker) get(ctx context.Context) (*Release, error) {
 }
 
 func (c *Checker) CheckNewVersion(ctx context.Context, version string) (bool, *Release, error) {
-	if isDevelop(version) {
+	if IsDevelop(version) {
 		return false, nil, nil
 	}
 
@@ -155,7 +155,7 @@ func (c *Checker) compareVersions(version string, release *Release) (bool, strin
 	return false, "", nil
 }
 
-func isDevelop(version string) bool {
+func IsDevelop(version string) bool {
 	if strings.HasPrefix(version, "pr-") || strings.HasSuffix(version, "-dev") || strings.HasSuffix(version, "-develop") {
 		return true
 	}
