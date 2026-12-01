@@ -30,6 +30,7 @@ var checkedWrites = []string{
 	"torrents/editCategory",
 	"torrents/add",
 	"torrents/reannounce",
+	"app/setPreferences",
 }
 
 func TestProxyAnswersACheckedWriteSentWithoutPOSTWith405(t *testing.T) {
