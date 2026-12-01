@@ -51,6 +51,23 @@ func TestOpenSQLiteWithShorterMigrationSetThenFullSetAppliesTheRest(t *testing.T
 	}
 }
 
+func TestOpenSQLiteFailsWhenTheMigrationWithForeignKeysOffFails(t *testing.T) {
+	t.Parallel()
+
+	const filename = "010_add_files_cache_and_string_interning.sql"
+	broken := fstest.MapFS{filename: &fstest.MapFile{Data: []byte("INSERT INTO no_such_table VALUES (1);")}}
+
+	path := filepath.Join(t.TempDir(), "qui.db")
+	db, err := Open(OpenOptions{Engine: string(DialectSQLite), SQLitePath: path, Migrations: Migrations{SQLite: broken}})
+	if err == nil {
+		db.Close()
+		t.Fatal("open database: want the failed migration's error, got none")
+	}
+	if !strings.Contains(err.Error(), filename) {
+		t.Fatalf("open database error = %v, want it to name %s", err, filename)
+	}
+}
+
 func appliedMigrations(t *testing.T, db *DB) []string {
 	t.Helper()
 	rows, err := db.Conn().QueryContext(t.Context(), "SELECT filename FROM migrations ORDER BY filename")
