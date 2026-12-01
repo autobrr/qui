@@ -72,11 +72,11 @@ export function mergeExcludedRows(
   if (!previousPlan || excludedHashes.length === 0) return freshPlan
 
   const excluded = new Set(excludedHashes)
-  const mergeList = <T>(
+  function mergeList<T>(
     fresh: T[] | undefined,
     prev: T[] | undefined,
     getHash: (item: T) => string
-  ): T[] | undefined => {
+  ): T[] | undefined {
     const next = [...(fresh ?? [])]
     const seen = new Set(next.map(getHash))
     for (const item of prev ?? []) {
