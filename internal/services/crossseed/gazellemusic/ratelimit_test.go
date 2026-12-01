@@ -365,7 +365,7 @@ func TestFindMatchStopsAtTheFirstRefusal(t *testing.T) {
 	}{
 		{name: "hash lookup", torrentBytes: legacyFlagTorrent(t), files: albumFiles},
 		{name: "file-name search", torrentBytes: nil, files: albumFiles},
-		{name: "old-flag hash lookup", torrentBytes: legacyFlagTorrent(t), files: map[string]int64{"Album/cover.jpg": 300}, answers: []gazelleAnswer{hashMiss}},
+		{name: "old-flag hash lookup", torrentBytes: oldFlagUpload(t, map[string]int64{"cover.jpg": 300}), answers: []gazelleAnswer{hashMiss}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

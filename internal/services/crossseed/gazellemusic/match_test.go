@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -144,9 +145,25 @@ func lookupSite(t *testing.T, answer func(action, value string) (int, string)) (
 	}
 }
 
-func legacyFlagHashes(t *testing.T) (current, old string) {
+func oldFlagUpload(t *testing.T, files map[string]int64) []byte {
 	t.Helper()
-	hashes, err := testSite(t, "redacted.sh").TargetHashes(legacyFlagTorrent(t))
+	list := make([]any, 0, len(files))
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		list = append(list, map[string]any{"length": files[name], "path": []any{name}})
+	}
+	body, err := encodeBencode(map[string]any{
+		"announce": "https://tracker.example/announce",
+		"info":     map[string]any{"files": list, "name": "Album", "piece length": int64(16384), "pieces": "", "source": "OPS"},
+	})
+	if err != nil {
+		t.Fatalf("encode torrent: %v", err)
+	}
+	return body
+}
+
+func legacyFlagHashes(t *testing.T, torrent []byte) (current, old string) {
+	t.Helper()
+	hashes, err := testSite(t, "redacted.sh").TargetHashes(torrent)
 	if err != nil || len(hashes) != 2 {
 		t.Fatalf("target hashes %v: %v", hashes, err)
 	}
@@ -154,7 +171,8 @@ func legacyFlagHashes(t *testing.T) (current, old string) {
 }
 
 func TestFindMatchDecisiveMissSendsTwoRequests(t *testing.T) {
-	current, _ := legacyFlagHashes(t)
+	upload := oldFlagUpload(t, map[string]int64{"01 - Synthetic Track.flac": 123, "cover.jpg": 5})
+	current, _ := legacyFlagHashes(t, upload)
 	client, requests := lookupSite(t, func(action, _ string) (int, string) {
 		if action == "torrent" {
 			return http.StatusOK, noHashMatch
@@ -162,7 +180,7 @@ func TestFindMatchDecisiveMissSendsTwoRequests(t *testing.T) {
 		return http.StatusOK, browseAnswer(999)
 	})
 
-	match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), map[string]int64{"Album/01 - Synthetic Track.flac": 123, "Album/cover.jpg": 5}, 128)
+	match, err := FindMatch(t.Context(), client, upload, nil, 128)
 
 	if match != nil || err != nil {
 		t.Fatalf("expected no match and no error, got %+v, %v", match, err)
@@ -173,7 +191,7 @@ func TestFindMatchDecisiveMissSendsTwoRequests(t *testing.T) {
 }
 
 func TestFindMatchFileNameSearchFindsOldFlagUpload(t *testing.T) {
-	current, old := legacyFlagHashes(t)
+	current, old := legacyFlagHashes(t, legacyFlagTorrent(t))
 	client, requests := lookupSite(t, func(action, value string) (int, string) {
 		switch {
 		case action == "torrent" && value == old:
@@ -197,8 +215,36 @@ func TestFindMatchFileNameSearchFindsOldFlagUpload(t *testing.T) {
 	}
 }
 
+func TestFindMatchSearchesTheFileNamesOfTheTorrentAfterALocalRename(t *testing.T) {
+	upload := oldFlagUpload(t, map[string]int64{"01 - Synthetic Track.flac": 123})
+	current, old := legacyFlagHashes(t, upload)
+	client, requests := lookupSite(t, func(action, value string) (int, string) {
+		switch {
+		case action == "torrent" && value == old:
+			return http.StatusOK, `{"status":"success","response":{"group":{"id":3,"name":"Album"},"torrent":{"id":7,"size":123}}}`
+		case action == "torrent":
+			return http.StatusOK, noHashMatch
+		case value == "01 - Synthetic Track":
+			return http.StatusOK, browseAnswer(123)
+		}
+		return http.StatusOK, browseAnswer()
+	})
+
+	match, err := FindMatch(t.Context(), client, upload, map[string]int64{"Album/01 - Renamed In The Client.flac": 123}, 123)
+
+	if err != nil {
+		t.Fatalf("FindMatch: %v", err)
+	}
+	if match == nil || match.TorrentID != 7 {
+		t.Fatalf("expected the old-flag upload, got %+v", match)
+	}
+	if want := []string{"torrent " + current, "browse 01 - Synthetic Track"}; !slices.Equal(requests(), want) {
+		t.Fatalf("the site got %q, want %q", requests(), want)
+	}
+}
+
 func TestFindMatchAsksTheOldFlagHashWhenTheFileNameSearchCannotDecide(t *testing.T) {
-	current, old := legacyFlagHashes(t)
+	current, old := legacyFlagHashes(t, legacyFlagTorrent(t))
 	searchFiles := map[string]int64{"test.flac": 123}
 	searchRequests := []string{"torrent " + current, "browse test", "torrent " + old}
 	for _, tc := range []struct {
@@ -212,7 +258,6 @@ func TestFindMatchAsksTheOldFlagHashWhenTheFileNameSearchCannotDecide(t *testing
 		{name: "every search returns more than 20 results, answer names another hash", infoHash: `,"infoHash":"0000000000000000000000000000000000000001"`, files: searchFiles, wantErr: true, wantRequests: searchRequests},
 		{name: "every search returns more than 20 results, answer has no torrent ID", torrent: `"id":0,"size":123`, files: searchFiles, wantErr: true, wantRequests: searchRequests},
 		{name: "every search returns more than 20 results, answer has no size", torrent: `"id":7,"size":0`, files: searchFiles, wantErr: true, wantRequests: searchRequests},
-		{name: "no file name gives a query", files: map[string]int64{"Album/cover.jpg": 123}, wantRequests: []string{"torrent " + current, "torrent " + old}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client, requests := lookupSite(t, func(action, value string) (int, string) {
@@ -246,8 +291,28 @@ func TestFindMatchAsksTheOldFlagHashWhenTheFileNameSearchCannotDecide(t *testing
 	}
 }
 
+func TestFindMatchAsksTheOldFlagHashWhenNoFileNameGivesAQuery(t *testing.T) {
+	upload := oldFlagUpload(t, map[string]int64{"cover.jpg": 123})
+	current, old := legacyFlagHashes(t, upload)
+	client, requests := lookupSite(t, func(_, value string) (int, string) {
+		if value == old {
+			return http.StatusOK, `{"status":"success","response":{"group":{"id":3,"name":"Album"},"torrent":{"id":7,"size":123}}}`
+		}
+		return http.StatusOK, noHashMatch
+	})
+
+	match, err := FindMatch(t.Context(), client, upload, nil, 123)
+
+	if err != nil || match == nil || match.Kind != MatchHash || match.TargetHash.Upper() != old {
+		t.Fatalf("expected the old-flag upload as a hash match, got %+v, %v", match, err)
+	}
+	if want := []string{"torrent " + current, "torrent " + old}; !slices.Equal(requests(), want) {
+		t.Fatalf("the site got %q, want %q", requests(), want)
+	}
+}
+
 func TestFindMatchReturnsTheFileNameSearchErrorAfterAnOldFlagMiss(t *testing.T) {
-	current, old := legacyFlagHashes(t)
+	current, old := legacyFlagHashes(t, legacyFlagTorrent(t))
 	client, requests := lookupSite(t, func(action, _ string) (int, string) {
 		if action == "torrent" {
 			return http.StatusOK, noHashMatch

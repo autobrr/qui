@@ -4,12 +4,15 @@
 package gazellemusic
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"path"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/autobrr/go-torrent/metainfo"
 
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -45,7 +48,11 @@ func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles m
 	if match, err := findByHash(ctx, c, currentFlagHash); match != nil || err != nil {
 		return match, err
 	}
-	match, decided, searchErr := findByFilename(ctx, c, localFiles, totalSize)
+	searchFiles := localFiles
+	if files, err := torrentFileSizes(torrentBytes); err == nil {
+		searchFiles = files
+	}
+	match, decided, searchErr := findByFilename(ctx, c, searchFiles, totalSize)
 	if decided {
 		return match, searchErr
 	}
@@ -100,6 +107,22 @@ func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64,
 		}
 	}
 	return nil, false, lookupErr
+}
+
+func torrentFileSizes(torrentBytes []byte) (map[string]int64, error) {
+	mi, err := metainfo.Load(bytes.NewReader(torrentBytes))
+	if err != nil {
+		return nil, err
+	}
+	info, err := mi.UnmarshalInfo()
+	if err != nil {
+		return nil, err
+	}
+	files := make(map[string]int64)
+	for _, f := range info.UpvertedFiles() {
+		files[path.Join(append([]string{info.BestName()}, f.BestPath()...)...)] = f.Length
+	}
+	return files, nil
 }
 
 func validIdentity(id, size int64, hash infohash.Hash) bool {
