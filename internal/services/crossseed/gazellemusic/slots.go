@@ -6,39 +6,146 @@ package gazellemusic
 import (
 	"context"
 	"fmt"
+	"math"
+	"slices"
+	"sync"
 	"time"
-
-	"golang.org/x/time/rate"
 )
 
+const waitWithinDeadline = time.Duration(math.MaxInt64)
+
 type RequestSlots struct {
-	bySite map[string]*rate.Limiter
+	bySite map[string]*siteSlot
+}
+
+type siteSlot struct {
+	name     string
+	interval time.Duration
+
+	mu          sync.Mutex
+	queue       []uint64
+	issued      uint64
+	lastSent    time.Time
+	cooldownEnd time.Time
+	changed     chan struct{}
 }
 
 func NewRequestSlots() *RequestSlots {
-	return newRequestSlots(func(site Site) rate.Limit {
-		return rate.Every(time.Duration(site.RatePeriod) * time.Second / time.Duration(site.RateLimit))
+	return newRequestSlots(func(site Site) time.Duration {
+		period := time.Duration(site.RatePeriod) * time.Second
+		limit := time.Duration(site.RateLimit)
+		return (period + limit - 1) / limit
 	})
 }
 
 func NewUnpacedRequestSlots() *RequestSlots {
-	return newRequestSlots(func(Site) rate.Limit { return rate.Inf })
+	return newRequestSlots(func(Site) time.Duration { return 0 })
 }
 
-func newRequestSlots(pace func(Site) rate.Limit) *RequestSlots {
-	slots := &RequestSlots{bySite: map[string]*rate.Limiter{}}
+func NewRequestSlotsEvery(interval time.Duration) *RequestSlots {
+	return newRequestSlots(func(Site) time.Duration { return interval })
+}
+
+func newRequestSlots(interval func(Site) time.Duration) *RequestSlots {
+	slots := &RequestSlots{bySite: map[string]*siteSlot{}}
 	for _, site := range Sites() {
-		slots.bySite[site.Host] = rate.NewLimiter(pace(site), 1)
+		slots.bySite[site.Host] = &siteSlot{name: site.ShortName, interval: interval(site), changed: make(chan struct{})}
 	}
 	return slots
 }
 
-func (s *RequestSlots) take(ctx context.Context, host string) error {
-	if err := s.bySite[host].Wait(ctx); err != nil {
-		if ctx.Err() == nil {
-			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
+func (s *RequestSlots) take(ctx context.Context, host string, cooldownWait time.Duration) error {
+	return s.bySite[host].take(ctx, cooldownWait)
+}
+
+func (s *RequestSlots) refuse(host string, cooldown time.Duration) *RateLimitedError {
+	return s.bySite[host].refuse(cooldown)
+}
+
+func (s *siteSlot) take(ctx context.Context, cooldownWait time.Duration) error {
+	s.mu.Lock()
+	s.issued++
+	ticket := s.issued
+	s.queue = append(s.queue, ticket)
+	s.mu.Unlock()
+	for {
+		s.mu.Lock()
+		turn, err := s.turn(ctx, ticket, cooldownWait)
+		if err != nil {
+			s.leave(ticket)
+			s.mu.Unlock()
+			return err
 		}
-		return fmt.Errorf("rate limit wait failed: %w", err)
+		now := time.Now()
+		head := s.queue[0] == ticket
+		if head && !turn.After(now) {
+			s.lastSent = now
+			s.leave(ticket)
+			s.mu.Unlock()
+			return nil
+		}
+		changed := s.changed
+		s.mu.Unlock()
+
+		var timer *time.Timer
+		var due <-chan time.Time
+		if head {
+			timer = time.NewTimer(turn.Sub(now))
+			due = timer.C
+		}
+		select {
+		case <-ctx.Done():
+			s.mu.Lock()
+			s.leave(ticket)
+			s.mu.Unlock()
+			return fmt.Errorf("rate limit wait failed: %w", ctx.Err())
+		case <-changed:
+		case <-due:
+		}
+		if timer != nil {
+			timer.Stop()
+		}
 	}
-	return nil
+}
+
+func (s *siteSlot) turn(ctx context.Context, ticket uint64, cooldownWait time.Duration) (time.Time, error) {
+	now := time.Now()
+	deadline, hasDeadline := ctx.Deadline()
+	start := later(now, s.lastSent.Add(s.interval))
+	if now.Before(s.cooldownEnd) {
+		if s.cooldownEnd.Sub(now) > cooldownWait || (hasDeadline && !s.cooldownEnd.Before(deadline)) {
+			return time.Time{}, &RateLimitedError{Site: s.name, Until: s.cooldownEnd}
+		}
+		start = later(start, s.cooldownEnd)
+	}
+	turn := start.Add(time.Duration(slices.Index(s.queue, ticket)) * s.interval)
+	if hasDeadline && turn.After(deadline) {
+		return time.Time{}, fmt.Errorf("rate limit wait failed: %w: the turn at %s comes after the deadline", context.DeadlineExceeded, turn.Format(time.RFC3339))
+	}
+	return turn, nil
+}
+
+func (s *siteSlot) leave(ticket uint64) {
+	s.queue = slices.DeleteFunc(s.queue, func(t uint64) bool { return t == ticket })
+	s.notify()
+}
+
+func (s *siteSlot) refuse(cooldown time.Duration) *RateLimitedError {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cooldownEnd = later(s.cooldownEnd, time.Now().Add(cooldown))
+	s.notify()
+	return &RateLimitedError{Site: s.name, Until: s.cooldownEnd}
+}
+
+func (s *siteSlot) notify() {
+	close(s.changed)
+	s.changed = make(chan struct{})
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }

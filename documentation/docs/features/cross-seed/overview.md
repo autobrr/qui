@@ -121,7 +121,7 @@ The unit of a run is a search candidate: one source torrent, or one season group
 
 qui keeps to the limits below during a Library Scan. Each tracker sets its own rules, so read the rules of your trackers.
 
-- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds, or 5 seconds when a run picks only OPS/RED sites. qui holds RED to 10 lookups in 10 seconds and OPS to 5 lookups in 10 seconds.
+- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds, or 5 seconds when a run picks only OPS/RED sites. qui holds RED to 10 requests in 10 seconds and OPS to 13 requests a minute, evenly spaced.
 - qui skips a torrent that it searched within the **Cooldown**, which is at least 12 hours.
 - When an indexer answers with HTTP 429, qui waits before it asks that indexer again. qui waits for the time in the Retry-After header, or 1 minute without one.
 - qui reuses Torznab search results for at least 24 hours. See [Search cache](../search.md#search-cache).
@@ -140,6 +140,8 @@ When a torrent finishes downloading, qui starts a cross-seed search. Configure t
 - **Search delay**: qui waits 0 to 600 seconds after completion before it searches. Default: 0. If post-completion file moves or sister-torrent injection tools need a head start before qui searches trackers, use this setting.
 
 If a torrent is still **checking** or **moving**, qui waits and runs the completion search afterward. This avoids a search against an unstable path or state.
+
+If a completion search misses an indexer or an OPS/RED site, for example because it timed out or was rate limited, the Library Scan schedule asks it again on its next run, when the schedule is on.
 
 Completion searches use the same Torznab result classifier as interactive and scheduled searches. An equal positive reported size can activate the same controlled fallback.
 

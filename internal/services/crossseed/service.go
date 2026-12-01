@@ -122,6 +122,8 @@ const (
 
 var gazelleSearchTimeout = 45 * time.Second
 
+const gazelleDownloadCooldownWait = time.Minute
+
 func effectiveTorznabCrossSeedSearchLimit(limit int) int {
 	if limit <= 0 {
 		return torznabCrossSeedSearchLimit

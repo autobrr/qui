@@ -73,11 +73,12 @@ func fakeSiteRoute(answered *[]time.Duration, start time.Time) Route {
 }
 
 func TestEveryRequestWaitsForTheSitePace(t *testing.T) {
+	const orpheusGap = 4615384616 * time.Nanosecond
 	tests := []struct {
 		host string
 		want []time.Duration
 	}{
-		{host: "orpheus.network", want: []time.Duration{0, 2 * time.Second, 4 * time.Second, 6 * time.Second}},
+		{host: "orpheus.network", want: []time.Duration{0, orpheusGap, 2 * orpheusGap, 3 * orpheusGap}},
 		{host: "redacted.sh", want: []time.Duration{0, time.Second, 2 * time.Second, 3 * time.Second}},
 	}
 	for _, tt := range tests {
@@ -92,7 +93,7 @@ func TestEveryRequestWaitsForTheSitePace(t *testing.T) {
 				if _, err := client.SearchByFilename(t.Context(), "track"); err != nil {
 					t.Fatalf("SearchByFilename: %v", err)
 				}
-				if _, err := client.DownloadTorrent(t.Context(), 1); err != nil {
+				if _, err := client.DownloadTorrent(t.Context(), 1, 0); err != nil {
 					t.Fatalf("DownloadTorrent: %v", err)
 				}
 				if err := client.CheckKey(t.Context()); err != nil {
@@ -180,8 +181,8 @@ func TestClientClassifiesAccessDenied(t *testing.T) {
 		{
 			name:     "other api failure",
 			status:   http.StatusOK,
-			body:     `{"status":"failure","error":"rate limit exceeded"}`,
-			wantText: "rate limit exceeded",
+			body:     `{"status":"failure","error":"Unknown action"}`,
+			wantText: "Unknown action",
 		},
 		{
 			name:     "other api failure that says banned",
@@ -200,7 +201,7 @@ func TestClientClassifiesAccessDenied(t *testing.T) {
 
 			c := fakeSiteClient(t, "redacted.sh", server.URL)
 			_, searchErr := c.SearchByFilename(t.Context(), "track")
-			_, downloadErr := c.DownloadTorrent(t.Context(), 1)
+			_, downloadErr := c.DownloadTorrent(t.Context(), 1, 0)
 			for _, err := range []error{searchErr, downloadErr} {
 				if err == nil {
 					t.Fatal("expected an error")
