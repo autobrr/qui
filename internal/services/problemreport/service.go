@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -126,7 +127,7 @@ type Service struct {
 }
 
 func NewService(baseURL string, client *http.Client, store *models.ProblemReportStore, sources Sources) *Service {
-	return &Service{store: store, baseURL: baseURL, client: client, sources: sources, now: time.Now}
+	return &Service{store: store, baseURL: strings.TrimSuffix(baseURL, "/"), client: client, sources: sources, now: time.Now}
 }
 
 func (s *Service) Facts(ctx context.Context, req FactsRequest) (*Facts, error) {

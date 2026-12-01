@@ -22,6 +22,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import "@/i18n"
 import { _resetClientSettingsForTests, applyServerSettings, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { ApplicationInfo, ProblemReportFacts, ProblemReportPayload, ProblemReportSubject, SystemNotice } from "@/types"
 
@@ -60,7 +61,7 @@ function serve(info: Info) {
     http.put("*/api/client-settings", () => HttpResponse.json({})),
     http.get("*/api/problem-reports/facts", () => HttpResponse.json(facts)),
     http.get("*/api/problem-reports/sender", () => HttpResponse.json({ anonymous: true })),
-    http.get("*/api/problem-reports", () => HttpResponse.json([]))
+    http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList()))
   )
 }
 

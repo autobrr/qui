@@ -17,6 +17,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api, APIError } from "@/lib/api"
 import { _resetClientSettingsForTests } from "@/lib/client-settings"
+import { sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { ProblemReportFacts, ProblemReportSender } from "@/types"
 
@@ -51,7 +52,7 @@ function serve(sender: ProblemReportSender) {
   server.use(
     http.get("*/api/problem-reports/facts", () => HttpResponse.json(facts)),
     http.get("*/api/problem-reports/sender", () => HttpResponse.json(sender)),
-    http.get("*/api/problem-reports", () => HttpResponse.json([])),
+    http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList())),
     http.delete("*/api/problem-reports/sign-in", () => new HttpResponse(null, { status: 204 }))
   )
   return vi.spyOn(api, "sendProblemReport").mockResolvedValue({ id: "r1", submissionId: "s", title: "t", sentAt: "2026-11-19T09:00:00Z", status: "received", text: "x" })

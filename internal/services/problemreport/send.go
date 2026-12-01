@@ -199,11 +199,19 @@ func (s *Service) Send(ctx context.Context, report Report, image *Image, shown S
 		SentAt:          sentAt,
 		Status:          sent.Status,
 		StatusChangedAt: sentAt,
+		Sender:          sentBy(signIn),
 	}); err != nil {
 		return nil, err
 	}
 	log.Info().Str("reportID", id).Str("startedFrom", report.StartedFrom).Msg("Problem report sent")
 	return sent, nil
+}
+
+func sentBy(signIn *models.ProblemReportSignIn) *Sender {
+	if signIn == nil {
+		return &Sender{Anonymous: true}
+	}
+	return &Sender{Provider: signIn.Provider, Name: signIn.Name}
 }
 
 func cleanReport(c cleaner, report Report) (Report, error) {
@@ -335,7 +343,7 @@ func (s *Service) post(ctx context.Context, report []byte, image *Image, install
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(s.baseURL, "/")+"/api/reports", &body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/api/reports", &body)
 	if err != nil {
 		return "", err
 	}

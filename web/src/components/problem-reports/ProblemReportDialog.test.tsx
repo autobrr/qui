@@ -19,6 +19,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api } from "@/lib/api"
 import { _resetClientSettingsForTests, parseJsonNumber, readClientSetting, writeClientSetting } from "@/lib/client-settings"
+import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type {
   ApplicationInfo,
@@ -53,12 +54,12 @@ function serve(facts: ProblemReportFacts = baseFacts, info: Partial<ApplicationI
     http.get("*/api/application/info", () => HttpResponse.json(info)),
     http.get("*/api/problem-reports/facts", () => HttpResponse.json(facts)),
     http.get("*/api/problem-reports/sender", () => HttpResponse.json({ anonymous: true })),
-    http.get("*/api/problem-reports", () => HttpResponse.json([]))
+    http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList()))
   )
 }
 
 const octocat: ProblemReportSender = { anonymous: false, provider: "github", name: "octocat" }
-const signInURL = "https://bin.getqui.com/report-sign-in/p1"
+const signInURL = `${BRRBIN_URL}/report-sign-in/p1`
 
 function serveSender(...senders: ProblemReportSender[]) {
   let calls = 0
@@ -107,11 +108,11 @@ function openSenderMenu(sender: string) {
   fireEvent.keyDown(screen.getByRole("button", { name: sender }), { key: "Enter" })
 }
 
-function serveSentReports(reports: ListedProblemReport[]) {
+function serveSentReports(reports: ListedProblemReport[], brrbinUrl = BRRBIN_URL) {
   const calls = { count: 0 }
   server.use(http.get("*/api/problem-reports", () => {
     calls.count++
-    return HttpResponse.json(reports)
+    return HttpResponse.json(sentReportList(reports, brrbinUrl))
   }))
   return calls
 }
@@ -864,7 +865,7 @@ describe("Sender", () => {
   it("closes the popup of a sign-in that a newer sign-in replaced, and waits for the newer one", async () => {
     serve()
     serveSignIn([{ state: "pending" }])
-    const discordURL = "https://bin.getqui.com/report-sign-in/p2"
+    const discordURL = `${BRRBIN_URL}/report-sign-in/p2`
     const start = holdSignInStart([signInURL, discordURL])
     const first = fakePopup()
     const second = fakePopup()
@@ -1019,6 +1020,45 @@ describe("Sent reports", () => {
     expect(calls.count).toBe(2)
   })
 
+  it("links a report sent signed in to brrbin, notes an anonymous one, and adds nothing to an older one", async () => {
+    serve()
+    serveSentReports([
+      listed({ id: "r3", title: "Uploads stall", sender: octocat }),
+      listed({ id: "r2", title: "Torrents vanish", status: "issue", issue: { number: 4321, url: issueURL, closed: false }, sender: { anonymous: true } }),
+      listed({ id: "r1", title: "Sent before qui stored the sender" }),
+    ])
+    mount()
+
+    await openDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+
+    const rows = Array.from((await screen.findByRole("list")).querySelectorAll("li"))
+    const link = screen.getByRole("link", { name: "View on brrbin" })
+    expect(link.getAttribute("href")).toBe(`${BRRBIN_URL}/r/r3`)
+    expect(link.getAttribute("target")).toBe("_blank")
+    expect(rows[0].contains(link)).toBe(true)
+    expect(rows[0].textContent).toContain("Received · View on brrbin")
+    expect(rows[1].textContent).toContain("Became issue #4321 · Sent anonymously")
+    expect(rows[1].querySelector(`a[href^="${BRRBIN_URL}"]`)).toBeNull()
+    expect(rows[2].textContent).not.toContain("·")
+    fireEvent.keyDown(link, { key: "Tab" })
+    act(() => link.focus())
+    expect((await screen.findByRole("tooltip")).textContent).toContain("Sign in to brrbin with GitHub as octocat to open this report.")
+  })
+
+  it("builds the report link and the privacy link from the brrbin address that qui sends", async () => {
+    const elsewhere = "https://reports.example.test"
+    serve()
+    serveSentReports([listed({ id: "r1", title: "Uploads stall", sender: octocat })], elsewhere)
+    mount()
+
+    await openDialog()
+    expect((await screen.findByRole("link", { name: "Privacy policy" })).getAttribute("href")).toBe(`${elsewhere}/privacy`)
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+
+    expect((await screen.findByRole("link", { name: "View on brrbin" })).getAttribute("href")).toBe(`${elsewhere}/r/r1`)
+  })
+
   it("counts each status that changed since Sent reports last opened, and opening it clears the number", async () => {
     serve()
     const changedAt = "2026-11-19T10:00:00Z"
@@ -1149,7 +1189,7 @@ describe("Sent reports", () => {
     let lists = 0
     server.use(http.get("*/api/problem-reports", async () => {
       if (++lists === 3) await heldList
-      return HttpResponse.json(rows)
+      return HttpResponse.json(sentReportList(rows))
     }))
     let releaseDelete = () => {}
     const heldDelete = new Promise<void>((resolve) => { releaseDelete = resolve })

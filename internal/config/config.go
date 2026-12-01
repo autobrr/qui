@@ -137,7 +137,7 @@ func (c *AppConfig) defaults() {
 	c.viper.SetDefault("qbittorrentTimeout", 60)
 	c.viper.SetDefault("checkForUpdates", true)
 	c.viper.SetDefault("problemReports", true)
-	c.viper.SetDefault("problemReportsURL", "https://bin.getqui.com")
+	c.viper.SetDefault("problemReportsURL", domain.DefaultBrrbinURL)
 	c.viper.SetDefault("disableSelfUpdate", false)
 	c.viper.SetDefault("trackerIconsFetchEnabled", true)
 	c.viper.SetDefault("customThemesDir", "")

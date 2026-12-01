@@ -155,4 +155,10 @@ export interface ListedProblemReport {
   issue?: { number: number; url: string; closed: boolean }
   reason?: string
   statusChangedAt: string
+  sender?: ProblemReportSender
+}
+
+export interface SentProblemReportList {
+  brrbinUrl: string
+  reports: ListedProblemReport[]
 }
