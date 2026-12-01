@@ -207,6 +207,9 @@
         "closedNoReason": "Closed",
         "notSent": "Not sent"
       },
+      "sentAnonymously": "Sent anonymously",
+      "viewOnBrrbin": "View on brrbin",
+      "viewOnBrrbinHint": "Sign in to brrbin with {{provider}} as {{name}} to open this report.",
       "delete": "Delete report",
       "deleteUnavailable": "brrbin cannot delete reports right now. Try again later.",
       "deleteFailed": "Could not delete the report: {{message}}",

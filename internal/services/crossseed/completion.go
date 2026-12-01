@@ -799,54 +799,58 @@ func (s *Service) executeCompletionSearch(ctx context.Context, instanceID int, t
 	logCompletionSearchSummary(instanceID, torrent, counts.added, counts.failed, counts.skipped)
 
 	if counts.added > 0 || counts.failed > 0 {
-		completedAt := time.Now().UTC()
-		eventType := notifications.EventCrossSeedCompletionSucceeded
-		if counts.failed > 0 {
-			eventType = notifications.EventCrossSeedCompletionFailed
-		}
-		var errorMessage string
-		if eventType == notifications.EventCrossSeedCompletionFailed {
-			if len(counts.errorSamples) > 0 {
-				errorMessage = counts.errorSamples[0]
-			} else {
-				errorMessage = "cross-seed completion failed"
-			}
-		}
-		lines := []string{
-			"Torrent: " + torrent.Name,
-			fmt.Sprintf("Matches: %d", len(searchResp.Results)),
-			fmt.Sprintf("Added: %d", counts.added),
-			fmt.Sprintf("Failed: %d", counts.failed),
-			fmt.Sprintf("Skipped: %d", counts.skipped),
-		}
-		samples := collectSearchResultSamples(results, 0)
-		if sampleText := formatSamplesForMessage(samples, 3); sampleText != "" {
-			lines = append(lines, "Samples: "+sampleText)
-		}
-		if len(searchResp.GazelleLookups) > 0 {
-			lines = append(lines, gazelleLookupsLine(searchResp.GazelleLookups))
-		}
-		notifyCtx := context.WithoutCancel(ctx)
-		s.notifier.Notify(notifyCtx, notifications.Event{
-			Type:        eventType,
-			InstanceID:  instanceID,
-			TorrentName: torrent.Name,
-			Message:     strings.Join(lines, "\n"),
-			CrossSeed: &notifications.CrossSeedEventData{
-				Matches: len(searchResp.Results),
-				Added:   counts.added,
-				Failed:  counts.failed,
-				Skipped: counts.skipped,
-				Samples: samples,
-			},
-			ErrorMessage:  errorMessage,
-			ErrorMessages: counts.errorSamples,
-			StartedAt:     &startedAt,
-			CompletedAt:   &completedAt,
-		})
+		s.notifyCompletionSearch(ctx, instanceID, torrent, searchResp, results, counts, startedAt)
 	}
 
 	return nil
+}
+
+func (s *Service) notifyCompletionSearch(ctx context.Context, instanceID int, torrent *qbt.Torrent, searchResp *TorrentSearchResponse, results []models.CrossSeedSearchResult, counts sourceApplyCounts, startedAt time.Time) {
+	completedAt := time.Now().UTC()
+	eventType := notifications.EventCrossSeedCompletionSucceeded
+	if counts.failed > 0 {
+		eventType = notifications.EventCrossSeedCompletionFailed
+	}
+	var errorMessage string
+	if eventType == notifications.EventCrossSeedCompletionFailed {
+		if len(counts.errorSamples) > 0 {
+			errorMessage = counts.errorSamples[0]
+		} else {
+			errorMessage = "cross-seed completion failed"
+		}
+	}
+	lines := []string{
+		"Torrent: " + torrent.Name,
+		fmt.Sprintf("Matches: %d", len(searchResp.Results)),
+		fmt.Sprintf("Added: %d", counts.added),
+		fmt.Sprintf("Failed: %d", counts.failed),
+		fmt.Sprintf("Skipped: %d", counts.skipped),
+	}
+	samples := collectSearchResultSamples(results, 0)
+	if sampleText := formatSamplesForMessage(samples, 3); sampleText != "" {
+		lines = append(lines, "Samples: "+sampleText)
+	}
+	if len(searchResp.GazelleLookups) > 0 {
+		lines = append(lines, gazelleLookupsLine(searchResp.GazelleLookups))
+	}
+	notifyCtx := context.WithoutCancel(ctx)
+	s.notifier.Notify(notifyCtx, notifications.Event{
+		Type:        eventType,
+		InstanceID:  instanceID,
+		TorrentName: torrent.Name,
+		Message:     strings.Join(lines, "\n"),
+		CrossSeed: &notifications.CrossSeedEventData{
+			Matches: len(searchResp.Results),
+			Added:   counts.added,
+			Failed:  counts.failed,
+			Skipped: counts.skipped,
+			Samples: samples,
+		},
+		ErrorMessage:  errorMessage,
+		ErrorMessages: counts.errorSamples,
+		StartedAt:     &startedAt,
+		CompletedAt:   &completedAt,
+	})
 }
 
 func logCompletionGazelleLookups(instanceID int, torrent *qbt.Torrent, lookups []GazelleLookup) {

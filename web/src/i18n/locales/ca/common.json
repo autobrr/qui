@@ -207,6 +207,9 @@
         "closedNoReason": "Tancat",
         "notSent": "No enviat"
       },
+      "sentAnonymously": "Enviat de forma anònima",
+      "viewOnBrrbin": "Mostra a brrbin",
+      "viewOnBrrbinHint": "Inicia la sessió a brrbin amb {{provider}} com a {{name}} per obrir aquest informe.",
       "delete": "Esborra l'informe",
       "deleteUnavailable": "brrbin no pot esborrar informes ara mateix. Torna-ho a provar més tard.",
       "deleteFailed": "No s'ha pogut esborrar l'informe: {{message}}",

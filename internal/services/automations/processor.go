@@ -18,7 +18,6 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/pathcmp"
 	"github.com/autobrr/qui/pkg/pathutil"
 )
@@ -1247,22 +1246,4 @@ func getNowUnix(evalCtx *EvalContext) int64 {
 		return evalCtx.NowUnix
 	}
 	return time.Now().Unix()
-}
-
-func getAgeFieldValue(evalCtx *EvalContext, field models.ConditionField, t qbt.Torrent) float64 {
-	var ts int64
-	switch field {
-	case models.FieldAddedOnAge:
-		ts = t.AddedOn
-	case models.FieldCompletionOnAge:
-		ts = qbittorrent.NormalizeCompletionTimestamp(t.CompletionOn)
-	case models.FieldLastActivityAge:
-		ts = t.LastActivity
-	default:
-		return 0
-	}
-	if ts <= 0 {
-		return 0
-	}
-	return float64(getNowUnix(evalCtx) - ts)
 }

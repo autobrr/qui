@@ -199,6 +199,9 @@
         "closedNoReason": "已关闭",
         "notSent": "未发送"
       },
+      "sentAnonymously": "匿名发送",
+      "viewOnBrrbin": "在 brrbin 上查看",
+      "viewOnBrrbinHint": "请使用 {{provider}} 账号 {{name}} 登录 brrbin 以打开此报告。",
       "delete": "删除报告",
       "deleteUnavailable": "brrbin 现在无法删除报告。请稍后再试。",
       "deleteFailed": "无法删除报告：{{message}}",

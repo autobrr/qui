@@ -64,11 +64,6 @@ func (s *Service) openRunSession(ctx context.Context, instanceID int, torrents [
 	return nil
 }
 
-var crossSeedFactFields = []ConditionField{
-	FieldExistsOnSameInstance, FieldSeedingOnSameInstance, FieldCrossSeedTags,
-	FieldExistsOnOtherInstance, FieldSeedingOnOtherInstance,
-}
-
 func conditionReadsCrossSeedFacts(cond *RuleCondition) bool {
 	return slices.ContainsFunc(crossSeedFactFields, func(f ConditionField) bool { return conditionTreeUsesField(cond, f) })
 }

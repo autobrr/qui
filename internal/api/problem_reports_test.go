@@ -65,6 +65,7 @@ func (s *stubReleases) GetLatestRelease(context.Context) *version.Release { retu
 
 type reportRig struct {
 	t        *testing.T
+	brrbin   string
 	sshKey   string
 	srv      *httptest.Server
 	cookie   *http.Cookie
@@ -82,6 +83,8 @@ type reportRigOptions struct {
 	experimentalOff   bool
 	problemReportsOff bool
 	client            *http.Client
+	brrbinSlash       bool
+	brrbinUserinfo    string
 }
 
 func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
@@ -90,6 +93,14 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 	rig := &reportRig{t: t, fake: fakebrrbin.New(), hub: logstream.NewHub(0), db: db, releases: &stubReleases{}, notices: deps.SystemNotices}
 	brrbin := httptest.NewServer(rig.fake)
 	t.Cleanup(brrbin.Close)
+	rig.brrbin = brrbin.URL
+	configuredURL := brrbin.URL
+	if opts.brrbinUserinfo != "" {
+		configuredURL = strings.Replace(configuredURL, "://", "://"+opts.brrbinUserinfo+"@", 1)
+	}
+	if opts.brrbinSlash {
+		configuredURL += "/"
+	}
 
 	rig.stub = qbtstub.New(t, t.TempDir())
 	rig.stub.Libtorrent = "2.0.11.0"
@@ -146,7 +157,7 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 	if client2 == nil {
 		client2 = &http.Client{}
 	}
-	deps.ProblemReports = problemreport.NewService(brrbin.URL, client2, rig.store, problemreport.Sources{
+	deps.ProblemReports = problemreport.NewService(configuredURL, client2, rig.store, problemreport.Sources{
 		Qui: func() problemreport.QuiFacts {
 			return problemreport.QuiFacts{Version: "v1.30.0", StartedAt: reportStartedAt, OS: "linux", Arch: "amd64", Database: "sqlite", LogLevel: "DEBUG", ExperimentalFeatures: deps.Experimental.Names()}
 		},
@@ -305,6 +316,8 @@ func TestProblemReportFacts(t *testing.T) {
 	require.Len(t, facts.Notices, 1)
 	assert.NotContains(t, facts.Notices[0].Cause, "127.0.0.1")
 
+	assert.Equal(t, rig.brrbin, facts.BrrbinURL)
+	facts.BrrbinURL = ""
 	raw, err := json.Marshal(facts)
 	require.NoError(t, err)
 	for _, private := range []string{"127.0.0.1", "qbittorrent:8080", reportInstanceUser, rig.stub.DefaultSavePath()} {
@@ -769,16 +782,21 @@ func (rig *reportRig) sendReport(submissionID, text string) string {
 	return answer["id"].(string)
 }
 
-func (rig *reportRig) sentReports() []problemreport.ListedReport {
+func (rig *reportRig) sentReportList() problemreport.SentReportList {
 	rig.t.Helper()
 	req, err := http.NewRequestWithContext(rig.t.Context(), http.MethodGet, rig.srv.URL+"/api/problem-reports", nil)
 	require.NoError(rig.t, err)
 	status, body := rig.do(req)
 	require.Equal(rig.t, http.StatusOK, status, string(body))
-	var reports []problemreport.ListedReport
-	require.NoError(rig.t, json.Unmarshal(body, &reports), string(body))
-	require.NotNil(rig.t, reports, "an empty list is [], not null")
-	return reports
+	var list problemreport.SentReportList
+	require.NoError(rig.t, json.Unmarshal(body, &list), string(body))
+	require.NotNil(rig.t, list.Reports, "an empty list is [], not null")
+	return list
+}
+
+func (rig *reportRig) sentReports() []problemreport.ListedReport {
+	rig.t.Helper()
+	return rig.sentReportList().Reports
 }
 
 func (rig *reportRig) deleteReport(id string) (int, string) {
@@ -801,6 +819,43 @@ func TestProblemReportSentReportsWithNoRowsAsksBrrbinNothing(t *testing.T) {
 
 	assert.Empty(t, rig.sentReports())
 	assert.Empty(t, rig.fake.Requests())
+}
+
+func TestProblemReportSentReportsNameTheSenderAndTheBrrbinAddress(t *testing.T) {
+	rig := signInRig(t)
+	anonymous := rig.sendReport("11111111-1111-4111-8111-111111111111", "Torrents vanish")
+	older := rig.sendReport("22222222-2222-4222-8222-222222222222", "Sent before qui stored the sender")
+	_, err := rig.db.ExecContext(t.Context(), `UPDATE problem_reports SET sender = NULL, sender_name = NULL WHERE brrbin_id = ?`, older)
+	require.NoError(t, err)
+	rig.signIn("github", "someone")
+	_, facts := rig.facts("startedFrom=menu")
+	report := menuReport("Uploads stall", facts, "none", nil)
+	report["submissionId"] = "33333333-3333-4333-8333-333333333333"
+	status, answer := rig.sendAs(&problemreport.Sender{Provider: "github", Name: "someone"}, report, nil)
+	require.Equal(t, http.StatusCreated, status, answer)
+	signedIn := answer["id"].(string)
+
+	list := rig.sentReportList()
+
+	assert.Equal(t, rig.brrbin, list.BrrbinURL)
+	senders := make(map[string]*problemreport.Sender, len(list.Reports))
+	for _, listed := range list.Reports {
+		senders[listed.ID] = listed.Sender
+	}
+	assert.Equal(t, map[string]*problemreport.Sender{
+		anonymous: {Anonymous: true},
+		older:     nil,
+		signedIn:  {Provider: "github", Name: "someone"},
+	}, senders)
+}
+
+func TestProblemReportGivesTheBrrbinAddressWithoutItsUserinfoOrATrailingSlash(t *testing.T) {
+	rig := newReportRig(t, reportRigOptions{brrbinSlash: true, brrbinUserinfo: "reporter:brrbin-password-123"})
+
+	status, facts := rig.facts("startedFrom=menu")
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, rig.brrbin, facts.BrrbinURL)
+	assert.Equal(t, rig.brrbin, rig.sentReportList().BrrbinURL)
 }
 
 func TestProblemReportSentReportsStatuses(t *testing.T) {

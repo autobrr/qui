@@ -353,7 +353,7 @@ func collectGroupingConditionUsage(cond *models.RuleCondition, usage *groupingCo
 		return
 	}
 
-	if cond.Field == models.FieldGroupSize || cond.Field == models.FieldIsGrouped {
+	if isRuleGroupField(cond.Field) {
 		groupID := strings.TrimSpace(cond.GroupID)
 		if groupID == "" {
 			usage.hasUnscoped = true

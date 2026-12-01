@@ -22,9 +22,9 @@ import { Refusal } from "@/components/problem-reports/Refusal"
 import { useReportImage } from "@/components/problem-reports/report-image"
 import { ReportImageField } from "@/components/problem-reports/ReportImage"
 import { CauseBox, Disclose, SubjectBlock, SubjectPart, SubjectToggle, type SubjectPartProps } from "@/components/problem-reports/ReportSubject"
-import { SENDER_KEY, useSender, type SenderControls } from "@/components/problem-reports/sender"
+import { SENDER_KEY, senderKey, useSender, type SenderControls } from "@/components/problem-reports/sender"
 import { SenderMenu, SignInNote } from "@/components/problem-reports/SenderMenu"
-import { SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
+import { brrbinPrivacyURL, SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
 import { SentReportsEntry, SentReportsView } from "@/components/problem-reports/SentReports"
 import { reportKey, searchFactRows, subjectReport, type FactRow } from "@/components/problem-reports/subject"
 import { Button } from "@/components/ui/button"
@@ -51,7 +51,6 @@ import type {
   ProblemReportSubject
 } from "@/types"
 
-const PRIVACY_URL = "https://bin.getqui.com/privacy"
 const WIDE_QUERY = "(min-width: 1024px)"
 const PINNED_LOGS_QUERY = "(min-height: 640px)"
 
@@ -124,6 +123,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
     gcTime: 0,
   })
   const senderControls = useSender()
+  const shownSender: ProblemReportSender = senderControls.sender ?? { anonymous: true }
   const sendMutation = useMutation({
     mutationKey: SEND_REPORT_KEY,
     mutationFn: ({ facts, sent, image }: { facts: ProblemReportFacts; sent: ProblemReportAttempt; image?: Blob }) => api.sendProblemReport({
@@ -135,7 +135,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
       browser,
       failedRequests: [...failed],
       logs: { scope: sent.logScope, lines: logLines(facts, sent.logScope) },
-    }, senderControls.sender ?? { anonymous: true }, image),
+    }, shownSender, image),
     onSuccess: (_report, { sent }) => {
       finishProblemReportDraftSend(sent)
       toast.success(t("problemReports.sent"))
@@ -150,7 +150,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const facts = factsQuery.data
   const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending && image.state.phase !== "reading"
   const send = () => {
-    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key) }, { onSuccess: closeProblemReport })
+    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key + senderKey(shownSender)) }, { onSuccess: closeProblemReport })
   }
 
   const wasHidden = useRef(hidden)
@@ -170,7 +170,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
         <p role="alert" className="text-xs text-destructive">{t("problemReports.factsFailed", { message: factsQuery.error.message })}</p>
       )}
       <SignInNote signIn={senderControls.signIn} />
-      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} />}
+      {sendMutation.isError && attempt ? <Refusal error={sendMutation.error} /> : senderControls.sender && <PrivacyLine sender={senderControls.sender} brrbinUrl={facts?.brrbinUrl ?? sentReports.data?.brrbinUrl} />}
       {facts?.qui.newerRelease && <NewerRelease running={facts.qui.version} newer={facts.qui.newerRelease} />}
     </>
   )
@@ -181,7 +181,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
       newerRelease={facts?.qui.newerRelease !== undefined}
       onSend={send}
       senderControls={senderControls}
-      sentReports={sentReports.data}
+      sentReports={sentReports.data?.reports}
     />
   )
 
@@ -291,17 +291,21 @@ function ActionBar({ canSend, sending, newerRelease, onSend, senderControls, sen
   )
 }
 
-function PrivacyLine({ sender }: { sender: ProblemReportSender }) {
+function PrivacyLine({ sender, brrbinUrl }: { sender: ProblemReportSender; brrbinUrl: string | undefined }) {
   const { t } = useTranslation("common")
   return (
     <p className="text-xs leading-5 text-muted-foreground text-pretty">
       {sender.anonymous
         ? t("problemReports.privacy.anonymous")
         : t("problemReports.privacy.signedIn", { provider: t(`problemReports.sender.providers.${sender.provider}`), name: sender.name })}
-      {" "}
-      <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
-        {t("problemReports.privacy.link")}
-      </a>
+      {brrbinUrl !== undefined && (
+        <>
+          {" "}
+          <a href={brrbinPrivacyURL(brrbinUrl)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+            {t("problemReports.privacy.link")}
+          </a>
+        </>
+      )}
     </p>
   )
 }
