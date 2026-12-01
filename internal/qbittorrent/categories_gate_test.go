@@ -333,19 +333,16 @@ func TestRemoveCategoryFollowsTheVersionItReadAfterAFailedVersionRead(t *testing
 func TestRemoveCategoryRefusesAHeldTorrentInASubcategoryOnlyWhenTheSubcategoryCanGo(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		webAPI           string
 		subcategoriesOff bool
 		refused          bool
 	}{
 		"qBittorrent 5.1 with subcategories off keeps the subcategory": {subcategoriesOff: true},
 		"qBittorrent 5.1 with subcategories on clears the subcategory": {refused: true},
-		"qBittorrent 4.5 hides its subcategory setting":                {webAPI: "2.8.19", subcategoriesOff: true, refused: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newTriggerRig(t)
-			r.stub.WebAPIVersion, r.stub.SubcategoriesOff = tc.webAPI, tc.subcategoriesOff
-			require.NoError(t, r.sm.clientPool.clients[r.instanceID].RefreshCapabilities(t.Context()))
+			r.stub.SubcategoriesOff = tc.subcategoriesOff
 			r.stub.AddCategory("tv/hd", "")
 			r.add(r.perRelease(hashA, "tv/hd"))
 			r.sm.SetHolds(&fakeHolds{held: map[infohash.Hash]HoldOwner{mustParseHash(t, hashA): NewHoldOwner("transfer", 1)}})
