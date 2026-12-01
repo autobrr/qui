@@ -391,7 +391,6 @@
     "updateAvailable": "Aktualizace dostupná",
     "versionAvailable": "Verze {{version}} je nyní dostupná",
     "dismiss": "Zavřít",
-    "updateTo": "Aktualizovat na {{version}}",
     "whatsNew": "Co je nového"
   },
   "whatsNew": {

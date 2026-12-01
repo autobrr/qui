@@ -447,7 +447,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
 
         <div className={cn("relative flex items-center justify-between pl-3", iconOnly && "w-58")}>
           <div className={cn("flex min-w-0 flex-col gap-1 text-10 text-sidebar-foreground/40 select-none whitespace-nowrap", swapClassName(!iconOnly))}>
-            <TruncatedText className="font-medium text-sidebar-foreground/50">{t("sidebar.version", { version: appVersion })}</TruncatedText>
+            <span className="font-medium whitespace-normal text-sidebar-foreground/50 [overflow-wrap:anywhere]">{t("sidebar.version", { version: appVersion })}</span>
             <div className="flex items-center gap-1">
               <Copyright className="h-2.5 w-2.5" />
               <span>{new Date().getFullYear()} autobrr</span>

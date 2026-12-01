@@ -4,7 +4,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query"
-import { Download, RefreshCw, Sparkles } from "lucide-react"
+import { Download, RefreshCw } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -130,18 +130,17 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
         value: status.label,
         hint: (
           <>
-            {status.detail && <span className="max-sm:block">{status.detail}<span aria-hidden="true" className="max-sm:hidden"> · </span></span>}
-            {checked}
+            {status.detail && <span className="block">{status.detail}</span>}
+            <span className="block">{checked}</span>
           </>
         ),
         action: latest && (
-          <span className="flex shrink-0 items-center gap-2">
-            <Button variant="ghost" size="sm" className="max-sm:h-10 sm:-my-1.5" onClick={() => setWhatsNewOpen(true)}>
-              <Sparkles />
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setWhatsNewOpen(true)}>
               {t("common:updateBanner.whatsNew")}
             </Button>
-            {installButton("shrink-0 max-sm:h-10 sm:-my-1.5")}
-          </span>
+            {installButton("")}
+          </>
         ),
       },
     ]

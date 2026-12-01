@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { type AnyRouter, createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -27,7 +27,7 @@ const RELEASE = {
   published_at: "2026-09-28T00:00:00Z",
   body: "## Highlights\n\n- **Faster Transfers.** Up to 3 Transfers run at once.\n",
 }
-const UPDATE_ROW = "updateBanner.updateTo v1.31.0"
+const UPDATE_ROW = "updateBanner.updateAvailable v1.31.0"
 
 const location = { assign: vi.fn(), reload: vi.fn() }
 const serviceWorker = { getRegistrations: vi.fn() }
@@ -163,7 +163,7 @@ describe("Install update", () => {
     expect(screen.getByText(`application.update.unavailable.${reason}.step`)).toBeTruthy()
     expect(screen.getByText("application.update.unavailable.guide").closest("a")?.getAttribute("href")).toBe(guideUrl)
     expect(screen.getByText("v1.30.0")).toBeTruthy()
-    expect(screen.getByText("v1.31.0")).toBeTruthy()
+    expect(within(screen.getByRole("alertdialog")).getByText("v1.31.0")).toBeTruthy()
     expect(screen.queryByText("application.update.confirm")).toBeNull()
     expect(screen.queryByText("application.update.runningWork")).toBeNull()
     fireEvent.click(screen.getByText("common:actions.close"))
@@ -220,7 +220,7 @@ describe("Install update", () => {
 
     await clickInstall()
     expect(await screen.findByText("v1.30.0")).toBeTruthy()
-    expect(screen.getByText("v1.31.0")).toBeTruthy()
+    expect(within(screen.getByRole("alertdialog")).getByText("v1.31.0")).toBeTruthy()
 
     fireEvent.click(screen.getByText("application.update.confirm"))
     await screen.findByText("application.restart.overlay.restartingTitle")
@@ -262,7 +262,7 @@ describe("Install update", () => {
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: ["latest-version"] })
     })
-    await vi.waitFor(() => expect(screen.queryByText(UPDATE_ROW)).toBeNull())
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: UPDATE_ROW })).toBeNull())
     expect(screen.getByText("application.restart.overlay.restartingTitle")).toBeTruthy()
 
     qui = "new"

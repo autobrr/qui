@@ -39,7 +39,10 @@ export function UpdateBanner({ iconOnly = false, installInSettings = false }: { 
   const rowContent = updateInfo && (
     <>
       <Download className="h-4 w-4 shrink-0" />
-      <span className="truncate">{t("updateBanner.updateTo", { version: updateInfo.tag_name })}</span>
+      <span className="flex min-w-0 flex-col text-left">
+        <span>{t("updateBanner.updateAvailable")}</span>{" "}
+        <span className="text-10 opacity-80 [overflow-wrap:anywhere]">{updateInfo.tag_name}</span>
+      </span>
     </>
   )
 

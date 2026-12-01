@@ -382,7 +382,6 @@
     "updateAvailable": "Mise à jour disponible",
     "versionAvailable": "La version {{version}} est maintenant disponible",
     "dismiss": "Fermer",
-    "updateTo": "Mettre à jour vers {{version}}",
     "whatsNew": "Nouveautés"
   },
   "whatsNew": {
