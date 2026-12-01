@@ -306,7 +306,11 @@
     "copyValue": "复制 {{label}}"
   },
   "featureNotice": {
-    "gotIt": "知道了"
+    "gotIt": "知道了",
+    "problemReports": {
+      "title": "在 qui 中直接报告问题",
+      "description": "告诉维护者出了什么问题。qui 会附上他们需要的详细信息，在你发送之前不会发送任何内容。"
+    }
   },
   "placeholders": {
     "search": "搜索...",

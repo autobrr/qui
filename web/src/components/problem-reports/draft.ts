@@ -5,6 +5,7 @@
 
 import { useSyncExternalStore } from "react"
 
+import { markProblemReportSent } from "@/components/problem-reports/report-sent"
 import type { ProblemReportLogScope } from "@/types"
 
 export interface ProblemReportAttempt {
@@ -86,6 +87,7 @@ export function newSubmissionId(): string {
 }
 
 export function finishProblemReportDraftSend(attempt: ProblemReportAttempt) {
+  markProblemReportSent()
   const draft = readProblemReportDraft()
   if (draft.attempt?.submissionId !== attempt.submissionId) return
   if (attemptMatches(draft, attempt)) clearProblemReportDraft()

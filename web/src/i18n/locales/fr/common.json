@@ -315,7 +315,11 @@
     "copyValue": "Copier {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Compris"
+    "gotIt": "Compris",
+    "problemReports": {
+      "title": "Signaler un problème depuis qui",
+      "description": "Dites aux mainteneurs ce qui n'a pas marché. qui ajoute les détails utiles et n'envoie rien tant que vous ne l'avez pas fait."
+    }
   },
   "placeholders": {
     "search": "Rechercher...",

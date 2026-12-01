@@ -315,7 +315,11 @@
     "copyValue": "Copy {{label}}"
   },
   "featureNotice": {
-    "gotIt": "Got it"
+    "gotIt": "Got it",
+    "problemReports": {
+      "title": "Report a problem from qui",
+      "description": "Tell the maintainers what went wrong. qui adds the details they need, and sends nothing until you do."
+    }
   },
   "placeholders": {
     "search": "Search...",
