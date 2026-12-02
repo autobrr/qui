@@ -3,6 +3,7 @@ version: 2
 before:
   hooks:
     - go mod tidy
+    - go mod vendor
 
 builds:
   - id: qui
@@ -10,6 +11,7 @@ builds:
       - CGO_ENABLED=0
     flags:
       - -trimpath
+      - -mod=readonly
     ldflags:
       - -s -w
       - -X github.com/autobrr/qui/internal/buildinfo.Version={{.Version}}
@@ -46,6 +48,7 @@ builds:
       - CGO_ENABLED=0
     flags:
       - -trimpath
+      - -mod=readonly
     ldflags:
       - -s -w -H windowsgui
       - -X github.com/autobrr/qui/internal/buildinfo.Version={{.Version}}
@@ -81,6 +84,13 @@ archives:
       {{- .Os }}_
       {{- if eq .Arch "amd64" }}x86_64
       {{- else }}{{ .Arch }}{{ end }}
+
+source:
+  enabled: true
+  prefix_template: "{{ .ProjectName }}-{{ .Version }}/"
+  files:
+    - vendor/modules.txt
+    - vendor/**/*
 
 release:
   prerelease: auto
