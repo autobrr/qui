@@ -5,13 +5,14 @@
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { EmptyTile } from "@/components/kit/EmptyTile"
+import { ListFilter } from "@/components/kit/ListFilter"
 import { Section } from "@/components/kit/Section"
+import { useListFilter } from "@/components/kit/use-list-filter"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TorrentName } from "@/components/ui/torrent-name"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { useIncognito } from "@/lib/incognito"
@@ -31,7 +32,7 @@ import { TransferSelectionBar } from "./TransferSelectionBar"
 import { StartedBy, StateDetail, StateLabel } from "./TransferState"
 import { useInstanceName } from "./use-instance-name"
 
-const chips: readonly TransferFilter[] = ["all", "active", "waiting", "finished", "failed"]
+const STATUSES = ["active", "waiting", "finished", "failed"] as const satisfies readonly TransferFilter[]
 const retryKey = ["transfers", "retry"]
 const cancelKey = ["transfers", "cancel"]
 const removeKey = ["transfers", "remove"]
@@ -43,7 +44,6 @@ type RowStep = "retry" | "cancel" | "remove"
 export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: number }) {
   const { t, i18n } = useTranslation("transfers")
   const queryClient = useQueryClient()
-  const [filter, setFilter] = useState<TransferFilter>("all")
   const [page, setPage] = useState(0)
   const top = useRef<HTMLDivElement>(null)
   const [detailsId, setDetailsId] = useState<number | null>(null)
@@ -51,6 +51,17 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
   const [selection, setSelection] = useState<Selection>(noSelection)
   const lastTicked = useRef<number | null>(null)
   const [asking, setAsking] = useState<{ action: "cancel" | "remove"; open: boolean; count: number } | null>(null)
+  const clearSelection = () => {
+    setSelection(noSelection)
+    lastTicked.current = null
+  }
+  const status = useListFilter("transfers", STATUSES, {
+    onPick: () => {
+      setPage(0)
+      clearSelection()
+    },
+  })
+  const filter = status.value
 
   const list = useQuery({
     ...transferListQuery(filter, page, pageSize),
@@ -114,14 +125,10 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
   const rows = list.data?.rows ?? []
   const stale = list.isPlaceholderData
   const formatCount = useMemo(() => new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language), [i18n.resolvedLanguage, i18n.language])
-  const countOf = (chip: TransferFilter) => counts && (chip === "all" ? counts.active + counts.waiting + counts.finished + counts.failed : counts[chip])
+  const countOf = (value: TransferFilter) => counts && (value === "all" ? counts.active + counts.waiting + counts.finished + counts.failed : counts[value])
   const total = countOf(filter) ?? 0
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
   if (counts && page >= pageCount) setPage(pageCount - 1)
-  const clearSelection = () => {
-    setSelection(noSelection)
-    lastTicked.current = null
-  }
   const turnTo = (next: number) => {
     setPage(next)
     clearSelection()
@@ -158,17 +165,12 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
         queries={[list]}
       >
         <div className="space-y-4">
-          <div ref={top} className="overflow-x-auto">
-            <Tabs value={filter} onValueChange={value => { setFilter(value as TransferFilter); setPage(0); clearSelection() }}>
-              <TabsList aria-label={t("chips.label")} className="max-sm:w-max max-sm:min-w-full">
-                {chips.map(chip => (
-                  <TabsTrigger key={chip} value={chip} className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs">
-                    {t(`chips.${chip}`)}
-                    {counts && <span className="tabular-nums text-muted-foreground">{formatCount.format(countOf(chip)!)}</span>}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+          <div ref={top}>
+            <ListFilter
+              filter={status}
+              label={t("chips.label")}
+              options={STATUSES.map(value => ({ value, label: t(`chips.${value}`), count: counts?.[value] }))}
+            />
           </div>
 
           {rows.length === 0 ? (

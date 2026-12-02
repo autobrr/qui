@@ -91,7 +91,7 @@
     "title": "Torrents excluídos",
     "description": "Quem excluiu cada torrent e os valores finais dele. A exclusão mais recente vem primeiro.",
     "filters": {
-      "all": "Todos",
+      "label": "Excluído por",
       "automation": "Automações",
       "user": "Você",
       "other": "Outros"

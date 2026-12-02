@@ -9,7 +9,6 @@
   },
   "chips": {
     "label": "Zobrazit",
-    "all": "Vše",
     "active": "Aktivní",
     "waiting": "Čekající",
     "finished": "Dokončené",
