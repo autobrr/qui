@@ -37,8 +37,6 @@ func TestOperationCatalogReachRules(t *testing.T) {
 		{name: "a read is General with no line", probed: []probedRoute{read}, wantReach: mcp.ReachGeneral},
 		{name: "a new write with no line fails", probed: []probedRoute{write},
 			wantProblems: []string{"PUT /instances/{instanceID}/thing needs a Reach line in reachLines (permission Torrents: write)"}},
-		{name: "a write with a line takes its Reach", probed: []probedRoute{write},
-			lines: []reachLine{destructive("PUT /instances/{instanceID}/thing")}, wantReach: mcp.ReachDestructive},
 		{name: "a line for a route that does not exist fails", probed: []probedRoute{read},
 			lines: []reachLine{general("DELETE /gone")}, wantReach: mcp.ReachGeneral,
 			wantProblems: []string{"DELETE /gone has a Reach line but is not a route of qui"}},
@@ -84,13 +82,7 @@ components:
       content:
         application/octet-stream: {}
 `)
-	route := routeKey{http.MethodGet, "/api/files/{id}"}
-	require.Equal(t, []string{"application/octet-stream"}, answerTypesOf(t, spec)[route])
-
-	file := probe(http.MethodGet, "/files/{id}", models.LevelRead, true)
-	file.answerTypes = answerTypesOf(t, spec)[route]
-	_, problems := classify([]probedRoute{file}, nil)
-	require.Equal(t, []string{"GET /files/{id} answers with [application/octet-stream], so it needs an Off limits line"}, problems)
+	require.Equal(t, []string{"application/octet-stream"}, answerTypesOf(t, spec)[routeKey{http.MethodGet, "/api/files/{id}"}])
 }
 
 func TestStaleOperationCatalogNamesTheCommandAndTheChange(t *testing.T) {

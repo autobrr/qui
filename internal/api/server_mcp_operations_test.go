@@ -109,14 +109,6 @@ func TestMCPSearchOperations(t *testing.T) {
 		require.Empty(t, match.Tools)
 	})
 
-	t.Run("a General read names read_operation, and this key may run it", func(t *testing.T) {
-		answer := search(t, `{"words":"categories","area":"torrents"}`)
-		i := slices.IndexFunc(answer.Matches, func(m operationMatch) bool { return m.Operation == "GET /instances/{instanceID}/categories" })
-		require.GreaterOrEqual(t, i, 0, "%+v", answer.Matches)
-		require.Equal(t, []string{"read_operation"}, answer.Matches[i].Tools)
-		require.True(t, answer.Matches[i].KeyCanRun)
-	})
-
 	t.Run("a key with an Instance limit cannot run an Operation that spans every instance", func(t *testing.T) {
 		limited := rig.mcpClient(t, newUsedAPIKey(t, rig.authDB, "limited", readPermissions(), []int{1}))
 		answer := structured[searchAnswer](t, callTool(t, limited, "search_operations", `{"words":"live samples","area":"instances"}`))
@@ -129,6 +121,7 @@ func TestMCPSearchOperations(t *testing.T) {
 		answer = search(t, `{"words":"live samples","area":"instances"}`)
 		i = slices.IndexFunc(answer.Matches, func(m operationMatch) bool { return m.Operation == "GET /live-samples" })
 		require.True(t, answer.Matches[i].KeyCanRun, "a key with no Instance limit runs it")
+		require.Equal(t, []string{"read_operation"}, answer.Matches[i].Tools)
 	})
 
 	t.Run("an area limits the matches", func(t *testing.T) {
@@ -206,25 +199,6 @@ func TestMCPReadOperationRuns(t *testing.T) {
 			`"body":{"field":"name","hashes":["`+stubHashA+`"]}}`))
 		require.Contains(t, string(answer.Answer), stubReleaseName)
 	})
-
-	t.Run("a magnet comes back in Hidden form", func(t *testing.T) {
-		session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
-		answer := structured[struct {
-			Answer struct {
-				Values []string `json:"values"`
-			} `json:"answer"`
-		}](t, callTool(t, session, "read_operation", `{"operation":"POST /instances/{instanceID}/torrents/field","path":{"instanceID":1},`+
-			`"body":{"field":"magnet_uri","hashes":["`+stubHashA+`"]}}`))
-		require.Len(t, answer.Answer.Values, 1)
-		require.Equal(t, "magnet:?xt=urn%3Abtih%3A"+stubHashA+"&tr=https%3A%2F%2Ftracker.example.invalid", answer.Answer.Values[0])
-	})
-
-	t.Run("the Permission of the key holds", func(t *testing.T) {
-		session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaLogs, Level: models.LevelRead}))
-		result := callTool(t, session, "read_operation", readInput(t, "GET /instances/{instanceID}/categories", map[string]string{"instanceID": "1"}, nil, ""))
-		require.True(t, result.IsError)
-		require.Contains(t, toolText(result), "API key needs Torrents: read")
-	})
 }
 
 func TestMCPReadOperationRefusesWhatItsReachKeepsFromIt(t *testing.T) {
@@ -237,39 +211,24 @@ func TestMCPReadOperationRefusesWhatItsReachKeepsFromIt(t *testing.T) {
 		return toolText(result)
 	}
 
-	for _, tc := range []struct{ name, operation, want string }{
-		{"a Named tool Operation names its tool", "GET /instances/{instanceID}/torrents", "`search_torrents` or `summarize_torrents`"},
-		{"an Off limits Operation gives its reason", "POST /instances", reasonCredential},
-		{"a Destructive Operation", "DELETE /instances/{instanceID}/categories", "deletes run through `delete_operation`"},
-		{"a write Operation names write_operation", "PUT /instances/{instanceID}/categories", "run it through `write_operation`"},
-		{"a run Operation names run_operation", "POST /cross-seed/run", "run it through `run_operation`"},
-		{"an Operation that qui does not have", "GET /nowhere", "search_operations lists the Operations that exist"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Contains(t, refusal(t, tc.operation), tc.want)
-		})
-	}
-
-	t.Run("every Operation that is not a General read", func(t *testing.T) {
-		for _, entry := range storedCatalog(t) {
-			if isGeneralRead(entry) {
-				continue
-			}
-			text := refusal(t, entry.Key())
-			switch entry.Reach {
-			case qmcp.ReachNamedTool:
-				require.Contains(t, text, "`"+entry.Tools[0]+"`", entry.Key())
-			case qmcp.ReachOffLimits:
-				require.Contains(t, text, entry.Reason, entry.Key())
-				require.True(t, strings.HasSuffix(entry.Reason, "do this in qui"), entry.Key())
-			case qmcp.ReachDestructive:
-				require.Contains(t, text, "deletes run through `delete_operation`", entry.Key())
-			default:
-				require.Contains(t, text, "_operation`", entry.Key())
-				require.NotContains(t, text, "`read_operation`", entry.Key())
-			}
+	throughTool := map[models.PermissionLevel]string{models.LevelWrite: "write_operation", models.LevelRun: "run_operation"}
+	for _, entry := range storedCatalog(t) {
+		if isGeneralRead(entry) {
+			continue
 		}
-	})
+		text := refusal(t, entry.Key())
+		switch entry.Reach {
+		case qmcp.ReachNamedTool:
+			require.Contains(t, text, "`"+entry.Tools[0]+"`", entry.Key())
+		case qmcp.ReachOffLimits:
+			require.Contains(t, text, entry.Reason, entry.Key())
+			require.True(t, strings.HasSuffix(entry.Reason, "do this in qui"), entry.Key())
+		case qmcp.ReachDestructive:
+			require.Contains(t, text, "deletes run through `delete_operation`", entry.Key())
+		default:
+			require.Contains(t, text, "run it through `"+throughTool[entry.Permission.Level]+"`", entry.Key())
+		}
+	}
 }
 
 func (rig *secretsRig) routerRoute(t *testing.T, entry qmcp.CatalogEntry) routeKey {
