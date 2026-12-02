@@ -221,6 +221,9 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 	if cooldown, refused := refusalCooldown(resp, body, time.Now()); refused {
 		return body, resp.StatusCode, c.slots.refuse(c.host, cooldown)
 	}
+	if resp.StatusCode >= http.StatusInternalServerError {
+		return body, resp.StatusCode, &ServerError{Status: resp.StatusCode}
+	}
 	if readErr != nil {
 		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, noAnswer(readErr))
 	}
@@ -235,9 +238,6 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 		}
 		text = strings.ToValidUTF8(text, "")
 		return body, resp.StatusCode, fmt.Errorf("%w: status %d: %s", ErrAccessDenied, resp.StatusCode, text)
-	}
-	if resp.StatusCode >= http.StatusInternalServerError {
-		return body, resp.StatusCode, &ServerError{Status: resp.StatusCode}
 	}
 	if resp.StatusCode != http.StatusOK {
 		return body, resp.StatusCode, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
