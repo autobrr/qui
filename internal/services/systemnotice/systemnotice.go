@@ -106,11 +106,12 @@ func keyRejected(site string) definition {
 const notifyTimeout = 10 * time.Second
 
 type Notice struct {
-	Kind     Kind      `json:"kind"`
-	Severity Severity  `json:"severity"`
-	Reason   string    `json:"reason,omitempty"`
-	Cause    string    `json:"cause"`
-	OpenedAt time.Time `json:"openedAt"`
+	Kind        Kind      `json:"kind"`
+	Severity    Severity  `json:"severity"`
+	Dismissible bool      `json:"dismissible"`
+	Reason      string    `json:"reason,omitempty"`
+	Cause       string    `json:"cause"`
+	OpenedAt    time.Time `json:"openedAt"`
 }
 
 type Module struct {
@@ -137,7 +138,8 @@ func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
 	if !isOpen {
 		m.openings++
 		m.opened[kind] = m.openings
-		notice = Notice{Kind: kind, Severity: definitions[kind].severity, OpenedAt: time.Now().UTC()}
+		def := definitions[kind]
+		notice = Notice{Kind: kind, Severity: def.severity, Dismissible: def.dismissible, OpenedAt: time.Now().UTC()}
 	}
 	notice.Reason = reason
 	notice.Cause = cause

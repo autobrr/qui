@@ -11478,6 +11478,7 @@ components:
       required:
         - kind
         - severity
+        - dismissible
         - cause
         - openedAt
       properties:
@@ -11488,6 +11489,9 @@ components:
         severity:
           type: string
           enum: [error, warning]
+        dismissible:
+          type: boolean
+          description: True when the user can close the notice with DELETE /api/system-notices/{kind}. A notice that is not dismissible closes itself when the fault is gone, and DELETE answers 409.
         reason:
           type: string
           description: Selects the fix that the notice shows. For shrink_failed it is disk_full, locked, or unknown. Absent for a kind with one fix.
