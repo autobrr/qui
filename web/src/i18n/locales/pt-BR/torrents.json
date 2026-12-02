@@ -832,7 +832,6 @@
       "failed": {
         "keyRejected": "falhou: o site recusou a chave de API",
         "timedOut": "falhou: tempo esgotado",
-        "rateLimited": "falhou: limite de requisições até {{time}}",
         "other": "falhou: {{detail}}"
       }
     },

@@ -832,7 +832,6 @@
       "failed": {
         "keyRejected": "échec : le site a refusé la clé API",
         "timedOut": "échec : délai dépassé",
-        "rateLimited": "échec : limite de requêtes atteinte jusqu'à {{time}}",
         "other": "échec : {{detail}}"
       }
     },

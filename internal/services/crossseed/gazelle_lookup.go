@@ -7,7 +7,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/systemnotice"
@@ -33,7 +32,6 @@ const (
 	GazelleReasonNotMusic      GazelleLookupReason = "not_music"
 	GazelleReasonKeyRejected   GazelleLookupReason = "key_rejected"
 	GazelleReasonTimedOut      GazelleLookupReason = "timed_out"
-	GazelleReasonRateLimited   GazelleLookupReason = "rate_limited"
 	GazelleReasonError         GazelleLookupReason = "error"
 )
 
@@ -45,7 +43,6 @@ type GazelleLookup struct {
 	Status             GazelleLookupStatus `json:"status"`
 	Reason             GazelleLookupReason `json:"reason,omitempty"`
 	Detail             string              `json:"detail,omitempty"`
-	RetryAt            time.Time           `json:"retryAt,omitzero"`
 	ReplacedIndexerIDs []int               `json:"replacedIndexerIds,omitempty"`
 
 	seededByCopy bool
@@ -59,12 +56,6 @@ func (l GazelleLookup) notAsked(reason GazelleLookupReason) GazelleLookup {
 
 func (l GazelleLookup) failed(reason GazelleLookupReason, detail string) GazelleLookup {
 	l.Status, l.Reason, l.Detail = GazelleFailed, reason, detail
-	return l
-}
-
-func (l GazelleLookup) rateLimited(err *gazellemusic.RateLimitedError) GazelleLookup {
-	l = l.failed(GazelleReasonRateLimited, err.Error())
-	l.RetryAt = err.Until
 	return l
 }
 
@@ -123,8 +114,6 @@ func gazelleReasonText(l GazelleLookup) string {
 		return "the site rejected the API key"
 	case GazelleReasonTimedOut:
 		return "timed out"
-	case GazelleReasonRateLimited:
-		return "rate limited until " + l.RetryAt.Local().Format(time.TimeOnly+" MST")
 	default:
 		return l.Detail
 	}

@@ -38,7 +38,10 @@ export function UpdateChannelSettings() {
     mutationFn: (channel: UpdateChannel) => api.setUpdateChannel(channel),
     onSuccess: async (settings) => {
       queryClient.setQueryData<Settings>(UPDATE_CHANNEL_QUERY_KEY, settings)
-      await queryClient.resetQueries({ queryKey: ["latest-version"] })
+      await Promise.all([
+        queryClient.resetQueries({ queryKey: ["latest-version"] }),
+        queryClient.resetQueries({ queryKey: ["whats-new"] }),
+      ])
       toast.success(t("application.channel.saved"))
     },
     onError: (error) => {

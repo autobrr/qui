@@ -61,7 +61,7 @@ A site that is not asked because most of the bytes of the torrent are not audio,
 
 If the site rejected the API key on the last search, its entry shows "will ask: the site rejected the API key last time". When Gazelle matching is on and no site has an API key, the dialog shows "RED/OPS is on, but no API key is set" with a link to the settings. The dialog also shows both when the list of check boxes is closed.
 
-After the search, a site with a match shows the number of matches. A match from a Gazelle site shows **Redacted (API)** or **Orpheus (API)** as its indexer. If a lookup fails, the dialog shows the name of the site above the results, with "failed: the site rejected the API key", "failed: timed out", "failed: rate limited until" and the time, or "failed:" and the error.
+After the search, a site with a match shows the number of matches. A match from a Gazelle site shows **Redacted (API)** or **Orpheus (API)** as its indexer. If a lookup fails, the dialog shows the name of the site above the results, with "failed: the site rejected the API key", "failed: timed out", or "failed:" and the error.
 
 The search report that you copy from the dialog has a `RED/OPS:` section with one line for each site that has an API key. When Gazelle matching is off or no site has an API key, the report has no `RED/OPS:` section. The report is there also when the search asked no Torznab indexer.
 
@@ -108,8 +108,9 @@ If you disable Gazelle or set no API keys:
 
 In order:
 
-1. Infohash match with the Gazelle-style `info["source"]` swap logic (see [nemorosa](https://github.com/KyokoMiki/nemorosa)). qui tries the current source flag first (`RED` or `OPS`), then the flag the site used before its rename (`PTH` or `APL`). Uploads from before a rename still carry the old flag.
+1. Infohash match with the Gazelle-style `info["source"]` swap logic (see [nemorosa](https://github.com/KyokoMiki/nemorosa)). qui asks with the current source flag (`RED` or `OPS`).
 2. Filename search plus exact total size
+3. Infohash match with the flag the site used before its rename (`PTH` or `APL`), which uploads from before the rename still carry. qui asks it only when the filename search cannot decide: no filename gives a usable search, or no search for a music file comes back with 20 results or fewer, because each one returns more or fails.
 
 If the target tracker is down or returns an error, qui logs a warning, does not stamp the torrent's Gazelle cooldown, and continues the run. The torrent stays eligible for the next run.
 

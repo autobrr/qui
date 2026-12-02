@@ -164,7 +164,7 @@ func TestLookupWhoseCooldownOutlastsTheSearchLimitFails(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		site := newCooldownSite(refuseIndexCallsFor(time.Minute))
 		rig := newGazelleCooldownRig(t, site)
-		refusedAt := rig.refuseKeyCheck(t)
+		rig.refuseKeyCheck(t)
 
 		started := time.Now()
 		resp, err := rig.svc.SearchTorrentMatches(t.Context(), gazelleSeamInstanceID, mustParseHash(t, gazelleSeamHash), TorrentSearchOptions{})
@@ -173,8 +173,8 @@ func TestLookupWhoseCooldownOutlastsTheSearchLimitFails(t *testing.T) {
 		require.Zero(t, time.Since(started), "the lookup must fail at once, not wait for its 45 seconds to run out")
 		lookup := gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network")
 		require.Equal(t, GazelleFailed, lookup.Status)
-		require.Equal(t, GazelleReasonRateLimited, lookup.Reason)
-		require.Equal(t, time.Minute, lookup.RetryAt.Sub(refusedAt))
+		require.Equal(t, GazelleReasonError, lookup.Reason)
+		require.Contains(t, lookup.Detail, "Orpheus is rate limited until")
 		require.False(t, gazelleCooldownDue(resp.GazelleLookups, false), "a rate-limited lookup writes no RED/OPS stamp")
 		require.Len(t, site.seen(), 1, "only the refused key check reached the site")
 	})
