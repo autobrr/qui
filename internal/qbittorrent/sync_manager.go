@@ -1359,9 +1359,12 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 	var exprError string
 	if filters.Expr != "" {
 		if _, err := sm.compileExpr(filters.Expr); err != nil {
+			log.Error().Err(err).Str("expr", filters.Expr).Msg("Failed to compile expression")
 			exprError = err.Error()
+			filteredTorrents = nil
+		} else {
+			filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience)
 		}
-		filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience)
 	}
 
 	if view.Search != "" {
