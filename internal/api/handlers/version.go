@@ -7,6 +7,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/rs/zerolog/log"
+
 	"github.com/autobrr/qui/internal/update"
 	"github.com/autobrr/qui/pkg/version"
 )
@@ -16,15 +18,22 @@ type latestReleaseProvider interface {
 	RunningRelease(ctx context.Context) *version.Release
 }
 
+type whatsNewPrompts interface {
+	PromptWaits(ctx context.Context, running string) (bool, error)
+	ClearPrompt(ctx context.Context) error
+}
+
 type VersionHandler struct {
 	updateService  latestReleaseProvider
+	prompts        whatsNewPrompts
 	currentVersion string
 	availability   update.Availability
 }
 
-func NewVersionHandler(updateService latestReleaseProvider, currentVersion string, availability update.Availability) *VersionHandler {
+func NewVersionHandler(updateService latestReleaseProvider, prompts whatsNewPrompts, currentVersion string, availability update.Availability) *VersionHandler {
 	return &VersionHandler{
 		updateService:  updateService,
+		prompts:        prompts,
 		currentVersion: currentVersion,
 		availability:   availability,
 	}
@@ -36,6 +45,11 @@ type LatestVersionResponse struct {
 	HTMLURL     string `json:"html_url"`
 	PublishedAt string `json:"published_at"`
 	Body        string `json:"body,omitempty"`
+}
+
+type WhatsNewResponse struct {
+	LatestVersionResponse
+	Prompt bool `json:"prompt"`
 }
 
 type VersionResponse struct {
@@ -84,7 +98,26 @@ func (h *VersionHandler) GetWhatsNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, r, http.StatusOK, releaseResponse(release))
+	prompt, err := h.prompts.PromptWaits(r.Context(), h.currentVersion)
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to read the What's new prompt")
+		RespondError(w, http.StatusInternalServerError, "read the What's new prompt: "+err.Error())
+		return
+	}
+
+	RespondJSON(w, r, http.StatusOK, WhatsNewResponse{
+		LatestVersionResponse: releaseResponse(release),
+		Prompt:                prompt,
+	})
+}
+
+func (h *VersionHandler) DismissWhatsNewPrompt(w http.ResponseWriter, r *http.Request) {
+	if err := h.prompts.ClearPrompt(r.Context()); err != nil {
+		log.Error().Err(err).Msg("Failed to clear the What's new prompt")
+		RespondError(w, http.StatusInternalServerError, "clear the What's new prompt: "+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func releaseResponse(release *version.Release) LatestVersionResponse {

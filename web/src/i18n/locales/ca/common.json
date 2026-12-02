@@ -382,7 +382,8 @@
     "updateAvailable": "Actualització disponible",
     "versionAvailable": "La versió {{version}} ja està disponible",
     "dismiss": "Descarta",
-    "whatsNew": "Novetats"
+    "whatsNew": "Novetats",
+    "updatedTo": "Actualitzat a {{version}}"
   },
   "whatsNew": {
     "title": "Novetats de {{version}}",

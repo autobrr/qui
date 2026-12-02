@@ -7,6 +7,7 @@ import { InstallUpdateButton } from "@/components/settings/InstallUpdateButton"
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
+import { WhatsNewPrompt } from "@/components/whats-new/WhatsNewPrompt"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useSelfUpdate } from "@/hooks/useSelfUpdate"
 import { useUpdateBannerDismissed } from "@/hooks/useUpdateBannerDismissed"
@@ -95,6 +96,7 @@ export function UpdateBanner({ iconOnly = false, installInSettings = false }: { 
           </div>
         </div>
       )}
+      {updateInfo === null && <WhatsNewPrompt iconOnly={iconOnly} openInSettings={installInSettings} />}
       {updateInfo && (
         <LazyWhatsNewDialog
           release={updateInfo}

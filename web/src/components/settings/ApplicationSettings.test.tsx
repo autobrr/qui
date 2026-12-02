@@ -12,7 +12,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { ApplicationInfoPanel } from "@/components/settings/ApplicationSettings"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import type { LatestRelease } from "@/types"
+import type { LatestRelease, RunningRelease } from "@/types"
 import { server } from "@/test/msw/server"
 
 let client: QueryClient
@@ -33,11 +33,13 @@ const release = { tag_name: "v1.31.1", html_url: "https://example.invalid/releas
 
 let latest: () => Response
 
-const runningRelease = { tag_name: "v1.30.0", html_url: "https://example.invalid/releases/v1.30.0", published_at: "2026-11-29T10:00:00Z", body: "Running notes" }
+const runningRelease = { tag_name: "v1.30.0", html_url: "https://example.invalid/releases/v1.30.0", published_at: "2026-11-29T10:00:00Z", body: "Running notes", prompt: false }
 
-function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void; running?: LatestRelease } = {}) {
+function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void; running?: RunningRelease } = {}) {
   latest = answer
   let latestRequests = 0
+  let promptDismissals = 0
+  let running = options.running
   server.use(
     http.get("*/api/application/info", () => HttpResponse.json(appInfo)),
     http.get("*/api/auth/me", () => HttpResponse.json({ username: "demo", auth_method: "builtin" })),
@@ -46,7 +48,12 @@ function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRe
       latestRequests++
       return latest()
     }),
-    http.get("*/api/version/whats-new", () => options.running ? HttpResponse.json(options.running) : new HttpResponse(null, { status: 204 }))
+    http.get("*/api/version/whats-new", () => running ? HttpResponse.json(running) : new HttpResponse(null, { status: 204 })),
+    http.delete("*/api/version/whats-new/prompt", () => {
+      promptDismissals++
+      if (running) running = { ...running, prompt: false }
+      return new HttpResponse(null, { status: 204 })
+    })
   )
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })
   if (options.bannerRelease) client.setQueryData(["latest-version"], options.bannerRelease, { updatedAt: options.bannerUpdatedAt })
@@ -60,7 +67,7 @@ function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRe
       </QueryClientProvider>
     </RouterContextProvider>
   )
-  return { latestRequests: () => latestRequests }
+  return { latestRequests: () => latestRequests, promptDismissals: () => promptDismissals }
 }
 
 it("says it could not check when no update check has succeeded on the server", async () => {
@@ -194,4 +201,29 @@ it("opens the newer release from the What's new link when an update is available
   expect(within(dialog).getByText("What's new in v1.31.1")).toBeTruthy()
   expect(within(dialog).getByText(/You're on/)).toBeTruthy()
   expect(onWhatsNewOpened).toHaveBeenCalled()
+})
+
+it("dismisses the What's new prompt when the button by the version opens the notes", async () => {
+  const { promptDismissals } = renderPanel(() => new HttpResponse(null, { status: 204 }), { running: { ...runningRelease, prompt: true } })
+
+  fireEvent.click(await screen.findByRole("button", { name: "What's new" }))
+
+  expect(await screen.findByRole("dialog")).toBeTruthy()
+  await vi.waitFor(() => expect(promptDismissals()).toBe(1))
+})
+
+it("dismisses the What's new prompt when the What's new link opens the notes of the running version", async () => {
+  const { promptDismissals } = renderPanel(() => new HttpResponse(null, { status: 204 }), { running: { ...runningRelease, prompt: true }, onWhatsNewOpened: vi.fn() })
+
+  expect(await screen.findByRole("dialog")).toBeTruthy()
+  await vi.waitFor(() => expect(promptDismissals()).toBe(1))
+})
+
+it("sends no dismiss when no What's new prompt waits", async () => {
+  const { promptDismissals } = renderPanel(() => new HttpResponse(null, { status: 204 }), { running: runningRelease })
+
+  fireEvent.click(await screen.findByRole("button", { name: "What's new" }))
+
+  expect(await screen.findByRole("dialog")).toBeTruthy()
+  expect(promptDismissals()).toBe(0)
 })
