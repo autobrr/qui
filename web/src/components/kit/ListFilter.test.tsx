@@ -137,7 +137,9 @@ describe("ListFilter", () => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(500)
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300)
     Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
-    onTestFinished(() => Reflect.deleteProperty(Element.prototype, "scrollIntoView"))
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+    })
     const { unmount } = render(<Runs values={ALL_VALUES} />)
 
     expect(screen.queryByRole("tab")).toBeNull()
