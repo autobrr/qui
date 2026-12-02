@@ -70,7 +70,7 @@ export function ListFilter<V extends string>({ filter, label, options, children 
           </SelectContent>
         </Select>
       )}
-      {children && <div className="flex min-w-0 grow basis-80 items-center gap-2">{children}</div>}
+      {children && <div className="flex min-w-0 grow basis-64 items-center gap-2">{children}</div>}
     </div>
   )
 }
