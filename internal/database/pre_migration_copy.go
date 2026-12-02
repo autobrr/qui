@@ -230,11 +230,10 @@ func removeTempCopy(path string) {
 	}
 }
 
-func removeOtherCopies(dir, written string) {
+func listCopies(dir string) ([]copyFile, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		log.Warn().Err(err).Str("dir", dir).Msg("Could not list the copies of the database to delete older ones")
-		return
+		return nil, err
 	}
 	var copies []copyFile
 	for _, entry := range entries {
@@ -244,6 +243,15 @@ func removeOtherCopies(dir, written string) {
 		if c, ok := parseCopyName(entry.Name()); ok {
 			copies = append(copies, c)
 		}
+	}
+	return copies, nil
+}
+
+func removeOtherCopies(dir, written string) {
+	copies, err := listCopies(dir)
+	if err != nil {
+		log.Warn().Err(err).Str("dir", dir).Msg("Could not list the copies of the database to delete older ones")
+		return
 	}
 	stable := newestStableCopy(copies)
 	for _, c := range copies {
