@@ -63,6 +63,8 @@ function computeStats(events: InstanceReannounceActivity[]): InstanceStats {
   return { successToday, failedToday, lastActivity }
 }
 
+const ACTIVITY_PAGE_SIZE = 50
+
 function InstanceOutcomeFilter({ instanceId, children }: { instanceId: number; children: (outcome: ReannounceOutcomeFilterState) => ReactNode }) {
   const outcome = useReannounceOutcomeFilter(instanceId)
   return children(outcome)
@@ -94,6 +96,7 @@ export function ReannounceOverview({
 
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [searchMap, setSearchMap] = useState<Record<number, string>>({})
+  const [displayLimitMap, setDisplayLimitMap] = useState<Record<number, number>>({})
   const [pendingEnableInstance, setPendingEnableInstance] = useState<Instance | null>(null)
 
   const activeInstances = useMemo(
@@ -232,9 +235,11 @@ export function ReannounceOverview({
               const searchedEvents = searchTerm
                 ? events.filter((e) => e.torrentName?.toLowerCase().includes(searchTerm) || e.hash.toLowerCase().includes(searchTerm))
                 : events
-              const filteredEvents = searchedEvents
+              const matchingEvents = searchedEvents
                 .filter((e) => outcome.matches(e.outcome))
                 .reverse()
+              const displayLimit = displayLimitMap[instance.id] ?? ACTIVITY_PAGE_SIZE
+              const filteredEvents = matchingEvents.slice(0, displayLimit)
 
               return (
                 <AccordionItem value={String(instance.id)} className="group/item">
@@ -461,6 +466,21 @@ export function ReannounceOverview({
                                   )
                                 })}
                               </div>
+                              {matchingEvents.length > displayLimit && (
+                                <div className="p-2 border-t">
+                                  <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    className="w-full"
+                                    onClick={() => setDisplayLimitMap((prev) => ({
+                                      ...prev,
+                                      [instance.id]: displayLimit + ACTIVITY_PAGE_SIZE,
+                                    }))}
+                                  >
+                                    {t("preferences.reannounceOverview.loadMore", { remaining: matchingEvents.length - displayLimit })}
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

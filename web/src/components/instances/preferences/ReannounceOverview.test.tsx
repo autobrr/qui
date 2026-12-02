@@ -201,11 +201,14 @@ describe("ReannounceOverview activity", () => {
     expect(shown([...first, ...second])).toEqual([first[1], second[1]])
   })
 
-  it("shows as many rows as the count of the picked outcome", () => {
+  it("shows the rows of the picked outcome 50 at a time, up to its count", () => {
     renderTwoInstances(Array.from({ length: 60 }, (_, minute) => event(1, "failed", `Lost.Show.S${String(minute).padStart(2, "0")}-GRP`, minute)))
 
     pick(0, /outcomes\.failed/)
     expect(picked(0)).toBe("preferences.reannounceOverview.outcomes.failed 60")
+    expect(screen.getAllByText(/^Lost\.Show/)).toHaveLength(50)
+    fireEvent.click(screen.getByRole("button", { name: "preferences.reannounceOverview.loadMore(10)" }))
     expect(screen.getAllByText(/^Lost\.Show/)).toHaveLength(60)
+    expect(screen.queryByRole("button", { name: /loadMore/ })).toBeNull()
   })
 })

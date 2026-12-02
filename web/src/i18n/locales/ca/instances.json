@@ -1249,6 +1249,7 @@
       "retentionTooltip": "Conserva els últims 100 amb èxit, 100 fallits i 50 omesos",
       "outcomeFilter": "Filtre de resultat",
       "filterPlaceholder": "Filtra per nom o hash...",
+      "loadMore": "Carrega'n més (en queden {{remaining}})",
       "failedToLoadActivity": "No s'ha pogut carregar l'activitat",
       "checkConnectionToInstance": "Comprova la connexió amb la instància.",
       "loadingActivity": "S'està carregant l'activitat...",

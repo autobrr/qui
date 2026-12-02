@@ -1070,6 +1070,7 @@
       "retentionTooltip": "Uchovává posledních 100 úspěšných, 100 selhalo, 50 přeskočených",
       "outcomeFilter": "Filtr výsledku",
       "filterPlaceholder": "Filtrovat podle názvu nebo hashu...",
+      "loadMore": "Načíst více ({{remaining}} zbývajících)",
       "failedToLoadActivity": "Selhalo načítání aktivity",
       "checkConnectionToInstance": "Zkontrolovat připojení k instanci.",
       "loadingActivity": "Načítá se aktivita...",

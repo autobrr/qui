@@ -1095,6 +1095,7 @@
       "retentionTooltip": "Зберігає останні 100 успішних, 100 невдалих, 50 пропущених",
       "outcomeFilter": "Фільтр результату",
       "filterPlaceholder": "Фільтрувати за назвою чи хешем...",
+      "loadMore": "Завантажити більше (залишилося {{remaining}})",
       "failedToLoadActivity": "Не вдалося завантажити активність",
       "checkConnectionToInstance": "Перевірте підключення до екземпляра.",
       "loadingActivity": "Завантаження активності...",

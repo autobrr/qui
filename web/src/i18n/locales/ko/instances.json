@@ -999,6 +999,7 @@
       "retentionTooltip": "최근 성공 100개, 실패 100개, 건너뜀 50개를 유지합니다",
       "outcomeFilter": "결과 필터",
       "filterPlaceholder": "이름 또는 해시로 필터링...",
+      "loadMore": "더 불러오기({{remaining}}개 남음)",
       "failedToLoadActivity": "활동을 불러오지 못했습니다",
       "checkConnectionToInstance": "인스턴스 연결을 확인하세요.",
       "loadingActivity": "활동 불러오는 중...",

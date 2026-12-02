@@ -1025,6 +1025,7 @@
       "retentionTooltip": "Conserve les 100 derniers succès, 100 échecs, 50 ignorés",
       "outcomeFilter": "Filtre de résultat",
       "filterPlaceholder": "Filtrer par nom ou hash...",
+      "loadMore": "Charger plus ({{remaining}} restants)",
       "failedToLoadActivity": "Échec du chargement de l'activité",
       "checkConnectionToInstance": "Vérifiez la connexion à l'instance.",
       "loadingActivity": "Chargement de l'activité...",

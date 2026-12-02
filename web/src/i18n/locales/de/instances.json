@@ -1031,6 +1031,7 @@
       "retentionTooltip": "Behält die letzten 100 erfolgreichen, 100 fehlgeschlagenen, 50 übersprungenen",
       "outcomeFilter": "Ergebnisfilter",
       "filterPlaceholder": "Nach Name oder Hash filtern...",
+      "loadMore": "Mehr laden (noch {{remaining}})",
       "failedToLoadActivity": "Laden der Aktivität fehlgeschlagen",
       "checkConnectionToInstance": "Prüfe die Verbindung zur Instanz.",
       "loadingActivity": "Aktivität wird geladen...",

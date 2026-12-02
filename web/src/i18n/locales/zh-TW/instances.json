@@ -999,6 +999,7 @@
       "retentionTooltip": "保留最近 100 條成功、100 條失敗、50 條跳過的記錄",
       "outcomeFilter": "結果篩選",
       "filterPlaceholder": "按名稱或雜湊篩選...",
+      "loadMore": "載入更多（剩餘 {{remaining}} 條）",
       "failedToLoadActivity": "載入活動失敗",
       "checkConnectionToInstance": "請檢查與實例的連線。",
       "loadingActivity": "正在載入活動...",

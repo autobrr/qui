@@ -1031,6 +1031,7 @@
       "retentionTooltip": "Retains last 100 succeeded, 100 failed, 50 skipped",
       "outcomeFilter": "Outcome filter",
       "filterPlaceholder": "Filter by name or hash...",
+      "loadMore": "Load more ({{remaining}} remaining)",
       "failedToLoadActivity": "Failed to load activity",
       "checkConnectionToInstance": "Check connection to the instance.",
       "loadingActivity": "Loading activity...",

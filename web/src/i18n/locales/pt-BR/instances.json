@@ -1033,6 +1033,7 @@
       "retentionTooltip": "Mantém registros recentes",
       "outcomeFilter": "Filtro de resultado",
       "filterPlaceholder": "Filtrar por nome...",
+      "loadMore": "Carregar mais ({{remaining}})",
       "failedToLoadActivity": "Erro ao buscar histórico",
       "checkConnectionToInstance": "A conexão falhou. Instância pode estar desligada.",
       "loadingActivity": "Buscando histórico...",

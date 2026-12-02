@@ -999,6 +999,7 @@
       "retentionTooltip": "保留最近 100 条成功、100 条失败、50 条跳过的记录",
       "outcomeFilter": "结果筛选",
       "filterPlaceholder": "按名称或哈希筛选...",
+      "loadMore": "加载更多（剩余 {{remaining}} 条）",
       "failedToLoadActivity": "加载活动失败",
       "checkConnectionToInstance": "请检查与实例的连接。",
       "loadingActivity": "正在加载活动...",
