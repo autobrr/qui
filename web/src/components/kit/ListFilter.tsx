@@ -3,10 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useMemo, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useFitsWidth } from "./use-fits-width"
 import { LIST_FILTER_ALL, type ListFilterState } from "./use-list-filter"
 
 export interface ListFilterOption<V extends string> {
@@ -28,30 +30,47 @@ export function ListFilter<V extends string>({ filter, label, options, children 
   const counted = options.every(option => option.count !== undefined)
   const total = options.reduce((sum, option) => sum + (option.count ?? 0), 0)
   const items = [{ value: LIST_FILTER_ALL, label: t("listFilter.all"), count: counted ? total : undefined }, ...options]
+  const [row, setRow] = useState<HTMLDivElement | null>(null)
+  const [ruler, setRuler] = useState<HTMLDivElement | null>(null)
+  const fits = useFitsWidth(ruler, row)
+  const pick = (raw: string) => filter.pick(options.find(option => option.value === raw)?.value ?? LIST_FILTER_ALL)
 
+  const itemText = (item: typeof items[number]) => (
+    <>
+      {item.label}
+      {item.count !== undefined && <>{" "}<span className="tabular-nums text-muted-foreground">{formatCount.format(item.count)}</span></>}
+    </>
+  )
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="min-w-0 max-w-full overflow-x-auto max-sm:w-full">
-        <Tabs
-          value={filter.value}
-          onValueChange={raw => filter.pick(options.find(option => option.value === raw)?.value ?? LIST_FILTER_ALL)}
-        >
-          <TabsList aria-label={label} className="max-sm:w-max max-sm:min-w-full">
-            {items.map(item => (
-              <TabsTrigger
-                key={item.value}
-                value={item.value}
-                disabled={!filter.settled}
-                className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1 max-sm:text-xs"
-              >
-                {item.label}
-                {item.count !== undefined && <>{" "}<span className="tabular-nums text-muted-foreground">{formatCount.format(item.count)}</span></>}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+    <div ref={setRow} className="relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      <div
+        aria-hidden={!fits}
+        inert={!fits}
+        className={fits ? "min-w-0 max-w-full" : "pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden"}
+      >
+        <div ref={setRuler} className="w-max">
+          <Tabs value={filter.value} onValueChange={pick}>
+            <TabsList aria-label={label}>
+              {items.map(item => (
+                <TabsTrigger key={item.value} value={item.value} disabled={!filter.settled} className="gap-1.5 px-3">
+                  {itemText(item)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
       </div>
-      {children && <div className="flex min-w-0 grow basis-48 items-center gap-2">{children}</div>}
+      {!fits && (
+        <Select value={filter.value} onValueChange={pick} disabled={!filter.settled}>
+          <SelectTrigger aria-label={label} className="max-sm:w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map(item => <SelectItem key={item.value} value={item.value}>{itemText(item)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      )}
+      {children && <div className="flex min-w-0 grow basis-80 items-center gap-2">{children}</div>}
     </div>
   )
 }
