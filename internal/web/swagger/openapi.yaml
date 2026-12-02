@@ -11391,7 +11391,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [recording_stopped, shrink_failed, low_disk]
+          enum: [recording_stopped, shrink_failed, pre_migration_copy_failed, low_disk]
           description: The kind of the notice. The web UI shows the title and the fix of each kind.
         severity:
           type: string

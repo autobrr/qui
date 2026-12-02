@@ -471,6 +471,13 @@
           }
         }
       },
+      "pre_migration_copy_failed": {
+        "short": "Datenbankkopie fehlgeschlagen",
+        "title": "Datenbankkopie fehlgeschlagen",
+        "effect": "qui konnte für dieses Update keine Kopie der Datenbank speichern, daher gibt es keinen Weg zurück zur vorherigen Version.",
+        "fix": "qui läuft normal weiter. Stelle sicher, dass der Datenordner freien Speicher hat und qui darin schreiben kann, damit qui vor dem nächsten Update eine Kopie speichern kann.",
+        "menuFix": "Vor dem nächsten Update Speicher freigeben"
+      },
       "low_disk": {
         "short": "Wenig Speicherplatz",
         "title": "Wenig Speicherplatz",

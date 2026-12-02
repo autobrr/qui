@@ -471,6 +471,13 @@
           }
         }
       },
+      "pre_migration_copy_failed": {
+        "short": "Falha ao copiar o banco",
+        "title": "Falha ao copiar o banco",
+        "effect": "O qui não conseguiu salvar uma cópia do banco de dados para esta atualização, então não há como voltar à versão anterior.",
+        "fix": "O qui funciona normalmente. Verifique se a pasta de dados tem espaço livre e se o qui pode gravar nela, para que o qui possa salvar uma cópia antes da próxima atualização.",
+        "menuFix": "Libere espaço antes da próxima atualização"
+      },
       "low_disk": {
         "short": "Pouco espaço em disco",
         "title": "Pouco espaço em disco",

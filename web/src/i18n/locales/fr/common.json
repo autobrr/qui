@@ -471,6 +471,13 @@
           }
         }
       },
+      "pre_migration_copy_failed": {
+        "short": "Échec de la copie de la base",
+        "title": "Échec de la copie de la base",
+        "effect": "qui n’a pas pu enregistrer une copie de la base de données pour cette mise à jour, il n’y a donc aucun retour possible à la version précédente.",
+        "fix": "qui fonctionne normalement. Vérifiez que le dossier de données a de l’espace libre et que qui peut y écrire, pour que qui puisse enregistrer une copie avant la prochaine mise à jour.",
+        "menuFix": "Libérez de l’espace avant la prochaine mise à jour"
+      },
       "low_disk": {
         "short": "Disque presque plein",
         "title": "Disque presque plein",
