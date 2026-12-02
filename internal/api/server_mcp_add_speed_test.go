@@ -4,10 +4,13 @@
 package api
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"strconv"
+	"sync"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
@@ -140,4 +143,30 @@ func TestMCPSetSpeedLimitsSwitchesTheAlternativeLimits(t *testing.T) {
 		require.Len(t, lines, step.wantLines, "a switch that is already where the call asks changes nothing")
 	}
 	require.Empty(t, clientWritesTo(rig, "app/setPreferences"))
+}
+
+func TestMCPSetSpeedLimitsCallsAtOnceDoNotUndoEachOther(t *testing.T) {
+	rig := newSecretsRig(t)
+	key := rig.key(t, models.Permission{Area: models.AreaInstances, Level: models.LevelWrite})
+	sessions := []*mcp.ClientSession{rig.mcpClient(t, key), rig.mcpClient(t, key)}
+
+	for round := range 10 {
+		turnOn := round%2 == 0
+		results := make([]*mcp.CallToolResult, len(sessions))
+		errs := make([]error, len(sessions))
+		var wg sync.WaitGroup
+		for i, session := range sessions {
+			wg.Go(func() {
+				results[i], errs[i] = session.CallTool(t.Context(), &mcp.CallToolParams{
+					Name: "set_speed_limits", Arguments: jsontext.Value(`{"instance_id":1,"alternative_speed_limits":` + strconv.FormatBool(turnOn) + `}`),
+				})
+			})
+		}
+		wg.Wait()
+		for i := range sessions {
+			require.NoError(t, errs[i])
+			require.Equal(t, turnOn, structured[speedLimitsResult](t, results[i]).AlternativeSpeedLimits, "round %d", round)
+		}
+		require.Len(t, clientWritesTo(rig, "transfer/toggleSpeedLimitsMode"), round+1, "round %d: two calls that ask for the same state switch once", round)
+	}
 }

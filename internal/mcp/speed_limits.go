@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -116,18 +117,12 @@ func setSpeedLimits(ctx context.Context, c toolCaller, in setSpeedLimitsInput) (
 		return speedLimitsOutput{}, err
 	}
 
-	var mode speedLimitsMode
-	if err := c.run(ctx, c.generalRead(routeGetAlternativeSpeedMode), req, &mode); err != nil {
-		return speedLimitsOutput{}, afterLimits(changesLimits, err)
-	}
-	if want := in.AlternativeSpeedLimits; want != nil && *want != mode.Enabled {
-		if err := c.run(ctx, c.operation(routeToggleSpeedLimits), req, &mode); err != nil {
-			return speedLimitsOutput{}, afterLimits(changesLimits, err)
-		}
+	mode, switched, err := switchAlternativeLimits(ctx, c, req, in.AlternativeSpeedLimits)
+	if switched {
 		changed = append(changed, routeToggleSpeedLimits)
-		if mode.Enabled != *want {
-			return speedLimitsOutput{}, afterLimits(changesLimits, fmt.Errorf("the alternative speed limits changed while qui switched them and are now %s; call this tool again", onOff(mode.Enabled)))
-		}
+	}
+	if err != nil {
+		return speedLimitsOutput{}, afterLimits(changesLimits, err)
 	}
 
 	out := speedLimitsOutput{AlternativeSpeedLimits: mode.Enabled}
@@ -143,6 +138,30 @@ func setSpeedLimits(ctx context.Context, c toolCaller, in setSpeedLimitsInput) (
 		}
 	}
 	return out, nil
+}
+
+var alternativeLimitSwitches sync.Map
+
+func switchAlternativeLimits(ctx context.Context, c toolCaller, req request, want *bool) (speedLimitsMode, bool, error) {
+	lock, _ := alternativeLimitSwitches.LoadOrStore(req.path["instanceID"], &sync.Mutex{})
+	mu, _ := lock.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+
+	var mode speedLimitsMode
+	if err := c.run(ctx, c.generalRead(routeGetAlternativeSpeedMode), req, &mode); err != nil {
+		return mode, false, err
+	}
+	if want == nil || *want == mode.Enabled {
+		return mode, false, nil
+	}
+	if err := c.run(ctx, c.operation(routeToggleSpeedLimits), req, &mode); err != nil {
+		return mode, false, err
+	}
+	if mode.Enabled != *want {
+		return mode, true, fmt.Errorf("the alternative speed limits changed while qui switched them and are now %s; call this tool again", onOff(mode.Enabled))
+	}
+	return mode, true, nil
 }
 
 func afterLimits(changesLimits bool, err error) error {
