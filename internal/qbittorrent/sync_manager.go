@@ -1358,10 +1358,10 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 
 	var exprError string
 	if filters.Expr != "" {
-		var err error
-		if filteredTorrents, err = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience); err != nil {
+		if _, err := sm.compileExpr(filters.Expr); err != nil {
 			exprError = err.Error()
 		}
+		filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience)
 	}
 
 	if view.Search != "" {
@@ -2987,11 +2987,11 @@ func (sm *SyncManager) compileExpr(expression string) (*vm.Program, error) {
 	return program, nil
 }
 
-func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience) ([]*qbt.Torrent, error) {
+func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience) []*qbt.Torrent {
 	program, err := sm.compileExpr(expression)
 	if err != nil {
 		log.Error().Err(err).Str("expr", expression).Msg("Failed to compile expression")
-		return nil, err
+		return nil
 	}
 
 	var runErr error
@@ -3019,13 +3019,13 @@ func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression 
 	}
 
 	if len(matched) == len(torrents) {
-		return torrents, nil
+		return torrents
 	}
 	filtered := make([]*qbt.Torrent, len(matched))
 	for pos, idx := range matched {
 		filtered[pos] = torrents[idx]
 	}
-	return filtered, nil
+	return filtered
 }
 
 func (sm *SyncManager) applyOptimisticCacheUpdate(instanceID int, hashes []infohash.Hash, action string, payload map[string]any) {

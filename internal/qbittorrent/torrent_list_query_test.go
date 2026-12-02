@@ -32,7 +32,7 @@ func listRows(sm *SyncManager, client *Client, torrents []qbt.Torrent, filters F
 		}
 	}
 	if filters.Expr != "" {
-		refs, _ = sm.filterTorrentsByExpr(refs, filters.Expr, secrets.Full())
+		refs = sm.filterTorrentsByExpr(refs, filters.Expr, secrets.Full())
 	}
 	return torrentValues(refs)
 }
