@@ -9,7 +9,6 @@
   },
   "chips": {
     "label": "Anzeigen",
-    "all": "Alle",
     "active": "Aktiv",
     "waiting": "Wartend",
     "finished": "Beendet",

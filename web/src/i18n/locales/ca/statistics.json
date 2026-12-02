@@ -91,7 +91,7 @@
     "title": "Torrents suprimits",
     "description": "Qui va suprimir cada torrent i els valors finals que tenia. La supressió més recent és la primera.",
     "filters": {
-      "all": "Tots",
+      "label": "Suprimit per",
       "automation": "Automatitzacions",
       "user": "Tu",
       "other": "Altres"

@@ -91,7 +91,7 @@
     "title": "Smazané torrenty",
     "description": "Kdo smazal každý torrent a s jakými hodnotami skončil. Nejnovější smazání je první.",
     "filters": {
-      "all": "Vše",
+      "label": "Smazal",
       "automation": "Automatizace",
       "user": "Vy",
       "other": "Ostatní"
