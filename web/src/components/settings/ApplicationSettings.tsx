@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
+import { useRunningRelease } from "@/hooks/useRunningRelease"
 import { useSelfUpdate } from "@/hooks/useSelfUpdate"
 import { APIError, api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
@@ -64,13 +65,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
   const bannerQuery = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
   const bannerIsNewer = bannerQuery.data && bannerQuery.dataUpdatedAt > latestVersionQuery.dataUpdatedAt
   const latest = bannerIsNewer ? bannerQuery.data : latestVersionQuery.data
-  const whatsNewQuery = useQuery({
-    queryKey: ["whats-new"],
-    queryFn: () => api.getWhatsNew(),
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 2 * 60 * 1000,
-  })
-  const running = whatsNewQuery.data
+  const { query: whatsNewQuery, release: running, dismissPrompt } = useRunningRelease()
   const updateKnown = !latestVersionQuery.isPending
 
   const selfUpdate = useSelfUpdate()
@@ -80,14 +75,19 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
   const closeNotes = (open: boolean) => {
     if (!open) setShownNotes(null)
   }
+  const showRunningNotes = () => {
+    setShownNotes("running")
+    dismissPrompt()
+  }
 
   useEffect(() => {
     if (!openWhatsNew) return
     const notes = latest ? "update" : running && updateKnown ? "running" : null
     if (!notes) return
     setShownNotes(notes)
+    if (notes === "running") dismissPrompt()
     onWhatsNewOpened()
-  }, [openWhatsNew, latest, running, updateKnown, onWhatsNewOpened])
+  }, [openWhatsNew, latest, running, updateKnown, onWhatsNewOpened, dismissPrompt])
 
   const info = appInfoQuery.data
   warmWhatsNew((latest ?? running)?.body)
@@ -146,7 +146,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
         mono: true,
         copy: info.version,
         action: running && (
-          <Button variant="ghost" size="sm" onClick={() => setShownNotes("running")}>
+          <Button variant="ghost" size="sm" onClick={showRunningNotes}>
             {t("common:updateBanner.whatsNew")}
           </Button>
         ),

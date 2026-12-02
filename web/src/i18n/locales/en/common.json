@@ -382,7 +382,8 @@
     "updateAvailable": "Update Available",
     "versionAvailable": "Version {{version}} is now available",
     "dismiss": "Dismiss",
-    "whatsNew": "What's new"
+    "whatsNew": "What's new",
+    "updatedTo": "Updated to {{version}}"
   },
   "whatsNew": {
     "title": "What's new in {{version}}",

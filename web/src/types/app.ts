@@ -54,6 +54,10 @@ export interface LatestRelease {
   body?: string
 }
 
+export interface RunningRelease extends LatestRelease {
+  prompt: boolean
+}
+
 export interface SystemNotice {
   kind: string
   severity: "error" | "warning"

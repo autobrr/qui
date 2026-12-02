@@ -1168,11 +1168,14 @@ func (db *DB) migrate(migrations fs.FS, version string) (PreMigrationCopy, error
 	if err != nil {
 		return PreMigrationCopy{}, err
 	}
-	record, err := readSQLiteVersionRecord(ctx, db.writerConn)
+	record, err := readVersionRecord(ctx, db.writerConn, sqliteVersionTableQuery)
 	if err != nil {
 		return PreMigrationCopy{}, err
 	}
 	plan := planMigrations(applied, files, sharedMigrationFilenameRenames, sqliteMigrationFilenameRenames)
+	if err := db.refuseNewerDatabase(applied, files, record, version, sqliteMigrationFilenameRenames); err != nil {
+		return PreMigrationCopy{}, err
+	}
 
 	var copied PreMigrationCopy
 	if len(applied) > 0 && plan.changesDatabase() {

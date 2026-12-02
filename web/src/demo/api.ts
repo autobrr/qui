@@ -103,6 +103,7 @@ export function createRoutes(store: DemoStore): Route[] {
   on("GET", "/license/licenses", () => json([]))
   on("GET", "/version", () => json({ version: "demo", updateAvailable: false, selfUpdate: false, selfUpdateUnavailableReason: "development", restart: false }))
   on("GET", "/version/latest", () => json(null))
+  on("GET", "/version/whats-new", () => json(null))
   on("GET", "/system-notices", () => json([]))
   on("GET", "/database/shrink", () => json({ available: false, fileBytes: 0, freeBytes: 0, needBytes: 0, preMigrationCopyFits: false, restartAvailable: false, pending: false }))
 
