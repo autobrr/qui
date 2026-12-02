@@ -4,19 +4,24 @@
 package database
 
 import (
+	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/fsops/local"
+	"github.com/autobrr/qui/internal/fsops"
 )
 
 const versionRecordMigration = "139_add_database_version.sql"
@@ -413,16 +418,97 @@ func TestATemporaryCopyIsStaleFromExactlyOneDay(t *testing.T) {
 	}
 }
 
-func TestNoCopyWhenTheDatabaseIsLargerThanTheFreeSpace(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	stat, err := local.NewBackend().Statfs(t.Context(), dir)
-	require.NoError(t, err)
-	databasePath := filepath.Join(dir, "qui.db")
-	require.NoError(t, os.WriteFile(databasePath, nil, 0o600))
-	if err := os.Truncate(databasePath, stat.BytesAvailable+1); err != nil {
-		t.Skipf("the file system cannot hold a sparse file larger than its free space: %v", err)
+func diskSpaceByFolder(t *testing.T, free map[string]int64) func(context.Context, string) (*fsops.StatfsResult, error) {
+	t.Helper()
+	return func(_ context.Context, dir string) (*fsops.StatfsResult, error) {
+		bytes, ok := free[dir]
+		if !ok {
+			return nil, fmt.Errorf("no free space set for %s", dir)
+		}
+		return &fsops.StatfsResult{BytesAvailable: bytes, BytesTotal: 1_000_000_000_000}, nil
 	}
+}
 
-	require.ErrorContains(t, checkCopySpace(t.Context(), dir, databasePath), "too few for a copy")
+func TestPreMigrationCopyFitsWhenTheCopyLeavesTheLowDiskLimitFree(t *testing.T) {
+	t.Parallel()
+	const limit = 1_000_000_000
+	tests := []struct {
+		name  string
+		extra int64
+		want  bool
+	}{
+		{name: "the copy leaves the limit free", extra: limit, want: true},
+		{name: "free space above the file size, but the copy eats into the limit", extra: limit - 1, want: false},
+		{name: "free space below the file size", extra: -1, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			db, err := New(filepath.Join(dir, "qui.db"), "")
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			size, err := fileSize(db.SQLitePath())
+			require.NoError(t, err)
+			db.statfs = diskSpaceByFolder(t, map[string]int64{dir: size + tt.extra})
+
+			fits, err := db.PreMigrationCopyFits(t.Context())
+
+			require.NoError(t, err)
+			require.Equal(t, tt.want, fits)
+			copied := db.takePreMigrationCopy(t.Context(), "qui-v1.38.0.db")
+			if tt.want {
+				require.NoError(t, copied.Err)
+			} else {
+				require.ErrorContains(t, copied.Err, "too few for a copy")
+			}
+		})
+	}
+}
+
+func TestPreMigrationCopyFitsReadsTheFolderOfTheLinkWhereTheCopyGoes(t *testing.T) {
+	t.Parallel()
+	const tight, plenty = 0, 1_000_000_000_000
+	tests := []struct {
+		name       string
+		linkFree   int64
+		targetFree int64
+		want       bool
+	}{
+		{name: "room beside the link, none beside the target", linkFree: plenty, targetFree: tight, want: true},
+		{name: "room beside the target, none beside the link", linkFree: tight, targetFree: plenty, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			targetDir := filepath.Join(root, "target")
+			linkDir := filepath.Join(root, "link")
+			require.NoError(t, os.Mkdir(targetDir, 0o750))
+			require.NoError(t, os.Mkdir(linkDir, 0o750))
+			db, err := New(filepath.Join(targetDir, "qui.db"), "")
+			require.NoError(t, err)
+			require.NoError(t, db.Close())
+			linkPath := filepath.Join(linkDir, "qui.db")
+			err = os.Symlink(filepath.Join(targetDir, "qui.db"), linkPath)
+			if runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314)) {
+				t.Skipf("symlink creation needs Developer Mode or SeCreateSymbolicLinkPrivilege: %v", err)
+			}
+			require.NoError(t, err)
+			db, err = New(linkPath, "")
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			resolvedTarget, err := db.SQLiteFileDir()
+			require.NoError(t, err)
+			db.statfs = diskSpaceByFolder(t, map[string]int64{linkDir: tt.linkFree, resolvedTarget: tt.targetFree})
+
+			fits, err := db.PreMigrationCopyFits(t.Context())
+
+			require.NoError(t, err)
+			require.Equal(t, tt.want, fits)
+			copied := db.takePreMigrationCopy(t.Context(), "qui-v1.38.0.db")
+			require.Equal(t, filepath.Join(linkDir, "qui-v1.38.0.db"), copied.Path)
+			require.Equal(t, tt.want, copied.Err == nil)
+		})
+	}
 }

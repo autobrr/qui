@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/fsops"
 )
 
 func TestLowDiskLimit(t *testing.T) {
@@ -32,7 +34,7 @@ func TestLowDiskLimit(t *testing.T) {
 	}
 }
 
-func TestPreMigrationCopyFits(t *testing.T) {
+func TestACopyFitsWhenItLeavesTheLowDiskLimitFree(t *testing.T) {
 	t.Parallel()
 	const (
 		mb = 1_000_000
@@ -54,7 +56,8 @@ func TestPreMigrationCopyFits(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			require.Equal(t, tt.want, PreMigrationCopyFits(tt.database, tt.free, tt.total))
+			space := copySpace{databaseBytes: tt.database, disk: &fsops.StatfsResult{BytesAvailable: tt.free, BytesTotal: tt.total}}
+			require.Equal(t, tt.want, space.fits())
 		})
 	}
 }

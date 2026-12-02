@@ -237,7 +237,7 @@ it("tells a nightly build on Stable on SQLite to restore the copy of the databas
 
   const link = await screen.findByRole("link", { name: "restore the copy of the database" })
   expect(link.getAttribute("href")).toBe("https://getqui.com/docs/getting-started/installation#roll-back-an-update")
-  expect(link.closest("p")?.textContent).toBe("This nightly build stays installed until a newer stable release ships. qui never downgrades, because a nightly can change the database in ways that an older release cannot read. To go back to Stable, restore the copy of the database that qui saved before the update.")
+  expect(link.closest("p")?.textContent).toBe("This nightly build stays installed until a newer stable release ships. qui never downgrades, because a nightly can change the database in ways that an older release cannot read. To go back to Stable, restore the copy of the database that qui saved before the update, or your own backup from before it.")
 })
 
 it("tells a nightly build on Stable on Postgres to restore a pg_dump backup, with a link to the rollback steps", async () => {

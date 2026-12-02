@@ -11,7 +11,6 @@ import (
 	"sync"
 
 	"github.com/autobrr/qui/internal/database"
-	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 )
@@ -50,14 +49,14 @@ type Service struct {
 	db        *database.DB
 	notices   *systemnotice.Module
 	restarter Restarter
-	diskSpace func(ctx context.Context, dir string) (*fsops.StatfsResult, error)
+	freeBytes func(ctx context.Context, dir string) (int64, error)
 
 	mu     sync.Mutex
 	result *Result
 }
 
 func New(db *database.DB, notices *systemnotice.Module, restarter Restarter) *Service {
-	return &Service{db: db, notices: notices, restarter: restarter, diskSpace: local.NewBackend().Statfs}
+	return &Service{db: db, notices: notices, restarter: restarter, freeBytes: diskFreeBytes}
 }
 
 func (s *Service) Report(startup database.ShrinkResult) {
@@ -86,12 +85,12 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, fmt.Errorf("resolve the database directory: %w", err)
 	}
-	disk, err := s.diskSpace(ctx, dataDir)
-	if err != nil {
+	if status.FreeBytes, err = s.freeBytes(ctx, dataDir); err != nil {
 		return Status{}, fmt.Errorf("read free disk space: %w", err)
 	}
-	status.FreeBytes = disk.BytesAvailable
-	status.PreMigrationCopyFits = database.PreMigrationCopyFits(status.FileBytes, disk.BytesAvailable, disk.BytesTotal)
+	if status.PreMigrationCopyFits, err = s.db.PreMigrationCopyFits(ctx); err != nil {
+		return Status{}, err
+	}
 	if status.Pending, err = s.db.ShrinkPending(ctx); err != nil {
 		return Status{}, err
 	}
@@ -141,4 +140,12 @@ func (s *Service) DismissResult() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.result = nil
+}
+
+func diskFreeBytes(ctx context.Context, dir string) (int64, error) {
+	stat, err := local.NewBackend().Statfs(ctx, dir)
+	if err != nil {
+		return 0, err
+	}
+	return stat.BytesAvailable, nil
 }

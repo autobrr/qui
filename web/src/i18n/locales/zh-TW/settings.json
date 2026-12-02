@@ -1171,7 +1171,7 @@
       "stable": "穩定版",
       "nightly": "Nightly",
       "stableOnNightlyBuild": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。",
-      "stableOnNightlyBuildSqlite": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。要回到穩定版，請<docs>還原 qui 在更新前儲存的資料庫副本</docs>。",
+      "stableOnNightlyBuildSqlite": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。要回到穩定版，請<docs>還原 qui 在更新前儲存的資料庫副本</docs>，或你在更新前自行製作的備份。",
       "stableOnNightlyBuildPostgres": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。要回到穩定版，請<docs>還原更新前用 pg_dump 做的備份</docs>。",
       "confirmNightlyTitle": "切換到 Nightly？",
       "confirmNightlyDescription": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。為保留回到穩定版的退路，請先備份資料庫。",

@@ -17,7 +17,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
-	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -38,9 +37,7 @@ func newService(t *testing.T, restarter Restarter, free int64) (*Service, *datab
 	db := testdb.NewMigratedSQLite(t, "dbshrink")
 	notices := systemnotice.New(nil)
 	service := New(db, notices, restarter)
-	service.diskSpace = func(context.Context, string) (*fsops.StatfsResult, error) {
-		return &fsops.StatfsResult{BytesAvailable: free, BytesTotal: plenty}, nil
-	}
+	service.freeBytes = func(context.Context, string) (int64, error) { return free, nil }
 	return service, db, notices
 }
 
@@ -131,9 +128,9 @@ func TestStatusReadsTheFreeSpaceOfTheDiskThatHoldsTheData(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	service := New(db, systemnotice.New(nil), nil)
 	var checked string
-	service.diskSpace = func(_ context.Context, dir string) (*fsops.StatfsResult, error) {
+	service.freeBytes = func(_ context.Context, dir string) (int64, error) {
 		checked = dir
-		return &fsops.StatfsResult{BytesAvailable: plenty, BytesTotal: plenty}, nil
+		return plenty, nil
 	}
 
 	_, err = service.Status(t.Context())
@@ -209,32 +206,4 @@ func TestRequest(t *testing.T) {
 		requirePending(t, db, true)
 		require.True(t, restarter.TryLock())
 	})
-}
-
-func TestStatusSaysWhetherAPreMigrationCopyFits(t *testing.T) {
-	const margin = 1_000_000_000
-	tests := []struct {
-		name  string
-		extra int64
-		want  bool
-	}{
-		{name: "the copy leaves the Low disk margin free", extra: margin, want: true},
-		{name: "free space above the file size, but the copy eats into the margin", extra: margin - 1, want: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			service, db, _ := newService(t, nil, 0)
-			info, err := os.Stat(db.SQLitePath())
-			require.NoError(t, err)
-			service.diskSpace = func(context.Context, string) (*fsops.StatfsResult, error) {
-				return &fsops.StatfsResult{BytesAvailable: info.Size() + tt.extra, BytesTotal: plenty}, nil
-			}
-
-			status, err := service.Status(t.Context())
-
-			require.NoError(t, err)
-			require.Greater(t, status.FreeBytes, status.FileBytes)
-			require.Equal(t, tt.want, status.PreMigrationCopyFits)
-		})
-	}
 }

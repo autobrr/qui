@@ -1189,7 +1189,7 @@
       "stable": "Stabilní",
       "nightly": "Nightly",
       "stableOnNightlyBuild": "Toto nightly sestavení zůstane nainstalované, dokud nevyjde novější stabilní vydání. qui se nikdy nevrací na starší verzi, protože nightly může změnit databázi způsobem, který starší vydání nepřečte.",
-      "stableOnNightlyBuildSqlite": "Toto nightly sestavení zůstane nainstalované, dokud nevyjde novější stabilní vydání. qui se nikdy nevrací na starší verzi, protože nightly může změnit databázi způsobem, který starší vydání nepřečte. Chcete-li se vrátit na Stabilní, <docs>obnovte kopii databáze</docs>, kterou qui uložil před aktualizací.",
+      "stableOnNightlyBuildSqlite": "Toto nightly sestavení zůstane nainstalované, dokud nevyjde novější stabilní vydání. qui se nikdy nevrací na starší verzi, protože nightly může změnit databázi způsobem, který starší vydání nepřečte. Chcete-li se vrátit na Stabilní, <docs>obnovte kopii databáze</docs>, kterou qui uložil před aktualizací, nebo vlastní zálohu z doby před ní.",
       "stableOnNightlyBuildPostgres": "Toto nightly sestavení zůstane nainstalované, dokud nevyjde novější stabilní vydání. qui se nikdy nevrací na starší verzi, protože nightly může změnit databázi způsobem, který starší vydání nepřečte. Chcete-li se vrátit na Stabilní, <docs>obnovte zálohu z pg_dump</docs> pořízenou před aktualizací.",
       "confirmNightlyTitle": "Přepnout na Nightly?",
       "confirmNightlyDescription": "Nightly sestavení vznikají z nejnovějšího vývojového kódu. Jakmile nějaké nainstalujete, qui se nemůže vrátit na Stabilní, dokud nevyjde další stabilní vydání. Abyste si zachovali cestu zpět na Stabilní, nejprve databázi zálohujte.",
