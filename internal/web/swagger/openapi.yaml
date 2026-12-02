@@ -7275,7 +7275,63 @@ paths:
         '403':
           description: No API key, a signed-in browser with no key, or an Origin of another site.
         '404':
+          description: The Experimental feature `mcp` is off, or MCP is turned off in Settings → MCP.
+
+  /api/mcp-settings:
+    get:
+      tags:
+        - MCP
+      summary: Get the MCP settings
+      description: Returns whether the MCP endpoint answers and whether an MCP client may delete. Both are off on a new install. It answers 404 unless `mcp` is in `experimentalFeatures`.
+      responses:
+        '200':
+          description: The MCP settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPSettings'
+        '404':
           description: The Experimental feature `mcp` is off.
+        '500':
+          description: The settings could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+        - MCP
+      summary: Set the MCP settings
+      description: Saves both MCP settings. They are in force at once, with no restart. Only a signed-in browser may call it, so no API key and no MCP client can turn MCP or deletes on. It answers 404 unless `mcp` is in `experimentalFeatures`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MCPSettings'
+      responses:
+        '200':
+          description: The saved MCP settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPSettings'
+        '400':
+          description: A field is missing or is not true or false
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The request came with an API key
+        '404':
+          description: The Experimental feature `mcp` is off.
+        '500':
+          description: The settings could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/application/info:
     get:
@@ -12020,6 +12076,20 @@ components:
           type: string
           description: Why brrbin refused the sign-in, for example discord_not_member. Present when the state is refused.
 
+    MCPSettings:
+      type: object
+      required:
+        - enabled
+        - allowDeletes
+      properties:
+        enabled:
+          type: boolean
+          description: The MCP endpoint answers. While it is off, `/api/mcp` answers 404.
+          example: true
+        allowDeletes:
+          type: boolean
+          description: An MCP client may delete torrents and saved data.
+          example: false
     UpdateChannelRequest:
       type: object
       required:

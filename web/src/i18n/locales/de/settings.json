@@ -9,6 +9,7 @@
     "integrations": "Integrationen",
     "clientProxy": "Client-Proxy",
     "apiKeys": "API-Keys",
+    "mcp": "MCP",
     "externalPrograms": "Externe Programme",
     "shares": "Freigaben",
     "notifications": "Benachrichtigungen",
@@ -1358,6 +1359,52 @@
     "deleteDialog": {
       "title": "Anpassung löschen?",
       "description": "Die Tracker von {{name}} zeigen wieder ihre eigenen Domains. Das kann nicht rückgängig gemacht werden."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Lass einen MCP-Client wie Claude Code qui lesen und ändern.",
+    "enabled": {
+      "label": "MCP-Endpunkt",
+      "onDescription": "MCP-Clients können sich mit der Adresse unten verbinden.",
+      "offDescription": "Solange er aus ist, antwortet die Adresse mit 404, und kein MCP-Client kann sich verbinden."
+    },
+    "address": {
+      "label": "Adresse"
+    },
+    "header": {
+      "label": "API-Schlüssel-Header",
+      "hint": "Erstelle einen Schlüssel unter <keys>API-Schlüssel</keys>. Seine Berechtigungen bestimmen, was der MCP-Client tun darf.",
+      "noKey": "Kein API-Schlüssel nötig, weil die Authentifizierung ausgeschaltet ist."
+    },
+    "clients": {
+      "title": "Client verbinden",
+      "description": "Kopiere die Konfiguration für deinen MCP-Client und ersetze {{placeholder}} durch einen API-Schlüssel.",
+      "descriptionNoKey": "Kopiere die Konfiguration für deinen MCP-Client.",
+      "runInTerminal": "Führe dies in einem Terminal aus.",
+      "addToFile": "Füge dies zu {{file}} hinzu.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "other": {
+        "name": "Andere Clients",
+        "value": "Nutze Streamable HTTP mit der Adresse und dem Header oben.",
+        "valueNoKey": "Nutze Streamable HTTP mit der Adresse oben."
+      }
+    },
+    "toasts": {
+      "on": "MCP ist an",
+      "off": "MCP ist aus",
+      "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden"
     }
   }
 }

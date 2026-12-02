@@ -42,6 +42,7 @@ const passthroughTerms = new Set([
   "SSL", "TLS", "HTTP", "HTTPS", "SOCKS4", "SOCKS5", "SMTP", "SMTPS", "STARTTLS",
   "API", "JSON", "CSV", "URL", "IMDb", "TVDb",
   "Torznab", "Gazelle", "OPS", "RED",
+  "MCP", "Claude Code", "Codex", "Cursor", "VS Code",
   "FLAC", "MP3", "MKV", "REPACK", "PROPER",
   "Freeleech", "cross-seed",
   "KB/s", "MB/s", "KiB", "MiB", "GiB", "TiB",

@@ -9,6 +9,7 @@
     "integrations": "Інтеграції",
     "clientProxy": "Клієнтський проксі",
     "apiKeys": "API-ключі",
+    "mcp": "MCP",
     "externalPrograms": "Зовнішні програми",
     "shares": "Спільний доступ",
     "notifications": "Сповіщення",
@@ -1382,6 +1383,52 @@
     "deleteDialog": {
       "title": "Видалити налаштування?",
       "description": "Трекери {{name}} знову показуватимуть власні домени. Цю дію не можна скасувати."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Дозвольте клієнту MCP, як-от Claude Code, читати й змінювати qui.",
+    "enabled": {
+      "label": "Кінцева точка MCP",
+      "onDescription": "Клієнти MCP можуть під'єднатися за адресою нижче.",
+      "offDescription": "Поки її вимкнено, адреса відповідає 404, і жоден клієнт MCP не може під'єднатися."
+    },
+    "address": {
+      "label": "Адреса"
+    },
+    "header": {
+      "label": "Заголовок ключа API",
+      "hint": "Створіть ключ у розділі <keys>Ключі API</keys>. Його дозволи визначають, що може робити клієнт MCP.",
+      "noKey": "Ключ API не потрібен, бо автентифікацію вимкнено."
+    },
+    "clients": {
+      "title": "Під'єднати клієнт",
+      "description": "Скопіюйте конфігурацію для свого клієнта MCP і замініть {{placeholder}} ключем API.",
+      "descriptionNoKey": "Скопіюйте конфігурацію для свого клієнта MCP.",
+      "runInTerminal": "Виконайте це в терміналі.",
+      "addToFile": "Додайте це до {{file}}.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "other": {
+        "name": "Інші клієнти",
+        "value": "Використовуйте Streamable HTTP з адресою й заголовком вище.",
+        "valueNoKey": "Використовуйте Streamable HTTP з адресою вище."
+      }
+    },
+    "toasts": {
+      "on": "MCP увімкнено",
+      "off": "MCP вимкнено",
+      "saveFailed": "Не вдалося зберегти налаштування MCP"
     }
   }
 }

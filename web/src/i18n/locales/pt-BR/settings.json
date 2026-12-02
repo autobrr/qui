@@ -9,6 +9,7 @@
     "integrations": "Integrações",
     "clientProxy": "Proxy de Cliente",
     "apiKeys": "Chaves API",
+    "mcp": "MCP",
     "externalPrograms": "Programas Externos",
     "shares": "Compartilhamentos",
     "notifications": "Notificações",
@@ -1358,6 +1359,52 @@
     "deleteDialog": {
       "title": "Excluir personalização?",
       "description": "Os trackers de {{name}} voltarão a mostrar seus próprios domínios. Esta ação não pode ser desfeita."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Permita que um cliente MCP, como o Claude Code, leia e altere o qui.",
+    "enabled": {
+      "label": "Endpoint MCP",
+      "onDescription": "Clientes MCP podem se conectar ao endereço abaixo.",
+      "offDescription": "Enquanto estiver desativado, o endereço responde 404 e nenhum cliente MCP consegue se conectar."
+    },
+    "address": {
+      "label": "Endereço"
+    },
+    "header": {
+      "label": "Cabeçalho da chave de API",
+      "hint": "Crie uma chave em <keys>Chaves de API</keys>. As permissões dela decidem o que o cliente MCP pode fazer.",
+      "noKey": "Nenhuma chave de API é necessária, porque a autenticação está desativada."
+    },
+    "clients": {
+      "title": "Conectar um cliente",
+      "description": "Copie a configuração do seu cliente MCP e coloque uma chave de API no lugar de {{placeholder}}.",
+      "descriptionNoKey": "Copie a configuração do seu cliente MCP.",
+      "runInTerminal": "Execute isto em um terminal.",
+      "addToFile": "Adicione isto a {{file}}.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "other": {
+        "name": "Outros clientes",
+        "value": "Use Streamable HTTP com o endereço e o cabeçalho acima.",
+        "valueNoKey": "Use Streamable HTTP com o endereço acima."
+      }
+    },
+    "toasts": {
+      "on": "MCP ativado",
+      "off": "MCP desativado",
+      "saveFailed": "Não foi possível salvar as configurações de MCP"
     }
   }
 }

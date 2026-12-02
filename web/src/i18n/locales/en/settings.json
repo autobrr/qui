@@ -9,6 +9,7 @@
     "integrations": "Integrations",
     "clientProxy": "Client proxy",
     "apiKeys": "API keys",
+    "mcp": "MCP",
     "externalPrograms": "External programs",
     "shares": "Shares",
     "notifications": "Notifications",
@@ -1358,6 +1359,52 @@
     "deleteDialog": {
       "title": "Delete customization?",
       "description": "The trackers of {{name}} show their own domains again. You cannot undo this."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Let an MCP client, such as Claude Code, read and change qui.",
+    "enabled": {
+      "label": "MCP endpoint",
+      "onDescription": "MCP clients can connect at the address below.",
+      "offDescription": "While it is off, the address answers 404 and no MCP client can connect."
+    },
+    "address": {
+      "label": "Address"
+    },
+    "header": {
+      "label": "API key header",
+      "hint": "Make a key in <keys>API keys</keys>. Its permissions decide what the MCP client can do.",
+      "noKey": "No API key needed, because authentication is turned off."
+    },
+    "clients": {
+      "title": "Connect a client",
+      "description": "Copy the config for your MCP client, and put an API key in place of {{placeholder}}.",
+      "descriptionNoKey": "Copy the config for your MCP client.",
+      "runInTerminal": "Run this in a terminal.",
+      "addToFile": "Add this to {{file}}.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "other": {
+        "name": "Other clients",
+        "value": "Use Streamable HTTP with the address and header above.",
+        "valueNoKey": "Use Streamable HTTP with the address above."
+      }
+    },
+    "toasts": {
+      "on": "MCP is on",
+      "off": "MCP is off",
+      "saveFailed": "Could not save the MCP settings"
     }
   }
 }

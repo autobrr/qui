@@ -63,6 +63,11 @@ func mcpClientFor(t *testing.T, baseURL, key string) *mcp.ClientSession {
 	return session
 }
 
+func turnMCPOn(t *testing.T, deps *Dependencies) {
+	t.Helper()
+	require.NoError(t, deps.MCPSettingsStore.Set(t.Context(), models.MCPSettings{Enabled: true}))
+}
+
 func (rig *permissionRig) mcpClient(t *testing.T, key string) *mcp.ClientSession {
 	t.Helper()
 	return mcpClientFor(t, rig.url, key)
@@ -330,6 +335,7 @@ func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
 func TestMCPClientOutlivesARestartOfQui(t *testing.T) {
 	deps, db := newTestDependenciesWithDB(t)
 	deps.Experimental = experimental.New([]string{string(experimental.MCP)})
+	turnMCPOn(t, deps)
 	key := newUsedAPIKey(t, db, "script", models.AllPermissions(), nil)
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

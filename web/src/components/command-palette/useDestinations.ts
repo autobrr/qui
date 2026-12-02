@@ -7,7 +7,7 @@ import { AUTOMATIONS_NAV_GROUPS, DEFAULT_AUTOMATIONS_TAB } from "@/components/au
 import { CROSS_SEED_NAV_GROUPS, DEFAULT_CROSS_SEED_TAB } from "@/components/cross-seed/tabs"
 import { NAV_ITEMS } from "@/components/layout/navigation"
 import { openProblemReport } from "@/components/problem-reports/open"
-import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS } from "@/components/settings/tabs"
+import { DEFAULT_SETTINGS_TAB, useSettingsNavGroups } from "@/components/settings/tabs"
 import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { useInstances } from "@/hooks/useInstances"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
@@ -28,6 +28,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
   const { instances } = useInstances()
   const { state: layoutRoute } = useLayoutRoute()
   const [incognito, setIncognito] = useIncognitoMode()
+  const settingsNavGroups = useSettingsNavGroups()
   const themeEntry = useThemeEntry(close)
   const problemReportsAvailable = useProblemReportsAvailable()
 
@@ -84,8 +85,8 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     })
   }
 
-  const settingsSections: PaletteGroup[] = SETTINGS_NAV_GROUPS.map((group, index) => {
-    const groupLabel = "labelKey" in group ? t(`settings:${group.labelKey}`) : undefined
+  const settingsSections: PaletteGroup[] = settingsNavGroups.map((group, index) => {
+    const groupLabel = group.labelKey ? t(`settings:${group.labelKey}`) : undefined
     return {
       id: `settings.group.${index}`,
       label: groupLabel,

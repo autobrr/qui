@@ -22,6 +22,7 @@ const (
 	reasonManifest          = "this needs a backup manifest file, do this in qui"
 	reasonSignIn            = "this signs in to qui, do this in qui"
 	reasonMCPEndpoint       = "this is the MCP endpoint itself, do this in qui"
+	reasonMCPSettings       = "the MCP settings are changed in qui, do this in qui"
 )
 
 var plannedNamedTools = []string{
@@ -141,6 +142,8 @@ var reachLines = []reachLine{
 	offLimits("POST /auth/login", reasonSignIn),
 	offLimits("POST /auth/setup", reasonSignIn),
 	offLimits("POST /mcp", reasonMCPEndpoint),
+	offLimits("GET /mcp-settings", reasonMCPSettings),
+	offLimits("PUT /mcp-settings", reasonMCPSettings),
 
 	general("GET /themes"),
 	general("GET /themes/custom"),

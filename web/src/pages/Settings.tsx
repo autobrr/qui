@@ -12,10 +12,11 @@ import { ClientApiKeysManager } from "@/components/settings/ClientApiKeysManager
 import { ApplicationInfoPanel } from "@/components/settings/ApplicationSettings"
 import { GazelleSettingsCard } from "@/components/settings/GazelleSettingsCard"
 import { InstancesManager } from "@/components/settings/InstancesSettings"
-import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS, type SettingsTab } from "@/components/settings/tabs"
+import { DEFAULT_SETTINGS_TAB, useSettingsNavGroups, type SettingsTab } from "@/components/settings/tabs"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { ExternalProgramsManager } from "@/components/settings/ExternalProgramsManager"
 import { LogSettingsPanel } from "@/components/settings/LogSettingsPanel"
+import { McpSettings } from "@/components/settings/McpSettings"
 import { NotificationsManager } from "@/components/settings/NotificationsManager"
 import { TorznabSearchCachePanel } from "@/components/settings/SearchCacheSettings"
 import { SecuritySettings } from "@/components/settings/SecuritySettings"
@@ -41,10 +42,12 @@ interface SettingsProps {
 
 export function Settings({ search, onSearchChange }: SettingsProps) {
   const { t } = useTranslation("settings")
-  const navGroups: SectionNavGroup<SettingsTab>[] = SETTINGS_NAV_GROUPS.map(group => ({
-    label: "labelKey" in group ? t(group.labelKey) : undefined,
+  const shownGroups = useSettingsNavGroups()
+  const navGroups: SectionNavGroup<SettingsTab>[] = shownGroups.map(group => ({
+    label: group.labelKey ? t(group.labelKey) : undefined,
     sections: group.tabs.map(entry => ({ value: entry.tab, label: t(entry.labelKey) })),
   }))
+  const shownTab = shownGroups.some(group => group.tabs.some(entry => entry.tab === search.tab)) ? search.tab : undefined
   const appInfoQuery = useQuery({
     queryKey: ["application-info"],
     queryFn: () => api.getApplicationInfo(),
@@ -56,7 +59,7 @@ export function Settings({ search, onSearchChange }: SettingsProps) {
       title={t("title")}
       description={t("description")}
       groups={navGroups}
-      section={search.tab}
+      section={shownTab}
       defaultSection={DEFAULT_SETTINGS_TAB}
       onSectionChange={(tab, options) => onSearchChange({ tab }, options)}
     >
@@ -145,6 +148,10 @@ export function Settings({ search, onSearchChange }: SettingsProps) {
                 />
               </div>
             </>
+          )}
+
+          {activeTab === "mcp" && (
+            <McpSettings authMode={appInfoQuery.data?.authMode} onOpenApiKeys={() => onSearchChange({ tab: "api" })} />
           )}
 
           {activeTab === "security" && (

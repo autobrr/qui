@@ -9,6 +9,7 @@
     "integrations": "集成",
     "clientProxy": "客户端代理",
     "apiKeys": "API 密钥",
+    "mcp": "MCP",
     "externalPrograms": "外部程序",
     "shares": "共享",
     "notifications": "通知",
@@ -1346,6 +1347,52 @@
     "deleteDialog": {
       "title": "删除自定义？",
       "description": "{{name}} 的 Tracker 将重新显示其原始域名。此操作无法撤销。"
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "让 Claude Code 等 MCP 客户端读取和更改 qui。",
+    "enabled": {
+      "label": "MCP 端点",
+      "onDescription": "MCP 客户端可以连接到下面的地址。",
+      "offDescription": "关闭期间，该地址返回 404，任何 MCP 客户端都无法连接。"
+    },
+    "address": {
+      "label": "地址"
+    },
+    "header": {
+      "label": "API 密钥请求头",
+      "hint": "在<keys>API 密钥</keys>中创建密钥。密钥的权限决定 MCP 客户端能做什么。",
+      "noKey": "无需 API 密钥，因为身份验证已关闭。"
+    },
+    "clients": {
+      "title": "连接客户端",
+      "description": "复制适用于你的 MCP 客户端的配置，并用 API 密钥替换 {{placeholder}}。",
+      "descriptionNoKey": "复制适用于你的 MCP 客户端的配置。",
+      "runInTerminal": "在终端中运行。",
+      "addToFile": "添加到 {{file}}。",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "other": {
+        "name": "其他客户端",
+        "value": "通过 Streamable HTTP 使用上面的地址和请求头。",
+        "valueNoKey": "通过 Streamable HTTP 使用上面的地址。"
+      }
+    },
+    "toasts": {
+      "on": "MCP 已开启",
+      "off": "MCP 已关闭",
+      "saveFailed": "无法保存 MCP 设置"
     }
   }
 }

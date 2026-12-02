@@ -9,6 +9,7 @@
     "integrations": "整合",
     "clientProxy": "用戶端代理",
     "apiKeys": "API 金鑰",
+    "mcp": "MCP",
     "externalPrograms": "外部程式",
     "shares": "共享",
     "notifications": "通知",
@@ -1346,6 +1347,52 @@
     "deleteDialog": {
       "title": "刪除自訂？",
       "description": "{{name}} 的 Tracker 將重新顯示其原始網域。此操作無法復原。"
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "讓 Claude Code 等 MCP 用戶端讀取和變更 qui。",
+    "enabled": {
+      "label": "MCP 端點",
+      "onDescription": "MCP 用戶端可以連線到下方的位址。",
+      "offDescription": "關閉期間，此位址回應 404，任何 MCP 用戶端都無法連線。"
+    },
+    "address": {
+      "label": "位址"
+    },
+    "header": {
+      "label": "API 金鑰標頭",
+      "hint": "在<keys>API 金鑰</keys>中建立金鑰。金鑰的權限決定 MCP 用戶端能做什麼。",
+      "noKey": "不需要 API 金鑰，因為驗證已關閉。"
+    },
+    "clients": {
+      "title": "連線用戶端",
+      "description": "複製適用於你的 MCP 用戶端的設定，並以 API 金鑰取代 {{placeholder}}。",
+      "descriptionNoKey": "複製適用於你的 MCP 用戶端的設定。",
+      "runInTerminal": "在終端機中執行。",
+      "addToFile": "新增至 {{file}}。",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "other": {
+        "name": "其他用戶端",
+        "value": "透過 Streamable HTTP 使用上方的位址和標頭。",
+        "valueNoKey": "透過 Streamable HTTP 使用上方的位址。"
+      }
+    },
+    "toasts": {
+      "on": "MCP 已開啟",
+      "off": "MCP 已關閉",
+      "saveFailed": "無法儲存 MCP 設定"
     }
   }
 }

@@ -174,7 +174,8 @@ import type {
   LatestRelease,
   RunningRelease,
   UpdateChannel,
-  UpdateChannelSettings
+  UpdateChannelSettings,
+  McpSettings
 } from "@/types"
 import type {
   ArrInstance,
@@ -2542,6 +2543,17 @@ class ApiClient {
     return this.request<UpdateChannelSettings>("/update-channel", {
       method: "PUT",
       body: JSON.stringify({ channel }),
+    })
+  }
+
+  async getMcpSettings(): Promise<McpSettings> {
+    return this.request<McpSettings>("/mcp-settings")
+  }
+
+  async updateMcpSettings(settings: McpSettings): Promise<McpSettings> {
+    return this.request<McpSettings>("/mcp-settings", {
+      method: "PUT",
+      body: JSON.stringify(settings),
     })
   }
 

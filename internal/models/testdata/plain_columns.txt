@@ -484,6 +484,10 @@ log_exclusions.created_at
 log_exclusions.id
 log_exclusions.patterns
 log_exclusions.updated_at
+mcp_settings.allow_deletes
+mcp_settings.enabled
+mcp_settings.id
+mcp_settings.updated_at
 media_id_cache.cached_at
 media_id_cache.content_type
 media_id_cache.extractor_version

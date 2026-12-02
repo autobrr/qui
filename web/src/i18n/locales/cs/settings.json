@@ -9,6 +9,7 @@
     "integrations": "Integrace",
     "clientProxy": "Klient proxy",
     "apiKeys": "API klíče",
+    "mcp": "MCP",
     "externalPrograms": "Externí programy",
     "shares": "Sdílení",
     "notifications": "Notifikace",
@@ -1370,6 +1371,52 @@
     "deleteDialog": {
       "title": "Smazat úpravu?",
       "description": "Trackery {{name}} budou znovu zobrazovat své vlastní domény. Tuto akci nelze vrátit zpět."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Umožněte klientovi MCP, například Claude Code, číst a měnit qui.",
+    "enabled": {
+      "label": "Koncový bod MCP",
+      "onDescription": "Klienti MCP se mohou připojit k adrese níže.",
+      "offDescription": "Dokud je vypnutý, adresa odpovídá 404 a žádný klient MCP se nepřipojí."
+    },
+    "address": {
+      "label": "Adresa"
+    },
+    "header": {
+      "label": "Hlavička klíče API",
+      "hint": "Vytvořte klíč v sekci <keys>Klíče API</keys>. Jeho oprávnění určují, co klient MCP smí dělat.",
+      "noKey": "Klíč API není potřeba, protože ověřování je vypnuté."
+    },
+    "clients": {
+      "title": "Připojit klienta",
+      "description": "Zkopírujte konfiguraci pro svého klienta MCP a nahraďte {{placeholder}} klíčem API.",
+      "descriptionNoKey": "Zkopírujte konfiguraci pro svého klienta MCP.",
+      "runInTerminal": "Spusťte to v terminálu.",
+      "addToFile": "Přidejte to do {{file}}.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "other": {
+        "name": "Ostatní klienti",
+        "value": "Použijte Streamable HTTP s adresou a hlavičkou výše.",
+        "valueNoKey": "Použijte Streamable HTTP s adresou výše."
+      }
+    },
+    "toasts": {
+      "on": "MCP je zapnuté",
+      "off": "MCP je vypnuté",
+      "saveFailed": "Nastavení MCP se nepodařilo uložit"
     }
   }
 }

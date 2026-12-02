@@ -9,6 +9,7 @@
     "integrations": "Integracions",
     "clientProxy": "Proxy del client",
     "apiKeys": "Claus API",
+    "mcp": "MCP",
     "externalPrograms": "Programes externs",
     "shares": "Comparticions",
     "notifications": "Notificacions",
@@ -1358,6 +1359,52 @@
     "deleteDialog": {
       "title": "Vols eliminar la personalització?",
       "description": "Els trackers de {{name}} tornaran a mostrar els seus propis dominis. No es pot desfer."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Permet que un client MCP, com ara Claude Code, llegeixi i canviï qui.",
+    "enabled": {
+      "label": "Punt d'accés MCP",
+      "onDescription": "Els clients MCP es poden connectar a l'adreça de sota.",
+      "offDescription": "Mentre està desactivat, l'adreça respon 404 i cap client MCP no s'hi pot connectar."
+    },
+    "address": {
+      "label": "Adreça"
+    },
+    "header": {
+      "label": "Capçalera de la clau API",
+      "hint": "Crea una clau a <keys>Claus API</keys>. Els seus permisos decideixen què pot fer el client MCP.",
+      "noKey": "No cal cap clau API, perquè l'autenticació està desactivada."
+    },
+    "clients": {
+      "title": "Connecta un client",
+      "description": "Copia la configuració del teu client MCP i posa una clau API en lloc de {{placeholder}}.",
+      "descriptionNoKey": "Copia la configuració del teu client MCP.",
+      "runInTerminal": "Executa això en un terminal.",
+      "addToFile": "Afegeix això a {{file}}.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "other": {
+        "name": "Altres clients",
+        "value": "Fes servir Streamable HTTP amb l'adreça i la capçalera de dalt.",
+        "valueNoKey": "Fes servir Streamable HTTP amb l'adreça de dalt."
+      }
+    },
+    "toasts": {
+      "on": "MCP està activat",
+      "off": "MCP està desactivat",
+      "saveFailed": "No s'han pogut desar els paràmetres MCP"
     }
   }
 }
