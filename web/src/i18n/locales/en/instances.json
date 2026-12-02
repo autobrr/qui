@@ -494,7 +494,7 @@
       "thirtyDays": "30 days",
       "deleteAll": "Delete all",
       "cancel": "Cancel",
-      "filterPlaceholder": "Filter by name, hash, or rule...",
+      "filterPlaceholder": "Name, hash or rule",
       "failedToLoadActivity": "Failed to load activity",
       "loadingActivity": "Loading activity...",
       "noMatchingEvents": "No matching events found.",

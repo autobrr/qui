@@ -494,7 +494,7 @@
       "thirtyDays": "30 天",
       "deleteAll": "全部删除",
       "cancel": "取消",
-      "filterPlaceholder": "按名称、哈希或规则筛选...",
+      "filterPlaceholder": "名称、哈希或规则",
       "failedToLoadActivity": "加载活动失败",
       "loadingActivity": "正在加载活动...",
       "noMatchingEvents": "未找到匹配的事件。",

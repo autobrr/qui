@@ -494,7 +494,7 @@
       "thirtyDays": "30 dní",
       "deleteAll": "Vše smazat",
       "cancel": "Zrušit",
-      "filterPlaceholder": "Filtrovat podle názvu, hashe nebo pravidla...",
+      "filterPlaceholder": "Název, hash nebo pravidlo",
       "failedToLoadActivity": "Nepodařilo se načíst aktivitu",
       "loadingActivity": "Načítá se aktivita...",
       "noMatchingEvents": "Žádné shodující se události nebyly nalezeny.",

@@ -319,7 +319,7 @@ describe("WorkflowsOverview", () => {
     await renderOverview()
 
     await screen.findByText("Show.S01.1080p-GRP")
-    fireEvent.change(screen.getByPlaceholderText("Filter by name, hash, or rule..."), { target: { value: "clean unreg" } })
+    fireEvent.change(screen.getByPlaceholderText("Name, hash or rule"), { target: { value: "clean unreg" } })
     expect(screen.getByText("3 torrents")).toBeTruthy()
     expect(screen.queryByText("Show.S01.1080p-GRP")).toBeNull()
   })

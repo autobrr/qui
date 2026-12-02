@@ -488,7 +488,7 @@
       "thirtyDays": "30 jours",
       "deleteAll": "Tout supprimer",
       "cancel": "Annuler",
-      "filterPlaceholder": "Filtrer par nom, hash, ou règle...",
+      "filterPlaceholder": "Nom, hash ou règle",
       "failedToLoadActivity": "Échec du chargement de l'activité",
       "loadingActivity": "Chargement de l'activité...",
       "noMatchingEvents": "Aucun événement correspondant trouvé.",

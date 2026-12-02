@@ -494,7 +494,7 @@
       "thirtyDays": "30일",
       "deleteAll": "모두 삭제",
       "cancel": "취소",
-      "filterPlaceholder": "이름, 해시 또는 규칙으로 필터링...",
+      "filterPlaceholder": "이름, 해시 또는 규칙",
       "failedToLoadActivity": "활동을 불러오지 못했습니다",
       "loadingActivity": "활동 불러오는 중...",
       "noMatchingEvents": "일치하는 이벤트를 찾을 수 없습니다.",

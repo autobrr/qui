@@ -494,7 +494,7 @@
       "thirtyDays": "30 天",
       "deleteAll": "全部刪除",
       "cancel": "取消",
-      "filterPlaceholder": "按名稱、雜湊或規則篩選...",
+      "filterPlaceholder": "名稱、雜湊或規則",
       "failedToLoadActivity": "載入活動失敗",
       "loadingActivity": "正在載入活動...",
       "noMatchingEvents": "未找到匹配的事件。",

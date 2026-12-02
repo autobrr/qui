@@ -545,7 +545,7 @@
       "thirtyDays": "30 dies",
       "deleteAll": "Elimina-ho tot",
       "cancel": "Cancel·la",
-      "filterPlaceholder": "Filtra per nom, hash o regla...",
+      "filterPlaceholder": "Nom, hash o regla",
       "failedToLoadActivity": "No s'ha pogut carregar l'activitat",
       "loadingActivity": "S'està carregant l'activitat...",
       "noMatchingEvents": "No s'ha trobat cap esdeveniment coincident.",

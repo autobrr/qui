@@ -494,7 +494,7 @@
       "thirtyDays": "30 днів",
       "deleteAll": "Видалити все",
       "cancel": "Скасувати",
-      "filterPlaceholder": "Фільтрувати за назвою, хешем або правилом...",
+      "filterPlaceholder": "Назва, хеш або правило",
       "failedToLoadActivity": "Не вдалося завантажити активність",
       "loadingActivity": "Завантаження активності...",
       "noMatchingEvents": "Відповідних подій не знайдено.",
