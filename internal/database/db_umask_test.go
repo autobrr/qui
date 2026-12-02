@@ -37,3 +37,19 @@ func TestNew_DatabaseFilesOwnerOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestPreMigrationCopyIsOwnerOnly(t *testing.T) {
+	old := syscall.Umask(0)
+	defer syscall.Umask(old)
+
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "qui.db")
+	openForCopy(t, dbPath, "v1.38.0", copyTestMigrations(t))
+
+	copied := openForCopy(t, dbPath, "v1.39.0-nightly.20261201", copyTestMigrations(t, "a"))
+
+	require.NoError(t, copied.Err)
+	info, err := os.Stat(copied.Path)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+}

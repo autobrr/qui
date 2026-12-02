@@ -35,7 +35,7 @@ func TestOpenSQLiteWithShorterMigrationSetThenFullSetAppliesTheRest(t *testing.T
 	path := filepath.Join(t.TempDir(), "qui.db")
 	open := func(migrations Migrations) []string {
 		t.Helper()
-		db, err := Open(OpenOptions{Engine: string(DialectSQLite), SQLitePath: path, Migrations: migrations})
+		db, _, err := Open(OpenOptions{Engine: string(DialectSQLite), SQLitePath: path, Migrations: migrations})
 		if err != nil {
 			t.Fatalf("open database: %v", err)
 		}
@@ -58,7 +58,7 @@ func TestOpenSQLiteFailsWhenTheMigrationWithForeignKeysOffFails(t *testing.T) {
 	broken := fstest.MapFS{filename: &fstest.MapFile{Data: []byte("INSERT INTO no_such_table VALUES (1);")}}
 
 	path := filepath.Join(t.TempDir(), "qui.db")
-	db, err := Open(OpenOptions{Engine: string(DialectSQLite), SQLitePath: path, Migrations: Migrations{SQLite: broken}})
+	db, _, err := Open(OpenOptions{Engine: string(DialectSQLite), SQLitePath: path, Migrations: Migrations{SQLite: broken}})
 	if err == nil {
 		db.Close()
 		t.Fatal("open database: want the failed migration's error, got none")

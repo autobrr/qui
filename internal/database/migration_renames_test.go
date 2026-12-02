@@ -55,7 +55,7 @@ func TestNormalizeMigrationFilenames_RenamesLicenseProviderDodo(t *testing.T) {
 	`)
 	require.NoError(t, err)
 
-	require.NoError(t, db.normalizeMigrationFilenames(ctx))
+	require.NoError(t, db.normalizeMigrationFilenames(ctx, conn))
 	assertMigrationRenamed(t, conn, "055_add_license_provider_dodo.sql", "057_add_license_provider_dodo.sql")
 }
 
@@ -68,7 +68,7 @@ func TestNormalizeMigrationFilenames_RenamesNotifications061To062(t *testing.T) 
 	`)
 	require.NoError(t, err)
 
-	require.NoError(t, db.normalizeMigrationFilenames(ctx))
+	require.NoError(t, db.normalizeMigrationFilenames(ctx, conn))
 	assertMigrationRenamed(t, conn, "061_add_notifications.sql", "062_add_notifications.sql")
 }
 
@@ -81,7 +81,7 @@ func TestNormalizeMigrationFilenames_RenamesCompletionBypass064To066ForSQLite(t 
 	`)
 	require.NoError(t, err)
 
-	require.NoError(t, db.normalizeMigrationFilenames(ctx))
+	require.NoError(t, db.normalizeMigrationFilenames(ctx, conn))
 	assertMigrationRenamed(t, conn, "064_add_completion_bypass_torznab_cache.sql", "066_add_completion_bypass_torznab_cache.sql")
 }
 
@@ -107,7 +107,7 @@ func TestNormalizeMigrationFilenames_RenamesCompletionBypass065To066ForSQLite(t 
 	`)
 	require.NoError(t, err)
 
-	require.NoError(t, db.normalizeMigrationFilenames(ctx))
+	require.NoError(t, db.normalizeMigrationFilenames(ctx, conn))
 	assertMigrationRenamed(t, conn, "065_add_completion_bypass_torznab_cache.sql", "066_add_completion_bypass_torznab_cache.sql")
 }
 
@@ -164,7 +164,7 @@ func TestNormalizeMigrationFilenames_RenamesSeasonPackMigrations(t *testing.T) {
 			if tc.useExecer {
 				require.NoError(t, db.normalizeMigrationFilenamesWithExecer(ctx, conn, sharedMigrationFilenameRenames, postgresMigrationFilenameRenames))
 			} else {
-				require.NoError(t, db.normalizeMigrationFilenames(ctx))
+				require.NoError(t, db.normalizeMigrationFilenames(ctx, conn))
 			}
 
 			assertMigrationRenamed(t, conn, tc.initialFilename, tc.expectedName)
