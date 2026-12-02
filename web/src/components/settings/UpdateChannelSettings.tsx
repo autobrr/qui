@@ -29,9 +29,9 @@ function isUpdateChannel(value: string): value is UpdateChannel {
   return CHANNELS.some((channel) => channel.value === value)
 }
 
-function confirmNightlyDescriptionKey(engine: string | undefined, lowSpace: boolean) {
+function confirmNightlyDescriptionKey(engine: string | undefined, copyFits: boolean) {
   if (engine === "sqlite") {
-    return lowSpace ? "application.channel.confirmNightlyDescriptionSqliteLowSpace" : "application.channel.confirmNightlyDescriptionSqlite"
+    return copyFits ? "application.channel.confirmNightlyDescriptionSqlite" : "application.channel.confirmNightlyDescriptionSqliteLowSpace"
   }
   if (engine === "postgres") {
     return "application.channel.confirmNightlyDescriptionPostgres"
@@ -61,7 +61,8 @@ export function UpdateChannelSettings() {
   })
   const engine = useQuery({ queryKey: ["application-info"], queryFn: () => api.getApplicationInfo() }).data?.database.engine
   const shrinkStatus = useQuery({ ...databaseShrinkQuery, enabled: confirmNightly && engine === "sqlite" }).data
-  const lowSpace = engine === "sqlite" && shrinkStatus?.available === true && !shrinkStatus.preMigrationCopyFits
+  const copyFits = shrinkStatus?.preMigrationCopy.fits === true
+  const lowSpace = engine === "sqlite" && shrinkStatus?.available === true && !copyFits
   const mutation = useMutation({
     mutationFn: (channel: UpdateChannel) => api.setUpdateChannel(channel),
     onSuccess: async (settings) => {
@@ -118,13 +119,13 @@ export function UpdateChannelSettings() {
         open={confirmNightly}
         onOpenChange={setConfirmNightly}
         title={t("application.channel.confirmNightlyTitle")}
-        description={t(confirmNightlyDescriptionKey(engine, lowSpace))}
+        description={t(confirmNightlyDescriptionKey(engine, copyFits))}
         confirmLabel={t("application.channel.confirmNightly")}
         onConfirm={() => mutation.mutateAsync("nightly")}
       >
         {lowSpace && (
           <p role="status" className="text-sm text-muted-foreground">
-            {t("application.channel.confirmNightlyLowSpace", { size: formatBytes(shrinkStatus.fileBytes), free: formatBytes(shrinkStatus.freeBytes) })}
+            {t("application.channel.confirmNightlyLowSpace", { size: formatBytes(shrinkStatus.fileBytes), free: formatBytes(shrinkStatus.preMigrationCopy.freeBytes) })}
           </p>
         )}
       </ConfirmDialog>

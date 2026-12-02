@@ -65,7 +65,7 @@ beforeEach(() => {
   saved = []
   latestRequests = 0
   engine = "sqlite"
-  shrink = { available: true, fileBytes: 50 * 1024 * 1024, freeBytes: 10 * 1024 * 1024 * 1024, needBytes: 100 * 1024 * 1024, preMigrationCopyFits: true, restartAvailable: true, pending: false }
+  shrink = { available: true, fileBytes: 50 * 1024 * 1024, freeBytes: 10 * 1024 * 1024 * 1024, needBytes: 100 * 1024 * 1024, preMigrationCopy: { fits: true, freeBytes: 10 * 1024 * 1024 * 1024 }, restartAvailable: true, pending: false }
   server.use(
     http.get("*/api/application/info", () => engine === null
       ? new HttpResponse(null, { status: 500 })
@@ -192,28 +192,43 @@ it("tells a SQLite user that qui saves a copy, and shows no low-space line when 
   expect(within(dialog).queryByText(/back up the qui config folder/)).toBeNull()
 })
 
-it("warns a SQLite user when the server says the copy does not fit, also with more free space than the database size", async () => {
-  shrink = { ...shrink, fileBytes: 2 * 1024 * 1024 * 1024, freeBytes: 2.5 * 1024 * 1024 * 1024, preMigrationCopyFits: false }
+it("warns a SQLite user when the server says the copy does not fit, with the free space of the folder where the copy goes", async () => {
+  shrink = { ...shrink, fileBytes: 2 * 1024 * 1024 * 1024, freeBytes: 40 * 1024 * 1024 * 1024, preMigrationCopy: { fits: false, freeBytes: 2.5 * 1024 * 1024 * 1024 } }
   const dialog = await openNightlyDialog()
 
   const line = await within(dialog).findByRole("status")
-  expect(line.textContent).toBe(`Your database is ${formatBytes(shrink.fileBytes)} and the disk has ${formatBytes(shrink.freeBytes)} free. qui keeps part of the disk free, so it may not have room for a copy.`)
+  expect(line.textContent).toBe(`Your database is ${formatBytes(shrink.fileBytes)} and the disk has ${formatBytes(shrink.preMigrationCopy.freeBytes)} free. qui keeps part of the disk free, so it may not have room for a copy.`)
   expect(line.closest("#" + CSS.escape(dialog.getAttribute("aria-describedby") ?? ""))).toBeNull()
   expect(within(dialog).getByText(/qui saves a copy in the data folder if the disk has room for it\. To keep a way back to Stable, back up the database first\./)).toBeTruthy()
   expect(within(dialog).queryByText(/so that you can go back to Stable/)).toBeNull()
 })
 
-it("shows no low-space line when the shrink status is not available", async () => {
-  shrink = { ...shrink, available: false, preMigrationCopyFits: false }
+it("asks a SQLite user for a backup first while the shrink status loads", async () => {
+  server.use(http.get("*/api/database/shrink", () => new Promise<never>(() => undefined)))
   const dialog = await openNightlyDialog()
 
-  await within(dialog).findByText(/qui saves a copy in the data folder, so that you can go back to Stable/)
-  await waitFor(() => expect(within(dialog).queryByRole("status")).toBeNull())
+  expect(await within(dialog).findByText(/qui saves a copy in the data folder if the disk has room for it\. To keep a way back to Stable, back up the database first\./)).toBeTruthy()
+  expect(within(dialog).queryByText(/so that you can go back to Stable/)).toBeNull()
+  expect(within(dialog).queryByRole("status")).toBeNull()
+})
+
+it("asks a SQLite user for a backup first when the shrink status fails", async () => {
+  let shrinkRequests = 0
+  server.use(http.get("*/api/database/shrink", () => {
+    shrinkRequests++
+    return HttpResponse.json({ error: "read free disk space" }, { status: 500 })
+  }))
+  const dialog = await openNightlyDialog()
+
+  await waitFor(() => expect(shrinkRequests).toBe(1))
+  expect(await within(dialog).findByText(/qui saves a copy in the data folder if the disk has room for it\. To keep a way back to Stable, back up the database first\./)).toBeTruthy()
+  expect(within(dialog).queryByText(/so that you can go back to Stable/)).toBeNull()
+  expect(within(dialog).queryByRole("status")).toBeNull()
 })
 
 it("tells a Postgres user that qui keeps no copy and to run pg_dump first", async () => {
   engine = "postgres"
-  shrink = { ...shrink, available: false, preMigrationCopyFits: false }
+  shrink = { ...shrink, available: false, preMigrationCopy: { fits: false, freeBytes: 0 } }
   const dialog = await openNightlyDialog()
 
   expect(await within(dialog).findByText(/qui keeps no copy of a Postgres database\. To keep a way back to Stable, back up the database with pg_dump first\./)).toBeTruthy()
