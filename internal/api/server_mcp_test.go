@@ -28,18 +28,24 @@ import (
 const mcpToolsList = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 
 var mcpToolInputs = map[string]string{
-	"list_instances":    `{}`,
-	"get_torrent":       `{"instance_id":1,"hash":"` + stubHashA + `"}`,
-	"search_operations": `{"words":"torrent trackers web seeds","limit":50}`,
-	"get_operation":     `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds"}`,
-	"read_operation":    `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds","path":{"instanceID":1,"hash":"` + stubHashA + `"}}`,
-	"run_operation":     `{"operation":"POST /instances/{instanceID}/rss/items/refresh","path":{"instanceID":1},"body":{"itemPath":"Feed"}}`,
-	"write_operation":   `{"operation":"POST /instances/{instanceID}/rss/rules","path":{"instanceID":1},"body":{"name":"mcp","rule":{"enabled":false,"mustContain":"Show"}}}`,
+	"list_instances":           `{}`,
+	"get_torrent":              `{"instance_id":1,"hash":"` + stubHashA + `"}`,
+	"search_operations":        `{"words":"torrent trackers web seeds","limit":50}`,
+	"get_operation":            `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds"}`,
+	"read_operation":           `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds","path":{"instanceID":1,"hash":"` + stubHashA + `"}}`,
+	"run_operation":            `{"operation":"POST /instances/{instanceID}/rss/items/refresh","path":{"instanceID":1},"body":{"itemPath":"Feed"}}`,
+	"write_operation":          `{"operation":"POST /instances/{instanceID}/rss/rules","path":{"instanceID":1},"body":{"name":"mcp","rule":{"enabled":false,"mustContain":"Show"}}}`,
+	"get_automation_reference": `{}`,
+	"list_automations":         `{"instance_id":1}`,
+	"list_automation_activity": `{"instance_id":1}`,
+	"preview_automation":       `{"instance_id":1,"rule":` + mcpPreviewRule + `}`,
 }
 
 var (
-	readOnlyMCPTools = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "search_operations"}
-	everyMCPTool     = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "run_operation", "search_operations", "write_operation"}
+	readOnlyMCPTools = []string{"get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
+		"preview_automation", "read_operation", "search_operations"}
+	everyMCPTool = []string{"get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
+		"preview_automation", "read_operation", "run_operation", "search_operations", "write_operation"}
 )
 
 type apiKeyTransport struct {
@@ -233,6 +239,8 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 		{"read-only", readPermissions(), readOnlyMCPTools},
 		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations", "write_operation"}},
 		{"one area at the run level", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []string{"get_operation", "read_operation", "run_operation", "search_operations"}},
+		{"Automations: read", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelRead}}, []string{"get_automation_reference", "get_operation",
+			"list_automation_activity", "list_automations", "preview_automation", "read_operation", "search_operations"}},
 		{"no Permission", nil, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
