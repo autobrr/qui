@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SystemNoticeList } from "@/components/ui/SystemNoticeList"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { DatabaseShrinkContext } from "@/hooks/useDatabaseShrink"
 import { systemNoticesQueryKey } from "@/hooks/useSystemNotices"
 import "@/i18n"
 import { server } from "@/test/msw/server"
@@ -31,7 +32,9 @@ vi.mock("@/lib/system-notice", async (importOriginal) => {
 })
 
 const shrink = vi.hoisted(() => ({ requestShrink: vi.fn(async () => {}), pending: false }))
-vi.mock("@/hooks/useDatabaseShrink", () => ({ useDatabaseShrink: () => shrink }))
+
+const problemReports = vi.hoisted(() => ({ available: false }))
+vi.mock("@/hooks/useProblemReportsAvailable", () => ({ useProblemReportsAvailable: () => problemReports.available }))
 
 const minute = 60 * 1000
 
@@ -48,9 +51,11 @@ function renderList(notices: SystemNotice[]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <SystemNoticeList />
-      </TooltipProvider>
+      <DatabaseShrinkContext.Provider value={shrink}>
+        <TooltipProvider>
+          <SystemNoticeList />
+        </TooltipProvider>
+      </DatabaseShrinkContext.Provider>
     </QueryClientProvider>
   )
   return queryClient
@@ -59,6 +64,7 @@ function renderList(notices: SystemNotice[]) {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  problemReports.available = false
 })
 
 describe("SystemNoticeList", () => {
@@ -151,6 +157,20 @@ describe("SystemNoticeList", () => {
     await waitFor(() => expect(dismissed).toEqual(["shrink_failed"]))
   })
 
+  it("puts Try again, Dismiss, and Report this of Shrink failed in one row, in that order", async () => {
+    problemReports.available = true
+    renderList([{ ...notice("shrink_failed", "database or disk is full (13)", 3), severity: "warning", dismissible: true, reason: "disk_full" }])
+
+    fireEvent.click(await screen.findByRole("button", { name: /Shrink failed/ }))
+
+    const detail = await screen.findByRole("dialog", { name: "Shrink failed" })
+    const names = ["Try again", "Dismiss", "Report this"]
+    const rows = new Set(names.map((name) => within(detail).getByRole("button", { name }).parentElement))
+    expect(rows.size).toBe(1)
+    const [row] = rows
+    expect(Array.from(row?.children ?? [], (child) => child.textContent)).toEqual(names)
+  })
+
   it("gives Low disk its fix, a link to the Statistics settings, and a dismiss that hides it", async () => {
     let open: SystemNotice[] = [{
       ...notice("low_disk", "400 MB free of 10 GB on the disk of the database file. The limit is 500 MB.", 3),
@@ -167,9 +187,11 @@ describe("SystemNoticeList", () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <SystemNoticeList />
-        </TooltipProvider>
+        <DatabaseShrinkContext.Provider value={shrink}>
+          <TooltipProvider>
+            <SystemNoticeList />
+          </TooltipProvider>
+        </DatabaseShrinkContext.Provider>
       </QueryClientProvider>
     )
 
