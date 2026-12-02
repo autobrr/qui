@@ -26,6 +26,8 @@ import (
 	"modernc.org/sqlite"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/fsops/local"
 )
 
 //go:embed migrations/*.sql
@@ -39,6 +41,9 @@ type DB struct {
 	stmtMu      sync.RWMutex
 	dialect     Dialect
 	sqlitePath  string
+	statfs      func(ctx context.Context, dir string) (*fsops.StatfsResult, error)
+
+	freshInstall bool
 
 	writerSem chan struct{}
 
@@ -596,6 +601,7 @@ func openSQLite(opts OpenOptions) (*DB, PreMigrationCopy, error) {
 		readerStmts: newStmtCache(),
 		dialect:     DialectSQLite,
 		sqlitePath:  databasePath,
+		statfs:      local.NewBackend().Statfs,
 		writerSem:   make(chan struct{}, 1),
 	}
 
@@ -1143,6 +1149,10 @@ func (db *DB) Conn() *sql.DB {
 	return db.writerConn
 }
 
+func (db *DB) FreshInstall() bool {
+	return db.freshInstall
+}
+
 func (db *DB) migrate(migrations fs.FS, version string) (PreMigrationCopy, error) {
 	ctx := context.Background()
 
@@ -1164,11 +1174,15 @@ func (db *DB) migrate(migrations fs.FS, version string) (PreMigrationCopy, error
 	if err != nil {
 		return PreMigrationCopy{}, err
 	}
-	record, err := readSQLiteVersionRecord(ctx, db.writerConn)
+	record, err := readVersionRecord(ctx, db.writerConn, sqliteVersionTableQuery)
 	if err != nil {
 		return PreMigrationCopy{}, err
 	}
 	plan := planMigrations(applied, files, sharedMigrationFilenameRenames, sqliteMigrationFilenameRenames)
+	if err := db.refuseNewerDatabase(applied, files, record, version, sqliteMigrationFilenameRenames); err != nil {
+		return PreMigrationCopy{}, err
+	}
+	db.freshInstall = len(applied) == 0
 
 	var copied PreMigrationCopy
 	if len(applied) > 0 && plan.changesDatabase() {

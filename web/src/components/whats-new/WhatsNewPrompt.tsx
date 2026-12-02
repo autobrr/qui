@@ -5,11 +5,12 @@
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
+import { WhatsNewIcon } from "@/components/whats-new/WhatsNewIcon"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useRunningRelease } from "@/hooks/useRunningRelease"
 import { collapseRowClassName } from "@/lib/utils"
 import { Link } from "@tanstack/react-router"
-import { Sparkles, X } from "lucide-react"
+import { X } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -30,7 +31,7 @@ export function WhatsNewPrompt({ iconOnly, openInSettings }: { iconOnly: boolean
 
   const rowContent = (
     <>
-      <Sparkles className="h-4 w-4 shrink-0" />
+      <WhatsNewIcon className="h-4 w-4 shrink-0" />
       <span className="flex min-w-0 flex-col text-left">
         <span className="font-semibold">{t("updateBanner.whatsNew")}</span>{" "}
         <span className="text-10 opacity-80 [overflow-wrap:anywhere]">{t("updateBanner.updatedTo", { version: release.tag_name })}</span>
@@ -75,7 +76,7 @@ export function WhatsNewPrompt({ iconOnly, openInSettings }: { iconOnly: boolean
                     aria-label={t("updateBanner.whatsNew")}
                     className="mb-3 flex h-8 items-center rounded-md px-3 text-info -outline-offset-2 hover:bg-sidebar-accent short:h-7"
                   >
-                    <Sparkles className="h-4 w-4" />
+                    <WhatsNewIcon className="h-4 w-4" />
                   </Link>
                 </TooltipTrigger>
                 <TooltipContent side="right" className="text-xs">

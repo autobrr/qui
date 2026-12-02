@@ -21,6 +21,7 @@ type Kind string
 const (
 	RecordingStopped           Kind = "recording_stopped"
 	ShrinkFailed               Kind = "shrink_failed"
+	PreMigrationCopyFailed     Kind = "pre_migration_copy_failed"
 	RedactedKeyRejected        Kind = "redacted_key_rejected"
 	OrpheusKeyRejected         Kind = "orpheus_key_rejected"
 	LowDisk                    Kind = "low_disk"
@@ -61,6 +62,14 @@ var definitions = map[Kind]definition{
 			"locked":    "Another program held the database file. Stop the other program, for example a backup tool or a database viewer, then try again. The database did not change.",
 		},
 	},
+	PreMigrationCopyFailed: {
+		severity:    SeverityWarning,
+		title:       "Database copy failed",
+		dismissible: true,
+		fixes: map[string]string{
+			"": "qui could not save a copy of the database for this update, so there is no way back to the previous version. qui runs as usual. Make sure that the data folder has free space and that qui can write to it, so that qui can save a copy before the next update.",
+		},
+	},
 	LowDisk: {
 		severity:    SeverityWarning,
 		title:       "Low disk",
@@ -97,11 +106,12 @@ func keyRejected(site string) definition {
 const notifyTimeout = 10 * time.Second
 
 type Notice struct {
-	Kind     Kind      `json:"kind"`
-	Severity Severity  `json:"severity"`
-	Reason   string    `json:"reason,omitempty"`
-	Cause    string    `json:"cause"`
-	OpenedAt time.Time `json:"openedAt"`
+	Kind        Kind      `json:"kind"`
+	Severity    Severity  `json:"severity"`
+	Dismissible bool      `json:"dismissible"`
+	Reason      string    `json:"reason,omitempty"`
+	Cause       string    `json:"cause"`
+	OpenedAt    time.Time `json:"openedAt"`
 }
 
 type Module struct {
@@ -128,7 +138,8 @@ func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
 	if !isOpen {
 		m.openings++
 		m.opened[kind] = m.openings
-		notice = Notice{Kind: kind, Severity: definitions[kind].severity, OpenedAt: time.Now().UTC()}
+		def := definitions[kind]
+		notice = Notice{Kind: kind, Severity: def.severity, Dismissible: def.dismissible, OpenedAt: time.Now().UTC()}
 	}
 	notice.Reason = reason
 	notice.Cause = cause

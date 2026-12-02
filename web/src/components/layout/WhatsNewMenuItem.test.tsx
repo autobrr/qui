@@ -60,7 +60,7 @@ function SettingsTab() {
 
 function SettingsPage() {
   const search: { modal?: string } = useSearch({ strict: false })
-  return <ApplicationInfoPanel openWhatsNew={search.modal === "whats-new"} onWhatsNewOpened={() => {}} />
+  return <ApplicationInfoPanel openWhatsNew={search.modal === "whats-new" ? "newest" : undefined} onWhatsNewOpened={() => {}} />
 }
 
 function renderSettingsTab(update: LatestRelease | null) {

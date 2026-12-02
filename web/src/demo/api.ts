@@ -105,7 +105,7 @@ export function createRoutes(store: DemoStore): Route[] {
   on("GET", "/version/latest", () => json(null))
   on("GET", "/version/whats-new", () => json(null))
   on("GET", "/system-notices", () => json([]))
-  on("GET", "/database/shrink", () => json({ available: false, fileBytes: 0, freeBytes: 0, needBytes: 0, restartAvailable: false, pending: false }))
+  on("GET", "/database/shrink", () => json({ available: false, fileBytes: 0, freeBytes: 0, needBytes: 0, preMigrationCopy: { fits: false, freeBytes: 0 }, restartAvailable: false, pending: false }))
 
   on("GET", "/instances", () => json(store.instanceResponses()))
   on("GET", "/instances/:instanceId/capabilities", () => json(CAPABILITIES))

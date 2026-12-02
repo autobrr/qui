@@ -481,6 +481,13 @@
           }
         }
       },
+      "pre_migration_copy_failed": {
+        "short": "Kopie databáze selhala",
+        "title": "Kopie databáze selhala",
+        "effect": "qui nemohl uložit kopii databáze pro tuto aktualizaci, takže se nelze vrátit k předchozí verzi.",
+        "fix": "qui běží jako obvykle. Zkontrolujte, že složka dat má volné místo a že do ní qui může zapisovat, aby qui mohl před další aktualizací uložit kopii.",
+        "menuFix": "Uvolněte místo před další aktualizací"
+      },
       "low_disk": {
         "short": "Málo místa na disku",
         "title": "Málo místa na disku",

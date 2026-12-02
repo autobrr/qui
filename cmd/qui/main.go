@@ -252,11 +252,12 @@ If no --config-dir is specified, uses the OS-specific default location:
 				cfg.SetDataDir(dataDir)
 			}
 
-			db, _, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
+			db, copied, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
 			if err != nil {
 				return fmt.Errorf("failed to initialize database: %w", err)
 			}
 			defer db.Close()
+			printPreMigrationCopyWarning(cmd.ErrOrStderr(), copied)
 
 			authService := auth.NewService(db)
 
@@ -345,11 +346,12 @@ If no --config-dir is specified, uses the OS-specific default location:
 				}
 			}
 
-			db, _, err := database.OpenFromConfig(cfg.Config, dbPath, buildinfo.Version)
+			db, copied, err := database.OpenFromConfig(cfg.Config, dbPath, buildinfo.Version)
 			if err != nil {
 				return fmt.Errorf("failed to initialize database: %w", err)
 			}
 			defer db.Close()
+			printPreMigrationCopyWarning(cmd.ErrOrStderr(), copied)
 
 			authService := auth.NewService(db)
 
@@ -614,7 +616,7 @@ func (app *Application) runServer() {
 		Str("base_url", dodoClient.BaseURL()).
 		Msg("Initialized Dodo Payments client")
 
-	db, _, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
+	db, preMigrationCopy, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize database")
 	}
@@ -691,6 +693,7 @@ func (app *Application) runServer() {
 		notificationService.Start(notificationCtx)
 	}
 	systemNotices := systemnotice.New(notificationService)
+	reportPreMigrationCopy(systemNotices, preMigrationCopy)
 	lowDiskCtx, lowDiskCancel := context.WithCancel(context.Background())
 	defer lowDiskCancel()
 	go lowdisk.New(db, systemNotices).Run(lowDiskCtx)
@@ -921,7 +924,7 @@ func (app *Application) runServer() {
 		log.Error().Err(err).Msg("could not read the update channel, so qui checks the channel of its build")
 	}
 	whatsNewPromptStore := models.NewWhatsNewPromptStore(db)
-	if err := whatsNewPromptStore.RecordStart(context.Background(), buildinfo.Version); err != nil {
+	if err := whatsNewPromptStore.RecordStart(context.Background(), buildinfo.Version, db.FreshInstall()); err != nil {
 		log.Error().Err(err).Msg("could not record the running version, so no What's new prompt shows for it")
 	}
 	updateService := update.NewService(log.Logger, cfg.Config.CheckForUpdates, buildinfo.Version, buildinfo.UserAgent, cmp.Or(updateChannel, version.ChannelOf(buildinfo.Version)))
