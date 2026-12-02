@@ -4,7 +4,7 @@
  */
 
 import { afterEach, expect, it, vi } from "vitest"
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -37,17 +37,24 @@ vi.mock("@/hooks/useOrphanScan", () => ({
 
 import { OrphanScanSettingsForm } from "@/components/instances/preferences/OrphanScanSettingsForm"
 
+const savedSettings = settingsQuery.data
+
 afterEach(() => {
+  settingsQuery.data = savedSettings
   cleanup()
   vi.unstubAllGlobals()
 })
 
-function renderForm(isRemote: boolean, hasIdentity = false) {
-  return render(
+function formTree(isRemote: boolean, hasIdentity = false) {
+  return (
     <TooltipProvider>
       <OrphanScanSettingsForm instanceId={1} isRemote={isRemote} hasIdentity={hasIdentity} />
     </TooltipProvider>
   )
+}
+
+function renderForm(isRemote: boolean, hasIdentity = false) {
+  return render(formTree(isRemote, hasIdentity))
 }
 
 it.each([
@@ -64,4 +71,19 @@ it("shows no remote note for a local instance", () => {
   const { container } = renderForm(false)
 
   expect(container.textContent).not.toContain("preferences.orphanScanOverview.remoteLimits")
+})
+
+it("keeps an edit until the saved settings change, then shows the saved ones", () => {
+  const { rerender } = renderForm(false)
+  const gracePeriod = () => screen.getByLabelText<HTMLInputElement>("preferences.orphanScanSettings.gracePeriod")
+
+  expect(gracePeriod().value).toBe("10")
+
+  fireEvent.change(gracePeriod(), { target: { value: "20" } })
+  rerender(formTree(false))
+  expect(gracePeriod().value).toBe("20")
+
+  settingsQuery.data = { ...savedSettings, gracePeriodMinutes: 45 }
+  rerender(formTree(false))
+  expect(gracePeriod().value).toBe("45")
 })

@@ -102,6 +102,7 @@ type Server struct {
 	trackerCustomizationStore        *models.TrackerCustomizationStore
 	dashboardSettingsStore           *models.DashboardSettingsStore
 	updateSettingsStore              *models.UpdateSettingsStore
+	whatsNewPromptStore              *models.WhatsNewPromptStore
 	clientSettingsStore              *models.ClientSettingsStore
 	themeSettingsStore               *models.ThemeSettingsStore
 	filterViewStore                  *models.FilterViewStore
@@ -166,6 +167,7 @@ type Dependencies struct {
 	TrackerCustomizationStore        *models.TrackerCustomizationStore
 	DashboardSettingsStore           *models.DashboardSettingsStore
 	UpdateSettingsStore              *models.UpdateSettingsStore
+	WhatsNewPromptStore              *models.WhatsNewPromptStore
 	ClientSettingsStore              *models.ClientSettingsStore
 	ThemeSettingsStore               *models.ThemeSettingsStore
 	FilterViewStore                  *models.FilterViewStore
@@ -249,6 +251,7 @@ func NewServer(deps *Dependencies) *Server {
 		trackerCustomizationStore:        deps.TrackerCustomizationStore,
 		dashboardSettingsStore:           deps.DashboardSettingsStore,
 		updateSettingsStore:              deps.UpdateSettingsStore,
+		whatsNewPromptStore:              deps.WhatsNewPromptStore,
 		clientSettingsStore:              deps.ClientSettingsStore,
 		themeSettingsStore:               deps.ThemeSettingsStore,
 		filterViewStore:                  deps.FilterViewStore,
@@ -435,7 +438,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	clientAPIKeysHandler := handlers.NewClientAPIKeysHandler(s.clientAPIKeyStore, s.instanceStore, s.config.Config.BaseURL)
 	externalProgramsHandler := handlers.NewExternalProgramsHandler(s.externalProgramStore, s.externalProgramService, s.syncManager, s.automationStore)
 	arrHandler := handlers.NewArrHandler(s.arrInstanceStore, s.arrService)
-	versionHandler := handlers.NewVersionHandler(s.updateService, s.version, s.updateAvailability)
+	versionHandler := handlers.NewVersionHandler(s.updateService, s.whatsNewPromptStore, s.version, s.updateAvailability)
 	systemHandler := handlers.NewSystemHandler(s.updateAvailability, s.restarter, s.selfUpdater)
 	applicationHandler := handlers.NewApplicationHandler(s.config, s.experimental, s.started)
 	qbittorrentInfoHandler := handlers.NewQBittorrentInfoHandler(s.clientPool)
@@ -640,6 +643,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.Get("/version", versionHandler.GetVersion)
 			r.Get("/version/latest", versionHandler.GetLatestVersion)
 			r.Get("/version/whats-new", versionHandler.GetWhatsNew)
+			r.With(settings.Write).Delete("/version/whats-new/prompt", versionHandler.DismissWhatsNewPrompt)
 			r.With(settings.Read).Get("/update-channel", updateChannelHandler.Get)
 			r.With(settings.Write).Put("/update-channel", updateChannelHandler.Update)
 			r.With(system.Read).Get("/system-notices", systemNoticeHandler.List)

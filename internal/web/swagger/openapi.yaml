@@ -7062,9 +7062,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LatestVersionResponse'
+                $ref: '#/components/schemas/WhatsNewResponse'
         '204':
           description: No release notes of the running version, because no update check has succeeded, update checks are off, the newest release on the update channel is another version, or the build is a development build
+        '500':
+          description: qui could not read the What's new prompt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/version/whats-new/prompt:
+    delete:
+      tags:
+        - System
+      summary: Dismiss the What's new prompt
+      description: Empties the What's new prompt, so that the sidebar stops offering What's new for the running version. qui sets the prompt again only when it starts on a newer version than it ran before.
+      responses:
+        '204':
+          description: No What's new prompt waits
+        '500':
+          description: qui could not store the dismiss
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/update-channel:
     get:
@@ -11486,6 +11508,18 @@ components:
           description: The release notes in GitHub Markdown
           example: "## Highlights\n- **Faster Transfers.**"
 
+    WhatsNewResponse:
+      description: The release of the running version, and whether the What's new prompt waits for it
+      allOf:
+        - $ref: '#/components/schemas/LatestVersionResponse'
+        - type: object
+          required:
+            - prompt
+          properties:
+            prompt:
+              type: boolean
+              description: True while the What's new prompt waits for the running version, from the first start on a newer version than qui ran before until the user opens the notes or closes the prompt
+
     ApplicationInfo:
       type: object
       description: Facts about the running qui
@@ -11713,7 +11747,7 @@ components:
                     enum: [will_ask, match, no_match, not_asked, failed]
                   reason:
                     type: string
-                    enum: [disabled, no_api_key, cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, error]
+                    enum: [disabled, no_api_key, cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, rate_limited, error]
 
     ProblemReportIndexer:
       type: object
@@ -13361,10 +13395,14 @@ components:
         reason:
           type: string
           description: Why the search did not ask the site, or why the lookup failed
-          enum: [cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, error]
+          enum: [cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, rate_limited, error]
         detail:
           type: string
           description: Error text of a failed lookup
+        retryAt:
+          type: string
+          format: date-time
+          description: When the Rate-limit cooldown of the site ends. Present only when the reason is rate_limited
         replacedIndexerIds:
           type: array
           description: Torznab indexers of the site that the search leaves out
