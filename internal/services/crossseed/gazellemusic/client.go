@@ -53,6 +53,16 @@ func blockLiveTrackerDials(t *http.Transport) {
 
 var ErrAccessDenied = errors.New("rejected the API key or this IP")
 
+var ErrNoAnswer = errors.New("the site did not answer in time")
+
+type ServerError struct {
+	Status int
+}
+
+func (e *ServerError) Error() string {
+	return fmt.Sprintf("the site returned server error %d", e.Status)
+}
+
 type TrackerSpec struct {
 	Host        string
 	RateLimit   int
@@ -202,6 +212,9 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 	req.Header.Set("User-Agent", buildinfo.UserAgent)
 
 	resp, err := c.httpClient.Do(req)
+	if timeout, ok := errors.AsType[net.Error](err); ok && timeout.Timeout() {
+		return nil, 0, fmt.Errorf("request to %s: %w: %w", endpoint, ErrNoAnswer, err)
+	}
 	if err != nil {
 		return nil, 0, fmt.Errorf("request to %s: %w", endpoint, err)
 	}
@@ -225,6 +238,9 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 		}
 		text = strings.ToValidUTF8(text, "")
 		return body, resp.StatusCode, fmt.Errorf("%w: status %d: %s", ErrAccessDenied, resp.StatusCode, text)
+	}
+	if resp.StatusCode >= http.StatusInternalServerError {
+		return body, resp.StatusCode, &ServerError{Status: resp.StatusCode}
 	}
 	if resp.StatusCode != http.StatusOK {
 		return body, resp.StatusCode, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))

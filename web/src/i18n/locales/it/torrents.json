@@ -832,6 +832,8 @@
       "failed": {
         "keyRejected": "non riuscito: il sito ha rifiutato la chiave API",
         "timedOut": "non riuscito: tempo scaduto",
+        "noAnswer": "non riuscito: il sito non ha risposto e potrebbe essere offline",
+        "serverError": "non riuscito: il sito ha restituito un errore del server ({{code}})",
         "rateLimited": "non riuscito: limite di richieste fino alle {{time}}",
         "rateLimitedLaterDay": "non riuscito: limite di richieste fino al {{time}}",
         "other": "non riuscito: {{detail}}"

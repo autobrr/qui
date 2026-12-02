@@ -11766,7 +11766,7 @@ components:
                     enum: [will_ask, match, no_match, not_asked, failed]
                   reason:
                     type: string
-                    enum: [disabled, no_api_key, cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, rate_limited, error]
+                    enum: [disabled, no_api_key, cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, no_answer, server_error, rate_limited, error]
 
     ProblemReportIndexer:
       type: object
@@ -13414,7 +13414,7 @@ components:
         reason:
           type: string
           description: Why the search did not ask the site, or why the lookup failed
-          enum: [cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, rate_limited, error]
+          enum: [cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, no_answer, server_error, rate_limited, error]
         detail:
           type: string
           description: Error text of a failed lookup
@@ -13422,6 +13422,9 @@ components:
           type: string
           format: date-time
           description: When the Rate-limit cooldown of the site ends. Present only when the reason is rate_limited
+        httpStatus:
+          type: integer
+          description: HTTP status code of the server error that the site returned. Present only when the reason is server_error
         replacedIndexerIds:
           type: array
           description: Torznab indexers of the site that the search leaves out

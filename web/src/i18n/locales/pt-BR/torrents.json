@@ -832,6 +832,8 @@
       "failed": {
         "keyRejected": "falhou: o site recusou a chave de API",
         "timedOut": "falhou: tempo esgotado",
+        "noAnswer": "falhou: o site não respondeu e pode estar fora do ar",
+        "serverError": "falhou: o site retornou um erro de servidor ({{code}})",
         "rateLimited": "falhou: limite de requisições até {{time}}",
         "rateLimitedLaterDay": "falhou: limite de requisições até {{time}}",
         "other": "falhou: {{detail}}"

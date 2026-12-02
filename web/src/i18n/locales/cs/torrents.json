@@ -899,6 +899,8 @@
       "failed": {
         "keyRejected": "selhalo: web odmítl klíč API",
         "timedOut": "selhalo: vypršel časový limit",
+        "noAnswer": "selhalo: web neodpověděl a možná nefunguje",
+        "serverError": "selhalo: web vrátil chybu serveru ({{code}})",
         "rateLimited": "selhalo: omezení počtu požadavků do {{time}}",
         "rateLimitedLaterDay": "selhalo: omezení počtu požadavků do {{time}}",
         "other": "selhalo: {{detail}}"

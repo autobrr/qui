@@ -123,6 +123,9 @@ func TestRequestQueuePastDeadlineIsDeadlineExceeded(t *testing.T) {
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("expected context.DeadlineExceeded, got %v", err)
 		}
+		if errors.Is(err, ErrNoAnswer) {
+			t.Fatalf("a request that never got its turn is not a site that did not answer: %v", err)
+		}
 		if ctx.Err() != nil {
 			t.Fatalf("the request must fail before the deadline, not wait for it")
 		}
