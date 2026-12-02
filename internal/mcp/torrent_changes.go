@@ -27,8 +27,7 @@ import (
 const (
 	changeTorrentsName = "change_torrents"
 	routeBulkAction    = "POST /instances/{instanceID}/torrents/bulk-action"
-	maxListPage        = 2000
-	maxResolveReads    = 3
+	routeTorrentField  = "POST /instances/{instanceID}/torrents/field"
 	deletesTurnedOff   = "deletes are turned off in qui's MCP settings"
 	trackerEditRefusal = "editTrackers is off limits: this changes an address that qBittorrent calls with a stored credential, do this in qui"
 )
@@ -40,7 +39,6 @@ var (
 	shareLimitFields = []string{"ratioLimit", "seedingTimeLimit", "inactiveSeedingTimeLimit"}
 	errNoTarget      = errors.New("name the torrents to change: give hashes, a filter, or all set to true")
 	errManyTargets   = errors.New("name the torrents one way only: hashes, a filter, or all set to true")
-	errListMoved     = errors.New("torrents came or went on the instance while qui read the list, so qui changed nothing; call the tool again")
 )
 
 type bulkAction string
@@ -60,7 +58,7 @@ type changeTorrentsInput struct {
 }
 
 type changeTorrentsOutput struct {
-	Changed int `json:"changed" jsonschema:"the number of torrents that the action changed"`
+	Changed int `json:"changed" jsonschema:"the number of torrents that qui sent the action to"`
 }
 
 func (in changeTorrentsInput) target() (torrentTarget, error) {
@@ -113,44 +111,50 @@ func (in changeTorrentsInput) refusal() error {
 	return nil
 }
 
-func resolveTorrents(ctx context.Context, c toolCaller, instanceID int, target torrentTarget) (*infohash.Set, error) {
-	filter := target.filter
-	for _, hash := range target.hashes {
-		filter.hashes = append(filter.hashes, hash.String())
-	}
-	for range maxResolveReads {
-		found, settled, err := readTorrentHashes(ctx, c, instanceID, filter)
-		if err != nil || settled {
-			return found, err
-		}
-	}
-	return nil, errListMoved
+type torrentFieldRequest struct {
+	Field   string            `json:"field"`
+	Hashes  []string          `json:"hashes,omitempty"`
+	Filters apiTorrentFilters `json:"filters"`
+	Search  string            `json:"search,omitempty"`
 }
 
-func readTorrentHashes(ctx context.Context, c toolCaller, instanceID int, filter torrentFilter) (*infohash.Set, bool, error) {
+type torrentFieldAnswer struct {
+	Values []string `json:"values"`
+}
+
+func resolveTorrents(ctx context.Context, c toolCaller, instanceID int, target torrentTarget) (*infohash.Set, apiTorrentList, error) {
+	list, err := listTorrents(ctx, c, instanceID, target.filter, url.Values{"limit": {"1"}})
+	if err != nil {
+		return nil, apiTorrentList{}, err
+	}
+	fields := torrentFieldRequest{Field: "hash", Filters: target.filter.apiFilters(), Search: target.filter.Text}
+	for _, hash := range target.hashes {
+		fields.Hashes = append(fields.Hashes, hash.String())
+	}
+	body, err := json.Marshal(fields)
+	if err != nil {
+		return nil, apiTorrentList{}, err
+	}
+	var answer torrentFieldAnswer
+	req := request{path: pathValues{"instanceID": strconv.Itoa(instanceID)}, body: body}
+	if err := c.run(ctx, c.generalRead(routeTorrentField), req, &answer); err != nil {
+		return nil, apiTorrentList{}, err
+	}
 	found := infohash.NewSet()
-	total := 0
-	for page := 0; ; page++ {
-		list, err := listTorrents(ctx, c, instanceID, filter, url.Values{
-			"sort": {"added_on"}, "order": {"asc"}, "limit": {strconv.Itoa(maxListPage)}, "page": {strconv.Itoa(page)},
-		})
-		if err != nil {
-			return nil, false, err
-		}
-		if page == 0 {
-			total = list.Total
-		} else if list.Total != total {
-			return nil, false, nil
-		}
-		for _, row := range list.Torrents {
-			if hash, err := infohash.Parse(*row.Hash); err == nil {
-				found.Add(hash)
-			}
-		}
-		if !list.HasMore || len(list.Torrents) == 0 {
-			return found, true, nil
+	for _, value := range answer.Values {
+		if hash, err := infohash.Parse(value); err == nil {
+			found.Add(hash)
 		}
 	}
+	return found, list, nil
+}
+
+func (in changeTorrentsInput) instanceRefusal(list apiTorrentList) error {
+	if in.Action == "setShareLimit" && !list.ShareLimitsActionSupported {
+		return errors.New("qBittorrent on this instance keeps no share limit action for each torrent, so the limit follows its global action, " +
+			"which can remove torrents; that counts as a delete, and " + deletesTurnedOff)
+	}
+	return nil
 }
 
 func bulkActionSchema() *apiSchema {
@@ -229,8 +233,11 @@ var changeTorrentsTool = namedTool{
 			if err := in.refusal(); err != nil {
 				return nil, changeTorrentsOutput{}, err
 			}
-			found, err := resolveTorrents(ctx, c, in.InstanceID, target)
+			found, list, err := resolveTorrents(ctx, c, in.InstanceID, target)
 			if err != nil {
+				return nil, changeTorrentsOutput{}, err
+			}
+			if err := in.instanceRefusal(list); err != nil {
 				return nil, changeTorrentsOutput{}, err
 			}
 			if found.Len() == 0 {

@@ -225,3 +225,16 @@ func TestMCPChangeTorrentsCountsEveryPageOfALargeLibrary(t *testing.T) {
 	require.Len(t, sent, 1)
 	require.Len(t, sentHashes(sent[0]), count)
 }
+
+func TestMCPChangeTorrentsRefusesAShareLimitThatQBittorrentCannotKeepFromRemoving(t *testing.T) {
+	rig := newTorrentListRig(t, "2.15.0")
+	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}))
+
+	result := callTool(t, session, "change_torrents", `{"instance_id":1,"action":"setShareLimit","hashes":["`+listHashMovie+`"],"options":{"ratioLimit":2,"shareLimitAction":"Stop"}}`)
+	require.True(t, result.IsError, "qBittorrent below Web API 2.15.1 drops the action and applies its global one: %s", toolText(result))
+	require.Contains(t, toolText(result), "deletes are turned off in qui's MCP settings")
+	require.Empty(t, rig.writes.list())
+
+	result = callTool(t, session, "change_torrents", `{"instance_id":1,"action":"pause","hashes":["`+listHashMovie+`"]}`)
+	require.False(t, result.IsError, "other actions still run there: %s", toolText(result))
+}

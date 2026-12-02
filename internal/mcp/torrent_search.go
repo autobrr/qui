@@ -103,7 +103,8 @@ type apiTorrentList struct {
 	Counts    apiTorrentCounts `json:"counts"`
 	ExprError string           `json:"exprError"`
 
-	TrackerHealthSupported bool `json:"trackerHealthSupported"`
+	TrackerHealthSupported     bool `json:"trackerHealthSupported"`
+	ShareLimitsActionSupported bool `json:"shareLimitsActionSupported"`
 }
 
 func (l apiTorrentList) totals() torrentTotals {
