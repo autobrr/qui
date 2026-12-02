@@ -26,6 +26,8 @@ import (
 	"modernc.org/sqlite"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/fsops/local"
 )
 
 //go:embed migrations/*.sql
@@ -39,6 +41,7 @@ type DB struct {
 	stmtMu      sync.RWMutex
 	dialect     Dialect
 	sqlitePath  string
+	statfs      func(ctx context.Context, dir string) (*fsops.StatfsResult, error)
 
 	freshInstall bool
 
@@ -598,6 +601,7 @@ func openSQLite(opts OpenOptions) (*DB, PreMigrationCopy, error) {
 		readerStmts: newStmtCache(),
 		dialect:     DialectSQLite,
 		sqlitePath:  databasePath,
+		statfs:      local.NewBackend().Statfs,
 		writerSem:   make(chan struct{}, 1),
 	}
 
