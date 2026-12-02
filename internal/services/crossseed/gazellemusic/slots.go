@@ -31,11 +31,13 @@ type siteSlot struct {
 }
 
 func NewRequestSlots() *RequestSlots {
-	return newRequestSlots(func(site Site) time.Duration {
-		period := time.Duration(site.RatePeriod) * time.Second
-		limit := time.Duration(site.RateLimit)
-		return (period + limit - 1) / limit
-	})
+	return newRequestSlots(Site.RequestInterval)
+}
+
+func (site Site) RequestInterval() time.Duration {
+	period := time.Duration(site.RatePeriod) * time.Second
+	limit := time.Duration(site.RateLimit)
+	return (period + limit - 1) / limit
 }
 
 func NewUnpacedRequestSlots() *RequestSlots {
@@ -56,6 +58,17 @@ func newRequestSlots(interval func(Site) time.Duration) *RequestSlots {
 
 func (s *RequestSlots) take(ctx context.Context, host string, cooldownWait time.Duration) error {
 	return s.bySite[host].take(ctx, cooldownWait)
+}
+
+func (s *RequestSlots) CooldownEnd(hosts []string) time.Time {
+	var end time.Time
+	for _, host := range hosts {
+		slot := s.bySite[host]
+		slot.mu.Lock()
+		end = later(end, slot.cooldownEnd)
+		slot.mu.Unlock()
+	}
+	return end
 }
 
 func (s *RequestSlots) refuse(host string, cooldown time.Duration) *RateLimitedError {

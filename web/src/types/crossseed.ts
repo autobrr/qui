@@ -494,6 +494,7 @@ export interface CrossSeedSearchStatus {
   nextRunAt?: string
   nextScheduledRunAt?: string
   effectiveIntervalSeconds?: number
+  secondsPerTorrent?: number
 }
 
 export interface SeasonPackRun {

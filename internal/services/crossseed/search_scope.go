@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -282,6 +283,16 @@ func (f searchScopeFacts) picked() bool {
 
 func (r resolvedSitePick) asksGazelle(keys []string) bool {
 	return len(keys) > 0 && r.pick.Every() || slices.ContainsFunc(r.pick.GazelleSites, func(host string) bool { return slices.Contains(keys, host) })
+}
+
+func (r resolvedSitePick) gazellePace(keys []string) time.Duration {
+	var slowest time.Duration
+	for _, site := range gazellemusic.Sites() {
+		if slices.Contains(keys, site.Host) && (r.pick.Every() || slices.Contains(r.pick.GazelleSites, site.Host)) {
+			slowest = max(slowest, site.RequestInterval())
+		}
+	}
+	return 2 * slowest
 }
 
 func (s *Service) runIndexerIDs(ctx context.Context, r resolvedSitePick, gazelleKeys []string) ([]int, error) {
