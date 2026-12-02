@@ -32,7 +32,7 @@ export const SAMPLE_FILE = JSON.stringify({
         { name: "Up limit: big ratio", trackerPattern: "*", conditions: { schemaVersion: "1", speedLimits: { enabled: true, uploadKiB: 20480 } } },
       ],
     },
-    { name: "secondary", workflows: [{ name: "Broken rule from an old blog post" }] },
+    { name: "secondary", workflows: [{ name: "Tag: cross-seeds" }] },
     { name: "hbd 8TB", workflows: [{ name: "Tag: Tier1", trackerPattern: "*", conditions: { schemaVersion: "1", tags: [{ enabled: true, tags: ["tier1"], mode: "full" }] } }] },
   ],
 }, null, 2)

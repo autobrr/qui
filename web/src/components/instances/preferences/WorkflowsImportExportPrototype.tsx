@@ -126,12 +126,12 @@ function ImportDialog({ open, onOpenChange, instances, preset }: { open: boolean
       <DialogContent className="sm:max-w-2xl max-h-[85dvh] flex flex-col">
         <DialogHeader>
           <DialogTitle>{preset === null ? "Import workflows" : `Import workflows into ${nameOf(preset, instances)}`}</DialogTitle>
-          <DialogDescription>Files from Export, a community repo, or a pasted workflow. One workflow, a list, or a whole qui export. Everything comes in turned off.</DialogDescription>
+          <DialogDescription>Imported workflows start turned off.</DialogDescription>
         </DialogHeader>
 
         {result === null ? (
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
-            <div className="flex items-center gap-2">
+          <div className="min-h-0 flex-1 flex flex-col gap-4">
+            <div className="flex shrink-0 items-center gap-2">
               <Button variant="outline" size="sm" asChild>
                 <label className="cursor-pointer">
                   <FileUp className="h-4 w-4 mr-2" />Choose files
@@ -141,18 +141,18 @@ function ImportDialog({ open, onOpenChange, instances, preset }: { open: boolean
               <span className="text-xs text-muted-foreground truncate flex-1">{files.length ? files.map(f => f.label).join(", ") : "No files chosen"}</span>
               <Button variant="link" size="xs" onClick={() => setPaste(SAMPLE_FILE)}>Sample qui export (prototype)</Button>
             </div>
-            <div className="space-y-1.5">
+            <div className="min-h-24 flex-1 flex flex-col gap-1.5 [&_.cm-theme]:min-h-0 [&_.cm-theme]:flex-1 [&_.cm-theme]:flex [&_.cm-theme]:flex-col [&_.cm-editor]:min-h-0! [&_.cm-editor]:max-h-none! [&_.cm-editor]:flex-1 [&_.cm-editor]:overflow-hidden [&_.cm-scroller]:min-h-0 overflow-hidden">
               <Label>Or paste JSON</Label>
               <JsonEditor value={paste} onChange={setPaste} placeholder='{ "name": "...", "conditions": { ... } }' aria-label="Workflow JSON" />
             </div>
             {plain && (
-              <div className="grid grid-cols-[1fr_14rem] items-center gap-3">
+              <div className="grid shrink-0 grid-cols-[1fr_14rem] items-center gap-3">
                 <span className="text-sm">{plain.items.length} workflows <span className="text-muted-foreground">from {plain.source}</span></span>
                 <MappingSelect value={into} onChange={t => t !== "skip" && setInto(t)} instances={instances} />
               </div>
             )}
             {fileParts.length > 0 && (
-              <div className="space-y-2">
+              <div className="shrink-0 space-y-2">
                 <Label>Where each part goes</Label>
                 <div className="rounded-lg border divide-y">
                   {fileParts.map(p => (
@@ -162,7 +162,6 @@ function ImportDialog({ open, onOpenChange, instances, preset }: { open: boolean
                     </div>
                   ))}
                 </div>
-                <p className="text-xs text-muted-foreground">A part goes to the instance with the same name. A part with no match is skipped until you pick one.</p>
               </div>
             )}
           </div>
