@@ -210,6 +210,7 @@ func TestMCPOperationToolsRunOnlyThePairsThatTheReachAllows(t *testing.T) {
 				require.Contains(t, text, "`"+entry.Tools[0]+"`", entry.Key())
 			case qmcp.ReachOffLimits:
 				require.Contains(t, text, entry.Reason, entry.Key())
+				require.True(t, strings.HasSuffix(entry.Reason, "do this in qui"), entry.Key())
 			case qmcp.ReachDestructive:
 				require.Contains(t, text, "deletes run through `delete_operation`", entry.Key())
 			default:
