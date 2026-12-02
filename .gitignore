@@ -55,6 +55,7 @@ cpu.pprof
 # Legacy fetch target for premium themes; keeps old checkouts from staging them.
 web/src/themes/premium/
 /THIRD_PARTY_NOTICES
+/vendor/
 
 # Preserve files
 !.gitkeep

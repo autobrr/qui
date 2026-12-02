@@ -91,7 +91,7 @@
     "title": "Torrent eliminati",
     "description": "Chi ha eliminato ogni torrent e i valori con cui è terminato. L'eliminazione più recente è la prima.",
     "filters": {
-      "all": "Tutti",
+      "label": "Eliminato da",
       "automation": "Automazioni",
       "user": "Tu",
       "other": "Altro"

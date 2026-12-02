@@ -579,6 +579,12 @@ func (s *Service) askGazelleSite(
 		if limited, ok := errors.AsType[*gazellemusic.RateLimitedError](matchErr); ok {
 			return lookup.rateLimited(limited), nil
 		}
+		if serverErr, ok := errors.AsType[*gazellemusic.ServerError](matchErr); ok {
+			return lookup.serverError(serverErr), nil
+		}
+		if errors.Is(matchErr, gazellemusic.ErrNoAnswer) {
+			return lookup.failed(GazelleReasonNoAnswer, matchErr.Error()), nil
+		}
 		if errors.Is(matchErr, context.DeadlineExceeded) {
 			return lookup.failed(GazelleReasonTimedOut, matchErr.Error()), nil
 		}
@@ -653,7 +659,7 @@ func (s *Service) startGazelleSearch(
 		defer cancel()
 		outcome := s.searchGazelleMatches(gazelleCtx, sourceTorrent, sourceFiles, scope, clients)
 		for i, l := range outcome.lookups {
-			if l.Reason == GazelleReasonTimedOut && ctx.Err() != nil {
+			if (l.Reason == GazelleReasonTimedOut || l.Reason == GazelleReasonNoAnswer) && ctx.Err() != nil {
 				outcome.lookups[i].Reason = GazelleReasonError
 			}
 		}

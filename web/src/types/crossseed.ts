@@ -40,6 +40,8 @@ export type CrossSeedGazelleLookupReason =
   | "not_music"
   | "key_rejected"
   | "timed_out"
+  | "no_answer"
+  | "server_error"
   | "rate_limited"
   | "error"
 
@@ -52,6 +54,7 @@ export interface CrossSeedGazelleLookup {
   reason?: CrossSeedGazelleLookupReason
   detail?: FailureReason
   retryAt?: string
+  httpStatus?: number
   replacedIndexerIds?: number[]
 }
 

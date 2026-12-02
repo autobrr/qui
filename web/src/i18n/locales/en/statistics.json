@@ -90,7 +90,7 @@
     "title": "Deleted torrents",
     "description": "Who deleted each torrent, and the numbers that it ended with. The newest delete is first.",
     "filters": {
-      "all": "All",
+      "label": "Deleted by",
       "automation": "Automations",
       "user": "You",
       "other": "Other"

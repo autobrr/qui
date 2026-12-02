@@ -399,7 +399,7 @@ func TestSearchRunLoop_GazelleTimeoutStartsNoCooldown(t *testing.T) {
 	require.Len(t, state.run.Results, 1, "a timeout is one row")
 	require.Equal(t, models.CrossSeedSearchResultStatusFailed, state.run.Results[0].Status)
 	require.Equal(t, "Orpheus (API)", state.run.Results[0].IndexerName)
-	require.Equal(t, "timed out", state.run.Results[0].Message)
+	require.Equal(t, "the site didn't answer and may be down", state.run.Results[0].Message)
 	_, found, err := svc.automationStore.GetSearchHistory(t.Context(), state.opts.InstanceID, torrent.Hash)
 	require.NoError(t, err)
 	require.False(t, found, "a RED/OPS timeout must start no cooldown")
@@ -527,7 +527,7 @@ func TestSearchRunLoop_GazelleTimeoutBesideTorznabMatchIsRecorded(t *testing.T) 
 	for _, result := range state.run.Results {
 		messages = append(messages, result.Message)
 	}
-	require.Contains(t, messages, "timed out")
+	require.Contains(t, messages, "the site didn't answer and may be down")
 }
 
 func TestSearchRunLoop_TorznabSearchFailureIsReported(t *testing.T) {

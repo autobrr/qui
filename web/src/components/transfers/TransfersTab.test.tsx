@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 import { useIncognito } from "@/lib/incognito"
 import type { TransferDetail, TransferList, TransferRow } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
@@ -82,6 +83,9 @@ const detail: TransferDetail = {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  seedAndMarkReady({})
   requests = []
   server.use(
     http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])),
@@ -161,6 +165,38 @@ function answerBulk(result: { done: number; skipped: number; failed: number; rea
 const stepLabels = (dialog: HTMLElement) =>
   within(within(dialog).getByRole("tabpanel")).getAllByRole("listitem").map(item => item.querySelector("div > span")?.textContent)
 
+function serveWaitingAndFailed(waiting = 12, failed = 7) {
+  const counts = { active: 0, waiting, finished: 0, failed }
+  server.use(http.get("*/api/transfers", ({ request }) => {
+    const query = new URL(request.url).searchParams
+    const offset = Number(query.get("offset"))
+    const filter = query.get("filter") ?? "all"
+    requests.push(`GET /api/transfers?${query}`)
+    const state = filter === "failed" ? "failed" : "waiting"
+    const total = filter === "failed" ? counts.failed : counts.waiting + counts.failed
+    const rows = Array.from({ length: Math.min(5, total - offset) }, (_, i) =>
+      row({ id: (filter === "failed" ? 995 : 1000) - offset - i, state, hash: `${filter}${offset + i}`, name: `Built.${filter}.E${offset + i + 1}.1080p-GRP` }))
+    return HttpResponse.json({ rows, counts })
+  }))
+}
+
+async function tickTwoRowsOnPageTwo() {
+  renderTab(5)
+  const pages = await screen.findByRole("navigation", { name: "Pages of the list" })
+  fireEvent.click(within(pages).getByRole("button", { name: "Next" }))
+  await tick("Built.all.E6.1080p-GRP")
+  await tick("Built.all.E7.1080p-GRP")
+  expect(within(selectionBar()!).getByText("2 selected")).toBeTruthy()
+}
+
+async function expectFirstFailedPageWithNoTicks() {
+  await screen.findByText("Built.failed.E1.1080p-GRP")
+  expect(requests).toContain("GET /api/transfers?limit=5&offset=0&filter=failed")
+  expect(within(screen.getByRole("navigation", { name: "Pages of the list" })).getByText("1–5 of 7")).toBeTruthy()
+  expect(selectionBar()).toBeNull()
+  expect(screen.getAllByRole("checkbox").map(box => box.getAttribute("data-state"))).toEqual(Array(6).fill("unchecked"))
+}
+
 describe("the Transfers tab", () => {
   it("shows each row with what it allows, and lists the rows of a filter, with the count of each filter", async () => {
     renderTab()
@@ -192,9 +228,8 @@ describe("the Transfers tab", () => {
     expect(retryRow.textContent).toMatch(/Retry in \d+ years?/)
     expect(buttonNames(retryRow)).toEqual(["Details", "Retry", "Cancel"])
 
-    const filters = within(screen.getByRole("tablist", { name: "Show" })).getAllByRole("tab")
-      .map(filter => Array.from(filter.childNodes, node => node.textContent))
-    expect(filters).toEqual([["All", "4"], ["Active", "1"], ["Waiting", "0"], ["Finished", "1"], ["Failed", "2"]])
+    const filters = within(screen.getByRole("tablist", { name: "Show" })).getAllByRole("tab").map(filter => filter.textContent)
+    expect(filters).toEqual(["All 4", "Active 1", "Waiting 0", "Finished 1", "Failed 2"])
 
     const failedFilter = screen.getByRole("tab", { name: /^Failed/ })
     fireEvent.mouseDown(failedFilter, { button: 0 })
@@ -242,6 +277,100 @@ describe("the Transfers tab", () => {
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView
     }
+  })
+
+  it("goes back to the first page and clears the picked rows when the user picks another filter", async () => {
+    serveWaitingAndFailed()
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      await tickTwoRowsOnPageTwo()
+
+      fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
+
+      await expectFirstFailedPageWithNoTicks()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("opens the first page of a picked filter that has fewer pages than the page that showed", async () => {
+    serveWaitingAndFailed(20, 8)
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      renderTab(5)
+      const pages = await screen.findByRole("navigation", { name: "Pages of the list" })
+      for (const shown of ["6–10", "11–15", "16–20"]) {
+        fireEvent.click(within(pages).getByRole("button", { name: "Next" }))
+        await within(pages).findByText(`${shown} of 28`)
+      }
+
+      fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
+
+      await screen.findByText("Built.failed.E1.1080p-GRP")
+      expect(within(screen.getByRole("navigation", { name: "Pages of the list" })).getByText("1–5 of 8")).toBeTruthy()
+      expect(requests.filter(request => request.includes("filter=failed"))).toEqual(["GET /api/transfers?limit=5&offset=0&filter=failed"])
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("starts no Shift range from a row that was ticked before a switch to another filter and back", async () => {
+    serveWaitingAndFailed()
+    renderTab(5)
+    await tick("Built.all.E1.1080p-GRP")
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
+    await screen.findByText("Built.failed.E1.1080p-GRP")
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^All/ }), { button: 0 })
+    await screen.findByText("Built.all.E1.1080p-GRP")
+
+    await tick("Built.all.E3.1080p-GRP", true)
+
+    expect(within(selectionBar()!).getByText("1 selected")).toBeTruthy()
+  })
+
+  it("goes back to the first page and clears the picked rows when another browser picks another filter", async () => {
+    serveWaitingAndFailed()
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      await tickTwoRowsOnPageTwo()
+
+      act(() => { applyServerSettings({ "qui-list-filter:transfers": JSON.stringify("failed") }) })
+
+      await expectFirstFailedPageWithNoTicks()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("closes the question of a bulk step and sends nothing when another browser picks another filter", async () => {
+    serveWaitingAndFailed()
+    answerBulk({ done: 7, skipped: 0, failed: 0, reasons: [] })
+    renderTab(5)
+    await rowOf("Built.all.E1.1080p-GRP")
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select the rows of this page" }))
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Select all 19" }))
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Remove" }))
+    await screen.findByRole("alertdialog")
+
+    act(() => { applyServerSettings({ "qui-list-filter:transfers": JSON.stringify("failed") }) })
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    await screen.findByText("Built.failed.E1.1080p-GRP")
+    expect(selectionBar()).toBeNull()
+    expect(requests.filter(request => request.startsWith("POST"))).toEqual([])
+  })
+
+  it("opens on the filter that the user picked last", async () => {
+    renderTab()
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /^Failed/ }), { button: 0 })
+    await waitFor(() => expect(screen.queryByText("Show.S01.1080p-GRP")).toBeNull())
+    cleanup()
+    requests = []
+
+    renderTab()
+    await screen.findByText("Film.2019.2160p-ABC")
+    expect(screen.getByRole("tab", { selected: true }).textContent).toMatch(/^Failed/)
+    expect(requests).toEqual(["GET /api/transfers?filter=failed"])
   })
 
   it("shows no pages when the rows fit on one page", async () => {

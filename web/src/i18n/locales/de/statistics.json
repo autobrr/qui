@@ -90,7 +90,7 @@
     "title": "Gelöschte Torrents",
     "description": "Wer jeden Torrent gelöscht hat und mit welchen Werten er endete. Die neueste Löschung steht oben.",
     "filters": {
-      "all": "Alle",
+      "label": "Gelöscht von",
       "automation": "Automatisierungen",
       "user": "Du",
       "other": "Andere"

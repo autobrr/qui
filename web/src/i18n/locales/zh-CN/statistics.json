@@ -89,7 +89,7 @@
     "title": "已删除的种子",
     "description": "谁删除了每个种子，以及种子最终的数据。最新的删除排在最前。",
     "filters": {
-      "all": "全部",
+      "label": "删除者",
       "automation": "自动化",
       "user": "你",
       "other": "其他"

@@ -1000,9 +1000,9 @@ function RefreshCountdown({ until }: { until: number }) {
 
 function Warning({ children }: { children: string }) {
   return (
-    <div className="flex items-center gap-1.5 text-xs text-warning">
-      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-      <span>{children}</span>
+    <div className="flex items-start gap-1.5 text-xs text-warning">
+      <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
+      <span className="text-pretty">{children}</span>
     </div>
   )
 }
