@@ -235,6 +235,11 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 		})
 	}
 
+	t.Run("an Instance limit hides a tool whose every Operation spans every instance", func(t *testing.T) {
+		key := newUsedAPIKey(t, rig.authDB, "limited", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []int{1})
+		require.Equal(t, []string{"get_operation", "read_operation", "search_operations"}, toolNames(t, rig.mcpClient(t, key)))
+	})
+
 	t.Run("each tool declares its answer and its hints for hosts", func(t *testing.T) {
 		changes := []string{"run_operation", "write_operation"}
 		reachesOutside := []string{"read_operation", "run_operation", "write_operation"}
@@ -248,7 +253,7 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 			require.Equal(t, slices.Contains(reachesOutside, tool.Name), *tool.Annotations.OpenWorldHint, tool.Name)
 			if slices.Contains(changes, tool.Name) {
 				require.NotNil(t, tool.Annotations.DestructiveHint, tool.Name)
-				require.False(t, *tool.Annotations.DestructiveHint, "%s refuses every delete", tool.Name)
+				require.Equal(t, tool.Name == "write_operation", *tool.Annotations.DestructiveHint, "write_operation can overwrite a value: %s", tool.Name)
 			}
 		}
 	})

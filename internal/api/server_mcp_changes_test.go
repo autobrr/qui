@@ -280,6 +280,13 @@ func TestMCPChangeToolsRecordEachChange(t *testing.T) {
 	require.Len(t, lines, 1)
 	require.Contains(t, lines[0], `"tool":"run_operation"`)
 
+	lines = changeLines(t, func() {
+		result := callTool(t, session, "write_operation", `{"operation":"POST /dir-scan/directories","path":{"instanceID":2},"body":{"path":"/data/mcp","targetInstanceId":1}}`)
+		require.False(t, result.IsError, toolText(result))
+	})
+	require.Len(t, lines, 1)
+	require.NotContains(t, lines[0], `"instance"`, "a path value that the route does not take names no instance")
+
 	require.Empty(t, changeLines(t, func() {
 		result := callTool(t, session, "read_operation", `{"operation":"GET /instances/{instanceID}/rss/rules","path":{"instanceID":1}}`)
 		require.False(t, result.IsError, toolText(result))
