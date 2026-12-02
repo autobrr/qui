@@ -5,17 +5,20 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Field } from "@/components/kit/Field"
 import { Section } from "@/components/kit/Section"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { databaseShrinkQuery } from "@/hooks/useDatabaseShrink"
 import { api } from "@/lib/api"
+import { formatBytes } from "@/lib/utils"
 import type { UpdateChannel, UpdateChannelSettings as Settings } from "@/types"
 
 const UPDATE_CHANNEL_QUERY_KEY = ["update-channel"] as const
+const ROLLBACK_DOCS_URL = "https://getqui.com/docs/getting-started/installation#roll-back-an-update"
 
 const CHANNELS = [
   { value: "stable", labelKey: "application.channel.stable" },
@@ -26,6 +29,28 @@ function isUpdateChannel(value: string): value is UpdateChannel {
   return CHANNELS.some((channel) => channel.value === value)
 }
 
+function confirmNightlyDescriptionKey(engine: string | undefined, copyFits: boolean) {
+  if (engine === "sqlite") {
+    return copyFits ? "application.channel.confirmNightlyDescriptionSqlite" : "application.channel.confirmNightlyDescriptionSqliteLowSpace"
+  }
+  if (engine === "postgres") {
+    return "application.channel.confirmNightlyDescriptionPostgres"
+  }
+  return "application.channel.confirmNightlyDescription"
+}
+
+function StableOnNightlyBuildNote({ engine }: { engine: string | undefined }) {
+  const { t } = useTranslation("settings")
+  const docs = <a href={ROLLBACK_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />
+  if (engine === "sqlite") {
+    return <Trans t={t} i18nKey="application.channel.stableOnNightlyBuildSqlite" components={{ docs }} />
+  }
+  if (engine === "postgres") {
+    return <Trans t={t} i18nKey="application.channel.stableOnNightlyBuildPostgres" components={{ docs }} />
+  }
+  return t("application.channel.stableOnNightlyBuild")
+}
+
 export function UpdateChannelSettings() {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
@@ -34,6 +59,10 @@ export function UpdateChannelSettings() {
     queryKey: UPDATE_CHANNEL_QUERY_KEY,
     queryFn: () => api.getUpdateChannel(),
   })
+  const engine = useQuery({ queryKey: ["application-info"], queryFn: () => api.getApplicationInfo() }).data?.database.engine
+  const shrinkStatus = useQuery({ ...databaseShrinkQuery, enabled: confirmNightly && engine === "sqlite" }).data
+  const copyFits = shrinkStatus?.preMigrationCopy.fits === true
+  const lowSpace = engine === "sqlite" && shrinkStatus?.available === true && !copyFits
   const mutation = useMutation({
     mutationFn: (channel: UpdateChannel) => api.setUpdateChannel(channel),
     onSuccess: async (settings) => {
@@ -68,7 +97,7 @@ export function UpdateChannelSettings() {
         <Field
           label={t("application.channel.label")}
           help={t("application.channel.help")}
-          description={stuckOnNightly ? t("application.channel.stableOnNightlyBuild") : undefined}
+          description={stuckOnNightly ? <StableOnNightlyBuildNote engine={engine} /> : undefined}
         >
           {(control) => (
             <Select value={settings.channel} disabled={mutation.isPending} onValueChange={save}>
@@ -90,10 +119,16 @@ export function UpdateChannelSettings() {
         open={confirmNightly}
         onOpenChange={setConfirmNightly}
         title={t("application.channel.confirmNightlyTitle")}
-        description={t("application.channel.confirmNightlyDescription")}
+        description={t(confirmNightlyDescriptionKey(engine, copyFits))}
         confirmLabel={t("application.channel.confirmNightly")}
         onConfirm={() => mutation.mutateAsync("nightly")}
-      />
+      >
+        {lowSpace && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("application.channel.confirmNightlyLowSpace", { size: formatBytes(shrinkStatus.fileBytes), free: formatBytes(shrinkStatus.preMigrationCopy.freeBytes) })}
+          </p>
+        )}
+      </ConfirmDialog>
     </Section>
   )
 }

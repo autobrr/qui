@@ -35,13 +35,14 @@ type Result struct {
 }
 
 type Status struct {
-	Available        bool    `json:"available"`
-	FileBytes        int64   `json:"fileBytes"`
-	FreeBytes        int64   `json:"freeBytes"`
-	NeedBytes        int64   `json:"needBytes"`
-	RestartAvailable bool    `json:"restartAvailable"`
-	Pending          bool    `json:"pending"`
-	Result           *Result `json:"result,omitempty"`
+	Available        bool                           `json:"available"`
+	FileBytes        int64                          `json:"fileBytes"`
+	FreeBytes        int64                          `json:"freeBytes"`
+	NeedBytes        int64                          `json:"needBytes"`
+	PreMigrationCopy database.PreMigrationCopySpace `json:"preMigrationCopy"`
+	RestartAvailable bool                           `json:"restartAvailable"`
+	Pending          bool                           `json:"pending"`
+	Result           *Result                        `json:"result,omitempty"`
 }
 
 type Service struct {
@@ -86,6 +87,9 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	}
 	if status.FreeBytes, err = s.freeBytes(ctx, dataDir); err != nil {
 		return Status{}, fmt.Errorf("read free disk space: %w", err)
+	}
+	if status.PreMigrationCopy, err = s.db.PreMigrationCopySpace(ctx); err != nil {
+		return Status{}, err
 	}
 	if status.Pending, err = s.db.ShrinkPending(ctx); err != nil {
 		return Status{}, err
