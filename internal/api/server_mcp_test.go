@@ -28,9 +28,14 @@ import (
 const mcpToolsList = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 
 var mcpToolInputs = map[string]string{
-	"list_instances": `{}`,
-	"get_torrent":    `{"instance_id":1,"hash":"` + stubHashA + `"}`,
+	"list_instances":    `{}`,
+	"get_torrent":       `{"instance_id":1,"hash":"` + stubHashA + `"}`,
+	"search_operations": `{"words":"torrent trackers web seeds","limit":50}`,
+	"get_operation":     `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds"}`,
+	"read_operation":    `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds","path":{"instanceID":1,"hash":"` + stubHashA + `"}}`,
 }
+
+var everyMCPTool = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "search_operations"}
 
 type apiKeyTransport struct {
 	key  string
@@ -214,9 +219,9 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 		perms []models.Permission
 		want  []string
 	}{
-		{"every Permission", models.AllPermissions(), []string{"get_torrent", "list_instances"}},
-		{"read-only", readPermissions(), []string{"get_torrent", "list_instances"}},
-		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_torrent"}},
+		{"every Permission", models.AllPermissions(), everyMCPTool},
+		{"read-only", readPermissions(), everyMCPTool},
+		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations"}},
 		{"no Permission", nil, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -224,13 +229,15 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 		})
 	}
 
-	t.Run("each tool declares its answer and is read-only", func(t *testing.T) {
+	t.Run("each tool declares its answer and is read-only, and only read_operation reaches outside", func(t *testing.T) {
 		listed, err := rig.mcpClient(t, rig.key(t, models.AllPermissions()...)).ListTools(t.Context(), nil)
 		require.NoError(t, err)
 		for _, tool := range listed.Tools {
 			require.NotNil(t, tool.OutputSchema, tool.Name)
 			require.NotNil(t, tool.Annotations, tool.Name)
 			require.True(t, tool.Annotations.ReadOnlyHint, tool.Name)
+			require.NotNil(t, tool.Annotations.OpenWorldHint, tool.Name)
+			require.Equal(t, tool.Name == "read_operation", *tool.Annotations.OpenWorldHint, tool.Name)
 		}
 	})
 }
@@ -277,7 +284,7 @@ func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
 			require.Contains(t, trackers, rig.plantedValue(t, "announce path key"), "the API itself shows this reader the passkey, so the MCP answers below prove the hiding")
 
 			session := rig.mcpClient(t, key)
-			require.Equal(t, []string{"get_torrent", "list_instances"}, toolNames(t, session))
+			require.Equal(t, everyMCPTool, toolNames(t, session))
 			for _, name := range toolNames(t, session) {
 				input, ok := mcpToolInputs[name]
 				require.True(t, ok, "%s has no input in mcpToolInputs, so this test cannot read it", name)
@@ -338,7 +345,7 @@ func TestMCPClientOutlivesARestartOfQui(t *testing.T) {
 
 	first := serve(listener)
 	session := mcpClientFor(t, first.URL, key)
-	require.Equal(t, []string{"get_torrent", "list_instances"}, toolNames(t, session))
+	require.Equal(t, everyMCPTool, toolNames(t, session))
 	first.Close()
 
 	listener, err = net.Listen("tcp", address)

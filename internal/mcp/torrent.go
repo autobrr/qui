@@ -123,43 +123,50 @@ type getTorrentOutput struct {
 }
 
 var getTorrentInputSchema = sync.OnceValue(func() *jsonschema.Schema {
-	return mustInputSchema[getTorrentInput](map[reflect.Type]*jsonschema.Schema{
+	return mustSchema[getTorrentInput](map[reflect.Type]*jsonschema.Schema{
 		reflect.TypeFor[torrentPart](): {Type: "string", Enum: []any{string(partProperties), string(partTrackers), string(partFiles)}},
 	})
 })
 
+const (
+	routeTorrentProperties = "GET /instances/{instanceID}/torrents/{hash}/properties"
+	routeTorrentTrackers   = "GET /instances/{instanceID}/torrents/{hash}/trackers"
+	routeTorrentFiles      = "GET /instances/{instanceID}/torrents/{hash}/files"
+)
+
 var getTorrentTool = namedTool{
-	operations: []Operation{opTorrentProperties, opTorrentTrackers, opTorrentFiles},
-	add: func(server *sdk.Server, c caller) {
+	name:       "get_torrent",
+	operations: []string{routeTorrentProperties, routeTorrentTrackers, routeTorrentFiles},
+	add: func(server *sdk.Server, c toolCaller) {
 		sdk.AddTool(server, &sdk.Tool{
-			Name: "get_torrent",
+			Name: c.tool,
 			Description: "Gives one torrent by its hash: its properties, its trackers with their status and message, and up to 50 of its files. " +
 				"Use it to find out why a torrent does not download or seed.",
 			Annotations: readOnly(),
 			InputSchema: getTorrentInputSchema(),
-		}, func(_ context.Context, _ *sdk.CallToolRequest, in getTorrentInput) (*sdk.CallToolResult, getTorrentOutput, error) {
-			out, err := getTorrent(c, in)
+		}, func(ctx context.Context, _ *sdk.CallToolRequest, in getTorrentInput) (*sdk.CallToolResult, getTorrentOutput, error) {
+			out, err := getTorrent(ctx, c, in)
 			return nil, out, err
 		})
 	},
 }
 
-func getTorrent(c caller, in getTorrentInput) (getTorrentOutput, error) {
+func getTorrent(ctx context.Context, c toolCaller, in getTorrentInput) (getTorrentOutput, error) {
 	var out getTorrentOutput
-	values := pathValues{"instanceID": strconv.Itoa(in.InstanceID), "hash": in.Hash}
+	req := request{path: pathValues{"instanceID": strconv.Itoa(in.InstanceID), "hash": in.Hash}}
 	parts := in.Parts
 	if len(parts) == 0 {
 		parts = torrentParts
 	}
 	if slices.Contains(parts, partProperties) {
 		out.Properties = &torrentProperties{}
-		if err := c.run(opTorrentProperties, values, nil, out.Properties); err != nil {
+		if err := c.run(ctx, c.operation(routeTorrentProperties), req, out.Properties); err != nil {
 			return getTorrentOutput{}, err
 		}
 	}
 	if slices.Contains(parts, partTrackers) {
 		var trackers []apiTracker
-		if err := c.run(opTorrentTrackers, values, nil, &trackers); err != nil {
+		if err := c.run(ctx, c.operation(routeTorrentTrackers), req, &trackers); err != nil {
 			return getTorrentOutput{}, err
 		}
 		out.Trackers = make([]torrentTracker, 0, len(trackers))
@@ -172,7 +179,7 @@ func getTorrent(c caller, in getTorrentInput) (getTorrentOutput, error) {
 	}
 	if slices.Contains(parts, partFiles) {
 		var files []torrentFile
-		if err := c.run(opTorrentFiles, values, nil, &files); err != nil {
+		if err := c.run(ctx, c.operation(routeTorrentFiles), req, &files); err != nil {
 			return getTorrentOutput{}, err
 		}
 		out.TotalFiles = len(files)
