@@ -17,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useOrphanScanSettings, useUpdateOrphanScanSettings } from "@/hooks/useOrphanScan"
 import type { OrphanScanSettings, OrphanScanSettingsUpdate } from "@/types"
 import { AlertTriangle, Info, Loader2 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -61,26 +61,27 @@ export function OrphanScanSettingsForm({
 
   const [initialAutoCleanupEnabled, setInitialAutoCleanupEnabled] = useState(false)
 
-  useEffect(() => {
-    if (settingsQuery.data) {
-      setSettings({
-        enabled: settingsQuery.data.enabled,
-        gracePeriodMinutes: settingsQuery.data.gracePeriodMinutes,
-        scanIntervalHours: settingsQuery.data.scanIntervalHours,
-        previewSort: settingsQuery.data.previewSort ?? "size_desc",
-        maxFilesPerRun: settingsQuery.data.maxFilesPerRun,
-        ignorePaths: [...settingsQuery.data.ignorePaths],
-        autoCleanupEnabled: settingsQuery.data.autoCleanupEnabled,
-        autoCleanupMaxFiles: settingsQuery.data.autoCleanupMaxFiles,
-        scanDefaultSavePath: settingsQuery.data.scanDefaultSavePath ?? false,
-        scanCategoryPaths: settingsQuery.data.scanCategoryPaths ?? false,
-        deleteAbandonedDirs: settingsQuery.data.deleteAbandonedDirs ?? false,
-      })
-      setIgnorePathsText(settingsQuery.data.ignorePaths.join("\n"))
-      setInitialAutoCleanupEnabled(settingsQuery.data.autoCleanupEnabled)
-      setAutoCleanupAcknowledged(settingsQuery.data.autoCleanupEnabled)
-    }
-  }, [settingsQuery.data])
+  const [syncedData, setSyncedData] = useState<OrphanScanSettings>()
+
+  if (settingsQuery.data && settingsQuery.data !== syncedData) {
+    setSyncedData(settingsQuery.data)
+    setSettings({
+      enabled: settingsQuery.data.enabled,
+      gracePeriodMinutes: settingsQuery.data.gracePeriodMinutes,
+      scanIntervalHours: settingsQuery.data.scanIntervalHours,
+      previewSort: settingsQuery.data.previewSort ?? "size_desc",
+      maxFilesPerRun: settingsQuery.data.maxFilesPerRun,
+      ignorePaths: [...settingsQuery.data.ignorePaths],
+      autoCleanupEnabled: settingsQuery.data.autoCleanupEnabled,
+      autoCleanupMaxFiles: settingsQuery.data.autoCleanupMaxFiles,
+      scanDefaultSavePath: settingsQuery.data.scanDefaultSavePath ?? false,
+      scanCategoryPaths: settingsQuery.data.scanCategoryPaths ?? false,
+      deleteAbandonedDirs: settingsQuery.data.deleteAbandonedDirs ?? false,
+    })
+    setIgnorePathsText(settingsQuery.data.ignorePaths.join("\n"))
+    setInitialAutoCleanupEnabled(settingsQuery.data.autoCleanupEnabled)
+    setAutoCleanupAcknowledged(settingsQuery.data.autoCleanupEnabled)
+  }
 
   const handleAutoCleanupToggle = (checked: boolean) => {
     setSettings(prev => ({ ...prev, autoCleanupEnabled: checked }))

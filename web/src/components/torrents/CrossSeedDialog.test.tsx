@@ -7,11 +7,11 @@ import { closeProblemReport, readProblemReportOpenState } from "@/components/pro
 import { api } from "@/lib/api"
 import type { CrossSeedGazelleLookup, CrossSeedInstanceResult, CrossSeedSearchDecisionTrace } from "@/types"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildCrossSeedTraceReport, CrossSeedDialog, type CrossSeedDialogProps } from "./CrossSeedDialog"
 
 const { toast } = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock("react-i18next", async (importOriginal) => ({ ...(await importOriginal<object>()), useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }) }))
+vi.mock("react-i18next", async (importOriginal) => ({ ...(await importOriginal<object>()), useTranslation: () => ({ t: (key: string, options?: { time?: string }) => options?.time ? `${key} ${options.time}` : key, i18n: { language: "en" } }) }))
 vi.mock("sonner", () => ({ toast }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, search }: { children: React.ReactNode; search?: { tab?: string } }) => <a data-tab={search?.tab}>{children}</a>,
@@ -443,6 +443,42 @@ describe("CrossSeedDialog search scope", () => {
     expect(entryRow("Redacted (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.keyRejected")
     expect(entryRow("Orpheus (API)")?.getAttribute("data-status")).toBe("no_match")
     expect(getByText("crossSeedDialog.trace.copyReport")).toBeTruthy()
+  })
+
+  describe("a rate-limited site", () => {
+    const lookups: CrossSeedGazelleLookup[] = [{ ...ops, status: "failed", reason: "rate_limited", detail: "Orpheus is rate limited until 2026-12-01T14:17:12Z", retryAt: "2026-12-01T14:17:12Z" }]
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+      localStorage.removeItem("qui-datetime-preferences")
+    })
+
+    it("shows the time its cooldown ends later today", () => {
+      vi.setSystemTime(new Date("2026-12-01T09:00:00Z"))
+      render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
+
+      expect(entryRow("Orpheus (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.rateLimited 14:17:12")
+    })
+
+    it("shows the day and the time its cooldown ends on another day", () => {
+      vi.setSystemTime(new Date("2026-11-30T23:50:00Z"))
+      render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
+
+      expect(entryRow("Orpheus (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.rateLimitedLaterDay 2026-12-01 14:17:12")
+    })
+
+    it("shows the time when the saved time zone is one that Intl rejects", () => {
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      localStorage.setItem("qui-datetime-preferences", JSON.stringify({ timezone: "America/Honolulu", timeFormat: "24h", dateFormat: "iso" }))
+      vi.setSystemTime(new Date("2026-12-01T09:00:00Z"))
+      render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
+
+      expect(entryRow("Orpheus (API)")?.textContent).toMatch(/crossSeedDialog\.gazelle\.failed\.rateLimited \d{1,2}:17:12/)
+    })
   })
 
   it("shows no indexers and no search button without RED/OPS keys or Torznab indexers", () => {

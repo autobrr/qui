@@ -400,7 +400,8 @@
     "updateAvailable": "Доступне оновлення",
     "versionAvailable": "Версія {{version}} тепер доступна",
     "dismiss": "Закрити",
-    "whatsNew": "Що нового"
+    "whatsNew": "Що нового",
+    "updatedTo": "Оновлено до {{version}}"
   },
   "whatsNew": {
     "title": "Що нового у {{version}}",
