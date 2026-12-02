@@ -129,7 +129,7 @@ export function SeasonPackRunsPanel({
 
         <CollapsibleContent>
           <div className="space-y-3 pt-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <ListFilter
                 filter={status}
                 label={t("seasonPackRuns.statusFilter")}
