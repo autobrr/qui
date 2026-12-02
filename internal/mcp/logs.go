@@ -123,33 +123,41 @@ func readLogPiece(ctx context.Context, c toolCaller, in readLogsInput) (readLogs
 		return readLogsOutput{}, err
 	}
 
-	before := at.offset - min(at.offset, sealSize)
+	headSize := min(at.offset, headBytes)
 	zipped := strings.HasSuffix(in.File, ".gz")
-	header := http.Header{}
-	if before > 0 && !zipped {
-		header.Set("Range", "bytes="+strconv.FormatInt(before, 10)+"-")
-	}
 	changed := fmt.Errorf("%s changed since the cursor, because qui rotated it; list the files and read again", in.File)
+	file := pathValues{"filename": in.File}
 	var piece logPiece
-	err = c.stream(ctx, c.operation(routeLogFile), pathValues{"filename": in.File}, header, func(body io.Reader) error {
-		if zipped {
+	read := func(body io.Reader, from int64, head []byte) error {
+		if from == 0 {
+			head = make([]byte, headSize)
+			if _, err := io.ReadFull(body, head); err != nil || crc32.ChecksumIEEE(head) != at.head {
+				return changed
+			}
+			from = headSize
+		}
+		last := lastByte{}
+		if len(head) > 0 {
+			last.b = head[len(head)-1]
+		}
+		if _, err := io.CopyN(&last, body, at.offset-from); err != nil || (at.offset > 0 && last.b != '\n') {
+			return changed
+		}
+		var err error
+		piece, err = query.read(ctx, body, at.offset, size, head)
+		return err
+	}
+	if zipped {
+		err = c.stream(ctx, c.operation(routeLogFile), file, http.Header{}, func(body io.Reader) error {
 			unpacked, err := gzip.NewReader(body)
 			if err != nil {
 				return fmt.Errorf("%s does not unpack: %w", in.File, err)
 			}
-			if _, err := io.CopyN(io.Discard, unpacked, before); err != nil {
-				return errors.Join(changed, err)
-			}
-			body = unpacked
-		}
-		var prefix seal
-		prefix.tail = make([]byte, at.offset-before)
-		if _, err := io.ReadFull(body, prefix.tail); err != nil || prefix.sum() != at.seal {
-			return changed
-		}
-		piece, err = query.read(ctx, body, at.offset, size, prefix)
-		return err
-	})
+			return read(unpacked, 0, nil)
+		})
+	} else {
+		err = readPlainLog(ctx, c, file, at, changed, read)
+	}
 	if refused, ok := errors.AsType[refusedError](err); ok && refused.status == http.StatusRequestedRangeNotSatisfiable {
 		return readLogsOutput{}, changed
 	}
@@ -163,14 +171,47 @@ func readLogPiece(ctx context.Context, c toolCaller, in readLogsInput) (readLogs
 	return out, nil
 }
 
+func readPlainLog(ctx context.Context, c toolCaller, file pathValues, at logCursor, changed error, read func(io.Reader, int64, []byte) error) error {
+	if at.offset <= headBytes {
+		return c.stream(ctx, c.operation(routeLogFile), file, http.Header{}, func(body io.Reader) error { return read(body, 0, nil) })
+	}
+	head := make([]byte, headBytes)
+	headRange := http.Header{"Range": {"bytes=0-" + strconv.Itoa(headBytes-1)}}
+	err := c.stream(ctx, c.operation(routeLogFile), file, headRange, func(body io.Reader) error {
+		if _, err := io.ReadFull(body, head); err != nil || crc32.ChecksumIEEE(head) != at.head {
+			return changed
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	from := at.offset - 1
+	rest := http.Header{"Range": {"bytes=" + strconv.FormatInt(from, 10) + "-"}}
+	return c.stream(ctx, c.operation(routeLogFile), file, rest, func(body io.Reader) error { return read(body, from, head) })
+}
+
+type lastByte struct {
+	b byte
+}
+
+func (l *lastByte) Write(p []byte) (int, error) {
+	if len(p) > 0 {
+		l.b = p[len(p)-1]
+	}
+	return len(p), nil
+}
+
+const headBytes = 64
+
 type logCursor struct {
 	offset int64
-	seal   uint32
+	head   uint32
 }
 
 func parseLogCursor(text string) (logCursor, error) {
 	if text == "" {
-		return logCursor{seal: crc32.ChecksumIEEE(nil)}, nil
+		return logCursor{head: crc32.ChecksumIEEE(nil)}, nil
 	}
 	offset, sum, found := strings.Cut(text, ":")
 	parsedOffset, offsetErr := strconv.ParseInt(offset, 10, 64)
@@ -178,30 +219,9 @@ func parseLogCursor(text string) (logCursor, error) {
 	if !found || offsetErr != nil || sumErr != nil || parsedOffset < 0 {
 		return logCursor{}, fmt.Errorf("cursor %q is not a cursor that read_logs gave", text)
 	}
-	return logCursor{offset: parsedOffset, seal: uint32(parsedSum)}, nil
+	return logCursor{offset: parsedOffset, head: uint32(parsedSum)}, nil
 }
 
 func (c logCursor) String() string {
-	return strconv.FormatInt(c.offset, 10) + ":" + strconv.FormatUint(uint64(c.seal), 16)
-}
-
-const sealSize = 64
-
-type seal struct {
-	tail []byte
-}
-
-func (s *seal) add(p []byte) {
-	if len(p) >= sealSize {
-		s.tail = append(s.tail[:0], p[len(p)-sealSize:]...)
-		return
-	}
-	if over := len(s.tail) + len(p) - sealSize; over > 0 {
-		s.tail = append(s.tail[:0], s.tail[over:]...)
-	}
-	s.tail = append(s.tail, p...)
-}
-
-func (s *seal) sum() uint32 {
-	return crc32.ChecksumIEEE(s.tail)
+	return strconv.FormatInt(c.offset, 10) + ":" + strconv.FormatUint(uint64(c.head), 16)
 }

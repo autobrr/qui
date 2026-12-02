@@ -11,6 +11,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"strings"
 	"time"
@@ -60,7 +61,7 @@ type logPiece struct {
 	more bool
 }
 
-func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size int, sealed seal) (logPiece, error) {
+func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size int, head []byte) (logPiece, error) {
 	lines := bufio.NewReaderSize(body, lineBufferSize)
 	var text strings.Builder
 	var line logLine
@@ -77,10 +78,10 @@ func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size i
 		if line.length > 0 {
 			scrubbed, keep := q.pass(line)
 			if keep && text.Len() > 0 && text.Len()+len(scrubbed) > size {
-				return logPiece{text: text.String(), next: logCursor{offset: at, seal: sealed.sum()}, more: true}, nil
+				return logPiece{text: text.String(), next: logCursor{offset: at, head: crc32.ChecksumIEEE(head)}, more: true}, nil
 			}
 			at += line.length
-			sealed.add(line.end.tail)
+			head = append(head, line.text[:min(len(line.text), headBytes-len(head))]...)
 			if keep {
 				text.WriteString(scrubbed)
 			}
@@ -94,7 +95,6 @@ func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size i
 type logLine struct {
 	text   []byte
 	length int64
-	end    seal
 }
 
 func (l *logLine) long() bool {
@@ -102,11 +102,10 @@ func (l *logLine) long() bool {
 }
 
 func (l *logLine) next(lines *bufio.Reader) error {
-	l.text, l.length, l.end.tail = l.text[:0], 0, l.end.tail[:0]
+	l.text, l.length = l.text[:0], 0
 	for {
 		chunk, err := lines.ReadSlice('\n')
 		l.length += int64(len(chunk))
-		l.end.add(chunk)
 		if len(l.text)+len(chunk) <= maxPieceSize {
 			l.text = append(l.text, chunk...)
 		}
@@ -125,7 +124,7 @@ func (q lineQuery) pass(line logLine) (string, bool) {
 	if line.long() {
 		return fmt.Sprintf("[read_logs left out a line of %d bytes, longer than %d]\n", line.length, maxPieceSize), !q.filters()
 	}
-	if q.text != "" && !bytes.Contains(bytes.ToLower(line.text), []byte(q.text)) {
+	if q.text != "" && !bytes.Contains(bytes.ToLower(line.text), []byte(q.text)) && !redact.HasSecretMarker(line.text) {
 		return "", false
 	}
 	if q.byLevel || !q.since.IsZero() || !q.until.IsZero() {
@@ -135,7 +134,7 @@ func (q lineQuery) pass(line logLine) (string, bool) {
 		}
 		if q.byLevel {
 			level, err := zerolog.ParseLevel(head.Level)
-			if err != nil || level < q.level {
+			if err != nil || level < q.level || level > zerolog.PanicLevel {
 				return "", false
 			}
 		}

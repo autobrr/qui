@@ -210,7 +210,8 @@ func TestMCPReadLogsJoinsPiecesToTheScrubbedFile(t *testing.T) {
 
 func TestMCPReadLogsFilters(t *testing.T) {
 	lines := fixtureLines(400)
-	rig := newLogsRig(t, joinLines(lines)+"a line that is not JSON and names cross-seed\n")
+	unlisted := "a line that is not JSON and names cross-seed\n" + `{"time":"2026-11-30T21:00:00Z","message":"a line with no level names cross-seed"}` + "\n"
+	rig := newLogsRig(t, joinLines(lines)+unlisted)
 	since, until := logStart.Add(100*time.Minute), logStart.Add(150*time.Minute)
 
 	for _, tc := range []struct {
@@ -220,7 +221,7 @@ func TestMCPReadLogsFilters(t *testing.T) {
 		extra     string
 	}{
 		{"level", `"level":"warn"`, func(l fixtureLine) bool { return l.level == "warn" || l.level == "error" }, ""},
-		{"text", `"text":"CROSS-SEED"`, func(l fixtureLine) bool { return strings.Contains(l.message, "cross-seed") }, "a line that is not JSON and names cross-seed\n"},
+		{"text", `"text":"CROSS-SEED"`, func(l fixtureLine) bool { return strings.Contains(l.message, "cross-seed") }, unlisted},
 		{"time range", fmt.Sprintf(`"since":%d,"until":%d`, since.Unix(), until.Unix()), func(l fixtureLine) bool { return !l.at.Before(since) && !l.at.After(until) }, ""},
 		{"all three", fmt.Sprintf(`"level":"error","text":"automation","since":%d`, since.Unix()), func(l fixtureLine) bool {
 			return l.level == "error" && strings.Contains(l.message, "Automation") && !l.at.Before(since)
@@ -254,6 +255,42 @@ func TestMCPReadLogsScrubsAPlantedSecret(t *testing.T) {
 				require.NotContains(t, got, secret)
 				require.Empty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, secret)).Text, "a text search finds %s", secret)
 			}
+			found := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":"passkey=redacted"}`, file)).Text
+			require.Equal(t, scrubbed(strings.SplitAfter(text, "\n")[5]), found)
+		})
+	}
+}
+
+func forgedCursor(text string, offset int) string {
+	return strconv.Itoa(offset) + ":" + strconv.FormatUint(uint64(crc32.ChecksumIEEE([]byte(text[:min(offset, 64)]))), 16)
+}
+
+func TestMCPReadLogsGivesNoSecretForACursorAtAnyOffset(t *testing.T) {
+	planted := []string{"QUIPLANTEDforgedapikey", "QUIPLANTEDforgedpasskey"}
+	text := joinLines(fixtureLines(1)) +
+		`{"level":"debug","time":"2026-11-30T21:00:01Z","indexer":{"apikey":"` + planted[0] + `"},"message":"indexer saved"}` + "\n" +
+		`{"level":"error","time":"2026-11-30T21:00:02Z","message":"Get https://tracker.example.invalid/announce?passkey=` + planted[1] + ` failed"}` + "\n" +
+		joinLines(fixtureLines(2)[1:])
+	rig := newLogsRig(t, text)
+	lineStarts := map[int]bool{0: true}
+	for i, b := range []byte(text) {
+		if b == '\n' {
+			lineStarts[i+1] = true
+		}
+	}
+
+	for _, file := range logFiles {
+		t.Run(file, func(t *testing.T) {
+			for offset := range len(text) {
+				result := rig.calls.call("read_logs", fmt.Sprintf(`{"file":%q,"cursor":%q}`, file, forgedCursor(text, offset)))
+				answer := toolText(result)
+				for _, secret := range planted {
+					require.NotContains(t, answer, secret, "a cursor at offset %d gives the secret", offset)
+				}
+				if lineStarts[offset] {
+					require.False(t, result.IsError, "a cursor at the line start %d is refused: %s", offset, answer)
+				}
+			}
 		})
 	}
 }
@@ -272,21 +309,30 @@ func TestMCPReadLogsRefusesAFileOutsideTheLogFolder(t *testing.T) {
 	}
 }
 
+func sameLengthMessages(lines []fixtureLine) []fixtureLine {
+	for i := range lines {
+		lines[i].message = "Copy groups keep the last map of every instance while the search run goes on"
+	}
+	return lines
+}
+
 func TestMCPReadLogsRefusesACursorFromBeforeARotation(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		lines int
+		old   []fixtureLine
+		lines []fixtureLine
 	}{
-		{"the new file is longer than the cursor", 400},
-		{"the new file is shorter than the cursor", 3},
+		{"the new file is longer than the cursor", fixtureLines(200), fixtureLines(400)},
+		{"the new file is shorter than the cursor", fixtureLines(200), fixtureLines(3)},
+		{"only the timestamps changed", sameLengthMessages(fixtureLines(200)), sameLengthMessages(fixtureLines(400))},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rig := newLogsRig(t, joinLines(fixtureLines(200)))
+			rig := newLogsRig(t, joinLines(tc.old))
 			cursor := readLogs(t, rig.calls, `{"file":"qui.log","piece_size":1000}`).Cursor
 			require.NotEmpty(t, cursor)
 			require.NotEmpty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":"qui.log","cursor":%q}`, cursor)).Text)
 
-			rotated := fixtureLines(tc.lines)
+			rotated := tc.lines
 			for i := range rotated {
 				rotated[i].at = rotated[i].at.Add(24 * time.Hour)
 			}
@@ -332,8 +378,7 @@ func TestMCPReadLogsMemoryDoesNotGrowWithTheFile(t *testing.T) {
 	allocated := func(size int) map[string]uint64 {
 		text := strings.Repeat(line, size/len(line))
 		rig := newLogsRig(t, text)
-		offset := len(text) - 40*len(line)
-		cursor := strconv.Itoa(offset) + ":" + strconv.FormatUint(uint64(crc32.ChecksumIEEE([]byte(text[offset-64:offset]))), 16)
+		cursor := forgedCursor(text, len(text)-40*len(line))
 		readOnce := func(file string) uint64 {
 			arguments := fmt.Sprintf(`{"file":%q,"cursor":%q}`, file, cursor)
 			readLogs(t, rig.calls, arguments)
