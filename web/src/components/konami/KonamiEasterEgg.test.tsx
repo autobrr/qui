@@ -5,12 +5,13 @@
 
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 import { KonamiEasterEgg } from "./KonamiEasterEgg"
 import { resetRabbitRun, useRabbitRun } from "./rabbit-run-store"
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string, values?: { score: number }) => (values ? `${key} ${values.score}` : key) }),
 }))
 
 const KONAMI_KEYS = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]
@@ -26,6 +27,8 @@ function retroIsOn(): boolean {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
   vi.stubGlobal("requestAnimationFrame", () => 1)
   vi.stubGlobal("cancelAnimationFrame", () => {})
   act(() => resetRabbitRun())
@@ -82,6 +85,18 @@ describe("KonamiEasterEgg", () => {
     fireEvent.keyDown(screen.getByTestId("rabbit-run-field"), { key: "x" })
 
     expect(game.result.current.phase).toBe("ready")
+  })
+
+  it("shows the best score that was saved on an earlier visit", () => {
+    act(() => {
+      applyServerSettings({ "qui-rabbit-run-best": "9000" })
+      seedAndMarkReady({ "qui-rabbit-run-best": "9000" })
+    })
+    render(<KonamiEasterEgg />)
+
+    enterKonamiCode()
+
+    expect(screen.getByText("konami.best 9000")).toBeTruthy()
   })
 
   it("puts the rabbit back at the start when the game closes", () => {

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest"
 import {
   FIELD_WIDTH,
-  OBSTACLE_SIZE,
+  OBSTACLE,
   RABBIT_SIZE,
   RABBIT_X,
   RESTART_MS,
@@ -15,10 +15,16 @@ import {
   scoreOf,
   speedAt,
   stepRabbitRun,
+  type ObstacleKind,
   type RabbitRun
 } from "./rabbit-run"
 
 const FRAME_MS = 16
+const REACTION_MS = 200
+const LONGEST_JUMP_FRAMES = 200
+const LONGEST_RUN_FRAMES = 60_000
+const WARM_UP = 2400
+const LATE = 1_000_000
 const never = () => 0.999
 const turtle = () => 0
 const snail = () => 0.999
@@ -33,6 +39,61 @@ function stepFor(game: RabbitRun, ms: number, random: () => number = never): Rab
     next = stepRabbitRun(next, FRAME_MS, random)
   }
   return next
+}
+
+function inOrder(...values: number[]): () => number {
+  let calls = 0
+  return () => values[calls++]
+}
+
+function planAfterSpawn(distance: number, random: () => number, entering: ObstacleKind = "turtle"): { gapSeconds: number; nextKind: ObstacleKind } {
+  const game = stepRabbitRun(running({ distance, nextObstacle: 0.1, nextKind: entering }), FRAME_MS, random)
+  return { gapSeconds: game.nextObstacle / speedAt(distance), nextKind: game.nextKind }
+}
+
+function untilLanded(jumping: RabbitRun): { game: RabbitRun; frames: number } {
+  let game = jumping
+  let frames = 0
+  do {
+    game = stepRabbitRun(game, FRAME_MS, never)
+    frames += 1
+  } while (game.phase === "running" && game.height > 0 && frames < LONGEST_JUMP_FRAMES)
+  return { game, frames }
+}
+
+function airSeconds(): number {
+  return (untilLanded(jumpRabbitRun(running())).frames * FRAME_MS) / 1000
+}
+
+function hasPassed(game: RabbitRun, id: number): boolean {
+  return !game.obstacles.some((obstacle) => obstacle.id === id && obstacle.x + OBSTACLE[obstacle.kind].width > RABBIT_X)
+}
+
+function landsBehindNextObstacle(game: RabbitRun): boolean {
+  const next = game.obstacles.find((obstacle) => !hasPassed(game, obstacle.id))
+  if (!next) return false
+  const trial = untilLanded(jumpRabbitRun({ ...game, nextObstacle: Infinity })).game
+  return trial.phase === "running" && trial.height === 0 && hasPassed(trial, next.id)
+}
+
+function runWithReaction(reactionMs: number, untilScore: number, random: () => number) {
+  const seenMs = new Map<number, number>()
+  const met = new Set<ObstacleKind>()
+  let firstStackAt = Infinity
+  let game = jumpRabbitRun(newRabbitRun())
+  for (let frames = 0; frames < LONGEST_RUN_FRAMES && game.phase === "running" && scoreOf(game) < untilScore; frames += 1) {
+    const next = game.obstacles.find((obstacle) => !hasPassed(game, obstacle.id))
+    if (next && game.height === 0 && (seenMs.get(next.id) ?? 0) >= reactionMs && landsBehindNextObstacle(game)) {
+      game = jumpRabbitRun(game)
+    }
+    game = stepRabbitRun(game, FRAME_MS, random)
+    for (const obstacle of game.obstacles) {
+      seenMs.set(obstacle.id, (seenMs.get(obstacle.id) ?? 0) + FRAME_MS)
+      met.add(obstacle.kind)
+      if (obstacle.kind === "stack") firstStackAt = Math.min(firstStackAt, scoreOf(game))
+    }
+  }
+  return { game, met, firstStackAt }
 }
 
 function seededRandom(seed: number): () => number {
@@ -84,12 +145,12 @@ describe("stepRabbitRun", () => {
   it("carries a jump over the largest obstacle and back to the ground", () => {
     let game = jumpRabbitRun(running())
     let highest = 0
-    for (let frames = 0; frames < 200 && (game.height > 0 || frames === 0); frames += 1) {
+    for (let frames = 0; frames < LONGEST_JUMP_FRAMES && (game.height > 0 || frames === 0); frames += 1) {
       game = stepRabbitRun(game, FRAME_MS, never)
       highest = Math.max(highest, game.height)
     }
 
-    expect(highest).toBeGreaterThan(Math.max(...Object.values(OBSTACLE_SIZE)))
+    expect(highest).toBeGreaterThan(Math.max(...Object.values(OBSTACLE).map((size) => size.height)))
     expect(game.height).toBe(0)
     expect(game.phase).toBe("running")
   })
@@ -101,16 +162,48 @@ describe("stepRabbitRun", () => {
     expect(scoreOf(game)).toBe(Math.floor(game.distance / 10))
   })
 
+  it("sends in the planned obstacle at the right edge when the gap runs out", () => {
+    const game = stepRabbitRun(running({ nextObstacle: 0.1, nextKind: "turtle" }), FRAME_MS, snail)
+
+    expect(game.obstacles).toHaveLength(1)
+    expect(game.obstacles[0].kind).toBe("turtle")
+    expect(game.obstacles[0].x).toBeGreaterThan(FIELD_WIDTH - 2)
+    expect(game.nextObstacle).toBeGreaterThan(0)
+  })
+
   it.each([
     { name: "a turtle", random: turtle, kind: "turtle" },
     { name: "a snail", random: snail, kind: "snail" },
-  ])("sends in $name at the right edge when the gap runs out", ({ random, kind }) => {
-    const game = stepRabbitRun(running({ nextObstacle: 0.1 }), FRAME_MS, random)
+  ])("plans $name for the next gap", ({ random, kind }) => {
+    expect(planAfterSpawn(0, random).nextKind).toBe(kind)
+  })
 
-    expect(game.obstacles).toHaveLength(1)
-    expect(game.obstacles[0].kind).toBe(kind)
-    expect(game.obstacles[0].x).toBeGreaterThan(FIELD_WIDTH - 2)
-    expect(game.nextObstacle).toBeGreaterThan(0)
+  it("plans a stack only after a score of 1,000", () => {
+    expect(planAfterSpawn(9_900, () => 0).nextKind).toBe("turtle")
+    expect(planAfterSpawn(10_000, () => 0).nextKind).toBe("stack")
+    expect(planAfterSpawn(LATE, inOrder(0.5, 0, 0)).nextKind).toBe("turtle")
+  })
+
+  it("leaves shorter and more even gaps between obstacles as the run goes on", () => {
+    const early = { shortest: planAfterSpawn(0, turtle).gapSeconds, longest: planAfterSpawn(0, snail).gapSeconds }
+    const late = { shortest: planAfterSpawn(LATE, inOrder(0.5, 0, 0)).gapSeconds, longest: planAfterSpawn(LATE, inOrder(0.5, 0.999, 0.999)).gapSeconds }
+
+    expect(late.shortest).toBeLessThan(early.shortest)
+    expect(late.longest - late.shortest).toBeLessThan(0.8 * (early.longest - early.shortest))
+  })
+
+  it("leaves time to land and jump again in the shortest gap of a long run", () => {
+    const shortest = planAfterSpawn(LATE, inOrder(0.5, 0, 0)).gapSeconds
+
+    expect(shortest).toBeGreaterThan(airSeconds() + 0.05)
+    expect(planAfterSpawn(2 * LATE, inOrder(0.5, 0, 0)).gapSeconds).toBe(shortest)
+  })
+
+  it("gives a stack more room on both sides than the shortest gap", () => {
+    const shortest = planAfterSpawn(LATE, inOrder(0.5, 0, 0)).gapSeconds
+
+    expect(planAfterSpawn(LATE, inOrder(0, 0)).gapSeconds).toBeGreaterThan(shortest + 0.1)
+    expect(planAfterSpawn(LATE, inOrder(0.5, 0, 0), "stack").gapSeconds).toBeGreaterThan(shortest + 0.1)
   })
 
   it("moves an obstacle left and drops it past the left edge", () => {
@@ -137,11 +230,13 @@ describe("stepRabbitRun", () => {
     expect(game.best).toBe(500)
   })
 
-  it("lets the rabbit pass above an obstacle", () => {
-    const above = OBSTACLE_SIZE.turtle
-    const game = stepRabbitRun(running({ height: above, lift: 0, obstacles: [{ id: 1, kind: "turtle", x: RABBIT_X }] }), FRAME_MS, never)
+  it.each([
+    { kind: "turtle", phase: "running" },
+    { kind: "stack", phase: "over" },
+  ] as const)("carries the rabbit above a turtle, but not above a stack, at the height of a turtle: $kind", ({ kind, phase }) => {
+    const game = stepRabbitRun(running({ height: OBSTACLE.turtle.height, lift: 0, obstacles: [{ id: 1, kind, x: RABBIT_X }] }), FRAME_MS, never)
 
-    expect(game.phase).toBe("running")
+    expect(game.phase).toBe(phase)
   })
 
   it("lets an obstacle that only touches the edge of the rabbit pass", () => {
@@ -160,25 +255,44 @@ describe("stepRabbitRun", () => {
     expect(stepRabbitRun(later, FRAME_MS, never)).toBe(later)
   })
 
-  it.each([1, 2, 3, 4, 5])("lets a rabbit that jumps in time run for two minutes with seed %i", (seed) => {
-    const random = seededRandom(seed)
-    let game = jumpRabbitRun(newRabbitRun())
-    for (let elapsed = 0; elapsed < 120_000 && game.phase === "running"; elapsed += FRAME_MS) {
-      const reach = RABBIT_X + RABBIT_SIZE + speedAt(game.distance) * 0.1
-      if (game.obstacles.some((obstacle) => obstacle.x > RABBIT_X && obstacle.x < reach)) {
-        game = jumpRabbitRun(game)
-      }
-      game = stepRabbitRun(game, FRAME_MS, random)
-    }
+  it.each([1, 2, 3])("lets a rabbit that jumps as soon as it can run past the top speed with seed %i", (seed) => {
+    const run = runWithReaction(FRAME_MS, 7000, seededRandom(seed))
+
+    expect(run.game.phase).toBe("running")
+    expect(speedAt(run.game.distance)).toBe(speedAt(LATE))
+    expect([...run.met].sort()).toEqual(["snail", "stack", "turtle"])
+    expect(run.firstStackAt).toBeGreaterThan(1000)
+  })
+
+  it.each([1, 2, 3])("lets a rabbit that reacts in a fifth of a second pass a score of 2,000, and outruns it before 4,000 with seed %i", (seed) => {
+    const run = runWithReaction(REACTION_MS, 4000, seededRandom(seed))
+
+    expect(run.game.phase).toBe("over")
+    expect(scoreOf(run.game)).toBeGreaterThan(2000)
+  })
+
+  it("shows a stack early enough at top speed for a rabbit that jumps as soon as it can", () => {
+    const seen = stepRabbitRun(running({ distance: 80_000, obstacles: [{ id: 1, kind: "stack", x: FIELD_WIDTH }] }), FRAME_MS, never)
+
+    const { game } = untilLanded(jumpRabbitRun(seen))
 
     expect(game.phase).toBe("running")
-    expect(speedAt(game.distance)).toBe(speedAt(Number.MAX_SAFE_INTEGER))
+    expect(game.height).toBe(0)
+    expect(hasPassed(game, 1)).toBe(true)
   })
 })
 
 describe("speedAt", () => {
   it("grows with the distance up to a limit", () => {
     expect(speedAt(1000)).toBeGreaterThan(speedAt(0))
-    expect(speedAt(1_000_000)).toBe(speedAt(2_000_000))
+    expect(speedAt(LATE)).toBe(speedAt(2 * LATE))
+  })
+
+  it("keeps growing after the warm-up, but more slowly", () => {
+    const inWarmUp = speedAt(WARM_UP) - speedAt(0)
+    const afterWarmUp = speedAt(2 * WARM_UP) - speedAt(WARM_UP)
+
+    expect(afterWarmUp).toBeGreaterThan(0)
+    expect(afterWarmUp).toBeLessThan(inWarmUp / 2)
   })
 })

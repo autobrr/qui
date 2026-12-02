@@ -4,12 +4,16 @@
  */
 
 import { act, renderHook } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
-import { speedAt } from "./rabbit-run"
-import { jumpRabbit, resetRabbitRun, useRabbitRun } from "./rabbit-run-store"
+import { HttpResponse, http } from "msw"
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
+import { server } from "@/test/msw/server"
+import { speedAt, type RabbitRun } from "./rabbit-run"
+import { jumpRabbit, resetRabbitRun, useBestScore, useRabbitRun } from "./rabbit-run-store"
 
 const FRAME_MS = 16
 const START_AT = 1000
+const BEST_SCORE_KEY = "qui-rabbit-run-best"
 
 let frames: Map<number, FrameRequestCallback>
 let nextHandle: number
@@ -24,7 +28,27 @@ function runFrame(ms = FRAME_MS) {
   })
 }
 
+function runIntoAnObstacle(game: { current: RabbitRun }) {
+  for (let frame = 0; frame < 60; frame += 1) runFrame()
+  act(() => jumpRabbit())
+  for (let frame = 0; frame < 1000 && game.current.phase === "running"; frame += 1) runFrame()
+}
+
+function loadSavedSettings(settings: Record<string, string>) {
+  act(() => {
+    applyServerSettings(settings)
+    seedAndMarkReady(settings)
+  })
+}
+
+afterAll(() => {
+  _resetClientSettingsForTests()
+})
+
 beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  server.use(http.put("*/api/client-settings", () => HttpResponse.json({})))
   frames = new Map()
   nextHandle = 0
   now = START_AT
@@ -88,5 +112,55 @@ describe("useRabbitRun", () => {
     expect(result.current.phase).toBe("ready")
     expect(result.current.distance).toBe(0)
     expect(result.current.best).toBe(crashed.best)
+  })
+})
+
+describe("useBestScore", () => {
+  it("saves the best score when a run ends", () => {
+    loadSavedSettings({})
+    const game = renderHook(() => useRabbitRun())
+    const best = renderHook(() => useBestScore())
+
+    runIntoAnObstacle(game.result)
+
+    expect(game.result.current.phase).toBe("over")
+    expect(game.result.current.best).toBeGreaterThan(0)
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe(String(game.result.current.best))
+    expect(best.result.current).toBe(game.result.current.best)
+  })
+
+  it("keeps a higher score that was saved before", () => {
+    loadSavedSettings({ [BEST_SCORE_KEY]: "9000" })
+    const game = renderHook(() => useRabbitRun())
+    const best = renderHook(() => useBestScore())
+
+    runIntoAnObstacle(game.result)
+
+    expect(game.result.current.phase).toBe("over")
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe("9000")
+    expect(best.result.current).toBe(9000)
+  })
+
+  it("saves nothing before the saved settings load, and shows the best score of this visit", () => {
+    const game = renderHook(() => useRabbitRun())
+    const best = renderHook(() => useBestScore())
+
+    runIntoAnObstacle(game.result)
+
+    expect(game.result.current.phase).toBe("over")
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBeNull()
+    expect(best.result.current).toBe(game.result.current.best)
+  })
+
+  it("saves a best score from before the settings loaded when the next run ends", () => {
+    const game = renderHook(() => useRabbitRun())
+    runIntoAnObstacle(game.result)
+    const earlier = game.result.current.best
+
+    loadSavedSettings({})
+    runIntoAnObstacle(game.result)
+
+    expect(game.result.current.phase).toBe("over")
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe(String(earlier))
   })
 })

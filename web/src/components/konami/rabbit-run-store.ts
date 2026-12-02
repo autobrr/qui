@@ -4,9 +4,12 @@
  */
 
 import { useSyncExternalStore } from "react"
+import { isClientSettingsLoaded, parseJsonNumber, readClientSetting, useClientSetting, writeClientSetting } from "@/lib/client-settings"
 import { jumpRabbitRun, newRabbitRun, stepRabbitRun, type RabbitRun } from "./rabbit-run"
 
 const LONGEST_FRAME_MS = 50
+const BEST_SCORE_KEY = "qui-rabbit-run-best"
+const BEST_SCORE = { defaultValue: 0, parse: parseJsonNumber }
 
 let game = newRabbitRun()
 let frame = 0
@@ -19,8 +22,14 @@ function show(next: RabbitRun) {
   for (const reader of readers) reader()
 }
 
+function saveBestScore(score: number) {
+  if (isClientSettingsLoaded() && score > readClientSetting(BEST_SCORE_KEY, BEST_SCORE)) writeClientSetting(BEST_SCORE_KEY, score)
+}
+
 function onFrame(now: number) {
-  show(stepRabbitRun(game, Math.min(now - lastFrameAt, LONGEST_FRAME_MS), Math.random))
+  const next = stepRabbitRun(game, Math.min(now - lastFrameAt, LONGEST_FRAME_MS), Math.random)
+  if (next.phase === "over" && game.phase === "running") saveBestScore(next.best)
+  show(next)
   lastFrameAt = now
   frame = requestAnimationFrame(onFrame)
 }
@@ -43,6 +52,11 @@ function readGame(): RabbitRun {
 
 export function useRabbitRun(): RabbitRun {
   return useSyncExternalStore(subscribe, readGame)
+}
+
+export function useBestScore(): number {
+  const [saved] = useClientSetting(BEST_SCORE_KEY, BEST_SCORE)
+  return Math.max(saved, useRabbitRun().best)
 }
 
 export function jumpRabbit() {

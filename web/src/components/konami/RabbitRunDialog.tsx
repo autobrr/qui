@@ -7,23 +7,37 @@ import { Snail, Turtle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { poseOf } from "./rabbit-pose"
-import { FIELD_HEIGHT, FIELD_WIDTH, OBSTACLE_SIZE, RABBIT_SIZE, RABBIT_X, scoreOf } from "./rabbit-run"
-import { jumpRabbit, resetRabbitRun, useRabbitRun } from "./rabbit-run-store"
+import { FIELD_HEIGHT, FIELD_WIDTH, OBSTACLE, RABBIT_SIZE, RABBIT_X, scoreOf, type ObstacleKind } from "./rabbit-run"
+import { jumpRabbit, resetRabbitRun, useBestScore, useRabbitRun } from "./rabbit-run-store"
 import { RunningRabbit } from "./RunningRabbit"
 
 const OBSTACLE_ICON = { turtle: Turtle, snail: Snail }
 const JUMP_KEYS = new Set([" ", "ArrowUp"])
 const PEBBLES = [0, 9, 23, 31, 47, 58, 72, 86]
 
+function ObstacleMark({ kind }: { kind: ObstacleKind }) {
+  if (kind === "stack") {
+    return (
+      <>
+        <Snail className="aspect-square h-auto w-[77%]" />
+        <Turtle className="-mt-[34%] aspect-square h-auto w-full" />
+      </>
+    )
+  }
+  const Icon = OBSTACLE_ICON[kind]
+  return <Icon className="aspect-square h-auto w-full" />
+}
+
 function RabbitRunField() {
   const { t } = useTranslation("common")
   const game = useRabbitRun()
+  const best = useBestScore()
 
   return (
     <>
       <div className="flex justify-between font-mono text-sm tabular-nums">
         <span>{t("konami.score", { score: scoreOf(game) })}</span>
-        <span>{t("konami.best", { score: game.best })}</span>
+        <span>{t("konami.best", { score: best })}</span>
       </div>
       <button
         type="button"
@@ -51,16 +65,16 @@ function RabbitRunField() {
         >
           <RunningRabbit pose={poseOf(game)} />
         </span>
-        {game.obstacles.map((obstacle) => {
-          const Icon = OBSTACLE_ICON[obstacle.kind]
-          return (
-            <Icon
-              key={obstacle.id}
-              className="absolute bottom-0 aspect-square h-auto"
-              style={{ left: `${obstacle.x}%`, width: `${OBSTACLE_SIZE[obstacle.kind]}%` }}
-            />
-          )
-        })}
+        {game.obstacles.map((obstacle) => (
+          <span
+            key={obstacle.id}
+            data-testid={`rabbit-run-${obstacle.kind}`}
+            className="absolute bottom-0 flex flex-col items-center"
+            style={{ left: `${obstacle.x}%`, width: `${OBSTACLE[obstacle.kind].width}%` }}
+          >
+            <ObstacleMark kind={obstacle.kind} />
+          </span>
+        ))}
         {game.phase === "over" && (
           <span className="absolute inset-0 flex items-center justify-center font-mono text-2xl font-bold">
             {t("konami.gameOver")}
