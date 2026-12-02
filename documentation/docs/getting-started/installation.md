@@ -74,6 +74,8 @@ Switching to **Stable** never downgrades, because a nightly can change the datab
 
 When a new release is available, the sidebar shows **Update to** and the new version. On a phone, the menu in the bottom bar shows **Update Available**. Click it to see **What's new** in that release, then click **Install update**. You can also click **What's new** or **Install update** in the **Update status** row of **Settings → Application**. The install dialog shows the current version and the new version. After you confirm, qui downloads the release, checks its signature, replaces its binary, and restarts. The page reloads when qui is back.
 
+When the version that runs is the newest release on your update channel, for example after an image watcher updated the container, **Settings → Application** shows **What's new** next to the version. It opens the notes of that release.
+
 When a new release is available, qui shows **Install update** for every setup. If automatic installation is unavailable, the dialog explains why. It gives manual update steps and a link to the relevant guide.
 
 Automatic installation requires all of these conditions:

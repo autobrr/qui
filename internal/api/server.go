@@ -639,6 +639,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 
 			r.Get("/version", versionHandler.GetVersion)
 			r.Get("/version/latest", versionHandler.GetLatestVersion)
+			r.Get("/version/whats-new", versionHandler.GetWhatsNew)
 			r.With(settings.Read).Get("/update-channel", updateChannelHandler.Get)
 			r.With(settings.Write).Put("/update-channel", updateChannelHandler.Update)
 			r.With(system.Read).Get("/system-notices", systemNoticeHandler.List)

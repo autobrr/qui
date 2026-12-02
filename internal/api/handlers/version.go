@@ -13,6 +13,7 @@ import (
 
 type latestReleaseProvider interface {
 	LastCheck(ctx context.Context) (*version.Release, bool)
+	RunningRelease(ctx context.Context) *version.Release
 }
 
 type VersionHandler struct {
@@ -73,6 +74,20 @@ func (h *VersionHandler) GetLatestVersion(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	RespondJSON(w, r, http.StatusOK, releaseResponse(release))
+}
+
+func (h *VersionHandler) GetWhatsNew(w http.ResponseWriter, r *http.Request) {
+	release := h.updateService.RunningRelease(r.Context())
+	if release == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	RespondJSON(w, r, http.StatusOK, releaseResponse(release))
+}
+
+func releaseResponse(release *version.Release) LatestVersionResponse {
 	response := LatestVersionResponse{
 		TagName:     release.TagName,
 		HTMLURL:     release.HTMLURL,
@@ -85,6 +100,5 @@ func (h *VersionHandler) GetLatestVersion(w http.ResponseWriter, r *http.Request
 	if release.Body != nil {
 		response.Body = *release.Body
 	}
-
-	RespondJSON(w, r, http.StatusOK, response)
+	return response
 }

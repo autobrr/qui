@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
-import { act, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -33,7 +33,9 @@ const release = { tag_name: "v1.31.1", html_url: "https://example.invalid/releas
 
 let latest: () => Response
 
-function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void } = {}) {
+const runningRelease = { tag_name: "v1.30.0", html_url: "https://example.invalid/releases/v1.30.0", published_at: "2026-11-29T10:00:00Z", body: "Running notes" }
+
+function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void; running?: LatestRelease } = {}) {
   latest = answer
   let latestRequests = 0
   server.use(
@@ -43,7 +45,8 @@ function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRe
     http.get("*/api/version/latest", () => {
       latestRequests++
       return latest()
-    })
+    }),
+    http.get("*/api/version/whats-new", () => options.running ? HttpResponse.json(options.running) : new HttpResponse(null, { status: 204 }))
   )
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })
   if (options.bannerRelease) client.setQueryData(["latest-version"], options.bannerRelease, { updatedAt: options.bannerUpdatedAt })
@@ -152,4 +155,43 @@ it("keeps its release when the sidebar later finds no update", async () => {
 
   expect(screen.getByText("Available update")).toBeTruthy()
   expect(screen.getByText("v1.31.1")).toBeTruthy()
+})
+
+it("shows no What's new button by the version when qui has no notes of the running version", async () => {
+  renderPanel(() => new HttpResponse(null, { status: 204 }))
+
+  expect(await screen.findByText("Up to date")).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "What's new" })).toBeNull()
+})
+
+it("opens the notes of the running version from the button by the version", async () => {
+  renderPanel(() => new HttpResponse(null, { status: 204 }), { running: runningRelease })
+
+  expect(await screen.findByText("Up to date")).toBeTruthy()
+  fireEvent.click(await screen.findByRole("button", { name: "What's new" }))
+
+  const dialog = await screen.findByRole("dialog")
+  expect(within(dialog).getByText("What's new in v1.30.0")).toBeTruthy()
+  expect(within(dialog).getByText(/^Released /)).toBeTruthy()
+  expect(within(dialog).queryByText(/You're on/)).toBeNull()
+  expect(within(dialog).queryByRole("button", { name: "Install update" })).toBeNull()
+})
+
+it("opens the notes of the running version from the What's new link when no update is available", async () => {
+  const onWhatsNewOpened = vi.fn()
+  renderPanel(() => new HttpResponse(null, { status: 204 }), { running: runningRelease, onWhatsNewOpened })
+
+  const dialog = await screen.findByRole("dialog")
+  expect(within(dialog).getByText("What's new in v1.30.0")).toBeTruthy()
+  expect(onWhatsNewOpened).toHaveBeenCalled()
+})
+
+it("opens the newer release from the What's new link when an update is available", async () => {
+  const onWhatsNewOpened = vi.fn()
+  renderPanel(() => HttpResponse.json(release), { running: runningRelease, onWhatsNewOpened })
+
+  const dialog = await screen.findByRole("dialog")
+  expect(within(dialog).getByText("What's new in v1.31.1")).toBeTruthy()
+  expect(within(dialog).getByText(/You're on/)).toBeTruthy()
+  expect(onWhatsNewOpened).toHaveBeenCalled()
 })

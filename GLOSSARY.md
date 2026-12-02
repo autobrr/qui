@@ -295,6 +295,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 - **Self-update**: qui replaces its own binary with a verified release, then restarts. _Avoid_: Upgrade, auto-update.
 - **Update channel**: The releases that the update check and Self-update offer: Stable, the tagged releases, or Nightly, which adds the Nightly builds. It defaults to the channel of the running build. _Avoid_: Release track, branch.
+- **What's new**: The in-app view of the release notes of one release. _Avoid_: Changelog popup, release notes dialog.
 - **Nightly**: A signed prerelease that the release workflow builds from `develop` each night that `develop` moved, versioned as the next minor with the date, such as `v1.38.0-nightly.20261201`. _Avoid_: Beta, develop build (that is the `:develop` image of each push).
 - **Restart**: qui shuts down the same way it does on SIGTERM and starts again as the same process. _Avoid_: Reload (suggests a config re-read without a restart).
 - **Install method**: How the qui binary got onto the host and who manages it: manual install, MSI, seedbox installer, swizzin, container image, or package manager. _Avoid_: Installation type, deployment.

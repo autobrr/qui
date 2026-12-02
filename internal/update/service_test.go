@@ -59,9 +59,11 @@ type checkResult struct {
 
 type scriptedChecker struct {
 	results []checkResult
+	calls   int
 }
 
 func (s *scriptedChecker) CheckNewVersion(context.Context, string, version.Channel) (bool, *version.Release, error) {
+	s.calls++
 	result := s.results[0]
 	s.results = s.results[1:]
 	return result.newer, result.release, result.err
@@ -146,4 +148,101 @@ func TestLastCheckReportsNoCheckOnADevelopmentBuild(t *testing.T) {
 	release, checked := svc.LastCheck(t.Context())
 	require.Nil(t, release)
 	require.False(t, checked)
+}
+
+func TestACheckKeepsTheNotesOfTheRunningVersionOrTheUpdateNeverBoth(t *testing.T) {
+	running := &version.Release{TagName: "v1.38.0-nightly.20261202"}
+	runningWithoutPrefix := &version.Release{TagName: "1.38.0-nightly.20261202"}
+	newer := &version.Release{TagName: "v1.39.0"}
+	older := &version.Release{TagName: "v1.37.0"}
+	failed := checkResult{err: errors.New("release server unreachable")}
+
+	tests := []struct {
+		name        string
+		current     string
+		results     []checkResult
+		wantUpdate  *version.Release
+		wantRunning *version.Release
+	}{
+		{name: "an exact match", current: "v1.38.0-nightly.20261202", results: []checkResult{{release: running}}, wantRunning: running},
+		{name: "a v prefix on the release only", current: "1.38.0-nightly.20261202", results: []checkResult{{release: running}}, wantRunning: running},
+		{name: "a v prefix on the running version only", current: "v1.38.0-nightly.20261202", results: []checkResult{{release: runningWithoutPrefix}}, wantRunning: runningWithoutPrefix},
+		{name: "a newer release", current: "v1.38.0-nightly.20261202", results: []checkResult{{newer: true, release: newer}}, wantUpdate: newer},
+		{name: "an older release", current: "v1.38.0-nightly.20261202", results: []checkResult{{release: older}}},
+		{name: "a newer release replaces the notes", current: "v1.38.0-nightly.20261202", results: []checkResult{{release: running}, {newer: true, release: newer}}, wantUpdate: newer},
+		{name: "an exact match replaces the update", current: "v1.38.0-nightly.20261202", results: []checkResult{{newer: true, release: newer}, {release: running}}, wantRunning: running},
+		{name: "a failed check keeps the notes", current: "v1.38.0-nightly.20261202", results: []checkResult{{release: running}, failed}, wantRunning: running},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := NewService(zerolog.Nop(), true, tt.current, "qui-test", version.ChannelNightly)
+			svc.releaseChecker = &scriptedChecker{results: tt.results}
+
+			for range tt.results {
+				svc.CheckUpdates(t.Context())
+			}
+
+			update, _ := svc.LastCheck(t.Context())
+			require.Equal(t, tt.wantUpdate, update)
+			require.Equal(t, tt.wantRunning, svc.RunningRelease(t.Context()))
+		})
+	}
+}
+
+func TestChecksOffKeepNoNotesOfTheRunningVersionAndAskNothing(t *testing.T) {
+	running := &version.Release{TagName: "v1.37.2"}
+	source := &scriptedChecker{results: []checkResult{{release: running}}}
+	svc := NewService(zerolog.Nop(), true, "v1.37.2", "qui-test", version.ChannelStable)
+	svc.releaseChecker = source
+	svc.CheckUpdates(t.Context())
+	require.Equal(t, running, svc.RunningRelease(t.Context()))
+
+	svc.SetEnabled(false)
+	svc.CheckUpdates(t.Context())
+
+	update, _ := svc.LastCheck(t.Context())
+	require.Nil(t, update)
+	require.Nil(t, svc.RunningRelease(t.Context()))
+	require.Equal(t, 1, source.calls)
+}
+
+func TestADevelopmentBuildKeepsNoNotesOfTheRunningVersion(t *testing.T) {
+	source := &scriptedChecker{results: []checkResult{{release: &version.Release{TagName: "pr-4870"}}}}
+	svc := NewService(zerolog.Nop(), true, "pr-4870", "qui-test", version.ChannelStable)
+	svc.releaseChecker = source
+
+	svc.CheckUpdates(t.Context())
+
+	require.Nil(t, svc.RunningRelease(t.Context()))
+	require.Zero(t, source.calls)
+}
+
+type checkerThatSwitchesChannel struct {
+	svc     *Service
+	release *version.Release
+}
+
+func (c checkerThatSwitchesChannel) CheckNewVersion(context.Context, string, version.Channel) (bool, *version.Release, error) {
+	c.svc.SetChannel(version.ChannelNightly)
+	return false, c.release, nil
+}
+
+func TestAChannelChangeDuringACheckKeepsNoNotesOfTheRunningVersion(t *testing.T) {
+	svc := NewService(zerolog.Nop(), true, "v1.37.2", "qui-test", version.ChannelStable)
+	svc.releaseChecker = checkerThatSwitchesChannel{svc: svc, release: &version.Release{TagName: "v1.37.2"}}
+
+	svc.CheckUpdates(t.Context())
+
+	require.Nil(t, svc.RunningRelease(t.Context()))
+}
+
+func TestAChannelChangeDropsTheNotesOfTheRunningVersion(t *testing.T) {
+	svc := NewService(zerolog.Nop(), true, "v1.37.2", "qui-test", version.ChannelStable)
+	svc.releaseChecker = &scriptedChecker{results: []checkResult{{release: &version.Release{TagName: "v1.37.2"}}}}
+	svc.CheckUpdates(t.Context())
+
+	svc.SetChannel(version.ChannelNightly)
+
+	require.Nil(t, svc.RunningRelease(t.Context()))
 }

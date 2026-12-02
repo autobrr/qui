@@ -20,10 +20,15 @@ import (
 type stubReleaseProvider struct {
 	release *version.Release
 	checked bool
+	running *version.Release
 }
 
 func (s stubReleaseProvider) LastCheck(context.Context) (*version.Release, bool) {
 	return s.release, s.checked
+}
+
+func (s stubReleaseProvider) RunningRelease(context.Context) *version.Release {
+	return s.running
 }
 
 func TestVersionHandler_GetVersion_NoUpdate(t *testing.T) {
@@ -126,4 +131,41 @@ func TestVersionHandler_GetLatestVersion_TellsTheCheckResultsApart(t *testing.T)
 			require.Equal(t, tt.wantTag, resp.TagName)
 		})
 	}
+}
+
+func TestVersionHandler_GetWhatsNew_AnswersTheNotesOfTheRunningVersion(t *testing.T) {
+	running := &version.Release{
+		TagName:     "v1.2.3",
+		Name:        new("qui v1.2.3"),
+		HTMLURL:     "https://example.invalid/releases/v1.2.3",
+		PublishedAt: time.Date(2026, 3, 2, 10, 0, 0, 0, time.UTC),
+		Body:        new("Highlights"),
+	}
+	handler := NewVersionHandler(stubReleaseProvider{checked: true, running: running}, "v1.2.3", update.Availability{})
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/version/whats-new", nil)
+	rec := httptest.NewRecorder()
+	handler.GetWhatsNew(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	var resp LatestVersionResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+	require.Equal(t, LatestVersionResponse{
+		TagName:     "v1.2.3",
+		Name:        "qui v1.2.3",
+		HTMLURL:     "https://example.invalid/releases/v1.2.3",
+		PublishedAt: "2026-03-02T10:00:00Z",
+		Body:        "Highlights",
+	}, resp)
+}
+
+func TestVersionHandler_GetWhatsNew_AnswersNoContentWithoutNotes(t *testing.T) {
+	handler := NewVersionHandler(stubReleaseProvider{checked: true}, "v1.2.3", update.Availability{})
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/version/whats-new", nil)
+	rec := httptest.NewRecorder()
+	handler.GetWhatsNew(rec, req)
+
+	require.Equal(t, http.StatusNoContent, rec.Code)
+	require.Empty(t, rec.Body.Bytes())
 }
