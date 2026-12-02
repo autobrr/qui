@@ -1033,7 +1033,6 @@
       "filterStatus": "狀態",
       "filterTestStatus": "測試狀態",
       "filterBackend": "後端",
-      "filterAll": "全部",
       "filterJackett": "Jackett",
       "filterProwlarr": "Prowlarr",
       "filterNative": "原生",

@@ -202,7 +202,7 @@
   },
   "src/components/indexers/IndexerToolbar.tsx": {
     "shadcn/no-restyle": {
-      "count": 5
+      "count": 1
     }
   },
   "src/components/indexers/SearchHistoryPanel.tsx": {
