@@ -41,7 +41,7 @@ export function useListFilter<const V extends string>(
     matches: candidate => value === LIST_FILTER_ALL || candidate === value,
     set: save,
     pick: next => {
-      if (readClientSetting(key, SETTING) === next) return
+      if (!settled || readClientSetting(key, SETTING) === next) return
       save(next)
       onPick?.(next)
     },

@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -56,7 +56,7 @@ vi.mock("@/lib/api", () => ({
 
 import type { CrossSeedAutomationSettings, SeasonPackRun } from "@/types"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 import { SeasonPacksTab } from "../SeasonPacksTab"
 
 beforeEach(() => {
@@ -185,6 +185,26 @@ describe("SeasonPacksTab season pack runs", () => {
     expect(pickedTab()).toBe("listFilter.all 2")
     expect(screen.getByText("Pack.failed.1")).not.toBeNull()
     expect(screen.getByText("Pack.failed.2")).not.toBeNull()
+  })
+
+  it("takes no click on Show all before the saved settings have loaded, so the pick from the server still shows", async () => {
+    _resetClientSettingsForTests()
+    localStorage.setItem("qui-list-filter:season-pack-runs", JSON.stringify("skipped"))
+    mocks.listRuns.mockResolvedValue([makeRun(1, "failed")])
+    renderTab()
+    await openRunsPanel()
+    await screen.findByText(/seasonPackRuns\.noMatches/)
+
+    fireEvent.click(screen.getByRole("button", { name: "seasonPackRuns.showAll:1" }))
+    expect(pickedTab()).toBe("seasonPackRuns.statusLabels.skipped 0")
+
+    const server = { "qui-list-filter:season-pack-runs": JSON.stringify("failed") }
+    act(() => {
+      applyServerSettings(server)
+      seedAndMarkReady(server)
+    })
+    expect(pickedTab()).toBe("seasonPackRuns.statusLabels.failed 1")
+    expect(screen.getByText("Pack.failed.1")).not.toBeNull()
   })
 
   it("offers no link when no run matches the search", async () => {
