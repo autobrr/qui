@@ -190,6 +190,13 @@ func (c *catalog) named(tool, key string) namedOperation {
 
 type pathValues map[string]string
 
+func (op *Operation) instance(values pathValues) string {
+	if !strings.Contains(op.entry.Route, "{instanceID}") {
+		return ""
+	}
+	return values["instanceID"]
+}
+
 func (op *Operation) path(values pathValues) (string, error) {
 	var path strings.Builder
 	rest := op.entry.Route

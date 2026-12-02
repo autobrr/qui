@@ -10,6 +10,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"mime"
+	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"strings"
@@ -88,14 +89,14 @@ type getOperationOutput struct {
 	Schemas            map[string]*apiSchema `json:"schemas,omitempty" jsonschema:"the schemas that the parameters and the body name with $ref"`
 }
 
-type readOperationInput struct {
+type operationInput struct {
 	Operation string                 `json:"operation" jsonschema:"the method and route, as search_operations gives it"`
 	Path      map[string]looseString `json:"path,omitempty" jsonschema:"the path parameters by name, for example {\"instanceID\": 1}"`
 	Query     map[string]looseString `json:"query,omitempty" jsonschema:"the query parameters by name"`
-	Body      jsontext.Value         `json:"body,omitempty" jsonschema:"the JSON body, for a read that uses POST"`
+	Body      jsontext.Value         `json:"body,omitempty" jsonschema:"the JSON body, for an Operation that takes one"`
 }
 
-type readOperationOutput struct {
+type operationOutput struct {
 	Answer jsontext.Value `json:"answer" jsonschema:"the JSON that qui answered"`
 }
 
@@ -113,7 +114,7 @@ var operationToolSchemas = sync.OnceValue(func() map[reflect.Type]*jsonschema.Sc
 })
 
 type operationToolSchemaSet struct {
-	searchIn, searchOut, getIn, getOut, readIn, readOut *jsonschema.Schema
+	searchIn, searchOut, getIn, getOut, operationIn, operationOut *jsonschema.Schema
 }
 
 var operationToolSchemaSets = sync.OnceValue(func() operationToolSchemaSet {
@@ -121,7 +122,7 @@ var operationToolSchemaSets = sync.OnceValue(func() operationToolSchemaSet {
 	return operationToolSchemaSet{
 		searchIn: mustSchema[searchOperationsInput](types), searchOut: mustSchema[searchOperationsOutput](types),
 		getIn: mustSchema[getOperationInput](types), getOut: mustSchema[getOperationOutput](types),
-		readIn: mustSchema[readOperationInput](types), readOut: mustSchema[readOperationOutput](types),
+		operationIn: mustSchema[operationInput](types), operationOut: mustSchema[operationOutput](types),
 	}
 })
 
@@ -180,12 +181,18 @@ func addOperationTools(server *sdk.Server, c caller, key *models.APIKey) {
 		Description: "Runs an Operation that only reads, with its path parameters, its query and, for a read that uses POST, its body. " +
 			"Another tool runs a Named tool Operation, a change or a delete; the refusal names it.",
 		Annotations:  readOnlyOpenWorld(),
-		InputSchema:  schemas.readIn,
-		OutputSchema: schemas.readOut,
-	}, func(ctx context.Context, _ *sdk.CallToolRequest, in readOperationInput) (*sdk.CallToolResult, readOperationOutput, error) {
-		answer, err := readOperation(ctx, c, in)
-		return nil, readOperationOutput{Answer: answer}, err
+		InputSchema:  schemas.operationIn,
+		OutputSchema: schemas.operationOut,
+	}, func(ctx context.Context, _ *sdk.CallToolRequest, in operationInput) (*sdk.CallToolResult, operationOutput, error) {
+		op, _, sent, err := sendGeneral(ctx, c, models.LevelRead, in)
+		if err != nil {
+			return nil, operationOutput{}, err
+		}
+		answer, err := passOn(op, sent)
+		return nil, operationOutput{Answer: answer}, err
 	})
+
+	addChangeTools(server, c, key, schemas)
 }
 
 func describeOperation(op *Operation, key *models.APIKey) getOperationOutput {
@@ -228,14 +235,14 @@ func routeParamName(route, name string) string {
 	}
 }
 
-func readOperation(ctx context.Context, c caller, in readOperationInput) (jsontext.Value, error) {
+func sendGeneral(ctx context.Context, c caller, level models.PermissionLevel, in operationInput) (*Operation, request, *httptest.ResponseRecorder, error) {
 	op, err := operationCatalog().find(in.Operation)
 	if err != nil {
-		return nil, err
+		return nil, request{}, nil, err
 	}
-	general, err := op.generalFor(models.LevelRead)
+	general, err := op.generalFor(level)
 	if err != nil {
-		return nil, err
+		return nil, request{}, nil, err
 	}
 	req := request{path: pathValues{}, query: url.Values{}, body: in.Body}
 	for name, value := range in.Path {
@@ -245,9 +252,10 @@ func readOperation(ctx context.Context, c caller, in readOperationInput) (jsonte
 		req.query.Set(name, string(value))
 	}
 	answer, err := c.send(ctx, general, req)
-	if err != nil {
-		return nil, err
-	}
+	return op, req, answer, err
+}
+
+func passOn(op *Operation, answer *httptest.ResponseRecorder) (jsontext.Value, error) {
 	contentType := answer.Header().Get("Content-Type")
 	if mediaType, _, _ := mime.ParseMediaType(contentType); contentType != "" && mediaType != "application/json" {
 		return nil, fmt.Errorf("%s answers with %s, which this tool cannot pass on; do this in qui", op.key(), mediaType)

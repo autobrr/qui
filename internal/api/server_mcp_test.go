@@ -33,11 +33,16 @@ var mcpToolInputs = map[string]string{
 	"search_operations":  `{"words":"torrent trackers web seeds","limit":50}`,
 	"get_operation":      `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds"}`,
 	"read_operation":     `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds","path":{"instanceID":1,"hash":"` + stubHashA + `"}}`,
+	"run_operation":      `{"operation":"POST /instances/{instanceID}/rss/items/refresh","path":{"instanceID":1},"body":{"itemPath":"Feed"}}`,
+	"write_operation":    `{"operation":"POST /instances/{instanceID}/rss/rules","path":{"instanceID":1},"body":{"name":"mcp","rule":{"enabled":false,"mustContain":"Show"}}}`,
 	"search_torrents":    `{"instance_id":1,"fields":["name","tracker","tags","category","save_path","content_path","tracker_health"]}`,
 	"summarize_torrents": `{"instance_id":1}`,
 }
 
-var everyMCPTool = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
+var (
+	readOnlyMCPTools = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
+	everyMCPTool     = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "run_operation", "search_operations", "search_torrents", "summarize_torrents", "write_operation"}
+)
 
 type apiKeyTransport struct {
 	key  string
@@ -222,8 +227,9 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 		want  []string
 	}{
 		{"every Permission", models.AllPermissions(), everyMCPTool},
-		{"read-only", readPermissions(), everyMCPTool},
-		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}},
+		{"read-only", readPermissions(), readOnlyMCPTools},
+		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations", "search_torrents", "summarize_torrents", "write_operation"}},
+		{"one area at the run level", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []string{"get_operation", "read_operation", "run_operation", "search_operations"}},
 		{"no Permission", nil, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -231,15 +237,26 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 		})
 	}
 
-	t.Run("each tool declares its answer and is read-only, and only read_operation reaches outside", func(t *testing.T) {
+	t.Run("an Instance limit hides a tool whose every Operation spans every instance", func(t *testing.T) {
+		key := newUsedAPIKey(t, rig.authDB, "limited", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []int{1})
+		require.Equal(t, []string{"get_operation", "read_operation", "search_operations"}, toolNames(t, rig.mcpClient(t, key)))
+	})
+
+	t.Run("each tool declares its answer and its hints for hosts", func(t *testing.T) {
+		changes := []string{"run_operation", "write_operation"}
+		reachesOutside := []string{"read_operation", "run_operation", "write_operation"}
 		listed, err := rig.mcpClient(t, rig.key(t, models.AllPermissions()...)).ListTools(t.Context(), nil)
 		require.NoError(t, err)
 		for _, tool := range listed.Tools {
 			require.NotNil(t, tool.OutputSchema, tool.Name)
 			require.NotNil(t, tool.Annotations, tool.Name)
-			require.True(t, tool.Annotations.ReadOnlyHint, tool.Name)
+			require.Equal(t, !slices.Contains(changes, tool.Name), tool.Annotations.ReadOnlyHint, tool.Name)
 			require.NotNil(t, tool.Annotations.OpenWorldHint, tool.Name)
-			require.Equal(t, tool.Name == "read_operation", *tool.Annotations.OpenWorldHint, tool.Name)
+			require.Equal(t, slices.Contains(reachesOutside, tool.Name), *tool.Annotations.OpenWorldHint, tool.Name)
+			if slices.Contains(changes, tool.Name) {
+				require.NotNil(t, tool.Annotations.DestructiveHint, tool.Name)
+				require.Equal(t, tool.Name == "write_operation", *tool.Annotations.DestructiveHint, "write_operation can overwrite a value: %s", tool.Name)
+			}
 		}
 	})
 }
