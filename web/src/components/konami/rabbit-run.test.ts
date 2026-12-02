@@ -20,6 +20,7 @@ import {
 } from "./rabbit-run"
 
 const FRAME_MS = 16
+const LONGEST_FRAME_MS = 50
 const REACTION_MS = 200
 const LONGEST_JUMP_FRAMES = 200
 const LONGEST_RUN_FRAMES = 60_000
@@ -237,6 +238,15 @@ describe("stepRabbitRun", () => {
     const game = stepRabbitRun(running({ height: OBSTACLE.turtle.height, lift: 0, obstacles: [{ id: 1, kind, x: RABBIT_X }] }), FRAME_MS, never)
 
     expect(game.phase).toBe(phase)
+  })
+
+  it.each([
+    { kind: "snail", ms: 33 },
+    { kind: "turtle", ms: LONGEST_FRAME_MS },
+  ] as const)("ends the run when a $kind passes the rabbit on the ground in one slow frame of $ms ms at top speed", ({ kind, ms }) => {
+    const game = stepRabbitRun(running({ distance: LATE, obstacles: [{ id: 1, kind, x: RABBIT_X + RABBIT_SIZE }] }), ms, never)
+
+    expect(game.phase).toBe("over")
   })
 
   it("lets an obstacle that only touches the edge of the rabbit pass", () => {

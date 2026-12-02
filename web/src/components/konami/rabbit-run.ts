@@ -30,6 +30,7 @@ const STACK_SHARE = 0.3
 const STACK_ROOM_SECONDS = 0.9
 const HIT_MARGIN = 1
 const DISTANCE_PER_POINT = 10
+const LONGEST_STEP_MS = 20
 
 export type ObstacleKind = keyof typeof OBSTACLE
 
@@ -99,6 +100,13 @@ export function stepRabbitRun(game: RabbitRun, ms: number, random: () => number)
     return game.restMs >= RESTART_MS ? game : { ...game, restMs: game.restMs + ms }
   }
 
+  const steps = Math.ceil(ms / LONGEST_STEP_MS)
+  let next = game
+  for (let step = 0; step < steps && next.phase === "running"; step += 1) next = runFor(next, ms / steps, random)
+  return next
+}
+
+function runFor(game: RabbitRun, ms: number, random: () => number): RabbitRun {
   const seconds = ms / 1000
   const speed = speedAt(game.distance)
   const travelled = speed * seconds
