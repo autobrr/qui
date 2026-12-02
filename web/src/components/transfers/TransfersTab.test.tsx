@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 import { useIncognito } from "@/lib/incognito"
 import type { TransferDetail, TransferList, TransferRow } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
@@ -165,6 +165,38 @@ function answerBulk(result: { done: number; skipped: number; failed: number; rea
 const stepLabels = (dialog: HTMLElement) =>
   within(within(dialog).getByRole("tabpanel")).getAllByRole("listitem").map(item => item.querySelector("div > span")?.textContent)
 
+function serveWaitingAndFailed() {
+  const counts = { active: 0, waiting: 12, finished: 0, failed: 7 }
+  server.use(http.get("*/api/transfers", ({ request }) => {
+    const query = new URL(request.url).searchParams
+    const offset = Number(query.get("offset"))
+    const filter = query.get("filter") ?? "all"
+    requests.push(`GET /api/transfers?${query}`)
+    const state = filter === "failed" ? "failed" : "waiting"
+    const total = filter === "failed" ? counts.failed : counts.waiting + counts.failed
+    const rows = Array.from({ length: Math.min(5, total - offset) }, (_, i) =>
+      row({ id: (filter === "failed" ? 995 : 1000) - offset - i, state, hash: `${filter}${offset + i}`, name: `Built.${filter}.E${offset + i + 1}.1080p-GRP` }))
+    return HttpResponse.json({ rows, counts })
+  }))
+}
+
+async function tickTwoRowsOnPageTwo() {
+  renderTab(5)
+  const pages = await screen.findByRole("navigation", { name: "Pages of the list" })
+  fireEvent.click(within(pages).getByRole("button", { name: "Next" }))
+  await tick("Built.all.E6.1080p-GRP")
+  await tick("Built.all.E7.1080p-GRP")
+  expect(within(selectionBar()!).getByText("2 selected")).toBeTruthy()
+}
+
+async function expectFirstFailedPageWithNoTicks() {
+  await screen.findByText("Built.failed.E1.1080p-GRP")
+  expect(requests).toContain("GET /api/transfers?limit=5&offset=0&filter=failed")
+  expect(within(screen.getByRole("navigation", { name: "Pages of the list" })).getByText("1–5 of 7")).toBeTruthy()
+  expect(selectionBar()).toBeNull()
+  expect(screen.getAllByRole("checkbox").map(box => box.getAttribute("data-state"))).toEqual(Array(6).fill("unchecked"))
+}
+
 describe("the Transfers tab", () => {
   it("shows each row with what it allows, and lists the rows of a filter, with the count of each filter", async () => {
     renderTab()
@@ -248,37 +280,49 @@ describe("the Transfers tab", () => {
   })
 
   it("goes back to the first page and clears the picked rows when the user picks another filter", async () => {
-    const long = { active: 0, waiting: 12, finished: 0, failed: 7 }
-    server.use(http.get("*/api/transfers", ({ request }) => {
-      const query = new URL(request.url).searchParams
-      const offset = Number(query.get("offset"))
-      const filter = query.get("filter") ?? "all"
-      requests.push(`GET /api/transfers?${query}`)
-      const state = filter === "failed" ? "failed" : "waiting"
-      const total = filter === "failed" ? long.failed : long.waiting + long.failed
-      const rows = Array.from({ length: Math.min(5, total - offset) }, (_, i) =>
-        row({ id: (filter === "failed" ? 995 : 1000) - offset - i, state, hash: `${filter}${offset + i}`, name: `Built.${filter}.E${offset + i + 1}.1080p-GRP` }))
-      return HttpResponse.json({ rows, counts: long })
-    }))
+    serveWaitingAndFailed()
     Element.prototype.scrollIntoView = vi.fn()
     try {
-      renderTab(5)
-      const pages = await screen.findByRole("navigation", { name: "Pages of the list" })
-      fireEvent.click(within(pages).getByRole("button", { name: "Next" }))
-      await tick("Built.all.E6.1080p-GRP")
-      await tick("Built.all.E7.1080p-GRP")
-      expect(within(selectionBar()!).getByText("2 selected")).toBeTruthy()
+      await tickTwoRowsOnPageTwo()
 
       fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
 
-      await screen.findByText("Built.failed.E1.1080p-GRP")
-      expect(requests).toContain("GET /api/transfers?limit=5&offset=0&filter=failed")
-      expect(within(screen.getByRole("navigation", { name: "Pages of the list" })).getByText("1–5 of 7")).toBeTruthy()
-      expect(selectionBar()).toBeNull()
-      expect(screen.getAllByRole("checkbox").map(box => box.getAttribute("data-state"))).toEqual(Array(6).fill("unchecked"))
+      await expectFirstFailedPageWithNoTicks()
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView
     }
+  })
+
+  it("goes back to the first page and clears the picked rows when another browser picks another filter", async () => {
+    serveWaitingAndFailed()
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      await tickTwoRowsOnPageTwo()
+
+      act(() => { applyServerSettings({ "qui-list-filter:transfers": JSON.stringify("failed") }) })
+
+      await expectFirstFailedPageWithNoTicks()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("closes the question of a bulk step and sends nothing when another browser picks another filter", async () => {
+    serveWaitingAndFailed()
+    answerBulk({ done: 7, skipped: 0, failed: 0, reasons: [] })
+    renderTab(5)
+    await rowOf("Built.all.E1.1080p-GRP")
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select the rows of this page" }))
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Select all 19" }))
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Remove" }))
+    await screen.findByRole("alertdialog")
+
+    act(() => { applyServerSettings({ "qui-list-filter:transfers": JSON.stringify("failed") }) })
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    await screen.findByText("Built.failed.E1.1080p-GRP")
+    expect(selectionBar()).toBeNull()
+    expect(requests.filter(request => request.startsWith("POST"))).toEqual([])
   })
 
   it("opens on the filter that the user picked last", async () => {
