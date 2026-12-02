@@ -298,6 +298,13 @@ func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	return torrentsHandler
 }
 
+func (s *Server) mcpHandler(api http.Handler) http.Handler {
+	if !s.experimental.Enabled(experimental.MCP) {
+		return http.NotFoundHandler()
+	}
+	return mcp.NewHandler(api, s.version)
+}
+
 func (s *Server) newProxyHandler() *proxy.Handler {
 	return proxy.NewHandler(s.clientPool, s.clientAPIKeyStore, s.instanceStore, s.syncManager, s.reannounceCache, s.reannounceService, s.config.Config.BaseURL)
 }
@@ -548,12 +555,8 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			})
 		}
 
-		mcpHandler := http.NotFoundHandler()
-		if s.experimental.Enabled(experimental.MCP) {
-			mcpHandler = mcp.NewHandler(apiRouter, s.version)
-		}
 		r.With(s.experimental.Require(experimental.MCP), authMiddleware, middleware.APIKeyOnly(s.config.Config)).
-			Post("/mcp", mcpHandler.ServeHTTP)
+			Post("/mcp", s.mcpHandler(apiRouter).ServeHTTP)
 
 		r.Group(func(r chi.Router) {
 			r.Use(authMiddleware)
