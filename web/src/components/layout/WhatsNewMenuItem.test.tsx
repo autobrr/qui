@@ -98,7 +98,7 @@ function renderSettingsTab(update: LatestRelease | null) {
 }
 
 function badge() {
-  return screen.getByRole("button", { name: "Settings", hidden: true }).querySelector("svg.lucide-sparkles")
+  return screen.getByRole("button", { name: "Settings", hidden: true }).querySelector("svg.lucide-scroll-text")
 }
 
 it("shows the badge in the info color on the Settings tab and the entry in its menu while the prompt waits", async () => {
@@ -107,6 +107,7 @@ it("shows the badge in the info color on the Settings tab and the entry in its m
   const entry = await screen.findByRole("menuitem", { name: ENTRY })
   expect(entry.getAttribute("href")).toBe("/settings?tab=application&modal=running-notes")
   expect(entry.className).toContain("text-info")
+  expect(entry.querySelector("svg.lucide-scroll-text")).not.toBeNull()
   expect(badge()?.parentElement?.className).toContain("bg-info")
 })
 
