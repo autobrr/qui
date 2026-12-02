@@ -314,6 +314,20 @@ describe("the Transfers tab", () => {
     }
   })
 
+  it("starts no Shift range from a row that was ticked before a switch to another filter and back", async () => {
+    serveWaitingAndFailed()
+    renderTab(5)
+    await tick("Built.all.E1.1080p-GRP")
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
+    await screen.findByText("Built.failed.E1.1080p-GRP")
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^All/ }), { button: 0 })
+    await screen.findByText("Built.all.E1.1080p-GRP")
+
+    await tick("Built.all.E3.1080p-GRP", true)
+
+    expect(within(selectionBar()!).getByText("1 selected")).toBeTruthy()
+  })
+
   it("goes back to the first page and clears the picked rows when another browser picks another filter", async () => {
     serveWaitingAndFailed()
     Element.prototype.scrollIntoView = vi.fn()

@@ -49,11 +49,11 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
   const [detailsId, setDetailsId] = useState<number | null>(null)
   const [cancelling, setCancelling] = useState<{ row: TransferRow; open: boolean } | null>(null)
   const [selection, setSelection] = useState<Selection>(noSelection)
-  const lastTicked = useRef<{ filter: TransferFilter; id: number } | null>(null)
+  const [lastTicked, setLastTicked] = useState<number | null>(null)
   const [asking, setAsking] = useState<{ action: "cancel" | "remove"; open: boolean; count: number } | null>(null)
   const clearSelection = () => {
     setSelection(noSelection)
-    lastTicked.current = null
+    setLastTicked(null)
   }
   const status = useListFilter("transfers", STATUSES)
   const filter = status.value
@@ -62,6 +62,7 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
     setShownFilter(filter)
     setPage(0)
     setSelection(noSelection)
+    setLastTicked(null)
     setAsking(prev => prev && { ...prev, open: false })
   }
 
@@ -142,9 +143,8 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
   const pageTick = pickedCount === 0 ? false : picked.length === rows.length ? true : "indeterminate"
   const isPicked = (row: TransferRow) => selection.kind === "filter" || selection.ids.has(row.id)
   const tick = (index: number, range: boolean) => {
-    const anchor = range && lastTicked.current?.filter === filter ? lastTicked.current.id : null
-    setSelection(tickRow(selection, rows, index, anchor))
-    lastTicked.current = { filter, id: rows[index].id }
+    setSelection(tickRow(selection, rows, index, range ? lastTicked : null))
+    setLastTicked(rows[index].id)
   }
   const tickPage = () => {
     if (pageTick === true) clearSelection()
