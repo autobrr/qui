@@ -39,13 +39,15 @@ var mcpToolInputs = map[string]string{
 	"list_automations":         `{"instance_id":1}`,
 	"list_automation_activity": `{"instance_id":1}`,
 	"preview_automation":       `{"instance_id":1,"rule":` + mcpPreviewRule + `}`,
+	"search_torrents":          `{"instance_id":1,"fields":["name","tracker","tags","category","save_path","content_path","tracker_health"]}`,
+	"summarize_torrents":       `{"instance_id":1}`,
 }
 
 var (
 	readOnlyMCPTools = []string{"get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
-		"preview_automation", "read_operation", "search_operations"}
+		"preview_automation", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
 	everyMCPTool = []string{"get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
-		"preview_automation", "read_operation", "run_operation", "search_operations", "write_operation"}
+		"preview_automation", "read_operation", "run_operation", "search_operations", "search_torrents", "summarize_torrents", "write_operation"}
 )
 
 type apiKeyTransport struct {
@@ -232,7 +234,7 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 	}{
 		{"every Permission", models.AllPermissions(), everyMCPTool},
 		{"read-only", readPermissions(), readOnlyMCPTools},
-		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations", "write_operation"}},
+		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations", "search_torrents", "summarize_torrents", "write_operation"}},
 		{"one area at the run level", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []string{"get_operation", "read_operation", "run_operation", "search_operations"}},
 		{"Automations: read", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelRead}}, []string{"get_automation_reference", "get_operation",
 			"list_automation_activity", "list_automations", "preview_automation", "read_operation", "search_operations"}},
