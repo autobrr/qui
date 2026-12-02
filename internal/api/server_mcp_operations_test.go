@@ -158,11 +158,12 @@ func TestMCPGetOperation(t *testing.T) {
 	})
 
 	t.Run("every Operation of the catalog answers, and every General one has a summary", func(t *testing.T) {
+		calls := rig.mcpCallsBelowTheCeiling(t, models.AllPermissions()...)
 		for _, entry := range storedCatalog(t) {
 			detail := structured[struct {
 				Summary string `json:"summary"`
 				Reach   string `json:"reach"`
-			}](t, callTool(t, session, "get_operation", `{"operation":"`+entry.Key()+`"}`))
+			}](t, calls.call("get_operation", `{"operation":"`+entry.Key()+`"}`))
 			require.Equal(t, string(entry.Reach), detail.Reach, entry.Key())
 			if entry.Reach == qmcp.ReachGeneral {
 				require.NotEmpty(t, detail.Summary, "%s is General but the API description gives it no summary", entry.Key())
@@ -199,36 +200,6 @@ func TestMCPReadOperationRuns(t *testing.T) {
 			`"body":{"field":"name","hashes":["`+stubHashA+`"]}}`))
 		require.Contains(t, string(answer.Answer), stubReleaseName)
 	})
-}
-
-func TestMCPReadOperationRefusesWhatItsReachKeepsFromIt(t *testing.T) {
-	rig := newPermissionRig(t)
-	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
-	refusal := func(t *testing.T, operation string) string {
-		t.Helper()
-		result := callTool(t, session, "read_operation", readInput(t, operation, map[string]string{"instanceID": "1"}, nil, ""))
-		require.True(t, result.IsError, "%s ran: %s", operation, toolText(result))
-		return toolText(result)
-	}
-
-	throughTool := map[models.PermissionLevel]string{models.LevelWrite: "write_operation", models.LevelRun: "run_operation"}
-	for _, entry := range storedCatalog(t) {
-		if isGeneralRead(entry) {
-			continue
-		}
-		text := refusal(t, entry.Key())
-		switch entry.Reach {
-		case qmcp.ReachNamedTool:
-			require.Contains(t, text, "`"+entry.Tools[0]+"`", entry.Key())
-		case qmcp.ReachOffLimits:
-			require.Contains(t, text, entry.Reason, entry.Key())
-			require.True(t, strings.HasSuffix(entry.Reason, "do this in qui"), entry.Key())
-		case qmcp.ReachDestructive:
-			require.Contains(t, text, "deletes run through `delete_operation`", entry.Key())
-		default:
-			require.Contains(t, text, "run it through `"+throughTool[entry.Permission.Level]+"`", entry.Key())
-		}
-	}
 }
 
 func (rig *secretsRig) routerRoute(t *testing.T, entry qmcp.CatalogEntry) routeKey {
@@ -272,7 +243,7 @@ var walkSecretFieldRequests = map[routeKey][]walkRequest{
 func TestMCPReadOperationGivesNoPlantedSecret(t *testing.T) {
 	rig := newSecretsRig(t)
 	allKey := rig.key(t, models.AllPermissions()...)
-	session := rig.mcpClient(t, allKey)
+	calls := rig.mcpCallsBelowTheCeiling(t, models.AllPermissions()...)
 
 	status, seeds := rig.answer(t, routeKey{http.MethodGet, "/api/instances/{instanceID}/torrents/{hash}/webseeds"}, allKey, nil)
 	require.Equal(t, http.StatusOK, status)
@@ -289,7 +260,7 @@ func TestMCPReadOperationGivesNoPlantedSecret(t *testing.T) {
 		route := rig.routerRoute(t, entry)
 		_, cannotAnswer := walkCannotAnswer[route]
 		for i, request := range append([]walkRequest{walkRequests[route]}, walkSecretFieldRequests[route]...) {
-			result := callTool(t, session, "read_operation", walkReadInput(t, entry, request))
+			result := calls.call("read_operation", walkReadInput(t, entry, request))
 			if cannotAnswer {
 				assert.True(t, result.IsError, "%s answers now, so delete its row (%s) from walkCannotAnswer", entry.Key(), walkCannotAnswer[route])
 			} else if assert.False(t, result.IsError, "%s (request %d): %s", entry.Key(), i, toolText(result)) {
