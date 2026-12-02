@@ -13,7 +13,7 @@ import { AutodiscoveryDialog } from "@/components/indexers/AutodiscoveryDialog"
 import { IndexerActivityPanel } from "@/components/indexers/IndexerActivityPanel"
 import { IndexerDialog, type IndexerSaveRequest } from "@/components/indexers/IndexerDialog"
 import { IndexerToolbar } from "@/components/indexers/IndexerToolbar"
-import { activeFilterCount, DEFAULT_SORT, NO_FILTERS, viewIndexers } from "@/components/indexers/indexer-view"
+import { activeFilterCount, countIndexers, DEFAULT_SORT, useIndexerFilters, viewIndexers } from "@/components/indexers/indexer-view"
 import { SearchHistoryPanel } from "@/components/indexers/SearchHistoryPanel"
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { ResourceList, type ResourceRow } from "@/components/kit/ResourceList"
@@ -52,7 +52,7 @@ function IndexersSection({ query }: { query: UseQueryResult<TorznabIndexer[]> })
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
   const indexers = query.data ?? []
-  const [filters, setFilters] = useState(NO_FILTERS)
+  const filters = useIndexerFilters()
   const [sort, setSort] = useState(DEFAULT_SORT)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<TorznabIndexer | null>(null)
@@ -217,7 +217,7 @@ function IndexersSection({ query }: { query: UseQueryResult<TorznabIndexer[]> })
           <IndexerToolbar
             summary={summary}
             filters={filters}
-            onFiltersChange={setFilters}
+            counts={countIndexers(indexers, filters)}
             sort={sort}
             onSortChange={setSort}
             onTestAll={() => void testAll()}

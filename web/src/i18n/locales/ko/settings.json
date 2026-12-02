@@ -1033,7 +1033,6 @@
       "filterStatus": "상태",
       "filterTestStatus": "테스트 상태",
       "filterBackend": "백엔드",
-      "filterAll": "전체",
       "filterJackett": "Jackett",
       "filterProwlarr": "Prowlarr",
       "filterNative": "기본",
