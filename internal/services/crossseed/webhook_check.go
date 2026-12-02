@@ -41,13 +41,20 @@ func validateWebhookCheckRequest(req *WebhookCheckRequest) error {
 type webhookMatcher func(ctx context.Context, input webhookCheckInput, contentType string) (webhookCheckAnswer, error)
 
 func (s *Service) CheckWebhook(ctx context.Context, req *WebhookCheckRequest) (*WebhookCheckResponse, error) {
-	return s.checkWebhook(ctx, req, s.webhookMatchHeld)
+	response, run, err := s.checkWebhook(ctx, req, s.webhookMatchHeld)
+	saveSeasonPackRun(ctx, s.seasonPackRunStore, run)
+	return response, err
 }
 
-func (s *Service) checkWebhook(ctx context.Context, req *WebhookCheckRequest, match webhookMatcher) (*WebhookCheckResponse, error) {
+func (s *Service) PreviewWebhook(ctx context.Context, req *WebhookCheckRequest) (*WebhookCheckResponse, error) {
+	response, _, err := s.checkWebhook(ctx, req, s.webhookMatchHeld)
+	return response, err
+}
+
+func (s *Service) checkWebhook(ctx context.Context, req *WebhookCheckRequest, match webhookMatcher) (*WebhookCheckResponse, *models.SeasonPackRun, error) {
 	startedAt := time.Now().UTC()
 	if err := validateWebhookCheckRequest(req); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	requestedInstanceIDs := normalizeInstanceIDs(req.InstanceIDs)
@@ -57,7 +64,7 @@ func (s *Service) checkWebhook(ctx context.Context, req *WebhookCheckRequest, ma
 	settings, err := s.savedAutomationSettings(ctx)
 	if err != nil {
 		s.notifyWebhookCheckFailure(ctx, req, err, startedAt)
-		return nil, err
+		return nil, nil, err
 	}
 
 	findIndividualEpisodes := settings.FindIndividualEpisodes
@@ -68,7 +75,7 @@ func (s *Service) checkWebhook(ctx context.Context, req *WebhookCheckRequest, ma
 	instances, err := s.resolveInstances(ctx, requestedInstanceIDs)
 	if err != nil {
 		s.notifyWebhookCheckFailure(ctx, req, err, startedAt)
-		return nil, err
+		return nil, nil, err
 	}
 
 	if len(instances) == 0 {
@@ -80,7 +87,7 @@ func (s *Service) checkWebhook(ctx context.Context, req *WebhookCheckRequest, ma
 			CanCrossSeed:   false,
 			Matches:        nil,
 			Recommendation: "skip",
-		}, nil
+		}, nil, nil
 	}
 
 	targetInstanceIDs := make([]int, len(instances))
@@ -113,10 +120,10 @@ func (s *Service) checkWebhook(ctx context.Context, req *WebhookCheckRequest, ma
 	input := newWebhookCheckInput(announced, req.Size, findIndividualEpisodes, settings, instances)
 	answer, err := match(ctx, input, contentInfo.ContentType)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	canCrossSeed := answer.hasCompleteMatch || answer.seasonPack != nil
+	canCrossSeed := answer.hasCompleteMatch || (answer.seasonPack != nil && !answer.seasonPack.BelowThreshold)
 	recommendation := "skip"
 	if canCrossSeed || answer.hasPendingMatch {
 		recommendation = "download"
@@ -152,7 +159,7 @@ func (s *Service) checkWebhook(ctx context.Context, req *WebhookCheckRequest, ma
 		Matches:        answer.matches,
 		Recommendation: recommendation,
 		SeasonPack:     answer.seasonPack,
-	}, nil
+	}, answer.seasonPackRun, nil
 }
 
 func (s *Service) webhookMatchHeld(ctx context.Context, input webhookCheckInput, contentType string) (webhookCheckAnswer, error) {
@@ -165,7 +172,7 @@ func (s *Service) webhookMatchHeld(ctx context.Context, input webhookCheckInput,
 	}
 	answer, err := s.webhookMatchHeldTitles(ctx, input, contentType, lookup)
 	if err == nil && len(answer.matches) == 0 {
-		answer.seasonPack, err = s.webhookSeasonPackCheck(ctx, input, lookup)
+		answer.seasonPack, answer.seasonPackRun, err = s.webhookSeasonPackCheck(ctx, input, lookup)
 	}
 	return answer, err
 }

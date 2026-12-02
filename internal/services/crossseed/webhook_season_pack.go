@@ -35,18 +35,21 @@ func (s *Service) webhookSeasonPackLookup(ctx context.Context, prep *seasonPackP
 	return lookup
 }
 
-func (s *Service) webhookSeasonPackCheck(ctx context.Context, input webhookCheckInput, direct *heldLookup) (*WebhookSeasonPack, error) {
+func (s *Service) webhookSeasonPackCheck(ctx context.Context, input webhookCheckInput, direct *heldLookup) (*WebhookSeasonPack, *models.SeasonPackRun, error) {
 	prep := s.webhookSeasonPackPrep(input)
 	if prep == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	lookup := s.webhookSeasonPackLookup(ctx, prep, direct)
 	if lookup == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	result, err := s.checkPreparedSeasonPack(ctx, prep, lookup)
-	if err != nil || !result.ready {
-		return nil, err
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(result.matches) == 0 {
+		return nil, result.run, nil
 	}
 	return &WebhookSeasonPack{
 		InstanceID:       result.best.instanceID,
@@ -54,7 +57,8 @@ func (s *Service) webhookSeasonPackCheck(ctx context.Context, input webhookCheck
 		TotalEpisodes:    result.best.total,
 		Coverage:         result.best.coverage,
 		ThresholdSkipped: result.thresholdSkipped,
-	}, nil
+		BelowThreshold:   !result.ready,
+	}, result.run, nil
 }
 
 func (s *Service) webhookSeasonPackApply(ctx context.Context, input webhookCheckInput, request *CrossSeedRequest) (*CrossSeedResponse, error) {

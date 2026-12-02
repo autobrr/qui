@@ -63,7 +63,8 @@ func TestWebhookCheckOfASeasonPackWaitsOnceForASync(t *testing.T) {
 				resp, waited := rig.freshRig.check(freshPack)
 
 				require.Equal(t, tc.ready, resp.CanCrossSeed)
-				require.Equal(t, tc.ready, resp.SeasonPack != nil)
+				require.NotNil(t, resp.SeasonPack)
+				require.Equal(t, !tc.ready, resp.SeasonPack.BelowThreshold)
 				require.Equal(t, tc.waited, waited)
 				require.Equal(t, tc.sonarr, rig.sonarr.seasonCalls)
 				require.Len(t, rig.takeRuns(), tc.runs)

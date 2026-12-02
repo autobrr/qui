@@ -1259,7 +1259,7 @@
         "installedDetail": "Ricarica la pagina per aprire la nuova versione.",
         "reload": "Ricarica la pagina",
         "noBackup": "qui è stato aggiornato, ma non ha conservato alcun backup: {{error}}. Per il rollback, scarica manualmente la versione precedente.",
-        "rollbackIntro": "Se la nuova versione non si avvia, esegui questo comando, poi avvia di nuovo qui:",
+        "rollbackIntro": "Se la nuova versione non si avvia, esegui questo comando, poi avvia di nuovo qui. Se poi qui si rifiuta di avviarsi, indica la copia del database da ripristinare, e i passaggi per il rollback spiegano come fare.",
         "rollbackLabel": "Comando di rollback",
         "rollbackDocs": "Passaggi per il rollback"
       }

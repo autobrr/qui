@@ -1259,7 +1259,7 @@
         "installedDetail": "Reload the page to open the new version.",
         "reload": "Reload page",
         "noBackup": "qui updated, but kept no backup: {{error}}. To roll back, download the old version by hand.",
-        "rollbackIntro": "If the new version does not start, run this command, then start qui again:",
+        "rollbackIntro": "If the new version does not start, run this command, then start qui again. If qui then refuses to start, it names the copy of the database to restore, and the rollback steps show how.",
         "rollbackLabel": "Rollback command",
         "rollbackDocs": "Rollback steps"
       }

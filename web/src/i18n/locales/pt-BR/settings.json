@@ -1259,7 +1259,7 @@
         "installedDetail": "Recarregue a página para abrir a nova versão.",
         "reload": "Recarregar página",
         "noBackup": "O qui foi atualizado, mas não manteve backup: {{error}}. Para reverter, baixe a versão anterior manualmente.",
-        "rollbackIntro": "Se a nova versão não iniciar, execute este comando e inicie o qui de novo:",
+        "rollbackIntro": "Se a nova versão não iniciar, execute este comando e inicie o qui de novo. Se o qui então se recusar a iniciar, ele indica a cópia do banco de dados a restaurar, e os passos para reverter mostram como.",
         "rollbackLabel": "Comando de reversão",
         "rollbackDocs": "Passos para reverter"
       }

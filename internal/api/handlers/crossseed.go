@@ -551,6 +551,7 @@ func (h *CrossSeedHandler) Routes(r chi.Router, authMiddleware func(http.Handler
 		r.With(apiKeyQueryMiddleware, authMiddleware, crossSeed.Run).Post("/apply", h.AutobrrApply)
 		r.Route("/webhook", func(r chi.Router) {
 			r.With(apiKeyQueryMiddleware, authMiddleware, crossSeed.Run).Post("/check", h.WebhookCheck)
+			r.With(authMiddleware, crossSeed.Read).Post("/preview", h.WebhookPreview)
 		})
 
 		r.With(authMiddleware).Route("/torrents", func(r chi.Router) {
@@ -1456,6 +1457,14 @@ func (h *CrossSeedHandler) GetCrossSeedStatus(w http.ResponseWriter, r *http.Req
 }
 
 func (h *CrossSeedHandler) WebhookCheck(w http.ResponseWriter, r *http.Request) {
+	h.answerWebhookCheck(w, r, h.service.CheckWebhook)
+}
+
+func (h *CrossSeedHandler) WebhookPreview(w http.ResponseWriter, r *http.Request) {
+	h.answerWebhookCheck(w, r, h.service.PreviewWebhook)
+}
+
+func (h *CrossSeedHandler) answerWebhookCheck(w http.ResponseWriter, r *http.Request, check func(context.Context, *crossseed.WebhookCheckRequest) (*crossseed.WebhookCheckResponse, error)) {
 	var req crossseed.WebhookCheckRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Error().Err(err).Msg("Failed to decode webhook check request")
@@ -1463,7 +1472,7 @@ func (h *CrossSeedHandler) WebhookCheck(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	response, err := h.service.CheckWebhook(r.Context(), &req)
+	response, err := check(r.Context(), &req)
 	if err != nil {
 		switch {
 		case errors.Is(err, crossseed.ErrInvalidWebhookRequest):

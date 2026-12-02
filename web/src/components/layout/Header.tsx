@@ -63,6 +63,7 @@ import { navigateWithSearch } from "@/lib/router-search"
 import { Cog, FileEdit, FunnelPlus, FunnelX, Info, ListTodo, PanelLeftOpen, Plus, Search, X } from "lucide-react"
 import { useSystemNotices } from "@/hooks/useSystemNotices"
 import { useUpdateBannerDismissed } from "@/hooks/useUpdateBannerDismissed"
+import { useWhatsNewPrompt } from "@/hooks/useWhatsNewPrompt"
 import { systemNoticeDotColor, topSystemNoticeSeverity } from "@/lib/system-notice"
 import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useHotkeys } from "react-hotkeys-hook"
@@ -76,15 +77,17 @@ interface HeaderProps {
   onOpenSidebar?: () => void
 }
 
-function OpenSidebarButton({ open, buttonRef, onClick }: { open: boolean; buttonRef?: Ref<HTMLButtonElement>; onClick?: () => void }) {
+export function OpenSidebarButton({ open, buttonRef, onClick }: { open: boolean; buttonRef?: Ref<HTMLButtonElement>; onClick?: () => void }) {
   const { t } = useTranslation("common")
   const systemNotices = useSystemNotices()
   const { data: updateInfo } = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
   const [updateDismissed] = useUpdateBannerDismissed()
   const showUpdate = Boolean(updateInfo) && !updateDismissed
+  const whatsNew = useWhatsNewPrompt()
   const extras = [
     systemNotices.length > 0 && t("systemNotice.needsAttention"),
     showUpdate && t("updateBanner.updateAvailable"),
+    whatsNew && t("updateBanner.whatsNew"),
   ].filter(Boolean)
   return (
     <Tooltip>
@@ -104,6 +107,7 @@ function OpenSidebarButton({ open, buttonRef, onClick }: { open: boolean; button
             <span aria-hidden="true" className={cn("absolute top-1.5 left-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-background transition-colors group-hover:ring-muted", systemNoticeDotColor[topSystemNoticeSeverity(systemNotices)].fill)} />
           )}
           {showUpdate && <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-success ring-2 ring-background transition-colors group-hover:ring-muted" />}
+          {whatsNew && <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-info ring-2 ring-background transition-colors group-hover:ring-muted" />}
         </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="text-xs">

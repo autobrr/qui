@@ -241,7 +241,7 @@ func (s *Service) checkSeasonPack(ctx context.Context, req seasonPackRequest) (*
 			return nil, prepErr
 		}
 		resp := &seasonPackCheckResult{reason: reason, message: message}
-		s.recordCheckRun(ctx, req.name, resp, 0)
+		resp.run = checkRun(req.name, resp, 0)
 		return resp, nil
 	}
 
@@ -267,11 +267,11 @@ func (s *Service) checkPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	}
 
 	if prep.totalEpisodes == -1 {
-		return s.checkSeasonPackNoThreshold(ctx, prep.packName, matches, sourceFiltered), nil
+		return checkSeasonPackNoThreshold(prep.packName, matches, sourceFiltered), nil
 	}
 	passing := prep.passing(matches)
 	resp := buildCheckResponse(passing, matches, prep.totalEpisodes, prep.threshold, sourceFiltered)
-	s.recordCheckRun(ctx, prep.packName, resp, prep.totalEpisodes)
+	resp.run = checkRun(prep.packName, resp, prep.totalEpisodes)
 	return resp, nil
 }
 
@@ -288,7 +288,7 @@ func (prep *seasonPackPrep) passing(matches []seasonPackCoverage) []seasonPackCo
 	return passing
 }
 
-func (s *Service) checkSeasonPackNoThreshold(ctx context.Context, torrentName string, matches []seasonPackCoverage, sourceFiltered bool) *seasonPackCheckResult {
+func checkSeasonPackNoThreshold(torrentName string, matches []seasonPackCoverage, sourceFiltered bool) *seasonPackCheckResult {
 	if len(matches) > 0 {
 		best := matches[0]
 		for i := range matches[1:] {
@@ -303,13 +303,13 @@ func (s *Service) checkSeasonPackNoThreshold(ctx context.Context, torrentName st
 			best:             best,
 			thresholdSkipped: true,
 		}
-		s.recordCheckRunNoThreshold(ctx, torrentName, best.matched, best.instanceID)
+		resp.run = checkRunNoThreshold(torrentName, best.matched, best.instanceID)
 		return resp
 	}
 
 	resp := noMatchesResult(sourceFiltered)
 	resp.thresholdSkipped = true
-	s.recordCheckRun(ctx, torrentName, resp, 0)
+	resp.run = checkRun(torrentName, resp, 0)
 	return resp
 }
 
@@ -1547,22 +1547,14 @@ func buildCheckResponse(
 			reason:  "below_threshold",
 			message: fmt.Sprintf("best coverage %.0f%% on instance %d (%d/%d episodes)", best.coverage*100, best.instanceID, best.matched, totalEpisodes),
 			matches: allMatches,
+			best:    best,
 		}
 	}
 
 	return noMatchesResult(sourceFiltered)
 }
 
-func (s *Service) recordCheckRun(
-	ctx context.Context,
-	torrentName string,
-	resp *seasonPackCheckResult,
-	totalEpisodes int,
-) {
-	if s.seasonPackRunStore == nil {
-		return
-	}
-
+func checkRun(torrentName string, resp *seasonPackCheckResult, totalEpisodes int) *models.SeasonPackRun {
 	run := &models.SeasonPackRun{
 		TorrentName:   torrentName,
 		Phase:         "check",
@@ -1579,18 +1571,10 @@ func (s *Service) recordCheckRun(
 		run.Reason = resp.reason
 		run.Message = resp.message
 	}
-
-	if _, err := s.seasonPackRunStore.Create(ctx, run); err != nil {
-		log.Warn().Err(err).Str("torrentName", torrentName).
-			Msg("failed to record season pack check run")
-	}
+	return run
 }
 
-func (s *Service) recordCheckRunNoThreshold(ctx context.Context, torrentName string, matchedEpisodes, instanceID int) {
-	if s.seasonPackRunStore == nil {
-		return
-	}
-
+func checkRunNoThreshold(torrentName string, matchedEpisodes, instanceID int) *models.SeasonPackRun {
 	run := &models.SeasonPackRun{
 		TorrentName:     torrentName,
 		Phase:           "check",
@@ -1601,11 +1585,7 @@ func (s *Service) recordCheckRunNoThreshold(ctx context.Context, torrentName str
 	if instanceID > 0 {
 		run.InstanceID = &instanceID
 	}
-
-	if _, err := s.seasonPackRunStore.Create(ctx, run); err != nil {
-		log.Warn().Err(err).Str("torrentName", torrentName).
-			Msg("failed to record season pack check run")
-	}
+	return run
 }
 
 func (s *Service) recordApplyRun(
@@ -1615,10 +1595,6 @@ func (s *Service) recordApplyRun(
 	coverage float64,
 	linkMode string,
 ) {
-	if s.seasonPackRunStore == nil {
-		return
-	}
-
 	run := &models.SeasonPackRun{
 		TorrentName:     torrentName,
 		Phase:           "apply",
@@ -1645,9 +1621,5 @@ func (s *Service) recordApplyRun(
 	if addedInstanceID > 0 {
 		run.AddedInstanceID = &addedInstanceID
 	}
-
-	if _, err := s.seasonPackRunStore.Create(ctx, run); err != nil {
-		log.Warn().Err(err).Str("torrentName", torrentName).
-			Msg("failed to record season pack apply run")
-	}
+	saveSeasonPackRun(ctx, s.seasonPackRunStore, run)
 }
