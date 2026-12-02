@@ -550,7 +550,6 @@
       "colors": "Color variations"
     },
     "groups": {
-      "all": "All",
       "free": "Free",
       "licensed": "Licensed",
       "custom": "Custom"

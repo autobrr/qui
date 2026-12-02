@@ -4,6 +4,8 @@
  */
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { ListFilter } from "@/components/kit/ListFilter"
+import { useListFilter } from "@/components/kit/use-list-filter"
 import { Section } from "@/components/kit/Section"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -18,7 +20,7 @@ import { useCustomThemes } from "@/hooks/useCustomThemes"
 import { useThemeVisibility } from "@/hooks/useThemeVisibility"
 import { useTheme } from "@/hooks/useTheme"
 import { getThemeVariation } from "@/utils/theme"
-import { buildThemeCatalog, themeGroup, themeMatchesSearch, type ThemeGroup } from "@/lib/theme-catalog"
+import { buildThemeCatalog, THEME_GROUPS, themeGroup, themeMatchesSearch, type ThemeGroup } from "@/lib/theme-catalog"
 import { themeThumbnailPalette, themeVariationColors, type ThemeThumbnailPalette } from "@/lib/theme-thumbnail"
 import { ThemeLayoutSettings } from "@/components/themes/ThemeLayoutSettings"
 import { useThemeTargetHint } from "@/hooks/useThemeTargetHint"
@@ -221,8 +223,6 @@ function editorKey(target: CustomThemeEditorTarget): string {
   return target.kind === "edit" ? `edit:${target.id}` : "new"
 }
 
-type ThemeFilter = "all" | ThemeGroup
-
 interface ThemeSelectorProps {
   openMenu?: boolean
   onMenuOpened?: () => void
@@ -245,13 +245,14 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
   const defaultThemeVisit = useDefaultThemeVisit()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState("")
-  const [filter, setFilter] = useState<ThemeFilter>("all")
   const [editorTarget, setEditorTarget] = useState<CustomThemeEditorTarget | null>(null)
   const openEditor = (next: CustomThemeEditorTarget) =>
     setEditorTarget(current => (current && editorKey(current) === editorKey(next) ? current : next))
   const editorRequest = useRef(0)
   const [removeTarget, setRemoveTarget] = useState<CustomThemeFileRef | null>(null)
   const [expanded, setExpanded] = useState(false)
+  const groups = customThemes.length > 0 ? THEME_GROUPS : THEME_GROUPS.filter(group => group !== "custom")
+  const groupFilter = useListFilter("themes", groups, { onPick: () => setExpanded(false) })
   const [grid, setGrid] = useState<HTMLUListElement | null>(null)
   const columns = useGridColumns(grid)
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -314,14 +315,11 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
   const searching = query.trim() !== ""
   const matches = themeCatalog.filter(theme => themeMatchesSearch(theme, query))
   const countOf = (group: ThemeGroup) => matches.filter(theme => themeGroup(theme) === group).length
-  const filters: ThemeFilter[] = customThemes.length > 0 ? ["all", "free", "licensed", "custom"] : ["all", "free", "licensed"]
-  const activeFilter = filters.includes(filter) ? filter : "all"
-  const shownThemes = activeFilter === "all" ? matches : matches.filter(theme => themeGroup(theme) === activeFilter)
+  const shownThemes = matches.filter(theme => groupFilter.matches(themeGroup(theme)))
   const collapsedCount = (columns ?? UNMEASURED_COLUMNS) * COLLAPSED_ROWS
   const canCollapse = !searching && shownThemes.length > collapsedCount
   const visibleThemes = canCollapse && !expanded ? shownThemes.slice(0, collapsedCount) : shownThemes
-  const filterLabels: Record<ThemeFilter, string> = {
-    all: t("themes.groups.all"),
+  const groupLabels: Record<ThemeGroup, string> = {
     free: t("themes.groups.free"),
     licensed: t("themes.groups.licensed"),
     custom: t("themes.groups.custom"),
@@ -444,8 +442,12 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
           )}
 
           <div className="@container space-y-3 border-t pt-4">
-            <div className="flex flex-col gap-2 @3xl:flex-row @3xl:items-center @3xl:justify-between">
-              <div className="relative @3xl:w-60">
+            <ListFilter
+              filter={groupFilter}
+              label={t("themes.selector.filterLabel")}
+              options={groups.map(value => ({ value, label: groupLabels[value], count: countOf(value) }))}
+            >
+              <div className="relative min-w-0 grow">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="search"
@@ -459,34 +461,9 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
                   className="pl-8"
                 />
               </div>
-              <div role="group" aria-label={t("themes.selector.filterLabel")} className="flex flex-wrap gap-1 sm:gap-1.5">
-                {filters.map((value) => {
-                  const active = activeFilter === value
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setFilter(value)
-                        setExpanded(false)
-                      }}
-                      className={cn(
-                        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:h-9 max-sm:gap-1 max-sm:px-2",
-                        active
-                          ? "border-primary/50 bg-primary/10 font-medium text-foreground"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      )}
-                    >
-                      {filterLabels[value]}
-                      <span className="text-muted-foreground tabular-nums">{value === "all" ? matches.length : countOf(value)}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+            </ListFilter>
 
-            {!hasPremiumAccess && lockedCount > 0 && (activeFilter === "all" || activeFilter === "licensed") && (
+            {!hasPremiumAccess && lockedCount > 0 && groupFilter.matches("licensed") && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-3 py-2">
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Lock className="size-4 shrink-0" />
