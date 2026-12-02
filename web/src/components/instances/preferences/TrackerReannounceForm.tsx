@@ -5,6 +5,8 @@
 
 import { buildCategoryTree, type CategoryNode } from "@/components/torrents/CategoryTree"
 import { ReannounceEnableWarningAlert, ReannounceEnableWarningDialog } from "@/components/instances/preferences/ReannounceEnableWarning"
+import { ReannounceOutcomeFilter } from "@/components/instances/preferences/ReannounceOutcomeFilter"
+import { useReannounceOutcomeFilter } from "@/components/instances/preferences/use-reannounce-outcome-filter"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -79,7 +81,6 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
     [instances]
   )
   const [settings, setSettings] = useState<InstanceReannounceSettings>(() => cloneSettings(instance?.reannounceSettings))
-  const [hideSkipped, setHideSkipped] = useState(true)
   const [activeTab, setActiveTab] = useState("settings")
   const [pendingEnableSettings, setPendingEnableSettings] = useState<InstanceReannounceSettings | null>(null)
   const [showEnableDialog, setShowEnableDialog] = useState(false)
@@ -306,6 +307,8 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
 
   useActivityStream(variant !== "embedded" && Boolean(instance && settings.enabled))
 
+  const outcome = useReannounceOutcomeFilter(instanceId)
+
   const activityQuery = useQuery({
     queryKey: ["instance-reannounce-activity", instanceId],
     queryFn: () => api.getInstanceReannounceActivity(instanceId, 100),
@@ -316,8 +319,8 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
     return <p className="text-sm text-muted-foreground">{t("preferences.dialog.instanceNotAvailable")}</p>
   }
 
-  const allActivityEvents: InstanceReannounceActivity[] = (activityQuery.data ?? []).slice(-50).reverse()
-  const activityEvents = hideSkipped? (activityQuery.data ?? []).filter((event) => event.outcome !== "skipped").slice(-50).reverse(): allActivityEvents
+  const allActivityEvents: InstanceReannounceActivity[] = activityQuery.data ?? []
+  const activityEvents = allActivityEvents.filter((event) => outcome.matches(event.outcome)).reverse()
   const activityEnabled = Boolean(instance && settings.enabled)
 
   const outcomeBadges: Record<InstanceReannounceActivity["outcome"], Pick<ComponentProps<typeof Badge>, "variant" | "className">> = {
@@ -623,31 +626,26 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
               : t("preferences.reannounceOverview.form.activityDisabled")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 mr-2">
-            <Switch
-              id="hide-skipped"
-              checked={hideSkipped}
-              onCheckedChange={setHideSkipped}
-              className="scale-75"
-            />
-            <Label htmlFor="hide-skipped" className="text-sm font-normal cursor-pointer">
-              {t("preferences.reannounceOverview.hideSkipped")}
-            </Label>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={activityQuery.isFetching}
-            onClick={() => activityQuery.refetch()}
-            className="h-8 px-2 lg:px-3"
-          >
-            <RefreshCcw className={cn("h-3.5 w-3.5 mr-2", activityQuery.isFetching && "animate-spin")} />
-            {t("preferences.reannounceOverview.form.refresh")}
-          </Button>
-        </div>
       </div>
+
+      <ReannounceOutcomeFilter filter={outcome} events={allActivityEvents}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={activityQuery.isFetching}
+              onClick={() => activityQuery.refetch()}
+              aria-label={t("preferences.reannounceOverview.form.refresh")}
+              className="ml-auto shrink-0"
+            >
+              <RefreshCcw className={cn("h-3.5 w-3.5", activityQuery.isFetching && "animate-spin")} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t("preferences.reannounceOverview.form.refresh")}</TooltipContent>
+        </Tooltip>
+      </ReannounceOutcomeFilter>
 
       {activityQuery.isError ? (
         <div className="h-[150px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
@@ -662,8 +660,8 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
         </div>
       ) : activityEvents.length === 0 ? (
         <div className="h-[300px] flex flex-col items-center justify-center border border-dashed rounded-lg bg-muted/40 text-center p-6">
-          <p className="text-sm text-muted-foreground">{t("preferences.reannounceOverview.noActivityRecordedYet")}</p>
-          {activityEnabled && (
+          <p className="text-sm text-muted-foreground">{allActivityEvents.length > 0 ? t("preferences.reannounceOverview.noMatchingEventsFound") : t("preferences.reannounceOverview.noActivityRecordedYet")}</p>
+          {activityEnabled && allActivityEvents.length === 0 && (
             <p className="text-xs text-muted-foreground/60 mt-1">
               {t("preferences.reannounceOverview.eventsWillAppear")}
             </p>

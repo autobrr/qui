@@ -4,17 +4,18 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import type { Automation, AutomationActivity, AutomationActivityRun, PendingDeleteList } from "@/types"
 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
 const mocks = vi.hoisted(() => ({
-  instances: { instances: [{ id: 1, name: "seedbox", isActive: true }] },
+  instances: { instances: [{ id: 1, name: "seedbox", isActive: true }] as { id: number; name: string; isActive: boolean }[] },
   trackerData: { data: undefined },
   rules: [] as Automation[],
   activity: [] as AutomationActivity[],
@@ -39,7 +40,7 @@ vi.mock("@/lib/api", () => ({
       mocks.rulesReads++
       return Promise.resolve(mocks.rules)
     },
-    getAutomationActivity: () => Promise.resolve(mocks.activity),
+    getAutomationActivity: (instanceId: number) => Promise.resolve(mocks.activity.filter(activity => activity.instanceId === instanceId)),
     getAutomationActivityRun: () => mocks.runError ? Promise.reject(mocks.runError) : Promise.resolve(mocks.run),
     getPendingDeletes: () => mocks.nextPendingDeletes ?? Promise.resolve(mocks.pendingDeletes),
     updateAutomation: () => {
@@ -48,6 +49,12 @@ vi.mock("@/lib/api", () => ({
     },
   },
 }))
+
+beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  seedAndMarkReady({})
+})
 
 afterEach(() => {
   cleanup()
@@ -61,6 +68,7 @@ afterEach(() => {
   mocks.nextPendingDeletes = null
   mocks.updates = 0
   mocks.rulesReads = 0
+  mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }]
 })
 
 function transferRule(overrides: Partial<Automation>): Automation {
@@ -325,5 +333,65 @@ describe("WorkflowsOverview", () => {
 
     await screen.findByText("Transfer rule")
     expect(screen.queryByText("All torrents")).toBeNull()
+  })
+
+  async function renderBothInstances() {
+    const view = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TooltipProvider>
+          <WorkflowsOverview />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+    fireEvent.click(await screen.findByRole("button", { name: /seedbox/ }))
+    fireEvent.click(screen.getByRole("button", { name: /archive/ }))
+    return view
+  }
+
+  it("shows the events of the one outcome that the user picks, and keeps the pick of each instance apart", async () => {
+    mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }, { id: 2, name: "archive", isActive: true }]
+    const row = (id: number, instanceId: number, outcome: AutomationActivity["outcome"], torrentName: string) =>
+      transferActivity({ id, instanceId, outcome, torrentName, hash: `${id}`.padStart(8, "a") })
+    mocks.activity = [
+      row(1, 1, "success", "Moved.Show.S01-GRP"),
+      row(2, 1, "dry-run", "Tried.Film.2020-GRP"),
+      row(3, 1, "failed", "Broken.Show.S02-GRP"),
+      row(4, 1, "skipped", "Idle.Show.S03-GRP"),
+      row(5, 2, "success", "Archive.Film.2019-GRP"),
+      row(6, 2, "failed", "Archive.Show.S04-GRP"),
+    ]
+    const view = await renderBothInstances()
+    await screen.findByText("Archive.Show.S04-GRP")
+    await screen.findByText("Moved.Show.S01-GRP")
+
+    const bars = () => screen.getAllByRole("tablist", { name: "Outcome filter" })
+    const pick = (bar: number, name: RegExp) => fireEvent.mouseDown(within(bars()[bar]).getByRole("tab", { name }), { button: 0 })
+    const picked = (bar: number) => within(bars()[bar]).getByRole("tab", { selected: true }).textContent
+    const shown = (names: string[]) => names.filter(name => screen.queryByText(name) !== null)
+    const first = ["Moved.Show.S01-GRP", "Tried.Film.2020-GRP", "Broken.Show.S02-GRP", "Idle.Show.S03-GRP"]
+    const second = ["Archive.Film.2019-GRP", "Archive.Show.S04-GRP"]
+
+    expect(within(bars()[0]).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["All 4", "Success 2", "Errors 1", "Skipped 1"])
+    expect(shown(first)).toEqual(first)
+
+    pick(0, /^Success/)
+    expect(shown(first)).toEqual(["Moved.Show.S01-GRP", "Tried.Film.2020-GRP"])
+    pick(0, /^Skipped/)
+    expect(shown(first)).toEqual(["Idle.Show.S03-GRP"])
+    pick(0, /^Errors/)
+    expect(shown(first)).toEqual(["Broken.Show.S02-GRP"])
+    expect(picked(1)).toBe("All 2")
+    expect(shown(second)).toEqual(second)
+
+    pick(1, /^Success/)
+    expect(shown(second)).toEqual(["Archive.Film.2019-GRP"])
+    expect(picked(0)).toBe("Errors 1")
+
+    view.unmount()
+    await renderBothInstances()
+    await screen.findByText("Broken.Show.S02-GRP")
+    expect(picked(0)).toBe("Errors 1")
+    expect(picked(1)).toBe("Success 1")
+    expect(shown([...first, ...second])).toEqual(["Broken.Show.S02-GRP", "Archive.Film.2019-GRP"])
   })
 })
