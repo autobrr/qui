@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
@@ -154,4 +155,27 @@ func TestMCPSaveAutomationRefusesARuleThatRunsAnExternalProgram(t *testing.T) {
 		require.Empty(t, lines, name)
 	}
 	require.Equal(t, before, storedRules(t, rig), "nothing is saved")
+}
+
+func TestMCPWriteAutomationPrompt(t *testing.T) {
+	rig := newPermissionRig(t)
+
+	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaAutomations, Level: models.LevelWrite}))
+	listed, err := session.ListPrompts(t.Context(), nil)
+	require.NoError(t, err)
+	require.Len(t, listed.Prompts, 1)
+	require.Equal(t, "write_automation", listed.Prompts[0].Name)
+
+	prompt, err := session.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "write_automation"})
+	require.NoError(t, err)
+	require.Len(t, prompt.Messages, 1)
+	text, ok := prompt.Messages[0].Content.(*mcp.TextContent)
+	require.True(t, ok)
+	for _, step := range []string{"get_automation_reference", "list_automations", "preview_automation", "dry_run_automation", "save_automation", "switch it live in qui"} {
+		require.Contains(t, text.Text, step)
+	}
+
+	readOnly := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaAutomations, Level: models.LevelRead}))
+	_, err = readOnly.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "write_automation"})
+	require.Error(t, err, "a key without Automations: write gets no prompt that saves a rule")
 }
