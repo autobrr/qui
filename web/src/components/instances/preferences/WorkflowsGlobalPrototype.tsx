@@ -145,10 +145,9 @@ function GlobalBody({ instances, renderRule, onImport }: { instances: InstanceRe
         {rules.map(rule => <div key={rule.id}>{renderRule(rule, globalRuleWarning(rule, instances))}</div>)}
       </div>
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" className="flex-1" onClick={() => toast.info("Prototype: the normal workflow editor opens here and saves to Global.")}>
+        <Button variant="outline" size="sm" className="flex-1" onClick={() => { void onImport; toast.info("Prototype: the normal workflow editor opens here and saves to Global.") }}>
           <Plus className="h-4 w-4 mr-2" />Add global workflow
         </Button>
-        <Button variant="outline" size="sm" onClick={onImport}><Upload className="h-4 w-4 mr-2" />Import</Button>
       </div>
       <div className="space-y-2">
         <h4 className="text-sm font-medium">Recent activity, all instances</h4>

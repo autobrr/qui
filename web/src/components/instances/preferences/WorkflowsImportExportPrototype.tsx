@@ -123,14 +123,14 @@ function ImportDialog({ open, onOpenChange, instances, preset }: { open: boolean
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl max-h-[85dvh] flex flex-col">
         <DialogHeader>
           <DialogTitle>{preset === null ? "Import workflows" : `Import workflows into ${nameOf(preset, instances)}`}</DialogTitle>
           <DialogDescription>Files from Export, a community repo, or a pasted workflow. One workflow, a list, or a whole qui export. Everything comes in turned off.</DialogDescription>
         </DialogHeader>
 
         {result === null ? (
-          <div className="space-y-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" asChild>
                 <label className="cursor-pointer">
@@ -167,7 +167,9 @@ function ImportDialog({ open, onOpenChange, instances, preset }: { open: boolean
             )}
           </div>
         ) : (
-          <ImportResult lines={result} />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <ImportResult lines={result} />
+          </div>
         )}
 
         {result !== null && (
@@ -222,12 +224,12 @@ function ExportDialog({ open, onOpenChange, instances }: { open: boolean; onOpen
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[85dvh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Export workflows</DialogTitle>
           <DialogDescription>One file with the workflows of every row you pick. Import reads it in any qui.</DialogDescription>
         </DialogHeader>
-        <div className="rounded-lg border divide-y">
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
           {rows.map(r => (
             <label key={r.key} className="flex items-center gap-3 px-3 py-2 cursor-pointer">
               <Checkbox

@@ -110,7 +110,7 @@ export function ImportResult({ lines }: { lines: ImportLine[] }) {
         {failed > 0 && <>, <span className="text-destructive font-medium">{failed} failed</span></>}
         {skipped > 0 && <>, {skipped} parts skipped</>}. Imported workflows stay off until you turn them on.
       </p>
-      <div className="max-h-80 overflow-y-auto rounded-lg border divide-y">
+      <div className="rounded-lg border divide-y">
         {lines.map((l, i) => (
           <div key={i} className="flex items-start gap-2 p-2.5 text-sm">
             <LineIcon l={l} />

@@ -1062,14 +1062,6 @@ export function WorkflowsOverview() {
                             <Plus className="h-4 w-4 mr-2" />
                             {t("preferences.workflowsOverview.addFirstRule")}
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => protoIO.openImport(instance.id)}
-                          >
-                            <Upload className="h-4 w-4 mr-2" />
-                            {t("preferences.workflowsOverview.import")}
-                          </Button>
                         </div>
                       </div>
                     ) : (
@@ -1129,14 +1121,6 @@ export function WorkflowsOverview() {
                           >
                             <Plus className="h-4 w-4 mr-2" />
                             {t("preferences.workflowsOverview.addRule")}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => protoIO.openImport(instance.id)}
-                          >
-                            <Upload className="h-4 w-4 mr-2" />
-                            {t("preferences.workflowsOverview.import")}
                           </Button>
                         </div>
                       </div>
