@@ -102,7 +102,7 @@
 {"method":"GET","route":"/instances/{instanceID}/alternative-speed-limits","permission":{"area":"instances","level":"read"},"reach":"general"},
 {"method":"POST","route":"/instances/{instanceID}/alternative-speed-limits/toggle","permission":{"area":"instances","level":"write"},"reach":"named tool","tools":["set_speed_limits"]},
 {"method":"GET","route":"/instances/{instanceID}/app-info","permission":{"area":"instances","level":"read"},"reach":"general"},
-{"method":"GET","route":"/instances/{instanceID}/automations","permission":{"area":"automations","level":"read"},"reach":"named tool","tools":["list_automations"]},
+{"method":"GET","route":"/instances/{instanceID}/automations","permission":{"area":"automations","level":"read"},"reach":"named tool","tools":["list_automations","save_automation"]},
 {"method":"POST","route":"/instances/{instanceID}/automations","permission":{"area":"automations","level":"write"},"reach":"named tool","tools":["save_automation"]},
 {"method":"DELETE","route":"/instances/{instanceID}/automations/activity","permission":{"area":"automations","level":"write"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
 {"method":"GET","route":"/instances/{instanceID}/automations/activity","permission":{"area":"automations","level":"read"},"reach":"named tool","tools":["list_automation_activity"]},

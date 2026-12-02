@@ -4146,6 +4146,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+    post:
+      tags:
+        - Instances
+      summary: Create an automation rule
+      description: |
+        Saves a new automation rule on the instance. qui refuses a rule with an unknown key, a value that a key does not allow, or actions that run with different conditions. The error lists each problem. A rule with an External program action needs a program that exists.
+        A key that is left out takes its default: `enabled` and `notify` are true, `dryRun` is false, and the rule goes to the end of the list.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '201':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRule'
+        '400':
+          description: Invalid instance ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/instances/{instanceID}/automations/activity:
     get:
       tags:
@@ -4241,6 +4288,129 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: The automations service is not available, or qui has not yet loaded since when torrents are unregistered after a restart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/dry-run:
+    post:
+      tags:
+        - Instances
+      summary: Dry run a drafted rule
+      description: |
+        Runs a drafted automation rule once as a Dry run, and saves no rule. The rule may have any action. The run changes no torrent and runs no program, and it writes dry-run activity rows that say what the rule would do. A rule that matches nothing writes one `dry_run_no_match` row.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '202':
+          description: The Dry run is complete
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - dry-run-completed
+                  activityIds:
+                    type: array
+                    description: The IDs of the activity rows that the run wrote.
+                    items:
+                      type: integer
+                  activities:
+                    type: array
+                    description: The activity rows that the run wrote.
+                    items:
+                      $ref: '#/components/schemas/AutomationActivity'
+        '400':
+          description: Invalid instance ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The Dry run failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/{ruleID}:
+    put:
+      tags:
+        - Instances
+      summary: Update an automation rule
+      description: |
+        Replaces a saved automation rule with the rule in the body. A key that is left out takes its default, as on create, and `sortOrder` 0 when it is left out. qui checks the rule as on create, and skips the value checks of `conditions` and `sortingConfig` when they equal the saved ones.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '200':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRule'
+        '400':
+          description: Invalid instance ID, automation ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance or automation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
           content:
             application/json:
               schema:

@@ -26,6 +26,8 @@ To count torrents or add up their sizes, call summarize_torrents. Do not page th
 
 To pause, resume, recheck, reannounce, tag, categorize, move or limit torrents, call change_torrents with hashes, a filter or all. It has no preview, so when the user did not name the torrents, count them with summarize_torrents first. Its options take the units that their descriptions give, such as KB/s for setUploadLimit.
 
+To write an Automation rule, read get_automation_reference once, list the rules with list_automations as examples, draft the rule, show the user what it matches with preview_automation or dry_run_automation, and call save_automation only after the user agrees. save_automation saves every rule as a Dry run, and the user switches it live in qui.
+
 The Operation tools reach everything else that qui can do: find an Operation with search_operations, read its parameters with get_operation, and run a read with read_operation, a job with run_operation and a change with write_operation.
 
 When a tool answers that something is off limits, tell the user to do it in qui, and do not look for another way to do it.`
@@ -53,7 +55,7 @@ func (c toolCaller) generalRead(key string) generalOperation {
 
 var namedTools = []namedTool{listInstancesTool, getTorrentTool, searchTorrentsTool, summarizeTorrentsTool,
 	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool,
-	addTorrentTool, setSpeedLimitsTool,
+	dryRunAutomationTool, saveAutomationTool, addTorrentTool, setSpeedLimitsTool,
 	changeTorrentsTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {
