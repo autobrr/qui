@@ -1,8 +1,11 @@
 package gazellemusic
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -131,6 +134,36 @@ func TestRequestQueuePastDeadlineIsDeadlineExceeded(t *testing.T) {
 		}
 		if len(answered) != 1 {
 			t.Fatalf("the site got %d requests, want only the first", len(answered))
+		}
+	})
+}
+
+func stalledBodyRoute(t *testing.T) Route {
+	t.Helper()
+	transport := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) {
+		server, client := net.Pipe()
+		go func() {
+			defer server.Close()
+			if _, err := http.ReadRequest(bufio.NewReader(server)); err != nil {
+				return
+			}
+			_, _ = io.WriteString(server, "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"status\":")
+			_, _ = io.Copy(io.Discard, server)
+		}()
+		return client, nil
+	}}
+	t.Cleanup(transport.CloseIdleConnections)
+	return Route{BaseURL: "http://gazelle.example.invalid", Transport: transport}
+}
+
+func TestStalledBodyIsNoAnswer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := NewClient(testSite(t, "orpheus.network"), "key", NewUnpacedRequestSlots(), stalledBodyRoute(t))
+
+		_, err := client.SearchByHash(t.Context(), testHash(t))
+
+		if !errors.Is(err, ErrNoAnswer) {
+			t.Fatalf("a site that stalls after its headers did not answer, got %v", err)
 		}
 	})
 }

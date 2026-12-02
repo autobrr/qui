@@ -212,11 +212,8 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 	req.Header.Set("User-Agent", buildinfo.UserAgent)
 
 	resp, err := c.httpClient.Do(req)
-	if timeout, ok := errors.AsType[net.Error](err); ok && timeout.Timeout() {
-		return nil, 0, fmt.Errorf("request to %s: %w: %w", endpoint, ErrNoAnswer, err)
-	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("request to %s: %w", endpoint, err)
+		return nil, 0, fmt.Errorf("request to %s: %w", endpoint, noAnswer(err))
 	}
 	defer resp.Body.Close()
 
@@ -225,7 +222,7 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 		return body, resp.StatusCode, c.slots.refuse(c.host, cooldown)
 	}
 	if readErr != nil {
-		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, readErr)
+		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, noAnswer(readErr))
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		text := strings.TrimSpace(string(body))
@@ -246,6 +243,13 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 		return body, resp.StatusCode, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
 	}
 	return body, resp.StatusCode, nil
+}
+
+func noAnswer(err error) error {
+	if timeout, ok := errors.AsType[net.Error](err); ok && timeout.Timeout() {
+		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+	}
+	return err
 }
 
 func (c *Client) ajax(ctx context.Context, cooldownWait time.Duration, action string, params url.Values) (*AjaxResponse, error) {
