@@ -239,7 +239,7 @@ func startStub(t *testing.T, answer func(*http.Request) string) *httptest.Server
 	return srv
 }
 
-func newSecretsRig(t *testing.T) *secretsRig {
+func newSecretsRig(t *testing.T, setup ...func(*Dependencies)) *secretsRig {
 	t.Helper()
 	ctx := t.Context()
 	deps, db := newTestDependenciesWithDB(t)
@@ -253,7 +253,7 @@ func newSecretsRig(t *testing.T) *secretsRig {
 	deps.Config.Config.DatabasePassword = rig.plant("database password", shownToNobody)
 	deps.Config.Config.DatabaseEngine = "postgres"
 	deps.Config.Config.DatabaseDSN = "host=db.example.invalid user=qui dbname=qui password=" + rig.plant("database DSN password", shownToNobody)
-	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports)})
+	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.MCP)})
 	deps.InstanceCrossSeedCompletionStore = models.NewInstanceCrossSeedCompletionStore(db)
 	deps.SeasonPackRunStore = models.NewSeasonPackRunStore(db)
 	deps.OrphanScanStore = models.NewOrphanScanStore(db)
@@ -334,6 +334,9 @@ func newSecretsRig(t *testing.T) *secretsRig {
 	require.NoError(t, err)
 	rig.planted = append(rig.planted, plantedSecret{name: "another API key", value: otherKey})
 
+	for _, f := range setup {
+		f(deps)
+	}
 	router, err := newServerCheckingHandlerPanics(t, deps).Handler()
 	require.NoError(t, err)
 	srv := httptest.NewServer(router)
@@ -360,6 +363,9 @@ func (rig *secretsRig) answer(t *testing.T, route routeKey, key string, cookie *
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept-Encoding", "identity")
+	if request.accept != "" {
+		req.Header.Set("Accept", request.accept)
+	}
 	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	if key != "" {
 		req.Header.Set("X-API-Key", key)

@@ -311,6 +311,12 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 - **Experimental feature**: A feature that is merged before it is finished. It stays off unless the user puts its name in `experimentalFeatures`. _Avoid_: feature flag, toggle, beta.
 
+## MCP
+
+- **MCP endpoint**: The address where qui serves MCP.
+- **MCP client**: An application that reaches the MCP endpoint with an API key. _Avoid_: assistant, agent.
+- **Named tool**: An MCP tool that does one job, such as `search_torrents`. _Avoid_: dedicated tool.
+
 ## Problem reports
 
 - **Problem report**: A message that a user sends to the qui maintainers from inside qui: the user's text, plus the facts that qui adds. qui's server sends it to brrbin, and it is never public. _Avoid_: feedback, bug report, ticket.

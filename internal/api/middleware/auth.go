@@ -91,6 +91,21 @@ func PassesBrowserOnly(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+const APIKeyOnlyBody = "This route needs an API key; a signed-in browser cannot use it"
+
+func APIKeyOnly(cfg *domain.Config) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, hasKey := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
+			if hasKey || (cfg != nil && cfg.Live().IsAuthDisabled()) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			http.Error(w, APIKeyOnlyBody, http.StatusForbidden)
+		})
+	}
+}
+
 func RequirePermission(area models.PermissionArea, level models.PermissionLevel) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

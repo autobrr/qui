@@ -70,6 +70,14 @@ linters:
           deny:
             - { pkg: github.com/autobrr/qui/internal/api, desc: "qbittorrent never imports api or services; declare the interface that it needs in qbittorrent and let the caller set it, as SyncManager.SetFilesManager does" }
             - { pkg: github.com/autobrr/qui/internal/services, desc: "qbittorrent never imports api or services; declare the interface that it needs in qbittorrent and let the caller set it, as SyncManager.SetFilesManager does" }
+        mcp-reaches-qui-through-its-api:
+          files: ["**/internal/mcp/**"]
+          deny:
+            - { pkg: github.com/autobrr/qui/internal/qbittorrent, desc: "MCP reaches qui only through its API caller, so Permissions and Hidden forms apply; run the Operation through the caller" }
+            - { pkg: github.com/autobrr/go-qbittorrent, desc: "MCP reaches qui only through its API caller, so Permissions and Hidden forms apply; run the Operation through the caller" }
+            - { pkg: github.com/autobrr/qui/internal/services, desc: "MCP reaches qui only through its API caller, so Permissions and Hidden forms apply; run the Operation through the caller" }
+            - { pkg: github.com/autobrr/qui/internal/database, desc: "MCP reaches qui only through its API caller, so Permissions and Hidden forms apply; run the Operation through the caller" }
+            - { pkg: github.com/autobrr/qui/internal/api/handlers, desc: "MCP reaches qui only through its API caller, so Permissions and Hidden forms apply; run the Operation through the caller" }
         pkg-never-imports-internal:
           files: ["**/pkg/**", "!$test"]
           deny:
