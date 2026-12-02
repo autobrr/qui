@@ -141,7 +141,7 @@ function ImportDialog({ open, onOpenChange, instances, preset }: { open: boolean
               <span className="text-xs text-muted-foreground truncate flex-1">{files.length ? files.map(f => f.label).join(", ") : "No files chosen"}</span>
               <Button variant="link" size="xs" onClick={() => setPaste(SAMPLE_FILE)}>Sample qui export (prototype)</Button>
             </div>
-            <div className="min-h-24 flex-1 flex flex-col gap-1.5 [&_.cm-theme]:min-h-0 [&_.cm-theme]:flex-1 [&_.cm-theme]:flex [&_.cm-theme]:flex-col [&_.cm-editor]:min-h-0! [&_.cm-editor]:max-h-none! [&_.cm-editor]:flex-1 [&_.cm-editor]:overflow-hidden [&_.cm-scroller]:min-h-0 overflow-hidden">
+            <div className="min-h-24 flex-1 flex flex-col gap-1.5 [&_.cm-theme-none]:min-h-0 [&_.cm-theme-none]:flex-1 [&_.cm-theme-none]:flex [&_.cm-theme-none]:flex-col [&_.cm-editor]:min-h-0! [&_.cm-editor]:max-h-none! [&_.cm-editor]:flex-1 [&_.cm-editor]:overflow-hidden [&_.cm-scroller]:min-h-0 [&_.cm-scroller]:flex-1 [&_.cm-scroller]:overflow-auto! overflow-hidden">
               <Label>Or paste JSON</Label>
               <JsonEditor value={paste} onChange={setPaste} placeholder='{ "name": "...", "conditions": { ... } }' aria-label="Workflow JSON" />
             </div>
