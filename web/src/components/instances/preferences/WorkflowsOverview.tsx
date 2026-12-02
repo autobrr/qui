@@ -91,7 +91,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
-import { ArrowDown, ArrowUp, Braces, Clock, CopyPlus, Download, Folder, GripVertical, Info, Loader2, MoreVertical, Move, Pause, Play, Pencil, Plus, RefreshCcw, Scale, Search, Send, Tag, Terminal, Trash2, Upload, Zap } from "lucide-react"
+import { ArrowDown, ArrowUp, Braces, Clock, CopyPlus, Download, Folder, Globe, GripVertical, Info, Loader2, MoreVertical, Move, Pause, Play, Pencil, Plus, RefreshCcw, Scale, Search, Send, Tag, Terminal, Trash2, Upload, Zap } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
@@ -100,6 +100,8 @@ import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
+import { GlobalCard, GlobalRow, HeaderActions, PrototypeSwitcher, globalStore, usePrototypeVariant } from "./WorkflowsGlobalPrototype"
+import { useImportExportDialogs } from "./WorkflowsImportExportPrototype"
 import { WorkflowDialog } from "./WorkflowDialog"
 import { WorkflowJsonEditDialog } from "./WorkflowJsonEditDialog"
 import { RunWorkflowNowDialog, type RunWorkflowNowTarget } from "./RunWorkflowNowDialog"
@@ -807,6 +809,31 @@ export function WorkflowsOverview() {
     [instances]
   )
 
+  const [protoVariant, setProtoVariant] = usePrototypeVariant()
+  const protoIO = useImportExportDialogs(activeInstances)
+  const renderGlobalRule = (rule: Automation, warning: string | null) => (
+    <div className="@container">
+      <RulePreview
+        rule={rule}
+        otherInstances={[]}
+        prototypeGlobal
+        prototypeWarning={warning}
+        onToggle={() => globalStore.toggle(rule.id)}
+        isToggling={false}
+        onEdit={() => toast.info("Prototype: the normal workflow editor opens here. Preview and Dry run get an 'On: main' picker.")}
+        onDelete={() => globalStore.remove(rule.id)}
+        onRunDryRun={() => toast.info("Prototype: Dry run asks which instance (On: main).")}
+        onRunNow={() => toast.success(`Prototype: "${rule.name}" ran on ${activeInstances.length} instances.`)}
+        onDuplicate={() => toast.info("Prototype: duplicates inside Global.")}
+        onCopyToInstance={() => undefined}
+        onEditJson={() => toast.info("Prototype: Edit JSON opens here.")}
+        onExport={() => toast.success("Prototype: copied this workflow's JSON to the clipboard.")}
+        pendingDeleteCount={0}
+        onShowPendingDeletes={() => undefined}
+      />
+    </div>
+  )
+
   const rulesQueries = useQueries({
     queries: activeInstances.map((instance) => ({
       queryKey: ["automations", instance.id],
@@ -909,22 +936,36 @@ export function WorkflowsOverview() {
   }
 
   return (
+    <>
+    {protoVariant === "B" && (
+      <GlobalCard
+        instances={activeInstances}
+        renderRule={renderGlobalRule}
+        onImport={() => protoIO.openImport("global")}
+        onExport={() => protoIO.openExport()}
+      />
+    )}
     <Card>
       <CardHeader>
-        <div className="flex items-center gap-2">
-          <CardTitle>{t("preferences.workflowsOverview.title")}</CardTitle>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-[340px]">
-              <p>{t("preferences.workflowsOverview.tooltip")}</p>
-            </TooltipContent>
-          </Tooltip>
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <CardTitle>{t("preferences.workflowsOverview.title")}</CardTitle>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                </TooltipTrigger>
+                <TooltipContent className="max-w-[340px]">
+                  <p>{t("preferences.workflowsOverview.tooltip")}</p>
+                </TooltipContent>
+              </Tooltip>
+            </div>
+            <CardDescription>
+              {t("preferences.workflowsOverview.description")}
+            </CardDescription>
+          </div>
+          <HeaderActions onImport={() => protoIO.openImport()} onExport={() => protoIO.openExport()} />
         </div>
-        <CardDescription>
-          {t("preferences.workflowsOverview.description")}
-        </CardDescription>
       </CardHeader>
 
       <CardContent className="p-0">
@@ -934,6 +975,9 @@ export function WorkflowsOverview() {
           onValueChange={setExpandedInstances}
           className="border-t"
         >
+          {protoVariant === "A" && (
+            <GlobalRow instances={activeInstances} renderRule={renderGlobalRule} onImport={() => protoIO.openImport("global")} />
+          )}
           {activeInstances.map((instance, index) => <InstanceOutcomeFilter key={instance.id} instanceId={instance.id}>{outcome => {
             const rulesQuery = rulesQueries[index]
             const rules = rulesQuery?.data ?? []
@@ -1021,7 +1065,7 @@ export function WorkflowsOverview() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => openImportDialog(instance.id)}
+                            onClick={() => protoIO.openImport(instance.id)}
                           >
                             <Upload className="h-4 w-4 mr-2" />
                             {t("preferences.workflowsOverview.import")}
@@ -1068,6 +1112,7 @@ export function WorkflowsOverview() {
                                     onExport={() => handleExport(rule)}
                                     pendingDeleteCount={rule.enabled && !rule.dryRun && rule.conditions?.delete?.enabled ? pendingDeletesOf(instance.id, rule.id)?.torrents.length ?? 0 : 0}
                                     onShowPendingDeletes={() => setPendingDeletesDialog({ instanceId: instance.id, ruleId: rule.id, ruleName: rule.name })}
+                                    onMoveToGlobal={() => globalStore.moveToGlobal(rule, activeInstances)}
                                     disableDrag={sortedRules.length < 2 || reorderRules.isPending}
                                   />
                                 )
@@ -1088,7 +1133,7 @@ export function WorkflowsOverview() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => openImportDialog(instance.id)}
+                            onClick={() => protoIO.openImport(instance.id)}
                           >
                             <Upload className="h-4 w-4 mr-2" />
                             {t("preferences.workflowsOverview.import")}
@@ -1765,6 +1810,9 @@ export function WorkflowsOverview() {
         </DialogContent>
       </Dialog>
     </Card>
+    {protoIO.dialogs}
+    <PrototypeSwitcher variant={protoVariant} onChange={setProtoVariant} />
+    </>
   )
 }
 
@@ -1784,6 +1832,9 @@ interface RulePreviewProps {
   onExport: () => void
   pendingDeleteCount: number
   onShowPendingDeletes: () => void
+  prototypeGlobal?: boolean
+  prototypeWarning?: string | null
+  onMoveToGlobal?: () => void
 }
 
 interface SortableRulePreviewProps extends Omit<RulePreviewProps, "dragHandle"> {
@@ -1805,6 +1856,7 @@ function SortableRulePreview({
   onExport,
   pendingDeleteCount,
   onShowPendingDeletes,
+  onMoveToGlobal,
   disableDrag,
 }: SortableRulePreviewProps) {
   const { t } = useTranslation("instances")
@@ -1843,6 +1895,7 @@ function SortableRulePreview({
         onExport={onExport}
         pendingDeleteCount={pendingDeleteCount}
         onShowPendingDeletes={onShowPendingDeletes}
+        onMoveToGlobal={onMoveToGlobal}
         dragHandle={(
           <Button
             type="button"
@@ -1882,6 +1935,9 @@ function RulePreview({
   onExport,
   pendingDeleteCount,
   onShowPendingDeletes,
+  prototypeGlobal,
+  prototypeWarning,
+  onMoveToGlobal,
 }: RulePreviewProps) {
   const { t } = useTranslation("instances")
   const trackers = parseTrackerDomains(rule)
@@ -1998,6 +2054,9 @@ function RulePreview({
             {rule.conditions.delete.mode === "deleteWithFilesPreserveCrossSeeds"? t("preferences.workflowsOverview.xsSafe"): rule.conditions.delete.mode === "deleteWithFilesIncludeCrossSeeds"? t("preferences.workflowsOverview.plusXs"): rule.conditions.delete.mode === "deleteWithFiles"? t("preferences.workflowsOverview.plusFiles"): ""}
           </Badge>
         )}
+        {prototypeWarning && (
+          <Badge variant="warning" size="sm">{prototypeWarning}</Badge>
+        )}
         {pendingDeleteCount > 0 && (
           <Badge asChild variant="warning" size="sm" className="cursor-pointer">
             <button type="button" onClick={onShowPendingDeletes}>
@@ -2060,7 +2119,13 @@ function RulePreview({
               <CopyPlus className="h-4 w-4 mr-2" />
               {t("preferences.workflowsOverview.duplicate")}
             </DropdownMenuItem>
-            {otherInstances.length > 0 && (
+            {!prototypeGlobal && onMoveToGlobal && (
+              <DropdownMenuItem onClick={onMoveToGlobal}>
+                <Globe className="h-4 w-4 mr-2" />
+                Move to Global
+              </DropdownMenuItem>
+            )}
+            {!prototypeGlobal && otherInstances.length > 0 && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <Send className="h-4 w-4 mr-2" />
