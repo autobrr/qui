@@ -35,11 +35,13 @@ var mcpToolInputs = map[string]string{
 	"read_operation":    `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds","path":{"instanceID":1,"hash":"` + stubHashA + `"}}`,
 	"run_operation":     `{"operation":"POST /instances/{instanceID}/rss/items/refresh","path":{"instanceID":1},"body":{"itemPath":"Feed"}}`,
 	"write_operation":   `{"operation":"POST /instances/{instanceID}/rss/rules","path":{"instanceID":1},"body":{"name":"mcp","rule":{"enabled":false,"mustContain":"Show"}}}`,
+	"add_torrent":       `{"instance_id":1,"links":["` + stubMagnet + `"],"category":"tv","tags":["mcp"]}`,
+	"set_speed_limits":  `{"instance_id":1,"upload_limit":5000000,"alternative_speed_limits":true}`,
 }
 
 var (
 	readOnlyMCPTools = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "search_operations"}
-	everyMCPTool     = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "run_operation", "search_operations", "write_operation"}
+	everyMCPTool     = []string{"add_torrent", "get_operation", "get_torrent", "list_instances", "read_operation", "run_operation", "search_operations", "set_speed_limits", "write_operation"}
 )
 
 type apiKeyTransport struct {
@@ -226,7 +228,8 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 	}{
 		{"every Permission", models.AllPermissions(), everyMCPTool},
 		{"read-only", readPermissions(), readOnlyMCPTools},
-		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations", "write_operation"}},
+		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"add_torrent", "get_operation", "get_torrent", "read_operation", "search_operations", "write_operation"}},
+		{"instances at the write level", []models.Permission{{Area: models.AreaInstances, Level: models.LevelWrite}}, []string{"get_operation", "list_instances", "read_operation", "search_operations", "set_speed_limits", "write_operation"}},
 		{"one area at the run level", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []string{"get_operation", "read_operation", "run_operation", "search_operations"}},
 		{"no Permission", nil, []string{}},
 	} {
@@ -241,8 +244,8 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 	})
 
 	t.Run("each tool declares its answer and its hints for hosts", func(t *testing.T) {
-		changes := []string{"run_operation", "write_operation"}
-		reachesOutside := []string{"read_operation", "run_operation", "write_operation"}
+		changes := []string{"add_torrent", "run_operation", "set_speed_limits", "write_operation"}
+		reachesOutside := []string{"add_torrent", "read_operation", "run_operation", "write_operation"}
 		listed, err := rig.mcpClient(t, rig.key(t, models.AllPermissions()...)).ListTools(t.Context(), nil)
 		require.NoError(t, err)
 		for _, tool := range listed.Tools {

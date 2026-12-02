@@ -53,6 +53,8 @@ type secretsRig struct {
 	stubMu                          sync.Mutex
 	savedRules                      []string
 	rssWrites                       []stubRSSWrite
+	clientWrites                    []stubClientWrite
+	altSpeedLimits                  bool
 	feedReads                       int
 	feedLink, feedGUID, feedDetails string
 	downloads                       chan string
@@ -61,6 +63,20 @@ type secretsRig struct {
 type stubRSSWrite struct {
 	endpoint string
 	form     url.Values
+}
+
+type stubClientWrite struct {
+	endpoint    string
+	contentType string
+	form        url.Values
+}
+
+var stubClientWriteEndpoints = []string{"/api/v2/torrents/add", "/api/v2/app/setPreferences", "/api/v2/transfer/toggleSpeedLimitsMode"}
+
+func (rig *secretsRig) stubClientWrites() []stubClientWrite {
+	rig.stubMu.Lock()
+	defer rig.stubMu.Unlock()
+	return slices.Clone(rig.clientWrites)
 }
 
 func (rig *secretsRig) stubRecord() (savedRules []string, feedReads int) {
@@ -158,8 +174,15 @@ func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		clientWrite := r.Method == http.MethodPost && slices.Contains(stubClientWriteEndpoints, path)
 		rig.stubMu.Lock()
+		altSpeedLimits := rig.altSpeedLimits
 		switch {
+		case clientWrite:
+			rig.clientWrites = append(rig.clientWrites, stubClientWrite{endpoint: strings.TrimPrefix(path, "/api/v2/"), contentType: r.Header.Get("Content-Type"), form: r.PostForm})
+			if path == "/api/v2/transfer/toggleSpeedLimitsMode" {
+				rig.altSpeedLimits = !rig.altSpeedLimits
+			}
 		case path == "/api/v2/rss/setRule":
 			rig.savedRules = append(rig.savedRules, r.PostForm.Get("ruleDef"))
 		case rssWrite:
@@ -168,7 +191,14 @@ func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
 			rig.feedReads++
 		}
 		rig.stubMu.Unlock()
-		if rssWrite {
+		switch {
+		case rssWrite:
+			return
+		case clientWrite:
+			_, _ = io.WriteString(w, "Ok.")
+			return
+		case path == "/api/v2/transfer/speedLimitsMode" && altSpeedLimits:
+			_, _ = io.WriteString(w, "1")
 			return
 		}
 		if path == "/api/v2/rss/items" && r.URL.Query().Get("withData") != "true" {

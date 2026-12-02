@@ -40,7 +40,11 @@ func (c toolCaller) operation(key string) namedOperation {
 	return operationCatalog().named(c.tool, key)
 }
 
-var namedTools = []namedTool{listInstancesTool, getTorrentTool}
+func (c toolCaller) generalRead(key string) generalOperation {
+	return operationCatalog().generalRead(key)
+}
+
+var namedTools = []namedTool{listInstancesTool, getTorrentTool, addTorrentTool, setSpeedLimitsTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {
 	for _, route := range t.operations {
