@@ -689,5 +689,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "在 Prowlarr 中無法使用，直到 {{time}}",
     "prowlarrQueryLimit": "已達到 Prowlarr 查詢上限"
+  },
+  "konami": {
+    "title": "兔子快跑",
+    "hint": "按空白鍵或輕觸螢幕即可跳躍。",
+    "score": "得分：{{score}}",
+    "best": "最高分：{{score}}",
+    "gameOver": "遊戲結束"
   }
 }

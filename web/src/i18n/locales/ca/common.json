@@ -708,5 +708,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "No disponible a Prowlarr fins a {{time}}",
     "prowlarrQueryLimit": "S'ha assolit el límit de consultes de Prowlarr"
+  },
+  "konami": {
+    "title": "Cursa del conill",
+    "hint": "Prem Espai o toca per saltar.",
+    "score": "Puntuació: {{score}}",
+    "best": "Rècord: {{score}}",
+    "gameOver": "Fi de la partida"
   }
 }

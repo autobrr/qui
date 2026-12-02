@@ -708,5 +708,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "Indisponível no Prowlarr até {{time}}",
     "prowlarrQueryLimit": "Limite de consultas do Prowlarr atingido"
+  },
+  "konami": {
+    "title": "Corrida do coelho",
+    "hint": "Pressione Espaço ou toque para pular.",
+    "score": "Pontuação: {{score}}",
+    "best": "Recorde: {{score}}",
+    "gameOver": "Fim de jogo"
   }
 }

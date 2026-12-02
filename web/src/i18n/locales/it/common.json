@@ -708,5 +708,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "Non disponibile in Prowlarr fino a {{time}}",
     "prowlarrQueryLimit": "Limite di query di Prowlarr raggiunto"
+  },
+  "konami": {
+    "title": "Corsa del coniglio",
+    "hint": "Premi Spazio o tocca per saltare.",
+    "score": "Punteggio: {{score}}",
+    "best": "Record: {{score}}",
+    "gameOver": "Partita finita"
   }
 }

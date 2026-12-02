@@ -746,5 +746,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "Недоступний у Prowlarr до {{time}}",
     "prowlarrQueryLimit": "Досягнуто ліміту запитів Prowlarr"
+  },
+  "konami": {
+    "title": "Кролячий забіг",
+    "hint": "Натисніть пробіл або торкніться, щоб стрибнути.",
+    "score": "Рахунок: {{score}}",
+    "best": "Рекорд: {{score}}",
+    "gameOver": "Гру закінчено"
   }
 }

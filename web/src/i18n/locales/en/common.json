@@ -708,5 +708,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "Unavailable in Prowlarr until {{time}}",
     "prowlarrQueryLimit": "Prowlarr query limit reached"
+  },
+  "konami": {
+    "title": "Rabbit Run",
+    "hint": "Press Space or tap to jump.",
+    "score": "Score: {{score}}",
+    "best": "Best: {{score}}",
+    "gameOver": "Game over"
   }
 }

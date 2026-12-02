@@ -514,6 +514,16 @@
       ],
       "steps": []
     },
+    "web/src/components/konami/RabbitRunDialog.tsx#RabbitRunDialog": {
+      "routes": [
+        "/_authenticated"
+      ],
+      "steps": [
+        "On any signed-in page, for example /dashboard, press the keys Up, Up, Down, Down, Left, Right, Left, Right, B, A. qui turns green on black until the next reload, and the dialog \"Rabbit Run\" opens.",
+        "Press Space or the Up key, or tap the field, to start the run and to jump over each turtle and snail. \"Score\" counts up while the rabbit runs.",
+        "Let the rabbit run into one. \"Game over\" shows, and \"Best\" keeps the highest score. Press Space again to start a new run, or Escape to close the dialog."
+      ]
+    },
     "web/src/components/layout/Header.tsx#Header": {
       "routes": [
         "/_authenticated"

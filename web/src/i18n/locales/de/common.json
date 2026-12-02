@@ -708,5 +708,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "In Prowlarr nicht verfügbar bis {{time}}",
     "prowlarrQueryLimit": "Prowlarr-Abfragelimit erreicht"
+  },
+  "konami": {
+    "title": "Hasenlauf",
+    "hint": "Drücke die Leertaste oder tippe, um zu springen.",
+    "score": "Punkte: {{score}}",
+    "best": "Bestwert: {{score}}",
+    "gameOver": "Spiel vorbei"
   }
 }

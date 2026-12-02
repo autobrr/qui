@@ -689,5 +689,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "{{time}}까지 Prowlarr에서 사용할 수 없음",
     "prowlarrQueryLimit": "Prowlarr 쿼리 한도에 도달함"
+  },
+  "konami": {
+    "title": "토끼 달리기",
+    "hint": "스페이스 키를 누르거나 화면을 탭하면 점프합니다.",
+    "score": "점수: {{score}}",
+    "best": "최고 점수: {{score}}",
+    "gameOver": "게임 오버"
   }
 }

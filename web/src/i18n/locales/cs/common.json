@@ -727,5 +727,12 @@
   "indexerWait": {
     "unavailableInProwlarr": "Nedostupné v Prowlarru do {{time}}",
     "prowlarrQueryLimit": "Dosažen limit dotazů Prowlarru"
+  },
+  "konami": {
+    "title": "Králičí běh",
+    "hint": "Pro skok stiskněte mezerník nebo klepněte.",
+    "score": "Skóre: {{score}}",
+    "best": "Rekord: {{score}}",
+    "gameOver": "Konec hry"
   }
 }
