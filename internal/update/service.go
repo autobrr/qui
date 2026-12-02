@@ -11,6 +11,7 @@ import (
 
 	"github.com/autobrr/qui/pkg/version"
 
+	goversion "github.com/hashicorp/go-version"
 	"github.com/rs/zerolog"
 )
 
@@ -28,6 +29,7 @@ type Service struct {
 	releaseChecker releaseSource
 	channel        version.Channel
 	latestRelease  *version.Release
+	runningRelease *version.Release
 	lastChecked    time.Time
 	lastTag        string
 	isEnabled      atomic.Bool
@@ -86,6 +88,12 @@ func (s *Service) LastCheck(_ context.Context) (*version.Release, bool) {
 	return s.latestRelease, !s.lastChecked.IsZero()
 }
 
+func (s *Service) RunningRelease(_ context.Context) *version.Release {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.runningRelease
+}
+
 func (s *Service) CheckUpdates(ctx context.Context) {
 	if !s.isEnabled.Load() {
 		s.log.Trace().Msg("skipping update check - disabled in config")
@@ -118,8 +126,15 @@ func (s *Service) CheckUpdateAvailable(ctx context.Context) (*version.Release, e
 	}
 
 	s.lastChecked = time.Now()
-	if !newAvailable || release == nil {
-		s.latestRelease = nil
+	s.latestRelease = nil
+	s.runningRelease = nil
+	if release == nil {
+		return nil, nil
+	}
+	if !newAvailable {
+		if sameVersion(s.currentVersion, release.TagName) {
+			s.runningRelease = release
+		}
 		return nil, nil
 	}
 
@@ -139,6 +154,7 @@ func (s *Service) SetEnabled(enabled bool) {
 	if !enabled {
 		s.mu.Lock()
 		s.latestRelease = nil
+		s.runningRelease = nil
 		s.lastTag = ""
 		s.lastChecked = time.Time{}
 		s.mu.Unlock()
@@ -159,6 +175,19 @@ func (s *Service) SetChannel(channel version.Channel) {
 	}
 	s.channel = channel
 	s.latestRelease = nil
+	s.runningRelease = nil
 	s.lastTag = ""
 	s.lastChecked = time.Time{}
+}
+
+func sameVersion(a, b string) bool {
+	va, err := goversion.NewVersion(a)
+	if err != nil {
+		return false
+	}
+	vb, err := goversion.NewVersion(b)
+	if err != nil {
+		return false
+	}
+	return va.Equal(vb)
 }

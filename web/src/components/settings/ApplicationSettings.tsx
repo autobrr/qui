@@ -64,36 +64,49 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
   const bannerQuery = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
   const bannerIsNewer = bannerQuery.data && bannerQuery.dataUpdatedAt > latestVersionQuery.dataUpdatedAt
   const latest = bannerIsNewer ? bannerQuery.data : latestVersionQuery.data
+  const whatsNewQuery = useQuery({
+    queryKey: ["whats-new"],
+    queryFn: () => api.getWhatsNew(),
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 2 * 60 * 1000,
+  })
+  const running = whatsNewQuery.data
+  const updateKnown = !latestVersionQuery.isPending
 
   const selfUpdate = useSelfUpdate()
   const { setConfirmOpen } = selfUpdate
 
-  const [whatsNewOpen, setWhatsNewOpen] = useState(false)
+  const [shownNotes, setShownNotes] = useState<"update" | "running" | null>(null)
+  const closeNotes = (open: boolean) => {
+    if (!open) setShownNotes(null)
+  }
 
   useEffect(() => {
-    if (openWhatsNew && latest) {
-      setWhatsNewOpen(true)
-      onWhatsNewOpened()
-    }
-  }, [openWhatsNew, latest, onWhatsNewOpened])
+    if (!openWhatsNew) return
+    const notes = latest ? "update" : running && updateKnown ? "running" : null
+    if (!notes) return
+    setShownNotes(notes)
+    onWhatsNewOpened()
+  }, [openWhatsNew, latest, running, updateKnown, onWhatsNewOpened])
 
   const info = appInfoQuery.data
-  if (latest) warmWhatsNew(latest.body)
-  const refreshing = appInfoQuery.isFetching || latestVersionQuery.isFetching || currentUserQuery.isFetching
+  warmWhatsNew((latest ?? running)?.body)
+  const refreshing = appInfoQuery.isFetching || latestVersionQuery.isFetching || whatsNewQuery.isFetching || currentUserQuery.isFetching
   const refresh = () => {
     void appInfoQuery.refetch()
     void latestVersionQuery.refetch()
+    void whatsNewQuery.refetch()
     void currentUserQuery.refetch()
   }
 
   const installButton = (className: string) => latest && (
-    <InstallUpdateButton selfUpdate={selfUpdate} release={latest} className={className} onShowNotes={() => setWhatsNewOpen(true)} />
+    <InstallUpdateButton selfUpdate={selfUpdate} release={latest} className={className} onShowNotes={() => setShownNotes("update")} />
   )
 
   const updateFact = (): Fact => {
     const action = latest && (
       <>
-        <Button variant="ghost" size="sm" onClick={() => setWhatsNewOpen(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setShownNotes("update")}>
           {t("common:updateBanner.whatsNew")}
         </Button>
         {installButton("")}
@@ -127,7 +140,17 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     if (!info) return []
     const buildDate = info.buildDate?.trim()
     return [
-      { label: t("application.build.version"), value: info.version || "—", mono: true, copy: info.version },
+      {
+        label: t("application.build.version"),
+        value: info.version || "—",
+        mono: true,
+        copy: info.version,
+        action: running && (
+          <Button variant="ghost" size="sm" onClick={() => setShownNotes("running")}>
+            {t("common:updateBanner.whatsNew")}
+          </Button>
+        ),
+      },
       { label: t("application.build.commit"), value: info.commitShort || info.commit || "—", mono: true, copy: info.commit },
       {
         label: t("application.build.buildDate"),
@@ -209,16 +232,17 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
         <LazyWhatsNewDialog
           release={latest}
           currentVersion={selfUpdate.currentVersion}
-          open={whatsNewOpen}
-          onOpenChange={setWhatsNewOpen}
+          open={shownNotes === "update"}
+          onOpenChange={closeNotes}
           action={(
-            <Button variant="outline" size="sm" onClick={() => { setWhatsNewOpen(false); setConfirmOpen(true) }}>
+            <Button variant="outline" size="sm" onClick={() => { setShownNotes(null); setConfirmOpen(true) }}>
               <Download />
               {t("application.update.button")}
             </Button>
           )}
         />
       )}
+      {running && <LazyWhatsNewDialog release={running} open={shownNotes === "running"} onOpenChange={closeNotes} />}
       <RestartOverlay state={selfUpdate.overlay} update={selfUpdate.update} />
     </>
   )

@@ -355,30 +355,35 @@ func TestCooldownThatEndsBeforeTheDeadlineIsWaitedOut(t *testing.T) {
 }
 
 func TestFindMatchStopsAtTheFirstRefusal(t *testing.T) {
+	albumFiles := map[string]int64{"Album/01 - First.flac": 100, "Album/02 - Second.flac": 200}
+	hashMiss := gazelleAnswer{body: `{"status":"failure","error":"bad hash parameter"}`}
 	tests := []struct {
 		name         string
 		torrentBytes []byte
+		files        map[string]int64
+		answers      []gazelleAnswer
 	}{
-		{name: "hash lookup", torrentBytes: legacyFlagTorrent(t)},
-		{name: "file-name search", torrentBytes: nil},
+		{name: "hash lookup", torrentBytes: legacyFlagTorrent(t), files: albumFiles},
+		{name: "file-name search", torrentBytes: nil, files: albumFiles},
+		{name: "old-flag hash lookup", torrentBytes: oldFlagUpload(t, map[string]int64{"cover.jpg": 300}), answers: []gazelleAnswer{hashMiss}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				start := time.Now()
-				site := newFakeGazelleSite(t, refused("30", ""))
+				site := newFakeGazelleSite(t, append(slices.Clone(tt.answers), refused("30", ""))...)
 				client := site.client("redacted.sh", NewUnpacedRequestSlots())
 				ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 				defer cancel()
 
-				match, err := FindMatch(ctx, client, tt.torrentBytes, map[string]int64{"Album/01 - First.flac": 100, "Album/02 - Second.flac": 200}, 300)
+				match, err := FindMatch(ctx, client, tt.torrentBytes, tt.files, 300)
 
 				if match != nil {
 					t.Fatalf("expected no match, got %+v", match)
 				}
 				requireRateLimited(t, err, "Redacted", start.Add(30*time.Second))
-				if sent := site.sentAt(); len(sent) != 1 {
-					t.Fatalf("the site got %d requests, want only the refused one", len(sent))
+				if sent := site.sentAt(); len(sent) != len(tt.answers)+1 {
+					t.Fatalf("the site got %d requests, want %d ending at the refused one", len(sent), len(tt.answers)+1)
 				}
 			})
 		})

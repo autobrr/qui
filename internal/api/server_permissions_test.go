@@ -45,6 +45,7 @@ var openToEveryKey = map[routeKey]struct{}{
 	{http.MethodGet, "/api/themes/custom"}:            {},
 	{http.MethodGet, "/api/version"}:                  {},
 	{http.MethodGet, "/api/version/latest"}:           {},
+	{http.MethodGet, "/api/version/whats-new"}:        {},
 	{http.MethodGet, "/api/stream"}:                   {},
 	{http.MethodPost, "/api/stream/subscriptions"}:    {},
 }
