@@ -14,6 +14,7 @@ import (
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
@@ -70,67 +71,15 @@ func parseEnsembleSeasonPseudoHash(hash string) (ensembleGroupKey, bool) {
 	return ensembleGroupKey{normalizedTitle: rest[:idx], season: season}, true
 }
 
+type ensembleGroup struct {
+	displayTitle string
+	episodes     map[int]struct{}
+	addedOn      int64
+}
+
 func (s *Service) buildEnsembleSeasonCandidates(torrents, packSource []*qbt.Torrent, copyAddedOn map[string]int64) []*qbt.Torrent {
-	type groupInfo struct {
-		displayTitle string
-		episodes     map[int]struct{}
-		addedOn      int64
-	}
-	groups := make(map[ensembleGroupKey]*groupInfo)
-	packs := make(map[ensembleGroupKey]struct{})
-
-	for _, pack := range packSource {
-		release := s.releaseCache.Parse(pack.Name)
-		if !isTVSeasonPack(release) {
-			continue
-		}
-		if releases.IsEpisodeRange(release) {
-			continue
-		}
-		key := ensembleGroupKey{
-			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
-			season:          release.Series,
-		}
-		if key.normalizedTitle != "" {
-			packs[key] = struct{}{}
-		}
-	}
-
-	for _, torrent := range torrents {
-		if s.sourceGate().check(torrent, sourceFilter{}) != sourcePass {
-			continue
-		}
-		release := s.releaseCache.Parse(torrent.Name)
-		isRange := releases.IsEpisodeRange(release)
-		if !isTVEpisode(release) && !isRange {
-			continue
-		}
-		key := ensembleGroupKey{
-			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
-			season:          release.Series,
-		}
-		if key.normalizedTitle == "" {
-			continue
-		}
-		group := groups[key]
-		if group == nil {
-			group = &groupInfo{episodes: make(map[int]struct{})}
-			groups[key] = group
-		}
-		if group.displayTitle == "" {
-			group.displayTitle = release.Title
-		}
-		group.addedOn = max(group.addedOn, torrent.AddedOn, copyAddedOn[torrent.Hash])
-		if isRange {
-			for _, se := range release.SeriesEpisodes() {
-				if se[0] == release.Series {
-					group.episodes[se[1]] = struct{}{}
-				}
-			}
-		} else {
-			group.episodes[release.Episode] = struct{}{}
-		}
-	}
+	packs := s.seededSeasonPacks(packSource)
+	groups := s.ensembleEpisodeGroups(torrents, copyAddedOn)
 
 	virtual := make([]*qbt.Torrent, 0, len(groups))
 	for key, group := range groups {
@@ -156,6 +105,71 @@ func (s *Service) buildEnsembleSeasonCandidates(torrents, packSource []*qbt.Torr
 		return strings.Compare(a.Hash, b.Hash)
 	})
 	return virtual
+}
+
+func (s *Service) seededSeasonPacks(packSource []*qbt.Torrent) map[ensembleGroupKey]struct{} {
+	packs := make(map[ensembleGroupKey]struct{})
+	for _, pack := range packSource {
+		release := s.releaseCache.Parse(pack.Name)
+		if !isTVSeasonPack(release) {
+			continue
+		}
+		if releases.IsEpisodeRange(release) {
+			continue
+		}
+		key := ensembleGroupKey{
+			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
+			season:          release.Series,
+		}
+		if key.normalizedTitle != "" {
+			packs[key] = struct{}{}
+		}
+	}
+	return packs
+}
+
+func (s *Service) ensembleEpisodeGroups(torrents []*qbt.Torrent, copyAddedOn map[string]int64) map[ensembleGroupKey]*ensembleGroup {
+	groups := make(map[ensembleGroupKey]*ensembleGroup)
+	for _, torrent := range torrents {
+		if s.sourceGate().check(torrent, sourceFilter{}) != sourcePass {
+			continue
+		}
+		release := s.releaseCache.Parse(torrent.Name)
+		isRange := releases.IsEpisodeRange(release)
+		if !isTVEpisode(release) && !isRange {
+			continue
+		}
+		key := ensembleGroupKey{
+			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
+			season:          release.Series,
+		}
+		if key.normalizedTitle == "" {
+			continue
+		}
+		group := groups[key]
+		if group == nil {
+			group = &ensembleGroup{episodes: make(map[int]struct{})}
+			groups[key] = group
+		}
+		if group.displayTitle == "" {
+			group.displayTitle = release.Title
+		}
+		group.addedOn = max(group.addedOn, torrent.AddedOn, copyAddedOn[torrent.Hash])
+		group.addEpisodes(release, isRange)
+	}
+	return groups
+}
+
+func (g *ensembleGroup) addEpisodes(release *rls.Release, isRange bool) {
+	if !isRange {
+		g.episodes[release.Episode] = struct{}{}
+		return
+	}
+	for _, se := range release.SeriesEpisodes() {
+		if se[0] == release.Series {
+			g.episodes[se[1]] = struct{}{}
+		}
+	}
 }
 
 func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *searchRunState, torrent *qbt.Torrent, processedAt time.Time) (bool, error) {
