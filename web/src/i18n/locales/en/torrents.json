@@ -832,6 +832,8 @@
       "failed": {
         "keyRejected": "failed: the site rejected the API key",
         "timedOut": "failed: timed out",
+        "noAnswer": "failed: the site didn't answer and may be down",
+        "serverError": "failed: the site returned a server error ({{code}})",
         "rateLimited": "failed: rate limited until {{time}}",
         "rateLimitedLaterDay": "failed: rate limited until {{time}}",
         "other": "failed: {{detail}}"

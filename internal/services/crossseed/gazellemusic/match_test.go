@@ -322,7 +322,7 @@ func TestFindMatchReturnsTheFileNameSearchErrorAfterAnOldFlagMiss(t *testing.T) 
 
 	match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), map[string]int64{"test.flac": 123}, 123)
 
-	if match != nil || err == nil || !strings.Contains(err.Error(), "status 500: boom") {
+	if serverErr, ok := errors.AsType[*ServerError](err); match != nil || !ok || serverErr.Status != http.StatusInternalServerError {
 		t.Fatalf("expected the file-name search error, got %+v, %v", match, err)
 	}
 	if want := []string{"torrent " + current, "browse test", "torrent " + old}; !slices.Equal(requests(), want) {

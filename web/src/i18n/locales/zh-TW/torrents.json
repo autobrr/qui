@@ -765,6 +765,8 @@
       "failed": {
         "keyRejected": "失敗：網站拒絕了 API 金鑰",
         "timedOut": "失敗：逾時",
+        "noAnswer": "失敗：網站沒有回應，可能已停止運作",
+        "serverError": "失敗：網站傳回了伺服器錯誤（{{code}}）",
         "rateLimited": "失敗：已達速率限制，直到 {{time}}",
         "rateLimitedLaterDay": "失敗：已達速率限制，直到 {{time}}",
         "other": "失敗：{{detail}}"

@@ -20,6 +20,7 @@ export function useGazelleLookupText() {
     const options = {
       site: incognito.on ? incognito.tracker(lookup.name) : lookup.shortName,
       detail: incognito.reason(lookup.detail ?? ""),
+      code: lookup.httpStatus,
     }
     if (!lookup.retryAt) {
       return t(gazelleLookupTextKey(lookup), options)

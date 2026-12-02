@@ -1575,6 +1575,8 @@
       "failed": {
         "keyRejected": "error: el lloc ha rebutjat la clau API",
         "timedOut": "error: temps esgotat",
+        "noAnswer": "error: el lloc no ha respost i potser està caigut",
+        "serverError": "error: el lloc ha retornat un error del servidor ({{code}})",
         "rateLimited": "error: límit de peticions fins a les {{time}}",
         "rateLimitedLaterDay": "error: límit de peticions fins al {{time}}",
         "other": "error: {{detail}}"
