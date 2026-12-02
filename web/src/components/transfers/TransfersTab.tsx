@@ -130,7 +130,7 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
   const countOf = (value: TransferFilter) => counts && (value === "all" ? counts.active + counts.waiting + counts.finished + counts.failed : counts[value])
   const total = countOf(filter) ?? 0
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
-  if (counts && page >= pageCount) setPage(pageCount - 1)
+  if (counts && page >= pageCount) setPage(current => Math.min(current, pageCount - 1))
   const turnTo = (next: number) => {
     setPage(next)
     clearSelection()

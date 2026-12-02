@@ -165,8 +165,8 @@ function answerBulk(result: { done: number; skipped: number; failed: number; rea
 const stepLabels = (dialog: HTMLElement) =>
   within(within(dialog).getByRole("tabpanel")).getAllByRole("listitem").map(item => item.querySelector("div > span")?.textContent)
 
-function serveWaitingAndFailed() {
-  const counts = { active: 0, waiting: 12, finished: 0, failed: 7 }
+function serveWaitingAndFailed(waiting = 12, failed = 7) {
+  const counts = { active: 0, waiting, finished: 0, failed }
   server.use(http.get("*/api/transfers", ({ request }) => {
     const query = new URL(request.url).searchParams
     const offset = Number(query.get("offset"))
@@ -288,6 +288,27 @@ describe("the Transfers tab", () => {
       fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
 
       await expectFirstFailedPageWithNoTicks()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("opens the first page of a picked filter that has fewer pages than the page that showed", async () => {
+    serveWaitingAndFailed(20, 8)
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      renderTab(5)
+      const pages = await screen.findByRole("navigation", { name: "Pages of the list" })
+      for (const shown of ["6–10", "11–15", "16–20"]) {
+        fireEvent.click(within(pages).getByRole("button", { name: "Next" }))
+        await within(pages).findByText(`${shown} of 28`)
+      }
+
+      fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
+
+      await screen.findByText("Built.failed.E1.1080p-GRP")
+      expect(within(screen.getByRole("navigation", { name: "Pages of the list" })).getByText("1–5 of 8")).toBeTruthy()
+      expect(requests.filter(request => request.includes("filter=failed"))).toEqual(["GET /api/transfers?limit=5&offset=0&filter=failed"])
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView
     }
