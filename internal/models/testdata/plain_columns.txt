@@ -835,3 +835,7 @@ update_settings.updated_at
 user.created_at
 user.id
 user.updated_at
+whats_new_prompt.id
+whats_new_prompt.last_version
+whats_new_prompt.prompt_version
+whats_new_prompt.updated_at
