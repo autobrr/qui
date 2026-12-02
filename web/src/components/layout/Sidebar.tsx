@@ -31,6 +31,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { SystemNoticeList } from "@/components/ui/SystemNoticeList"
 import { UpdateBanner } from "@/components/ui/UpdateBanner"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
+import { WhatsNewIcon } from "@/components/whats-new/WhatsNewIcon"
 import { useAuth } from "@/hooks/useAuth"
 import { useCrossSeedInstanceState } from "@/hooks/useCrossSeedInstanceState"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
@@ -63,8 +64,7 @@ import {
   PanelLeftOpen,
   Pin,
   Rss,
-  SearchCode,
-  Sparkles
+  SearchCode
 } from "lucide-react"
 import { useCallback, useMemo, useState, type MouseEvent, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -510,7 +510,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
               <DropdownMenuSeparator />
               {runningRelease && (
                 <DropdownMenuItem onSelect={showRunningNotes}>
-                  <Sparkles className="h-4 w-4" />
+                  <WhatsNewIcon className="h-4 w-4" />
                   {t("updateBanner.whatsNew")}
                 </DropdownMenuItem>
               )}

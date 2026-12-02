@@ -17,6 +17,7 @@ import { UpdateChannelSettings } from "@/components/settings/UpdateChannelSettin
 import { SupportSettings } from "@/components/support/SupportSettings"
 import { Button } from "@/components/ui/button"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
+import { WhatsNewIcon } from "@/components/whats-new/WhatsNewIcon"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useRunningRelease } from "@/hooks/useRunningRelease"
@@ -107,6 +108,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     const action = latest && (
       <>
         <Button variant="ghost" size="sm" onClick={() => setShownNotes("update")}>
+          <WhatsNewIcon />
           {t("common:updateBanner.whatsNew")}
         </Button>
         {installButton("")}
@@ -147,6 +149,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
         copy: info.version,
         action: running && (
           <Button variant="ghost" size="sm" onClick={showRunningNotes}>
+            <WhatsNewIcon />
             {t("common:updateBanner.whatsNew")}
           </Button>
         ),
