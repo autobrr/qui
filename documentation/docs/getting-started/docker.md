@@ -209,17 +209,19 @@ Look in the host folder mounted at `/config` (or the host folder of your `dataDi
 2. On the host, in the folder mounted at `/config`, move the current database aside and put the copy of the database in its place. Replace `./qui` with the host folder mounted at `/config` (or your `dataDir` folder) and `1.38.0` with the version in the name of the copy (or use the date-named copy for v1.37.x and older):
 
    ```bash
-   cd ./qui &&
-   test -e qui-v1.38.0.db &&
-   aside="qui.db.after-update-$(date +%Y-%m-%d-%H%M%S)" &&
-   test ! -e "$aside" &&
-   mv qui.db "$aside" &&
-   if [ -e qui.db-wal ]; then mv qui.db-wal "$aside-wal"; fi &&
-   if [ -e qui.db-shm ]; then mv qui.db-shm "$aside-shm"; fi &&
-   mv qui-v1.38.0.db qui.db
+   (
+     cd ./qui &&
+     test -e qui-v1.38.0.db &&
+     aside="qui.db.after-update-$(date +%Y-%m-%d-%H%M%S)" &&
+     test ! -e "$aside" &&
+     mv qui.db "$aside" &&
+     if [ -e qui.db-wal ]; then mv qui.db-wal "$aside-wal"; fi &&
+     if [ -e qui.db-shm ]; then mv qui.db-shm "$aside-shm"; fi &&
+     mv qui-v1.38.0.db qui.db
+   )
    ```
 
-   If `root` or the container user owns the files, put `sudo` before each `mv` or run the commands as that user. `qui.db`, `qui.db-wal`, and `qui.db-shm` move together so a leftover `qui.db-wal` from the newer version does not corrupt the restored database. Keep the moved-aside files until the old version runs well, then delete them.
+   The parentheses run the commands in a subshell, so your shell stays in the folder you started from and the commands of step 4 find `docker-compose.yml` and the same `$(pwd)` as before. If `root` or the container user owns the files, put `sudo` before each `mv` or run the commands as that user. `qui.db`, `qui.db-wal`, and `qui.db-shm` move together so a leftover `qui.db-wal` from the newer version does not corrupt the restored database. Keep the moved-aside files until the old version runs well, then delete them.
 
 3. Pin a stable image tag in the `image:` line of `docker-compose.yml`, for example `ghcr.io/autobrr/qui:v1.38.0`. Do not roll back to a nightly tag: qui keeps only the three newest nightly tags and deletes older ones. `:latest` moves to each new release, so keep the version tag until you want to update again. Without Compose, use the tag in your `docker run` command in step 4.
 
