@@ -454,6 +454,7 @@ describe("CrossSeedDialog search scope", () => {
 
     afterEach(() => {
       vi.useRealTimers()
+      localStorage.removeItem("qui-datetime-preferences")
     })
 
     it("shows the time its cooldown ends later today", () => {
@@ -468,6 +469,15 @@ describe("CrossSeedDialog search scope", () => {
       render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
 
       expect(entryRow("Orpheus (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.rateLimitedLaterDay 2026-12-01 14:17:12")
+    })
+
+    it("shows the time when the saved time zone is one that Intl rejects", () => {
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      localStorage.setItem("qui-datetime-preferences", JSON.stringify({ timezone: "America/Honolulu", timeFormat: "24h", dateFormat: "iso" }))
+      vi.setSystemTime(new Date("2026-12-01T09:00:00Z"))
+      render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
+
+      expect(entryRow("Orpheus (API)")?.textContent).toMatch(/crossSeedDialog\.gazelle\.failed\.rateLimited \d{1,2}:17:12/)
     })
   })
 

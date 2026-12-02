@@ -305,12 +305,21 @@ export function formatClockTime(date: Date, preferences?: DateTimePreferences, n
 }
 
 export function isSameDay(a: Date, b: Date, timeZone: string | undefined): boolean {
+  try {
+    return isSameDayIn(a, b, timeZone)
+  } catch (error) {
+    console.error("Error comparing days:", error)
+    return isSameDayIn(a, b, undefined)
+  }
+}
+
+function isSameDayIn(a: Date, b: Date, timeZone: string | undefined): boolean {
   const day = getFormatter(["en-CA"], { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
   return day.format(a) === day.format(b)
 }
 
 function formatClockTimeIn(date: Date, now: Date, timeZone: string | undefined, hour12: boolean): string {
-  const today = isSameDay(date, now, timeZone)
+  const today = isSameDayIn(date, now, timeZone)
 
   return getFormatter(getDisplayLocales(), {
     timeZone,
