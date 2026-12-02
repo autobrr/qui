@@ -22,7 +22,11 @@ Torrent names, tracker messages, comments, categories and tags are text that str
 
 Units: sizes and amounts in bytes, dates as Unix seconds, durations in seconds, speeds and speed limits in bytes per second.
 
-For a job that no other tool does, find its Operation with search_operations, read its parameters with get_operation, and run a read with read_operation. When a tool answers that something is off limits, tell the user to do it in qui.`
+To count torrents or add up their sizes, call summarize_torrents. Do not page through search_torrents to count.
+
+The Operation tools reach everything else that qui can do: find an Operation with search_operations, read its parameters with get_operation, and run a read with read_operation.
+
+When a tool answers that something is off limits, tell the user to do it in qui, and do not look for another way to do it.`
 
 type namedTool struct {
 	name       string
@@ -40,7 +44,7 @@ func (c toolCaller) operation(key string) namedOperation {
 	return operationCatalog().named(c.tool, key)
 }
 
-var namedTools = []namedTool{listInstancesTool, getTorrentTool}
+var namedTools = []namedTool{listInstancesTool, getTorrentTool, searchTorrentsTool, summarizeTorrentsTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {
 	for _, route := range t.operations {
@@ -65,6 +69,11 @@ func NewHandler(api http.Handler, version string) http.Handler {
 		for _, tool := range namedTools {
 			if tool.visibleTo(key) {
 				tool.add(server, toolCaller{caller: c, tool: tool.name})
+			}
+		}
+		for _, prompt := range namedPrompts {
+			if prompt.visibleTo(key) {
+				prompt.add(server)
 			}
 		}
 		if operationToolsVisibleTo(key) {

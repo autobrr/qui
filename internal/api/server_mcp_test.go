@@ -28,14 +28,16 @@ import (
 const mcpToolsList = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 
 var mcpToolInputs = map[string]string{
-	"list_instances":    `{}`,
-	"get_torrent":       `{"instance_id":1,"hash":"` + stubHashA + `"}`,
-	"search_operations": `{"words":"torrent trackers web seeds","limit":50}`,
-	"get_operation":     `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds"}`,
-	"read_operation":    `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds","path":{"instanceID":1,"hash":"` + stubHashA + `"}}`,
+	"list_instances":     `{}`,
+	"get_torrent":        `{"instance_id":1,"hash":"` + stubHashA + `"}`,
+	"search_operations":  `{"words":"torrent trackers web seeds","limit":50}`,
+	"get_operation":      `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds"}`,
+	"read_operation":     `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds","path":{"instanceID":1,"hash":"` + stubHashA + `"}}`,
+	"search_torrents":    `{"instance_id":1,"fields":["name","tracker","tags","category","save_path","content_path","tracker_health"]}`,
+	"summarize_torrents": `{"instance_id":1}`,
 }
 
-var everyMCPTool = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "search_operations"}
+var everyMCPTool = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
 
 type apiKeyTransport struct {
 	key  string
@@ -221,7 +223,7 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 	}{
 		{"every Permission", models.AllPermissions(), everyMCPTool},
 		{"read-only", readPermissions(), everyMCPTool},
-		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations"}},
+		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_operation", "get_torrent", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}},
 		{"no Permission", nil, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
