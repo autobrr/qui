@@ -33,7 +33,7 @@ Each area offers only the levels in this table.
 |---|---|---|---|
 | Instances | List instances, preferences, capabilities, transfer information | Not offered | Add, edit, and delete instances, change preferences, test a connection |
 | Torrents | List torrents, read their details, download a content file, read the transfer history | Not offered | Add, change, and delete torrents, export a `.torrent` file, download a `.torrent` file from the torrent creator |
-| Cross-seed | Read settings, status, routes, the blocklist, and run history, search for matches, analyze a torrent, read match proposals | The autobrr apply, the webhook check, the season-pack check and apply, start and stop a run | Change settings, routes, and the blocklist, apply search results, apply a manual match, assemble a pack by hand |
+| Cross-seed | Read settings, status, routes, the blocklist, and run history, search for matches, analyze a torrent, read match proposals, preview the webhook check | The autobrr apply, the webhook check, the season-pack check and apply, start and stop a run | Change settings, routes, and the blocklist, apply search results, apply a manual match, assemble a pack by hand |
 | Dir Scan | Read settings, directories, status, and runs | The webhook scan, start and stop a scan | Change settings and directories |
 | Automations | Read rules and activity, preview a rule | Apply now, apply one rule, dry run | Create, edit, reorder, and delete rules, delete activity |
 | RSS | Read feeds, rules, and events | Refresh a feed, reprocess rules | Change feeds, folders, and rules |

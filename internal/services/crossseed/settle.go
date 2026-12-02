@@ -658,9 +658,7 @@ func (s *Settler) recordBlockedResume(ctx context.Context, req *pendingResume) {
 	run.Status, run.Reason, run.Message = "failed", "linked_file_mismatch", req.leftPausedMsg("")
 	ctx, cancel := context.WithTimeout(ctx, recheckAPITimeout)
 	defer cancel()
-	if _, err := s.runs.Create(ctx, run); err != nil {
-		log.Warn().Err(err).Stringer("hash", req.hash).Msg("failed to record blocked season pack resume")
-	}
+	saveSeasonPackRun(ctx, s.runs, run)
 }
 
 func (s *Settler) resumePendingRecheck(ctx context.Context, instanceID int, hash infohash.Hash, req *pendingResume, progress float64, state qbt.TorrentState) bool {

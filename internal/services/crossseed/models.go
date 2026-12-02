@@ -348,6 +348,7 @@ type WebhookSeasonPack struct {
 	TotalEpisodes    int     `json:"totalEpisodes"`
 	Coverage         float64 `json:"coverage"`
 	ThresholdSkipped bool    `json:"thresholdSkipped"`
+	BelowThreshold   bool    `json:"belowThreshold"`
 }
 
 type AutobrrApplyRequest struct {

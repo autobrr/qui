@@ -46,6 +46,7 @@ type webhookCheckAnswer struct {
 	nothingHeld      bool
 	notReady         bool
 	seasonPack       *WebhookSeasonPack
+	seasonPackRun    *models.SeasonPackRun
 }
 
 func (s *Service) webhookMatchTorrents(ctx context.Context, instance *models.Instance, torrents iter.Seq[*qbt.Torrent], count int, decide func(*qbt.Torrent) searchCandidateDecision, input webhookCheckInput, answer *webhookCheckAnswer) error {

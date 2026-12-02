@@ -55,6 +55,7 @@ func (s *Service) CheckSeasonPackWebhook(ctx context.Context, req *SeasonPackChe
 	if err != nil {
 		return nil, err
 	}
+	saveSeasonPackRun(ctx, s.seasonPackRunStore, result.run)
 	resp := &SeasonPackCheckResponse{
 		Ready:            result.ready,
 		Reason:           result.reason,

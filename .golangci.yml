@@ -189,6 +189,8 @@ linters:
         - pattern: ^\(?\*?handlers\.CrossSeedHandler\)?\.(SeasonPackCheck|SeasonPackApply)$
           pkg: ^github\.com/autobrr/qui/internal/api/handlers$
           msg: the season pack endpoints are a frozen adapter; put season pack work in the webhook check and apply in internal/services/crossseed/webhook_season_pack.go and seasonpack.go (ADR 0094)
+        - pattern: ^\(?\*?(models\.SeasonPackRunStore|crossseed\.seasonPackRunCreator)\)?\.Create$
+          msg: save a Season pack run through the run saver in internal/services/crossseed/seasonpack_run_saver.go, so that a Webhook check preview saves no run (ADR 0111)
         - pattern: ^fsops\.Backend\.(HardlinkTree|ReflinkTree|RemoveTree)$
           pkg: ^github\.com/autobrr/qui/internal/fsops$
           msg: build and remove link trees through the link tree module in internal/services/linktree
@@ -652,6 +654,11 @@ linters:
         linters:
           - forbidigo
         text: season pack endpoints are a frozen adapter
+
+      - path: internal/services/crossseed/seasonpack_run_saver\.go$|_test\.go$
+        linters:
+          - forbidigo
+        text: save a Season pack run through the run saver
 
       # Only the Aligner renames torrent files in the cross-seed and Dir Scan packages.
       - path-except: ^internal/services/(crossseed|dirscan)/
