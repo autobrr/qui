@@ -924,7 +924,7 @@ func (app *Application) runServer() {
 		log.Error().Err(err).Msg("could not read the update channel, so qui checks the channel of its build")
 	}
 	whatsNewPromptStore := models.NewWhatsNewPromptStore(db)
-	if err := whatsNewPromptStore.RecordStart(context.Background(), buildinfo.Version); err != nil {
+	if err := whatsNewPromptStore.RecordStart(context.Background(), buildinfo.Version, db.FreshInstall()); err != nil {
 		log.Error().Err(err).Msg("could not record the running version, so no What's new prompt shows for it")
 	}
 	updateService := update.NewService(log.Logger, cfg.Config.CheckForUpdates, buildinfo.Version, buildinfo.UserAgent, cmp.Or(updateChannel, version.ChannelOf(buildinfo.Version)))

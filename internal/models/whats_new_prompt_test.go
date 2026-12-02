@@ -26,13 +26,17 @@ func runWhatsNewPromptStartRules(t *testing.T, newDB func(t *testing.T) *databas
 	t.Helper()
 
 	tests := []struct {
-		name       string
-		stored     string
-		starts     []string
-		clearAfter int
-		waitsFor   []string
+		name             string
+		existingDatabase bool
+		stored           string
+		starts           []string
+		clearAfter       int
+		waitsFor         []string
 	}{
-		{name: "a first start", starts: []string{"v1.37.2"}},
+		{name: "a first start on a fresh install", starts: []string{"v1.37.2"}},
+		{name: "a first start on an existing database", existingDatabase: true, starts: []string{"v1.37.2"}, waitsFor: []string{"v1.37.2"}},
+		{name: "a restart after a first start on an existing database keeps the prompt", existingDatabase: true, starts: []string{"v1.37.2", "v1.37.2"}, waitsFor: []string{"v1.37.2"}},
+		{name: "a development build on an existing database reads and writes nothing", existingDatabase: true, starts: []string{"pr-4906", "v1.38.0"}, waitsFor: []string{"v1.38.0"}},
 		{name: "a newer version", starts: []string{"v1.37.2", "v1.38.0"}, waitsFor: []string{"v1.38.0"}},
 		{name: "a rollback empties a waiting prompt", starts: []string{"v1.37.2", "v1.38.0", "v1.37.2"}},
 		{name: "the same version keeps a waiting prompt", starts: []string{"v1.37.2", "v1.38.0", "v1.38.0"}, waitsFor: []string{"v1.38.0"}},
@@ -54,7 +58,7 @@ func runWhatsNewPromptStartRules(t *testing.T, newDB func(t *testing.T) *databas
 			}
 
 			for i, running := range tt.starts {
-				require.NoError(t, store.RecordStart(ctx, running))
+				require.NoError(t, store.RecordStart(ctx, running, i == 0 && !tt.existingDatabase))
 				if tt.clearAfter == i+1 {
 					require.NoError(t, store.ClearPrompt(ctx))
 				}
