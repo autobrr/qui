@@ -390,9 +390,6 @@
   "seasonPackRuns": {
     "title": "最近的季度包运行",
     "noRunsYet": "尚无运行记录",
-    "runsCount_other": "{{count}} 次运行",
-    "appliedCount_other": "已应用 {{count}} 个",
-    "failedCount_other": "{{count}} 个失败",
     "filterByName": "按名称筛选…",
     "refresh": "刷新",
     "loadError": "加载季度包运行失败。",

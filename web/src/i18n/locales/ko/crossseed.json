@@ -390,9 +390,6 @@
   "seasonPackRuns": {
     "title": "최근 시즌 팩 실행",
     "noRunsYet": "아직 실행 없음",
-    "runsCount_other": "실행 {{count}}회",
-    "appliedCount_other": "적용 {{count}}개",
-    "failedCount_other": "실패 {{count}}개",
     "filterByName": "이름으로 필터링…",
     "refresh": "새로 고침",
     "loadError": "시즌 팩 실행을 불러오지 못했습니다.",

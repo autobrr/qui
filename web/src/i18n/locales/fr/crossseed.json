@@ -393,12 +393,6 @@
   "seasonPackRuns": {
     "title": "Exécutions récentes des packs de saison",
     "noRunsYet": "Aucune exécution",
-    "runsCount_one": "{{count}} exécution",
-    "runsCount_other": "{{count}} exécutions",
-    "appliedCount_one": "{{count}} appliqué",
-    "appliedCount_other": "{{count}} appliqués",
-    "failedCount_one": "{{count}} échec",
-    "failedCount_other": "{{count}} échecs",
     "filterByName": "Filtrer par nom…",
     "refresh": "Rafraîchir",
     "loadError": "Échec du chargement des exécutions.",

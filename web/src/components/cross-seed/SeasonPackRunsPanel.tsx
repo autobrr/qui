@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstances } from "@/hooks/useInstances"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
@@ -96,8 +97,6 @@ export function SeasonPackRunsPanel({
   const [search, setSearch] = useState("")
   const status = useListFilter("season-pack-runs", STATUS_FILTERS)
 
-  const statusCounts = useMemo(() => countByStatusFilter(runs), [runs])
-
   const searchedRuns = useMemo(() => {
     const query = search.trim().toLowerCase()
     return query ? runs.filter(run => run.torrentName.toLowerCase().includes(query)) : runs
@@ -114,44 +113,39 @@ export function SeasonPackRunsPanel({
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <History className="h-4 w-4 text-muted-foreground shrink-0" />
             <span className="text-sm font-medium">{t("seasonPackRuns.title")}</span>
-            {runs.length > 0 ? (
-              <Badge variant="secondary">
-                {t("seasonPackRuns.runsCount", { count: runs.length })}
-                {statusCounts.applied > 0 && ` • ${t("seasonPackRuns.appliedCount", { count: statusCounts.applied })}`}
-                {statusCounts.failed > 0 && ` • ${t("seasonPackRuns.failedCount", { count: statusCounts.failed })}`}
-              </Badge>
-            ) : (
-              <span className="text-xs text-muted-foreground">{t("seasonPackRuns.noRunsYet")}</span>
-            )}
+            {runs.length === 0 && <span className="text-xs text-muted-foreground">{t("seasonPackRuns.noRunsYet")}</span>}
           </div>
           <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform shrink-0 ${open ? "rotate-180" : ""}`} />
         </CollapsibleTrigger>
 
         <CollapsibleContent>
           <div className="space-y-3 pt-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-              <ListFilter
-                filter={status}
-                label={t("seasonPackRuns.statusFilter")}
-                options={STATUS_FILTERS.map(filter => ({ value: filter, label: t(STATUS_FILTER_LABEL_KEYS[filter]), count: searchedCounts[filter] }))}
-              />
-              <div className="flex flex-col gap-2 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
-                <div className="relative w-full sm:w-56">
-                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="search"
-                    value={search}
-                    onChange={event => setSearch(event.target.value)}
-                    placeholder={t("seasonPackRuns.filterByName")}
-                    className="h-8 pl-8 text-xs"
-                  />
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={isFetching} className="self-end sm:self-auto">
-                  <RefreshCw className={`mr-2 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-                  {t("seasonPackRuns.refresh")}
-                </Button>
+            <ListFilter
+              filter={status}
+              label={t("seasonPackRuns.statusFilter")}
+              options={STATUS_FILTERS.map(filter => ({ value: filter, label: t(STATUS_FILTER_LABEL_KEYS[filter]), count: searchedCounts[filter] }))}
+            >
+              <div className="relative min-w-0 grow">
+                <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
+                  placeholder={t("seasonPackRuns.filterByName")}
+                  aria-label={t("seasonPackRuns.filterByName")}
+                  className="h-8 pl-8 text-xs"
+                />
               </div>
-            </div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={isFetching} aria-label={t("seasonPackRuns.refresh")} className="shrink-0">
+                    <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("seasonPackRuns.refresh")}</TooltipContent>
+              </Tooltip>
+
+            </ListFilter>
 
             {error ? (
               <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
@@ -183,13 +177,13 @@ export function SeasonPackRunsPanel({
                 )}
               </div>
             ) : (
-              <div className="overflow-hidden rounded-md border border-border/70">
+              <div className="@container overflow-hidden rounded-md border border-border/70">
                 <div className="max-h-[420px] divide-y divide-border/70 overflow-y-auto">
                   {filteredRuns.map(run => {
                     const routeStatusKey = crossSeedRouteStatusKeys[run.reason]
                     const reasonLabel = routeStatusKey ? t(routeStatusKey) : formatSeasonPackReason(run)
                     return (
-                      <div key={run.id} className="grid gap-2 bg-background/50 p-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+                      <div key={run.id} className="grid gap-2 bg-background/50 p-3 @[40rem]:grid-cols-[minmax(0,1fr)_auto] @[40rem]:items-center">
                         <div className="min-w-0 space-y-1">
                           <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <Badge variant={seasonPackStatusVariant(run.status)} className="capitalize">{t(`seasonPackRuns.statusLabels.${run.status}`, run.status)}</Badge>
@@ -199,12 +193,12 @@ export function SeasonPackRunsPanel({
                           <TruncatedText className="block text-sm font-medium">{incognito.torrentName({ hash: "", name: run.torrentName })}</TruncatedText>
                           {run.message && <p className="line-clamp-2 text-xs text-muted-foreground">{incognito.reason(run.message)}</p>}
                         </div>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground md:w-80 md:grid-cols-3">
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground @sm:grid-cols-3 @[40rem]:w-80">
                           <span>{t("seasonPackRuns.coverage")} <span className="font-medium text-foreground">{formatSeasonPackCoverage(run)}</span></span>
                           <span>{t("seasonPackRuns.episodes")} <span className="font-medium text-foreground">{run.matchedEpisodes}/{run.totalEpisodes || "?"}</span></span>
-                          <span className={isRouted(run) ? "col-span-2 md:col-span-3" : undefined}>{t("seasonPackRuns.instance")} <span className="font-medium text-foreground">{instanceLabel(run)}</span></span>
+                          <span className={isRouted(run) ? "col-span-2 @sm:col-span-3" : undefined}>{t("seasonPackRuns.instance")} <span className="font-medium text-foreground">{instanceLabel(run)}</span></span>
                           <span>{t("seasonPackRuns.mode")} <span className="font-medium text-foreground">{run.linkMode || "—"}</span></span>
-                          <span className="col-span-2 md:col-span-2">{formatDateValue(run.createdAt)}</span>
+                          <span className="col-span-2">{formatDateValue(run.createdAt)}</span>
                         </div>
                       </div>
                     )

@@ -393,12 +393,6 @@
   "seasonPackRuns": {
     "title": "Execuções recentes de pacote de temporada",
     "noRunsYet": "Nenhuma execução ainda",
-    "runsCount_one": "{{count}} execução",
-    "runsCount_other": "{{count}} execuções",
-    "appliedCount_one": "{{count}} aplicado",
-    "appliedCount_other": "{{count}} aplicados",
-    "failedCount_one": "{{count}} falhou",
-    "failedCount_other": "{{count}} falharam",
     "filterByName": "Filtrar por nome…",
     "refresh": "Atualizar",
     "loadError": "Falha ao carregar execuções de pacotes de temporada.",

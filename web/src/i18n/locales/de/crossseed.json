@@ -393,12 +393,6 @@
   "seasonPackRuns": {
     "title": "Letzte Season-Pack-Durchläufe",
     "noRunsYet": "Noch keine Durchläufe",
-    "runsCount_one": "{{count}} Durchlauf",
-    "runsCount_other": "{{count}} Durchläufe",
-    "appliedCount_one": "{{count}} angewendet",
-    "appliedCount_other": "{{count}} angewendet",
-    "failedCount_one": "{{count}} fehlgeschlagen",
-    "failedCount_other": "{{count}} fehlgeschlagen",
     "filterByName": "Nach Name filtern …",
     "refresh": "Aktualisieren",
     "loadError": "Season-Pack-Durchläufe konnten nicht geladen werden.",

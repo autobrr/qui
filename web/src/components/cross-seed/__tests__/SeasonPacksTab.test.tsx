@@ -136,10 +136,6 @@ describe("SeasonPacksTab season pack runs", () => {
       expect(screen.getByText(name)).not.toBeNull()
     }
 
-    expect(screen.getByText(/seasonPackRuns\.runsCount:5/).textContent).toBe(
-      "seasonPackRuns.runsCount:5 • seasonPackRuns.appliedCount:1 • seasonPackRuns.failedCount:2"
-    )
-
     pick(/^seasonPackRuns\.statusLabels\.failed/)
     expect(pickedTab()).toBe("seasonPackRuns.statusLabels.failed 2")
     expect(screen.getByText("Pack.failed.2")).not.toBeNull()

@@ -4,6 +4,7 @@
  */
 
 import { act, fireEvent, render, screen } from "@testing-library/react"
+import { useState } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
@@ -24,13 +25,17 @@ const RUNS: { name: string; status: Status }[] = [
 
 function Runs({ values, onPick }: { values: readonly Status[]; onPick?: (value: ListFilterPick<Status>) => void }) {
   const filter = useListFilter("kit-test-runs", values, { onPick })
-  const counts = (value: Status) => RUNS.filter(run => run.status === value).length
+  const [search, setSearch] = useState("")
+  const searched = RUNS.filter(run => run.name.includes(search))
+  const counts = (value: Status) => searched.filter(run => run.status === value).length
   return (
     <>
-      <ListFilter filter={filter} label="Run status" options={values.map(value => ({ value, label: LABELS[value], count: counts(value) }))} />
+      <ListFilter filter={filter} label="Run status" options={values.map(value => ({ value, label: LABELS[value], count: counts(value) }))}>
+        <input aria-label="Search runs" value={search} onChange={event => setSearch(event.target.value)} />
+      </ListFilter>
       <button type="button" onClick={() => filter.set("all")}>Reset</button>
       <ul aria-label="Runs">
-        {RUNS.filter(run => filter.matches(run.status)).map(run => <li key={run.name}>{run.name}</li>)}
+        {searched.filter(run => filter.matches(run.status)).map(run => <li key={run.name}>{run.name}</li>)}
       </ul>
     </>
   )
@@ -97,6 +102,16 @@ describe("ListFilter", () => {
     expect(tabNames()).toEqual(["All 3", "Applied 1", "Failed 2"])
     expect(picked()).toBe("All 3")
     expect(shownRuns()).toEqual(["run-a", "run-b", "run-c"])
+  })
+
+  it("keeps a control passed to the bar working beside the tabs, so a search there narrows the counts and the rows", () => {
+    render(<Runs values={ALL_VALUES} />)
+    pick(/^Failed/)
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search runs" }), { target: { value: "run-c" } })
+    expect(tabNames()).toEqual(["All 1", "Applied 0", "Failed 1", "Skipped 0"])
+    expect(picked()).toBe("Failed 1")
+    expect(shownRuns()).toEqual(["run-c"])
   })
 
   it("takes no pick until the saved settings have loaded, then opens on the pick that the server saved", () => {

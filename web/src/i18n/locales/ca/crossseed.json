@@ -393,12 +393,6 @@
   "seasonPackRuns": {
     "title": "Execucions recents de packs de temporada",
     "noRunsYet": "Encara no hi ha cap execució",
-    "runsCount_one": "{{count}} execució",
-    "runsCount_other": "{{count}} execucions",
-    "appliedCount_one": "{{count}} aplicat",
-    "appliedCount_other": "{{count}} aplicats",
-    "failedCount_one": "{{count}} fallit",
-    "failedCount_other": "{{count}} fallits",
     "filterByName": "Filtra per nom…",
     "refresh": "Actualitza",
     "loadError": "No s'han pogut carregar les execucions de packs de temporada.",
