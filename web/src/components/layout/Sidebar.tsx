@@ -30,9 +30,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { SystemNoticeList } from "@/components/ui/SystemNoticeList"
 import { UpdateBanner } from "@/components/ui/UpdateBanner"
+import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
+import { WhatsNewIcon } from "@/components/whats-new/WhatsNewIcon"
 import { useAuth } from "@/hooks/useAuth"
 import { useCrossSeedInstanceState } from "@/hooks/useCrossSeedInstanceState"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
+import { useRunningRelease } from "@/hooks/useRunningRelease"
 import { useTransferQueue } from "@/hooks/useTransferQueue"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
 import { useTheme } from "@/hooks/useTheme"
@@ -63,13 +66,15 @@ import {
   Rss,
   SearchCode
 } from "lucide-react"
-import { useCallback, useMemo, type MouseEvent, type ReactElement, type ReactNode } from "react"
+import { useCallback, useMemo, useState, type MouseEvent, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 const rowClassName = "relative flex items-center gap-3 rounded-md px-3 py-1.5 text-sm font-medium short:py-1 short:text-13/5"
 const iconOnlyRowClassName = "overflow-hidden whitespace-nowrap"
 const rowStateClassName = (isActive: boolean) => isActive? "bg-sidebar-primary text-sidebar-primary-foreground": "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:transition-colors hover:duration-200 hover:ease-out"
 const footerButtonClassName = "h-6 w-6 text-sidebar-foreground/40 hover:text-sidebar-foreground"
+const versionClassName = "w-fit text-left font-medium whitespace-normal text-sidebar-foreground/50 [overflow-wrap:anywhere]"
+const versionLinkClassName = cn(versionClassName, "-mx-1 rounded-sm px-1 hover:text-sidebar-foreground")
 
 function IconOnlyLabel({ show, label, children }: { show: boolean; label: ReactNode; children: ReactElement }) {
   return (
@@ -193,6 +198,13 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
   const { state: crossSeedInstanceState } = useCrossSeedInstanceState()
 
   const appVersion = getVersionLabel()
+  const versionLabel = t("sidebar.version", { version: appVersion })
+  const { release: runningRelease, dismissPrompt } = useRunningRelease()
+  const [runningNotesOpen, setRunningNotesOpen] = useState(false)
+  const showRunningNotes = () => {
+    setRunningNotesOpen(true)
+    dismissPrompt()
+  }
 
   const brand = (
     <span className="flex items-center gap-2">
@@ -446,8 +458,27 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
         <Separator className="mb-1.5" />
 
         <div className={cn("relative flex items-center justify-between pl-3", iconOnly && "w-58")}>
-          <div className={cn("flex min-w-0 flex-col gap-1 text-10 text-sidebar-foreground/40 select-none whitespace-nowrap", swapClassName(!iconOnly))}>
-            <span className="font-medium whitespace-normal text-sidebar-foreground/50 [overflow-wrap:anywhere]">{t("sidebar.version", { version: appVersion })}</span>
+          <div inert={iconOnly} className={cn("flex min-w-0 flex-col gap-1 text-10 text-sidebar-foreground/40 select-none whitespace-nowrap", swapClassName(!iconOnly))}>
+            {runningRelease ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  {flyout ? (
+                    <Link to="/settings" search={{ tab: "application", modal: "running-notes" }} className={versionLinkClassName}>
+                      {versionLabel}
+                    </Link>
+                  ) : (
+                    <button type="button" onClick={showRunningNotes} className={versionLinkClassName}>
+                      {versionLabel}
+                    </button>
+                  )}
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  {t("updateBanner.whatsNew")}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <span className={versionClassName}>{versionLabel}</span>
+            )}
             <div className="flex items-center gap-1">
               <Copyright className="h-2.5 w-2.5" />
               <span>{new Date().getFullYear()} autobrr</span>
@@ -474,9 +505,15 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
             </Tooltip>
             <DropdownMenuContent align="end" side="right">
               <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                {t("sidebar.version", { version: appVersion })}
+                {versionLabel}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {runningRelease && (
+                <DropdownMenuItem onSelect={showRunningNotes}>
+                  <WhatsNewIcon className="h-4 w-4" />
+                  {t("updateBanner.whatsNew")}
+                </DropdownMenuItem>
+              )}
               {onHide && (
                 <DropdownMenuItem onClick={onHide} disabled={!settingsSettled}>
                   <PanelLeftDashed className="h-4 w-4" />
@@ -565,6 +602,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
           </div>
         </div>
       </div>
+      {runningRelease && <LazyWhatsNewDialog release={runningRelease} open={runningNotesOpen} onOpenChange={setRunningNotesOpen} />}
     </div>
   )
 }

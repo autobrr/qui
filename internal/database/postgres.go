@@ -215,6 +215,7 @@ func (db *DB) migratePostgres(migrations fs.FS, version string) error {
 	if err := db.refuseNewerDatabase(applied, files, record, version, postgresMigrationFilenameRenames); err != nil {
 		return err
 	}
+	db.freshInstall = len(applied) == 0
 
 	if err := db.normalizeMigrationFilenamesWithExecer(ctx, tx, sharedMigrationFilenameRenames, postgresMigrationFilenameRenames); err != nil {
 		return fmt.Errorf("normalize postgres migration filenames: %w", err)

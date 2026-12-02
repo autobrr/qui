@@ -22,7 +22,7 @@ func NewWhatsNewPromptStore(db dbinterface.Querier) *WhatsNewPromptStore {
 	return &WhatsNewPromptStore{db: db}
 }
 
-func (s *WhatsNewPromptStore) RecordStart(ctx context.Context, running string) error {
+func (s *WhatsNewPromptStore) RecordStart(ctx context.Context, running string, freshInstall bool) error {
 	runningVersion := parseReleaseVersion(running)
 	if runningVersion == nil {
 		return nil
@@ -31,7 +31,10 @@ func (s *WhatsNewPromptStore) RecordStart(ctx context.Context, running string) e
 	var lastVersion string
 	err := s.db.QueryRowContext(ctx, `SELECT last_version FROM whats_new_prompt WHERE id = 1`).Scan(&lastVersion)
 	if errors.Is(err, sql.ErrNoRows) {
-		return s.save(ctx, running, "")
+		if freshInstall {
+			return s.save(ctx, running, "")
+		}
+		return s.save(ctx, running, running)
 	}
 	if err != nil {
 		return err
