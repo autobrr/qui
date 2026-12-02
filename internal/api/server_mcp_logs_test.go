@@ -93,8 +93,8 @@ func logsIn(dir string) func(*Dependencies) {
 
 type logsRig struct {
 	*permissionRig
-	dir     string
-	session *mcp.ClientSession
+	dir   string
+	calls *mcpCaller
 }
 
 func newLogsRig(t *testing.T, text string) *logsRig {
@@ -102,7 +102,7 @@ func newLogsRig(t *testing.T, text string) *logsRig {
 	dir := t.TempDir()
 	writeLogFiles(t, dir, text)
 	rig := newPermissionRig(t, logsIn(dir))
-	return &logsRig{permissionRig: rig, dir: dir, session: rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaLogs, Level: models.LevelRead}))}
+	return &logsRig{permissionRig: rig, dir: dir, calls: rig.mcpCallsBelowTheCeiling(t, models.Permission{Area: models.AreaLogs, Level: models.LevelRead})}
 }
 
 type readLogsAnswer struct {
@@ -116,9 +116,9 @@ type readLogsAnswer struct {
 	Cursor string `json:"cursor"`
 }
 
-func readLogs(t *testing.T, session *mcp.ClientSession, arguments string) readLogsAnswer {
+func readLogs(t *testing.T, calls *mcpCaller, arguments string) readLogsAnswer {
 	t.Helper()
-	result := callTool(t, session, "read_logs", arguments)
+	result := calls.call("read_logs", arguments)
 	require.False(t, result.IsError, toolText(result))
 	raw, err := json.Marshal(result.StructuredContent)
 	require.NoError(t, err)
@@ -127,19 +127,19 @@ func readLogs(t *testing.T, session *mcp.ClientSession, arguments string) readLo
 	return answer
 }
 
-func readLogsRefused(t *testing.T, session *mcp.ClientSession, arguments string) string {
+func readLogsRefused(t *testing.T, calls *mcpCaller, arguments string) string {
 	t.Helper()
-	result := callTool(t, session, "read_logs", arguments)
+	result := calls.call("read_logs", arguments)
 	require.True(t, result.IsError, "read_logs %s answered %s", arguments, toolText(result))
 	return toolText(result)
 }
 
-func readAllPieces(t *testing.T, session *mcp.ClientSession, file string, arguments string) (string, int) {
+func readAllPieces(t *testing.T, calls *mcpCaller, file string, arguments string) (string, int) {
 	t.Helper()
 	var text strings.Builder
 	cursor, pieces := "", 0
 	for {
-		answer := readLogs(t, session, fmt.Sprintf(`{"file":%q,"cursor":%q%s}`, file, cursor, arguments))
+		answer := readLogs(t, calls, fmt.Sprintf(`{"file":%q,"cursor":%q%s}`, file, cursor, arguments))
 		text.WriteString(answer.Text)
 		pieces++
 		if answer.Cursor == "" {
@@ -159,7 +159,7 @@ func TestMCPReadLogsListsEveryLogFile(t *testing.T) {
 	require.NoError(t, os.Chtimes(filepath.Join(rig.dir, plainLog), newer, newer))
 	require.NoError(t, os.WriteFile(filepath.Join(rig.dir, "notes.txt"), []byte("not a log"), 0o600))
 
-	answer := readLogs(t, rig.session, `{}`)
+	answer := readLogs(t, rig.calls, `{}`)
 	require.Len(t, answer.Files, 2)
 	for i, want := range []struct {
 		name     string
@@ -187,24 +187,24 @@ func TestMCPReadLogsJoinsPiecesToTheScrubbedFile(t *testing.T) {
 
 	for _, file := range logFiles {
 		t.Run(file, func(t *testing.T) {
-			whole, pieces := readAllPieces(t, rig.session, file, `,"piece_size":1000`)
+			whole, pieces := readAllPieces(t, rig.calls, file, `,"piece_size":1000`)
 			require.Equal(t, want, whole)
 			require.Greater(t, pieces, len(text)/1000)
 
-			first := readLogs(t, rig.session, fmt.Sprintf(`{"file":%q}`, file))
+			first := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q}`, file))
 			require.LessOrEqual(t, len(first.Text), 32<<10)
 			require.Greater(t, len(first.Text), 32<<10-200)
 			require.True(t, strings.HasPrefix(want, first.Text))
 			require.True(t, strings.HasSuffix(first.Text, "\n"))
 
-			whole, pieces = readAllPieces(t, rig.session, file, `,"piece_size":8388608`)
+			whole, pieces = readAllPieces(t, rig.calls, file, `,"piece_size":8388608`)
 			require.Equal(t, want, whole)
 			require.Equal(t, 1, pieces)
 		})
 	}
 
 	t.Run("a piece above 8 MB", func(t *testing.T) {
-		require.Contains(t, readLogsRefused(t, rig.session, `{"file":"qui.log","piece_size":8388609}`), "at most 8388608")
+		require.Contains(t, readLogsRefused(t, rig.calls, `{"file":"qui.log","piece_size":8388609}`), "at most 8388608")
 	})
 }
 
@@ -230,7 +230,7 @@ func TestMCPReadLogsFilters(t *testing.T) {
 		for _, file := range logFiles {
 			t.Run(tc.name+"/"+file, func(t *testing.T) {
 				require.NotEmpty(t, want)
-				got, _ := readAllPieces(t, rig.session, file, `,"piece_size":500,`+tc.arguments)
+				got, _ := readAllPieces(t, rig.calls, file, `,"piece_size":500,`+tc.arguments)
 				require.Equal(t, want, got)
 			})
 		}
@@ -248,11 +248,11 @@ func TestMCPReadLogsScrubsAPlantedSecret(t *testing.T) {
 
 	for _, file := range logFiles {
 		t.Run(file, func(t *testing.T) {
-			got := readLogs(t, rig.session, fmt.Sprintf(`{"file":%q}`, file)).Text
+			got := readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q}`, file)).Text
 			require.Equal(t, scrubbed(text), got)
 			for _, secret := range planted {
 				require.NotContains(t, got, secret)
-				require.Empty(t, readLogs(t, rig.session, fmt.Sprintf(`{"file":%q,"text":%q}`, file, secret)).Text, "a text search finds %s", secret)
+				require.Empty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":%q,"text":%q}`, file, secret)).Text, "a text search finds %s", secret)
 			}
 		})
 	}
@@ -264,10 +264,10 @@ func TestMCPReadLogsRefusesAFileOutsideTheLogFolder(t *testing.T) {
 	require.NoError(t, os.WriteFile(outside, []byte("QUIPLANTEDoutside\n"), 0o600))
 	t.Cleanup(func() { _ = os.Remove(outside) })
 
-	require.Equal(t, joinLines(fixtureLines(5)), readLogs(t, rig.session, `{"file":"qui.log"}`).Text)
+	require.Equal(t, joinLines(fixtureLines(5)), readLogs(t, rig.calls, `{"file":"qui.log"}`).Text)
 	for _, name := range []string{"../outside.log", `..\outside.log`, outside, `C:\Windows\win.ini`, `\\server\share\outside.log`, ".."} {
 		t.Run(name, func(t *testing.T) {
-			require.NotContains(t, readLogsRefused(t, rig.session, fmt.Sprintf(`{"file":%q}`, name)), "QUIPLANTED")
+			require.NotContains(t, readLogsRefused(t, rig.calls, fmt.Sprintf(`{"file":%q}`, name)), "QUIPLANTED")
 		})
 	}
 }
@@ -282,9 +282,9 @@ func TestMCPReadLogsRefusesACursorFromBeforeARotation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newLogsRig(t, joinLines(fixtureLines(200)))
-			cursor := readLogs(t, rig.session, `{"file":"qui.log","piece_size":1000}`).Cursor
+			cursor := readLogs(t, rig.calls, `{"file":"qui.log","piece_size":1000}`).Cursor
 			require.NotEmpty(t, cursor)
-			require.NotEmpty(t, readLogs(t, rig.session, fmt.Sprintf(`{"file":"qui.log","cursor":%q}`, cursor)).Text)
+			require.NotEmpty(t, readLogs(t, rig.calls, fmt.Sprintf(`{"file":"qui.log","cursor":%q}`, cursor)).Text)
 
 			rotated := fixtureLines(tc.lines)
 			for i := range rotated {
@@ -293,7 +293,7 @@ func TestMCPReadLogsRefusesACursorFromBeforeARotation(t *testing.T) {
 			require.NoError(t, os.Rename(filepath.Join(rig.dir, plainLog), filepath.Join(rig.dir, "qui-2026-12-01T22-00-00.000.log")))
 			require.NoError(t, os.WriteFile(filepath.Join(rig.dir, plainLog), []byte(joinLines(rotated)), 0o600))
 
-			require.Contains(t, readLogsRefused(t, rig.session, fmt.Sprintf(`{"file":"qui.log","cursor":%q}`, cursor)), "qui.log changed since the cursor")
+			require.Contains(t, readLogsRefused(t, rig.calls, fmt.Sprintf(`{"file":"qui.log","cursor":%q}`, cursor)), "qui.log changed since the cursor")
 		})
 	}
 }
@@ -305,9 +305,9 @@ func TestMCPReadLogsLeavesOutALineOver8MB(t *testing.T) {
 
 	for _, file := range logFiles {
 		t.Run(file, func(t *testing.T) {
-			got, _ := readAllPieces(t, rig.session, file, `,"piece_size":8388608`)
+			got, _ := readAllPieces(t, rig.calls, file, `,"piece_size":8388608`)
 			require.Equal(t, before+fmt.Sprintf("[read_logs left out a line of %d bytes, longer than 8388608]\n", len(long))+after, got)
-			filtered, _ := readAllPieces(t, rig.session, file, `,"piece_size":8388608,"level":"debug"`)
+			filtered, _ := readAllPieces(t, rig.calls, file, `,"piece_size":8388608,"level":"debug"`)
 			require.Equal(t, before+after, filtered)
 		})
 	}
@@ -336,11 +336,11 @@ func TestMCPReadLogsMemoryDoesNotGrowWithTheFile(t *testing.T) {
 		cursor := strconv.Itoa(offset) + ":" + strconv.FormatUint(uint64(crc32.ChecksumIEEE([]byte(text[offset-64:offset]))), 16)
 		readOnce := func(file string) uint64 {
 			arguments := fmt.Sprintf(`{"file":%q,"cursor":%q}`, file, cursor)
-			readLogs(t, rig.session, arguments)
+			readLogs(t, rig.calls, arguments)
 			runtime.GC()
 			var before, after runtime.MemStats
 			runtime.ReadMemStats(&before)
-			answer := readLogs(t, rig.session, arguments)
+			answer := readLogs(t, rig.calls, arguments)
 			runtime.ReadMemStats(&after)
 			require.Len(t, answer.Text, 40*len(line))
 			return after.TotalAlloc - before.TotalAlloc
