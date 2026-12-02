@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SystemNoticeList } from "@/components/ui/SystemNoticeList"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { DatabaseShrinkContext } from "@/hooks/useDatabaseShrink"
 import { systemNoticesQueryKey } from "@/hooks/useSystemNotices"
 import "@/i18n"
 import { server } from "@/test/msw/server"
@@ -31,12 +32,11 @@ vi.mock("@/lib/system-notice", async (importOriginal) => {
 })
 
 const shrink = vi.hoisted(() => ({ requestShrink: vi.fn(async () => {}), pending: false }))
-vi.mock("@/hooks/useDatabaseShrink", () => ({ useDatabaseShrink: () => shrink }))
 
 const minute = 60 * 1000
 
 function notice(kind: string, cause: string, openedMinutesAgo: number): SystemNotice {
-  return { kind, severity: "error", cause, openedAt: new Date(Date.now() - openedMinutesAgo * minute).toISOString() }
+  return { kind, severity: "error", dismissible: false, cause, openedAt: new Date(Date.now() - openedMinutesAgo * minute).toISOString() }
 }
 
 const recordingStopped = notice("recording_stopped", "write the transfer history of instance 1: attempt to write a readonly database", 4)
@@ -48,9 +48,11 @@ function renderList(notices: SystemNotice[]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <SystemNoticeList />
-      </TooltipProvider>
+      <DatabaseShrinkContext.Provider value={shrink}>
+        <TooltipProvider>
+          <SystemNoticeList />
+        </TooltipProvider>
+      </DatabaseShrinkContext.Provider>
     </QueryClientProvider>
   )
   return queryClient
@@ -120,13 +122,25 @@ describe("SystemNoticeList", () => {
     expect(screen.queryByText("Needs attention")).toBeNull()
   })
 
+  it.each([
+    { kind: "brand_new_kind", dismissible: true },
+    { kind: "low_disk", dismissible: false },
+  ])("shows Dismiss on a $kind notice only when it says dismissible is $dismissible", async ({ kind, dismissible }) => {
+    renderList([{ ...notice(kind, "cause", 3), dismissible }])
+
+    fireEvent.click(await screen.findByRole("button", { name: /System notice|Low disk/ }))
+
+    const detail = await screen.findByRole("dialog")
+    expect(within(detail).queryAllByRole("button", { name: "Dismiss" })).toHaveLength(dismissible ? 1 : 0)
+  })
+
   it("gives Shrink failed the fix of its reason, Try again, and Dismiss", async () => {
     const dismissed: string[] = []
     server.use(http.delete("*/api/system-notices/:kind", ({ params }) => {
       dismissed.push(String(params.kind))
       return new HttpResponse(null, { status: 204 })
     }))
-    renderList([{ ...notice("shrink_failed", "database or disk is full (13)", 3), severity: "warning", reason: "disk_full" }])
+    renderList([{ ...notice("shrink_failed", "database or disk is full (13)", 3), severity: "warning", dismissible: true, reason: "disk_full" }])
 
     fireEvent.click(await screen.findByRole("button", { name: /Shrink failed/ }))
 
@@ -143,6 +157,7 @@ describe("SystemNoticeList", () => {
     let open: SystemNotice[] = [{
       ...notice("low_disk", "400 MB free of 10 GB on the disk of the database file. The limit is 500 MB.", 3),
       severity: "warning",
+      dismissible: true,
     }]
     const dismissed: string[] = []
     server.use(http.delete("*/api/system-notices/:kind", ({ params }) => {
@@ -154,9 +169,11 @@ describe("SystemNoticeList", () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <SystemNoticeList />
-        </TooltipProvider>
+        <DatabaseShrinkContext.Provider value={shrink}>
+          <TooltipProvider>
+            <SystemNoticeList />
+          </TooltipProvider>
+        </DatabaseShrinkContext.Provider>
       </QueryClientProvider>
     )
 
@@ -179,7 +196,7 @@ describe("SystemNoticeList", () => {
       dismissed.push(String(params.kind))
       return new HttpResponse(null, { status: 204 })
     }))
-    renderList([{ ...notice("pre_migration_copy_failed", "rename the temporary copy: file exists", 3), severity: "warning" }])
+    renderList([{ ...notice("pre_migration_copy_failed", "rename the temporary copy: file exists", 3), severity: "warning", dismissible: true }])
 
     fireEvent.click(await screen.findByRole("button", { name: /Database copy failed/ }))
 
@@ -194,7 +211,7 @@ describe("SystemNoticeList", () => {
   })
 
   it("links an unknown shrink failure to the log", async () => {
-    renderList([{ ...notice("shrink_failed", "disk I/O error", 3), severity: "warning", reason: "unknown" }])
+    renderList([{ ...notice("shrink_failed", "disk I/O error", 3), severity: "warning", dismissible: true, reason: "unknown" }])
 
     fireEvent.click(await screen.findByRole("button", { name: /Shrink failed/ }))
 
