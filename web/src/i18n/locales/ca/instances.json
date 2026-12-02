@@ -531,8 +531,6 @@
       "addFirstRule": "Afegeix la teva primera regla",
       "import": "Importa",
       "addRule": "Afegeix una regla",
-      "events": "{{count}} esdeveniments",
-      "eventsFiltered": "{{filtered}} de {{total}}",
       "outcomeFilter": "Filtre de resultat",
       "success": "Correctes",
       "errors": "Errors",

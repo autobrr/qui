@@ -480,8 +480,6 @@
       "addFirstRule": "Aggiungi la tua prima regola",
       "import": "Importa",
       "addRule": "Aggiungi regola",
-      "events": "{{count}} eventi",
-      "eventsFiltered": "{{filtered}} di {{total}}",
       "outcomeFilter": "Filtro esito",
       "success": "Successo",
       "errors": "Errori",

@@ -480,8 +480,6 @@
       "addFirstRule": "Přidejte své první pravidlo",
       "import": "Importovat",
       "addRule": "Přidat pravidlo",
-      "events": "{{count}} událostí",
-      "eventsFiltered": "{{filtered}} z {{total}}",
       "outcomeFilter": "Filtr výsledku",
       "success": "Úspěch",
       "errors": "Chyby",

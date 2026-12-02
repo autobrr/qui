@@ -1103,9 +1103,6 @@ export function WorkflowsOverview() {
                         label={t("preferences.workflowsOverview.outcomeFilter")}
                         options={OUTCOME_FILTERS.map(value => ({ value, label: t(OUTCOME_FILTER_LABEL_KEYS[value]), count: outcomeCounts[value] }))}
                       >
-                        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                          {allFilteredEvents.length === events.length ? t("preferences.workflowsOverview.events", { count: events.length }) : t("preferences.workflowsOverview.eventsFiltered", { filtered: allFilteredEvents.length, total: events.length })}
-                        </span>
                         <div className="relative min-w-0 grow">
                           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                           <Input

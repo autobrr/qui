@@ -480,8 +480,6 @@
       "addFirstRule": "첫 번째 규칙 추가",
       "import": "가져오기",
       "addRule": "규칙 추가",
-      "events": "이벤트 {{count}}개",
-      "eventsFiltered": "{{total}}개 중 {{filtered}}개",
       "outcomeFilter": "결과 필터",
       "success": "성공",
       "errors": "오류",

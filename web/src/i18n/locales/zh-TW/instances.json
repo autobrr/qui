@@ -480,8 +480,6 @@
       "addFirstRule": "新增第一條規則",
       "import": "匯入",
       "addRule": "新增規則",
-      "events": "{{count}} 個事件",
-      "eventsFiltered": "{{filtered}}/{{total}}",
       "outcomeFilter": "結果篩選",
       "success": "成功",
       "errors": "錯誤",

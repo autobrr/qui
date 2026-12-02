@@ -480,8 +480,6 @@
       "addFirstRule": "Додайте своє перше правило",
       "import": "Імпорт",
       "addRule": "Додати правило",
-      "events": "{{count}} подій",
-      "eventsFiltered": "{{filtered}} з {{total}}",
       "outcomeFilter": "Фільтр результату",
       "success": "Успіх",
       "errors": "Помилки",
