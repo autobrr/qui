@@ -194,7 +194,7 @@ Restoring a copy of the database drops every change made since the update, bring
 
 ### SQLite
 
-Before qui v1.38.0 or newer applies a database migration to a SQLite database that already holds data, it saves a copy of the database in the folder or volume mounted at `/config` (for example `./qui` with the compose file in this guide), or in the `dataDir` folder if `dataDir` is set in `config.toml`. See [Roll back an update](./installation.md#roll-back-an-update) for how copies are named and how many qui keeps.
+Before qui v1.38.0 or newer applies a database migration to a SQLite database that already holds data, it saves a copy of the database in the folder or volume mounted at `/config` (for example `./qui` with the compose file in this guide), or in the `dataDir` folder if `dataDir` is set in `config.toml` or in `QUI__DATA_DIR`. See [Roll back an update](./installation.md#roll-back-an-update) for how copies are named and how many qui keeps.
 
 Look in the host folder mounted at `/config` (or the host folder of your `dataDir`) for the copy named after the version you go back to, for example `qui-v1.38.0.db` for v1.38.0. To go back to v1.37.x or older, use the date-named copy (for example `qui-2026-12-02.db`). When qui refuses to start and names a copy, restore that copy. Do not restore a copy of another version: an older copy also drops the changes of earlier updates. If there is no such copy, skip step 2 and only pin the older image tag. qui v1.38.0 and newer then start if the database needs no copy, or refuse and name the copy to restore. Do not start v1.37.x or older without its date-named copy: those releases do not check, and can fail later with errors such as `no such column`.
 
@@ -204,7 +204,7 @@ Look in the host folder mounted at `/config` (or the host folder of your `dataDi
    docker compose stop qui
    ```
 
-   If you run Docker without Compose, run `docker stop qui`.
+   If you run Docker without Compose, run `docker stop` with the name of the container. `docker ps` lists the names.
 
 2. On the host, in the folder mounted at `/config`, move the current database aside and put the copy of the database in its place. Replace `./qui` with the host folder mounted at `/config` (or your `dataDir` folder) and `1.38.0` with the version in the name of the copy (or use the date-named copy for v1.37.x and older):
 
@@ -221,13 +221,15 @@ Look in the host folder mounted at `/config` (or the host folder of your `dataDi
 
    If `root` or the container user owns the files, put `sudo` before each `mv` or run the commands as that user. `qui.db`, `qui.db-wal`, and `qui.db-shm` move together so a leftover `qui.db-wal` from the newer version does not corrupt the restored database. Keep the moved-aside files until the old version runs well, then delete them.
 
-3. Pin a stable image tag in the `image:` line of `docker-compose.yml`, for example `ghcr.io/autobrr/qui:v1.38.0`. Do not roll back to a nightly tag: qui keeps only the three newest nightly tags and deletes older ones. `:latest` moves to each new release, so keep the version tag until you want to update again.
+3. Pin a stable image tag in the `image:` line of `docker-compose.yml`, for example `ghcr.io/autobrr/qui:v1.38.0`. Do not roll back to a nightly tag: qui keeps only the three newest nightly tags and deletes older ones. `:latest` moves to each new release, so keep the version tag until you want to update again. Without Compose, use the tag in your `docker run` command in step 4.
 
 4. Start the container again:
 
    ```bash
    docker compose up -d
    ```
+
+   Without Compose, remove the stopped container with `docker rm`, then run your `docker run` command again with the pinned tag and the same options.
 
 ### Postgres
 

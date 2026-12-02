@@ -120,12 +120,12 @@ Restoring a copy of the database drops every change made since the update: setti
 
 #### Restore the copy of the database
 
-Look in the data folder (`~/.config/qui` on Linux and macOS, or your `dataDir` folder) for the copy named after the version you go back to: `qui-v1.38.0.db` for `qui-v1.38.0.bak`. To go back to v1.37.x or older, use the date-named copy (for example `qui-2026-12-02.db`). When qui refuses to start and names a copy, restore that copy. Do not restore a copy of another version: an older copy also drops the changes of earlier updates. If there is no such copy, skip step 2 and move only the binary back. qui v1.38.0 and newer then start if the database needs no copy, or refuse and name the copy to restore. Do not start v1.37.x or older without its date-named copy: those releases do not check, and can fail later with errors such as `no such column`.
+Look in the data folder (`~/.config/qui` on Linux and macOS, the `--config-dir` folder if you start qui with it, or your `dataDir` folder) for the copy named after the version you go back to: `qui-v1.38.0.db` for `qui-v1.38.0.bak`. To go back to v1.37.x or older, use the date-named copy (for example `qui-2026-12-02.db`). When qui refuses to start and names a copy, restore that copy. Do not restore a copy of another version: an older copy also drops the changes of earlier updates. If there is no such copy, skip step 2 and move only the binary back. qui v1.38.0 and newer then start if the database needs no copy, or refuse and name the copy to restore. Do not start v1.37.x or older without its date-named copy: those releases do not check, and can fail later with errors such as `no such column`.
 
 Follow these steps on Linux and macOS when you use SQLite:
 
 1. Stop qui.
-2. Move the current database aside and put the copy in its place. Replace `~/.config/qui` with your data folder if `dataDir` is set, and `1.38.0` with the version in the name of the copy (or use the date-named copy for v1.37.x and older):
+2. Move the current database aside and put the copy in its place. Replace `~/.config/qui` with your data folder if `dataDir` or `--config-dir` is set, and `1.38.0` with the version in the name of the copy (or use the date-named copy for v1.37.x and older):
 
    ```bash
    cd ~/.config/qui &&
