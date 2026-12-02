@@ -1174,10 +1174,11 @@
       "stableOnNightlyBuildSqlite": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。要回到穩定版，請<docs>還原 qui 在更新前儲存的資料庫副本</docs>。",
       "stableOnNightlyBuildPostgres": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。要回到穩定版，請<docs>還原更新前用 pg_dump 做的備份</docs>。",
       "confirmNightlyTitle": "切換到 Nightly？",
-      "confirmNightlyDescription": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。",
+      "confirmNightlyDescription": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。為保留回到穩定版的退路，請先備份資料庫。",
       "confirmNightlyDescriptionSqlite": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。在 nightly 變更資料庫之前，qui 會在資料資料夾中儲存一份副本，讓您可以回到穩定版。",
+      "confirmNightlyDescriptionSqliteLowSpace": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。在 nightly 變更資料庫之前，如果磁碟有足夠空間，qui 會在資料資料夾中儲存一份副本。為保留回到穩定版的退路，請先備份資料庫。",
       "confirmNightlyDescriptionPostgres": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。qui 不會保留 Postgres 資料庫的副本。為保留回到穩定版的退路，請先用 pg_dump 備份資料庫。",
-      "confirmNightlyLowSpace": "您的資料庫大小為 {{size}}，但可用空間只有 {{free}}，因此 qui 可能無法保留副本。",
+      "confirmNightlyLowSpace": "您的資料庫大小為 {{size}}，磁碟可用空間為 {{free}}。qui 會保留一部分磁碟空間，因此可能沒有空間儲存副本。",
       "confirmNightly": "切換到 Nightly",
       "saved": "已儲存更新頻道",
       "saveFailed": "無法儲存更新頻道"

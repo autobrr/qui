@@ -8,3 +8,7 @@ const maxLowDiskLimitBytes = 1_000_000_000
 func LowDiskLimit(totalBytes int64) int64 {
 	return min(maxLowDiskLimitBytes, totalBytes/20)
 }
+
+func PreMigrationCopyFits(databaseBytes, freeBytes, totalBytes int64) bool {
+	return freeBytes-databaseBytes >= LowDiskLimit(totalBytes)
+}

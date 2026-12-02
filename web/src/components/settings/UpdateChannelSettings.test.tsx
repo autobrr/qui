@@ -65,7 +65,7 @@ beforeEach(() => {
   saved = []
   latestRequests = 0
   engine = "sqlite"
-  shrink = { available: true, fileBytes: 50 * 1024 * 1024, freeBytes: 10 * 1024 * 1024 * 1024, needBytes: 100 * 1024 * 1024, restartAvailable: true, pending: false }
+  shrink = { available: true, fileBytes: 50 * 1024 * 1024, freeBytes: 10 * 1024 * 1024 * 1024, needBytes: 100 * 1024 * 1024, preMigrationCopyFits: true, restartAvailable: true, pending: false }
   server.use(
     http.get("*/api/application/info", () => engine === null
       ? new HttpResponse(null, { status: 500 })
@@ -187,46 +187,48 @@ it("tells a SQLite user that qui saves a copy, and shows no low-space line when 
   const dialog = await openNightlyDialog()
 
   expect(await within(dialog).findByText(/Nightly builds come from the latest development code\. .* Before a nightly changes the database, qui saves a copy in the data folder/)).toBeTruthy()
-  await waitFor(() => expect(within(dialog).queryByText(/may not be able to keep a copy/)).toBeNull())
+  await waitFor(() => expect(within(dialog).queryByRole("status")).toBeNull())
   expect(within(dialog).queryByText(/pg_dump/)).toBeNull()
   expect(within(dialog).queryByText(/back up the qui config folder/)).toBeNull()
 })
 
-it("tells a SQLite user with less free space than the database size that qui may not keep a copy", async () => {
-  shrink = { ...shrink, fileBytes: 3 * 1024 * 1024 * 1024, freeBytes: 512 * 1024 * 1024 }
+it("warns a SQLite user when the server says the copy does not fit, also with more free space than the database size", async () => {
+  shrink = { ...shrink, fileBytes: 2 * 1024 * 1024 * 1024, freeBytes: 2.5 * 1024 * 1024 * 1024, preMigrationCopyFits: false }
   const dialog = await openNightlyDialog()
 
-  const line = await within(dialog).findByText(`Your database is ${formatBytes(shrink.fileBytes)}, and only ${formatBytes(shrink.freeBytes)} is free, so qui may not be able to keep a copy.`)
+  const line = await within(dialog).findByRole("status")
+  expect(line.textContent).toBe(`Your database is ${formatBytes(shrink.fileBytes)} and the disk has ${formatBytes(shrink.freeBytes)} free. qui keeps part of the disk free, so it may not have room for a copy.`)
   expect(line.closest("#" + CSS.escape(dialog.getAttribute("aria-describedby") ?? ""))).toBeNull()
-  expect(within(dialog).getByText(/qui saves a copy in the data folder/)).toBeTruthy()
+  expect(within(dialog).getByText(/qui saves a copy in the data folder if the disk has room for it\. To keep a way back to Stable, back up the database first\./)).toBeTruthy()
+  expect(within(dialog).queryByText(/so that you can go back to Stable/)).toBeNull()
 })
 
 it("shows no low-space line when the shrink status is not available", async () => {
-  shrink = { ...shrink, available: false, fileBytes: 3 * 1024 * 1024 * 1024, freeBytes: 512 * 1024 * 1024 }
+  shrink = { ...shrink, available: false, preMigrationCopyFits: false }
   const dialog = await openNightlyDialog()
 
-  await within(dialog).findByText(/qui saves a copy in the data folder/)
-  await waitFor(() => expect(within(dialog).queryByText(/may not be able to keep a copy/)).toBeNull())
+  await within(dialog).findByText(/qui saves a copy in the data folder, so that you can go back to Stable/)
+  await waitFor(() => expect(within(dialog).queryByRole("status")).toBeNull())
 })
 
 it("tells a Postgres user that qui keeps no copy and to run pg_dump first", async () => {
   engine = "postgres"
-  shrink = { ...shrink, fileBytes: 3 * 1024 * 1024 * 1024, freeBytes: 512 * 1024 * 1024 }
+  shrink = { ...shrink, available: false, preMigrationCopyFits: false }
   const dialog = await openNightlyDialog()
 
   expect(await within(dialog).findByText(/qui keeps no copy of a Postgres database\. To keep a way back to Stable, back up the database with pg_dump first\./)).toBeTruthy()
   expect(within(dialog).queryByText(/qui saves a copy/)).toBeNull()
-  expect(within(dialog).queryByText(/may not be able to keep a copy/)).toBeNull()
+  expect(within(dialog).queryByRole("status")).toBeNull()
 })
 
-it("names no copy and no pg_dump while the database engine is unknown", async () => {
+it("asks for a backup of the database, and names no copy and no pg_dump, while the database engine is unknown", async () => {
   engine = null
   const dialog = await openNightlyDialog()
 
-  expect(within(dialog).getByText("Nightly builds come from the latest development code. After you install one, qui can't go back to Stable until the next stable release comes out.")).toBeTruthy()
+  expect(within(dialog).getByText("Nightly builds come from the latest development code. After you install one, qui can't go back to Stable until the next stable release comes out. To keep a way back to Stable, back up the database first.")).toBeTruthy()
   expect(within(dialog).queryByText(/qui saves a copy/)).toBeNull()
   expect(within(dialog).queryByText(/pg_dump/)).toBeNull()
-  expect(within(dialog).queryByText(/may not be able to keep a copy/)).toBeNull()
+  expect(within(dialog).queryByRole("status")).toBeNull()
 })
 
 it("tells a nightly build on Stable on SQLite to restore the copy of the database, with a link to the rollback steps", async () => {

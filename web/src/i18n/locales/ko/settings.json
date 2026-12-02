@@ -1174,10 +1174,11 @@
       "stableOnNightlyBuildSqlite": "이 nightly 빌드는 더 새로운 안정 릴리스가 나올 때까지 설치된 상태로 유지됩니다. nightly가 이전 릴리스에서 읽을 수 없는 방식으로 데이터베이스를 바꿀 수 있으므로 qui는 다운그레이드하지 않습니다. 안정 채널로 돌아가려면 qui가 업데이트 전에 저장한 <docs>데이터베이스 사본을 복원하세요</docs>.",
       "stableOnNightlyBuildPostgres": "이 nightly 빌드는 더 새로운 안정 릴리스가 나올 때까지 설치된 상태로 유지됩니다. nightly가 이전 릴리스에서 읽을 수 없는 방식으로 데이터베이스를 바꿀 수 있으므로 qui는 다운그레이드하지 않습니다. 안정 채널로 돌아가려면 업데이트 전에 만든 <docs>pg_dump 백업을 복원하세요</docs>.",
       "confirmNightlyTitle": "Nightly로 전환할까요?",
-      "confirmNightlyDescription": "Nightly 빌드는 최신 개발 코드로 만들어집니다. Nightly 빌드를 설치하면 다음 안정 릴리스가 나올 때까지 qui는 안정 채널로 돌아갈 수 없습니다.",
+      "confirmNightlyDescription": "Nightly 빌드는 최신 개발 코드로 만들어집니다. Nightly 빌드를 설치하면 다음 안정 릴리스가 나올 때까지 qui는 안정 채널로 돌아갈 수 없습니다. 안정 채널로 돌아갈 방법을 남겨 두려면 먼저 데이터베이스를 백업하세요.",
       "confirmNightlyDescriptionSqlite": "Nightly 빌드는 최신 개발 코드로 만들어집니다. Nightly 빌드를 설치하면 다음 안정 릴리스가 나올 때까지 qui는 안정 채널로 돌아갈 수 없습니다. nightly가 데이터베이스를 바꾸기 전에 qui는 안정 채널로 돌아갈 수 있도록 데이터 폴더에 사본을 저장합니다.",
+      "confirmNightlyDescriptionSqliteLowSpace": "Nightly 빌드는 최신 개발 코드로 만들어집니다. Nightly 빌드를 설치하면 다음 안정 릴리스가 나올 때까지 qui는 안정 채널로 돌아갈 수 없습니다. nightly가 데이터베이스를 바꾸기 전에 디스크에 공간이 있으면 qui는 데이터 폴더에 사본을 저장합니다. 안정 채널로 돌아갈 방법을 남겨 두려면 먼저 데이터베이스를 백업하세요.",
       "confirmNightlyDescriptionPostgres": "Nightly 빌드는 최신 개발 코드로 만들어집니다. Nightly 빌드를 설치하면 다음 안정 릴리스가 나올 때까지 qui는 안정 채널로 돌아갈 수 없습니다. qui는 Postgres 데이터베이스의 사본을 보관하지 않습니다. 안정 채널로 돌아갈 방법을 남겨 두려면 먼저 pg_dump로 데이터베이스를 백업하세요.",
-      "confirmNightlyLowSpace": "데이터베이스 크기는 {{size}}인데 여유 공간은 {{free}}뿐이므로 qui가 사본을 보관하지 못할 수 있습니다.",
+      "confirmNightlyLowSpace": "데이터베이스 크기는 {{size}}이고 디스크 여유 공간은 {{free}}입니다. qui는 디스크의 일부를 비워 두므로 사본을 저장할 공간이 부족할 수 있습니다.",
       "confirmNightly": "Nightly로 전환",
       "saved": "업데이트 채널을 저장했습니다",
       "saveFailed": "업데이트 채널을 저장하지 못했습니다"

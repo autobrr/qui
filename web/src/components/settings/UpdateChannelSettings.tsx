@@ -29,9 +29,9 @@ function isUpdateChannel(value: string): value is UpdateChannel {
   return CHANNELS.some((channel) => channel.value === value)
 }
 
-function confirmNightlyDescriptionKey(engine: string | undefined) {
+function confirmNightlyDescriptionKey(engine: string | undefined, lowSpace: boolean) {
   if (engine === "sqlite") {
-    return "application.channel.confirmNightlyDescriptionSqlite"
+    return lowSpace ? "application.channel.confirmNightlyDescriptionSqliteLowSpace" : "application.channel.confirmNightlyDescriptionSqlite"
   }
   if (engine === "postgres") {
     return "application.channel.confirmNightlyDescriptionPostgres"
@@ -61,7 +61,7 @@ export function UpdateChannelSettings() {
   })
   const engine = useQuery({ queryKey: ["application-info"], queryFn: () => api.getApplicationInfo() }).data?.database.engine
   const shrinkStatus = useQuery({ ...databaseShrinkQuery, enabled: confirmNightly && engine === "sqlite" }).data
-  const lowSpace = engine === "sqlite" && shrinkStatus?.available === true && shrinkStatus.freeBytes < shrinkStatus.fileBytes
+  const lowSpace = engine === "sqlite" && shrinkStatus?.available === true && !shrinkStatus.preMigrationCopyFits
   const mutation = useMutation({
     mutationFn: (channel: UpdateChannel) => api.setUpdateChannel(channel),
     onSuccess: async (settings) => {
@@ -118,12 +118,12 @@ export function UpdateChannelSettings() {
         open={confirmNightly}
         onOpenChange={setConfirmNightly}
         title={t("application.channel.confirmNightlyTitle")}
-        description={t(confirmNightlyDescriptionKey(engine))}
+        description={t(confirmNightlyDescriptionKey(engine, lowSpace))}
         confirmLabel={t("application.channel.confirmNightly")}
         onConfirm={() => mutation.mutateAsync("nightly")}
       >
         {lowSpace && (
-          <p className="text-sm text-muted-foreground">
+          <p role="status" className="text-sm text-muted-foreground">
             {t("application.channel.confirmNightlyLowSpace", { size: formatBytes(shrinkStatus.fileBytes), free: formatBytes(shrinkStatus.freeBytes) })}
           </p>
         )}

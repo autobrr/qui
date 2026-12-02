@@ -184,9 +184,8 @@ func checkCopySpace(ctx context.Context, dir, databasePath string) error {
 	if err != nil {
 		return fmt.Errorf("read free disk space: %w", err)
 	}
-	limit := LowDiskLimit(stat.BytesTotal)
-	if stat.BytesAvailable-size < limit {
-		return fmt.Errorf("the disk of the data folder has %d bytes free, too few for a copy of %d bytes that leaves %d bytes free", stat.BytesAvailable, size, limit)
+	if !PreMigrationCopyFits(size, stat.BytesAvailable, stat.BytesTotal) {
+		return fmt.Errorf("the disk of the data folder has %d bytes free, too few for a copy of %d bytes that leaves %d bytes free", stat.BytesAvailable, size, LowDiskLimit(stat.BytesTotal))
 	}
 	return nil
 }
