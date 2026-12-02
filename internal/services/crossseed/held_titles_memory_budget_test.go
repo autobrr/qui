@@ -266,7 +266,7 @@ func BenchmarkWebhookCheck(b *testing.B) {
 func (l *bigHeldLibrary) benchmarkCheck(b *testing.B, svc *Service, match webhookMatcher, req *WebhookCheckRequest, before func()) {
 	b.Helper()
 	check := func() {
-		if _, err := svc.checkWebhook(b.Context(), req, match); err != nil {
+		if _, _, err := svc.checkWebhook(b.Context(), req, match); err != nil {
 			b.Fatal(err)
 		}
 	}

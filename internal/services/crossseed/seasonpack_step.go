@@ -3,6 +3,8 @@
 
 package crossseed
 
+import "github.com/autobrr/qui/internal/models"
+
 type seasonPackRequest struct {
 	name        string
 	torrentData string
@@ -25,6 +27,7 @@ type seasonPackCheckResult struct {
 	matches          []seasonPackCoverage
 	best             seasonPackCoverage
 	thresholdSkipped bool
+	run              *models.SeasonPackRun
 }
 
 type seasonPackApplyResult struct {

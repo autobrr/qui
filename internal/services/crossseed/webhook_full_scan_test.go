@@ -16,7 +16,7 @@ import (
 
 func checkFullScan(t *testing.T, svc *Service, name string, size uint64, instanceIDs ...int) *WebhookCheckResponse {
 	t.Helper()
-	resp, err := svc.checkWebhook(t.Context(), &WebhookCheckRequest{InstanceIDs: instanceIDs, TorrentName: name, Size: size}, fullScanner{svc}.match)
+	resp, _, err := svc.checkWebhook(t.Context(), &WebhookCheckRequest{InstanceIDs: instanceIDs, TorrentName: name, Size: size}, fullScanner{svc}.match)
 	require.NoError(t, err)
 	return resp
 }

@@ -6461,6 +6461,9 @@ paths:
         * `404 Not Found` – no matches exist (recommendation `skip`)
         When `instanceIds` is omitted or empty, qui searches every configured instance. Provide a subset of IDs to restrict the scan.
         A season pack without a direct match is checked against the held episodes when season packs are enabled for the webhook and the Held titles experimental feature is ready. This check ignores `size`.
+        When an instance holds episodes of the pack but too few to meet the coverage threshold, the answer is still `404` and its `seasonPack` object has `belowThreshold` set. Only a `200` means that qui will build the pack.
+        Each season pack check saves a Season pack run. To check a release without saving one, use `/api/cross-seed/webhook/preview`.
+        Needs `Cross-seed: run`.
       parameters:
         - name: apikey
           in: query
@@ -6513,6 +6516,69 @@ paths:
                 $ref: '#/components/schemas/CrossSeedWebhookCheckResponse'
         '404':
           description: No cross-seed matches found across the targeted instances, or no instances were available (empty matches array and canCrossSeed=false with recommendation="skip")
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedWebhookCheckResponse'
+        '400':
+          description: Invalid request body
+        '500':
+          description: Failed to check webhook
+
+  /api/cross-seed/webhook/preview:
+    post:
+      tags:
+        - Cross-Seed
+      summary: Check a release like the webhook check, without saving anything
+      description: |
+        Runs the same check as `/api/cross-seed/webhook/check` and answers with the same status and body, but saves no Season pack run.
+        The qui browser extension uses it to mark the releases on a tracker page that qui already holds.
+        Needs `Cross-seed: read`. A key with only `Cross-seed: run` gets `403`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - torrentName
+              properties:
+                torrentName:
+                  type: string
+                  description: Release name to check
+                  example: "That.Movie.2025.1080p.BluRay.x264-GROUP"
+                instanceIds:
+                  type: array
+                  items:
+                    type: integer
+                  description: Optional list of qBittorrent instance IDs to consider. When omitted or empty, qui searches all configured instances.
+                  example: [1, 2, 3]
+                size:
+                  type: integer
+                  format: uint64
+                  description: Size of the release in bytes, as in the webhook check
+                indexer:
+                  type: string
+                  minLength: 1
+                  description: Optional autobrr indexer identifier, as in the webhook check
+                findIndividualEpisodes:
+                  type: boolean
+                  description: Optional override for matching season packs vs episodes. Defaults to the Cross-Seed automation setting when omitted.
+      responses:
+        '200':
+          description: A matching torrent is ready, or qui can assemble the season pack
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedWebhookCheckResponse'
+        '202':
+          description: Matches exist but torrents are still downloading
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedWebhookCheckResponse'
+        '404':
+          description: No torrent matches, or the season pack is below the coverage threshold
           content:
             application/json:
               schema:
@@ -10339,7 +10405,8 @@ components:
           type: boolean
           description: >-
             True when at least one matching torrent is fully downloaded (progress 1.0), or when
-            qui can assemble the season pack from episodes that it holds (seasonPack is present).
+            qui can assemble the season pack from episodes that it holds (seasonPack is present and
+            belowThreshold is false).
             Pending-only matches return HTTP 202 with recommendation "download" while
             canCrossSeed remains false so clients rely on status and progress.
         matches:
@@ -10356,9 +10423,9 @@ components:
     CrossSeedWebhookSeasonPack:
       type: object
       description: >-
-        Present only when no torrent matches the release directly and qui can assemble the season
-        pack from episodes that one instance holds.
-      required: [instanceId, matchedEpisodes, totalEpisodes, coverage, thresholdSkipped]
+        Present only when no torrent matches the release directly and an instance that can link
+        files holds episodes of the pack. Only a 200 answer means that qui will build the pack.
+      required: [instanceId, matchedEpisodes, totalEpisodes, coverage, thresholdSkipped, belowThreshold]
       properties:
         instanceId:
           type: integer
@@ -10376,6 +10443,9 @@ components:
         thresholdSkipped:
           type: boolean
           description: True when the episode total is unknown, so the coverage threshold was not applied
+        belowThreshold:
+          type: boolean
+          description: True when the coverage is below the season pack threshold, so the answer is 404 and qui will not build the pack
 
     PathMapping:
       type: object
