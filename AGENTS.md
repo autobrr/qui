@@ -39,6 +39,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | A code file stays under 20,000 bytes. A file already over it on `develop` may grow ("File Size" in `docs/linting.md`) | `make lint-ratchet` (`.file-size.json`) |
 | A lint exception gives its reason on the line, and a maintainer approves a new one | `nolintlint`, ESLint `qui/disable-reason`, the Exceptions workflow |
 | A frontend test leaks no spy, stub, render, or time zone into the next | `web/vitest.config.ts` and `web/src/test/setup.ts` do the teardown |
+| A list that shows one value of one field uses the List filter from the kit | the `no-restricted-syntax` List filter guard; Tabs or a dropdown: the reviewer rule |
 | Effects only in listed hooks, the folder order, feature entry files, no `title=` tooltips, each page in `Page` | `pnpm lint` |
 | Frontend source gets a narrower type from a type guard, a zod schema, or a type on the source of the value, with no new `as` cast and no new `!` (ADR 0089) | `pnpm lint` |
 | A page passes a UI primitive a static class value that lint can read (ADR 0090) | `pnpm lint` |
