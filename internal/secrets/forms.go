@@ -21,6 +21,30 @@ func Origin(full string) string {
 	return ""
 }
 
+func Magnet(full string) string {
+	query, ok := strings.CutPrefix(full, "magnet:?")
+	if !ok {
+		return ""
+	}
+	params, err := url.ParseQuery(query)
+	if err != nil {
+		return ""
+	}
+	var parts []string
+	for _, xt := range params["xt"] {
+		parts = append(parts, "xt="+url.QueryEscape(xt))
+	}
+	for _, dn := range params["dn"] {
+		parts = append(parts, "dn="+url.QueryEscape(dn))
+	}
+	for _, tr := range params["tr"] {
+		if origin := Origin(tr); origin != "" {
+			parts = append(parts, "tr="+url.QueryEscape(origin))
+		}
+	}
+	return "magnet:?" + strings.Join(parts, "&")
+}
+
 func Scheme(full string) string {
 	parsed, err := url.Parse(full)
 	if err != nil || parsed.Scheme == "" {

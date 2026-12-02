@@ -192,6 +192,18 @@ func TestMCPReadOperationRuns(t *testing.T) {
 		require.Contains(t, string(answer.Answer), stubReleaseName)
 	})
 
+	t.Run("a magnet comes back in Hidden form", func(t *testing.T) {
+		session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
+		answer := structured[struct {
+			Answer struct {
+				Values []string `json:"values"`
+			} `json:"answer"`
+		}](t, callTool(t, session, "read_operation", `{"operation":"POST /instances/{instanceID}/torrents/field","path":{"instanceID":1},`+
+			`"body":{"field":"magnet_uri","hashes":["`+stubHashA+`"]}}`))
+		require.Len(t, answer.Answer.Values, 1)
+		require.Equal(t, "magnet:?xt=urn%3Abtih%3A"+stubHashA+"&tr=https%3A%2F%2Ftracker.example.invalid", answer.Answer.Values[0])
+	})
+
 	t.Run("the Permission of the key holds", func(t *testing.T) {
 		session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaLogs, Level: models.LevelRead}))
 		result := callTool(t, session, "read_operation", readInput(t, "GET /instances/{instanceID}/categories", map[string]string{"instanceID": "1"}, nil, ""))
@@ -279,13 +291,21 @@ func walkReadInput(t *testing.T, entry qmcp.CatalogEntry, request walkRequest) s
 	return readInput(t, entry.Key(), path, query, body)
 }
 
+var walkSecretFieldRequests = map[routeKey][]walkRequest{
+	{http.MethodPost, "/api/instances/{instanceID}/torrents/field"}: {{body: `{"field":"magnet_uri","hashes":["` + stubHashA + `"]}`}},
+}
+
 func TestMCPReadOperationGivesNoPlantedSecret(t *testing.T) {
 	rig := newSecretsRig(t)
-	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
+	allKey := rig.key(t, models.AllPermissions()...)
+	session := rig.mcpClient(t, allKey)
 
-	status, trackers := rig.answer(t, routeKey{http.MethodGet, "/api/instances/{instanceID}/torrents/{hash}/webseeds"}, rig.key(t, models.AllPermissions()...), nil)
+	status, seeds := rig.answer(t, routeKey{http.MethodGet, "/api/instances/{instanceID}/torrents/{hash}/webseeds"}, allKey, nil)
 	require.Equal(t, http.StatusOK, status)
-	require.Contains(t, trackers, rig.plantedValue(t, "web seed passkey"), "the API itself shows this key the passkey, so the answers below prove the hiding")
+	require.Contains(t, seeds, rig.plantedValue(t, "web seed passkey"), "the API itself shows this key the passkey, so the answers below prove the hiding")
+	status, magnets := rig.sendBody(t, http.MethodPost, "/api/instances/1/torrents/field", allKey, nil, walkSecretFieldRequests[routeKey{http.MethodPost, "/api/instances/{instanceID}/torrents/field"}][0].body)
+	require.Equal(t, http.StatusOK, status)
+	require.Contains(t, magnets, rig.plantedValue(t, "announce path key"), "the API itself shows this key the magnet with its passkey")
 
 	ran := 0
 	for _, entry := range storedCatalog(t) {
@@ -293,16 +313,19 @@ func TestMCPReadOperationGivesNoPlantedSecret(t *testing.T) {
 			continue
 		}
 		route := rig.routerRoute(t, entry)
-		result := callTool(t, session, "read_operation", walkReadInput(t, entry, walkRequests[route]))
-		if reason, listed := walkCannotAnswer[route]; listed {
-			assert.True(t, result.IsError, "%s answers now, so delete its row (%s) from walkCannotAnswer", entry.Key(), reason)
-		} else if assert.False(t, result.IsError, "%s: %s", entry.Key(), toolText(result)) {
-			ran++
-		}
-		answer, err := json.Marshal(result)
-		require.NoError(t, err)
-		for _, secret := range rig.planted {
-			assert.NotContains(t, string(answer), secret.value, "%s gives the %s", entry.Key(), secret.name)
+		_, cannotAnswer := walkCannotAnswer[route]
+		for i, request := range append([]walkRequest{walkRequests[route]}, walkSecretFieldRequests[route]...) {
+			result := callTool(t, session, "read_operation", walkReadInput(t, entry, request))
+			if cannotAnswer {
+				assert.True(t, result.IsError, "%s answers now, so delete its row (%s) from walkCannotAnswer", entry.Key(), walkCannotAnswer[route])
+			} else if assert.False(t, result.IsError, "%s (request %d): %s", entry.Key(), i, toolText(result)) {
+				ran++
+			}
+			answer, err := json.Marshal(result)
+			require.NoError(t, err)
+			for _, secret := range rig.planted {
+				assert.NotContains(t, string(answer), secret.value, "%s (request %d) gives the %s", entry.Key(), i, secret.name)
+			}
 		}
 	}
 	require.GreaterOrEqual(t, ran, 80)
