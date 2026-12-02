@@ -42,7 +42,8 @@ func (c toolCaller) operation(key string) namedOperation {
 }
 
 var namedTools = []namedTool{listInstancesTool, getTorrentTool,
-	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool}
+	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool,
+	dryRunAutomationTool, saveAutomationTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {
 	if t.needs != nil && key != nil && !key.Allows(t.needs.Area, t.needs.Level) {
