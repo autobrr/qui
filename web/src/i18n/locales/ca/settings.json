@@ -1259,7 +1259,7 @@
         "installedDetail": "Torneu a carregar la pàgina per obrir la versió nova.",
         "reload": "Recarrega la pàgina",
         "noBackup": "qui s'ha actualitzat, però no ha conservat cap còpia de seguretat: {{error}}. Per tornar enrere, baixa la versió anterior manualment.",
-        "rollbackIntro": "Si la versió nova no s'inicia, executeu aquesta ordre i torneu a iniciar qui:",
+        "rollbackIntro": "Si la versió nova no s'inicia, executeu aquesta ordre i torneu a iniciar qui. Si aleshores qui es nega a iniciar-se, indica la còpia de la base de dades que cal restaurar, i els passos per tornar enrere expliquen com fer-ho.",
         "rollbackLabel": "Ordre per tornar enrere",
         "rollbackDocs": "Passos per tornar enrere"
       }

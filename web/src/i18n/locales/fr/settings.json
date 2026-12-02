@@ -1259,7 +1259,7 @@
         "installedDetail": "Rechargez la page pour ouvrir la nouvelle version.",
         "reload": "Recharger la page",
         "noBackup": "qui a été mis à jour, mais n'a gardé aucune sauvegarde : {{error}}. Pour revenir en arrière, téléchargez l'ancienne version manuellement.",
-        "rollbackIntro": "Si la nouvelle version ne démarre pas, exécutez cette commande, puis redémarrez qui :",
+        "rollbackIntro": "Si la nouvelle version ne démarre pas, exécutez cette commande, puis redémarrez qui. Si qui refuse alors de démarrer, il indique la copie de la base de données à restaurer, et les étapes du retour en arrière expliquent comment faire.",
         "rollbackLabel": "Commande de retour en arrière",
         "rollbackDocs": "Étapes du retour en arrière"
       }

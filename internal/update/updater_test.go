@@ -273,6 +273,29 @@ func TestInstallSwapsToRequestedTagAndKeepsBackup(t *testing.T) {
 	require.FileExists(t, unrelated)
 }
 
+func TestPrintedRollbackStepsMoveOnlyTheBinaryAndPointToTheDatabaseCopy(t *testing.T) {
+	f := newInstallFixture(t)
+	result, err := f.updater.Install(t.Context(), "v1.31.0")
+	require.NoError(t, err)
+
+	var out bytes.Buffer
+	printRollbackSteps(&out, result)
+
+	backup := filepath.Join(f.dir, backupName("1.30.0"))
+	move := fmt.Sprintf(`mv '%s' '%s'`, backup, f.binary)
+	if runtime.GOOS == "windows" {
+		move = fmt.Sprintf(`cmd /c move /Y "%s" "%s"`, backup, f.binary)
+	}
+	require.Equal(t, "To roll back, stop qui and run:\n"+move+"\n"+
+		"If qui then refuses to start, it names the copy of the database to restore. The steps are at https://getqui.com/docs/getting-started/installation#roll-back-an-update\n", out.String())
+}
+
+func TestPrintedRollbackStepsWarnWithoutABackup(t *testing.T) {
+	var out bytes.Buffer
+	printRollbackSteps(&out, Result{Version: "1.31.0", BackupError: "backup not found"})
+	require.Equal(t, "Warning: backup not found, a rollback needs a manual download\n", out.String())
+}
+
 func TestInstallRefusesTagThatIsNotNewer(t *testing.T) {
 	f := newInstallFixture(t)
 
