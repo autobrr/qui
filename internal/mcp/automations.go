@@ -153,7 +153,8 @@ var listAutomationActivityTool = namedTool{
 		in, out := listAutomationActivitySchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
-			Description: "Lists the Recent Activity of the Automation rules of an instance, newest first: each torrent that a rule deleted, changed or skipped, and each Dry run. " +
+			Description: "Lists the Recent Activity of the Automation rules of an instance, newest first. A deleted torrent has an entry of its own. " +
+				"A run that changed torrents in another way, such as their tags, category or pause, has one entry with its counts in details, and this tool cannot list the torrents of that run. " +
 				"Use it to answer what the rules did, for example what they deleted this week.",
 			Annotations:  readOnly(),
 			InputSchema:  in,

@@ -4151,7 +4151,7 @@ paths:
         - Instances
       summary: List the recent activity of the automation rules
       description: |
-        Lists the Recent Activity of the automation rules of the instance, newest first: each torrent that a rule deleted, changed or skipped, each failed action, and each dry run.
+        Lists the Recent Activity of the automation rules of the instance, newest first. A deleted torrent has an entry of its own. A run that changed torrents in another way, such as their tags, category or pause, has one entry with its counts in details.
       parameters:
         - $ref: '#/components/parameters/instanceID'
         - in: query

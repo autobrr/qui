@@ -117,6 +117,10 @@ func (h *AutomationHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if automations == nil {
+		automations = []*models.Automation{}
+	}
+
 	RespondJSON(w, r, http.StatusOK, automations)
 }
 

@@ -5,6 +5,7 @@ package api
 
 import (
 	"encoding/json/jsontext"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,6 +48,22 @@ func TestMCPListAutomations(t *testing.T) {
 	require.Equal(t, "unregistered", listed.Rules[0].Name)
 	require.True(t, listed.Rules[0].Enabled)
 	require.Contains(t, string(listed.Rules[0].Conditions), `"IS_UNREGISTERED"`)
+}
+
+func TestListAutomationsOfAnInstanceWithoutRulesGivesAnEmptyList(t *testing.T) {
+	rig := newSecretsRig(t)
+	rules, err := rig.deps.AutomationStore.ListByInstance(t.Context(), 1)
+	require.NoError(t, err)
+	for _, rule := range rules {
+		require.NoError(t, rig.deps.AutomationStore.Delete(t.Context(), 1, rule.ID))
+	}
+	key := rig.key(t, readPermissions()...)
+
+	status, body := rig.send(t, http.MethodGet, "/api/instances/1/automations", key, nil)
+	require.Equal(t, http.StatusOK, status)
+	require.JSONEq(t, `[]`, body)
+	result := callTool(t, rig.mcpClient(t, key), "list_automations", mcpToolInputs["list_automations"])
+	require.JSONEq(t, `{"rules":[]}`, toolText(result))
 }
 
 type mcpActivityAnswer struct {
