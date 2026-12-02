@@ -61,6 +61,7 @@ export interface RunningRelease extends LatestRelease {
 export interface SystemNotice {
   kind: string
   severity: "error" | "warning"
+  dismissible: boolean
   reason?: string
   cause: string
   openedAt: string

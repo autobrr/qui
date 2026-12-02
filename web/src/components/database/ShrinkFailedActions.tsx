@@ -7,7 +7,6 @@ import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import { SystemNoticeDismissButton } from "@/components/ui/SystemNoticeDismissButton"
 import { useDatabaseShrink } from "@/hooks/useDatabaseShrink"
 import type { SystemNotice } from "@/types"
 
@@ -21,7 +20,6 @@ export function ShrinkFailedActions({ notice, onNavigate }: { notice: SystemNoti
       <Button size="sm" className="h-7 px-2.5 text-xs" disabled={pending} onClick={() => void requestShrink()}>
         {t("systemNotice.actions.tryAgain")}
       </Button>
-      <SystemNoticeDismissButton kind={notice.kind} />
       {!knownCause && (
         <Link to="/settings" search={{ tab: "logs" }} onClick={onNavigate} className="text-xs underline underline-offset-2">
           {t("systemNotice.actions.openLog")}

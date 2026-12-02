@@ -44,7 +44,7 @@ const offStates: { when: string; info: Info; demo: boolean }[] = [
   { when: "isDemo is set", info: on, demo: true },
 ]
 
-const notice: SystemNotice = { kind: "recording_stopped", severity: "error", cause: "disk full", openedAt: "2026-11-19T08:30:00Z" }
+const notice: SystemNotice = { kind: "recording_stopped", severity: "error", dismissible: false, cause: "disk full", openedAt: "2026-11-19T08:30:00Z" }
 const OTHER_NOTICES_SEEN = Object.fromEntries(FEATURE_NOTICES.filter((entry) => entry.id !== "problem-reports").map((entry) => [seenKey(entry.id), "true"]))
 const NOTICE_TITLE = "Report a problem from qui"
 

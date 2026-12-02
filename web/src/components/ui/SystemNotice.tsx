@@ -57,7 +57,6 @@ export function SystemNoticeDetail({ notice, titleAs: Title = "p", titleId, onNa
   const { t } = useTranslation("common")
   const now = useNow()
   const description = useSystemNoticeDescription(notice.kind, notice.reason)
-  const hasDismissButton = notice.kind === "low_disk"
   const canReport = useProblemReportsAvailable()
   const { formatClockTime } = useDateTimeFormatters()
   const openedAt = new Date(notice.openedAt)
@@ -82,7 +81,7 @@ export function SystemNoticeDetail({ notice, titleAs: Title = "p", titleId, onNa
         <code className="min-w-0 flex-1 break-words py-0.5 font-mono text-[11px] leading-relaxed text-muted-foreground">{notice.cause}</code>
         <CopyButton value={notice.cause} label={t("systemNotice.causeLabel")} className="size-6" iconClassName="size-3" />
       </div>
-      {(description.action || hasDismissButton || canReport) && (
+      {(description.action || notice.dismissible || canReport) && (
         <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5 pl-9">
           {description.action && (
             <Button asChild size="sm" className="h-7 px-2.5 text-xs">
@@ -91,7 +90,7 @@ export function SystemNoticeDetail({ notice, titleAs: Title = "p", titleId, onNa
               </Link>
             </Button>
           )}
-          {hasDismissButton && <SystemNoticeDismissButton kind={notice.kind} />}
+          {notice.dismissible && <SystemNoticeDismissButton kind={notice.kind} />}
           {canReport && (
             <Button
               size="xs"
