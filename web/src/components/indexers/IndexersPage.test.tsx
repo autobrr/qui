@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { TorznabIndexer } from "@/types"
@@ -51,7 +51,7 @@ vi.mock("@/lib/api", () => ({
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 import { IndexersPage } from "./IndexersPage"
 
 function renderPage() {
@@ -132,5 +132,30 @@ describe("IndexersPage", () => {
     expect(shown()).toEqual(["Alpha", "Bravo", "Charlie", "Delta"])
     expect(trigger.textContent).toBe("indexers.table.sortAndFilter")
     expect(screen.getAllByRole("tab", { selected: true }).map((tab) => tab.textContent)).toEqual(["listFilter.all 4", "listFilter.all 4", "listFilter.all 4"])
+  })
+
+  it("keeps Clear filters off until the saved settings have loaded, so the server picks are not overwritten", async () => {
+    _resetClientSettingsForTests()
+    localStorage.setItem("qui-list-filter:indexers-test", JSON.stringify("error"))
+    mocks.stored = [
+      { ...INDEXER, id: 1, name: "Alpha", last_test_status: "ok" },
+      { ...INDEXER, id: 2, name: "Bravo", last_test_status: "error" },
+    ]
+    renderPage()
+    await screen.findByText("Bravo")
+
+    const trigger = screen.getByRole("button", { name: /indexers\.table\.sortAndFilter/ })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole("button", { name: "indexers.table.clearFilters" }))
+    expect(trigger.textContent).toBe("indexers.table.sortAndFilter1")
+
+    const server = { "qui-list-filter:indexers-test": JSON.stringify("error") }
+    act(() => {
+      applyServerSettings(server)
+      seedAndMarkReady(server)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "indexers.table.clearFilters" }))
+    expect(trigger.textContent).toBe("indexers.table.sortAndFilter")
+    expect(screen.queryByText("Alpha")).not.toBeNull()
   })
 })

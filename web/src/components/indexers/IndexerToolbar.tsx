@@ -80,7 +80,7 @@ export function IndexerToolbar({ summary, filters, counts, sort, onSortChange, o
   )
   const panel = <SortAndFilters filters={filters} counts={counts} sort={sort} onSortChange={onSortChange} />
   const clear = (
-    <Button type="button" variant={phone ? "outline" : "ghost"} size={phone ? "default" : "sm"} onClick={() => clearFilters(filters)}>
+    <Button type="button" variant={phone ? "outline" : "ghost"} size={phone ? "default" : "sm"} disabled={!filters.status.settled} onClick={() => clearFilters(filters)}>
       {t("indexers.table.clearFilters")}
     </Button>
   )
