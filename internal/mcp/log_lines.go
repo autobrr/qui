@@ -125,6 +125,9 @@ func (q lineQuery) pass(line logLine) (string, bool) {
 	if line.long() {
 		return fmt.Sprintf("[read_logs left out a line of %d bytes, longer than %d]\n", line.length, maxPieceSize), !q.filters()
 	}
+	if q.text != "" && !bytes.Contains(bytes.ToLower(line.text), []byte(q.text)) {
+		return "", false
+	}
 	if q.byLevel || !q.since.IsZero() || !q.until.IsZero() {
 		var head lineHead
 		if json.Unmarshal(line.text, &head, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)) != nil {
