@@ -9,9 +9,12 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
+	"maps"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -28,6 +31,7 @@ type request struct {
 	path  pathValues
 	query url.Values
 	body  []byte
+	form  url.Values
 }
 
 func (c caller) run(ctx context.Context, op runnable, req request, out any) error {
@@ -51,9 +55,9 @@ func (c caller) send(ctx context.Context, op runnable, req request) (*httptest.R
 	if len(req.query) > 0 {
 		path += "?" + req.query.Encode()
 	}
-	var body io.Reader = http.NoBody
-	if len(req.body) > 0 {
-		body = bytes.NewReader(req.body)
+	body, contentType, err := req.encodeBody()
+	if err != nil {
+		return nil, err
 	}
 	ctx = context.WithValue(ctx, chi.RouteCtxKey, chi.NewRouteContext())
 	ctx = context.WithValue(ctx, ctxkeys.NoAudience, true)
@@ -64,8 +68,8 @@ func (c caller) send(ctx context.Context, op runnable, req request) (*httptest.R
 	inner.Host = c.outer.Host
 	inner.RemoteAddr = c.outer.RemoteAddr
 	inner.Header.Set("Accept", "application/json")
-	if len(req.body) > 0 {
-		inner.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		inner.Header.Set("Content-Type", contentType)
 	}
 	if key := c.outer.Header.Get("X-API-Key"); key != "" {
 		inner.Header.Set("X-API-Key", key)
@@ -77,6 +81,29 @@ func (c caller) send(ctx context.Context, op runnable, req request) (*httptest.R
 		return nil, refusal(answer)
 	}
 	return answer, nil
+}
+
+func (req request) encodeBody() (io.Reader, string, error) {
+	switch {
+	case req.form != nil:
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		for _, name := range slices.Sorted(maps.Keys(req.form)) {
+			for _, value := range req.form[name] {
+				if err := form.WriteField(name, value); err != nil {
+					return nil, "", err
+				}
+			}
+		}
+		if err := form.Close(); err != nil {
+			return nil, "", err
+		}
+		return &body, form.FormDataContentType(), nil
+	case len(req.body) > 0:
+		return bytes.NewReader(req.body), "application/json", nil
+	default:
+		return http.NoBody, "", nil
+	}
 }
 
 type errorBody struct {
