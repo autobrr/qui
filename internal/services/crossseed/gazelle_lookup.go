@@ -124,10 +124,17 @@ func gazelleReasonText(l GazelleLookup) string {
 	case GazelleReasonTimedOut:
 		return "timed out"
 	case GazelleReasonRateLimited:
-		return "rate limited until " + l.RetryAt.Local().Format(time.TimeOnly+" MST")
+		return "rate limited until " + retryTimeText(l.RetryAt.Local(), time.Now())
 	default:
 		return l.Detail
 	}
+}
+
+func retryTimeText(at, now time.Time) string {
+	if at.Format(time.DateOnly) == now.Format(time.DateOnly) {
+		return at.Format(time.TimeOnly + " MST")
+	}
+	return at.Format(time.DateTime + " MST")
 }
 
 func gazelleLookupsLine(lookups []GazelleLookup) string {

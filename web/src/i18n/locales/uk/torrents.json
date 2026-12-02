@@ -967,6 +967,7 @@
         "keyRejected": "помилка: сайт відхилив API-ключ",
         "timedOut": "помилка: час очікування минув",
         "rateLimited": "помилка: ліміт запитів до {{time}}",
+        "rateLimitedLaterDay": "помилка: ліміт запитів до {{time}}",
         "other": "помилка: {{detail}}"
       }
     },

@@ -8,6 +8,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -20,8 +21,23 @@ import (
 )
 
 func TestCompletionLogAndNotificationShowARateLimitedLookupWithItsTime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		now := time.Now().Local()
+		showsRateLimitedLookup(t, time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, time.Local), "23:59:59")
+	})
+}
+
+func TestCompletionLogAndNotificationShowTheDayOfACooldownThatEndsOnAnotherDay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		now := time.Now().Local()
+		retryAt := time.Date(now.Year(), now.Month(), now.Day()+2, 14, 17, 12, 0, time.Local)
+		showsRateLimitedLookup(t, retryAt, retryAt.Format(time.DateOnly)+" 14:17:12")
+	})
+}
+
+func showsRateLimitedLookup(t *testing.T, retryAt time.Time, shown string) {
+	t.Helper()
 	settings := bothGazelleKeys()
-	retryAt := time.Date(2026, time.December, 1, 14, 17, 12, 0, time.Local)
 	svc := newGazelleSeamService(t, otherTracker, settings, gazelleSiteAnswers{
 		"redacted.sh": func(context.Context) (*gazellemusic.Match, error) {
 			return &gazellemusic.Match{TorrentID: 42, Title: gazelleSeamName, Size: 123, Kind: gazellemusic.MatchHash, Host: "redacted.sh", TargetHash: mustParseHash(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), QueriedHash: mustParseHash(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")}, nil
@@ -45,7 +61,7 @@ func TestCompletionLogAndNotificationShowARateLimitedLookupWithItsTime(t *testin
 
 	require.NoError(t, err)
 	require.Contains(t, logs.String(), `"reason":"rate_limited"`)
-	until := "14:17:12 " + retryAt.Format("MST")
+	until := shown + " " + retryAt.Format("MST")
 	require.Contains(t, logs.String(), `"message":"[CROSSSEED-COMPLETION] RED/OPS lookup: failed (rate limited until `+until+`)"`)
 	require.Len(t, notifier.Events(), 1)
 	require.Contains(t, strings.Split(notifier.Events()[0].Message, "\n"), "RED/OPS: Redacted match, Orpheus failed (rate limited until "+until+")")

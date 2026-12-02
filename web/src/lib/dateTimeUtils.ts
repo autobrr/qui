@@ -304,9 +304,13 @@ export function formatClockTime(date: Date, preferences?: DateTimePreferences, n
   }
 }
 
-function formatClockTimeIn(date: Date, now: Date, timeZone: string | undefined, hour12: boolean): string {
+export function isSameDay(a: Date, b: Date, timeZone: string | undefined): boolean {
   const day = getFormatter(["en-CA"], { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
-  const today = day.format(date) === day.format(now)
+  return day.format(a) === day.format(b)
+}
+
+function formatClockTimeIn(date: Date, now: Date, timeZone: string | undefined, hour12: boolean): string {
+  const today = isSameDay(date, now, timeZone)
 
   return getFormatter(getDisplayLocales(), {
     timeZone,

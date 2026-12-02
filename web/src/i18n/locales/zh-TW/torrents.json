@@ -766,6 +766,7 @@
         "keyRejected": "失敗：網站拒絕了 API 金鑰",
         "timedOut": "失敗：逾時",
         "rateLimited": "失敗：已達速率限制，直到 {{time}}",
+        "rateLimitedLaterDay": "失敗：已達速率限制，直到 {{time}}",
         "other": "失敗：{{detail}}"
       }
     },

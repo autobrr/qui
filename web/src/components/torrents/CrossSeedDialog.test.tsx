@@ -7,7 +7,7 @@ import { closeProblemReport, readProblemReportOpenState } from "@/components/pro
 import { api } from "@/lib/api"
 import type { CrossSeedGazelleLookup, CrossSeedInstanceResult, CrossSeedSearchDecisionTrace } from "@/types"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildCrossSeedTraceReport, CrossSeedDialog, type CrossSeedDialogProps } from "./CrossSeedDialog"
 
 const { toast } = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -445,11 +445,30 @@ describe("CrossSeedDialog search scope", () => {
     expect(getByText("crossSeedDialog.trace.copyReport")).toBeTruthy()
   })
 
-  it("shows when the cooldown of a rate-limited site ends", () => {
+  describe("a rate-limited site", () => {
     const lookups: CrossSeedGazelleLookup[] = [{ ...ops, status: "failed", reason: "rate_limited", detail: "Orpheus is rate limited until 2026-12-01T14:17:12Z", retryAt: "2026-12-01T14:17:12Z" }]
-    render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
 
-    expect(entryRow("Orpheus (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.rateLimited 14:17:12")
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it("shows the time its cooldown ends later today", () => {
+      vi.setSystemTime(new Date("2026-12-01T09:00:00Z"))
+      render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
+
+      expect(entryRow("Orpheus (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.rateLimited 14:17:12")
+    })
+
+    it("shows the day and the time its cooldown ends on another day", () => {
+      vi.setSystemTime(new Date("2026-11-30T23:50:00Z"))
+      render(<CrossSeedDialog {...baseProps} hasSearched gazelleEntries={lookups} gazelleLookups={lookups} />)
+
+      expect(entryRow("Orpheus (API)")?.textContent).toContain("crossSeedDialog.gazelle.failed.rateLimitedLaterDay 2026-12-01 14:17:12")
+    })
   })
 
   it("shows no indexers and no search button without RED/OPS keys or Torznab indexers", () => {
