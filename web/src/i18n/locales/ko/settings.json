@@ -1355,7 +1355,7 @@
     "enabled": {
       "label": "MCP 엔드포인트",
       "onDescription": "MCP 클라이언트가 아래 주소로 연결할 수 있습니다.",
-      "offDescription": "꺼져 있는 동안 주소는 404로 응답하며 MCP 클라이언트가 연결할 수 없습니다."
+      "offDescription": "꺼져 있는 동안에는 MCP 클라이언트가 연결할 수 없습니다."
     },
     "address": {
       "label": "주소"
@@ -1367,26 +1367,32 @@
     },
     "clients": {
       "title": "클라이언트 연결",
-      "description": "MCP 클라이언트용 설정을 복사하고 {{placeholder}} 자리에 API 키를 넣으세요.",
-      "descriptionNoKey": "MCP 클라이언트용 설정을 복사하세요.",
-      "runInTerminal": "터미널에서 실행하세요.",
-      "addToFile": "{{file}}에 추가하세요.",
+      "description": "MCP 클라이언트를 선택하고 설정을 복사하세요.",
+      "descriptionOff": "먼저 MCP 엔드포인트를 켠 다음, MCP 클라이언트를 선택하고 설정을 복사하세요.",
+      "pick": "MCP 클라이언트",
+      "run": "터미널에서 실행하세요.",
+      "runWithKey": "<mono>{{placeholder}}</mono> 자리에 API 키를 넣어 터미널에서 실행하세요.",
+      "addToFile": "<mono>{{file}}</mono>에 추가하세요.",
+      "addToFileWithKey": "<mono>{{placeholder}}</mono> 자리에 API 키를 넣어 <mono>{{file}}</mono>에 추가하세요.",
+      "addToFileWithVariable": "<mono>{{file}}</mono>에 추가하고, {{client}} 실행 환경에서 <mono>{{variable}}</mono> 값을 API 키로 설정하세요.",
       "claudeCode": {
         "name": "Claude Code"
       },
       "codex": {
         "name": "Codex"
       },
-      "cursor": {
-        "name": "Cursor"
+      "grokBuild": {
+        "name": "Grok Build"
       },
       "vsCode": {
         "name": "VS Code"
       },
+      "t3Code": {
+        "name": "T3 Code"
+      },
       "other": {
-        "name": "기타 클라이언트",
-        "value": "위의 주소와 헤더로 Streamable HTTP를 사용하세요.",
-        "valueNoKey": "위의 주소로 Streamable HTTP를 사용하세요."
+        "value": "다른 클라이언트에서는 위의 주소와 헤더로 Streamable HTTP를 사용하세요.",
+        "valueNoKey": "다른 클라이언트에서는 위의 주소로 Streamable HTTP를 사용하세요."
       }
     },
     "toasts": {

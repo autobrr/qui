@@ -1367,7 +1367,7 @@
     "enabled": {
       "label": "Point de terminaison MCP",
       "onDescription": "Les clients MCP peuvent se connecter à l'adresse ci-dessous.",
-      "offDescription": "Tant qu'il est désactivé, l'adresse répond 404 et aucun client MCP ne peut se connecter."
+      "offDescription": "Tant qu'il est désactivé, aucun client MCP ne peut se connecter."
     },
     "address": {
       "label": "Adresse"
@@ -1379,26 +1379,32 @@
     },
     "clients": {
       "title": "Connecter un client",
-      "description": "Copiez la configuration de votre client MCP et remplacez {{placeholder}} par une clé API.",
-      "descriptionNoKey": "Copiez la configuration de votre client MCP.",
-      "runInTerminal": "Exécutez ceci dans un terminal.",
-      "addToFile": "Ajoutez ceci à {{file}}.",
+      "description": "Choisissez votre client MCP et copiez sa configuration.",
+      "descriptionOff": "Activez d'abord le point de terminaison MCP, puis choisissez votre client MCP et copiez sa configuration.",
+      "pick": "Client MCP",
+      "run": "Exécutez ceci dans un terminal.",
+      "runWithKey": "Exécutez ceci dans un terminal, en remplaçant <mono>{{placeholder}}</mono> par une clé API.",
+      "addToFile": "Ajoutez ceci à <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Ajoutez ceci à <mono>{{file}}</mono>, en remplaçant <mono>{{placeholder}}</mono> par une clé API.",
+      "addToFileWithVariable": "Ajoutez ceci à <mono>{{file}}</mono>, et définissez <mono>{{variable}}</mono> avec une clé API dans l'environnement où {{client}} s'exécute.",
       "claudeCode": {
         "name": "Claude Code"
       },
       "codex": {
         "name": "Codex"
       },
-      "cursor": {
-        "name": "Cursor"
+      "grokBuild": {
+        "name": "Grok Build"
       },
       "vsCode": {
         "name": "VS Code"
       },
+      "t3Code": {
+        "name": "T3 Code"
+      },
       "other": {
-        "name": "Autres clients",
-        "value": "Utilisez Streamable HTTP avec l'adresse et l'en-tête ci-dessus.",
-        "valueNoKey": "Utilisez Streamable HTTP avec l'adresse ci-dessus."
+        "value": "Pour un autre client, utilisez Streamable HTTP avec l'adresse et l'en-tête ci-dessus.",
+        "valueNoKey": "Pour un autre client, utilisez Streamable HTTP avec l'adresse ci-dessus."
       }
     },
     "toasts": {

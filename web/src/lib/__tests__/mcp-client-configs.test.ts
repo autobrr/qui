@@ -5,42 +5,70 @@
 
 import { describe, expect, it } from "vitest"
 
-import { MCP_API_KEY_PLACEHOLDER, mcpClientConfigs } from "@/lib/mcp-client-configs"
+import { MCP_API_KEY_PLACEHOLDER, MCP_CLIENT_IDS, mcpClientConfigs, type McpClientId } from "@/lib/mcp-client-configs"
 
 const address = "https://qui.example.test/qui/api/mcp"
 
-function configOf(nameKey: string, keyNeeded: boolean) {
-  const client = mcpClientConfigs(address, keyNeeded).find((entry) => entry.nameKey === nameKey)
-  if (!client) throw new Error(`no config for ${nameKey}`)
-  return client.config
+function clientOf(id: McpClientId, keyNeeded: boolean) {
+  const client = mcpClientConfigs(address, keyNeeded).find((entry) => entry.id === id)
+  if (!client) throw new Error(`no config for ${id}`)
+  return client
 }
+
+const configOf = (id: McpClientId, keyNeeded: boolean) => clientOf(id, keyNeeded).config
 
 describe("mcpClientConfigs", () => {
   it("gives each client the address and the API key header", () => {
-    expect(configOf("mcp.clients.claudeCode.name", true)).toBe(
+    expect(configOf("claudeCode", true)).toBe(
       `claude mcp add --transport http qui \\\n  '${address}' \\\n  --header "X-API-Key: ${MCP_API_KEY_PLACEHOLDER}"`
     )
-    expect(configOf("mcp.clients.codex.name", true)).toBe(
+    expect(configOf("codex", true)).toBe(
       `[mcp_servers.qui]\nurl = "${address}"\nhttp_headers = { "X-API-Key" = "${MCP_API_KEY_PLACEHOLDER}" }`
     )
-    expect(JSON.parse(configOf("mcp.clients.cursor.name", true))).toEqual({
+    expect(JSON.parse(configOf("grokBuild", true))).toEqual({
       mcpServers: { qui: { url: address, headers: { "X-API-Key": MCP_API_KEY_PLACEHOLDER } } },
     })
-    expect(JSON.parse(configOf("mcp.clients.vsCode.name", true))).toEqual({
+    expect(JSON.parse(configOf("vsCode", true))).toEqual({
       servers: { qui: { type: "http", url: address, headers: { "X-API-Key": MCP_API_KEY_PLACEHOLDER } } },
     })
   })
 
   it("keeps an address with shell characters in one argument of the Claude Code command", () => {
     const odd = "https://qui.example.test/a&b c/it's/api/mcp"
-    const claude = mcpClientConfigs(odd, false).find((entry) => entry.nameKey === "mcp.clients.claudeCode.name")
+    const claude = mcpClientConfigs(odd, false).find((entry) => entry.id === "claudeCode")
     expect(claude?.config).toBe("claude mcp add --transport http qui \\\n  'https://qui.example.test/a&b c/it'\\''s/api/mcp'")
+  })
+
+  it("lists the clients in the order of the picker, each with the file or the terminal that takes its setup", () => {
+    const clients = mcpClientConfigs(address, true)
+    expect(clients.map((client) => client.id)).toEqual([...MCP_CLIENT_IDS])
+    expect(clients.map((client) => [client.id, client.language, client.file])).toEqual([
+      ["claudeCode", "shell", undefined],
+      ["codex", "toml", "~/.codex/config.toml"],
+      ["grokBuild", "json", "~/.cursor/mcp.json"],
+      ["vsCode", "json", ".vscode/mcp.json"],
+      ["t3Code", "json", "~/.t3/userdata/settings.json"],
+    ])
+  })
+
+  it("keeps the API key out of the T3 Code file, and names the environment variable that holds it", () => {
+    const withKey = clientOf("t3Code", true)
+    expect(JSON.parse(withKey.config)).toEqual({
+      mcpServers: { qui: { url: address, headers: { "X-API-Key": "${QUI_API_KEY}" } } },
+    })
+    expect(withKey.variable).toBe("QUI_API_KEY")
+    expect(withKey.config).not.toContain(MCP_API_KEY_PLACEHOLDER)
+
+    const noKey = clientOf("t3Code", false)
+    expect(JSON.parse(noKey.config)).toEqual({ mcpServers: { qui: { url: address } } })
+    expect(noKey.variable).toBeUndefined()
   })
 
   it("sends no header when authentication is disabled", () => {
     for (const client of mcpClientConfigs(address, false)) {
       expect(client.config).toContain(address)
       expect(client.config).not.toContain("X-API-Key")
+      expect(client.config).not.toContain("QUI_API_KEY")
     }
   })
 })

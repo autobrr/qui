@@ -1391,7 +1391,7 @@
     "enabled": {
       "label": "Кінцева точка MCP",
       "onDescription": "Клієнти MCP можуть під'єднатися за адресою нижче.",
-      "offDescription": "Поки її вимкнено, адреса відповідає 404, і жоден клієнт MCP не може під'єднатися."
+      "offDescription": "Поки її вимкнено, жоден клієнт MCP не може під'єднатися."
     },
     "address": {
       "label": "Адреса"
@@ -1403,26 +1403,32 @@
     },
     "clients": {
       "title": "Під'єднати клієнт",
-      "description": "Скопіюйте конфігурацію для свого клієнта MCP і замініть {{placeholder}} ключем API.",
-      "descriptionNoKey": "Скопіюйте конфігурацію для свого клієнта MCP.",
-      "runInTerminal": "Виконайте це в терміналі.",
-      "addToFile": "Додайте це до {{file}}.",
+      "description": "Виберіть свій клієнт MCP і скопіюйте його налаштування.",
+      "descriptionOff": "Спершу ввімкніть кінцеву точку MCP, потім виберіть свій клієнт MCP і скопіюйте його налаштування.",
+      "pick": "Клієнт MCP",
+      "run": "Виконайте це в терміналі.",
+      "runWithKey": "Виконайте це в терміналі, замінивши <mono>{{placeholder}}</mono> ключем API.",
+      "addToFile": "Додайте це до <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Додайте це до <mono>{{file}}</mono>, замінивши <mono>{{placeholder}}</mono> ключем API.",
+      "addToFileWithVariable": "Додайте це до <mono>{{file}}</mono> і задайте в <mono>{{variable}}</mono> ключ API у середовищі, де працює {{client}}.",
       "claudeCode": {
         "name": "Claude Code"
       },
       "codex": {
         "name": "Codex"
       },
-      "cursor": {
-        "name": "Cursor"
+      "grokBuild": {
+        "name": "Grok Build"
       },
       "vsCode": {
         "name": "VS Code"
       },
+      "t3Code": {
+        "name": "T3 Code"
+      },
       "other": {
-        "name": "Інші клієнти",
-        "value": "Використовуйте Streamable HTTP з адресою й заголовком вище.",
-        "valueNoKey": "Використовуйте Streamable HTTP з адресою вище."
+        "value": "Для іншого клієнта використовуйте Streamable HTTP з адресою та заголовком вище.",
+        "valueNoKey": "Для іншого клієнта використовуйте Streamable HTTP з адресою вище."
       }
     },
     "toasts": {

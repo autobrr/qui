@@ -6,9 +6,9 @@
 import { json, jsonParseLinter } from "@codemirror/lang-json"
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { linter } from "@codemirror/lint"
-import { tags } from "@lezer/highlight"
 import CodeMirror, { EditorView } from "@uiw/react-codemirror"
 import { useMemo } from "react"
+import { codeHighlightClasses } from "./code-highlight"
 import type { JsonEditorProps } from "./json-editor"
 
 const quiTheme = EditorView.theme({
@@ -37,11 +37,7 @@ const quiTheme = EditorView.theme({
   ".cm-lintRange-error": { textDecoration: "underline wavy var(--destructive)", backgroundImage: "none" },
 })
 
-const quiHighlight = HighlightStyle.define([
-  { tag: tags.propertyName, color: "var(--foreground)" },
-  { tag: tags.string, color: "var(--chart-text-2, var(--chart-2))" },
-  { tag: [tags.number, tags.bool, tags.null], color: "var(--chart-text-3, var(--chart-3))" },
-])
+const quiHighlight = HighlightStyle.define(codeHighlightClasses)
 
 const parseLinter = jsonParseLinter()
 const jsonLint = linter((view) => parseLinter(view).map((d) => ({ ...d, to: view.state.doc.lineAt(d.from).to })))

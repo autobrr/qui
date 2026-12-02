@@ -1379,7 +1379,7 @@
     "enabled": {
       "label": "Koncový bod MCP",
       "onDescription": "Klienti MCP se mohou připojit k adrese níže.",
-      "offDescription": "Dokud je vypnutý, adresa odpovídá 404 a žádný klient MCP se nepřipojí."
+      "offDescription": "Dokud je vypnutý, žádný klient MCP se nepřipojí."
     },
     "address": {
       "label": "Adresa"
@@ -1391,26 +1391,32 @@
     },
     "clients": {
       "title": "Připojit klienta",
-      "description": "Zkopírujte konfiguraci pro svého klienta MCP a nahraďte {{placeholder}} klíčem API.",
-      "descriptionNoKey": "Zkopírujte konfiguraci pro svého klienta MCP.",
-      "runInTerminal": "Spusťte to v terminálu.",
-      "addToFile": "Přidejte to do {{file}}.",
+      "description": "Vyberte svého klienta MCP a zkopírujte jeho nastavení.",
+      "descriptionOff": "Nejprve zapněte koncový bod MCP, potom vyberte svého klienta MCP a zkopírujte jeho nastavení.",
+      "pick": "Klient MCP",
+      "run": "Spusťte to v terminálu.",
+      "runWithKey": "Spusťte to v terminálu a nahraďte <mono>{{placeholder}}</mono> klíčem API.",
+      "addToFile": "Přidejte to do <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Přidejte to do <mono>{{file}}</mono> a nahraďte <mono>{{placeholder}}</mono> klíčem API.",
+      "addToFileWithVariable": "Přidejte to do <mono>{{file}}</mono> a v prostředí, ve kterém běží {{client}}, nastavte <mono>{{variable}}</mono> na klíč API.",
       "claudeCode": {
         "name": "Claude Code"
       },
       "codex": {
         "name": "Codex"
       },
-      "cursor": {
-        "name": "Cursor"
+      "grokBuild": {
+        "name": "Grok Build"
       },
       "vsCode": {
         "name": "VS Code"
       },
+      "t3Code": {
+        "name": "T3 Code"
+      },
       "other": {
-        "name": "Ostatní klienti",
-        "value": "Použijte Streamable HTTP s adresou a hlavičkou výše.",
-        "valueNoKey": "Použijte Streamable HTTP s adresou výše."
+        "value": "Pro jiného klienta použijte Streamable HTTP s adresou a hlavičkou výše.",
+        "valueNoKey": "Pro jiného klienta použijte Streamable HTTP s adresou výše."
       }
     },
     "toasts": {

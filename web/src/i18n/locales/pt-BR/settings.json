@@ -1367,7 +1367,7 @@
     "enabled": {
       "label": "Endpoint MCP",
       "onDescription": "Clientes MCP podem se conectar ao endereço abaixo.",
-      "offDescription": "Enquanto estiver desativado, o endereço responde 404 e nenhum cliente MCP consegue se conectar."
+      "offDescription": "Enquanto estiver desativado, nenhum cliente MCP consegue se conectar."
     },
     "address": {
       "label": "Endereço"
@@ -1379,26 +1379,32 @@
     },
     "clients": {
       "title": "Conectar um cliente",
-      "description": "Copie a configuração do seu cliente MCP e coloque uma chave de API no lugar de {{placeholder}}.",
-      "descriptionNoKey": "Copie a configuração do seu cliente MCP.",
-      "runInTerminal": "Execute isto em um terminal.",
-      "addToFile": "Adicione isto a {{file}}.",
+      "description": "Escolha seu cliente MCP e copie a configuração dele.",
+      "descriptionOff": "Ative primeiro o endpoint MCP, depois escolha seu cliente MCP e copie a configuração dele.",
+      "pick": "Cliente MCP",
+      "run": "Execute isto em um terminal.",
+      "runWithKey": "Execute isto em um terminal, com uma chave de API no lugar de <mono>{{placeholder}}</mono>.",
+      "addToFile": "Adicione isto a <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Adicione isto a <mono>{{file}}</mono>, com uma chave de API no lugar de <mono>{{placeholder}}</mono>.",
+      "addToFileWithVariable": "Adicione isto a <mono>{{file}}</mono> e defina <mono>{{variable}}</mono> com uma chave de API no ambiente em que o {{client}} é executado.",
       "claudeCode": {
         "name": "Claude Code"
       },
       "codex": {
         "name": "Codex"
       },
-      "cursor": {
-        "name": "Cursor"
+      "grokBuild": {
+        "name": "Grok Build"
       },
       "vsCode": {
         "name": "VS Code"
       },
+      "t3Code": {
+        "name": "T3 Code"
+      },
       "other": {
-        "name": "Outros clientes",
-        "value": "Use Streamable HTTP com o endereço e o cabeçalho acima.",
-        "valueNoKey": "Use Streamable HTTP com o endereço acima."
+        "value": "Para outro cliente, use Streamable HTTP com o endereço e o cabeçalho acima.",
+        "valueNoKey": "Para outro cliente, use Streamable HTTP com o endereço acima."
       }
     },
     "toasts": {

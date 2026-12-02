@@ -1355,7 +1355,7 @@
     "enabled": {
       "label": "MCP 端點",
       "onDescription": "MCP 用戶端可以連線到下方的位址。",
-      "offDescription": "關閉期間，此位址回應 404，任何 MCP 用戶端都無法連線。"
+      "offDescription": "關閉期間，任何 MCP 用戶端都無法連線。"
     },
     "address": {
       "label": "位址"
@@ -1367,26 +1367,32 @@
     },
     "clients": {
       "title": "連線用戶端",
-      "description": "複製適用於你的 MCP 用戶端的設定，並以 API 金鑰取代 {{placeholder}}。",
-      "descriptionNoKey": "複製適用於你的 MCP 用戶端的設定。",
-      "runInTerminal": "在終端機中執行。",
-      "addToFile": "新增至 {{file}}。",
+      "description": "選擇你的 MCP 用戶端，然後複製它的設定。",
+      "descriptionOff": "先開啟 MCP 端點，再選擇你的 MCP 用戶端並複製它的設定。",
+      "pick": "MCP 用戶端",
+      "run": "在終端機中執行。",
+      "runWithKey": "在終端機中執行，並以 API 金鑰取代 <mono>{{placeholder}}</mono>。",
+      "addToFile": "新增至 <mono>{{file}}</mono>。",
+      "addToFileWithKey": "新增至 <mono>{{file}}</mono>，並以 API 金鑰取代 <mono>{{placeholder}}</mono>。",
+      "addToFileWithVariable": "新增至 <mono>{{file}}</mono>，並在 {{client}} 執行的環境中將 <mono>{{variable}}</mono> 設為 API 金鑰。",
       "claudeCode": {
         "name": "Claude Code"
       },
       "codex": {
         "name": "Codex"
       },
-      "cursor": {
-        "name": "Cursor"
+      "grokBuild": {
+        "name": "Grok Build"
       },
       "vsCode": {
         "name": "VS Code"
       },
+      "t3Code": {
+        "name": "T3 Code"
+      },
       "other": {
-        "name": "其他用戶端",
-        "value": "透過 Streamable HTTP 使用上方的位址和標頭。",
-        "valueNoKey": "透過 Streamable HTTP 使用上方的位址。"
+        "value": "其他用戶端請使用 Streamable HTTP，並填入上方的位址和標頭。",
+        "valueNoKey": "其他用戶端請使用 Streamable HTTP，並填入上方的位址。"
       }
     },
     "toasts": {

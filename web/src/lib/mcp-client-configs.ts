@@ -6,21 +6,28 @@
 // i18n-namespace: settings
 
 export const MCP_API_KEY_PLACEHOLDER = "YOUR_API_KEY"
+export const MCP_API_KEY_VARIABLE = "QUI_API_KEY"
+
+export const MCP_CLIENT_IDS = ["claudeCode", "codex", "grokBuild", "vsCode", "t3Code"] as const
+export type McpClientId = typeof MCP_CLIENT_IDS[number]
 
 export interface McpClientConfig {
-  nameKey: "mcp.clients.claudeCode.name" | "mcp.clients.codex.name" | "mcp.clients.cursor.name" | "mcp.clients.vsCode.name"
-  whereKey: "mcp.clients.runInTerminal" | "mcp.clients.addToFile"
+  id: McpClientId
+  nameKey: `mcp.clients.${McpClientId}.name`
+  language: "json" | "shell" | "toml"
   file?: string
+  variable?: string
   config: string
 }
 
 export function mcpClientConfigs(address: string, keyNeeded: boolean): McpClientConfig[] {
-  const headers = keyNeeded ? { "X-API-Key": MCP_API_KEY_PLACEHOLDER } : undefined
+  const headers = (key: string) => (keyNeeded ? { "X-API-Key": key } : undefined)
   const json = (value: unknown) => JSON.stringify(value, null, 2)
   return [
     {
+      id: "claudeCode",
       nameKey: "mcp.clients.claudeCode.name",
-      whereKey: "mcp.clients.runInTerminal",
+      language: "shell",
       config: [
         "claude mcp add --transport http qui",
         shellQuote(address),
@@ -28,8 +35,9 @@ export function mcpClientConfigs(address: string, keyNeeded: boolean): McpClient
       ].join(" \\\n  "),
     },
     {
+      id: "codex",
       nameKey: "mcp.clients.codex.name",
-      whereKey: "mcp.clients.addToFile",
+      language: "toml",
       file: "~/.codex/config.toml",
       config: [
         "[mcp_servers.qui]",
@@ -38,16 +46,26 @@ export function mcpClientConfigs(address: string, keyNeeded: boolean): McpClient
       ].join("\n"),
     },
     {
-      nameKey: "mcp.clients.cursor.name",
-      whereKey: "mcp.clients.addToFile",
+      id: "grokBuild",
+      nameKey: "mcp.clients.grokBuild.name",
+      language: "json",
       file: "~/.cursor/mcp.json",
-      config: json({ mcpServers: { qui: { url: address, headers } } }),
+      config: json({ mcpServers: { qui: { url: address, headers: headers(MCP_API_KEY_PLACEHOLDER) } } }),
     },
     {
+      id: "vsCode",
       nameKey: "mcp.clients.vsCode.name",
-      whereKey: "mcp.clients.addToFile",
+      language: "json",
       file: ".vscode/mcp.json",
-      config: json({ servers: { qui: { type: "http", url: address, headers } } }),
+      config: json({ servers: { qui: { type: "http", url: address, headers: headers(MCP_API_KEY_PLACEHOLDER) } } }),
+    },
+    {
+      id: "t3Code",
+      nameKey: "mcp.clients.t3Code.name",
+      language: "json",
+      file: "~/.t3/userdata/settings.json",
+      variable: keyNeeded ? MCP_API_KEY_VARIABLE : undefined,
+      config: json({ mcpServers: { qui: { url: address, headers: headers(`\${${MCP_API_KEY_VARIABLE}}`) } } }),
     },
   ]
 }

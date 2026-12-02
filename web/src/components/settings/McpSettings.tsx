@@ -4,16 +4,18 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { Facts } from "@/components/kit/Facts"
+import { OptionTabs } from "@/components/kit/OptionTabs"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
-import { CopyButton } from "@/components/ui/copy-button"
+import { CodeBlock } from "@/components/ui/code-block"
 import { api } from "@/lib/api"
 import { withBasePath } from "@/lib/base-url"
-import { MCP_API_KEY_PLACEHOLDER, mcpClientConfigs } from "@/lib/mcp-client-configs"
+import { MCP_API_KEY_PLACEHOLDER, MCP_CLIENT_IDS, mcpClientConfigs, type McpClientConfig, type McpClientId } from "@/lib/mcp-client-configs"
 import type { ApplicationInfo, McpSettings as McpSettingsValues } from "@/types"
 
 const MCP_SETTINGS_KEY = ["mcp-settings"] as const
@@ -26,6 +28,7 @@ interface McpSettingsProps {
 export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
+  const [shown, setShown] = useState<McpClientId>(MCP_CLIENT_IDS[0])
   const query = useQuery({ queryKey: MCP_SETTINGS_KEY, queryFn: () => api.getMcpSettings() })
   const mutation = useMutation({
     mutationFn: (settings: McpSettingsValues) => api.updateMcpSettings(settings),
@@ -43,6 +46,7 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
   const address = `${window.location.origin}${withBasePath("api/mcp")}`
   const keyNeeded = authMode !== "disabled"
   const clients = mcpClientConfigs(address, keyNeeded)
+  const client = clients.find((entry) => entry.id === shown)
   const apiKeysLink = (
     <a
       href={withBasePath("settings?tab=api")}
@@ -76,30 +80,36 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
         )}
       </Section>
 
-      <Section title={t("mcp.clients.title")} description={keyNeeded ? t("mcp.clients.description", { placeholder: MCP_API_KEY_PLACEHOLDER }) : t("mcp.clients.descriptionNoKey")}>
-        {clients.map((client) => (
-          <ClientConfig key={client.nameKey} name={t(client.nameKey)} where={t(client.whereKey, { file: client.file })} config={client.config} />
-        ))}
-        <div className="space-y-0.5">
-          <p className="text-sm font-medium">{t("mcp.clients.other.name")}</p>
-          <p className="text-xs text-muted-foreground">{t(keyNeeded ? "mcp.clients.other.value" : "mcp.clients.other.valueNoKey")}</p>
+      <Section
+        title={t("mcp.clients.title")}
+        description={t(settings?.enabled === false ? "mcp.clients.descriptionOff" : "mcp.clients.description")}
+        footer={t(keyNeeded ? "mcp.clients.other.value" : "mcp.clients.other.valueNoKey")}
+      >
+        <div className="space-y-4">
+          <OptionTabs
+            value={shown}
+            onValueChange={setShown}
+            label={t("mcp.clients.pick")}
+            options={clients.map((entry) => ({ value: entry.id, label: t(entry.nameKey) }))}
+          />
+          {client && <ClientSetup client={client} keyNeeded={keyNeeded} />}
         </div>
       </Section>
     </>
   )
 }
 
-function ClientConfig({ name, where, config }: { name: string; where: string; config: string }) {
+function ClientSetup({ client, keyNeeded }: { client: McpClientConfig; keyNeeded: boolean }) {
+  const { t } = useTranslation("settings")
+  const name = t(client.nameKey)
+  const values = { file: client.file, placeholder: MCP_API_KEY_PLACEHOLDER, variable: client.variable, client: name }
+  const stepKey = client.variable ? "mcp.clients.addToFileWithVariable" : client.file ? (keyNeeded ? "mcp.clients.addToFileWithKey" : "mcp.clients.addToFile") : (keyNeeded ? "mcp.clients.runWithKey" : "mcp.clients.run")
   return (
-    <div className="space-y-2">
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium">{name}</p>
-        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{where}</p>
-      </div>
-      <div className="flex items-start gap-1 rounded-md border bg-muted/30 py-1 pr-1 pl-3">
-        <pre className="min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-13">{config}</pre>
-        <CopyButton value={config} label={name} className="size-8 shrink-0 max-sm:size-10" iconClassName="size-4" />
-      </div>
-    </div>
+    <>
+      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+        <Trans t={t} i18nKey={stepKey} values={values} components={{ mono: <code className="font-mono text-13 text-foreground" /> }} />
+      </p>
+      <CodeBlock code={client.config} language={client.language} label={name} />
+    </>
   )
 }

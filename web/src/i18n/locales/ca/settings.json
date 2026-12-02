@@ -1367,7 +1367,7 @@
     "enabled": {
       "label": "Punt d'accés MCP",
       "onDescription": "Els clients MCP es poden connectar a l'adreça de sota.",
-      "offDescription": "Mentre està desactivat, l'adreça respon 404 i cap client MCP no s'hi pot connectar."
+      "offDescription": "Mentre està desactivat, cap client MCP no s'hi pot connectar."
     },
     "address": {
       "label": "Adreça"
@@ -1379,26 +1379,32 @@
     },
     "clients": {
       "title": "Connecta un client",
-      "description": "Copia la configuració del teu client MCP i posa una clau API en lloc de {{placeholder}}.",
-      "descriptionNoKey": "Copia la configuració del teu client MCP.",
-      "runInTerminal": "Executa això en un terminal.",
-      "addToFile": "Afegeix això a {{file}}.",
+      "description": "Tria el teu client MCP i copia'n la configuració.",
+      "descriptionOff": "Primer activa el punt d'accés MCP; després tria el teu client MCP i copia'n la configuració.",
+      "pick": "Client MCP",
+      "run": "Executa això en un terminal.",
+      "runWithKey": "Executa això en un terminal, amb una clau API en lloc de <mono>{{placeholder}}</mono>.",
+      "addToFile": "Afegeix això a <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Afegeix això a <mono>{{file}}</mono>, amb una clau API en lloc de <mono>{{placeholder}}</mono>.",
+      "addToFileWithVariable": "Afegeix això a <mono>{{file}}</mono> i defineix <mono>{{variable}}</mono> amb una clau API a l'entorn on s'executa {{client}}.",
       "claudeCode": {
         "name": "Claude Code"
       },
       "codex": {
         "name": "Codex"
       },
-      "cursor": {
-        "name": "Cursor"
+      "grokBuild": {
+        "name": "Grok Build"
       },
       "vsCode": {
         "name": "VS Code"
       },
+      "t3Code": {
+        "name": "T3 Code"
+      },
       "other": {
-        "name": "Altres clients",
-        "value": "Fes servir Streamable HTTP amb l'adreça i la capçalera de dalt.",
-        "valueNoKey": "Fes servir Streamable HTTP amb l'adreça de dalt."
+        "value": "Per a un altre client, fes servir Streamable HTTP amb l'adreça i la capçalera de dalt.",
+        "valueNoKey": "Per a un altre client, fes servir Streamable HTTP amb l'adreça de dalt."
       }
     },
     "toasts": {

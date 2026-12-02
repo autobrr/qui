@@ -1355,7 +1355,7 @@
     "enabled": {
       "label": "MCP 端点",
       "onDescription": "MCP 客户端可以连接到下面的地址。",
-      "offDescription": "关闭期间，该地址返回 404，任何 MCP 客户端都无法连接。"
+      "offDescription": "关闭期间，任何 MCP 客户端都无法连接。"
     },
     "address": {
       "label": "地址"
@@ -1367,26 +1367,32 @@
     },
     "clients": {
       "title": "连接客户端",
-      "description": "复制适用于你的 MCP 客户端的配置，并用 API 密钥替换 {{placeholder}}。",
-      "descriptionNoKey": "复制适用于你的 MCP 客户端的配置。",
-      "runInTerminal": "在终端中运行。",
-      "addToFile": "添加到 {{file}}。",
+      "description": "选择你的 MCP 客户端，然后复制它的配置。",
+      "descriptionOff": "先开启 MCP 端点，再选择你的 MCP 客户端并复制它的配置。",
+      "pick": "MCP 客户端",
+      "run": "在终端中运行。",
+      "runWithKey": "在终端中运行，并用 API 密钥替换 <mono>{{placeholder}}</mono>。",
+      "addToFile": "添加到 <mono>{{file}}</mono>。",
+      "addToFileWithKey": "添加到 <mono>{{file}}</mono>，并用 API 密钥替换 <mono>{{placeholder}}</mono>。",
+      "addToFileWithVariable": "添加到 <mono>{{file}}</mono>，并在 {{client}} 运行的环境中将 <mono>{{variable}}</mono> 设为 API 密钥。",
       "claudeCode": {
         "name": "Claude Code"
       },
       "codex": {
         "name": "Codex"
       },
-      "cursor": {
-        "name": "Cursor"
+      "grokBuild": {
+        "name": "Grok Build"
       },
       "vsCode": {
         "name": "VS Code"
       },
+      "t3Code": {
+        "name": "T3 Code"
+      },
       "other": {
-        "name": "其他客户端",
-        "value": "通过 Streamable HTTP 使用上面的地址和请求头。",
-        "valueNoKey": "通过 Streamable HTTP 使用上面的地址。"
+        "value": "其他客户端请使用 Streamable HTTP，并填入上方的地址和请求头。",
+        "valueNoKey": "其他客户端请使用 Streamable HTTP，并填入上方的地址。"
       }
     },
     "toasts": {

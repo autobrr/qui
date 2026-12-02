@@ -12,6 +12,7 @@ Pick the module by the job:
 - A question before a step: `ConfirmDialog`.
 - A dialog on a computer that turns into a drawer on a phone: `ResponsiveDialog`. A drawer or bottom sheet that only a phone shows: `BottomSheet`. Pass the title, description, body, and footer as content: the module sets the side padding and the space above the iPhone home bar. `closeButton` picks a sheet with a close button over a drawer that the user swipes down. ESLint blocks `@/components/ui/drawer`, `vaul`, and a bottom `SheetContent` everywhere else (`phonePanelAllowlist` in `web/scripts/phone-panel-guard.mjs`).
 - A list that shows one value of one field (a status, an outcome, or a kind) or All: `ListFilter`, with the pick from `useListFilter`. The pick follows the user to other browsers. Pass the search and buttons of the list as children: they share the row of the bar in a wide card, and move under it in a narrow one.
+- A few views of one thing that the user switches between, for example the setup of each client: `OptionTabs`. It shows tabs, and a dropdown when the tabs do not fit their row. `ListFilter` builds on it.
 - The actions for the rows that the user picked, at the end of a table or a list: `SelectionBar`. Other pages use it too. Its placement is in "Selection" in `docs/standards/frontend-review.md`.
 - A page with sections, for example Settings: `SectionedPage` in `@/components/layout`.
 
