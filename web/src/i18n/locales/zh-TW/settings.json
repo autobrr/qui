@@ -1250,7 +1250,7 @@
         "installedDetail": "重新載入頁面以開啟新版本。",
         "reload": "重新載入頁面",
         "noBackup": "qui 已更新，但未保留備份：{{error}}。如需回復，請手動下載舊版本。",
-        "rollbackIntro": "如果新版本無法啟動，請執行此命令，然後再次啟動 qui：",
+        "rollbackIntro": "如果新版本無法啟動，請執行此命令，然後再次啟動 qui。如果 qui 隨後拒絕啟動，它會指出要還原的資料庫副本，回復步驟說明了具體做法。",
         "rollbackLabel": "回復命令",
         "rollbackDocs": "回復步驟"
       }

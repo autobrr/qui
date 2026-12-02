@@ -1268,7 +1268,7 @@
         "installedDetail": "Znovu načtěte stránku, abyste otevřeli novou verzi.",
         "reload": "Znovu načíst stránku",
         "noBackup": "qui se aktualizoval, ale neponechal žádnou zálohu: {{error}}. Chcete-li se vrátit, stáhněte předchozí verzi ručně.",
-        "rollbackIntro": "Pokud se nová verze nespustí, spusťte tento příkaz a pak qui znovu spusťte:",
+        "rollbackIntro": "Pokud se nová verze nespustí, spusťte tento příkaz a pak qui znovu spusťte. Pokud se qui potom odmítne spustit, uvede kopii databáze, kterou je třeba obnovit, a postup návratu k předchozí verzi popisuje, jak na to.",
         "rollbackLabel": "Příkaz pro návrat",
         "rollbackDocs": "Postup návratu k předchozí verzi"
       }

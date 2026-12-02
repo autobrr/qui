@@ -1259,7 +1259,7 @@
         "installedDetail": "Lade die Seite neu, um die neue Version zu öffnen.",
         "reload": "Seite neu laden",
         "noBackup": "qui wurde aktualisiert, hat aber kein Backup behalten: {{error}}. Für ein Rollback lade die alte Version manuell herunter.",
-        "rollbackIntro": "Wenn die neue Version nicht startet, führe diesen Befehl aus und starte qui dann erneut:",
+        "rollbackIntro": "Wenn die neue Version nicht startet, führe diesen Befehl aus und starte qui dann erneut. Verweigert qui danach den Start, nennt es die Kopie der Datenbank, die du wiederherstellen musst, und die Schritte für das Rollback zeigen, wie das geht.",
         "rollbackLabel": "Rollback-Befehl",
         "rollbackDocs": "Schritte für das Rollback"
       }

@@ -22,7 +22,10 @@ import (
 	"github.com/autobrr/qui/pkg/version"
 )
 
-const releaseChecksumsAsset = "checksums.txt"
+const (
+	releaseChecksumsAsset = "checksums.txt"
+	rollbackDocsURL       = "https://getqui.com/docs/getting-started/installation#roll-back-an-update"
+)
 
 var (
 	ErrReleaseNotFound = errors.New("release not found")
@@ -95,12 +98,17 @@ func (u *Updater) Run(ctx context.Context) error {
 	}
 
 	fmt.Printf("Successfully updated to version: %s\n", result.Version)
-	if result.BackupError != "" {
-		fmt.Printf("Warning: %s, a rollback needs a manual download\n", result.BackupError)
-	} else {
-		fmt.Printf("To roll back, stop qui and run:\n%s\n", result.RollbackCommand)
-	}
+	printRollbackSteps(os.Stdout, result)
 	return nil
+}
+
+func printRollbackSteps(w io.Writer, result Result) {
+	if result.BackupError != "" {
+		fmt.Fprintf(w, "Warning: %s, a rollback needs a manual download\n", result.BackupError)
+		return
+	}
+	fmt.Fprintf(w, "To roll back, stop qui and run:\n%s\n", result.RollbackCommand)
+	fmt.Fprintf(w, "If qui then refuses to start, it names the copy of the database to restore. The steps are at %s\n", rollbackDocsURL)
 }
 
 func (u *Updater) Install(ctx context.Context, tag string) (Result, error) {

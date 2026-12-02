@@ -66,7 +66,7 @@ Nightly builds get the same update notice, signature check, self-update, and **W
 
 Until you pick a channel, a nightly binary or the `:nightly` image checks **Nightly**, and every other build checks **Stable**.
 
-Switching to **Stable** never downgrades, because a nightly can change the database in ways older releases cannot read. qui stays on that build until a newer stable release ships (`v1.38.0` after `v1.38.0-nightly.20261201`), then offers it.
+Switching to **Stable** never downgrades, because a nightly can change the database in ways older releases cannot read. qui stays on that build until a newer stable release ships (`v1.38.0` after `v1.38.0-nightly.20261201`), then offers it. Before a nightly migrates a SQLite database, qui saves a copy of the database that the stable release can open. To return to **Stable** without waiting, follow [Roll back an update](#roll-back-an-update).
 
 `qui update` from the shell follows the running build's channel, not this setting. In a container, the setting picks which update qui shows. To move a container to nightlies, use the `:nightly` image (see the [Docker guide](./docker.md#image-tags)).
 
@@ -103,19 +103,89 @@ If you installed qui to `/usr/local/bin` with `sudo`, run `sudo qui update`. If 
 
 ### Roll back an update
 
-Both update methods keep the previous binary as `qui-v<old version>.bak` in the directory of the binary. Each update deletes older backups. The web UI shows the exact rollback command when qui does not answer 60 seconds after an update. The shell update prints it.
+Both update methods keep the previous binary as `qui-v<old version>.bak` in the directory of the binary. Each update keeps only the newest `.bak` and deletes older backups.
 
-To roll back, stop qui, move the backup back, and start qui again. Replace `1.30.0` with the version in the backup file name, and `/usr/local/bin` with the directory of your binary:
+The web UI shows a rollback command when qui does not answer 60 seconds after an update, and `qui update` prints the same command. That command moves only the binary back. qui v1.38.0 and newer refuse to start on a database that a newer qui migrated. The error names the newer version and the copy of the database to restore, with a link to this section. Releases v1.37.x and older start anyway on a migrated database and can fail later with errors such as `no such column`.
 
-```bash
-mv "/usr/local/bin/qui-v1.30.0.bak" "/usr/local/bin/qui"
-```
-
-On Windows, follow [Roll back an update](./windows.md#roll-back-an-update) in the Windows guide.
+On Windows, follow [Roll back an update](./windows.md#roll-back-an-update) in the Windows guide. In Docker, follow [Roll back an update](./docker.md#roll-back-an-update) in the Docker guide.
 
 :::warning
-If you want a full rollback, back up the qui config directory before you update. A new version can migrate the database, which changes its structure. The old version cannot always read a migrated database, and a move of the backup binary does not undo a migration.
+Restoring a copy of the database drops every change made since the update: settings, instances, automations, run history, and so on.
+
+- **Passwords and API keys:** Any password, API key, or client API key changed or revoked after the update comes back as it was. Change or revoke it again.
+- **Shares:** A Share (which gives the files of one torrent to someone whose client qui does not manage) that ended after the update comes back. Stop it again.
+- **Transfers:** A Transfer (which moves torrents between two qBittorrent instances) that was not finished when qui saved the copy shows as failed with the reason `qui restored an older copy of the database`. It does not resume. Click **Retry** to start it again. A helper torrent from that Transfer may stay in qBittorrent; remove it there by hand. Files that the Transfer already wrote on the target stay there.
+- **Update channel:** If you switched to **Nightly** before the update, the copy still has **Nightly** as the update channel. Set **Settings → Application → Updates → Update channel** back to **Stable**, or qui offers the next nightly again.
 :::
+
+#### Restore the copy of the database
+
+Look in the data folder (`~/.config/qui` on Linux and macOS, or your `dataDir` folder) for the copy named after the version you go back to: `qui-v1.38.0.db` for `qui-v1.38.0.bak`. To go back to v1.37.x or older, use the date-named copy (for example `qui-2026-12-02.db`). When qui refuses to start and names a copy, restore that copy. Do not restore a copy of another version: an older copy also drops the changes of earlier updates. If there is no such copy, skip step 2 and move only the binary back. qui v1.38.0 and newer then start if the database needs no copy, or refuse and name the copy to restore. Do not start v1.37.x or older without its date-named copy: those releases do not check, and can fail later with errors such as `no such column`.
+
+Follow these steps on Linux and macOS when you use SQLite:
+
+1. Stop qui.
+2. Move the current database aside and put the copy in its place. Replace `~/.config/qui` with your data folder if `dataDir` is set, and `1.38.0` with the version in the name of the copy (or use the date-named copy for v1.37.x and older):
+
+   ```bash
+   cd ~/.config/qui &&
+   aside="qui.db.after-update-$(date +%Y-%m-%d-%H%M%S)" &&
+   test ! -e "$aside" &&
+   mv qui.db "$aside" &&
+   if [ -e qui.db-wal ]; then mv qui.db-wal "$aside-wal"; fi &&
+   if [ -e qui.db-shm ]; then mv qui.db-shm "$aside-shm"; fi &&
+   mv qui-v1.38.0.db qui.db
+   ```
+
+   `qui.db`, `qui.db-wal`, and `qui.db-shm` move together to a new name with the date and time, so SQLite keeps them paired and no file is overwritten. A `qui.db-wal` of the newer version left next to the restored copy, which a crash often leaves, can corrupt it. Each command runs only if the one before it succeeded (`&&`). Keep the moved-aside files until the old version runs well, then delete them.
+3. If you have not yet moved the binary back, do it now. Replace `1.38.0` with the version in the backup file name and `/usr/local/bin` with the directory of your binary:
+
+   ```bash
+   mv "/usr/local/bin/qui-v1.38.0.bak" "/usr/local/bin/qui"
+   ```
+
+   If the `.bak` file for the version you want is gone, download that release from [GitHub Releases](https://github.com/autobrr/qui/releases).
+4. Start qui.
+
+#### How the copy of the database works
+
+When qui v1.38.0 or newer starts and is about to apply a database migration to a SQLite database that already holds data, it first saves a copy of the database. Updates that apply no migration make no copy, and a new, empty database gets no copy. This works for every install method: web UI updates, `qui update`, Docker, packages, and manual downloads.
+
+The copy sits in the folder that holds `qui.db`: the config folder (`~/.config/qui` on Linux and macOS, `%APPDATA%\qui` on Windows, `/config` in Docker), or the `dataDir` folder when `dataDir` is set in `config.toml`.
+
+- **Release builds:** `qui-v<version>.db` names the version that ran before the update, so `qui-v1.38.0.db` pairs with the binary backup `qui-v1.38.0.bak` (`qui-v1.38.0.bak.exe` on Windows).
+- **Updates from v1.37.x and older:** The first update from v1.37.x or older names the copy after the date in UTC, for example `qui-2026-12-02.db`. Restore that date-named copy to roll back to v1.37.x or older. If you ran a nightly build before you updated, the date-named copy can also hold the database changes of that nightly.
+- **Unversioned builds:** A build without a release version, for example a `:develop` image, creates `qui-unversioned-<date>.db`.
+
+qui keeps at most two copies: the newest one, and the newest one that a stable release can open. If you run **Nightly**, you can always return to the stable release you came from. Once qui keeps a copy named after a stable release, it deletes the date-named copy, and qui keeps no copy for a return to v1.37.x or older.
+
+If qui cannot save the copy, for example because the disk is full, it updates the database anyway and shows a notice in qui: `qui could not save a copy of the database for this update, so there is no way back to the previous version.`
+
+#### Postgres
+
+qui keeps no copy of a Postgres database. Before each update, save a dump of the database with `pg_dump`. qui v1.38.0 and newer refuse to start on a Postgres database that a newer qui migrated, and the error points to that dump.
+
+Run `pg_dump` and `pg_restore` of the same major version as your Postgres server, for example inside the Postgres container. A newer `pg_restore` fails on an older server with the error `unrecognized configuration parameter "transaction_timeout"`.
+
+Before you update, save a dump:
+
+```bash
+pg_dump -h localhost -U qui --format=custom --file=qui-before-update.dump qui
+```
+
+To roll back a Postgres database:
+
+1. Stop qui.
+2. Rename the newer database aside, create an empty `qui` database owned by the qui user, and restore the dump into it. Renaming and creating the database needs a user that can create databases, such as `postgres`:
+
+   ```bash
+   psql -h localhost -U postgres -d postgres -c 'ALTER DATABASE qui RENAME TO qui_after_update' -c 'CREATE DATABASE qui OWNER qui' &&
+   pg_restore -h localhost -U qui -d qui --no-owner qui-before-update.dump
+   ```
+
+   Replace `qui` with your database name and user (`databaseName` and `databaseUser`, or the names in `databaseDsn`).
+3. Put the old binary back: move the `.bak` file back, or download that release from [GitHub Releases](https://github.com/autobrr/qui/releases).
+4. Start qui.
 
 ## First setup
 
