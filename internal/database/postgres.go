@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -85,7 +83,7 @@ func newPostgres(dsn string, opts OpenOptions) (*DB, error) {
 		dialect:     DialectPostgres,
 	}
 
-	if err := db.migratePostgres(opts.Migrations.Postgres); err != nil {
+	if err := db.migratePostgres(opts.Migrations.Postgres, opts.Version); err != nil {
 		_ = writerConn.Close()
 		_ = readerPool.Close()
 		return nil, fmt.Errorf("run postgres migrations: %w", err)
@@ -173,7 +171,7 @@ func (p utcTimestampEncodePlan) Encode(value any, buf []byte) ([]byte, error) {
 	return p.next.Encode(ts, buf)
 }
 
-func (db *DB) migratePostgres(migrations fs.FS) error {
+func (db *DB) migratePostgres(migrations fs.FS, version string) error {
 	ctx := context.Background()
 
 	tx, err := db.writerConn.BeginTx(ctx, nil)
@@ -198,36 +196,24 @@ func (db *DB) migratePostgres(migrations fs.FS) error {
 		return fmt.Errorf("create migrations table: %w", err)
 	}
 
-	if err := db.normalizeMigrationFilenamesWithExecer(ctx, tx, sharedMigrationFilenameRenames, postgresMigrationFilenameRenames); err != nil {
-		return fmt.Errorf("normalize postgres migration filenames: %w", err)
-	}
-
-	entries, err := fs.ReadDir(migrations, ".")
+	files, err := migrationFiles(migrations)
 	if err != nil {
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("commit empty migration tx: %w", err)
 		}
 		return nil
 	}
-
-	files := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".sql" {
-			continue
-		}
-		files = append(files, entry.Name())
+	applied, err := readAppliedMigrations(ctx, tx)
+	if err != nil {
+		return err
 	}
-	sort.Strings(files)
+	plan := planMigrations(applied, files, sharedMigrationFilenameRenames, postgresMigrationFilenameRenames)
 
-	for _, filename := range files {
-		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM migrations WHERE filename = $1", filename).Scan(&count); err != nil {
-			return fmt.Errorf("check migration %s: %w", filename, err)
-		}
-		if count > 0 {
-			continue
-		}
+	if err := db.normalizeMigrationFilenamesWithExecer(ctx, tx, sharedMigrationFilenameRenames, postgresMigrationFilenameRenames); err != nil {
+		return fmt.Errorf("normalize postgres migration filenames: %w", err)
+	}
 
+	for _, filename := range plan.pending {
 		content, err := fs.ReadFile(migrations, filename)
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", filename, err)
@@ -238,6 +224,10 @@ func (db *DB) migratePostgres(migrations fs.FS) error {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO migrations (filename) VALUES ($1)", filename); err != nil {
 			return fmt.Errorf("record migration %s: %w", filename, err)
 		}
+	}
+
+	if err := db.writeVersionRecord(ctx, tx, version, plan.changesDatabase()); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(); err != nil {

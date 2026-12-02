@@ -41,7 +41,11 @@ func newInstallFilesFixture(t *testing.T) installFilesFixture {
 	cfg.SetDataDir(dataDir)
 
 	database := cfg.GetDatabasePath()
-	installFiles := []string{configPath, database, database + "-wal", database + "-shm", database + "-journal"}
+	installFiles := []string{
+		configPath, database, database + "-wal", database + "-shm", database + "-journal",
+		filepath.Join(dataDir, "qui-v1.38.0.db"), filepath.Join(dataDir, "qui-2026-12-01.db"),
+		filepath.Join(dataDir, ".qui-pre-migration-123.tmp"), filepath.Join(dataDir, ".qui-pre-migration-123.tmp-journal"),
+	}
 	for _, path := range installFiles[1:] {
 		require.NoError(t, os.WriteFile(path, []byte("dummy "+filepath.Base(path)), 0o600))
 	}

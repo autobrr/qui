@@ -6,7 +6,10 @@ package handlers
 import (
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
+
+	"github.com/autobrr/qui/internal/database"
 )
 
 type installPaths interface {
@@ -22,10 +25,24 @@ func (h *TorrentsHandler) isInstallFile(info fs.FileInfo) bool {
 	if h.installPaths == nil {
 		return false
 	}
-	database := h.installPaths.GetDatabasePath()
-	files := []string{h.installPaths.GetConfigPath(), database, database + "-wal", database + "-shm", database + "-journal"}
+	databasePath := h.installPaths.GetDatabasePath()
+	files := slices.Concat(
+		[]string{h.installPaths.GetConfigPath(), databasePath, databasePath + "-wal", databasePath + "-shm", databasePath + "-journal"},
+		preMigrationCopies(filepath.Dir(databasePath)),
+	)
 	return slices.ContainsFunc(files, func(path string) bool {
 		installed, err := os.Stat(path)
 		return err == nil && os.SameFile(info, installed)
 	})
+}
+
+func preMigrationCopies(dir string) []string {
+	entries, _ := os.ReadDir(dir)
+	var paths []string
+	for _, entry := range entries {
+		if database.IsPreMigrationCopy(entry.Name()) {
+			paths = append(paths, filepath.Join(dir, entry.Name()))
+		}
+	}
+	return paths
 }
