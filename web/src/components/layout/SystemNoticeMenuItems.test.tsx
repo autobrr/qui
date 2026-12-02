@@ -16,8 +16,8 @@ import "@/i18n"
 import type { SystemNotice } from "@/types"
 
 const open: SystemNotice[] = [
-  { kind: "recording_stopped", severity: "error", cause: "attempt to write a readonly database", openedAt: new Date(Date.now() - 4 * 60 * 1000).toISOString() },
-  { kind: "brand_new_kind", severity: "error", cause: "something new broke", openedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString() },
+  { kind: "recording_stopped", severity: "error", dismissible: false, cause: "attempt to write a readonly database", openedAt: new Date(Date.now() - 4 * 60 * 1000).toISOString() },
+  { kind: "brand_new_kind", severity: "error", dismissible: false, cause: "something new broke", openedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString() },
 ]
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

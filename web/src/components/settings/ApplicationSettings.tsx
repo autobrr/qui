@@ -17,6 +17,7 @@ import { UpdateChannelSettings } from "@/components/settings/UpdateChannelSettin
 import { SupportSettings } from "@/components/support/SupportSettings"
 import { Button } from "@/components/ui/button"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
+import { WhatsNewIcon } from "@/components/whats-new/WhatsNewIcon"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useRunningRelease } from "@/hooks/useRunningRelease"
@@ -42,7 +43,7 @@ function formatSessionAuth(user: User | undefined): string {
   return username ? `${method} (${username})` : method
 }
 
-export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openWhatsNew: boolean; onWhatsNewOpened: () => void }) {
+export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openWhatsNew?: "newest" | "running"; onWhatsNewOpened: () => void }) {
   const { t } = useTranslation("settings")
   const { formatISOTimestamp, formatTimestamp } = useDateTimeFormatters()
   const appInfoQuery = useQuery({
@@ -82,7 +83,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
 
   useEffect(() => {
     if (!openWhatsNew) return
-    const notes = latest ? "update" : running && updateKnown ? "running" : null
+    const notes = openWhatsNew === "running" ? running && "running" : latest ? "update" : running && updateKnown ? "running" : null
     if (!notes) return
     setShownNotes(notes)
     if (notes === "running") dismissPrompt()
@@ -107,6 +108,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     const action = latest && (
       <>
         <Button variant="ghost" size="sm" onClick={() => setShownNotes("update")}>
+          <WhatsNewIcon />
           {t("common:updateBanner.whatsNew")}
         </Button>
         {installButton("")}
@@ -147,6 +149,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
         copy: info.version,
         action: running && (
           <Button variant="ghost" size="sm" onClick={showRunningNotes}>
+            <WhatsNewIcon />
             {t("common:updateBanner.whatsNew")}
           </Button>
         ),

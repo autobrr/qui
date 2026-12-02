@@ -19,8 +19,8 @@ import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
 import type { CrossSeedSearchDecisionTrace, ProblemReportFacts, ProblemReportPayload, SystemNotice } from "@/types"
 
-const recording: SystemNotice = { kind: "recording_stopped", severity: "error", cause: "disk full at /data", openedAt: "2026-11-19T08:30:00Z" }
-const lowDisk: SystemNotice = { kind: "low_disk", severity: "warning", cause: "5% free", openedAt: "2026-11-19T07:00:00Z" }
+const recording: SystemNotice = { kind: "recording_stopped", severity: "error", dismissible: false, cause: "disk full at /data", openedAt: "2026-11-19T08:30:00Z" }
+const lowDisk: SystemNotice = { kind: "low_disk", severity: "warning", dismissible: true, cause: "5% free", openedAt: "2026-11-19T07:00:00Z" }
 
 const facts: ProblemReportFacts = {
   brrbinUrl: BRRBIN_URL,
