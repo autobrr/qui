@@ -248,6 +248,7 @@ type TorrentResponse struct {
 	InstanceMeta           *InstanceMeta              `json:"instanceMeta,omitempty"`
 	WebAPIVersions         map[int]string             `json:"webAPIVersions,omitempty"`
 	CopyGroupsReady        *bool                      `json:"copyGroupsReady,omitempty"`
+	ExprError              string                     `json:"exprError,omitempty"`
 
 	rowsHidden    bool
 	rowsHiddenFor secrets.Audience
@@ -1355,8 +1356,12 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		allTorrentsForCounts = filteredTorrents
 	}
 
+	var exprError string
 	if filters.Expr != "" {
-		filteredTorrents = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience)
+		var err error
+		if filteredTorrents, err = sm.filterTorrentsByExpr(filteredTorrents, filters.Expr, view.Audience); err != nil {
+			exprError = err.Error()
+		}
 	}
 
 	if view.Search != "" {
@@ -1477,6 +1482,7 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		TrackerHealthSupported: trackerHealthSupported,
 		WebAPIVersions:         map[int]string{instanceID: client.GetWebAPIVersion()},
 		CopyGroupsReady:        copyGroupsReady,
+		ExprError:              exprError,
 	}
 
 	return response, nil
@@ -1586,6 +1592,12 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 	var aggregatedCounts *TorrentCounts
 	var trackerHealthSupported bool
 	var useSubcategories bool
+	var exprError string
+	if view.Filters.Expr != "" {
+		if _, err := sm.compileExpr(view.Filters.Expr); err != nil {
+			exprError = err.Error()
+		}
+	}
 	aggregatedCategories := make(map[string]qbt.Category)
 	aggregatedTagSet := make(map[string]struct{})
 	webAPIVersions := make(map[int]string)
@@ -1702,6 +1714,7 @@ func (sm *SyncManager) listUnifiedTorrents(ctx context.Context, view *TorrentLis
 		PartialResults:         partialResults,
 		WebAPIVersions:         webAPIVersions,
 		CopyGroupsReady:        copyGroupsReady,
+		ExprError:              exprError,
 	}
 
 	return response, nil
@@ -2960,18 +2973,25 @@ func (sm *SyncManager) trackerSources(client *Client, mainData *qbt.MainData) tr
 	return src
 }
 
-func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience) []*qbt.Torrent {
-	program, ok := sm.exprCache.Get(expression)
-	if !ok {
-		var err error
-		program, err = expr.Compile(expression, expr.Env(qbt.Torrent{}), expr.AsBool())
-		if err != nil {
-			log.Error().Err(err).Str("expr", expression).Msg("Failed to compile expression")
-			return nil
-		}
-		if !sm.exprCache.Set(expression, program, 5*time.Minute) {
-			log.Warn().Str("expr", expression).Msg("Failed to cache expression")
-		}
+func (sm *SyncManager) compileExpr(expression string) (*vm.Program, error) {
+	if program, ok := sm.exprCache.Get(expression); ok {
+		return program, nil
+	}
+	program, err := expr.Compile(expression, expr.Env(qbt.Torrent{}), expr.AsBool())
+	if err != nil {
+		return nil, err
+	}
+	if !sm.exprCache.Set(expression, program, 5*time.Minute) {
+		log.Warn().Str("expr", expression).Msg("Failed to cache expression")
+	}
+	return program, nil
+}
+
+func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression string, audience secrets.Audience) ([]*qbt.Torrent, error) {
+	program, err := sm.compileExpr(expression)
+	if err != nil {
+		log.Error().Err(err).Str("expr", expression).Msg("Failed to compile expression")
+		return nil, err
 	}
 
 	var runErr error
@@ -2999,13 +3019,13 @@ func (sm *SyncManager) filterTorrentsByExpr(torrents []*qbt.Torrent, expression 
 	}
 
 	if len(matched) == len(torrents) {
-		return torrents
+		return torrents, nil
 	}
 	filtered := make([]*qbt.Torrent, len(matched))
 	for pos, idx := range matched {
 		filtered[pos] = torrents[idx]
 	}
-	return filtered
+	return filtered, nil
 }
 
 func (sm *SyncManager) applyOptimisticCacheUpdate(instanceID int, hashes []infohash.Hash, action string, payload map[string]any) {
