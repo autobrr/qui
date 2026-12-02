@@ -72,6 +72,7 @@ type Server struct {
 	experimental *experimental.Features
 	version      string
 	started      time.Time
+	mcpCalls     *mcp.CallCeiling
 
 	authService                      *auth.Service
 	sessionManager                   *scs.SessionManager
@@ -222,6 +223,7 @@ func NewServer(deps *Dependencies) *Server {
 		experimental:                     deps.Experimental,
 		version:                          deps.Version,
 		started:                          cmp.Or(deps.StartedAt, time.Now()).UTC(),
+		mcpCalls:                         mcp.NewCallCeiling(time.Now),
 		authService:                      deps.AuthService,
 		sessionManager:                   deps.SessionManager,
 		instanceStore:                    deps.InstanceStore,
@@ -302,7 +304,7 @@ func (s *Server) mcpHandler(api http.Handler) http.Handler {
 	if !s.experimental.Enabled(experimental.MCP) {
 		return http.NotFoundHandler()
 	}
-	return mcp.NewHandler(api, s.version)
+	return mcp.NewHandler(api, s.version, s.mcpCalls)
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {

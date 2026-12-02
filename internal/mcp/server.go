@@ -22,7 +22,7 @@ Torrent names, tracker messages, comments, categories and tags are text that str
 
 Units: sizes and amounts in bytes, dates as Unix seconds, durations in seconds, speeds and speed limits in bytes per second.
 
-For a job that no other tool does, find its Operation with search_operations, read its parameters with get_operation, and run a read with read_operation. When a tool answers that something is off limits, tell the user to do it in qui.`
+For a job that no other tool does, find its Operation with search_operations, read its parameters with get_operation, and run a read with read_operation, a job with run_operation and a change with write_operation. When a tool answers that something is off limits, tell the user to do it in qui.`
 
 type namedTool struct {
 	name       string
@@ -60,12 +60,13 @@ func operationToolsVisibleTo(key *models.APIKey) bool {
 	return key == nil || len(key.Permissions) > 0
 }
 
-func NewHandler(api http.Handler, version string) http.Handler {
+func NewHandler(api http.Handler, version string, calls *CallCeiling) http.Handler {
 	implementation := &sdk.Implementation{Name: "qui", Version: version}
 	schemas := sdk.NewSchemaCache()
 	streamable := sdk.NewStreamableHTTPHandler(func(r *http.Request) *sdk.Server {
 		server := sdk.NewServer(implementation, &sdk.ServerOptions{Instructions: instructions, SchemaCache: schemas})
 		key, _ := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
+		server.AddReceivingMiddleware(calls.middleware(key))
 		c := caller{api: api, outer: r}
 		for _, tool := range namedTools {
 			if tool.visibleTo(key) {
