@@ -148,14 +148,13 @@ func describedKey(method, route string) string {
 
 func newOperationDoc(doc *apiDocument, shared []*apiParameter, op *apiOperation) *operationDoc {
 	out := &operationDoc{Summary: op.Summary, Description: strings.TrimSpace(op.Description)}
-	for _, param := range slices.Concat(shared, op.Parameters) {
-		if name, ok := strings.CutPrefix(param.Ref, "#/components/parameters/"); ok {
-			param = doc.Components.Parameters[name]
-		}
-		if param != nil {
+	own := doc.resolveParameters(op.Parameters)
+	for _, param := range doc.resolveParameters(shared) {
+		if !slices.ContainsFunc(own, func(o *apiParameter) bool { return o.In == param.In && o.Name == param.Name }) {
 			out.Parameters = append(out.Parameters, param)
 		}
 	}
+	out.Parameters = append(out.Parameters, own...)
 	if op.RequestBody != nil {
 		out.BodyRequired = op.RequestBody.Required
 		for _, mediaType := range []string{"application/json", "multipart/form-data", "application/x-www-form-urlencoded"} {
@@ -166,6 +165,19 @@ func newOperationDoc(doc *apiDocument, shared []*apiParameter, op *apiOperation)
 		}
 	}
 	return out
+}
+
+func (doc *apiDocument) resolveParameters(params []*apiParameter) []*apiParameter {
+	resolved := make([]*apiParameter, 0, len(params))
+	for _, param := range params {
+		if name, ok := strings.CutPrefix(param.Ref, "#/components/parameters/"); ok {
+			param = doc.Components.Parameters[name]
+		}
+		if param != nil {
+			resolved = append(resolved, param)
+		}
+	}
+	return resolved
 }
 
 func (d *descriptions) of(op *Operation) *operationDoc {

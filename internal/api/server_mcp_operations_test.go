@@ -22,13 +22,14 @@ import (
 )
 
 type operationMatch struct {
-	Operation         string   `json:"operation"`
-	Permission        string   `json:"permission"`
-	Reach             string   `json:"reach"`
-	Tools             []string `json:"tools"`
-	KeyCanRun         bool     `json:"key_can_run"`
-	MissingPermission string   `json:"missing_permission"`
-	OffLimits         string   `json:"off_limits"`
+	Operation          string   `json:"operation"`
+	Permission         string   `json:"permission"`
+	Reach              string   `json:"reach"`
+	Tools              []string `json:"tools"`
+	KeyCanRun          bool     `json:"key_can_run"`
+	MissingPermission  string   `json:"missing_permission"`
+	NeedsEveryInstance bool     `json:"needs_every_instance"`
+	OffLimits          string   `json:"off_limits"`
 }
 
 type searchAnswer struct {
@@ -114,6 +115,20 @@ func TestMCPSearchOperations(t *testing.T) {
 		require.GreaterOrEqual(t, i, 0, "%+v", answer.Matches)
 		require.Equal(t, []string{"read_operation"}, answer.Matches[i].Tools)
 		require.True(t, answer.Matches[i].KeyCanRun)
+	})
+
+	t.Run("a key with an Instance limit cannot run an Operation that spans every instance", func(t *testing.T) {
+		limited := rig.mcpClient(t, newUsedAPIKey(t, rig.authDB, "limited", readPermissions(), []int{1}))
+		answer := structured[searchAnswer](t, callTool(t, limited, "search_operations", `{"words":"live samples","area":"instances"}`))
+		i := slices.IndexFunc(answer.Matches, func(m operationMatch) bool { return m.Operation == "GET /live-samples" })
+		require.GreaterOrEqual(t, i, 0, "%+v", answer.Matches)
+		require.False(t, answer.Matches[i].KeyCanRun)
+		require.True(t, answer.Matches[i].NeedsEveryInstance)
+		require.Empty(t, answer.Matches[i].MissingPermission)
+
+		answer = search(t, `{"words":"live samples","area":"instances"}`)
+		i = slices.IndexFunc(answer.Matches, func(m operationMatch) bool { return m.Operation == "GET /live-samples" })
+		require.True(t, answer.Matches[i].KeyCanRun, "a key with no Instance limit runs it")
 	})
 
 	t.Run("an area limits the matches", func(t *testing.T) {

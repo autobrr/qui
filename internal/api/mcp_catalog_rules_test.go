@@ -69,6 +69,30 @@ func TestOperationCatalogReachRules(t *testing.T) {
 	}
 }
 
+func TestOperationCatalogReadsTheMediaTypeOfAReferencedResponse(t *testing.T) {
+	spec := []byte(`
+paths:
+  /api/files/{id}:
+    get:
+      responses:
+        '200':
+          $ref: '#/components/responses/File'
+components:
+  responses:
+    File:
+      description: A file
+      content:
+        application/octet-stream: {}
+`)
+	route := routeKey{http.MethodGet, "/api/files/{id}"}
+	require.Equal(t, []string{"application/octet-stream"}, answerTypesOf(t, spec)[route])
+
+	file := probe(http.MethodGet, "/files/{id}", models.LevelRead, true)
+	file.answerTypes = answerTypesOf(t, spec)[route]
+	_, problems := classify([]probedRoute{file}, nil)
+	require.Equal(t, []string{"GET /files/{id} answers with [application/octet-stream], so it needs an Off limits line"}, problems)
+}
+
 func TestStaleOperationCatalogNamesTheCommandAndTheChange(t *testing.T) {
 	stored := encodeCatalog(t, []mcp.CatalogEntry{
 		{Method: http.MethodGet, Route: "/kept", Reach: mcp.ReachGeneral},

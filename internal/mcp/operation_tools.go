@@ -50,14 +50,15 @@ type searchOperationsInput struct {
 }
 
 type operationSummary struct {
-	Operation         string   `json:"operation" jsonschema:"the method and route, which get_operation and the Operation tools take"`
-	Summary           string   `json:"summary,omitempty"`
-	Permission        string   `json:"permission,omitempty" jsonschema:"the Permission that the API key needs"`
-	Reach             Reach    `json:"reach"`
-	Tools             []string `json:"tools,omitempty" jsonschema:"the tools that run it"`
-	KeyCanRun         bool     `json:"key_can_run" jsonschema:"whether this API key holds the Permission"`
-	MissingPermission string   `json:"missing_permission,omitempty" jsonschema:"the Permission that this API key lacks"`
-	OffLimits         string   `json:"off_limits,omitempty" jsonschema:"why no MCP tool runs it"`
+	Operation          string   `json:"operation" jsonschema:"the method and route, which get_operation and the Operation tools take"`
+	Summary            string   `json:"summary,omitempty"`
+	Permission         string   `json:"permission,omitempty" jsonschema:"the Permission that the API key needs"`
+	Reach              Reach    `json:"reach"`
+	Tools              []string `json:"tools,omitempty" jsonschema:"the tools that run it"`
+	KeyCanRun          bool     `json:"key_can_run" jsonschema:"whether this API key holds the Permission"`
+	MissingPermission  string   `json:"missing_permission,omitempty" jsonschema:"the Permission that this API key lacks"`
+	NeedsEveryInstance bool     `json:"needs_every_instance,omitzero" jsonschema:"a key with an Instance limit cannot run it"`
+	OffLimits          string   `json:"off_limits,omitempty" jsonschema:"why no MCP tool runs it"`
 }
 
 type searchOperationsOutput struct {
@@ -70,20 +71,21 @@ type getOperationInput struct {
 }
 
 type getOperationOutput struct {
-	Operation         string                `json:"operation"`
-	Summary           string                `json:"summary,omitempty"`
-	Description       string                `json:"description,omitempty"`
-	Permission        string                `json:"permission,omitempty"`
-	Reach             Reach                 `json:"reach"`
-	Tools             []string              `json:"tools,omitempty"`
-	KeyCanRun         bool                  `json:"key_can_run"`
-	MissingPermission string                `json:"missing_permission,omitempty"`
-	OffLimits         string                `json:"off_limits,omitempty"`
-	Parameters        []*apiParameter       `json:"parameters,omitempty" jsonschema:"the path and query parameters"`
-	Body              *apiSchema            `json:"body,omitempty" jsonschema:"the JSON Schema of the request body"`
-	BodyType          string                `json:"body_type,omitempty"`
-	BodyRequired      bool                  `json:"body_required,omitzero"`
-	Schemas           map[string]*apiSchema `json:"schemas,omitempty" jsonschema:"the schemas that the parameters and the body name with $ref"`
+	Operation          string                `json:"operation"`
+	Summary            string                `json:"summary,omitempty"`
+	Description        string                `json:"description,omitempty"`
+	Permission         string                `json:"permission,omitempty"`
+	Reach              Reach                 `json:"reach"`
+	Tools              []string              `json:"tools,omitempty"`
+	KeyCanRun          bool                  `json:"key_can_run"`
+	MissingPermission  string                `json:"missing_permission,omitempty"`
+	NeedsEveryInstance bool                  `json:"needs_every_instance,omitzero"`
+	OffLimits          string                `json:"off_limits,omitempty"`
+	Parameters         []*apiParameter       `json:"parameters,omitempty" jsonschema:"the path and query parameters"`
+	Body               *apiSchema            `json:"body,omitempty" jsonschema:"the JSON Schema of the request body"`
+	BodyType           string                `json:"body_type,omitempty"`
+	BodyRequired       bool                  `json:"body_required,omitzero"`
+	Schemas            map[string]*apiSchema `json:"schemas,omitempty" jsonschema:"the schemas that the parameters and the body name with $ref"`
 }
 
 type readOperationInput struct {
@@ -128,12 +130,13 @@ func summarize(op *Operation, doc *operationDoc, key *models.APIKey) operationSu
 	if doc != nil {
 		out.Summary = doc.Summary
 	}
+	out.NeedsEveryInstance = op.entry.AllInstances
 	switch {
 	case op.entry.Reach == ReachOffLimits:
 		out.OffLimits = op.entry.Reason
 	case op.allowedFor(key):
 		out.KeyCanRun = true
-	default:
+	case !op.holdsPermission(key):
 		out.MissingPermission = op.permissionText()
 	}
 	return out
@@ -191,7 +194,8 @@ func describeOperation(op *Operation, key *models.APIKey) getOperationOutput {
 	summary := summarize(op, doc, key)
 	out := getOperationOutput{
 		Operation: summary.Operation, Summary: summary.Summary, Permission: summary.Permission, Reach: summary.Reach,
-		Tools: summary.Tools, KeyCanRun: summary.KeyCanRun, MissingPermission: summary.MissingPermission, OffLimits: summary.OffLimits,
+		Tools: summary.Tools, KeyCanRun: summary.KeyCanRun, MissingPermission: summary.MissingPermission, NeedsEveryInstance: summary.NeedsEveryInstance,
+		OffLimits: summary.OffLimits,
 	}
 	if doc == nil {
 		return out

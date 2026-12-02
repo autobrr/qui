@@ -48,6 +48,7 @@ type probedRoute struct {
 	permission    *models.Permission
 	browserOnly   bool
 	described     bool
+	allInstances  bool
 	answerTypes   []string
 }
 
@@ -55,8 +56,21 @@ func documentedAnswerTypes(t *testing.T) map[routeKey][]string {
 	t.Helper()
 	spec, err := swagger.GetOpenAPISpec()
 	require.NoError(t, err)
+	return answerTypesOf(t, spec)
+}
+
+type documentedResponse struct {
+	Ref     string               `yaml:"$ref"`
+	Content map[string]yaml.Node `yaml:"content"`
+}
+
+func answerTypesOf(t *testing.T, spec []byte) map[routeKey][]string {
+	t.Helper()
 	var doc struct {
-		Paths map[string]map[string]yaml.Node `yaml:"paths"`
+		Paths      map[string]map[string]yaml.Node `yaml:"paths"`
+		Components struct {
+			Responses map[string]documentedResponse `yaml:"responses"`
+		} `yaml:"components"`
 	}
 	require.NoError(t, yaml.Unmarshal(spec, &doc))
 	types := map[routeKey][]string{}
@@ -70,14 +84,17 @@ func documentedAnswerTypes(t *testing.T) map[routeKey][]string {
 				continue
 			}
 			var op struct {
-				Responses map[string]struct {
-					Content map[string]yaml.Node `yaml:"content"`
-				} `yaml:"responses"`
+				Responses map[string]documentedResponse `yaml:"responses"`
 			}
 			require.NoError(t, node.Decode(&op))
 			for status, response := range op.Responses {
 				if !strings.HasPrefix(status, "2") {
 					continue
+				}
+				if name, ok := strings.CutPrefix(response.Ref, "#/components/responses/"); ok {
+					shared, found := doc.Components.Responses[name]
+					require.True(t, found, "%s %s refers to the response %s, which the API description does not hold", method, path, name)
+					response = shared
 				}
 				for mediaType := range response.Content {
 					route := routeKey{strings.ToUpper(method), normalized}
@@ -93,6 +110,7 @@ func probeRoutes(t *testing.T) []probedRoute {
 	t.Helper()
 	rig := newPermissionRig(t)
 	key := rig.key(t)
+	limited := newUsedAPIKey(t, rig.authDB, "limited", models.AllPermissions(), []int{1})
 	documented := loadDocumentedRoutes(t)
 	answerTypes := documentedAnswerTypes(t)
 	var probed []probedRoute
@@ -114,6 +132,8 @@ func probeRoutes(t *testing.T) []probedRoute {
 		case status == http.StatusForbidden && strings.HasPrefix(body, needsPermissionPrefix):
 			permission := parsePermission(t, body)
 			probe.permission = &permission
+			_, body = rig.send(t, route.Method, path, limited, nil)
+			probe.allInstances = body == spansInstancesBody
 		default:
 			t.Errorf("%s %s states neither a Permission nor the Browser-only refusal: %d %q", route.Method, route.Path, status, body)
 		}
@@ -137,7 +157,7 @@ func classify(probed []probedRoute, reachLines []reachLine) (entries []mcp.Catal
 	}
 	used := map[string]bool{}
 	for _, probe := range probed {
-		entry := mcp.CatalogEntry{Method: probe.method, Route: probe.route, Permission: probe.permission}
+		entry := mcp.CatalogEntry{Method: probe.method, Route: probe.route, Permission: probe.permission, AllInstances: probe.allInstances}
 		line, hasLine := lines[entry.Key()]
 		used[entry.Key()] = hasLine
 		switch {

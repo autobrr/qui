@@ -29,12 +29,13 @@ const (
 )
 
 type CatalogEntry struct {
-	Method     string             `json:"method"`
-	Route      string             `json:"route"`
-	Permission *models.Permission `json:"permission,omitempty"`
-	Reach      Reach              `json:"reach"`
-	Tools      []string           `json:"tools,omitempty"`
-	Reason     string             `json:"reason,omitempty"`
+	Method       string             `json:"method"`
+	Route        string             `json:"route"`
+	Permission   *models.Permission `json:"permission,omitempty"`
+	AllInstances bool               `json:"all_instances,omitzero"`
+	Reach        Reach              `json:"reach"`
+	Tools        []string           `json:"tools,omitempty"`
+	Reason       string             `json:"reason,omitempty"`
 }
 
 func (e CatalogEntry) Key() string {
@@ -64,7 +65,15 @@ func (op *Operation) permissionText() string {
 }
 
 func (op *Operation) allowedFor(key *models.APIKey) bool {
+	return op.holdsPermission(key) && !op.limitedOut(key)
+}
+
+func (op *Operation) holdsPermission(key *models.APIKey) bool {
 	return key == nil || op.entry.Permission == nil || key.Allows(op.entry.Permission.Area, op.entry.Permission.Level)
+}
+
+func (op *Operation) limitedOut(key *models.APIKey) bool {
+	return op.entry.AllInstances && key != nil && len(key.InstanceIDs) > 0
 }
 
 func (op *Operation) runningTools() []string {
