@@ -15,8 +15,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/config"
@@ -24,6 +22,7 @@ import (
 	qmcp "github.com/autobrr/qui/internal/mcp"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/secrets"
+	"github.com/autobrr/qui/internal/testutil/logbudget"
 )
 
 const callsPerTestKey = 100
@@ -227,37 +226,14 @@ func TestMCPOperationToolsRunOnlyThePairsThatTheReachAllows(t *testing.T) {
 
 func changeLines(t *testing.T, fn func()) []string {
 	t.Helper()
-	var out syncBuffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&out).Level(zerolog.InfoLevel)
-	func() {
-		defer func() { log.Logger = previous }()
-		fn()
-	}()
 	var lines []string
-	for line := range strings.Lines(out.String()) {
-		if strings.Contains(line, `"message":"MCP client changed qui"`) {
-			lines = append(lines, line)
+	logbudget.CountWhere(t, func(text string) bool {
+		if strings.Contains(text, `"message":"MCP client changed qui"`) {
+			lines = append(lines, text)
 		}
-	}
+		return false
+	}, fn)
 	return lines
-}
-
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf strings.Builder
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
 }
 
 func TestMCPChangeToolsRecordEachChange(t *testing.T) {
