@@ -43,7 +43,7 @@ function formatSessionAuth(user: User | undefined): string {
   return username ? `${method} (${username})` : method
 }
 
-export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openWhatsNew: boolean; onWhatsNewOpened: () => void }) {
+export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openWhatsNew?: "newest" | "running"; onWhatsNewOpened: () => void }) {
   const { t } = useTranslation("settings")
   const { formatISOTimestamp, formatTimestamp } = useDateTimeFormatters()
   const appInfoQuery = useQuery({
@@ -83,7 +83,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
 
   useEffect(() => {
     if (!openWhatsNew) return
-    const notes = latest ? "update" : running && updateKnown ? "running" : null
+    const notes = openWhatsNew === "running" ? running && "running" : latest ? "update" : running && updateKnown ? "running" : null
     if (!notes) return
     setShownNotes(notes)
     if (notes === "running") dismissPrompt()

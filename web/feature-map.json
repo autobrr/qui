@@ -181,6 +181,7 @@
         ],
         "modal": [
           "add-instance",
+          "running-notes",
           "theme-menu",
           "whats-new"
         ],

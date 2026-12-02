@@ -463,7 +463,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
               <Tooltip>
                 <TooltipTrigger asChild>
                   {flyout ? (
-                    <Link to="/settings" search={{ tab: "application", modal: "whats-new" }} className={versionLinkClassName}>
+                    <Link to="/settings" search={{ tab: "application", modal: "running-notes" }} className={versionLinkClassName}>
                       {versionLabel}
                     </Link>
                   ) : (
