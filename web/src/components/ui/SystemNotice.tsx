@@ -57,7 +57,7 @@ export function SystemNoticeDetail({ notice, titleAs: Title = "p", titleId, onNa
   const { t } = useTranslation("common")
   const now = useNow()
   const description = useSystemNoticeDescription(notice.kind, notice.reason)
-  const hasDismissButton = notice.kind === "low_disk"
+  const hasDismissButton = notice.kind === "low_disk" || notice.kind === "pre_migration_copy_failed"
   const canReport = useProblemReportsAvailable()
   const { formatClockTime } = useDateTimeFormatters()
   const openedAt = new Date(notice.openedAt)
