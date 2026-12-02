@@ -33,6 +33,8 @@ const (
 	tempCopyPrefix        = ".qui-pre-migration-"
 	tempCopyPattern       = tempCopyPrefix + "*.tmp"
 	staleTempCopyAge      = 24 * time.Hour
+
+	restoredTransferReason = "qui restored an older copy of the database"
 )
 
 var tempCopySidecars = []string{"", "-journal", "-wal", "-shm"}
@@ -153,6 +155,9 @@ func (db *DB) writePreMigrationCopy(ctx context.Context, dir, path string) (int6
 	if err := db.vacuumInto(ctx, dir, tmpPath); err != nil {
 		return 0, err
 	}
+	if err := db.failUnfinishedTransfers(ctx, tmpPath); err != nil {
+		return 0, err
+	}
 	size, err := syncFile(tmpPath)
 	if err != nil {
 		return 0, err
@@ -175,6 +180,52 @@ func (db *DB) vacuumInto(ctx context.Context, dir, target string) error {
 	defer reset()
 	if _, err := db.writerConn.ExecContext(ctx, "VACUUM INTO ?", target); err != nil {
 		return fmt.Errorf("copy the database: %w", err)
+	}
+	return nil
+}
+
+func (db *DB) failUnfinishedTransfers(ctx context.Context, path string) (err error) {
+	conn, err := db.writerConn.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("open a connection for the copy: %w", err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "ATTACH DATABASE ? AS pre_migration_copy", path); err != nil {
+		return fmt.Errorf("attach the copy: %w", err)
+	}
+	defer func() {
+		if _, detachErr := conn.ExecContext(context.WithoutCancel(ctx), "DETACH DATABASE pre_migration_copy"); detachErr != nil {
+			err = errors.Join(err, fmt.Errorf("detach the copy: %w", detachErr))
+		}
+	}()
+	var mode string
+	if err := conn.QueryRowContext(ctx, "PRAGMA pre_migration_copy.journal_mode = DELETE").Scan(&mode); err != nil {
+		return fmt.Errorf("set the journal mode of the copy: %w", err)
+	}
+	var transferTables int
+	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM pre_migration_copy.sqlite_master
+			WHERE type = 'table' AND name = 'torrent_transfers'`).Scan(&transferTables); err != nil {
+		return fmt.Errorf("read the tables of the copy: %w", err)
+	}
+	if transferTables == 0 {
+		return nil
+	}
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin the end of the Transfers in the copy: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM pre_migration_copy.torrent_transfer_claims WHERE transfer_id IN
+			(SELECT id FROM pre_migration_copy.torrent_transfers WHERE finished_at IS NULL)`); err != nil {
+		return fmt.Errorf("release the torrents of the Transfers in the copy: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE pre_migration_copy.torrent_transfers
+			SET state = 'failed', failure_class = 'permanent', failure_reason = ?, finished_at = CURRENT_TIMESTAMP
+			WHERE finished_at IS NULL`, restoredTransferReason); err != nil {
+		return fmt.Errorf("fail the Transfers in the copy: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit the end of the Transfers in the copy: %w", err)
 	}
 	return nil
 }
