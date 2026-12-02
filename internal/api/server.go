@@ -30,6 +30,7 @@ import (
 	"github.com/autobrr/qui/internal/config"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/mcp"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/proxy"
 	"github.com/autobrr/qui/internal/qbittorrent"
@@ -71,6 +72,7 @@ type Server struct {
 	experimental *experimental.Features
 	version      string
 	started      time.Time
+	mcpCalls     *mcp.CallCeiling
 
 	authService                      *auth.Service
 	sessionManager                   *scs.SessionManager
@@ -221,6 +223,7 @@ func NewServer(deps *Dependencies) *Server {
 		experimental:                     deps.Experimental,
 		version:                          deps.Version,
 		started:                          cmp.Or(deps.StartedAt, time.Now()).UTC(),
+		mcpCalls:                         mcp.NewCallCeiling(time.Now),
 		authService:                      deps.AuthService,
 		sessionManager:                   deps.SessionManager,
 		instanceStore:                    deps.InstanceStore,
@@ -295,6 +298,13 @@ func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	torrentsHandler := handlers.NewTorrentsHandler(s.syncManager, s.jackettService, s.instanceStore, s.crossSeedService)
 	torrentsHandler.SetInstallPaths(s.config)
 	return torrentsHandler
+}
+
+func (s *Server) mcpHandler(api http.Handler) http.Handler {
+	if !s.experimental.Enabled(experimental.MCP) {
+		return http.NotFoundHandler()
+	}
+	return mcp.NewHandler(api, s.version, s.mcpCalls)
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {
@@ -546,6 +556,9 @@ func (s *Server) Handler() (*chi.Mux, error) {
 				r.With(apiKeyQueryMiddleware, authMiddleware, allInstances, dirScan.Run).Post("/scan", dirScanHandler.WebhookTriggerScan)
 			})
 		}
+
+		r.With(s.experimental.Require(experimental.MCP), authMiddleware, middleware.APIKeyOnly(s.config.Config)).
+			Post("/mcp", s.mcpHandler(apiRouter).ServeHTTP)
 
 		r.Group(func(r chi.Router) {
 			r.Use(authMiddleware)

@@ -22,7 +22,7 @@ var walkPathValues = map[string]string{
 }
 
 type walkRequest struct {
-	query, body, streamEvent string
+	query, body, streamEvent, accept string
 }
 
 var walkRequests = map[routeKey]walkRequest{
@@ -44,6 +44,7 @@ var walkRequests = map[routeKey]walkRequest{
 	{http.MethodPost, "/api/instances/{instanceID}/torrents/delete-cross-seeds"}:          {body: `{"hashes":["` + stubHashA + `"],"action":"delete","deleteFiles":true}`},
 	{http.MethodPost, "/api/instances/{instanceID}/torrents/unregistered-warning"}:        {body: `{"hashes":["` + stubHashA + `"]}`},
 	{http.MethodPost, "/api/instances/{instanceID}/backups/runs/{runID}/restore/preview"}: {body: `{"mode":"overwrite"}`},
+	{http.MethodPost, "/api/mcp"}:                                                         {body: `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, accept: "application/json, text/event-stream"},
 }
 
 const walkTorrent = "ZDQ6aW5mb2Q2Omxlbmd0aGkxMDBlNDpuYW1lODpTaG93LlMwMTEyOnBpZWNlIGxlbmd0aGkxNjM4NGU2OnBpZWNlczIwOmFhYWFhYWFhYWFhYWFhYWFhYWFhZWU="

@@ -271,6 +271,7 @@ export interface TorrentResponse {
   webAPIVersions?: Record<number, string>
   windowPageCount?: number
   copyGroupsReady?: boolean
+  exprError?: string
 }
 
 export interface AddTorrentFailedURL {

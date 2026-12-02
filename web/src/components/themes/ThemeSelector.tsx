@@ -11,7 +11,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { themes, getThemeById, type Theme } from "@/config/themes"
 import { useHasPremiumAccess } from "@/hooks/useLicense.ts"
@@ -21,184 +20,24 @@ import { useThemeVisibility } from "@/hooks/useThemeVisibility"
 import { useTheme } from "@/hooks/useTheme"
 import { getThemeVariation } from "@/utils/theme"
 import { buildThemeCatalog, THEME_GROUPS, themeGroup, themeMatchesSearch, type ThemeGroup } from "@/lib/theme-catalog"
-import { themeThumbnailPalette, themeVariationColors, type ThemeThumbnailPalette } from "@/lib/theme-thumbnail"
+import { themeThumbnailPalette, themeVariationColors } from "@/lib/theme-thumbnail"
 import { ThemeLayoutSettings } from "@/components/themes/ThemeLayoutSettings"
-import { useThemeTargetHint } from "@/hooks/useThemeTargetHint"
 import { ThemeMenuDialog } from "@/components/themes/ThemeMenuDialog"
-import { ThemeThumbnail } from "@/components/themes/ThemeThumbnail"
 import { CustomThemeEditor, type CustomThemeEditorTarget } from "@/components/themes/CustomThemeEditor"
+import { CurrentTheme } from "@/components/themes/CurrentTheme"
+import { CustomThemeActions, ThemeTile, type CustomThemeFileRef } from "@/components/themes/ThemeTile"
 import { CopyButton } from "@/components/ui/copy-button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu"
 import { api } from "@/lib/api"
 import { CUSTOM_THEME_PREFIX, type CustomThemeFile } from "@/lib/custom-themes"
 import { useDefaultThemeVisit } from "@/lib/theme-storage"
 import { buildThemePrompt } from "@/lib/theme-prompt"
-import { cn, copyTextToClipboard } from "@/lib/utils"
+import { copyTextToClipboard } from "@/lib/utils"
 import { refreshCustomThemes } from "@/hooks/useCustomThemes"
-import { Lock, Check, AlertTriangle, WifiOff, RefreshCw, Plus, Sparkles, Pencil, Trash2, Info, MoreVertical, Search, ListChecks, ChevronDown, ChevronUp } from "lucide-react"
+import { Lock, AlertTriangle, WifiOff, RefreshCw, Plus, Sparkles, Info, Search, ListChecks, ChevronDown, ChevronUp } from "lucide-react"
 import { useId, useLayoutEffect, useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-
-interface CustomThemeFileRef {
-  id: string
-  label: string
-  css: string
-}
-
-interface CustomThemeActionsProps {
-  file: CustomThemeFileRef
-  onEdit: (file: CustomThemeFileRef) => void
-  onRemove: (file: CustomThemeFileRef) => void
-  className?: string
-}
-
-function CustomThemeActions({ file, onEdit, onRemove, className }: CustomThemeActionsProps) {
-  const { t } = useTranslation("settings")
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn("size-6 shrink-0", className)}
-          aria-label={t("themes.custom.actionsFor", { theme: file.label })}
-        >
-          <MoreVertical />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => onEdit(file)}>
-          <Pencil />
-          {t("themes.custom.edit")}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => onRemove(file)}>
-          <Trash2 />
-          {t("themes.custom.remove")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-interface ThemeTileProps {
-  theme: Theme
-  palette: ThemeThumbnailPalette
-  variations: Array<{ id: string; color: string }>
-  isSelected: boolean
-  onSelect: () => void
-  customFile?: CustomThemeFileRef
-  onEdit: (file: CustomThemeFileRef) => void
-  onRemove: (file: CustomThemeFileRef) => void
-}
-
-function ThemeTile({ theme, palette, variations, isSelected, onSelect, customFile, onEdit, onRemove }: ThemeTileProps) {
-  const { t } = useTranslation("settings")
-  return (
-    <li className="relative">
-      <Tooltip disabled={!theme.description}>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-pressed={isSelected}
-            onClick={onSelect}
-            className={cn(
-              "flex w-full flex-col gap-1.5 rounded-lg border bg-card p-1.5 text-left outline-none transition-colors hover:border-muted-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50",
-              isSelected && "border-primary ring-1 ring-primary hover:border-primary"
-            )}
-          >
-            <span className="relative block">
-              <ThemeThumbnail palette={palette} className={cn(theme.locked && "opacity-60")} />
-              {variations.length > 1 && (
-                <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex -space-x-1">
-                  {variations.slice(0, 3).map((v) => (
-                    <span key={v.id} aria-hidden="true" className="size-2.5 rounded-full ring-2 ring-background/80" style={{ backgroundColor: v.color }} />
-                  ))}
-                  <span className="sr-only">{t("themes.selector.variationCount", { count: variations.length })}</span>
-                </span>
-              )}
-            </span>
-            <span className={cn("flex min-w-0 items-center gap-1 px-0.5 text-xs font-medium", customFile && "pr-6")}>
-              <span className="line-clamp-2 break-words">{theme.name}</span>
-              {isSelected && <Check aria-hidden="true" className="size-3.5 shrink-0 text-primary" />}
-              {theme.locked && (
-                <>
-                  <Lock aria-hidden="true" className="ml-auto size-3 shrink-0 text-muted-foreground" />
-                  <span className="sr-only">{t("themes.selector.needsLicense")}</span>
-                </>
-              )}
-            </span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{theme.description}</TooltipContent>
-      </Tooltip>
-      {customFile && (
-        <CustomThemeActions file={customFile} onEdit={onEdit} onRemove={onRemove} className="absolute right-1 bottom-1 max-sm:size-8 max-sm:-right-0.5 max-sm:-bottom-1" />
-      )}
-    </li>
-  )
-}
-
-interface CurrentThemeProps {
-  theme: Theme
-  palette: ThemeThumbnailPalette
-  dark: boolean
-  variation: string | null
-  onVariationSelect: (variationId: string) => void
-}
-
-function CurrentTheme({ theme, palette, dark, variation, onVariationSelect }: CurrentThemeProps) {
-  const { t } = useTranslation("settings")
-  const hint = useThemeTargetHint()
-  const variations = themeVariationColors(theme, dark)
-  const titleId = useId()
-
-  return (
-    <section aria-labelledby={titleId} className="flex items-center gap-4">
-      <ThemeThumbnail palette={palette} className="w-48 shrink-0 shadow-sm max-sm:hidden" />
-      <div className="min-w-0 space-y-1.5">
-        <p className="text-xs text-muted-foreground">{t("themes.current.label")}</p>
-        <h3 id={titleId} className="truncate text-lg font-semibold leading-tight">{theme.name}</h3>
-        {theme.description && <p className="text-sm text-muted-foreground sm:line-clamp-2">{theme.description}</p>}
-        {variations.length > 0 && (
-          <div role="group" aria-label={t("themes.current.colors")} className="flex flex-wrap gap-1 pt-1 max-sm:gap-0">
-            {variations.map((v) => (
-              <Tooltip key={v.id}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-pressed={variation === v.id}
-                    aria-label={v.id}
-                    onClick={() => onVariationSelect(v.id)}
-                    className="grid size-7 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:size-11"
-                  >
-                    <span
-                      className={cn(
-                        "size-6 rounded-full ring-offset-2 ring-offset-card max-sm:size-8",
-                        variation === v.id ? "ring-2 ring-foreground" : "ring-1 ring-border"
-                      )}
-                      style={{ backgroundColor: v.color }}
-                    />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{v.id}</TooltipContent>
-              </Tooltip>
-            ))}
-          </div>
-        )}
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </div>
-    </section>
-  )
-}
 
 function useGridColumns(grid: HTMLElement | null): number | null {
   const [columns, setColumns] = useState<number | null>(null)

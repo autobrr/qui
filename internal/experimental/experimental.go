@@ -14,9 +14,13 @@ type Feature string
 
 var known = []Feature{
 	ProblemReports, // goes away when the maintainer decides, with no ticket
+	MCP,            // goes away in #4947
 }
 
-const ProblemReports Feature = "problemReports"
+const (
+	ProblemReports Feature = "problemReports"
+	MCP            Feature = "mcp"
+)
 
 type Features struct {
 	on []Feature

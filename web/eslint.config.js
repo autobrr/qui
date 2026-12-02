@@ -9,7 +9,9 @@ import { globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+import { bottomBarAllowlist, bottomBarSelectors } from './scripts/bottom-bar-guard.mjs'
 import { clientSettingGuard } from './scripts/client-settings-guard.mjs'
+import { listFilterExemptions, listFilterSelectors } from './scripts/list-filter-guard.mjs'
 import { disableReason } from './scripts/disable-reason-rule.mjs'
 import { effectHookShape } from './scripts/effect-hook-shape-rule.mjs'
 import { entryFiles } from './scripts/entry-files-rule.mjs'
@@ -161,24 +163,16 @@ const tooltipProviderSelector = {
   message: 'App renders the one TooltipProvider. Leave out this provider, so that its tooltips open after the app-wide delay.',
 }
 
-const bottomBarMessage = 'Rows that the user picks end with SelectionBar from @/components/kit/SelectionBar, which stays at the bottom of the screen: docs/standards/frontend-review.md, "Selection". A bar at the bottom of the screen for another job goes in bottomBarAllowlist in web/eslint.config.js, with the reason as its value.'
-const bottomBarPosition = '/(^|\\s)(sticky|fixed)(\\s|$)/'
-const bottomBarEdge = '/(^|\\s)([\\w-]+:)*bottom-/'
-const bottomBarSelectors = [
-  { selector: `Literal[value=${bottomBarPosition}][value=${bottomBarEdge}]`, message: bottomBarMessage },
-  { selector: `TemplateElement[value.raw=${bottomBarPosition}][value.raw=${bottomBarEdge}]`, message: bottomBarMessage },
-]
-
-const bottomBarAllowlist = {
-  'src/components/kit/SelectionBar.tsx': 'The bar for the rows that the user picks.',
-  'src/components/layout/MobileFooterNav.tsx': 'The nav at the bottom of a phone screen.',
-  'src/components/layout/PageVersionBar.tsx': 'On a phone, the notice of a newer qui floats above the nav.',
-  'src/components/torrents/TorrentCardsMobile.tsx': 'The torrent list on a phone has its own selection mode, over a list that loads its rows while the user scrolls.',
-  'src/components/support/SupportDialog.tsx': 'On a phone, the checkout button of the support dialog stays in view.',
-}
-
 const importPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern]
-const syntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipDelaySelector, tooltipProviderSelector]
+const syntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector]
+const bottomBarExemptSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector]
+const pageSelectors = [
+  ...syntaxSelectors,
+  bottomSheetSelector,
+  { selector: 'Program:not(:has(ImportDeclaration[source.value=/^@.components.layout.(Page|SectionedPage)$/]))', message: pageShellMessage },
+  { selector: 'Program:not(:has(JSXOpeningElement[name.name=/^(Page|SectionedPage)$/]))', message: pageShellMessage },
+  { selector: 'JSXElement[openingElement.name.name=/^[a-z]/] JSXOpeningElement[name.name=/^(Page|SectionedPage)$/]', message: 'Render Page as the root of the page, with no HTML element around it.' },
+]
 
 const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 'components', 'layouts', 'pages', 'routes']
 
@@ -342,13 +336,13 @@ export default tseslint.config([
   {
     files: ['src/App.tsx'],
     rules: {
-      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipDelaySelector, bottomSheetSelector],
+      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipDelaySelector, bottomSheetSelector],
     },
   },
   {
     files: ['src/components/layout/Sidebar.tsx'],
     rules: {
-      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, tooltipProviderSelector, bottomSheetSelector],
+      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipProviderSelector, bottomSheetSelector],
     },
   },
   {
@@ -360,7 +354,7 @@ export default tseslint.config([
   {
     files: Object.keys(bottomBarAllowlist),
     rules: {
-      'no-restricted-syntax': ['error', ...gazelleSiteSelectors, ...rawTextFieldSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector],
+      'no-restricted-syntax': ['error', ...bottomBarExemptSelectors],
     },
   },
   {
@@ -376,19 +370,14 @@ export default tseslint.config([
     files: ['src/pages/*.tsx'],
     ignores: ['**/*.test.tsx', 'src/pages/{Login,NotFound,Setup,Torrents}.tsx'],
     rules: {
-      'no-restricted-syntax': ['error',
-        ...gazelleSiteSelectors,
-        ...rawTextFieldSelectors,
-        ...bottomBarSelectors,
-        tooltipDelaySelector,
-        tooltipProviderSelector,
-        bottomSheetSelector,
-        { selector: 'Program:not(:has(ImportDeclaration[source.value=/^@.components.layout.(Page|SectionedPage)$/]))', message: pageShellMessage },
-        { selector: 'Program:not(:has(JSXOpeningElement[name.name=/^(Page|SectionedPage)$/]))', message: pageShellMessage },
-        { selector: 'JSXElement[openingElement.name.name=/^[a-z]/] JSXOpeningElement[name.name=/^(Page|SectionedPage)$/]', message: 'Render Page as the root of the page, with no HTML element around it.' },
-      ],
+      'no-restricted-syntax': ['error', ...pageSelectors],
     },
   },
+  ...listFilterExemptions([
+    { match: file => file.startsWith('src/pages/'), selectors: pageSelectors },
+    { match: file => file in bottomBarAllowlist, selectors: bottomBarExemptSelectors },
+    { match: () => true, selectors: [...syntaxSelectors, bottomSheetSelector] },
+  ]),
   ...clientSettingGuard,
   {
     files: ['scripts/**/*.mjs'],

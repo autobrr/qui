@@ -2007,6 +2007,9 @@ paths:
                     description: Web API version of each instance in the response, keyed by instance ID. An empty string means the version is unknown.
                     additionalProperties:
                       type: string
+                  exprError:
+                    type: string
+                    description: The error of the Expression filter in `filters.expr` when it does not compile. The torrent list then has no rows. Absent when the filter compiles.
     post:
       tags:
         - Torrents
@@ -4111,6 +4114,137 @@ paths:
         '500':
           description: Failed to delete transfer history
 
+  /api/instances/{instanceID}/automations:
+    get:
+      tags:
+        - Instances
+      summary: List the automation rules of an instance
+      description: |
+        Lists the automation rules of the instance in the order in which they run. The documentation of Automations lists every key of a rule, every condition field and every operator.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      responses:
+        '200':
+          description: The rules of the instance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AutomationRule'
+        '400':
+          description: Invalid instance ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rules could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/activity:
+    get:
+      tags:
+        - Instances
+      summary: List the recent activity of the automation rules
+      description: |
+        Lists the Recent Activity of the automation rules of the instance, newest first. A deleted torrent has an entry of its own. A run that changed torrents in another way, such as their tags, category or pause, has one entry with its counts in details.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+          description: The most entries to return. A value above 1000 counts as 1000, and a value that is not a positive number counts as 100.
+      responses:
+        '200':
+          description: The activity, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AutomationActivity'
+        '400':
+          description: Invalid instance ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The activity could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/preview:
+    post:
+      tags:
+        - Instances
+      summary: Preview the torrents that a drafted rule matches
+      description: |
+        Gives the torrents that a drafted automation rule matches now, and saves nothing. The preview covers the delete action, the category action or the tag action of the rule, in that order, and the rule needs one of them enabled. A rule with both an enabled delete action and an enabled category action has no preview.
+        A delete preview with a free space condition gives the torrents that the rule deletes to free the space, or, with previewView `eligible`, every torrent that it may delete.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AutomationRulePayload'
+                - type: object
+                  properties:
+                    previewLimit:
+                      type: integer
+                      default: 25
+                      description: The most torrents to return. A value that is not a positive number counts as 25.
+                    previewOffset:
+                      type: integer
+                      default: 0
+                      description: The number of matches to skip.
+                    previewView:
+                      type: string
+                      enum:
+                        - needed
+                        - eligible
+                      default: needed
+                      description: For a delete rule with a free space condition, `needed` gives the torrents that the rule deletes to free the space, and `eligible` every torrent that it may delete.
+      responses:
+        '200':
+          description: The torrents that the rule matches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationPreview'
+        '400':
+          description: Invalid instance ID or rule, or a rule with no action that has a preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The preview failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available, or qui has not yet loaded since when torrents are unregistered after a restart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/instances/{instanceID}/automations/pending-deletes:
     get:
       tags:
@@ -5039,6 +5173,9 @@ paths:
                     description: Web API version of each instance in the response, keyed by instance ID. An empty string means the version is unknown.
                     additionalProperties:
                       type: string
+                  exprError:
+                    type: string
+                    description: The error of the Expression filter in `filters.expr` when it does not compile. The torrent list then has no rows. Absent when the filter compiles.
         '400':
           description: Missing or invalid filters parameter
           content:
@@ -7211,6 +7348,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VersionResponse'
+
+  /api/mcp:
+    post:
+      tags:
+        - MCP
+      summary: MCP endpoint
+      description: |
+        The MCP endpoint, over Streamable HTTP with no session and plain JSON answers.
+        It answers 404 unless `mcp` is in `experimentalFeatures`. It takes an API key in
+        the X-API-Key header and refuses a signed-in browser with no key. When
+        authentication is disabled, it needs no key. Every API key reaches it, and an
+        API key sees a tool only when it holds the Permission that the tool needs. A
+        request with an Origin of another site gets 403. Answers carry no tracker
+        passkey and no notification token, whatever the Permissions of the key.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: One JSON-RPC message of the MCP protocol.
+              required:
+                - jsonrpc
+                - method
+              properties:
+                jsonrpc:
+                  type: string
+                  enum:
+                    - '2.0'
+                id:
+                  oneOf:
+                    - type: string
+                    - type: integer
+                method:
+                  type: string
+                  example: tools/list
+                params:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: The JSON-RPC answer. The answer is private to the API key.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '202':
+          description: A notification was accepted.
+        '400':
+          description: The request is not a valid MCP request, or its Accept header lacks application/json and text/event-stream.
+        '401':
+          description: The API key is not valid.
+        '403':
+          description: No API key, a signed-in browser with no key, or an Origin of another site.
+        '404':
+          description: The Experimental feature `mcp` is off.
 
   /api/application/info:
     get:
@@ -9687,6 +9883,200 @@ components:
         code:
           type: string
           description: A stable name for the cause, on the responses that say they send one. Absent on every other error.
+
+    AutomationRulePayload:
+      type: object
+      description: An automation rule as JSON. The documentation of Automations lists every key of a rule, every condition field and every operator.
+      properties:
+        name:
+          type: string
+        trackerPattern:
+          type: string
+          description: Tracker domains that the rule applies to, separated by commas. `*` matches all trackers.
+        enabled:
+          type: boolean
+        dryRun:
+          type: boolean
+          description: When true, the rule records what it would do and changes nothing.
+        notify:
+          type: boolean
+        sortOrder:
+          type: integer
+        intervalSeconds:
+          type: integer
+          description: How often the rule runs, in seconds.
+        conditions:
+          type: object
+          additionalProperties: true
+          description: The actions of the rule, each with its condition.
+        freeSpaceSource:
+          type: object
+          additionalProperties: true
+          description: Where the `FREE_SPACE` condition field reads free space.
+        sortingConfig:
+          type: object
+          additionalProperties: true
+          description: The order in which the rule processes torrents.
+
+    AutomationRule:
+      allOf:
+        - $ref: '#/components/schemas/AutomationRulePayload'
+        - type: object
+          required:
+            - id
+            - instanceId
+            - name
+            - trackerPattern
+            - conditions
+            - enabled
+            - dryRun
+            - notify
+            - sortOrder
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: integer
+            instanceId:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    AutomationActivity:
+      type: object
+      required:
+        - id
+        - instanceId
+        - hash
+        - action
+        - outcome
+        - createdAt
+      properties:
+        id:
+          type: integer
+        instanceId:
+          type: integer
+        hash:
+          type: string
+          description: The torrent of the entry. Empty for an entry about a whole run.
+        torrentName:
+          type: string
+        trackerDomain:
+          type: string
+        action:
+          type: string
+          description: What the rule did, for example `deleted_condition`, `tags_changed` or `paused`.
+        ruleId:
+          type: integer
+        ruleName:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - success
+            - failed
+            - dry-run
+            - skipped
+        reason:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: More about the entry. Its keys depend on the action.
+        createdAt:
+          type: string
+          format: date-time
+
+    AutomationPreview:
+      type: object
+      required:
+        - totalMatches
+        - examples
+      properties:
+        totalMatches:
+          type: integer
+          description: The number of torrents that the rule matches, also those past previewLimit.
+        waitingCount:
+          type: integer
+          description: Matches that wait for the Unregistered wait of the delete action to end.
+        crossSeedCount:
+          type: integer
+          description: Cross-seeds that the delete would also remove.
+        examples:
+          type: array
+          description: The matched torrents, from previewOffset, at most previewLimit.
+          items:
+            type: object
+            required:
+              - name
+              - hash
+              - size
+              - ratio
+              - seedingTime
+              - tracker
+              - category
+              - tags
+              - state
+              - addedOn
+            properties:
+              name:
+                type: string
+              hash:
+                type: string
+              size:
+                type: integer
+                format: int64
+              ratio:
+                type: number
+              seedingTime:
+                type: integer
+                format: int64
+              tracker:
+                type: string
+              category:
+                type: string
+              tags:
+                type: string
+              state:
+                type: string
+              addedOn:
+                type: integer
+                format: int64
+              uploaded:
+                type: integer
+                format: int64
+              downloaded:
+                type: integer
+                format: int64
+              progress:
+                type: number
+              isUnregistered:
+                type: boolean
+              isCrossSeed:
+                type: boolean
+              isHardlinkCopy:
+                type: boolean
+              score:
+                type: number
+              waitsUntil:
+                type: integer
+                format: int64
+            additionalProperties: true
+        skipped:
+          type: object
+          description: Set when the rule reads a field that the qBittorrent version of the instance does not send. The rule then acts on nothing.
+          required:
+            - field
+            - requires
+          properties:
+            field:
+              type: string
+            requires:
+              type: string
 
     TransferRequest:
       type: object
@@ -15255,3 +15645,5 @@ tags:
     description: Sideloaded custom theme listing (premium)
   - name: Proxy
     description: qBittorrent-compatible proxy endpoints authenticated by client API key
+  - name: MCP
+    description: The MCP endpoint, where an MCP client reads qui with an API key

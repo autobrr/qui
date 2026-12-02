@@ -32,6 +32,23 @@ func TestOrigin(t *testing.T) {
 	}
 }
 
+func TestMagnet(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, in, want string }{
+		{"each tracker keeps its origin", "magnet:?xt=urn:btih:aaa&dn=Show.S01&tr=https%3A%2F%2Ftracker.example.invalid%2Fabc123xyz%2Fannounce&tr=http%3A%2F%2Fq.example.invalid%2Fannounce%3Fpasskey%3Dabc",
+			"magnet:?xt=urn%3Abtih%3Aaaa&dn=Show.S01&tr=https%3A%2F%2Ftracker.example.invalid&tr=http%3A%2F%2Fq.example.invalid"},
+		{"a web seed and any other part go", "magnet:?xt=urn:btih:aaa&ws=https%3A%2F%2Fseed.example.invalid%2Fabc%2Ffile&xs=https%3A%2F%2Fx.example.invalid%2Fabc", "magnet:?xt=urn%3Abtih%3Aaaa"},
+		{"a tracker with no origin goes", "magnet:?xt=urn:btih:aaa&tr=tracker.example.invalid%2Fabc%2Fannounce", "magnet:?xt=urn%3Abtih%3Aaaa"},
+		{"not a magnet hides all", "https://tracker.example.invalid/abc/announce", ""},
+		{"a broken query hides all", "magnet:?xt=%zz", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tc.want, secrets.Magnet(tc.in))
+		})
+	}
+}
+
 func TestScheme(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ in, want string }{

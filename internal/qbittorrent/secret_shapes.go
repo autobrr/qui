@@ -58,6 +58,15 @@ var (
 		return hidden
 	})
 
+	torrentMagnetResponseShape = secrets.NewShape(secrets.TrackerPasskey, func(r TorrentMagnetResponse) TorrentMagnetResponse {
+		hidden := make([]string, len(r.Values))
+		for i, magnet := range r.Values {
+			hidden[i] = secrets.Magnet(magnet)
+		}
+		r.Values = hidden
+		return r
+	})
+
 	rssItemsShape = secrets.NewRawShape(secrets.TrackerPasskey, hiddenRSSItems)
 
 	rssRuleShape = secrets.NewShape(secrets.TrackerPasskey, hiddenRSSRule,
@@ -73,7 +82,7 @@ var (
 )
 
 func SecretShapes() []secrets.AnyShape {
-	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
+	return []secrets.AnyShape{trackersShape, webSeedShape, creationTaskShape, activeTrackersShape, torrentShape, torrentViewShape, crossInstanceTorrentViewShape, torrentResponseShape, torrentMagnetResponseShape, rssItemsShape, rssRuleShape, rssMatchingArticlesShape}
 }
 
 func (r *TorrentResponse) hideRowsFor(a secrets.Audience) {

@@ -428,10 +428,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentFieldResponse{
-			Values: values,
-			Total:  len(values),
-		})
+		respondTorrentField(w, r, req.Field, values)
 		return
 	}
 
@@ -452,10 +449,15 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentFieldResponse{
-		Values: values,
-		Total:  len(values),
-	})
+	respondTorrentField(w, r, req.Field, values)
+}
+
+func respondTorrentField(w http.ResponseWriter, r *http.Request, field string, values []string) {
+	if field == "magnet_uri" {
+		RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentMagnetResponse{Values: values, Total: len(values)})
+		return
+	}
+	RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentFieldResponse{Values: values, Total: len(values)})
 }
 
 func torrentFieldValue(field, name, hash, infohashV1, infohashV2, contentPath, tags, magnetURI string) string {
