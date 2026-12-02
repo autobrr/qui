@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/auth"
+	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -69,6 +70,7 @@ func TestRoutesReadAtMostOneMiBOfABodyWithoutSignIn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			deps := newTestDependencies(t)
+			deps.Experimental = experimental.New([]string{string(experimental.MCP)})
 			tc.setup(t, deps)
 			router, err := NewServer(deps).Handler()
 			require.NoError(t, err)

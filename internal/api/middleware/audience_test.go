@@ -22,6 +22,9 @@ func TestAudienceOf(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		return r.WithContext(context.WithValue(r.Context(), ctxkeys.APIKey, &models.APIKey{Permissions: permissions}))
 	}
+	withoutAudience := func(r *http.Request) *http.Request {
+		return r.WithContext(context.WithValue(r.Context(), ctxkeys.NoAudience, true))
+	}
 	for _, tc := range []struct {
 		name string
 		r    *http.Request
@@ -33,6 +36,8 @@ func TestAudienceOf(t *testing.T) {
 		{"a key with Torrents: write", withKey(models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}), secrets.NewAudience(secrets.TrackerPasskey)},
 		{"a key with Notifications: write", withKey(models.Permission{Area: models.AreaNotifications, Level: models.LevelWrite}), secrets.NewAudience(secrets.NotificationToken)},
 		{"a key with both", withKey(models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}, models.Permission{Area: models.AreaNotifications, Level: models.LevelWrite}), secrets.Full()},
+		{"no API key, marked for no Audience", withoutAudience(httptest.NewRequest(http.MethodGet, "/", nil)), secrets.Audience{}},
+		{"a key with every Permission, marked for no Audience", withoutAudience(withKey(models.AllPermissions()...)), secrets.Audience{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

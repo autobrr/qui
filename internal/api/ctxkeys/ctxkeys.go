@@ -8,4 +8,5 @@ type Key int
 const (
 	Username Key = iota
 	APIKey
+	NoAudience
 )

@@ -1,0 +1,326 @@
+// Copyright (c) 2025-2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package api
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/api/middleware"
+	"github.com/autobrr/qui/internal/experimental"
+	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/secrets"
+)
+
+const mcpToolsList = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+
+var mcpToolInputs = map[string]string{
+	"list_instances": `{}`,
+	"get_torrent":    `{"instance_id":1,"hash":"` + stubHashA + `"}`,
+}
+
+type apiKeyTransport struct {
+	key  string
+	base http.RoundTripper
+}
+
+func (t apiKeyTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	if t.key != "" {
+		r.Header.Set("X-API-Key", t.key)
+	}
+	return t.base.RoundTrip(r)
+}
+
+func mcpClientFor(t *testing.T, baseURL, key string) *mcp.ClientSession {
+	t.Helper()
+	client := mcp.NewClient(&mcp.Implementation{Name: "qui-test", Version: "test"}, nil)
+	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
+		Endpoint:   baseURL + "/api/mcp",
+		HTTPClient: &http.Client{Transport: apiKeyTransport{key: key, base: http.DefaultTransport}},
+		MaxRetries: -1,
+	}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+func (rig *permissionRig) mcpClient(t *testing.T, key string) *mcp.ClientSession {
+	t.Helper()
+	return mcpClientFor(t, rig.url, key)
+}
+
+func toolNames(t *testing.T, session *mcp.ClientSession) []string {
+	t.Helper()
+	listed, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	names := make([]string, 0, len(listed.Tools))
+	for _, tool := range listed.Tools {
+		names = append(names, tool.Name)
+	}
+	slices.Sort(names)
+	return names
+}
+
+func callTool(t *testing.T, session *mcp.ClientSession, name, arguments string) *mcp.CallToolResult {
+	t.Helper()
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: jsontext.Value(arguments)})
+	require.NoError(t, err, name)
+	return result
+}
+
+func toolText(result *mcp.CallToolResult) string {
+	var text strings.Builder
+	for _, content := range result.Content {
+		if c, ok := content.(*mcp.TextContent); ok {
+			text.WriteString(c.Text)
+		}
+	}
+	return text.String()
+}
+
+func (rig *secretsRig) plantedValue(t *testing.T, name string) string {
+	t.Helper()
+	for _, secret := range rig.planted {
+		if secret.name == name {
+			return secret.value
+		}
+	}
+	t.Fatalf("the rig plants no %s", name)
+	return ""
+}
+
+func authDisabled(deps *Dependencies) {
+	deps.Config.Config.AuthDisabled = true
+	deps.Config.Config.IAcknowledgeThisIsABadIdea = true
+	deps.Config.Config.AuthDisabledAllowedCIDRs = []string{"127.0.0.1/32"}
+}
+
+func postMCP(t *testing.T, url, key string, header http.Header) (*http.Response, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/api/mcp", strings.NewReader(mcpToolsList))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	if key != "" {
+		req.Header.Set("X-API-Key", key)
+	}
+	for name, values := range header {
+		req.Header[name] = values
+	}
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	return resp, string(body)
+}
+
+func TestMCPEndpointAnswers404WhileTheExperimentalFeatureIsOff(t *testing.T) {
+	rig := newPermissionRig(t, func(deps *Dependencies) { deps.Experimental = experimental.New(nil) })
+	key := rig.key(t, models.AllPermissions()...)
+
+	resp, body := postMCP(t, rig.url, key, nil)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode, body)
+
+	resp, body = postMCP(t, rig.url, "", nil)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode, body)
+}
+
+func TestMCPEndpointSignIn(t *testing.T) {
+	rig := newPermissionRig(t)
+	key := rig.key(t, models.AllPermissions()...)
+
+	t.Run("a valid key gets a private answer", func(t *testing.T) {
+		resp, body := postMCP(t, rig.url, key, nil)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		require.Contains(t, resp.Header.Get("Cache-Control"), "private")
+		require.Contains(t, body, `"list_instances"`)
+	})
+
+	t.Run("no key and a wrong key get the refusals of the rest of the API", func(t *testing.T) {
+		for _, key := range []string{"", "not-a-key"} {
+			wantStatus, wantBody := rig.send(t, http.MethodGet, "/api/instances", key, nil)
+			require.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden}, wantStatus)
+			resp, body := postMCP(t, rig.url, key, nil)
+			require.Equal(t, wantStatus, resp.StatusCode, "key %q", key)
+			require.Equal(t, wantBody, body, "key %q", key)
+		}
+	})
+
+	t.Run("a browser session with no key is refused", func(t *testing.T) {
+		cookie := rig.sessionCookie(t)
+		status, body := rig.send(t, http.MethodGet, "/api/instances", "", cookie)
+		require.Equal(t, http.StatusOK, status, "the session signs in to the rest of the API: %s", body)
+
+		resp, body := postMCP(t, rig.url, "", http.Header{"Cookie": {cookie.String()}, "X-Requested-With": {"XMLHttpRequest"}})
+		require.Equal(t, http.StatusForbidden, resp.StatusCode)
+		require.Equal(t, middleware.APIKeyOnlyBody+"\n", body)
+	})
+
+	t.Run("an Origin of another site is refused", func(t *testing.T) {
+		resp, body := postMCP(t, rig.url, key, http.Header{"Origin": {"https://evil.example.invalid"}})
+		require.Equal(t, http.StatusForbidden, resp.StatusCode, body)
+
+		resp, body = postMCP(t, rig.url, key, http.Header{"Sec-Fetch-Site": {"cross-site"}})
+		require.Equal(t, http.StatusForbidden, resp.StatusCode, body)
+
+		resp, body = postMCP(t, rig.url, key, http.Header{"Origin": {rig.url}})
+		require.Equal(t, http.StatusOK, resp.StatusCode, "the Origin of qui itself passes: %s", body)
+	})
+}
+
+func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
+	rig := newPermissionRig(t)
+	for _, tc := range []struct {
+		name  string
+		perms []models.Permission
+		want  []string
+	}{
+		{"every Permission", models.AllPermissions(), []string{"get_torrent", "list_instances"}},
+		{"read-only", readPermissions(), []string{"get_torrent", "list_instances"}},
+		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"get_torrent"}},
+		{"no Permission", nil, []string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, toolNames(t, rig.mcpClient(t, rig.key(t, tc.perms...))))
+		})
+	}
+
+	t.Run("each tool declares its answer and is read-only", func(t *testing.T) {
+		listed, err := rig.mcpClient(t, rig.key(t, models.AllPermissions()...)).ListTools(t.Context(), nil)
+		require.NoError(t, err)
+		for _, tool := range listed.Tools {
+			require.NotNil(t, tool.OutputSchema, tool.Name)
+			require.NotNil(t, tool.Annotations, tool.Name)
+			require.True(t, tool.Annotations.ReadOnlyHint, tool.Name)
+		}
+	})
+}
+
+func TestMCPToolsHoldTheInstanceLimit(t *testing.T) {
+	rig := newSecretsRig(t)
+	other, err := rig.deps.InstanceStore.Create(t.Context(), "other", "http://127.0.0.1:1", "admin", "secret", nil, nil, false, nil)
+	require.NoError(t, err)
+	session := rig.mcpClient(t, newUsedAPIKey(t, rig.authDB, "limited", models.AllPermissions(), []int{other.ID}))
+
+	result := callTool(t, session, "get_torrent", mcpToolInputs["get_torrent"])
+	require.True(t, result.IsError, toolText(result))
+	require.Contains(t, toolText(result), "API key cannot reach instance 1")
+
+	result = callTool(t, session, "list_instances", mcpToolInputs["list_instances"])
+	require.False(t, result.IsError, toolText(result))
+	var listed struct {
+		Instances []struct {
+			ID int `json:"id"`
+		} `json:"instances"`
+	}
+	raw, err := json.Marshal(result.StructuredContent)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &listed))
+	require.Len(t, listed.Instances, 1)
+	require.Equal(t, other.ID, listed.Instances[0].ID)
+}
+
+func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup []func(*Dependencies)
+		key   func(*secretsRig) string
+	}{
+		{"a key with every Permission", nil, func(rig *secretsRig) string { return rig.key(t, models.AllPermissions()...) }},
+		{"authentication disabled", []func(*Dependencies){authDisabled}, func(*secretsRig) string { return "" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newSecretsRig(t, tc.setup...)
+			key := tc.key(rig)
+
+			status, trackers := rig.answer(t, routeKey{http.MethodGet, "/api/instances/{instanceID}/torrents/{hash}/trackers"}, key, nil)
+			require.Equal(t, http.StatusOK, status)
+			require.Contains(t, trackers, rig.plantedValue(t, "announce path key"), "the API itself shows this reader the passkey, so the MCP answers below prove the hiding")
+
+			session := rig.mcpClient(t, key)
+			require.Equal(t, []string{"get_torrent", "list_instances"}, toolNames(t, session))
+			for _, name := range toolNames(t, session) {
+				input, ok := mcpToolInputs[name]
+				require.True(t, ok, "%s has no input in mcpToolInputs, so this test cannot read it", name)
+				result := callTool(t, session, name, input)
+				require.False(t, result.IsError, "%s: %s", name, toolText(result))
+				answer, err := json.Marshal(result)
+				require.NoError(t, err)
+				for _, secret := range rig.planted {
+					assert.NotContains(t, string(answer), secret.value, "%s gives the %s", name, secret.name)
+				}
+			}
+
+			var torrent struct {
+				Properties struct {
+					Comment string `json:"comment"`
+				} `json:"properties"`
+				Trackers []struct {
+					URL     string `json:"url"`
+					Message string `json:"message"`
+				} `json:"trackers"`
+				Files []struct {
+					Name string `json:"name"`
+				} `json:"files"`
+			}
+			raw, err := json.Marshal(callTool(t, session, "get_torrent", mcpToolInputs["get_torrent"]).StructuredContent)
+			require.NoError(t, err)
+			require.NoError(t, json.Unmarshal(raw, &torrent))
+			require.Equal(t, "Show", torrent.Properties.Comment)
+			hidden := 0
+			for _, tracker := range torrent.Trackers {
+				if secrets.IsPseudoTrackerLabel(tracker.URL) {
+					continue
+				}
+				require.Equal(t, secrets.Origin(tracker.URL), tracker.URL, "tracker %q is not in Hidden form", tracker.URL)
+				hidden++
+			}
+			require.Positive(t, hidden)
+			require.Len(t, torrent.Files, 1)
+		})
+	}
+}
+
+func TestMCPClientOutlivesARestartOfQui(t *testing.T) {
+	deps, db := newTestDependenciesWithDB(t)
+	deps.Experimental = experimental.New([]string{string(experimental.MCP)})
+	key := newUsedAPIKey(t, db, "script", models.AllPermissions(), nil)
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	address := listener.Addr().String()
+	serve := func(listener net.Listener) *httptest.Server {
+		router, err := NewServer(deps).Handler()
+		require.NoError(t, err)
+		srv := &httptest.Server{Listener: listener, Config: &http.Server{Handler: router}}
+		srv.Start()
+		return srv
+	}
+
+	first := serve(listener)
+	session := mcpClientFor(t, first.URL, key)
+	require.Equal(t, []string{"get_torrent", "list_instances"}, toolNames(t, session))
+	first.Close()
+
+	listener, err = net.Listen("tcp", address)
+	require.NoError(t, err)
+	second := serve(listener)
+	t.Cleanup(second.Close)
+
+	result := callTool(t, session, "list_instances", `{}`)
+	require.False(t, result.IsError, toolText(result))
+}

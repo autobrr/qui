@@ -7212,6 +7212,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/VersionResponse'
 
+  /api/mcp:
+    post:
+      tags:
+        - MCP
+      summary: MCP endpoint
+      description: |
+        The MCP endpoint, over Streamable HTTP with no session and plain JSON answers.
+        It answers 404 unless `mcp` is in `experimentalFeatures`. It takes an API key in
+        the X-API-Key header and refuses a signed-in browser with no key. When
+        authentication is disabled, it needs no key. Every API key reaches it, and an
+        API key sees a tool only when it holds the Permission that the tool needs. A
+        request with an Origin of another site gets 403. Answers carry no tracker
+        passkey and no notification token, whatever the Permissions of the key.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: One JSON-RPC message of the MCP protocol.
+              required:
+                - jsonrpc
+                - method
+              properties:
+                jsonrpc:
+                  type: string
+                  enum:
+                    - '2.0'
+                id:
+                  oneOf:
+                    - type: string
+                    - type: integer
+                method:
+                  type: string
+                  example: tools/list
+                params:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: The JSON-RPC answer. The answer is private to the API key.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '202':
+          description: A notification was accepted.
+        '400':
+          description: The request is not a valid MCP request, or its Accept header lacks application/json and text/event-stream.
+        '401':
+          description: The API key is not valid.
+        '403':
+          description: No API key, a signed-in browser with no key, or an Origin of another site.
+        '404':
+          description: The Experimental feature `mcp` is off.
+
   /api/application/info:
     get:
       tags:
@@ -15255,3 +15314,5 @@ tags:
     description: Sideloaded custom theme listing (premium)
   - name: Proxy
     description: qBittorrent-compatible proxy endpoints authenticated by client API key
+  - name: MCP
+    description: The MCP endpoint, where an MCP client reads qui with an API key

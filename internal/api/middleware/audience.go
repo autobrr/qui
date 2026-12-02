@@ -20,7 +20,7 @@ var secretKindPermissions = [...]struct {
 }
 
 func AudienceOf(r *http.Request) secrets.Audience {
-	if r == nil {
+	if r == nil || r.Context().Value(ctxkeys.NoAudience) != nil {
 		return secrets.Audience{}
 	}
 	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)

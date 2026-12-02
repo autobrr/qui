@@ -30,6 +30,7 @@ import (
 	"github.com/autobrr/qui/internal/config"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/mcp"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/proxy"
 	"github.com/autobrr/qui/internal/qbittorrent"
@@ -546,6 +547,13 @@ func (s *Server) Handler() (*chi.Mux, error) {
 				r.With(apiKeyQueryMiddleware, authMiddleware, allInstances, dirScan.Run).Post("/scan", dirScanHandler.WebhookTriggerScan)
 			})
 		}
+
+		mcpHandler := http.NotFoundHandler()
+		if s.experimental.Enabled(experimental.MCP) {
+			mcpHandler = mcp.NewHandler(apiRouter, s.version)
+		}
+		r.With(s.experimental.Require(experimental.MCP), authMiddleware, middleware.APIKeyOnly(s.config.Config)).
+			Post("/mcp", mcpHandler.ServeHTTP)
 
 		r.Group(func(r chi.Router) {
 			r.Use(authMiddleware)
