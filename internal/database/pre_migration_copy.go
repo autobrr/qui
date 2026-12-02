@@ -200,12 +200,17 @@ func (s copySpace) fits() bool {
 	return s.disk.BytesAvailable-s.databaseBytes >= LowDiskLimit(s.disk.BytesTotal)
 }
 
-func (db *DB) PreMigrationCopyFits(ctx context.Context) (bool, error) {
+type PreMigrationCopySpace struct {
+	Fits      bool  `json:"fits"`
+	FreeBytes int64 `json:"freeBytes"`
+}
+
+func (db *DB) PreMigrationCopySpace(ctx context.Context) (PreMigrationCopySpace, error) {
 	space, err := db.readCopySpace(ctx)
 	if err != nil {
-		return false, err
+		return PreMigrationCopySpace{}, err
 	}
-	return space.fits(), nil
+	return PreMigrationCopySpace{Fits: space.fits(), FreeBytes: space.disk.BytesAvailable}, nil
 }
 
 func (db *DB) checkCopySpace(ctx context.Context) error {

@@ -27,7 +27,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const base: DatabaseShrinkStatus = { available: true, fileBytes: 1024, freeBytes: 1 << 30, needBytes: 2048, preMigrationCopyFits: true, restartAvailable: true, pending: false }
+const base: DatabaseShrinkStatus = { available: true, fileBytes: 1024, freeBytes: 1 << 30, needBytes: 2048, preMigrationCopy: { fits: true, freeBytes: 1 << 30 }, restartAvailable: true, pending: false }
 
 describe("DatabaseShrinkProvider", () => {
   it("shows each shrink result one time and dismisses it", async () => {

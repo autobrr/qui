@@ -65,7 +65,7 @@ beforeEach(() => {
   saved = []
   engine = "sqlite"
   deletes = []
-  shrinkStatus = { available: true, fileBytes: 100 * 1024 * 1024, freeBytes: 50 * 1024 * 1024 * 1024, needBytes: 200 * 1024 * 1024, preMigrationCopyFits: true, restartAvailable: true, pending: false }
+  shrinkStatus = { available: true, fileBytes: 100 * 1024 * 1024, freeBytes: 50 * 1024 * 1024 * 1024, needBytes: 200 * 1024 * 1024, preMigrationCopy: { fits: true, freeBytes: 50 * 1024 * 1024 * 1024 }, restartAvailable: true, pending: false }
   server.use(
     http.get("*/api/database/shrink", () => HttpResponse.json(shrinkStatus)),
     http.get("*/api/transfer-history/status", () =>

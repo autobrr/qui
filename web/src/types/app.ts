@@ -71,7 +71,7 @@ export interface DatabaseShrinkStatus {
   fileBytes: number
   freeBytes: number
   needBytes: number
-  preMigrationCopyFits: boolean
+  preMigrationCopy: { fits: boolean; freeBytes: number }
   restartAvailable: boolean
   pending: boolean
   result?: { beforeBytes: number; afterBytes: number }

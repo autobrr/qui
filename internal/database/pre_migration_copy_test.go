@@ -429,7 +429,7 @@ func diskSpaceByFolder(t *testing.T, free map[string]int64) func(context.Context
 	}
 }
 
-func TestPreMigrationCopyFitsWhenTheCopyLeavesTheLowDiskLimitFree(t *testing.T) {
+func TestPreMigrationCopySpaceFitsWhenTheCopyLeavesTheLowDiskLimitFree(t *testing.T) {
 	t.Parallel()
 	const limit = 1_000_000_000
 	tests := []struct {
@@ -452,10 +452,10 @@ func TestPreMigrationCopyFitsWhenTheCopyLeavesTheLowDiskLimitFree(t *testing.T) 
 			require.NoError(t, err)
 			db.statfs = diskSpaceByFolder(t, map[string]int64{dir: size + tt.extra})
 
-			fits, err := db.PreMigrationCopyFits(t.Context())
+			space, err := db.PreMigrationCopySpace(t.Context())
 
 			require.NoError(t, err)
-			require.Equal(t, tt.want, fits)
+			require.Equal(t, tt.want, space.Fits)
 			copied := db.takePreMigrationCopy(t.Context(), "qui-v1.38.0.db")
 			if tt.want {
 				require.NoError(t, copied.Err)
@@ -466,9 +466,9 @@ func TestPreMigrationCopyFitsWhenTheCopyLeavesTheLowDiskLimitFree(t *testing.T) 
 	}
 }
 
-func TestPreMigrationCopyFitsReadsTheFolderOfTheLinkWhereTheCopyGoes(t *testing.T) {
+func TestPreMigrationCopySpaceReadsTheFolderOfTheLinkWhereTheCopyGoes(t *testing.T) {
 	t.Parallel()
-	const tight, plenty = 0, 1_000_000_000_000
+	const tight, plenty = 7, 1_000_000_000_000
 	tests := []struct {
 		name       string
 		linkFree   int64
@@ -502,10 +502,10 @@ func TestPreMigrationCopyFitsReadsTheFolderOfTheLinkWhereTheCopyGoes(t *testing.
 			require.NoError(t, err)
 			db.statfs = diskSpaceByFolder(t, map[string]int64{linkDir: tt.linkFree, resolvedTarget: tt.targetFree})
 
-			fits, err := db.PreMigrationCopyFits(t.Context())
+			space, err := db.PreMigrationCopySpace(t.Context())
 
 			require.NoError(t, err)
-			require.Equal(t, tt.want, fits)
+			require.Equal(t, PreMigrationCopySpace{Fits: tt.want, FreeBytes: tt.linkFree}, space)
 			copied := db.takePreMigrationCopy(t.Context(), "qui-v1.38.0.db")
 			require.Equal(t, filepath.Join(linkDir, "qui-v1.38.0.db"), copied.Path)
 			require.Equal(t, tt.want, copied.Err == nil)

@@ -11438,7 +11438,7 @@ components:
         - fileBytes
         - freeBytes
         - needBytes
-        - preMigrationCopyFits
+        - preMigrationCopy
         - restartAvailable
         - pending
       properties:
@@ -11457,9 +11457,20 @@ components:
           type: integer
           format: int64
           description: The free space that a shrink needs, two times the size of the file
-        preMigrationCopyFits:
-          type: boolean
-          description: True when the disk has room for the Pre-migration copy that qui saves before an update migrates the database, and still leaves 5% of the disk, at most 1 GB, free. False on Postgres.
+        preMigrationCopy:
+          type: object
+          description: Whether the Pre-migration copy that qui saves before an update migrates the database fits on the disk of the folder where the copy goes. When the database file is a symlink, that is the folder of the link. Zero values on Postgres.
+          required:
+            - fits
+            - freeBytes
+          properties:
+            fits:
+              type: boolean
+              description: True when the disk has room for the copy and still leaves 5% of the disk, at most 1 GB, free
+            freeBytes:
+              type: integer
+              format: int64
+              description: The free space on the disk of the folder where the copy goes
         restartAvailable:
           type: boolean
           description: False where qui cannot restart itself. The shrink then runs at the next start.
