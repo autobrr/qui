@@ -23,6 +23,7 @@ import (
 const (
 	labelsPath          = "web/src/i18n/locales/en/automations.json"
 	referencePath       = "documentation/docs/_partials/_automations-json-reference.mdx"
+	mcpReferencePath    = "internal/mcp/automation_reference.md"
 	fieldsPath          = "web/src/components/query-builder/fields.generated.ts"
 	permissionAreasPath = "web/src/lib/api-key-permissions.generated.ts"
 )
@@ -51,6 +52,7 @@ func outputs(root string) (map[string][]byte, error) {
 	}
 	return map[string][]byte{
 		referencePath:       reference,
+		mcpReferencePath:    reference,
 		fieldsPath:          generateFields(),
 		permissionAreasPath: generatePermissionAreas(),
 		closedSetsPath:      closedSets,
