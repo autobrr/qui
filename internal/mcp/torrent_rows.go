@@ -44,8 +44,8 @@ type torrentRow struct {
 	Private          *bool    `json:"private,omitempty"`
 	Priority         *int64   `json:"priority,omitempty"`
 	ForceStart       *bool    `json:"force_start,omitempty"`
-	RatioLimit       *float64 `json:"ratio_limit,omitempty"`
-	SeedingTimeLimit *int64   `json:"seeding_time_limit,omitempty"`
+	RatioLimit       *float64 `json:"ratio_limit,omitempty" jsonschema:"-2 uses the global limit, -1 means no limit"`
+	SeedingTimeLimit *int64   `json:"seeding_time_limit,omitempty" jsonschema:"in seconds; -2 uses the global limit, -1 means no limit"`
 	DlLimit          *int64   `json:"dl_limit,omitempty"`
 	UpLimit          *int64   `json:"up_limit,omitempty"`
 }
@@ -82,12 +82,19 @@ func enumOf[T ~string](values []T) []any {
 	return enum
 }
 
-func keepRowFields(rows []torrentRow, fields []rowField) {
+func (r *torrentRow) seedingLimitInSeconds() {
+	if r.SeedingTimeLimit != nil && *r.SeedingTimeLimit > 0 {
+		*r.SeedingTimeLimit *= 60
+	}
+}
+
+func answerRows(rows []torrentRow, fields []rowField) {
 	keep := make([]bool, len(rowFields()))
 	for i, field := range rowFields() {
 		keep[i] = field == "hash" || slices.Contains(fields, field)
 	}
 	for i := range rows {
+		rows[i].seedingLimitInSeconds()
 		row := reflect.ValueOf(&rows[i]).Elem()
 		for field, kept := range keep {
 			if !kept {

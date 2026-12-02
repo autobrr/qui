@@ -26,19 +26,19 @@ const (
 	listTrackerB  = "https://two.example.invalid/announce"
 )
 
-func listTorrentJSON(hash, name, category, tags, state, tracker string, size, left int) string {
+func listTorrentJSON(hash, name, category, tags, state, tracker string, size, left, seedingLimit int) string {
 	return `{"hash":"` + hash + `","name":"` + name + `","category":"` + category + `","tags":"` + tags + `","state":"` + state + `",` +
 		`"size":` + strconv.Itoa(size) + `,"total_size":` + strconv.Itoa(size) + `,"amount_left":` + strconv.Itoa(left) + `,` +
-		`"progress":1,"added_on":1,"save_path":"/data","content_path":"/data/` + name + `","tracker":"` + tracker + `"}`
+		`"seeding_time_limit":` + strconv.Itoa(seedingLimit) + `,"progress":1,"added_on":1,"save_path":"/data","content_path":"/data/` + name + `","tracker":"` + tracker + `"}`
 }
 
 func startListQBittorrent(t *testing.T, webAPI string) *httptest.Server {
 	t.Helper()
-	torrents := `"` + listHashTV1 + `":` + listTorrentJSON(listHashTV1, "Show.Alpha.S01", "tv", "hd", "uploading", listTrackerA, 300, 0) + `,` +
-		`"` + listHashTV2 + `":` + listTorrentJSON(listHashTV2, "Show.Beta.S02", "tv", "hd, old", "stalledUP", listTrackerA, 500, 0) + `,` +
-		`"` + listHashTV3 + `":` + listTorrentJSON(listHashTV3, "Show.Gamma.S03", "tv", "", "stoppedUP", listTrackerA, 100, 0) + `,` +
-		`"` + listHashMovie + `":` + listTorrentJSON(listHashMovie, "Film.Delta", "movies", "", "downloading", listTrackerB, 900, 400) + `,` +
-		`"` + listHashOther + `":` + listTorrentJSON(listHashOther, "Misc.Epsilon", "", "", "error", listTrackerB, 50, 0)
+	torrents := `"` + listHashTV1 + `":` + listTorrentJSON(listHashTV1, "Show.Alpha.S01", "tv", "hd", "uploading", listTrackerA, 300, 0, 1440) + `,` +
+		`"` + listHashTV2 + `":` + listTorrentJSON(listHashTV2, "Show.Beta.S02", "tv", "hd, old", "stalledUP", listTrackerA, 500, 0, 1440) + `,` +
+		`"` + listHashTV3 + `":` + listTorrentJSON(listHashTV3, "Show.Gamma.S03", "tv", "", "stoppedUP", listTrackerA, 100, 0, 1440) + `,` +
+		`"` + listHashMovie + `":` + listTorrentJSON(listHashMovie, "Film.Delta", "movies", "", "downloading", listTrackerB, 900, 400, -2) + `,` +
+		`"` + listHashOther + `":` + listTorrentJSON(listHashOther, "Misc.Epsilon", "", "", "error", listTrackerB, 50, 0, -1)
 	responses := map[string]string{
 		"/api/v2/app/webapiVersion":   webAPI,
 		"/api/v2/app/version":         "v5.2.0",
@@ -76,11 +76,12 @@ func newTorrentListRig(t *testing.T, webAPI string) *permissionRig {
 }
 
 type listedRow struct {
-	Hash     string  `json:"hash"`
-	Name     *string `json:"name"`
-	Size     *int64  `json:"size"`
-	Category *string `json:"category"`
-	Tracker  *string `json:"tracker"`
+	Hash             string  `json:"hash"`
+	SeedingTimeLimit *int64  `json:"seeding_time_limit"`
+	Name             *string `json:"name"`
+	Size             *int64  `json:"size"`
+	Category         *string `json:"category"`
+	Tracker          *string `json:"tracker"`
 }
 
 type listedTotals struct {
@@ -161,6 +162,12 @@ func TestMCPSearchTorrentsPagesTheRowsOfACategorySortedBySize(t *testing.T) {
 	require.Nil(t, picked.Torrents[0].Name)
 	require.Equal(t, "https://two.example.invalid", *picked.Torrents[0].Tracker, "the tracker comes in Hidden form")
 	require.Equal(t, listedTotals{Total: 1, Size: 900}, picked.Matches)
+
+	limits := structured[torrentSearchAnswer](t, callTool(t, session, "search_torrents",
+		`{"instance_id":1,"filter":{"categories":["tv","movies"]},"sort":"size","order":"desc","limit":2,"fields":["seeding_time_limit"]}`))
+	require.Equal(t, []string{listHashMovie, listHashTV2}, rowHashes(limits.Torrents))
+	require.Equal(t, int64(-2), *limits.Torrents[0].SeedingTimeLimit, "the global limit keeps its marker")
+	require.Equal(t, int64(86400), *limits.Torrents[1].SeedingTimeLimit, "a limit of one day comes in seconds")
 
 	result := callTool(t, session, "search_torrents", `{"instance_id":1,"limit":101}`)
 	require.True(t, result.IsError, "a page holds at most 100 rows")

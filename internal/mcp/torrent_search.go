@@ -186,7 +186,7 @@ var searchTorrentsTool = namedTool{
 			if rows == nil {
 				rows = []torrentRow{}
 			}
-			keepRowFields(rows, in.Fields)
+			answerRows(rows, in.Fields)
 			return nil, searchTorrentsOutput{Torrents: rows, HasMore: list.HasMore, Matches: list.totals()}, nil
 		})
 	},
