@@ -24,6 +24,8 @@ Units: sizes and amounts in bytes, dates as Unix seconds, durations in seconds, 
 
 To count torrents or add up their sizes, call summarize_torrents. Do not page through search_torrents to count.
 
+To pause, resume, recheck, reannounce, tag, categorize, move or limit torrents, call change_torrents with hashes, a filter or all. It has no preview, so when the user did not name the torrents, count them with summarize_torrents first.
+
 The Operation tools reach everything else that qui can do: find an Operation with search_operations, read its parameters with get_operation, and run a read with read_operation, a job with run_operation and a change with write_operation.
 
 When a tool answers that something is off limits, tell the user to do it in qui, and do not look for another way to do it.`
@@ -46,7 +48,8 @@ func (c toolCaller) operation(key string) namedOperation {
 }
 
 var namedTools = []namedTool{listInstancesTool, getTorrentTool, searchTorrentsTool, summarizeTorrentsTool,
-	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool}
+	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool,
+	changeTorrentsTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {
 	if t.needs != nil && key != nil && !key.Allows(t.needs.Area, t.needs.Level) {

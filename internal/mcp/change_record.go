@@ -15,6 +15,7 @@ const signedOutCaller = "no API key, authentication is disabled"
 type change struct {
 	tool      string
 	operation string
+	action    string
 	instance  string
 	torrents  *int
 }
@@ -25,6 +26,9 @@ func (c caller) recordChange(ch change) {
 		keyName = key.Name
 	}
 	event := log.Info().Str("apiKey", keyName).Str("tool", ch.tool).Str("operation", ch.operation)
+	if ch.action != "" {
+		event = event.Str("action", ch.action)
+	}
 	if ch.instance != "" {
 		event = event.Str("instance", ch.instance)
 	}

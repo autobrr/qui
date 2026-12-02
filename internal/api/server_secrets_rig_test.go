@@ -121,6 +121,7 @@ func (rig *secretsRig) qBittorrentResponses() map[string]string {
 		"/api/v2/app/version":                     "v5.2.0",
 		"/api/v2/auth/login":                      "Ok.",
 		"/api/v2/torrents/delete":                 "",
+		"/api/v2/torrents/recheck":                "",
 		"/api/v2/app/preferences":                 preferences,
 		"/api/v2/app/buildInfo":                   `{}`,
 		"/api/v2/app/defaultSavePath":             `/data`,

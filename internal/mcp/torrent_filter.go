@@ -35,9 +35,12 @@ type torrentFilter struct {
 	HideTags   []string        `json:"hide_tags,omitempty" jsonschema:"leave out the torrents with any of these tags"`
 	Trackers   []string        `json:"trackers,omitempty" jsonschema:"torrents on any of these tracker domains, as summarize_torrents names them"`
 	Expression string          `json:"expression,omitempty" jsonschema:"an Expression filter over the fields of a qBittorrent torrent, with their Go names, for example Ratio > 2 && Category == \"tv\""`
+
+	hashes []string
 }
 
 type apiTorrentFilters struct {
+	Hashes      []string        `json:"hashes,omitempty"`
 	Status      []torrentStatus `json:"status,omitempty"`
 	Categories  []string        `json:"categories,omitempty"`
 	Tags        []string        `json:"tags,omitempty"`
@@ -48,7 +51,7 @@ type apiTorrentFilters struct {
 
 func (f torrentFilter) query() (url.Values, error) {
 	filters, err := json.Marshal(apiTorrentFilters{
-		Status: f.Status, Categories: f.Categories, Tags: f.Tags, ExcludeTags: f.HideTags, Trackers: f.Trackers, Expr: f.Expression,
+		Hashes: f.hashes, Status: f.Status, Categories: f.Categories, Tags: f.Tags, ExcludeTags: f.HideTags, Trackers: f.Trackers, Expr: f.Expression,
 	})
 	if err != nil {
 		return nil, err
@@ -58,6 +61,10 @@ func (f torrentFilter) query() (url.Values, error) {
 		query.Set("search", f.Text)
 	}
 	return query, nil
+}
+
+func (f torrentFilter) empty() bool {
+	return f.Text == "" && f.Expression == "" && len(f.Status) == 0 && len(f.Categories) == 0 && len(f.Tags) == 0 && len(f.HideTags) == 0 && len(f.Trackers) == 0
 }
 
 func expressionError(message string) error {
