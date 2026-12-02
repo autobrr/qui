@@ -702,6 +702,9 @@
     "enabled": "Activat",
     "clearSelection": "Esborra la selecció"
   },
+  "listFilter": {
+    "all": "Tots"
+  },
   "indexerWait": {
     "unavailableInProwlarr": "No disponible a Prowlarr fins a {{time}}",
     "prowlarrQueryLimit": "S'ha assolit el límit de consultes de Prowlarr"

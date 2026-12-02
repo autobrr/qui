@@ -14,6 +14,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown> | string) =>
       typeof opts === "object" && "crossSeed" in opts ? `${key}:${String(opts.source)}->${String(opts.crossSeed)}` : key,
+    i18n: { language: "en" },
   }),
 }))
 vi.mock("@/lib/api", () => ({
@@ -72,7 +73,6 @@ describe("SeasonPackRunsPanel instances", () => {
 
   it("labels the reason of a failed routed apply", async () => {
     renderPanel(makeRun({ status: "failed", reason: "crossseed_instance_unavailable", instanceId: 1, addedInstanceId: 2 }))
-    fireEvent.click(screen.getByRole("button", { name: /^seasonPackRuns\.statusLabels\.failed / }))
 
     expect(screen.getByText("· crossseed:routeStatus.unavailable")).toBeTruthy()
     expect(await screen.findByText("crossseed:route.foundOnRoutedTo:lib->seeds")).toBeTruthy()

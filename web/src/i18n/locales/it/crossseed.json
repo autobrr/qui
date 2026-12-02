@@ -393,12 +393,6 @@
   "seasonPackRuns": {
     "title": "Esecuzioni recenti dei pacchetti stagionali",
     "noRunsYet": "Nessuna esecuzione",
-    "runsCount_one": "{{count}} esecuzione",
-    "runsCount_other": "{{count}} esecuzioni",
-    "appliedCount_one": "{{count}} applicato",
-    "appliedCount_other": "{{count}} applicati",
-    "failedCount_one": "{{count}} fallito",
-    "failedCount_other": "{{count}} falliti",
     "filterByName": "Filtra per nome…",
     "refresh": "Aggiorna",
     "loadError": "Caricamento delle esecuzioni dei pacchetti stagionali non riuscito.",
@@ -406,12 +400,7 @@
     "noActivity": "Ancora nessuna attività del webhook dei pacchetti stagionali.",
     "noMatches": "Nessuna esecuzione corrisponde ai tuoi filtri.",
     "statusFilter": "Filtro di stato",
-    "showStatus": {
-      "applied": "Mostra gli applicati ({{total}})",
-      "ready": "Mostra i pronti ({{total}})",
-      "skipped": "Mostra gli ignorati ({{total}})",
-      "failed": "Mostra i non riusciti ({{total}})"
-    },
+    "showAll": "Mostra tutti ({{total}})",
     "coverage": "Copertura",
     "episodes": "Episodi",
     "instance": "Istanza",

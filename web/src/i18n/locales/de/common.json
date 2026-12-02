@@ -702,6 +702,9 @@
     "enabled": "Aktiviert",
     "clearSelection": "Auswahl aufheben"
   },
+  "listFilter": {
+    "all": "Alle"
+  },
   "indexerWait": {
     "unavailableInProwlarr": "In Prowlarr nicht verfügbar bis {{time}}",
     "prowlarrQueryLimit": "Prowlarr-Abfragelimit erreicht"

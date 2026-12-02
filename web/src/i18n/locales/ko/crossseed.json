@@ -390,9 +390,6 @@
   "seasonPackRuns": {
     "title": "최근 시즌 팩 실행",
     "noRunsYet": "아직 실행 없음",
-    "runsCount_other": "실행 {{count}}회",
-    "appliedCount_other": "적용 {{count}}개",
-    "failedCount_other": "실패 {{count}}개",
     "filterByName": "이름으로 필터링…",
     "refresh": "새로 고침",
     "loadError": "시즌 팩 실행을 불러오지 못했습니다.",
@@ -400,12 +397,7 @@
     "noActivity": "아직 시즌 팩 웹훅 활동이 없습니다.",
     "noMatches": "필터와 일치하는 실행이 없습니다.",
     "statusFilter": "상태 필터",
-    "showStatus": {
-      "applied": "적용됨 표시 ({{total}})",
-      "ready": "준비됨 표시 ({{total}})",
-      "skipped": "건너뜀 표시 ({{total}})",
-      "failed": "실패 표시 ({{total}})"
-    },
+    "showAll": "모두 표시 ({{total}})",
     "coverage": "커버리지",
     "episodes": "에피소드",
     "instance": "인스턴스",

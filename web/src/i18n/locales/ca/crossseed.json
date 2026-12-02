@@ -393,12 +393,6 @@
   "seasonPackRuns": {
     "title": "Execucions recents de packs de temporada",
     "noRunsYet": "Encara no hi ha cap execució",
-    "runsCount_one": "{{count}} execució",
-    "runsCount_other": "{{count}} execucions",
-    "appliedCount_one": "{{count}} aplicat",
-    "appliedCount_other": "{{count}} aplicats",
-    "failedCount_one": "{{count}} fallit",
-    "failedCount_other": "{{count}} fallits",
     "filterByName": "Filtra per nom…",
     "refresh": "Actualitza",
     "loadError": "No s'han pogut carregar les execucions de packs de temporada.",
@@ -406,12 +400,7 @@
     "noActivity": "Encara no hi ha cap activitat del webhook de packs de temporada.",
     "noMatches": "Cap execució coincideix amb els teus filtres.",
     "statusFilter": "Filtre d'estat",
-    "showStatus": {
-      "applied": "Mostra els aplicats ({{total}})",
-      "ready": "Mostra els a punt ({{total}})",
-      "skipped": "Mostra els omesos ({{total}})",
-      "failed": "Mostra els fallits ({{total}})"
-    },
+    "showAll": "Mostra-ho tot ({{total}})",
     "coverage": "Cobertura",
     "episodes": "Episodis",
     "instance": "Instància",

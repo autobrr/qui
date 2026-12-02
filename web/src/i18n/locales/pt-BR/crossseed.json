@@ -393,12 +393,6 @@
   "seasonPackRuns": {
     "title": "Execuções recentes de pacote de temporada",
     "noRunsYet": "Nenhuma execução ainda",
-    "runsCount_one": "{{count}} execução",
-    "runsCount_other": "{{count}} execuções",
-    "appliedCount_one": "{{count}} aplicado",
-    "appliedCount_other": "{{count}} aplicados",
-    "failedCount_one": "{{count}} falhou",
-    "failedCount_other": "{{count}} falharam",
     "filterByName": "Filtrar por nome…",
     "refresh": "Atualizar",
     "loadError": "Falha ao carregar execuções de pacotes de temporada.",
@@ -406,12 +400,7 @@
     "noActivity": "Nenhuma atividade de webhook de pacote de temporada ainda.",
     "noMatches": "Nenhuma execução corresponde aos seus filtros.",
     "statusFilter": "Filtro de status",
-    "showStatus": {
-      "applied": "Mostrar aplicados ({{total}})",
-      "ready": "Mostrar prontos ({{total}})",
-      "skipped": "Mostrar ignorados ({{total}})",
-      "failed": "Mostrar com falha ({{total}})"
-    },
+    "showAll": "Mostrar todos ({{total}})",
     "coverage": "Cobertura",
     "episodes": "Episódios",
     "instance": "Instância",

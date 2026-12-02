@@ -393,12 +393,6 @@
   "seasonPackRuns": {
     "title": "Recent season pack runs",
     "noRunsYet": "No runs yet",
-    "runsCount_one": "{{count}} run",
-    "runsCount_other": "{{count}} runs",
-    "appliedCount_one": "{{count}} applied",
-    "appliedCount_other": "{{count}} applied",
-    "failedCount_one": "{{count}} failed",
-    "failedCount_other": "{{count}} failed",
     "filterByName": "Filter by name…",
     "refresh": "Refresh",
     "loadError": "Failed to load season pack runs.",
@@ -406,12 +400,7 @@
     "noActivity": "No season pack webhook activity yet.",
     "noMatches": "No runs match your filters.",
     "statusFilter": "Status filter",
-    "showStatus": {
-      "applied": "Show applied ({{total}})",
-      "ready": "Show ready ({{total}})",
-      "skipped": "Show skipped ({{total}})",
-      "failed": "Show failed ({{total}})"
-    },
+    "showAll": "Show all ({{total}})",
     "coverage": "Coverage",
     "episodes": "Episodes",
     "instance": "Instance",

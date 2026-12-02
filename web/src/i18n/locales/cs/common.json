@@ -721,6 +721,9 @@
     "enabled": "Povoleno",
     "clearSelection": "Zrušit výběr"
   },
+  "listFilter": {
+    "all": "Vše"
+  },
   "indexerWait": {
     "unavailableInProwlarr": "Nedostupné v Prowlarru do {{time}}",
     "prowlarrQueryLimit": "Dosažen limit dotazů Prowlarru"
