@@ -2007,6 +2007,9 @@ paths:
                     description: Web API version of each instance in the response, keyed by instance ID. An empty string means the version is unknown.
                     additionalProperties:
                       type: string
+                  exprError:
+                    type: string
+                    description: The error of the Expression filter in `filters.expr` when it does not compile. The torrent list then has no rows. Absent when the filter compiles.
     post:
       tags:
         - Torrents
@@ -5039,6 +5042,9 @@ paths:
                     description: Web API version of each instance in the response, keyed by instance ID. An empty string means the version is unknown.
                     additionalProperties:
                       type: string
+                  exprError:
+                    type: string
+                    description: The error of the Expression filter in `filters.expr` when it does not compile. The torrent list then has no rows. Absent when the filter compiles.
         '400':
           description: Missing or invalid filters parameter
           content:

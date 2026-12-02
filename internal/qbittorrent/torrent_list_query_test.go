@@ -239,25 +239,27 @@ func TestListTorrentsFollowsOneRule(t *testing.T) {
 	id := ids[0]
 
 	for _, tc := range []struct {
-		name    string
-		filters FilterOptions
-		want    []string
-		count   func(*TorrentCounts) int
+		name      string
+		filters   FilterOptions
+		want      []string
+		count     func(*TorrentCounts) int
+		exprError bool
 	}{
-		{"seeding", FilterOptions{Status: []string{"seeding"}}, []string{"aa", "cc"}, func(c *TorrentCounts) int { return c.Status["seeding"] }},
-		{"completed during a recheck", FilterOptions{Status: []string{"completed"}}, []string{"aa", "cc", "dd"}, func(c *TorrentCounts) int { return c.Status["completed"] }},
-		{"running", FilterOptions{Status: []string{"running"}}, []string{"aa", "bb", "cc"}, func(c *TorrentCounts) int { return c.Status["running"] }},
-		{"a state name in any letter case", FilterOptions{Status: []string{"stalledup"}}, []string{"aa"}, nil},
-		{"stalled_seeding", FilterOptions{Status: []string{"stalled_seeding"}}, []string{"aa"}, func(c *TorrentCounts) int { return c.Status["stalled_uploading"] }},
-		{"a parent category", FilterOptions{Categories: []string{"movies"}}, []string{"aa", "bb"}, func(c *TorrentCounts) int { return c.Categories["movies"] }},
-		{"no tag", FilterOptions{Tags: []string{""}}, []string{"bb", "cc"}, func(c *TorrentCounts) int { return c.Tags[""] }},
-		{"no tracker", FilterOptions{Trackers: []string{""}}, []string{"bb"}, func(c *TorrentCounts) int { return c.Trackers[""] }},
-		{"a tracker before the first tracker health pass", FilterOptions{Trackers: []string{"a.example.invalid"}}, []string{"aa", "dd"}, func(c *TorrentCounts) int { return c.Trackers["a.example.invalid"] }},
-		{"a tracker of a torrent with a blank primary tracker", FilterOptions{Trackers: []string{"new.example.invalid"}}, []string{"cc"}, func(c *TorrentCounts) int { return c.Trackers["new.example.invalid"] }},
-		{"an unknown status", FilterOptions{Status: []string{"tpyo"}}, []string{}, nil},
-		{"an unknown status next to a known one", FilterOptions{Status: []string{"downloading", "tpyo"}}, []string{}, nil},
-		{"an unknown excludeStatus value", FilterOptions{ExcludeStatus: []string{"tpyo"}}, []string{}, nil},
-		{"an expression that does not compile", FilterOptions{Expr: "Ratio >"}, []string{}, nil},
+		{"seeding", FilterOptions{Status: []string{"seeding"}}, []string{"aa", "cc"}, func(c *TorrentCounts) int { return c.Status["seeding"] }, false},
+		{"completed during a recheck", FilterOptions{Status: []string{"completed"}}, []string{"aa", "cc", "dd"}, func(c *TorrentCounts) int { return c.Status["completed"] }, false},
+		{"running", FilterOptions{Status: []string{"running"}}, []string{"aa", "bb", "cc"}, func(c *TorrentCounts) int { return c.Status["running"] }, false},
+		{"a state name in any letter case", FilterOptions{Status: []string{"stalledup"}}, []string{"aa"}, nil, false},
+		{"stalled_seeding", FilterOptions{Status: []string{"stalled_seeding"}}, []string{"aa"}, func(c *TorrentCounts) int { return c.Status["stalled_uploading"] }, false},
+		{"a parent category", FilterOptions{Categories: []string{"movies"}}, []string{"aa", "bb"}, func(c *TorrentCounts) int { return c.Categories["movies"] }, false},
+		{"no tag", FilterOptions{Tags: []string{""}}, []string{"bb", "cc"}, func(c *TorrentCounts) int { return c.Tags[""] }, false},
+		{"no tracker", FilterOptions{Trackers: []string{""}}, []string{"bb"}, func(c *TorrentCounts) int { return c.Trackers[""] }, false},
+		{"a tracker before the first tracker health pass", FilterOptions{Trackers: []string{"a.example.invalid"}}, []string{"aa", "dd"}, func(c *TorrentCounts) int { return c.Trackers["a.example.invalid"] }, false},
+		{"a tracker of a torrent with a blank primary tracker", FilterOptions{Trackers: []string{"new.example.invalid"}}, []string{"cc"}, func(c *TorrentCounts) int { return c.Trackers["new.example.invalid"] }, false},
+		{"an unknown status", FilterOptions{Status: []string{"tpyo"}}, []string{}, nil, false},
+		{"an unknown status next to a known one", FilterOptions{Status: []string{"downloading", "tpyo"}}, []string{}, nil, false},
+		{"an unknown excludeStatus value", FilterOptions{ExcludeStatus: []string{"tpyo"}}, []string{}, nil, false},
+		{"an expression that does not compile", FilterOptions{Expr: "Ratio >"}, []string{}, nil, true},
+		{"an expression that matches nothing", FilterOptions{Expr: "Ratio > 1000"}, []string{}, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			second := tc.filters
@@ -266,6 +268,7 @@ func TestListTorrentsFollowsOneRule(t *testing.T) {
 				resp, err := sm.ListTorrents(t.Context(), TorrentListView{InstanceID: id, Filters: filters, SidebarCounts: true, CacheOnly: true})
 				require.NoError(t, err)
 				require.Equal(t, tc.want, rowHashes(resp), "filters %+v", filters)
+				require.Equal(t, tc.exprError, resp.ExprError != "", "the expression error %q", resp.ExprError)
 				if tc.count != nil {
 					require.Equal(t, len(tc.want), tc.count(resp.Counts), "the sidebar count")
 				}
@@ -273,6 +276,10 @@ func TestListTorrentsFollowsOneRule(t *testing.T) {
 
 			unified, err := sm.ListTorrents(t.Context(), TorrentListView{Unified: true, InstanceIDs: ids, Filters: tc.filters, CacheOnly: true})
 			require.NoError(t, err)
+			require.Equal(t, tc.exprError, unified.ExprError != "", "the expression error of the Unified view %q", unified.ExprError)
+			noInstance, err := sm.ListTorrents(t.Context(), TorrentListView{Unified: true, InstanceIDs: []int{ids[1] + 1}, Filters: tc.filters, CacheOnly: true})
+			require.NoError(t, err)
+			require.Equal(t, tc.exprError, noInstance.ExprError != "", "the expression error of a Unified view with no instance")
 			for _, instanceID := range ids {
 				var got []string
 				for _, row := range unified.CrossInstanceTorrents {
