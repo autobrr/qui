@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/fsops/local"
 )
 
 const versionRecordMigration = "139_add_database_version.sql"
@@ -362,4 +364,65 @@ func TestAFailedMigrationKeepsTheOldMigrationNames(t *testing.T) {
 	live := querySQLiteFile(t, path, "SELECT filename FROM migrations")
 	require.Contains(t, live, "091_drop_unused_timestamp_indexes.sql")
 	require.NotContains(t, live, "093_drop_unused_timestamp_indexes.sql")
+}
+
+func TestOlderCopiesGoAndFilesWithACopyLikeNameStay(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	written := "qui-unversioned-2026-12-01.db"
+	files := []string{
+		written,
+		"qui-unversioned-2026-11-01.db",
+		"qui-unversioned-notadate.db",
+		"qui-2026-10-01.db",
+		"qui-2026-11-01.db",
+		"qui-notadate.db",
+	}
+	for _, name := range files {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0o600))
+	}
+
+	removeOtherCopies(dir, written)
+
+	require.Equal(t, []string{"qui-2026-11-01.db", "qui-notadate.db", "qui-unversioned-2026-12-01.db", "qui-unversioned-notadate.db"}, dataFolderFiles(t, dir))
+}
+
+func TestATemporaryCopyIsStaleFromExactlyOneDay(t *testing.T) {
+	t.Parallel()
+	modified := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		now  time.Time
+		want []string
+	}{
+		{name: "just under one day", now: modified.Add(staleTempCopyAge - time.Nanosecond), want: []string{".qui-pre-migration-1.tmp"}},
+		{name: "exactly one day", now: modified.Add(staleTempCopyAge)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			p := filepath.Join(dir, ".qui-pre-migration-1.tmp")
+			require.NoError(t, os.WriteFile(p, nil, 0o600))
+			require.NoError(t, os.Chtimes(p, modified, modified))
+
+			removeStaleTempCopies(dir, tt.now)
+
+			require.Equal(t, tt.want, dataFolderFiles(t, dir))
+		})
+	}
+}
+
+func TestNoCopyWhenTheDatabaseIsLargerThanTheFreeSpace(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	stat, err := local.NewBackend().Statfs(t.Context(), dir)
+	require.NoError(t, err)
+	databasePath := filepath.Join(dir, "qui.db")
+	require.NoError(t, os.WriteFile(databasePath, nil, 0o600))
+	if err := os.Truncate(databasePath, stat.BytesAvailable+1); err != nil {
+		t.Skipf("the file system cannot hold a sparse file larger than its free space: %v", err)
+	}
+
+	require.ErrorContains(t, checkCopySpace(t.Context(), dir, databasePath), "too few for a copy")
 }
