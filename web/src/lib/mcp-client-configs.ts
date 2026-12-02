@@ -23,7 +23,7 @@ export function mcpClientConfigs(address: string, keyNeeded: boolean): McpClient
       whereKey: "mcp.clients.runInTerminal",
       config: [
         "claude mcp add --transport http qui",
-        address,
+        shellQuote(address),
         ...(keyNeeded ? [`--header "X-API-Key: ${MCP_API_KEY_PLACEHOLDER}"`] : []),
       ].join(" \\\n  "),
     },
@@ -50,4 +50,8 @@ export function mcpClientConfigs(address: string, keyNeeded: boolean): McpClient
       config: json({ servers: { qui: { type: "http", url: address, headers } } }),
     },
   ]
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`
 }

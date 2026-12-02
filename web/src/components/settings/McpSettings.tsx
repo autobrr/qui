@@ -29,7 +29,8 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
   const query = useQuery({ queryKey: MCP_SETTINGS_KEY, queryFn: () => api.getMcpSettings() })
   const mutation = useMutation({
     mutationFn: (settings: McpSettingsValues) => api.updateMcpSettings(settings),
-    onSuccess: (settings) => {
+    onSuccess: async (settings) => {
+      await queryClient.cancelQueries({ queryKey: MCP_SETTINGS_KEY })
       queryClient.setQueryData(MCP_SETTINGS_KEY, settings)
       toast.success(t(settings.enabled ? "mcp.toasts.on" : "mcp.toasts.off"))
     },

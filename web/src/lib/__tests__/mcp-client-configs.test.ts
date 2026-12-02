@@ -18,7 +18,7 @@ function configOf(nameKey: string, keyNeeded: boolean) {
 describe("mcpClientConfigs", () => {
   it("gives each client the address and the API key header", () => {
     expect(configOf("mcp.clients.claudeCode.name", true)).toBe(
-      `claude mcp add --transport http qui \\\n  ${address} \\\n  --header "X-API-Key: ${MCP_API_KEY_PLACEHOLDER}"`
+      `claude mcp add --transport http qui \\\n  '${address}' \\\n  --header "X-API-Key: ${MCP_API_KEY_PLACEHOLDER}"`
     )
     expect(configOf("mcp.clients.codex.name", true)).toBe(
       `[mcp_servers.qui]\nurl = "${address}"\nhttp_headers = { "X-API-Key" = "${MCP_API_KEY_PLACEHOLDER}" }`
@@ -29,6 +29,12 @@ describe("mcpClientConfigs", () => {
     expect(JSON.parse(configOf("mcp.clients.vsCode.name", true))).toEqual({
       servers: { qui: { type: "http", url: address, headers: { "X-API-Key": MCP_API_KEY_PLACEHOLDER } } },
     })
+  })
+
+  it("keeps an address with shell characters in one argument of the Claude Code command", () => {
+    const odd = "https://qui.example.test/a&b c/it's/api/mcp"
+    const claude = mcpClientConfigs(odd, false).find((entry) => entry.nameKey === "mcp.clients.claudeCode.name")
+    expect(claude?.config).toBe("claude mcp add --transport http qui \\\n  'https://qui.example.test/a&b c/it'\\''s/api/mcp'")
   })
 
   it("sends no header when authentication is disabled", () => {
