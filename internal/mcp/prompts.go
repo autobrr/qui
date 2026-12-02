@@ -47,7 +47,7 @@ var healthCheckPrompt = namedPrompt{
 	text: `Check the health of my qBittorrent instances in qui, and change nothing.
 
 1. Call list_instances. Note each instance that qui does not reach.
-2. For each instance that qui reaches, call summarize_torrents with no filter, and read the counts of the statuses errored, unregistered, tracker_down and tracker_error.
+2. For each instance that qui reaches, call summarize_torrents with no filter, and read the counts of the statuses errored, unregistered, tracker_down and tracker_error. When tracker_health is false, qui cannot check the trackers of that instance: report that, and do not count it as healthy.
 3. For each of these statuses with a count above zero, call search_torrents with that status, the fields name, state, category and tracker, and a limit of 10, to name the torrents.
 4. For a few of those torrents, call get_torrent with the part trackers, and read the message of each tracker that does not work.
 

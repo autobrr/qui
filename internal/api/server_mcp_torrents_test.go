@@ -32,7 +32,7 @@ func listTorrentJSON(hash, name, category, tags, state, tracker string, size, le
 		`"progress":1,"added_on":1,"save_path":"/data","content_path":"/data/` + name + `","tracker":"` + tracker + `"}`
 }
 
-func startListQBittorrent(t *testing.T) *httptest.Server {
+func startListQBittorrent(t *testing.T, webAPI string) *httptest.Server {
 	t.Helper()
 	torrents := `"` + listHashTV1 + `":` + listTorrentJSON(listHashTV1, "Show.Alpha.S01", "tv", "hd", "uploading", listTrackerA, 300, 0) + `,` +
 		`"` + listHashTV2 + `":` + listTorrentJSON(listHashTV2, "Show.Beta.S02", "tv", "hd, old", "stalledUP", listTrackerA, 500, 0) + `,` +
@@ -40,7 +40,7 @@ func startListQBittorrent(t *testing.T) *httptest.Server {
 		`"` + listHashMovie + `":` + listTorrentJSON(listHashMovie, "Film.Delta", "movies", "", "downloading", listTrackerB, 900, 400) + `,` +
 		`"` + listHashOther + `":` + listTorrentJSON(listHashOther, "Misc.Epsilon", "", "", "error", listTrackerB, 50, 0)
 	responses := map[string]string{
-		"/api/v2/app/webapiVersion":   "2.16.0",
+		"/api/v2/app/webapiVersion":   webAPI,
 		"/api/v2/app/version":         "v5.2.0",
 		"/api/v2/auth/login":          "Ok.",
 		"/api/v2/app/preferences":     `{"save_path":"/data"}`,
@@ -66,10 +66,10 @@ func startListQBittorrent(t *testing.T) *httptest.Server {
 	return srv
 }
 
-func newTorrentListRig(t *testing.T) *permissionRig {
+func newTorrentListRig(t *testing.T, webAPI string) *permissionRig {
 	t.Helper()
 	rig := newPermissionRig(t)
-	instance, err := rig.deps.InstanceStore.Create(t.Context(), "stub", startListQBittorrent(t).URL, "admin", "secret", nil, nil, false, nil)
+	instance, err := rig.deps.InstanceStore.Create(t.Context(), "stub", startListQBittorrent(t, webAPI).URL, "admin", "secret", nil, nil, false, nil)
 	require.NoError(t, err)
 	require.Equal(t, 1, instance.ID)
 	return rig
@@ -84,9 +84,8 @@ type listedRow struct {
 }
 
 type listedTotals struct {
-	Total         int   `json:"total"`
-	Size          int64 `json:"size"`
-	RemainingSize int64 `json:"remaining_size"`
+	Total int   `json:"total"`
+	Size  int64 `json:"size"`
 }
 
 type torrentSearchAnswer struct {
@@ -110,11 +109,12 @@ type summaryAnswer struct {
 	Torrents *[]listedRow `json:"torrents"`
 	Matches  listedTotals `json:"matches"`
 	Instance struct {
-		Total      int                `json:"total"`
-		Status     []countEntryAnswer `json:"status"`
-		Categories countGroupAnswer   `json:"categories"`
-		Tags       countGroupAnswer   `json:"tags"`
-		Trackers   countGroupAnswer   `json:"trackers"`
+		Total         int                `json:"total"`
+		TrackerHealth bool               `json:"tracker_health"`
+		Status        []countEntryAnswer `json:"status"`
+		Categories    countGroupAnswer   `json:"categories"`
+		Tags          countGroupAnswer   `json:"tags"`
+		Trackers      countGroupAnswer   `json:"trackers"`
 	} `json:"instance"`
 }
 
@@ -138,7 +138,7 @@ func countOf(t *testing.T, entries []countEntryAnswer, name string) countEntryAn
 }
 
 func TestMCPSearchTorrentsPagesTheRowsOfACategorySortedBySize(t *testing.T) {
-	rig := newTorrentListRig(t)
+	rig := newTorrentListRig(t, "2.16.0")
 	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelRead}))
 
 	first := structured[torrentSearchAnswer](t, callTool(t, session, "search_torrents",
@@ -160,14 +160,14 @@ func TestMCPSearchTorrentsPagesTheRowsOfACategorySortedBySize(t *testing.T) {
 	require.Equal(t, []string{listHashMovie}, rowHashes(picked.Torrents))
 	require.Nil(t, picked.Torrents[0].Name)
 	require.Equal(t, "https://two.example.invalid", *picked.Torrents[0].Tracker, "the tracker comes in Hidden form")
-	require.Equal(t, listedTotals{Total: 1, Size: 900, RemainingSize: 400}, picked.Matches)
+	require.Equal(t, listedTotals{Total: 1, Size: 900}, picked.Matches)
 
 	result := callTool(t, session, "search_torrents", `{"instance_id":1,"limit":101}`)
 	require.True(t, result.IsError, "a page holds at most 100 rows")
 }
 
 func TestMCPSummarizeTorrentsCountsTheMatchesAndTheInstance(t *testing.T) {
-	rig := newTorrentListRig(t)
+	rig := newTorrentListRig(t, "2.16.0")
 	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelRead}))
 
 	summary := structured[summaryAnswer](t, callTool(t, session, "summarize_torrents", `{"instance_id":1,"filter":{"categories":["tv"],"hide_tags":["old"]}}`))
@@ -176,6 +176,7 @@ func TestMCPSummarizeTorrentsCountsTheMatchesAndTheInstance(t *testing.T) {
 
 	instance := summary.Instance
 	require.Equal(t, 5, instance.Total)
+	require.True(t, instance.TrackerHealth)
 	require.Equal(t, countEntryAnswer{Name: "tv", Count: 3, Size: 900}, instance.Categories.Values[0])
 	require.Equal(t, countEntryAnswer{Name: "movies", Count: 1, Size: 900}, countOf(t, instance.Categories.Values, "movies"))
 	require.Equal(t, countEntryAnswer{Name: "", Count: 1, Size: 50}, countOf(t, instance.Categories.Values, ""))
@@ -197,7 +198,7 @@ func TestMCPSummarizeTorrentsCountsTheMatchesAndTheInstance(t *testing.T) {
 }
 
 func TestMCPTorrentToolsTellABrokenExpressionFromNoMatch(t *testing.T) {
-	rig := newTorrentListRig(t)
+	rig := newTorrentListRig(t, "2.16.0")
 	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelRead}))
 
 	for _, tool := range []string{"search_torrents", "summarize_torrents"} {
@@ -237,4 +238,22 @@ func TestMCPHealthCheckPrompt(t *testing.T) {
 	withoutTorrents := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaInstances, Level: models.LevelRead}))
 	_, err = withoutTorrents.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "health_check"})
 	require.Error(t, err, "a key without Torrents: read gets no prompt that needs the torrent tools")
+}
+
+func TestMCPTorrentToolsSayWhenAnInstanceReportsNoTrackerHealth(t *testing.T) {
+	rig := newTorrentListRig(t, "2.11.2")
+	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelRead}))
+
+	instance := structured[summaryAnswer](t, callTool(t, session, "summarize_torrents", `{"instance_id":1}`)).Instance
+	require.False(t, instance.TrackerHealth)
+	for _, status := range instance.Status {
+		require.NotContains(t, []string{"unregistered", "tracker_down", "tracker_error"}, status.Name, "a count that qui cannot tell would read as healthy")
+	}
+	require.Equal(t, 1, countOf(t, instance.Status, "errored").Count)
+
+	for _, tool := range []string{"search_torrents", "summarize_torrents"} {
+		result := callTool(t, session, tool, `{"instance_id":1,"filter":{"status":["unregistered"]}}`)
+		require.True(t, result.IsError, tool)
+		require.Contains(t, toolText(result), "does not report tracker health", tool)
+	}
 }

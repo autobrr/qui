@@ -5,8 +5,10 @@ package mcp
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 )
 
 type torrentStatus string
@@ -16,6 +18,14 @@ var torrentStatuses = []torrentStatus{
 	"stalled", "stalled_seeding", "stalled_downloading", "checking", "moving", "errored",
 	"unregistered", "tracker_down", "tracker_error",
 }
+
+var trackerHealthStatuses = []torrentStatus{"unregistered", "tracker_down", "tracker_error"}
+
+func isTrackerHealthStatus(status torrentStatus) bool {
+	return slices.Contains(trackerHealthStatuses, status)
+}
+
+var errNoTrackerHealth = errors.New("qBittorrent on this instance does not report tracker health, so qui cannot tell which torrents are unregistered, tracker_down or tracker_error; a newer qBittorrent on that instance reports it")
 
 type torrentFilter struct {
 	Text       string          `json:"text,omitempty" jsonschema:"the words of the search box of the torrent list: they match the name, the category, the tags or the hash, and a word that starts with - hides the torrents that contain it"`
