@@ -27,6 +27,7 @@ For a job that no other tool does, find its Operation with search_operations, re
 type namedTool struct {
 	name       string
 	operations []string
+	needs      *models.Permission
 	add        func(*sdk.Server, toolCaller)
 }
 
@@ -44,9 +45,14 @@ func (c toolCaller) generalRead(key string) generalOperation {
 	return operationCatalog().generalRead(key)
 }
 
-var namedTools = []namedTool{listInstancesTool, getTorrentTool, addTorrentTool, setSpeedLimitsTool}
+var namedTools = []namedTool{listInstancesTool, getTorrentTool,
+	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool,
+	addTorrentTool, setSpeedLimitsTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {
+	if t.needs != nil && key != nil && !key.Allows(t.needs.Area, t.needs.Level) {
+		return false
+	}
 	for _, route := range t.operations {
 		if !operationCatalog().named(t.name, route).op.allowedFor(key) {
 			return false
