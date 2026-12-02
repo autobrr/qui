@@ -135,20 +135,22 @@ export function SeasonPackRunsPanel({
                 label={t("seasonPackRuns.statusFilter")}
                 options={STATUS_FILTERS.map(filter => ({ value: filter, label: t(STATUS_FILTER_LABEL_KEYS[filter]), count: searchedCounts[filter] }))}
               />
-              <div className="relative w-full sm:ml-auto sm:w-56">
-                <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  type="search"
-                  value={search}
-                  onChange={event => setSearch(event.target.value)}
-                  placeholder={t("seasonPackRuns.filterByName")}
-                  className="h-8 pl-8 text-xs"
-                />
+              <div className="flex flex-col gap-2 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
+                <div className="relative w-full sm:w-56">
+                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    value={search}
+                    onChange={event => setSearch(event.target.value)}
+                    placeholder={t("seasonPackRuns.filterByName")}
+                    className="h-8 pl-8 text-xs"
+                  />
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={isFetching} className="self-end sm:self-auto">
+                  <RefreshCw className={`mr-2 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+                  {t("seasonPackRuns.refresh")}
+                </Button>
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={isFetching} className="self-end sm:self-auto">
-                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-                {t("seasonPackRuns.refresh")}
-              </Button>
             </div>
 
             {error ? (
