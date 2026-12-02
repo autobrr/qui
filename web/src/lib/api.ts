@@ -172,6 +172,7 @@ import type {
   TransferHistoryDeletesAnswer,
   TransferHistoryDeletesQuery,
   LatestRelease,
+  RunningRelease,
   UpdateChannel,
   UpdateChannelSettings
 } from "@/types"
@@ -2524,9 +2525,13 @@ class ApiClient {
     return response ?? null
   }
 
-  async getWhatsNew(): Promise<LatestRelease | null> {
-    const response = await this.request<LatestRelease | null>("/version/whats-new")
+  async getWhatsNew(): Promise<RunningRelease | null> {
+    const response = await this.request<RunningRelease | null>("/version/whats-new")
     return response ?? null
+  }
+
+  async dismissWhatsNewPrompt(): Promise<void> {
+    await this.request<void>("/version/whats-new/prompt", { method: "DELETE" })
   }
 
   async getUpdateChannel(): Promise<UpdateChannelSettings> {

@@ -248,6 +248,13 @@ jobs:
         if: env.NIGHTLY == 'true'
         run: git tag "$RELEASE_TAG"
 
+      - name: Write the nightly changelog from local git
+        if: env.NIGHTLY == 'true'
+        run: |
+          config="$RUNNER_TEMP/goreleaser.nightly.yml"
+          yq '.changelog.use = "git"' .goreleaser.release.yml >"$config"
+          echo "RELEASE_CONFIG=$config" >>"$GITHUB_ENV"
+
       - name: Download web production build
         uses: actions/download-artifact@v8
         with:
@@ -329,7 +336,9 @@ jobs:
         with:
           distribution: goreleaser-pro
           version: "~> v2"
-          args: ${{ env.RELEASE_TAG != '' && 'release --clean --config .goreleaser.release.yml' || 'release --skip=publish --snapshot --clean --config .goreleaser.release.yml' }}
+          args: >-
+            ${{ env.RELEASE_TAG != '' && 'release --clean' || 'release --skip=publish --snapshot --clean' }}
+            --config ${{ env.RELEASE_CONFIG || '.goreleaser.release.yml' }}
         env:
           GORELEASER_CURRENT_TAG: ${{ env.RELEASE_TAG }}
           GORELEASER_PREVIOUS_TAG: ${{ env.PREVIOUS_TAG }}
