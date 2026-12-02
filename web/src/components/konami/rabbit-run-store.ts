@@ -4,7 +4,7 @@
  */
 
 import { useSyncExternalStore } from "react"
-import { isClientSettingsLoaded, parseJsonNumber, readClientSetting, useClientSetting, writeClientSetting } from "@/lib/client-settings"
+import { isClientSettingsLoaded, parseJsonNumber, readClientSetting, subscribeClientSettingsLoaded, useClientSetting, writeClientSetting } from "@/lib/client-settings"
 import { jumpRabbitRun, newRabbitRun, stepRabbitRun, type RabbitRun } from "./rabbit-run"
 
 const LONGEST_FRAME_MS = 50
@@ -25,6 +25,8 @@ function show(next: RabbitRun) {
 function saveBestScore(score: number) {
   if (isClientSettingsLoaded() && score > readClientSetting(BEST_SCORE_KEY, BEST_SCORE)) writeClientSetting(BEST_SCORE_KEY, score)
 }
+
+subscribeClientSettingsLoaded(() => saveBestScore(game.best))
 
 function onFrame(now: number) {
   const next = stepRabbitRun(game, Math.min(now - lastFrameAt, LONGEST_FRAME_MS), Math.random)

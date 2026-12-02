@@ -152,6 +152,20 @@ describe("useBestScore", () => {
     expect(best.result.current).toBe(game.result.current.best)
   })
 
+  it.each<{ name: string; saved: Record<string, string>; expected: (earlier: number) => string }>([
+    { name: "saves a best score from before the settings loaded once they load", saved: {},expected: (earlier: number) => String(earlier) },
+    { name: "keeps a higher saved score when the settings load after a run", saved: { [BEST_SCORE_KEY]: "9000" }, expected: () => "9000" },
+  ])("$name", ({ saved, expected }) => {
+    const game = renderHook(() => useRabbitRun())
+    runIntoAnObstacle(game.result)
+    const earlier = game.result.current.best
+    expect(earlier).toBeGreaterThan(0)
+
+    loadSavedSettings(saved)
+
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe(expected(earlier))
+  })
+
   it("saves a best score from before the settings loaded when the next run ends", () => {
     const game = renderHook(() => useRabbitRun())
     runIntoAnObstacle(game.result)
