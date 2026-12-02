@@ -152,7 +152,7 @@ Follow these steps on Linux and macOS when you use SQLite:
 
 When qui v1.38.0 or newer starts and is about to apply a database migration to a SQLite database that already holds data, it first saves a copy of the database. Updates that apply no migration make no copy, and a new, empty database gets no copy. This works for every install method: web UI updates, `qui update`, Docker, packages, and manual downloads.
 
-The copy sits in the folder that holds `qui.db`: the config folder (`~/.config/qui` on Linux and macOS, `%APPDATA%\qui` on Windows, `/config` in Docker), or the `dataDir` folder when `dataDir` is set in `config.toml`.
+The copy sits in the folder that holds `qui.db`: the config folder (`~/.config/qui` on Linux and macOS, `%APPDATA%\qui` on Windows, `/config` in Docker, or the `--config-dir` folder), or the `dataDir` folder when `dataDir` is set in `config.toml` or in `QUI__DATA_DIR`.
 
 - **Release builds:** `qui-v<version>.db` names the version that ran before the update, so `qui-v1.38.0.db` pairs with the binary backup `qui-v1.38.0.bak` (`qui-v1.38.0.bak.exe` on Windows).
 - **Updates from v1.37.x and older:** The first update from v1.37.x or older names the copy after the date in UTC, for example `qui-2026-12-02.db`. Restore that date-named copy to roll back to v1.37.x or older. If you ran a nightly build before you updated, the date-named copy can also hold the database changes of that nightly.
