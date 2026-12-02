@@ -17,7 +17,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/buildinfo"
-	"github.com/autobrr/qui/internal/fsops/local"
+	"github.com/autobrr/qui/internal/fsops"
 )
 
 type PreMigrationCopy struct {
@@ -114,8 +114,12 @@ func newestStableCopy(copies []copyFile) string {
 	return newest.name
 }
 
+func (db *DB) preMigrationCopyDir() string {
+	return filepath.Dir(db.sqlitePath)
+}
+
 func (db *DB) takePreMigrationCopy(ctx context.Context, name string) PreMigrationCopy {
-	dir := filepath.Dir(db.sqlitePath)
+	dir := db.preMigrationCopyDir()
 	path := filepath.Join(dir, name)
 	databaseBytes, _ := fileSize(db.sqlitePath)
 	log.Info().Str("path", path).Int64("databaseBytes", databaseBytes).Msg("Saving a copy of the database before the migration")
@@ -131,7 +135,7 @@ func (db *DB) takePreMigrationCopy(ctx context.Context, name string) PreMigratio
 }
 
 func (db *DB) writePreMigrationCopy(ctx context.Context, dir, path string) (int64, error) {
-	if err := checkCopySpace(ctx, dir, db.sqlitePath); err != nil {
+	if err := db.checkCopySpace(ctx); err != nil {
 		return 0, err
 	}
 	tmp, err := os.CreateTemp(dir, tempCopyPattern)
@@ -226,18 +230,47 @@ func (db *DB) failUnfinishedTransfers(ctx context.Context, path string) (err err
 	return nil
 }
 
-func checkCopySpace(ctx context.Context, dir, databasePath string) error {
-	size, err := fileSize(databasePath)
+type copySpace struct {
+	databaseBytes int64
+	disk          *fsops.StatfsResult
+}
+
+func (db *DB) readCopySpace(ctx context.Context) (copySpace, error) {
+	size, err := fileSize(db.sqlitePath)
 	if err != nil {
-		return fmt.Errorf("read the size of the database: %w", err)
+		return copySpace{}, fmt.Errorf("read the size of the database: %w", err)
 	}
-	stat, err := local.NewBackend().Statfs(ctx, dir)
+	disk, err := db.statfs(ctx, db.preMigrationCopyDir())
 	if err != nil {
-		return fmt.Errorf("read free disk space: %w", err)
+		return copySpace{}, fmt.Errorf("read free disk space: %w", err)
 	}
-	limit := LowDiskLimit(stat.BytesTotal)
-	if stat.BytesAvailable-size < limit {
-		return fmt.Errorf("the disk of the data folder has %d bytes free, too few for a copy of %d bytes that leaves %d bytes free", stat.BytesAvailable, size, limit)
+	return copySpace{databaseBytes: size, disk: disk}, nil
+}
+
+func (s copySpace) fits() bool {
+	return s.disk.BytesAvailable-s.databaseBytes >= LowDiskLimit(s.disk.BytesTotal)
+}
+
+type PreMigrationCopySpace struct {
+	Fits      bool  `json:"fits"`
+	FreeBytes int64 `json:"freeBytes"`
+}
+
+func (db *DB) PreMigrationCopySpace(ctx context.Context) (PreMigrationCopySpace, error) {
+	space, err := db.readCopySpace(ctx)
+	if err != nil {
+		return PreMigrationCopySpace{}, err
+	}
+	return PreMigrationCopySpace{Fits: space.fits(), FreeBytes: space.disk.BytesAvailable}, nil
+}
+
+func (db *DB) checkCopySpace(ctx context.Context) error {
+	space, err := db.readCopySpace(ctx)
+	if err != nil {
+		return err
+	}
+	if !space.fits() {
+		return fmt.Errorf("the disk of the data folder has %d bytes free, too few for a copy of %d bytes that leaves %d bytes free", space.disk.BytesAvailable, space.databaseBytes, LowDiskLimit(space.disk.BytesTotal))
 	}
 	return nil
 }

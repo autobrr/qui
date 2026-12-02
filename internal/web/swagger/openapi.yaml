@@ -7189,8 +7189,8 @@ paths:
       summary: Read the database shrink status
       description: >-
         Returns the size of the SQLite database file, the free space on its disk, and the space that a shrink needs: up to
-        two times the size of the file. It also returns whether a shrink is pending and the outcome of the shrink at the
-        last start, until the web UI dismisses it. On Postgres, available is false and the other numbers are zero. An API
+        two times the size of the file. It also returns whether the Pre-migration copy fits on the disk, whether a shrink
+        is pending, and the outcome of the shrink at the last start, until the web UI dismisses it. On Postgres, available is false and the other numbers are zero. An API
         key with an instance limit cannot use this route.
       responses:
         '200':
@@ -11442,6 +11442,7 @@ components:
         - fileBytes
         - freeBytes
         - needBytes
+        - preMigrationCopy
         - restartAvailable
         - pending
       properties:
@@ -11460,6 +11461,20 @@ components:
           type: integer
           format: int64
           description: The free space that a shrink needs, two times the size of the file
+        preMigrationCopy:
+          type: object
+          description: Whether the Pre-migration copy that qui saves before an update migrates the database fits on the disk of the folder where the copy goes. When the database file is a symlink, that is the folder of the link. Zero values on Postgres.
+          required:
+            - fits
+            - freeBytes
+          properties:
+            fits:
+              type: boolean
+              description: True when the disk has room for the copy and still leaves 5% of the disk, at most 1 GB, free
+            freeBytes:
+              type: integer
+              format: int64
+              description: The free space on the disk of the folder where the copy goes
         restartAvailable:
           type: boolean
           description: False where qui cannot restart itself. The shrink then runs at the next start.

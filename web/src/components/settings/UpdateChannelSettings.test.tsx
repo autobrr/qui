@@ -14,7 +14,8 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { api } from "@/lib/api"
 import { server } from "@/test/msw/server"
-import type { UpdateChannel } from "@/types"
+import { formatBytes } from "@/lib/utils"
+import type { DatabaseShrinkStatus, UpdateChannel } from "@/types"
 
 vi.mock("@/components/ui/select", () => ({
   Select: ({ value, onValueChange, disabled, children }: { value: string; onValueChange: (value: string) => void; disabled?: boolean; children: ReactNode }) => (
@@ -32,6 +33,8 @@ let channel: UpdateChannel
 let buildChannel: UpdateChannel
 let saved: unknown[]
 let latestRequests: number
+let engine: string | null
+let shrink: DatabaseShrinkStatus
 
 function LatestVersion() {
   const query = useQuery({ queryKey: ["latest-version", "update-check"], queryFn: () => api.getUpdateCheck() })
@@ -61,7 +64,13 @@ beforeEach(() => {
   buildChannel = "stable"
   saved = []
   latestRequests = 0
+  engine = "sqlite"
+  shrink = { available: true, fileBytes: 50 * 1024 * 1024, freeBytes: 10 * 1024 * 1024 * 1024, needBytes: 100 * 1024 * 1024, preMigrationCopy: { fits: true, freeBytes: 10 * 1024 * 1024 * 1024 }, restartAvailable: true, pending: false }
   server.use(
+    http.get("*/api/application/info", () => engine === null
+      ? new HttpResponse(null, { status: 500 })
+      : HttpResponse.json({ database: { engine, target: "" }, experimentalFeatures: [] })),
+    http.get("*/api/database/shrink", () => HttpResponse.json(shrink)),
     http.get("*/api/update-channel", () => HttpResponse.json({ channel, buildChannel })),
     http.put("*/api/update-channel", async ({ request }) => {
       const body = await request.json()
@@ -88,7 +97,7 @@ it("asks before it switches from Stable to Nightly, and keeps Stable and saves n
 
   const dialog = await screen.findByRole("alertdialog")
   expect(within(dialog).getByText("Switch to Nightly?")).toBeTruthy()
-  expect(within(dialog).getByText(/back up the qui config folder first/)).toBeTruthy()
+  expect(await within(dialog).findByText(/qui saves a copy in the data folder, so that you can go back to Stable/)).toBeTruthy()
   expect(screen.getByLabelText<HTMLSelectElement>("Update channel").value).toBe("stable")
 
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
@@ -168,9 +177,100 @@ it("saves nothing when the user picks the channel that already shows", async () 
   expect(saved).toEqual([])
 })
 
-it("tells a nightly build on Stable that it stays on its build until a newer stable release", async () => {
+async function openNightlyDialog() {
+  renderSettings()
+  fireEvent.change(await screen.findByLabelText("Update channel"), { target: { value: "nightly" } })
+  return screen.findByRole("alertdialog")
+}
+
+it("tells a SQLite user that qui saves a copy, and shows no low-space line when the copy fits", async () => {
+  const dialog = await openNightlyDialog()
+
+  expect(await within(dialog).findByText(/Nightly builds come from the latest development code\. .* Before a nightly changes the database, qui saves a copy in the data folder/)).toBeTruthy()
+  await waitFor(() => expect(within(dialog).queryByRole("status")).toBeNull())
+  expect(within(dialog).queryByText(/pg_dump/)).toBeNull()
+  expect(within(dialog).queryByText(/back up the qui config folder/)).toBeNull()
+})
+
+it("warns a SQLite user when the server says the copy does not fit, with the free space of the folder where the copy goes", async () => {
+  shrink = { ...shrink, fileBytes: 2 * 1024 * 1024 * 1024, freeBytes: 40 * 1024 * 1024 * 1024, preMigrationCopy: { fits: false, freeBytes: 2.5 * 1024 * 1024 * 1024 } }
+  const dialog = await openNightlyDialog()
+
+  const line = await within(dialog).findByRole("status")
+  expect(line.textContent).toBe(`Your database is ${formatBytes(shrink.fileBytes)} and the disk has ${formatBytes(shrink.preMigrationCopy.freeBytes)} free. qui keeps part of the disk free, so it may not have room for a copy.`)
+  expect(line.closest("#" + CSS.escape(dialog.getAttribute("aria-describedby") ?? ""))).toBeNull()
+  expect(within(dialog).getByText(/qui saves a copy in the data folder if the disk has room for it\. To keep a way back to Stable, back up the database first\./)).toBeTruthy()
+  expect(within(dialog).queryByText(/so that you can go back to Stable/)).toBeNull()
+})
+
+it("asks a SQLite user for a backup first while the shrink status loads", async () => {
+  server.use(http.get("*/api/database/shrink", () => new Promise<never>(() => undefined)))
+  const dialog = await openNightlyDialog()
+
+  expect(await within(dialog).findByText(/qui saves a copy in the data folder if the disk has room for it\. To keep a way back to Stable, back up the database first\./)).toBeTruthy()
+  expect(within(dialog).queryByText(/so that you can go back to Stable/)).toBeNull()
+  expect(within(dialog).queryByRole("status")).toBeNull()
+})
+
+it("asks a SQLite user for a backup first when the shrink status fails", async () => {
+  let shrinkRequests = 0
+  server.use(http.get("*/api/database/shrink", () => {
+    shrinkRequests++
+    return HttpResponse.json({ error: "read free disk space" }, { status: 500 })
+  }))
+  const dialog = await openNightlyDialog()
+
+  await waitFor(() => expect(shrinkRequests).toBe(1))
+  expect(await within(dialog).findByText(/qui saves a copy in the data folder if the disk has room for it\. To keep a way back to Stable, back up the database first\./)).toBeTruthy()
+  expect(within(dialog).queryByText(/so that you can go back to Stable/)).toBeNull()
+  expect(within(dialog).queryByRole("status")).toBeNull()
+})
+
+it("tells a Postgres user that qui keeps no copy and to run pg_dump first", async () => {
+  engine = "postgres"
+  shrink = { ...shrink, available: false, preMigrationCopy: { fits: false, freeBytes: 0 } }
+  const dialog = await openNightlyDialog()
+
+  expect(await within(dialog).findByText(/qui keeps no copy of a Postgres database\. To keep a way back to Stable, back up the database with pg_dump first\./)).toBeTruthy()
+  expect(within(dialog).queryByText(/qui saves a copy/)).toBeNull()
+  expect(within(dialog).queryByRole("status")).toBeNull()
+})
+
+it("asks for a backup of the database, and names no copy and no pg_dump, while the database engine is unknown", async () => {
+  engine = null
+  const dialog = await openNightlyDialog()
+
+  expect(within(dialog).getByText("Nightly builds come from the latest development code. After you install one, qui can't go back to Stable until the next stable release comes out. To keep a way back to Stable, back up the database first.")).toBeTruthy()
+  expect(within(dialog).queryByText(/qui saves a copy/)).toBeNull()
+  expect(within(dialog).queryByText(/pg_dump/)).toBeNull()
+  expect(within(dialog).queryByRole("status")).toBeNull()
+})
+
+it("tells a nightly build on Stable on SQLite to restore the copy of the database, with a link to the rollback steps", async () => {
   buildChannel = "nightly"
   renderSettings()
 
-  expect(await screen.findByText(/This nightly build stays installed until a newer stable release ships/)).toBeTruthy()
+  const link = await screen.findByRole("link", { name: "restore the copy of the database" })
+  expect(link.getAttribute("href")).toBe("https://getqui.com/docs/getting-started/installation#roll-back-an-update")
+  expect(link.closest("p")?.textContent).toBe("This nightly build stays installed until a newer stable release ships. qui never downgrades, because a nightly can change the database in ways that an older release cannot read. To go back to Stable, restore the copy of the database that qui saved before the update, or your own backup from before it.")
+})
+
+it("tells a nightly build on Stable on Postgres to restore a pg_dump backup, with a link to the rollback steps", async () => {
+  buildChannel = "nightly"
+  engine = "postgres"
+  renderSettings()
+
+  const link = await screen.findByRole("link", { name: "restore a pg_dump backup" })
+  expect(link.getAttribute("href")).toBe("https://getqui.com/docs/getting-started/installation#roll-back-an-update")
+  expect(link.closest("p")?.textContent).toMatch(/qui never downgrades, .* To go back to Stable, restore a pg_dump backup from before the update\.$/)
+  expect(screen.queryByText(/copy of the database/)).toBeNull()
+})
+
+it("tells a nightly build on Stable that it never downgrades, and names no way back while the engine is unknown", async () => {
+  buildChannel = "nightly"
+  engine = null
+  renderSettings()
+
+  expect(await screen.findByText("This nightly build stays installed until a newer stable release ships. qui never downgrades, because a nightly can change the database in ways that an older release cannot read.")).toBeTruthy()
+  expect(screen.queryByRole("link")).toBeNull()
 })
