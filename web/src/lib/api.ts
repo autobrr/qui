@@ -2524,6 +2524,11 @@ class ApiClient {
     return response ?? null
   }
 
+  async getWhatsNew(): Promise<LatestRelease | null> {
+    const response = await this.request<LatestRelease | null>("/version/whats-new")
+    return response ?? null
+  }
+
   async getUpdateChannel(): Promise<UpdateChannelSettings> {
     return this.request<UpdateChannelSettings>("/update-channel")
   }

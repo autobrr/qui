@@ -48,9 +48,10 @@ func TestCheckNewVersionAsksTheMirrorForTheChannel(t *testing.T) {
 	require.True(t, newer)
 	require.Equal(t, "v1.38.0-nightly.20261201", release.TagName)
 
-	newer, _, err = checker.CheckNewVersion(t.Context(), "v1.37.2", ChannelStable)
+	newer, release, err = checker.CheckNewVersion(t.Context(), "v1.37.2", ChannelStable)
 	require.NoError(t, err)
 	require.False(t, newer)
+	require.Equal(t, "v1.38.0-nightly.20261201", release.TagName)
 
 	require.Equal(t, []string{"channel=nightly", ""}, queries)
 	require.Equal(t, []string{"/repos/autobrr/qui/releases/latest", "/repos/autobrr/qui/releases/latest"}, paths)

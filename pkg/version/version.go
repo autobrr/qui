@@ -146,11 +146,7 @@ func (c *Checker) CheckNewVersion(ctx context.Context, version string, channel C
 		return false, nil, err
 	}
 
-	if !newAvailable {
-		return false, nil, nil
-	}
-
-	return true, release, nil
+	return newAvailable, release, nil
 }
 
 func (c *Checker) compareVersions(version string, release *Release, channel Channel) (bool, string, error) {

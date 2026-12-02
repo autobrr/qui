@@ -38,6 +38,11 @@ function LatestVersion() {
   return <p>{query.data?.tag_name ?? "no update"}</p>
 }
 
+function RunningNotes() {
+  const query = useQuery({ queryKey: ["whats-new"], queryFn: () => api.getWhatsNew() })
+  return <p>{query.data ? `notes ${query.data.tag_name}` : "no notes"}</p>
+}
+
 function renderSettings() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -45,6 +50,7 @@ function renderSettings() {
       <TooltipProvider>
         <UpdateChannelSettings />
         <LatestVersion />
+        <RunningNotes />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -68,7 +74,8 @@ beforeEach(() => {
       return channel === "nightly"
         ? HttpResponse.json({ tag_name: "v1.38.0-nightly.20261201", html_url: "https://example.invalid", published_at: "2026-12-01T02:40:00Z", body: "" })
         : new HttpResponse(null, { status: 204 })
-    })
+    }),
+    http.get("*/api/version/whats-new", () => new HttpResponse(null, { status: 204 }))
   )
 })
 
@@ -132,6 +139,23 @@ it("drops the update of the old channel when the check of the new channel fails"
 
   expect(await screen.findByText("no update")).toBeTruthy()
   expect(latestRequests).toBe(2)
+})
+
+it("shows the notes of the running version that the new channel finds", async () => {
+  server.use(
+    http.get("*/api/version/latest", () => new HttpResponse(null, { status: 204 })),
+    http.get("*/api/version/whats-new", () => channel === "nightly"
+      ? HttpResponse.json({ tag_name: "v1.38.0-nightly.20261201", html_url: "https://example.invalid", published_at: "2026-12-01T02:40:00Z", body: "" })
+      : new HttpResponse(null, { status: 204 }))
+  )
+  renderSettings()
+  const select = await screen.findByLabelText("Update channel")
+  await screen.findByText("no notes")
+
+  fireEvent.change(select, { target: { value: "nightly" } })
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Switch to Nightly" }))
+
+  expect(await screen.findByText("notes v1.38.0-nightly.20261201")).toBeTruthy()
 })
 
 it("saves nothing when the user picks the channel that already shows", async () => {

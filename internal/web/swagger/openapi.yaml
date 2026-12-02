@@ -7050,6 +7050,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/version/whats-new:
+    get:
+      tags:
+        - System
+      summary: Get the release notes of the running version
+      description: Returns the release that the last successful update check found when that release is the running version. Versions compare as parsed versions, so a leading v does not matter.
+      responses:
+        '200':
+          description: The release of the running version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LatestVersionResponse'
+        '204':
+          description: No release notes of the running version, because no update check has succeeded, update checks are off, the newest release on the update channel is another version, or the build is a development build
+
   /api/update-channel:
     get:
       tags:
