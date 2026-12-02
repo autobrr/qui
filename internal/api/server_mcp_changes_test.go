@@ -80,6 +80,7 @@ func newCeilingRig(t *testing.T, clock *fakeClock) *permissionRig {
 	deps.Config, err = config.New(t.TempDir(), "test")
 	require.NoError(t, err)
 	deps.Experimental = experimental.New([]string{string(experimental.MCP)})
+	turnMCPOn(t, deps)
 	server := NewServer(deps)
 	server.mcpCalls = qmcp.NewCallCeiling(clock.Now)
 	router, err := server.Handler()
