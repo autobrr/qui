@@ -76,6 +76,8 @@ When a new release is available, the sidebar shows **Update to** and the new ver
 
 When the version that runs is the newest release on your update channel, for example after an image watcher updated the container, **Settings → Application** shows **What's new** next to the version. It opens the notes of that release.
 
+After qui starts on a newer version than it ran before, the sidebar shows **What's new** with **Updated to** and the version, as soon as the update check finds the notes of that release. The row does not show while a newer release is available, or after the first update to a version with this row, because qui had not recorded the version it ran before. The row goes away on every browser once you open those notes or close the row.
+
 When a new release is available, qui shows **Install update** for every setup. If automatic installation is unavailable, the dialog explains why. It gives manual update steps and a link to the relevant guide.
 
 Automatic installation requires all of these conditions:
