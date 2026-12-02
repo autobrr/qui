@@ -24,7 +24,7 @@ Units: sizes and amounts in bytes, dates as Unix seconds, durations in seconds, 
 
 To count torrents or add up their sizes, call summarize_torrents. Do not page through search_torrents to count.
 
-To pause, resume, recheck, reannounce, tag, categorize, move or limit torrents, call change_torrents with hashes, a filter or all. It has no preview, so when the user did not name the torrents, count them with summarize_torrents first.
+To pause, resume, recheck, reannounce, tag, categorize, move or limit torrents, call change_torrents with hashes, a filter or all. It has no preview, so when the user did not name the torrents, count them with summarize_torrents first. Its options take the units that their descriptions give, such as KB/s for setUploadLimit.
 
 The Operation tools reach everything else that qui can do: find an Operation with search_operations, read its parameters with get_operation, and run a read with read_operation, a job with run_operation and a change with write_operation.
 
