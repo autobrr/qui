@@ -3,9 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useContext } from "react"
 import { useTranslation } from "react-i18next"
 
+import { DatabaseShrinkContext } from "@/hooks/useDatabaseShrink"
 import { systemNoticeRoutes, type SystemNoticeRoute } from "@/lib/system-notice"
+
+export type SystemNoticeAction = { label: string } & (SystemNoticeRoute | { run: () => void; pending: boolean })
 
 export type SystemNoticeDescription = {
   short: string
@@ -13,19 +17,30 @@ export type SystemNoticeDescription = {
   effect: string
   fix: string
   menuFix: string
-  action?: SystemNoticeRoute & { label: string }
+  action?: SystemNoticeAction
+  logLink: boolean
 }
 
-type TextField = Exclude<keyof SystemNoticeDescription, "action">
+type TextField = Exclude<keyof SystemNoticeDescription, "action" | "logLink">
 
 export function useSystemNoticeDescription(kind: string, reason?: string): SystemNoticeDescription {
   const { t } = useTranslation("common")
+  const shrink = useContext(DatabaseShrinkContext)
   const text = (field: TextField) => t([
     ...(reason ? [`systemNotice.kinds.${kind}.reasons.${reason}.${field}`] : []),
     `systemNotice.kinds.${kind}.${field}`,
     `systemNotice.unknown.${field}`,
   ])
   const route = systemNoticeRoutes[kind]
+  const action = (): SystemNoticeAction | undefined => {
+    if (route) {
+      return { ...route, label: t([`systemNotice.kinds.${kind}.action`, "systemNotice.actionFallback"]) }
+    }
+    if (kind === "shrink_failed" && shrink) {
+      return { label: t("systemNotice.actions.tryAgain"), run: () => void shrink.requestShrink(), pending: shrink.pending }
+    }
+    return undefined
+  }
 
   return {
     short: text("short"),
@@ -33,6 +48,7 @@ export function useSystemNoticeDescription(kind: string, reason?: string): Syste
     effect: text("effect"),
     fix: text("fix"),
     menuFix: text("menuFix"),
-    action: route && { ...route, label: t([`systemNotice.kinds.${kind}.action`, "systemNotice.actionFallback"]) },
+    action: action(),
+    logLink: kind === "shrink_failed" && reason !== "disk_full" && reason !== "locked",
   }
 }

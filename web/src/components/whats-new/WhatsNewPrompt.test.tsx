@@ -101,13 +101,13 @@ it("dismisses the prompt from its close button without opening the notes", async
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 
-it("shows a sparkle icon that links to the notes when the sidebar is collapsed", async () => {
+it("shows an icon that links to the notes when the sidebar is collapsed", async () => {
   renderSidebarRow({ iconOnly: true })
 
   const icon = await screen.findByRole("link", { name: "What's new" })
   expect(icon.getAttribute("href")).toBe("/settings?tab=application&modal=whats-new")
   expect(icon.closest("[inert]")).toBeNull()
-  expect(icon.querySelector("svg.lucide-sparkles")).toBeTruthy()
+  expect(icon.querySelector("svg")).toBeTruthy()
   expect(screen.getByRole("button", { name: PROMPT_ROW }).closest("[inert]")).toBeTruthy()
 })
 

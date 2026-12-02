@@ -43,6 +43,8 @@ type DB struct {
 	sqlitePath  string
 	statfs      func(ctx context.Context, dir string) (*fsops.StatfsResult, error)
 
+	freshInstall bool
+
 	writerSem chan struct{}
 
 	cleanupDeleted atomic.Uint64
@@ -1147,6 +1149,10 @@ func (db *DB) Conn() *sql.DB {
 	return db.writerConn
 }
 
+func (db *DB) FreshInstall() bool {
+	return db.freshInstall
+}
+
 func (db *DB) migrate(migrations fs.FS, version string) (PreMigrationCopy, error) {
 	ctx := context.Background()
 
@@ -1176,6 +1182,7 @@ func (db *DB) migrate(migrations fs.FS, version string) (PreMigrationCopy, error
 	if err := db.refuseNewerDatabase(applied, files, record, version, sqliteMigrationFilenameRenames); err != nil {
 		return PreMigrationCopy{}, err
 	}
+	db.freshInstall = len(applied) == 0
 
 	var copied PreMigrationCopy
 	if len(applied) > 0 && plan.changesDatabase() {

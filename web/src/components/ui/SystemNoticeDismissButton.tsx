@@ -21,7 +21,7 @@ export function SystemNoticeDismissButton({ kind }: { kind: string }) {
   })
 
   return (
-    <Button size="sm" variant="ghost" className="h-7 px-2.5 text-xs" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>
+    <Button size="xs" variant="ghost" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>
       {t("systemNotice.actions.dismiss")}
     </Button>
   )
