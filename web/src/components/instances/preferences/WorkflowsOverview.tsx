@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ListFilter } from "@/components/kit/ListFilter"
+import { useListFilter, type ListFilterState } from "@/components/kit/use-list-filter"
 import { getRuleSkipReason } from "@/components/query-builder/constants"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
@@ -325,6 +327,32 @@ function isRunSummary(event: AutomationActivity): boolean {
     || (event.outcome === "success" && runSummaryActions.has(event.action))
 }
 
+const OUTCOME_FILTERS = ["success", "errors", "skipped"] as const
+type OutcomeFilter = typeof OUTCOME_FILTERS[number]
+
+const OUTCOME_FILTER_LABEL_KEYS = {
+  success: "preferences.workflowsOverview.success",
+  errors: "preferences.workflowsOverview.errors",
+  skipped: "preferences.workflowsOverview.skipped",
+} as const satisfies Record<OutcomeFilter, string>
+
+function outcomeFilterOf(outcome: AutomationActivity["outcome"]): OutcomeFilter {
+  if (outcome === "failed") return "errors"
+  if (outcome === "skipped") return "skipped"
+  return "success"
+}
+
+function countByOutcomeFilter(events: AutomationActivity[]): Record<OutcomeFilter, number> {
+  const counts = { success: 0, errors: 0, skipped: 0 }
+  for (const event of events) counts[outcomeFilterOf(event.outcome)]++
+  return counts
+}
+
+function InstanceOutcomeFilter({ instanceId, children }: { instanceId: number; children: (outcome: ListFilterState<OutcomeFilter>) => ReactNode }) {
+  const outcome = useListFilter(`workflow-activity:${instanceId}`, OUTCOME_FILTERS)
+  return children(outcome)
+}
+
 export function WorkflowsOverview() {
   const { t } = useTranslation("instances")
   const { instances } = useInstances()
@@ -410,7 +438,6 @@ export function WorkflowsOverview() {
   const [importError, setImportError] = useState<string | null>(null)
 
   const { formatISOTimestamp } = useDateTimeFormatters()
-  const [activityFilterMap, setActivityFilterMap] = useState<Record<number, "all" | "success" | "errors">>({})
   const [activitySearchMap, setActivitySearchMap] = useState<Record<number, string>>({})
   const [clearDaysMap, setClearDaysMap] = useState<Record<number, string>>({})
   const [displayLimitMap, setDisplayLimitMap] = useState<Record<number, number>>({})
@@ -907,7 +934,7 @@ export function WorkflowsOverview() {
           onValueChange={setExpandedInstances}
           className="border-t"
         >
-          {activeInstances.map((instance, index) => {
+          {activeInstances.map((instance, index) => <InstanceOutcomeFilter key={instance.id} instanceId={instance.id}>{outcome => {
             const rulesQuery = rulesQueries[index]
             const rules = rulesQuery?.data ?? []
             const sortedRules = [...rules].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
@@ -916,27 +943,24 @@ export function WorkflowsOverview() {
             const activityQuery = activityQueries[index]
             const events = activityQuery?.data ?? []
             const activityStats = computeActivityStats(events)
-            const activityFilter = activityFilterMap[instance.id] ?? "all"
             const activitySearchTerm = (activitySearchMap[instance.id] ?? "").toLowerCase().trim()
             const displayLimit = displayLimitMap[instance.id] ?? 50
 
-            const allFilteredEvents = events.filter((e) => {
-              if (activityFilter === "success" && e.outcome !== "success" && e.outcome !== "dry-run") return false
-              if (activityFilter === "errors" && e.outcome !== "failed") return false
-              if (activitySearchTerm) {
-                const nameMatch = e.torrentName?.toLowerCase().includes(activitySearchTerm)
-                const hashMatch = e.hash.toLowerCase().includes(activitySearchTerm)
-                const ruleMatch = [e.ruleName, ...(e.details?.rules ?? []).map((rule) => rule.name)]
-                  .some((name) => name?.toLowerCase().includes(activitySearchTerm))
-                if (!nameMatch && !hashMatch && !ruleMatch) return false
-              }
-              return true
+            const searchedEvents = events.filter((e) => {
+              if (!activitySearchTerm) return true
+              const nameMatch = e.torrentName?.toLowerCase().includes(activitySearchTerm)
+              const hashMatch = e.hash.toLowerCase().includes(activitySearchTerm)
+              const ruleMatch = [e.ruleName, ...(e.details?.rules ?? []).map((rule) => rule.name)]
+                .some((name) => name?.toLowerCase().includes(activitySearchTerm))
+              return nameMatch || hashMatch || ruleMatch
             })
+            const outcomeCounts = countByOutcomeFilter(searchedEvents)
+            const allFilteredEvents = searchedEvents.filter((e) => outcome.matches(outcomeFilterOf(e.outcome)))
             const filteredEvents = allFilteredEvents.slice(0, displayLimit)
             const hasMoreEvents = allFilteredEvents.length > displayLimit
 
             return (
-              <AccordionItem key={instance.id} value={String(instance.id)}>
+              <AccordionItem value={String(instance.id)}>
                 <AccordionTrigger className="px-6 py-4 hover:no-underline group">
                   <div className="flex items-center justify-between w-full pr-4">
                     <div className="flex items-center gap-3 min-w-0">
@@ -1074,113 +1098,102 @@ export function WorkflowsOverview() {
                     )}
 
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground">
-                            {allFilteredEvents.length === events.length? t("preferences.workflowsOverview.events", { count: events.length }): t("preferences.workflowsOverview.eventsFiltered", { filtered: allFilteredEvents.length, total: events.length })}
-                          </span>
+                      <ListFilter
+                        filter={outcome}
+                        label={t("preferences.workflowsOverview.outcomeFilter")}
+                        options={OUTCOME_FILTERS.map(value => ({ value, label: t(OUTCOME_FILTER_LABEL_KEYS[value]), count: outcomeCounts[value] }))}
+                      >
+                        <div className="relative min-w-0 grow">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            type="search"
+                            placeholder={t("preferences.workflowsOverview.filterPlaceholder")}
+                            aria-label={t("preferences.workflowsOverview.filterPlaceholder")}
+                            value={activitySearchMap[instance.id] ?? ""}
+                            onChange={(e) => setActivitySearchMap((prev) => ({
+                              ...prev,
+                              [instance.id]: e.target.value,
+                            }))}
+                            className="pl-9 h-8 text-sm"
+                          />
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Select
-                            value={activityFilter}
-                            onValueChange={(value: "all" | "success" | "errors") =>
-                              setActivityFilterMap((prev) => ({ ...prev, [instance.id]: value }))
-                            }
-                          >
-                            <SelectTrigger className="h-7 w-28 text-xs">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="all">{t("preferences.workflowsOverview.all")}</SelectItem>
-                              <SelectItem value="success">{t("preferences.workflowsOverview.success")}</SelectItem>
-                              <SelectItem value="errors">{t("preferences.workflowsOverview.errors")}</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={activityQuery?.isFetching}
-                            onClick={() => queryClient.invalidateQueries({
-                              queryKey: ["automation-activity", instance.id],
-                            })}
-                            className="h-7 px-2"
-                          >
-                            <RefreshCcw className={cn(
-                              "h-3.5 w-3.5",
-                              activityQuery?.isFetching && "animate-spin"
-                            )} />
-                          </Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 px-2"
-                                disabled={events.length === 0}
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={activityQuery?.isFetching}
+                              onClick={() => queryClient.invalidateQueries({
+                                queryKey: ["automation-activity", instance.id],
+                              })}
+                              aria-label={t("preferences.workflowsOverview.refresh")}
+                              className="shrink-0"
+                            >
+                              <RefreshCcw className={cn(
+                                "h-3.5 w-3.5",
+                                activityQuery?.isFetching && "animate-spin"
+                              )} />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t("preferences.workflowsOverview.refresh")}</TooltipContent>
+                        </Tooltip>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0"
+                              disabled={events.length === 0}
+                              aria-label={t("preferences.workflowsOverview.clearActivityTitle")}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>{t("preferences.workflowsOverview.clearActivityTitle")}</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                {t("preferences.workflowsOverview.clearActivityDescription")}
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <div className="py-4">
+                              <label className="text-sm font-medium mb-2 block">
+                                {t("preferences.workflowsOverview.keepActivityLabel")}
+                              </label>
+                              <Select
+                                value={clearDaysMap[instance.id] ?? "7"}
+                                onValueChange={(value) =>
+                                  setClearDaysMap((prev) => ({ ...prev, [instance.id]: value }))
+                                }
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>{t("preferences.workflowsOverview.clearActivityTitle")}</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  {t("preferences.workflowsOverview.clearActivityDescription")}
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <div className="py-4">
-                                <label className="text-sm font-medium mb-2 block">
-                                  {t("preferences.workflowsOverview.keepActivityLabel")}
-                                </label>
-                                <Select
-                                  value={clearDaysMap[instance.id] ?? "7"}
-                                  onValueChange={(value) =>
-                                    setClearDaysMap((prev) => ({ ...prev, [instance.id]: value }))
-                                  }
-                                >
-                                  <SelectTrigger className="w-full">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="1">{t("preferences.workflowsOverview.oneDay")}</SelectItem>
-                                    <SelectItem value="3">{t("preferences.workflowsOverview.threeDays")}</SelectItem>
-                                    <SelectItem value="7">{t("preferences.workflowsOverview.sevenDays")}</SelectItem>
-                                    <SelectItem value="14">{t("preferences.workflowsOverview.fourteenDays")}</SelectItem>
-                                    <SelectItem value="30">{t("preferences.workflowsOverview.thirtyDays")}</SelectItem>
-                                    <SelectItem value="0">{t("preferences.workflowsOverview.deleteAll")}</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>{t("preferences.workflowsOverview.cancel")}</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => handleDeleteOldActivity(
-                                    instance.id,
-                                    parseInt(clearDaysMap[instance.id] ?? "7", 10)
-                                  )}
-                                >
-                                  {t("preferences.workflowsOverview.deleteDialog.delete")}
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </div>
-                      </div>
-
-                      <div className="relative">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          type="text"
-                          placeholder={t("preferences.workflowsOverview.filterPlaceholder")}
-                          value={activitySearchMap[instance.id] ?? ""}
-                          onChange={(e) => setActivitySearchMap((prev) => ({
-                            ...prev,
-                            [instance.id]: e.target.value,
-                          }))}
-                          className="pl-9 h-8 text-sm"
-                        />
-                      </div>
+                                <SelectTrigger className="w-full">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="1">{t("preferences.workflowsOverview.oneDay")}</SelectItem>
+                                  <SelectItem value="3">{t("preferences.workflowsOverview.threeDays")}</SelectItem>
+                                  <SelectItem value="7">{t("preferences.workflowsOverview.sevenDays")}</SelectItem>
+                                  <SelectItem value="14">{t("preferences.workflowsOverview.fourteenDays")}</SelectItem>
+                                  <SelectItem value="30">{t("preferences.workflowsOverview.thirtyDays")}</SelectItem>
+                                  <SelectItem value="0">{t("preferences.workflowsOverview.deleteAll")}</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>{t("preferences.workflowsOverview.cancel")}</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteOldActivity(
+                                  instance.id,
+                                  parseInt(clearDaysMap[instance.id] ?? "7", 10)
+                                )}
+                              >
+                                {t("preferences.workflowsOverview.deleteDialog.delete")}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </ListFilter>
 
                       {activityQuery?.isError ? (
                         <div className="h-[100px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
@@ -1196,10 +1209,10 @@ export function WorkflowsOverview() {
                       ) : filteredEvents.length === 0 ? (
                         <div className="h-[100px] flex flex-col items-center justify-center border border-dashed rounded-lg bg-muted/40 text-center p-4">
                           <p className="text-sm text-muted-foreground">
-                            {activitySearchTerm ? t("preferences.workflowsOverview.noMatchingEvents") : t("preferences.workflowsOverview.noActivityYet")}
+                            {events.length > 0 ? t("preferences.workflowsOverview.noMatchingEvents") : t("preferences.workflowsOverview.noActivityYet")}
                           </p>
                           <p className="text-xs text-muted-foreground/60 mt-1">
-                            {activitySearchTerm ? t("preferences.workflowsOverview.tryDifferentSearch") : t("preferences.workflowsOverview.eventsWillAppear")}
+                            {events.length > 0 ? t("preferences.workflowsOverview.tryDifferentSearch") : t("preferences.workflowsOverview.eventsWillAppear")}
                           </p>
                         </div>
                       ) : (
@@ -1573,7 +1586,7 @@ export function WorkflowsOverview() {
                 </AccordionContent>
               </AccordionItem>
             )
-          })}
+          }}</InstanceOutcomeFilter>)}
         </Accordion>
       </CardContent>
 

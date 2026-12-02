@@ -6,6 +6,8 @@
 import { CopyButton } from "@/components/ui/copy-button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { ReannounceEnableWarningDialog } from "@/components/instances/preferences/ReannounceEnableWarning"
+import { ReannounceOutcomeFilter } from "@/components/instances/preferences/ReannounceOutcomeFilter"
+import { useReannounceOutcomeFilter, type ReannounceOutcomeFilterState } from "@/components/instances/preferences/use-reannounce-outcome-filter"
 import { SettingsSummary } from "@/components/instances/preferences/SettingsSummary"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,7 +24,7 @@ import { cn, formatErrorReason } from "@/lib/utils"
 import type { Instance, InstanceFormData, InstanceReannounceActivity, InstanceReannounceSettings } from "@/types"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, Info, RefreshCcw, Search, Settings2 } from "lucide-react"
-import { useMemo, useState, type ComponentProps } from "react"
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -61,6 +63,13 @@ function computeStats(events: InstanceReannounceActivity[]): InstanceStats {
   return { successToday, failedToday, lastActivity }
 }
 
+const ACTIVITY_PAGE_SIZE = 50
+
+function InstanceOutcomeFilter({ instanceId, children }: { instanceId: number; children: (outcome: ReannounceOutcomeFilterState) => ReactNode }) {
+  const outcome = useReannounceOutcomeFilter(instanceId)
+  return children(outcome)
+}
+
 export function ReannounceOverview({
   onConfigureInstance,
 }: ReannounceOverviewProps) {
@@ -86,8 +95,8 @@ export function ReannounceOverview({
   }
 
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
-  const [hideSkippedMap, setHideSkippedMap] = useState<Record<number, boolean>>({})
   const [searchMap, setSearchMap] = useState<Record<number, string>>({})
+  const [displayLimitMap, setDisplayLimitMap] = useState<Record<number, number>>({})
   const [pendingEnableInstance, setPendingEnableInstance] = useState<Instance | null>(null)
 
   const activeInstances = useMemo(
@@ -216,29 +225,24 @@ export function ReannounceOverview({
             onValueChange={setExpandedInstances}
             className="border-t"
           >
-            {activeInstances.map((instance, index) => {
+            {activeInstances.map((instance, index) => <InstanceOutcomeFilter key={instance.id} instanceId={instance.id}>{outcome => {
               const activityQuery = activityQueries[index]
               const events = activityQuery?.data ?? []
               const stats = computeStats(events)
               const settings = instance.reannounceSettings
               const isEnabled = settings?.enabled ?? false
-              const hideSkipped = hideSkippedMap[instance.id] ?? true
               const searchTerm = (searchMap[instance.id] ?? "").toLowerCase().trim()
-              const filteredEvents = events
-                .filter((e) => {
-                  if (hideSkipped && e.outcome === "skipped") return false
-                  if (searchTerm) {
-                    const nameMatch = e.torrentName?.toLowerCase().includes(searchTerm)
-                    const hashMatch = e.hash.toLowerCase().includes(searchTerm)
-                    if (!nameMatch && !hashMatch) return false
-                  }
-                  return true
-                })
-                .slice(-50)
+              const searchedEvents = searchTerm
+                ? events.filter((e) => e.torrentName?.toLowerCase().includes(searchTerm) || e.hash.toLowerCase().includes(searchTerm))
+                : events
+              const matchingEvents = searchedEvents
+                .filter((e) => outcome.matches(e.outcome))
                 .reverse()
+              const displayLimit = displayLimitMap[instance.id] ?? ACTIVITY_PAGE_SIZE
+              const filteredEvents = matchingEvents.slice(0, displayLimit)
 
               return (
-                <AccordionItem key={instance.id} value={String(instance.id)} className="group/item">
+                <AccordionItem value={String(instance.id)} className="group/item">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center px-6">
                     <AccordionTrigger className="min-w-0 py-4 pr-4 hover:no-underline [&>svg]:hidden">
                       <div className="flex items-center justify-between gap-3 w-full min-w-0">
@@ -329,65 +333,55 @@ export function ReannounceOverview({
 
                       {isEnabled && (
                         <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <h4 className="text-sm font-medium">{t("preferences.reannounceOverview.recentActivity")}</h4>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span className="text-xs text-muted-foreground cursor-help">
-                                    {filteredEvents.length === events.length ? t("preferences.reannounceOverview.eventCount", { count: events.length }) : t("preferences.reannounceOverview.eventCountFiltered", { filtered: filteredEvents.length, total: events.length })}
-                                  </span>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p>{t("preferences.reannounceOverview.retentionTooltip")}</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                className={cn(
-                                  "text-xs px-2 py-1 rounded transition-colors",
-                                  hideSkipped? "bg-muted text-foreground": "text-muted-foreground hover:text-foreground"
-                                )}
-                                onClick={() => setHideSkippedMap((prev) => ({
-                                  ...prev,
-                                  [instance.id]: !hideSkipped,
-                                }))}
-                              >
-                                {hideSkipped ? t("preferences.reannounceOverview.showSkipped") : t("preferences.reannounceOverview.hideSkipped")}
-                              </button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                disabled={activityQuery?.isFetching}
-                                onClick={() => queryClient.invalidateQueries({
-                                  queryKey: ["instance-reannounce-activity", instance.id],
-                                })}
-                                className="h-7 px-2"
-                              >
-                                <RefreshCcw className={cn(
-                                  "h-3.5 w-3.5",
-                                  activityQuery?.isFetching && "animate-spin"
-                                )} />
-                              </Button>
-                            </div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-sm font-medium">{t("preferences.reannounceOverview.recentActivity")}</h4>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>{t("preferences.reannounceOverview.retentionTooltip")}</p>
+                              </TooltipContent>
+                            </Tooltip>
                           </div>
 
-                          <div className="relative">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                              type="text"
-                              placeholder={t("preferences.reannounceOverview.filterPlaceholder")}
-                              value={searchMap[instance.id] ?? ""}
-                              onChange={(e) => setSearchMap((prev) => ({
-                                ...prev,
-                                [instance.id]: e.target.value,
-                              }))}
-                              className="pl-9 h-8 text-sm"
-                            />
-                          </div>
+                          <ReannounceOutcomeFilter filter={outcome} events={searchedEvents}>
+                            <div className="relative min-w-0 grow">
+                              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                              <Input
+                                type="search"
+                                placeholder={t("preferences.reannounceOverview.filterPlaceholder")}
+                                aria-label={t("preferences.reannounceOverview.filterPlaceholder")}
+                                value={searchMap[instance.id] ?? ""}
+                                onChange={(e) => setSearchMap((prev) => ({
+                                  ...prev,
+                                  [instance.id]: e.target.value,
+                                }))}
+                                className="pl-9 h-8 text-sm"
+                              />
+                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={activityQuery?.isFetching}
+                                  onClick={() => queryClient.invalidateQueries({
+                                    queryKey: ["instance-reannounce-activity", instance.id],
+                                  })}
+                                  aria-label={t("preferences.reannounceOverview.form.refresh")}
+                                  className="shrink-0"
+                                >
+                                  <RefreshCcw className={cn(
+                                    "h-3.5 w-3.5",
+                                    activityQuery?.isFetching && "animate-spin"
+                                  )} />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t("preferences.reannounceOverview.form.refresh")}</TooltipContent>
+                            </Tooltip>
+                          </ReannounceOutcomeFilter>
 
                           {activityQuery?.isError ? (
                             <div className="h-[100px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
@@ -403,10 +397,10 @@ export function ReannounceOverview({
                           ) : filteredEvents.length === 0 ? (
                             <div className="h-[100px] flex flex-col items-center justify-center border border-dashed rounded-lg bg-muted/40 text-center p-4">
                               <p className="text-sm text-muted-foreground">
-                                {searchTerm ? t("preferences.reannounceOverview.noMatchingEventsFound") : t("preferences.reannounceOverview.noActivityRecordedYet")}
+                                {events.length > 0 ? t("preferences.reannounceOverview.noMatchingEventsFound") : t("preferences.reannounceOverview.noActivityRecordedYet")}
                               </p>
                               <p className="text-xs text-muted-foreground/60 mt-1">
-                                {searchTerm? t("preferences.reannounceOverview.tryDifferentSearch"): t("preferences.reannounceOverview.eventsWillAppear")}
+                                {events.length > 0 ? t("preferences.reannounceOverview.tryDifferentSearch") : t("preferences.reannounceOverview.eventsWillAppear")}
                               </p>
                             </div>
                           ) : (
@@ -472,6 +466,21 @@ export function ReannounceOverview({
                                   )
                                 })}
                               </div>
+                              {matchingEvents.length > displayLimit && (
+                                <div className="p-2 border-t">
+                                  <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    className="w-full"
+                                    onClick={() => setDisplayLimitMap((prev) => ({
+                                      ...prev,
+                                      [instance.id]: displayLimit + ACTIVITY_PAGE_SIZE,
+                                    }))}
+                                  >
+                                    {t("preferences.reannounceOverview.loadMore", { remaining: matchingEvents.length - displayLimit })}
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -491,7 +500,7 @@ export function ReannounceOverview({
                   </AccordionContent>
                 </AccordionItem>
               )
-            })}
+            }}</InstanceOutcomeFilter>)}
           </Accordion>
         </CardContent>
       </Card>

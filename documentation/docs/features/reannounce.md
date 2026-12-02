@@ -59,6 +59,8 @@ Quick Retry helps on trackers that register new uploads slowly. Some sites need 
 If you want to view activity:
 
 1. Open **Automations**, select the **Reannounce** section, and find your instance in the **Reannounce** card.
-2. Expand the instance row, click **Configure**, then select the **Activity Log** tab.
+2. Expand the instance row. The log shows under **Recent Activity**.
 
 The log displays a real-time feed of every checked torrent. It shows whether qui succeeded, failed, or skipped the reannounce, for example because the tracker already works.
+
+The tabs above the log show how many events have each outcome. Pick one to show only those events, or **All** for every event. qui remembers the pick for each instance.

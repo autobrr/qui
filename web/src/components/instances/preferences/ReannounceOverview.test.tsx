@@ -3,19 +3,22 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import type { Instance, InstanceReannounceSettings } from "@/types"
+import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import type { Instance, InstanceReannounceActivity, InstanceReannounceSettings } from "@/types"
 
 vi.mock("react-i18next", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-i18next")>()
+  const translation = {
+    t: (key: string, opts?: Record<string, unknown>) => opts ? `${key}(${Object.values(opts).join(",")})` : key,
+    i18n: { language: "en", resolvedLanguage: "en" },
+  }
   return {
     ...actual,
     Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
-    useTranslation: () => ({
-      t: (key: string, opts?: Record<string, unknown>) => opts ? `${key}(${Object.values(opts).join(",")})` : key,
-    }),
+    useTranslation: () => translation,
   }
 })
 
@@ -52,7 +55,7 @@ const { instancesQuery, activityQueries, queryClient, formatters } = vi.hoisted(
   }
   return {
     instancesQuery: { instances: [instance as unknown as Instance], updateInstance: vi.fn(), isUpdating: false },
-    activityQueries: [{ data: [], isFetching: false, isLoading: false, isError: false }],
+    activityQueries: [{ data: [] as InstanceReannounceActivity[], isFetching: false, isLoading: false, isError: false }],
     queryClient: { invalidateQueries: vi.fn() },
     formatters: { formatISOTimestamp: (value: string) => value },
   }
@@ -82,11 +85,21 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 import { ReannounceOverview } from "@/components/instances/preferences/ReannounceOverview"
 
 const baseSettings = instancesQuery.instances[0].reannounceSettings
+const baseInstances = instancesQuery.instances
+const baseActivityQueries = [...activityQueries]
+
+beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  seedAndMarkReady({})
+})
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  instancesQuery.instances = baseInstances
   instancesQuery.instances[0].reannounceSettings = baseSettings
+  activityQueries.splice(0, activityQueries.length, ...baseActivityQueries)
 })
 
 function renderExpanded() {
@@ -118,5 +131,84 @@ describe("ReannounceOverview instance card", () => {
     const summary = Array.from(container.querySelectorAll("p")).find((el) => el.textContent === "preferences.reannounceOverview.notConfigured")
     expect(summary).toBeDefined()
     expect(summary!.querySelector("span")).toBeNull()
+  })
+})
+
+describe("ReannounceOverview activity", () => {
+  const event = (instanceId: number, outcome: InstanceReannounceActivity["outcome"], torrentName: string, minute: number): InstanceReannounceActivity => ({
+    instanceId, outcome, torrentName, hash: `${instanceId}${minute}`.padEnd(40, "a"), timestamp: `2026-12-01T10:${String(minute).padStart(2, "0")}:00Z`,
+  })
+  const first = ["Good.Show.S01-GRP", "Bad.Show.S02-GRP", "Fine.Film.2020-GRP", "Busy.Show.S03-GRP"]
+  const second = ["Archive.Show.S04-GRP", "Archive.Film.2019-GRP"]
+
+  const firstEvents = [event(1, "succeeded", first[0], 1), event(1, "failed", first[1], 2), event(1, "skipped", first[2], 3), event(1, "started", first[3], 4)]
+
+  function renderTwoInstances(firstData = firstEvents) {
+    instancesQuery.instances = [
+      { ...baseInstances[0], id: 1, name: "seedbox" },
+      { ...baseInstances[0], id: 2, name: "archive" },
+    ]
+    activityQueries.splice(0, activityQueries.length,
+      { data: firstData, isFetching: false, isLoading: false, isError: false },
+      { data: [event(2, "failed", second[0], 1), event(2, "succeeded", second[1], 2)], isFetching: false, isLoading: false, isError: false }
+    )
+    const view = render(
+      <TooltipProvider>
+        <ReannounceOverview />
+      </TooltipProvider>
+    )
+    for (const button of screen.getAllByRole("button", { name: "preferences.reannounceOverview.expand" })) fireEvent.click(button)
+    return view
+  }
+
+  const bars = () => screen.getAllByRole("tablist", { name: "preferences.reannounceOverview.outcomeFilter" })
+  const pick = (bar: number, name: RegExp) => fireEvent.mouseDown(within(bars()[bar]).getByRole("tab", { name }), { button: 0 })
+  const picked = (bar: number) => within(bars()[bar]).getByRole("tab", { selected: true }).textContent
+  const shown = (names: string[]) => names.filter(name => screen.queryByText(name) !== null)
+
+  it("opens on All with every outcome, and shows only the events of the one outcome that the user picks", () => {
+    renderTwoInstances()
+
+    expect(within(bars()[0]).getAllByRole("tab").map(tab => tab.textContent)).toEqual([
+      "listFilter.all 4",
+      "preferences.reannounceOverview.outcomes.succeeded 1",
+      "preferences.reannounceOverview.outcomes.failed 1",
+      "preferences.reannounceOverview.outcomes.skipped 1",
+      "preferences.reannounceOverview.outcomes.started 1",
+    ])
+    expect(shown(first)).toEqual(first)
+
+    for (const [outcome, name] of [["succeeded", first[0]], ["failed", first[1]], ["skipped", first[2]], ["started", first[3]]]) {
+      pick(0, new RegExp(`outcomes\\.${outcome}`))
+      expect(shown(first)).toEqual([name])
+    }
+    expect(screen.queryByText(/hideSkipped|showSkipped/)).toBeNull()
+  })
+
+  it("keeps the pick of each instance apart, also after the page opens again", () => {
+    const view = renderTwoInstances()
+
+    pick(0, /outcomes\.failed/)
+    expect(picked(1)).toBe("listFilter.all 2")
+    expect(shown(second)).toEqual(second)
+    pick(1, /outcomes\.succeeded/)
+    expect(picked(0)).toBe("preferences.reannounceOverview.outcomes.failed 1")
+
+    view.unmount()
+    renderTwoInstances()
+    expect(picked(0)).toBe("preferences.reannounceOverview.outcomes.failed 1")
+    expect(picked(1)).toBe("preferences.reannounceOverview.outcomes.succeeded 1")
+    expect(shown([...first, ...second])).toEqual([first[1], second[1]])
+  })
+
+  it("shows the rows of the picked outcome 50 at a time, up to its count", () => {
+    renderTwoInstances(Array.from({ length: 60 }, (_, minute) => event(1, "failed", `Lost.Show.S${String(minute).padStart(2, "0")}-GRP`, minute)))
+
+    pick(0, /outcomes\.failed/)
+    expect(picked(0)).toBe("preferences.reannounceOverview.outcomes.failed 60")
+    expect(screen.getAllByText(/^Lost\.Show/)).toHaveLength(50)
+    fireEvent.click(screen.getByRole("button", { name: "preferences.reannounceOverview.loadMore(10)" }))
+    expect(screen.getAllByText(/^Lost\.Show/)).toHaveLength(60)
+    expect(screen.queryByRole("button", { name: /loadMore/ })).toBeNull()
   })
 })

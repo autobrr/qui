@@ -5,7 +5,7 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import "@/i18n"
 import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
@@ -131,5 +131,29 @@ describe("ListFilter", () => {
     pick(/^Applied/)
     expect(picked()).toBe("Applied 1")
     expect(shownRuns()).toEqual(["run-a"])
+  })
+
+  it("shows the pick as a dropdown with every value and its count when the tabs do not fit their row, and keeps the pick", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(500)
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300)
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+    })
+    const { unmount } = render(<Runs values={ALL_VALUES} />)
+
+    expect(screen.queryByRole("tab")).toBeNull()
+    const dropdown = screen.getByRole("combobox", { name: "Run status" })
+    expect(dropdown.textContent).toBe("All 3")
+
+    fireEvent.keyDown(dropdown, { key: "ArrowDown" })
+    expect((await screen.findAllByRole("option")).map(option => option.textContent)).toEqual(["All 3", "Applied 1", "Failed 2", "Skipped 0"])
+    fireEvent.click(screen.getByRole("option", { name: "Failed 2" }))
+    expect(screen.getByRole("combobox", { name: "Run status" }).textContent).toBe("Failed 2")
+    expect(shownRuns()).toEqual(["run-b", "run-c"])
+
+    unmount()
+    render(<Runs values={ALL_VALUES} />)
+    expect(screen.getByRole("combobox", { name: "Run status" }).textContent).toBe("Failed 2")
   })
 })
