@@ -47,8 +47,13 @@ func (c toolCaller) operation(key string) namedOperation {
 	return operationCatalog().named(c.tool, key)
 }
 
+func (c toolCaller) generalRead(key string) generalOperation {
+	return operationCatalog().generalRead(key)
+}
+
 var namedTools = []namedTool{listInstancesTool, getTorrentTool, searchTorrentsTool, summarizeTorrentsTool,
 	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool,
+	addTorrentTool, setSpeedLimitsTool,
 	changeTorrentsTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {

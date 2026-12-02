@@ -145,6 +145,7 @@ var mustRefuse = []struct {
 	{"write_operation", "POST /instances/{instanceID}/automations", "`save_automation`"},
 	{"write_operation", "PUT /instances/{instanceID}/automations/{ruleID}", "`save_automation`"},
 	{"write_operation", "PATCH /instances/{instanceID}/preferences", "`set_speed_limits`"},
+	{"write_operation", "POST /instances/{instanceID}/alternative-speed-limits/toggle", "`set_speed_limits`"},
 	{"write_operation", "POST /instances/{instanceID}/torrents/bulk-action", "`change_torrents`"},
 	{"write_operation", "POST /instances/{instanceID}/torrents", "`add_torrent`"},
 	{"write_operation", "DELETE /instances/{instanceID}/categories", "deletes run through `delete_operation`"},
