@@ -35,7 +35,7 @@ let latest: () => Response
 
 const runningRelease = { tag_name: "v1.30.0", html_url: "https://example.invalid/releases/v1.30.0", published_at: "2026-11-29T10:00:00Z", body: "Running notes", prompt: false }
 
-function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void; running?: RunningRelease } = {}) {
+function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void; openWhatsNew?: "newest" | "running"; running?: RunningRelease } = {}) {
   latest = answer
   let latestRequests = 0
   let promptDismissals = 0
@@ -62,7 +62,7 @@ function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRe
     <RouterContextProvider router={router}>
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <ApplicationInfoPanel openWhatsNew={options.onWhatsNewOpened !== undefined} onWhatsNewOpened={options.onWhatsNewOpened ?? (() => {})} />
+          <ApplicationInfoPanel openWhatsNew={options.onWhatsNewOpened && (options.openWhatsNew ?? "newest")} onWhatsNewOpened={options.onWhatsNewOpened ?? (() => {})} />
         </TooltipProvider>
       </QueryClientProvider>
     </RouterContextProvider>
@@ -200,6 +200,16 @@ it("opens the newer release from the What's new link when an update is available
   const dialog = await screen.findByRole("dialog")
   expect(within(dialog).getByText("What's new in v1.31.1")).toBeTruthy()
   expect(within(dialog).getByText(/You're on/)).toBeTruthy()
+  expect(onWhatsNewOpened).toHaveBeenCalled()
+})
+
+it("opens the notes of the running version from the sidebar version link when an update is available", async () => {
+  const onWhatsNewOpened = vi.fn()
+  renderPanel(() => HttpResponse.json(release), { running: runningRelease, onWhatsNewOpened, openWhatsNew: "running" })
+
+  const dialog = await screen.findByRole("dialog")
+  expect(within(dialog).getByText("What's new in v1.30.0")).toBeTruthy()
+  expect(within(dialog).queryByText(/You're on/)).toBeNull()
   expect(onWhatsNewOpened).toHaveBeenCalled()
 })
 
