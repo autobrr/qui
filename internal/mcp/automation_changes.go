@@ -120,7 +120,7 @@ func dryRunAutomation(ctx context.Context, c toolCaller, in dryRunAutomationInpu
 type saveAutomationInput struct {
 	InstanceID int            `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
 	RuleID     int            `json:"rule_id,omitempty" jsonschema:"the ID of the rule to edit, from list_automations; leave it out to save a new rule"`
-	Rule       jsontext.Value `json:"rule" jsonschema:"the rule as JSON, with the keys of get_automation_reference; an edit keeps each top-level key that this leaves out, and a key set to null removes it"`
+	Rule       jsontext.Value `json:"rule" jsonschema:"the rule as JSON, with the keys of get_automation_reference; an edit keeps each top-level key that this leaves out, a key set to null takes the default of qui, and conditions replaces the stored conditions whole, so it holds every action that the rule keeps"`
 }
 
 type saveAutomationOutput struct {

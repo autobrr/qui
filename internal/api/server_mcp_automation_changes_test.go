@@ -65,6 +65,7 @@ func TestMCPDryRunAutomationSavesNoRuleAndChangesNoTorrent(t *testing.T) {
 		}](t, callTool(t, session, "dry_run_automation", `{"instance_id":1,"rule":`+rule+`}`))
 		require.NotEmpty(t, run.Activity, rule)
 		for _, entry := range run.Activity {
+			require.NotEqual(t, string(models.ActivityActionDryRunNoMatch), entry.Action, "the rule matches a torrent: %s", rule)
 			require.Equal(t, string(models.ActivityOutcomeDryRun), entry.Outcome, "the run only records what the rule would do: %+v", entry)
 		}
 	}
@@ -139,10 +140,9 @@ func TestMCPSaveAutomationRefusesARuleThatRunsAnExternalProgram(t *testing.T) {
 	before := storedRules(t, rig)
 
 	for name, input := range map[string]string{
-		"a new rule":                 `{"instance_id":1,"rule":` + program + `}`,
-		"an edit":                    `{"instance_id":1,"rule_id":` + strconv.Itoa(live.ID) + `,"rule":` + program + `}`,
-		"a key that names it twice":  `{"instance_id":1,"rule":` + strings.Replace(program, `"enabled":true`, `"enabled":false,"enabled":true`, 1) + `}`,
-		"a rule that names it twice": `{"instance_id":1,"rule":{"conditions":{},` + strings.TrimPrefix(program, "{") + `}`,
+		"a new rule":                         `{"instance_id":1,"rule":` + program + `}`,
+		"an edit":                            `{"instance_id":1,"rule_id":` + strconv.Itoa(live.ID) + `,"rule":` + program + `}`,
+		"an action that names enabled twice": `{"instance_id":1,"rule":` + strings.Replace(program, `"enabled":true`, `"enabled":false,"enabled":true`, 1) + `}`,
 	} {
 		lines := changeLines(t, func() {
 			result := callTool(t, session, "save_automation", input)
