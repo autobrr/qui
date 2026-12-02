@@ -129,6 +129,7 @@ Follow these steps on Linux and macOS when you use SQLite:
 
    ```bash
    cd ~/.config/qui &&
+   test -e qui-v1.38.0.db &&
    aside="qui.db.after-update-$(date +%Y-%m-%d-%H%M%S)" &&
    test ! -e "$aside" &&
    mv qui.db "$aside" &&
@@ -183,7 +184,7 @@ To roll back a Postgres database:
    pg_restore -h localhost -U qui -d qui --no-owner qui-before-update.dump
    ```
 
-   Replace `qui` with your database name and user (`databaseName` and `databaseUser`, or the names in `databaseDsn`).
+   Replace `qui` with your database name and user (`databaseName` and `databaseUser`, or the names in `databaseDsn`). If Postgres runs on another host or port, replace `localhost` with `databaseHost` and add `-p` with `databasePort`, here and in the `pg_dump` command.
 3. Put the old binary back: move the `.bak` file back, or download that release from [GitHub Releases](https://github.com/autobrr/qui/releases).
 4. Start qui.
 

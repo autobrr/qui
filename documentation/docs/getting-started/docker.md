@@ -210,6 +210,7 @@ Look in the host folder mounted at `/config` (or the host folder of your `dataDi
 
    ```bash
    cd ./qui &&
+   test -e qui-v1.38.0.db &&
    aside="qui.db.after-update-$(date +%Y-%m-%d-%H%M%S)" &&
    test ! -e "$aside" &&
    mv qui.db "$aside" &&
