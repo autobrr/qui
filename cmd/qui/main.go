@@ -252,11 +252,12 @@ If no --config-dir is specified, uses the OS-specific default location:
 				cfg.SetDataDir(dataDir)
 			}
 
-			db, _, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
+			db, copied, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
 			if err != nil {
 				return fmt.Errorf("failed to initialize database: %w", err)
 			}
 			defer db.Close()
+			printPreMigrationCopyWarning(cmd.ErrOrStderr(), copied)
 
 			authService := auth.NewService(db)
 
@@ -345,11 +346,12 @@ If no --config-dir is specified, uses the OS-specific default location:
 				}
 			}
 
-			db, _, err := database.OpenFromConfig(cfg.Config, dbPath, buildinfo.Version)
+			db, copied, err := database.OpenFromConfig(cfg.Config, dbPath, buildinfo.Version)
 			if err != nil {
 				return fmt.Errorf("failed to initialize database: %w", err)
 			}
 			defer db.Close()
+			printPreMigrationCopyWarning(cmd.ErrOrStderr(), copied)
 
 			authService := auth.NewService(db)
 
@@ -614,7 +616,7 @@ func (app *Application) runServer() {
 		Str("base_url", dodoClient.BaseURL()).
 		Msg("Initialized Dodo Payments client")
 
-	db, _, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
+	db, preMigrationCopy, err := database.OpenFromConfig(cfg.Config, cfg.GetDatabasePath(), buildinfo.Version)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to initialize database")
 	}
@@ -691,6 +693,7 @@ func (app *Application) runServer() {
 		notificationService.Start(notificationCtx)
 	}
 	systemNotices := systemnotice.New(notificationService)
+	reportPreMigrationCopy(systemNotices, preMigrationCopy)
 	lowDiskCtx, lowDiskCancel := context.WithCancel(context.Background())
 	defer lowDiskCancel()
 	go lowdisk.New(db, systemNotices).Run(lowDiskCtx)
