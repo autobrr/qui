@@ -114,7 +114,7 @@ Restoring a copy of the database drops every change made since the update: setti
 
 - **Passwords and API keys:** Any password, API key, or client API key changed or revoked after the update comes back as it was. Change or revoke it again.
 - **Shares:** A Share (which gives the files of one torrent to someone whose client qui does not manage) that ended after the update comes back. Stop it again.
-- **Transfers:** A Transfer (which moves torrents between two qBittorrent instances) that was not finished when qui saved the copy shows as failed with the reason `qui restored an older copy of the database`. It does not resume. Click **Retry** to start it again. A helper torrent from that Transfer may stay in qBittorrent; remove it there by hand. Files that the Transfer already wrote on the target stay there.
+- **Transfers:** A Transfer (which moves torrents between two qBittorrent instances) that was not finished when qui saved a SQLite copy shows as failed with the reason `qui restored an older copy of the database`. It does not resume. Click **Retry** to start it again. A helper torrent from that Transfer may stay in qBittorrent; remove it there by hand. Files that the Transfer already wrote on the target stay there. A Postgres dump does not mark Transfers as failed: see [Postgres](#postgres).
 - **Update channel:** If you switched to **Nightly** before the update, the copy still has **Nightly** as the update channel. Set **Settings → Application → Updates → Update channel** back to **Stable**, or qui offers the next nightly again.
 :::
 
@@ -167,7 +167,7 @@ qui keeps no copy of a Postgres database. Before each update, save a dump of the
 
 Run `pg_dump` and `pg_restore` of the same major version as your Postgres server, for example inside the Postgres container. A newer `pg_restore` fails on an older server with the error `unrecognized configuration parameter "transaction_timeout"`.
 
-Before you update, save a dump:
+Before you update, finish or cancel each Transfer, then save a dump. After a restore, qui resumes each Transfer that was not finished in the dump, also one that finished or that you cancelled after the dump.
 
 ```bash
 pg_dump -h localhost -U qui --format=custom --file=qui-before-update.dump qui

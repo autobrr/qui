@@ -234,6 +234,8 @@ qui keeps no copy of a Postgres database. Before each update, save a dump of the
 
 Running `pg_dump` and `pg_restore` inside the Postgres container matches the major version of the Postgres server. A newer `pg_restore` fails on an older server with the error `unrecognized configuration parameter "transaction_timeout"`.
 
+Before you update, finish or cancel each Transfer. After a restore, qui resumes each Transfer that was not finished in the dump, also one that finished or that you cancelled after the dump.
+
 With `docker-compose.postgres.yml` from this guide (service `postgres`, user `qui`, database `qui`), save a dump before you update:
 
 ```bash
