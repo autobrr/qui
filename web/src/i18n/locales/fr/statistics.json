@@ -91,7 +91,7 @@
     "title": "Torrents supprimés",
     "description": "Qui a supprimé chaque torrent, et ses valeurs finales. La suppression la plus récente est en premier.",
     "filters": {
-      "all": "Tous",
+      "label": "Supprimé par",
       "automation": "Automatisations",
       "user": "Vous",
       "other": "Autres"

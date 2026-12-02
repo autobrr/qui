@@ -6,6 +6,7 @@ package crossseed
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,8 @@ const (
 	GazelleReasonNotMusic      GazelleLookupReason = "not_music"
 	GazelleReasonKeyRejected   GazelleLookupReason = "key_rejected"
 	GazelleReasonTimedOut      GazelleLookupReason = "timed_out"
+	GazelleReasonNoAnswer      GazelleLookupReason = "no_answer"
+	GazelleReasonServerError   GazelleLookupReason = "server_error"
 	GazelleReasonRateLimited   GazelleLookupReason = "rate_limited"
 	GazelleReasonError         GazelleLookupReason = "error"
 )
@@ -46,6 +49,7 @@ type GazelleLookup struct {
 	Reason             GazelleLookupReason `json:"reason,omitempty"`
 	Detail             string              `json:"detail,omitempty"`
 	RetryAt            time.Time           `json:"retryAt,omitzero"`
+	HTTPStatus         int                 `json:"httpStatus,omitzero"`
 	ReplacedIndexerIDs []int               `json:"replacedIndexerIds,omitempty"`
 
 	seededByCopy bool
@@ -65,6 +69,12 @@ func (l GazelleLookup) failed(reason GazelleLookupReason, detail string) Gazelle
 func (l GazelleLookup) rateLimited(err *gazellemusic.RateLimitedError) GazelleLookup {
 	l = l.failed(GazelleReasonRateLimited, err.Error())
 	l.RetryAt = err.Until
+	return l
+}
+
+func (l GazelleLookup) serverError(err *gazellemusic.ServerError) GazelleLookup {
+	l = l.failed(GazelleReasonServerError, err.Error())
+	l.HTTPStatus = err.Status
 	return l
 }
 
@@ -123,6 +133,10 @@ func gazelleReasonText(l GazelleLookup) string {
 		return "the site rejected the API key"
 	case GazelleReasonTimedOut:
 		return "timed out"
+	case GazelleReasonNoAnswer:
+		return "the site didn't answer and may be down"
+	case GazelleReasonServerError:
+		return "the site returned a server error (" + strconv.Itoa(l.HTTPStatus) + ")"
 	case GazelleReasonRateLimited:
 		return "rate limited until " + retryTimeText(l.RetryAt.Local(), time.Now())
 	default:

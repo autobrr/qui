@@ -223,7 +223,7 @@ func TestSearchTorrentMatches_SlowGazelleKeepsTorznabResults(t *testing.T) {
 
 	require.NoError(t, err)
 	require.True(t, torznabSawGazelleWaiting.Load(), "Torznab must run while RED/OPS waits")
-	require.Equal(t, GazelleReasonTimedOut, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason)
+	require.Equal(t, GazelleReasonNoAnswer, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason)
 	require.Len(t, resp.Results, 1)
 	require.Equal(t, "torznab-guid", resp.Results[0].GUID)
 	require.False(t, gazelleCooldownDue(resp.GazelleLookups, false), "a RED/OPS timeout must start no cooldown")
@@ -236,7 +236,7 @@ func TestSearchTorrentMatches_SlowGazelleOnlyReturnsEmptyResultWithNote(t *testi
 	resp, err := svc.searchTorrentMatches(t.Context(), instanceID, torznabGazelleSourceHash, TorrentSearchOptions{}, searchScope{gazelle: gazelleAsks("orpheus.network")}, clients)
 
 	require.NoError(t, err)
-	require.Equal(t, GazelleReasonTimedOut, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason)
+	require.Equal(t, GazelleReasonNoAnswer, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason)
 	require.Empty(t, resp.Results)
 	require.False(t, gazelleCooldownDue(resp.GazelleLookups, false))
 }
@@ -285,7 +285,43 @@ func TestSearchTorrentMatches_CallerCancelDuringGazelleWaitIsAnError(t *testing.
 
 			require.ErrorIs(t, err, context.Canceled)
 			require.Empty(t, resp.Results)
-			require.NotEqual(t, GazelleReasonTimedOut, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason, "a canceled caller is not a timeout")
+			require.Equal(t, GazelleReasonError, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason, "a canceled caller is not a timeout")
 		})
 	}
+}
+
+func TestSearchTorrentMatches_CallerDeadlineDuringGazelleWaitIsAnError(t *testing.T) {
+	svc, instanceID, _ := newTorznabGazelleFixture(t, "crossseed-deadline-gazelle-wait", "http://127.0.0.1:1")
+	clients, _, _ := slowGazelleClients(t)
+	gazelleSearchTimeout = time.Minute
+
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	t.Cleanup(cancel)
+
+	resp, _ := svc.searchTorrentMatches(ctx, instanceID, torznabGazelleSourceHash, TorrentSearchOptions{}, searchScope{gazelle: gazelleAsks("orpheus.network")}, clients)
+
+	require.NotNil(t, resp)
+	require.Equal(t, GazelleReasonError, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason, "a caller that runs out of time is not a site that did not answer")
+}
+
+func TestSearchTorrentMatches_GazelleServerErrorGivesItsStatus(t *testing.T) {
+	svc, instanceID, _ := newTorznabGazelleFixture(t, "crossseed-gazelle-server-error", "http://127.0.0.1:1")
+	prevFindMatch := findGazelleMatch
+	findGazelleMatch = gazellemusic.FindMatch
+	t.Cleanup(func() { findGazelleMatch = prevFindMatch })
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("<html><body>Bad gateway</body></html>"))
+	}))
+	t.Cleanup(site.Close)
+	clients := &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"orpheus.network": fakeGazelleClient("orpheus.network", site.URL, "ops-key")}}
+
+	resp, err := svc.searchTorrentMatches(t.Context(), instanceID, torznabGazelleSourceHash, TorrentSearchOptions{}, searchScope{gazelle: gazelleAsks("orpheus.network")}, clients)
+
+	require.NoError(t, err)
+	lookup := gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network")
+	require.Equal(t, GazelleFailed, lookup.Status)
+	require.Equal(t, GazelleReasonServerError, lookup.Reason)
+	require.Equal(t, http.StatusBadGateway, lookup.HTTPStatus)
+	require.NotContains(t, lookup.Detail, "<html>")
 }

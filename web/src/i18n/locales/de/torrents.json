@@ -832,6 +832,8 @@
       "failed": {
         "keyRejected": "fehlgeschlagen: die Seite hat den API-Schlüssel abgelehnt",
         "timedOut": "fehlgeschlagen: Zeitüberschreitung",
+        "noAnswer": "fehlgeschlagen: die Seite hat nicht geantwortet und ist vielleicht nicht erreichbar",
+        "serverError": "fehlgeschlagen: die Seite hat einen Serverfehler gemeldet ({{code}})",
         "rateLimited": "fehlgeschlagen: Ratenlimit bis {{time}}",
         "rateLimitedLaterDay": "fehlgeschlagen: Ratenlimit bis {{time}}",
         "other": "fehlgeschlagen: {{detail}}"

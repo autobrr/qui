@@ -732,11 +732,8 @@
     }
   },
   "src/components/statistics/DeletedTorrents.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     },
     "qui/no-direct-effect": {
       "count": 3
@@ -1288,12 +1285,6 @@
     }
   },
   "src/components/transfers/TransfersTab.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 4
     }

@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ListFilter } from "@/components/kit/ListFilter"
+import { LIST_FILTER_ALL, useListFilter, type ListFilterPick } from "@/components/kit/use-list-filter"
 import { PAGE_ROWS, Pager } from "@/components/statistics/Pager"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TorrentName } from "@/components/ui/torrent-name"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -29,12 +30,21 @@ export const DELETES_PAGE = 50
 const PHONE_ROWS = 5
 const PHONE_MORE = 10
 
-const FILTERS = [
-  { cause: "", labelKey: "deletes.filters.all" },
-  { cause: "automation", labelKey: "deletes.filters.automation" },
-  { cause: "user", labelKey: "deletes.filters.user" },
-  { cause: "other", labelKey: "deletes.filters.other" },
-] as const satisfies readonly { cause: TransferHistoryCauseFilter; labelKey: string }[]
+const CAUSE_FILTERS = ["automation", "user", "other"] as const satisfies readonly TransferHistoryCauseFilter[]
+
+type CauseFilter = typeof CAUSE_FILTERS[number]
+
+const CAUSE_FILTER_LABEL_KEYS = {
+  automation: "deletes.filters.automation",
+  user: "deletes.filters.user",
+  other: "deletes.filters.other",
+} as const satisfies Record<CauseFilter, string>
+
+const SERVER_CAUSES: readonly TransferHistoryCauseFilter[] = ["", ...CAUSE_FILTERS]
+
+function serverCause(pick: ListFilterPick<CauseFilter>): TransferHistoryCauseFilter {
+  return pick === LIST_FILTER_ALL ? "" : pick
+}
 
 const CAUSES = {
   automation: { icon: Zap, labelKey: "deletes.causes.automation" },
@@ -107,7 +117,12 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
   const incognito = useIncognito()
   const groupIcon = useTrackerGroupIcon()
   const narrow = useIsPhone()
-  const [cause, setCause] = useState<TransferHistoryCauseFilter>("")
+  const body = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const [held, setHeld] = useState<{ scope: string; height: number }>()
+  const holdHeight = () => setHeld(body.current ? { scope, height: body.current.offsetHeight } : undefined)
+  const causeFilter = useListFilter("deleted-torrents", CAUSE_FILTERS, { onPick: holdHeight })
+  const cause = serverCause(causeFilter.value)
   const [fullNames, setFullNames] = useState<ReadonlySet<string>>(new Set())
   const [cutRows, setCutRows] = useState<ReadonlySet<string>>(new Set())
   const [paging, setPaging] = useState({ scope, cause, pages: 1 })
@@ -167,18 +182,14 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
       return
     }
     preloaded.current = scope
-    for (const filter of FILTERS) {
-      for (const instance of filter.cause === cause ? [] : instances) {
-        void queryClient.prefetchQuery({ ...deletesQuery(instance.instanceId, period, filter.cause, 0), staleTime: HISTORY_WRITE_MS })
+    for (const other of SERVER_CAUSES) {
+      for (const instance of other === cause ? [] : instances) {
+        void queryClient.prefetchQuery({ ...deletesQuery(instance.instanceId, period, other, 0), staleTime: HISTORY_WRITE_MS })
       }
     }
   }, [firstLoaded, scope, cause, instances, period, queryClient])
 
-  const body = useRef<HTMLDivElement>(null)
-  const content = useRef<HTMLDivElement>(null)
-  const [held, setHeld] = useState<{ scope: string; height: number }>()
   const minHeight = held?.scope === scope ? held.height : undefined
-  const holdHeight = () => setHeld(body.current ? { scope, height: body.current.offsetHeight } : undefined)
   useEffect(() => {
     if (minHeight === undefined || stale || waiting) {
       return
@@ -221,23 +232,12 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
 
   return (
     <>
-      <div className="overflow-x-auto px-4 pb-4 sm:px-6">
-        <Tabs
-          value={cause}
-          onValueChange={value => {
-            holdHeight()
-            setCause(value as TransferHistoryCauseFilter)
-          }}
-        >
-          <TabsList className="max-sm:w-max max-sm:min-w-full">
-            {FILTERS.map(filter => (
-              <TabsTrigger key={filter.cause} value={filter.cause} className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs">
-                {t(filter.labelKey)}
-                {counts && <span className="tabular-nums text-muted-foreground">{formatCount.format(countOf(filter.cause)!)}</span>}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+      <div className="px-4 pb-4 sm:px-6">
+        <ListFilter
+          filter={causeFilter}
+          label={t("deletes.filters.label")}
+          options={CAUSE_FILTERS.map(value => ({ value, label: t(CAUSE_FILTER_LABEL_KEYS[value]), count: counts?.[value] }))}
+        />
       </div>
       <div ref={body} style={{ minHeight }}>
         <div ref={content} aria-busy={stale} className={cn("transition-opacity", stale && "pointer-events-none opacity-60")}>
