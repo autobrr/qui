@@ -6012,7 +6012,7 @@ paths:
                   description: Torrents with these tags are never searched
                 intervalSeconds:
                   type: integer
-                  description: Interval between processing torrents in seconds
+                  description: Wait between torrents in seconds, at least 60. A Gazelle-only run, which asks only RED/OPS sites, ignores it, and the Request slot of each site sets its pace.
                 indexerIds:
                   type: array
                   items:
@@ -13026,7 +13026,7 @@ components:
           description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         intervalSeconds:
           type: integer
-          description: Wait between torrents. At least 5 seconds when the Site pick lists only RED/OPS sites, otherwise at least 60 seconds.
+          description: Wait between torrents in seconds, at least 60. A Gazelle-only run, which asks only RED/OPS sites, ignores it, and the Request slot of each site sets its pace. A Site pick of only RED/OPS sites keeps the saved value for a later pick with a Torznab indexer.
         cooldownMinutes:
           type: integer
         maxAddedAgeDays:
@@ -13087,7 +13087,7 @@ components:
           description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         intervalSeconds:
           type: integer
-          description: Wait between torrents. At least 5 seconds when the Site pick lists only RED/OPS sites, otherwise at least 60 seconds.
+          description: Wait between torrents in seconds, at least 60. A Gazelle-only run, which asks only RED/OPS sites, ignores it, and the Request slot of each site sets its pace. A Site pick of only RED/OPS sites keeps the saved value for a later pick with a Torznab indexer.
         cooldownMinutes:
           type: integer
         maxAddedAgeDays:
@@ -13285,6 +13285,9 @@ components:
           nullable: true
         effectiveIntervalSeconds:
           type: integer
+        secondsPerTorrent:
+          type: number
+          description: For a Gazelle-only run, which has no interval, about two requests at the pace of the slowest RED/OPS site that the run asks
         nextScheduledRunAt:
           type: string
           format: date-time

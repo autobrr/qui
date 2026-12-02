@@ -827,7 +827,7 @@ func TestStartSearchRun_JackettProbeFailureRequiresGazelle(t *testing.T) {
 	require.ErrorContains(t, err, "failed to load enabled torznab indexers")
 }
 
-func TestStartSearchRun_RedOpsPickKeepsATenSecondInterval(t *testing.T) {
+func TestStartSearchRun_RedOpsPickRunsWithNoInterval(t *testing.T) {
 	ctx := context.Background()
 	db := testdb.NewMigratedSQLite(t, "crossseed-start-disable-torznab-interval")
 
@@ -863,7 +863,7 @@ func TestStartSearchRun_RedOpsPickKeepsATenSecondInterval(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, run)
-	require.Equal(t, 10, run.IntervalSeconds)
+	require.Zero(t, run.IntervalSeconds)
 
 	require.Eventually(t, func() bool {
 		svc.searchMu.RLock()
@@ -874,7 +874,7 @@ func TestStartSearchRun_RedOpsPickKeepsATenSecondInterval(t *testing.T) {
 	loaded, err := store.GetSearchRun(ctx, run.ID)
 	require.NoError(t, err)
 	require.NotNil(t, loaded)
-	require.Equal(t, 10, loaded.IntervalSeconds)
+	require.Zero(t, loaded.IntervalSeconds)
 
 	below, err := svc.StartSearchRun(ctx, SearchRunOptions{
 		InstanceID:      instance.ID,
@@ -882,7 +882,7 @@ func TestStartSearchRun_RedOpsPickKeepsATenSecondInterval(t *testing.T) {
 		IntervalSeconds: 1,
 	})
 	require.NoError(t, err)
-	require.Equal(t, minSearchIntervalSecondsGazelleOnly, below.IntervalSeconds, "the run loop waits at least the RED/OPS floor")
+	require.Zero(t, below.IntervalSeconds, "the Request slot sets the pace of a RED/OPS-only run")
 	require.Eventually(t, func() bool {
 		loaded, loadErr := store.GetSearchRun(ctx, below.ID)
 		return loadErr == nil && loaded != nil && loaded.Status != models.CrossSeedSearchRunStatusRunning
