@@ -26,3 +26,7 @@ Only `Service.resolveSitePick` and `collectSearchScope` in `search_scope.go` tur
 ## Amendment 2026-11-27: no Torznab switch
 
 The Library Scan had a Torznab switch that said the same as a RED/OPS-only pick, so the two settings could disagree. The switch is gone (#4626). The resolved Site pick now decides what the switch decided: a pick of only RED/OPS sites asks no Torznab indexer, keeps an interval down to 5 seconds, and starts no season pack search. A start with no usable site fails with a reason that fits the pick. Migration 131 turns each saved pick with the switch off into a RED/OPS-only pick: it clears the Torznab list and fills both RED/OPS hosts when the RED/OPS list was empty. The settings API, the run request, and the per-torrent search no longer take the switch fields.
+
+## Amendment 2026-12-01: a RED/OPS-only pick has no interval
+
+This replaces "keeps an interval down to 5 seconds" of the amendment above. A Library Scan whose resolved Site pick asks no Torznab indexer has no interval between torrents: the Request slot of each RED/OPS site sets its pace (ADR 0046). Its stored interval stays saved, untouched by settings normalization, and a later pick with a Torznab indexer uses it again, with the 60-second minimum. Before any Library Scan searches its next torrent, it waits until no RED/OPS site that the torrent asks is in a Rate-limit cooldown, so the wait does not use up the 45 seconds of the lookup. The Library tab hides the interval field for a pick of only RED/OPS sites (#4892).

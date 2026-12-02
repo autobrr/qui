@@ -503,3 +503,28 @@ func TestEnsurePrivateDir(t *testing.T) {
 		})
 	}
 }
+
+func TestTemplateFolderGetsNoPreMigrationCopy(t *testing.T) {
+	disableTestLogs(t)
+
+	templatePath, err := migratedTemplatePath()
+	if err != nil {
+		t.Fatalf("migrated template path: %v", err)
+	}
+	clone := NewMigratedSQLite(t, "no-copy")
+	if err := clone.Close(); err != nil {
+		t.Fatalf("close clone: %v", err)
+	}
+
+	for _, dir := range []string{filepath.Dir(templatePath), filepath.Dir(clone.SQLitePath())} {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read %s: %v", dir, err)
+		}
+		for _, entry := range entries {
+			if strings.HasPrefix(entry.Name(), "qui-") || strings.HasPrefix(entry.Name(), ".qui-pre-migration-") {
+				t.Fatalf("%s holds a Pre-migration copy %s", dir, entry.Name())
+			}
+		}
+	}
+}

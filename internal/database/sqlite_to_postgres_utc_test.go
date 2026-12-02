@@ -35,7 +35,7 @@ func TestSQLiteToPostgresMigrationKeepsEachInstantPostgresIntegration(t *testing
 			require.NoError(t, err)
 			require.NoError(t, sqliteDB.Close())
 
-			pgDB, err := Open(OpenOptions{Engine: string(DialectPostgres), PostgresDSN: testDSN, Migrations: EmbeddedMigrations()})
+			pgDB, _, err := Open(OpenOptions{Engine: string(DialectPostgres), PostgresDSN: testDSN, Migrations: EmbeddedMigrations()})
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, pgDB.Close()) })
 			_, err = pgDB.ExecContext(ctx, `CREATE TABLE utc_migration (label TEXT PRIMARY KEY, ts TIMESTAMP)`)

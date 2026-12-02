@@ -17,14 +17,7 @@ import (
 	"github.com/autobrr/qui/internal/services/systemnotice"
 )
 
-const (
-	checkInterval = time.Minute
-	maxLimitBytes = 1_000_000_000
-)
-
-func Limit(totalBytes int64) int64 {
-	return min(maxLimitBytes, totalBytes/20)
-}
+const checkInterval = time.Minute
 
 type disk struct {
 	freeBytes  int64
@@ -91,7 +84,7 @@ func (m *Monitor) Check(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("read free disk space: %w", err)
 	}
-	limit := Limit(d.totalBytes)
+	limit := database.LowDiskLimit(d.totalBytes)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()

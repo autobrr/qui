@@ -53,15 +53,16 @@ func (f *scheduleFixture) heldRunOpts(t *testing.T, gated *gatedSyncManager) Sea
 	return opts
 }
 
-func TestLibraryScan_RedOpsPickKeepsTenSecondsAndSkipsTheSeasonPackSearch(t *testing.T) {
+func TestLibraryScan_RedOpsPickRunsWithNoIntervalAndSkipsTheSeasonPackSearch(t *testing.T) {
 	tests := []struct {
 		name         string
 		pick         models.SitePick
+		wantSaved    int
 		wantInterval int
 		wantPacks    bool
 	}{
-		{name: "a RED/OPS-only pick", pick: models.SitePick{GazelleSites: []string{"redacted.sh"}}, wantInterval: 10},
-		{name: "an empty pick asks Torznab too", pick: models.SitePick{}, wantInterval: minSearchIntervalSecondsTorznab, wantPacks: true},
+		{name: "a RED/OPS-only pick", pick: models.SitePick{GazelleSites: []string{"redacted.sh"}}, wantSaved: 10, wantInterval: 0},
+		{name: "an empty pick asks Torznab too", pick: models.SitePick{}, wantSaved: minSearchIntervalSecondsTorznab, wantInterval: minSearchIntervalSecondsTorznab, wantPacks: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -78,7 +79,7 @@ func TestLibraryScan_RedOpsPickKeepsTenSecondsAndSkipsTheSeasonPackSearch(t *tes
 			f.drainWake()
 			reloaded, err := f.svc.GetSearchSettings(ctx)
 			require.NoError(t, err)
-			require.Equal(t, tc.wantInterval, reloaded.IntervalSeconds, "settings reload")
+			require.Equal(t, tc.wantSaved, reloaded.IntervalSeconds, "settings reload")
 
 			run, err := f.svc.StartSearchRun(ctx, SearchRunOptions{InstanceID: f.instanceID, SitePick: reloaded.SitePick, IntervalSeconds: reloaded.IntervalSeconds})
 			require.NoError(t, err)
@@ -94,6 +95,31 @@ func TestLibraryScan_RedOpsPickKeepsTenSecondsAndSkipsTheSeasonPackSearch(t *tes
 			require.Equal(t, tc.wantPacks, opts.EnsembleSeasonSearch, "season pack search of the scheduled run")
 		})
 	}
+}
+
+func TestLibraryScan_RedOpsPickKeepsTheSavedIntervalForATorznabPick(t *testing.T) {
+	ctx := t.Context()
+	f, gated := newRedOpsPickFixture(t, "crossseed-red-ops-pick-keeps-interval")
+	redOnly := models.SitePick{GazelleSites: []string{"redacted.sh"}}
+	_, err := f.svc.PatchSearchSettings(ctx, SearchSettingsPatch{InstanceIDSet: true, InstanceID: &f.instanceID, SitePick: &redOnly, IntervalSeconds: new(90)})
+	require.NoError(t, err)
+	f.drainWake()
+	reloaded, err := f.svc.GetSearchSettings(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 90, reloaded.IntervalSeconds, "a RED/OPS-only pick keeps the saved interval")
+
+	withTorznab := models.SitePick{IndexerIDs: []int{1}, GazelleSites: []string{"redacted.sh"}}
+	_, err = f.svc.PatchSearchSettings(ctx, SearchSettingsPatch{SitePick: &withTorznab})
+	require.NoError(t, err)
+	f.drainWake()
+	reloaded, err = f.svc.GetSearchSettings(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 90, reloaded.IntervalSeconds, "the saved interval comes back with a Torznab indexer")
+
+	scheduled, err := f.svc.RunScheduledSearchNow(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 90, scheduled.IntervalSeconds, "a run that asks a Torznab indexer waits the saved interval")
+	f.heldRunOpts(t, gated)
 }
 
 func TestStartSearchRun_TorznabPickWithNoEnabledIndexerFailsWithAPickReason(t *testing.T) {
@@ -131,4 +157,41 @@ func TestStartSearchRun_TorznabPickStartsWhenTheIndexerLookupFails(t *testing.T)
 	require.NoError(t, err)
 	require.Equal(t, []int{7}, run.IndexerIDs, "the run is in the history with the picked indexer")
 	f.waitRunEnd(t)
+}
+
+func TestLibraryScan_StatusGivesThePaceOfTheRunningScan(t *testing.T) {
+	ctx := t.Context()
+	f, gated := newRedOpsPickFixture(t, "crossseed-red-ops-pick-status-pace")
+	both := models.SitePick{GazelleSites: []string{"orpheus.network", "redacted.sh"}}
+	_, err := f.svc.PatchSearchSettings(ctx, SearchSettingsPatch{InstanceIDSet: true, InstanceID: &f.instanceID, SitePick: &both})
+	require.NoError(t, err)
+	f.drainWake()
+
+	_, err = f.svc.StartSearchRun(ctx, SearchRunOptions{InstanceID: f.instanceID, SitePick: both})
+	require.NoError(t, err)
+	opsOnly := models.SitePick{GazelleSites: []string{"orpheus.network"}}
+	_, err = f.svc.PatchSearchSettings(ctx, SearchSettingsPatch{SitePick: &opsOnly})
+	require.NoError(t, err)
+	f.drainWake()
+
+	status, err := f.svc.GetSearchRunStatus(ctx)
+	require.NoError(t, err)
+	require.True(t, status.Running)
+	require.Zero(t, status.EffectiveIntervalSeconds)
+	require.InDelta(t, 2.0, status.SecondsPerTorrent, 0.001, "the run asks only Redacted, the site with a key, whatever the Site pick says now")
+	f.heldRunOpts(t, gated)
+}
+
+func TestLibraryScan_StatusGivesNoPaceForARunWithAnInterval(t *testing.T) {
+	ctx := t.Context()
+	f, gated := newRedOpsPickFixture(t, "crossseed-red-ops-pick-status-interval")
+
+	_, err := f.svc.StartSearchRun(ctx, SearchRunOptions{InstanceID: f.instanceID, SitePick: models.SitePick{}, IntervalSeconds: 90})
+	require.NoError(t, err)
+
+	status, err := f.svc.GetSearchRunStatus(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 90, status.EffectiveIntervalSeconds)
+	require.Zero(t, status.SecondsPerTorrent)
+	f.heldRunOpts(t, gated)
 }

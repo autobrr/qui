@@ -68,7 +68,7 @@ Library Scan searches other trackers for torrents you already seed. Configure it
 - **Source instance**: The qBittorrent instance to scan.
 - **Include categories/tags**: qui scans only torrents that match these filters. Leave them empty to scan all torrents.
 - **Exclude categories/tags**: qui never searches a torrent that matches these filters, in a manual run or in a scheduled run. For example, exclude a `no-cross-seed` category or a `no-cs` tag. These are the same pickers that RSS, webhook, and completion use.
-- **Interval**: The delay between torrents. The minimum is 60 seconds. If you pick only OPS/RED sites, the minimum is 5 seconds. Set 10 seconds or more for OPS/RED-only runs.
+- **Interval**: The delay between torrents. The minimum is 60 seconds. If you pick only OPS/RED sites, the run has no interval, and the card hides the field. qui keeps the saved value for when you pick a Torznab indexer again.
 - **Indexers**: The Torznab indexers and the OPS/RED sites that the scan asks. Leave it empty to ask every enabled Torznab indexer and each OPS/RED site with an API key. Pick only OPS/RED sites to ask no Torznab indexer. The pick applies to manual runs and to scheduled runs.
 - **Cooldown**: qui skips torrents that it searched within this window (minimum 12 hours). qui records a Torznab cooldown after an indexer completes its search. If you enable Gazelle, qui records a cooldown when it sends a lookup or local checks find nothing to look up. If the search fails before a lookup, qui can try the torrent in the next run.
 - **Max age for repeat searches**: An indexer that already searched a torrent does not search it again after this many days. 0 turns off this rule.
@@ -121,7 +121,7 @@ The unit of a run is a search candidate: one source torrent, or one season group
 
 qui keeps to the limits below during a Library Scan. Each tracker sets its own rules, so read the rules of your trackers.
 
-- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds, or 5 seconds when a run picks only OPS/RED sites. qui holds RED to 10 requests in 10 seconds and OPS to 13 requests a minute, evenly spaced.
+- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds. A run that picks only OPS/RED sites has no interval: qui holds RED to 10 requests in 10 seconds and OPS to 13 requests a minute, evenly spaced, and that sets its pace.
 - qui skips a torrent that it searched within the **Cooldown**, which is at least 12 hours.
 - When an indexer answers with HTTP 429, qui waits before it asks that indexer again. qui waits for the time in the Retry-After header, or 1 minute without one.
 - qui reuses Torznab search results for at least 24 hours. See [Search cache](../search.md#search-cache).
