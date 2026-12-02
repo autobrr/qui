@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"reflect"
 	"slices"
@@ -148,7 +150,7 @@ func readLogPiece(ctx context.Context, c toolCaller, in readLogsInput) (readLogs
 		return err
 	}
 	if zipped {
-		err = c.stream(ctx, c.operation(routeLogFile), file, http.Header{}, func(body io.Reader) error {
+		err = c.stream(ctx, c.operation(routeLogFile), file, http.Header{}, func(_ http.Header, body io.Reader) error {
 			unpacked, err := gzip.NewReader(body)
 			if err != nil {
 				return fmt.Errorf("%s does not unpack: %w", in.File, err)
@@ -173,22 +175,30 @@ func readLogPiece(ctx context.Context, c toolCaller, in readLogsInput) (readLogs
 
 func readPlainLog(ctx context.Context, c toolCaller, file pathValues, at logCursor, changed error, read func(io.Reader, int64, []byte) error) error {
 	if at.offset <= headBytes {
-		return c.stream(ctx, c.operation(routeLogFile), file, http.Header{}, func(body io.Reader) error { return read(body, 0, nil) })
-	}
-	head := make([]byte, headBytes)
-	headRange := http.Header{"Range": {"bytes=0-" + strconv.Itoa(headBytes-1)}}
-	err := c.stream(ctx, c.operation(routeLogFile), file, headRange, func(body io.Reader) error {
-		if _, err := io.ReadFull(body, head); err != nil || crc32.ChecksumIEEE(head) != at.head {
-			return changed
-		}
-		return nil
-	})
-	if err != nil {
-		return err
+		return c.stream(ctx, c.operation(routeLogFile), file, http.Header{}, func(_ http.Header, body io.Reader) error { return read(body, 0, nil) })
 	}
 	from := at.offset - 1
-	rest := http.Header{"Range": {"bytes=" + strconv.FormatInt(from, 10) + "-"}}
-	return c.stream(ctx, c.operation(routeLogFile), file, rest, func(body io.Reader) error { return read(body, from, head) })
+	ranges := http.Header{"Range": {"bytes=0-" + strconv.Itoa(headBytes-1) + "," + strconv.FormatInt(from, 10) + "-"}}
+	return c.stream(ctx, c.operation(routeLogFile), file, ranges, func(answer http.Header, body io.Reader) error {
+		mediaType, params, err := mime.ParseMediaType(answer.Get("Content-Type"))
+		if err != nil || mediaType != "multipart/byteranges" {
+			return changed
+		}
+		parts := multipart.NewReader(body, params["boundary"])
+		headPart, err := parts.NextRawPart()
+		if err != nil {
+			return changed
+		}
+		head := make([]byte, headBytes)
+		if _, err := io.ReadFull(headPart, head); err != nil || crc32.ChecksumIEEE(head) != at.head {
+			return changed
+		}
+		rest, err := parts.NextRawPart()
+		if err != nil {
+			return changed
+		}
+		return read(rest, from, head)
+	})
 }
 
 type lastByte struct {

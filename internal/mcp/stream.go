@@ -17,7 +17,7 @@ import (
 
 const maxRefusalBytes = 64 << 10
 
-func (c caller) stream(ctx context.Context, op runnable, values pathValues, header http.Header, consume func(io.Reader) error) error {
+func (c caller) stream(ctx context.Context, op runnable, values pathValues, header http.Header, consume func(http.Header, io.Reader) error) error {
 	operation := op.operation()
 	path, err := operation.path(values)
 	if err != nil {
@@ -60,11 +60,12 @@ func (c caller) stream(ctx context.Context, op runnable, values pathValues, head
 		_, _ = io.Copy(refused.Body, io.LimitReader(body, maxRefusalBytes))
 		return refusedError{status: answer.status, err: refusal(refused)}
 	}
-	return consume(body)
+	return consume(answer.sent, body)
 }
 
 type pipedAnswer struct {
 	header http.Header
+	sent   http.Header
 	status int
 	head   chan struct{}
 	body   *io.PipeWriter
@@ -79,6 +80,7 @@ func (a *pipedAnswer) WriteHeader(status int) {
 		return
 	}
 	a.status = status
+	a.sent = a.header.Clone()
 	close(a.head)
 }
 
