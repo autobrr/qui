@@ -83,6 +83,10 @@ it("shows the setup of one client at a time, and opens on Claude Code", async ()
   pickClient("Grok Build")
   expect(stepText()).toBe("Add this to ~/.cursor/mcp.json, with an API key in place of YOUR_API_KEY.")
 
+  pickClient("VS Code")
+  expect(stepText()).toBe("Add this to ~/.copilot/mcp-config.json, and set QUI_API_KEY to an API key in the environment that VS Code runs in.")
+  expect(setupText()).toContain("\"X-API-Key\": \"${QUI_API_KEY}\"")
+
   pickClient("T3 Code")
   expect(stepText()).toBe("Add this to ~/.t3/userdata/settings.json, and set QUI_API_KEY to an API key in the environment that T3 Code runs in.")
   expect(setupText()).toContain("\"X-API-Key\": \"${QUI_API_KEY}\"")

@@ -82,7 +82,8 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
 
       <Section
         title={t("mcp.clients.title")}
-        description={t(settings?.enabled === false ? "mcp.clients.descriptionOff" : "mcp.clients.description")}
+        description={settings && t(settings.enabled ? "mcp.clients.description" : "mcp.clients.descriptionOff")}
+        queries={[query]}
         footer={t(keyNeeded ? "mcp.clients.other.value" : "mcp.clients.other.valueNoKey")}
       >
         <div className="space-y-4">

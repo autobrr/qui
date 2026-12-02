@@ -23,6 +23,8 @@ export interface McpClientConfig {
 export function mcpClientConfigs(address: string, keyNeeded: boolean): McpClientConfig[] {
   const headers = (key: string) => (keyNeeded ? { "X-API-Key": key } : undefined)
   const json = (value: unknown) => JSON.stringify(value, null, 2)
+  const variable = keyNeeded ? MCP_API_KEY_VARIABLE : undefined
+  const variableReference = `\${${MCP_API_KEY_VARIABLE}}`
   return [
     {
       id: "claudeCode",
@@ -56,16 +58,17 @@ export function mcpClientConfigs(address: string, keyNeeded: boolean): McpClient
       id: "vsCode",
       nameKey: "mcp.clients.vsCode.name",
       language: "json",
-      file: ".vscode/mcp.json",
-      config: json({ servers: { qui: { type: "http", url: address, headers: headers(MCP_API_KEY_PLACEHOLDER) } } }),
+      file: "~/.copilot/mcp-config.json",
+      variable,
+      config: json({ mcpServers: { qui: { type: "http", url: address, headers: headers(variableReference), tools: ["*"] } } }),
     },
     {
       id: "t3Code",
       nameKey: "mcp.clients.t3Code.name",
       language: "json",
       file: "~/.t3/userdata/settings.json",
-      variable: keyNeeded ? MCP_API_KEY_VARIABLE : undefined,
-      config: json({ mcpServers: { qui: { url: address, headers: headers(`\${${MCP_API_KEY_VARIABLE}}`) } } }),
+      variable,
+      config: json({ mcpServers: { qui: { url: address, headers: headers(variableReference) } } }),
     },
   ]
 }
