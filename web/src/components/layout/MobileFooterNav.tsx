@@ -6,6 +6,7 @@
 import { openCommandPalette } from "@/components/command-palette/open"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
 import { SystemNoticeMenuItems } from "@/components/layout/SystemNoticeMenuItems"
+import { WhatsNewMenuItem, WhatsNewTabBadge } from "@/components/layout/WhatsNewMenuItem"
 import { ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { openSupport } from "@/components/support/open"
 import { useSupportShortcutHidden } from "@/components/support/reminder"
@@ -269,6 +270,7 @@ export function MobileFooterNav() {
                     <Download className="h-2.5 w-2.5" />
                   </Badge>
                 )}
+                <WhatsNewTabBadge />
               </div>
               <span className="max-w-full truncate">{t("mobileNav.settings")}</span>
             </button>
@@ -283,6 +285,7 @@ export function MobileFooterNav() {
                 <DropdownMenuSeparator />
               </>
             )}
+            <WhatsNewMenuItem />
             {!isDemo && (
               <>
                 <DropdownMenuItem asChild>
