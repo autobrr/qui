@@ -79,11 +79,14 @@ func TestMCPAddTorrentNeverSendsAnIndexerOrAFile(t *testing.T) {
 	}
 	require.Len(t, clientWritesTo(rig, "torrents/add"), 1)
 
-	result = callTool(t, session, "add_torrent", `{"instance_id":1,"links":["`+stubMagnet+`,"]}`)
-	require.Equal(t, addTorrentResult{Added: 1}, structured[addTorrentResult](t, result), "qui skips an empty piece of a link")
-	result = callTool(t, session, "add_torrent", `{"instance_id":1,"links":[" ,"]}`)
+	for _, link := range []string{"https://downloads.example.invalid/file.torrent?ids=1,2", stubMagnet + ","} {
+		result := callTool(t, session, "add_torrent", `{"instance_id":1,"links":["`+link+`"]}`)
+		require.True(t, result.IsError, link)
+		require.Contains(t, toolText(result), "comma", "qui's add route splits a link at a comma, so the tool names the comma: %s", link)
+	}
+	result = callTool(t, session, "add_torrent", `{"instance_id":1,"links":[]}`)
 	require.True(t, result.IsError, "a call with no link is refused: %s", toolText(result))
-	require.Len(t, clientWritesTo(rig, "torrents/add"), 2)
+	require.Len(t, clientWritesTo(rig, "torrents/add"), 1)
 }
 
 type speedLimitsResult struct {

@@ -62,20 +62,16 @@ var addTorrentTool = namedTool{
 }
 
 func addTorrent(ctx context.Context, c toolCaller, in addTorrentInput) (addTorrentOutput, error) {
-	named := 0
-	for _, links := range in.Links {
-		for link := range strings.SplitSeq(strings.ReplaceAll(links, "\n", ","), ",") {
-			if strings.TrimSpace(link) == "" {
-				continue
-			}
-			if err := checkLink(link); err != nil {
-				return addTorrentOutput{}, err
-			}
-			named++
-		}
-	}
-	if named == 0 {
+	if len(in.Links) == 0 {
 		return addTorrentOutput{}, errors.New("name at least one magnet link or web link")
+	}
+	for _, link := range in.Links {
+		if strings.ContainsAny(link, ",\n") {
+			return addTorrentOutput{}, fmt.Errorf("%q holds a comma or a line break, where qui splits links; give each link without one, or do this in qui", link)
+		}
+		if err := checkLink(link); err != nil {
+			return addTorrentOutput{}, err
+		}
 	}
 	form := url.Values{"urls": {strings.Join(in.Links, "\n")}}
 	if in.Category != "" {
