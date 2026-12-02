@@ -178,11 +178,15 @@ func listAutomationActivity(ctx context.Context, c toolCaller, in listAutomation
 	}
 	out := listAutomationActivityOutput{Activity: make([]automationActivity, 0, min(len(rows), limit)), More: len(rows) > limit}
 	for _, row := range rows[:min(len(rows), limit)] {
-		out.Activity = append(out.Activity, automationActivity{
-			ID: row.ID, CreatedAt: row.CreatedAt.Unix(), Action: row.Action, Outcome: row.Outcome,
-			RuleID: row.RuleID, RuleName: row.RuleName, Hash: row.Hash, TorrentName: row.TorrentName,
-			Tracker: row.TrackerDomain, Reason: row.Reason, Details: row.Details,
-		})
+		out.Activity = append(out.Activity, row.forClient())
 	}
 	return out, nil
+}
+
+func (row apiAutomationActivity) forClient() automationActivity {
+	return automationActivity{
+		ID: row.ID, CreatedAt: row.CreatedAt.Unix(), Action: row.Action, Outcome: row.Outcome,
+		RuleID: row.RuleID, RuleName: row.RuleName, Hash: row.Hash, TorrentName: row.TorrentName,
+		Tracker: row.TrackerDomain, Reason: row.Reason, Details: row.Details,
+	}
 }

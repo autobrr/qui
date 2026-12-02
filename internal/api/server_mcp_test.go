@@ -41,6 +41,8 @@ var mcpToolInputs = map[string]string{
 	"preview_automation":       `{"instance_id":1,"rule":` + mcpPreviewRule + `}`,
 	"search_torrents":          `{"instance_id":1,"fields":["name","tracker","tags","category","save_path","content_path","tracker_health"]}`,
 	"summarize_torrents":       `{"instance_id":1}`,
+	"dry_run_automation":       `{"instance_id":1,"rule":` + mcpPreviewRule + `}`,
+	"save_automation":          `{"instance_id":1,"rule":` + mcpPreviewRule + `}`,
 	"add_torrent":              `{"instance_id":1,"links":["` + stubMagnet + `"],"category":"tv","tags":["mcp"]}`,
 	"set_speed_limits":         `{"instance_id":1,"upload_limit":5000000,"alternative_speed_limits":true}`,
 }
@@ -48,8 +50,9 @@ var mcpToolInputs = map[string]string{
 var (
 	readOnlyMCPTools = []string{"get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
 		"preview_automation", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
-	everyMCPTool = []string{"add_torrent", "get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
-		"preview_automation", "read_operation", "run_operation", "search_operations", "search_torrents", "set_speed_limits", "summarize_torrents", "write_operation"}
+	everyMCPTool = []string{"add_torrent", "dry_run_automation", "get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations",
+		"list_instances", "preview_automation", "read_operation", "run_operation", "save_automation", "search_operations", "search_torrents", "set_speed_limits",
+		"summarize_torrents", "write_operation"}
 )
 
 type apiKeyTransport struct {
@@ -241,6 +244,10 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 		{"one area at the run level", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []string{"get_operation", "read_operation", "run_operation", "search_operations"}},
 		{"Automations: read", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelRead}}, []string{"get_automation_reference", "get_operation",
 			"list_automation_activity", "list_automations", "preview_automation", "read_operation", "search_operations"}},
+		{"Automations: run", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelRun}}, []string{"dry_run_automation", "get_operation",
+			"read_operation", "search_operations"}},
+		{"Automations: write", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelWrite}}, []string{"dry_run_automation", "get_automation_reference",
+			"get_operation", "list_automation_activity", "list_automations", "preview_automation", "read_operation", "save_automation", "search_operations"}},
 		{"no Permission", nil, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -254,7 +261,8 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 	})
 
 	t.Run("each tool declares its answer and its hints for hosts", func(t *testing.T) {
-		changes := []string{"add_torrent", "run_operation", "set_speed_limits", "write_operation"}
+		changes := []string{"add_torrent", "dry_run_automation", "run_operation", "save_automation", "set_speed_limits", "write_operation"}
+		overwrites := []string{"save_automation", "write_operation"}
 		reachesOutside := []string{"add_torrent", "read_operation", "run_operation", "write_operation"}
 		listed, err := rig.mcpClient(t, rig.key(t, models.AllPermissions()...)).ListTools(t.Context(), nil)
 		require.NoError(t, err)
@@ -266,7 +274,7 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 			require.Equal(t, slices.Contains(reachesOutside, tool.Name), *tool.Annotations.OpenWorldHint, tool.Name)
 			if slices.Contains(changes, tool.Name) {
 				require.NotNil(t, tool.Annotations.DestructiveHint, tool.Name)
-				require.Equal(t, tool.Name == "write_operation", *tool.Annotations.DestructiveHint, "write_operation can overwrite a value: %s", tool.Name)
+				require.Equal(t, slices.Contains(overwrites, tool.Name), *tool.Annotations.DestructiveHint, "%s can overwrite a value", tool.Name)
 			}
 		}
 	})

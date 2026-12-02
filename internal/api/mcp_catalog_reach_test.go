@@ -65,7 +65,7 @@ var reachLines = []reachLine{
 	named("POST /instances/{instanceID}/torrents", "add_torrent"),
 	named("PATCH /instances/{instanceID}/preferences", "set_speed_limits"),
 	named("POST /instances/{instanceID}/alternative-speed-limits/toggle", "set_speed_limits"),
-	named("GET /instances/{instanceID}/automations", "list_automations"),
+	named("GET /instances/{instanceID}/automations", "list_automations", "save_automation"),
 	named("POST /instances/{instanceID}/automations", "save_automation"),
 	named("PUT /instances/{instanceID}/automations/{ruleID}", "save_automation"),
 	named("POST /instances/{instanceID}/automations/preview", "preview_automation"),
