@@ -8,7 +8,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/pem"
 	"io"
 	"maps"
@@ -53,6 +52,8 @@ type secretsRig struct {
 	stubMu                          sync.Mutex
 	savedRules                      []string
 	rssWrites                       []stubRSSWrite
+	clientWrites                    []stubClientWrite
+	altSpeedLimits                  bool
 	feedReads                       int
 	feedLink, feedGUID, feedDetails string
 	downloads                       chan string
@@ -61,6 +62,20 @@ type secretsRig struct {
 type stubRSSWrite struct {
 	endpoint string
 	form     url.Values
+}
+
+type stubClientWrite struct {
+	endpoint    string
+	contentType string
+	form        url.Values
+}
+
+var stubClientWriteEndpoints = []string{"/api/v2/torrents/add", "/api/v2/app/setPreferences", "/api/v2/transfer/toggleSpeedLimitsMode"}
+
+func (rig *secretsRig) stubClientWrites() []stubClientWrite {
+	rig.stubMu.Lock()
+	defer rig.stubMu.Unlock()
+	return slices.Clone(rig.clientWrites)
 }
 
 func (rig *secretsRig) stubRecord() (savedRules []string, feedReads int) {
@@ -158,8 +173,15 @@ func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		clientWrite := r.Method == http.MethodPost && slices.Contains(stubClientWriteEndpoints, path)
 		rig.stubMu.Lock()
+		altSpeedLimits := rig.altSpeedLimits
 		switch {
+		case clientWrite:
+			rig.clientWrites = append(rig.clientWrites, stubClientWrite{endpoint: strings.TrimPrefix(path, "/api/v2/"), contentType: r.Header.Get("Content-Type"), form: r.PostForm})
+			if path == "/api/v2/transfer/toggleSpeedLimitsMode" {
+				rig.altSpeedLimits = !rig.altSpeedLimits
+			}
 		case path == "/api/v2/rss/setRule":
 			rig.savedRules = append(rig.savedRules, r.PostForm.Get("ruleDef"))
 		case rssWrite:
@@ -168,7 +190,14 @@ func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
 			rig.feedReads++
 		}
 		rig.stubMu.Unlock()
-		if rssWrite {
+		switch {
+		case rssWrite:
+			return
+		case clientWrite:
+			_, _ = io.WriteString(w, "Ok.")
+			return
+		case path == "/api/v2/transfer/speedLimitsMode" && altSpeedLimits:
+			_, _ = io.WriteString(w, "1")
 			return
 		}
 		if path == "/api/v2/rss/items" && r.URL.Query().Get("withData") != "true" {
@@ -183,57 +212,6 @@ func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
 			return
 		}
 		_, _ = io.WriteString(w, response)
-	}))
-	t.Cleanup(srv.Close)
-	return srv
-}
-
-const (
-	stubCaps = `<?xml version="1.0" encoding="UTF-8"?><caps><server title="stub"/><limits default="100" max="100"/>` +
-		`<searching><search available="yes" supportedParams="q"/><tv-search available="yes" supportedParams="q,season,ep"/>` +
-		`<movie-search available="yes" supportedParams="q"/></searching>` +
-		`<categories><category id="5000" name="TV"/><category id="2000" name="Movies"/></categories></caps>`
-	stubReleaseName   = "Show.S01.1080p.WEB-DL-GRP"
-	stubNoResultQuery = "Nothing"
-)
-
-func (rig *secretsRig) torznabFeed(link string) string {
-	return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>` +
-		`<title>stub</title><item><title>` + stubReleaseName + `</title><guid>` + rig.feedGUID + `</guid>` +
-		`<link>` + link + `</link><comments>` + rig.feedDetails + `</comments>` +
-		`<pubDate>Tue, 24 Nov 2026 08:00:00 +0000</pubDate><size>100</size><category>5000</category>` +
-		`<enclosure url="` + link + `" length="100" type="application/x-bittorrent"/>` +
-		`<torznab:attr name="seeders" value="5"/></item></channel></rss>`
-}
-
-func (rig *secretsRig) startTorznab(t *testing.T) *httptest.Server {
-	t.Helper()
-	torrent, err := base64.StdEncoding.DecodeString(walkTorrent)
-	require.NoError(t, err)
-	linkPath := "/dl/1?passkey=" + rig.plant("search result link passkey", shownWithTorrentsWrite)
-	rig.feedGUID = "https://indexer.example.invalid/t/1?key=" + rig.plant("search result GUID passkey", shownWithTorrentsWrite)
-	rig.feedDetails = "https://indexer.example.invalid/t/1?key=" + rig.plant("search result details passkey", shownWithTorrentsWrite)
-	srv := startStub(t, func(r *http.Request) string {
-		switch {
-		case r.URL.Query().Get("t") == "caps":
-			return stubCaps
-		case strings.HasPrefix(r.URL.Path, "/dl/"):
-			rig.downloads <- r.URL.Query().Get("passkey")
-			return string(torrent)
-		case r.URL.Query().Get("q") == stubNoResultQuery:
-			return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>stub</title></channel></rss>`
-		default:
-			return rig.torznabFeed("http://" + r.Host + linkPath)
-		}
-	})
-	rig.feedLink = srv.URL + linkPath
-	return srv
-}
-
-func startStub(t *testing.T, answer func(*http.Request) string) *httptest.Server {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, answer(r))
 	}))
 	t.Cleanup(srv.Close)
 	return srv

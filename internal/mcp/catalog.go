@@ -188,6 +188,18 @@ func (c *catalog) named(tool, key string) namedOperation {
 	return namedOperation{op}
 }
 
+func (c *catalog) generalRead(key string) generalOperation {
+	op, err := c.find(key)
+	if err != nil {
+		panic(err.Error())
+	}
+	general, err := op.generalFor(models.LevelRead)
+	if err != nil {
+		panic(err.Error())
+	}
+	return general
+}
+
 type pathValues map[string]string
 
 func (op *Operation) instance(values pathValues) string {
