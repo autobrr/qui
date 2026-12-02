@@ -9,6 +9,7 @@ import { globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+import { bottomBarAllowlist, bottomBarSelectors } from './scripts/bottom-bar-guard.mjs'
 import { clientSettingGuard } from './scripts/client-settings-guard.mjs'
 import { disableReason } from './scripts/disable-reason-rule.mjs'
 import { effectHookShape } from './scripts/effect-hook-shape-rule.mjs'
@@ -159,22 +160,6 @@ const tooltipDelaySelector = {
 const tooltipProviderSelector = {
   selector: 'JSXOpeningElement[name.name="TooltipProvider"]',
   message: 'App renders the one TooltipProvider. Leave out this provider, so that its tooltips open after the app-wide delay.',
-}
-
-const bottomBarMessage = 'Rows that the user picks end with SelectionBar from @/components/kit/SelectionBar, which stays at the bottom of the screen: docs/standards/frontend-review.md, "Selection". A bar at the bottom of the screen for another job goes in bottomBarAllowlist in web/eslint.config.js, with the reason as its value.'
-const bottomBarPosition = '/(^|\\s)(sticky|fixed)(\\s|$)/'
-const bottomBarEdge = '/(^|\\s)([\\w-]+:)*bottom-/'
-const bottomBarSelectors = [
-  { selector: `Literal[value=${bottomBarPosition}][value=${bottomBarEdge}]`, message: bottomBarMessage },
-  { selector: `TemplateElement[value.raw=${bottomBarPosition}][value.raw=${bottomBarEdge}]`, message: bottomBarMessage },
-]
-
-const bottomBarAllowlist = {
-  'src/components/kit/SelectionBar.tsx': 'The bar for the rows that the user picks.',
-  'src/components/layout/MobileFooterNav.tsx': 'The nav at the bottom of a phone screen.',
-  'src/components/layout/PageVersionBar.tsx': 'On a phone, the notice of a newer qui floats above the nav.',
-  'src/components/torrents/TorrentCardsMobile.tsx': 'The torrent list on a phone has its own selection mode, over a list that loads its rows while the user scrolls.',
-  'src/components/support/SupportDialog.tsx': 'On a phone, the checkout button of the support dialog stays in view.',
 }
 
 const importPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern]
