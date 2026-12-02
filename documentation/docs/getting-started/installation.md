@@ -184,7 +184,7 @@ To roll back a Postgres database:
    pg_restore -h localhost -U qui -d qui --no-owner qui-before-update.dump
    ```
 
-   Replace `qui` with your database name and user (`databaseName` and `databaseUser`, or the names in `databaseDsn`). If Postgres runs on another host or port, replace `localhost` with `databaseHost` and add `-p` with `databasePort`, here and in the `pg_dump` command.
+   Replace `qui` with your database name and user (`databaseName` and `databaseUser`, or the names in `databaseDsn`). If Postgres runs on another host or port, replace `localhost` with its host and add `-p` with its port (`databaseHost` and `databasePort`, or the ones in `databaseDsn`), here and in the `pg_dump` command.
 3. Put the old binary back: move the `.bak` file back, or download that release from [GitHub Releases](https://github.com/autobrr/qui/releases).
 4. Start qui.
 
