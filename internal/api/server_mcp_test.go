@@ -33,9 +33,10 @@ var mcpToolInputs = map[string]string{
 	"search_operations": `{"words":"torrent trackers web seeds","limit":50}`,
 	"get_operation":     `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds"}`,
 	"read_operation":    `{"operation":"GET /instances/{instanceID}/torrents/{hash}/webseeds","path":{"instanceID":1,"hash":"` + stubHashA + `"}}`,
+	"read_logs":         `{"file":"qui.log"}`,
 }
 
-var everyMCPTool = []string{"get_operation", "get_torrent", "list_instances", "read_operation", "search_operations"}
+var everyMCPTool = []string{"get_operation", "get_torrent", "list_instances", "read_logs", "read_operation", "search_operations"}
 
 type apiKeyTransport struct {
 	key  string
@@ -276,7 +277,9 @@ func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
 		{"authentication disabled", []func(*Dependencies){authDisabled}, func(*secretsRig) string { return "" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rig := newSecretsRig(t, tc.setup...)
+			logDir := t.TempDir()
+			rig := newSecretsRig(t, append(slices.Clone(tc.setup), logsIn(logDir))...)
+			rig.writeLogWithSecrets(t, logDir)
 			key := tc.key(rig)
 
 			status, trackers := rig.answer(t, routeKey{http.MethodGet, "/api/instances/{instanceID}/torrents/{hash}/trackers"}, key, nil)

@@ -1,0 +1,160 @@
+// Copyright (c) 2025-2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package mcp
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/rs/zerolog"
+
+	"github.com/autobrr/qui/pkg/redact"
+)
+
+const lineBufferSize = 64 << 10
+
+type lineQuery struct {
+	level        zerolog.Level
+	byLevel      bool
+	text         string
+	since, until time.Time
+}
+
+func newLineQuery(in readLogsInput) (lineQuery, error) {
+	query := lineQuery{text: strings.ToLower(in.Text)}
+	if in.Level != "" {
+		level, err := zerolog.ParseLevel(string(in.Level))
+		if err != nil {
+			return lineQuery{}, fmt.Errorf("level %q is not one of trace, debug, info, warn or error", in.Level)
+		}
+		query.level, query.byLevel = level, true
+	}
+	if in.Since != 0 {
+		query.since = time.Unix(in.Since, 0)
+	}
+	if in.Until != 0 {
+		query.until = time.Unix(in.Until, 0)
+	}
+	if !query.since.IsZero() && !query.until.IsZero() && query.until.Before(query.since) {
+		return lineQuery{}, errors.New("until is before since")
+	}
+	return query, nil
+}
+
+func (q lineQuery) filters() bool {
+	return q.byLevel || q.text != "" || !q.since.IsZero() || !q.until.IsZero()
+}
+
+type logPiece struct {
+	text string
+	next logCursor
+	more bool
+}
+
+func (q lineQuery) read(ctx context.Context, body io.Reader, start int64, size int, sealed seal) (logPiece, error) {
+	lines := bufio.NewReaderSize(body, lineBufferSize)
+	var text strings.Builder
+	var line logLine
+	at := start
+	for {
+		if err := ctx.Err(); err != nil {
+			return logPiece{}, err
+		}
+		err := line.next(lines)
+		ended := errors.Is(err, io.EOF)
+		if err != nil && !ended {
+			return logPiece{}, err
+		}
+		if line.length > 0 {
+			scrubbed, keep := q.pass(line)
+			if keep && text.Len() > 0 && text.Len()+len(scrubbed) > size {
+				return logPiece{text: text.String(), next: logCursor{offset: at, seal: sealed.sum()}, more: true}, nil
+			}
+			at += line.length
+			sealed.add(line.end.tail)
+			if keep {
+				text.WriteString(scrubbed)
+			}
+		}
+		if ended {
+			return logPiece{text: text.String()}, nil
+		}
+	}
+}
+
+type logLine struct {
+	text   []byte
+	length int64
+	end    seal
+}
+
+func (l *logLine) long() bool {
+	return l.length > int64(len(l.text))
+}
+
+func (l *logLine) next(lines *bufio.Reader) error {
+	l.text, l.length, l.end.tail = l.text[:0], 0, l.end.tail[:0]
+	for {
+		chunk, err := lines.ReadSlice('\n')
+		l.length += int64(len(chunk))
+		l.end.add(chunk)
+		if len(l.text)+len(chunk) <= maxPieceSize {
+			l.text = append(l.text, chunk...)
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return err
+		}
+	}
+}
+
+type lineHead struct {
+	Level string `json:"level"`
+	Time  string `json:"time"`
+}
+
+func (q lineQuery) pass(line logLine) (string, bool) {
+	if line.long() {
+		return fmt.Sprintf("[read_logs left out a line of %d bytes, longer than %d]\n", line.length, maxPieceSize), !q.filters()
+	}
+	if q.byLevel || !q.since.IsZero() || !q.until.IsZero() {
+		var head lineHead
+		if json.Unmarshal(line.text, &head, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)) != nil {
+			return "", false
+		}
+		if q.byLevel {
+			level, err := zerolog.ParseLevel(head.Level)
+			if err != nil || level < q.level {
+				return "", false
+			}
+		}
+		if !q.since.IsZero() || !q.until.IsZero() {
+			written, err := time.Parse(time.RFC3339, head.Time)
+			if err != nil || written.Before(q.since) || (!q.until.IsZero() && written.After(q.until)) {
+				return "", false
+			}
+		}
+	}
+	scrubbed := scrubLine(line.text)
+	if q.text != "" && !strings.Contains(strings.ToLower(scrubbed), q.text) {
+		return "", false
+	}
+	return scrubbed, true
+}
+
+func scrubLine(line []byte) string {
+	body, ended := bytes.CutSuffix(line, []byte("\n"))
+	scrubbed := redact.Text(string(body))
+	if ended {
+		return scrubbed + "\n"
+	}
+	return scrubbed
+}
