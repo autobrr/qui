@@ -96,7 +96,7 @@ function ClientConfig({ name, where, config }: { name: string; where: string; co
         <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{where}</p>
       </div>
       <div className="flex items-start gap-1 rounded-md border bg-muted/30 py-1 pr-1 pl-3">
-        <pre className="min-w-0 flex-1 py-1.5 font-mono text-13 whitespace-pre-wrap [overflow-wrap:anywhere]">{config}</pre>
+        <pre className="min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-13">{config}</pre>
         <CopyButton value={config} label={name} className="size-8 shrink-0 max-sm:size-10" iconClassName="size-4" />
       </div>
     </div>
