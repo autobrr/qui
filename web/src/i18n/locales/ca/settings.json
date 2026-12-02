@@ -1040,7 +1040,6 @@
       "filterStatus": "Estat",
       "filterTestStatus": "Estat de la prova",
       "filterBackend": "Backend",
-      "filterAll": "Tots",
       "filterJackett": "Jackett",
       "filterProwlarr": "Prowlarr",
       "filterNative": "Natiu",

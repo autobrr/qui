@@ -1035,7 +1035,6 @@
       "filterStatus": "Стан",
       "filterTestStatus": "Статус тесту",
       "filterBackend": "Backend",
-      "filterAll": "Усі",
       "filterJackett": "Jackett",
       "filterProwlarr": "Prowlarr",
       "filterNative": "Власний",

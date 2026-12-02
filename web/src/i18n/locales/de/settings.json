@@ -1040,7 +1040,6 @@
       "filterStatus": "Status",
       "filterTestStatus": "Teststatus",
       "filterBackend": "Backend",
-      "filterAll": "Alle",
       "filterJackett": "Jackett",
       "filterProwlarr": "Prowlarr",
       "filterNative": "Native",

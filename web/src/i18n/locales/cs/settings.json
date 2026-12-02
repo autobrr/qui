@@ -1027,7 +1027,6 @@
       "filterStatus": "Stav",
       "filterTestStatus": "Testovací stav",
       "filterBackend": "Backend",
-      "filterAll": "Vše",
       "filterJackett": "Jackett",
       "filterProwlarr": "Prowlarr",
       "filterNative": "Nativní",
