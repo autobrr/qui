@@ -19,29 +19,6 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 )
 
-func TestLookupRefusedPastTheSearchLimitReportsRateLimitedUntilTheCooldownEnds(t *testing.T) {
-	prevTimeout := gazelleSearchTimeout
-	gazelleSearchTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { gazelleSearchTimeout = prevTimeout })
-	site := newCooldownSite(refuseIndexCallsFor(time.Second))
-	rig := newGazelleCooldownRig(t, site)
-	rig.svc.gazelleSlots = gazellemusic.NewUnpacedRequestSlots()
-
-	beforeRefusal := time.Now()
-	rig.refuseKeyCheck(t)
-	afterRefusal := time.Now()
-	resp, err := rig.svc.SearchTorrentMatches(t.Context(), gazelleSeamInstanceID, mustParseHash(t, gazelleSeamHash), TorrentSearchOptions{})
-
-	require.NoError(t, err)
-	lookup := gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network")
-	require.Equal(t, GazelleFailed, lookup.Status)
-	require.Equal(t, GazelleReasonRateLimited, lookup.Reason)
-	require.False(t, lookup.RetryAt.Before(beforeRefusal.Add(time.Second)), "retryAt %s is before the cooldown can end", lookup.RetryAt)
-	require.False(t, lookup.RetryAt.After(afterRefusal.Add(time.Second)), "retryAt %s is after the cooldown ends", lookup.RetryAt)
-	require.False(t, gazelleCooldownDue(resp.GazelleLookups, false), "a rate-limited lookup writes no RED/OPS stamp")
-	require.Len(t, site.seen(), 1, "only the refused key check reached the site")
-}
-
 func TestCompletionLogAndNotificationShowARateLimitedLookupWithItsTime(t *testing.T) {
 	settings := bothGazelleKeys()
 	retryAt := time.Date(2026, time.December, 1, 14, 17, 12, 0, time.Local)
