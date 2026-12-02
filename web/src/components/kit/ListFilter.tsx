@@ -40,7 +40,7 @@ export function ListFilter<V extends string>({ filter, label, options }: ListFil
               key={item.value}
               value={item.value}
               disabled={!filter.settled}
-              className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs"
+              className="gap-1.5 px-3 max-sm:gap-1 max-sm:px-1 max-sm:text-xs"
             >
               {item.label}
               {item.count !== undefined && <>{" "}<span className="tabular-nums text-muted-foreground">{formatCount.format(item.count)}</span></>}
