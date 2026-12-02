@@ -54,7 +54,7 @@ func NewHandler(api http.Handler, version string) http.Handler {
 			}
 		}
 		return server
-	}, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	}, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true})
 
 	return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		streamable.ServeHTTP(&privateAnswer{ResponseWriter: w}, r)

@@ -119,6 +119,9 @@ func postMCP(t *testing.T, url, key string, header http.Header) (*http.Response,
 		req.Header.Set("X-API-Key", key)
 	}
 	maps.Copy(req.Header, header)
+	if host := header.Get("Host"); host != "" {
+		req.Host = host
+	}
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
@@ -178,6 +181,29 @@ func TestMCPEndpointSignIn(t *testing.T) {
 
 		resp, body = postMCP(t, rig.url, key, http.Header{"Origin": {rig.url}})
 		require.Equal(t, http.StatusOK, resp.StatusCode, "the Origin of qui itself passes: %s", body)
+	})
+}
+
+func TestMCPEndpointBehindAReverseProxyFollowsAllowedHosts(t *testing.T) {
+	proxied := http.Header{"Host": {"qui.example.test"}}
+
+	t.Run("any host name while allowedHosts is unset", func(t *testing.T) {
+		rig := newPermissionRig(t)
+		resp, body := postMCP(t, rig.url, rig.key(t, models.AllPermissions()...), proxied)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	})
+
+	t.Run("only a listed host name while allowedHosts is set", func(t *testing.T) {
+		rig := newPermissionRig(t, func(deps *Dependencies) {
+			deps.Config.Config.AllowedHosts = []string{"qui.example.test", "127.0.0.1", "localhost"}
+		})
+		key := rig.key(t, models.AllPermissions()...)
+		resp, body := postMCP(t, rig.url, key, proxied)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+
+		resp, body = postMCP(t, rig.url, key, http.Header{"Host": {"other.example.test"}})
+		require.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
+		require.Equal(t, "Host is not permitted by allowedHosts\n", body)
 	})
 }
 
