@@ -103,17 +103,26 @@ func planMigrations(applied map[string]struct{}, files []string, renameSets ...[
 	return plan
 }
 
-func readSQLiteVersionRecord(ctx context.Context, conn *sql.DB) (versionRecord, error) {
-	var tables int
-	if err := conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'database_version'").Scan(&tables); err != nil {
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+const (
+	sqliteVersionTableQuery   = "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = 'database_version'"
+	postgresVersionTableQuery = "SELECT to_regclass('database_version') IS NOT NULL"
+)
+
+func readVersionRecord(ctx context.Context, q rowQuerier, tableQuery string) (versionRecord, error) {
+	var exists bool
+	if err := q.QueryRowContext(ctx, tableQuery).Scan(&exists); err != nil {
 		return versionRecord{}, fmt.Errorf("look for the version record: %w", err)
 	}
-	if tables == 0 {
+	if !exists {
 		return versionRecord{}, nil
 	}
 	var lastOpened string
 	var lastStable sql.NullString
-	err := conn.QueryRowContext(ctx, "SELECT last_opened, last_stable FROM database_version WHERE id = 1").Scan(&lastOpened, &lastStable)
+	err := q.QueryRowContext(ctx, "SELECT last_opened, last_stable FROM database_version WHERE id = 1").Scan(&lastOpened, &lastStable)
 	if errors.Is(err, sql.ErrNoRows) {
 		return versionRecord{}, nil
 	}

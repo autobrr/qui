@@ -207,7 +207,14 @@ func (db *DB) migratePostgres(migrations fs.FS, version string) error {
 	if err != nil {
 		return err
 	}
+	record, err := readVersionRecord(ctx, tx, postgresVersionTableQuery)
+	if err != nil {
+		return err
+	}
 	plan := planMigrations(applied, files, sharedMigrationFilenameRenames, postgresMigrationFilenameRenames)
+	if err := db.refuseNewerDatabase(applied, files, record, version, postgresMigrationFilenameRenames); err != nil {
+		return err
+	}
 
 	if err := db.normalizeMigrationFilenamesWithExecer(ctx, tx, sharedMigrationFilenameRenames, postgresMigrationFilenameRenames); err != nil {
 		return fmt.Errorf("normalize postgres migration filenames: %w", err)

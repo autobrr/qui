@@ -765,6 +765,8 @@
       "failed": {
         "keyRejected": "失败：站点拒绝了 API 密钥",
         "timedOut": "失败：超时",
+        "rateLimited": "失败：已达速率限制，直到 {{time}}",
+        "rateLimitedLaterDay": "失败：已达速率限制，直到 {{time}}",
         "other": "失败：{{detail}}"
       }
     },

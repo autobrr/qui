@@ -186,6 +186,26 @@ describe("SystemNoticeList", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /Low disk/ })).toBeNull())
   })
 
+  it("gives Database copy failed its texts and a Dismiss button, with no Try again", async () => {
+    const dismissed: string[] = []
+    server.use(http.delete("*/api/system-notices/:kind", ({ params }) => {
+      dismissed.push(String(params.kind))
+      return new HttpResponse(null, { status: 204 })
+    }))
+    renderList([{ ...notice("pre_migration_copy_failed", "rename the temporary copy: file exists", 3), severity: "warning", dismissible: true }])
+
+    fireEvent.click(await screen.findByRole("button", { name: /Database copy failed/ }))
+
+    const detail = await screen.findByRole("dialog", { name: "Database copy failed" })
+    expect(detail.textContent).toContain("qui could not save a copy of the database for this update, so there is no way back to the previous version.")
+    expect(detail.textContent).toContain("Make sure that the data folder has free space and that qui can write to it")
+    expect(detail.textContent).toContain("rename the temporary copy: file exists")
+    expect(within(detail).queryByRole("button", { name: "Try again" })).toBeNull()
+    expect(within(detail).queryByRole("link")).toBeNull()
+    fireEvent.click(within(detail).getByRole("button", { name: "Dismiss" }))
+    await waitFor(() => expect(dismissed).toEqual(["pre_migration_copy_failed"]))
+  })
+
   it("links an unknown shrink failure to the log", async () => {
     renderList([{ ...notice("shrink_failed", "disk I/O error", 3), severity: "warning", dismissible: true, reason: "unknown" }])
 

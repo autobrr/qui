@@ -21,6 +21,7 @@ type Kind string
 const (
 	RecordingStopped           Kind = "recording_stopped"
 	ShrinkFailed               Kind = "shrink_failed"
+	PreMigrationCopyFailed     Kind = "pre_migration_copy_failed"
 	RedactedKeyRejected        Kind = "redacted_key_rejected"
 	OrpheusKeyRejected         Kind = "orpheus_key_rejected"
 	LowDisk                    Kind = "low_disk"
@@ -59,6 +60,14 @@ var definitions = map[Kind]definition{
 			"":          "qui could not make the database file smaller. The database did not change, and qui runs as usual. The qui log has the details.",
 			"disk_full": "The disk has too little free space for the shrink, which needs up to two times the size of the database file. Free space on the disk, then try again. The database did not change.",
 			"locked":    "Another program held the database file. Stop the other program, for example a backup tool or a database viewer, then try again. The database did not change.",
+		},
+	},
+	PreMigrationCopyFailed: {
+		severity:    SeverityWarning,
+		title:       "Database copy failed",
+		dismissible: true,
+		fixes: map[string]string{
+			"": "qui could not save a copy of the database for this update, so there is no way back to the previous version. qui runs as usual. Make sure that the data folder has free space and that qui can write to it, so that qui can save a copy before the next update.",
 		},
 	},
 	LowDisk: {

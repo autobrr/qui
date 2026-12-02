@@ -472,6 +472,13 @@
           }
         }
       },
+      "pre_migration_copy_failed": {
+        "short": "Copia del database non riuscita",
+        "title": "Copia del database non riuscita",
+        "effect": "qui non è riuscito a salvare una copia del database per questo aggiornamento, quindi non c'è modo di tornare alla versione precedente.",
+        "fix": "qui funziona normalmente. Verifica che la cartella dei dati abbia spazio libero e che qui possa scriverci, così qui potrà salvare una copia prima del prossimo aggiornamento.",
+        "menuFix": "Libera spazio prima del prossimo aggiornamento"
+      },
       "low_disk": {
         "short": "Disco quasi pieno",
         "title": "Disco quasi pieno",

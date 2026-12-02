@@ -11414,7 +11414,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [recording_stopped, shrink_failed, low_disk]
+          enum: [recording_stopped, shrink_failed, pre_migration_copy_failed, low_disk]
           description: The kind of the notice. The web UI shows the title and the fix of each kind.
         severity:
           type: string
@@ -11751,7 +11751,7 @@ components:
                     enum: [will_ask, match, no_match, not_asked, failed]
                   reason:
                     type: string
-                    enum: [disabled, no_api_key, cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, error]
+                    enum: [disabled, no_api_key, cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, rate_limited, error]
 
     ProblemReportIndexer:
       type: object
@@ -13399,10 +13399,14 @@ components:
         reason:
           type: string
           description: Why the search did not ask the site, or why the lookup failed
-          enum: [cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, error]
+          enum: [cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, rate_limited, error]
         detail:
           type: string
           description: Error text of a failed lookup
+        retryAt:
+          type: string
+          format: date-time
+          description: When the Rate-limit cooldown of the site ends. Present only when the reason is rate_limited
         replacedIndexerIds:
           type: array
           description: Torznab indexers of the site that the search leaves out

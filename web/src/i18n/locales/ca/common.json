@@ -472,6 +472,13 @@
           }
         }
       },
+      "pre_migration_copy_failed": {
+        "short": "La còpia de la base de dades ha fallat",
+        "title": "La còpia de la base de dades ha fallat",
+        "effect": "qui no ha pogut desar una còpia de la base de dades per a aquesta actualització, així que no hi ha manera de tornar a la versió anterior.",
+        "fix": "qui funciona com sempre. Assegura't que la carpeta de dades té espai lliure i que qui hi pot escriure, perquè qui pugui desar una còpia abans de la propera actualització.",
+        "menuFix": "Allibera espai abans de la propera actualització"
+      },
       "low_disk": {
         "short": "Poc espai al disc",
         "title": "Poc espai al disc",

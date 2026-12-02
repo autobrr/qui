@@ -472,6 +472,13 @@
           }
         }
       },
+      "pre_migration_copy_failed": {
+        "short": "Database copy failed",
+        "title": "Database copy failed",
+        "effect": "qui could not save a copy of the database for this update, so there is no way back to the previous version.",
+        "fix": "qui runs as usual. Make sure that the data folder has free space and that qui can write to it, so that qui can save a copy before the next update.",
+        "menuFix": "Free disk space before the next update"
+      },
       "low_disk": {
         "short": "Low disk",
         "title": "Low disk",
