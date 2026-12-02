@@ -406,12 +406,7 @@
     "noActivity": "Nenhuma atividade de webhook de pacote de temporada ainda.",
     "noMatches": "Nenhuma execução corresponde aos seus filtros.",
     "statusFilter": "Filtro de status",
-    "showStatus": {
-      "applied": "Mostrar aplicados ({{total}})",
-      "ready": "Mostrar prontos ({{total}})",
-      "skipped": "Mostrar ignorados ({{total}})",
-      "failed": "Mostrar com falha ({{total}})"
-    },
+    "showAll": "Mostrar todos ({{total}})",
     "coverage": "Cobertura",
     "episodes": "Episódios",
     "instance": "Instância",

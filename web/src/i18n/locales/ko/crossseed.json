@@ -400,12 +400,7 @@
     "noActivity": "아직 시즌 팩 웹훅 활동이 없습니다.",
     "noMatches": "필터와 일치하는 실행이 없습니다.",
     "statusFilter": "상태 필터",
-    "showStatus": {
-      "applied": "적용됨 표시 ({{total}})",
-      "ready": "준비됨 표시 ({{total}})",
-      "skipped": "건너뜀 표시 ({{total}})",
-      "failed": "실패 표시 ({{total}})"
-    },
+    "showAll": "모두 표시 ({{total}})",
     "coverage": "커버리지",
     "episodes": "에피소드",
     "instance": "인스턴스",

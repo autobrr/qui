@@ -400,12 +400,7 @@
     "noActivity": "尚无季度包 Webhook 活动。",
     "noMatches": "没有符合筛选条件的运行。",
     "statusFilter": "状态筛选",
-    "showStatus": {
-      "applied": "显示已应用（{{total}}）",
-      "ready": "显示就绪（{{total}}）",
-      "skipped": "显示已跳过（{{total}}）",
-      "failed": "显示失败（{{total}}）"
-    },
+    "showAll": "显示全部（{{total}}）",
     "coverage": "覆盖率",
     "episodes": "单集",
     "instance": "实例",

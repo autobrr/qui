@@ -406,12 +406,7 @@
     "noActivity": "Aucune activité de webhook de pack de saison pour le moment.",
     "noMatches": "Aucune exécution ne correspond à vos filtres.",
     "statusFilter": "Filtre de statut",
-    "showStatus": {
-      "applied": "Afficher les appliqués ({{total}})",
-      "ready": "Afficher les prêts ({{total}})",
-      "skipped": "Afficher les ignorés ({{total}})",
-      "failed": "Afficher les échecs ({{total}})"
-    },
+    "showAll": "Tout afficher ({{total}})",
     "coverage": "Couverture",
     "episodes": "Épisodes",
     "instance": "Instance",

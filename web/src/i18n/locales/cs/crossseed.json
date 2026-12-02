@@ -413,12 +413,7 @@
     "noActivity": "Žádná aktivita webhooku balíků celých sezón nebyla zaznamenána.",
     "noMatches": "Žádné spuštění neodpovídají vašim filtrům.",
     "statusFilter": "Filtr stavu",
-    "showStatus": {
-      "applied": "Zobrazit použité ({{total}})",
-      "ready": "Zobrazit připravené ({{total}})",
-      "skipped": "Zobrazit přeskočené ({{total}})",
-      "failed": "Zobrazit neúspěšné ({{total}})"
-    },
+    "showAll": "Zobrazit vše ({{total}})",
     "coverage": "Pokrytí",
     "episodes": "Epizody",
     "instance": "Instance",

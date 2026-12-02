@@ -3,18 +3,19 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ListFilter } from "@/components/kit/ListFilter"
+import { useListFilter } from "@/components/kit/use-list-filter"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstances } from "@/hooks/useInstances"
-import { useClientSetting } from "@/lib/client-settings"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import type { SeasonPackRun } from "@/types"
 import { ChevronDown, History, Loader2, RefreshCw, Search } from "lucide-react"
-import { Fragment, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 interface SeasonPackRunsPanelProps {
@@ -29,29 +30,12 @@ interface SeasonPackRunsPanelProps {
 const STATUS_FILTERS = ["applied", "ready", "skipped", "failed"] as const
 type StatusFilter = typeof STATUS_FILTERS[number]
 
-const DEFAULT_STATUS_FILTERS: StatusFilter[] = ["applied"]
-
 const STATUS_FILTER_LABEL_KEYS = {
   applied: "seasonPackRuns.statusLabels.applied",
   ready: "seasonPackRuns.statusLabels.ready",
   skipped: "seasonPackRuns.statusLabels.skipped",
   failed: "seasonPackRuns.statusLabels.failed",
 } as const satisfies Record<StatusFilter, string>
-
-const SHOW_STATUS_KEYS = {
-  applied: "seasonPackRuns.showStatus.applied",
-  ready: "seasonPackRuns.showStatus.ready",
-  skipped: "seasonPackRuns.showStatus.skipped",
-  failed: "seasonPackRuns.showStatus.failed",
-} as const satisfies Record<StatusFilter, string>
-
-function parseStatusFilters(raw: string): StatusFilter[] {
-  const parsed: unknown = JSON.parse(raw)
-  if (!Array.isArray(parsed) || parsed.some(item => !STATUS_FILTERS.includes(item))) {
-    throw new Error("invalid season pack run status filters")
-  }
-  return parsed
-}
 
 function statusFilterOf(status: SeasonPackRun["status"]): StatusFilter {
   return status === "ready_no_threshold" ? "ready" : status
@@ -110,10 +94,7 @@ export function SeasonPackRunsPanel({
     return crossSeedRouteText(t, instanceName(run.instanceId), instanceName(run.addedInstanceId!), run.status === "applied")
   }
   const [search, setSearch] = useState("")
-  const [statusFilters, setStatusFilters] = useClientSetting<StatusFilter[]>("qui-season-pack-run-status-filters", {
-    defaultValue: DEFAULT_STATUS_FILTERS,
-    parse: parseStatusFilters,
-  })
+  const status = useListFilter("season-pack-runs", STATUS_FILTERS)
 
   const statusCounts = useMemo(() => countByStatusFilter(runs), [runs])
 
@@ -124,16 +105,7 @@ export function SeasonPackRunsPanel({
 
   const searchedCounts = useMemo(() => countByStatusFilter(searchedRuns), [searchedRuns])
 
-  const filteredRuns = useMemo(
-    () => searchedRuns.filter(run => statusFilters.includes(statusFilterOf(run.status))),
-    [searchedRuns, statusFilters]
-  )
-
-  const toggleStatusFilter = (filter: StatusFilter) => {
-    setStatusFilters(prev => prev.includes(filter) ? prev.filter(item => item !== filter) : [...prev, filter])
-  }
-
-  const hiddenStatusesWithRuns = STATUS_FILTERS.filter(filter => !statusFilters.includes(filter) && searchedCounts[filter] > 0)
+  const filteredRuns = searchedRuns.filter(run => status.matches(statusFilterOf(run.status)))
 
   return (
     <div className="pt-3 border-t border-border/50">
@@ -158,26 +130,12 @@ export function SeasonPackRunsPanel({
         <CollapsibleContent>
           <div className="space-y-3 pt-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-              <div role="group" aria-label={t("seasonPackRuns.statusFilter")} className="flex flex-wrap items-center gap-1.5 sm:mr-auto">
-                {STATUS_FILTERS.map(filter => {
-                  const selected = statusFilters.includes(filter)
-                  return (
-                    <Button
-                      key={filter}
-                      type="button"
-                      size="sm"
-                      variant={selected ? "secondary" : "outline"}
-                      aria-pressed={selected}
-                      onClick={() => toggleStatusFilter(filter)}
-                      className={`h-7 gap-1.5 px-2.5 text-xs ${selected ? "" : "text-muted-foreground"}`}
-                    >
-                      <span>{t(STATUS_FILTER_LABEL_KEYS[filter])}</span>{" "}
-                      <span className="tabular-nums opacity-70">{statusCounts[filter]}</span>
-                    </Button>
-                  )
-                })}
-              </div>
-              <div className="relative w-full sm:w-56">
+              <ListFilter
+                filter={status}
+                label={t("seasonPackRuns.statusFilter")}
+                options={STATUS_FILTERS.map(filter => ({ value: filter, label: t(STATUS_FILTER_LABEL_KEYS[filter]), count: searchedCounts[filter] }))}
+              />
+              <div className="relative w-full sm:ml-auto sm:w-56">
                 <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="search"
@@ -209,18 +167,18 @@ export function SeasonPackRunsPanel({
             ) : filteredRuns.length === 0 ? (
               <div className="rounded-md border border-border/70 bg-background/50 p-3 text-sm text-muted-foreground">
                 {t("seasonPackRuns.noMatches")}
-                {hiddenStatusesWithRuns.map((filter, index) => (
-                  <Fragment key={filter}>
-                    {index === 0 ? " " : " · "}
+                {searchedRuns.length > 0 && (
+                  <>
+                    {" "}
                     <button
                       type="button"
-                      onClick={() => toggleStatusFilter(filter)}
+                      onClick={() => status.pick("all")}
                       className="text-foreground underline-offset-2 hover:underline"
                     >
-                      {t(SHOW_STATUS_KEYS[filter], { total: searchedCounts[filter] })}
+                      {t("seasonPackRuns.showAll", { total: searchedRuns.length })}
                     </button>
-                  </Fragment>
-                ))}
+                  </>
+                )}
               </div>
             ) : (
               <div className="overflow-hidden rounded-md border border-border/70">

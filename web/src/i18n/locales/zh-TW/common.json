@@ -683,6 +683,9 @@
     "enabled": "已啟用",
     "clearSelection": "清除選取"
   },
+  "listFilter": {
+    "all": "全部"
+  },
   "indexerWait": {
     "unavailableInProwlarr": "在 Prowlarr 中無法使用，直到 {{time}}",
     "prowlarrQueryLimit": "已達到 Prowlarr 查詢上限"

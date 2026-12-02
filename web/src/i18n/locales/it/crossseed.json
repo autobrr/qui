@@ -406,12 +406,7 @@
     "noActivity": "Ancora nessuna attività del webhook dei pacchetti stagionali.",
     "noMatches": "Nessuna esecuzione corrisponde ai tuoi filtri.",
     "statusFilter": "Filtro di stato",
-    "showStatus": {
-      "applied": "Mostra gli applicati ({{total}})",
-      "ready": "Mostra i pronti ({{total}})",
-      "skipped": "Mostra gli ignorati ({{total}})",
-      "failed": "Mostra i non riusciti ({{total}})"
-    },
+    "showAll": "Mostra tutti ({{total}})",
     "coverage": "Copertura",
     "episodes": "Episodi",
     "instance": "Istanza",

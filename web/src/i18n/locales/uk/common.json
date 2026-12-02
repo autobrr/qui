@@ -740,6 +740,9 @@
     "enabled": "Увімкнено",
     "clearSelection": "Скасувати вибір"
   },
+  "listFilter": {
+    "all": "Усі"
+  },
   "indexerWait": {
     "unavailableInProwlarr": "Недоступний у Prowlarr до {{time}}",
     "prowlarrQueryLimit": "Досягнуто ліміту запитів Prowlarr"

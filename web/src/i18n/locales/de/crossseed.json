@@ -406,12 +406,7 @@
     "noActivity": "Noch keine Season-Pack-Webhook-Aktivität.",
     "noMatches": "Keine Durchläufe entsprechen deinen Filtern.",
     "statusFilter": "Statusfilter",
-    "showStatus": {
-      "applied": "Angewendete anzeigen ({{total}})",
-      "ready": "Bereite anzeigen ({{total}})",
-      "skipped": "Übersprungene anzeigen ({{total}})",
-      "failed": "Fehlgeschlagene anzeigen ({{total}})"
-    },
+    "showAll": "Alle anzeigen ({{total}})",
     "coverage": "Abdeckung",
     "episodes": "Episoden",
     "instance": "Instanz",

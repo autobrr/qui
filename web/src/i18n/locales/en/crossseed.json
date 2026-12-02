@@ -406,12 +406,7 @@
     "noActivity": "No season pack webhook activity yet.",
     "noMatches": "No runs match your filters.",
     "statusFilter": "Status filter",
-    "showStatus": {
-      "applied": "Show applied ({{total}})",
-      "ready": "Show ready ({{total}})",
-      "skipped": "Show skipped ({{total}})",
-      "failed": "Show failed ({{total}})"
-    },
+    "showAll": "Show all ({{total}})",
     "coverage": "Coverage",
     "episodes": "Episodes",
     "instance": "Instance",
