@@ -7,12 +7,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, useSearch } from "@tanstack/react-router"
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, expect, it, vi } from "vitest"
 
 import { WhatsNewMenuItem, WhatsNewTabBadge } from "@/components/layout/WhatsNewMenuItem"
 import { ApplicationInfoPanel } from "@/components/settings/ApplicationSettings"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { loadWhatsNewDialog } from "@/components/whats-new/warm"
 import "@/i18n"
 import type { LatestRelease } from "@/types"
 import { server } from "@/test/msw/server"
@@ -23,15 +24,21 @@ const ENTRY = /^What.s new\s*Updated to v1\.38\.0$/
 
 let prompt: boolean
 let dismissals: number
+let latest: LatestRelease | null
+
+beforeAll(async () => {
+  await loadWhatsNewDialog()
+})
 
 beforeEach(() => {
   prompt = true
   dismissals = 0
+  latest = null
   server.use(
     http.get("*/api/application/info", () => HttpResponse.json({ version: "1.38.0", checkForUpdates: true, database: { engine: "sqlite", target: "" }, experimentalFeatures: [] })),
     http.get("*/api/auth/me", () => HttpResponse.json({ username: "demo", auth_method: "builtin" })),
     http.get("*/api/update-channel", () => HttpResponse.json({ channel: "stable", buildChannel: "stable" })),
-    http.get("*/api/version/latest", () => new HttpResponse(null, { status: 204 })),
+    http.get("*/api/version/latest", () => latest ? HttpResponse.json(latest) : new HttpResponse(null, { status: 204 })),
     http.get("*/api/version", () => HttpResponse.json({ version: "1.38.0", updateAvailable: false, selfUpdate: false, selfUpdateUnavailableReason: "container", restart: false })),
     http.get("*/api/version/whats-new", () => HttpResponse.json({ ...running, prompt })),
     http.delete("*/api/version/whats-new/prompt", () => {
@@ -60,7 +67,7 @@ function SettingsTab() {
 
 function SettingsPage() {
   const search: { modal?: string } = useSearch({ strict: false })
-  return <ApplicationInfoPanel openWhatsNew={search.modal === "whats-new" ? "newest" : undefined} onWhatsNewOpened={() => {}} />
+  return <ApplicationInfoPanel openWhatsNew={search.modal === "running-notes" ? "running" : search.modal === "whats-new" ? "newest" : undefined} onWhatsNewOpened={() => {}} />
 }
 
 function renderSettingsTab(update: LatestRelease | null) {
@@ -98,7 +105,7 @@ it("shows the badge in the info color on the Settings tab and the entry in its m
   renderSettingsTab(null)
 
   const entry = await screen.findByRole("menuitem", { name: ENTRY })
-  expect(entry.getAttribute("href")).toBe("/settings?tab=application&modal=whats-new")
+  expect(entry.getAttribute("href")).toBe("/settings?tab=application&modal=running-notes")
   expect(entry.className).toContain("text-info")
   expect(badge()?.parentElement?.className).toContain("bg-info")
 })
@@ -130,4 +137,15 @@ it("opens the notes of the running version from the entry, and the badge and the
   await vi.waitFor(() => expect(dismissals).toBe(1))
   await vi.waitFor(() => expect(badge()).toBeNull())
   expect(screen.queryByRole("menuitem", { name: ENTRY })).toBeNull()
+})
+
+it("opens the notes of the version that the entry names when Settings finds a newer release first", async () => {
+  latest = newer
+  renderSettingsTab(null)
+
+  fireEvent.click(await screen.findByRole("menuitem", { name: ENTRY }))
+
+  const dialog = await screen.findByRole("dialog")
+  expect(within(dialog).getByText("What's new in v1.38.0")).toBeTruthy()
+  await vi.waitFor(() => expect(dismissals).toBe(1))
 })

@@ -28,7 +28,7 @@ export function WhatsNewMenuItem() {
   return (
     <>
       <DropdownMenuItem asChild>
-        <Link to="/settings" search={{ tab: "application", modal: "whats-new" }} className="flex items-center gap-2 text-info focus:text-info">
+        <Link to="/settings" search={{ tab: "application", modal: "running-notes" }} className="flex items-center gap-2 text-info focus:text-info">
           <Sparkles className="h-4 w-4" />
           <div className="flex flex-col">
             <span className="font-medium">{t("updateBanner.whatsNew")}</span>
