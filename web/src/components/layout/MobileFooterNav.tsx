@@ -41,6 +41,7 @@ import { useHasPremiumAccess } from "@/hooks/useLicense"
 import type { Theme } from "@/config/themes"
 import { api } from "@/lib/api"
 import { getVersionLabel } from "@/lib/build-info"
+import { tapKonamiEgg } from "@/lib/konami-egg"
 import { demoLinks, isDemo } from "@/lib/demo"
 import { changeLanguage, languageNames, supportedLanguages } from "@/i18n"
 import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
@@ -138,6 +139,7 @@ export function MobileFooterNav() {
   useBuiltinThemes()
   const themeCatalog = buildThemeCatalog(themes, customThemes, { visibility: themeVisibility, currentThemeId: currentTheme.id })
   const [showThemeDialog, setShowThemeDialog] = useState(false)
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false)
   const supportShortcutHidden = useSupportShortcutHidden()
   const { isSupporter } = useHasPremiumAccess()
   const appVersion = getVersionLabel()
@@ -246,7 +248,13 @@ export function MobileFooterNav() {
 
         <MobileClientsTab />
 
-        <DropdownMenu onOpenChange={(open) => { if (open && updateInfo) warmWhatsNew(updateInfo.body) }}>
+        <DropdownMenu
+          open={settingsMenuOpen}
+          onOpenChange={(open) => {
+            setSettingsMenuOpen(open)
+            if (open && updateInfo) warmWhatsNew(updateInfo.body)
+          }}
+        >
           <DropdownMenuTrigger asChild>
             <button
               className={cn(
@@ -398,7 +406,12 @@ export function MobileFooterNav() {
             <DropdownMenuSeparator />
 
             <div className="flex items-center justify-between px-3 py-2">
-              <div className="flex flex-col gap-0.5 text-10 text-muted-foreground/60 select-none">
+              <div
+                className="flex touch-manipulation flex-col gap-0.5 text-10 text-muted-foreground/60 select-none"
+                onClick={(event) => {
+                  if (tapKonamiEgg(event.timeStamp)) setSettingsMenuOpen(false)
+                }}
+              >
                 <span className="font-medium text-muted-foreground/70">{t("mobileNav.version", { version: appVersion })}</span>
                 <div className="flex items-center gap-1">
                   <Copyright className="h-2.5 w-2.5 flex-shrink-0" />

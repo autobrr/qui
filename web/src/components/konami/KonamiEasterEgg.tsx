@@ -4,15 +4,15 @@
  */
 
 import { useState } from "react"
-import { useKonamiCodeEntries } from "@/lib/konami-code"
+import { useKonamiEggOpens } from "@/lib/konami-egg"
 import { RabbitRunDialog } from "./RabbitRunDialog"
 
 const CRT_LAYERS = ["static", "hum", "tear", "veil", "tube"]
 
 export function KonamiEasterEgg() {
-  const entries = useKonamiCodeEntries()
-  const [closed, setClosed] = useState(entries)
-  if (entries === 0) return null
+  const opens = useKonamiEggOpens()
+  const [closed, setClosed] = useState(opens)
+  if (opens === 0) return null
 
   return (
     <>
@@ -21,7 +21,7 @@ export function KonamiEasterEgg() {
           <span key={layer} data-crt={layer} />
         ))}
       </div>
-      <RabbitRunDialog open={entries !== closed} onClose={() => setClosed(entries)} />
+      <RabbitRunDialog open={opens !== closed} onClose={() => setClosed(opens)} />
     </>
   )
 }
