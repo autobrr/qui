@@ -249,6 +249,12 @@ describe("stepRabbitRun", () => {
     expect(game.phase).toBe("over")
   })
 
+  it("leaves the obstacle that ended the run at the rabbit when the frame was slow", () => {
+    const game = stepRabbitRun(running({ distance: LATE, obstacles: [{ id: 1, kind: "turtle", x: RABBIT_X + RABBIT_SIZE }] }), LONGEST_FRAME_MS, never)
+
+    expect(game.obstacles.map((obstacle) => obstacle.x > RABBIT_X)).toEqual([true])
+  })
+
   it("lets an obstacle that only touches the edge of the rabbit pass", () => {
     const game = stepRabbitRun(running({ obstacles: [{ id: 1, kind: "turtle", x: RABBIT_X + RABBIT_SIZE - 0.5 }] }), 1, never)
 
