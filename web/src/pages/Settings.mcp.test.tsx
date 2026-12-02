@@ -61,7 +61,7 @@ it("shows the MCP tab with the switch off while the Experimental feature is on a
 })
 
 const pickClient = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
-const stepText = () => document.querySelector("pre")?.closest("div")?.previousElementSibling?.textContent
+const stepText = () => document.querySelector("pre")?.parentElement?.previousElementSibling?.textContent?.replaceAll("\u00a0", " ")
 const setupText = () => document.querySelector("pre")?.textContent
 
 it("shows the setup of one client at a time, and opens on Claude Code", async () => {
@@ -88,7 +88,7 @@ it("shows the setup of one client at a time, and opens on Claude Code", async ()
   expect(setupText()).toContain("\"X-API-Key\": \"${QUI_API_KEY}\"")
 
   pickClient("T3 Code")
-  expect(stepText()).toBe("Add this to ~/.t3/userdata/settings.json, and set QUI_API_KEY to an API key in the environment that T3 Code runs in.")
+  expect(stepText()).toBe("Add this to ~/.t3/userdata/settings.json, and set QUI_API_KEY to an API key in the environment that T3 Code runs in. Needs T3 Code 0.1.14 or later.")
   expect(setupText()).toContain("\"X-API-Key\": \"${QUI_API_KEY}\"")
 
   expect(screen.getByText("For another client, use Streamable HTTP with the address and header above.")).toBeTruthy()
@@ -102,7 +102,7 @@ it("asks for no API key in any setup while authentication is turned off", async 
   expect(setupText()).not.toContain("X-API-Key")
 
   pickClient("T3 Code")
-  expect(stepText()).toBe("Add this to ~/.t3/userdata/settings.json.")
+  expect(stepText()).toBe("Add this to ~/.t3/userdata/settings.json. Needs T3 Code 0.1.14 or later.")
   expect(setupText()).not.toContain("QUI_API_KEY")
 
   expect(screen.getByText("For another client, use Streamable HTTP with the address above.")).toBeTruthy()

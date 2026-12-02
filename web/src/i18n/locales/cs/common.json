@@ -727,5 +727,10 @@
   "indexerWait": {
     "unavailableInProwlarr": "Nedostupné v Prowlarru do {{time}}",
     "prowlarrQueryLimit": "Dosažen limit dotazů Prowlarru"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
   }
 }

@@ -689,5 +689,10 @@
   "indexerWait": {
     "unavailableInProwlarr": "在 Prowlarr 中無法使用，直到 {{time}}",
     "prowlarrQueryLimit": "已達到 Prowlarr 查詢上限"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
   }
 }

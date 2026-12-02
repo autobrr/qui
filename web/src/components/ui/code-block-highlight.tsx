@@ -8,7 +8,7 @@ import { StreamLanguage, type StringStream } from "@codemirror/language"
 import { highlightCode, tagHighlighter } from "@lezer/highlight"
 import type { ReactNode } from "react"
 
-import type { CodeLanguage } from "./code-block"
+import { type CodeLanguage, CodeLines } from "./code-block"
 import { codeHighlightClasses } from "./code-highlight"
 
 function quoted(stream: StringStream): boolean {
@@ -50,13 +50,16 @@ const parsers = { json: jsonLanguage.parser, shell: shellLanguage.parser, toml: 
 const highlighter = tagHighlighter(codeHighlightClasses)
 
 export default function HighlightedCode({ code, language }: { code: string; language: CodeLanguage }) {
-  const nodes: ReactNode[] = []
+  const lines: ReactNode[][] = [[]]
   highlightCode(
     code,
     parsers[language].parse(code),
     highlighter,
-    (text, classes) => nodes.push(classes ? <span key={nodes.length} className={classes}>{text}</span> : text),
-    () => nodes.push("\n")
+    (text, classes) => {
+      const line = lines[lines.length - 1]
+      line.push(classes ? <span key={line.length} className={classes}>{text}</span> : text)
+    },
+    () => lines.push([])
   )
-  return nodes
+  return <CodeLines code={code} line={(_, index) => lines[index]} />
 }

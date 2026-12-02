@@ -1375,6 +1375,7 @@
       "addToFile": "新增至 <mono>{{file}}</mono>。",
       "addToFileWithKey": "新增至 <mono>{{file}}</mono>，並以 API 金鑰取代 <mono>{{placeholder}}</mono>。",
       "addToFileWithVariable": "新增至 <mono>{{file}}</mono>，並在 {{client}} 執行的環境中將 <mono>{{variable}}</mono> 設為 API 金鑰。",
+      "needsVersion": "需要 {{client}} {{version}} 或更新版本。",
       "claudeCode": {
         "name": "Claude Code"
       },

@@ -14,14 +14,17 @@ export interface Fact {
   hint?: ReactNode
   mono?: boolean
   copy?: string
+  copyShown?: boolean
   action?: ReactNode
 }
 
+const HOVER_ONLY = "pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
+
 export function Facts({ items }: { items: readonly Fact[] }) {
   return (
-    <dl className="divide-y">
+    <dl className="@container divide-y">
       {items.map((fact) => (
-        <div key={fact.label} className="group grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+        <div key={fact.label} className="group grid gap-1 py-3 first:pt-0 last:pb-0 @md:grid-cols-[11rem_minmax(0,1fr)] @md:gap-4">
           <dt className="text-sm text-muted-foreground">{fact.label}</dt>
           <dd className="flex min-w-0 items-start gap-2 max-sm:flex-wrap">
             <div className="min-w-0 flex-1">
@@ -35,7 +38,7 @@ export function Facts({ items }: { items: readonly Fact[] }) {
               <CopyButton
                 value={fact.copy}
                 label={fact.label}
-                className="relative -my-1 size-7 shrink-0 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
+                className={cn("relative -my-1 size-7 shrink-0 pointer-coarse:after:absolute pointer-coarse:after:-inset-2", !fact.copyShown && HOVER_ONLY)}
               />
             )}
           </dd>

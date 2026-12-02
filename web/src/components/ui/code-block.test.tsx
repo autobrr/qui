@@ -13,10 +13,10 @@ import { CodeBlock, type CodeLanguage } from "./code-block"
 
 async function colored(code: string, language: CodeLanguage) {
   const { container } = render(<TooltipProvider><CodeBlock code={code} language={language} label="Setup" /></TooltipProvider>)
-  await waitFor(() => expect(container.querySelector("pre span")).toBeTruthy())
+  await waitFor(() => expect(container.querySelector("pre span span")).toBeTruthy())
   const pre = container.querySelector("pre")
   expect(pre?.textContent).toBe(code)
-  return [...(pre?.querySelectorAll("span") ?? [])].map((span) => [span.textContent, span.className])
+  return [...(pre?.querySelectorAll("span span") ?? [])].map((span) => [span.textContent, span.className])
 }
 
 describe("CodeBlock", () => {
@@ -25,6 +25,14 @@ describe("CodeBlock", () => {
 
     expect(container.querySelector("pre")?.textContent).toBe("{\n  \"a\": 1\n}")
     expect(screen.getByRole("button", { name: "Copy Setup" })).toBeTruthy()
+    expect(screen.getByText("JSON")).toBeTruthy()
+  })
+
+  it("indents the rest of a line that wraps past the start of the line", () => {
+    const { container } = render(<TooltipProvider><CodeBlock code={"{\n    \"a\": 1\n}"} language="json" label="Setup" /></TooltipProvider>)
+
+    const lines = [...container.querySelectorAll<HTMLElement>("pre > span")]
+    expect(lines.map((line) => [line.style.paddingLeft, line.style.textIndent])).toEqual([["2ch", "-2ch"], ["6ch", "-6ch"], ["2ch", "-2ch"]])
   })
 
   it("colors the names, strings, and numbers of JSON as the JSON editor does", async () => {

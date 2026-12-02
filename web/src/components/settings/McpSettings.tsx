@@ -72,7 +72,7 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
             />
             <Facts
               items={[
-                { label: t("mcp.address.label"), value: address, mono: true, copy: address, hint: keyNeeded ? undefined : t("mcp.header.noKey") },
+                { label: t("mcp.address.label"), value: address, mono: true, copy: address, copyShown: true, hint: keyNeeded ? undefined : t("mcp.header.noKey") },
                 ...(keyNeeded ? [{ label: t("mcp.header.label"), value: "X-API-Key", mono: true, hint: <Trans t={t} i18nKey="mcp.header.hint" components={{ keys: apiKeysLink }} /> }] : []),
               ]}
             />
@@ -103,12 +103,14 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
 function ClientSetup({ client, keyNeeded }: { client: McpClientConfig; keyNeeded: boolean }) {
   const { t } = useTranslation("settings")
   const name = t(client.nameKey)
-  const values = { file: client.file, placeholder: MCP_API_KEY_PLACEHOLDER, variable: client.variable, client: name }
+  const unbroken = name.replaceAll(" ", "\u00a0")
+  const values = { file: client.file, placeholder: MCP_API_KEY_PLACEHOLDER, variable: client.variable, client: unbroken }
   const stepKey = client.variable ? "mcp.clients.addToFileWithVariable" : client.file ? (keyNeeded ? "mcp.clients.addToFileWithKey" : "mcp.clients.addToFile") : (keyNeeded ? "mcp.clients.runWithKey" : "mcp.clients.run")
   return (
     <>
       <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
         <Trans t={t} i18nKey={stepKey} values={values} components={{ mono: <code className="font-mono text-13 text-foreground" /> }} />
+        {client.minVersion && <>{" "}{t("mcp.clients.needsVersion", { client: unbroken, version: client.minVersion })}</>}
       </p>
       <CodeBlock code={client.config} language={client.language} label={name} />
     </>

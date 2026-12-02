@@ -17,6 +17,7 @@ export interface McpClientConfig {
   language: "json" | "shell" | "toml"
   file?: string
   variable?: string
+  minVersion?: string
   config: string
 }
 
@@ -68,6 +69,7 @@ export function mcpClientConfigs(address: string, keyNeeded: boolean): McpClient
       language: "json",
       file: "~/.t3/userdata/settings.json",
       variable,
+      minVersion: "0.1.14",
       config: json({ mcpServers: { qui: { url: address, headers: headers(variableReference) } } }),
     },
   ]

@@ -1399,6 +1399,7 @@
       "addToFile": "Přidejte to do <mono>{{file}}</mono>.",
       "addToFileWithKey": "Přidejte to do <mono>{{file}}</mono> a nahraďte <mono>{{placeholder}}</mono> klíčem API.",
       "addToFileWithVariable": "Přidejte to do <mono>{{file}}</mono> a v prostředí, ve kterém běží {{client}}, nastavte <mono>{{variable}}</mono> na klíč API.",
+      "needsVersion": "Vyžaduje {{client}} {{version}} nebo novější.",
       "claudeCode": {
         "name": "Claude Code"
       },

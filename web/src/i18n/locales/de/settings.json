@@ -1387,6 +1387,7 @@
       "addToFile": "Füge dies zu <mono>{{file}}</mono> hinzu.",
       "addToFileWithKey": "Füge dies zu <mono>{{file}}</mono> hinzu und ersetze <mono>{{placeholder}}</mono> durch einen API-Schlüssel.",
       "addToFileWithVariable": "Füge dies zu <mono>{{file}}</mono> hinzu und setze <mono>{{variable}}</mono> in der Umgebung, in der {{client}} läuft, auf einen API-Schlüssel.",
+      "needsVersion": "Benötigt {{client}} {{version}} oder neuer.",
       "claudeCode": {
         "name": "Claude Code"
       },

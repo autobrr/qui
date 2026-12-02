@@ -63,6 +63,7 @@ describe("mcpClientConfigs", () => {
     expect(JSON.parse(configOf("t3Code", false))).toEqual({ mcpServers: { qui: { url: address } } })
     expect(clientOf("vsCode", false).variable).toBeUndefined()
     expect(clientOf("t3Code", false).variable).toBeUndefined()
+    expect(clientOf("t3Code", false).minVersion).toBe("0.1.14")
   })
 
   it("sends no header when authentication is disabled", () => {

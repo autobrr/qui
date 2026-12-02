@@ -1375,6 +1375,7 @@
       "addToFile": "<mono>{{file}}</mono>에 추가하세요.",
       "addToFileWithKey": "<mono>{{placeholder}}</mono> 자리에 API 키를 넣어 <mono>{{file}}</mono>에 추가하세요.",
       "addToFileWithVariable": "<mono>{{file}}</mono>에 추가하고, {{client}} 실행 환경에서 <mono>{{variable}}</mono> 값을 API 키로 설정하세요.",
+      "needsVersion": "{{client}} {{version}} 이상이 필요합니다.",
       "claudeCode": {
         "name": "Claude Code"
       },
