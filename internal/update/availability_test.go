@@ -67,6 +67,23 @@ func TestProbeWritable(t *testing.T) {
 	require.Error(t, probeWritable(filepath.Join(dir, "missing")))
 }
 
+func TestDirWritableSkipsTheProbeInAContainer(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing")
+
+	writable, err := dirWritable(true, missing)
+	require.NoError(t, err)
+	require.False(t, writable)
+
+	writable, err = dirWritable(false, missing)
+	require.Error(t, err)
+	require.False(t, writable)
+
+	writable, err = dirWritable(false, dir)
+	require.NoError(t, err)
+	require.True(t, writable)
+}
+
 func TestAvailabilityReasonPriority(t *testing.T) {
 	in := Inputs{AppContainer: true, DisableSelfUpdate: true}
 	require.Equal(t, "container", Decide(in).SelfUpdateUnavailableReason)

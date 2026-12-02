@@ -59,8 +59,7 @@ func Measure(log zerolog.Logger, disableSelfUpdate bool, version string) Inputs 
 	binaryPath, err := resolveBinaryPath()
 	if err == nil {
 		in.BinaryPath = binaryPath
-		err = probeWritable(filepath.Dir(binaryPath))
-		in.DirWritable = err == nil
+		in.DirWritable, err = dirWritable(in.AppContainer, filepath.Dir(binaryPath))
 	}
 
 	log.Debug().
@@ -86,6 +85,14 @@ func resolveBinaryPath() (string, error) {
 		return "", err
 	}
 	return filepath.EvalSymlinks(exe)
+}
+
+func dirWritable(appContainer bool, dir string) (bool, error) {
+	if appContainer {
+		return false, nil
+	}
+	err := probeWritable(dir)
+	return err == nil, err
 }
 
 func probeWritable(dir string) error {
