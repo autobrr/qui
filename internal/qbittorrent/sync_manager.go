@@ -1496,6 +1496,11 @@ type TorrentFieldResponse struct {
 	Total  int      `json:"total"`
 }
 
+type TorrentMagnetResponse struct {
+	Values []string `json:"values"`
+	Total  int      `json:"total"`
+}
+
 func (sm *SyncManager) GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]CrossInstanceTorrentView, error) {
 	name, err := sm.lookupInstanceName(ctx, instanceID)
 	if err != nil {

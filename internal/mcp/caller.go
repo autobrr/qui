@@ -4,9 +4,11 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,23 +24,49 @@ type caller struct {
 	outer *http.Request
 }
 
-func (c caller) run(op Operation, values pathValues, query url.Values, out any) error {
-	path, err := op.path(values)
+type request struct {
+	path  pathValues
+	query url.Values
+	body  []byte
+}
+
+func (c caller) run(ctx context.Context, op runnable, req request, out any) error {
+	answer, err := c.send(ctx, op, req)
 	if err != nil {
 		return err
 	}
-	if len(query) > 0 {
-		path += "?" + query.Encode()
+	operation := op.operation()
+	if err := json.Unmarshal(answer.Body.Bytes(), out); err != nil {
+		return fmt.Errorf("qui answered %s with JSON that this tool cannot read: %w", operation.key(), err)
 	}
-	ctx := context.WithValue(c.outer.Context(), chi.RouteCtxKey, chi.NewRouteContext())
+	return nil
+}
+
+func (c caller) send(ctx context.Context, op runnable, req request) (*httptest.ResponseRecorder, error) {
+	operation := op.operation()
+	path, err := operation.path(req.path)
+	if err != nil {
+		return nil, err
+	}
+	if len(req.query) > 0 {
+		path += "?" + req.query.Encode()
+	}
+	var body io.Reader = http.NoBody
+	if len(req.body) > 0 {
+		body = bytes.NewReader(req.body)
+	}
+	ctx = context.WithValue(ctx, chi.RouteCtxKey, chi.NewRouteContext())
 	ctx = context.WithValue(ctx, ctxkeys.NoAudience, true)
-	inner, err := http.NewRequestWithContext(ctx, op.method, path, http.NoBody)
+	inner, err := http.NewRequestWithContext(ctx, operation.entry.Method, path, body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	inner.Host = c.outer.Host
 	inner.RemoteAddr = c.outer.RemoteAddr
 	inner.Header.Set("Accept", "application/json")
+	if len(req.body) > 0 {
+		inner.Header.Set("Content-Type", "application/json")
+	}
 	if key := c.outer.Header.Get("X-API-Key"); key != "" {
 		inner.Header.Set("X-API-Key", key)
 	}
@@ -46,12 +74,9 @@ func (c caller) run(op Operation, values pathValues, query url.Values, out any) 
 	answer := httptest.NewRecorder()
 	c.api.ServeHTTP(answer, inner)
 	if answer.Code < 200 || answer.Code > 299 {
-		return refusal(answer)
+		return nil, refusal(answer)
 	}
-	if err := json.Unmarshal(answer.Body.Bytes(), out); err != nil {
-		return fmt.Errorf("qui answered %s %s with JSON that this tool cannot read: %w", op.method, op.route, err)
-	}
-	return nil
+	return answer, nil
 }
 
 type errorBody struct {
