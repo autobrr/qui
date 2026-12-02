@@ -10,7 +10,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-const noAPIKey = "no API key, authentication is disabled"
+const signedOutCaller = "no API key, authentication is disabled"
 
 type change struct {
 	tool      string
@@ -20,7 +20,7 @@ type change struct {
 }
 
 func (c caller) recordChange(ch change) {
-	keyName := noAPIKey
+	keyName := signedOutCaller
 	if key, _ := c.outer.Context().Value(ctxkeys.APIKey).(*models.APIKey); key != nil {
 		keyName = key.Name
 	}
