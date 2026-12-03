@@ -39,7 +39,7 @@ func TestRegistryIDsPinned(t *testing.T) {
 			"claude", "cs-office", "cyberpunk", "darcula", "dracula", "ethereal", "everforest", //nolint:misspell // Darcula is a theme name
 			"flexoki-light", "gruvbox", "hackerman", "jade-horse", "kanagawa", "kanagawa-lotus",
 			"kitsune", "last-horizon", "lumon", "lupine", "matte-black", "miasma", "monokai",
-			"nord", "one-dark", "osaka-jade", "perpetuity", "retro-82", "ristretto", "rose-pine",
+			"nord", "one-dark", "osaka-jade", "perpetuity", "phosphor", "retro-82", "ristretto", "rose-pine",
 			"solitude", "spreadsheet", "spreadsheet-classic", "synthwave", "tangerine",
 			"the-matrix", "tokyo-night", "vantablack", "white",
 		} {

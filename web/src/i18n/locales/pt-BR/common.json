@@ -713,5 +713,12 @@
     "json": "JSON",
     "shell": "Shell",
     "toml": "TOML"
+  },
+  "konami": {
+    "title": "Corrida do coelho",
+    "hint": "Pressione Espaço ou toque para pular.",
+    "score": "Pontuação: {{score}}",
+    "best": "Recorde: {{score}}",
+    "gameOver": "Fim de jogo"
   }
 }

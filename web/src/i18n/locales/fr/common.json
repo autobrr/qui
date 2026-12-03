@@ -713,5 +713,12 @@
     "json": "JSON",
     "shell": "Shell",
     "toml": "TOML"
+  },
+  "konami": {
+    "title": "Course du lapin",
+    "hint": "Appuyez sur Espace ou touchez l'écran pour sauter.",
+    "score": "Score : {{score}}",
+    "best": "Record : {{score}}",
+    "gameOver": "Partie terminée"
   }
 }

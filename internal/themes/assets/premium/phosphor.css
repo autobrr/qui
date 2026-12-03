@@ -1,0 +1,130 @@
+/* @name: Phosphor
+ * @description: Green phosphor behind curved glass, with scan lines and a soft glow
+ * @darkOnly: true
+ */
+
+:root {
+  --background: oklch(0.13 0.025 150);
+  --foreground: oklch(0.87 0.24 148);
+  --card: oklch(0.16 0.035 150);
+  --card-foreground: oklch(0.87 0.24 148);
+  --popover: oklch(0.18 0.04 150);
+  --popover-foreground: oklch(0.87 0.24 148);
+  --primary: oklch(0.87 0.24 148);
+  --primary-foreground: oklch(0.13 0.025 150);
+  --secondary: oklch(0.24 0.06 150);
+  --secondary-foreground: oklch(0.87 0.24 148);
+  --muted: oklch(0.21 0.05 150);
+  --muted-foreground: oklch(0.68 0.17 148);
+  --accent: oklch(0.29 0.078 150);
+  --accent-foreground: oklch(0.87 0.24 148);
+  --destructive: oklch(0.7 0.19 22);
+  --destructive-foreground: oklch(0.13 0.025 150);
+  --border: oklch(0.36 0.097 150);
+  --input: oklch(0.36 0.097 150);
+  --ring: oklch(0.68 0.17 148);
+  --chart-1: oklch(0.87 0.24 148);
+  --chart-2: oklch(0.74 0.2 148);
+  --chart-3: oklch(0.62 0.17 148);
+  --chart-4: oklch(0.5 0.14 148);
+  --chart-5: oklch(0.4 0.11 148);
+  --chart-text-1: oklch(0.87 0.24 148);
+  --chart-text-2: oklch(0.82 0.21 148);
+  --chart-text-3: oklch(0.77 0.19 148);
+  --chart-text-4: oklch(0.8 0.16 110);
+  --chart-text-5: oklch(0.83 0.165 84);
+  --sidebar: oklch(0.11 0.02 150);
+  --sidebar-foreground: oklch(0.87 0.24 148);
+  --sidebar-primary: oklch(0.87 0.24 148);
+  --sidebar-primary-foreground: oklch(0.13 0.025 150);
+  --sidebar-accent: oklch(0.24 0.06 150);
+  --sidebar-accent-foreground: oklch(0.87 0.24 148);
+  --sidebar-border: oklch(0.36 0.097 150);
+  --sidebar-ring: oklch(0.68 0.17 148);
+  --ratio-bad: oklch(0.7 0.19 22);
+  --ratio-almost: oklch(0.8 0.16 85);
+  --ratio-good: oklch(0.87 0.24 148);
+  --ratio-best: oklch(0.82 0.135 200);
+  --success: oklch(0.87 0.24 148);
+  --warning: oklch(0.83 0.165 84);
+  --info: oklch(0.82 0.135 200);
+  --font-sans: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-serif: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --radius: 0rem;
+  --shadow-2xs: 0px 2px 4px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0px 2px 4px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0px 2px 4px 0px hsl(0 0% 0% / 0.25);
+  --tracking-normal: 0rem;
+  --spacing: 0.25rem;
+}
+
+.dark {
+  --background: oklch(0.13 0.025 150);
+  --foreground: oklch(0.87 0.24 148);
+  --card: oklch(0.16 0.035 150);
+  --card-foreground: oklch(0.87 0.24 148);
+  --popover: oklch(0.18 0.04 150);
+  --popover-foreground: oklch(0.87 0.24 148);
+  --primary: oklch(0.87 0.24 148);
+  --primary-foreground: oklch(0.13 0.025 150);
+  --secondary: oklch(0.24 0.06 150);
+  --secondary-foreground: oklch(0.87 0.24 148);
+  --muted: oklch(0.21 0.05 150);
+  --muted-foreground: oklch(0.68 0.17 148);
+  --accent: oklch(0.29 0.078 150);
+  --accent-foreground: oklch(0.87 0.24 148);
+  --destructive: oklch(0.7 0.19 22);
+  --destructive-foreground: oklch(0.13 0.025 150);
+  --border: oklch(0.36 0.097 150);
+  --input: oklch(0.36 0.097 150);
+  --ring: oklch(0.68 0.17 148);
+  --chart-1: oklch(0.87 0.24 148);
+  --chart-2: oklch(0.74 0.2 148);
+  --chart-3: oklch(0.62 0.17 148);
+  --chart-4: oklch(0.5 0.14 148);
+  --chart-5: oklch(0.4 0.11 148);
+  --chart-text-1: oklch(0.87 0.24 148);
+  --chart-text-2: oklch(0.82 0.21 148);
+  --chart-text-3: oklch(0.77 0.19 148);
+  --chart-text-4: oklch(0.8 0.16 110);
+  --chart-text-5: oklch(0.83 0.165 84);
+  --sidebar: oklch(0.11 0.02 150);
+  --sidebar-foreground: oklch(0.87 0.24 148);
+  --sidebar-primary: oklch(0.87 0.24 148);
+  --sidebar-primary-foreground: oklch(0.13 0.025 150);
+  --sidebar-accent: oklch(0.24 0.06 150);
+  --sidebar-accent-foreground: oklch(0.87 0.24 148);
+  --sidebar-border: oklch(0.36 0.097 150);
+  --sidebar-ring: oklch(0.68 0.17 148);
+  --ratio-bad: oklch(0.7 0.19 22);
+  --ratio-almost: oklch(0.8 0.16 85);
+  --ratio-good: oklch(0.87 0.24 148);
+  --ratio-best: oklch(0.82 0.135 200);
+  --success: oklch(0.87 0.24 148);
+  --warning: oklch(0.83 0.165 84);
+  --info: oklch(0.82 0.135 200);
+  --font-sans: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-serif: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --radius: 0rem;
+  --shadow-2xs: 0px 2px 4px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0px 2px 4px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0px 2px 4px 0px hsl(0 0% 0% / 0.10), 0px 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0px 2px 4px 0px hsl(0 0% 0% / 0.25);
+  --tracking-normal: 0rem;
+  --spacing: 0.25rem;
+}
+
+body {
+  letter-spacing: var(--tracking-normal);
+}
