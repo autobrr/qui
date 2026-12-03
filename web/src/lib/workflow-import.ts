@@ -8,6 +8,7 @@ import type { ActionConditions, AutomationInput } from "@/types"
 import { z } from "zod"
 
 export interface ImportSource {
+  id: string
   label: string
   text: string
   readError?: string
@@ -136,7 +137,7 @@ export function readImportInputs(sources: ImportSource[]): ImportInputs {
     inputs.hasRuleFile = true
     for (const entry of read.entries) {
       if (entry.kind !== "part") continue
-      inputs.parts.push({ key: partKey(source.label, entry.index, entry.name), source: source.label, name: entry.name, count: entry.items.length })
+      inputs.parts.push({ key: partKey(source.id, entry.index, entry.name), source: source.label, name: entry.name, count: entry.items.length })
     }
   }
   return inputs
@@ -200,7 +201,7 @@ export function planWorkflowImport(sources: ImportSource[], targets: ImportTarge
           steps.push({ kind: "failed", source: source.label, name: null, item: entry.index === null ? null : entry.index + 1, problem: "notPart" })
           continue
         }
-        const target = targets.parts[partKey(source.label, entry.index, entry.name)] ?? "skip"
+        const target = targets.parts[partKey(source.id, entry.index, entry.name)] ?? "skip"
         if (target === "skip") {
           steps.push({ kind: "skipped", source: source.label, reason: { kind: "part", name: entry.name, count: entry.items.length } })
           continue

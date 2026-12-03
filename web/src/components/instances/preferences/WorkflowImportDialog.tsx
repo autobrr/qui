@@ -30,7 +30,7 @@ import {
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { FileUp, Loader2, Upload } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { WorkflowImportResult } from "./WorkflowImportResult"
 
@@ -39,11 +39,11 @@ interface WorkflowImportDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-async function readSource(file: File): Promise<ImportSource> {
+async function readSource(file: File, id: string): Promise<ImportSource> {
   try {
-    return { label: file.name, text: await file.text() }
+    return { id, label: file.name, text: await file.text() }
   } catch (error) {
-    return { label: file.name, text: "", readError: error instanceof Error ? error.message : String(error) }
+    return { id, label: file.name, text: "", readError: error instanceof Error ? error.message : String(error) }
   }
 }
 
@@ -62,13 +62,14 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
   const [files, setFiles] = useState<ImportSource[]>([])
+  const filePicks = useRef(0)
   const [readingFiles, setReadingFiles] = useState(false)
   const [paste, setPaste] = useState("")
   const [target, setTarget] = useState(instances.length === 1 ? String(instances[0].id) : "")
   const [partPicks, setPartPicks] = useState<Record<string, string>>({})
   const pastedLabel = t("preferences.workflowsOverview.workflowImport.pasted")
   const sources = useMemo(
-    () => (paste.trim() ? [...files, { label: pastedLabel, text: paste }] : files),
+    () => (paste.trim() ? [...files, { id: "paste", label: pastedLabel, text: paste }] : files),
     [files, paste, pastedLabel]
   )
   const inputs = useMemo(() => readImportInputs(sources), [sources])
@@ -104,7 +105,9 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
     if (!list) return
     setReadingFiles(true)
     try {
-      setFiles(await Promise.all(Array.from(list).map(readSource)))
+      filePicks.current += 1
+      const pick = filePicks.current
+      setFiles(await Promise.all(Array.from(list).map((file, index) => readSource(file, `file:${pick}:${index}`))))
     } finally {
       setReadingFiles(false)
     }
