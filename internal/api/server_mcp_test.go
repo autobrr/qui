@@ -45,12 +45,13 @@ var mcpToolInputs = map[string]string{
 	"save_automation":          `{"instance_id":1,"rule":` + mcpPreviewRule + `}`,
 	"add_torrent":              `{"instance_id":1,"links":["` + stubMagnet + `"],"category":"tv","tags":["mcp"]}`,
 	"set_speed_limits":         `{"instance_id":1,"upload_limit":5000000,"alternative_speed_limits":true}`,
+	"change_torrents":          `{"instance_id":1,"action":"recheck","hashes":["` + stubHashA + `"]}`,
 }
 
 var (
 	readOnlyMCPTools = []string{"get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
 		"preview_automation", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
-	everyMCPTool = []string{"add_torrent", "dry_run_automation", "get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations",
+	everyMCPTool = []string{"add_torrent", "change_torrents", "dry_run_automation", "get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations",
 		"list_instances", "preview_automation", "read_operation", "run_operation", "save_automation", "search_operations", "search_torrents", "set_speed_limits",
 		"summarize_torrents", "write_operation"}
 )
@@ -244,7 +245,7 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 	}{
 		{"every Permission", models.AllPermissions(), everyMCPTool},
 		{"read-only", readPermissions(), readOnlyMCPTools},
-		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"add_torrent", "get_operation", "get_torrent", "read_operation", "search_operations", "search_torrents", "summarize_torrents", "write_operation"}},
+		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"add_torrent", "change_torrents", "get_operation", "get_torrent", "read_operation", "search_operations", "search_torrents", "summarize_torrents", "write_operation"}},
 		{"instances at the write level", []models.Permission{{Area: models.AreaInstances, Level: models.LevelWrite}}, []string{"get_operation", "list_instances", "read_operation", "search_operations", "set_speed_limits", "write_operation"}},
 		{"one area at the run level", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []string{"get_operation", "read_operation", "run_operation", "search_operations"}},
 		{"Automations: read", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelRead}}, []string{"get_automation_reference", "get_operation",
@@ -266,9 +267,9 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 	})
 
 	t.Run("each tool declares its answer and its hints for hosts", func(t *testing.T) {
-		changes := []string{"add_torrent", "dry_run_automation", "run_operation", "save_automation", "set_speed_limits", "write_operation"}
-		overwrites := []string{"save_automation", "write_operation"}
-		reachesOutside := []string{"add_torrent", "read_operation", "run_operation", "write_operation"}
+		changes := []string{"add_torrent", "change_torrents", "dry_run_automation", "run_operation", "save_automation", "set_speed_limits", "write_operation"}
+		overwrites := []string{"change_torrents", "save_automation", "write_operation"}
+		reachesOutside := []string{"add_torrent", "change_torrents", "read_operation", "run_operation", "write_operation"}
 		listed, err := rig.mcpClient(t, rig.key(t, models.AllPermissions()...)).ListTools(t.Context(), nil)
 		require.NoError(t, err)
 		for _, tool := range listed.Tools {

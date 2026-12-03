@@ -56,7 +56,7 @@ func offLimits(route, reason string) reachLine {
 
 var reachLines = []reachLine{
 	named("GET /instances", "list_instances"),
-	named("GET /instances/{instanceID}/torrents", "search_torrents", "summarize_torrents"),
+	named("GET /instances/{instanceID}/torrents", "search_torrents", "summarize_torrents", "change_torrents"),
 	named("GET /instances/{instanceID}/torrents/{hash}/properties", "get_torrent"),
 	named("GET /instances/{instanceID}/torrents/{hash}/trackers", "get_torrent"),
 	named("GET /instances/{instanceID}/torrents/{hash}/files", "get_torrent"),

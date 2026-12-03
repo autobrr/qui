@@ -2214,6 +2214,7 @@ paths:
                     - setComment
                     - setCategory
                     - toggleAutoTMM
+                    - forceStart
                     - setShareLimit
                     - setUploadLimit
                     - setDownloadLimit
@@ -2236,19 +2237,19 @@ paths:
                   description: Category name for setCategory action.
                 enable:
                   type: boolean
-                  description: Enable or disable Automatic Torrent Management for toggleAutoTMM.
+                  description: Turns the setting on or off for toggleAutoTMM and forceStart.
                 ratioLimit:
                   type: number
                   format: float
-                  description: Ratio limit for setShareLimit action.
+                  description: Ratio limit for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 seedingTimeLimit:
                   type: integer
                   format: int64
-                  description: Seeding time limit (minutes) for setShareLimit action.
+                  description: Seeding time limit (minutes) for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 inactiveSeedingTimeLimit:
                   type: integer
                   format: int64
-                  description: Inactive seeding time limit (minutes) for setShareLimit action.
+                  description: Inactive seeding time limit (minutes) for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 shareLimitAction:
                   type: string
                   description: Action when share limits are reached (qBittorrent Web API 2.12+). Qt enum names Default, Stop, Remove, EnableSuperSeeding, RemoveWithContent. Omit or empty for global default.
