@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -198,4 +199,57 @@ func TestMCPRemovesTrackersOnlyThroughDeleteOperation(t *testing.T) {
 	require.Len(t, writes, 1, "%v", writes)
 	require.Equal(t, "/api/v2/torrents/removeTrackers", writes[0].path)
 	require.Equal(t, listHashTV1, writes[0].form.Get("hash"))
+}
+
+const listHashCrossSeed = "6660000000000000000000000000000000000000"
+
+func newSharedFilesRig(t *testing.T) *torrentListRig {
+	t.Helper()
+	rig := &torrentListRig{permissionRig: newPermissionRig(t, allowMCPDeletes(t)), writes: &qbitWrites{}}
+	torrents := `"` + listHashTV1 + `":` + listTorrentJSON(listHashTV1, "Show.Alpha.S01", "tv", "", "uploading", listTrackerA, 300, 0, 1440) + `,` +
+		`"` + listHashCrossSeed + `":` + listTorrentJSON(listHashCrossSeed, "Show.Alpha.S01", "tv", "", "uploading", listTrackerB, 300, 0, 1440) + `,` +
+		`"` + listHashMovie + `":` + listTorrentJSON(listHashMovie, "Film.Delta", "movies", "", "uploading", listTrackerB, 300, 0, 1440)
+	trackers := `"` + listTrackerA + `":["` + listHashTV1 + `"],"` + listTrackerB + `":["` + listHashCrossSeed + `","` + listHashMovie + `"]`
+	responses := listResponses("2.16.0", torrents, trackers)
+	responses["/api/v2/torrents/files"] = `[{"index":0,"name":"Show.Alpha.S01/Show.Alpha.S01E01.mkv","size":300,"progress":1,"priority":1}]`
+	instance, err := rig.deps.InstanceStore.Create(t.Context(), "stub", serveQBittorrent(t, responses, rig.writes).URL, "admin", "secret", nil, nil, false, nil)
+	require.NoError(t, err)
+	require.Equal(t, 1, instance.ID)
+	return rig
+}
+
+func TestMCPDeleteTorrentsKeepsTheFilesOfATorrentOutsideTheCall(t *testing.T) {
+	deleteHashes := func(files bool, hashes ...string) string {
+		return `{"instance_id":1,"hashes":["` + strings.Join(hashes, `","`) + `"],"delete_files":` + strconv.FormatBool(files) + `,"expected_count":` + strconv.Itoa(len(hashes)) + `}`
+	}
+
+	t.Run("a cross-seed outside the call refuses the delete with files", func(t *testing.T) {
+		rig := newSharedFilesRig(t)
+		session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}))
+		result := callTool(t, session, "delete_torrents", deleteHashes(true, listHashTV1))
+		require.True(t, result.IsError, toolText(result))
+		require.Contains(t, toolText(result), "1 torrents outside this call use the files that delete_files would delete, so qui deleted nothing: Show.Alpha.S01 ("+listHashCrossSeed+" on instance 1, stub); keep the files with delete_files false, or add those torrents to the call")
+		require.Empty(t, rig.writes.list())
+	})
+
+	for _, tc := range []struct {
+		name, input, files string
+		want               []string
+	}{
+		{"a call that includes the cross-seed deletes both with their files", deleteHashes(true, listHashTV1, listHashCrossSeed), "true", []string{listHashTV1, listHashCrossSeed}},
+		{"a call that keeps the files deletes the torrent", deleteHashes(false, listHashTV1), "false", []string{listHashTV1}},
+		{"a torrent whose files no other torrent uses goes with its files", deleteHashes(true, listHashMovie), "true", []string{listHashMovie}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newSharedFilesRig(t)
+			session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}))
+			result := callTool(t, session, "delete_torrents", tc.input)
+			require.False(t, result.IsError, toolText(result))
+			writes := rig.writes.list()
+			require.Len(t, writes, 1, "%v", writes)
+			require.Equal(t, "/api/v2/torrents/delete", writes[0].path)
+			require.ElementsMatch(t, tc.want, sentHashes(writes[0]))
+			require.Equal(t, tc.files, writes[0].form.Get("deleteFiles"))
+		})
+	}
 }

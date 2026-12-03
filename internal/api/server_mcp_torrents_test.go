@@ -59,7 +59,12 @@ func startListQBittorrent(t *testing.T, webAPI string, writes *qbitWrites) *http
 		`"` + listHashTV3 + `":` + listTorrentJSON(listHashTV3, "Show.Gamma.S03", "tv", "", "stoppedUP", listTrackerA, 100, 0, 1440) + `,` +
 		`"` + listHashMovie + `":` + listTorrentJSON(listHashMovie, "Film.Delta", "movies", "", "downloading", listTrackerB, 900, 400, -2) + `,` +
 		`"` + listHashOther + `":` + listTorrentJSON(listHashOther, "Misc.Epsilon", "", "", "error", listTrackerB, 50, 0, -1)
-	responses := map[string]string{
+	trackers := `"` + listTrackerA + `":["` + listHashTV1 + `","` + listHashTV2 + `","` + listHashTV3 + `"],"` + listTrackerB + `":["` + listHashMovie + `","` + listHashOther + `"]`
+	return serveQBittorrent(t, listResponses(webAPI, torrents, trackers), writes)
+}
+
+func listResponses(webAPI, torrents, trackers string) map[string]string {
+	return map[string]string{
 		"/api/v2/app/webapiVersion":   webAPI,
 		"/api/v2/app/version":         "v5.2.0",
 		"/api/v2/auth/login":          "Ok.",
@@ -71,10 +76,9 @@ func startListQBittorrent(t *testing.T, webAPI string, writes *qbitWrites) *http
 		"/api/v2/transfer/info":       `{"connection_status":"connected"}`,
 		"/api/v2/sync/maindata": `{"rid":1,"full_update":true,"torrents":{` + torrents + `},` +
 			`"categories":{"tv":{"name":"tv","savePath":"/data/tv"},"movies":{"name":"movies","savePath":"/data/movies"}},"tags":["hd","old"],` +
-			`"trackers":{"` + listTrackerA + `":["` + listHashTV1 + `","` + listHashTV2 + `","` + listHashTV3 + `"],"` + listTrackerB + `":["` + listHashMovie + `","` + listHashOther + `"]},` +
+			`"trackers":{` + trackers + `},` +
 			`"server_state":{"connection_status":"connected"}}`,
 	}
-	return serveQBittorrent(t, responses, writes)
 }
 
 func serveQBittorrent(t *testing.T, responses map[string]string, writes *qbitWrites) *httptest.Server {
