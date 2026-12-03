@@ -320,7 +320,7 @@ func (s *Server) requireMCPSetting(next http.Handler) http.Handler {
 }
 
 func (s *Server) mcpHandler(api http.Handler) http.Handler {
-	return mcp.NewHandler(api, s.version, s.mcpCalls, s.mcpSettingsStore, s.experimental.Enabled(experimental.WorkflowSharing))
+	return mcp.NewHandler(api, s.version, s.mcpCalls, s.mcpSettingsStore)
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {
@@ -685,7 +685,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.With(browserOnly).Post("/system/update", systemHandler.Update)
 
 			r.Route("/automations/global", func(r chi.Router) {
-				r.Use(s.experimental.Require(experimental.WorkflowSharing), allInstances)
+				r.Use(allInstances)
 				r.With(automations.Read).Get("/", automationsHandler.ListGlobal)
 				r.With(automations.Write).Post("/", automationsHandler.CreateGlobal)
 				r.With(automations.Write).Put("/order", automationsHandler.ReorderGlobal)

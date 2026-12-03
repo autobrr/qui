@@ -14,7 +14,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 )
 
@@ -34,14 +33,9 @@ func TestMCPAutomationReferenceIsTheGeneratedReference(t *testing.T) {
 		return text
 	}
 
-	off := newPermissionRig(t, func(deps *Dependencies) {
-		deps.Experimental = experimental.New(nil)
-	})
-	require.Equal(t, string(want), reference(off))
-
-	withGlobal := reference(newPermissionRig(t))
-	require.True(t, strings.HasPrefix(withGlobal, string(want)))
-	globalPart := strings.TrimPrefix(withGlobal, string(want))
+	text := reference(newPermissionRig(t))
+	require.True(t, strings.HasPrefix(text, string(want)))
+	globalPart := strings.TrimPrefix(text, string(want))
 	for _, rule := range []string{"## Global rules", "An instance rule beats a Global rule", "`exportToInstance` or `transferToInstance`", "`willNotRunOn`"} {
 		require.Contains(t, globalPart, rule)
 	}

@@ -1158,7 +1158,7 @@ A partially downloaded pack still counts as a pack. Add a `PROGRESS` condition t
 
 #### Example: tag packs, packed, and unpacked
 
-One rule per status. A rule has one condition, and every tag action in the rule uses it. Thus three tag actions with three conditions cannot be in one rule, and qui does not save such a rule (see [Actions](#actions)). Mode `full` removes a tag again when the torrent stops matching, for example after you delete the pack. Import each rule on its own.
+One rule per status. A rule has one condition, and every tag action in the rule uses it. Thus three tag actions with three conditions cannot be in one rule, and qui does not save such a rule (see [Actions](#actions)). Mode `full` removes a tag again when the torrent stops matching, for example after you delete the pack.
 
 ```json
 {
@@ -1230,6 +1230,7 @@ When several rules give the same torrent the same kind of action:
 - Pause applies only to a running torrent and resume only to a stopped one, so a run never does both to the same torrent.
 - **Any match** triggers recheck and reannounce. No rule turns them off.
 - **Accumulative** for tag actions. qui combines tags across matching rules.
+- An instance rule beats a Global rule. See [Global rules](#global-rules).
 
 ### Run order
 
@@ -1381,13 +1382,62 @@ When qui runs on Windows, Path on server works only for a remote instance. For a
 
 qui groups torrents by action value and sends them to qBittorrent in batches of up to 50 hashes per API call.
 
+## Global rules
+
+A Global workflow belongs to no instance. It runs on every active instance, including instances you add later, together with each instance's own workflows. One edit reaches every instance.
+
+The Workflows card has a **Global** row at the top, above the instance rows. It shows how many Global workflows are turned on. Click it to open the list, and click **Add Global workflow** to add one.
+
+A Global workflow has one value for each path and setting on every instance. There are no per-instance overrides, and you cannot pick which instances it covers. Instances that are turned off in qui are skipped.
+
+The menu of a Global workflow has **Edit**, **Run dry-run now**, **Run now**, **Duplicate**, **Edit as JSON**, **Export JSON**, and **Delete**. It has no **Copy to...** and no **Move to Global**.
+
+### Order and intervals
+
+An instance workflow beats a Global workflow for every action:
+
+- Where the first match wins (Move, and which delete workflow claims a torrent), Global workflows come after the instance's own workflows.
+- For every other action (speed limits, share limits, auto management, category, external program), Global workflows run first, so the value of the instance workflow stays.
+- A delete by any workflow still wins over every other action, Global or not.
+- Global workflows keep their own order among themselves, and instance workflows keep theirs.
+
+A Global workflow runs on its own interval on each instance, and a run includes only the workflows that are due. When only the Global workflow is due in a run, its value applies until the instance workflow is due again.
+
+### Limits and instance compatibility
+
+A Global workflow cannot use **Export to Instance** or **Transfer to Instance**, because both name one instance. The editor does not offer them, and qui refuses to save a Global workflow with either one turned on.
+
+A Global workflow still saves when a condition or action needs something an instance lacks: a newer qBittorrent, local filesystem access, a delete with hardlinked files included (`includeHardlinks`), or a free space source that reads a path or an allowance. The editor and a warning badge on the row ("Won't run on" and the instances) name those instances and why. On each of those instances, the run skips the workflow and writes a skip line with the reason in that instance's Recent Activity.
+
+### Preview, dry run, and Run now
+
+- Preview and dry run in the editor run on one instance that you pick in the **On:** picker.
+- Turning a Global workflow on shows the usual confirmation with a preview on the instance in the **On:** picker.
+- **Run dry-run now** in the menu also asks for the instance.
+- **Run now** runs the workflow once on every active instance, also when it is turned off, and then lists each instance as **Ran**, **Busy** (a run was already going on that instance), **Failed** with the reason, or **Skipped**.
+
+### Activity and notifications
+
+A Global workflow has no Recent Activity of its own. What it did shows in the Recent Activity of the instance where it acted, with `(Global)` after its name. Notifications from a Global workflow also name the instance where it acted, and add `(Global)` to the workflow name.
+
+Pending deletes of a Global delete workflow show on each instance under "Global workflows waiting to delete torrents here:". The unregistered wait is kept per instance, so the same torrent on two instances waits separately on each.
+
+### Move an instance workflow to Global
+
+**Move to Global** in the menu of an instance workflow turns it into a Global workflow. It keeps its settings, starts turned off, and goes to the end of the Global list.
+
+- If Global already has a workflow with that name (case does not matter), the moved workflow gets `(imported)`, then `(imported 2)`, and so on.
+- Its pending deletes on its old instance are dropped, as when you turn a workflow off.
+- Workflows with the same name on other instances stay; after the move, qui lists them so you can delete the copies the Global workflow replaces.
+
+Turn the moved workflow on in the **Global** row when you are ready.
+
 ## Rules as JSON
 
-A rule can move as JSON. The rule menu has two entries, and the **Import** button sits above the rule list:
+A rule can move as JSON. The workflow menu has two JSON entries, and **Import** and **Export** sit in the header of the Workflows card:
 
 - **Export JSON** copies the rule to the clipboard.
 - **Edit as JSON** opens the rule's JSON in an editor. Save updates the rule in place. The rule keeps its enabled state and its position in the list.
-- **Import** creates a new rule from pasted JSON. The new rule starts disabled and goes to the end of the list. It keeps its name. If the instance already has a rule with that name, qui adds `(copy)` to the name.
 
 The JSON carries the name, the tracker fields, the conditions, the sorting config, the free space source, the interval, dry-run, and notify. It does not carry the id, the instance id, the enabled state, or the sort order. The export omits `intervalSeconds` at the default 15 minutes, `dryRun` when off, and `notify` when on; when you remove one of these keys, the rule goes back to that default.
 
@@ -1402,7 +1452,7 @@ intervalSeconds: expected a whole number, got a string
 
 qui accepts and ignores the keys `id`, `instanceId`, `createdAt`, and `updatedAt`. You can paste a rule from an API response.
 
-An export keeps `externalProgram.programId` and `exportToInstance.targetInstanceId`. These IDs belong to the qui that made the export. When an enabled action has an ID that does not exist on your qui, the import fails. When the ID exists but means a different program or instance, the import succeeds. Before you enable an imported rule, select the program or the target instance again. The instance ID is in the URL of the instance page, `/instances/<id>`.
+An export keeps `externalProgram.programId`, `exportToInstance.targetInstanceId`, and `transferToInstance` target IDs. These IDs belong to the qui that made the export. Import turns each such action off, so it never runs the wrong program or sends torrents to the wrong instance. Before you turn one back on, pick the program or the target again. **Edit as JSON** does not turn them off: there, an enabled action whose ID does not exist on your qui fails to save, and an ID that exists but means a different program or instance saves. The instance ID is in the URL of the instance page, `/instances/<id>`.
 
 qui also checks each condition. It rejects an unknown field, an unknown operator, and an operator that the field does not allow, for example `GREATER_THAN` on a yes/no field. It rejects a value that the field does not list, for example a misspelled torrent state, and an unknown `exportToInstance.contentLayout`. It rejects a `groupId` or `defaultGroupId` that names no built-in group and no group in `conditions.grouping`. The line names the operators or values that the field allows:
 
@@ -1411,6 +1461,96 @@ conditions.pause.condition.operator: PRIVATE does not allow GREATER_THAN; it all
 ```
 
 If you edit a rule and do not change its conditions, qui does not run these condition checks. You can switch an older rule on or off and rename it, also when one of its conditions fails the check. qui treats the sorting the same way. It checks the score conditions of the sorting only when you change the sorting. When you change the groups in `conditions.grouping`, qui also checks the group IDs in the score conditions.
+
+### Import
+
+**Import** in the header of the Workflows card opens the **Import workflows** dialog. There is no other Import.
+
+You can pass workflows as files, pasted JSON, or both in one import:
+
+- **Choose files** takes one or more `.json` files at once.
+- **Or paste JSON** takes pasted JSON in an editor that highlights syntax errors.
+
+Each file or paste can be one workflow, a list of workflows, or a Rule file (an object with `quiWorkflows`). Anything else is one failed line. A list item that is not a workflow fails on its own line, and the other items still import.
+
+Plain workflows and lists go to one target that you pick under **Import into**: Global or an instance. With one instance, it starts on that instance. Otherwise **Import** stays off until you pick a target.
+
+A Rule file shows one row per part under **Where each part goes**:
+
+- Each instance part defaults to the instance with the same name (case does not matter).
+- A part whose name matches no instance, or more than one, starts on **Skip**.
+- The `global` part starts on Global.
+- You can send any part to any target, for example the part of your old "main" to your new "seedbox".
+- **Skip** is offered only for parts of a Rule file.
+
+Before saving, Import changes each workflow as follows:
+
+- Every workflow comes in turned off.
+- Every turned-on **Export to Instance** and **Transfer to Instance** action is turned off, with the note "pick the target again".
+- Every turned-on **External Program** action is turned off, with the note "pick the program again" (the IDs in these actions belong to the qui that made the file).
+- Top-level keys that start with `_` (for example `_slug`) are dropped and listed.
+- A name already taken on its target (case does not matter) gets `(imported)`, then `(imported 2)`, and up. Names only clash within one target, so the same name in Global and in an instance both import unchanged. Workflows imported earlier in the same import count as taken.
+
+Workflows go to the end of their target in file order, so the workflow that won on the old qui still wins.
+
+The dialog stays open and lists one line per workflow, with its target: imported, imported with notes (a key dropped or an action turned off), failed with qui's reason, or skipped. A renamed workflow shows its old name under the new one. A heading counts imported, failed, and skipped. A failed workflow does not stop the others.
+
+A Rule file from a newer qui (a `quiWorkflows` value other than `1`) is one failed line, "Made by a newer qui". A top-level key that qui does not know is one skipped line.
+
+qui checks each imported workflow as strictly as **Edit as JSON** does, with the checks above. An old workflow that no longer passes the check fails with qui's message.
+
+### Export and the Rule file
+
+**Export** in the header of the Workflows card opens **Export workflows**: one checkbox row for Global and each instance with its workflow count, all ticked. **Download** writes one file, `qui-workflows-<YYYY-MM-DD>.json`.
+
+The file is a Rule file (one JSON object):
+
+- `quiWorkflows` is the version of the format (`1`) and marks the file as a Rule file.
+- `global` holds the Global workflows and is left out when Global is unticked.
+- `instances` holds one part per ticked instance, with its `name` and its `workflows`.
+- Workflows keep their order within each part.
+
+Each workflow inside is the same JSON that **Export JSON** copies for one workflow. The file holds no workflow or instance IDs of its own. Instance and program IDs inside actions stay as they are; Import turns those actions off. **Export JSON** in the menu of one workflow still copies that one workflow as plain JSON.
+
+```json
+{
+  "quiWorkflows": 1,
+  "global": [
+    {
+      "name": "Limit upload on public trackers",
+      "trackerPattern": "*",
+      "conditions": {
+        "schemaVersion": "1",
+        "speedLimits": {
+          "enabled": true,
+          "uploadKiB": 1024,
+          "condition": { "field": "PRIVATE", "operator": "EQUAL", "value": "false" }
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "main",
+      "workflows": [
+        {
+          "name": "Tag stalled torrents",
+          "trackerPattern": "*",
+          "conditions": {
+            "schemaVersion": "1",
+            "tag": {
+              "enabled": true,
+              "tags": ["stalled"],
+              "mode": "full",
+              "condition": { "field": "STATE", "operator": "EQUAL", "value": "stalled_downloading" }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+```
 
 <AutomationsJsonReference />
 

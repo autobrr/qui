@@ -664,13 +664,6 @@
       "noTorrentsMatch": "目前沒有種子匹配\"{{name}}\"。",
       "enableRule": "啟用規則",
       "importDialog": {
-        "title": "匯入工作流",
-        "description": "貼上工作流 JSON 以匯入。工作流將以停用狀態建立並追加到末尾。",
-        "placeholder": "貼上工作流 JSON...",
-        "importFailed": "匯入工作流失敗",
-        "cancel": "取消",
-        "importing": "匯入中...",
-        "import": "匯入",
         "errors": {
           "invalidJson": "JSON 格式無效",
           "notObject": "需要一個 JSON 物件",
@@ -765,7 +758,6 @@
         "copyFailed": "複製到剪貼簿失敗",
         "createdWorkflow": "已建立\"{{name}}\"",
         "copiedWorkflow": "已將\"{{name}}\"複製到 {{instance}}",
-        "importedWorkflow": "已匯入\"{{name}}\"",
         "updatedWorkflow": "已更新「{{name}}」",
         "createFailed": "建立工作流失敗",
         "reorderFailed": "重新排序工作流失敗",

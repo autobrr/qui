@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 )
 
@@ -107,20 +106,4 @@ func TestGlobalRuleRefusesWhatNeedsOneInstance(t *testing.T) {
 			globalRule("Unregistered", `"delete":{"enabled":true,"mode":"delete","condition":{"field":"IS_UNREGISTERED","operator":"EQUAL","value":"true"}}`))
 		require.Equal(t, http.StatusCreated, status, answer)
 	})
-}
-
-func TestGlobalRuleRoutesAnswer404WithTheFeatureOff(t *testing.T) {
-	rig := newPermissionRig(t, func(deps *Dependencies) {
-		deps.Experimental = experimental.New([]string{string(experimental.ProblemReports)})
-	})
-	key := rig.key(t, models.AllPermissions()...)
-	for _, tc := range []struct{ method, path string }{
-		{http.MethodGet, globalRules},
-		{http.MethodPost, globalRules},
-		{http.MethodPut, globalRules + "/1"},
-		{http.MethodDelete, globalRules + "/1"},
-	} {
-		status, body := rig.send(t, tc.method, tc.path, key, nil)
-		require.Equal(t, http.StatusNotFound, status, "%s %s: %s", tc.method, tc.path, body)
-	}
 }

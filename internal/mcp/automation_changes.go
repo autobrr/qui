@@ -61,11 +61,15 @@ func checkNoProgram(raw []byte) error {
 	return nil
 }
 
-func automationChangeSchemas[In, Out any](instanceOptional bool) func() (gatedSchema, gatedSchema) {
-	return func() (gatedSchema, gatedSchema) {
-		in := maps.Clone(automationSchemaTypes)
-		in[reflect.TypeFor[jsontext.Value]()] = &jsonschema.Schema{Type: "object"}
-		return splitGlobal(mustSchema[In](in), instanceOptional), gateGlobal(mustSchema[Out](automationSchemaTypes))
+func automationChangeSchemas[In, Out any](instanceOptional bool) func() (*jsonschema.Schema, *jsonschema.Schema) {
+	return func() (*jsonschema.Schema, *jsonschema.Schema) {
+		types := maps.Clone(automationSchemaTypes)
+		types[reflect.TypeFor[jsontext.Value]()] = &jsonschema.Schema{Type: "object"}
+		in := mustSchema[In](types)
+		if instanceOptional {
+			in = withOptionalInstance(in)
+		}
+		return in, mustSchema[Out](automationSchemaTypes)
 	}
 }
 
@@ -92,13 +96,11 @@ var dryRunAutomationTool = namedTool{
 		in, out := dryRunAutomationSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
-			Description: withGlobal(c.workflowSharing,
-				"Runs a drafted Automation rule once as a Dry run, with any action, and gives what it would do now. It saves no rule and changes no torrent. "+
-					"qui records the result in the Recent Activity as a Dry run. To see which torrents a delete, category or tag action matches, use preview_automation.",
-				"With global, it runs a drafted Global rule on the instance of instance_id."),
+			Description: "Runs a drafted Automation rule once as a Dry run, with any action, and gives what it would do now. It saves no rule and changes no torrent. " +
+				"qui records the result in the Recent Activity as a Dry run. To see which torrents a delete, category or tag action matches, use preview_automation. With global, it runs a drafted Global rule on the instance of instance_id.",
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: new(false)},
-			InputSchema:  in.offered(c.workflowSharing),
-			OutputSchema: out.offered(c.workflowSharing),
+			InputSchema:  in,
+			OutputSchema: out,
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in dryRunAutomationInput) (*sdk.CallToolResult, dryRunAutomationOutput, error) {
 			out, err := dryRunAutomation(ctx, c, in)
 			return nil, out, err
@@ -151,14 +153,12 @@ var saveAutomationTool = namedTool{
 		in, out := saveAutomationSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
-			Description: withGlobal(c.workflowSharing,
-				"Saves a new Automation rule, or an edit of a rule, always as a Dry run, also when the rule says otherwise. An edit of a live rule makes it a Dry run, so it stops acting until the user switches it live in qui. "+
-					"Show the user what the rule matches with preview_automation or dry_run_automation, and save only after the user agrees. "+
-					"It refuses a rule with an enabled externalProgram action.",
-				"With global, it saves a Global rule, which runs on every instance."),
+			Description: "Saves a new Automation rule, or an edit of a rule, always as a Dry run, also when the rule says otherwise. An edit of a live rule makes it a Dry run, so it stops acting until the user switches it live in qui. " +
+				"Show the user what the rule matches with preview_automation or dry_run_automation, and save only after the user agrees. " +
+				"It refuses a rule with an enabled externalProgram action. With global, it saves a Global rule, which runs on every instance.",
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
-			InputSchema:  in.offered(c.workflowSharing),
-			OutputSchema: out.offered(c.workflowSharing),
+			InputSchema:  in,
+			OutputSchema: out,
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in saveAutomationInput) (*sdk.CallToolResult, saveAutomationOutput, error) {
 			out, err := saveAutomation(ctx, c, in)
 			return nil, out, err
@@ -200,7 +200,7 @@ func saveAutomation(ctx context.Context, c toolCaller, in saveAutomationInput) (
 	if err != nil {
 		return saveAutomationOutput{}, err
 	}
-	owner, err := c.ruleOwner(in.InstanceID, in.Global)
+	owner, err := ruleOwnerOf(in.InstanceID, in.Global)
 	if err != nil {
 		return saveAutomationOutput{}, err
 	}

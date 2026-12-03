@@ -43,10 +43,7 @@ var getAutomationReferenceTool = namedTool{
 				"Read it before you write or explain a rule.",
 			Annotations: readOnly(),
 		}, func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, automationReferenceOutput, error) {
-			reference := automationReference
-			if c.workflowSharing {
-				reference += globalRulesReference
-			}
+			reference := automationReference + globalRulesReference
 			result := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: reference}}}
 			return result, automationReferenceOutput{Reference: reference}, nil
 		})
@@ -79,8 +76,8 @@ type listAutomationsInput struct {
 
 const routeListAutomations = "GET /instances/{instanceID}/automations"
 
-var listAutomationsSchemas = sync.OnceValues(func() (gatedSchema, gatedSchema) {
-	return splitGlobal(mustSchema[listAutomationsInput](automationSchemaTypes), true), gateGlobal(mustSchema[listAutomationsOutput](automationSchemaTypes))
+var listAutomationsSchemas = sync.OnceValues(func() (*jsonschema.Schema, *jsonschema.Schema) {
+	return withOptionalInstance(mustSchema[listAutomationsInput](automationSchemaTypes)), mustSchema[listAutomationsOutput](automationSchemaTypes)
 })
 
 var listAutomationsTool = namedTool{
@@ -89,15 +86,13 @@ var listAutomationsTool = namedTool{
 	add: func(server *sdk.Server, c toolCaller) {
 		in, out := listAutomationsSchemas()
 		sdk.AddTool(server, &sdk.Tool{
-			Name: c.tool,
-			Description: withGlobal(c.workflowSharing,
-				"Lists the Automation rules of an instance, each with its actions and conditions, and whether it is enabled and a Dry run.",
-				"With global, it lists the Global rules, which run on every instance."),
+			Name:         c.tool,
+			Description:  "Lists the Automation rules of an instance, each with its actions and conditions, and whether it is enabled and a Dry run. With global, it lists the Global rules, which run on every instance.",
 			Annotations:  readOnly(),
-			InputSchema:  in.offered(c.workflowSharing),
-			OutputSchema: out.offered(c.workflowSharing),
+			InputSchema:  in,
+			OutputSchema: out,
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in listAutomationsInput) (*sdk.CallToolResult, listAutomationsOutput, error) {
-			owner, err := c.ruleOwner(in.InstanceID, in.Global)
+			owner, err := ruleOwnerOf(in.InstanceID, in.Global)
 			if err != nil {
 				return nil, listAutomationsOutput{}, err
 			}

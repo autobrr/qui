@@ -14,7 +14,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 )
 
@@ -206,30 +205,14 @@ func TestMCPGlobalRulesStayOutOfReachOfAKeyWithAnInstanceLimit(t *testing.T) {
 	require.False(t, result.IsError, "the instance of the key: %s", toolText(result))
 }
 
-func TestMCPToolsOfferGlobalOnlyWhileWorkflowSharingIsOn(t *testing.T) {
-	on := newPermissionRig(t)
-	schemas := inputSchemas(t, on.mcpClient(t, on.key(t, models.AllPermissions()...)))
+func TestMCPToolsOfferGlobal(t *testing.T) {
+	rig := newPermissionRig(t)
+	session := rig.mcpClient(t, rig.key(t, models.AllPermissions()...))
+	schemas := inputSchemas(t, session)
 	for _, tool := range mcpGlobalRuleTools {
 		require.Contains(t, schemas[tool].Properties, "global", tool)
 		drafts := tool == "preview_automation" || tool == "dry_run_automation"
 		require.Equal(t, drafts, slices.Contains(schemas[tool].Required, "instance_id"), "%s needs an instance only to run a draft", tool)
 	}
-
-	off := newPermissionRig(t, func(deps *Dependencies) {
-		deps.Experimental = experimental.New(nil)
-	})
-	session := off.mcpClient(t, off.key(t, models.AllPermissions()...))
-	for tool, schema := range inputSchemas(t, session) {
-		require.NotContains(t, schema.Properties, "global", tool)
-	}
-	for _, tool := range mcpGlobalRuleTools {
-		require.Contains(t, inputSchemas(t, session)[tool].Required, "instance_id", tool)
-	}
-	require.Contains(t, listedTools(t, on.mcpClient(t, on.key(t, models.AllPermissions()...))), "willNotRunOn")
-	offered := listedTools(t, session)
-	require.NotContains(t, offered, "willNotRunOn")
-	require.NotContains(t, offered, "Global")
-	result := callTool(t, session, "list_automations", `{"instance_id":1,"global":true}`)
-	require.True(t, result.IsError)
-	require.Contains(t, toolText(result), `unexpected additional properties ["global"]`)
+	require.Contains(t, listedTools(t, session), "willNotRunOn")
 }

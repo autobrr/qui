@@ -17,7 +17,6 @@ import { WorkflowsOverview } from "./WorkflowsOverview"
 const mocks = vi.hoisted(() => ({
   instances: { instances: [{ id: 1, name: "seedbox", isActive: true }] as { id: number; name: string; isActive: boolean }[] },
   trackerData: { data: undefined },
-  features: [] as string[],
   rules: [] as Automation[],
   globalRules: [] as GlobalAutomation[],
   creates: [] as { target: number | "global"; payload: AutomationInput; startedWhileBusy: boolean }[],
@@ -44,7 +43,6 @@ vi.mock("@/components/ui/json-editor", () => ({
 }))
 vi.mock("@/lib/api", () => ({
   api: {
-    getApplicationInfo: () => Promise.resolve({ experimentalFeatures: mocks.features }),
     listAutomations: () => Promise.resolve(mocks.rules),
     listGlobalAutomations: () => Promise.resolve(mocks.globalRules),
     getAutomationActivity: () => Promise.resolve([]),
@@ -67,7 +65,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  mocks.features = []
   mocks.rules = []
   mocks.globalRules = []
   mocks.creates = []
@@ -108,23 +105,11 @@ async function headerImport(container: HTMLElement) {
   return within(action).getByRole("button", { name: "Import" })
 }
 
-describe("WorkflowsOverview Import with workflowSharing", () => {
+describe("WorkflowsOverview Import", () => {
   it.each([
     ["no rules", []],
     ["rules", [rule("Existing")]],
-  ])("keeps today's Import and shows no header Import while it is off, with %s", async (_, rules) => {
-    mocks.rules = rules
-    const { container } = await renderOverview()
-
-    expect(await screen.findByRole("button", { name: "Import" })).toBeTruthy()
-    expect(headerAction(container)).toBeNull()
-  })
-
-  it.each([
-    ["no rules", []],
-    ["rules", [rule("Existing")]],
-  ])("shows only the header Import while it is on, with %s", async (_, rules) => {
-    mocks.features = ["workflowSharing"]
+  ])("shows only the header Import, with %s", async (_, rules) => {
     mocks.rules = rules
     const { container } = await renderOverview()
 
@@ -134,7 +119,6 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
   })
 
   it("sends the creates one at a time in file order and lists the result", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.rules = [rule("Taken")]
     const { container } = await renderOverview()
     fireEvent.click(await headerImport(container))
@@ -161,7 +145,6 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
   })
 
   it("keeps Import off until a target is picked when there are several instances", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }, { id: 2, name: "archive", isActive: true }]
     Element.prototype.scrollIntoView = () => {}
     onTestFinished(() => {
@@ -185,7 +168,6 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
   })
 
   it("names the instance that the import went to when the picker is touched while it runs", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }, { id: 2, name: "archive", isActive: true }]
     let release = () => {}
     mocks.hold = new Promise(resolve => {
@@ -217,7 +199,6 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
   })
 
   it("keeps Import off until the chosen files are read", async () => {
-    mocks.features = ["workflowSharing"]
     const { container } = await renderOverview()
     fireEvent.click(await headerImport(container))
 
@@ -241,7 +222,6 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
   })
 
   it("shows a file that cannot be read as one failed line and does not import the file it replaced", async () => {
-    mocks.features = ["workflowSharing"]
     const { container } = await renderOverview()
     fireEvent.click(await headerImport(container))
 
@@ -267,7 +247,6 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
   })
 
   it("sends each part of a Rule file to the instance with its name and lists a part on Skip as one line", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }, { id: 2, name: "archive", isActive: true }]
     const { container } = await renderOverview()
     fireEvent.click(await headerImport(container))
@@ -295,7 +274,6 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
   })
 
   it("sends the global part of a Rule file to Global and clashes its names only with Global", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.rules = [rule("Tidy")]
     mocks.globalRules = [{ ...rule("Clean"), willNotRunOn: [] }]
     const { container } = await renderOverview()
@@ -323,7 +301,6 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
   })
 
   it("reads the current names of each target before it renames, also after the lists were loaded", async () => {
-    mocks.features = ["workflowSharing"]
     const { container } = await renderOverview()
     fireEvent.click(await screen.findByRole("button", { name: /^Global/ }))
     await screen.findByText("No Global workflows yet.")

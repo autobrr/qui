@@ -685,13 +685,6 @@
       "noTorrentsMatch": "Derzeit passen keine Torrents zu \"{{name}}\".",
       "enableRule": "Regel aktivieren",
       "importDialog": {
-        "title": "Workflow importieren",
-        "description": "Füge ein Workflow-JSON zum Importieren ein. Der Workflow wird deaktiviert erstellt und ans Ende angehängt.",
-        "placeholder": "Workflow-JSON einfügen...",
-        "importFailed": "Workflow konnte nicht importiert werden",
-        "cancel": "Abbrechen",
-        "importing": "Wird importiert...",
-        "import": "Importieren",
         "errors": {
           "invalidJson": "Ungültiges JSON-Format",
           "notObject": "Ein JSON-Objekt wird erwartet",
@@ -794,7 +787,6 @@
         "copyFailed": "Kopieren in Zwischenablage fehlgeschlagen",
         "createdWorkflow": "\"{{name}}\" erstellt",
         "copiedWorkflow": "\"{{name}}\" nach {{instance}} kopiert",
-        "importedWorkflow": "\"{{name}}\" importiert",
         "updatedWorkflow": "„{{name}}“ aktualisiert",
         "createFailed": "Workflow konnte nicht erstellt werden",
         "reorderFailed": "Workflows konnten nicht umsortiert werden",

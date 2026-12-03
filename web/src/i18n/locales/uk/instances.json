@@ -727,13 +727,6 @@
       "noTorrentsMatch": "Наразі немає торентів, які відповідають \"{{name}}\".",
       "enableRule": "Увімкнути правило",
       "importDialog": {
-        "title": "Робочий процес імпорту",
-        "description": "Вставте робочий цикл JSON для імпорту. Робочий процес буде створено вимкненим і додано в кінець.",
-        "placeholder": "Процес вставлення JSON...",
-        "importFailed": "Не вдалося імпортувати робочий процес",
-        "cancel": "Скасувати",
-        "importing": "Імпорт...",
-        "import": "Імпорт",
         "errors": {
           "invalidJson": "Недійсний формат JSON",
           "notObject": "Очікується об'єкт JSON",
@@ -852,7 +845,6 @@
         "copyFailed": "Не вдалося скопіювати в буфер обміну",
         "createdWorkflow": "Створено \"{{name}}\"",
         "copiedWorkflow": "Скопійовано \"{{name}}\" у {{instance}}",
-        "importedWorkflow": "Імпортований \"{{name}}\"",
         "updatedWorkflow": "«{{name}}» оновлено",
         "createFailed": "Не вдалося створити робочий процес",
         "reorderFailed": "Не вдалося змінити порядок робочих процесів",
