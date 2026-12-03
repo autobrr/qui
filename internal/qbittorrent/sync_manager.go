@@ -250,6 +250,8 @@ type TorrentResponse struct {
 	CopyGroupsReady        *bool                      `json:"copyGroupsReady,omitempty"`
 	ExprError              string                     `json:"exprError,omitempty"`
 
+	ShareLimitsActionSupported bool `json:"shareLimitsActionSupported"`
+
 	rowsHidden    bool
 	rowsHiddenFor secrets.Audience
 }
@@ -1487,6 +1489,7 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 		CopyGroupsReady:        copyGroupsReady,
 		ExprError:              exprError,
 	}
+	response.ShareLimitsActionSupported = client.Supports(CapShareLimitsAction)
 
 	return response, nil
 }

@@ -7,7 +7,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -32,7 +36,23 @@ func listTorrentJSON(hash, name, category, tags, state, tracker string, size, le
 		`"seeding_time_limit":` + strconv.Itoa(seedingLimit) + `,"progress":1,"added_on":1,"save_path":"/data","content_path":"/data/` + name + `","tracker":"` + tracker + `"}`
 }
 
-func startListQBittorrent(t *testing.T, webAPI string) *httptest.Server {
+type qbitWrite struct {
+	path string
+	form url.Values
+}
+
+type qbitWrites struct {
+	mu   sync.Mutex
+	sent []qbitWrite
+}
+
+func (w *qbitWrites) list() []qbitWrite {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.sent)
+}
+
+func startListQBittorrent(t *testing.T, webAPI string, writes *qbitWrites) *httptest.Server {
 	t.Helper()
 	torrents := `"` + listHashTV1 + `":` + listTorrentJSON(listHashTV1, "Show.Alpha.S01", "tv", "hd", "uploading", listTrackerA, 300, 0, 1440) + `,` +
 		`"` + listHashTV2 + `":` + listTorrentJSON(listHashTV2, "Show.Beta.S02", "tv", "hd, old", "stalledUP", listTrackerA, 500, 0, 1440) + `,` +
@@ -54,8 +74,23 @@ func startListQBittorrent(t *testing.T, webAPI string) *httptest.Server {
 			`"trackers":{"` + listTrackerA + `":["` + listHashTV1 + `","` + listHashTV2 + `","` + listHashTV3 + `"],"` + listTrackerB + `":["` + listHashMovie + `","` + listHashOther + `"]},` +
 			`"server_state":{"connection_status":"connected"}}`,
 	}
+	return serveQBittorrent(t, responses, writes)
+}
+
+func serveQBittorrent(t *testing.T, responses map[string]string, writes *qbitWrites) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		response, ok := responses[r.URL.Path]
+		if !ok && r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v2/torrents/") {
+			if err := r.ParseForm(); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writes.mu.Lock()
+			writes.sent = append(writes.sent, qbitWrite{path: r.URL.Path, form: r.PostForm})
+			writes.mu.Unlock()
+			return
+		}
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -66,10 +101,16 @@ func startListQBittorrent(t *testing.T, webAPI string) *httptest.Server {
 	return srv
 }
 
-func newTorrentListRig(t *testing.T, webAPI string) *permissionRig {
+type torrentListRig struct {
+	*permissionRig
+
+	writes *qbitWrites
+}
+
+func newTorrentListRig(t *testing.T, webAPI string) *torrentListRig {
 	t.Helper()
-	rig := newPermissionRig(t)
-	instance, err := rig.deps.InstanceStore.Create(t.Context(), "stub", startListQBittorrent(t, webAPI).URL, "admin", "secret", nil, nil, false, nil)
+	rig := &torrentListRig{permissionRig: newPermissionRig(t), writes: &qbitWrites{}}
+	instance, err := rig.deps.InstanceStore.Create(t.Context(), "stub", startListQBittorrent(t, webAPI, rig.writes).URL, "admin", "secret", nil, nil, false, nil)
 	require.NoError(t, err)
 	require.Equal(t, 1, instance.ID)
 	return rig
