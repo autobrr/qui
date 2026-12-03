@@ -43,43 +43,54 @@ func newFreeSpaceLedger(rule *models.Automation, startBytes int64, eligibleView 
 	return ledger
 }
 
-func (s *Service) freeSpaceLedgers(ctx context.Context, instance *models.Instance, rules []*models.Automation, eligibleView bool) (map[int]*freeSpaceLedger, error) {
+func (s *Service) freeSpaceLedgers(ctx context.Context, instance *models.Instance, rules []*models.Automation, eligibleView bool) (map[int]*freeSpaceLedger, []skippedRule, error) {
 	return s.buildFreeSpaceLedgers(ctx, instance, rules, eligibleView, s.usageUnder)
 }
 
 func (s *Service) buildFreeSpaceLedgers(ctx context.Context, instance *models.Instance, rules []*models.Automation, eligibleView bool,
-	usageUnder func(context.Context, *models.Instance, string) (int64, error)) (map[int]*freeSpaceLedger, error) {
+	usageUnder func(context.Context, *models.Instance, string) (int64, error)) (map[int]*freeSpaceLedger, []skippedRule, error) {
 	ledgers := make(map[int]*freeSpaceLedger)
 	startBySource := make(map[string]int64)
+	failedBySource := make(map[string]error)
+	var unread []skippedRule
 	for _, rule := range rules {
 		if !ruleUsesCondition(rule, FieldFreeSpace) {
 			continue
 		}
 		if instance == nil {
-			return nil, errors.New("failed to get free space: the instance did not load")
+			return nil, nil, errors.New("failed to get free space: the instance did not load")
 		}
 		sourceKey := GetFreeSpaceSourceKey(rule.FreeSpaceSource)
 		allowance := rule.FreeSpaceSource != nil && rule.FreeSpaceSource.Type == models.FreeSpaceSourceAllowance
 		startBytes, read := startBySource[sourceKey]
-		if !read {
-			var err error
+		err := failedBySource[sourceKey]
+		if !read && err == nil {
 			if allowance {
 				startBytes, err = usageUnder(ctx, instance, rule.FreeSpaceSource.Path)
 			} else {
 				startBytes, err = s.freeSpaceBytes(ctx, instance, rule.FreeSpaceSource)
 			}
 			if err != nil {
-				log.Error().Err(err).Int("instanceID", instance.ID).Str("sourceKey", sourceKey).Msg("automations: failed to get free space for source")
-				return nil, fmt.Errorf("failed to get free space for source %s: %w", sourceKey, err)
+				failedBySource[sourceKey] = err
+			} else {
+				startBySource[sourceKey] = startBytes
 			}
-			startBySource[sourceKey] = startBytes
+		}
+		if err != nil && rule.Owner.Global() {
+			log.Trace().Err(err).Int("instanceID", instance.ID).Int("ruleID", rule.ID).Str("sourceKey", sourceKey).Msg("automations: a Global rule cannot read its free space source here")
+			unread = append(unread, skippedRule{Field: string(FieldFreeSpace), Requires: requiresReadableSource, rule: ruleRef{id: rule.ID, name: rule.Name}})
+			continue
+		}
+		if err != nil {
+			log.Error().Err(err).Int("instanceID", instance.ID).Str("sourceKey", sourceKey).Msg("automations: failed to get free space for source")
+			return nil, nil, fmt.Errorf("failed to get free space for source %s: %w", sourceKey, err)
 		}
 		if allowance {
 			startBytes = rule.FreeSpaceSource.AllowanceBytes - startBytes
 		}
 		ledgers[rule.ID] = newFreeSpaceLedger(rule, startBytes, eligibleView)
 	}
-	return ledgers, nil
+	return ledgers, unread, nil
 }
 
 func (l *freeSpaceLedger) startFreeSpace() int64 {

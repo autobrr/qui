@@ -113,7 +113,7 @@ func TestFreeSpaceBytesQbitPathSource(t *testing.T) {
 
 			service := &Service{syncManager: syncManager}
 			rule := qbitPathRule(1, path)
-			ledgers, err := service.freeSpaceLedgers(t.Context(), instance, []*models.Automation{rule}, false)
+			ledgers, _, err := service.freeSpaceLedgers(t.Context(), instance, []*models.Automation{rule}, false)
 
 			if tt.wantErr {
 				require.Error(t, err)
@@ -156,7 +156,7 @@ func TestFreeSpaceBytesQbitPathReadsEachPath(t *testing.T) {
 
 	service := &Service{syncManager: syncManager}
 	archiveRule, stagingRule := qbitPathRule(1, archive), qbitPathRule(2, staging)
-	ledgers, err := service.freeSpaceLedgers(t.Context(), instance, []*models.Automation{archiveRule, stagingRule}, false)
+	ledgers, _, err := service.freeSpaceLedgers(t.Context(), instance, []*models.Automation{archiveRule, stagingRule}, false)
 	require.NoError(t, err)
 	require.Equal(t, int64(1099511627776), ledgers[archiveRule.ID].startFreeSpace(), "free space for %s", archive)
 	require.Equal(t, int64(536870912000), ledgers[stagingRule.ID].startFreeSpace(), "free space for %s", staging)

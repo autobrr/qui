@@ -5,6 +5,8 @@ package automations
 
 import (
 	"context"
+	"slices"
+	"time"
 
 	"github.com/rs/zerolog/log"
 
@@ -15,6 +17,7 @@ import (
 const (
 	requiresAllowanceAccess = "local filesystem access, or SSH access with a shell"
 	requiresSSHOnWindows    = "SSH access, because qui runs on Windows"
+	requiresReadableSource  = "a free space folder that qui can read on this instance"
 )
 
 type InstanceSkip struct {
@@ -111,4 +114,15 @@ func (s *Service) WhereRulesCannotRun(ctx context.Context, rules []*models.Autom
 		}
 	}
 	return skips, nil
+}
+
+func (s *Service) leaveOutUnread(instanceID int, rules []*models.Automation, unread []skippedRule, now time.Time) []*models.Automation {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, skip := range unread {
+		s.lastRuleRun[ruleKey{instanceID, skip.rule.id}] = now
+	}
+	return slices.DeleteFunc(slices.Clone(rules), func(rule *models.Automation) bool {
+		return slices.ContainsFunc(unread, func(skip skippedRule) bool { return skip.rule.id == rule.ID })
+	})
 }

@@ -6,6 +6,7 @@ package automations
 import (
 	"encoding/json/v2"
 	"net/url"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -219,4 +220,41 @@ func TestRunNowOfAGlobalRuleReportsAFailedAction(t *testing.T) {
 	require.Equal(t, InstanceFailed, runs[0].Status)
 	require.NotEmpty(t, runs[0].Activities, "the lines of the run stay")
 	require.Equal(t, InstanceRan, runs[1].Status)
+}
+
+func TestAGlobalRuleWhoseFreeSpaceFolderIsMissingLeavesTheOtherRulesToRun(t *testing.T) {
+	rig := newGlobalRig(t)
+	_, err := rig.db.ExecContext(t.Context(), `UPDATE instances SET has_local_filesystem_access = 1`)
+	require.NoError(t, err)
+	rule := rig.global("Free space", deleteWhen(models.DeleteModeWithFiles, &models.RuleCondition{Field: FieldFreeSpace, Operator: OperatorLessThan, Value: "100"}))
+	rule.FreeSpaceSource = &models.FreeSpaceSource{Type: models.FreeSpaceSourcePath, Path: filepath.Join(t.TempDir(), "missing")}
+	rule.IntervalSeconds = new(0)
+	_, err = rig.rules.Update(t.Context(), rule)
+	require.NoError(t, err)
+	rig.onInstance(0, "Instance limit", uploadLimit(200))
+
+	rig.tick(0)
+	rig.tick(0)
+
+	require.Equal(t, []string{limitOf(200)}, rig.written(0, "torrents/setUploadLimit", "limit"))
+	var skips []*models.AutomationActivity
+	for _, line := range rig.activity(0) {
+		if line.Action == models.ActivityActionRuleSkipped {
+			skips = append(skips, line)
+		}
+	}
+	require.Len(t, skips, 1, "a later tick writes no second line")
+	var details RuleSkip
+	require.NoError(t, json.Unmarshal(skips[0].Details, &details))
+	require.Equal(t, string(FieldFreeSpace), details.Field)
+
+	preview, err := rig.svc.PreviewDeleteRule(t.Context(), rig.instances[0], rule, 10, 0, "needed")
+	require.NoError(t, err)
+	require.Equal(t, &details, preview.Skipped)
+
+	runs, err := rig.svc.ApplyGlobalRuleNow(t.Context(), rule)
+	require.NoError(t, err)
+	require.Len(t, runs[0].Activities, 1)
+	require.Equal(t, models.ActivityActionRuleSkipped, runs[0].Activities[0].Action)
+	require.True(t, runs[0].Activities[0].RuleGlobal, "the answer labels the line of a Global rule")
 }

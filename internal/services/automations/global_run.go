@@ -61,3 +61,12 @@ func (s *Service) runGlobalRuleOn(ctx context.Context, instance *models.Instance
 	}
 	return run
 }
+
+func labelGlobal(rule *models.Automation, lines []*models.AutomationActivity) {
+	if !rule.Owner.Global() {
+		return
+	}
+	for _, line := range lines {
+		line.RuleGlobal = line.RuleID != nil
+	}
+}

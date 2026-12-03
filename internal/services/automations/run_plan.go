@@ -101,8 +101,6 @@ func (s *Service) skipRulesThatCannotRun(ctx context.Context, instanceID int, ru
 		key := ruleKey{instanceID, rule.ID}
 		skip, ok := ruleSkipOn(rule, instance, supports)
 		if !ok {
-			delete(s.reportedSkips, reportedSkipKey{ruleKey: key})
-			delete(s.reportedSkips, reportedSkipKey{ruleKey: key, dryRun: true})
 			runnable = append(runnable, rule)
 			continue
 		}
@@ -110,6 +108,16 @@ func (s *Service) skipRulesThatCannotRun(ctx context.Context, instanceID int, ru
 		skipped = append(skipped, skippedRule{RuleSkip: skip, rule: ruleRef{id: rule.ID, name: rule.Name}})
 	}
 	return runnable, skipped
+}
+
+func (s *Service) forgetSkips(instanceID int, rules []*models.Automation) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, rule := range rules {
+		key := ruleKey{instanceID, rule.ID}
+		delete(s.reportedSkips, reportedSkipKey{ruleKey: key})
+		delete(s.reportedSkips, reportedSkipKey{ruleKey: key, dryRun: true})
+	}
 }
 
 func (s *Service) recordRuleSkips(ctx context.Context, instanceID int, rules []skippedRule, force, dryRun bool) []*models.AutomationActivity {
