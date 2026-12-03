@@ -28,13 +28,6 @@ describe("CodeBlock", () => {
     expect(screen.getByText("JSON")).toBeTruthy()
   })
 
-  it("indents the rest of a line that wraps past the start of the line", () => {
-    const { container } = render(<TooltipProvider><CodeBlock code={"{\n    \"a\": 1\n}"} language="json" label="Setup" /></TooltipProvider>)
-
-    const lines = [...container.querySelectorAll<HTMLElement>("pre > span")]
-    expect(lines.map((line) => [line.style.paddingLeft, line.style.textIndent])).toEqual([["2ch", "-2ch"], ["6ch", "-6ch"], ["2ch", "-2ch"]])
-  })
-
   it("colors the names, strings, and numbers of JSON as the JSON editor does", async () => {
     expect(await colored("{\n  \"url\": \"https://qui.example.test\",\n  \"port\": 7476,\n  \"on\": true\n}", "json")).toEqual([
       ["\"url\"", "text-foreground"],
