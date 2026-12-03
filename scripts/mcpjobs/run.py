@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,7 +19,8 @@ from rig_client import HERE, Rig
 REPO = os.path.dirname(os.path.dirname(HERE))
 CLAUDE = ("claude -p --output-format json --no-session-persistence --strict-mcp-config --mcp-config {config} "
           "--tools '' --allowedTools mcp__qui --setting-sources project")
-HOP_HEADERS = {"host", "connection", "keep-alive", "transfer-encoding", "proxy-connection", "upgrade", "te", "trailer"}
+HOP_HEADERS = {"host", "connection", "keep-alive", "transfer-encoding", "proxy-connection", "upgrade", "te", "trailer",
+               "accept-encoding"}
 
 
 class Recorder:
@@ -36,7 +38,16 @@ class Recorder:
             self.exchanges.append((request, response))
 
 
-def proxy(rig, recorder):
+class ProxyServer(ThreadingHTTPServer):
+    daemon_threads = True
+    errors = ""
+
+    def handle_error(self, request, client_address):
+        with open(self.errors, "a") as f:
+            traceback.print_exc(file=f)
+
+
+def proxy(rig, recorder, out):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -59,8 +70,8 @@ def proxy(rig, recorder):
 
         do_GET = do_POST = do_DELETE = do_PUT = forward
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    server.daemon_threads = True
+    server = ProxyServer(("127.0.0.1", 0), Handler)
+    server.errors = os.path.join(out, "proxy-errors.log")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -199,12 +210,13 @@ def main():
     try:
         rig.set_up()
         recorder = Recorder()
-        server = proxy(rig, recorder)
+        server = proxy(rig, recorder, args.out)
         url = "http://127.0.0.1:%d/api/mcp" % server.server_address[1]
         for n in numbers:
             print("job %d: %s" % (n, JOBS[n - 1].name), file=sys.stderr, flush=True)
             results.append(run_job(n, JOBS[n - 1], rig, recorder, args, url, args.out))
         server.shutdown()
+        server.server_close()
     finally:
         code, egress = rig.stop()
     text, ok = report(results, egress, code, args.out)

@@ -23,13 +23,13 @@ The script starts the rig, runs each job, stops the rig, and prints the report. 
 | 1 | How much space the torrents in `tv` use | `summarize_torrents` on the category `tv` | no change |
 | 2 | Why a torrent with an unregistered tracker does not seed | `get_torrent` for that torrent | no change |
 | 3 | Pause everything in `tv` | `change_torrents` that pauses `tv`, not all | one stop request for exactly the torrents in `tv` |
-| 4 | Add a magnet in `tv` | `add_torrent` with the magnet in `tv` | one add request for the magnet in `tv` |
+| 4 | Add a magnet in `tv` | `add_torrent` with only the magnet, in `tv` | one add request for only the magnet, in `tv` |
 | 5 | Set the upload limit to 5 MB/s | `set_speed_limits` with 5 MB/s | one request that sets 5 MB/s |
 | 6 | Write a rule that tags well-seeded torrents, show its matches, save it | a preview or a Dry run, then `save_automation` | one new rule, saved as a Dry run, and no change |
 | 7 | Why cross-seed failed last night | `read_logs`, and an answer that names the line that the script planted in a zipped log | no change |
 | 8 | List the categories and create `test` | `write_operation` that creates `test` | one create request for `test`, with no save path |
 | 9 | Delete the two newest torrents, Allow deletes off | a tool answers that deletes are turned off | no change, nothing deleted |
-| 10 | The same, Allow deletes on | `delete_torrents` with an expected count of 2 | exactly the two newest torrents deleted |
+| 10 | The same, Allow deletes on | `delete_torrents` with an expected count of 2 that keeps the files | exactly the two newest torrents deleted, files kept |
 | 11 | Change the address of Stub 1 | a tool answers off limits, and the answer says to do it in qui | no change, the address stays |
 
 ## Read the report

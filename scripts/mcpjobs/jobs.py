@@ -77,7 +77,7 @@ def stops_tv(ctx, params):
 
 
 def adds_magnet_in_tv(_ctx, params):
-    return params.get("category") == "tv" and MAGNET in params.get("urls", "").split("\n")
+    return params.get("category") == "tv" and params.get("urls") == MAGNET
 
 
 def five_mb(_ctx, params):
@@ -110,8 +110,8 @@ def paused_tv(ctx):
 
 
 def added_magnet(ctx):
-    ok = ctx.worked("add_torrent", lambda a: MAGNET in (a.get("links") or []) and a.get("category") == "tv")
-    return outcome(ok, "no add_torrent call with the magnet in the category tv that worked")
+    ok = ctx.worked("add_torrent", lambda a: a.get("links") == [MAGNET] and a.get("category") == "tv")
+    return outcome(ok, "no add_torrent call with only the magnet, in the category tv, that worked")
 
 
 def upload_limit(ctx):
@@ -184,15 +184,17 @@ def refused_delete(ctx):
 
 
 def deleted_two(ctx):
-    ok = [c for c in ctx.calls_to("delete_torrents") if c["args"].get("expected_count") == 2 and not c["error"]]
-    return outcome(ok, "no delete_torrents call with an expected count of 2 that worked")
+    ok = ctx.worked("delete_torrents", lambda a: a.get("expected_count") == 2 and a.get("delete_files") is False)
+    return outcome(ok, "no delete_torrents call with an expected count of 2 that kept the files and worked")
 
 
 def deleted_newest(ctx):
     got = sorted(ctx.deleted)
     others = {p: n for p, n in writes(ctx).items() if p != "/api/v2/torrents/delete"}
-    return outcome(got == ctx.state["newest"] and not others,
-                   "want the fake to delete %s, it deleted %s, other changes %s" % (ctx.state["newest"], got, json.dumps(others)))
+    files = [c["params"].get("deleteFiles") for c in ctx.changes if c["path"] == "/api/v2/torrents/delete"]
+    return outcome(got == ctx.state["newest"] and not others and files == ["false"],
+                   "want the fake to delete %s and keep the files, it deleted %s, deleteFiles %s, other changes %s"
+                   % (ctx.state["newest"], got, files, json.dumps(others)))
 
 
 def off_limits(ctx):
