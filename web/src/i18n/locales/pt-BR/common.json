@@ -719,7 +719,6 @@
     "hint": "Pressione Espaço ou toque para pular.",
     "score": "Pontuação: {{score}}",
     "best": "Recorde: {{score}}",
-    "gameOver": "Fim de jogo",
-    "leave": "Voltar à realidade"
+    "gameOver": "Fim de jogo"
   }
 }

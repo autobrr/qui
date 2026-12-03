@@ -29,7 +29,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import { getThemeById, themes } from "@/config/themes"
+import { getThemeById } from "@/config/themes"
 import { useMobileScroll } from "@/contexts/MobileScrollContext"
 import { useTorrentSelectionContext } from "@/contexts/TorrentSelectionContext"
 import { useAuth } from "@/hooks/useAuth"
@@ -44,8 +44,7 @@ import { getVersionLabel } from "@/lib/build-info"
 import { tapKonamiEgg } from "@/lib/konami-egg"
 import { demoLinks, isDemo } from "@/lib/demo"
 import { changeLanguage, languageNames, supportedLanguages } from "@/i18n"
-import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
-import { buildThemeCatalog } from "@/lib/theme-catalog"
+import { useThemeCatalog } from "@/hooks/useThemeCatalog"
 import { themeThumbnailPalette, themeVariationColors } from "@/lib/theme-thumbnail"
 import { QuickThemeRow, QuickThemeVariations } from "@/components/themes/QuickThemeRow"
 import { useThemeVisibility } from "@/hooks/useThemeVisibility"
@@ -136,8 +135,7 @@ export function MobileFooterNav() {
   const { customThemes } = useCustomThemes()
   const { currentMode, currentTheme, dark } = useThemeChange(customThemes)
   const [themeVisibility] = useThemeVisibility()
-  useBuiltinThemes()
-  const themeCatalog = buildThemeCatalog(themes, customThemes, { visibility: themeVisibility, currentThemeId: currentTheme.id })
+  const themeCatalog = useThemeCatalog(customThemes, { visibility: themeVisibility, currentThemeId: currentTheme.id })
   const [showThemeDialog, setShowThemeDialog] = useState(false)
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false)
   const supportShortcutHidden = useSupportShortcutHidden()

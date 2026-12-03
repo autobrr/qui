@@ -533,11 +533,12 @@
         "/_authenticated"
       ],
       "steps": [
-        "On any signed-in page, for example /dashboard, press the keys Up, Up, Down, Down, Left, Right, Left, Right, B, A. The page fades to black for about 1.5 seconds. Then qui turns green on black until the next reload, and the dialog \"Rabbit Run\" opens.",
+        "On any signed-in page, for example /dashboard, press the keys Up, Up, Down, Down, Left, Right, Left, Right, B, A. The page fades to black for about 1.5 seconds. Then qui turns green on black, and the dialog \"Rabbit Run\" opens.",
         "Or click the logo beside \"qui\" at the top of the sidebar seven times in a row. With the sidebar collapsed to icons or hidden, click the logo at the left of the top bar instead. In a window as narrow as a phone, tap \"Settings\" in the bar at the bottom, then tap the version line at the bottom of the menu seven times in a row.",
         "Press Space or the Up key, or tap the field, to start the run and to jump over each turtle and snail. \"Score\" counts up while the rabbit runs.",
         "Let the rabbit run into one. \"Game over\" shows, and \"Best\" keeps the highest score. Press Space again to start a new run, or Escape to close the dialog.",
-        "Click \"Back to reality\". The dialog closes and qui looks as it did before, with no reload."
+        "Close the dialog. Click the palette button at the top right and pick a theme or a mode. In a window as narrow as a phone, tap \"Settings\" in the bar at the bottom, then \"Appearance\", and pick there. The green look ends and qui shows the pick, with no reload. A reload ends the green look too.",
+        "After the dialog has opened once, open /settings?tab=themes. The theme \"Phosphor\" is in the group \"Licensed\", and \"Choose menu themes\" and the theme menu list it too. With a license, click it to keep the green look through a reload. Without one, it shows a lock. Before the dialog has opened once, no list shows the theme."
       ]
     },
     "web/src/components/layout/Header.tsx#Header": {

@@ -44,7 +44,9 @@ function subscribe(reader: () => void): () => void {
   }
   return () => {
     readers.delete(reader)
-    if (readers.size === 0) cancelAnimationFrame(frame)
+    if (readers.size > 0) return
+    cancelAnimationFrame(frame)
+    game = newRabbitRun(game.best)
   }
 }
 
@@ -63,8 +65,4 @@ export function useBestScore(): number {
 
 export function jumpRabbit() {
   show(jumpRabbitRun(game))
-}
-
-export function resetRabbitRun() {
-  show(newRabbitRun(game.best))
 }

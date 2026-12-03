@@ -4,7 +4,12 @@
  */
 
 import { useSyncExternalStore } from "react"
+import { isClientSettingsLoaded, parseJsonBoolean, subscribeClientSettingsLoaded, useClientSetting, writeClientSetting } from "@/lib/client-settings"
+import { endCustomThemePreview, previewCustomTheme } from "@/lib/custom-theme-preview"
+import phosphorCss from "../../../internal/themes/assets/premium/phosphor.css?raw"
 
+const FOUND_KEY = "qui-konami-found"
+const FOUND = { defaultValue: false, parse: parseJsonBoolean }
 const KONAMI_CODE = ["arrowup", "arrowup", "arrowdown", "arrowdown", "arrowleft", "arrowright", "arrowleft", "arrowright", "b", "a"]
 const TAPS_TO_OPEN = 7
 const LONGEST_TAP_GAP_MS = 600
@@ -20,8 +25,15 @@ function tellReaders() {
   for (const reader of readers) reader()
 }
 
+function saveFound() {
+  if (opens > 0 && isClientSettingsLoaded()) writeClientSetting(FOUND_KEY, true)
+}
+
+subscribeClientSettingsLoaded(saveFound)
+
 function open() {
   opens += 1
+  saveFound()
   tellReaders()
 }
 
@@ -36,15 +48,38 @@ function readKey(event: KeyboardEvent) {
   if (KONAMI_CODE.every((key, index) => recentKeys[index] === key)) open()
 }
 
+function readOn(): boolean {
+  return opens !== leftAt
+}
+
+function markLeft() {
+  leftAt = opens
+  tellReaders()
+}
+
+function leave() {
+  if (!readOn()) return
+  markLeft()
+  void endCustomThemePreview()
+}
+
+function readThemeChange(event: Event) {
+  if (event instanceof CustomEvent && event.detail.isSystemChange === false) leave()
+}
+
 function subscribe(reader: () => void): () => void {
   readers.add(reader)
   if (readers.size === 1) {
     recentKeys = []
     window.addEventListener("keydown", readKey, true)
+    window.addEventListener("themechange", readThemeChange)
   }
   return () => {
     readers.delete(reader)
-    if (readers.size === 0) window.removeEventListener("keydown", readKey, true)
+    if (readers.size > 0) return
+    window.removeEventListener("keydown", readKey, true)
+    window.removeEventListener("themechange", readThemeChange)
+    leave()
   }
 }
 
@@ -56,17 +91,12 @@ export function useKonamiEggOpens(): number {
   return useSyncExternalStore(subscribe, readOpens)
 }
 
-function readOn(): boolean {
-  return opens !== leftAt
-}
-
 export function useKonamiEggOn(): boolean {
   return useSyncExternalStore(subscribe, readOn)
 }
 
-export function leaveKonamiEgg() {
-  leftAt = opens
-  tellReaders()
+export function paintKonamiLook() {
+  previewCustomTheme(phosphorCss, markLeft)
 }
 
 export function tapKonamiEgg(at: number): boolean {
@@ -76,4 +106,9 @@ export function tapKonamiEgg(at: number): boolean {
   taps = 0
   open()
   return true
+}
+
+export function useKonamiEggFound(): boolean {
+  const [found] = useClientSetting(FOUND_KEY, FOUND)
+  return found
 }

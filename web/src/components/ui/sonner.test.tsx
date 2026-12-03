@@ -47,11 +47,14 @@ describe("Toaster", () => {
     expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe(quiMode)
   })
 
-  it("draws a toast light in dark mode when the theme of qui has only a light look", async () => {
+  it.each([
+    { look: "light", quiMode: "dark" },
+    { look: "dark", quiMode: "light" },
+  ] as const)("draws a toast $look in $quiMode mode when the theme of qui has only a $look look", async ({ look, quiMode }) => {
     stubOperatingSystemMode("light")
-    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, lightOnly: true, cssVars: { light: {}, dark: {} } }])
+    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, cssVars: { light: {}, dark: {}, onlyLook: look } }])
     localStorage.setItem("color-theme", "paper")
-    localStorage.setItem("theme", "dark")
+    localStorage.setItem("theme", quiMode)
     render(<Toaster />)
 
     act(() => {
@@ -59,7 +62,7 @@ describe("Toaster", () => {
     })
 
     const description = await screen.findByText("Ledger.Lantern.S01E01")
-    expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe("light")
+    expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe(look)
   })
 
   it("draws a toast light after a save gives the theme in use only a light look", async () => {
@@ -69,7 +72,7 @@ describe("Toaster", () => {
     localStorage.setItem("theme", "dark")
     render(<Toaster />)
 
-    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, lightOnly: true, cssVars: { light: {}, dark: {} } }])
+    registerCustomThemes([{ id: "paper", name: "Paper", isCustom: true, cssVars: { light: {}, dark: {}, onlyLook: "light" } }])
     await act(() => setTheme("paper", undefined, undefined, true))
     act(() => {
       toast("Theme saved", { description: "Paper" })

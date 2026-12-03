@@ -738,7 +738,6 @@
     "hint": "Pro skok stiskněte mezerník nebo klepněte.",
     "score": "Skóre: {{score}}",
     "best": "Rekord: {{score}}",
-    "gameOver": "Konec hry",
-    "leave": "Zpět do reality"
+    "gameOver": "Konec hry"
   }
 }

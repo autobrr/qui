@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react"
-import { useKonamiEggOn, useKonamiEggOpens } from "@/lib/konami-egg"
+import { paintKonamiLook, useKonamiEggOn, useKonamiEggOpens } from "@/lib/konami-egg"
 import { RabbitRunDialog } from "./RabbitRunDialog"
 
 const CRT_LAYERS = ["static", "hum", "tear", "veil", "tube"]
@@ -17,7 +17,17 @@ interface RetroScreenProps {
 function RetroScreen({ gameOpen, onGameClose }: RetroScreenProps) {
   const [black, setBlack] = useState(false)
   if (!black) {
-    return <div data-konami-fade="" aria-hidden="true" className="pointer-events-none fixed inset-0 z-60" onAnimationEnd={() => setBlack(true)} />
+    return (
+      <div
+        data-konami-fade=""
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-60"
+        onAnimationEnd={() => {
+          paintKonamiLook()
+          setBlack(true)
+        }}
+      />
+    )
   }
 
   return (

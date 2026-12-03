@@ -5,12 +5,10 @@
 
 import { Snail, Turtle } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { leaveKonamiEgg } from "@/lib/konami-egg"
 import { poseOf } from "./rabbit-pose"
 import { FIELD_HEIGHT, FIELD_WIDTH, OBSTACLE, RABBIT_SIZE, RABBIT_X, scoreOf, type ObstacleKind } from "./rabbit-run"
-import { jumpRabbit, resetRabbitRun, useBestScore, useRabbitRun } from "./rabbit-run-store"
+import { jumpRabbit, useBestScore, useRabbitRun } from "./rabbit-run-store"
 import { RunningRabbit } from "./RunningRabbit"
 
 const OBSTACLE_ICON = { turtle: Turtle, snail: Snail }
@@ -99,29 +97,15 @@ export function RabbitRunDialog({ open, onClose }: RabbitRunDialogProps) {
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) return
-        resetRabbitRun()
-        onClose()
+        if (!next) onClose()
       }}
     >
       <DialogContent className="select-none [-webkit-touch-callout:none] sm:max-w-2xl">
-        <DialogHeader className="pt-4 sm:pt-0">
+        <DialogHeader>
           <DialogTitle>{t("konami.title")}</DialogTitle>
           <DialogDescription>{t("konami.hint")}</DialogDescription>
         </DialogHeader>
         <RabbitRunField />
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          className="absolute top-2.5 left-3.5 sm:right-12 sm:left-auto"
-          onClick={() => {
-            resetRabbitRun()
-            leaveKonamiEgg()
-          }}
-        >
-          {t("konami.leave")}
-        </Button>
       </DialogContent>
     </Dialog>
   )

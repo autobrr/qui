@@ -18,12 +18,15 @@ const SHOWN_BY_DEFAULT = new Set([
   "the-matrix",
   "nord",
   "perpetuity",
+  "phosphor",
   "spreadsheet",
   "spreadsheet-classic",
   "synthwave",
   "tangerine",
   "tokyo-night",
 ])
+
+const THEME_OF_THE_KONAMI_EGG = "phosphor"
 
 export type ThemeGroup = "free" | "licensed" | "custom"
 
@@ -50,10 +53,11 @@ export function isThemeShown(theme: Theme, visibility: ThemeVisibility): boolean
 export function buildThemeCatalog(
   builtInThemes: readonly Theme[],
   customThemes: readonly Theme[],
+  konamiEggFound: boolean,
   picker?: { visibility: ThemeVisibility; currentThemeId: string }
 ): Theme[] {
   const freeThemes = builtInThemes.filter((theme) => !theme.isPremium)
-  const premiumThemes = builtInThemes.filter((theme) => theme.isPremium)
+  const premiumThemes = builtInThemes.filter((theme) => theme.isPremium && (konamiEggFound || theme.id !== THEME_OF_THE_KONAMI_EGG))
   const catalog = [...freeThemes, ...premiumThemes, ...customThemes]
   if (!picker) return catalog
 

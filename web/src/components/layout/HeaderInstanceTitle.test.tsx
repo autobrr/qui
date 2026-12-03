@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
-import { leaveKonamiEgg, useKonamiEggOn } from "@/lib/konami-egg"
+import { useKonamiEggOn } from "@/lib/konami-egg"
 import type { InstanceResponse } from "@/types"
 
 const themeState = vi.hoisted(() => ({ theme: "minimal" }))
@@ -55,10 +55,7 @@ function clickLogo(times: number, gapMs: number) {
   }
 }
 
-afterEach(() => {
-  act(() => leaveKonamiEgg())
-  cleanup()
-})
+afterEach(cleanup)
 
 describe("HeaderInstanceTitle", () => {
   it("shows the only enabled instance as a title, with no menu", () => {

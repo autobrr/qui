@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import { speedAt, type RabbitRun } from "./rabbit-run"
-import { jumpRabbit, resetRabbitRun, useBestScore, useRabbitRun } from "./rabbit-run-store"
+import { jumpRabbit, useBestScore, useRabbitRun } from "./rabbit-run-store"
 
 const FRAME_MS = 16
 const START_AT = 1000
@@ -62,7 +62,6 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
     frames.delete(handle)
   })
-  act(() => resetRabbitRun())
 })
 
 describe("useRabbitRun", () => {
@@ -99,19 +98,33 @@ describe("useRabbitRun", () => {
     expect(frames.size).toBe(0)
   })
 
-  it("puts the rabbit back at the start and keeps the best score", () => {
-    const { result } = renderHook(() => useRabbitRun())
+  it("puts the rabbit back at the start and keeps the best score when the last reader unmounts", () => {
+    const first = renderHook(() => useRabbitRun())
     act(() => jumpRabbit())
-    for (let frame = 0; frame < 1000 && result.current.phase === "running"; frame += 1) runFrame()
-    const crashed = result.current
+    for (let frame = 0; frame < 1000 && first.result.current.phase === "running"; frame += 1) runFrame()
+    const crashed = first.result.current
     expect(crashed.phase).toBe("over")
     expect(crashed.best).toBeGreaterThan(0)
 
-    act(() => resetRabbitRun())
+    first.unmount()
+    const { result } = renderHook(() => useRabbitRun())
 
     expect(result.current.phase).toBe("ready")
     expect(result.current.distance).toBe(0)
     expect(result.current.best).toBe(crashed.best)
+  })
+
+  it("keeps the run going while a second reader stays", () => {
+    const first = renderHook(() => useRabbitRun())
+    const { result } = renderHook(() => useRabbitRun())
+    act(() => jumpRabbit())
+    runFrame()
+    const before = result.current.distance
+
+    first.unmount()
+    runFrame()
+
+    expect(result.current.distance).toBeGreaterThan(before)
   })
 })
 

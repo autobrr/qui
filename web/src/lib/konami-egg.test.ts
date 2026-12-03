@@ -4,8 +4,11 @@
  */
 
 import { act, renderHook } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
-import { leaveKonamiEgg, tapKonamiEgg, useKonamiEggOn, useKonamiEggOpens } from "./konami-egg"
+import { http, HttpResponse } from "msw"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { server } from "@/test/msw/server"
+import { setThemeMode } from "@/utils/theme"
+import { tapKonamiEgg, useKonamiEggOn, useKonamiEggOpens } from "./konami-egg"
 
 interface Press {
   key: string
@@ -180,7 +183,7 @@ describe("tapKonamiEgg", () => {
   })
 })
 
-describe("leaveKonamiEgg", () => {
+describe("useKonamiEggOn", () => {
   function enter(how: "the code" | "seven taps") {
     if (how === "the code") {
       for (const press of [...ARROWS, B, A]) window.dispatchEvent(new KeyboardEvent("keydown", press))
@@ -190,15 +193,88 @@ describe("leaveKonamiEgg", () => {
     for (let tap = 0; tap < 7; tap += 1) tapKonamiEgg(start + tap * 150)
   }
 
-  it.each(["the code", "seven taps"] as const)("turns the egg off until %s turns it on again", (how) => {
+  it.each(["the code", "seven taps"] as const)("turns the egg off on a pick of a mode until %s turns it on again", async (how) => {
     const { result } = renderHook(() => useKonamiEggOn())
     act(() => enter(how))
     const afterEntry = result.current
 
-    act(() => leaveKonamiEgg())
-    const afterLeaving = result.current
+    await act(() => setThemeMode("dark"))
+    const afterPick = result.current
     act(() => enter(how))
 
-    expect([afterEntry, afterLeaving, result.current]).toEqual([true, false, true])
+    expect([afterEntry, afterPick, result.current]).toEqual([true, false, true])
+  })
+})
+
+describe("useKonamiEggFound", () => {
+  const FOUND_KEY = "qui-konami-found"
+  let settings: typeof import("@/lib/client-settings")
+  let egg: typeof import("./konami-egg")
+
+  function loadSavedSettings(saved: Record<string, string>) {
+    act(() => {
+      settings.applyServerSettings(saved)
+      settings.seedAndMarkReady(saved)
+    })
+  }
+
+  function openTheEgg() {
+    act(() => {
+      for (let tap = 0; tap < 7; tap += 1) egg.tapKonamiEgg(tap * 100)
+    })
+  }
+
+  beforeEach(async () => {
+    localStorage.clear()
+    server.use(http.put("*/api/client-settings", () => HttpResponse.json({})))
+    vi.resetModules()
+    settings = await import("@/lib/client-settings")
+    egg = await import("./konami-egg")
+  })
+
+  afterEach(() => {
+    settings._resetClientSettingsForTests()
+  })
+
+  it("saves that the egg was found when it opens", () => {
+    loadSavedSettings({})
+    const found = renderHook(() => egg.useKonamiEggFound())
+    expect(found.result.current).toBe(false)
+
+    openTheEgg()
+
+    expect(localStorage.getItem(FOUND_KEY)).toBe("true")
+    expect(found.result.current).toBe(true)
+  })
+
+  it("saves nothing before the saved settings load, and saves it once they load", () => {
+    const found = renderHook(() => egg.useKonamiEggFound())
+
+    openTheEgg()
+
+    expect(localStorage.getItem(FOUND_KEY)).toBeNull()
+    expect(found.result.current).toBe(false)
+
+    loadSavedSettings({})
+
+    expect(localStorage.getItem(FOUND_KEY)).toBe("true")
+    expect(found.result.current).toBe(true)
+  })
+
+  it("saves nothing when the settings load and the egg has not opened", () => {
+    const found = renderHook(() => egg.useKonamiEggFound())
+
+    loadSavedSettings({})
+
+    expect(localStorage.getItem(FOUND_KEY)).toBeNull()
+    expect(found.result.current).toBe(false)
+  })
+
+  it("shows an egg that was found on an earlier visit", () => {
+    const found = renderHook(() => egg.useKonamiEggFound())
+
+    loadSavedSettings({ [FOUND_KEY]: "true" })
+
+    expect(found.result.current).toBe(true)
   })
 })

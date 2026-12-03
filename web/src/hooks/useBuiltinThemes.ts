@@ -23,7 +23,6 @@ function toTheme(entry: BuiltinTheme): Theme | null {
       name: parsed.metadata.name,
       description: parsed.metadata.description,
       isPremium: entry.premium,
-      lightOnly: parsed.metadata.lightOnly,
       variations: parsed.variations,
       cssVars: parsed.cssVars,
     }

@@ -719,7 +719,6 @@
     "hint": "Drücke die Leertaste oder tippe, um zu springen.",
     "score": "Punkte: {{score}}",
     "best": "Bestwert: {{score}}",
-    "gameOver": "Spiel vorbei",
-    "leave": "Zurück in die Realität"
+    "gameOver": "Spiel vorbei"
   }
 }

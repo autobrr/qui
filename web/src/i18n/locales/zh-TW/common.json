@@ -700,7 +700,6 @@
     "hint": "按空白鍵或輕觸螢幕即可跳躍。",
     "score": "得分：{{score}}",
     "best": "最高分：{{score}}",
-    "gameOver": "遊戲結束",
-    "leave": "回到現實"
+    "gameOver": "遊戲結束"
   }
 }

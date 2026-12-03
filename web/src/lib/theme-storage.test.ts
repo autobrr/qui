@@ -19,8 +19,7 @@ import {
 const ocean: Theme = {
   id: "custom:ocean",
   name: "Ocean",
-  lightOnly: true,
-  cssVars: { light: { "--background": "teal" }, dark: { "--background": "navy" } },
+  cssVars: { light: { "--background": "teal" }, dark: { "--background": "navy" }, onlyLook: "light" },
 }
 
 function seedStoredTheme() {
