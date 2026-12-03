@@ -34,16 +34,12 @@ func planTestRunWith(t *testing.T, svc *Service, torrents []qbt.Torrent, rules [
 	for _, torrent := range torrents {
 		torrentByHash[torrent.Hash] = torrent
 	}
-	ruleByID := make(map[int]*models.Automation, len(rules))
-	for _, rule := range rules {
-		ruleByID[rule.ID] = rule
-	}
 	return svc.buildRunPlan(t.Context(), runPlanInput{
 		states:        states,
 		deletions:     deletions,
 		torrents:      torrentRefs(torrents),
 		torrentByHash: torrentRefMap(torrentByHash),
-		ruleByID:      ruleByID,
+		rules:         storedOrder(rules...),
 		crossSeeds:    buildCrossSeedGroups(torrentRefs(torrents), evalCtx),
 		evalCtx:       evalCtx,
 		scope:         noSkipWindow(rules...),

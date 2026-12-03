@@ -34,7 +34,7 @@ func planMoveTriggers(t *testing.T, svc *Service, torrents []qbt.Torrent, rule *
 		deletions:     &deletionSelection{},
 		torrents:      torrentRefs(torrents),
 		torrentByHash: torrentRefMap(torrentByHash),
-		ruleByID:      map[int]*models.Automation{rule.ID: rule},
+		rules:         storedOrder(rule),
 		crossSeeds:    crossSeeds,
 		evalCtx:       evalCtx,
 		scope:         noSkipWindow(rule),

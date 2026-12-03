@@ -196,7 +196,7 @@ func benchmarkPlanRun(b *testing.B, rule *models.Automation, want int, planned f
 		}
 		plan := svc.buildRunPlan(ctx, runPlanInput{
 			instanceID: instance.ID, states: states, deletions: &deletionSelection{}, torrents: torrents, torrentByHash: torrentByHash,
-			ruleByID: map[int]*models.Automation{rule.ID: rule}, crossSeeds: groups, evalCtx: evalCtx, scope: scope,
+			rules: storedOrder(rule), crossSeeds: groups, evalCtx: evalCtx, scope: scope,
 		})
 		if got := planned(plan); got != want {
 			b.Fatalf("planned %d changes, want %d", got, want)

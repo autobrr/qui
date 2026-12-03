@@ -593,7 +593,7 @@ func TestRunSession_MoveAsksOnlyTheMatchedTorrents(t *testing.T) {
 				}
 				p := (&Service{}).buildRunPlan(t.Context(), runPlanInput{
 					instanceID: 1, states: states, deletions: &deletionSelection{}, torrents: torrentRefs(run), torrentByHash: torrentRefMap(torrentByHash),
-					ruleByID: map[int]*models.Automation{tt.rule.ID: tt.rule}, crossSeeds: groups, evalCtx: evalCtx, scope: noSkipWindow(tt.rule),
+					rules: storedOrder(tt.rule), crossSeeds: groups, evalCtx: evalCtx, scope: noSkipWindow(tt.rule),
 				})
 				return slices.Sorted(slices.Values(p.move.byTarget["/new"])), *stats[tt.rule.ID]
 			}
@@ -872,13 +872,9 @@ func planRules(t *testing.T, torrents []qbt.Torrent, rules []*models.Automation,
 	for _, torrent := range run {
 		torrentByHash[torrent.Hash] = torrent
 	}
-	ruleByID := make(map[int]*models.Automation, len(rules))
-	for _, rule := range rules {
-		ruleByID[rule.ID] = rule
-	}
 	plan := (&Service{}).buildRunPlan(t.Context(), runPlanInput{
 		instanceID: 1, states: states, deletions: &deletionSelection{}, torrents: torrentRefs(run), torrentByHash: torrentRefMap(torrentByHash),
-		ruleByID: ruleByID, crossSeeds: groups, evalCtx: evalCtx, scope: noSkipWindow(rules...),
+		rules: storedOrder(rules...), crossSeeds: groups, evalCtx: evalCtx, scope: noSkipWindow(rules...),
 	})
 	return plan, stats
 }
