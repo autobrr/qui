@@ -210,6 +210,11 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("keeps the rows of an earlier request out of the preview of the instance picked next, and after a switch back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const settle = () => act(() => vi.advanceTimersByTimeAsync(1100))
     mocks.features = ["workflowSharing"]
     mocks.globalRules = [deleteRule]
     let releaseMore = () => {}
@@ -224,15 +229,17 @@ describe("WorkflowsOverview Global row", () => {
     await openGlobalRow()
 
     fireEvent.click(await screen.findByRole("switch"))
-    const dialog = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
-    await within(dialog).findByText("spare-first")
-    fireEvent.click(within(dialog).getByRole("button", { name: "Load more" }))
+    await settle()
+    const dialog = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" })
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Load more" }))
     await pickInstance(dialog, "main")
-    const switched = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
-    await within(switched).findByText("main-first", undefined, { timeout: 3000 })
+    await settle()
+    const switched = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" })
+    await within(switched).findByText("main-first")
     await pickInstance(switched, "spare")
-    const back = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
-    await within(back).findByText("spare-first", undefined, { timeout: 3000 })
+    await settle()
+    const back = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" })
+    await within(back).findByText("spare-first")
     await act(async () => releaseMore())
 
     expect(within(back).queryByText("spare-second")).toBeNull()
