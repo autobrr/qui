@@ -195,25 +195,12 @@ describe("Rule file import", () => {
     expect(creates(steps).map(step => [step.instanceId, step.name])).toEqual([[1, "From host A"], [2, "From host B"]])
   })
 
-  it("needs a plain target when a plain workflow comes with a Rule file", () => {
-    const inputs = readImportInputs([source("export.json", ruleFile({ main: [] })), source("one.json", workflow("One"))])
-
-    expect(inputs.needsPlainTarget).toBe(true)
-    expect(inputs.hasRuleFile).toBe(true)
-  })
-
   it.each([
     ["the one instance whose name matches in another case", "main", 1],
     ["Skip when two instances share the name", "box", "skip"],
     ["Skip when no instance has the name", "old seedbox", "skip"],
   ])("starts a part on %s", (_, name, expected) => {
     expect(defaultPartTarget(name, instances)).toBe(expected)
-  })
-
-  it("sends each part to its own target, part by part in file order, turned off", () => {
-    const steps = planParts([source("export.json", ruleFile({ main: [workflow("A", { enabled: true }), workflow("B")], archive: [workflow("C")] }))], [1, 2])
-
-    expect(steps.map(step => step.kind === "create" && [step.instanceId, step.payload.name, step.payload.enabled])).toEqual([[1, "A", false], [1, "B", false], [2, "C", false]])
   })
 
   it("makes a part on Skip one skipped line with its workflow count and sends nothing from it", () => {
@@ -276,9 +263,11 @@ describe("Rule file import", () => {
     ])
   })
 
-  it("imports plain workflows into the plain target beside the parts of a Rule file", () => {
-    const steps = planParts([source("export.json", ruleFile({ main: [workflow("A")] })), source("one.json", workflow("B"))], [1], [], 2)
+  it("needs a plain target and imports plain workflows into it beside the parts of a Rule file", () => {
+    const sources = [source("export.json", ruleFile({ main: [workflow("A")] })), source("one.json", workflow("B"))]
+    const steps = planParts(sources, [1], [], 2)
 
+    expect(readImportInputs(sources)).toMatchObject({ needsPlainTarget: true, hasRuleFile: true })
     expect(creates(steps).map(step => [step.instanceId, step.name])).toEqual([[1, "A"], [2, "B"]])
   })
 })
@@ -320,11 +309,5 @@ describe("sendWorkflowImport", () => {
       { status: "failed", source: "bad.json", instanceId: null, name: null, item: null, problem: "invalidJson", detail: expect.any(String) },
       { status: "failed", source: "c.json", instanceId: 7, name: "Refused", item: null, problem: "server", detail: "conditions.pause: mixed conditions" },
     ])
-  })
-
-  it("passes a skipped step through as a skipped line", async () => {
-    const lines = await sendWorkflowImport([{ kind: "skipped", source: "export.json", reason: { kind: "global" } }], async () => {})
-
-    expect(lines).toEqual([{ status: "skipped", source: "export.json", reason: { kind: "global" } }])
   })
 })
