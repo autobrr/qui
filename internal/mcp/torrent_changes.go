@@ -31,6 +31,9 @@ const (
 	deletesTurnedOff   = "deletes are turned off in qui's MCP settings"
 	trackerEditRefusal = "editTrackers is off limits: this changes an address that qBittorrent calls with a stored credential, do this in qui"
 	shareLimitRemoval  = "change_torrents never sets a limit that can remove torrents, also while deletes are allowed"
+	trackerRemoval     = "change_torrents never removes trackers, so that the user approves each removal; " +
+		"remove them from one torrent with `delete_operation` and DELETE /instances/{instanceID}/torrents/{hash}/trackers, " +
+		"whose urls takes whole tracker URLs, and qui shows an MCP client only their scheme and host, so ask the user for the URLs"
 )
 
 var (
@@ -103,6 +106,8 @@ func (in changeTorrentsInput) option(name string) string {
 
 func (in changeTorrentsInput) refusal() error {
 	switch in.Action {
+	case "removeTrackers":
+		return errors.New(trackerRemoval)
 	case "editTrackers":
 		return errors.New(trackerEditRefusal)
 	case "setShareLimit":
@@ -112,17 +117,6 @@ func (in changeTorrentsInput) refusal() error {
 		}
 	}
 	return nil
-}
-
-func (c toolCaller) trackerRemoval(ctx context.Context) (destructiveOperation, error) {
-	proof, err := c.deletesAllowed(ctx)
-	if errors.Is(err, errDeletesOff) {
-		return destructiveOperation{}, fmt.Errorf("removeTrackers removes trackers, which counts as a delete, and %w", err)
-	}
-	if err != nil {
-		return destructiveOperation{}, err
-	}
-	return proof.named(c.tool, routeBulkAction), nil
 }
 
 type torrentFieldRequest struct {
@@ -234,8 +228,7 @@ var changeTorrentsTool = namedTool{
 			Description: "Runs a bulk action of the torrent list, such as pause, resume, recheck, reannounce, setCategory, addTags or setLocation, " +
 				"on the torrents of an instance that hashes, a filter or all name, and answers how many torrents it changed. " +
 				"It has no preview step: count first with summarize_torrents when the user did not name the torrents. " +
-				"removeTrackers counts as a delete and runs only while the user has turned on Allow deletes in qui's MCP settings. " +
-				"Its trackerURLs takes whole tracker URLs, and qui shows an MCP client only their scheme and host, so ask the user for the URL. " +
+				"It removes no trackers: delete_operation does that, one torrent at a time. " +
 				"setShareLimit takes only the shareLimitAction Stop or EnableSuperSeeding, and editTrackers is off limits.",
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(true)},
 			InputSchema:  changeTorrentsInputSchema(),
@@ -247,12 +240,6 @@ var changeTorrentsTool = namedTool{
 			}
 			if err := in.refusal(); err != nil {
 				return nil, changeTorrentsOutput{}, err
-			}
-			var run runnable = c.operation(routeBulkAction)
-			if in.Action == "removeTrackers" {
-				if run, err = c.trackerRemoval(ctx); err != nil {
-					return nil, changeTorrentsOutput{}, err
-				}
 			}
 			found, list, err := resolveTorrents(ctx, c, in.InstanceID, target)
 			if err != nil {
@@ -269,7 +256,7 @@ var changeTorrentsTool = namedTool{
 				return nil, changeTorrentsOutput{}, err
 			}
 			instance := strconv.Itoa(in.InstanceID)
-			if _, err := c.send(ctx, run, request{path: pathValues{"instanceID": instance}, body: body}); err != nil {
+			if _, err := c.send(ctx, c.operation(routeBulkAction), request{path: pathValues{"instanceID": instance}, body: body}); err != nil {
 				return nil, changeTorrentsOutput{}, err
 			}
 			changed := found.Len()

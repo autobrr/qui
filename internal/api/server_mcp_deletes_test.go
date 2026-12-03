@@ -169,32 +169,33 @@ func TestMCPDeleteOperationRunsOnlyADestructiveOperation(t *testing.T) {
 	require.Equal(t, "/api/v2/torrents/deleteTags", writes[0].path)
 }
 
-func TestMCPChangeTorrentsRemovesTrackersOnlyWhileAllowDeletesIsOn(t *testing.T) {
+func TestMCPRemovesTrackersOnlyThroughDeleteOperation(t *testing.T) {
 	removeTrackers := `{"instance_id":1,"action":"removeTrackers","hashes":["` + listHashTV1 + `"],"options":{"trackerURLs":"` + listTrackerA + `"}}`
-	removeAtLimit := `{"instance_id":1,"action":"setShareLimit","hashes":["` + listHashMovie + `"],"options":{"ratioLimit":2,"shareLimitAction":"Remove"}}`
+	removeOne := `{"operation":"DELETE /instances/{instanceID}/torrents/{hash}/trackers","path":{"instanceID":1,"hash":"` + listHashTV1 + `"},"body":{"urls":"` + listTrackerA + `"}}`
 
 	rig := newTorrentListRig(t, "2.16.0")
 	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite}))
-	result := callTool(t, session, "change_torrents", removeTrackers)
+	result := callTool(t, session, "delete_operation", removeOne)
 	require.True(t, result.IsError, toolText(result))
-	require.Equal(t, "removeTrackers removes trackers, which counts as a delete, and deletes are turned off in qui's MCP settings", toolText(result))
-	require.Empty(t, rig.writes.list())
+	require.Equal(t, "deletes are turned off in qui's MCP settings", toolText(result))
 
 	status, body := rig.sendBody(t, http.MethodPut, mcpSettingsPath, "", rig.sessionCookie(t), `{"allowDeletes":true}`)
 	require.Equal(t, http.StatusOK, status, body)
-	result = callTool(t, session, "change_torrents", removeTrackers)
-	require.False(t, result.IsError, toolText(result))
-	require.Equal(t, 1, structured[changeTorrentsAnswer](t, result).Changed)
-	writes := rig.writes.list()
-	require.Len(t, writes, 1)
-	require.Equal(t, "/api/v2/torrents/removeTrackers", writes[0].path)
-
 	for _, input := range []string{
-		removeAtLimit,
+		removeTrackers,
+		`{"instance_id":1,"action":"setShareLimit","hashes":["` + listHashMovie + `"],"options":{"ratioLimit":2,"shareLimitAction":"Remove"}}`,
 		`{"instance_id":1,"action":"editTrackers","all":true,"options":{"trackerOldURL":"` + listTrackerA + `","trackerNewURL":"https://three.example.invalid/announce"}}`,
 	} {
 		result := callTool(t, session, "change_torrents", input)
-		require.True(t, result.IsError, "Allow deletes lets only tracker removal through: %s", toolText(result))
+		require.True(t, result.IsError, "change_torrents deletes nothing, also while deletes are allowed: %s", toolText(result))
 	}
-	require.Len(t, rig.writes.list(), 1)
+	require.Contains(t, toolText(callTool(t, session, "change_torrents", removeTrackers)), "change_torrents never removes trackers")
+	require.Empty(t, rig.writes.list())
+
+	result = callTool(t, session, "delete_operation", removeOne)
+	require.False(t, result.IsError, toolText(result))
+	writes := rig.writes.list()
+	require.Len(t, writes, 1, "%v", writes)
+	require.Equal(t, "/api/v2/torrents/removeTrackers", writes[0].path)
+	require.Equal(t, listHashTV1, writes[0].form.Get("hash"))
 }
