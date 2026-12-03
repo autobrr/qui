@@ -540,6 +540,36 @@
       "editJSON": "以 JSON 编辑",
       "exportJSON": "导出 JSON",
       "dragToReorder": "拖拽以重新排序工作流",
+      "ruleActions": "{{name}} 的操作",
+      "global": {
+        "title": "全局",
+        "empty": "还没有全局工作流。",
+        "willNotRunOn": "不会在 {{instances}} 上运行",
+        "willNotRunOnMore": "不会在 {{instances}} +{{more}} 上运行",
+        "willNotRunReason": "{{instance}}：{{reason}}",
+        "runOn": "在：",
+        "enableEverywhere": "确认后，此规则会在每个实例上开启。",
+        "dryRunTitle": "试运行“{{name}}”？",
+        "dryRunDescription": "qui 会在你选择的实例上运行一次工作流，只记录它会做什么。不会更改任何种子。",
+        "dryRunConfirm": "试运行",
+        "runNowTitle": "现在在每个实例上运行“{{name}}”？",
+        "runNowDescription": "qui 会在每个活动实例上运行一次已保存的工作流，并对匹配的种子执行其操作。工作流关闭时也会运行。",
+        "runResultTitle": "“{{name}}”在每个实例上的结果",
+        "runResult": "每个实例的结果",
+        "runSummary": "已在 {{total}} 个实例中的 {{ran}} 个上运行。",
+        "close": "关闭",
+        "runStatus": {
+          "ran": "已运行",
+          "busy": "忙碌",
+          "failed": "失败",
+          "skipped": "已跳过"
+        },
+        "runReason": {
+          "actionFailed": "此实例上有操作失败。最近活动会显示是哪一个。",
+          "couldNotRun": "qui 无法在此实例上运行该规则。完整错误见 qui 日志。"
+        },
+        "fullError": "完整错误"
+      },
       "actions": {
         "ratioLimit": "分享率限制",
         "seedingTime": "做种时间",

@@ -541,6 +541,36 @@
       "editJSON": "Als JSON bearbeiten",
       "exportJSON": "JSON exportieren",
       "dragToReorder": "Zum Umsortieren des Workflows ziehen",
+      "ruleActions": "Aktionen für {{name}}",
+      "global": {
+        "title": "Global",
+        "empty": "Noch keine globalen Workflows.",
+        "willNotRunOn": "Läuft nicht auf {{instances}}",
+        "willNotRunOnMore": "Läuft nicht auf {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "Auf:",
+        "enableEverywhere": "Mit der Bestätigung wird diese Regel auf jeder Instanz eingeschaltet.",
+        "dryRunTitle": "Testlauf für \"{{name}}\"?",
+        "dryRunDescription": "qui führt den Workflow einmal auf der gewählten Instanz aus und hält nur fest, was er tun würde. Kein Torrent wird geändert.",
+        "dryRunConfirm": "Testlauf",
+        "runNowTitle": "\"{{name}}\" jetzt auf jeder Instanz ausführen?",
+        "runNowDescription": "qui führt den gespeicherten Workflow einmal auf jeder aktiven Instanz aus und wendet seine Aktionen auf die passenden Torrents an. Er läuft auch, wenn der Workflow ausgeschaltet ist.",
+        "runResultTitle": "\"{{name}}\" auf jeder Instanz",
+        "runResult": "Ergebnis je Instanz",
+        "runSummary": "Auf {{ran}} von {{total}} Instanzen gelaufen.",
+        "close": "Schließen",
+        "runStatus": {
+          "ran": "Gelaufen",
+          "busy": "Beschäftigt",
+          "failed": "Fehlgeschlagen",
+          "skipped": "Übersprungen"
+        },
+        "runReason": {
+          "actionFailed": "Eine Aktion ist auf dieser Instanz fehlgeschlagen. Die letzten Aktivitäten zeigen, welche.",
+          "couldNotRun": "qui konnte die Regel auf dieser Instanz nicht ausführen. Das qui-Log enthält den vollständigen Fehler."
+        },
+        "fullError": "Vollständiger Fehler"
+      },
       "actions": {
         "ratioLimit": "Ratio-Limit",
         "seedingTime": "Seedingzeit",

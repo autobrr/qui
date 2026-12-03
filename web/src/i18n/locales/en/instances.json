@@ -541,6 +541,36 @@
       "editJSON": "Edit as JSON",
       "exportJSON": "Export JSON",
       "dragToReorder": "Drag to reorder workflow",
+      "ruleActions": "Actions for {{name}}",
+      "global": {
+        "title": "Global",
+        "empty": "No Global workflows yet.",
+        "willNotRunOn": "Won't run on {{instances}}",
+        "willNotRunOnMore": "Won't run on {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "On:",
+        "enableEverywhere": "Confirming turns this rule on for every instance.",
+        "dryRunTitle": "Dry run \"{{name}}\"?",
+        "dryRunDescription": "qui runs the workflow one time on the instance you pick and only records what it would do. No torrent changes.",
+        "dryRunConfirm": "Dry run",
+        "runNowTitle": "Run \"{{name}}\" on every instance now?",
+        "runNowDescription": "qui runs the saved workflow one time on each active instance and applies its actions to the matching torrents. It also runs when the workflow is turned off.",
+        "runResultTitle": "\"{{name}}\" on each instance",
+        "runResult": "Result for each instance",
+        "runSummary": "Ran on {{ran}} of {{total}} instances.",
+        "close": "Close",
+        "runStatus": {
+          "ran": "Ran",
+          "busy": "Busy",
+          "failed": "Failed",
+          "skipped": "Skipped"
+        },
+        "runReason": {
+          "actionFailed": "An action failed on this instance. Its Recent Activity says which.",
+          "couldNotRun": "qui could not run the rule on this instance. The qui log has the full error."
+        },
+        "fullError": "Full error"
+      },
       "actions": {
         "ratioLimit": "Ratio limit",
         "seedingTime": "Seeding time",

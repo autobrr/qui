@@ -30,20 +30,9 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { JsonEditor, preloadJsonEditor } from "@/components/ui/json-editor"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -60,46 +49,32 @@ import { previewRowCount } from "@/lib/delete-wait"
 import { downloadBlob, toCsv, type CsvColumn } from "@/lib/csv-export"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
-import { cn, copyTextToClipboard, formatBytes, parseTrackerDomains } from "@/lib/utils"
+import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { createScopedRule, deleteScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, previewScopedRule, reorderScopedRules, rulesQueryKey, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
 import {
   fromImportFormat,
   getRuleTagActions,
-  invalidateWorkflows,
-  loadWorkflowNames,
   parseImportJSON,
   pendingDeletesQueryKey,
   toCopyInput,
   toDuplicateInput,
   inCardOrder,
+  toDryRunInput,
   toExportFormat,
-  toExportJSON
+  toExportJSON,
+  toRuleInput
 } from "@/lib/workflow-utils"
-import type { Automation, AutomationActivity, AutomationPreviewResult, AutomationPreviewTorrent, InstanceResponse, PendingDeleteGroup, PreviewView, RuleCondition } from "@/types"
-import type { DragEndEvent } from "@dnd-kit/core"
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors
-} from "@dnd-kit/core"
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy
-} from "@dnd-kit/sortable"
-import { CSS } from "@dnd-kit/utilities"
+import type { Automation, AutomationActivity, AutomationPreviewInput, AutomationPreviewResult, AutomationPreviewTorrent, AutomationRule, PendingDeleteGroup, PreviewView, RuleCondition } from "@/types"
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
-import { ArrowDown, ArrowUp, Braces, Clock, CopyPlus, Download, Folder, GripVertical, Info, Loader2, MoreVertical, Move, Pause, Play, Pencil, Plus, RefreshCcw, Scale, Search, Send, Tag, Terminal, Trash2, Upload, Zap } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react"
+import { Download, Info, Loader2, Plus, RefreshCcw, Search, Trash2, Upload } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
 import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
+import { GlobalRunInstancePicker } from "./GlobalRuleDialogs"
+import { GlobalWorkflowsItem } from "./GlobalWorkflowsItem"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
 import { WorkflowDialog } from "./WorkflowDialog"
@@ -108,6 +83,7 @@ import { WorkflowImportDialog } from "./WorkflowImportDialog"
 import { WorkflowJsonEditDialog } from "./WorkflowJsonEditDialog"
 import { RunWorkflowNowDialog, type RunWorkflowNowTarget } from "./RunWorkflowNowDialog"
 import { WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
+import { SortableRuleList, SortableRulePreview } from "./WorkflowRuleRow"
 
 function conditionUsesField(condition: RuleCondition | null | undefined, field: string): boolean {
   if (!condition) return false
@@ -149,18 +125,6 @@ function computeActivityStats(events: AutomationActivity[]): ActivityStats {
   }
 
   return { deletionsToday, failedToday, lastActivity }
-}
-
-function formatShareLimit(value: number | undefined, isRatio: boolean): string | null {
-  if (value === undefined) return null
-  if (value === -2) return i18n.t("preferences.workflowsOverview.shareLimit.global", { ns: "instances" })
-  if (value === -1) return i18n.t("preferences.workflowsOverview.shareLimit.unlimited", { ns: "instances" })
-  return isRatio ? value.toFixed(2) : String(value)
-}
-
-function formatSpeedLimitCompact(kiB: number): string {
-  if (kiB === 0) return "∞"
-  return String(kiB)
 }
 
 function formatAction(action: AutomationActivity["action"]): string {
@@ -357,6 +321,21 @@ function InstanceOutcomeFilter({ instanceId, children }: { instanceId: number; c
   return children(outcome)
 }
 
+interface PreviewTarget {
+  scope: WorkflowScope
+  instanceId: number
+  rule: AutomationRule
+  generation: number
+}
+
+function fetchPreview(target: PreviewTarget, page: Pick<AutomationPreviewInput, "previewLimit" | "previewOffset" | "previewView">) {
+  return previewScopedRule(target.scope, target.instanceId, { ...target.rule, enabled: true, ...page })
+}
+
+function isSamePreview(a: PreviewTarget, b: PreviewTarget): boolean {
+  return a.generation === b.generation
+}
+
 export function WorkflowsOverview() {
   const { t } = useTranslation("instances")
   const { instances } = useInstances()
@@ -368,24 +347,13 @@ export function WorkflowsOverview() {
     void preloadJsonEditor()
   }, [])
 
-  const reorderSensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 8 },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  )
-
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingRule, setEditingRule] = useState<Automation | null>(null)
   const [editingInstanceId, setEditingInstanceId] = useState<number | null>(null)
-  const [deleteConfirm, setDeleteConfirm] = useState<{ instanceId: number; rule: Automation } | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<{ scope: WorkflowScope; rule: AutomationRule } | null>(null)
   const [runNowTarget, setRunNowTarget] = useState<RunWorkflowNowTarget | null>(null)
-  const [enableConfirm, setEnableConfirm] = useState<{
-    instanceId: number
-    rule: Automation
+  const [enableConfirm, setEnableConfirm] = useState<PreviewTarget & {
     preview: AutomationPreviewResult | null
     isInitialLoading: boolean
     error?: string
@@ -394,24 +362,25 @@ export function WorkflowsOverview() {
   const [isLoadingPreviewView, setIsLoadingPreviewView] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const previewPageSize = 25
+  const previewGeneration = useRef(0)
 
   const reorderRules = useMutation<
     void,
     Error,
-    { instanceId: number; orderedIds: number[] },
-    { previousRules?: Automation[] }
+    { scope: WorkflowScope; orderedIds: number[] },
+    { previousRules?: AutomationRule[] }
   >({
-    mutationFn: ({ instanceId, orderedIds }) => api.reorderAutomations(instanceId, orderedIds),
-    onMutate: async ({ instanceId, orderedIds }) => {
-      await queryClient.cancelQueries({ queryKey: ["automations", instanceId] })
+    mutationFn: ({ scope, orderedIds }) => reorderScopedRules(scope, orderedIds),
+    onMutate: async ({ scope, orderedIds }) => {
+      await queryClient.cancelQueries({ queryKey: rulesQueryKey(scope) })
 
-      const previousRules = queryClient.getQueryData<Automation[]>(["automations", instanceId])
+      const previousRules = queryClient.getQueryData<AutomationRule[]>(rulesQueryKey(scope))
       if (!previousRules) {
         return {}
       }
 
       const ruleByID = new Map(previousRules.map(r => [r.id, r]))
-      const nextRules: Automation[] = []
+      const nextRules: AutomationRule[] = []
       for (let i = 0; i < orderedIds.length; i++) {
         const id = orderedIds[i]
         const rule = ruleByID.get(id)
@@ -419,22 +388,22 @@ export function WorkflowsOverview() {
         nextRules.push({ ...rule, sortOrder: i + 1 })
       }
 
-      queryClient.setQueryData<Automation[]>(["automations", instanceId], nextRules)
+      queryClient.setQueryData<AutomationRule[]>(rulesQueryKey(scope), nextRules)
 
       return { previousRules }
     },
-    onError: (error, { instanceId }, context) => {
+    onError: (error, { scope }, context) => {
       if (context?.previousRules) {
-        queryClient.setQueryData<Automation[]>(["automations", instanceId], context.previousRules)
+        queryClient.setQueryData<AutomationRule[]>(rulesQueryKey(scope), context.previousRules)
       }
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.reorderFailed"))
     },
-    onSettled: (_, __, { instanceId }) => {
-      invalidateWorkflows(queryClient, instanceId)
+    onSettled: (_, __, { scope }) => {
+      invalidateRules(queryClient, scope)
     },
   })
 
-  const [jsonEdit, setJsonEdit] = useState<Automation | null>(null)
+  const [jsonEdit, setJsonEdit] = useState<{ scope: WorkflowScope; rule: AutomationRule } | null>(null)
 
   const workflowSharing = useExperimentalFeature("workflowSharing")
   const [workflowImportOpen, setWorkflowImportOpen] = useState(false)
@@ -489,11 +458,11 @@ export function WorkflowsOverview() {
   }, [domainToCustomization, incognito, trackerIcons])
 
   const deleteRule = useMutation({
-    mutationFn: ({ instanceId, ruleId }: { instanceId: number; ruleId: number }) =>
-      api.deleteAutomation(instanceId, ruleId),
-    onSuccess: (_, { instanceId }) => {
+    mutationFn: ({ scope, ruleId }: { scope: WorkflowScope; ruleId: number }) =>
+      deleteScopedRule(scope, ruleId),
+    onSuccess: (_, { scope }) => {
       toast.success(t("preferences.workflowsOverview.toast.workflowDeleted"))
-      invalidateWorkflows(queryClient, instanceId)
+      invalidateRules(queryClient, scope)
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.deleteAutomationFailed"))
@@ -501,10 +470,10 @@ export function WorkflowsOverview() {
   })
 
   const toggleEnabled = useMutation({
-    mutationFn: ({ instanceId, rule }: { instanceId: number; rule: Automation }) =>
-      api.updateAutomation(instanceId, rule.id, { ...rule, enabled: !rule.enabled }),
-    onSuccess: (_, { instanceId }) => {
-      invalidateWorkflows(queryClient, instanceId)
+    mutationFn: ({ scope, rule }: { scope: WorkflowScope; rule: AutomationRule }) =>
+      updateScopedRule(scope, rule.id, { ...toRuleInput(rule), enabled: !rule.enabled }),
+    onSuccess: (_, { scope }) => {
+      invalidateRules(queryClient, scope)
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.toggleRuleFailed"))
@@ -512,20 +481,8 @@ export function WorkflowsOverview() {
   })
 
   const dryRunRule = useMutation({
-    mutationFn: ({ instanceId, rule }: { instanceId: number; rule: Automation }) => {
-      const payload = {
-        name: rule.name,
-        trackerPattern: rule.trackerPattern,
-        conditions: rule.conditions,
-        freeSpaceSource: rule.freeSpaceSource,
-        sortingConfig: rule.sortingConfig,
-        enabled: true,
-        dryRun: true,
-        sortOrder: rule.sortOrder,
-        intervalSeconds: rule.intervalSeconds ?? null,
-      }
-      return api.dryRunAutomation(instanceId, payload)
-    },
+    mutationFn: ({ instanceId, rule }: { instanceId: number; rule: Automation }) =>
+      api.dryRunAutomation(instanceId, toDryRunInput(rule)),
     onSuccess: (result, { instanceId, rule }) => {
       if (result.activities?.some(activity => activity.action === "rule_skipped")) {
         toast.warning(t("preferences.runWorkflowNow.toast.skipped", { name: rule.name }))
@@ -540,16 +497,10 @@ export function WorkflowsOverview() {
   })
 
   const previewRule = useMutation({
-    mutationFn: async ({ instanceId, rule, view }: { instanceId: number; rule: Automation; view: PreviewView }) => {
+    mutationFn: async ({ target, view }: { target: PreviewTarget; view: PreviewView }) => {
       const minDelay = new Promise(resolve => setTimeout(resolve, 1000))
       try {
-        const preview = await api.previewAutomation(instanceId, {
-          ...rule,
-          enabled: true,
-          previewLimit: previewPageSize,
-          previewOffset: 0,
-          previewView: view,
-        })
+        const preview = await fetchPreview(target, { previewLimit: previewPageSize, previewOffset: 0, previewView: view })
         await minDelay
         return preview
       } catch (error) {
@@ -557,21 +508,21 @@ export function WorkflowsOverview() {
         throw error
       }
     },
-    onSuccess: (preview, { instanceId, rule }) => {
-      setEnableConfirm(prev => prev?.instanceId === instanceId && prev.rule.id === rule.id ? { ...prev, preview, isInitialLoading: false } : prev)
+    onSuccess: (preview, { target }) => {
+      setEnableConfirm(prev => prev && isSamePreview(prev, target) ? { ...prev, preview, isInitialLoading: false } : prev)
     },
-    onError: (error, { instanceId, rule }) => {
+    onError: (error, { target }) => {
       const message = error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.previewFailed")
-      setEnableConfirm(prev => prev?.instanceId === instanceId && prev.rule.id === rule.id ? { ...prev, isInitialLoading: false, error: message } : prev)
+      setEnableConfirm(prev => prev && isSamePreview(prev, target) ? { ...prev, isInitialLoading: false, error: message } : prev)
     },
   })
 
   const loadMorePreview = useMutation({
-    mutationFn: ({ instanceId, rule, offset }: { instanceId: number; rule: Automation; offset: number }) =>
-      api.previewAutomation(instanceId, { ...rule, enabled: true, previewLimit: previewPageSize, previewOffset: offset, previewView }),
-    onSuccess: (preview) => {
+    mutationFn: ({ target, offset }: { target: PreviewTarget; offset: number }) =>
+      fetchPreview(target, { previewLimit: previewPageSize, previewOffset: offset, previewView }),
+    onSuccess: (preview, { target }) => {
       setEnableConfirm(prev => {
-        if (!prev?.preview) return prev
+        if (!prev?.preview || !isSamePreview(prev, target)) return prev
         return {
           ...prev,
           preview: {
@@ -589,26 +540,26 @@ export function WorkflowsOverview() {
   })
 
   const createWorkflow = useMutation({
-    mutationFn: ({ instanceId, payload }: { instanceId: number; payload: Parameters<typeof api.createAutomation>[1] }) =>
-      api.createAutomation(instanceId, payload),
-    onSuccess: (_, { instanceId }) => {
-      invalidateWorkflows(queryClient, instanceId)
+    mutationFn: ({ scope, payload }: { scope: WorkflowScope; payload: Parameters<typeof api.createAutomation>[1] }) =>
+      createScopedRule(scope, payload),
+    onSuccess: (_, { scope }) => {
+      invalidateRules(queryClient, scope)
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.createFailed"))
     },
   })
 
-  const getExistingNames = useCallback(async (instanceId: number): Promise<string[] | null> => {
+  const getExistingNames = useCallback(async (scope: WorkflowScope): Promise<string[] | null> => {
     try {
-      return await loadWorkflowNames(queryClient, instanceId)
+      return await loadRuleNames(queryClient, scope)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.createFailed"))
       return null
     }
   }, [queryClient, t])
 
-  const handleExport = useCallback(async (rule: Automation) => {
+  const handleExport = useCallback(async (rule: AutomationRule) => {
     const exportData = toExportFormat(rule)
     const json = toExportJSON(exportData)
     try {
@@ -619,12 +570,12 @@ export function WorkflowsOverview() {
     }
   }, [t])
 
-  const handleDuplicate = useCallback(async (instanceId: number, rule: Automation) => {
-    const existingNames = await getExistingNames(instanceId)
+  const handleDuplicate = useCallback(async (scope: WorkflowScope, rule: AutomationRule) => {
+    const existingNames = await getExistingNames(scope)
     if (!existingNames) return
     const input = toDuplicateInput(rule, existingNames)
     createWorkflow.mutate(
-      { instanceId, payload: input },
+      { scope, payload: input },
       {
         onSuccess: () => {
           toast.success(t("preferences.workflowsOverview.toast.createdWorkflow", { name: input.name }))
@@ -634,11 +585,11 @@ export function WorkflowsOverview() {
   }, [getExistingNames, createWorkflow, t])
 
   const handleCopyToInstance = useCallback(async (sourceRule: Automation, targetInstanceId: number) => {
-    const existingNames = await getExistingNames(targetInstanceId)
+    const existingNames = await getExistingNames(instanceScope(targetInstanceId))
     if (!existingNames) return
     const input = toCopyInput(sourceRule, existingNames)
     createWorkflow.mutate(
-      { instanceId: targetInstanceId, payload: input },
+      { scope: instanceScope(targetInstanceId), payload: input },
       {
         onSuccess: () => {
           const targetInstance = instances?.find(i => i.id === targetInstanceId)
@@ -667,12 +618,12 @@ export function WorkflowsOverview() {
       return
     }
 
-    const existingNames = await getExistingNames(importInstanceId)
+    const existingNames = await getExistingNames(instanceScope(importInstanceId))
     if (!existingNames) return
     const input = fromImportFormat(result.data, existingNames)
 
     createWorkflow.mutate(
-      { instanceId: importInstanceId, payload: input },
+      { scope: instanceScope(importInstanceId), payload: input },
       {
         onSuccess: () => {
           toast.success(t("preferences.workflowsOverview.toast.importedWorkflow", { name: input.name }))
@@ -687,59 +638,65 @@ export function WorkflowsOverview() {
     )
   }, [importInstanceId, importJSON, getExistingNames, createWorkflow, t])
 
-  const isDeleteRule = (rule: Automation): boolean => {
+  const isDeleteRule = (rule: AutomationRule): boolean => {
     return rule.conditions?.delete?.enabled === true
   }
 
-  const isCategoryRule = (rule: Automation): boolean => {
+  const isCategoryRule = (rule: AutomationRule): boolean => {
     return rule.conditions?.category?.enabled === true
   }
 
-  const isTagRule = (rule: Automation): boolean => {
+  const isTagRule = (rule: AutomationRule): boolean => {
     if (isDeleteRule(rule) || isCategoryRule(rule)) return false
     return getRuleTagActions(rule).some(action => action?.enabled)
   }
 
-  const previewCondition = (rule: Automation) => {
+  const previewCondition = (rule: AutomationRule) => {
     if (isDeleteRule(rule)) return rule.conditions?.delete?.condition
     if (isCategoryRule(rule)) return rule.conditions?.category?.condition
     return getRuleTagActions(rule).find(action => action?.enabled && action?.condition)?.condition
   }
 
-  const handleToggle = (instanceId: number, rule: Automation) => {
-    if (!rule.enabled && (isDeleteRule(rule) || isCategoryRule(rule) || isTagRule(rule))) {
+  const handleToggle = (scope: WorkflowScope, rule: AutomationRule, previewInstanceId: number | undefined) => {
+    if (previewInstanceId !== undefined && !rule.enabled && (isDeleteRule(rule) || isCategoryRule(rule) || isTagRule(rule))) {
+      const target = { scope, instanceId: previewInstanceId, rule, generation: ++previewGeneration.current }
       setPreviewView("needed")
       setIsLoadingPreviewView(false)
-      setEnableConfirm({ instanceId, rule, preview: null, isInitialLoading: true })
-      previewRule.mutate({ instanceId, rule, view: "needed" })
+      setEnableConfirm({ ...target, preview: null, isInitialLoading: true })
+      previewRule.mutate({ target, view: "needed" })
     } else {
-      toggleEnabled.mutate({ instanceId, rule })
+      toggleEnabled.mutate({ scope, rule })
     }
   }
 
-  const ruleUsesFreeSpace = (rule: Automation): boolean => {
+  const ruleUsesFreeSpace = (rule: AutomationRule): boolean => {
     if (!isDeleteRule(rule)) return false
     return conditionUsesField(rule.conditions?.delete?.condition, "FREE_SPACE")
   }
 
   const handlePreviewViewChange = async (newView: PreviewView) => {
     if (!enableConfirm) return
+    const current = enableConfirm
+    const target = { ...current, generation: ++previewGeneration.current }
+    setEnableConfirm(prev => prev && isSamePreview(prev, current) ? { ...prev, generation: target.generation } : prev)
     setPreviewView(newView)
     setIsLoadingPreviewView(true)
     try {
-      const preview = await api.previewAutomation(enableConfirm.instanceId, {
-        ...enableConfirm.rule,
-        enabled: true,
-        previewLimit: previewPageSize,
-        previewOffset: 0,
-        previewView: newView,
-      })
-      setEnableConfirm(prev => prev ? { ...prev, preview, isInitialLoading: false } : prev)
+      const preview = await fetchPreview(target, { previewLimit: previewPageSize, previewOffset: 0, previewView: newView })
+      setEnableConfirm(prev => prev && isSamePreview(prev, target) ? { ...prev, preview, isInitialLoading: false } : prev)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.switchViewFailed"))
     } finally {
-      setIsLoadingPreviewView(false)
+      if (previewGeneration.current === target.generation) setIsLoadingPreviewView(false)
     }
+  }
+
+  const handlePreviewInstanceChange = (instanceId: number) => {
+    if (!enableConfirm || enableConfirm.instanceId === instanceId) return
+    const target = { scope: enableConfirm.scope, instanceId, rule: enableConfirm.rule, generation: ++previewGeneration.current }
+    setIsLoadingPreviewView(false)
+    setEnableConfirm({ ...target, preview: null, isInitialLoading: true })
+    previewRule.mutate({ target, view: previewView })
   }
 
   const csvColumns: CsvColumn<AutomationPreviewTorrent>[] = [
@@ -768,13 +725,7 @@ export function WorkflowsOverview() {
       const total = previewRowCount(enableConfirm.preview)
 
       while (allItems.length < total) {
-        const result = await api.previewAutomation(enableConfirm.instanceId, {
-          ...enableConfirm.rule,
-          enabled: true,
-          previewLimit: pageSize,
-          previewOffset: offset,
-          previewView,
-        })
+        const result = await fetchPreview(enableConfirm, { previewLimit: pageSize, previewOffset: offset, previewView })
         allItems.push(...result.examples)
         offset += pageSize
         if (result.examples.length === 0) break
@@ -791,9 +742,13 @@ export function WorkflowsOverview() {
     }
   }
 
+  const enableNote = enableConfirm?.scope.kind === "global"
+    ? t("preferences.workflowsOverview.global.enableEverywhere")
+    : t("preferences.workflowsOverview.enableRuleImmediately")
+
   const confirmEnableRule = () => {
     if (enableConfirm) {
-      toggleEnabled.mutate({ instanceId: enableConfirm.instanceId, rule: enableConfirm.rule })
+      toggleEnabled.mutate({ scope: enableConfirm.scope, rule: enableConfirm.rule })
       setEnableConfirm(null)
     }
   }
@@ -803,8 +758,7 @@ export function WorkflowsOverview() {
       return
     }
     loadMorePreview.mutate({
-      instanceId: enableConfirm.instanceId,
-      rule: enableConfirm.rule,
+      target: enableConfirm,
       offset: enableConfirm.preview.examples.length,
     })
   }
@@ -953,6 +907,19 @@ export function WorkflowsOverview() {
           onValueChange={setExpandedInstances}
           className="border-t"
         >
+          {workflowSharing && (
+            <GlobalWorkflowsItem
+              instances={activeInstances}
+              isToggling={toggleEnabled.isPending || previewRule.isPending}
+              isReordering={reorderRules.isPending}
+              onReorder={(orderedIds) => reorderRules.mutate({ scope: GLOBAL_SCOPE, orderedIds })}
+              onToggle={(rule, previewInstanceId) => handleToggle(GLOBAL_SCOPE, rule, previewInstanceId)}
+              onDelete={(rule) => setDeleteConfirm({ scope: GLOBAL_SCOPE, rule })}
+              onDuplicate={(rule) => handleDuplicate(GLOBAL_SCOPE, rule)}
+              onEditJson={(rule) => setJsonEdit({ scope: GLOBAL_SCOPE, rule })}
+              onExport={handleExport}
+            />
+          )}
           {activeInstances.map((instance, index) => <InstanceOutcomeFilter key={instance.id} instanceId={instance.id}>{outcome => {
             const rulesQuery = rulesQueries[index]
             const rules = rulesQuery?.data ?? []
@@ -1051,51 +1018,32 @@ export function WorkflowsOverview() {
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <DndContext
-                          sensors={reorderSensors}
-                          collisionDetection={closestCenter}
-                          onDragEnd={(event: DragEndEvent) => {
-                            const { active, over } = event
-                            if (!over || active.id === over.id) return
-                            if (reorderRules.isPending) return
-
-                            const ids = sortedRules.map(r => r.id)
-                            const fromIndex = ids.indexOf(active.id as number)
-                            const toIndex = ids.indexOf(over.id as number)
-                            if (fromIndex === -1 || toIndex === -1) return
-
-                            const orderedIds = arrayMove(ids, fromIndex, toIndex)
-                            reorderRules.mutate({ instanceId: instance.id, orderedIds })
-                          }}
+                        <SortableRuleList
+                          rules={sortedRules}
+                          isReordering={reorderRules.isPending}
+                          onReorder={(orderedIds) => reorderRules.mutate({ scope: instanceScope(instance.id), orderedIds })}
                         >
-                          <SortableContext items={sortedRules.map(r => r.id)} strategy={verticalListSortingStrategy}>
-                            <div className="space-y-2">
-                              {sortedRules.map((rule) => {
-                                const otherInstances = activeInstances.filter(i => i.id !== instance.id)
-                                return (
-                                  <SortableRulePreview
-                                    key={rule.id}
-                                    rule={rule}
-                                    otherInstances={otherInstances}
-                                    onToggle={() => handleToggle(instance.id, rule)}
-                                    isToggling={toggleEnabled.isPending || previewRule.isPending}
-                                    onEdit={() => openEditDialog(instance.id, rule)}
-                                    onDelete={() => setDeleteConfirm({ instanceId: instance.id, rule })}
-                                    onRunDryRun={() => dryRunRule.mutate({ instanceId: instance.id, rule })}
-                                    onRunNow={() => setRunNowTarget({ instanceId: instance.id, rule })}
-                                    onDuplicate={() => handleDuplicate(instance.id, rule)}
-                                    onCopyToInstance={(targetId) => handleCopyToInstance(rule, targetId)}
-                                    onEditJson={() => setJsonEdit(rule)}
-                                    onExport={() => handleExport(rule)}
-                                    pendingDeleteCount={rule.enabled && !rule.dryRun && rule.conditions?.delete?.enabled ? pendingDeletesOf(instance.id, rule.id)?.torrents.length ?? 0 : 0}
-                                    onShowPendingDeletes={() => setPendingDeletesDialog({ instanceId: instance.id, ruleId: rule.id, ruleName: rule.name })}
-                                    disableDrag={sortedRules.length < 2 || reorderRules.isPending}
-                                  />
-                                )
-                              })}
-                            </div>
-                          </SortableContext>
-                        </DndContext>
+                          {(rule, disableDrag) => (
+                            <SortableRulePreview
+                              key={rule.id}
+                              rule={rule}
+                              otherInstances={activeInstances.filter(i => i.id !== instance.id)}
+                              onToggle={() => handleToggle(instanceScope(instance.id), rule, instance.id)}
+                              isToggling={toggleEnabled.isPending || previewRule.isPending}
+                              onEdit={() => openEditDialog(instance.id, rule)}
+                              onDelete={() => setDeleteConfirm({ scope: instanceScope(instance.id), rule })}
+                              onRunDryRun={() => dryRunRule.mutate({ instanceId: instance.id, rule })}
+                              onRunNow={() => setRunNowTarget({ instanceId: instance.id, rule })}
+                              onDuplicate={() => handleDuplicate(instanceScope(instance.id), rule)}
+                              onCopyToInstance={(targetId) => handleCopyToInstance(rule, targetId)}
+                              onEditJson={() => setJsonEdit({ scope: instanceScope(instance.id), rule })}
+                              onExport={() => handleExport(rule)}
+                              pendingDeleteCount={rule.enabled && !rule.dryRun && rule.conditions?.delete?.enabled ? pendingDeletesOf(instance.id, rule.id)?.torrents.length ?? 0 : 0}
+                              onShowPendingDeletes={() => setPendingDeletesDialog({ instanceId: instance.id, ruleId: rule.id, ruleName: rule.name })}
+                              disableDrag={disableDrag}
+                            />
+                          )}
+                        </SortableRuleList>
                         <div className="flex gap-2">
                           <Button
                             variant="outline"
@@ -1663,7 +1611,7 @@ export function WorkflowsOverview() {
             <AlertDialogAction
               onClick={() => {
                 if (deleteConfirm) {
-                  deleteRule.mutate({ instanceId: deleteConfirm.instanceId, ruleId: deleteConfirm.rule.id })
+                  deleteRule.mutate({ scope: deleteConfirm.scope, ruleId: deleteConfirm.rule.id })
                   setDeleteConfirm(null)
                 }
               }}
@@ -1693,7 +1641,7 @@ export function WorkflowsOverview() {
                   ) : null}
                   {" "}{t("preferences.workflowDialog.preview.toCategory")} <strong>"{enableConfirm.rule.conditions?.category?.category}"</strong>.
                 </p>
-                <p className="text-muted-foreground text-sm">{t("preferences.workflowsOverview.enableRuleImmediately")}</p>
+                <p className="text-muted-foreground text-sm">{enableNote}</p>
               </>
             ) : enableConfirm && isTagRule(enableConfirm.rule) ? (
               <>
@@ -1704,18 +1652,18 @@ export function WorkflowsOverview() {
                     <> {t("preferences.workflowDialog.preview.and")} <strong>{enableConfirm.preview.crossSeedCount}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: enableConfirm.preview.crossSeedCount })}</>
                   ) : null}.
                 </p>
-                <p className="text-muted-foreground text-sm">{t("preferences.workflowsOverview.enableRuleImmediately")}</p>
+                <p className="text-muted-foreground text-sm">{enableNote}</p>
               </>
             ) : (
               <>
                 <DeletePreviewCounts preview={enableConfirm.preview} enabled name={enableConfirm.rule.name} />
-                <p className="text-muted-foreground text-sm">{t("preferences.workflowsOverview.enableRuleImmediately")}</p>
+                <p className="text-muted-foreground text-sm">{enableNote}</p>
               </>
             )
           ) : (
             <>
               <p>{t("preferences.workflowsOverview.noTorrentsMatch", { name: enableConfirm?.rule.name })}</p>
-              <p className="text-muted-foreground text-sm">{t("preferences.workflowsOverview.enableRuleImmediately")}</p>
+              <p className="text-muted-foreground text-sm">{enableNote}</p>
             </>
           )
         }
@@ -1736,10 +1684,13 @@ export function WorkflowsOverview() {
         onExport={handleExportPreviewCsv}
         isExporting={isExporting}
         isInitialLoading={enableConfirm?.isInitialLoading ?? false}
+        instancePicker={enableConfirm?.scope.kind === "global" ? (
+          <GlobalRunInstancePicker instances={activeInstances} value={enableConfirm.instanceId} onChange={handlePreviewInstanceChange} />
+        ) : undefined}
       />
 
       {jsonEdit && (
-        <WorkflowJsonEditDialog rule={jsonEdit} onOpenChange={(open) => !open && setJsonEdit(null)} />
+        <WorkflowJsonEditDialog scope={jsonEdit.scope} rule={jsonEdit.rule} onOpenChange={(open) => !open && setJsonEdit(null)} />
       )}
 
       {workflowSharing && workflowImportOpen && (
@@ -1796,332 +1747,5 @@ export function WorkflowsOverview() {
         </DialogContent>
       </Dialog>}
     </Card>
-  )
-}
-
-interface RulePreviewProps {
-  rule: Automation
-  otherInstances: InstanceResponse[]
-  onToggle: () => void
-  isToggling: boolean
-  dragHandle?: ReactNode
-  onEdit: () => void
-  onDelete: () => void
-  onRunDryRun: () => void
-  onRunNow: () => void
-  onDuplicate: () => void
-  onCopyToInstance: (targetInstanceId: number) => void
-  onEditJson: () => void
-  onExport: () => void
-  pendingDeleteCount: number
-  onShowPendingDeletes: () => void
-}
-
-interface SortableRulePreviewProps extends Omit<RulePreviewProps, "dragHandle"> {
-  disableDrag: boolean
-}
-
-function SortableRulePreview({
-  rule,
-  otherInstances,
-  onToggle,
-  isToggling,
-  onEdit,
-  onDelete,
-  onRunDryRun,
-  onRunNow,
-  onDuplicate,
-  onCopyToInstance,
-  onEditJson,
-  onExport,
-  pendingDeleteCount,
-  onShowPendingDeletes,
-  disableDrag,
-}: SortableRulePreviewProps) {
-  const { t } = useTranslation("instances")
-  const {
-    attributes,
-    listeners,
-    setActivatorNodeRef,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: rule.id,
-    disabled: disableDrag,
-  })
-
-  const style: CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  }
-
-  return (
-    <div ref={setNodeRef} style={style} className={cn("@container", isDragging && "opacity-70")}>
-      <RulePreview
-        rule={rule}
-        otherInstances={otherInstances}
-        onToggle={onToggle}
-        isToggling={isToggling}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onRunDryRun={onRunDryRun}
-        onRunNow={onRunNow}
-        onDuplicate={onDuplicate}
-        onCopyToInstance={onCopyToInstance}
-        onEditJson={onEditJson}
-        onExport={onExport}
-        pendingDeleteCount={pendingDeleteCount}
-        onShowPendingDeletes={onShowPendingDeletes}
-        dragHandle={(
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            ref={setActivatorNodeRef}
-            disabled={disableDrag}
-            className={cn(
-              "h-7 w-7 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground",
-              disableDrag && "cursor-default"
-            )}
-            aria-label={t("preferences.workflowsOverview.dragToReorder")}
-            {...attributes}
-            {...listeners}
-          >
-            <GripVertical className="h-4 w-4" />
-          </Button>
-        )}
-      />
-    </div>
-  )
-}
-
-function RulePreview({
-  rule,
-  otherInstances,
-  onToggle,
-  isToggling,
-  dragHandle,
-  onEdit,
-  onDelete,
-  onRunDryRun,
-  onRunNow,
-  onDuplicate,
-  onCopyToInstance,
-  onEditJson,
-  onExport,
-  pendingDeleteCount,
-  onShowPendingDeletes,
-}: RulePreviewProps) {
-  const { t } = useTranslation("instances")
-  const trackers = parseTrackerDomains(rule)
-  const isAllTrackers = rule.trackerPattern === "*"
-  const tagActions = getRuleTagActions(rule)
-  const hasAnyCondition = Boolean(
-    (rule.conditions?.speedLimits?.enabled && rule.conditions.speedLimits.condition) ||
-    (rule.conditions?.shareLimits?.enabled && rule.conditions.shareLimits.condition) ||
-    (rule.conditions?.pause?.enabled && rule.conditions.pause.condition) ||
-    (rule.conditions?.resume?.enabled && rule.conditions.resume.condition) ||
-    (rule.conditions?.recheck?.enabled && rule.conditions.recheck.condition) ||
-    (rule.conditions?.reannounce?.enabled && rule.conditions.reannounce.condition) ||
-    (rule.conditions?.delete?.enabled && rule.conditions.delete.condition) ||
-    tagActions.some((action) => action.enabled && action.condition) ||
-    (rule.conditions?.category?.enabled && rule.conditions.category.condition) ||
-    (rule.conditions?.move?.enabled && rule.conditions.move.condition) ||
-    (rule.conditions?.externalProgram?.enabled && rule.conditions.externalProgram.condition) ||
-    (rule.conditions?.transferToInstance?.enabled && rule.conditions.transferToInstance.condition)
-  )
-
-  return (
-    <div className={cn(
-      "rounded-lg border bg-muted/40 p-3 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] @xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2",
-      !rule.enabled && "opacity-60"
-    )}>
-      {dragHandle ?? <div className="h-7 w-7" />}
-      <Switch
-        checked={rule.enabled}
-        onCheckedChange={onToggle}
-        disabled={isToggling}
-        className="shrink-0"
-      />
-      <div className="min-w-0">
-        <TruncatedText className={cn(
-          "text-sm font-medium block cursor-default",
-          !rule.enabled && "text-muted-foreground"
-        )}>
-          {rule.name}
-        </TruncatedText>
-      </div>
-      <div className="col-span-full order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end">
-        {isAllTrackers ? (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
-            {t("preferences.workflows.allTrackers")}
-          </Badge>
-        ) : trackers.length > 0 && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-help">
-                {t("preferences.workflowsOverview.trackers", { count: trackers.length })}
-              </Badge>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-[250px]">
-              <p className="break-all">{trackers.join(", ")}</p>
-            </TooltipContent>
-          </Tooltip>
-        )}
-        {!hasAnyCondition && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
-            {t("preferences.workflowsOverview.allTorrents")}
-          </Badge>
-        )}
-        {rule.conditions?.speedLimits?.enabled && rule.conditions.speedLimits.uploadKiB !== undefined && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <ArrowUp className="h-3 w-3" />
-            {formatSpeedLimitCompact(rule.conditions.speedLimits.uploadKiB)}
-          </Badge>
-        )}
-        {rule.conditions?.speedLimits?.enabled && rule.conditions.speedLimits.downloadKiB !== undefined && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <ArrowDown className="h-3 w-3" />
-            {formatSpeedLimitCompact(rule.conditions.speedLimits.downloadKiB)}
-          </Badge>
-        )}
-        {rule.conditions?.shareLimits?.enabled && rule.conditions.shareLimits.ratioLimit !== undefined && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <Scale className="h-3 w-3" />
-            {formatShareLimit(rule.conditions.shareLimits.ratioLimit, true)}
-          </Badge>
-        )}
-        {rule.conditions?.shareLimits?.enabled && rule.conditions.shareLimits.seedingTimeMinutes !== undefined && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <Clock className="h-3 w-3" />
-            {formatShareLimit(rule.conditions.shareLimits.seedingTimeMinutes, false)}{rule.conditions.shareLimits.seedingTimeMinutes >= 0 ? t("preferences.workflows.minuteSuffix") : ""}
-          </Badge>
-        )}
-        {rule.conditions?.pause?.enabled && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <Pause className="h-3 w-3" />
-            {t("preferences.workflows.pause")}
-          </Badge>
-        )}
-        {rule.conditions?.resume?.enabled && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <Play className="h-3 w-3" />
-            {t("preferences.workflowsOverview.resume")}
-          </Badge>
-        )}
-        {rule.conditions?.recheck?.enabled && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <RefreshCcw className="h-3 w-3" />
-            {t("preferences.workflows.recheck")}
-          </Badge>
-        )}
-        {rule.conditions?.reannounce?.enabled && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <RefreshCcw className="h-3 w-3" />
-            {t("preferences.workflows.reannounce")}
-          </Badge>
-        )}
-        {rule.conditions?.delete?.enabled && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default text-destructive border-destructive/50">
-            <Trash2 className="h-3 w-3" />
-            {rule.conditions.delete.mode === "deleteWithFilesPreserveCrossSeeds"? t("preferences.workflowsOverview.xsSafe"): rule.conditions.delete.mode === "deleteWithFilesIncludeCrossSeeds"? t("preferences.workflowsOverview.plusXs"): rule.conditions.delete.mode === "deleteWithFiles"? t("preferences.workflowsOverview.plusFiles"): ""}
-          </Badge>
-        )}
-        {pendingDeleteCount > 0 && (
-          <Badge asChild variant="warning" size="sm" className="cursor-pointer">
-            <button type="button" onClick={onShowPendingDeletes}>
-              <Clock className="h-3 w-3" />
-              {t("preferences.pendingDeletes.count", { count: pendingDeleteCount })}
-            </button>
-          </Badge>
-        )}
-        {tagActions.some((action) => action.enabled) && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <Tag className="h-3 w-3" />
-            {t("preferences.workflowsOverview.tagActions", { count: tagActions.length })}
-          </Badge>
-        )}
-        {rule.conditions?.category?.enabled && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default bg-chart-3/10 border-chart-3/50">
-            <Folder className="h-3 w-3" />
-            {rule.conditions.category.category || t("preferences.workflowDialog.uncategorized")}
-          </Badge>
-        )}
-        {rule.conditions?.move?.enabled && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <Move className="h-3 w-3" />
-            {rule.conditions.move.path}
-          </Badge>
-        )}
-        {rule.conditions?.externalProgram?.enabled && (
-          <Badge variant="outline" className="text-10 px-1.5 h-5 gap-0.5 cursor-default">
-            <Terminal className="h-3 w-3" />
-            {t("preferences.workflowsOverview.program")}
-          </Badge>
-        )}
-      </div>
-      <div className="flex items-center gap-1.5">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onEdit}
-          className="h-7 w-7"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7">
-              <MoreVertical className="h-3.5 w-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onRunDryRun}>
-              <RefreshCcw className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.runDryRunNow")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onRunNow}>
-              <Zap className="h-4 w-4 mr-2" />
-              {t("preferences.runWorkflowNow.action")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onDuplicate}>
-              <CopyPlus className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.duplicate")}
-            </DropdownMenuItem>
-            {otherInstances.length > 0 && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <Send className="h-4 w-4 mr-2" />
-                  {t("preferences.workflowsOverview.copyTo")}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  {otherInstances.map(inst => (
-                    <DropdownMenuItem key={inst.id} onClick={() => onCopyToInstance(inst.id)}>
-                      {inst.name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
-            <DropdownMenuItem onClick={onEditJson}>
-              <Braces className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.editJSON")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onExport}>
-              <Download className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.exportJSON")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
-              <Trash2 className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.deleteDialog.delete")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </div>
   )
 }

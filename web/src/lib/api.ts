@@ -29,6 +29,9 @@ import type {
   AutomationInput,
   AutomationPreviewInput,
   AutomationPreviewResult,
+  AutomationRule,
+  GlobalAutomation,
+  GlobalRunResult,
   PendingDeleteList,
   BackupManifest,
   BackupRun,
@@ -504,6 +507,10 @@ async function fetchPastSSO(url: string, options: RequestInit): Promise<Response
 
 function cancelledByCaller(signal: AbortSignal | null | undefined): boolean {
   return signal?.aborted === true && (signal.reason as Error | undefined)?.name !== "TimeoutError"
+}
+
+function isGlobalRunResult(data: unknown): data is GlobalRunResult {
+  return typeof data === "object" && data !== null && "instances" in data && Array.isArray(data.instances)
 }
 
 export class APIError extends Error {
@@ -2207,6 +2214,64 @@ class ApiClient {
     return this.request<AutomationDryRunResult>(`/instances/${instanceId}/automations/${ruleId}/apply`, {
       method: "POST",
     })
+  }
+
+  async listGlobalAutomations(): Promise<GlobalAutomation[]> {
+    return this.request("/automations/global")
+  }
+
+  async createGlobalAutomation(payload: AutomationInput): Promise<AutomationRule> {
+    return this.request("/automations/global", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    })
+  }
+
+  async updateGlobalAutomation(ruleId: number, payload: AutomationInput): Promise<AutomationRule> {
+    return this.request(`/automations/global/${ruleId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    })
+  }
+
+  async deleteGlobalAutomation(ruleId: number): Promise<void> {
+    return this.request(`/automations/global/${ruleId}`, {
+      method: "DELETE",
+    })
+  }
+
+  async reorderGlobalAutomations(orderedIds: number[]): Promise<void> {
+    return this.request("/automations/global/order", {
+      method: "PUT",
+      body: JSON.stringify({ orderedIds }),
+    })
+  }
+
+  async previewGlobalAutomation(instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
+    return this.request<AutomationPreviewResult>(`/automations/global/preview?instanceId=${instanceId}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    })
+  }
+
+  async dryRunGlobalAutomation(instanceId: number, payload: AutomationInput): Promise<AutomationDryRunResult> {
+    return this.request<AutomationDryRunResult>(`/automations/global/dry-run?instanceId=${instanceId}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    })
+  }
+
+  async applyGlobalAutomationNow(ruleId: number): Promise<GlobalRunResult> {
+    try {
+      return await this.request<GlobalRunResult>(`/automations/global/${ruleId}/apply`, {
+        method: "POST",
+      })
+    } catch (error) {
+      if (error instanceof APIError && error.status === 503 && isGlobalRunResult(error.data)) {
+        return error.data
+      }
+      throw error
+    }
   }
 
   async getAutomationActivity(instanceId: number, limit?: number): Promise<AutomationActivity[]> {

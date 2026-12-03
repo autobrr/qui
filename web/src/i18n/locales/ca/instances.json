@@ -590,6 +590,36 @@
       "editJSON": "Edita com a JSON",
       "exportJSON": "Exporta a JSON",
       "dragToReorder": "Arrossega per reordenar el workflow",
+      "ruleActions": "Accions per a {{name}}",
+      "global": {
+        "title": "Global",
+        "empty": "Encara no hi ha workflows globals.",
+        "willNotRunOn": "No s'executarà a {{instances}}",
+        "willNotRunOnMore": "No s'executarà a {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "A:",
+        "enableEverywhere": "Si confirmes, aquesta regla s'activa a cada instància.",
+        "dryRunTitle": "Simular \"{{name}}\"?",
+        "dryRunDescription": "qui executa el workflow una vegada a la instància triada i només anota què faria. Cap torrent no canvia.",
+        "dryRunConfirm": "Simula",
+        "runNowTitle": "Executar \"{{name}}\" a cada instància ara?",
+        "runNowDescription": "qui executa el workflow desat una vegada a cada instància activa i aplica les seves accions als torrents que coincideixen. També s'executa quan el workflow està desactivat.",
+        "runResultTitle": "\"{{name}}\" a cada instància",
+        "runResult": "Resultat per instància",
+        "runSummary": "S'ha executat a {{ran}} de {{total}} instàncies.",
+        "close": "Tanca",
+        "runStatus": {
+          "ran": "Executat",
+          "busy": "Ocupat",
+          "failed": "Ha fallat",
+          "skipped": "Omès"
+        },
+        "runReason": {
+          "actionFailed": "Una acció ha fallat en aquesta instància. L'activitat recent indica quina.",
+          "couldNotRun": "qui no ha pogut executar la regla en aquesta instància. El registre de qui té l'error complet."
+        },
+        "fullError": "Error complet"
+      },
       "actions": {
         "ratioLimit": "Límit de ràtio",
         "seedingTime": "Temps de sembra",

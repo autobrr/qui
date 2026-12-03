@@ -210,9 +210,8 @@ export type SortingConfig =
     scoreRules: ScoreRule[]
   }
 
-export interface Automation {
+export interface AutomationRule {
   id: number
-  instanceId: number
   name: string
   trackerPattern: string
   conditions: ActionConditions
@@ -225,6 +224,31 @@ export interface Automation {
   intervalSeconds?: number | null
   createdAt?: string
   updatedAt?: string
+}
+
+export interface Automation extends AutomationRule {
+  instanceId: number
+}
+
+export interface GlobalRuleSkip extends AutomationRuleSkip {
+  instanceId: number
+  instanceName: string
+}
+
+export interface GlobalAutomation extends AutomationRule {
+  willNotRunOn: GlobalRuleSkip[]
+}
+
+export interface GlobalRunLine {
+  instanceId: number
+  instanceName: string
+  status: "ran" | "busy" | "failed"
+  reason?: string
+  activities?: AutomationActivity[]
+}
+
+export interface GlobalRunResult {
+  instances: GlobalRunLine[]
 }
 
 export interface AutomationInput {

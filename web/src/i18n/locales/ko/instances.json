@@ -540,6 +540,36 @@
       "editJSON": "JSON으로 편집",
       "exportJSON": "JSON 내보내기",
       "dragToReorder": "드래그하여 워크플로 순서 변경",
+      "ruleActions": "{{name}} 작업",
+      "global": {
+        "title": "전역",
+        "empty": "아직 전역 워크플로가 없습니다.",
+        "willNotRunOn": "{{instances}}에서 실행되지 않음",
+        "willNotRunOnMore": "{{instances}} +{{more}}에서 실행되지 않음",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "대상:",
+        "enableEverywhere": "확인하면 이 규칙이 모든 인스턴스에서 켜집니다.",
+        "dryRunTitle": "\"{{name}}\"을(를) 모의 실행할까요?",
+        "dryRunDescription": "qui는 선택한 인스턴스에서 워크플로를 한 번 실행하고 수행할 작업만 기록합니다. 토렌트는 바뀌지 않습니다.",
+        "dryRunConfirm": "모의 실행",
+        "runNowTitle": "지금 모든 인스턴스에서 \"{{name}}\"을(를) 실행할까요?",
+        "runNowDescription": "qui는 저장된 워크플로를 활성 인스턴스마다 한 번 실행하고 일치하는 토렌트에 작업을 적용합니다. 워크플로가 꺼져 있어도 실행됩니다.",
+        "runResultTitle": "인스턴스별 \"{{name}}\"",
+        "runResult": "인스턴스별 결과",
+        "runSummary": "인스턴스 {{total}}개 중 {{ran}}개에서 실행됨.",
+        "close": "닫기",
+        "runStatus": {
+          "ran": "실행됨",
+          "busy": "사용 중",
+          "failed": "실패",
+          "skipped": "건너뜀"
+        },
+        "runReason": {
+          "actionFailed": "이 인스턴스에서 작업이 실패했습니다. 최근 활동에서 어떤 작업인지 확인하세요.",
+          "couldNotRun": "qui가 이 인스턴스에서 규칙을 실행하지 못했습니다. 전체 오류는 qui 로그에 있습니다."
+        },
+        "fullError": "전체 오류"
+      },
       "actions": {
         "ratioLimit": "비율 제한",
         "seedingTime": "시딩 시간",

@@ -541,6 +541,36 @@
       "editJSON": "Modifica come JSON",
       "exportJSON": "Esporta JSON",
       "dragToReorder": "Trascina per riordinare il workflow",
+      "ruleActions": "Azioni per {{name}}",
+      "global": {
+        "title": "Globale",
+        "empty": "Ancora nessun workflow globale.",
+        "willNotRunOn": "Non verrà eseguito su {{instances}}",
+        "willNotRunOnMore": "Non verrà eseguito su {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "Su:",
+        "enableEverywhere": "Confermando, la regola si attiva su ogni istanza.",
+        "dryRunTitle": "Simulare \"{{name}}\"?",
+        "dryRunDescription": "qui esegue il workflow una volta sull'istanza scelta e registra solo cosa farebbe. Nessun torrent cambia.",
+        "dryRunConfirm": "Simula",
+        "runNowTitle": "Eseguire \"{{name}}\" su ogni istanza ora?",
+        "runNowDescription": "qui esegue il workflow salvato una volta su ogni istanza attiva e applica le sue azioni ai torrent corrispondenti. Viene eseguito anche quando il workflow è disattivato.",
+        "runResultTitle": "\"{{name}}\" su ogni istanza",
+        "runResult": "Risultato per istanza",
+        "runSummary": "Eseguito su {{ran}} istanze su {{total}}.",
+        "close": "Chiudi",
+        "runStatus": {
+          "ran": "Eseguito",
+          "busy": "Occupato",
+          "failed": "Non riuscito",
+          "skipped": "Saltato"
+        },
+        "runReason": {
+          "actionFailed": "Un'azione non è riuscita su questa istanza. L'attività recente indica quale.",
+          "couldNotRun": "qui non è riuscito a eseguire la regola su questa istanza. Il log di qui contiene l'errore completo."
+        },
+        "fullError": "Errore completo"
+      },
       "actions": {
         "ratioLimit": "Limite di rapporto",
         "seedingTime": "Tempo di distribuzione",
