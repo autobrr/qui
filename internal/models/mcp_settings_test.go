@@ -40,3 +40,36 @@ func checkMCPSettingsStore(t *testing.T, store *models.MCPSettingsStore) {
 		require.Equal(t, want, settings)
 	}
 }
+
+func TestMCPSettingsStoreUpdateSQLite(t *testing.T) {
+	checkMCPSettingsUpdate(t, models.NewMCPSettingsStore(testdb.NewMigratedSQLite(t, "mcp-settings-update")))
+}
+
+func TestMCPSettingsStoreUpdatePostgresIntegration(t *testing.T) {
+	checkMCPSettingsUpdate(t, models.NewMCPSettingsStore(testdb.NewMigratedPostgres(t, "mcp-settings-update")))
+}
+
+func checkMCPSettingsUpdate(t *testing.T, store *models.MCPSettingsStore) {
+	t.Helper()
+	for _, step := range []struct {
+		name                  string
+		enabled, allowDeletes *bool
+		want                  models.MCPSettings
+	}{
+		{"deletes on before the first save keeps both off", nil, new(true), models.MCPSettings{}},
+		{"MCP on", new(true), nil, models.MCPSettings{Enabled: true}},
+		{"deletes on", nil, new(true), models.MCPSettings{Enabled: true, AllowDeletes: true}},
+		{"MCP on again keeps deletes", new(true), nil, models.MCPSettings{Enabled: true, AllowDeletes: true}},
+		{"deletes off keeps MCP", nil, new(false), models.MCPSettings{Enabled: true}},
+		{"both on", new(true), new(true), models.MCPSettings{Enabled: true, AllowDeletes: true}},
+		{"MCP off turns deletes off", new(false), new(true), models.MCPSettings{}},
+		{"deletes on while MCP is off stays off", nil, new(true), models.MCPSettings{}},
+	} {
+		got, err := store.Update(t.Context(), step.enabled, step.allowDeletes)
+		require.NoError(t, err, step.name)
+		require.Equal(t, step.want, got, step.name)
+		stored, err := store.Get(t.Context())
+		require.NoError(t, err, step.name)
+		require.Equal(t, step.want, stored, step.name)
+	}
+}

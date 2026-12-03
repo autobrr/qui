@@ -1357,6 +1357,12 @@
       "onDescription": "MCP 클라이언트가 아래 주소로 연결할 수 있습니다.",
       "offDescription": "꺼져 있는 동안에는 MCP 클라이언트가 연결할 수 없습니다."
     },
+    "allowDeletes": {
+      "label": "삭제 허용",
+      "onDescription": "MCP 클라이언트가 API 키가 허용하는 범위에서 토렌트, 해당 파일, 기타 저장된 데이터를 삭제할 수 있습니다.",
+      "offDescription": "MCP 클라이언트는 아무것도 삭제할 수 없습니다.",
+      "needsEndpoint": "MCP 엔드포인트가 켜지면 사용할 수 있습니다."
+    },
     "address": {
       "label": "주소"
     },
@@ -1399,7 +1405,9 @@
     "toasts": {
       "on": "MCP가 켜졌습니다",
       "off": "MCP가 꺼졌습니다",
-      "saveFailed": "MCP 설정을 저장하지 못했습니다"
+      "saveFailed": "MCP 설정을 저장하지 못했습니다",
+      "deletesOn": "MCP 삭제가 허용되었습니다",
+      "deletesOff": "MCP 삭제가 꺼졌습니다"
     }
   }
 }

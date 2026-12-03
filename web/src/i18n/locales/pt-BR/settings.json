@@ -1369,6 +1369,12 @@
       "onDescription": "Clientes MCP podem se conectar ao endereço abaixo.",
       "offDescription": "Enquanto estiver desativado, nenhum cliente MCP consegue se conectar."
     },
+    "allowDeletes": {
+      "label": "Permitir exclusões",
+      "onDescription": "Um cliente MCP pode excluir torrents, seus arquivos e outros dados salvos, dentro do que a chave de API permite.",
+      "offDescription": "Um cliente MCP não pode excluir nada.",
+      "needsEndpoint": "Disponível quando o endpoint MCP estiver ativado."
+    },
     "address": {
       "label": "Endereço"
     },
@@ -1411,7 +1417,9 @@
     "toasts": {
       "on": "MCP ativado",
       "off": "MCP desativado",
-      "saveFailed": "Não foi possível salvar as configurações de MCP"
+      "saveFailed": "Não foi possível salvar as configurações de MCP",
+      "deletesOn": "Exclusões por MCP permitidas",
+      "deletesOff": "Exclusões por MCP desativadas"
     }
   }
 }

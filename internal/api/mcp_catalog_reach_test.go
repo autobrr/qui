@@ -13,6 +13,7 @@ const (
 	reasonCredential        = "this sets or tests an address that qui or qBittorrent calls with a stored credential, do this in qui"
 	reasonCredentialRemoval = "this removes a stored credential of qui, do this in qui"
 	reasonProgram           = "this runs a program on the server, do this in qui"
+	reasonApplyRule         = "a rule that runs now can run a program on the server, do this in qui"
 	reasonSetsProgram       = "this can choose an External program that qui runs, do this in qui"
 	reasonRestore           = "this restores a backup over an instance, do this in qui"
 	reasonFile              = "this answers with a file, do this in qui"
@@ -57,7 +58,7 @@ func offLimits(route, reason string) reachLine {
 
 var reachLines = []reachLine{
 	named("GET /instances", "list_instances"),
-	named("GET /instances/{instanceID}/torrents", "search_torrents", "summarize_torrents", "change_torrents"),
+	named("GET /instances/{instanceID}/torrents", "search_torrents", "summarize_torrents", "change_torrents", "delete_torrents"),
 	named("GET /instances/{instanceID}/torrents/{hash}/properties", "get_torrent"),
 	named("GET /instances/{instanceID}/torrents/{hash}/trackers", "get_torrent"),
 	named("GET /instances/{instanceID}/torrents/{hash}/files", "get_torrent"),
@@ -90,7 +91,6 @@ var reachLines = []reachLine{
 	destructive("DELETE /themes/settings"),
 	destructive("DELETE /transfer-history"),
 	destructive("POST /instances/{instanceID}/orphan-scan/runs/{runID}/confirm"),
-	destructive("POST /instances/{instanceID}/automations/{ruleID}/apply"),
 	destructive("DELETE /automations/global/{ruleID}"),
 	destructive("PUT /log-settings"),
 	destructive("PUT /transfer-history/settings"),
@@ -116,6 +116,7 @@ var reachLines = []reachLine{
 	offLimits("POST /torznab/indexers/{indexerID}/test", reasonCredential),
 	offLimits("POST /torznab/indexers/{indexerID}/caps/sync", reasonCredential),
 	offLimits("POST /external-programs/execute", reasonProgram),
+	offLimits("POST /instances/{instanceID}/automations/{ruleID}/apply", reasonApplyRule),
 	offLimits("GET /automations/global", reasonGlobalRules),
 	offLimits("POST /automations/global", reasonSetsProgram),
 	offLimits("PUT /automations/global/{ruleID}", reasonSetsProgram),

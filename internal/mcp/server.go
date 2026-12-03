@@ -26,9 +26,11 @@ To count torrents or add up their sizes, call summarize_torrents. Do not page th
 
 To pause, resume, recheck, reannounce, tag, categorize, move or limit torrents, call change_torrents with hashes, a filter or all. It has no preview, so when the user did not name the torrents, count them with summarize_torrents first. Its options take the units that their descriptions give, such as KB/s for setUploadLimit.
 
+To delete torrents, count them with summarize_torrents, tell the user the count and whether the files go too, and call delete_torrents with that count. Deletes run only while the user has turned on Allow deletes in qui's MCP settings.
+
 To write an Automation rule, read get_automation_reference once, list the rules with list_automations as examples, draft the rule, show the user what it matches with preview_automation or dry_run_automation, and call save_automation only after the user agrees. save_automation saves every rule as a Dry run, and the user switches it live in qui.
 
-The Operation tools reach everything else that qui can do: find an Operation with search_operations, read its parameters with get_operation, and run a read with read_operation, a job with run_operation and a change with write_operation.
+The Operation tools reach everything else that qui can do: find an Operation with search_operations, read its parameters with get_operation, and run a read with read_operation, a job with run_operation, a change with write_operation and a delete with delete_operation.
 
 When a tool answers that something is off limits, tell the user to do it in qui, and do not look for another way to do it.`
 
@@ -56,7 +58,7 @@ func (c toolCaller) generalRead(key string) generalOperation {
 var namedTools = []namedTool{listInstancesTool, getTorrentTool, searchTorrentsTool, summarizeTorrentsTool,
 	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool,
 	dryRunAutomationTool, saveAutomationTool, addTorrentTool, setSpeedLimitsTool,
-	changeTorrentsTool, readLogsTool}
+	changeTorrentsTool, deleteTorrentsTool, readLogsTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {
 	if t.needs != nil && key != nil && !key.Allows(t.needs.Area, t.needs.Level) {
@@ -74,14 +76,14 @@ func operationToolsVisibleTo(key *models.APIKey) bool {
 	return key == nil || len(key.Permissions) > 0
 }
 
-func NewHandler(api http.Handler, version string, calls *CallCeiling) http.Handler {
+func NewHandler(api http.Handler, version string, calls *CallCeiling, settings Settings) http.Handler {
 	implementation := &sdk.Implementation{Name: "qui", Version: version}
 	schemas := sdk.NewSchemaCache()
 	streamable := sdk.NewStreamableHTTPHandler(func(r *http.Request) *sdk.Server {
 		server := sdk.NewServer(implementation, &sdk.ServerOptions{Instructions: instructions, SchemaCache: schemas})
 		key, _ := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
 		server.AddReceivingMiddleware(calls.middleware(key))
-		c := caller{api: api, outer: r}
+		c := caller{api: api, outer: r, settings: settings}
 		for _, tool := range namedTools {
 			if tool.visibleTo(key) {
 				tool.add(server, toolCaller{caller: c, tool: tool.name})
@@ -94,6 +96,9 @@ func NewHandler(api http.Handler, version string, calls *CallCeiling) http.Handl
 		}
 		if operationToolsVisibleTo(key) {
 			addOperationTools(server, c, key)
+		}
+		if deleteOperationVisibleTo(key) {
+			addDeleteOperationTool(server, c)
 		}
 		return server
 	}, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true})

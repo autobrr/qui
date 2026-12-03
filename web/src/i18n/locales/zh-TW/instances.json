@@ -479,6 +479,7 @@
       "noAutomationsConfigured": "尚未配置自動化規則。",
       "addFirstRule": "新增第一條規則",
       "import": "匯入",
+      "export": "匯出",
       "addRule": "新增規則",
       "outcomeFilter": "結果篩選",
       "success": "成功",
@@ -649,12 +650,15 @@
         "renamed": "由 {{name}} 重新命名",
         "summary": {
           "imported_other": "已將 {{count}} 個工作流程匯入 {{instance}}",
-          "failed_other": "{{count}} 個失敗"
+          "failed_other": "{{count}} 個失敗",
+          "importedAny_other": "已匯入 {{count}} 個工作流程",
+          "skipped_other": "已略過 {{count}} 項"
         },
         "status": {
           "imported": "已匯入",
           "importedWithNotes": "已匯入，附注意事項",
-          "failed": "失敗"
+          "failed": "失敗",
+          "skipped": "已略過"
         },
         "notes": {
           "droppedKey": "已移除鍵 {{key}}",
@@ -668,8 +672,30 @@
           "emptyList": "清單中沒有工作流程",
           "notObject": "不是工作流程",
           "missingName": "工作流程沒有名稱",
-          "missingConditions": "工作流程沒有條件"
+          "missingConditions": "工作流程沒有條件",
+          "newerVersion": "由較新版本的 qui 建立",
+          "notPart": "不是帶有名稱和工作流程清單的實例部分"
+        },
+        "partsLabel": "各部分的去向",
+        "partTarget": "將 {{name}} 匯入到",
+        "skip": "略過",
+        "partCount_other": "{{count}} 個工作流程",
+        "partCountFrom_other": "來自 {{source}} 的 {{count}} 個工作流程",
+        "skipped": {
+          "part_other": "已略過的部分，含 {{count}} 個工作流程",
+          "unknownKey": "未知的鍵，已略過",
+          "global": "此 qui 暫時無法匯入全域工作流程",
+          "globalName": "全域"
         }
+      },
+      "workflowExport": {
+        "title": "匯出工作流程",
+        "description": "下載一個檔案，包含所選每個實例的工作流程。",
+        "count_other": "{{count}} 個工作流程",
+        "loading": "載入中...",
+        "loadFailed": "無法載入",
+        "cancel": "取消",
+        "download": "下載"
       },
       "editJsonDialog": {
         "title": "以 JSON 編輯「{{name}}」",

@@ -77,8 +77,8 @@ func TestMCPChangeTorrentsRefusesACallThatQBittorrentMustNotReceive(t *testing.T
 		{"a filter and all", `{"instance_id":1,"action":"pause","filter":{"categories":["tv"]},"all":true}`, "name the torrents one way only"},
 		{"a word that is no info hash", `{"instance_id":1,"action":"pause","hashes":["Show.Alpha.S01"]}`, "is not an info hash"},
 		{"a broken Expression filter", `{"instance_id":1,"action":"pause","filter":{"expression":"Ratio >"}}`, "the Expression filter does not compile"},
-		{"tracker removal", `{"instance_id":1,"action":"removeTrackers","all":true,"options":{"trackerURLs":"` + listTrackerA + `"}}`, "deletes are turned off in qui's MCP settings"},
-		{"a share limit that removes torrents", `{"instance_id":1,"action":"setShareLimit","all":true,"options":{"ratioLimit":0,"shareLimitAction":"Remove"}}`, "deletes are turned off in qui's MCP settings"},
+		{"tracker removal", `{"instance_id":1,"action":"removeTrackers","all":true,"options":{"trackerURLs":"` + listTrackerA + `"}}`, "change_torrents never removes trackers"},
+		{"a share limit that removes torrents", `{"instance_id":1,"action":"setShareLimit","all":true,"options":{"ratioLimit":0,"shareLimitAction":"Remove"}}`, "change_torrents never sets a limit that can remove torrents"},
 		{"a share limit that follows the global action", `{"instance_id":1,"action":"setShareLimit","all":true,"options":{"ratioLimit":2}}`, "give shareLimitAction Stop or EnableSuperSeeding"},
 		{"a tracker edit", `{"instance_id":1,"action":"editTrackers","all":true,"options":{"trackerOldURL":"` + listTrackerA + `","trackerNewURL":"https://three.example.invalid/announce"}}`, "do this in qui"},
 	} {
@@ -232,7 +232,7 @@ func TestMCPChangeTorrentsRefusesAShareLimitThatQBittorrentCannotKeepFromRemovin
 
 	result := callTool(t, session, "change_torrents", `{"instance_id":1,"action":"setShareLimit","hashes":["`+listHashMovie+`"],"options":{"ratioLimit":2,"shareLimitAction":"Stop"}}`)
 	require.True(t, result.IsError, "qBittorrent below Web API 2.15.1 drops the action and applies its global one: %s", toolText(result))
-	require.Contains(t, toolText(result), "deletes are turned off in qui's MCP settings")
+	require.Contains(t, toolText(result), "change_torrents never sets a limit that can remove torrents")
 	require.Empty(t, rig.writes.list())
 
 	result = callTool(t, session, "change_torrents", `{"instance_id":1,"action":"pause","hashes":["`+listHashMovie+`"]}`)

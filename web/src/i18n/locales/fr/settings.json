@@ -1369,6 +1369,12 @@
       "onDescription": "Les clients MCP peuvent se connecter à l'adresse ci-dessous.",
       "offDescription": "Tant qu'il est désactivé, aucun client MCP ne peut se connecter."
     },
+    "allowDeletes": {
+      "label": "Autoriser les suppressions",
+      "onDescription": "Un client MCP peut supprimer des torrents, leurs fichiers et d'autres données enregistrées, dans la limite de sa clé API.",
+      "offDescription": "Un client MCP ne peut rien supprimer.",
+      "needsEndpoint": "Disponible une fois le point d'accès MCP activé."
+    },
     "address": {
       "label": "Adresse"
     },
@@ -1411,7 +1417,9 @@
     "toasts": {
       "on": "MCP est activé",
       "off": "MCP est désactivé",
-      "saveFailed": "Impossible d'enregistrer les paramètres MCP"
+      "saveFailed": "Impossible d'enregistrer les paramètres MCP",
+      "deletesOn": "Les suppressions MCP sont autorisées",
+      "deletesOff": "Les suppressions MCP sont désactivées"
     }
   }
 }

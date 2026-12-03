@@ -479,6 +479,7 @@
       "noAutomationsConfigured": "Ancora nessuna automazione configurata.",
       "addFirstRule": "Aggiungi la tua prima regola",
       "import": "Importa",
+      "export": "Esporta",
       "addRule": "Aggiungi regola",
       "outcomeFilter": "Filtro esito",
       "success": "Successo",
@@ -672,12 +673,17 @@
           "imported_one": "{{count}} workflow importato in {{instance}}",
           "imported_other": "{{count}} workflow importati in {{instance}}",
           "failed_one": "{{count}} non riuscito",
-          "failed_other": "{{count}} non riusciti"
+          "failed_other": "{{count}} non riusciti",
+          "importedAny_one": "{{count}} workflow importato",
+          "importedAny_other": "{{count}} workflow importati",
+          "skipped_one": "{{count}} saltato",
+          "skipped_other": "{{count}} saltati"
         },
         "status": {
           "imported": "Importato",
           "importedWithNotes": "Importato con note",
-          "failed": "Non riuscito"
+          "failed": "Non riuscito",
+          "skipped": "Saltato"
         },
         "notes": {
           "droppedKey": "Chiave {{key}} rimossa",
@@ -691,8 +697,34 @@
           "emptyList": "L'elenco non contiene workflow",
           "notObject": "Non è un workflow",
           "missingName": "Il workflow non ha un nome",
-          "missingConditions": "Il workflow non ha condizioni"
+          "missingConditions": "Il workflow non ha condizioni",
+          "newerVersion": "Creato da un qui più recente",
+          "notPart": "Non è una parte di istanza con un nome e un elenco di workflow"
+        },
+        "partsLabel": "Dove va ogni parte",
+        "partTarget": "Importa {{name}} in",
+        "skip": "Salta",
+        "partCount_one": "{{count}} workflow",
+        "partCount_other": "{{count}} workflow",
+        "partCountFrom_one": "{{count}} workflow da {{source}}",
+        "partCountFrom_other": "{{count}} workflow da {{source}}",
+        "skipped": {
+          "part_one": "Parte saltata con {{count}} workflow",
+          "part_other": "Parte saltata con {{count}} workflow",
+          "unknownKey": "Chiave sconosciuta, saltata",
+          "global": "Questo qui non può ancora importare workflow globali",
+          "globalName": "Globale"
         }
+      },
+      "workflowExport": {
+        "title": "Esporta workflow",
+        "description": "Scarica un file con i workflow di ogni istanza scelta.",
+        "count_one": "{{count}} workflow",
+        "count_other": "{{count}} workflow",
+        "loading": "Caricamento...",
+        "loadFailed": "Caricamento non riuscito",
+        "cancel": "Annulla",
+        "download": "Scarica"
       },
       "editJsonDialog": {
         "title": "Modifica \"{{name}}\" come JSON",

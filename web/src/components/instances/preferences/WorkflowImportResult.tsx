@@ -4,8 +4,9 @@
  */
 
 import { ACTION_LABEL_KEYS } from "@/lib/workflow-utils"
-import type { ImportLine, ImportNote, ImportProblem } from "@/lib/workflow-import"
-import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react"
+import type { ImportLine, ImportNote, ImportProblem, SkipReason } from "@/lib/workflow-import"
+import type { InstanceResponse } from "@/types"
+import { AlertTriangle, CheckCircle2, MinusCircle, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 const PROBLEM_KEYS: Record<ImportProblem, string> = {
@@ -16,13 +17,35 @@ const PROBLEM_KEYS: Record<ImportProblem, string> = {
   notObject: "preferences.workflowsOverview.workflowImport.problems.notObject",
   missingName: "preferences.workflowsOverview.workflowImport.problems.missingName",
   missingConditions: "preferences.workflowsOverview.workflowImport.problems.missingConditions",
+  newerVersion: "preferences.workflowsOverview.workflowImport.problems.newerVersion",
+  notPart: "preferences.workflowsOverview.workflowImport.problems.notPart",
 }
 
-export function WorkflowImportResult({ lines, targetName }: { lines: ImportLine[]; targetName: string }) {
+interface WorkflowImportResultProps {
+  lines: ImportLine[]
+  targetName: string | null
+  instances: InstanceResponse[]
+}
+
+export function WorkflowImportResult({ lines, targetName, instances }: WorkflowImportResultProps) {
   const { t } = useTranslation("instances")
   const severalSources = new Set(lines.map(line => line.source)).size > 1
   const imported = lines.filter(line => line.status === "imported").length
-  const failed = lines.length - imported
+  const failed = lines.filter(line => line.status === "failed").length
+  const skipped = lines.length - imported - failed
+  const instanceName = (instanceId: number | null) => instances.find(instance => instance.id === instanceId)?.name ?? null
+
+  const skipName = (reason: SkipReason) => {
+    if (reason.kind === "part") return reason.name
+    if (reason.kind === "unknownKey") return reason.key
+    return t("preferences.workflowsOverview.workflowImport.skipped.globalName")
+  }
+
+  const skipText = (reason: SkipReason) => {
+    if (reason.kind === "part") return t("preferences.workflowsOverview.workflowImport.skipped.part", { count: reason.count })
+    if (reason.kind === "unknownKey") return t("preferences.workflowsOverview.workflowImport.skipped.unknownKey")
+    return t("preferences.workflowsOverview.workflowImport.skipped.global")
+  }
 
   const noteText = (note: ImportNote) => {
     if (note.kind === "droppedKey") return t("preferences.workflowsOverview.workflowImport.notes.droppedKey", { key: note.key })
@@ -33,6 +56,7 @@ export function WorkflowImportResult({ lines, targetName }: { lines: ImportLine[
   }
 
   const lineName = (line: ImportLine) => {
+    if (line.status === "skipped") return skipName(line.reason)
     if (line.name) return line.name
     if (line.status === "failed" && line.item !== null) return t("preferences.workflowsOverview.workflowImport.item", { source: line.source, item: line.item })
     return line.source
@@ -41,20 +65,34 @@ export function WorkflowImportResult({ lines, targetName }: { lines: ImportLine[
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        <span className="font-medium">{t("preferences.workflowsOverview.workflowImport.summary.imported", { count: imported, instance: targetName })}</span>
+        <span className="font-medium">
+          {targetName === null
+            ? t("preferences.workflowsOverview.workflowImport.summary.importedAny", { count: imported })
+            : t("preferences.workflowsOverview.workflowImport.summary.imported", { count: imported, instance: targetName })}
+        </span>
         {failed > 0 && (
           <>
             {" · "}
             <span className="font-medium text-destructive">{t("preferences.workflowsOverview.workflowImport.summary.failed", { count: failed })}</span>
           </>
         )}
+        {skipped > 0 && (
+          <>
+            {" · "}
+            <span className="font-medium text-muted-foreground">{t("preferences.workflowsOverview.workflowImport.summary.skipped", { count: skipped })}</span>
+          </>
+        )}
       </p>
       <ul className="rounded-lg border divide-y">
         {lines.map((line, index) => {
           const hasNotes = line.status === "imported" && line.notes.length > 0
+          const target = targetName === null && line.status !== "skipped" ? instanceName(line.instanceId) : null
+          const sideText = [severalSources && (line.status === "skipped" || line.name !== null) ? line.source : null, target].filter(text => text !== null).join(" · ")
           return (
             <li key={index} className="flex items-start gap-2 p-2.5 text-sm">
-              {line.status === "failed" ? (
+              {line.status === "skipped" ? (
+                <MinusCircle className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-label={t("preferences.workflowsOverview.workflowImport.status.skipped")} />
+              ) : line.status === "failed" ? (
                 <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-destructive" aria-label={t("preferences.workflowsOverview.workflowImport.status.failed")} />
               ) : hasNotes ? (
                 <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-warning" aria-label={t("preferences.workflowsOverview.workflowImport.status.importedWithNotes")} />
@@ -62,19 +100,22 @@ export function WorkflowImportResult({ lines, targetName }: { lines: ImportLine[
                 <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-success" aria-label={t("preferences.workflowsOverview.workflowImport.status.imported")} />
               )}
               <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="font-medium break-words">{line.status === "imported" && line.newName ? line.newName : lineName(line)}</div>
+                <div className={line.status === "skipped" ? "font-medium break-words text-muted-foreground" : "font-medium break-words"}>{line.status === "imported" && line.newName ? line.newName : lineName(line)}</div>
                 {line.status === "imported" && line.newName && (
                   <div className="text-xs text-muted-foreground">{t("preferences.workflowsOverview.workflowImport.renamed", { name: line.name })}</div>
                 )}
                 {line.status === "imported" && line.notes.map((note, noteIndex) => (
                   <div key={noteIndex} className="text-xs text-muted-foreground">{noteText(note)}</div>
                 ))}
+                {line.status === "skipped" && (
+                  <div className="text-xs text-muted-foreground">{skipText(line.reason)}</div>
+                )}
                 {line.status === "failed" && (
                   <div className="text-xs text-destructive break-words">{line.problem === "server" ? line.detail : t(PROBLEM_KEYS[line.problem], { detail: line.detail })}</div>
                 )}
               </div>
-              {severalSources && line.name !== null && (
-                <span className="max-w-[40%] shrink-0 truncate text-xs leading-5 text-muted-foreground">{line.source}</span>
+              {sideText && (
+                <span className="max-w-[40%] shrink-0 truncate text-xs leading-5 text-muted-foreground">{sideText}</span>
               )}
             </li>
           )
