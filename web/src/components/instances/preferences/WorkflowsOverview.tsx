@@ -827,7 +827,7 @@ export function WorkflowsOverview() {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="max-sm:has-data-[slot=card-action]:grid-cols-1">
         <div className="flex items-center gap-2">
           <CardTitle>{t("preferences.workflowsOverview.title")}</CardTitle>
           <Tooltip>
@@ -842,7 +842,7 @@ export function WorkflowsOverview() {
         <CardDescription>
           {t("preferences.workflowsOverview.description")}
         </CardDescription>
-        <CardAction className="flex items-center gap-2">
+        <CardAction className="flex items-center gap-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:mt-2 max-sm:justify-self-stretch max-sm:*:h-10 max-sm:*:flex-1">
           <Button variant="outline" size="sm" onClick={() => setWorkflowImportOpen(true)}>
             <Upload className="h-4 w-4 mr-2" />
             {t("preferences.workflowsOverview.import")}
