@@ -896,7 +896,9 @@ func prepareRuleForPreview(rule *models.Automation, instanceID int) *models.Auto
 func prepareRuleForDryRun(rule *models.Automation, instanceID int) *models.Automation {
 	cloned := *rule
 	cloned.ID = runtimeRuleID(cloned.ID, instanceID)
-	cloned.Owner = models.InstanceRuleOwner(instanceID)
+	if !cloned.Owner.Global() {
+		cloned.Owner = models.InstanceRuleOwner(instanceID)
+	}
 	cloned.Enabled = true
 	cloned.DryRun = true
 	return &cloned
@@ -1108,7 +1110,7 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
 	torrents = s.leaveOutClaimed(instanceID, torrents)
-	if skip, ok := ruleSkipOf(rule, s.instanceSupports(ctx, instanceID)); ok {
+	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
 		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
 	}
 	trackers, err := s.trackersForRule(ctx, instanceID, torrents, rule)
@@ -1350,7 +1352,7 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
 	torrents = s.leaveOutClaimed(instanceID, torrents)
-	if skip, ok := ruleSkipOf(rule, s.instanceSupports(ctx, instanceID)); ok {
+	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
 		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
 	}
 	trackers, err := s.trackersForRule(ctx, instanceID, torrents, rule)
@@ -1663,7 +1665,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	}
 	torrents = s.leaveOutClaimed(instanceID, torrents)
 
-	eligibleRules, skipped := s.skipRulesWithUnknownFields(ctx, instanceID, eligibleRules, now)
+	eligibleRules, skipped := s.skipRulesThatCannotRun(ctx, instanceID, eligibleRules, now)
 	skipActivities := s.recordRuleSkips(ctx, instanceID, skipped, force, dryRun)
 	order := orderRun(eligibleRules)
 	eligibleRules = order.lastWins

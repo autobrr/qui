@@ -6,10 +6,8 @@ package automations
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"math"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,22 +62,14 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 		return err
 	}
 
-	var capabilities models.FilesystemCapabilities
-	if instance != nil {
-		capabilities = models.FilesystemCapabilitiesOf(instance)
-	}
-	isRemote := instance != nil && models.FilesystemAccessMode(instance) == models.FilesystemModeRemote
-
-	if err := validateFileConditionAccess(conditions, capabilities, isRemote); err != nil {
-		return err
-	}
 	if err := validateDeleteMode(conditions); err != nil {
 		return err
 	}
-	if err := validateIncludeHardlinks(conditions.Delete, capabilities, isRemote); err != nil {
-		return err
-	}
-	if err := validateRuleFreeSpaceSource(rule, instance); err != nil {
+	if rule.Owner.Global() {
+		if err := validateGlobalRuleShape(rule); err != nil {
+			return err
+		}
+	} else if err := validateInstanceAccess(rule, instance); err != nil {
 		return err
 	}
 
@@ -101,19 +91,55 @@ func validateGlobalRule(rule *models.Automation) error {
 	if transfer := conditions.TransferToInstance; transfer != nil && transfer.Enabled {
 		return ruleError("A Global rule cannot use Transfer to instance, because that action names one instance")
 	}
-	for _, field := range slices.Sorted(maps.Keys(ConditionFields)) {
-		if requires := ConditionFields[field].Requires; requires.Capability == nil && requires.Key != "" && ruleUsesCondition(rule, field) {
-			return ruleError(fmt.Sprintf("A Global rule cannot use %s yet, because it needs %s on every instance", field, requires.Label))
-		}
-	}
-	if del := conditions.Delete; del != nil && del.IncludeHardlinks {
-		return ruleError("A Global rule cannot use includeHardlinks yet, because it needs local filesystem access on every instance")
-	}
 	if ruleUsesHardlinkSignatureGrouping(rule) {
 		return ruleError("A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance")
 	}
-	if source := rule.FreeSpaceSource; source != nil && (source.Type == models.FreeSpaceSourcePath || source.Type == models.FreeSpaceSourceAllowance) && ruleUsesCondition(rule, FieldFreeSpace) {
-		return ruleError(fmt.Sprintf("A Global rule cannot use the %s free space source yet, because it needs filesystem access on every instance", source.Type))
+	return nil
+}
+
+func GlobalRuleError(rule *models.Automation) error {
+	return validateGlobalRule(rule)
+}
+
+func validateInstanceAccess(rule *models.Automation, instance *models.Instance) error {
+	var capabilities models.FilesystemCapabilities
+	if instance != nil {
+		capabilities = models.FilesystemCapabilitiesOf(instance)
+	}
+	isRemote := instance != nil && models.FilesystemAccessMode(instance) == models.FilesystemModeRemote
+
+	if err := validateFileConditionAccess(rule.Conditions, capabilities, isRemote); err != nil {
+		return err
+	}
+	if err := validateIncludeHardlinks(rule.Conditions.Delete, capabilities, isRemote); err != nil {
+		return err
+	}
+	return validateRuleFreeSpaceSource(rule, instance)
+}
+
+func validateGlobalRuleShape(rule *models.Automation) error {
+	if del := rule.Conditions.Delete; del != nil && del.IncludeHardlinks && del.Mode != models.DeleteModeWithFilesIncludeCrossSeeds {
+		return ruleError("includeHardlinks is only valid when delete mode is 'Remove with files (include cross-seeds)'")
+	}
+	source := rule.FreeSpaceSource
+	if source == nil || !ruleUsesCondition(rule, FieldFreeSpace) {
+		return nil
+	}
+	var msg string
+	var err error
+	switch source.Type {
+	case models.FreeSpaceSourceAllowance:
+		if source.AllowanceBytes <= 0 {
+			return ruleError("Free space allowance must be above 0")
+		}
+		msg, err = validateFreeSpaceSourcePath(source.Path)
+	case models.FreeSpaceSourcePath:
+		msg, err = validateFreeSpaceSourcePath(source.Path)
+	default:
+		msg, err = validateFreeSpaceSource(source, nil, true)
+	}
+	if err != nil {
+		return ruleError(msg)
 	}
 	return nil
 }

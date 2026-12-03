@@ -340,13 +340,15 @@ func (h *AutomationHandler) DryRunNow(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, status, msg)
 		return
 	}
+	h.dryRun(w, r, payload.toModel(models.InstanceRuleOwner(instanceID), 0), instanceID)
+}
 
+func (h *AutomationHandler) dryRun(w http.ResponseWriter, r *http.Request, automation *models.Automation, instanceID int) {
 	if h.service == nil {
 		RespondError(w, http.StatusServiceUnavailable, "Automations service not available")
 		return
 	}
 
-	automation := payload.toModel(models.InstanceRuleOwner(instanceID), 0)
 	automation.Enabled = true
 	automation.DryRun = true
 
@@ -638,9 +640,12 @@ func (h *AutomationHandler) PreviewDeleteRule(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		return
 	}
+	h.preview(w, r, models.InstanceRuleOwner(instanceID), instanceID)
+}
 
+func (h *AutomationHandler) preview(w http.ResponseWriter, r *http.Request, owner models.RuleOwner, instanceID int) {
 	var payload AutomationPayload
-	if err = json.NewDecoder(r.Body).Decode(&payload); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: failed to decode preview payload")
 		RespondError(w, http.StatusBadRequest, "Invalid request payload")
 		return
@@ -662,7 +667,7 @@ func (h *AutomationHandler) PreviewDeleteRule(w http.ResponseWriter, r *http.Req
 	case previewActionDelete, previewActionCategory, previewActionTag:
 	}
 
-	automation := payload.toModel(models.InstanceRuleOwner(instanceID), 0)
+	automation := payload.toModel(owner, 0)
 	previewLimit, previewOffset := payload.previewPagination()
 
 	if action == previewActionCategory {

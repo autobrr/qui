@@ -87,15 +87,19 @@ func ruleSkipOf(rule *models.Automation, supports func(qbittorrent.Capability) b
 	return RuleSkip{}, false
 }
 
-func (s *Service) skipRulesWithUnknownFields(ctx context.Context, instanceID int, rules []*models.Automation, now time.Time) ([]*models.Automation, []skippedRule) {
+func (s *Service) skipRulesThatCannotRun(ctx context.Context, instanceID int, rules []*models.Automation, now time.Time) ([]*models.Automation, []skippedRule) {
 	supports := s.instanceSupports(ctx, instanceID)
+	var instance *models.Instance
+	if slices.ContainsFunc(rules, func(rule *models.Automation) bool { return rule.Owner.Global() }) {
+		instance = s.instanceOf(ctx, instanceID)
+	}
 	runnable := make([]*models.Automation, 0, len(rules))
 	var skipped []skippedRule
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, rule := range rules {
 		key := ruleKey{instanceID, rule.ID}
-		skip, ok := ruleSkipOf(rule, supports)
+		skip, ok := ruleSkipOn(rule, instance, supports)
 		if !ok {
 			delete(s.reportedSkips, reportedSkipKey{ruleKey: key})
 			delete(s.reportedSkips, reportedSkipKey{ruleKey: key, dryRun: true})

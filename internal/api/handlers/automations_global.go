@@ -13,7 +13,13 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/automations"
 )
+
+type GlobalRule struct {
+	*models.Automation
+	WillNotRunOn []automations.InstanceSkip `json:"willNotRunOn"`
+}
 
 func (h *AutomationHandler) ListGlobal(w http.ResponseWriter, r *http.Request) {
 	rules, err := h.store.List(r.Context(), models.GlobalRuleOwner())
@@ -22,14 +28,26 @@ func (h *AutomationHandler) ListGlobal(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusInternalServerError, "Failed to load automations")
 		return
 	}
-	if rules == nil {
-		rules = []*models.Automation{}
+	answer := make([]GlobalRule, len(rules))
+	var skips [][]automations.InstanceSkip
+	if h.service != nil {
+		if skips, err = h.service.WhereRulesCannotRun(r.Context(), rules); err != nil {
+			log.Error().Err(err).Msg("failed to check where the Global automations run")
+			RespondError(w, http.StatusInternalServerError, "Failed to load automations")
+			return
+		}
 	}
-	RespondJSON(w, r, http.StatusOK, rules)
+	for i, rule := range rules {
+		answer[i] = GlobalRule{Automation: rule, WillNotRunOn: []automations.InstanceSkip{}}
+		if skips != nil && skips[i] != nil {
+			answer[i].WillNotRunOn = skips[i]
+		}
+	}
+	RespondJSON(w, r, http.StatusOK, answer)
 }
 
 func (h *AutomationHandler) CreateGlobal(w http.ResponseWriter, r *http.Request) {
-	payload, status, msg := h.decodeGlobalPayload(r, nil)
+	payload, status, msg := h.decodeGlobalPayload(r, nil, true)
 	if payload == nil {
 		RespondError(w, status, msg)
 		return
@@ -58,7 +76,7 @@ func (h *AutomationHandler) UpdateGlobal(w http.ResponseWriter, r *http.Request)
 		RespondError(w, http.StatusInternalServerError, "Failed to update automation")
 		return
 	}
-	payload, status, msg := h.decodeGlobalPayload(r, existing)
+	payload, status, msg := h.decodeGlobalPayload(r, existing, true)
 	if payload == nil {
 		RespondError(w, status, msg)
 		return
@@ -94,8 +112,8 @@ func (h *AutomationHandler) DeleteGlobal(w http.ResponseWriter, r *http.Request)
 	RespondJSON(w, r, http.StatusNoContent, nil)
 }
 
-func (h *AutomationHandler) decodeGlobalPayload(r *http.Request, stored *models.Automation) (*AutomationPayload, int, string) {
-	payload, err := decodeAutomationPayload(r.Body, models.GlobalRuleOwner(), nil, stored, true)
+func (h *AutomationHandler) decodeGlobalPayload(r *http.Request, stored *models.Automation, saves bool) (*AutomationPayload, int, string) {
+	payload, err := decodeAutomationPayload(r.Body, models.GlobalRuleOwner(), nil, stored, saves)
 	if err != nil {
 		log.Warn().Err(err).Msg("automations: invalid Global rule payload")
 		return nil, http.StatusBadRequest, err.Error()

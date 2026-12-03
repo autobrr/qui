@@ -38,6 +38,7 @@ func runDialectQueryTests(t *testing.T, open func(testing.TB, string) *database.
 		{"automations that run an external program", checkAutomationsOfAnExternalProgram},
 		{"clearing an external program from its automations", checkClearExternalProgramAction},
 		{"a rule with no instance reads as a Global rule", checkGlobalRuleReadsAsGlobal},
+		{"an instance rule moves to Global", checkMoveToGlobal},
 		{"automation activity gets the id of its row", checkAutomationActivityIDs},
 		{"activity that names a Global rule reads as Global", checkActivityMarksAGlobalRule},
 		{"activity torrents page in the order they were written", checkActivityTorrentsPageInOrder},

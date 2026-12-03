@@ -1023,7 +1023,7 @@ paths:
         - Instances
       summary: List the Global automation rules
       description: |
-        Lists the Global rules in their order. A Global rule runs on every instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`.
+        Lists the Global rules in their order. A Global rule runs on every instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`. Each rule has `willNotRunOn`, the active instances where it will not run and why, as `POST /api/automations/global/check` gives them.
         It answers 404 while the Experimental feature `workflowSharing` is off, and 403 to an API key with an Instance limit.
       responses:
         '200':
@@ -1033,7 +1033,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/GlobalAutomationRule'
+                  $ref: '#/components/schemas/GlobalAutomationRuleWithSkips'
         '403':
           description: The API key has an Instance limit
           content:
@@ -1058,7 +1058,7 @@ paths:
         - Instances
       summary: Create a Global automation rule
       description: |
-        Saves a new Global rule, with the checks of a rule of an instance. qui also refuses a Global rule with Export to instance or Transfer to instance turned on, and, for now, a rule that needs filesystem access on an instance: a field that needs filesystem access, `includeHardlinks`, a group by hardlink signature, or a free space source that reads a path or an allowance. A rule with a field that needs a newer qBittorrent saves; on an instance with an older qBittorrent, the run skips the rule and logs why.
+        Saves a new Global rule, with the checks of a rule of an instance. qui also refuses a Global rule with Export to instance or Transfer to instance turned on, and, for now, a group by hardlink signature. A rule that needs something that an instance lacks saves: a field that needs a newer qBittorrent or filesystem access, `includeHardlinks`, or a free space source that reads a path or an allowance. On an instance that lacks it, the run skips the rule and writes a `rule_skipped` activity row that says why.
         A key that is left out takes its default: `enabled` and `notify` are true, `dryRun` is false, and the rule goes to the end of the Global list.
       requestBody:
         required: true
@@ -1192,6 +1192,399 @@ paths:
                 type: string
         '500':
           description: The rule could not be deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/order:
+    put:
+      tags:
+        - Instances
+      summary: Reorder the Global automation rules
+      description: |
+        Sets the order of the Global rules. Global rules keep their own order among themselves on every instance. An ID that is not a Global rule changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - orderedIds
+              properties:
+                orderedIds:
+                  type: array
+                  description: The IDs of the Global rules, first rule first.
+                  items:
+                    type: integer
+      responses:
+        '204':
+          description: The order is saved
+        '400':
+          description: No IDs in the body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: The Experimental feature `workflowSharing` is off
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The order could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/{ruleID}/apply:
+    post:
+      tags:
+        - Instances
+      summary: Run one Global automation now on every active instance
+      description: |
+        Runs one saved Global rule now on each active instance, one instance at a time, and applies its actions. The run ignores the interval of the rule, and it also runs a rule that is turned off. A rule with dryRun set stays a simulation.
+        The answer has one line for each active instance: `ran`, `busy` when a run was in progress there, or `failed` with the reason. When one instance did not run, the answer is 503 and still lists every instance.
+        On an instance where the rule cannot run (a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read), the line is `ran` and its activities hold one `rule_skipped` row with the `field` and what it `requires`.
+      parameters:
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      responses:
+        '202':
+          description: The rule ran on every active instance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlobalRunResult'
+        '400':
+          description: Invalid automation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No Global rule has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The run could not start
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The rule did not run on one instance or more (the line for each instance), or the automations service is not available (an error)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/GlobalRunResult'
+                  - $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/preview:
+    post:
+      tags:
+        - Instances
+      summary: Preview a drafted Global rule on one instance
+      description: |
+        Gives the torrents of one instance that a drafted Global rule matches now, and saves nothing, as the preview of an instance rule does. When the rule cannot run on that instance, the answer has no matches and `skipped` says why.
+      parameters:
+        - $ref: '#/components/parameters/globalRunInstance'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AutomationRulePayload'
+                - type: object
+                  properties:
+                    previewLimit:
+                      type: integer
+                      default: 25
+                      description: The most torrents to return. A value that is not a positive number counts as 25.
+                    previewOffset:
+                      type: integer
+                      default: 0
+                      description: The number of matches to skip.
+                    previewView:
+                      type: string
+                      enum:
+                        - needed
+                        - eligible
+                      default: needed
+                      description: For a delete rule with a free space condition, `needed` gives the torrents that the rule deletes to free the space, and `eligible` every torrent that it may delete.
+      responses:
+        '200':
+          description: The torrents that the rule matches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationPreview'
+        '400':
+          description: No instanceId, an invalid rule, or a rule with no action that has a preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No instance has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The preview failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available, or qui has not yet loaded since when torrents are unregistered after a restart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/dry-run:
+    post:
+      tags:
+        - Instances
+      summary: Dry run a drafted Global rule on one instance
+      description: |
+        Runs a drafted Global rule once as a Dry run on one instance, and saves no rule. The run changes no torrent and runs no program, and it writes dry-run activity rows on that instance. When the rule cannot run on that instance, the run writes one `rule_skipped` row that says why.
+      parameters:
+        - $ref: '#/components/parameters/globalRunInstance'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '202':
+          description: The Dry run is complete
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - dry-run-completed
+                  activityIds:
+                    type: array
+                    description: The IDs of the activity rows that the run wrote.
+                    items:
+                      type: integer
+                  activities:
+                    type: array
+                    description: The activity rows that the run wrote.
+                    items:
+                      $ref: '#/components/schemas/AutomationActivity'
+        '400':
+          description: No instanceId, or an invalid rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No instance has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The Dry run failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/check:
+    post:
+      tags:
+        - Instances
+      summary: Check where a drafted Global rule will not run
+      description: |
+        Names each active instance where a drafted Global rule will not run, and why: a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read. It saves nothing. qui reads the qBittorrent version that it last saw, and leaves out the version check for an instance that it has not reached yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '200':
+          description: The instances where the rule will not run
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - willNotRunOn
+                properties:
+                  willNotRunOn:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GlobalRuleSkip'
+        '400':
+          description: The body is not a rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: The Experimental feature `workflowSharing` is off
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/move:
+    post:
+      tags:
+        - Instances
+      summary: Move an instance rule to Global
+      description: |
+        Makes one instance rule a Global rule in one step. The rule keeps its ID and settings, is turned off, and goes to the end of the Global list. When a Global rule already has its name, compared without case, the rule gets " (imported)", then " (imported 2)", and so on. Its Pending deletes on its old instance are dropped, as when a rule is turned off.
+        qui refuses a rule with Export to instance or Transfer to instance turned on, and names the action. The answer names the rules with the same name on other instances, which stay.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - instanceId
+                - ruleId
+              properties:
+                instanceId:
+                  type: integer
+                  description: The instance that the rule belongs to now
+                ruleId:
+                  type: integer
+                  description: The ID of the rule
+      responses:
+        '200':
+          description: The rule as a Global rule, and the rules with the same name on other instances
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - rule
+                  - sameNameRules
+                properties:
+                  rule:
+                    $ref: '#/components/schemas/GlobalAutomationRule'
+                  sameNameRules:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - instanceId
+                        - name
+                      properties:
+                        id:
+                          type: integer
+                        instanceId:
+                          type: integer
+                        name:
+                          type: string
+        '400':
+          description: No instanceId or ruleId, or a rule that a Global rule cannot be
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: The instance has no rule with this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The rule could not be moved
           content:
             application/json:
               schema:
@@ -10209,6 +10602,14 @@ components:
         header. Other clients should use an API key.
 
   parameters:
+    globalRunInstance:
+      name: instanceId
+      in: query
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: The instance to run the Global rule on
     transferID:
       name: transferID
       in: path
@@ -10377,6 +10778,73 @@ components:
             updatedAt:
               type: string
               format: date-time
+
+    GlobalRuleSkip:
+      type: object
+      description: An instance where a Global rule will not run, and why.
+      required:
+        - instanceId
+        - instanceName
+        - field
+        - requires
+      properties:
+        instanceId:
+          type: integer
+        instanceName:
+          type: string
+        field:
+          type: string
+          description: The condition field, `includeHardlinks`, or `FREE_SPACE` for a free space source that the instance cannot read
+        requires:
+          type: string
+          description: What the instance lacks, for example `qBittorrent 5.1+` or `local filesystem access`
+
+    GlobalAutomationRuleWithSkips:
+      allOf:
+        - $ref: '#/components/schemas/GlobalAutomationRule'
+        - type: object
+          required:
+            - willNotRunOn
+          properties:
+            willNotRunOn:
+              type: array
+              description: The active instances where the rule will not run, and why
+              items:
+                $ref: '#/components/schemas/GlobalRuleSkip'
+
+    GlobalRunResult:
+      type: object
+      required:
+        - instances
+      properties:
+        instances:
+          type: array
+          description: One line for each active instance
+          items:
+            type: object
+            required:
+              - instanceId
+              - instanceName
+              - status
+            properties:
+              instanceId:
+                type: integer
+              instanceName:
+                type: string
+              status:
+                type: string
+                enum:
+                  - ran
+                  - busy
+                  - failed
+              reason:
+                type: string
+                description: Why the rule did not run there
+              activities:
+                type: array
+                description: The activity rows that the run wrote on the instance
+                items:
+                  $ref: '#/components/schemas/AutomationActivity'
 
     AutomationActivity:
       type: object

@@ -485,6 +485,13 @@ func (sm *SyncManager) GetClient(ctx context.Context, instanceID int) (*Client, 
 	return sm.clientPool.GetClient(ctx, instanceID)
 }
 
+func (sm *SyncManager) GetClientOffline(ctx context.Context, instanceID int) (*Client, error) {
+	if sm == nil || sm.clientPool == nil {
+		return nil, errors.New("client pool unavailable")
+	}
+	return sm.clientPool.GetClientOffline(ctx, instanceID)
+}
+
 func (sm *SyncManager) getFilesManager() FilesManager {
 	v := sm.filesManager.Load()
 	if v == nil {

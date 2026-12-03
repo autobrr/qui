@@ -389,6 +389,12 @@ func (c *Client) EnsureCapabilities(ctx context.Context) error {
 	return c.RefreshCapabilities(ctx)
 }
 
+func (c *Client) VersionKnown() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.version != nil
+}
+
 func (c *Client) Supports(capability Capability) bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
