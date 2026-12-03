@@ -797,7 +797,7 @@
       },
       "workflowExport": {
         "title": "Exporta fluxos de treball",
-        "description": "Baixa un fitxer amb els fluxos de treball de Global i de cada instància que triïs.",
+        "description": "Baixa un fitxer amb els fluxos de treball de cada fila que triïs.",
         "global": "Global",
         "count_one": "{{count}} flux de treball",
         "count_other": "{{count}} fluxos de treball",

@@ -321,4 +321,27 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
     expect(within(dialog).getAllByText("Global")).toHaveLength(2)
     expect(within(dialog).getByText("seedbox")).toBeTruthy()
   })
+
+  it("reads the current names of each target before it renames, also after the lists were loaded", async () => {
+    mocks.features = ["workflowSharing"]
+    const { container } = await renderOverview()
+    fireEvent.click(await screen.findByRole("button", { name: /^Global/ }))
+    await screen.findByText("No Global workflows yet.")
+    await screen.findByRole("button", { name: ADD_FIRST_RULE })
+    mocks.rules = [rule("Tidy")]
+    mocks.globalRules = [{ ...rule("Clean"), willNotRunOn: [] }]
+    fireEvent.click(await headerImport(container))
+
+    const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
+    const ruleFile = {
+      quiWorkflows: 1,
+      global: [{ name: "Clean", conditions: { schemaVersion: "1" } }],
+      instances: [{ name: "seedbox", workflows: [{ name: "Tidy", conditions: { schemaVersion: "1" } }] }],
+    }
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
+
+    await within(dialog).findByText("2 workflows imported")
+    expect(mocks.creates.map(create => [create.target, create.payload.name])).toEqual([["global", "Clean (imported)"], [1, "Tidy (imported)"]])
+  })
 })

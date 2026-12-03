@@ -776,7 +776,7 @@
       },
       "workflowExport": {
         "title": "Exportovat workflowy",
-        "description": "Stáhne jeden soubor s globálními workflowy a workflowy každé instance, kterou vyberete.",
+        "description": "Stáhne jeden soubor s workflowy každého řádku, který vyberete.",
         "global": "Globální",
         "count_one": "{{count}} workflow",
         "count_few": "{{count}} workflowy",

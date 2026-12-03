@@ -720,7 +720,7 @@
       },
       "workflowExport": {
         "title": "导出工作流",
-        "description": "下载一个文件，包含全局工作流和所选每个实例的工作流。",
+        "description": "下载一个文件，包含所选每一行的工作流。",
         "global": "全局",
         "count_other": "{{count}} 个工作流",
         "loading": "加载中...",

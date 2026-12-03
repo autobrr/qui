@@ -748,7 +748,7 @@
       },
       "workflowExport": {
         "title": "Exportar workflows",
-        "description": "Baixa um arquivo com os workflows globais e os de cada instância escolhida.",
+        "description": "Baixa um arquivo com os workflows de cada linha escolhida.",
         "global": "Global",
         "count_one": "{{count}} workflow",
         "count_other": "{{count}} workflows",

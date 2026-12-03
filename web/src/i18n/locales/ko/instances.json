@@ -720,7 +720,7 @@
       },
       "workflowExport": {
         "title": "워크플로 내보내기",
-        "description": "전역 워크플로와 선택한 각 인스턴스의 워크플로를 파일 하나로 다운로드합니다.",
+        "description": "선택한 각 행의 워크플로를 파일 하나로 다운로드합니다.",
         "global": "전역",
         "count_other": "워크플로 {{count}}개",
         "loading": "불러오는 중...",

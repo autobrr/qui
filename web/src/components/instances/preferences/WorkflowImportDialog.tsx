@@ -27,9 +27,9 @@ import {
   type PartTarget
 } from "@/lib/workflow-import"
 import type { RulePart } from "@/lib/workflow-rule-file"
-import { createScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, type WorkflowScope } from "@/lib/workflow-scope"
+import { createScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, rulesQueryKey, type WorkflowScope } from "@/lib/workflow-scope"
 import type { InstanceResponse } from "@/types"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { FileUp, Loader2, Upload } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -62,6 +62,12 @@ function scopeOf(target: ImportTarget): WorkflowScope {
   return target === "global" ? GLOBAL_SCOPE : instanceScope(target)
 }
 
+async function currentRuleNames(queryClient: QueryClient, target: ImportTarget): Promise<string[]> {
+  const scope = scopeOf(target)
+  await queryClient.invalidateQueries({ queryKey: rulesQueryKey(scope), exact: true, refetchType: "all" }, { throwOnError: true })
+  return loadRuleNames(queryClient, scope)
+}
+
 function chosenTargets(chosen: ChosenTargets): ImportTarget[] {
   const targets = Object.values(chosen.parts).filter(target => target !== "skip")
   return [...new Set(chosen.plain === null ? targets : [chosen.plain, ...targets])]
@@ -92,7 +98,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
   const runImport = useMutation({
     mutationFn: async (chosen: ChosenTargets): Promise<ImportLine[]> => {
       const targets = chosenTargets(chosen)
-      const takenNames = new Map(await Promise.all(targets.map(async target => [target, await loadRuleNames(queryClient, scopeOf(target))] as const)))
+      const takenNames = new Map(await Promise.all(targets.map(async target => [target, await currentRuleNames(queryClient, target)] as const)))
       const steps = planWorkflowImport(sources, { ...chosen, takenNames })
       try {
         return await sendWorkflowImport(steps, (target, payload) => createScopedRule(scopeOf(target), payload))

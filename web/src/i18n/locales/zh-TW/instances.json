@@ -720,7 +720,7 @@
       },
       "workflowExport": {
         "title": "匯出工作流程",
-        "description": "下載一個檔案，包含全域工作流程和所選每個實例的工作流程。",
+        "description": "下載一個檔案，包含所選每一列的工作流程。",
         "global": "全域",
         "count_other": "{{count}} 個工作流程",
         "loading": "載入中...",
