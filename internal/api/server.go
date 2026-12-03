@@ -320,7 +320,7 @@ func (s *Server) requireMCPSetting(next http.Handler) http.Handler {
 }
 
 func (s *Server) mcpHandler(api http.Handler) http.Handler {
-	return mcp.NewHandler(api, s.version, s.mcpCalls, s.mcpSettingsStore)
+	return mcp.NewHandler(api, s.version, s.mcpCalls, s.mcpSettingsStore, s.experimental.Enabled(experimental.WorkflowSharing))
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {

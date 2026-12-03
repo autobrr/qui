@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 )
 
@@ -20,16 +22,29 @@ const mcpPreviewRule = `{"name":"draft","trackerPattern":"*","conditions":{"sche
 	`"condition":{"field":"NAME","operator":"EQUAL","value":"` + stubReleaseName + `"}}}}`
 
 func TestMCPAutomationReferenceIsTheGeneratedReference(t *testing.T) {
-	rig := newPermissionRig(t)
-	session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaAutomations, Level: models.LevelRead}))
-
 	want, err := os.ReadFile(filepath.Join("..", "..", "documentation", "docs", "_partials", "_automations-json-reference.mdx"))
 	require.NoError(t, err)
-	result := callTool(t, session, "get_automation_reference", mcpToolInputs["get_automation_reference"])
-	require.Equal(t, string(want), structured[struct {
-		Reference string `json:"reference"`
-	}](t, result).Reference)
-	require.Equal(t, string(want), toolText(result))
+	reference := func(rig *permissionRig) string {
+		session := rig.mcpClient(t, rig.key(t, models.Permission{Area: models.AreaAutomations, Level: models.LevelRead}))
+		result := callTool(t, session, "get_automation_reference", mcpToolInputs["get_automation_reference"])
+		text := structured[struct {
+			Reference string `json:"reference"`
+		}](t, result).Reference
+		require.Equal(t, text, toolText(result))
+		return text
+	}
+
+	off := newPermissionRig(t, func(deps *Dependencies) {
+		deps.Experimental = experimental.New(nil)
+	})
+	require.Equal(t, string(want), reference(off))
+
+	withGlobal := reference(newPermissionRig(t))
+	require.True(t, strings.HasPrefix(withGlobal, string(want)))
+	globalPart := strings.TrimPrefix(withGlobal, string(want))
+	for _, rule := range []string{"## Global rules", "An instance rule beats a Global rule", "`exportToInstance` or `transferToInstance`", "`willNotRunOn`"} {
+		require.Contains(t, globalPart, rule)
+	}
 }
 
 func TestMCPListAutomations(t *testing.T) {

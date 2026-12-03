@@ -24,7 +24,8 @@ const (
 	reasonSignIn            = "this signs in to qui, do this in qui"
 	reasonMCPEndpoint       = "this is the MCP endpoint itself, do this in qui"
 	reasonMCPSettings       = "the MCP settings are changed in qui, do this in qui"
-	reasonGlobalRules       = "the MCP workflow tools do not take Global rules yet, do this in qui"
+	reasonReorderRules      = "the MCP workflow tools do not reorder rules, do this in qui"
+	reasonCheckGlobalRule   = "the MCP workflow tools do not check a drafted Global rule, do this in qui"
 	reasonMoveRule          = "this turns an instance rule into a Global rule, do this in qui"
 )
 
@@ -75,6 +76,11 @@ var reachLines = []reachLine{
 	named("POST /instances/{instanceID}/automations/preview", "preview_automation"),
 	named("POST /instances/{instanceID}/automations/dry-run", "dry_run_automation"),
 	named("GET /instances/{instanceID}/automations/activity", "list_automation_activity"),
+	named("GET /automations/global", "list_automations", "save_automation"),
+	named("POST /automations/global", "save_automation"),
+	named("PUT /automations/global/{ruleID}", "save_automation"),
+	named("POST /automations/global/preview", "preview_automation"),
+	named("POST /automations/global/dry-run", "dry_run_automation"),
 
 	destructive("DELETE /cross-seed/blocklist/{instanceID}/{infohash}"),
 	destructive("DELETE /cross-seed/routes/{instanceID}"),
@@ -118,14 +124,9 @@ var reachLines = []reachLine{
 	offLimits("POST /torznab/indexers/{indexerID}/caps/sync", reasonCredential),
 	offLimits("POST /external-programs/execute", reasonProgram),
 	offLimits("POST /instances/{instanceID}/automations/{ruleID}/apply", reasonApplyRule),
-	offLimits("GET /automations/global", reasonGlobalRules),
-	offLimits("POST /automations/global", reasonSetsProgram),
-	offLimits("PUT /automations/global/{ruleID}", reasonSetsProgram),
 	offLimits("POST /automations/global/{ruleID}/apply", reasonApplyRule),
-	offLimits("PUT /automations/global/order", reasonGlobalRules),
-	offLimits("POST /automations/global/preview", reasonGlobalRules),
-	offLimits("POST /automations/global/dry-run", reasonGlobalRules),
-	offLimits("POST /automations/global/check", reasonGlobalRules),
+	offLimits("PUT /automations/global/order", reasonReorderRules),
+	offLimits("POST /automations/global/check", reasonCheckGlobalRule),
 	offLimits("POST /automations/global/move", reasonMoveRule),
 	offLimits("PUT /cross-seed/settings", reasonSetsProgram),
 	offLimits("PATCH /cross-seed/settings", reasonSetsProgram),

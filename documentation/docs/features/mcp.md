@@ -75,7 +75,7 @@ Every tool that acts on one instance takes the instance ID from `list_instances`
 | `set_speed_limits` | `Instances: write` | Sets global download and upload limits, alternative limits, and the alternative speed switch. |
 | `delete_torrents` | `Torrents: write` | Deletes torrents when **Allow deletes** is on. Requires an expected count and a file deletion choice. |
 
-On this version, the Automation tools work on instance rules only. Manage Global rules in qui.
+While the Experimental feature `workflowSharing` is on, `list_automations`, `preview_automation`, `dry_run_automation` and `save_automation` also take Global rules, the rules that run on every instance. A Global rule saved through MCP is a Dry run too.
 
 ### Operation tools
 
@@ -105,7 +105,7 @@ Some Operations have Reach Off limits and never run through MCP. When an MCP cli
 - Anything that sets or tests an address that qui or qBittorrent calls with a stored credential: adding or editing an instance, Arr instances, notification targets, Torznab indexers, and editing the tracker URLs of a torrent. This ensures qui never sends a stored credential to a new address. Running a search against an indexer you already have is allowed.
 - Removing a stored credential: deleting an Arr instance, a notification target, or a Torznab indexer.
 - Anything that sets or runs a program: running an External program, saving an Automation rule whose action runs one, running a rule now (because a rule that runs now can run a program), and changing cross-seed settings (because they can pick an External program). This keeps text inside a torrent name from running a command on your server.
-- Reading, saving, previewing and running Global rules, because the Automation tools handle instance rules only on this version. A delete of a Global rule is a Destructive Operation that `delete_operation` runs while **Allow deletes** is on.
+- Reordering rules, checking a drafted Global rule, and turning an instance rule into a Global rule. A delete of a Global rule is a Destructive Operation that `delete_operation` runs while **Allow deletes** is on.
 - Restoring a backup.
 - Routes that return a file, images, or a stream that never ends. Read log files with `read_logs` instead.
 - Routes that have no API description yet.
