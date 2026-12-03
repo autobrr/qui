@@ -124,7 +124,7 @@ func (s *torrentDesiredState) mayDecideTag(tag string, rule *models.Automation) 
 	return !decided || global && !rule.Owner.Global()
 }
 
-func yieldGlobalCategories(in runPlanInput) {
+func applyInstanceCategoryToCrossSeeds(in runPlanInput) {
 	for hash, state := range in.states {
 		rule := in.rules.byID[state.categoryRuleID]
 		if state.category == nil || rule == nil || rule.Owner.Global() || !state.categoryIncludeCrossSeeds || state.categoryGroupID != "" || in.deletions.isClaimed(hash) {
@@ -136,9 +136,9 @@ func yieldGlobalCategories(in runPlanInput) {
 		for _, member := range in.crossSeeds.members(hash) {
 			other := in.states[member.Hash]
 			if other != nil && other.category != nil && *other.category != *state.category && in.rules.instanceBeatsGlobal(rule.ID, other.categoryRuleID) {
-				other.category = nil
-				other.categoryRuleID = 0
-				other.categoryRule = ruleRef{}
+				other.category = state.category
+				other.categoryRuleID = rule.ID
+				other.categoryRule = state.categoryRule
 				other.categoryIncludeCrossSeeds = false
 				other.categoryGroupID = ""
 			}

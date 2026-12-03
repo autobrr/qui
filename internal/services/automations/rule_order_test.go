@@ -35,9 +35,9 @@ func TestAnInstanceMoveRuleThatBlocksForACrossSeedHoldsTheTorrentAgainstAGlobalM
 	rules := orderRun([]*models.Automation{instanceRule, global}).lastWins
 	states := processTorrents(torrentRefs(torrents), rules, evalCtx, buildCrossSeedGroups(torrentRefs(torrents), evalCtx), noSkipWindow(rules...), nil, nil)
 
-	if state := states["a"]; state != nil {
-		require.False(t, state.shouldMove, "the instance rule matches the torrent, so the Global move does not run")
-	}
+	require.NotNil(t, states["a"])
+	require.True(t, states["a"].moveHeld, "the instance rule matches the torrent and holds it")
+	require.False(t, states["a"].shouldMove, "the instance rule matches the torrent, so the Global move does not run")
 	require.True(t, states["b"].shouldMove, "the instance rule does not match the cross-seed, so the Global move runs on it")
 	require.Equal(t, "/data/global", states["b"].movePath)
 }

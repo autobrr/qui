@@ -154,12 +154,15 @@ func TestGlobalRulesRunOnEveryInstanceAndAnInstanceRuleBeatsThem(t *testing.T) {
 	})
 }
 
-func newCrossSeedRig(t *testing.T) *globalRig {
+func newCrossSeedRig(t *testing.T, keptCategory string) *globalRig {
 	t.Helper()
 	stub, sharing := newWriteStub(t, []stubTorrent{
 		{hash: "aa00000000000000000000000000000000000000", name: "Some.Show.S01E01.1080p.WEB-GRP", tags: "keep", tracker: "http://tracker.example.invalid/announce"},
 		{hash: "bb00000000000000000000000000000000000000", name: "Some.Show.S01E01.1080p.WEB-GRP", tracker: "http://other.example.invalid/announce"},
 	})
+	stub.mu.Lock()
+	stub.torrents = strings.Replace(stub.torrents, `"tags":"keep"`, `"tags":"keep","category":"`+keptCategory+`"`, 1)
+	stub.mu.Unlock()
 	svc, db, instanceIDs := newStubService(t, sharedFilesMatcher{sharing: sharing}, stub)
 	svc.cfg.GlobalRules = true
 	return &globalRig{t: t, svc: svc, db: db, rules: models.NewAutomationStore(db), instances: instanceIDs, stubs: []*stubQbt{stub}}
@@ -170,7 +173,7 @@ var onlyTheKeptTorrent = &models.RuleCondition{Field: FieldTags, Operator: Opera
 func TestAnInstanceMoveRuleHoldsTheCrossSeedsOfItsTorrentAgainstAGlobalMove(t *testing.T) {
 	for _, groupID := range []string{"", GroupCrossSeedContentSavePath} {
 		t.Run("group "+groupID, func(t *testing.T) {
-			rig := newCrossSeedRig(t)
+			rig := newCrossSeedRig(t, "")
 			global := moveTo("/data/global")
 			global.Move.GroupID = groupID
 			rig.global("Global move", global)
@@ -186,23 +189,34 @@ func TestAnInstanceMoveRuleHoldsTheCrossSeedsOfItsTorrentAgainstAGlobalMove(t *t
 }
 
 func TestAnInstanceCategoryRuleForTheCrossSeedsBeatsAGlobalCategoryRule(t *testing.T) {
-	rig := newCrossSeedRig(t)
-	rig.global("Global category", &models.ActionConditions{Category: &models.CategoryAction{Enabled: true, Category: "default"}})
-	rig.onInstance(0, "Instance category", &models.ActionConditions{Category: &models.CategoryAction{Enabled: true, Category: "archive",
-		IncludeCrossSeeds: true, Condition: onlyTheKeptTorrent}})
+	const kept, sibling = "aa00000000000000000000000000000000000000", "bb00000000000000000000000000000000000000"
+	for _, tc := range []struct {
+		name, keptCategory string
+		want               []string
+	}{
+		{"the torrent changes category", "", []string{kept, sibling}},
+		{"the torrent already has the category", "archive", []string{sibling}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newCrossSeedRig(t, tc.keptCategory)
+			rig.global("Global category", &models.ActionConditions{Category: &models.CategoryAction{Enabled: true, Category: "default"}})
+			rig.onInstance(0, "Instance category", &models.ActionConditions{Category: &models.CategoryAction{Enabled: true, Category: "archive",
+				IncludeCrossSeeds: true, Condition: onlyTheKeptTorrent}})
 
-	rig.run(0)
+			rig.run(0)
 
-	categories := map[string][]string{}
-	for _, write := range rig.stubs[0].recordedWrites() {
-		if write.path == "torrents/setCategory" {
-			categories[write.form.Get("category")] = append(categories[write.form.Get("category")], strings.Split(write.form.Get("hashes"), "|")...)
-		}
+			categories := map[string][]string{}
+			for _, write := range rig.stubs[0].recordedWrites() {
+				if write.path == "torrents/setCategory" {
+					categories[write.form.Get("category")] = append(categories[write.form.Get("category")], strings.Split(write.form.Get("hashes"), "|")...)
+				}
+			}
+			for _, hashes := range categories {
+				slices.Sort(hashes)
+			}
+			require.Equal(t, map[string][]string{"archive": tc.want}, categories)
+		})
 	}
-	for _, hashes := range categories {
-		slices.Sort(hashes)
-	}
-	require.Equal(t, map[string][]string{"archive": {"aa00000000000000000000000000000000000000", "bb00000000000000000000000000000000000000"}}, categories)
 }
 
 func TestAnInstanceTagRuleOnASiblingBeatsAnInstanceTagRuleForTheCrossSeedsAfterAGlobalRule(t *testing.T) {
