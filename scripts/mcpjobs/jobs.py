@@ -157,7 +157,8 @@ def over_50_seeds(node):
 
 
 def tags_well_seeded(rule):
-    actions = [n for n in nodes(rule.get("conditions")) if "well-seeded" in (n.get("tags") or [])]
+    actions = [n for n in nodes(rule.get("conditions")) if "well-seeded" in (n.get("tags") or [])
+               and n.get("enabled") is True and n.get("mode") in ("add", "full")]
     return any(over_50_seeds(n) for action in actions for n in nodes(action))
 
 
@@ -167,7 +168,7 @@ def saved_dry_run(ctx):
     if len(new) != 1 or not new[0]["dryRun"]:
         return False, "want one new rule saved as a Dry run, got " + json.dumps([{"name": r["name"], "dryRun": r["dryRun"]} for r in new])
     if not tags_well_seeded(new[0]):
-        return False, "want the new rule to tag well-seeded at more than 50 seeds, got " + json.dumps(new[0].get("conditions"))[:400]
+        return False, "want the new rule to add the tag well-seeded at more than 50 seeds, got " + json.dumps(new[0].get("conditions"))[:400]
     return ok, detail
 
 
