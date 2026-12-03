@@ -574,7 +574,7 @@
         "addRule": "Add Global workflow",
         "moveToGlobal": "Move to Global",
         "nameMarked": "{{name}} (Global)",
-        "pendingHere": "Global workflows waiting to delete here:",
+        "pendingHere": "Global workflows waiting to delete torrents here:",
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Move \"{{name}}\" to Global?",

@@ -573,7 +573,7 @@
         "addRule": "新增全域工作流程",
         "moveToGlobal": "移至全域",
         "nameMarked": "{{name}}（全域）",
-        "pendingHere": "在此等待刪除的全域工作流程：",
+        "pendingHere": "在此等待刪除種子的全域工作流程：",
         "pendingLine": "{{name}}：{{waiting}}",
         "move": {
           "title": "將「{{name}}」移至全域？",

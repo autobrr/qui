@@ -575,7 +575,7 @@
         "addRule": "Přidat globální workflow",
         "moveToGlobal": "Přesunout do globálních",
         "nameMarked": "{{name}} (globální)",
-        "pendingHere": "Globální workflowy čekající na smazání zde:",
+        "pendingHere": "Globální workflowy, které zde čekají na smazání torrentů:",
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Přesunout „{{name}}“ do globálních?",

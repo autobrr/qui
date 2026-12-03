@@ -573,7 +573,7 @@
         "addRule": "전역 워크플로 추가",
         "moveToGlobal": "전역으로 이동",
         "nameMarked": "{{name}} (전역)",
-        "pendingHere": "여기서 삭제 대기 중인 전역 워크플로:",
+        "pendingHere": "여기서 토렌트 삭제를 기다리는 전역 워크플로:",
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "\"{{name}}\"을(를) 전역으로 이동할까요?",

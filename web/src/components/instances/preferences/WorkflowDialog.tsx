@@ -353,6 +353,9 @@ const BUILTIN_GROUPS = [
   },
 ] as const
 
+const GLOBAL_BUILTIN_GROUPS = BUILTIN_GROUPS.filter(group => group.id !== "hardlink_signature")
+const GLOBAL_GROUP_KEYS = AVAILABLE_GROUP_KEYS.filter(key => key !== "hardlinkSignature")
+
 const AMBIGUOUS_POLICY_NONE_VALUE = "__none__"
 
 type SpeedLimitMode = "no_change" | "unlimited" | "custom"
@@ -655,6 +658,8 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const livePreviewRequestRef = useRef(0)
   const isHydrating = useRef(true)
   const offeredActions = isGlobal ? GLOBAL_COMBINABLE_ACTIONS : COMBINABLE_ACTIONS
+  const offeredBuiltInGroups = isGlobal ? GLOBAL_BUILTIN_GROUPS : BUILTIN_GROUPS
+  const offeredGroupKeys = isGlobal ? GLOBAL_GROUP_KEYS : AVAILABLE_GROUP_KEYS
 
   const trackersQuery = useInstanceTrackers(instanceId, { enabled: open })
   const indexerTrackerDomainsQuery = useIndexerTrackerDomains({ enabled: open })
@@ -882,7 +887,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   }, [trackerCustomizationMaps])
 
   const groupedConditionOptions = useMemo<GroupOption[]>(() => {
-    const options: GroupOption[] = BUILTIN_GROUPS.map((group) => ({
+    const options: GroupOption[] = offeredBuiltInGroups.map((group) => ({
       id: group.id,
       label: t(group.labelKey),
       description: t(group.descriptionKey),
@@ -900,7 +905,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       })
     }
     return options
-  }, [formState.exprGrouping?.groups, t])
+  }, [formState.exprGrouping?.groups, offeredBuiltInGroups, t])
 
   const nonSelfInstances = useMemo(
     () => instances ? instances.filter(i => i.id !== instanceId) : undefined,
@@ -1695,6 +1700,11 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     previewMutation.mutate({ input, view: "needed", requestId: previewRequestRef.current, onInstance: instanceId })
   }, [instanceId, previewMutation])
 
+  const pickInstance = (onInstance: number) => {
+    saveCheckRun.current += 1
+    setPickedInstanceId(onInstance)
+  }
+
   const changePreviewInstance = (onInstance: number) => {
     setPickedInstanceId(onInstance)
     dispatchSaveFlow({ type: "previewStarted" })
@@ -1702,7 +1712,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     previewMutation.mutate({ input: formState, view: previewView, requestId: previewRequestRef.current, onInstance })
   }
 
-  const loadMorePreview = useMutation({
+  const loadMorePreview = useMutation<AutomationPreviewResult, Error, number>({
     mutationFn: async () => {
       if (!previewResult) {
         throw new Error("Preview data not available")
@@ -1715,10 +1725,12 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       }
       return previewScopedRule(scope, instanceId, payload)
     },
-    onSuccess: (result) => {
+    onSuccess: (result, requestId) => {
+      if (requestId !== previewRequestRef.current) return
       dispatchSaveFlow({ type: "morePreviewLoaded", result })
     },
-    onError: (error) => {
+    onError: (error, requestId) => {
+      if (requestId !== previewRequestRef.current) return
       toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.loadMoreFailed"))
     },
   })
@@ -1727,7 +1739,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     if (!previewResult) {
       return
     }
-    loadMorePreview.mutate()
+    loadMorePreview.mutate(previewRequestRef.current)
   }
 
   const movePathClientError = isVisiblyRelativeMovePath(formState.exprMovePath)? t("preferences.workflowDialog.move.errors.mustBeAbsolute"): null
@@ -1745,17 +1757,17 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   }
 
   const dryRunNowMutation = useMutation({
-    mutationFn: async (input: FormState) => {
+    mutationFn: async ({ input, onInstance }: { input: FormState; onInstance: number }) => {
       const payload = buildPayload(input)
-      return dryRunScopedRule(scope, instanceId, {
+      return dryRunScopedRule(scope, onInstance, {
         ...payload,
         enabled: true,
         dryRun: true,
       })
     },
-    onSuccess: async (result) => {
+    onSuccess: async (result, { onInstance }) => {
       toast.success(t("preferences.workflowDialog.toast.dryRunCompleted"))
-      void queryClient.invalidateQueries({ queryKey: ["automation-activity", instanceId] })
+      void queryClient.invalidateQueries({ queryKey: ["automation-activity", onInstance] })
 
       if (result.activities && result.activities.length > 0) {
         const events = [...result.activities].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
@@ -1766,7 +1778,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
 
       if (result.activityIds && result.activityIds.length > 0) {
         try {
-          const activities = await api.getAutomationActivity(instanceId, 1000)
+          const activities = await api.getAutomationActivity(onInstance, 1000)
           const activityIDSet = new Set(result.activityIds)
           const events = activities
             .filter((activity) => activityIDSet.has(activity.id))
@@ -1915,7 +1927,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     setLatestDryRunEvents([])
     setLatestDryRunError(null)
     setActivityRunDialog(null)
-    dryRunNowMutation.mutate(dryRunInput)
+    dryRunNowMutation.mutate({ input: dryRunInput, onInstance: instanceId })
   }
 
   const validateExportTarget = useCallback((state: FormState): boolean => {
@@ -1948,6 +1960,8 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     if (!previewResult) return
     setPreviewView(newView)
     setIsLoadingPreviewView(true)
+    previewRequestRef.current += 1
+    const requestId = previewRequestRef.current
     try {
       const payload = {
         ...buildPayload(formState),
@@ -1956,8 +1970,10 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         previewView: newView,
       }
       const result = await previewScopedRule(scope, instanceId, payload)
+      if (requestId !== previewRequestRef.current) return
       dispatchSaveFlow({ type: "previewLoaded", result })
     } catch (error) {
+      if (requestId !== previewRequestRef.current) return
       toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.switchViewFailed"))
     } finally {
       setIsLoadingPreviewView(false)
@@ -2151,12 +2167,13 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       saveCheckRun.current += 1
       const checkRun = saveCheckRun.current
       const validation = await api.validateAutomationRegex(instanceId, payload).catch(() => null)
+      if (checkRun !== saveCheckRun.current) return
       if (validation && !validation.valid && validation.errors.length > 0) {
         setRegexErrors(validation.errors)
         toast.error(t("preferences.workflowDialog.toast.invalidRegexPatternUnsupported"))
         return
       }
-      if (checkRun !== saveCheckRun.current || JSON.stringify(currentForm.current) !== JSON.stringify(submitState)) return
+      if (JSON.stringify(currentForm.current) !== JSON.stringify(submitState)) return
     }
 
     if (!submitState.enabled) {
@@ -2214,7 +2231,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                     <GlobalRunInstancePicker
                       instances={activeInstances}
                       value={instanceId}
-                      onChange={setPickedInstanceId}
+                      onChange={pickInstance}
                       disabled={activeInstances.length === 0}
                       help={t("preferences.workflowDialog.global.pickerHint")}
                     />
@@ -2609,7 +2626,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                     <div className="rounded-sm border border-border/50 bg-background p-2 text-xs space-y-1.5">
                       <p className="font-medium text-foreground">{t("preferences.workflowDialog.grouping.builtInTitle")}</p>
                       <div className="space-y-1">
-                        {BUILTIN_GROUPS.map((group) => (
+                        {offeredBuiltInGroups.map((group) => (
                           <div key={group.id}>
                             <p className="font-medium">{t(group.labelKey)}</p>
                             <p className="text-muted-foreground">{t(group.descriptionKey)}</p>
@@ -4303,7 +4320,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
               setActivityRunDialog(null)
             }
           }}
-          instanceId={instanceId}
+          instanceId={activityRunDialog.instanceId}
           activity={activityRunDialog}
         />
       )}
@@ -4360,7 +4377,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                 <FieldHelp>{t("preferences.workflowDialog.customGroup.keysHelp")}</FieldHelp>
               </Label>
               <div className="grid grid-cols-2 gap-1">
-                {AVAILABLE_GROUP_KEYS.map(key => (
+                {offeredGroupKeys.map(key => (
                   <label key={key} className="flex items-center gap-2 text-xs cursor-pointer">
                     <input
                       type="checkbox"

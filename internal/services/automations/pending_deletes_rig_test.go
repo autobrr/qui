@@ -122,7 +122,7 @@ func requireStartedLine(t *testing.T, line *models.AutomationActivity, rule *mod
 	require.Positive(t, line.ID)
 	var details waitStartedDetails
 	require.NoError(t, json.Unmarshal(line.Details, &details))
-	require.Equal(t, waitStartedDetails{Count: count, Rules: []waitRuleCount{{ID: rule.ID, Name: rule.Name, Count: count}}}, details)
+	require.Equal(t, waitStartedDetails{Count: count, Rules: []waitRuleCount{{ID: rule.ID, Name: rule.Name, Global: rule.Owner.Global(), Count: count}}}, details)
 }
 
 func requireEndedLine(t *testing.T, line *models.AutomationActivity, rule *models.Automation, causes waitEndedCauses) {
@@ -131,5 +131,5 @@ func requireEndedLine(t *testing.T, line *models.AutomationActivity, rule *model
 	var details waitEndedDetails
 	require.NoError(t, json.Unmarshal(line.Details, &details))
 	count := causes.Stopped + causes.TrackerWorks
-	require.Equal(t, waitEndedDetails{Count: count, Causes: causes, Rules: []waitRuleCount{{ID: rule.ID, Name: rule.Name, Count: count}}}, details)
+	require.Equal(t, waitEndedDetails{Count: count, Causes: causes, Rules: []waitRuleCount{{ID: rule.ID, Name: rule.Name, Global: rule.Owner.Global(), Count: count}}}, details)
 }

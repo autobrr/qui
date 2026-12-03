@@ -573,7 +573,7 @@
         "addRule": "添加全局工作流",
         "moveToGlobal": "移至全局",
         "nameMarked": "{{name}}（全局）",
-        "pendingHere": "在此等待删除的全局工作流：",
+        "pendingHere": "在此等待删除种子的全局工作流：",
         "pendingLine": "{{name}}：{{waiting}}",
         "move": {
           "title": "将“{{name}}”移至全局？",

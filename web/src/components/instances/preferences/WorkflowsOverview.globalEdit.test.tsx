@@ -125,7 +125,7 @@ describe("WorkflowsOverview with workflowSharing off", () => {
     expect(within(menu).getByRole("menuitem", { name: "Duplicate" })).toBeTruthy()
     expect(screen.queryByRole("button", { name: /^Global/ })).toBeNull()
     expect(screen.queryByRole("button", { name: "Add Global workflow" })).toBeNull()
-    expect(screen.queryByText(/Global workflows waiting to delete here/)).toBeNull()
+    expect(screen.queryByText(/Global workflows waiting to delete torrents here/)).toBeNull()
     expect(screen.queryByRole("button", { name: /\(Global\)/ })).toBeNull()
   })
 })
@@ -199,6 +199,19 @@ describe("WorkflowsOverview Global editing", () => {
     expect(screen.getByText("Rule: Pause all")).toBeTruthy()
   })
 
+  it("marks a Global rule with (Global) in a wait summary of Recent Activity", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.activity = [{
+      id: 3, instanceId: 1, hash: "", torrentName: "", action: "unregistered_wait_started", outcome: "success", createdAt: "2026-12-03T12:00:00Z",
+      details: { count: 3, rules: [{ id: 7, name: "Remove unregistered", global: true, count: 2 }, { id: 4, name: "Old cleanup", count: 1 }] },
+    }]
+    renderOverview()
+    await openRow(/^main/)
+
+    expect(await screen.findByText("Remove unregistered (Global) (2)")).toBeTruthy()
+    expect(screen.getByText("Old cleanup (1)")).toBeTruthy()
+  })
+
   it("lists the torrents that a Global rule waits to delete on an instance, marked (Global)", async () => {
     mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(7, "Remove unregistered", { conditions: unregistered })]
@@ -208,6 +221,7 @@ describe("WorkflowsOverview Global editing", () => {
     await openRow(/^main/)
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove unregistered (Global): 2 waiting" }))
+    expect(screen.getByText("Global workflows waiting to delete torrents here:")).toBeTruthy()
 
     expect(await screen.findByRole("dialog", { name: "Waiting to delete: Remove unregistered (Global)" })).toBeTruthy()
   })

@@ -574,7 +574,7 @@
         "addRule": "Aggiungi workflow globale",
         "moveToGlobal": "Sposta in Globale",
         "nameMarked": "{{name}} (Globale)",
-        "pendingHere": "Workflow globali in attesa di eliminazione qui:",
+        "pendingHere": "Workflow globali in attesa di eliminare torrent qui:",
         "pendingLine": "{{name}}: {{waiting}}",
         "move": {
           "title": "Spostare \"{{name}}\" in Globale?",

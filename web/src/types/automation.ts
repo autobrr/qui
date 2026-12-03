@@ -324,7 +324,7 @@ export interface AutomationActivity {
     categories?: Record<string, number>
     limits?: Record<string, number>
     paths?: Record<string, number>
-    rules?: { id: number; name: string; count: number }[]
+    rules?: { id: number; name: string; global?: boolean; count: number }[]
     causes?: { stopped: number; trackerWorks: number }
     unregistered?: AutomationUnregisteredFacts
   }

@@ -1468,11 +1468,14 @@ export function WorkflowsOverview() {
                                         })()}
                                         {(event.action === "unregistered_wait_started" || event.action === "unregistered_wait_ended") && (
                                           <div className="flex flex-wrap gap-1.5 empty:hidden">
-                                            {!event.ruleName && event.details?.rules?.map((rule) => (
-                                              <Badge key={rule.id} variant="outline" size="sm">
-                                                {event.hash ? rule.name : `${rule.name} (${rule.count})`}
-                                              </Badge>
-                                            ))}
+                                            {!event.ruleName && event.details?.rules?.map((rule) => {
+                                              const name = rule.global ? t("preferences.workflowsOverview.global.nameMarked", { name: rule.name }) : rule.name
+                                              return (
+                                                <Badge key={rule.id} variant="outline" size="sm">
+                                                  {event.hash ? name : `${name} (${rule.count})`}
+                                                </Badge>
+                                              )
+                                            })}
                                             {(event.details?.causes?.stopped ?? 0) > 0 && (
                                               <Badge variant="outline" size="sm">
                                                 {t("preferences.workflowsOverview.waitEndedCauses.stopped", { count: event.details?.causes?.stopped })}
