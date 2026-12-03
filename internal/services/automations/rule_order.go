@@ -7,6 +7,8 @@ import (
 	"context"
 	"slices"
 
+	qbt "github.com/autobrr/go-qbittorrent"
+
 	"github.com/autobrr/qui/internal/models"
 )
 
@@ -56,7 +58,11 @@ func (s *torrentDesiredState) moveTakenFrom(rule *models.Automation) bool {
 }
 
 func (s *torrentDesiredState) holdMoveFor(rule *models.Automation) {
-	if !s.moveGlobal || rule == nil || rule.Owner.Global() {
+	if rule == nil || rule.Owner.Global() {
+		return
+	}
+	s.moveHeld = true
+	if !s.moveGlobal {
 		return
 	}
 	s.shouldMove = false
@@ -69,4 +75,28 @@ func (s *torrentDesiredState) holdMoveFor(rule *models.Automation) {
 	s.moveRuleName = ""
 	s.moveRule = ruleRef{}
 	s.moveGlobal = false
+}
+
+func (s *torrentDesiredState) yieldPauseResumeTo(rule *models.Automation) {
+	if !s.pauseResumeGlobal || rule.Owner.Global() {
+		return
+	}
+	s.shouldPause = false
+	s.shouldResume = false
+	s.pauseRule = ruleRef{}
+	s.resumeRule = ruleRef{}
+	s.pauseResumeGlobal = false
+}
+
+func (m *moveExpansion) held(hash string) bool {
+	state := m.in.states[hash]
+	return state != nil && state.moveHeld
+}
+
+func (m *moveExpansion) instanceHolds(hashes []string) bool {
+	return slices.ContainsFunc(hashes, m.held)
+}
+
+func (m *moveExpansion) instanceHoldsCrossSeed(hash string) bool {
+	return slices.ContainsFunc(m.in.crossSeeds.members(hash), func(t *qbt.Torrent) bool { return m.held(t.Hash) })
 }

@@ -91,6 +91,8 @@ func TestGlobalRuleRefusesWhatNeedsOneInstance(t *testing.T) {
 			"A Global rule cannot use HAS_MISSING_FILES yet, because it needs filesystem access on every instance"},
 		{"includeHardlinks", `"delete":{"enabled":true,"mode":"deleteWithFilesIncludeCrossSeeds","includeHardlinks":true,` + unmatched + `}`, "",
 			"A Global rule cannot use includeHardlinks yet, because it needs local filesystem access on every instance"},
+		{"a group by hardlink signature", `"pause":{"enabled":true,"condition":{"field":"IS_GROUPED","operator":"EQUAL","value":"false","groupId":"hardlink_signature"}}`, "",
+			"A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance"},
 		{"a free space source that reads a path", `"delete":{"enabled":true,"mode":"deleteWithFiles","condition":{"field":"FREE_SPACE","operator":"LESS_THAN","value":"100"}}`,
 			`,"freeSpaceSource":{"type":"path","path":"/data"}`,
 			"A Global rule cannot use the path free space source yet, because it needs filesystem access on every instance"},
@@ -105,6 +107,13 @@ func TestGlobalRuleRefusesWhatNeedsOneInstance(t *testing.T) {
 			require.JSONEq(t, `{"error":"`+tc.refusal+`"}`, answer)
 		})
 	}
+
+	t.Run("a program that does not exist", func(t *testing.T) {
+		status, answer := rig.sendBody(t, http.MethodPost, globalRules, key, nil,
+			globalRule("Missing program", `"externalProgram":{"enabled":true,"programId":999}`))
+		require.Equal(t, http.StatusBadRequest, status, answer)
+		require.JSONEq(t, `{"error":"Referenced external program does not exist"}`, answer)
+	})
 
 	t.Run("a field that needs a newer qBittorrent saves, and the run skips it where it cannot run", func(t *testing.T) {
 		status, answer := rig.sendBody(t, http.MethodPost, globalRules, key, nil,

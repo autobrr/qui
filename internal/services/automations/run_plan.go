@@ -652,6 +652,9 @@ func (s *Service) expandMoves(ctx context.Context, m *moveExpansion, triggers pl
 				expandedHashes = append(expandedHashes, s.planMoveGroup(ctx, m, state, hash, normalizedDest)...)
 				continue
 			}
+			if state != nil && state.moveGlobal && m.instanceHoldsCrossSeed(hash) {
+				continue
+			}
 
 			expandedHashes = append(expandedHashes, hash)
 			m.moved[hash] = struct{}{}
@@ -697,6 +700,9 @@ func (s *Service) planMoveGroup(ctx context.Context, m *moveExpansion, state *to
 		if found := idx.MembersForHash(hash); len(found) > 0 {
 			members = found
 		}
+	}
+	if state.moveGlobal && m.instanceHolds(members) {
+		return nil
 	}
 	expand, verifyOverlap, minPercent := s.moveGroupChecks(in, rule, state.moveGroupID, idx, hash, members)
 	if !expand {

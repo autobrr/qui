@@ -109,6 +109,9 @@ func validateGlobalRule(rule *models.Automation) error {
 	if del := conditions.Delete; del != nil && del.IncludeHardlinks {
 		return ruleError("A Global rule cannot use includeHardlinks yet, because it needs local filesystem access on every instance")
 	}
+	if ruleUsesHardlinkSignatureGrouping(rule) {
+		return ruleError("A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance")
+	}
 	if source := rule.FreeSpaceSource; source != nil && (source.Type == models.FreeSpaceSourcePath || source.Type == models.FreeSpaceSourceAllowance) && ruleUsesCondition(rule, FieldFreeSpace) {
 		return ruleError(fmt.Sprintf("A Global rule cannot use the %s free space source yet, because it needs filesystem access on every instance", source.Type))
 	}

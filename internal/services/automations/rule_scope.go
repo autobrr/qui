@@ -33,6 +33,8 @@ type ruleScope struct {
 	keyByHash map[string]string
 	domains   map[string][]string
 	matches   map[string]map[string]bool
+
+	globalMove bool
 }
 
 func newRuleScope(rules []*models.Automation, skipped map[string]struct{}, trackers qbittorrent.TrackerLookup) *ruleScope {
@@ -45,6 +47,9 @@ func newRuleScope(rules []*models.Automation, skipped map[string]struct{}, track
 		matches:   make(map[string]map[string]bool),
 	}
 	for _, rule := range rules {
+		if rule.Owner.Global() && rule.Conditions != nil && rule.Conditions.Move != nil && rule.Conditions.Move.Enabled {
+			r.globalMove = true
+		}
 		for _, field := range noValueFields {
 			if ruleUsesCondition(rule, field.field) {
 				r.noValue[rule.ID] = append(r.noValue[rule.ID], field.noValue)

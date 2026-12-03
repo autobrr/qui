@@ -1037,15 +1037,15 @@ paths:
         '403':
           description: The API key has an Instance limit
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: string
         '404':
           description: The Experimental feature `workflowSharing` is off
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: string
         '500':
           description: The rules could not be read
           content:
@@ -1058,7 +1058,7 @@ paths:
         - Instances
       summary: Create a Global automation rule
       description: |
-        Saves a new Global rule, with the checks of a rule of an instance. qui also refuses a Global rule with Export to instance or Transfer to instance turned on, and, for now, a rule that needs something that an instance can lack: a field that needs a newer qBittorrent or filesystem access, `includeHardlinks`, or a free space source that reads a path or an allowance.
+        Saves a new Global rule, with the checks of a rule of an instance. qui also refuses a Global rule with Export to instance or Transfer to instance turned on, and, for now, a rule that needs filesystem access on an instance: a field that needs filesystem access, `includeHardlinks`, a group by hardlink signature, or a free space source that reads a path or an allowance. A rule with a field that needs a newer qBittorrent saves; on an instance with an older qBittorrent, the run skips the rule and logs why.
         A key that is left out takes its default: `enabled` and `notify` are true, `dryRun` is false, and the rule goes to the end of the Global list.
       requestBody:
         required: true
@@ -1082,15 +1082,15 @@ paths:
         '403':
           description: The API key has an Instance limit
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: string
         '404':
           description: The Experimental feature `workflowSharing` is off
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: string
         '500':
           description: The rule could not be saved
           content:
@@ -1134,15 +1134,18 @@ paths:
         '403':
           description: The API key has an Instance limit
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: string
         '404':
-          description: No Global rule has this ID, or the Experimental feature `workflowSharing` is off
+          description: No Global rule has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+            text/plain:
+              schema:
+                type: string
         '500':
           description: The rule could not be saved
           content:
@@ -1175,15 +1178,18 @@ paths:
         '403':
           description: The API key has an Instance limit
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                type: string
         '404':
-          description: No Global rule has this ID, or the Experimental feature `workflowSharing` is off
+          description: No Global rule has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+            text/plain:
+              schema:
+                type: string
         '500':
           description: The rule could not be deleted
           content:

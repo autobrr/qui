@@ -174,6 +174,67 @@ func TestAnInstanceMoveRuleThatBlocksForACrossSeedHoldsTheTorrentAgainstAGlobalM
 	require.Equal(t, "/data/global", states["b"].movePath)
 }
 
+func TestAnInstanceMoveRuleHoldsTheCrossSeedsOfItsTorrentAgainstAGlobalMove(t *testing.T) {
+	for _, groupID := range []string{"", GroupCrossSeedContentSavePath} {
+		t.Run("group "+groupID, func(t *testing.T) {
+			stub, sharing := newWriteStub(t, []stubTorrent{
+				{hash: "aa00000000000000000000000000000000000000", name: "Some.Show.S01E01.1080p.WEB-GRP", tags: "keep", tracker: "http://tracker.example.invalid/announce"},
+				{hash: "bb00000000000000000000000000000000000000", name: "Some.Show.S01E01.1080p.WEB-GRP", tracker: "http://other.example.invalid/announce"},
+			})
+			svc, db, instanceIDs := newStubService(t, sharedFilesMatcher{sharing: sharing}, stub)
+			svc.cfg.GlobalRules = true
+			rig := &globalRig{t: t, svc: svc, db: db, rules: models.NewAutomationStore(db), instances: instanceIDs, stubs: []*stubQbt{stub}}
+			global := moveTo("/data/global")
+			global.Move.GroupID = groupID
+			rig.global("Global move", global)
+			keep := moveTo("/data/old")
+			keep.Move.Condition = &models.RuleCondition{Field: FieldTags, Operator: OperatorContains, Value: "keep"}
+			rig.onInstance(0, "Instance move", keep)
+
+			rig.run(0)
+
+			require.Empty(t, rig.written(0, "torrents/setLocation", "location"), "the cross-seed shares the files of the held torrent, so the Global move does not take it either")
+		})
+	}
+}
+
+func TestAnInstancePauseOrResumeRuleBeatsAGlobalOne(t *testing.T) {
+	running := qbt.Torrent{Hash: "a", Name: "running", State: qbt.TorrentStateUploading}
+	stopped := qbt.Torrent{Hash: "b", Name: "stopped", State: qbt.TorrentStateStoppedUp}
+	torrents := []qbt.Torrent{running, stopped}
+	rule := func(id int, owner models.RuleOwner, conditions *models.ActionConditions) *models.Automation {
+		conditions.SchemaVersion = "1"
+		return &models.Automation{ID: id, Owner: owner, Enabled: true, TrackerPattern: "*", Conditions: conditions}
+	}
+	pause := &models.ActionConditions{Pause: &models.PauseAction{Enabled: true}}
+	resume := &models.ActionConditions{Resume: &models.ResumeAction{Enabled: true}}
+
+	for _, tc := range []struct {
+		name            string
+		rules           []*models.Automation
+		pauses, resumes []string
+	}{
+		{"Global pause, instance resume", []*models.Automation{rule(1, models.GlobalRuleOwner(), pause), rule(2, models.InstanceRuleOwner(1), resume)}, nil, []string{stopped.Hash}},
+		{"Global resume, instance pause", []*models.Automation{rule(1, models.GlobalRuleOwner(), resume), rule(2, models.InstanceRuleOwner(1), pause)}, []string{running.Hash}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rules := orderRun(tc.rules).lastWins
+			states := processTorrents(torrentRefs(torrents), rules, &EvalContext{}, nil, noSkipWindow(rules...), nil, nil)
+			var pauses, resumes []string
+			for hash, state := range states {
+				if state.shouldPause {
+					pauses = append(pauses, hash)
+				}
+				if state.shouldResume {
+					resumes = append(resumes, hash)
+				}
+			}
+			require.Equal(t, tc.pauses, pauses)
+			require.Equal(t, tc.resumes, resumes)
+		})
+	}
+}
+
 func TestAGlobalRuleRunsOnItsOwnIntervalOnEachInstance(t *testing.T) {
 	rig := newGlobalRig(t)
 	rule := rig.global("Global limit", uploadLimit(100))
