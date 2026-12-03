@@ -474,7 +474,8 @@
         "Open Automations",
         "Click Import in the header of the Workflows card",
         "Choose one or more workflow JSON files, or paste a workflow, a list of workflows or an exported file",
-        "Pick the instance under Import into, and the target of each part under Where each part goes",
+        "For a workflow or a list of workflows, pick the instance under Import into",
+        "For an exported file, pick the target of each part under Where each part goes",
         "Click Import and read one line per workflow"
       ]
     },
