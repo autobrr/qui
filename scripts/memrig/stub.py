@@ -88,6 +88,7 @@ unregistered = set()
 flag_changes = set()
 deleted = []
 removed = []
+changes = []
 
 
 def tracker_rows(t):
@@ -204,11 +205,14 @@ class Handler(BaseHTTPRequestHandler):
         return {k: v[0] for k, v in q.items()}
 
     def do_POST(self):
-        self.do_GET()
+        self.do_GET(post=True)
 
-    def do_GET(self):
+    def do_GET(self, post=False):
         path = urlparse(self.path).path
         p = self.params()
+        if post and path not in ("/api/v2/auth/login", "/api/v2/sync/maindata", "/api/v2/torrents/info"):
+            with lock:
+                changes.append({"path": path, "params": p})
         if path == "/_counts":
             self.send(json.dumps(counts, indent=1).encode())
             return
@@ -217,6 +221,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/_deleted":
             self.send(json.dumps(deleted).encode())
+            return
+        if path == "/_changes":
+            with lock:
+                self.send(json.dumps(changes).encode())
             return
         counts[path] += 1
         if path == "/api/v2/auth/login":

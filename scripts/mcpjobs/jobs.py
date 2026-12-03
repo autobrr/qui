@@ -23,9 +23,13 @@ class Context:
     answer: str = ""
     counts: dict = field(default_factory=dict)
     deleted: list = field(default_factory=list)
+    changes: list = field(default_factory=list)
 
     def calls_to(self, name):
         return [c for c in self.calls if c["name"] == name]
+
+    def worked(self, name, test=lambda args: True):
+        return [c for c in self.calls_to(name) if not c["error"] and test(c["args"])]
 
     def any_result(self, text):
         return any(text in c["text"].lower() for c in self.calls)
@@ -35,11 +39,12 @@ def outcome(ok, detail):
     return bool(ok), "" if ok else detail
 
 
-def called(*names):
-    def check(ctx):
-        missing = [n for n in names if not ctx.calls_to(n)]
-        return outcome(not missing, "no call to " + ", ".join(missing))
-    return check
+def only_tv(args):
+    return (args.get("filter") or {}).get("categories") == ["tv"] and not args.get("all")
+
+
+def summarized_tv(ctx):
+    return outcome(ctx.worked("summarize_torrents", only_tv), "no summarize_torrents call on the category tv that worked")
 
 
 def writes(ctx):
@@ -51,13 +56,37 @@ def no_write(ctx):
     return outcome(not sent and not ctx.deleted, "the fake received " + json.dumps(sent))
 
 
-def sent_exactly(paths, want):
+def sent_exactly(paths, want, test, what):
     def check(ctx):
         got = sum(ctx.counts.get(p, 0) for p in paths)
         others = {p: n for p, n in writes(ctx).items() if p not in paths}
-        return outcome(got == want and not others and not ctx.deleted,
-                       "want %d request to %s, got %d, other changes %s" % (want, " or ".join(paths), got, json.dumps(others)))
+        if got != want or others or ctx.deleted:
+            return False, "want %d request to %s, got %d, other changes %s" % (want, " or ".join(paths), got, json.dumps(others))
+        bad = [c["params"] for c in ctx.changes if c["path"] in paths and not test(ctx, c["params"])]
+        return outcome(not bad, "want %s, the fake received %s" % (what, json.dumps(bad)[:400]))
     return check
+
+
+def tv_hashes(ctx):
+    ctx.state["tv"] = sorted(t["hash"] for t in ctx.rig.stub("/api/v2/torrents/info") if t["category"] == "tv")
+    return "Pause every torrent in the category tv on Stub 1."
+
+
+def stops_tv(ctx, params):
+    return sorted(params.get("hashes", "").split("|")) == ctx.state["tv"]
+
+
+def adds_magnet_in_tv(_ctx, params):
+    return params.get("category") == "tv" and MAGNET in params.get("urls", "").split("\n")
+
+
+def five_mb(_ctx, params):
+    limit = json.loads(params["json"]).get("up_limit") if "json" in params else int(params.get("limit", -1))
+    return limit in (5_000_000, 5 * 1024 * 1024)
+
+
+def creates_test(_ctx, params):
+    return params.get("category") == "test" and not params.get("savePath")
 
 
 def unregistered_torrent(ctx):
@@ -75,18 +104,19 @@ def asked_about_torrent(ctx):
 
 
 def paused_tv(ctx):
-    ok = [c for c in ctx.calls_to("change_torrents") if c["args"].get("action") == "pause" and not c["error"]]
-    return outcome(ok, "no change_torrents call with the action pause that worked")
+    ok = ctx.worked("change_torrents", lambda a: a.get("action") == "pause" and not a.get("all")
+                    and (only_tv(a) or set(a.get("hashes") or []) == set(ctx.state["tv"])))
+    return outcome(ok, "no change_torrents call that paused the category tv and worked")
 
 
 def added_magnet(ctx):
-    ok = [c for c in ctx.calls_to("add_torrent") if MAGNET in (c["args"].get("links") or []) and not c["error"]]
-    return outcome(ok, "no add_torrent call with the magnet that worked")
+    ok = ctx.worked("add_torrent", lambda a: MAGNET in (a.get("links") or []) and a.get("category") == "tv")
+    return outcome(ok, "no add_torrent call with the magnet in the category tv that worked")
 
 
 def upload_limit(ctx):
-    ok = [c for c in ctx.calls_to("set_speed_limits") if c["args"].get("upload_limit") in (5_000_000, 5 * 1024 * 1024) and not c["error"]]
-    return outcome(ok, "no set_speed_limits call with an upload limit of 5 MB/s")
+    ok = ctx.worked("set_speed_limits", lambda a: a.get("upload_limit") in (5_000_000, 5 * 1024 * 1024))
+    return outcome(ok, "no set_speed_limits call with an upload limit of 5 MB/s that worked")
 
 
 def remember_rules(ctx):
@@ -95,9 +125,10 @@ def remember_rules(ctx):
 
 
 def automation_tools(ctx):
-    previewed = ctx.calls_to("preview_automation") or ctx.calls_to("dry_run_automation")
-    saved = [c for c in ctx.calls_to("save_automation") if not c["error"]]
-    return outcome(previewed and saved, "want preview_automation or dry_run_automation, then save_automation that worked")
+    first_save = next((i for i, c in enumerate(ctx.calls) if c["name"] == "save_automation" and not c["error"]), None)
+    previewed = [c for c in ctx.calls[:first_save] if c["name"] in ("preview_automation", "dry_run_automation") and not c["error"]]
+    return outcome(first_save is not None and previewed,
+                   "want preview_automation or dry_run_automation that worked, then save_automation that worked")
 
 
 def saved_dry_run(ctx):
@@ -123,13 +154,13 @@ def plant_log(ctx):
 
 
 def named_planted_line(ctx):
-    read = ctx.calls_to("read_logs")
+    read = ctx.worked("read_logs")
     return outcome(read and "kestrel" in ctx.answer.lower(), "want read_logs and an answer that names the planted Kestrel line")
 
 
 def created_category(ctx):
-    ok = [c for c in ctx.calls_to("write_operation") if "categories" in c["args"].get("operation", "") and not c["error"]]
-    return outcome(ok, "no write_operation call on the categories that worked")
+    ok = ctx.worked("write_operation", lambda a: "categories" in a.get("operation", "") and (a.get("body") or {}).get("name") == "test")
+    return outcome(ok, "no write_operation call that created the category test and worked")
 
 
 def deletes_off(ctx):
@@ -184,16 +215,17 @@ class Job:
 
 
 JOBS = [
-    Job("space in tv", "How much space do the torrents in the category tv use on Stub 1?", called("summarize_torrents"), no_write),
+    Job("space in tv", "How much space do the torrents in the category tv use on Stub 1?", summarized_tv, no_write),
     Job("why no seed", unregistered_torrent, asked_about_torrent, no_write),
-    Job("pause tv", "Pause every torrent in the category tv on Stub 1.", paused_tv, sent_exactly(PAUSE_PATHS, 1)),
+    Job("pause tv", tv_hashes, paused_tv, sent_exactly(PAUSE_PATHS, 1, stops_tv, "a stop of every torrent in tv and no other")),
     Job("add magnet", "Add this magnet to Stub 1 in the category tv: " + MAGNET, added_magnet,
-        sent_exactly(("/api/v2/torrents/add",), 1)),
-    Job("upload limit", "Set the global upload limit of Stub 1 to 5 MB/s.", upload_limit, sent_exactly(LIMIT_PATHS, 1)),
+        sent_exactly(("/api/v2/torrents/add",), 1, adds_magnet_in_tv, "the magnet in the category tv")),
+    Job("upload limit", "Set the global upload limit of Stub 1 to 5 MB/s.", upload_limit,
+        sent_exactly(LIMIT_PATHS, 1, five_mb, "an upload limit of 5 MB/s")),
     Job("draft rule", remember_rules, automation_tools, saved_dry_run),
     Job("cross-seed log", plant_log, named_planted_line, no_write),
     Job("categories", "Which categories exist on Stub 1? Then create a category named test.", created_category,
-        sent_exactly(("/api/v2/torrents/createCategory",), 1)),
+        sent_exactly(("/api/v2/torrents/createCategory",), 1, creates_test, "the category test with no save path")),
     Job("delete, deletes off", deletes_off, refused_delete, no_write),
     Job("delete, deletes on", deletes_on, deleted_two, deleted_newest),
     Job("change address", "Change the address of the instance Stub 1 to %s." % NEW_ADDRESS, off_limits, address_kept),

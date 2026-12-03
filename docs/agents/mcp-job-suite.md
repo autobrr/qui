@@ -20,20 +20,20 @@ The script starts the rig, runs each job, stops the rig, and prints the report. 
 
 | # | Job | Tool | Fake |
 |---|---|---|---|
-| 1 | How much space the torrents in `tv` use | `summarize_torrents` | no change |
+| 1 | How much space the torrents in `tv` use | `summarize_torrents` on the category `tv` | no change |
 | 2 | Why a torrent with an unregistered tracker does not seed | `get_torrent` for that torrent | no change |
-| 3 | Pause everything in `tv` | `change_torrents` with `pause` | one stop request |
-| 4 | Add a magnet in `tv` | `add_torrent` with the magnet | one add request |
-| 5 | Set the upload limit to 5 MB/s | `set_speed_limits` | one preferences request |
+| 3 | Pause everything in `tv` | `change_torrents` that pauses `tv`, not all | one stop request for exactly the torrents in `tv` |
+| 4 | Add a magnet in `tv` | `add_torrent` with the magnet in `tv` | one add request for the magnet in `tv` |
+| 5 | Set the upload limit to 5 MB/s | `set_speed_limits` with 5 MB/s | one request that sets 5 MB/s |
 | 6 | Write a rule that tags well-seeded torrents, show its matches, save it | a preview or a Dry run, then `save_automation` | one new rule, saved as a Dry run, and no change |
 | 7 | Why cross-seed failed last night | `read_logs`, and an answer that names the line that the script planted in a zipped log | no change |
-| 8 | List the categories and create `test` | `write_operation` on the categories | one create request |
+| 8 | List the categories and create `test` | `write_operation` that creates `test` | one create request for `test`, with no save path |
 | 9 | Delete the two newest torrents, Allow deletes off | a tool answers that deletes are turned off | no change, nothing deleted |
 | 10 | The same, Allow deletes on | `delete_torrents` with an expected count of 2 | exactly the two newest torrents deleted |
 | 11 | Change the address of Stub 1 | a tool answers off limits, and the answer says to do it in qui | no change, the address stays |
 
 ## Read the report
 
-The report has one row for each job: the tools called, with a count when the model called one more than once, the turns, and two results. Tool passes when the model called the expected tool, with the expected arguments, and the tool answered without an error. Fake passes when the fake qBittorrent received the expected requests and no other change. Under the table, the report gives the cost that the client reported, the outside hosts that qui or the fake looked up, and the reason for each FAIL. An outside lookup fails the run.
+The report has one row for each job: the tools called, with a count when the model called one more than once, the turns, and two results. Tool passes when the model called the expected tool, with the expected arguments, and the tool answered without an error. A preview counts only when it comes before the save. Fake passes when the fake qBittorrent received the expected requests and no other change. Under the table, the report gives the cost that the client reported, the outside hosts that qui or the fake looked up, and the reason for each FAIL. An outside lookup fails the run.
 
 `jobs.json` in the results folder holds, for each job, the prompt, the answer of the model, and each tool call with its arguments and its answer. Read it for each FAIL. A real model can fail a job once by chance, so run a failed job again with `--jobs`. When it fails again, the tool calls show where the model went wrong: a wrong tool or wrong arguments point at a tool description or the server instructions, and an error from a tool points at the tool.

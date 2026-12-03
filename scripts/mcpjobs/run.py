@@ -118,28 +118,30 @@ def run_client(command, url, key, workdir, prompt, timeout):
 
 
 def stub_state(rig):
-    return Counter({k: v for k, v in rig.stub("/_counts").items() if not k.startswith("? ")}), list(rig.stub("/_deleted"))
+    counts = Counter({k: v for k, v in rig.stub("/_counts").items() if not k.startswith("? ")})
+    return counts, list(rig.stub("/_deleted")), rig.stub("/_changes")
 
 
 def run_job(number, job, rig, recorder, args, url, out):
     ctx = Context(rig=rig)
     prompt = job.prompt(ctx) if callable(job.prompt) else job.prompt
-    counts, deleted = stub_state(rig)
+    counts, deleted, changes = stub_state(rig)
     recorder.take()
     workdir = tempfile.mkdtemp(prefix="client-", dir=out)
     client = run_client(args.client, url, rig.key, workdir, prompt, args.timeout)
     ctx.calls = tool_calls(recorder.take())
     ctx.answer = client["answer"]
-    after_counts, after_deleted = stub_state(rig)
+    after_counts, after_deleted, after_changes = stub_state(rig)
     ctx.counts = dict(after_counts - counts)
     ctx.deleted = [h for h in after_deleted if h not in deleted]
+    ctx.changes = after_changes[len(changes):]
     tool_ok, tool_why = job.tools(ctx)
     fake_ok, fake_why = job.fake(ctx)
     if client["code"] != 0:
         tool_ok, tool_why = False, "the client exited with %s: %s" % (client["code"], client["stderr"].strip()[-300:])
     return {"number": number, "job": job.name, "prompt": prompt, "tools": [c["name"] for c in ctx.calls], "turns": client["turns"],
             "cost": client["cost"], "seconds": round(client["seconds"], 1), "tool_ok": tool_ok, "tool_why": tool_why,
-            "fake_ok": fake_ok, "fake_why": fake_why, "answer": ctx.answer, "calls": ctx.calls, "fake": ctx.counts,
+            "fake_ok": fake_ok, "fake_why": fake_why, "answer": ctx.answer, "calls": ctx.calls, "fake": ctx.counts, "changes": ctx.changes,
             "deleted": ctx.deleted}
 
 
@@ -188,6 +190,7 @@ def main():
     args = parser.parse_args()
 
     numbers = [int(n) for n in args.jobs.split(",")] if args.jobs else range(1, len(JOBS) + 1)
+    args.out = os.path.abspath(args.out)
     os.makedirs(args.out, exist_ok=True)
     noegress = os.path.join(args.out, "noegress")
     subprocess.run(["go", "build", "-o", noegress, "./scripts/noegress"], cwd=REPO, check=True, env=dict(os.environ, GOPROXY="off"))
