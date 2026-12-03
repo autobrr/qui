@@ -155,10 +155,17 @@ export function getFieldLabel(field: string, t: TFunction): string {
   return t(`queryBuilder.fields.${field}`);
 }
 
+export function getRuleSkipFieldLabel(field: string | undefined, t: TFunction): string {
+  if (field === "includeHardlinks") {
+    return t("instances:preferences.workflowDialog.delete.includeHardlinkedCopies");
+  }
+  return t([`queryBuilder.fields.${field}`, "common:status.unknown"], { ns: "automations" });
+}
+
 export function getRuleSkipReason(skip: Partial<AutomationRuleSkip> | undefined, t: TFunction): string {
   return t("queryBuilder.ruleSkip", {
     ns: "automations",
-    field: t([`queryBuilder.fields.${skip?.field}`, "common:status.unknown"], { ns: "automations" }),
+    field: getRuleSkipFieldLabel(skip?.field, t),
     requires: skip?.requires,
   });
 }

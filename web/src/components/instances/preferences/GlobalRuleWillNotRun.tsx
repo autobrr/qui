@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { getRuleSkipFieldLabel } from "@/components/query-builder/constants"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useDebounce } from "@/hooks/useDebounce"
 import { api } from "@/lib/api"
@@ -30,14 +31,11 @@ export function GlobalRuleWillNotRun({ draft }: { draft: AutomationInput | null 
           <AlertTitle>{t("preferences.workflowDialog.global.willNotRunTitle")}</AlertTitle>
           <AlertDescription>
             <ul aria-label={t("preferences.workflowDialog.global.willNotRunTitle")} className="space-y-0.5">
-              {skips.map(skip => {
-                const field = t([`queryBuilder.fields.${skip.field}`, "common:status.unknown"], { ns: "automations" })
-                return (
-                  <li key={`${skip.instanceId}:${skip.field}`}>
-                    {t("preferences.workflowDialog.global.willNotRunLine", { instance: skip.instanceName, field, requires: skip.requires })}
-                  </li>
-                )
-              })}
+              {skips.map(skip => (
+                <li key={`${skip.instanceId}:${skip.field}`}>
+                  {t("preferences.workflowDialog.global.willNotRunLine", { instance: skip.instanceName, field: getRuleSkipFieldLabel(skip.field, t), requires: skip.requires })}
+                </li>
+              ))}
             </ul>
           </AlertDescription>
         </Alert>
