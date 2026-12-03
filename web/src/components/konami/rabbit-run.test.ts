@@ -217,18 +217,14 @@ describe("stepRabbitRun", () => {
     expect(gone.obstacles).toEqual([])
   })
 
-  it("ends the run when the rabbit meets an obstacle on the ground", () => {
-    const game = stepRabbitRun(running({ distance: 990, best: 12, obstacles: [{ id: 1, kind: "snail", x: RABBIT_X + 2 }] }), FRAME_MS, never)
+  it.each([
+    { name: "takes the score of the run as the best score when it beats the older one", distance: 990, best: 12, expected: 99 },
+    { name: "keeps an older best score that the run did not beat", distance: 20, best: 500, expected: 500 },
+  ])("ends the run when the rabbit meets an obstacle on the ground, and $name", ({ distance, best, expected }) => {
+    const game = stepRabbitRun(running({ distance, best, obstacles: [{ id: 1, kind: "snail", x: RABBIT_X + 2 }] }), FRAME_MS, never)
 
     expect(game.phase).toBe("over")
-    expect(game.best).toBe(scoreOf(game))
-  })
-
-  it("keeps an older best score that the run did not beat", () => {
-    const game = stepRabbitRun(running({ distance: 20, best: 500, obstacles: [{ id: 1, kind: "snail", x: RABBIT_X + 2 }] }), FRAME_MS, never)
-
-    expect(game.phase).toBe("over")
-    expect(game.best).toBe(500)
+    expect(game.best).toBe(expected)
   })
 
   it.each([

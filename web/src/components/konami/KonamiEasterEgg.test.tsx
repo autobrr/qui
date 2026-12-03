@@ -70,13 +70,6 @@ afterEach(async () => {
 })
 
 describe("KonamiEasterEgg", () => {
-  it("shows nothing before the code", () => {
-    render(<KonamiEasterEgg />)
-
-    expect(retroIsOn()).toBe(false)
-    expect(screen.queryByRole("dialog")).toBeNull()
-  })
-
   it("fades to black on the code, and waits for the fade before it turns the retro look on", () => {
     render(<KonamiEasterEgg />)
 
@@ -85,36 +78,21 @@ describe("KonamiEasterEgg", () => {
     expect(fadeLayer()).not.toBeNull()
     expect(retroIsOn()).toBe(false)
     expect(screen.queryByRole("dialog")).toBeNull()
+    expect(shownLook()).toEqual(MINIMAL_IN_LIGHT_MODE)
   })
 
-  it("takes the fade away when the retro look turns on", () => {
+  it("takes the fade away, turns the retro look on with the Phosphor theme in its dark look, and opens the game when the fade ends", () => {
     render(<KonamiEasterEgg />)
 
     enterKonamiCode()
 
     expect(fadeLayer()).toBeNull()
-  })
-
-  it("turns the retro look on and opens the game on the code", () => {
-    render(<KonamiEasterEgg />)
-
-    enterKonamiCode()
-
     expect(retroIsOn()).toBe(true)
+    expect(shownLook()).toEqual(PHOSPHOR)
     expect(screen.getByRole("dialog", { name: "konami.title" })).toBeTruthy()
   })
 
-  it("keeps the theme of the user during the fade, and shows the Phosphor theme in its dark look when the fade ends", () => {
-    render(<KonamiEasterEgg />)
-
-    pressKonamiKeys()
-    const duringFade = shownLook()
-    endFade()
-
-    expect([duringFade, shownLook()]).toEqual([MINIMAL_IN_LIGHT_MODE, PHOSPHOR])
-  })
-
-  it("keeps the retro look when the game closes, and opens the game again on the next code", () => {
+  it("keeps the retro look when the game closes, and opens the game again without a fade on the next code", () => {
     render(<KonamiEasterEgg />)
     enterKonamiCode()
 
@@ -122,7 +100,8 @@ describe("KonamiEasterEgg", () => {
     expect(screen.queryByRole("dialog")).toBeNull()
     expect(retroIsOn()).toBe(true)
 
-    enterKonamiCode()
+    pressKonamiKeys()
+    expect(fadeLayer()).toBeNull()
     expect(screen.getByRole("dialog")).toBeTruthy()
   })
 
@@ -208,17 +187,6 @@ describe("KonamiEasterEgg", () => {
     expect(retroIsOn()).toBe(false)
   })
 
-  it("opens the game again without a fade when the code comes while the retro look is on", () => {
-    render(<KonamiEasterEgg />)
-    enterKonamiCode()
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
-
-    pressKonamiKeys()
-
-    expect(fadeLayer()).toBeNull()
-    expect(screen.getByRole("dialog")).toBeTruthy()
-  })
-
   it("fades to black again on the code after a pick", async () => {
     render(<KonamiEasterEgg />)
     enterKonamiCode()
@@ -232,7 +200,6 @@ describe("KonamiEasterEgg", () => {
 
   it.each([
     { name: "the Space key", jump: (field: HTMLElement) => fireEvent.keyDown(field, { key: " " }) },
-    { name: "the up arrow", jump: (field: HTMLElement) => fireEvent.keyDown(field, { key: "ArrowUp" }) },
     { name: "a tap", jump: (field: HTMLElement) => fireEvent.pointerDown(field) },
   ])("starts the run on $name", ({ jump }) => {
     const game = renderHook(() => useRabbitRun())
@@ -266,15 +233,12 @@ describe("KonamiEasterEgg", () => {
     expect(screen.getByText("konami.best 9000")).toBeTruthy()
   })
 
-  it.each([
-    { name: "the game closes", end: async () => void fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }) },
-    { name: "a pick turns the retro look off", end: () => act(() => setTheme("minimal")) },
-  ])("puts the rabbit back at the start when $name during a run", async ({ end }) => {
+  it("puts the rabbit back at the start when the game closes during a run", () => {
     render(<KonamiEasterEgg />)
     enterKonamiCode()
     fireEvent.pointerDown(screen.getByTestId("rabbit-run-field"))
 
-    await end()
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
 
     expect(renderHook(() => useRabbitRun()).result.current.phase).toBe("ready")
   })

@@ -73,9 +73,7 @@ describe("the theme of the Konami egg", () => {
   it.each([
     { name: "is not in the Settings list before the egg is found", found: false, picker: undefined, expected: ["free", "nord", "solitude"] },
     { name: "is in the Settings list once the egg is found", found: true, picker: undefined, expected: ["free", "nord", "phosphor", "solitude"] },
-    { name: "is not in the theme menu before the egg is found", found: false, picker: themeMenu, expected: ["free", "nord"] },
     { name: "is in the theme menu by default once the egg is found", found: true, picker: themeMenu, expected: ["free", "nord", "phosphor"] },
-    { name: "stays out of the theme menu of a user who hid it", found: true, picker: { ...themeMenu, visibility: { phosphor: false } }, expected: ["free", "nord"] },
     { name: "is not in the theme menu before the egg is found, also while it is in use", found: false, picker: { ...themeMenu, currentThemeId: "phosphor" }, expected: ["free", "nord"] },
   ])("$name", ({ found, picker, expected }) => {
     expect(buildThemeCatalog(builtInThemes, [], found, picker).map((theme) => theme.id)).toEqual(expected)

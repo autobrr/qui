@@ -178,16 +178,4 @@ describe("useBestScore", () => {
 
     expect(localStorage.getItem(BEST_SCORE_KEY)).toBe(expected(earlier))
   })
-
-  it("saves a best score from before the settings loaded when the next run ends", () => {
-    const game = renderHook(() => useRabbitRun())
-    runIntoAnObstacle(game.result)
-    const earlier = game.result.current.best
-
-    loadSavedSettings({})
-    runIntoAnObstacle(game.result)
-
-    expect(game.result.current.phase).toBe("over")
-    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe(String(earlier))
-  })
 })

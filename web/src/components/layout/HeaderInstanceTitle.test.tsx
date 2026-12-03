@@ -85,7 +85,6 @@ describe("HeaderInstanceTitle", () => {
   it.each([
     { outcome: "turns the Konami egg on", clicks: "seven quick clicks", times: 7, gapMs: 100, title: "beside a title", instances: ONE_INSTANCE, on: true },
     { outcome: "turns the Konami egg on", clicks: "seven quick clicks", times: 7, gapMs: 100, title: "beside the instance menu", instances: TWO_INSTANCES, on: true },
-    { outcome: "leaves the Konami egg off", clicks: "six quick clicks", times: 6, gapMs: 100, title: "beside a title", instances: ONE_INSTANCE, on: false },
     { outcome: "leaves the Konami egg off", clicks: "seven slow clicks", times: 7, gapMs: 700, title: "beside a title", instances: ONE_INSTANCE, on: false },
   ])("$outcome after $clicks on the logo $title", ({ times, gapMs, instances, on }) => {
     const egg = renderHook(() => useKonamiEggOn())

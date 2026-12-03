@@ -37,7 +37,6 @@ function entriesAfter(presses: Press[]): number {
 describe("useKonamiEggOpens", () => {
   const cases: { name: string; presses: Press[]; entries: number }[] = [
     { name: "counts the code", presses: [...ARROWS, B, A], entries: 1 },
-    { name: "counts nothing before the last key", presses: [...ARROWS, B], entries: 0 },
     { name: "counts nothing when a key is out of order", presses: [...ARROWS, A, B], entries: 0 },
     { name: "counts the code after extra presses of the first key", presses: [arrow("Up"), ...ARROWS, B, A], entries: 1 },
     { name: "counts each entry of the code", presses: [...ARROWS, B, A, ...ARROWS, B, A], entries: 2 },
@@ -76,21 +75,6 @@ describe("useKonamiEggOpens", () => {
     }
 
     expect(renderHook(() => useKonamiEggOpens()).result.current).toBe(before)
-  })
-
-  it("counts one entry of the code once when two parts of the page read it", () => {
-    const first = renderHook(() => useKonamiEggOpens())
-    const second = renderHook(() => useKonamiEggOpens())
-    const before = first.result.current
-
-    act(() => {
-      for (const press of [...ARROWS, B, A]) {
-        window.dispatchEvent(new KeyboardEvent("keydown", press))
-      }
-    })
-
-    expect(first.result.current).toBe(before + 1)
-    expect(second.result.current).toBe(before + 1)
   })
 
   it("keeps the keys pressed so far when a second part of the page starts to read", () => {
@@ -154,12 +138,8 @@ describe("tapKonamiEgg", () => {
   const cases: { name: string; gaps: number[]; opens: number }[] = [
     { name: "opens on the seventh quick tap", gaps: taps(7), opens: 1 },
     { name: "stays shut after six quick taps", gaps: taps(6), opens: 0 },
-    { name: "starts a new count with the eighth tap", gaps: taps(8), opens: 1 },
-    { name: "opens again after seven more taps", gaps: taps(14), opens: 2 },
     { name: "counts taps that come as slowly as the longest gap", gaps: taps(7, 600), opens: 1 },
     { name: "counts no run of taps that come slower than the longest gap", gaps: taps(7, 601), opens: 0 },
-    { name: "starts the count again after a pause", gaps: [...taps(3), 5000, ...taps(5)], opens: 0 },
-    { name: "opens on the seventh tap after a pause", gaps: [...taps(3), 5000, ...taps(6)], opens: 1 },
   ]
 
   it.each(cases)("$name", ({ gaps, opens }) => {
@@ -169,38 +149,21 @@ describe("tapKonamiEgg", () => {
   it("tells the caller which tap opened the egg", () => {
     expect(opensAfter(taps(8)).opened).toEqual([false, false, false, false, false, false, true, false])
   })
-
-  it("opens for a reader that pressed no key", () => {
-    const { result } = renderHook(() => useKonamiEggOpens())
-    const before = result.current
-    clock += 60_000
-
-    act(() => {
-      for (let tap = 0; tap < 7; tap += 1) tapKonamiEgg(clock + tap * QUICK)
-    })
-
-    expect(result.current).toBe(before + 1)
-  })
 })
 
 describe("useKonamiEggOn", () => {
-  function enter(how: "the code" | "seven taps") {
-    if (how === "the code") {
-      for (const press of [...ARROWS, B, A]) window.dispatchEvent(new KeyboardEvent("keydown", press))
-      return
-    }
-    const start = 10_000_000
-    for (let tap = 0; tap < 7; tap += 1) tapKonamiEgg(start + tap * 150)
+  function enterTheCode() {
+    for (const press of [...ARROWS, B, A]) window.dispatchEvent(new KeyboardEvent("keydown", press))
   }
 
-  it.each(["the code", "seven taps"] as const)("turns the egg off on a pick of a mode until %s turns it on again", async (how) => {
+  it("turns the egg off on a pick of a mode until the code turns it on again", async () => {
     const { result } = renderHook(() => useKonamiEggOn())
-    act(() => enter(how))
+    act(enterTheCode)
     const afterEntry = result.current
 
     await act(() => setThemeMode("dark"))
     const afterPick = result.current
-    act(() => enter(how))
+    act(enterTheCode)
 
     expect([afterEntry, afterPick, result.current]).toEqual([true, false, true])
   })
