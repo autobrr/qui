@@ -50,6 +50,8 @@ async function readSource(file: File, id: string): Promise<ImportSource> {
 
 type ChosenTargets = Omit<ImportTargets, "takenNames">
 
+type ImportRequest = ChosenTargets & { sources: ImportSource[] }
+
 function targetOf(value: string): ImportTarget {
   return value === "global" ? "global" : Number(value)
 }
@@ -96,7 +98,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
   const partName = (part: RulePart) => part.kind === "global" ? globalName : part.name
 
   const runImport = useMutation({
-    mutationFn: async (chosen: ChosenTargets): Promise<ImportLine[]> => {
+    mutationFn: async ({ sources, ...chosen }: ImportRequest): Promise<ImportLine[]> => {
       const targets = chosenTargets(chosen)
       const takenNames = new Map(await Promise.all(targets.map(async target => [target, await currentRuleNames(queryClient, target)] as const)))
       const steps = planWorkflowImport(sources, { ...chosen, takenNames })
@@ -114,6 +116,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
 
   const startImport = () => {
     runImport.mutate({
+      sources,
       plain: showPlainTarget && target ? targetOf(target) : null,
       parts: Object.fromEntries(inputs.parts.map(part => [part.key, partTargetOf(partPick(part.key, part.part))])),
     })
@@ -166,10 +169,10 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               </span>
             </div>
 
-            <div className="flex min-h-[calc(min(200px,30dvh)+1.375rem)] flex-auto flex-col gap-2">
+            <div className={files.length > 0 ? "flex shrink-0 flex-col gap-2" : "flex min-h-[calc(min(200px,30dvh)+1.375rem)] flex-auto flex-col gap-2"}>
               <Label>{t("preferences.workflowsOverview.workflowImport.pasteLabel")}</Label>
               <JsonEditor
-                fill
+                size={files.length > 0 ? "short" : "fill"}
                 aria-label={t("preferences.workflowsOverview.workflowImport.pasteLabel")}
                 placeholder={t("preferences.workflowsOverview.workflowImport.placeholder")}
                 value={paste}

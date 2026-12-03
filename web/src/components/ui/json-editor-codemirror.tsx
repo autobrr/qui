@@ -40,7 +40,13 @@ const quiTheme = EditorView.theme({
 const quiHighlight = HighlightStyle.define(codeHighlightClasses)
 
 const parseLinter = jsonParseLinter()
-const jsonLint = linter((view) => parseLinter(view).map((d) => ({ ...d, to: view.state.doc.lineAt(d.from).to })))
+
+function isBlank(view: EditorView) {
+  for (const chunk of view.state.doc.iter()) if (chunk.trim() !== "") return false
+  return true
+}
+
+const jsonLint = linter((view) => isBlank(view) ? [] : parseLinter(view).map((d) => ({ ...d, to: view.state.doc.lineAt(d.from).to })))
 
 const baseExtensions = [json(), jsonLint, quiTheme, syntaxHighlighting(quiHighlight), EditorView.lineWrapping]
 
@@ -50,10 +56,21 @@ const fillTheme = EditorView.theme({
   ".cm-content, .cm-gutter": { minHeight: "calc(min(200px, 30dvh) - 2px)" },
 })
 
-export default function JsonEditorCodeMirror({ value, onChange, placeholder, "aria-label": ariaLabel, fill = false }: JsonEditorProps) {
+const shortTheme = EditorView.theme({
+  ".cm-content, .cm-gutter": { minHeight: "calc(5rem - 2px)" },
+})
+
+const sizes = {
+  default: { theme: [], heights: { minHeight: "200px", maxHeight: "50dvh" } },
+  fill: { theme: [fillTheme], heights: { minHeight: undefined, maxHeight: undefined } },
+  short: { theme: [shortTheme], heights: { minHeight: "5rem", maxHeight: "min(200px, 30dvh)" } },
+}
+
+export default function JsonEditorCodeMirror({ value, onChange, placeholder, "aria-label": ariaLabel, size }: JsonEditorProps) {
+  const { theme, heights } = sizes[size ?? "default"]
   const extensions = useMemo(
-    () => [...baseExtensions, ...(fill ? [fillTheme] : []), EditorView.contentAttributes.of({ "aria-label": ariaLabel })],
-    [ariaLabel, fill]
+    () => [...baseExtensions, ...theme, EditorView.contentAttributes.of({ "aria-label": ariaLabel })],
+    [ariaLabel, theme]
   )
   return (
     <CodeMirror
@@ -63,9 +80,8 @@ export default function JsonEditorCodeMirror({ value, onChange, placeholder, "ar
       theme="none"
       extensions={extensions}
       basicSetup={{ foldGutter: false, autocompletion: false }}
-      className={fill ? "flex min-h-0 flex-auto flex-col" : undefined}
-      minHeight={fill ? undefined : "200px"}
-      maxHeight={fill ? undefined : "50dvh"}
+      className={size === "fill" ? "flex min-h-0 flex-auto flex-col" : undefined}
+      {...heights}
     />
   )
 }

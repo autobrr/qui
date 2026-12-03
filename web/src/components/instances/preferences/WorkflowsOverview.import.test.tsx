@@ -221,6 +221,32 @@ describe("WorkflowsOverview Import", () => {
     expect(mocks.creates.map(create => create.payload.name)).toEqual(["From file", "Pasted"])
   })
 
+  it("imports the files read just before Import is clicked", async () => {
+    const { container } = await renderOverview()
+    fireEvent.click(await headerImport(container))
+
+    const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify({ name: "Pasted", conditions: { schemaVersion: "1" } }) } })
+    let finishRead: (text: string) => void = () => {}
+    const file = new File([""], "slow.json", { type: "application/json" })
+    vi.spyOn(file, "text").mockReturnValue(new Promise(resolve => {
+      finishRead = resolve
+    }))
+    fireEvent.change(within(dialog).getByLabelText("Choose files"), { target: { files: [file] } })
+
+    const importButton = within(dialog).getByRole("button", { name: "Import" })
+    const clickOnEnable = new MutationObserver(() => {
+      if (importButton.hasAttribute("disabled")) return
+      clickOnEnable.disconnect()
+      importButton.click()
+    })
+    clickOnEnable.observe(importButton, { attributes: true, attributeFilter: ["disabled"] })
+    finishRead(JSON.stringify({ name: "From file", conditions: { schemaVersion: "1" } }))
+
+    await within(dialog).findByText("2 workflows imported into seedbox")
+    expect(mocks.creates.map(create => create.payload.name)).toEqual(["From file", "Pasted"])
+  })
+
   it("shows a file that cannot be read as one failed line and does not import the file it replaced", async () => {
     const { container } = await renderOverview()
     fireEvent.click(await headerImport(container))
