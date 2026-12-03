@@ -28,7 +28,7 @@ type deleteTorrentsInput struct {
 }
 
 type deleteTorrentsOutput struct {
-	Deleted      int  `json:"deleted" jsonschema:"the number of torrents that qui deleted"`
+	Deleted      int  `json:"deleted" jsonschema:"the number of counted torrents that qui sent to qBittorrent to delete; a torrent that another client removed during the call is in this number too"`
 	DeletedFiles bool `json:"deleted_files" jsonschema:"whether qui deleted their files too"`
 }
 
