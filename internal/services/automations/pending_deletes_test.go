@@ -17,6 +17,19 @@ import (
 
 const pendingYear = 365 * 24 * 3600
 
+func TestPendingDeletesMarkAGlobalRuleInTheWaitSummary(t *testing.T) {
+	rig := newPendingRig(t, waitRunTorrents)
+	rule := waitDeleteRule(0, new(pendingYear), unregisteredIs("true"))
+	rule.Owner = models.GlobalRuleOwner()
+	rule, err := rig.rules.Create(t.Context(), rule)
+	require.NoError(t, err)
+
+	lines := rig.run(rule)
+	require.Len(t, lines, 1)
+	requireStartedLine(t, lines[0], rule, 3)
+	require.Contains(t, string(lines[0].Details), `"global":true`)
+}
+
 func TestPendingDeletesReportEachTorrentOnceWhenItStartsAndLeavesTheWait(t *testing.T) {
 	rig := newPendingRig(t, waitRunTorrents)
 	rule := rig.createRule(waitDeleteRule(0, new(pendingYear), unregisteredIs("true")))

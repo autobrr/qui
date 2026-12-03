@@ -31,7 +31,9 @@ import type {
   AutomationPreviewResult,
   AutomationRule,
   GlobalAutomation,
+  GlobalCheckResult,
   GlobalRunResult,
+  MoveToGlobalResult,
   PendingDeleteList,
   BackupManifest,
   BackupRun,
@@ -2272,6 +2274,20 @@ class ApiClient {
       }
       throw error
     }
+  }
+
+  async checkGlobalAutomation(payload: AutomationInput): Promise<GlobalCheckResult> {
+    return this.request<GlobalCheckResult>("/automations/global/check", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    })
+  }
+
+  async moveAutomationToGlobal(instanceId: number, ruleId: number): Promise<MoveToGlobalResult> {
+    return this.request<MoveToGlobalResult>("/automations/global/move", {
+      method: "POST",
+      body: JSON.stringify({ instanceId, ruleId }),
+    })
   }
 
   async getAutomationActivity(instanceId: number, limit?: number): Promise<AutomationActivity[]> {

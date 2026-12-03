@@ -63,6 +63,7 @@ import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
+import { createScopedRule, dryRunScopedRule, invalidateRules, previewScopedRule, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
 import { useIncognito } from "@/lib/incognito"
 import { withBasePath } from "@/lib/base-url"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
@@ -72,12 +73,12 @@ import { conditionReadsStateUnregistered, conditionReadsVerdict, DEFAULT_DELETE_
 import { isMovePathServerError, isVisiblyRelativeMovePath } from "@/lib/move-path"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { previewActionOf } from "@/lib/workflow-preview"
-import { ACTION_LABEL_KEYS, ACTION_RUN_ORDER, ALLOWANCE_DECIMAL_UNITS, allowanceInputOf, firstActionCondition, freeSpaceSourceOf, getSwitchedOffActions, getTrackerMatchMode, getTrackerTokens, hasMixedActionConditions, invalidateWorkflows, type ActionType, type SwitchedOffActions, type TrackerMatchMode } from "@/lib/workflow-utils"
+import { ACTION_LABEL_KEYS, ACTION_RUN_ORDER, ALLOWANCE_DECIMAL_UNITS, allowanceInputOf, firstActionCondition, freeSpaceSourceOf, getSwitchedOffActions, getTrackerMatchMode, getTrackerTokens, hasMixedActionConditions, type ActionType, type SwitchedOffActions, type TrackerMatchMode } from "@/lib/workflow-utils"
 import { cn, formatBytes, normalizeTrackerDomains } from "@/lib/utils"
 import { BYTES_PER_UNIT, unitLabel } from "@/lib/unit-format"
 import type {
   ActionConditions,
-  Automation,
+  AutomationRule,
   AutomationActivity,
   AutomationInput,
   AutomationPreviewResult,
@@ -111,6 +112,8 @@ import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { DeleteWaitField } from "./DeleteWaitField"
+import { GlobalRuleWillNotRun } from "./GlobalRuleWillNotRun"
+import { GlobalRunInstancePicker, RunGlobalWorkflowNowDialog } from "./GlobalRuleDialogs"
 import { RunWorkflowNowDialog } from "./RunWorkflowNowDialog"
 import { DryRunToggle, WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
 import { EDITING, workflowSaveFlowReducer } from "@/lib/workflow-save-flow"
@@ -122,8 +125,9 @@ let ruleIdCounter = 0
 interface WorkflowDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  instanceId: number
-  rule: Automation | null
+  scope: WorkflowScope
+  startInstanceId?: number
+  rule: AutomationRule | null
   onSuccess?: () => void
 }
 
@@ -144,6 +148,8 @@ const CONTENT_LAYOUT_OPTIONS = [
 const CONTENT_LAYOUT_VALUES = CONTENT_LAYOUT_OPTIONS.map(o => o.value)
 
 const COMBINABLE_ACTIONS: ActionType[] = ACTION_RUN_ORDER.filter(action => action !== "delete")
+
+const GLOBAL_COMBINABLE_ACTIONS: ActionType[] = COMBINABLE_ACTIONS.filter(action => action !== "exportToInstance" && action !== "transferToInstance")
 
 const DRY_RUN_ACTION_LABEL_KEYS: Record<AutomationActivity["action"], string> = {
   deleted_ratio: "preferences.workflowDialog.dryRun.actions.deletedRatio",
@@ -346,6 +352,9 @@ const BUILTIN_GROUPS = [
     descriptionKey: "preferences.workflowDialog.grouping.builtIn.hardlinkSignature.description",
   },
 ] as const
+
+const GLOBAL_BUILTIN_GROUPS = BUILTIN_GROUPS.filter(group => group.id !== "hardlink_signature")
+const GLOBAL_GROUP_KEYS = AVAILABLE_GROUP_KEYS.filter(key => key !== "hardlinkSignature")
 
 const AMBIGUOUS_POLICY_NONE_VALUE = "__none__"
 
@@ -599,8 +608,13 @@ const PATH_TEMPLATE_EXAMPLE = "/data/{{ .Category }}"
 const MOVE_PATH_DOCS_URL = "https://getqui.com/docs/features/automations/#move-path-templates"
 const EXPORT_PATH_DOCS_URL = "https://getqui.com/docs/features/automations/#save-path-templates"
 
-export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess }: WorkflowDialogProps) {
+export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rule, onSuccess }: WorkflowDialogProps) {
   const { t } = useTranslation("instances")
+  const isGlobal = scope.kind === "global"
+  const { instances, isLoading: instancesLoading, error: instancesError } = useInstances()
+  const activeInstances = useMemo(() => (instances ?? []).filter(instance => instance.isActive), [instances])
+  const [pickedInstanceId, setPickedInstanceId] = useState<number | null>(null)
+  const instanceId = scope.kind === "instance" ? scope.instanceId : pickedInstanceId ?? startInstanceId ?? activeInstances[0]?.id ?? 0
   const incognito = useIncognito()
   const queryClient = useQueryClient()
   const scoreMultiplierDisabledFields = useMemo(() => {
@@ -643,6 +657,9 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   const livePreviewPageSize = 5
   const livePreviewRequestRef = useRef(0)
   const isHydrating = useRef(true)
+  const offeredActions = isGlobal ? GLOBAL_COMBINABLE_ACTIONS : COMBINABLE_ACTIONS
+  const offeredBuiltInGroups = isGlobal ? GLOBAL_BUILTIN_GROUPS : BUILTIN_GROUPS
+  const offeredGroupKeys = isGlobal ? GLOBAL_GROUP_KEYS : AVAILABLE_GROUP_KEYS
 
   const trackersQuery = useInstanceTrackers(instanceId, { enabled: open })
   const indexerTrackerDomainsQuery = useIndexerTrackerDomains({ enabled: open })
@@ -651,7 +668,6 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   const { data: metadata } = useInstanceMetadata(instanceId)
   const { data: targetMetadata, isLoading: targetMetadataLoading } = useInstanceMetadata(formState.exprExportTargetInstanceId ?? 0)
   const { data: capabilities } = useInstanceCapabilities(instanceId, { enabled: open })
-  const { instances, isLoading: instancesLoading, error: instancesError } = useInstances()
   const {
     data: allExternalPrograms,
     isError: externalProgramsError,
@@ -674,27 +690,27 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   })
   const hasNotificationTargets = (notificationTargets ?? []).length > 0
 
-  const supportsFreeSpaceAtPath = capabilities?.supportsFreeSpaceAtPath
+  const supportsFreeSpaceAtPath = isGlobal || capabilities?.supportsFreeSpaceAtPath
   const supportsPathAutocomplete = capabilities?.supportsPathAutocomplete ?? false
   const ruleInstance = useMemo(() => instances?.find(i => i.id === instanceId), [instances, instanceId])
   const hasLocalFilesystemAccess = ruleInstance?.hasLocalFilesystemAccess ?? false
-  const hasTrustedIdentity = ruleInstance?.capabilities.trustedIdentity ?? false
-  const isRemoteInstance = ruleInstance?.filesystemMode === "remote"
-  const pathSourceWindowsBlocked = hasLocalFilesystemAccess && capabilities?.supportsFreeSpacePathSource === false
-  const canRead = ruleInstance?.capabilities.read ?? false
+  const hasTrustedIdentity = isGlobal || (ruleInstance?.capabilities.trustedIdentity ?? false)
+  const isRemoteInstance = !isGlobal && ruleInstance?.filesystemMode === "remote"
+  const pathSourceWindowsBlocked = !isGlobal && hasLocalFilesystemAccess && capabilities?.supportsFreeSpacePathSource === false
+  const canRead = isGlobal || (ruleInstance?.capabilities.read ?? false)
   const pathSourceAvailable = canRead && !pathSourceWindowsBlocked
-  const allowanceSourceAvailable = (ruleInstance?.capabilities.identity ?? false) && !pathSourceWindowsBlocked
+  const allowanceSourceAvailable = (isGlobal || (ruleInstance?.capabilities.identity ?? false)) && !pathSourceWindowsBlocked
 
   const fieldCapabilities = useMemo<Capabilities>(
     () => ({
-      supportsLiveReannounce: capabilities?.supportsLiveReannounce ?? false,
-      supportsListFieldsV5: capabilities?.supportsListFieldsV5 ?? false,
-      supportsTrackerHealth: capabilities?.supportsTrackerHealth ?? false,
-      supportsListCreatedBy: capabilities?.supportsListCreatedBy ?? false,
+      supportsLiveReannounce: isGlobal || (capabilities?.supportsLiveReannounce ?? false),
+      supportsListFieldsV5: isGlobal || (capabilities?.supportsListFieldsV5 ?? false),
+      supportsTrackerHealth: isGlobal || (capabilities?.supportsTrackerHealth ?? false),
+      supportsListCreatedBy: isGlobal || (capabilities?.supportsListCreatedBy ?? false),
       read: canRead,
       trustedIdentity: hasTrustedIdentity,
     }),
-    [capabilities, canRead, hasTrustedIdentity]
+    [capabilities, canRead, hasTrustedIdentity, isGlobal]
   )
   const simpleSortDisabledFields = useMemo(() => {
     const reason = t("preferences.workflowDialog.priority.notSupportedForSimpleSort")
@@ -871,7 +887,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   }, [trackerCustomizationMaps])
 
   const groupedConditionOptions = useMemo<GroupOption[]>(() => {
-    const options: GroupOption[] = BUILTIN_GROUPS.map((group) => ({
+    const options: GroupOption[] = offeredBuiltInGroups.map((group) => ({
       id: group.id,
       label: t(group.labelKey),
       description: t(group.descriptionKey),
@@ -889,7 +905,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       })
     }
     return options
-  }, [formState.exprGrouping?.groups, t])
+  }, [formState.exprGrouping?.groups, offeredBuiltInGroups, t])
 
   const nonSelfInstances = useMemo(
     () => instances ? instances.filter(i => i.id !== instanceId) : undefined,
@@ -1650,7 +1666,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   )
 
   const previewMutation = useMutation({
-    mutationFn: async ({ input, view }: { input: FormState; view: PreviewView; requestId: number }) => {
+    mutationFn: async ({ input, view, onInstance }: { input: FormState; view: PreviewView; requestId: number; onInstance: number }) => {
       const payload = {
         ...buildPayload(input),
         previewLimit: previewPageSize,
@@ -1659,7 +1675,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       }
       const minDelay = new Promise(resolve => setTimeout(resolve, 1000))
       try {
-        const result = await api.previewAutomation(instanceId, payload)
+        const result = await previewScopedRule(scope, onInstance, payload)
         await minDelay
         return result
       } catch (error) {
@@ -1681,10 +1697,23 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     setPreviewView("needed")
     dispatchSaveFlow({ type: "previewStarted" })
     previewRequestRef.current += 1
-    previewMutation.mutate({ input, view: "needed", requestId: previewRequestRef.current })
-  }, [previewMutation])
+    previewMutation.mutate({ input, view: "needed", requestId: previewRequestRef.current, onInstance: instanceId })
+  }, [instanceId, previewMutation])
 
-  const loadMorePreview = useMutation({
+  const pickInstance = (onInstance: number) => {
+    saveCheckRun.current += 1
+    setPickedInstanceId(onInstance)
+    setLivePreviewResult(null)
+  }
+
+  const changePreviewInstance = (onInstance: number) => {
+    pickInstance(onInstance)
+    dispatchSaveFlow({ type: "previewStarted" })
+    previewRequestRef.current += 1
+    previewMutation.mutate({ input: formState, view: previewView, requestId: previewRequestRef.current, onInstance })
+  }
+
+  const loadMorePreview = useMutation<AutomationPreviewResult, Error, number>({
     mutationFn: async () => {
       if (!previewResult) {
         throw new Error("Preview data not available")
@@ -1695,12 +1724,14 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         previewOffset: previewResult.examples.length,
         previewView: previewView,
       }
-      return api.previewAutomation(instanceId, payload)
+      return previewScopedRule(scope, instanceId, payload)
     },
-    onSuccess: (result) => {
+    onSuccess: (result, requestId) => {
+      if (requestId !== previewRequestRef.current) return
       dispatchSaveFlow({ type: "morePreviewLoaded", result })
     },
-    onError: (error) => {
+    onError: (error, requestId) => {
+      if (requestId !== previewRequestRef.current) return
       toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.loadMoreFailed"))
     },
   })
@@ -1709,7 +1740,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     if (!previewResult) {
       return
     }
-    loadMorePreview.mutate()
+    loadMorePreview.mutate(previewRequestRef.current)
   }
 
   const movePathClientError = isVisiblyRelativeMovePath(formState.exprMovePath)? t("preferences.workflowDialog.move.errors.mustBeAbsolute"): null
@@ -1727,17 +1758,17 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
   }
 
   const dryRunNowMutation = useMutation({
-    mutationFn: async (input: FormState) => {
+    mutationFn: async ({ input, onInstance }: { input: FormState; onInstance: number }) => {
       const payload = buildPayload(input)
-      return api.dryRunAutomation(instanceId, {
+      return dryRunScopedRule(scope, onInstance, {
         ...payload,
         enabled: true,
         dryRun: true,
       })
     },
-    onSuccess: async (result) => {
+    onSuccess: async (result, { onInstance }) => {
       toast.success(t("preferences.workflowDialog.toast.dryRunCompleted"))
-      void queryClient.invalidateQueries({ queryKey: ["automation-activity", instanceId] })
+      void queryClient.invalidateQueries({ queryKey: ["automation-activity", onInstance] })
 
       if (result.activities && result.activities.length > 0) {
         const events = [...result.activities].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
@@ -1748,7 +1779,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
 
       if (result.activityIds && result.activityIds.length > 0) {
         try {
-          const activities = await api.getAutomationActivity(instanceId, 1000)
+          const activities = await api.getAutomationActivity(onInstance, 1000)
           const activityIDSet = new Set(result.activityIds)
           const events = activities
             .filter((activity) => activityIDSet.has(activity.id))
@@ -1782,6 +1813,15 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     latestDryRunEvents.length > 0 ||
     latestDryRunError !== null ||
     latestDryRunStartedAt !== null
+
+  const globalDraft = useMemo(() => {
+    if (!open || !isGlobal) return null
+    try {
+      return buildPayload(formState)
+    } catch {
+      return null
+    }
+  }, [buildPayload, formState, isGlobal, open])
 
   const livePreviewPayloadKey = useMemo(() => {
     if (!open) return ""
@@ -1828,7 +1868,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
 
     const timeout = setTimeout(async () => {
       try {
-        const result = await api.previewAutomation(instanceId, JSON.parse(livePreviewPayloadKey))
+        const result = await previewScopedRule(scope, instanceId, JSON.parse(livePreviewPayloadKey))
         if (livePreviewRequestRef.current !== requestID) return
         setLivePreviewResult(result)
       } catch (error) {
@@ -1843,7 +1883,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     }, 400)
 
     return () => clearTimeout(timeout)
-  }, [instanceId, livePreviewPayloadKey, t])
+  }, [instanceId, livePreviewPayloadKey, scope, t])
 
   const handleRunDryRunNow = () => {
     const dryRunInput: FormState = { ...formState }
@@ -1888,7 +1928,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     setLatestDryRunEvents([])
     setLatestDryRunError(null)
     setActivityRunDialog(null)
-    dryRunNowMutation.mutate(dryRunInput)
+    dryRunNowMutation.mutate({ input: dryRunInput, onInstance: instanceId })
   }
 
   const validateExportTarget = useCallback((state: FormState): boolean => {
@@ -1921,6 +1961,8 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     if (!previewResult) return
     setPreviewView(newView)
     setIsLoadingPreviewView(true)
+    previewRequestRef.current += 1
+    const requestId = previewRequestRef.current
     try {
       const payload = {
         ...buildPayload(formState),
@@ -1928,9 +1970,11 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         previewOffset: 0,
         previewView: newView,
       }
-      const result = await api.previewAutomation(instanceId, payload)
+      const result = await previewScopedRule(scope, instanceId, payload)
+      if (requestId !== previewRequestRef.current) return
       dispatchSaveFlow({ type: "previewLoaded", result })
     } catch (error) {
+      if (requestId !== previewRequestRef.current) return
       toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.switchViewFailed"))
     } finally {
       setIsLoadingPreviewView(false)
@@ -1970,7 +2014,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
           previewOffset: offset,
           previewView,
         }
-        const result = await api.previewAutomation(instanceId, payload)
+        const result = await previewScopedRule(scope, instanceId, payload)
         allItems.push(...result.examples)
         offset += pageSize
         if (result.examples.length === 0) break
@@ -1991,14 +2035,14 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
     mutationFn: async (input: FormState) => {
       const payload = buildPayload(input)
       if (rule) {
-        return api.updateAutomation(instanceId, rule.id, payload)
+        return updateScopedRule(scope, rule.id, payload)
       }
-      return api.createAutomation(instanceId, payload)
+      return createScopedRule(scope, payload)
     },
     onSuccess: () => {
       toast.success(t("preferences.workflowDialog.toast.workflowSaved", { action: rule ? "updated" : "created" }))
       onOpenChange(false)
-      invalidateWorkflows(queryClient, instanceId)
+      invalidateRules(queryClient, scope)
       onSuccess?.()
     },
     onError: (error) => {
@@ -2124,12 +2168,13 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
       saveCheckRun.current += 1
       const checkRun = saveCheckRun.current
       const validation = await api.validateAutomationRegex(instanceId, payload).catch(() => null)
+      if (checkRun !== saveCheckRun.current) return
       if (validation && !validation.valid && validation.errors.length > 0) {
         setRegexErrors(validation.errors)
         toast.error(t("preferences.workflowDialog.toast.invalidRegexPatternUnsupported"))
         return
       }
-      if (checkRun !== saveCheckRun.current || JSON.stringify(currentForm.current) !== JSON.stringify(submitState)) return
+      if (JSON.stringify(currentForm.current) !== JSON.stringify(submitState)) return
     }
 
     if (!submitState.enabled) {
@@ -2150,11 +2195,15 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
           <div ref={dropdownContainerRef} className="absolute inset-0 pointer-events-none overflow-visible" style={{ zIndex: 100 }}>
           </div>
           <DialogHeader>
-            <DialogTitle>{rule ? t("preferences.workflowDialog.editWorkflow") : t("preferences.workflowDialog.addWorkflow")}</DialogTitle>
+            <DialogTitle>
+              {isGlobal
+                ? rule ? t("preferences.workflowDialog.global.editTitle") : t("preferences.workflowDialog.global.addTitle")
+                : rule ? t("preferences.workflowDialog.editWorkflow") : t("preferences.workflowDialog.addWorkflow")}
+            </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
             <div className="flex-1 overflow-y-auto space-y-3 sm:pr-1">
-              <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
+              <div className={cn("grid gap-3 lg:items-end", isGlobal ? "lg:grid-cols-[1fr_auto_auto]" : "lg:grid-cols-[1fr_auto]")}>
                 <div className="space-y-1.5">
                   <Label htmlFor="rule-name">{t("preferences.workflowDialog.nameLabel")}</Label>
                   <Input
@@ -2178,7 +2227,20 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                   />
                   <Label htmlFor="all-trackers" className="text-sm cursor-pointer whitespace-nowrap">{t("preferences.workflowDialog.allTrackers")}</Label>
                 </div>
+                {isGlobal && (
+                  <div className="flex items-center lg:h-[38px]">
+                    <GlobalRunInstancePicker
+                      instances={activeInstances}
+                      value={instanceId}
+                      onChange={pickInstance}
+                      disabled={activeInstances.length === 0}
+                      help={t("preferences.workflowDialog.global.pickerHint")}
+                    />
+                  </div>
+                )}
               </div>
+
+              {isGlobal && <GlobalRuleWillNotRun draft={globalDraft} />}
 
               {!formState.applyToAllTrackers && (
                 <div className="space-y-1.5">
@@ -2565,7 +2627,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                     <div className="rounded-sm border border-border/50 bg-background p-2 text-xs space-y-1.5">
                       <p className="font-medium text-foreground">{t("preferences.workflowDialog.grouping.builtInTitle")}</p>
                       <div className="space-y-1">
-                        {BUILTIN_GROUPS.map((group) => (
+                        {offeredBuiltInGroups.map((group) => (
                           <div key={group.id}>
                             <p className="font-medium">{t(group.labelKey)}</p>
                             <p className="text-muted-foreground">{t(group.descriptionKey)}</p>
@@ -2633,7 +2695,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                     </Label>
                     {!formState.deleteEnabled && enabledActionsCount > 0 && (() => {
                       const enabledActions = getEnabledActions(formState)
-                      const availableActions = COMBINABLE_ACTIONS.filter(a => !enabledActions.includes(a))
+                      const availableActions = offeredActions.filter(a => !enabledActions.includes(a))
                       if (availableActions.length === 0) return null
                       return (
                         <Select
@@ -2700,7 +2762,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                         <SelectValue placeholder={t("preferences.workflowDialog.actions.selectAction")} />
                       </SelectTrigger>
                       <SelectContent>
-                        {COMBINABLE_ACTIONS.map(action => (
+                        {offeredActions.map(action => (
                           <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
                         ))}
                         <SelectItem value="delete" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.actions.deleteStandalone")}</SelectItem>
@@ -4165,10 +4227,14 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         </DialogContent>
       </Dialog>
 
-      <RunWorkflowNowDialog
-        target={showRunNowDialog && rule ? { instanceId, rule } : null}
-        onClose={() => setShowRunNowDialog(false)}
-      />
+      {isGlobal ? (
+        showRunNowDialog && rule && <RunGlobalWorkflowNowDialog rule={rule} onClose={() => setShowRunNowDialog(false)} />
+      ) : (
+        <RunWorkflowNowDialog
+          target={showRunNowDialog && rule ? { instanceId, rule } : null}
+          onClose={() => setShowRunNowDialog(false)}
+        />
+      )}
 
       <WorkflowPreviewDialog
         open={preview !== null}
@@ -4242,6 +4308,9 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
         isExporting={isExporting}
         isInitialLoading={preview?.status === "loading"}
         showScore={formState.sortingType === "score"}
+        instancePicker={isGlobal ? (
+          <GlobalRunInstancePicker instances={activeInstances} value={instanceId} onChange={changePreviewInstance} />
+        ) : undefined}
       />
 
       {activityRunDialog && (
@@ -4252,7 +4321,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
               setActivityRunDialog(null)
             }
           }}
-          instanceId={instanceId}
+          instanceId={activityRunDialog.instanceId}
           activity={activityRunDialog}
         />
       )}
@@ -4309,7 +4378,7 @@ export function WorkflowDialog({ open, onOpenChange, instanceId, rule, onSuccess
                 <FieldHelp>{t("preferences.workflowDialog.customGroup.keysHelp")}</FieldHelp>
               </Label>
               <div className="grid grid-cols-2 gap-1">
-                {AVAILABLE_GROUP_KEYS.map(key => (
+                {offeredGroupKeys.map(key => (
                   <label key={key} className="flex items-center gap-2 text-xs cursor-pointer">
                     <input
                       type="checkbox"

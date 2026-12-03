@@ -52,9 +52,10 @@ type pendingCompare struct {
 }
 
 type waitRuleCount struct {
-	ID    int    `json:"id"`
-	Name  string `json:"name"`
-	Count int    `json:"count"`
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	Global bool   `json:"global,omitzero"`
+	Count  int    `json:"count"`
 }
 
 type waitStartedDetails struct {
@@ -97,7 +98,7 @@ func (l *waitLine) hashes() []string {
 func (l *waitLine) ruleCounts(rules map[int]*models.Automation) []waitRuleCount {
 	counts := make([]waitRuleCount, 0, len(l.byRule))
 	for ruleID, count := range l.byRule {
-		counts = append(counts, waitRuleCount{ID: ruleID, Name: rules[ruleID].Name, Count: count})
+		counts = append(counts, waitRuleCount{ID: ruleID, Name: rules[ruleID].Name, Global: rules[ruleID].Owner.Global(), Count: count})
 	}
 	slices.SortFunc(counts, func(a, b waitRuleCount) int {
 		return cmp.Or(b.Count-a.Count, a.ID-b.ID)

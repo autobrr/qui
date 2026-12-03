@@ -16,14 +16,16 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
+import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { api } from "@/lib/api"
+import { GLOBAL_SCOPE, instanceScope, invalidateRules } from "@/lib/workflow-scope"
 import { ACTION_LABEL_KEYS, getRuleActions, toDryRunInput } from "@/lib/workflow-utils"
 import type { AutomationRule, GlobalRunLine, InstanceResponse } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Loader2 } from "lucide-react"
-import { useId, useState } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -32,14 +34,16 @@ interface GlobalRunInstancePickerProps {
   value: number
   onChange: (instanceId: number) => void
   disabled?: boolean
+  help?: ReactNode
 }
 
-export function GlobalRunInstancePicker({ instances, value, onChange, disabled }: GlobalRunInstancePickerProps) {
+export function GlobalRunInstancePicker({ instances, value, onChange, disabled, help }: GlobalRunInstancePickerProps) {
   const { t } = useTranslation("instances")
   const id = useId()
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Label htmlFor={id} className="shrink-0">{t("preferences.workflowsOverview.global.runOn")}</Label>
+      {help && <FieldHelp>{help}</FieldHelp>}
       <Select value={String(value)} onValueChange={next => onChange(Number(next))} disabled={disabled}>
         <SelectTrigger id={id} size="sm" className="min-w-40 max-w-full">
           <SelectValue />
@@ -210,6 +214,72 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose }: RunGlobalWorkflowN
             </>
           ) : (
             <AlertDialogCancel disabled={runNow.isPending}>{t("preferences.workflowsOverview.global.close")}</AlertDialogCancel>
+          )}
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+interface MoveToGlobalDialogProps {
+  rule: AutomationRule
+  instanceId: number
+  instances: InstanceResponse[]
+  onClose: () => void
+}
+
+export function MoveToGlobalDialog({ rule, instanceId, instances, onClose }: MoveToGlobalDialogProps) {
+  const { t } = useTranslation("instances")
+  const queryClient = useQueryClient()
+  const s = "preferences.workflowsOverview.global.move"
+  const instanceName = (id: number) => instances.find(instance => instance.id === id)?.name ?? ""
+
+  const move = useMutation({
+    mutationFn: () => api.moveAutomationToGlobal(instanceId, rule.id),
+    onSettled: () => {
+      invalidateRules(queryClient, instanceScope(instanceId))
+      invalidateRules(queryClient, GLOBAL_SCOPE)
+    },
+  })
+  const moved = move.data
+
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && !move.isPending && onClose()}>
+      <AlertDialogContent className="max-h-[85dvh] flex flex-col">
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {moved ? t(`${s}.doneTitle`, { name: moved.rule.name }) : t(`${s}.title`, { name: rule.name })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {moved ? t(`${s}.turnedOff`) : t(`${s}.description`, { instance: instanceName(instanceId) })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {move.isError && (
+          <p className="text-sm text-destructive">{move.error instanceof Error ? move.error.message : t(`${s}.failed`)}</p>
+        )}
+        {moved && moved.sameNameRules.length > 0 && (
+          <div className="min-h-0 flex-1 space-y-2 text-sm">
+            <p>{t(`${s}.sameName`)}</p>
+            <ul aria-label={t(`${s}.sameName`)} className="max-h-60 overflow-y-auto list-disc pl-5 text-muted-foreground">
+              {moved.sameNameRules.map(same => (
+                <li key={same.id}>
+                  {t(`${s}.sameNameLine`, { name: same.name, instance: instanceName(same.instanceId) })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <AlertDialogFooter>
+          {moved ? (
+            <AlertDialogCancel>{t("preferences.workflowsOverview.global.close")}</AlertDialogCancel>
+          ) : (
+            <>
+              <AlertDialogCancel disabled={move.isPending}>{t("preferences.runWorkflowNow.cancel")}</AlertDialogCancel>
+              <Button onClick={() => move.mutate()} disabled={move.isPending}>
+                {move.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {t(`${s}.confirm`)}
+              </Button>
+            </>
           )}
         </AlertDialogFooter>
       </AlertDialogContent>

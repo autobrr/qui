@@ -56,6 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+import { instanceScope } from "@/lib/workflow-scope"
 import { WorkflowDialog } from "./WorkflowDialog"
 
 const rule: Automation = {
@@ -79,7 +80,7 @@ describe("WorkflowDialog category validation", () => {
     render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <WorkflowDialog open onOpenChange={() => {}} instanceId={1} rule={rule} />
+          <WorkflowDialog open onOpenChange={() => {}} scope={instanceScope(1)} rule={rule} />
         </TooltipProvider>
       </QueryClientProvider>
     )
@@ -133,7 +134,7 @@ describe("WorkflowDialog include hardlinks", () => {
     render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <WorkflowDialog open onOpenChange={() => {}} instanceId={1} rule={deleteRule} />
+          <WorkflowDialog open onOpenChange={() => {}} scope={instanceScope(1)} rule={deleteRule} />
         </TooltipProvider>
       </QueryClientProvider>
     )
@@ -157,7 +158,7 @@ describe("WorkflowDialog tracker pattern", () => {
     render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <WorkflowDialog open onOpenChange={() => {}} instanceId={1} rule={{ ...rule, trackerPattern }} />
+          <WorkflowDialog open onOpenChange={() => {}} scope={instanceScope(1)} rule={{ ...rule, trackerPattern }} />
         </TooltipProvider>
       </QueryClientProvider>
     )
@@ -187,7 +188,7 @@ function renderDialog(dialogRule: Automation | null, instances: unknown[] = []) 
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <WorkflowDialog open onOpenChange={() => {}} instanceId={1} rule={dialogRule} />
+        <WorkflowDialog open onOpenChange={() => {}} scope={instanceScope(1)} rule={dialogRule} />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -369,7 +370,7 @@ describe("WorkflowDialog Transfer to Instance", () => {
     render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <WorkflowDialog open onOpenChange={() => {}} instanceId={1} rule={{ ...rule, conditions }} />
+          <WorkflowDialog open onOpenChange={() => {}} scope={instanceScope(1)} rule={{ ...rule, conditions }} />
         </TooltipProvider>
       </QueryClientProvider>
     )
@@ -416,7 +417,7 @@ describe("WorkflowDialog move path on a disabled rule", () => {
     render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <WorkflowDialog open onOpenChange={() => {}} instanceId={1} rule={moveRule} />
+          <WorkflowDialog open onOpenChange={() => {}} scope={instanceScope(1)} rule={moveRule} />
         </TooltipProvider>
       </QueryClientProvider>
     )
@@ -496,7 +497,7 @@ describe("WorkflowDialog Save flow", () => {
     render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <WorkflowDialog open onOpenChange={onOpenChange} instanceId={1} rule={dialogRule ?? null} />
+          <WorkflowDialog open onOpenChange={onOpenChange} scope={instanceScope(1)} rule={dialogRule ?? null} />
         </TooltipProvider>
       </QueryClientProvider>
     )
@@ -601,7 +602,7 @@ describe("WorkflowDialog Save flow", () => {
     const editor = (open: boolean, editorRule = dialogRule) => (
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <WorkflowDialog open={open} onOpenChange={vi.fn()} instanceId={1} rule={editorRule} />
+          <WorkflowDialog open={open} onOpenChange={vi.fn()} scope={instanceScope(1)} rule={editorRule} />
         </TooltipProvider>
       </QueryClientProvider>
     )

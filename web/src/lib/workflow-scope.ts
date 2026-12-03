@@ -7,7 +7,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query"
 
 import { api } from "@/lib/api"
 import { invalidateWorkflows, loadWorkflowNames, pendingDeletesQueryKey } from "@/lib/workflow-utils"
-import type { AutomationInput, AutomationPreviewInput, AutomationPreviewResult, AutomationRule } from "@/types"
+import type { AutomationDryRunResult, AutomationInput, AutomationPreviewInput, AutomationPreviewResult, AutomationRule } from "@/types"
 
 export type WorkflowScope = { kind: "instance"; instanceId: number } | { kind: "global" }
 
@@ -64,4 +64,8 @@ export function invalidateRules(queryClient: QueryClient, scope: WorkflowScope) 
 
 export function previewScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
   return scope.kind === "global" ? api.previewGlobalAutomation(instanceId, payload) : api.previewAutomation(instanceId, payload)
+}
+
+export function dryRunScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationInput): Promise<AutomationDryRunResult> {
+  return scope.kind === "global" ? api.dryRunGlobalAutomation(instanceId, payload) : api.dryRunAutomation(instanceId, payload)
 }

@@ -239,6 +239,21 @@ export interface GlobalAutomation extends AutomationRule {
   willNotRunOn: GlobalRuleSkip[]
 }
 
+export interface GlobalCheckResult {
+  willNotRunOn: GlobalRuleSkip[]
+}
+
+export interface SameNameRule {
+  id: number
+  instanceId: number
+  name: string
+}
+
+export interface MoveToGlobalResult {
+  rule: AutomationRule
+  sameNameRules: SameNameRule[]
+}
+
 export interface GlobalRunLine {
   instanceId: number
   instanceName: string
@@ -287,6 +302,7 @@ export interface AutomationActivity {
   action: AutomationActivityAction
   ruleId?: number
   ruleName?: string
+  ruleGlobal?: boolean
   outcome: AutomationActivityOutcome
   reason?: FailureReason
   details?: {
@@ -308,7 +324,7 @@ export interface AutomationActivity {
     categories?: Record<string, number>
     limits?: Record<string, number>
     paths?: Record<string, number>
-    rules?: { id: number; name: string; count: number }[]
+    rules?: { id: number; name: string; global?: boolean; count: number }[]
     causes?: { stopped: number; trackerWorks: number }
     unregistered?: AutomationUnregisteredFacts
   }
