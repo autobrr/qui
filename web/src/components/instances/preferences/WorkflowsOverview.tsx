@@ -67,7 +67,7 @@ import {
 import type { Automation, AutomationActivity, AutomationPreviewInput, AutomationPreviewResult, AutomationPreviewTorrent, AutomationRule, PendingDeleteGroup, PreviewView, RuleCondition } from "@/types"
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
 import { Download, Info, Loader2, Plus, RefreshCcw, Search, Trash2, Upload } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
 import { toast } from "sonner"
@@ -325,6 +325,7 @@ interface PreviewTarget {
   scope: WorkflowScope
   instanceId: number
   rule: AutomationRule
+  generation: number
 }
 
 function fetchPreview(target: PreviewTarget, page: Pick<AutomationPreviewInput, "previewLimit" | "previewOffset" | "previewView">) {
@@ -332,7 +333,7 @@ function fetchPreview(target: PreviewTarget, page: Pick<AutomationPreviewInput, 
 }
 
 function isSamePreview(a: PreviewTarget, b: PreviewTarget): boolean {
-  return a.scope.kind === b.scope.kind && a.instanceId === b.instanceId && a.rule.id === b.rule.id
+  return a.generation === b.generation
 }
 
 export function WorkflowsOverview() {
@@ -352,10 +353,7 @@ export function WorkflowsOverview() {
   const [editingInstanceId, setEditingInstanceId] = useState<number | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{ scope: WorkflowScope; rule: AutomationRule } | null>(null)
   const [runNowTarget, setRunNowTarget] = useState<RunWorkflowNowTarget | null>(null)
-  const [enableConfirm, setEnableConfirm] = useState<{
-    scope: WorkflowScope
-    instanceId: number
-    rule: AutomationRule
+  const [enableConfirm, setEnableConfirm] = useState<PreviewTarget & {
     preview: AutomationPreviewResult | null
     isInitialLoading: boolean
     error?: string
@@ -364,6 +362,7 @@ export function WorkflowsOverview() {
   const [isLoadingPreviewView, setIsLoadingPreviewView] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const previewPageSize = 25
+  const previewGeneration = useRef(0)
 
   const reorderRules = useMutation<
     void,
@@ -660,7 +659,7 @@ export function WorkflowsOverview() {
 
   const handleToggle = (scope: WorkflowScope, rule: AutomationRule, previewInstanceId: number | undefined) => {
     if (previewInstanceId !== undefined && !rule.enabled && (isDeleteRule(rule) || isCategoryRule(rule) || isTagRule(rule))) {
-      const target = { scope, instanceId: previewInstanceId, rule }
+      const target = { scope, instanceId: previewInstanceId, rule, generation: ++previewGeneration.current }
       setPreviewView("needed")
       setIsLoadingPreviewView(false)
       setEnableConfirm({ ...target, preview: null, isInitialLoading: true })
@@ -677,7 +676,9 @@ export function WorkflowsOverview() {
 
   const handlePreviewViewChange = async (newView: PreviewView) => {
     if (!enableConfirm) return
-    const target = enableConfirm
+    const current = enableConfirm
+    const target = { ...current, generation: ++previewGeneration.current }
+    setEnableConfirm(prev => prev && isSamePreview(prev, current) ? { ...prev, generation: target.generation } : prev)
     setPreviewView(newView)
     setIsLoadingPreviewView(true)
     try {
@@ -686,13 +687,14 @@ export function WorkflowsOverview() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.switchViewFailed"))
     } finally {
-      setIsLoadingPreviewView(false)
+      if (previewGeneration.current === target.generation) setIsLoadingPreviewView(false)
     }
   }
 
   const handlePreviewInstanceChange = (instanceId: number) => {
     if (!enableConfirm || enableConfirm.instanceId === instanceId) return
-    const target = { scope: enableConfirm.scope, instanceId, rule: enableConfirm.rule }
+    const target = { scope: enableConfirm.scope, instanceId, rule: enableConfirm.rule, generation: ++previewGeneration.current }
+    setIsLoadingPreviewView(false)
     setEnableConfirm({ ...target, preview: null, isInitialLoading: true })
     previewRule.mutate({ target, view: previewView })
   }

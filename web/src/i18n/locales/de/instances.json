@@ -564,7 +564,12 @@
           "busy": "Beschäftigt",
           "failed": "Fehlgeschlagen",
           "skipped": "Übersprungen"
-        }
+        },
+        "runReason": {
+          "actionFailed": "Eine Aktion ist auf dieser Instanz fehlgeschlagen. Die letzten Aktivitäten zeigen, welche.",
+          "couldNotRun": "qui konnte die Regel auf dieser Instanz nicht ausführen. Das qui-Log enthält den vollständigen Fehler."
+        },
+        "fullError": "den vollständigen Fehler"
       },
       "actions": {
         "ratioLimit": "Ratio-Limit",

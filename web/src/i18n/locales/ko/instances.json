@@ -563,7 +563,12 @@
           "busy": "사용 중",
           "failed": "실패",
           "skipped": "건너뜀"
-        }
+        },
+        "runReason": {
+          "actionFailed": "이 인스턴스에서 작업이 실패했습니다. 최근 활동에서 어떤 작업인지 확인하세요.",
+          "couldNotRun": "qui가 이 인스턴스에서 규칙을 실행하지 못했습니다. 전체 오류는 qui 로그에 있습니다."
+        },
+        "fullError": "전체 오류"
       },
       "actions": {
         "ratioLimit": "비율 제한",

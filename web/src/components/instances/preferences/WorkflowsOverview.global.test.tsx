@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   updates: [] as { ruleId: number; payload: AutomationInput }[],
   dryRuns: [] as { instanceId: number; payload: AutomationInput }[],
   runResult: { instances: [] } as GlobalRunResult,
+  runGate: Promise.resolve(),
 }))
 
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
@@ -61,7 +62,7 @@ vi.mock("@/lib/api", () => ({
       mocks.dryRuns.push({ instanceId, payload })
       return Promise.resolve({ status: "dry-run-completed", activities: [] })
     },
-    applyGlobalAutomationNow: () => Promise.resolve(mocks.runResult),
+    applyGlobalAutomationNow: () => mocks.runGate.then(() => mocks.runResult),
   },
 }))
 
@@ -81,6 +82,7 @@ afterEach(() => {
   mocks.updates = []
   mocks.dryRuns = []
   mocks.runResult = { instances: [] }
+  mocks.runGate = Promise.resolve()
 })
 
 function globalRule(id: number, name: string, extra: Partial<GlobalAutomation> = {}): GlobalAutomation {
@@ -207,7 +209,7 @@ describe("WorkflowsOverview Global row", () => {
     await waitFor(() => expect(mocks.updates).toEqual([{ ruleId: 7, payload: expect.objectContaining({ enabled: false }) }]))
   })
 
-  it("keeps the rows of an earlier instance out of the preview of the instance picked next", async () => {
+  it("keeps the rows of an earlier request out of the preview of the instance picked next, and after a switch back", async () => {
     mocks.features = ["workflowSharing"]
     mocks.globalRules = [deleteRule]
     let releaseMore = () => {}
@@ -228,10 +230,13 @@ describe("WorkflowsOverview Global row", () => {
     await pickInstance(dialog, "main")
     const switched = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
     await within(switched).findByText("main-first", undefined, { timeout: 3000 })
+    await pickInstance(switched, "spare")
+    const back = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
+    await within(back).findByText("spare-first", undefined, { timeout: 3000 })
     await act(async () => releaseMore())
 
-    expect(within(switched).queryByText("spare-second")).toBeNull()
-    expect(within(switched).getByText("main-first")).toBeTruthy()
+    expect(within(back).queryByText("spare-second")).toBeNull()
+    expect(within(back).getByText("spare-first")).toBeTruthy()
   })
 
   it("asks for the instance before a Dry run of a Global rule", async () => {
@@ -253,11 +258,14 @@ describe("WorkflowsOverview Global row", () => {
     mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(1, "Everywhere")]
     mocks.instances.instances = [...mocks.instances.instances, { id: 3, name: "archive", isActive: true }]
+    const activity = { id: 1, hash: "", createdAt: "2026-12-03T12:00:00Z" }
     mocks.runResult = {
       instances: [
         { instanceId: 1, instanceName: "main", status: "ran", activities: [] },
         { instanceId: 2, instanceName: "spare", status: "busy" },
-        { instanceId: 3, instanceName: "archive", status: "failed", reason: "connection refused" },
+        { instanceId: 3, instanceName: "archive", status: "failed", reason: "client healthcheck: dial tcp 127.0.0.1:18182: connection refused" },
+        { instanceId: 4, instanceName: "mirror", status: "failed", reason: "An action failed on this instance.", activities: [{ ...activity, instanceId: 4, action: "tags_changed", outcome: "failed" }] },
+        { instanceId: 5, instanceName: "legacy", status: "ran", activities: [{ ...activity, instanceId: 5, action: "rule_skipped", outcome: "skipped", details: { field: "HAS_MISSING_FILES", requires: "filesystem access" } }] },
       ],
     }
     renderOverview()
@@ -272,8 +280,33 @@ describe("WorkflowsOverview Global row", () => {
     expect(lines.map(line => line.textContent)).toEqual([
       "mainRan",
       "spareBusyA run is in progress. Try again in a moment.",
-      "archiveFailedconnection refused",
+      "archiveFailedqui could not run the rule on this instance. The qui log has the full error.",
+      "mirrorFailedAn action failed on this instance. Its Recent Activity says which.",
+      "legacySkippedDoes not run on this instance: Has Missing Files needs filesystem access.",
     ])
-    expect(within(dialog).getByText("Ran on 1 of 3 instances.")).toBeTruthy()
+    expect(within(lines[2]).getByRole("button", { name: "Copy the full error" })).toBeTruthy()
+    expect(within(lines[3]).queryByRole("button")).toBeNull()
+    expect(within(dialog).getByText("Ran on 1 of 5 instances.")).toBeTruthy()
+  })
+
+  it("keeps Run now open on Escape until the answer comes", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [globalRule(1, "Everywhere")]
+    mocks.runResult = { instances: [{ instanceId: 1, instanceName: "main", status: "ran", activities: [] }] }
+    let finishRun = () => {}
+    mocks.runGate = new Promise<void>(resolve => {
+      finishRun = resolve
+    })
+    renderOverview()
+    await openGlobalRow()
+
+    const menu = await openRuleMenu("Everywhere")
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Run now" }))
+    const dialog = await screen.findByRole("alertdialog", { name: "Run \"Everywhere\" on every instance now?" })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Run now" }))
+    fireEvent.keyDown(await screen.findByRole("alertdialog", { name: "\"Everywhere\" on each instance" }), { key: "Escape" })
+    await act(async () => finishRun())
+
+    expect(await screen.findByRole("list", { name: "Result for each instance" })).toBeTruthy()
   })
 })

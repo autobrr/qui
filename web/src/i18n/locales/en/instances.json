@@ -564,7 +564,12 @@
           "busy": "Busy",
           "failed": "Failed",
           "skipped": "Skipped"
-        }
+        },
+        "runReason": {
+          "actionFailed": "An action failed on this instance. Its Recent Activity says which.",
+          "couldNotRun": "qui could not run the rule on this instance. The qui log has the full error."
+        },
+        "fullError": "the full error"
       },
       "actions": {
         "ratioLimit": "Ratio limit",

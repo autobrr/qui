@@ -565,7 +565,12 @@
           "busy": "Zaneprázdněno",
           "failed": "Selhal",
           "skipped": "Přeskočen"
-        }
+        },
+        "runReason": {
+          "actionFailed": "Na této instanci selhala akce. Nedávná aktivita ukazuje kterou.",
+          "couldNotRun": "qui nemohl spustit pravidlo na této instanci. Úplná chyba je v logu qui."
+        },
+        "fullError": "úplnou chybu"
       },
       "actions": {
         "ratioLimit": "Omezení poměru",

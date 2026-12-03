@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { CopyButton } from "@/components/ui/copy-button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { api } from "@/lib/api"
@@ -104,21 +105,30 @@ export function GlobalDryRunDialog({ rule, instances, initialInstanceId, onClose
   )
 }
 
+type RunOutcome = GlobalRunLine["status"] | "skipped"
+
+function outcomeOf(line: GlobalRunLine): RunOutcome {
+  if (line.status !== "ran") return line.status
+  return line.activities?.some(activity => activity.action === "rule_skipped") ? "skipped" : "ran"
+}
+
 function RunLine({ line }: { line: GlobalRunLine }) {
   const { t } = useTranslation("instances")
+  const s = "preferences.workflowsOverview.global"
+  const outcome = outcomeOf(line)
   const skip = line.activities?.find(activity => activity.action === "rule_skipped")
-  const s = "preferences.workflowsOverview.global.runStatus"
-  let badge = <Badge variant="success" size="sm">{t(`${s}.ran`)}</Badge>
+  const actionFailed = line.activities?.some(activity => activity.outcome === "failed") ?? false
+  let badge = <Badge variant="success" size="sm">{t(`${s}.runStatus.ran`)}</Badge>
   let detail: string | undefined
-  if (line.status === "busy") {
-    badge = <Badge variant="warning" size="sm">{t(`${s}.busy`)}</Badge>
+  if (outcome === "busy") {
+    badge = <Badge variant="warning" size="sm">{t(`${s}.runStatus.busy`)}</Badge>
     detail = t("preferences.runWorkflowNow.toast.inProgress")
-  } else if (line.status === "failed") {
-    badge = <Badge variant="destructive" size="sm">{t(`${s}.failed`)}</Badge>
-    detail = line.reason
-  } else if (skip) {
-    badge = <Badge variant="warning" size="sm">{t(`${s}.skipped`)}</Badge>
-    detail = getRuleSkipReason(skip.details, t)
+  } else if (outcome === "failed") {
+    badge = <Badge variant="destructive" size="sm">{t(`${s}.runStatus.failed`)}</Badge>
+    detail = actionFailed ? t(`${s}.runReason.actionFailed`) : t(`${s}.runReason.couldNotRun`)
+  } else if (outcome === "skipped") {
+    badge = <Badge variant="warning" size="sm">{t(`${s}.runStatus.skipped`)}</Badge>
+    detail = getRuleSkipReason(skip?.details, t)
   }
   return (
     <li className="flex flex-col gap-1 px-3 py-2">
@@ -126,7 +136,14 @@ function RunLine({ line }: { line: GlobalRunLine }) {
         <span className="min-w-0 break-words text-sm font-medium">{line.instanceName}</span>
         {badge}
       </div>
-      {detail && <p className="text-xs text-muted-foreground break-words">{detail}</p>}
+      {detail && (
+        <div className="flex items-start gap-1">
+          <p className="min-w-0 flex-1 text-xs text-muted-foreground break-words">{detail}</p>
+          {outcome === "failed" && !actionFailed && line.reason && (
+            <CopyButton value={line.reason} label={t(`${s}.fullError`)} className="size-5 text-muted-foreground hover:text-foreground" iconClassName="h-3 w-3" />
+          )}
+        </div>
+      )}
     </li>
   )
 }
@@ -149,7 +166,7 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose }: RunGlobalWorkflowN
   })
 
   return (
-    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
+    <AlertDialog open onOpenChange={(open) => !open && !runNow.isPending && onClose()}>
       <AlertDialogContent className="max-h-[85dvh] flex flex-col">
         <AlertDialogHeader>
           <AlertDialogTitle>
@@ -159,7 +176,7 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose }: RunGlobalWorkflowN
           </AlertDialogTitle>
           <AlertDialogDescription>
             {runNow.data
-              ? t("preferences.workflowsOverview.global.runSummary", { ran: runNow.data.instances.filter(line => line.status === "ran").length, total: runNow.data.instances.length })
+              ? t("preferences.workflowsOverview.global.runSummary", { ran: runNow.data.instances.filter(line => outcomeOf(line) === "ran").length, total: runNow.data.instances.length })
               : rule.dryRun ? t("preferences.runWorkflowNow.dryRunDescription") : t("preferences.workflowsOverview.global.runNowDescription")}
           </AlertDialogDescription>
         </AlertDialogHeader>

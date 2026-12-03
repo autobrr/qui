@@ -563,7 +563,12 @@
           "busy": "忙碌",
           "failed": "失敗",
           "skipped": "已略過"
-        }
+        },
+        "runReason": {
+          "actionFailed": "此執行個體上有動作失敗。最近活動會顯示是哪一個。",
+          "couldNotRun": "qui 無法在此執行個體上執行該規則。完整錯誤請見 qui 日誌。"
+        },
+        "fullError": "完整錯誤"
       },
       "actions": {
         "ratioLimit": "分享率限制",

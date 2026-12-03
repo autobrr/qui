@@ -564,7 +564,12 @@
           "busy": "Ocupado",
           "failed": "Falhou",
           "skipped": "Ignorado"
-        }
+        },
+        "runReason": {
+          "actionFailed": "Uma ação falhou nesta instância. A atividade recente dela mostra qual.",
+          "couldNotRun": "O qui não conseguiu executar a regra nesta instância. O log do qui tem o erro completo."
+        },
+        "fullError": "o erro completo"
       },
       "actions": {
         "ratioLimit": "Limite de ratio",
