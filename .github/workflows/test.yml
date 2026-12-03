@@ -7,6 +7,10 @@ on:
       - main
       - develop
 
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('test-pr-{0}', github.event.pull_request.number) || format('test-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test-postgres:
     runs-on: ubuntu-latest

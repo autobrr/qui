@@ -3,6 +3,10 @@ name: Lint
 on:
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 env:
   NODE_VERSION: "24.15.0"
 
@@ -13,9 +17,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-    concurrency:
-      group: ${{ github.workflow }}-windows-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
     env:
       CGO_ENABLED: "0"
     steps:
