@@ -4,7 +4,6 @@
 
 - Review the diff for over-engineering: remove speculative config, unused states, single-caller layers, and duplicate helpers.
   - When a published spec or format defines the logic, keep the well-proven library. See `docs/standards/simplicity.md`.
-- Conventional commits: `feat(scope):`, `fix(scope):`, etc.
 
 ## Review feedback
 
@@ -23,7 +22,6 @@ Before you post or apply a review suggestion that changes or removes a code bran
 
 - Fill `.github/pull_request_template.md` into the PR body; `gh pr create --body` does not auto-fill it.
 - Only a maintainer sets `BREAKING CHANGE`, `exceptions-approved`, and `bench-approved`.
-- The PR title becomes the squash commit subject, and GitHub adds " (#N)". Keep the title plus " (#N)" at 72 characters or less. Before you say that any PR is ready to merge, a contributor's PR too, check its title and offer a shorter one if it is too long.
 
 ## What CI runs
 
