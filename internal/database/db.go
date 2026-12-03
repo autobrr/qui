@@ -1238,6 +1238,7 @@ func (db *DB) normalizeMigrationFilenamesWithExecer(
 func (db *DB) applyMigrationPlan(ctx context.Context, migrationSet fs.FS, plan migrationPlan, version string) error {
 	needsForeignKeysOff := map[string]bool{
 		"010_add_files_cache_and_string_interning.sql": true,
+		"142_allow_global_automation_rules.sql":        true,
 	}
 
 	tx, err := db.writerConn.BeginTx(ctx, nil)

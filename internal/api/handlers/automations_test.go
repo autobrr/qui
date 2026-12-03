@@ -85,7 +85,7 @@ func TestAutomationApplyRuleNow(t *testing.T) {
 	require.NoError(t, err)
 	store := models.NewAutomationStore(db)
 	rule, err := store.Create(t.Context(), &models.Automation{
-		InstanceID:     instance.ID,
+		Owner:          models.InstanceRuleOwner(instance.ID),
 		Name:           "rule",
 		TrackerPattern: "*",
 		Conditions:     &models.ActionConditions{SchemaVersion: "1", Pause: &models.PauseAction{Enabled: true}},

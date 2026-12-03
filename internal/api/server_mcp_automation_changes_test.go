@@ -27,7 +27,7 @@ type mcpSaveAnswer struct {
 
 func storedRules(t *testing.T, rig *secretsRig) []*models.Automation {
 	t.Helper()
-	rules, err := rig.deps.AutomationStore.ListByInstance(t.Context(), 1)
+	rules, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(1))
 	require.NoError(t, err)
 	return rules
 }
@@ -92,7 +92,7 @@ func TestMCPSaveAutomationSavesEveryRuleAsADryRun(t *testing.T) {
 	require.True(t, saved.Rule.DryRun, "the input asked for a live rule")
 	require.False(t, saved.NoLongerLive)
 	require.Contains(t, saved.Next, "switch it live in qui")
-	stored, err := rig.deps.AutomationStore.Get(t.Context(), 1, saved.Rule.ID)
+	stored, err := rig.deps.AutomationStore.Get(t.Context(), models.InstanceRuleOwner(1), saved.Rule.ID)
 	require.NoError(t, err)
 	require.Equal(t, "draft", stored.Name)
 	require.True(t, stored.Enabled)
@@ -115,7 +115,7 @@ func TestMCPSaveAutomationTurnsAnEditOfALiveRuleIntoADryRun(t *testing.T) {
 	require.Contains(t, saved.Next, "no longer live")
 	require.Contains(t, saved.Next, "switches it live in qui")
 
-	stored, err := rig.deps.AutomationStore.Get(t.Context(), 1, live.ID)
+	stored, err := rig.deps.AutomationStore.Get(t.Context(), models.InstanceRuleOwner(1), live.ID)
 	require.NoError(t, err)
 	require.Equal(t, "unregistered, edited", stored.Name)
 	require.True(t, stored.DryRun)

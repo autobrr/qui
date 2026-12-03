@@ -49,7 +49,7 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 	}
 	conditions.Normalize()
 
-	if err := validateInstanceTargets(conditions, rule.InstanceID); err != nil {
+	if err := validateInstanceTargets(conditions, rule.Owner); err != nil {
 		return err
 	}
 	if err := validateDeleteAction(conditions); err != nil {
@@ -85,12 +85,12 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 	return nil
 }
 
-func validateInstanceTargets(conditions *models.ActionConditions, instanceID int) error {
+func validateInstanceTargets(conditions *models.ActionConditions, owner models.RuleOwner) error {
 	if export := conditions.ExportToInstance; export != nil && export.Enabled {
 		if export.TargetInstanceID <= 0 {
 			return ruleError("Export to instance requires a target instance")
 		}
-		if export.TargetInstanceID == instanceID {
+		if models.InstanceRuleOwner(export.TargetInstanceID) == owner {
 			return ruleError("Export target cannot be the same as the source instance")
 		}
 	}
@@ -99,7 +99,7 @@ func validateInstanceTargets(conditions *models.ActionConditions, instanceID int
 		if transfer.Enabled && transfer.TargetInstanceID <= 0 {
 			return ruleError("Transfer to instance requires a target instance")
 		}
-		if transfer.Enabled && transfer.TargetInstanceID == instanceID {
+		if transfer.Enabled && models.InstanceRuleOwner(transfer.TargetInstanceID) == owner {
 			return ruleError("Transfer target cannot be the same as the source instance")
 		}
 	}

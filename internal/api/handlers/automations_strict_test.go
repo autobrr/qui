@@ -31,7 +31,7 @@ func TestAutomationStrictDecode(t *testing.T) {
 	instanceID := strconv.Itoa(instance.ID)
 
 	existing, err := store.Create(t.Context(), &models.Automation{
-		InstanceID:     instance.ID,
+		Owner:          models.InstanceRuleOwner(instance.ID),
 		Name:           "existing",
 		TrackerPattern: "*",
 		Conditions:     &models.ActionConditions{SchemaVersion: "1", Pause: &models.PauseAction{Enabled: true}},
@@ -278,12 +278,12 @@ func TestAutomationStrictDecode(t *testing.T) {
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &rule))
 		require.False(t, rule.Enabled)
 		require.Equal(t, existing.ID, rule.ID)
-		require.Equal(t, instance.ID, rule.InstanceID)
+		require.Equal(t, models.InstanceRuleOwner(instance.ID), rule.Owner)
 	})
 
 	t.Run("update skips the field check when the conditions did not change", func(t *testing.T) {
 		bad, err := store.Create(t.Context(), &models.Automation{
-			InstanceID:     instance.ID,
+			Owner:          models.InstanceRuleOwner(instance.ID),
 			Name:           "bad operator",
 			TrackerPattern: "*",
 			Conditions: &models.ActionConditions{SchemaVersion: "1", Pause: &models.PauseAction{
@@ -333,7 +333,7 @@ func TestAutomationStrictDecode(t *testing.T) {
 
 	t.Run("update skips the group ID checks when the conditions and sorting did not change", func(t *testing.T) {
 		bad, err := store.Create(t.Context(), &models.Automation{
-			InstanceID:     instance.ID,
+			Owner:          models.InstanceRuleOwner(instance.ID),
 			Name:           "bad group",
 			TrackerPattern: "*",
 			Conditions:     &models.ActionConditions{SchemaVersion: "1", Move: &models.MoveAction{Enabled: true, Path: "/data", GroupID: "relase_item"}},
@@ -375,7 +375,7 @@ func TestAutomationStrictDecode(t *testing.T) {
 
 	t.Run("update checks the score group IDs when the custom groups change", func(t *testing.T) {
 		rule, err := store.Create(t.Context(), &models.Automation{
-			InstanceID:     instance.ID,
+			Owner:          models.InstanceRuleOwner(instance.ID),
 			Name:           "custom score group",
 			TrackerPattern: "*",
 			Conditions: &models.ActionConditions{
@@ -492,7 +492,7 @@ func TestAutomationStrictDecode(t *testing.T) {
 			return &models.RuleCondition{Field: models.FieldName, Operator: models.OperatorContains, Value: value}
 		}
 		mixed, err := store.Create(t.Context(), &models.Automation{
-			InstanceID:     instance.ID,
+			Owner:          models.InstanceRuleOwner(instance.ID),
 			Name:           "mixed",
 			TrackerPattern: "*",
 			Enabled:        true,

@@ -72,7 +72,7 @@ func (r *pendingRig) setTorrents(torrents string) {
 func (r *pendingRig) createRule(rule *models.Automation) *models.Automation {
 	r.t.Helper()
 	rule.ID = 0
-	rule.InstanceID = r.instanceID
+	rule.Owner = models.InstanceRuleOwner(r.instanceID)
 	stored, err := r.rules.Create(r.t.Context(), rule)
 	require.NoError(r.t, err)
 	return stored

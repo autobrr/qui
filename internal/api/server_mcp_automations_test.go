@@ -52,10 +52,10 @@ func TestMCPListAutomations(t *testing.T) {
 
 func TestListAutomationsOfAnInstanceWithoutRulesGivesAnEmptyList(t *testing.T) {
 	rig := newSecretsRig(t)
-	rules, err := rig.deps.AutomationStore.ListByInstance(t.Context(), 1)
+	rules, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(1))
 	require.NoError(t, err)
 	for _, rule := range rules {
-		require.NoError(t, rig.deps.AutomationStore.Delete(t.Context(), 1, rule.ID))
+		require.NoError(t, rig.deps.AutomationStore.Delete(t.Context(), models.InstanceRuleOwner(1), rule.ID))
 	}
 	key := rig.key(t, readPermissions()...)
 
@@ -110,7 +110,7 @@ func TestMCPListAutomationActivity(t *testing.T) {
 func TestMCPPreviewAutomation(t *testing.T) {
 	rig := newSecretsRig(t)
 	session := rig.mcpClient(t, rig.key(t, readPermissions()...))
-	rulesBefore, err := rig.deps.AutomationStore.ListByInstance(t.Context(), 1)
+	rulesBefore, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(1))
 	require.NoError(t, err)
 	activityBefore, err := rig.deps.AutomationActivityStore.ListByInstance(t.Context(), 1, 1000)
 	require.NoError(t, err)
@@ -127,7 +127,7 @@ func TestMCPPreviewAutomation(t *testing.T) {
 	require.Equal(t, stubHashA, preview.Torrents[0].Hash)
 	require.Equal(t, stubReleaseName, preview.Torrents[0].Name)
 
-	rulesAfter, err := rig.deps.AutomationStore.ListByInstance(t.Context(), 1)
+	rulesAfter, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(1))
 	require.NoError(t, err)
 	require.Len(t, rulesAfter, len(rulesBefore), "a preview saves no rule")
 	activityAfter, err := rig.deps.AutomationActivityStore.ListByInstance(t.Context(), 1, 1000)
