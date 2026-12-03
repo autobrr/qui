@@ -22,7 +22,7 @@ Before you post or apply a review suggestion that changes or removes a code bran
 ## Title, body, and labels
 
 - Fill `.github/pull_request_template.md` into the PR body; `gh pr create --body` does not auto-fill it.
-- Set labels with `gh pr create --label` when the PR opens. A check reads the labels of the event that started its run: the Match corpus check reads `corpus-change`, and the PR title check reads `BREAKING CHANGE`. Only a maintainer sets `BREAKING CHANGE`, `exceptions-approved`, and `bench-approved`.
+- Only a maintainer sets `BREAKING CHANGE`, `exceptions-approved`, and `bench-approved`.
 - The PR title becomes the squash commit subject, and GitHub adds " (#N)". Keep the title plus " (#N)" at 72 characters or less. Before you say that any PR is ready to merge, a contributor's PR too, check its title and offer a shorter one if it is too long.
 
 ## What CI runs

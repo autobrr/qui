@@ -1,6 +1,6 @@
 # Experimental features
 
-An Experimental feature is a feature that is merged before it is finished. It stays off unless the user puts its name in `experimentalFeatures`. `internal/experimental` holds the list of known names. ADR 0057 records why qui uses one.
+The glossary defines an Experimental feature. `internal/experimental` holds the list of known names. ADR 0057 records why qui uses one.
 
 - Use an Experimental feature when a feature merges in more than one pull request and users must not reach it before the last one. Do not use one for a bug fix, a refactor, or a setting that users keep, because a setting that users keep gets its own config key.
 - The first ticket of the feature adds the name with the number of the ticket that deletes it, as `// goes away in #N`, and that ticket exists before the name merges. When the maintainer keeps the decision to open the feature, the comment is `// goes away when the maintainer decides`, and no ticket deletes the name.
