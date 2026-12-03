@@ -104,7 +104,7 @@ export function RabbitRunDialog({ open, onClose }: RabbitRunDialogProps) {
         onClose()
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="select-none [-webkit-touch-callout:none] sm:max-w-2xl">
         <DialogHeader className="pt-4 sm:pt-0">
           <DialogTitle>{t("konami.title")}</DialogTitle>
           <DialogDescription>{t("konami.hint")}</DialogDescription>
