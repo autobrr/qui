@@ -673,6 +673,50 @@
           "missingConditions": "Chybí nebo je neplatné pole 'conditions'"
         }
       },
+      "workflowImport": {
+        "title": "Importovat workflowy",
+        "description": "Importované workflowy začínají vypnuté.",
+        "chooseFiles": "Vybrat soubory",
+        "noFiles": "Nejsou vybrány žádné soubory",
+        "pasteLabel": "Nebo vložte JSON",
+        "placeholder": "Vložte workflow nebo seznam workflowů",
+        "pasted": "Vložený JSON",
+        "targetLabel": "Importovat do",
+        "targetPlaceholder": "Vyberte instanci",
+        "cancel": "Zrušit",
+        "import": "Importovat",
+        "importing": "Importuji...",
+        "done": "Hotovo",
+        "item": "{{source}}, položka {{item}}",
+        "renamed": "Přejmenováno z {{name}}",
+        "summary": {
+          "imported_one": "{{count}} workflow importován do {{instance}}",
+          "imported_few": "{{count}} workflowy importovány do {{instance}}",
+          "imported_other": "{{count}} workflowů importováno do {{instance}}",
+          "failed_one": "{{count}} selhal",
+          "failed_few": "{{count}} selhaly",
+          "failed_other": "{{count}} selhalo"
+        },
+        "status": {
+          "imported": "Importováno",
+          "importedWithNotes": "Importováno s poznámkami",
+          "failed": "Selhalo"
+        },
+        "notes": {
+          "droppedKey": "Klíč {{key}} odebrán",
+          "targetOff": "{{action}} vypnuto: vyberte cíl znovu",
+          "programOff": "{{action}} vypnuto: vyberte program znovu"
+        },
+        "problems": {
+          "unreadable": "Soubor nelze přečíst: {{detail}}",
+          "invalidJson": "Neplatný JSON: {{detail}}",
+          "wrongShape": "Není to workflow ani seznam workflowů",
+          "emptyList": "Seznam neobsahuje žádné workflowy",
+          "notObject": "Není to workflow",
+          "missingName": "Workflow nemá název",
+          "missingConditions": "Workflow nemá podmínky"
+        }
+      },
       "editJsonDialog": {
         "title": "Upravit „{{name}}“ jako JSON",
         "description": "Upravte JSON kroků automatizace. Postup automatizace si zachová stav zapnutí a pozici.",

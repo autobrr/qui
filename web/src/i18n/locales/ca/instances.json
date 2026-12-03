@@ -701,6 +701,48 @@
           "missingConditions": "Falta el camp 'conditions' o no és vàlid"
         }
       },
+      "workflowImport": {
+        "title": "Importa fluxos de treball",
+        "description": "Els fluxos de treball importats comencen desactivats.",
+        "chooseFiles": "Tria fitxers",
+        "noFiles": "Cap fitxer triat",
+        "pasteLabel": "O enganxa JSON",
+        "placeholder": "Enganxa un flux de treball o una llista de fluxos de treball",
+        "pasted": "JSON enganxat",
+        "targetLabel": "Importa a",
+        "targetPlaceholder": "Tria una instància",
+        "cancel": "Cancel·la",
+        "import": "Importa",
+        "importing": "Important...",
+        "done": "Fet",
+        "item": "{{source}}, element {{item}}",
+        "renamed": "Reanomenat des de {{name}}",
+        "summary": {
+          "imported_one": "{{count}} flux de treball importat a {{instance}}",
+          "imported_other": "{{count}} fluxos de treball importats a {{instance}}",
+          "failed_one": "{{count}} ha fallat",
+          "failed_other": "{{count}} han fallat"
+        },
+        "status": {
+          "imported": "Importat",
+          "importedWithNotes": "Importat amb notes",
+          "failed": "Ha fallat"
+        },
+        "notes": {
+          "droppedKey": "S'ha eliminat la clau {{key}}",
+          "targetOff": "{{action}} desactivat: torna a triar la destinació",
+          "programOff": "{{action}} desactivat: torna a triar el programa"
+        },
+        "problems": {
+          "unreadable": "No s'ha pogut llegir el fitxer: {{detail}}",
+          "invalidJson": "JSON no vàlid: {{detail}}",
+          "wrongShape": "No és un flux de treball ni una llista de fluxos de treball",
+          "emptyList": "La llista no té cap flux de treball",
+          "notObject": "No és un flux de treball",
+          "missingName": "El flux de treball no té nom",
+          "missingConditions": "El flux de treball no té condicions"
+        }
+      },
       "editJsonDialog": {
         "title": "Edita «{{name}}» com a JSON",
         "description": "Edita el JSON del workflow. El workflow conserva l'estat d'activació i la posició.",

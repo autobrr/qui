@@ -453,6 +453,19 @@
       ],
       "steps": []
     },
+    "web/src/components/instances/preferences/WorkflowImportDialog.tsx#WorkflowImportDialog": {
+      "routes": [
+        "/_authenticated/automations"
+      ],
+      "steps": [
+        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
+        "Open Automations",
+        "Click Import in the header of the Workflows card",
+        "Choose one or more workflow JSON files, or paste a workflow or a list of workflows",
+        "Pick the instance under Import into",
+        "Click Import and read one line per workflow"
+      ]
+    },
     "web/src/components/instances/preferences/WorkflowJsonEditDialog.tsx#WorkflowJsonEditDialog": {
       "routes": [
         "/_authenticated/automations"

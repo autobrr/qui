@@ -646,6 +646,48 @@
           "missingConditions": "Champ 'conditions' manquant ou invalide"
         }
       },
+      "workflowImport": {
+        "title": "Importer des workflows",
+        "description": "Les workflows importés démarrent désactivés.",
+        "chooseFiles": "Choisir des fichiers",
+        "noFiles": "Aucun fichier choisi",
+        "pasteLabel": "Ou coller du JSON",
+        "placeholder": "Collez un workflow ou une liste de workflows",
+        "pasted": "JSON collé",
+        "targetLabel": "Importer dans",
+        "targetPlaceholder": "Choisir une instance",
+        "cancel": "Annuler",
+        "import": "Importer",
+        "importing": "Importation...",
+        "done": "Terminé",
+        "item": "{{source}}, élément {{item}}",
+        "renamed": "Renommé, ancien nom : {{name}}",
+        "summary": {
+          "imported_one": "{{count}} workflow importé dans {{instance}}",
+          "imported_other": "{{count}} workflows importés dans {{instance}}",
+          "failed_one": "{{count}} en échec",
+          "failed_other": "{{count}} en échec"
+        },
+        "status": {
+          "imported": "Importé",
+          "importedWithNotes": "Importé avec des remarques",
+          "failed": "Échec"
+        },
+        "notes": {
+          "droppedKey": "Clé {{key}} supprimée",
+          "targetOff": "{{action}} désactivé : choisissez à nouveau la cible",
+          "programOff": "{{action}} désactivé : choisissez à nouveau le programme"
+        },
+        "problems": {
+          "unreadable": "Impossible de lire le fichier : {{detail}}",
+          "invalidJson": "JSON non valide : {{detail}}",
+          "wrongShape": "Ni un workflow ni une liste de workflows",
+          "emptyList": "La liste ne contient aucun workflow",
+          "notObject": "Pas un workflow",
+          "missingName": "Le workflow n'a pas de nom",
+          "missingConditions": "Le workflow n'a pas de conditions"
+        }
+      },
       "editJsonDialog": {
         "title": "Modifier « {{name}} » en JSON",
         "description": "Modifiez le JSON du workflow. Le workflow conserve son état d'activation et sa position.",

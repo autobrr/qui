@@ -652,6 +652,48 @@
           "missingConditions": "Campo 'conditions' mancante o non valido"
         }
       },
+      "workflowImport": {
+        "title": "Importa workflow",
+        "description": "I workflow importati partono disattivati.",
+        "chooseFiles": "Scegli file",
+        "noFiles": "Nessun file scelto",
+        "pasteLabel": "Oppure incolla JSON",
+        "placeholder": "Incolla un workflow o un elenco di workflow",
+        "pasted": "JSON incollato",
+        "targetLabel": "Importa in",
+        "targetPlaceholder": "Scegli un'istanza",
+        "cancel": "Annulla",
+        "import": "Importa",
+        "importing": "Importazione...",
+        "done": "Fatto",
+        "item": "{{source}}, elemento {{item}}",
+        "renamed": "Rinominato, prima {{name}}",
+        "summary": {
+          "imported_one": "{{count}} workflow importato in {{instance}}",
+          "imported_other": "{{count}} workflow importati in {{instance}}",
+          "failed_one": "{{count}} non riuscito",
+          "failed_other": "{{count}} non riusciti"
+        },
+        "status": {
+          "imported": "Importato",
+          "importedWithNotes": "Importato con note",
+          "failed": "Non riuscito"
+        },
+        "notes": {
+          "droppedKey": "Chiave {{key}} rimossa",
+          "targetOff": "{{action}} disattivata: scegli di nuovo la destinazione",
+          "programOff": "{{action}} disattivata: scegli di nuovo il programma"
+        },
+        "problems": {
+          "unreadable": "Impossibile leggere il file: {{detail}}",
+          "invalidJson": "JSON non valido: {{detail}}",
+          "wrongShape": "Né un workflow né un elenco di workflow",
+          "emptyList": "L'elenco non contiene workflow",
+          "notObject": "Non è un workflow",
+          "missingName": "Il workflow non ha un nome",
+          "missingConditions": "Il workflow non ha condizioni"
+        }
+      },
       "editJsonDialog": {
         "title": "Modifica \"{{name}}\" come JSON",
         "description": "Modifica il JSON del workflow. Il workflow mantiene lo stato di abilitazione e la posizione.",

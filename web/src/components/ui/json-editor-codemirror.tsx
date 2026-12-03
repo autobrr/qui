@@ -44,10 +44,16 @@ const jsonLint = linter((view) => parseLinter(view).map((d) => ({ ...d, to: view
 
 const baseExtensions = [json(), jsonLint, quiTheme, syntaxHighlighting(quiHighlight), EditorView.lineWrapping]
 
-export default function JsonEditorCodeMirror({ value, onChange, placeholder, "aria-label": ariaLabel }: JsonEditorProps) {
+const fillTheme = EditorView.theme({
+  "&": { flex: "1 1 auto", minHeight: "min(200px, 30dvh)" },
+  ".cm-scroller": { flex: "1 1 auto", minHeight: "0", overflow: "auto" },
+  ".cm-content, .cm-gutter": { minHeight: "calc(min(200px, 30dvh) - 2px)" },
+})
+
+export default function JsonEditorCodeMirror({ value, onChange, placeholder, "aria-label": ariaLabel, fill = false }: JsonEditorProps) {
   const extensions = useMemo(
-    () => [...baseExtensions, EditorView.contentAttributes.of({ "aria-label": ariaLabel })],
-    [ariaLabel]
+    () => [...baseExtensions, ...(fill ? [fillTheme] : []), EditorView.contentAttributes.of({ "aria-label": ariaLabel })],
+    [ariaLabel, fill]
   )
   return (
     <CodeMirror
@@ -57,8 +63,9 @@ export default function JsonEditorCodeMirror({ value, onChange, placeholder, "ar
       theme="none"
       extensions={extensions}
       basicSetup={{ foldGutter: false, autocompletion: false }}
-      minHeight="200px"
-      maxHeight="50dvh"
+      className={fill ? "flex min-h-0 flex-auto flex-col" : undefined}
+      minHeight={fill ? undefined : "200px"}
+      maxHeight={fill ? undefined : "50dvh"}
     />
   )
 }
