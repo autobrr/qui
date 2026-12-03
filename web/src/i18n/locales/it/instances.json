@@ -569,7 +569,7 @@
           "actionFailed": "Un'azione non è riuscita su questa istanza. L'attività recente indica quale.",
           "couldNotRun": "qui non è riuscito a eseguire la regola su questa istanza. Il log di qui contiene l'errore completo."
         },
-        "fullError": "l'errore completo"
+        "fullError": "Errore completo"
       },
       "actions": {
         "ratioLimit": "Limite di rapporto",

@@ -563,7 +563,7 @@
           "actionFailed": "Une action a échoué sur cette instance. Son activité récente indique laquelle.",
           "couldNotRun": "qui n'a pas pu exécuter la règle sur cette instance. Le journal de qui contient l'erreur complète."
         },
-        "fullError": "l'erreur complète"
+        "fullError": "Erreur complète"
       },
       "actions": {
         "ratioLimit": "Limite de ratio",

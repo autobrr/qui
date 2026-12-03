@@ -284,7 +284,7 @@ describe("WorkflowsOverview Global row", () => {
       "mirrorFailedAn action failed on this instance. Its Recent Activity says which.",
       "legacySkippedDoes not run on this instance: Has Missing Files needs filesystem access.",
     ])
-    expect(within(lines[2]).getByRole("button", { name: "Copy the full error" })).toBeTruthy()
+    expect(within(lines[2]).getByRole("button", { name: "Copy Full error" })).toBeTruthy()
     expect(within(lines[3]).queryByRole("button")).toBeNull()
     expect(within(dialog).getByText("Ran on 1 of 5 instances.")).toBeTruthy()
   })

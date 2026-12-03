@@ -618,7 +618,7 @@
           "actionFailed": "Una acció ha fallat en aquesta instància. L'activitat recent indica quina.",
           "couldNotRun": "qui no ha pogut executar la regla en aquesta instància. El registre de qui té l'error complet."
         },
-        "fullError": "l'error complet"
+        "fullError": "Error complet"
       },
       "actions": {
         "ratioLimit": "Límit de ràtio",

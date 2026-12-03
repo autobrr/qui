@@ -570,7 +570,7 @@
           "actionFailed": "Na této instanci selhala akce. Nedávná aktivita ukazuje kterou.",
           "couldNotRun": "qui nemohl spustit pravidlo na této instanci. Úplná chyba je v logu qui."
         },
-        "fullError": "úplnou chybu"
+        "fullError": "Úplná chyba"
       },
       "actions": {
         "ratioLimit": "Omezení poměru",
