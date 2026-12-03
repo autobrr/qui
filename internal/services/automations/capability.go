@@ -48,14 +48,14 @@ func accessSkipOf(rule *models.Automation, instance *models.Instance) (RuleSkip,
 	}
 	for _, field := range fileFields {
 		requires := ConditionFields[field].Requires
-		if !meets(capabilities, requires) && actionConditionsUseField(rule.Conditions, field) {
+		if !meets(capabilities, requires) && ruleUsesCondition(rule, field) {
 			return RuleSkip{Field: string(field), Requires: requires.Label}, true
 		}
 	}
-	if del := rule.Conditions.Delete; del != nil && del.IncludeHardlinks && !capabilities.TrustedIdentity {
+	if del := rule.Conditions.Delete; del != nil && del.Enabled && del.IncludeHardlinks && !capabilities.TrustedIdentity {
 		return RuleSkip{Field: "includeHardlinks", Requires: RequiresLocalAccess.Label}, true
 	}
-	if validateRuleFreeSpaceSource(rule, instance) == nil {
+	if !ruleUsesCondition(rule, FieldFreeSpace) || validateRuleFreeSpaceSource(rule, instance) == nil {
 		return RuleSkip{}, false
 	}
 	requires := RequiresFilesystemAccess.Label

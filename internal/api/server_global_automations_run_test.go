@@ -94,6 +94,16 @@ func TestMoveToGlobal(t *testing.T) {
 	status, _ = rig.sendBody(t, http.MethodPost, globalRules+"/move", key, nil, `{"instanceId":`+strconv.Itoa(first)+`,"ruleId":`+strconv.Itoa(moving)+`}`)
 	require.Equal(t, http.StatusNotFound, status, "a Global rule is not an instance rule")
 
+	t.Run("a score by hardlink signature", func(t *testing.T) {
+		body := `{"name":"Scored","trackerPattern":"*","conditions":{"schemaVersion":"1",` + pause + `},` +
+			`"sortingConfig":{"schemaVersion":"1","type":"score","direction":"DESC","scoreRules":[{"type":"conditional","conditional":{"score":1,` +
+			`"condition":{"field":"IS_GROUPED","operator":"EQUAL","value":"true","groupId":"hardlink_signature"}}}]}}`
+		id := rig.createRule(t, rulesOf(first), key, body)
+		status, answer := rig.sendBody(t, http.MethodPost, globalRules+"/move", key, nil, `{"instanceId":`+strconv.Itoa(first)+`,"ruleId":`+strconv.Itoa(id)+`}`)
+		require.Equal(t, http.StatusBadRequest, status, answer)
+		require.JSONEq(t, `{"error":"A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance"}`, answer)
+	})
+
 	for _, tc := range []struct{ name, action, refusal string }{
 		{"Export", `"exportToInstance":{"enabled":true,"targetInstanceId":` + strconv.Itoa(second) + `,"savePath":"/data"}`,
 			"A Global rule cannot use Export to instance, because that action names one instance"},

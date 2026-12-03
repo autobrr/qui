@@ -1253,7 +1253,7 @@ paths:
       summary: Run one Global automation now on every active instance
       description: |
         Runs one saved Global rule now on each active instance, one instance at a time, and applies its actions. The run ignores the interval of the rule, and it also runs a rule that is turned off. A rule with dryRun set stays a simulation.
-        The answer has one line for each active instance: `ran`, `busy` when a run was in progress there, or `failed` with the reason. When one instance did not run, the answer is 503 and still lists every instance.
+        The answer has one line for each active instance: `ran`, `busy` when a run was in progress there, or `failed` with the reason, also when one action of the rule failed there. When one instance did not run or an action failed, the answer is 503 and still lists every instance with its activity rows.
         On an instance where the rule cannot run (a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read), the line is `ran` and its activities hold one `rule_skipped` row with the `field` and what it `requires`.
       parameters:
         - in: path

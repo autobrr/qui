@@ -6,6 +6,7 @@ package models
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,15 +31,22 @@ func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, 
 	defer func() { _ = tx.Rollback() }()
 
 	var name, conditionsJSON string
-	if err := tx.QueryRowContext(ctx, `SELECT name, conditions FROM automations WHERE id = ? AND instance_id = ?`, id, instanceID).Scan(&name, &conditionsJSON); err != nil {
+	var sortingJSON sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT name, conditions, sorting_config FROM automations WHERE id = ? AND instance_id = ?`, id, instanceID).Scan(&name, &conditionsJSON, &sortingJSON); err != nil {
 		return nil, err
 	}
-	var conditions ActionConditions
-	if err := json.Unmarshal([]byte(conditionsJSON), &conditions); err != nil {
+	rule := &Automation{ID: id, Owner: GlobalRuleOwner(), Name: name, Conditions: &ActionConditions{}}
+	if err := json.Unmarshal([]byte(conditionsJSON), rule.Conditions); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal conditions for automation %d: %w", id, err)
 	}
-	conditions.Normalize()
-	if err := check(&Automation{ID: id, Owner: GlobalRuleOwner(), Name: name, Conditions: &conditions}); err != nil {
+	rule.Conditions.Normalize()
+	if sortingJSON.Valid && sortingJSON.String != "" {
+		rule.SortingConfig = &SortingConfig{}
+		if err := json.Unmarshal([]byte(sortingJSON.String), rule.SortingConfig); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal sorting_config for automation %d: %w", id, err)
+		}
+	}
+	if err := check(rule); err != nil {
 		return nil, err
 	}
 	rules, err := ruleNames(ctx, tx)
@@ -59,8 +67,8 @@ func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, 
 	res, err := tx.ExecContext(ctx, `
 		UPDATE automations
 		SET instance_id = NULL, enabled = 0, name = ?, sort_order = (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM automations WHERE instance_id IS NULL)
-		WHERE id = ? AND instance_id = ? AND conditions = ?`,
-		importedName(name, globalNames), id, instanceID, conditionsJSON)
+		WHERE id = ? AND instance_id = ? AND name = ? AND conditions = ? AND sorting_config IS NOT DISTINCT FROM ?`,
+		importedName(name, globalNames), id, instanceID, name, conditionsJSON, sortingJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -74,14 +82,14 @@ func (s *AutomationStore) MoveToGlobal(ctx context.Context, instanceID, id int, 
 		return nil, err
 	}
 
-	rule, err := s.Get(ctx, GlobalRuleOwner(), id)
+	moved, err := s.Get(ctx, GlobalRuleOwner(), id)
 	if err != nil {
 		return nil, err
 	}
 	if sameName == nil {
 		sameName = []*AutomationReference{}
 	}
-	return &MovedToGlobal{Rule: rule, SameName: sameName}, nil
+	return &MovedToGlobal{Rule: moved, SameName: sameName}, nil
 }
 
 func ruleNames(ctx context.Context, tx dbinterface.TxQuerier) ([]*AutomationReference, error) {

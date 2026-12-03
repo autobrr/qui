@@ -6,6 +6,7 @@ package automations
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/rs/zerolog/log"
 
@@ -54,6 +55,9 @@ func (s *Service) runGlobalRuleOn(ctx context.Context, instance *models.Instance
 		log.Warn().Err(err).Int("instanceID", instance.ID).Int("ruleID", rule.ID).Msg("automations: Run now of a Global rule failed on an instance")
 		run.Status = InstanceFailed
 		run.Reason = err.Error()
+	case slices.ContainsFunc(run.Activities, func(line *models.AutomationActivity) bool { return line.Outcome == models.ActivityOutcomeFailed }):
+		run.Status = InstanceFailed
+		run.Reason = "An action failed on this instance. Its activity lines say which."
 	}
 	return run
 }
