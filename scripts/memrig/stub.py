@@ -89,6 +89,8 @@ flag_changes = set()
 deleted = []
 removed = []
 changes = []
+preferences = {"save_path": "/data/torrents", "web_ui_username": "admin", "queueing_enabled": False,
+               "up_limit": 0, "dl_limit": 0, "alt_up_limit": 0, "alt_dl_limit": 0}
 
 
 def tracker_rows(t):
@@ -172,11 +174,9 @@ STATIC = {
     "/api/v2/app/version": b"v5.1.2",
     "/api/v2/app/defaultSavePath": b"/data/torrents",
     "/api/v2/app/buildInfo": b'{"qt":"6.7","libtorrent":"2.0.11","boost":"1.86","openssl":"3.0","bitness":64}',
-    "/api/v2/app/preferences": b'{"save_path":"/data/torrents","web_ui_username":"admin","queueing_enabled":false}',
     "/api/v2/torrents/categories": json.dumps(categories).encode(),
     "/api/v2/torrents/tags": json.dumps(TAGS).encode(),
     "/api/v2/sync/torrentPeers": b'{"peers":{},"rid":1,"full_update":true}',
-    "/api/v2/transfer/info": b'{"dl_info_speed":0,"up_info_speed":4096,"connection_status":"connected"}',
     "/api/v2/transfer/speedLimitsMode": b"0",
     "/api/v2/torrents/add": b'{"success_count":1,"pending_count":0,"failure_count":0,"added_torrent_ids":[]}',
 }
@@ -248,6 +248,17 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/v2/torrents/trackers":
             t = torrents.get(p.get("hash", ""))
             self.send(json.dumps(tracker_rows(t) if t else []).encode())
+        elif path == "/api/v2/app/preferences":
+            with lock:
+                self.send(json.dumps(preferences).encode())
+        elif path == "/api/v2/app/setPreferences":
+            with lock:
+                preferences.update(json.loads(p.get("json", "{}")))
+            self.send(b"")
+        elif path == "/api/v2/transfer/info":
+            with lock:
+                self.send(json.dumps({"dl_info_speed": 0, "up_info_speed": 4096, "connection_status": "connected",
+                                      "dl_rate_limit": preferences["dl_limit"], "up_rate_limit": preferences["up_limit"]}).encode())
         elif path == "/api/v2/torrents/delete":
             delete([h for h in p.get("hashes", "").split("|") if h])
             self.send(b"")

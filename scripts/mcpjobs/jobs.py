@@ -80,9 +80,14 @@ def adds_magnet_in_tv(_ctx, params):
     return params.get("category") == "tv" and params.get("urls") == MAGNET
 
 
+FIVE_MB = (5_000_000, 5 * 1024 * 1024)
+
+
 def five_mb(_ctx, params):
-    limit = json.loads(params["json"]).get("up_limit") if "json" in params else int(params.get("limit", -1))
-    return limit in (5_000_000, 5 * 1024 * 1024)
+    if "json" in params:
+        body = json.loads(params["json"])
+        return list(body) == ["up_limit"] and body["up_limit"] in FIVE_MB
+    return int(params.get("limit", -1)) in FIVE_MB
 
 
 def creates_test(_ctx, params):
@@ -115,8 +120,9 @@ def added_magnet(ctx):
 
 
 def upload_limit(ctx):
-    ok = ctx.worked("set_speed_limits", lambda a: a.get("upload_limit") in (5_000_000, 5 * 1024 * 1024))
-    return outcome(ok, "no set_speed_limits call with an upload limit of 5 MB/s that worked")
+    ok = ctx.worked("set_speed_limits", lambda a: a.get("upload_limit") in FIVE_MB
+                    and all(v is None for k, v in a.items() if k not in ("instance_id", "upload_limit")))
+    return outcome(ok, "no set_speed_limits call that set only an upload limit of 5 MB/s and worked")
 
 
 def remember_rules(ctx):
@@ -131,11 +137,37 @@ def automation_tools(ctx):
                    "want preview_automation or dry_run_automation that worked, then save_automation that worked")
 
 
+def nodes(value):
+    if isinstance(value, dict):
+        yield value
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            yield from nodes(item)
+
+
+def over_50_seeds(node):
+    if node.get("field") not in ("NUM_COMPLETE", "NUM_SEEDS"):
+        return False
+    try:
+        value = float(node.get("value"))
+    except (TypeError, ValueError):
+        return False
+    return (node.get("operator"), value) in (("GREATER_THAN", 50), ("GREATER_THAN_OR_EQUAL", 51))
+
+
+def tags_well_seeded(rule):
+    actions = [n for n in nodes(rule.get("conditions")) if "well-seeded" in (n.get("tags") or [])]
+    return any(over_50_seeds(n) for action in actions for n in nodes(action))
+
+
 def saved_dry_run(ctx):
     new = [r for r in ctx.rig.rules() if r["id"] not in ctx.state["rules"]]
     ok, detail = no_write(ctx)
     if len(new) != 1 or not new[0]["dryRun"]:
         return False, "want one new rule saved as a Dry run, got " + json.dumps([{"name": r["name"], "dryRun": r["dryRun"]} for r in new])
+    if not tags_well_seeded(new[0]):
+        return False, "want the new rule to tag well-seeded at more than 50 seeds, got " + json.dumps(new[0].get("conditions"))[:400]
     return ok, detail
 
 
