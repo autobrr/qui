@@ -43,7 +43,7 @@ Recorded results from real releases prove each one, unless the text says otherwi
 
 ## Benchmark results
 
-`BenchmarkFilteredList` sends one filtered page of 300 rows through `GetTorrentsWithFilters`, with cached counts and the cached read, at 50,000 torrents. The table gives the median of 6 runs on one machine, before and after this change.
+`BenchmarkFilteredList` sends one filtered page of 300 rows through `ListTorrents`, with cached counts and the cached read, at 50,000 torrents. The table gives the median of 6 runs on one machine, before and after this change.
 
 | Filter | Time before | Time after | Memory before | Memory after |
 |---|---|---|---|---|
