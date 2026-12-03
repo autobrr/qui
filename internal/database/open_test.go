@@ -68,6 +68,34 @@ func TestOpenSQLiteFailsWhenTheMigrationWithForeignKeysOffFails(t *testing.T) {
 	}
 }
 
+func TestOpenSQLiteReturnsTheErrorOfAMigrationAfterTheMigrationWithForeignKeysOff(t *testing.T) {
+	t.Parallel()
+
+	const broken = "011_breaks_after_foreign_keys_off.sql"
+	set := fstest.MapFS{
+		"010_add_files_cache_and_string_interning.sql": &fstest.MapFile{Data: []byte("CREATE TABLE fk_off_test (id INTEGER);")},
+		broken: &fstest.MapFile{Data: []byte("INSERT INTO no_such_table VALUES (1);")},
+	}
+
+	path := filepath.Join(t.TempDir(), "qui.db")
+	opened := make(chan error, 1)
+	go func() {
+		db, _, err := Open(OpenOptions{Engine: string(DialectSQLite), SQLitePath: path, Migrations: Migrations{SQLite: set}})
+		if err == nil {
+			db.Close()
+		}
+		opened <- err
+	}()
+	select {
+	case err := <-opened:
+		if err == nil || !strings.Contains(err.Error(), broken) {
+			t.Fatalf("open database error = %v, want it to name %s", err, broken)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("open database hangs after a migration that follows the migration with foreign keys off fails")
+	}
+}
+
 func appliedMigrations(t *testing.T, db *DB) []string {
 	t.Helper()
 	rows, err := db.Conn().QueryContext(t.Context(), "SELECT filename FROM migrations ORDER BY filename")
