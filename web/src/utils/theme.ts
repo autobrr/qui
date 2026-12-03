@@ -81,7 +81,7 @@ const removeCustomThemeStyle = (): void => {
 };
 
 let appliedCustomCss: string | null = null;
-let preview: { css: string; cssVars: ThemePalettes } | null = null;
+let preview: { css: string; cssVars: ThemePalettes; onEnd?: () => void } | null = null;
 
 export const getAppliedCustomThemeCss = (): string | null => appliedCustomCss;
 
@@ -285,16 +285,20 @@ export const setThemeMode = async (mode: ThemeMode): Promise<void> => {
   dispatchThemeChange(mode, theme, false, variation);
 };
 
-export const paintCustomThemePreview = (css: PreviewableThemeCss): void => {
+export const paintCustomThemePreview = (css: PreviewableThemeCss, onEnd?: () => void): void => {
   const parsed = parseThemeCSS(css);
   if (!parsed) return;
-  preview = { css, cssVars: parsed.cssVars };
+  const replaced = preview;
+  preview = { css, cssVars: parsed.cssVars, onEnd };
+  replaced?.onEnd?.();
   paintPreview(isDarkMode(getCurrentThemeMode()));
 };
 
 export const endCustomThemePreview = async (): Promise<void> => {
   if (!preview) return;
+  const ended = preview;
   preview = null;
+  ended.onEnd?.();
   const theme = getCurrentTheme();
   await applyTheme(theme, getThemeVariation(theme.id), isDarkMode(getCurrentThemeMode()), false);
 };

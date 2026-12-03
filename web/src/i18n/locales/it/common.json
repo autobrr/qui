@@ -713,5 +713,12 @@
     "json": "JSON",
     "shell": "Shell",
     "toml": "TOML"
+  },
+  "konami": {
+    "title": "Corsa del coniglio",
+    "hint": "Premi Spazio o tocca per saltare.",
+    "score": "Punteggio: {{score}}",
+    "best": "Record: {{score}}",
+    "gameOver": "Partita finita"
   }
 }

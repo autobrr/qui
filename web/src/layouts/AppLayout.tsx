@@ -6,6 +6,7 @@
 import { Outlet, useLocation } from "@tanstack/react-router"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { CommandPalette } from "@/components/command-palette/CommandPalette"
+import { KonamiEasterEgg } from "@/components/konami/KonamiEasterEgg"
 import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { Header } from "@/components/layout/Header"
@@ -128,6 +129,7 @@ function AppLayoutContent() {
       <CommandPalette />
       <SupportDialogRoot />
       <ProblemReportDialogRoot />
+      <KonamiEasterEgg />
     </div>
   )
 }

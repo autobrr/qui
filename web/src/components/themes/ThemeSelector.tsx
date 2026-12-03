@@ -16,10 +16,11 @@ import { themes, getThemeById, type Theme } from "@/config/themes"
 import { useHasPremiumAccess } from "@/hooks/useLicense.ts"
 import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
 import { useCustomThemes } from "@/hooks/useCustomThemes"
+import { useThemeCatalog } from "@/hooks/useThemeCatalog"
 import { useThemeVisibility } from "@/hooks/useThemeVisibility"
 import { useTheme } from "@/hooks/useTheme"
 import { getThemeVariation } from "@/utils/theme"
-import { buildThemeCatalog, THEME_GROUPS, themeGroup, themeMatchesSearch, type ThemeGroup } from "@/lib/theme-catalog"
+import { THEME_GROUPS, themeGroup, themeMatchesSearch, type ThemeGroup } from "@/lib/theme-catalog"
 import { themeThumbnailPalette, themeVariationColors } from "@/lib/theme-thumbnail"
 import { ThemeLayoutSettings } from "@/components/themes/ThemeLayoutSettings"
 import { ThemeMenuDialog } from "@/components/themes/ThemeMenuDialog"
@@ -146,7 +147,7 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
   const isThemeUnlocked = (themeId: string) => !getThemeById(themeId)?.locked
 
   const premiumThemes = themes.filter(theme => theme.isPremium)
-  const themeCatalog = buildThemeCatalog(themes, customThemes)
+  const themeCatalog = useThemeCatalog(customThemes)
   const lockedCount = themeCatalog.filter(theme => theme.locked).length
   const paletteOf = (theme: Theme) => themeThumbnailPalette(theme, dark, getThemeVariation(theme.id))
   const activeTheme = getThemeById(currentTheme) ?? appliedTheme

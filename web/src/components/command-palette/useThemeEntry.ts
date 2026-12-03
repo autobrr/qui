@@ -3,11 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { themes } from "@/config/themes"
-import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
 import { useCustomThemes } from "@/hooks/useCustomThemes"
 import { useTheme } from "@/hooks/useTheme"
-import { buildThemeCatalog } from "@/lib/theme-catalog"
+import { useThemeCatalog } from "@/hooks/useThemeCatalog"
 import { themeThumbnailPalette } from "@/lib/theme-thumbnail"
 import { getThemeVariation } from "@/utils/theme"
 import { Lock, Monitor, Moon, Palette, Sun } from "lucide-react"
@@ -25,7 +23,7 @@ export function useThemeEntry(close: () => void): PaletteEntry {
   const { t } = useTranslation(["common", "settings"])
   const { mode, dark, currentTheme, setTheme, setThemeMode } = useTheme()
   const { customThemes } = useCustomThemes()
-  useBuiltinThemes()
+  const themeCatalog = useThemeCatalog(customThemes)
 
   const label = t("common:themeToggle.theme")
   const modeHeading = t("common:themeToggle.mode")
@@ -56,7 +54,7 @@ export function useThemeEntry(close: () => void): PaletteEntry {
       {
         id: "theme.themes",
         label,
-        entries: buildThemeCatalog(themes, customThemes).map((theme): PaletteEntry => {
+        entries: themeCatalog.map((theme): PaletteEntry => {
           const row = { id: `theme.${theme.id}`, label: theme.name, ownListOnly: true, thumbnail: themeThumbnailPalette(theme, dark, getThemeVariation(theme.id)) }
           if (theme.locked) return { ...row, icon: Lock, note: t("settings:themes.selector.needsLicense"), disabled: true }
           return { ...row, icon: Palette, current: theme.id === currentTheme.id, run: pick(() => setTheme(theme.id), t("common:themeToggle.switchedToTheme", { theme: theme.name })) }

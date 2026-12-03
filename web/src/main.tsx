@@ -15,6 +15,7 @@ import { initI18n } from "./i18n"
 import { setupPWAAutoUpdate } from "./pwa"
 import "./index.css"
 import "./spreadsheet-chrome.css"
+import "./konami-retro.css"
 
 markArrivalAfterReload()
 setupLaunchQueueConsumer()

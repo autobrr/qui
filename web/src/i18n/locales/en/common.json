@@ -713,5 +713,12 @@
     "json": "JSON",
     "shell": "Shell",
     "toml": "TOML"
+  },
+  "konami": {
+    "title": "Rabbit Run",
+    "hint": "Press Space or tap to jump.",
+    "score": "Score: {{score}}",
+    "best": "Best: {{score}}",
+    "gameOver": "Game over"
   }
 }

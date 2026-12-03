@@ -713,5 +713,12 @@
     "json": "JSON",
     "shell": "Shell",
     "toml": "TOML"
+  },
+  "konami": {
+    "title": "Cursa del conill",
+    "hint": "Prem Espai o toca per saltar.",
+    "score": "Puntuació: {{score}}",
+    "best": "Rècord: {{score}}",
+    "gameOver": "Fi de la partida"
   }
 }

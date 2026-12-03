@@ -35,5 +35,6 @@ export default defineConfig({
     unstubGlobals: true,
     unstubEnvs: true,
     env: { TZ: "UTC" },
+    css: { include: [/internal\/themes\/assets\//] },
   },
 })

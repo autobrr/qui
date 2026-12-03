@@ -14,7 +14,7 @@ import {
   getThemeVariation,
   type ThemeMode
 } from "@/utils/theme";
-import { themes, getThemeById, type Theme } from "@/config/themes";
+import { getThemeById, type Theme } from "@/config/themes";
 import { Sun, Moon, Monitor, Palette, ListChecks } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
@@ -31,9 +31,8 @@ import {
   DropdownMenuLabel
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { useBuiltinThemes } from "@/hooks/useBuiltinThemes";
+import { useThemeCatalog } from "@/hooks/useThemeCatalog";
 import { useCustomThemes } from "@/hooks/useCustomThemes";
-import { buildThemeCatalog } from "@/lib/theme-catalog";
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { themeThumbnailPalette, themeVariationColors } from "@/lib/theme-thumbnail";
 import { QuickThemeRow } from "@/components/themes/QuickThemeRow";
@@ -80,8 +79,7 @@ export const ThemeToggle: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [visibility] = useThemeVisibility();
 
-  useBuiltinThemes();
-  const sortedThemes = buildThemeCatalog(themes, customThemes, { visibility, currentThemeId: currentTheme.id });
+  const sortedThemes = useThemeCatalog(customThemes, { visibility, currentThemeId: currentTheme.id });
 
   const handleModeSelect = useCallback(async (mode: ThemeMode) => {
     await setThemeMode(mode);

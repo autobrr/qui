@@ -732,5 +732,12 @@
     "json": "JSON",
     "shell": "Shell",
     "toml": "TOML"
+  },
+  "konami": {
+    "title": "Králičí běh",
+    "hint": "Pro skok stiskněte mezerník nebo klepněte.",
+    "score": "Skóre: {{score}}",
+    "best": "Rekord: {{score}}",
+    "gameOver": "Konec hry"
   }
 }

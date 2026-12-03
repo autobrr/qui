@@ -43,6 +43,7 @@ import { changeLanguage, languageNames, supportedLanguages } from "@/i18n"
 import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { getVersionLabel } from "@/lib/build-info"
+import { tapKonamiEgg } from "@/lib/konami-egg"
 import { demoLinks, isDemo } from "@/lib/demo"
 import { useInstanceMark } from "@/lib/instance-marks"
 import { ALL_INSTANCES_ID, instanceInitials, normalizeUnifiedInstanceIds } from "@/lib/instances"
@@ -207,7 +208,12 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
   }
 
   const brand = (
-    <span className="flex items-center gap-2">
+    <span
+      className="flex touch-manipulation select-none items-center gap-2"
+      onClick={(event) => {
+        tapKonamiEgg(event.timeStamp)
+      }}
+    >
       {theme === "swizzin" ? (
         <SwizzinLogo className="h-5 w-5" />
       ) : theme === "napster" ? (
