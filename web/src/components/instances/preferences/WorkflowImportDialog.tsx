@@ -30,6 +30,14 @@ interface WorkflowImportDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
+async function readSource(file: File): Promise<ImportSource> {
+  try {
+    return { label: file.name, text: await file.text() }
+  } catch (error) {
+    return { label: file.name, text: "", readError: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImportDialogProps) {
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
@@ -59,7 +67,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
     if (!list) return
     setReadingFiles(true)
     try {
-      setFiles(await Promise.all(Array.from(list).map(async file => ({ label: file.name, text: await file.text() }))))
+      setFiles(await Promise.all(Array.from(list).map(readSource)))
     } finally {
       setReadingFiles(false)
     }

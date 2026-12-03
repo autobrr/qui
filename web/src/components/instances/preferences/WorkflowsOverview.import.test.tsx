@@ -229,4 +229,30 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
     await within(dialog).findByText("2 workflows imported into seedbox")
     expect(mocks.creates.map(create => create.payload.name)).toEqual(["From file", "Pasted"])
   })
+
+  it("shows a file that cannot be read as one failed line and does not import the file it replaced", async () => {
+    mocks.features = ["workflowSharing"]
+    const { container } = await renderOverview()
+    fireEvent.click(await headerImport(container))
+
+    const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
+    const picker = within(dialog).getByLabelText("Choose files")
+    const first = new File([JSON.stringify({ name: "Earlier pick", conditions: { schemaVersion: "1" } })], "earlier.json", { type: "application/json" })
+    fireEvent.change(picker, { target: { files: [first] } })
+    await within(dialog).findByText("earlier.json")
+
+    const gone = new File([""], "gone.json", { type: "application/json" })
+    vi.spyOn(gone, "text").mockRejectedValue(new Error("The file could not be read"))
+    fireEvent.change(picker, { target: { files: [gone] } })
+    await within(dialog).findByText("gone.json")
+
+    const importButton = within(dialog).getByRole("button", { name: "Import" })
+    await waitFor(() => expect(importButton.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(importButton)
+
+    await within(dialog).findByText("0 workflows imported into seedbox")
+    expect(within(dialog).getByText("1 failed")).toBeTruthy()
+    expect(within(dialog).getByText("Could not read the file: The file could not be read")).toBeTruthy()
+    expect(mocks.creates).toEqual([])
+  })
 })

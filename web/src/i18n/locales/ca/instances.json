@@ -734,6 +734,7 @@
           "programOff": "{{action}} desactivat: torna a triar el programa"
         },
         "problems": {
+          "unreadable": "No s'ha pogut llegir el fitxer: {{detail}}",
           "invalidJson": "JSON no vàlid: {{detail}}",
           "wrongShape": "No és un flux de treball ni una llista de fluxos de treball",
           "emptyList": "La llista no té cap flux de treball",

@@ -9,6 +9,7 @@ import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 const PROBLEM_KEYS: Record<ImportProblem, string> = {
+  unreadable: "preferences.workflowsOverview.workflowImport.problems.unreadable",
   invalidJson: "preferences.workflowsOverview.workflowImport.problems.invalidJson",
   wrongShape: "preferences.workflowsOverview.workflowImport.problems.wrongShape",
   emptyList: "preferences.workflowsOverview.workflowImport.problems.emptyList",

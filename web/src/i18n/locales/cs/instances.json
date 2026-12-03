@@ -708,6 +708,7 @@
           "programOff": "{{action}} vypnuto: vyberte program znovu"
         },
         "problems": {
+          "unreadable": "Soubor nelze přečíst: {{detail}}",
           "invalidJson": "Neplatný JSON: {{detail}}",
           "wrongShape": "Není to workflow ani seznam workflowů",
           "emptyList": "Seznam neobsahuje žádné workflowy",

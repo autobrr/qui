@@ -685,6 +685,7 @@
           "programOff": "{{action}} disattivata: scegli di nuovo il programma"
         },
         "problems": {
+          "unreadable": "Impossibile leggere il file: {{detail}}",
           "invalidJson": "JSON non valido: {{detail}}",
           "wrongShape": "Né un workflow né un elenco di workflow",
           "emptyList": "L'elenco non contiene workflow",

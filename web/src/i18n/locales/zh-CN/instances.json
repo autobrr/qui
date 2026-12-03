@@ -662,6 +662,7 @@
           "programOff": "{{action}} 已关闭：请重新选择程序"
         },
         "problems": {
+          "unreadable": "无法读取文件：{{detail}}",
           "invalidJson": "无效的 JSON：{{detail}}",
           "wrongShape": "不是工作流，也不是工作流列表",
           "emptyList": "列表中没有工作流",

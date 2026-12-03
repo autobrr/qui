@@ -662,6 +662,7 @@
           "programOff": "{{action}} 꺼짐: 프로그램을 다시 선택하세요"
         },
         "problems": {
+          "unreadable": "파일을 읽을 수 없습니다: {{detail}}",
           "invalidJson": "유효하지 않은 JSON: {{detail}}",
           "wrongShape": "워크플로나 워크플로 목록이 아닙니다",
           "emptyList": "목록에 워크플로가 없습니다",

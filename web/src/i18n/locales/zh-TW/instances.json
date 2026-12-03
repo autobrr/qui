@@ -662,6 +662,7 @@
           "programOff": "{{action}} 已關閉：請重新選擇程式"
         },
         "problems": {
+          "unreadable": "無法讀取檔案：{{detail}}",
           "invalidJson": "無效的 JSON：{{detail}}",
           "wrongShape": "不是工作流程，也不是工作流程清單",
           "emptyList": "清單中沒有工作流程",

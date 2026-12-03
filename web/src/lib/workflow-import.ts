@@ -9,6 +9,7 @@ import { z } from "zod"
 export interface ImportSource {
   label: string
   text: string
+  readError?: string
 }
 
 export interface ImportTarget {
@@ -16,7 +17,7 @@ export interface ImportTarget {
   takenNames: string[]
 }
 
-export type ImportProblem = "invalidJson" | "wrongShape" | "emptyList" | "notObject" | "missingName" | "missingConditions"
+export type ImportProblem = "unreadable" | "invalidJson" | "wrongShape" | "emptyList" | "notObject" | "missingName" | "missingConditions"
 
 export type TurnedOffAction = "exportToInstance" | "transferToInstance" | "externalProgram"
 
@@ -79,6 +80,7 @@ function importedName(name: string, taken: Set<string>): string {
 }
 
 function sourceItems(source: ImportSource): { items: unknown[]; listed: boolean } | { problem: ImportProblem; name: string | null; detail?: string } {
+  if (source.readError !== undefined) return { problem: "unreadable", name: null, detail: source.readError }
   let parsed: unknown
   try {
     parsed = JSON.parse(source.text)

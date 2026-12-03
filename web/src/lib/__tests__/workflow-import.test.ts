@@ -70,6 +70,15 @@ describe("planWorkflowImport", () => {
     ])
   })
 
+  it("makes a file that could not be read one failed line with the reason", () => {
+    const steps = planWorkflowImport([{ label: "gone.json", text: "", readError: "The file could not be read" }, source("ok.json", workflow("Fine"))], target)
+
+    expect(steps).toEqual([
+      { kind: "failed", source: "gone.json", name: null, item: null, problem: "unreadable", detail: "The file could not be read" },
+      expect.objectContaining({ kind: "create", name: "Fine" }),
+    ])
+  })
+
   it("makes a bad list item one failed line and imports the other items", () => {
     const steps = planWorkflowImport([source("list.json", [workflow("Good one"), "not a workflow", { name: "Half", trackerPattern: "*" }, workflow("Good two")])], target)
 
