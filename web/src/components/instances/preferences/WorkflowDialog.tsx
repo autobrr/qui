@@ -1703,10 +1703,11 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const pickInstance = (onInstance: number) => {
     saveCheckRun.current += 1
     setPickedInstanceId(onInstance)
+    setLivePreviewResult(null)
   }
 
   const changePreviewInstance = (onInstance: number) => {
-    setPickedInstanceId(onInstance)
+    pickInstance(onInstance)
     dispatchSaveFlow({ type: "previewStarted" })
     previewRequestRef.current += 1
     previewMutation.mutate({ input: formState, view: previewView, requestId: previewRequestRef.current, onInstance })

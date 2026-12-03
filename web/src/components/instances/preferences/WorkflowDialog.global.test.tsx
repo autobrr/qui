@@ -35,8 +35,7 @@ const mocks = vi.hoisted(() => ({
   check: { willNotRunOn: [] } as GlobalCheckResult,
   previewPage: ((): PreviewPage => () => Promise.resolve({ totalMatches: 0, examples: [] }))(),
   regexCheck: (): Promise<unknown> => Promise.resolve({ valid: true, errors: [] }),
-  dryRunActivities: [] as AutomationActivity[],
-  runReads: [] as { instanceId: number; activityId: number }[],
+  dryRunActivities: {} as Record<number, AutomationActivity[]>,
 }))
 
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
@@ -64,12 +63,11 @@ vi.mock("@/lib/api", () => ({
     },
     dryRunGlobalAutomation: (instanceId: number) => {
       mocks.dryRuns.push(instanceId)
-      return Promise.resolve({ status: "dry-run-completed", activities: mocks.dryRunActivities })
+      return Promise.resolve({ status: "dry-run-completed", activities: mocks.dryRunActivities[instanceId] ?? [] })
     },
-    getAutomationActivityRun: (instanceId: number, activityId: number) => {
-      mocks.runReads.push({ instanceId, activityId })
-      return new Promise(() => {})
-    },
+    getAutomationActivityRun: (instanceId: number) => instanceId === 1
+      ? Promise.resolve({ total: 1, items: [{ hash: "a1", name: "Paused.Show.S01" }] })
+      : Promise.reject(new Error("activity not found")),
     createGlobalAutomation: (payload: AutomationInput) => {
       mocks.creates.push(payload)
       return Promise.resolve({})
@@ -103,8 +101,7 @@ afterEach(() => {
   mocks.check = { willNotRunOn: [] }
   mocks.previewPage = () => Promise.resolve({ totalMatches: 0, examples: [] })
   mocks.regexCheck = () => Promise.resolve({ valid: true, errors: [] })
-  mocks.dryRunActivities = []
-  mocks.runReads = []
+  mocks.dryRunActivities = {}
 })
 
 const unregisteredDelete: AutomationRule = {
@@ -139,6 +136,10 @@ function example(name: string) {
   return { name, hash: name, size: 1, ratio: 1, seedingTime: 0, tracker: "tracker.example", category: "", tags: "", state: "stalledUP", addedOn: 0, uploaded: 0, downloaded: 0, numSeeds: 0, numComplete: 0, numLeechs: 0, numIncomplete: 0, progress: 1, availability: 1, timeActive: 0, lastActivity: 0, completionOn: 0, totalSize: 1 }
 }
 
+function dryRunLine(count: number): AutomationActivity {
+  return { id: 9, instanceId: 1, hash: "", torrentName: "", action: "paused", outcome: "success", createdAt: "2026-12-03T12:00:00Z", details: { count } }
+}
+
 function deferred<T>() {
   let resolve: (value: T) => void = () => {}
   const promise = new Promise<T>(done => { resolve = done })
@@ -157,20 +158,25 @@ async function addActionOptions() {
 }
 
 describe("WorkflowDialog for a Global rule", () => {
-  it("runs Preview, Dry run and suggestions on the instance picked under On", async () => {
+  it("shows Preview and Dry run of the instance picked under On, and reads its suggestions", async () => {
+    const sparePreview = deferred<unknown>()
+    mocks.previewPage = instanceId => instanceId === 1 ? Promise.resolve({ totalMatches: 1, examples: [example("Main.Show.S01")] }) : sparePreview.promise
+    mocks.dryRunActivities = { 1: [dryRunLine(2)], 2: [dryRunLine(5)] }
     renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
 
-    await waitFor(() => expect(mocks.previews).toEqual([1]))
+    expect(await screen.findByText("Main.Show.S01", {}, { timeout: 3000 })).toBeTruthy()
     expect(mocks.metadataReads.filter(id => id !== 0).at(-1)).toBe(1)
     fireEvent.click(screen.getByRole("button", { name: "Dry-run now" }))
-    await waitFor(() => expect(mocks.dryRuns).toEqual([1]))
+    expect(await screen.findByText("Summary entries: 1. Planned operations: 2.")).toBeTruthy()
 
     await pickOn("spare")
 
-    await waitFor(() => expect(mocks.previews).toEqual([1, 2]))
+    expect(screen.queryByText("Main.Show.S01")).toBeNull()
     expect(mocks.metadataReads.filter(id => id !== 0).at(-1)).toBe(2)
+    await act(async () => sparePreview.resolve({ totalMatches: 1, examples: [example("Spare.Show.S01")] }))
+    expect(await screen.findByText("Spare.Show.S01", {}, { timeout: 3000 })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Dry-run now" }))
-    await waitFor(() => expect(mocks.dryRuns).toEqual([1, 2]))
+    expect(await screen.findByText("Summary entries: 1. Planned operations: 5.")).toBeTruthy()
   })
 
   it("lets the confirm of Save pick the instance that it previews", async () => {
@@ -206,23 +212,22 @@ describe("WorkflowDialog for a Global rule", () => {
 
     await waitFor(() => expect(mocks.creates).toHaveLength(1))
     expect(mocks.creates[0]).toMatchObject({ name: "Pause everywhere", enabled: false })
+    await waitFor(() => expect(mocks.checks.length).toBeGreaterThan(0))
+    expect(screen.queryByRole("list", { name: "Where this workflow won't run" })).toBeNull()
   })
 
-  it("offers no Export to instance and no Transfer to instance", async () => {
-    renderEditor(GLOBAL_SCOPE, pauseRule, 1)
-    const options = await addActionOptions()
+  it("offers Export to instance and Transfer to instance on an instance rule only", async () => {
+    const global = renderEditor(GLOBAL_SCOPE, pauseRule, 1)
+    const globalOptions = await addActionOptions()
+    expect(globalOptions).toContain("Resume")
+    expect(globalOptions).not.toContain("Export to instance")
+    expect(globalOptions).not.toContain("Transfer to instance")
+    global.unmount()
 
-    expect(options).toContain("Resume")
-    expect(options).not.toContain("Export to instance")
-    expect(options).not.toContain("Transfer to instance")
-  })
-
-  it("still offers Export to instance and Transfer to instance on an instance rule", async () => {
     renderEditor(instanceScope(1), pauseRule)
-    const options = await addActionOptions()
-
-    expect(options).toContain("Export to instance")
-    expect(options).toContain("Transfer to instance")
+    const instanceOptions = await addActionOptions()
+    expect(instanceOptions).toContain("Export to instance")
+    expect(instanceOptions).toContain("Transfer to instance")
     expect(screen.queryByRole("combobox", { name: "On:" })).toBeNull()
   })
 
@@ -233,13 +238,6 @@ describe("WorkflowDialog for a Global rule", () => {
     const list = await screen.findByRole("list", { name: "Where this workflow won't run" })
     expect(within(list).getByRole("listitem").textContent).toBe("spare: \"Unregistered\" needs qBittorrent 5.1+.")
     expect(mocks.checks.at(-1)?.conditions.delete?.enabled).toBe(true)
-  })
-
-  it("shows no warning when the rule runs on every instance", async () => {
-    renderEditor(GLOBAL_SCOPE, unregisteredDelete, 1)
-
-    await waitFor(() => expect(mocks.checks).toHaveLength(1))
-    expect(screen.queryByRole("list", { name: "Where this workflow won't run" })).toBeNull()
   })
 
   it("keeps a late Load more page of the old instance out of the preview after a switch of On", async () => {
@@ -282,7 +280,7 @@ describe("WorkflowDialog for a Global rule", () => {
   })
 
   it("opens the items of a dry run from the instance it ran on, after a switch of On", async () => {
-    mocks.dryRunActivities = [{ id: 9, instanceId: 1, hash: "", torrentName: "", action: "paused", outcome: "success", createdAt: "2026-12-03T12:00:00Z", details: { count: 2 } }]
+    mocks.dryRunActivities = { 1: [dryRunLine(2)] }
     renderEditor(GLOBAL_SCOPE, pauseRule, 1)
     fireEvent.click(screen.getByRole("button", { name: "Dry-run now" }))
     const viewItems = await screen.findByRole("button", { name: "View items" })
@@ -290,21 +288,17 @@ describe("WorkflowDialog for a Global rule", () => {
     await pickOn("spare")
     fireEvent.click(viewItems)
 
-    await waitFor(() => expect(mocks.runReads).toEqual([{ instanceId: 1, activityId: 9 }]))
+    expect(await within(await screen.findByRole("dialog", { name: /run/ })).findByText("Paused.Show.S01")).toBeTruthy()
   })
 
-  it("offers no hardlink signature grouping, which a Global rule cannot save", () => {
+  it("offers hardlink signature grouping, which a Global rule cannot save, on an instance rule only", () => {
     const grouped: AutomationRule = { ...unregisteredDelete, conditions: { schemaVersion: "1", delete: { enabled: true, mode: "delete", condition: { field: "GROUP_SIZE", operator: "GREATER_THAN", value: "1", groupId: "cross_seed_content_path" } } } }
-    renderEditor(GLOBAL_SCOPE, grouped, 1)
-
+    const global = renderEditor(GLOBAL_SCOPE, grouped, 1)
     expect(screen.getAllByText("Cross-seed (content path)").length).toBeGreaterThan(0)
     expect(screen.queryByText("Hardlink signature")).toBeNull()
-  })
+    global.unmount()
 
-  it("still offers hardlink signature grouping on an instance rule", () => {
-    const grouped: AutomationRule = { ...unregisteredDelete, conditions: { schemaVersion: "1", delete: { enabled: true, mode: "delete", condition: { field: "GROUP_SIZE", operator: "GREATER_THAN", value: "1", groupId: "cross_seed_content_path" } } } }
     renderEditor(instanceScope(1), grouped)
-
     expect(screen.getAllByText("Hardlink signature").length).toBeGreaterThan(0)
   })
 })
