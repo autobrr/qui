@@ -191,7 +191,7 @@ func TestRoutesThatSpanInstancesRefuseInstanceLimit(t *testing.T) {
 	var refused int
 	walkAPIRoutes(t, rig.permissionRig, func(route routeKey, path string) {
 		_, spans := spansInstances[route]
-		spans = spans || strings.HasPrefix(route.Path, "/api/cross-seed/") || strings.HasPrefix(route.Path, "/api/dir-scan/")
+		spans = spans || strings.HasPrefix(route.Path, "/api/cross-seed/") || strings.HasPrefix(route.Path, "/api/dir-scan/") || strings.HasPrefix(route.Path, "/api/automations/global")
 		status, body := rig.send(t, route.Method, path, key, nil)
 		if spans {
 			refused++

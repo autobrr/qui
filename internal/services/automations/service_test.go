@@ -1538,7 +1538,7 @@ func dryRunTestPlan(t *testing.T, s *Service, torrents []qbt.Torrent, states map
 		deletions:     &deletionSelection{},
 		torrents:      torrentRefs(torrents),
 		torrentByHash: torrentRefMap(torrentByHash),
-		ruleByID:      ruleByID,
+		rules:         storedOrder(slices.Collect(maps.Values(ruleByID))...),
 		crossSeeds:    buildCrossSeedGroups(torrentRefs(torrents), evalCtx),
 		evalCtx:       evalCtx,
 		scope:         noSkipWindow(slices.Collect(maps.Values(ruleByID))...),

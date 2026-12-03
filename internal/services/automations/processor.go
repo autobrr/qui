@@ -47,6 +47,8 @@ type torrentDesiredState struct {
 	shouldResume bool
 	resumeRule   ruleRef
 
+	pauseResumeGlobal bool
+
 	shouldRecheck bool
 	recheckRule   ruleRef
 
@@ -62,6 +64,7 @@ type torrentDesiredState struct {
 	tagRuleByTag   map[string]ruleRef
 	tagExpandByTag map[string]tagExpandIntent
 	tagResetTags   map[string]struct{}
+	tagGlobal      map[string]struct{}
 
 	category                  *string
 	categoryGroupID           string
@@ -78,6 +81,8 @@ type torrentDesiredState struct {
 	moveRuleID           int
 	moveRuleName         string
 	moveRule             ruleRef
+	moveGlobal           bool
+	moveHeld             bool
 
 	externalProgramID *int
 	programRuleID     int
@@ -180,7 +185,7 @@ func processTorrents(
 
 	for _, torrent := range torrents {
 		state := applyRulesToTorrent(torrent, rules, states[torrent.Hash], evalCtx, crossSeeds, scope, stats, torrents)
-		if state != nil && hasActions(state) {
+		if state != nil && (hasActions(state) || state.moveHeld && scope.globalMove) {
 			states[torrent.Hash] = state
 		}
 	}
@@ -255,7 +260,7 @@ func askActionGroups(torrents []*qbt.Torrent, rules []*models.Automation, evalCt
 	categoryGroups := make(map[askedGroup]struct{})
 	var moveHashes, groupHashes []string
 	for _, torrent := range torrents {
-		if state := states[torrent.Hash]; len(moveRules) > 0 && (state == nil || !state.shouldMove) {
+		if state := states[torrent.Hash]; len(moveRules) > 0 && (state == nil || !state.shouldMove || state.moveGlobal) {
 			moveHashes = append(moveHashes, moveAsks(torrent, moveRules, torrents, evalCtx, scope, movedGroups)...)
 		}
 		if len(groupRules) > 0 {
@@ -421,12 +426,14 @@ func processRuleForTorrent(rule *models.Automation, torrent qbt.Torrent, state *
 			if stats != nil {
 				stats.PauseApplied++
 			}
+			state.yieldPauseResumeTo(rule)
 			if torrent.State != qbt.TorrentStatePausedUp && torrent.State != qbt.TorrentStatePausedDl &&
 				torrent.State != qbt.TorrentStateStoppedUp && torrent.State != qbt.TorrentStateStoppedDl {
 				state.shouldPause = true
 				state.shouldResume = false
 				state.pauseRule = ruleRef{id: rule.ID, name: rule.Name}
 				state.resumeRule = ruleRef{}
+				state.pauseResumeGlobal = rule.Owner.Global()
 			}
 		} else if stats != nil {
 			stats.PauseConditionNotMet++
@@ -441,13 +448,14 @@ func processRuleForTorrent(rule *models.Automation, torrent qbt.Torrent, state *
 			if stats != nil {
 				stats.ResumeApplied++
 			}
-
+			state.yieldPauseResumeTo(rule)
 			if torrent.State == qbt.TorrentStatePausedUp || torrent.State == qbt.TorrentStatePausedDl ||
 				torrent.State == qbt.TorrentStateStoppedUp || torrent.State == qbt.TorrentStateStoppedDl {
 				state.shouldResume = true
 				state.shouldPause = false
 				state.resumeRule = ruleRef{id: rule.ID, name: rule.Name}
 				state.pauseRule = ruleRef{}
+				state.pauseResumeGlobal = rule.Owner.Global()
 			}
 		} else if stats != nil {
 			stats.ResumeConditionNotMet++
@@ -583,7 +591,7 @@ func processRuleForTorrent(rule *models.Automation, torrent qbt.Torrent, state *
 		}
 	}
 
-	if conditions.Move != nil && conditions.Move.Enabled && !state.shouldMove {
+	if conditions.Move != nil && conditions.Move.Enabled && !state.moveTakenFrom(rule) {
 		evaluateMoveAction(rule, conditions.Move, torrent, evalCtx, crossSeeds, stats, state)
 	}
 }
@@ -650,6 +658,9 @@ func evaluateMoveAction(rule *models.Automation, action *models.MoveAction, torr
 		}
 	}
 
+	if check == moveAtDestination || check == moveReady {
+		state.holdMoveFor(rule)
+	}
 	if check == moveReady && !shouldBlockMoveForCrossSeeds(torrent, action, crossSeeds, evalCtx) {
 		if stats != nil {
 			stats.MoveApplied++
@@ -664,6 +675,7 @@ func evaluateMoveAction(rule *models.Automation, action *models.MoveAction, torr
 			state.moveRuleID = rule.ID
 			state.moveRuleName = rule.Name
 			state.moveRule = ruleRef{id: rule.ID, name: rule.Name}
+			state.moveGlobal = rule.Owner.Global()
 		}
 		return
 	}
@@ -914,7 +926,7 @@ func processTagAction(rule *models.Automation, tagAction *models.TagAction, torr
 		if action != "" {
 			state.tagActions[managedTag] = action
 			if rule != nil {
-				state.tagRuleByTag[managedTag] = ruleRef{id: rule.ID, name: rule.Name}
+				state.decideTag(managedTag, rule)
 			}
 			markTagReset(state, managedTag, resetFromClient && action == "add")
 			if matchesCondition {
@@ -922,8 +934,8 @@ func processTagAction(rule *models.Automation, tagAction *models.TagAction, torr
 			}
 		} else if rule != nil && len(crossSeeds.tagOwnerMembers(torrent.Hash)) > 1 &&
 			(assert != "" || (tagMode != models.TagModeAdd && tagMode != models.TagModeRemove)) {
-			if _, decided := state.tagRuleByTag[managedTag]; !decided {
-				state.tagRuleByTag[managedTag] = ruleRef{id: rule.ID, name: rule.Name}
+			if state.mayDecideTag(managedTag, rule) {
+				state.decideTag(managedTag, rule)
 			}
 		}
 		if assert == "" || !expandCrossSeeds || rule == nil {

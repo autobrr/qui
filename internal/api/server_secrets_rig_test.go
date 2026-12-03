@@ -232,7 +232,7 @@ func newSecretsRig(t *testing.T, setup ...func(*Dependencies)) *secretsRig {
 	deps.Config.Config.DatabasePassword = rig.plant("database password", shownToNobody)
 	deps.Config.Config.DatabaseEngine = "postgres"
 	deps.Config.Config.DatabaseDSN = "host=db.example.invalid user=qui dbname=qui password=" + rig.plant("database DSN password", shownToNobody)
-	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.MCP)})
+	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.MCP), string(experimental.WorkflowSharing)})
 	turnMCPOn(t, deps)
 	deps.InstanceCrossSeedCompletionStore = models.NewInstanceCrossSeedCompletionStore(db)
 	deps.SeasonPackRunStore = models.NewSeasonPackRunStore(db)
