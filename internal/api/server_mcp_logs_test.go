@@ -261,8 +261,12 @@ func TestMCPReadLogsScrubsAPlantedSecret(t *testing.T) {
 	}
 }
 
-func forgedCursor(text string, offset int) string {
-	return strconv.Itoa(offset) + ":" + strconv.FormatUint(uint64(crc32.ChecksumIEEE([]byte(text[:min(offset, 64)]))), 16)
+func forgedCursor(file, text string, offset int) string {
+	var rotation uint32
+	if file == plainLog {
+		rotation = crc32.ChecksumIEEE([]byte(strings.TrimSuffix(zippedLog, ".gz")))
+	}
+	return strconv.Itoa(offset) + ":" + strconv.FormatUint(uint64(crc32.ChecksumIEEE([]byte(text[:min(offset, 64)]))), 16) + ":" + strconv.FormatUint(uint64(rotation), 16)
 }
 
 func TestMCPReadLogsGivesNoSecretForACursorAtAnyOffset(t *testing.T) {
@@ -282,7 +286,7 @@ func TestMCPReadLogsGivesNoSecretForACursorAtAnyOffset(t *testing.T) {
 	for _, file := range logFiles {
 		t.Run(file, func(t *testing.T) {
 			for offset := range len(text) {
-				result := rig.calls.call("read_logs", fmt.Sprintf(`{"file":%q,"cursor":%q}`, file, forgedCursor(text, offset)))
+				result := rig.calls.call("read_logs", fmt.Sprintf(`{"file":%q,"cursor":%q}`, file, forgedCursor(file, text, offset)))
 				answer := toolText(result)
 				for _, secret := range planted {
 					require.NotContains(t, answer, secret, "a cursor at offset %d gives the secret", offset)
@@ -321,10 +325,12 @@ func TestMCPReadLogsRefusesACursorFromBeforeARotation(t *testing.T) {
 		name  string
 		old   []fixtureLine
 		lines []fixtureLine
+		later time.Duration
 	}{
-		{"the new file is longer than the cursor", fixtureLines(200), fixtureLines(400)},
-		{"the new file is shorter than the cursor", fixtureLines(200), fixtureLines(3)},
-		{"only the timestamps changed", sameLengthMessages(fixtureLines(200)), sameLengthMessages(fixtureLines(400))},
+		{"the new file is longer than the cursor", fixtureLines(200), fixtureLines(400), 24 * time.Hour},
+		{"the new file is shorter than the cursor", fixtureLines(200), fixtureLines(3), 24 * time.Hour},
+		{"only the timestamps changed", sameLengthMessages(fixtureLines(200)), sameLengthMessages(fixtureLines(400)), 24 * time.Hour},
+		{"the new file starts with the same lines", fixtureLines(200), fixtureLines(400), 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newLogsRig(t, joinLines(tc.old))
@@ -334,7 +340,7 @@ func TestMCPReadLogsRefusesACursorFromBeforeARotation(t *testing.T) {
 
 			rotated := tc.lines
 			for i := range rotated {
-				rotated[i].at = rotated[i].at.Add(24 * time.Hour)
+				rotated[i].at = rotated[i].at.Add(tc.later)
 			}
 			require.NoError(t, os.Rename(filepath.Join(rig.dir, plainLog), filepath.Join(rig.dir, "qui-2026-12-01T22-00-00.000.log")))
 			require.NoError(t, os.WriteFile(filepath.Join(rig.dir, plainLog), []byte(joinLines(rotated)), 0o600))
@@ -342,6 +348,26 @@ func TestMCPReadLogsRefusesACursorFromBeforeARotation(t *testing.T) {
 			require.Contains(t, readLogsRefused(t, rig.calls, fmt.Sprintf(`{"file":"qui.log","cursor":%q}`, cursor)), "qui.log changed since the cursor")
 		})
 	}
+}
+
+func TestMCPReadLogsCursorGoesOnWhenTheFileGrows(t *testing.T) {
+	lines := fixtureLines(300)
+	rig := newLogsRig(t, joinLines(lines[:200]))
+	first := readLogs(t, rig.calls, `{"file":"qui.log","piece_size":1000}`)
+	require.NotEmpty(t, first.Cursor)
+
+	file, err := os.OpenFile(filepath.Join(rig.dir, plainLog), os.O_APPEND|os.O_WRONLY, 0o600)
+	require.NoError(t, err)
+	_, err = file.WriteString(joinLines(lines[200:]))
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+
+	text, cursor := first.Text, first.Cursor
+	for cursor != "" {
+		answer := readLogs(t, rig.calls, fmt.Sprintf(`{"file":"qui.log","piece_size":1000,"cursor":%q}`, cursor))
+		text, cursor = text+answer.Text, answer.Cursor
+	}
+	require.Equal(t, scrubbed(joinLines(lines)), text)
 }
 
 func TestMCPReadLogsLeavesOutALineOver8MB(t *testing.T) {
@@ -378,9 +404,8 @@ func TestMCPReadLogsMemoryDoesNotGrowWithTheFile(t *testing.T) {
 	allocated := func(size int) map[string]uint64 {
 		text := strings.Repeat(line, size/len(line))
 		rig := newLogsRig(t, text)
-		cursor := forgedCursor(text, len(text)-40*len(line))
 		readOnce := func(file string) uint64 {
-			arguments := fmt.Sprintf(`{"file":%q,"cursor":%q}`, file, cursor)
+			arguments := fmt.Sprintf(`{"file":%q,"cursor":%q}`, file, forgedCursor(file, text, len(text)-40*len(line)))
 			readLogs(t, rig.calls, arguments)
 			runtime.GC()
 			var before, after runtime.MemStats

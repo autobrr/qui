@@ -125,10 +125,60 @@ func readLogPiece(ctx context.Context, c toolCaller, in readLogsInput) (readLogs
 		return readLogsOutput{}, err
 	}
 
+	piece, err := logRead{c: c, file: in.File, at: at, size: size, query: query, fresh: in.Cursor == ""}.piece(ctx)
+	if err != nil {
+		return readLogsOutput{}, err
+	}
+	out := readLogsOutput{Text: piece.text}
+	if piece.more {
+		out.Cursor = piece.next.String()
+	}
+	return out, nil
+}
+
+type logRead struct {
+	c     toolCaller
+	file  string
+	at    logCursor
+	size  int
+	query lineQuery
+	fresh bool
+}
+
+func (r logRead) changed() error {
+	return fmt.Errorf("%s changed since the cursor, because qui rotated it; list the files and read again", r.file)
+}
+
+func (r logRead) piece(ctx context.Context) (logPiece, error) {
+	if strings.HasSuffix(r.file, ".gz") {
+		return r.stream(ctx)
+	}
+	rotation, err := lastRotation(ctx, r.c, r.file)
+	if err != nil {
+		return logPiece{}, err
+	}
+	if !r.fresh && rotation != r.at.rotation {
+		return logPiece{}, r.changed()
+	}
+	piece, err := r.stream(ctx)
+	if err != nil {
+		return logPiece{}, err
+	}
+	after, err := lastRotation(ctx, r.c, r.file)
+	if err != nil {
+		return logPiece{}, err
+	}
+	if after != rotation {
+		return logPiece{}, r.changed()
+	}
+	piece.next.rotation = rotation
+	return piece, nil
+}
+
+func (r logRead) stream(ctx context.Context) (logPiece, error) {
+	at, changed := r.at, r.changed()
 	headSize := min(at.offset, headBytes)
-	zipped := strings.HasSuffix(in.File, ".gz")
-	changed := fmt.Errorf("%s changed since the cursor, because qui rotated it; list the files and read again", in.File)
-	file := pathValues{"filename": in.File}
+	file := pathValues{"filename": r.file}
 	var piece logPiece
 	read := func(body io.Reader, from int64, head []byte) error {
 		if from == 0 {
@@ -146,31 +196,39 @@ func readLogPiece(ctx context.Context, c toolCaller, in readLogsInput) (readLogs
 			return changed
 		}
 		var err error
-		piece, err = query.read(ctx, body, at.offset, size, head)
+		piece, err = r.query.read(ctx, body, at.offset, r.size, head)
 		return err
 	}
-	if zipped {
-		err = c.stream(ctx, c.operation(routeLogFile), file, http.Header{}, func(_ http.Header, body io.Reader) error {
+	var err error
+	if strings.HasSuffix(r.file, ".gz") {
+		err = r.c.stream(ctx, r.c.operation(routeLogFile), file, http.Header{}, func(_ http.Header, body io.Reader) error {
 			unpacked, err := gzip.NewReader(body)
 			if err != nil {
-				return fmt.Errorf("%s does not unpack: %w", in.File, err)
+				return fmt.Errorf("%s does not unpack: %w", r.file, err)
 			}
 			return read(unpacked, 0, nil)
 		})
 	} else {
-		err = readPlainLog(ctx, c, file, at, changed, read)
+		err = readPlainLog(ctx, r.c, file, at, changed, read)
 	}
 	if refused, ok := errors.AsType[refusedError](err); ok && refused.status == http.StatusRequestedRangeNotSatisfiable {
-		return readLogsOutput{}, changed
+		return logPiece{}, changed
 	}
-	if err != nil {
-		return readLogsOutput{}, err
+	return piece, err
+}
+
+func lastRotation(ctx context.Context, c toolCaller, name string) (uint32, error) {
+	var entries []apiLogFile
+	if err := c.run(ctx, c.operation(routeLogFiles), request{}, &entries); err != nil {
+		return 0, err
 	}
-	out := readLogsOutput{Text: piece.text}
-	if piece.more {
-		out.Cursor = piece.next.String()
+	last := ""
+	for _, entry := range entries {
+		if entry.Name != name {
+			last = max(last, strings.TrimSuffix(entry.Name, ".gz"))
+		}
 	}
-	return out, nil
+	return crc32.ChecksumIEEE([]byte(last)), nil
 }
 
 func readPlainLog(ctx context.Context, c toolCaller, file pathValues, at logCursor, changed error, read func(io.Reader, int64, []byte) error) error {
@@ -215,23 +273,29 @@ func (l *lastByte) Write(p []byte) (int, error) {
 const headBytes = 64
 
 type logCursor struct {
-	offset int64
-	head   uint32
+	offset   int64
+	head     uint32
+	rotation uint32
 }
 
 func parseLogCursor(text string) (logCursor, error) {
 	if text == "" {
 		return logCursor{head: crc32.ChecksumIEEE(nil)}, nil
 	}
-	offset, sum, found := strings.Cut(text, ":")
-	parsedOffset, offsetErr := strconv.ParseInt(offset, 10, 64)
-	parsedSum, sumErr := strconv.ParseUint(sum, 16, 32)
-	if !found || offsetErr != nil || sumErr != nil || parsedOffset < 0 {
-		return logCursor{}, fmt.Errorf("cursor %q is not a cursor that read_logs gave", text)
+	fields := strings.Split(text, ":")
+	notACursor := fmt.Errorf("cursor %q is not a cursor that read_logs gave", text)
+	if len(fields) != 3 {
+		return logCursor{}, notACursor
 	}
-	return logCursor{offset: parsedOffset, head: uint32(parsedSum)}, nil
+	offset, offsetErr := strconv.ParseInt(fields[0], 10, 64)
+	head, headErr := strconv.ParseUint(fields[1], 16, 32)
+	rotation, rotationErr := strconv.ParseUint(fields[2], 16, 32)
+	if offsetErr != nil || headErr != nil || rotationErr != nil || offset < 0 {
+		return logCursor{}, notACursor
+	}
+	return logCursor{offset: offset, head: uint32(head), rotation: uint32(rotation)}, nil
 }
 
 func (c logCursor) String() string {
-	return strconv.FormatInt(c.offset, 10) + ":" + strconv.FormatUint(uint64(c.head), 16)
+	return strconv.FormatInt(c.offset, 10) + ":" + strconv.FormatUint(uint64(c.head), 16) + ":" + strconv.FormatUint(uint64(c.rotation), 16)
 }
