@@ -79,8 +79,8 @@ type listAutomationsInput struct {
 
 const routeListAutomations = "GET /instances/{instanceID}/automations"
 
-var listAutomationsSchemas = sync.OnceValues(func() (inputSchemas, *jsonschema.Schema) {
-	return splitGlobal(mustSchema[listAutomationsInput](automationSchemaTypes), true), mustSchema[listAutomationsOutput](automationSchemaTypes)
+var listAutomationsSchemas = sync.OnceValues(func() (gatedSchema, gatedSchema) {
+	return splitGlobal(mustSchema[listAutomationsInput](automationSchemaTypes), true), gateGlobal(mustSchema[listAutomationsOutput](automationSchemaTypes))
 })
 
 var listAutomationsTool = namedTool{
@@ -95,7 +95,7 @@ var listAutomationsTool = namedTool{
 				"With global, it lists the Global rules, which run on every instance."),
 			Annotations:  readOnly(),
 			InputSchema:  in.offered(c.workflowSharing),
-			OutputSchema: out,
+			OutputSchema: out.offered(c.workflowSharing),
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in listAutomationsInput) (*sdk.CallToolResult, listAutomationsOutput, error) {
 			owner, err := c.ruleOwner(in.InstanceID, in.Global)
 			if err != nil {

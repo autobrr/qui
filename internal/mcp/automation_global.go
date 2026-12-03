@@ -65,25 +65,45 @@ func draftRequest(instanceID int, global bool, instanceRoute, globalRoute string
 	return instanceRoute, request{path: pathValues{"instanceID": strconv.Itoa(instanceID)}, body: body}
 }
 
-type inputSchemas struct {
+var globalKeys = []string{"global", "willNotRunOn"}
+
+type gatedSchema struct {
 	instance, global *jsonschema.Schema
 }
 
-func (s inputSchemas) offered(workflowSharing bool) *jsonschema.Schema {
+func (s gatedSchema) offered(workflowSharing bool) *jsonschema.Schema {
 	if workflowSharing {
 		return s.global
 	}
 	return s.instance
 }
 
-func splitGlobal(in *jsonschema.Schema, instanceOptional bool) inputSchemas {
-	instance := in.CloneSchemas()
-	delete(instance.Properties, "global")
-	instance.PropertyOrder = slices.DeleteFunc(slices.Clone(instance.PropertyOrder), func(name string) bool { return name == "global" })
+func gateGlobal(schema *jsonschema.Schema) gatedSchema {
+	instance := schema.CloneSchemas()
+	dropGlobalKeys(instance)
+	return gatedSchema{instance: instance, global: schema}
+}
+
+func splitGlobal(in *jsonschema.Schema, instanceOptional bool) gatedSchema {
+	gated := gateGlobal(in)
 	if instanceOptional {
 		in.Required = slices.DeleteFunc(slices.Clone(in.Required), func(name string) bool { return name == "instance_id" })
 	}
-	return inputSchemas{instance: instance, global: in}
+	return gated
+}
+
+func dropGlobalKeys(schema *jsonschema.Schema) {
+	if schema == nil {
+		return
+	}
+	for _, key := range globalKeys {
+		delete(schema.Properties, key)
+	}
+	schema.PropertyOrder = slices.DeleteFunc(slices.Clone(schema.PropertyOrder), func(name string) bool { return slices.Contains(globalKeys, name) })
+	for _, property := range schema.Properties {
+		dropGlobalKeys(property)
+	}
+	dropGlobalKeys(schema.Items)
 }
 
 func withGlobal(workflowSharing bool, instanceOnly, global string) string {

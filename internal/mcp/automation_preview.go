@@ -96,7 +96,7 @@ type previewAutomationOutput struct {
 
 const routePreviewAutomation = "POST /instances/{instanceID}/automations/preview"
 
-var previewAutomationSchemas = sync.OnceValues(func() (inputSchemas, *jsonschema.Schema) {
+var previewAutomationSchemas = sync.OnceValues(func() (gatedSchema, *jsonschema.Schema) {
 	types := maps.Clone(automationSchemaTypes)
 	types[reflect.TypeFor[jsontext.Value]()] = &jsonschema.Schema{Type: "object"}
 	types[reflect.TypeFor[previewView]()] = &jsonschema.Schema{Type: "string", Enum: []any{string(previewNeeded), string(previewEligible)}}

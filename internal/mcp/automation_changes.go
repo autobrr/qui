@@ -61,11 +61,11 @@ func checkNoProgram(raw []byte) error {
 	return nil
 }
 
-func automationChangeSchemas[In, Out any](instanceOptional bool) func() (inputSchemas, *jsonschema.Schema) {
-	return func() (inputSchemas, *jsonschema.Schema) {
+func automationChangeSchemas[In, Out any](instanceOptional bool) func() (gatedSchema, gatedSchema) {
+	return func() (gatedSchema, gatedSchema) {
 		in := maps.Clone(automationSchemaTypes)
 		in[reflect.TypeFor[jsontext.Value]()] = &jsonschema.Schema{Type: "object"}
-		return splitGlobal(mustSchema[In](in), instanceOptional), mustSchema[Out](automationSchemaTypes)
+		return splitGlobal(mustSchema[In](in), instanceOptional), gateGlobal(mustSchema[Out](automationSchemaTypes))
 	}
 }
 
@@ -98,7 +98,7 @@ var dryRunAutomationTool = namedTool{
 				"With global, it runs a drafted Global rule on the instance of instance_id."),
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: new(false)},
 			InputSchema:  in.offered(c.workflowSharing),
-			OutputSchema: out,
+			OutputSchema: out.offered(c.workflowSharing),
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in dryRunAutomationInput) (*sdk.CallToolResult, dryRunAutomationOutput, error) {
 			out, err := dryRunAutomation(ctx, c, in)
 			return nil, out, err
@@ -158,7 +158,7 @@ var saveAutomationTool = namedTool{
 				"With global, it saves a Global rule, which runs on every instance."),
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 			InputSchema:  in.offered(c.workflowSharing),
-			OutputSchema: out,
+			OutputSchema: out.offered(c.workflowSharing),
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in saveAutomationInput) (*sdk.CallToolResult, saveAutomationOutput, error) {
 			out, err := saveAutomation(ctx, c, in)
 			return nil, out, err

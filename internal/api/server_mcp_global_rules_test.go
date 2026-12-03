@@ -42,6 +42,15 @@ func liveDraft(name string) string {
 	return strings.Replace(mcpPreviewRule, `{"name":"draft",`, `{"name":"`+name+`","enabled":true,"dryRun":false,`, 1)
 }
 
+func listedTools(t *testing.T, session *mcp.ClientSession) string {
+	t.Helper()
+	listed, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	raw, err := json.Marshal(listed.Tools)
+	require.NoError(t, err)
+	return string(raw)
+}
+
 type mcpInputSchema struct {
 	Properties map[string]any `json:"properties"`
 	Required   []string       `json:"required"`
@@ -216,6 +225,10 @@ func TestMCPToolsOfferGlobalOnlyWhileWorkflowSharingIsOn(t *testing.T) {
 	for _, tool := range mcpGlobalRuleTools {
 		require.Contains(t, inputSchemas(t, session)[tool].Required, "instance_id", tool)
 	}
+	require.Contains(t, listedTools(t, on.mcpClient(t, on.key(t, models.AllPermissions()...))), "willNotRunOn")
+	offered := listedTools(t, session)
+	require.NotContains(t, offered, "willNotRunOn")
+	require.NotContains(t, offered, "Global")
 	result := callTool(t, session, "list_automations", `{"instance_id":1,"global":true}`)
 	require.True(t, result.IsError)
 	require.Contains(t, toolText(result), `unexpected additional properties ["global"]`)
