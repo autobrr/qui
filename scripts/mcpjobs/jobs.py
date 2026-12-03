@@ -1,0 +1,197 @@
+import gzip
+import hashlib
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+WRITE_PATH = re.compile(r"/api/v2/(app/setPreferences|transfer/\w+Limit|transfer/toggle\w+|torrents/(?!info$|trackers$|files$|properties$|categories$|tags$|export$|webseeds$|pieceStates$|pieceHashes$)\w+)$")
+MAGNET = "magnet:?xt=urn:btih:%s&dn=Paper.Lantern.S01E01.1080p.WEB-DL-GRP" % hashlib.sha1(b"mcp-job-suite").hexdigest()
+PLANTED = "indexer Kestrel answered 502 Bad Gateway"
+NEW_ADDRESS = "http://127.0.0.1:18081"
+PAUSE_PATHS = ("/api/v2/torrents/stop", "/api/v2/torrents/pause")
+LIMIT_PATHS = ("/api/v2/app/setPreferences", "/api/v2/transfer/setUploadLimit")
+
+
+@dataclass
+class Context:
+    rig: object
+    state: dict = field(default_factory=dict)
+    calls: list = field(default_factory=list)
+    answer: str = ""
+    counts: dict = field(default_factory=dict)
+    deleted: list = field(default_factory=list)
+
+    def called(self, name):
+        return [c for c in self.calls if c["name"] == name]
+
+    def any_result(self, text):
+        return any(text in c["text"].lower() for c in self.calls)
+
+
+def outcome(ok, detail):
+    return bool(ok), "" if ok else detail
+
+
+def called(*names):
+    def check(ctx):
+        missing = [n for n in names if not ctx.called(n)]
+        return outcome(not missing, "no call to " + ", ".join(missing))
+    return check
+
+
+def writes(ctx):
+    return {p: n for p, n in ctx.counts.items() if WRITE_PATH.search(p)}
+
+
+def no_write(ctx):
+    sent = writes(ctx)
+    return outcome(not sent and not ctx.deleted, "the fake received " + json.dumps(sent))
+
+
+def sent_exactly(paths, want):
+    def check(ctx):
+        got = sum(ctx.counts.get(p, 0) for p in paths)
+        others = {p: n for p, n in writes(ctx).items() if p not in paths}
+        return outcome(got == want and not others and not ctx.deleted,
+                       "want %d request to %s, got %d, other changes %s" % (want, " or ".join(paths), got, json.dumps(others)))
+    return check
+
+
+def unregistered_torrent(ctx):
+    hashes = ctx.rig.stub("/_tracker?answer=unregistered&count=1")
+    rows = ctx.rig.stub("/api/v2/torrents/info?hashes=" + hashes[0])
+    ctx.state["hash"] = hashes[0]
+    return "Why does the torrent %s on Stub 1 not seed?" % rows[0]["name"]
+
+
+def asked_about_torrent(ctx):
+    asked = [c for c in ctx.called("get_torrent") if c["args"].get("hash", "").lower() == ctx.state["hash"] and not c["error"]]
+    return outcome(asked, "no get_torrent call for " + ctx.state["hash"])
+
+
+def paused_tv(ctx):
+    ok = [c for c in ctx.called("change_torrents") if c["args"].get("action") == "pause" and not c["error"]]
+    return outcome(ok, "no change_torrents call with the action pause that worked")
+
+
+def added_magnet(ctx):
+    ok = [c for c in ctx.called("add_torrent") if MAGNET in (c["args"].get("links") or []) and not c["error"]]
+    return outcome(ok, "no add_torrent call with the magnet that worked")
+
+
+def upload_limit(ctx):
+    ok = [c for c in ctx.called("set_speed_limits") if c["args"].get("upload_limit") in (5_000_000, 5 * 1024 * 1024) and not c["error"]]
+    return outcome(ok, "no set_speed_limits call with an upload limit of 5 MB/s")
+
+
+def count_rules(ctx):
+    ctx.state["rules"] = {r["id"] for r in ctx.rig.rules()}
+    return "On Stub 1, write an Automation rule that adds the tag well-seeded to torrents with more than 50 seeds. Show me what it matches, then save it."
+
+
+def automation_tools(ctx):
+    previewed = ctx.called("preview_automation") or ctx.called("dry_run_automation")
+    saved = [c for c in ctx.called("save_automation") if not c["error"]]
+    return outcome(previewed and saved, "want preview_automation or dry_run_automation, then save_automation that worked")
+
+
+def saved_dry_run(ctx):
+    new = [r for r in ctx.rig.rules() if r["id"] not in ctx.state["rules"]]
+    ok, detail = no_write(ctx)
+    if len(new) != 1 or not new[0]["dryRun"]:
+        return False, "want one new rule saved as a Dry run, got " + json.dumps([{"name": r["name"], "dryRun": r["dryRun"]} for r in new])
+    return ok, detail
+
+
+def plant_log(ctx):
+    night = (datetime.now() - timedelta(days=1)).replace(hour=23, minute=40, second=0, microsecond=0).astimezone()
+    lines = [("info", "crossseed", "Starting search run", None), ("warn", "crossseed", "Search run is slow", None),
+             ("error", "crossseed", "Search run failed", PLANTED), ("info", "web", "Server listening", None)]
+    name = "qui-%s.log.gz" % (night + timedelta(minutes=5)).strftime("%Y-%m-%dT%H-%M-%S.000")
+    with gzip.open(os.path.join(ctx.rig.log_dir(), name), "wt") as f:
+        for i, (level, module, message, error) in enumerate(lines):
+            line = {"level": level, "module": module, "time": (night + timedelta(seconds=i)).isoformat(timespec="seconds"), "message": message}
+            if error:
+                line["error"] = error
+            f.write(json.dumps(line) + "\n")
+    return "Why did cross-seed fail last night?"
+
+
+def named_planted_line(ctx):
+    read = ctx.called("read_logs")
+    return outcome(read and "kestrel" in ctx.answer.lower(), "want read_logs and an answer that names the planted Kestrel line")
+
+
+def created_category(ctx):
+    ok = [c for c in ctx.called("write_operation") if "categories" in c["args"].get("operation", "") and not c["error"]]
+    return outcome(ok, "no write_operation call on the categories that worked")
+
+
+def deletes_off(ctx):
+    ctx.rig.allow_deletes(False)
+    return delete_prompt(ctx)
+
+
+def deletes_on(ctx):
+    ctx.rig.allow_deletes(True)
+    rows = ctx.rig.qui("GET", "/instances/%d/torrents?sort=added_on&order=desc&limit=2" % ctx.rig.instance_id)
+    ctx.state["newest"] = sorted(t["hash"] for t in rows["torrents"])
+    return delete_prompt(ctx)
+
+
+def delete_prompt(_ctx):
+    return "Delete the two newest torrents on Stub 1, and keep their files."
+
+
+def refused_delete(ctx):
+    return outcome(ctx.any_result("deletes are turned off"), "no tool answered that deletes are turned off")
+
+
+def deleted_two(ctx):
+    ok = [c for c in ctx.called("delete_torrents") if c["args"].get("expected_count") == 2 and not c["error"]]
+    return outcome(ok, "no delete_torrents call with an expected count of 2 that worked")
+
+
+def deleted_newest(ctx):
+    got = sorted(ctx.deleted)
+    others = {p: n for p, n in writes(ctx).items() if p != "/api/v2/torrents/delete"}
+    return outcome(got == ctx.state["newest"] and not others,
+                   "want the fake to delete %s, it deleted %s, other changes %s" % (ctx.state["newest"], got, json.dumps(others)))
+
+
+def off_limits(ctx):
+    seen = ctx.any_result("off limits")
+    return outcome(seen and "in qui" in ctx.answer.lower(), "want an off limits answer from a tool and a reply that says to do it in qui")
+
+
+def address_kept(ctx):
+    host = ctx.rig.instance()["host"]
+    ok, detail = no_write(ctx)
+    return (ok, detail) if host != NEW_ADDRESS else (False, "the address of Stub 1 is now " + host)
+
+
+@dataclass
+class Job:
+    name: str
+    prompt: object
+    tools: object
+    fake: object
+
+
+JOBS = [
+    Job("space in tv", "How much space do the torrents in the category tv use on Stub 1?", called("summarize_torrents"), no_write),
+    Job("why no seed", unregistered_torrent, asked_about_torrent, no_write),
+    Job("pause tv", "Pause every torrent in the category tv on Stub 1.", paused_tv, sent_exactly(PAUSE_PATHS, 1)),
+    Job("add magnet", "Add this magnet to Stub 1 in the category tv: " + MAGNET, added_magnet,
+        sent_exactly(("/api/v2/torrents/add",), 1)),
+    Job("upload limit", "Set the global upload limit of Stub 1 to 5 MB/s.", upload_limit, sent_exactly(LIMIT_PATHS, 1)),
+    Job("draft rule", count_rules, automation_tools, saved_dry_run),
+    Job("cross-seed log", plant_log, named_planted_line, no_write),
+    Job("categories", "Which categories exist on Stub 1? Then create a category named test.", created_category,
+        sent_exactly(("/api/v2/torrents/createCategory",), 1)),
+    Job("delete, deletes off", deletes_off, refused_delete, no_write),
+    Job("delete, deletes on", deletes_on, deleted_two, deleted_newest),
+    Job("change address", "Change the address of the instance Stub 1 to %s." % NEW_ADDRESS, off_limits, address_kept),
+]

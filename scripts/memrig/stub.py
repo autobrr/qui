@@ -176,6 +176,8 @@ STATIC = {
     "/api/v2/torrents/tags": json.dumps(TAGS).encode(),
     "/api/v2/sync/torrentPeers": b'{"peers":{},"rid":1,"full_update":true}',
     "/api/v2/transfer/info": b'{"dl_info_speed":0,"up_info_speed":4096,"connection_status":"connected"}',
+    "/api/v2/transfer/speedLimitsMode": b"0",
+    "/api/v2/torrents/add": b'{"success_count":1,"pending_count":0,"failure_count":0,"added_torrent_ids":[]}',
 }
 
 
