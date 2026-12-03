@@ -115,7 +115,7 @@
 {"method":"POST","route":"/instances/{instanceID}/automations/validate-regex","permission":{"area":"automations","level":"read"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
 {"method":"DELETE","route":"/instances/{instanceID}/automations/{ruleID}","permission":{"area":"automations","level":"write"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
 {"method":"PUT","route":"/instances/{instanceID}/automations/{ruleID}","permission":{"area":"automations","level":"write"},"reach":"named tool","tools":["save_automation"]},
-{"method":"POST","route":"/instances/{instanceID}/automations/{ruleID}/apply","permission":{"area":"automations","level":"run"},"reach":"destructive"},
+{"method":"POST","route":"/instances/{instanceID}/automations/{ruleID}/apply","permission":{"area":"automations","level":"run"},"reach":"off limits","reason":"a rule that runs now can run a program on the server, do this in qui"},
 {"method":"POST","route":"/instances/{instanceID}/backups/import","permission":{"area":"backups","level":"write"},"reach":"off limits","reason":"this needs a backup manifest file, do this in qui"},
 {"method":"POST","route":"/instances/{instanceID}/backups/run","permission":{"area":"backups","level":"run"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
 {"method":"DELETE","route":"/instances/{instanceID}/backups/runs","permission":{"area":"backups","level":"write"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},

@@ -15,7 +15,7 @@ import (
 
 type mcpSettingsStore interface {
 	Get(ctx context.Context) (models.MCPSettings, error)
-	Set(ctx context.Context, settings models.MCPSettings) error
+	Update(ctx context.Context, enabled, allowDeletes *bool) (models.MCPSettings, error)
 }
 
 type MCPSettingsHandler struct {
@@ -47,27 +47,14 @@ func (h *MCPSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "give enabled, allowDeletes or both, as true or false")
 		return
 	}
-	settings, err := h.store.Get(r.Context())
+	settings, err := h.store.Update(r.Context(), req.Enabled, req.AllowDeletes)
 	if err != nil {
-		log.Error().Err(err).Msg("could not read the MCP settings")
-		RespondError(w, http.StatusInternalServerError, "Failed to read the MCP settings")
-		return
-	}
-	if req.Enabled != nil {
-		settings.Enabled = *req.Enabled
-	}
-	switch {
-	case !settings.Enabled && req.Enabled == nil && req.AllowDeletes != nil && *req.AllowDeletes:
-		RespondError(w, http.StatusBadRequest, "turn MCP on before Allow deletes")
-		return
-	case !settings.Enabled:
-		settings.AllowDeletes = false
-	case req.AllowDeletes != nil:
-		settings.AllowDeletes = *req.AllowDeletes
-	}
-	if err := h.store.Set(r.Context(), settings); err != nil {
 		log.Error().Err(err).Msg("could not save the MCP settings")
 		RespondError(w, http.StatusInternalServerError, "Failed to save the MCP settings")
+		return
+	}
+	if req.Enabled == nil && req.AllowDeletes != nil && *req.AllowDeletes && !settings.AllowDeletes {
+		RespondError(w, http.StatusBadRequest, "turn MCP on before Allow deletes")
 		return
 	}
 	RespondJSON(w, r, http.StatusOK, settings)

@@ -13,6 +13,7 @@ const (
 	reasonCredential        = "this sets or tests an address that qui or qBittorrent calls with a stored credential, do this in qui"
 	reasonCredentialRemoval = "this removes a stored credential of qui, do this in qui"
 	reasonProgram           = "this runs a program on the server, do this in qui"
+	reasonApplyRule         = "a rule that runs now can run a program on the server, do this in qui"
 	reasonSetsProgram       = "this can choose an External program that qui runs, do this in qui"
 	reasonRestore           = "this restores a backup over an instance, do this in qui"
 	reasonFile              = "this answers with a file, do this in qui"
@@ -89,7 +90,6 @@ var reachLines = []reachLine{
 	destructive("DELETE /themes/settings"),
 	destructive("DELETE /transfer-history"),
 	destructive("POST /instances/{instanceID}/orphan-scan/runs/{runID}/confirm"),
-	destructive("POST /instances/{instanceID}/automations/{ruleID}/apply"),
 	destructive("PUT /log-settings"),
 	destructive("PUT /transfer-history/settings"),
 	destructive("PUT /instances/{instanceID}/orphan-scan/settings"),
@@ -114,6 +114,7 @@ var reachLines = []reachLine{
 	offLimits("POST /torznab/indexers/{indexerID}/test", reasonCredential),
 	offLimits("POST /torznab/indexers/{indexerID}/caps/sync", reasonCredential),
 	offLimits("POST /external-programs/execute", reasonProgram),
+	offLimits("POST /instances/{instanceID}/automations/{ruleID}/apply", reasonApplyRule),
 	offLimits("PUT /cross-seed/settings", reasonSetsProgram),
 	offLimits("PATCH /cross-seed/settings", reasonSetsProgram),
 	offLimits("POST /instances/{instanceID}/backups/runs/{runID}/restore", reasonRestore),

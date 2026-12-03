@@ -44,3 +44,17 @@ func (s *MCPSettingsStore) Set(ctx context.Context, settings MCPSettings) error 
 	`, settings.Enabled, settings.AllowDeletes)
 	return err
 }
+
+func (s *MCPSettingsStore) Update(ctx context.Context, enabled, allowDeletes *bool) (MCPSettings, error) {
+	var settings MCPSettings
+	err := s.db.QueryRowContext(ctx, `
+		INSERT INTO mcp_settings (id, enabled, allow_deletes)
+		VALUES (1, COALESCE(?, FALSE), COALESCE(?, FALSE) AND COALESCE(?, FALSE))
+		ON CONFLICT (id) DO UPDATE SET
+			enabled = COALESCE(?, mcp_settings.enabled),
+			allow_deletes = COALESCE(?, mcp_settings.enabled) AND COALESCE(?, mcp_settings.allow_deletes),
+			updated_at = CURRENT_TIMESTAMP
+		RETURNING enabled, allow_deletes
+	`, enabled, enabled, allowDeletes, enabled, enabled, allowDeletes).Scan(&settings.Enabled, &settings.AllowDeletes)
+	return settings, err
+}

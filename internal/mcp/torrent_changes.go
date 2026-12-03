@@ -235,6 +235,7 @@ var changeTorrentsTool = namedTool{
 				"on the torrents of an instance that hashes, a filter or all name, and answers how many torrents it changed. " +
 				"It has no preview step: count first with summarize_torrents when the user did not name the torrents. " +
 				"removeTrackers counts as a delete and runs only while the user has turned on Allow deletes in qui's MCP settings. " +
+				"Its trackerURLs takes whole tracker URLs, and qui shows an MCP client only their scheme and host, so ask the user for the URL. " +
 				"setShareLimit takes only the shareLimitAction Stop or EnableSuperSeeding, and editTrackers is off limits.",
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(true)},
 			InputSchema:  changeTorrentsInputSchema(),
