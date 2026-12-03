@@ -36,7 +36,7 @@
       "steps": [
         "Click \"Automations\" in the sidebar, or open /automations. The page opens on Workflows.",
         "Click \"Workflows\", \"Reannounce\", or \"Orphan Scan\". The address gets ?tab=workflows, ?tab=reannounce, or ?tab=orphan-scan.",
-        "On Workflows, click the name of an instance to show its rules and its activity. An instance with no rule shows \"Add your first rule\" and \"Import\"."
+        "On Workflows, click the name of an instance to show its rules and its activity. An instance with no rule shows \"Add your first rule\"."
       ]
     },
     "/_authenticated/backups": {
@@ -392,7 +392,6 @@
         "/_authenticated/automations"
       ],
       "steps": [
-        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
         "Open Automations",
         "Open the Global row at the top of the Workflows card",
         "Open the menu of a Global workflow and click Run dry-run now",
@@ -404,7 +403,6 @@
         "/_authenticated/automations"
       ],
       "steps": [
-        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
         "Open Automations",
         "Click the name of an instance in the Workflows card",
         "Open the menu of a workflow and click Move to Global",
@@ -417,7 +415,6 @@
         "/_authenticated/automations"
       ],
       "steps": [
-        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
         "Open Automations",
         "Open the Global row at the top of the Workflows card",
         "Open the menu of a Global workflow and click Run now",
@@ -492,7 +489,7 @@
         "Open Automations",
         "Click the name of an instance in the Workflows card",
         "Click Add rule, or the pencil of a workflow",
-        "For a Global workflow: put workflowSharing in experimentalFeatures in config.toml, restart qui, open the Global row and click Add Global workflow or the pencil of a Global workflow",
+        "For a Global workflow: open the Global row and click Add Global workflow or the pencil of a Global workflow",
         "In a Global workflow, pick the instance under On for Preview, Dry run and suggestions, and read the instances where it will not run",
         "Click Create or Save"
       ]
@@ -502,7 +499,6 @@
         "/_authenticated/automations"
       ],
       "steps": [
-        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
         "Open Automations",
         "Click Export in the header of the Workflows card",
         "Untick Global or the instances to leave out",
@@ -514,7 +510,6 @@
         "/_authenticated/automations"
       ],
       "steps": [
-        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
         "Open Automations",
         "Click Import in the header of the Workflows card",
         "Choose one or more workflow JSON files, or paste a workflow, a list of workflows or an exported file",
@@ -534,7 +529,6 @@
         "/_authenticated/automations"
       ],
       "steps": [
-        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
         "Open Automations",
         "Open the Global row at the top of the Workflows card",
         "Turn on a Global workflow that deletes, tags or sets a category",

@@ -22,9 +22,7 @@ const mocks = vi.hoisted(() => ({
     ],
   },
   trackerData: { data: undefined },
-  features: [] as string[],
   globalRules: [] as GlobalAutomation[],
-  globalReads: 0,
   previews: [] as number[],
   preview: null as ((instanceId: number, payload: AutomationPreviewInput) => Promise<AutomationPreviewResult>) | null,
   updates: [] as { ruleId: number; payload: AutomationInput }[],
@@ -40,12 +38,10 @@ vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.tracker
 vi.mock("@/components/ui/json-editor", () => ({ JsonEditor: () => null, preloadJsonEditor: () => Promise.resolve() }))
 vi.mock("@/lib/api", () => ({
   api: {
-    getApplicationInfo: () => Promise.resolve({ experimentalFeatures: mocks.features }),
     listAutomations: () => Promise.resolve([]),
     getAutomationActivity: () => Promise.resolve([]),
     getPendingDeletes: () => Promise.resolve({ rules: [] }),
     listGlobalAutomations: () => {
-      mocks.globalReads++
       return Promise.resolve(mocks.globalRules)
     },
     previewGlobalAutomation: (instanceId: number, payload: AutomationPreviewInput) => {
@@ -75,9 +71,7 @@ beforeEach(() => {
 
 afterEach(() => {
   mocks.instances.instances = mocks.instances.instances.slice(0, 2)
-  mocks.features = []
   mocks.globalRules = []
-  mocks.globalReads = 0
   mocks.previews = []
   mocks.preview = null
   mocks.updates = []
@@ -133,17 +127,7 @@ async function pickInstance(container: HTMLElement, name: string) {
 }
 
 describe("WorkflowsOverview Global row", () => {
-  it("renders no Global row and reads no Global rules while workflowSharing is off", async () => {
-    mocks.globalRules = [globalRule(1, "Everywhere")]
-    renderOverview()
-
-    expect(await screen.findByRole("button", { name: /^main/ })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: /^Global/ })).toBeNull()
-    expect(mocks.globalReads).toBe(0)
-  })
-
   it("puts the Global row first with the count of Global rules that are turned on", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(1, "On rule"), globalRule(2, "Off rule", { enabled: false })]
     renderOverview()
 
@@ -154,7 +138,6 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("names the instances where a Global rule will not run", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [deleteRule]
     renderOverview()
     await openGlobalRow()
@@ -163,7 +146,6 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("offers no Copy to and no Move to Global in the menu of a Global rule", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(1, "Everywhere")]
     renderOverview()
     await openGlobalRow()
@@ -180,7 +162,6 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("asks for the instance when a Global rule turns on, and previews on the instance picked", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [deleteRule]
     renderOverview()
     await openGlobalRow()
@@ -200,7 +181,6 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("turns a Global rule off with the switch", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [{ ...deleteRule, enabled: true }]
     renderOverview()
     await openGlobalRow()
@@ -219,7 +199,6 @@ describe("WorkflowsOverview Global row", () => {
       vi.useRealTimers()
     })
     const settle = () => act(() => vi.advanceTimersByTimeAsync(1100))
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [deleteRule]
     let releaseMore = () => {}
     mocks.preview = (instanceId, payload) => {
@@ -251,7 +230,6 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("asks for the instance before a Dry run of a Global rule", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [deleteRule]
     renderOverview()
     await openGlobalRow()
@@ -266,7 +244,6 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("shows one line for each instance after Run now", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(1, "Everywhere")]
     mocks.instances.instances = [...mocks.instances.instances, { id: 3, name: "archive", isActive: true }]
     const activity = { id: 1, hash: "", createdAt: "2026-12-03T12:00:00Z" }
@@ -301,7 +278,6 @@ describe("WorkflowsOverview Global row", () => {
   })
 
   it("keeps Run now open on Escape until the answer comes", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(1, "Everywhere")]
     mocks.runResult = { instances: [{ instanceId: 1, instanceName: "main", status: "ran", activities: [] }] }
     let finishRun = () => {}

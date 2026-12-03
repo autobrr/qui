@@ -38,7 +38,6 @@ type Config struct {
 	MaxBatchHashes        int
 	ActivityRetentionDays int
 	ApplyTimeout          time.Duration
-	GlobalRules           bool
 }
 
 const DefaultRuleInterval = 15 * time.Minute

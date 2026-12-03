@@ -664,13 +664,6 @@
       "noTorrentsMatch": "当前没有种子匹配\"{{name}}\"。",
       "enableRule": "启用规则",
       "importDialog": {
-        "title": "导入工作流",
-        "description": "粘贴工作流 JSON 以导入。工作流将以禁用状态创建并追加到末尾。",
-        "placeholder": "粘贴工作流 JSON...",
-        "importFailed": "导入工作流失败",
-        "cancel": "取消",
-        "importing": "导入中...",
-        "import": "导入",
         "errors": {
           "invalidJson": "JSON 格式无效",
           "notObject": "需要一个 JSON 对象",
@@ -765,7 +758,6 @@
         "copyFailed": "复制到剪贴板失败",
         "createdWorkflow": "已创建\"{{name}}\"",
         "copiedWorkflow": "已将\"{{name}}\"复制到 {{instance}}",
-        "importedWorkflow": "已导入\"{{name}}\"",
         "updatedWorkflow": "已更新“{{name}}”",
         "createFailed": "创建工作流失败",
         "reorderFailed": "重新排序工作流失败",

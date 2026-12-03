@@ -36,7 +36,6 @@ func newGlobalRig(t *testing.T) *globalRig {
 	first, _ := newWriteStub(t, torrent)
 	second, _ := newWriteStub(t, torrent)
 	svc, db, instanceIDs := newStubService(t, sharedFilesMatcher{}, first, second)
-	svc.cfg.GlobalRules = true
 	notifier := &automationRecordingNotifier{}
 	svc.notifier = notifier
 	return &globalRig{t: t, svc: svc, db: db, rules: models.NewAutomationStore(db), instances: instanceIDs, stubs: []*stubQbt{first, second}, notifier: notifier}
@@ -164,7 +163,6 @@ func newCrossSeedRig(t *testing.T, keptCategory string) *globalRig {
 	stub.torrents = strings.Replace(stub.torrents, `"tags":"keep"`, `"tags":"keep","category":"`+keptCategory+`"`, 1)
 	stub.mu.Unlock()
 	svc, db, instanceIDs := newStubService(t, sharedFilesMatcher{sharing: sharing}, stub)
-	svc.cfg.GlobalRules = true
 	return &globalRig{t: t, svc: svc, db: db, rules: models.NewAutomationStore(db), instances: instanceIDs, stubs: []*stubQbt{stub}}
 }
 
@@ -344,25 +342,6 @@ func TestActivityAndNotificationsMarkAGlobalRule(t *testing.T) {
 
 	require.NoError(t, rig.rules.Delete(t.Context(), models.GlobalRuleOwner(), global.ID))
 	require.True(t, deletedLines(rig.activity(0))[0].RuleGlobal, "a deleted rule does not relabel its lines")
-}
-
-func TestWithGlobalRulesOffTheRunBuildsNoGlobalPart(t *testing.T) {
-	rig := newGlobalRig(t)
-	rig.svc.cfg.GlobalRules = false
-	rig.global("Global limit", uploadLimit(100))
-	rig.global("Global move", moveTo("/data/global"))
-	rig.onInstance(0, "Instance limit", uploadLimit(200))
-
-	rig.run(0)
-	rig.run(1)
-
-	require.Equal(t, []string{limitOf(200)}, rig.written(0, "torrents/setUploadLimit", "limit"))
-	require.Empty(t, rig.written(0, "torrents/setLocation", "location"))
-	require.Empty(t, rig.stubs[1].recordedWrites())
-
-	list, err := rig.svc.ListPendingDeletes(t.Context(), rig.instances[0])
-	require.NoError(t, err)
-	require.Empty(t, list.Rules)
 }
 
 func TestOneHashOnTwoInstancesWaitsOncePerInstance(t *testing.T) {

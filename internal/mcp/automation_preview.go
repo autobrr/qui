@@ -96,11 +96,11 @@ type previewAutomationOutput struct {
 
 const routePreviewAutomation = "POST /instances/{instanceID}/automations/preview"
 
-var previewAutomationSchemas = sync.OnceValues(func() (gatedSchema, *jsonschema.Schema) {
+var previewAutomationSchemas = sync.OnceValues(func() (*jsonschema.Schema, *jsonschema.Schema) {
 	types := maps.Clone(automationSchemaTypes)
 	types[reflect.TypeFor[jsontext.Value]()] = &jsonschema.Schema{Type: "object"}
 	types[reflect.TypeFor[previewView]()] = &jsonschema.Schema{Type: "string", Enum: []any{string(previewNeeded), string(previewEligible)}}
-	return splitGlobal(mustSchema[previewAutomationInput](types), false), mustSchema[previewAutomationOutput](types)
+	return mustSchema[previewAutomationInput](types), mustSchema[previewAutomationOutput](types)
 })
 
 var previewAutomationTool = namedTool{
@@ -110,12 +110,10 @@ var previewAutomationTool = namedTool{
 		in, out := previewAutomationSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
-			Description: withGlobal(c.workflowSharing,
-				"Gives the torrents that a drafted Automation rule matches now, the way the Preview of the rule editor in qui does, and saves nothing. "+
-					"It previews the delete, the category or the tag action of the rule. Use it to check a rule before the user saves it.",
-				"With global, it previews a drafted Global rule on the instance of instance_id."),
+			Description: "Gives the torrents that a drafted Automation rule matches now, the way the Preview of the rule editor in qui does, and saves nothing. " +
+				"It previews the delete, the category or the tag action of the rule. Use it to check a rule before the user saves it. With global, it previews a drafted Global rule on the instance of instance_id.",
 			Annotations:  readOnly(),
-			InputSchema:  in.offered(c.workflowSharing),
+			InputSchema:  in,
 			OutputSchema: out,
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in previewAutomationInput) (*sdk.CallToolResult, previewAutomationOutput, error) {
 			out, err := previewAutomation(ctx, c, in)

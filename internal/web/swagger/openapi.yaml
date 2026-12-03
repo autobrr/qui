@@ -1024,7 +1024,7 @@ paths:
       summary: List the Global automation rules
       description: |
         Lists the Global rules in their order. A Global rule runs on every instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`. Each rule has `willNotRunOn`, the active instances where it will not run and why, as `POST /api/automations/global/check` gives them.
-        It answers 404 while the Experimental feature `workflowSharing` is off, and 403 to an API key with an Instance limit.
+        It answers 403 to an API key with an Instance limit.
       responses:
         '200':
           description: The Global rules
@@ -1036,12 +1036,6 @@ paths:
                   $ref: '#/components/schemas/GlobalAutomationRuleWithSkips'
         '403':
           description: The API key has an Instance limit
-          content:
-            text/plain:
-              schema:
-                type: string
-        '404':
-          description: The Experimental feature `workflowSharing` is off
           content:
             text/plain:
               schema:
@@ -1081,12 +1075,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The API key has an Instance limit
-          content:
-            text/plain:
-              schema:
-                type: string
-        '404':
-          description: The Experimental feature `workflowSharing` is off
           content:
             text/plain:
               schema:
@@ -1138,14 +1126,11 @@ paths:
               schema:
                 type: string
         '404':
-          description: No Global rule has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          description: No Global rule has this ID
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-            text/plain:
-              schema:
-                type: string
         '500':
           description: The rule could not be saved
           content:
@@ -1182,14 +1167,11 @@ paths:
               schema:
                 type: string
         '404':
-          description: No Global rule has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          description: No Global rule has this ID
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-            text/plain:
-              schema:
-                type: string
         '500':
           description: The rule could not be deleted
           content:
@@ -1229,12 +1211,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The API key has an Instance limit
-          content:
-            text/plain:
-              schema:
-                type: string
-        '404':
-          description: The Experimental feature `workflowSharing` is off
           content:
             text/plain:
               schema:
@@ -1282,14 +1258,11 @@ paths:
               schema:
                 type: string
         '404':
-          description: No Global rule has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          description: No Global rule has this ID
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-            text/plain:
-              schema:
-                type: string
         '500':
           description: The run could not start
           content:
@@ -1358,14 +1331,11 @@ paths:
               schema:
                 type: string
         '404':
-          description: No instance has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          description: No instance has this ID
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-            text/plain:
-              schema:
-                type: string
         '500':
           description: The preview failed
           content:
@@ -1431,14 +1401,11 @@ paths:
               schema:
                 type: string
         '404':
-          description: No instance has this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          description: No instance has this ID
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-            text/plain:
-              schema:
-                type: string
         '500':
           description: The Dry run failed
           content:
@@ -1487,12 +1454,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The API key has an Instance limit
-          content:
-            text/plain:
-              schema:
-                type: string
-        '404':
-          description: The Experimental feature `workflowSharing` is off
           content:
             text/plain:
               schema:
@@ -1575,14 +1536,11 @@ paths:
               schema:
                 type: string
         '404':
-          description: The instance has no rule with this ID (JSON), or the Experimental feature `workflowSharing` is off (plain text)
+          description: The instance has no rule with this ID
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-            text/plain:
-              schema:
-                type: string
         '500':
           description: The rule could not be moved
           content:

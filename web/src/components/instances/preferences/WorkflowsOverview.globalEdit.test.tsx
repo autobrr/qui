@@ -23,7 +23,6 @@ const mocks = vi.hoisted(() => ({
     ],
   },
   trackerData: { data: undefined },
-  features: [] as string[],
   instanceRules: [] as Automation[],
   globalRules: [] as GlobalAutomation[],
   activity: [] as AutomationActivity[],
@@ -45,7 +44,6 @@ vi.mock("./WorkflowDialog", () => ({
 }))
 vi.mock("@/lib/api", () => ({
   api: {
-    getApplicationInfo: () => Promise.resolve({ experimentalFeatures: mocks.features }),
     listAutomations: (instanceId: number) => {
       mocks.ruleReads++
       return Promise.resolve(mocks.instanceRules.filter(rule => rule.instanceId === instanceId))
@@ -67,7 +65,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  mocks.features = []
   mocks.instanceRules = []
   mocks.globalRules = []
   mocks.activity = []
@@ -112,27 +109,8 @@ async function openRuleMenu(name: string) {
   return screen.findByRole("menu")
 }
 
-describe("WorkflowsOverview with workflowSharing off", () => {
-  it("renders no Move to Global, no Add on a Global row and no Global wait", async () => {
-    mocks.instanceRules = [instanceRule(3, 1, "Pause all")]
-    mocks.globalRules = [globalRule(7, "Remove unregistered", { conditions: unregistered })]
-    mocks.pending = { rules: [{ ruleId: 7, ruleName: "Remove unregistered", torrents: [{ hash: "abc", name: "x", tracker: "t", message: "m", unregisteredSince: 1, deletesAt: 2, awaitsTracker: false }] }] }
-    renderOverview()
-    await openRow(/^main/)
-
-    const menu = await openRuleMenu("Pause all")
-    expect(within(menu).queryByRole("menuitem", { name: "Move to Global" })).toBeNull()
-    expect(within(menu).getByRole("menuitem", { name: "Duplicate" })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: /^Global/ })).toBeNull()
-    expect(screen.queryByRole("button", { name: "Add Global workflow" })).toBeNull()
-    expect(screen.queryByText(/Global workflows waiting to delete torrents here/)).toBeNull()
-    expect(screen.queryByRole("button", { name: /\(Global\)/ })).toBeNull()
-  })
-})
-
 describe("WorkflowsOverview Global editing", () => {
   it("opens the Global editor from Add on the empty Global row, on the first instance", async () => {
-    mocks.features = ["workflowSharing"]
     renderOverview()
     await openRow(/^Global/)
 
@@ -142,7 +120,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("opens the Global editor from the pencil, on the first instance where the rule runs", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(7, "Remove unregistered", { willNotRunOn: [{ instanceId: 1, instanceName: "main", field: "IS_UNREGISTERED", requires: "qBittorrent 5.1+" }] })]
     renderOverview()
     await openRow(/^Global/)
@@ -153,7 +130,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("moves an instance rule to Global and names the rules with the same name on other instances", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.instanceRules = [instanceRule(3, 1, "Pause all"), instanceRule(4, 2, "pause ALL")]
     mocks.moveResult = { rule: { ...instanceRule(3, 1, "Pause all (imported)"), enabled: false }, sameNameRules: [{ id: 4, instanceId: 2, name: "pause ALL" }] }
     renderOverview()
@@ -173,7 +149,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("reads the rules again when Move to Global fails, and shows the error", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.instanceRules = [instanceRule(3, 1, "Pause all")]
     mocks.moveError = new Error("The rule changed while it moved. Try again.")
     renderOverview()
@@ -190,7 +165,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("marks the lines of a Global rule with (Global) in Recent Activity", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.activity = [activity(1, "Remove unregistered", true), activity(2, "Pause all", false)]
     renderOverview()
     await openRow(/^main/)
@@ -200,7 +174,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("marks a Global rule with (Global) in a wait summary of Recent Activity", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.activity = [{
       id: 3, instanceId: 1, hash: "", torrentName: "", action: "unregistered_wait_started", outcome: "success", createdAt: "2026-12-03T12:00:00Z",
       details: { count: 3, rules: [{ id: 7, name: "Remove unregistered", global: true, count: 2 }, { id: 4, name: "Old cleanup", count: 1 }] },
@@ -213,7 +186,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("lists the torrents that a Global rule waits to delete on an instance, marked (Global)", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(7, "Remove unregistered", { conditions: unregistered })]
     const waiting = { hash: "abc", name: "Some.Show.S01", tracker: "tracker.example", message: "unregistered", unregisteredSince: 1, deletesAt: 2, awaitsTracker: false }
     mocks.pending = { rules: [{ ruleId: 7, ruleName: "Remove unregistered", torrents: [waiting, { ...waiting, hash: "def" }] }] }
@@ -227,7 +199,6 @@ describe("WorkflowsOverview Global editing", () => {
   })
 
   it("shows no Global wait for a Global rule that is turned off or in Dry run", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [
       globalRule(7, "Off rule", { enabled: false, conditions: unregistered }),
       globalRule(8, "Dry rule", { dryRun: true, conditions: unregistered }),

@@ -23,7 +23,6 @@ const mocks = vi.hoisted(() => ({
     ],
   },
   trackerData: { data: undefined },
-  features: [] as string[],
   rules: {} as Record<number, Automation[]>,
   globalRules: [] as GlobalAutomation[],
   downloads: [] as { content: string; filename: string; mimeType?: string }[],
@@ -43,7 +42,6 @@ vi.mock("@/lib/csv-export", async importOriginal => ({
 }))
 vi.mock("@/lib/api", () => ({
   api: {
-    getApplicationInfo: () => Promise.resolve({ experimentalFeatures: mocks.features }),
     listAutomations: async (instanceId: number) => {
       const rules = mocks.rules[instanceId] ?? []
       if (mocks.hold) await mocks.hold
@@ -63,7 +61,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  mocks.features = []
   mocks.rules = {}
   mocks.globalRules = []
   mocks.downloads = []
@@ -103,18 +100,8 @@ async function openExport(container: HTMLElement) {
   return screen.findByRole("dialog", { name: "Export workflows" })
 }
 
-describe("WorkflowsOverview Export with workflowSharing", () => {
-  it("shows no Export button while it is off", async () => {
-    const { container } = renderOverview()
-
-    fireEvent.click(await screen.findByRole("button", { name: /main/ }))
-    expect(await screen.findByRole("button", { name: "Import" })).toBeTruthy()
-    expect(headerAction(container)).toBeNull()
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull()
-  })
-
+describe("WorkflowsOverview Export", () => {
   it("downloads one Rule file with Global and each ticked instance in card order and their workflows in order", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(41, "Everywhere later", 2), globalRule(40, "Everywhere", 1)]
     mocks.rules = {
       1: [rule(1, 11, "Second", 2, { dryRun: true }), rule(1, 10, "First", 1, { intervalSeconds: 3600 })],
@@ -161,7 +148,6 @@ describe("WorkflowsOverview Export with workflowSharing", () => {
   })
 
   it("leaves the global part out when Global is unticked", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.globalRules = [globalRule(40, "Everywhere", 1)]
     mocks.rules = { 1: [rule(1, 10, "Main rule", 1)] }
     const { container } = renderOverview()
@@ -177,7 +163,6 @@ describe("WorkflowsOverview Export with workflowSharing", () => {
   })
 
   it("says that an instance could not load and downloads the others once it is unticked", async () => {
-    mocks.features = ["workflowSharing"]
     mocks.failing = [2]
     mocks.rules = { 1: [rule(1, 10, "Main rule", 1)], 3: [rule(3, 30, "Archive", 1)] }
     const { container } = renderOverview()
@@ -197,7 +182,6 @@ describe("WorkflowsOverview Export with workflowSharing", () => {
     ["finishes", false, "Renamed"],
     ["fails", true, null],
   ])("keeps Download off while a ticked instance refreshes, and downloads the new list once the refresh %s", async (_, fails, exported) => {
-    mocks.features = ["workflowSharing"]
     mocks.rules = { 1: [rule(1, 10, "Old name", 1)] }
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const { container } = renderOverview(client)

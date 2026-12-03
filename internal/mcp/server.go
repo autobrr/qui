@@ -76,14 +76,14 @@ func operationToolsVisibleTo(key *models.APIKey) bool {
 	return key == nil || len(key.Permissions) > 0
 }
 
-func NewHandler(api http.Handler, version string, calls *CallCeiling, settings Settings, workflowSharing bool) http.Handler {
+func NewHandler(api http.Handler, version string, calls *CallCeiling, settings Settings) http.Handler {
 	implementation := &sdk.Implementation{Name: "qui", Version: version}
 	schemas := sdk.NewSchemaCache()
 	streamable := sdk.NewStreamableHTTPHandler(func(r *http.Request) *sdk.Server {
 		server := sdk.NewServer(implementation, &sdk.ServerOptions{Instructions: instructions, SchemaCache: schemas})
 		key, _ := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
 		server.AddReceivingMiddleware(calls.middleware(key))
-		c := caller{api: api, outer: r, settings: settings, workflowSharing: workflowSharing}
+		c := caller{api: api, outer: r, settings: settings}
 		for _, tool := range namedTools {
 			if tool.visibleTo(key) {
 				tool.add(server, toolCaller{caller: c, tool: tool.name})

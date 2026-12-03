@@ -23,10 +23,9 @@ import (
 )
 
 type caller struct {
-	api             http.Handler
-	outer           *http.Request
-	settings        Settings
-	workflowSharing bool
+	api      http.Handler
+	outer    *http.Request
+	settings Settings
 }
 
 type request struct {

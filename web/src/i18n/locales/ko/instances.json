@@ -664,13 +664,6 @@
       "noTorrentsMatch": "현재 \"{{name}}\"과 일치하는 토렌트가 없습니다.",
       "enableRule": "규칙 활성화",
       "importDialog": {
-        "title": "워크플로 가져오기",
-        "description": "가져올 워크플로 JSON을 붙여 넣으세요. 워크플로는 비활성화된 상태로 생성되어 끝에 추가됩니다.",
-        "placeholder": "워크플로 JSON 붙여 넣기...",
-        "importFailed": "워크플로를 가져오지 못했습니다",
-        "cancel": "취소",
-        "importing": "가져오는 중...",
-        "import": "가져오기",
         "errors": {
           "invalidJson": "잘못된 JSON 형식",
           "notObject": "JSON 객체가 필요합니다",
@@ -765,7 +758,6 @@
         "copyFailed": "클립보드에 복사하지 못했습니다",
         "createdWorkflow": "\"{{name}}\"을(를) 생성했습니다",
         "copiedWorkflow": "\"{{name}}\"을(를) {{instance}}(으)로 복사했습니다",
-        "importedWorkflow": "\"{{name}}\"을(를) 가져왔습니다",
         "updatedWorkflow": "\"{{name}}\" 업데이트됨",
         "createFailed": "워크플로를 생성하지 못했습니다",
         "reorderFailed": "워크플로 순서를 변경하지 못했습니다",

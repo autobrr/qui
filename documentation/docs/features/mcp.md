@@ -75,7 +75,7 @@ Every tool that acts on one instance takes the instance ID from `list_instances`
 | `set_speed_limits` | `Instances: write` | Sets global download and upload limits, alternative limits, and the alternative speed switch. |
 | `delete_torrents` | `Torrents: write` | Deletes torrents when **Allow deletes** is on. Requires an expected count and a file deletion choice. |
 
-While the Experimental feature `workflowSharing` is on, `list_automations`, `preview_automation`, `dry_run_automation` and `save_automation` also take Global rules, the rules that run on every instance. A Global rule saved through MCP is a Dry run too.
+`list_automations`, `preview_automation`, `dry_run_automation` and `save_automation` also take Global rules, the rules that run on every instance. A Global rule saved through MCP is a Dry run too.
 
 ### Operation tools
 

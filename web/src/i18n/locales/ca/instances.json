@@ -734,13 +734,6 @@
       "noTorrentsMatch": "Ara mateix no hi ha cap torrent que coincideixi amb \"{{name}}\".",
       "enableRule": "Activa la regla",
       "importDialog": {
-        "title": "Importa un workflow",
-        "description": "Enganxa el JSON d'un workflow per importar-lo. El workflow es crearà desactivat i s'afegirà al final.",
-        "placeholder": "Enganxa el JSON del workflow...",
-        "importFailed": "No s'ha pogut importar el workflow",
-        "cancel": "Cancel·la",
-        "importing": "S'està important...",
-        "import": "Importa",
         "errors": {
           "invalidJson": "Format JSON no vàlid",
           "notObject": "S'espera un objecte JSON",
@@ -843,7 +836,6 @@
         "copyFailed": "No s'ha pogut copiar al porta-retalls",
         "createdWorkflow": "S'ha creat \"{{name}}\"",
         "copiedWorkflow": "S'ha copiat \"{{name}}\" a {{instance}}",
-        "importedWorkflow": "S'ha importat \"{{name}}\"",
         "updatedWorkflow": "S'ha actualitzat «{{name}}»",
         "createFailed": "No s'ha pogut crear el workflow",
         "reorderFailed": "No s'han pogut reordenar els workflows",

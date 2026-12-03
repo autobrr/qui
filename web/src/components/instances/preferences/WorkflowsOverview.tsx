@@ -22,23 +22,14 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { JsonEditor, preloadJsonEditor } from "@/components/ui/json-editor"
+import { preloadJsonEditor } from "@/components/ui/json-editor"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
-import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { useInstances } from "@/hooks/useInstances"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
@@ -52,9 +43,7 @@ import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
 import { createScopedRule, deleteScopedRule, GLOBAL_RULES_QUERY_KEY, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, previewScopedRule, reorderScopedRules, rulesQueryKey, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
 import {
-  fromImportFormat,
   getRuleTagActions,
-  parseImportJSON,
   pendingDeletesQueryKey,
   toCopyInput,
   toDuplicateInput,
@@ -408,13 +397,8 @@ export function WorkflowsOverview() {
 
   const [jsonEdit, setJsonEdit] = useState<{ scope: WorkflowScope; rule: AutomationRule } | null>(null)
 
-  const workflowSharing = useExperimentalFeature("workflowSharing")
   const [workflowImportOpen, setWorkflowImportOpen] = useState(false)
   const [workflowExportOpen, setWorkflowExportOpen] = useState(false)
-  const [importDialogOpen, setImportDialogOpen] = useState(false)
-  const [importInstanceId, setImportInstanceId] = useState<number | null>(null)
-  const [importJSON, setImportJSON] = useState("")
-  const [importError, setImportError] = useState<string | null>(null)
 
   const { formatISOTimestamp } = useDateTimeFormatters()
   const [activitySearchMap, setActivitySearchMap] = useState<Record<number, string>>({})
@@ -606,42 +590,6 @@ export function WorkflowsOverview() {
     )
   }, [getExistingNames, createWorkflow, instances, t])
 
-  const openImportDialog = (instanceId: number) => {
-    setImportInstanceId(instanceId)
-    setImportJSON("")
-    setImportError(null)
-    setImportDialogOpen(true)
-  }
-
-  const handleImport = useCallback(async () => {
-    if (!importInstanceId) return
-
-    const result = parseImportJSON(importJSON)
-    if (result.data === null) {
-      setImportError(t(result.error))
-      return
-    }
-
-    const existingNames = await getExistingNames(instanceScope(importInstanceId))
-    if (!existingNames) return
-    const input = fromImportFormat(result.data, existingNames)
-
-    createWorkflow.mutate(
-      { scope: instanceScope(importInstanceId), payload: input },
-      {
-        onSuccess: () => {
-          toast.success(t("preferences.workflowsOverview.toast.importedWorkflow", { name: input.name }))
-          setImportDialogOpen(false)
-          setImportJSON("")
-          setImportError(null)
-        },
-        onError: (err) => {
-          setImportError(err instanceof Error ? err.message : t("preferences.workflowsOverview.importDialog.importFailed"))
-        },
-      }
-    )
-  }, [importInstanceId, importJSON, getExistingNames, createWorkflow, t])
-
   const isDeleteRule = (rule: AutomationRule): boolean => {
     return rule.conditions?.delete?.enabled === true
   }
@@ -806,9 +754,8 @@ export function WorkflowsOverview() {
     queryKey: GLOBAL_RULES_QUERY_KEY,
     queryFn: () => api.listGlobalAutomations(),
     staleTime: 30000,
-    enabled: workflowSharing,
   })
-  const globalDeleteRules = workflowSharing ? (globalRulesQuery.data ?? []).filter(deletesForReal) : []
+  const globalDeleteRules = (globalRulesQuery.data ?? []).filter(deletesForReal)
   const globalPendingDeletesOn = (instanceId: number) => inCardOrder(globalDeleteRules).flatMap(rule => {
     const torrents = pendingDeletesOf(instanceId, rule.id)?.torrents ?? []
     return torrents.length > 0 ? [{ rule, count: torrents.length }] : []
@@ -895,18 +842,16 @@ export function WorkflowsOverview() {
         <CardDescription>
           {t("preferences.workflowsOverview.description")}
         </CardDescription>
-        {workflowSharing && (
-          <CardAction className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setWorkflowImportOpen(true)}>
-              <Upload className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.import")}
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setWorkflowExportOpen(true)}>
-              <Download className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.export")}
-            </Button>
-          </CardAction>
-        )}
+        <CardAction className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setWorkflowImportOpen(true)}>
+            <Upload className="h-4 w-4 mr-2" />
+            {t("preferences.workflowsOverview.import")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setWorkflowExportOpen(true)}>
+            <Download className="h-4 w-4 mr-2" />
+            {t("preferences.workflowsOverview.export")}
+          </Button>
+        </CardAction>
       </CardHeader>
 
       <CardContent className="p-0">
@@ -916,21 +861,19 @@ export function WorkflowsOverview() {
           onValueChange={setExpandedInstances}
           className="border-t"
         >
-          {workflowSharing && (
-            <GlobalWorkflowsItem
-              instances={activeInstances}
-              isToggling={toggleEnabled.isPending || previewRule.isPending}
-              isReordering={reorderRules.isPending}
-              onReorder={(orderedIds) => reorderRules.mutate({ scope: GLOBAL_SCOPE, orderedIds })}
-              onToggle={(rule, previewInstanceId) => handleToggle(GLOBAL_SCOPE, rule, previewInstanceId)}
-              onDelete={(rule) => setDeleteConfirm({ scope: GLOBAL_SCOPE, rule })}
-              onDuplicate={(rule) => handleDuplicate(GLOBAL_SCOPE, rule)}
-              onEditJson={(rule) => setJsonEdit({ scope: GLOBAL_SCOPE, rule })}
-              onExport={handleExport}
-              onAdd={(startInstanceId) => openEditor(GLOBAL_SCOPE, null, startInstanceId)}
-              onEdit={(rule, startInstanceId) => openEditor(GLOBAL_SCOPE, rule, startInstanceId)}
-            />
-          )}
+          <GlobalWorkflowsItem
+            instances={activeInstances}
+            isToggling={toggleEnabled.isPending || previewRule.isPending}
+            isReordering={reorderRules.isPending}
+            onReorder={(orderedIds) => reorderRules.mutate({ scope: GLOBAL_SCOPE, orderedIds })}
+            onToggle={(rule, previewInstanceId) => handleToggle(GLOBAL_SCOPE, rule, previewInstanceId)}
+            onDelete={(rule) => setDeleteConfirm({ scope: GLOBAL_SCOPE, rule })}
+            onDuplicate={(rule) => handleDuplicate(GLOBAL_SCOPE, rule)}
+            onEditJson={(rule) => setJsonEdit({ scope: GLOBAL_SCOPE, rule })}
+            onExport={handleExport}
+            onAdd={(startInstanceId) => openEditor(GLOBAL_SCOPE, null, startInstanceId)}
+            onEdit={(rule, startInstanceId) => openEditor(GLOBAL_SCOPE, rule, startInstanceId)}
+          />
           {activeInstances.map((instance, index) => <InstanceOutcomeFilter key={instance.id} instanceId={instance.id}>{outcome => {
             const rulesQuery = rulesQueries[index]
             const rules = rulesQuery?.data ?? []
@@ -1007,26 +950,14 @@ export function WorkflowsOverview() {
                         <p className="text-sm text-muted-foreground">
                           {t("preferences.workflowsOverview.noAutomationsConfigured")}
                         </p>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openEditor(instanceScope(instance.id), null)}
-                          >
-                            <Plus className="h-4 w-4 mr-2" />
-                            {t("preferences.workflowsOverview.addFirstRule")}
-                          </Button>
-                          {!workflowSharing && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openImportDialog(instance.id)}
-                            >
-                              <Upload className="h-4 w-4 mr-2" />
-                              {t("preferences.workflowsOverview.import")}
-                            </Button>
-                          )}
-                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEditor(instanceScope(instance.id), null)}
+                        >
+                          <Plus className="h-4 w-4 mr-2" />
+                          {t("preferences.workflowsOverview.addFirstRule")}
+                        </Button>
                       </div>
                     ) : (
                       <div className="space-y-2">
@@ -1048,7 +979,7 @@ export function WorkflowsOverview() {
                               onRunNow={() => setRunNowTarget({ instanceId: instance.id, rule })}
                               onDuplicate={() => handleDuplicate(instanceScope(instance.id), rule)}
                               onCopyToInstance={(targetId) => handleCopyToInstance(rule, targetId)}
-                              onMoveToGlobal={workflowSharing ? () => setMoveToGlobal({ instanceId: instance.id, rule }) : undefined}
+                              onMoveToGlobal={() => setMoveToGlobal({ instanceId: instance.id, rule })}
                               onEditJson={() => setJsonEdit({ scope: instanceScope(instance.id), rule })}
                               onExport={() => handleExport(rule)}
                               pendingDeleteCount={deletesForReal(rule) ? pendingDeletesOf(instance.id, rule.id)?.torrents.length ?? 0 : 0}
@@ -1057,27 +988,15 @@ export function WorkflowsOverview() {
                             />
                           )}
                         </SortableRuleList>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openEditor(instanceScope(instance.id), null)}
-                            className="flex-1"
-                          >
-                            <Plus className="h-4 w-4 mr-2" />
-                            {t("preferences.workflowsOverview.addRule")}
-                          </Button>
-                          {!workflowSharing && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openImportDialog(instance.id)}
-                            >
-                              <Upload className="h-4 w-4 mr-2" />
-                              {t("preferences.workflowsOverview.import")}
-                            </Button>
-                          )}
-                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEditor(instanceScope(instance.id), null)}
+                          className="w-full"
+                        >
+                          <Plus className="h-4 w-4 mr-2" />
+                          {t("preferences.workflowsOverview.addRule")}
+                        </Button>
                       </div>
                     )}
 
@@ -1737,59 +1656,13 @@ export function WorkflowsOverview() {
         <WorkflowJsonEditDialog scope={jsonEdit.scope} rule={jsonEdit.rule} onOpenChange={(open) => !open && setJsonEdit(null)} />
       )}
 
-      {workflowSharing && workflowImportOpen && (
+      {workflowImportOpen && (
         <WorkflowImportDialog instances={activeInstances} onOpenChange={setWorkflowImportOpen} />
       )}
 
-      {workflowSharing && workflowExportOpen && (
+      {workflowExportOpen && (
         <WorkflowExportDialog instances={activeInstances} onOpenChange={setWorkflowExportOpen} />
       )}
-
-      {!workflowSharing && <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-        <DialogContent className="md:max-w-4xl max-h-[85dvh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>{t("preferences.workflowsOverview.importDialog.title")}</DialogTitle>
-            <DialogDescription>
-              {t("preferences.workflowsOverview.importDialog.description")}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 overflow-y-auto flex-1 min-h-0">
-            <JsonEditor
-              aria-label={t("preferences.workflowsOverview.importDialog.title")}
-              placeholder={t("preferences.workflowsOverview.importDialog.placeholder")}
-              value={importJSON}
-              onChange={(value) => {
-                setImportJSON(value)
-                setImportError(null)
-              }}
-            />
-            {importError && (
-              <p className="text-sm text-destructive whitespace-pre-line">{importError}</p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setImportDialogOpen(false)}>
-              {t("preferences.workflowsOverview.importDialog.cancel")}
-            </Button>
-            <Button
-              onClick={handleImport}
-              disabled={!importJSON.trim() || createWorkflow.isPending}
-            >
-              {createWorkflow.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  {t("preferences.workflowsOverview.importDialog.importing")}
-                </>
-              ) : (
-                <>
-                  <Upload className="h-4 w-4 mr-2" />
-                  {t("preferences.workflowsOverview.importDialog.import")}
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>}
     </Card>
   )
 }

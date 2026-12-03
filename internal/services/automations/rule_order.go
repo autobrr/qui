@@ -16,7 +16,7 @@ import (
 
 func (s *Service) rulesOfInstance(ctx context.Context, instanceID int) ([]*models.Automation, error) {
 	rules, err := s.ruleStore.List(ctx, models.InstanceRuleOwner(instanceID))
-	if err != nil || !s.cfg.GlobalRules {
+	if err != nil {
 		return rules, err
 	}
 	global, err := s.ruleStore.List(ctx, models.GlobalRuleOwner())

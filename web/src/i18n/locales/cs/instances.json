@@ -706,13 +706,6 @@
       "noTorrentsMatch": "Žádné torrenty nejsou momentálně shodující se s \"{{name}}\".",
       "enableRule": "Pravidlo aktivovat",
       "importDialog": {
-        "title": "Importovat kroky automatizace",
-        "description": "Vložte JSON kroků automatizace k importu. Postup automatizace bude vytvořen vypnutý a přidán na konec.",
-        "placeholder": "Vložte JSON kroků automatizace...",
-        "importFailed": "Nepodařilo se importovat kroky automatizace",
-        "cancel": "Zrušit",
-        "importing": "Importuje se...",
-        "import": "Importovat",
         "errors": {
           "invalidJson": "Neplatný formát JSON",
           "notObject": "Očekáván objekt JSON",
@@ -823,7 +816,6 @@
         "copyFailed": "Nepodařilo se zkopírovat do schránky",
         "createdWorkflow": "Vytvořen postup automatizace \"{{name}}\"",
         "copiedWorkflow": "Postup automatizace \"{{name}}\" zkopírována do {{instance}}",
-        "importedWorkflow": "Importován postup automatizace \"{{name}}\"",
         "updatedWorkflow": "„{{name}}“ aktualizováno",
         "createFailed": "Nepodařilo se vytvořit postup automatizace",
         "reorderFailed": "Nepodařilo se seřadit postupy automatizace",
