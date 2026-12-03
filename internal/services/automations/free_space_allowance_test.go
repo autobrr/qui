@@ -72,7 +72,7 @@ func TestFreeSpaceLedgers_AllowanceMinusMeasuredUsage(t *testing.T) {
 	over := allowanceRule(2, root, 1000)
 	throughLink := allowanceRule(3, rootLink, 1500)
 
-	ledgers, err := svc.freeSpaceLedgers(t.Context(), instance, []*models.Automation{under, over, throughLink}, false)
+	ledgers, _, err := svc.freeSpaceLedgers(t.Context(), instance, []*models.Automation{under, over, throughLink}, false)
 	require.NoError(t, err)
 	require.Equal(t, int64(500), ledgers[under.ID].startFreeSpace())
 	require.Equal(t, int64(-500), ledgers[over.ID].startFreeSpace(), "above the allowance the figure is negative")
@@ -175,7 +175,7 @@ func TestFreeSpaceLedgers_AllowanceFailures(t *testing.T) {
 				func(*models.Instance) fsops.Backend { return test.backend })}
 			rule := allowanceRule(1, "/home/user", 1000)
 
-			ledgers, err := svc.freeSpaceLedgers(t.Context(), test.row, []*models.Automation{rule}, false)
+			ledgers, _, err := svc.freeSpaceLedgers(t.Context(), test.row, []*models.Automation{rule}, false)
 			require.ErrorIs(t, err, test.wantErr)
 			if test.wantErr != nil {
 				require.ErrorContains(t, err, test.wantPath)
@@ -210,7 +210,7 @@ func TestPreviewAllowanceRule_ReusesTheMeasurement(t *testing.T) {
 	}
 	require.Equal(t, 1, backend.walks[root], "the second preview reuses the measurement")
 
-	_, err := svc.freeSpaceLedgers(t.Context(), instance, []*models.Automation{rule}, false)
+	_, _, err := svc.freeSpaceLedgers(t.Context(), instance, []*models.Automation{rule}, false)
 	require.NoError(t, err)
 	require.Equal(t, 2, backend.walks[root], "a run measures again")
 }

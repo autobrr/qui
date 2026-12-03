@@ -37,6 +37,7 @@ var walkRequests = map[routeKey]walkRequest{
 	{http.MethodPost, "/api/torznab/cross-seed/search"}:                                   {body: `{"query":"Show"}`},
 	{http.MethodPost, "/api/arr/resolve"}:                                                 {body: `{"title":"Show.S01.1080p.WEB-DL-GRP","content_type":"tv"}`},
 	{http.MethodPost, "/api/instances/{instanceID}/automations/preview"}:                  {body: `{"name":"rule","trackerPattern":"*","conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["seen"],"mode":"add"}}}`},
+	{http.MethodPost, "/api/automations/global/preview"}:                                  {query: "?instanceId=1", body: `{"name":"rule","trackerPattern":"*","conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["seen"],"mode":"add"}}}`},
 	{http.MethodPost, "/api/cross-seed/webhook/preview"}:                                  {body: `{"torrentName":"Copper.Lantern.2025.1080p.WEB-DL.H.264-LUMA"}`},
 	{http.MethodPost, "/api/cross-seed/manual/proposals"}:                                 {body: `{"instance_id":1,"torrent_data":"` + walkTorrent + `"}`},
 	{http.MethodPost, "/api/cross-seed/manual/assemble/check"}:                            {body: `{"instance_id":1,"torrent_data":"` + walkTorrent + `"}`},

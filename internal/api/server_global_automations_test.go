@@ -76,7 +76,6 @@ func TestGlobalRuleRefusesWhatNeedsOneInstance(t *testing.T) {
 	rig := newInstanceLimitRig(t)
 	target := rig.addInstance(t, "target")
 	key := rig.key(t, models.AllPermissions()...)
-	unmatched := `"condition":{"field":"RATIO","operator":"GREATER_THAN","value":"1"}`
 
 	for _, tc := range []struct {
 		name, conditions, extra, refusal string
@@ -85,20 +84,8 @@ func TestGlobalRuleRefusesWhatNeedsOneInstance(t *testing.T) {
 			"A Global rule cannot use Export to instance, because that action names one instance"},
 		{"Transfer to instance", `"transferToInstance":{"enabled":true,"targetInstanceId":` + strconv.Itoa(target) + `}`, "",
 			"A Global rule cannot use Transfer to instance, because that action names one instance"},
-		{"a field that needs Local Filesystem Access", `"pause":{"enabled":true,"condition":{"field":"HARDLINK_SCOPE","operator":"EQUAL","value":"none"}}`, "",
-			"A Global rule cannot use HARDLINK_SCOPE yet, because it needs local filesystem access on every instance"},
-		{"a field that needs filesystem access", `"pause":{"enabled":true,"condition":{"field":"HAS_MISSING_FILES","operator":"EQUAL","value":"true"}}`, "",
-			"A Global rule cannot use HAS_MISSING_FILES yet, because it needs filesystem access on every instance"},
-		{"includeHardlinks", `"delete":{"enabled":true,"mode":"deleteWithFilesIncludeCrossSeeds","includeHardlinks":true,` + unmatched + `}`, "",
-			"A Global rule cannot use includeHardlinks yet, because it needs local filesystem access on every instance"},
 		{"a group by hardlink signature", `"pause":{"enabled":true,"condition":{"field":"IS_GROUPED","operator":"EQUAL","value":"false","groupId":"hardlink_signature"}}`, "",
 			"A Global rule cannot group by hardlink signature yet, because it needs local filesystem access on every instance"},
-		{"a free space source that reads a path", `"delete":{"enabled":true,"mode":"deleteWithFiles","condition":{"field":"FREE_SPACE","operator":"LESS_THAN","value":"100"}}`,
-			`,"freeSpaceSource":{"type":"path","path":"/data"}`,
-			"A Global rule cannot use the path free space source yet, because it needs filesystem access on every instance"},
-		{"a free space source that reads an allowance", `"delete":{"enabled":true,"mode":"deleteWithFiles","condition":{"field":"FREE_SPACE","operator":"LESS_THAN","value":"100"}}`,
-			`,"freeSpaceSource":{"type":"allowance","path":"/data","allowanceBytes":1000}`,
-			"A Global rule cannot use the allowance free space source yet, because it needs filesystem access on every instance"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body := `{"name":"` + tc.name + `","trackerPattern":"*","conditions":{"schemaVersion":"1",` + tc.conditions + `}` + tc.extra + `}`

@@ -25,6 +25,7 @@ const (
 	reasonMCPEndpoint       = "this is the MCP endpoint itself, do this in qui"
 	reasonMCPSettings       = "the MCP settings are changed in qui, do this in qui"
 	reasonGlobalRules       = "the MCP workflow tools do not take Global rules yet, do this in qui"
+	reasonMoveRule          = "this turns an instance rule into a Global rule, do this in qui"
 )
 
 var plannedNamedTools = []string{
@@ -120,6 +121,12 @@ var reachLines = []reachLine{
 	offLimits("GET /automations/global", reasonGlobalRules),
 	offLimits("POST /automations/global", reasonSetsProgram),
 	offLimits("PUT /automations/global/{ruleID}", reasonSetsProgram),
+	offLimits("POST /automations/global/{ruleID}/apply", reasonApplyRule),
+	offLimits("PUT /automations/global/order", reasonGlobalRules),
+	offLimits("POST /automations/global/preview", reasonGlobalRules),
+	offLimits("POST /automations/global/dry-run", reasonGlobalRules),
+	offLimits("POST /automations/global/check", reasonGlobalRules),
+	offLimits("POST /automations/global/move", reasonMoveRule),
 	offLimits("PUT /cross-seed/settings", reasonSetsProgram),
 	offLimits("PATCH /cross-seed/settings", reasonSetsProgram),
 	offLimits("POST /instances/{instanceID}/backups/runs/{runID}/restore", reasonRestore),

@@ -691,8 +691,14 @@ func (s *Server) Handler() (*chi.Mux, error) {
 				r.Use(s.experimental.Require(experimental.WorkflowSharing), allInstances)
 				r.With(automations.Read).Get("/", automationsHandler.ListGlobal)
 				r.With(automations.Write).Post("/", automationsHandler.CreateGlobal)
+				r.With(automations.Write).Put("/order", automationsHandler.ReorderGlobal)
+				r.With(automations.Run).Post("/dry-run", automationsHandler.DryRunGlobal)
+				r.With(automations.Read).Post("/preview", automationsHandler.PreviewGlobal)
+				r.With(automations.Read).Post("/check", automationsHandler.CheckGlobal)
+				r.With(automations.Write).Post("/move", automationsHandler.MoveToGlobal)
 				r.With(automations.Write).Put("/{ruleID}", automationsHandler.UpdateGlobal)
 				r.With(automations.Write).Delete("/{ruleID}", automationsHandler.DeleteGlobal)
+				r.With(automations.Run).Post("/{ruleID}/apply", automationsHandler.ApplyGlobalRuleNow)
 			})
 
 			r.Route("/instances", func(r chi.Router) {

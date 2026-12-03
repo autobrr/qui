@@ -836,6 +836,7 @@ func (s *Service) ApplyRuleNow(ctx context.Context, instanceID int, rule *models
 	if err != nil {
 		return nil, err
 	}
+	labelGlobal(rule, activities)
 	s.publishActivity(instanceID, activities)
 	return activities, nil
 }
@@ -863,6 +864,7 @@ func (s *Service) ApplyRuleDryRun(ctx context.Context, instanceID int, rule *mod
 	if err != nil {
 		return nil, err
 	}
+	labelGlobal(rule, activities)
 	if len(activities) == 0 {
 		return s.recordDryRunNoMatch(ctx, instanceID), nil
 	}
@@ -896,7 +898,9 @@ func prepareRuleForPreview(rule *models.Automation, instanceID int) *models.Auto
 func prepareRuleForDryRun(rule *models.Automation, instanceID int) *models.Automation {
 	cloned := *rule
 	cloned.ID = runtimeRuleID(cloned.ID, instanceID)
-	cloned.Owner = models.InstanceRuleOwner(instanceID)
+	if !cloned.Owner.Global() {
+		cloned.Owner = models.InstanceRuleOwner(instanceID)
+	}
 	cloned.Enabled = true
 	cloned.DryRun = true
 	return &cloned
@@ -1108,7 +1112,7 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
 	torrents = s.leaveOutClaimed(instanceID, torrents)
-	if skip, ok := ruleSkipOf(rule, s.instanceSupports(ctx, instanceID)); ok {
+	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
 		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
 	}
 	trackers, err := s.trackersForRule(ctx, instanceID, torrents, rule)
@@ -1124,10 +1128,14 @@ func (s *Service) PreviewDeleteRule(ctx context.Context, instanceID int, rule *m
 	if err != nil {
 		return nil, err
 	}
-	evalCtx.freeSpaceLedgers, err = s.buildFreeSpaceLedgers(ctx, instance, []*models.Automation{rule}, previewView == "eligible", s.previewUsageUnder)
+	ledgers, unread, err := s.buildFreeSpaceLedgers(ctx, instance, []*models.Automation{rule}, previewView == "eligible", s.previewUsageUnder)
 	if err != nil {
 		return nil, err
 	}
+	if len(unread) > 0 {
+		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &unread[0].RuleSkip}, nil
+	}
+	evalCtx.freeSpaceLedgers = ledgers
 	enterRule(evalCtx, rule, torrents, scope)
 
 	deleteWaitOf(rule, evalCtx.waited).read(evalCtx)
@@ -1350,7 +1358,7 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 		return nil, fmt.Errorf("failed to get torrents: %w", err)
 	}
 	torrents = s.leaveOutClaimed(instanceID, torrents)
-	if skip, ok := ruleSkipOf(rule, s.instanceSupports(ctx, instanceID)); ok {
+	if skip, ok := s.ruleSkipOnInstance(ctx, instanceID, rule); ok {
 		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &skip}, nil
 	}
 	trackers, err := s.trackersForRule(ctx, instanceID, torrents, rule)
@@ -1368,10 +1376,14 @@ func (s *Service) previewPlanPart(ctx context.Context, instanceID int, rule *mod
 	}
 	crossSeeds := buildCrossSeedGroups(torrents, evalCtx)
 
-	evalCtx.freeSpaceLedgers, err = s.buildFreeSpaceLedgers(ctx, instance, []*models.Automation{rule}, false, s.previewUsageUnder)
+	ledgers, unread, err := s.buildFreeSpaceLedgers(ctx, instance, []*models.Automation{rule}, false, s.previewUsageUnder)
 	if err != nil {
 		return nil, err
 	}
+	if len(unread) > 0 {
+		return &PreviewResult{Examples: []PreviewTorrent{}, Skipped: &unread[0].RuleSkip}, nil
+	}
+	evalCtx.freeSpaceLedgers = ledgers
 
 	plan, own := s.planPreview(ctx, instanceID, rule, keep, torrents, evalCtx, crossSeeds, scope)
 	scoreByHash := buildPreviewScoreMap(torrents, rule, evalCtx)
@@ -1663,11 +1675,12 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	}
 	torrents = s.leaveOutClaimed(instanceID, torrents)
 
-	eligibleRules, skipped := s.skipRulesWithUnknownFields(ctx, instanceID, eligibleRules, now)
+	eligibleRules, skipped := s.skipRulesThatCannotRun(ctx, instanceID, eligibleRules, now)
 	skipActivities := s.recordRuleSkips(ctx, instanceID, skipped, force, dryRun)
 	order := orderRun(eligibleRules)
 	eligibleRules = order.lastWins
 	if len(torrents) == 0 || len(eligibleRules) == 0 {
+		s.forgetSkips(instanceID, eligibleRules)
 		if kind == runRecorded {
 			skipActivities = append(skipActivities, s.recordPendingDeletes(ctx, instanceID, pendingCompare{rules: eligibleRules, waited: s.waitedNow(instanceID)})...)
 		}
@@ -1705,12 +1718,19 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	}
 
 	if needs.FreeSpace {
-		evalCtx.freeSpaceLedgers, err = s.freeSpaceLedgers(ctx, instance, eligibleRules, false)
+		var unread []skippedRule
+		evalCtx.freeSpaceLedgers, unread, err = s.freeSpaceLedgers(ctx, instance, eligibleRules, false)
 		if err != nil {
 			s.notifyAutomationFailure(ctx, instanceID, err)
 			return nil, err
 		}
+		if len(unread) > 0 {
+			eligibleRules = s.leaveOutUnread(instanceID, eligibleRules, unread, now)
+			order = orderRun(eligibleRules)
+			skipActivities = append(skipActivities, s.recordRuleSkips(ctx, instanceID, unread, force, dryRun)...)
+		}
 	}
+	s.forgetSkips(instanceID, eligibleRules)
 
 	crossSeeds := buildCrossSeedGroups(torrents, evalCtx)
 	if rulesNeedCrossSeedFiles(eligibleRules) {
