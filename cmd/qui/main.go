@@ -817,7 +817,9 @@ func (app *Application) runServer() {
 	reannounceService.SetActivityPublisher(activityHub)
 	reannounceService.SetHelperTorrents(transfers)
 
-	automationService := automations.NewService(automations.DefaultConfig(), instanceStore, automationStore, automationActivityStore, trackerCustomizationStore, syncManager, notificationService, externalProgramService, crossSeedService, backendPool)
+	automationConfig := automations.DefaultConfig()
+	automationConfig.GlobalRules = experimentalFeatures.Enabled(experimental.WorkflowSharing)
+	automationService := automations.NewService(automationConfig, instanceStore, automationStore, automationActivityStore, trackerCustomizationStore, syncManager, notificationService, externalProgramService, crossSeedService, backendPool)
 	automationService.SetActivityPublisher(activityHub)
 	automationService.SetCrossSeedRoutes(crossSeedRoutes)
 	automationService.SetClaimedTorrents(transfers)

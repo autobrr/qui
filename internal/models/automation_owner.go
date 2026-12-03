@@ -23,6 +23,14 @@ func GlobalRuleOwner() RuleOwner {
 	return RuleOwner{global: true}
 }
 
+func (o RuleOwner) Global() bool {
+	return o.global
+}
+
+func (o RuleOwner) IsZero() bool {
+	return o.global
+}
+
 func (o *RuleOwner) Scan(src any) error {
 	var id sql.NullInt64
 	if err := id.Scan(src); err != nil {

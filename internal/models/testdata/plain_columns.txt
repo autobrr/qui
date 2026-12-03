@@ -40,6 +40,7 @@ automation_activity.id
 automation_activity.instance_id
 automation_activity.outcome
 automation_activity.reason
+automation_activity.rule_global
 automation_activity.rule_id
 automation_activity.rule_name
 automation_activity.torrent_name

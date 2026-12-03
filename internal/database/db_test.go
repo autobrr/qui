@@ -334,6 +334,7 @@ var expectedSchema = map[string][]columnSpec{
 		{Name: "reason", Type: "TEXT"},
 		{Name: "details", Type: "TEXT"},
 		{Name: "created_at", Type: "DATETIME"},
+		{Name: "rule_global", Type: "BOOLEAN"},
 	},
 }
 

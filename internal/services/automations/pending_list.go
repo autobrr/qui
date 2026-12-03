@@ -50,7 +50,7 @@ func (s *Service) ListPendingDeletes(ctx context.Context, instanceID int) (*Pend
 	if len(rows) == 0 {
 		return list, nil
 	}
-	rules, err := s.ruleStore.List(ctx, models.InstanceRuleOwner(instanceID))
+	rules, err := s.rulesOfInstance(ctx, instanceID)
 	if err != nil {
 		return nil, fmt.Errorf("list rules: %w", err)
 	}

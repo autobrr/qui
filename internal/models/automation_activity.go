@@ -64,6 +64,7 @@ type AutomationActivity struct {
 	Action        ActivityAction  `json:"action"`
 	RuleID        *int            `json:"ruleId,omitempty"`
 	RuleName      string          `json:"ruleName,omitempty"`
+	RuleGlobal    bool            `json:"ruleGlobal,omitzero"`
 	Outcome       ActivityOutcome `json:"outcome"`
 	Reason        string          `json:"reason,omitempty"`
 	Details       json.RawMessage `json:"details,omitempty"`
@@ -107,6 +108,8 @@ func insertActivity(ctx context.Context, tx dbinterface.TxQuerier, activity *Aut
 	return id, nil
 }
 
+const namesGlobalRule = `EXISTS (SELECT 1 FROM automations WHERE id = ? AND instance_id IS NULL)`
+
 func insertActivityRow(ctx context.Context, db dbinterface.TxQuerier, activity *AutomationActivity) (int, error) {
 	var detailsStr sql.NullString
 	if len(activity.Details) > 0 {
@@ -121,11 +124,11 @@ func insertActivityRow(ctx context.Context, db dbinterface.TxQuerier, activity *
 	if dbinterface.DialectOf(db) != "postgres" {
 		res, err := db.ExecContext(ctx, `
 		INSERT INTO automation_activity
-			(instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details)
+			(instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details, rule_global)
 		VALUES
-			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, `+namesGlobalRule+`)
 	`, activity.InstanceID, activity.Hash, activity.TorrentName, activity.TrackerDomain, string(activity.Action),
-			ruleID, activity.RuleName, string(activity.Outcome), activity.Reason, detailsStr)
+			ruleID, activity.RuleName, string(activity.Outcome), activity.Reason, detailsStr, ruleID)
 		if err != nil {
 			return 0, err
 		}
@@ -139,12 +142,12 @@ func insertActivityRow(ctx context.Context, db dbinterface.TxQuerier, activity *
 	var id int
 	err := db.QueryRowContext(ctx, `
 		INSERT INTO automation_activity
-			(instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details)
+			(instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details, rule_global)
 		VALUES
-			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, `+namesGlobalRule+`)
 		RETURNING id
 	`, activity.InstanceID, activity.Hash, activity.TorrentName, activity.TrackerDomain, string(activity.Action),
-		ruleID, activity.RuleName, string(activity.Outcome), activity.Reason, detailsStr).Scan(&id)
+		ruleID, activity.RuleName, string(activity.Outcome), activity.Reason, detailsStr, ruleID).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -157,7 +160,7 @@ func (s *AutomationActivityStore) ListByInstance(ctx context.Context, instanceID
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details, created_at
+		SELECT id, instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, rule_global, outcome, reason, details, created_at
 		FROM automation_activity
 		WHERE instance_id = ?
 		ORDER BY created_at DESC
@@ -183,6 +186,7 @@ func (s *AutomationActivityStore) ListByInstance(ctx context.Context, instanceID
 			&a.Action,
 			&ruleID,
 			&ruleName,
+			&a.RuleGlobal,
 			&a.Outcome,
 			&reason,
 			&details,
