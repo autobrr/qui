@@ -65,6 +65,15 @@
   filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(4) brightness(0.9);
 }
 
+[data-konami-fade] {
+  background-color: oklch(0 0 0);
+  animation: konami-fade-to-black 1.5s ease-in both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 0.5s;
+  }
+}
+
 [data-konami-retro] {
   overflow: hidden;
   --konami-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 1 0 0 0 0 0.6 1.6 0 0 0 -0.72'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -159,7 +168,7 @@
   box-shadow: 0 0 0 100vmax oklch(0 0 0);
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: konami-crt-on 0.9s ease-out both;
+    animation: konami-crt-on 1.7s ease-out both;
   }
 }
 
@@ -251,16 +260,34 @@
   }
 }
 
+@keyframes konami-fade-to-black {
+  0% {
+    opacity: 0;
+  }
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
+
 @keyframes konami-crt-on {
   0% {
-    inset: 49.8% 38%;
-    background-color: oklch(0.97 0.1 148);
+    inset: 49.9% 49.8%;
+    background-color: oklch(1 0.04 148);
   }
-  30% {
+  14% {
+    inset: 49.7% 49.2%;
+    background-color: oklch(1 0.04 148);
+  }
+  40% {
     inset: 49.8% 0%;
     background-color: oklch(0.97 0.1 148);
   }
-  75% {
+  54% {
+    inset: 49.8% 0%;
+    background-color: oklch(0.97 0.1 148);
+  }
+  84% {
     inset: 0%;
     background-color: oklch(0.87 0.24 148 / 0.3);
   }

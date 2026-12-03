@@ -15,12 +15,27 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string, values?: { score: number }) => (values ? `${key} ${values.score}` : key) }),
 }))
 
+const ANIMATION_END_IN_JSDOM = "webkitAnimationEnd"
 const KONAMI_KEYS = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]
 
-function enterKonamiCode() {
+function pressKonamiKeys() {
   for (const key of KONAMI_KEYS) {
     fireEvent.keyDown(window, { key })
   }
+}
+
+function fadeLayer(): Element | null {
+  return document.querySelector("[data-konami-fade]")
+}
+
+function endFade() {
+  const fade = fadeLayer()
+  if (fade) fireEvent(fade, new Event(ANIMATION_END_IN_JSDOM, { bubbles: true }))
+}
+
+function enterKonamiCode() {
+  pressKonamiKeys()
+  endFade()
 }
 
 function retroIsOn(): boolean {
@@ -44,6 +59,24 @@ describe("KonamiEasterEgg", () => {
 
     expect(retroIsOn()).toBe(false)
     expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("fades to black on the code, and waits for the fade before it turns the retro look on", () => {
+    render(<KonamiEasterEgg />)
+
+    pressKonamiKeys()
+
+    expect(fadeLayer()).not.toBeNull()
+    expect(retroIsOn()).toBe(false)
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("takes the fade away when the retro look turns on", () => {
+    render(<KonamiEasterEgg />)
+
+    enterKonamiCode()
+
+    expect(fadeLayer()).toBeNull()
   })
 
   it("turns the retro look on and opens the game on the code", () => {
@@ -101,15 +134,39 @@ describe("KonamiEasterEgg", () => {
     expect(retroIsOn()).toBe(false)
   })
 
-  it("keeps the retro look on when the page mounts again", () => {
+  it("fades to black again when the page mounts again, and turns the retro look on with the game closed", () => {
     const first = render(<KonamiEasterEgg />)
     enterKonamiCode()
     first.unmount()
 
     render(<KonamiEasterEgg />)
+    expect(fadeLayer()).not.toBeNull()
+    endFade()
 
     expect(retroIsOn()).toBe(true)
     expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("opens the game again without a fade when the code comes while the retro look is on", () => {
+    render(<KonamiEasterEgg />)
+    enterKonamiCode()
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+
+    pressKonamiKeys()
+
+    expect(fadeLayer()).toBeNull()
+    expect(screen.getByRole("dialog")).toBeTruthy()
+  })
+
+  it("fades to black again on the code after the way back to reality", () => {
+    render(<KonamiEasterEgg />)
+    enterKonamiCode()
+    fireEvent.click(screen.getByRole("button", { name: "konami.leave" }))
+
+    pressKonamiKeys()
+
+    expect(fadeLayer()).not.toBeNull()
+    expect(retroIsOn()).toBe(false)
   })
 
   it.each([
