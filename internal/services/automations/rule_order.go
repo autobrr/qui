@@ -100,3 +100,8 @@ func (m *moveExpansion) instanceHolds(hashes []string) bool {
 func (m *moveExpansion) instanceHoldsCrossSeed(hash string) bool {
 	return slices.ContainsFunc(m.in.crossSeeds.members(hash), func(t *qbt.Torrent) bool { return m.held(t.Hash) })
 }
+
+func (o runOrder) instanceBeatsGlobal(ruleID, otherID int) bool {
+	rule, other := o.byID[ruleID], o.byID[otherID]
+	return rule != nil && other != nil && !rule.Owner.Global() && other.Owner.Global()
+}

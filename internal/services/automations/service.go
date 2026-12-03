@@ -2752,7 +2752,7 @@ func expandTagStatesForCrossSeeds(states map[string]*torrentDesiredState, rules 
 	}
 	sort.Strings(triggerHashes)
 
-	exp := tagExpansion{states: states, rulePos: rules.pos, injected: make(map[tagInjectionKey]tagInjection)}
+	exp := tagExpansion{states: states, rules: rules, injected: make(map[tagInjectionKey]tagInjection)}
 	for _, hash := range triggerHashes {
 		state := states[hash]
 		for _, tag := range slices.Sorted(maps.Keys(state.tagExpandByTag)) {
@@ -2781,7 +2781,7 @@ type tagInjection struct {
 
 type tagExpansion struct {
 	states   map[string]*torrentDesiredState
-	rulePos  map[int]int
+	rules    runOrder
 	injected map[tagInjectionKey]tagInjection
 }
 
@@ -2798,7 +2798,7 @@ func (e *tagExpansion) inject(sibTorrent qbt.Torrent, tag string, intent tagExpa
 		e.states[sibTorrent.Hash] = sibState
 	}
 	key := tagInjectionKey{hash: sibTorrent.Hash, tag: tag}
-	pos := e.rulePos[intent.rule.id]
+	pos := e.rules.pos[intent.rule.id]
 	prev, wasInjected := e.injected[key]
 	if wasInjected && pos < prev.pos {
 		return
@@ -2806,7 +2806,7 @@ func (e *tagExpansion) inject(sibTorrent qbt.Torrent, tag string, intent tagExpa
 	if wasInjected && pos == prev.pos && prev.action == "add" && intent.action == "remove" {
 		return
 	}
-	if ownRule, hasOwn := sibState.tagRuleByTag[tag]; hasOwn && !wasInjected {
+	if ownRule, hasOwn := sibState.tagRuleByTag[tag]; hasOwn && !wasInjected && !e.rules.instanceBeatsGlobal(intent.rule.id, ownRule.id) {
 		if ownRule.id != intent.rule.id {
 			return
 		}

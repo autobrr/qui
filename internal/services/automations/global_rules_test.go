@@ -430,6 +430,41 @@ func TestTheCrossSeedTagStepReadsTheCombinedOrder(t *testing.T) {
 	}
 }
 
+func TestAnInstanceTagRuleForTheCrossSeedsBeatsAGlobalTagRuleOnASibling(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		addOwner      models.RuleOwner
+		siblingAction string
+	}{
+		{"instance add beats Global remove", models.InstanceRuleOwner(1), ""},
+		{"Global add does not beat Global remove", models.GlobalRuleOwner(), "remove"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			globalRemove := tagExpansionRule(&models.TagAction{Enabled: true, Tags: []string{"managed"}, Mode: models.TagModeRemove})
+			globalRemove.ID, globalRemove.Name, globalRemove.Owner = 1, "Global remove", models.GlobalRuleOwner()
+			add := tagExpansionRule(&models.TagAction{Enabled: true, Tags: []string{"managed"}, Mode: models.TagModeAdd, IncludeCrossSeeds: true})
+			add.ID, add.Name, add.Owner = 2, "Add", tc.addOwner
+			removeRef := ruleRef{id: globalRemove.ID, name: globalRemove.Name}
+			addRef := ruleRef{id: add.ID, name: add.Name}
+
+			torrents := []qbt.Torrent{
+				{Hash: "a-trigger", SavePath: "/data", ContentPath: "/data/show"},
+				{Hash: "m-sibling", SavePath: "/data", ContentPath: "/data/show", Tags: "managed"},
+			}
+			states := map[string]*torrentDesiredState{
+				"a-trigger": {hash: "a-trigger", currentTags: map[string]struct{}{}, tagActions: map[string]string{"managed": "add"},
+					tagRuleByTag: map[string]ruleRef{"managed": addRef}, tagExpandByTag: map[string]tagExpandIntent{"managed": {rule: addRef, action: "add"}}},
+				"m-sibling": {hash: "m-sibling", currentTags: parseTorrentTags("managed"), tagActions: map[string]string{"managed": "remove"},
+					tagRuleByTag: map[string]ruleRef{"managed": removeRef}},
+			}
+
+			expandTagStatesForCrossSeeds(states, orderRun([]*models.Automation{globalRemove, add}), crossSeedGroupsForTest(torrents))
+
+			require.Equal(t, tc.siblingAction, states["m-sibling"].tagActions["managed"])
+		})
+	}
+}
+
 func deletedLines(lines []*models.AutomationActivity) []*models.AutomationActivity {
 	var deleted []*models.AutomationActivity
 	for _, line := range lines {
