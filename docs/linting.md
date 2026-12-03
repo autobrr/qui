@@ -34,6 +34,44 @@ Bump the CI pin in its own PR. Run `make lint-full` first, because `make lint` r
 
 The `path` and `path-except` rules in the `exclusions` of `.golangci.yml` match paths relative to the folder of the config file. In a copy outside the repo root, for example the config of the merge base in a scratch folder, those rules no longer match, and the copy reports false forbidigo hits. Add `relative-path-mode: wd` under `run:` in the copy, and run golangci-lint from the repo root.
 
+## Rules and Their Checks
+
+Each repeated mistake gets a rule and, where it can, a check that fails on it. When a maintainer corrects an agent, fix the mistake and add its row. When the row already says "judgment", the mistake is a repeat: add a check in the same change. Delete a row once its mistake cannot happen.
+
+| Rule | Check |
+|---|---|
+| No code comments | `make lint-ratchet`, ESLint `qui/no-comments` |
+| No real `time.Sleep` in a Go test | `make lint-ratchet` (`testsleep`) |
+| A struct, not `map[string]any` | `make lint-ratchet` (`mapany`) |
+| Read the link count and file identity of a local path through the local fsops backend (`internal/fsops/local/identity_*.go`) | forbidigo (`Stat_t`/`Statx_t` `Nlink`, `Ino`), `TestIdentity_HardlinkedFileReadsTwoLinksOnEveryRead`, `TestGetHardlinkIndex_FailedIdentityReadLeavesNoScope` |
+| A torrent hash is an `infohash.Hash`, parsed where it enters qui. Look a torrent up through `qbittorrent.HashIndex`, and fold no hash case inline | forbidigo (`SyncSnapshot.Torrent`), `make lint-ratchet` (`hashcase`), the `infohash` tests |
+| Dedupe torrent hashes with `infohash.Unique` or `infohash.UniqueStrings`, and keep a set of them in an `infohash.Set` | forbidigo (`uniqueHashes`, `distinctHashes`), `make lint-ratchet` (`hashset`) |
+| Every request to a RED/OPS site takes the site's Request slot | forbidigo (`gazellemusic.NewClient`, `gazellemusic.NewRequestSlots`, a stored RED/OPS API key), `TestEveryClientOfOneServiceTakesItsSiteRequestSlot`, the fake-site cooldown tests (`gazelle_cooldown_test.go`, `gazellemusic/ratelimit_test.go`) |
+| No DEBUG or INFO line about an off feature | `make lint-ratchet` (`offlog`) |
+| A step that tests replace is a part that the constructor always fills, with no production branch on a function field that only tests set | `make lint-ratchet` (`testhook`) |
+| A search asks the whole Site pick of its Trigger, and a site picker reads its sites from `web/src/lib/site-pick.ts` (ADR 0098) | `make lint-ratchet` (`sitepick`), forbidigo, ESLint `no-restricted-properties` |
+| A line that fires on each request, tick, or torrent goes at TRACE | `TestWebhookCheckWritesDebugOnlyForAMatchOrNearMiss` and `TestSeasonPackCheckWritesNoDebugLineWithoutMatch` for the checks that autobrr calls on each announce, `logbudget.AssertFlat` for loops over torrents. Other paths: judgment |
+| A code file stays under 20,000 bytes. A file already over it on `develop` may grow ("File Size" below) | `make lint-ratchet` (`.file-size.json`) |
+| A lint exception gives its reason on the line, and a maintainer approves a new one | `nolintlint`, ESLint `qui/disable-reason`, the Exceptions workflow |
+| A list that shows one value of one field uses the List filter from the kit | the `no-restricted-syntax` List filter guard; Tabs or a dropdown: the reviewer rule |
+| Effects only in listed hooks, the folder order, feature entry files, no `title=` tooltips, each page in `Page` | `pnpm lint` |
+| Frontend source gets a narrower type from a type guard, a zod schema, or a type on the source of the value, with no new `as` cast and no new `!` (ADR 0089) | `pnpm lint` |
+| A page passes a UI primitive a static class value that lint can read (ADR 0090) | `pnpm lint` |
+| UI text goes through i18n keys, with no dead keys | `pnpm check:i18n` |
+| Each new endpoint is in the OpenAPI spec | `TestAllEndpointsDocumented`, `make test-openapi` |
+| No response gives a stored credential, and only a backup download, which needs `Backups: write`, gives a tracker passkey to an API key without `Torrents: write` (ADR 0040) | `TestReadKeyGetsNoPlantedSecret` reads each route that a key with only read Permissions reaches (ADR 0087). A secret that its rig does not plant: judgment |
+| A handler returns a secret in a type with a Secret shape and writes it with `RespondJSON` (ADR 0107) | the compiler, forbidigo, `TestEveryShapeHidesEveryString`, `TestReadKeyGetsNoPlantedSecret`. A plain string that holds a secret: judgment |
+| A workflow job that runs code from a fork or a pull request head has no write permission and no stored secret | `TestNoJobRunsForkCodeWithWriteAccessOrASecret` |
+| A route reads at most 1 MiB of a request body before sign-in | `TestRoutesReadAtMostOneMiBOfABodyWithoutSignIn` |
+| The feature map lists each route and dialog with steps | `make check-feature-map` |
+| The rows of the match corpus only grow. The code that runs them goes in `match_corpus_helpers_test.go` | the Match corpus workflow |
+| A maintainer approves a moved starting commit, a looser benchmark limit, a changed workload, or a removed benchmark (ADR 0093) | the Benchmark approval workflow |
+| A phone drawer or bottom sheet builds on `BottomSheet` or `ResponsiveDialog` from the kit, which set its side and home-bar padding | ESLint `no-restricted-imports` (`ui/drawer`, `vaul`), `no-restricted-syntax` (a bottom `SheetContent`) |
+| A value that Incognito mode hides reaches the screen only through the incognito module (ADR 0103) | ESLint `qui/incognito-screen` (type-aware), `no-restricted-imports` |
+| Code asks `themeLook` (`web/src/utils/themeLook.ts`) which look and which colors a theme shows, and a theme that is always light or always dark says so in its file with `@lightOnly: true` or `@darkOnly: true` | ESLint `qui/theme-look`, the one-look tests of `web/scripts/theme-check.test.mjs` |
+| Each ADR in `docs/adr/` has a number of its own | `TestNoTwoADRsShareANumber` |
+| No private tracker links or release names in public text, new UI copies an existing page | judgment: the root `AGENTS.md` and `web/AGENTS.md` |
+
 ## Prove a New Rule
 
 To prove that a new forbidigo or depguard rule fires, add a temporary violation and lint the package.
