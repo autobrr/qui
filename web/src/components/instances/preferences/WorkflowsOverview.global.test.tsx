@@ -56,6 +56,7 @@ vi.mock("@/lib/api", () => ({
       const unknown = Object.keys(payload).find(key => !["name", "trackerPattern", "conditions", "freeSpaceSource", "sortingConfig", "enabled", "dryRun", "notify", "sortOrder", "intervalSeconds"].includes(key))
       if (unknown) return Promise.reject(new Error(`${unknown}: unknown key`))
       mocks.updates.push({ ruleId, payload })
+      mocks.globalRules = mocks.globalRules.map(rule => rule.id === ruleId ? { ...rule, ...payload } : rule)
       return Promise.resolve({ ...mocks.globalRules[0], ...payload })
     },
     dryRunGlobalAutomation: (instanceId: number, payload: AutomationInput) => {
@@ -204,9 +205,12 @@ describe("WorkflowsOverview Global row", () => {
     renderOverview()
     await openGlobalRow()
 
-    fireEvent.click(await screen.findByRole("switch"))
+    const toggle = await screen.findByRole("switch")
+    expect(toggle.getAttribute("aria-checked")).toBe("true")
+    fireEvent.click(toggle)
 
-    await waitFor(() => expect(mocks.updates).toEqual([{ ruleId: 7, payload: expect.objectContaining({ enabled: false }) }]))
+    await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"))
+    expect(screen.getByRole("button", { name: /^Global/ }).textContent).toContain("0/1 active")
   })
 
   it("keeps the rows of an earlier request out of the preview of the instance picked next, and after a switch back", async () => {

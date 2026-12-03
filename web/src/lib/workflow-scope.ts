@@ -59,7 +59,7 @@ export function invalidateRules(queryClient: QueryClient, scope: WorkflowScope) 
     return
   }
   void queryClient.invalidateQueries({ queryKey: GLOBAL_RULES_QUERY_KEY })
-  void queryClient.invalidateQueries({ predicate: query => isPendingDeletesKey(query.queryKey) })
+  void queryClient.invalidateQueries({ queryKey: ["automation-activity"], predicate: query => isPendingDeletesKey(query.queryKey) })
 }
 
 export function previewScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationPreviewInput): Promise<AutomationPreviewResult> {
