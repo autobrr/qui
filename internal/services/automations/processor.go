@@ -64,6 +64,7 @@ type torrentDesiredState struct {
 	tagRuleByTag   map[string]ruleRef
 	tagExpandByTag map[string]tagExpandIntent
 	tagResetTags   map[string]struct{}
+	tagGlobal      map[string]struct{}
 
 	category                  *string
 	categoryGroupID           string
@@ -925,7 +926,7 @@ func processTagAction(rule *models.Automation, tagAction *models.TagAction, torr
 		if action != "" {
 			state.tagActions[managedTag] = action
 			if rule != nil {
-				state.tagRuleByTag[managedTag] = ruleRef{id: rule.ID, name: rule.Name}
+				state.decideTag(managedTag, rule)
 			}
 			markTagReset(state, managedTag, resetFromClient && action == "add")
 			if matchesCondition {
@@ -933,8 +934,8 @@ func processTagAction(rule *models.Automation, tagAction *models.TagAction, torr
 			}
 		} else if rule != nil && len(crossSeeds.tagOwnerMembers(torrent.Hash)) > 1 &&
 			(assert != "" || (tagMode != models.TagModeAdd && tagMode != models.TagModeRemove)) {
-			if _, decided := state.tagRuleByTag[managedTag]; !decided {
-				state.tagRuleByTag[managedTag] = ruleRef{id: rule.ID, name: rule.Name}
+			if state.mayDecideTag(managedTag, rule) {
+				state.decideTag(managedTag, rule)
 			}
 		}
 		if assert == "" || !expandCrossSeeds || rule == nil {

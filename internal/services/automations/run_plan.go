@@ -228,6 +228,7 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 		}
 	}
 	expandTagStatesForCrossSeeds(states, in.rules, in.crossSeeds)
+	yieldGlobalCategories(in)
 	failedTransferTargets := map[int]bool{}
 	for hash, state := range states {
 		if deletions.isClaimed(hash) {

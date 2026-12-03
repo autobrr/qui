@@ -105,3 +105,43 @@ func (o runOrder) instanceBeatsGlobal(ruleID, otherID int) bool {
 	rule, other := o.byID[ruleID], o.byID[otherID]
 	return rule != nil && other != nil && !rule.Owner.Global() && other.Owner.Global()
 }
+
+func (s *torrentDesiredState) decideTag(tag string, rule *models.Automation) {
+	s.tagRuleByTag[tag] = ruleRef{id: rule.ID, name: rule.Name}
+	if !rule.Owner.Global() {
+		delete(s.tagGlobal, tag)
+		return
+	}
+	if s.tagGlobal == nil {
+		s.tagGlobal = make(map[string]struct{})
+	}
+	s.tagGlobal[tag] = struct{}{}
+}
+
+func (s *torrentDesiredState) mayDecideTag(tag string, rule *models.Automation) bool {
+	_, decided := s.tagRuleByTag[tag]
+	_, global := s.tagGlobal[tag]
+	return !decided || global && !rule.Owner.Global()
+}
+
+func yieldGlobalCategories(in runPlanInput) {
+	for hash, state := range in.states {
+		rule := in.rules.byID[state.categoryRuleID]
+		if state.category == nil || rule == nil || rule.Owner.Global() || !state.categoryIncludeCrossSeeds || state.categoryGroupID != "" || in.deletions.isClaimed(hash) {
+			continue
+		}
+		if _, deleting := in.deletions.byHash[hash]; deleting {
+			continue
+		}
+		for _, member := range in.crossSeeds.members(hash) {
+			other := in.states[member.Hash]
+			if other != nil && other.category != nil && *other.category != *state.category && in.rules.instanceBeatsGlobal(rule.ID, other.categoryRuleID) {
+				other.category = nil
+				other.categoryRuleID = 0
+				other.categoryRule = ruleRef{}
+				other.categoryIncludeCrossSeeds = false
+				other.categoryGroupID = ""
+			}
+		}
+	}
+}

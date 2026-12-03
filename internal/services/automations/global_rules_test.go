@@ -4,10 +4,13 @@
 package automations
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
@@ -151,21 +154,28 @@ func TestGlobalRulesRunOnEveryInstanceAndAnInstanceRuleBeatsThem(t *testing.T) {
 	})
 }
 
+func newCrossSeedRig(t *testing.T) *globalRig {
+	t.Helper()
+	stub, sharing := newWriteStub(t, []stubTorrent{
+		{hash: "aa00000000000000000000000000000000000000", name: "Some.Show.S01E01.1080p.WEB-GRP", tags: "keep", tracker: "http://tracker.example.invalid/announce"},
+		{hash: "bb00000000000000000000000000000000000000", name: "Some.Show.S01E01.1080p.WEB-GRP", tracker: "http://other.example.invalid/announce"},
+	})
+	svc, db, instanceIDs := newStubService(t, sharedFilesMatcher{sharing: sharing}, stub)
+	svc.cfg.GlobalRules = true
+	return &globalRig{t: t, svc: svc, db: db, rules: models.NewAutomationStore(db), instances: instanceIDs, stubs: []*stubQbt{stub}}
+}
+
+var onlyTheKeptTorrent = &models.RuleCondition{Field: FieldTags, Operator: OperatorContains, Value: "keep"}
+
 func TestAnInstanceMoveRuleHoldsTheCrossSeedsOfItsTorrentAgainstAGlobalMove(t *testing.T) {
 	for _, groupID := range []string{"", GroupCrossSeedContentSavePath} {
 		t.Run("group "+groupID, func(t *testing.T) {
-			stub, sharing := newWriteStub(t, []stubTorrent{
-				{hash: "aa00000000000000000000000000000000000000", name: "Some.Show.S01E01.1080p.WEB-GRP", tags: "keep", tracker: "http://tracker.example.invalid/announce"},
-				{hash: "bb00000000000000000000000000000000000000", name: "Some.Show.S01E01.1080p.WEB-GRP", tracker: "http://other.example.invalid/announce"},
-			})
-			svc, db, instanceIDs := newStubService(t, sharedFilesMatcher{sharing: sharing}, stub)
-			svc.cfg.GlobalRules = true
-			rig := &globalRig{t: t, svc: svc, db: db, rules: models.NewAutomationStore(db), instances: instanceIDs, stubs: []*stubQbt{stub}}
+			rig := newCrossSeedRig(t)
 			global := moveTo("/data/global")
 			global.Move.GroupID = groupID
 			rig.global("Global move", global)
 			keep := moveTo("/data/old")
-			keep.Move.Condition = &models.RuleCondition{Field: FieldTags, Operator: OperatorContains, Value: "keep"}
+			keep.Move.Condition = onlyTheKeptTorrent
 			rig.onInstance(0, "Instance move", keep)
 
 			rig.run(0)
@@ -173,6 +183,53 @@ func TestAnInstanceMoveRuleHoldsTheCrossSeedsOfItsTorrentAgainstAGlobalMove(t *t
 			require.Empty(t, rig.written(0, "torrents/setLocation", "location"), "the cross-seed shares the files of the held torrent, so the Global move does not take it either")
 		})
 	}
+}
+
+func TestAnInstanceCategoryRuleForTheCrossSeedsBeatsAGlobalCategoryRule(t *testing.T) {
+	rig := newCrossSeedRig(t)
+	rig.global("Global category", &models.ActionConditions{Category: &models.CategoryAction{Enabled: true, Category: "default"}})
+	rig.onInstance(0, "Instance category", &models.ActionConditions{Category: &models.CategoryAction{Enabled: true, Category: "archive",
+		IncludeCrossSeeds: true, Condition: onlyTheKeptTorrent}})
+
+	rig.run(0)
+
+	categories := map[string][]string{}
+	for _, write := range rig.stubs[0].recordedWrites() {
+		if write.path == "torrents/setCategory" {
+			categories[write.form.Get("category")] = append(categories[write.form.Get("category")], strings.Split(write.form.Get("hashes"), "|")...)
+		}
+	}
+	for _, hashes := range categories {
+		slices.Sort(hashes)
+	}
+	require.Equal(t, map[string][]string{"archive": {"aa00000000000000000000000000000000000000", "bb00000000000000000000000000000000000000"}}, categories)
+}
+
+func TestAnInstanceTagRuleOnASiblingBeatsAnInstanceTagRuleForTheCrossSeedsAfterAGlobalRule(t *testing.T) {
+	torrents := []qbt.Torrent{
+		{Hash: "t", Name: "trigger", SavePath: "/data", ContentPath: "/data/show"},
+		{Hash: "s", Name: "sibling", SavePath: "/data", ContentPath: "/data/show", Tags: "managed"},
+	}
+	named := func(name string) *models.RuleCondition {
+		return &models.RuleCondition{Field: FieldName, Operator: OperatorEqual, Value: name}
+	}
+	tagRule := func(id int, owner models.RuleOwner, action *models.TagAction) *models.Automation {
+		rule := tagExpansionRule(action)
+		rule.ID, rule.Owner = id, owner
+		return rule
+	}
+	rules := orderRun([]*models.Automation{
+		tagRule(1, models.GlobalRuleOwner(), &models.TagAction{Enabled: true, Tags: []string{"managed"}, Mode: models.TagModeRemove}),
+		tagRule(2, models.InstanceRuleOwner(1), &models.TagAction{Enabled: true, Tags: []string{"managed"}, Mode: models.TagModeRemove, Condition: named("sibling")}),
+		tagRule(3, models.InstanceRuleOwner(1), &models.TagAction{Enabled: true, Tags: []string{"managed"}, Mode: models.TagModeAdd, IncludeCrossSeeds: true, Condition: named("trigger")}),
+	})
+	evalCtx := &EvalContext{SameInstanceContentByHash: sharingByContentPath(torrents)}
+	crossSeeds := buildCrossSeedGroups(torrentRefs(torrents), evalCtx)
+	states := processTorrents(torrentRefs(torrents), rules.lastWins, evalCtx, crossSeeds, noSkipWindow(rules.lastWins...), nil, nil)
+
+	expandTagStatesForCrossSeeds(states, rules, crossSeeds)
+
+	require.Equal(t, "remove", states["s"].tagActions["managed"], "the sibling's own instance rule beats the instance rule of its cross-seed, as without Global rules")
 }
 
 func TestAGlobalRuleRunsOnItsOwnIntervalOnEachInstance(t *testing.T) {
