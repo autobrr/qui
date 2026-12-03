@@ -38,9 +38,14 @@ export function WorkflowExportDialog({ instances, onOpenChange }: WorkflowExport
     })),
   })
 
-  const rows = instances.map((instance, index) => ({ instance, rules: rulesQueries[index]?.data, failed: rulesQueries[index]?.isError ?? false }))
+  const rows = instances.map((instance, index) => ({
+    instance,
+    rules: rulesQueries[index]?.data,
+    failed: rulesQueries[index]?.isError ?? false,
+    fetching: rulesQueries[index]?.isFetching ?? false,
+  }))
   const ticked = rows.filter(row => !unticked.has(row.instance.id))
-  const loading = ticked.some(row => row.rules === undefined)
+  const notReady = ticked.some(row => row.rules === undefined || row.fetching || row.failed)
   const total = ticked.reduce((sum, row) => sum + (row.rules?.length ?? 0), 0)
 
   const toggle = (instanceId: number, checked: boolean) => {
@@ -74,7 +79,7 @@ export function WorkflowExportDialog({ instances, onOpenChange }: WorkflowExport
                   checked={!unticked.has(row.instance.id)}
                   onCheckedChange={checked => toggle(row.instance.id, checked === true)}
                 />
-                <span className="min-w-0 flex-1 truncate text-sm">{row.instance.name}</span>
+                <span className="min-w-0 flex-1 break-words text-sm">{row.instance.name}</span>
                 {row.failed ? (
                   <span className="shrink-0 text-xs text-destructive">{t("preferences.workflowsOverview.workflowExport.loadFailed")}</span>
                 ) : (
@@ -93,7 +98,7 @@ export function WorkflowExportDialog({ instances, onOpenChange }: WorkflowExport
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("preferences.workflowsOverview.workflowExport.cancel")}
           </Button>
-          <Button onClick={download} disabled={loading || total === 0}>
+          <Button onClick={download} disabled={notReady || total === 0}>
             <Download className="h-4 w-4 mr-2" />
             {t("preferences.workflowsOverview.workflowExport.download")}
           </Button>

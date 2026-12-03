@@ -177,8 +177,8 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
                   {inputs.parts.map(part => (
                     <li key={part.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)] items-center gap-3 px-3 py-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
                       <div className="min-w-0 text-sm">
-                        <div className="truncate font-medium">{part.name}</div>
-                        <div className="truncate text-xs text-muted-foreground">
+                        <div className="break-words font-medium">{part.name}</div>
+                        <div className="break-words text-xs text-muted-foreground">
                           {severalSources
                             ? t("preferences.workflowsOverview.workflowImport.partCountFrom", { count: part.count, source: part.source })
                             : t("preferences.workflowsOverview.workflowImport.partCount", { count: part.count })}

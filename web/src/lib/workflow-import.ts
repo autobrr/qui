@@ -123,22 +123,22 @@ function readSource(source: ImportSource): ReadSource {
   return file.ok ? { kind: "ruleFile", entries: file.entries } : { kind: "failed", problem: "newerVersion" }
 }
 
-function partKey(sourceIndex: number, index: number, name: string): string {
-  return `${sourceIndex}:${index}:${name}`
+function partKey(source: string, index: number, name: string): string {
+  return JSON.stringify([source, index, name])
 }
 
 export function readImportInputs(sources: ImportSource[]): ImportInputs {
   const inputs: ImportInputs = { needsPlainTarget: false, hasRuleFile: false, parts: [] }
-  sources.forEach((source, sourceIndex) => {
+  for (const source of sources) {
     const read = readSource(source)
     if (read.kind === "workflows") inputs.needsPlainTarget = true
-    if (read.kind !== "ruleFile") return
+    if (read.kind !== "ruleFile") continue
     inputs.hasRuleFile = true
     for (const entry of read.entries) {
       if (entry.kind !== "part") continue
-      inputs.parts.push({ key: partKey(sourceIndex, entry.index, entry.name), source: source.label, name: entry.name, count: entry.items.length })
+      inputs.parts.push({ key: partKey(source.label, entry.index, entry.name), source: source.label, name: entry.name, count: entry.items.length })
     }
-  })
+  }
   return inputs
 }
 
@@ -184,7 +184,7 @@ export function planWorkflowImport(sources: ImportSource[], targets: ImportTarge
   }
   const steps: ImportStep[] = []
 
-  sources.forEach((source, sourceIndex) => {
+  for (const source of sources) {
     const read = readSource(source)
     if (read.kind === "failed") {
       steps.push({ kind: "failed", source: source.label, name: null, item: null, problem: read.problem, detail: read.detail })
@@ -200,7 +200,7 @@ export function planWorkflowImport(sources: ImportSource[], targets: ImportTarge
           steps.push({ kind: "failed", source: source.label, name: null, item: entry.index === null ? null : entry.index + 1, problem: "notPart" })
           continue
         }
-        const target = targets.parts[partKey(sourceIndex, entry.index, entry.name)] ?? "skip"
+        const target = targets.parts[partKey(source.label, entry.index, entry.name)] ?? "skip"
         if (target === "skip") {
           steps.push({ kind: "skipped", source: source.label, reason: { kind: "part", name: entry.name, count: entry.items.length } })
           continue
@@ -208,7 +208,7 @@ export function planWorkflowImport(sources: ImportSource[], targets: ImportTarge
         steps.push(...planItems(source.label, entry.items, true, target, takenOn(target)))
       }
     }
-  })
+  }
 
   return steps
 }

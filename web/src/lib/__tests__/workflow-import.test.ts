@@ -173,6 +173,16 @@ describe("Rule file import", () => {
     expect(inputs.parts.map(part => [part.source, part.name, part.count])).toEqual([["export.json", "main", 2], ["export.json", "spare", 0]])
   })
 
+  it("keeps the pick of a pasted part when a file is chosen beside it", () => {
+    const pasted = { label: "Pasted JSON", text: JSON.stringify(ruleFile({ main: [workflow("From paste")] })) }
+    const [pastedPart] = readImportInputs([pasted]).parts
+    const file = source("other.json", ruleFile({ main: [workflow("From file")] }))
+
+    const steps = planWorkflowImport([file, pasted], { plain: null, parts: { [pastedPart.key]: 2 }, takenNames: new Map() })
+
+    expect(steps.map(step => step.kind === "create" ? [step.instanceId, step.name] : step.kind)).toEqual(["skipped", [2, "From paste"]])
+  })
+
   it("needs a plain target when a plain workflow comes with a Rule file", () => {
     const inputs = readImportInputs([source("export.json", ruleFile({ main: [] })), source("one.json", workflow("One"))])
 

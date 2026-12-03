@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   rules: {} as Record<number, Automation[]>,
   downloads: [] as { content: string; filename: string; mimeType?: string }[],
   failing: [] as number[],
+  hold: null as Promise<void> | null,
 }))
 
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
@@ -42,9 +43,12 @@ vi.mock("@/lib/csv-export", async importOriginal => ({
 vi.mock("@/lib/api", () => ({
   api: {
     getApplicationInfo: () => Promise.resolve({ experimentalFeatures: mocks.features }),
-    listAutomations: (instanceId: number) => mocks.failing.includes(instanceId)
-      ? Promise.reject(new Error("instance unreachable"))
-      : Promise.resolve(mocks.rules[instanceId] ?? []),
+    listAutomations: async (instanceId: number) => {
+      const rules = mocks.rules[instanceId] ?? []
+      if (mocks.hold) await mocks.hold
+      if (mocks.failing.includes(instanceId)) throw new Error("instance unreachable")
+      return rules
+    },
     getAutomationActivity: () => Promise.resolve([]),
     getPendingDeletes: () => Promise.resolve({ rules: [] }),
   },
@@ -61,15 +65,16 @@ afterEach(() => {
   mocks.rules = {}
   mocks.downloads = []
   mocks.failing = []
+  mocks.hold = null
 })
 
 function rule(instanceId: number, id: number, name: string, sortOrder: number, extra: Partial<Automation> = {}): Automation {
   return { id, instanceId, name, trackerPattern: "*", enabled: true, dryRun: false, notify: true, sortOrder, conditions: { schemaVersion: "1" }, ...extra }
 }
 
-function renderOverview() {
+function renderOverview(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <WorkflowsOverview />
       </TooltipProvider>
@@ -152,5 +157,37 @@ describe("WorkflowsOverview Export with workflowSharing", () => {
     fireEvent.click(download)
 
     expect(JSON.parse(mocks.downloads[0].content).instances.map((part: { name: string }) => part.name)).toEqual(["main", "archive"])
+  })
+
+  it.each([
+    ["finishes", false, "Renamed"],
+    ["fails", true, null],
+  ])("keeps Download off while a ticked instance refreshes, and downloads the new list once the refresh %s", async (_, fails, exported) => {
+    mocks.features = ["workflowSharing"]
+    mocks.rules = { 1: [rule(1, 10, "Old name", 1)] }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { container } = renderOverview(client)
+    const dialog = await openExport(container)
+    const download = within(dialog).getByRole("button", { name: "Download" })
+    await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false))
+
+    let release = () => {}
+    mocks.hold = new Promise(resolve => {
+      release = resolve
+    })
+    mocks.rules = { 1: [rule(1, 10, "Renamed", 1)] }
+    if (fails) mocks.failing = [1]
+    void client.invalidateQueries({ queryKey: ["automations", 1] })
+    await waitFor(() => expect(download.hasAttribute("disabled")).toBe(true))
+    release()
+
+    if (exported === null) {
+      await within(dialog).findByText("Could not load")
+      expect(download.hasAttribute("disabled")).toBe(true)
+      return
+    }
+    await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(download)
+    expect(JSON.parse(mocks.downloads[0].content).instances[0].workflows.map((workflow: { name: string }) => workflow.name)).toEqual([exported])
   })
 })
