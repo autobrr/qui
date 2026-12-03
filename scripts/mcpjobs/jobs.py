@@ -158,7 +158,7 @@ def over_50_seeds(node):
 
 def tags_well_seeded(rule):
     actions = [n for n in nodes(rule.get("conditions")) if "well-seeded" in (n.get("tags") or [])
-               and n.get("enabled") is True and n.get("mode") in ("add", "full")]
+               and n.get("enabled") is True and (n.get("mode") or "full") in ("add", "full")]
     return any(over_50_seeds(n) for action in actions for n in nodes(action))
 
 
