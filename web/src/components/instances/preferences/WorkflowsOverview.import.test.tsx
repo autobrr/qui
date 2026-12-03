@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   rules: [] as Automation[],
   creates: [] as { instanceId: number; payload: AutomationInput; startedWhileBusy: boolean }[],
   busy: false,
+  hold: null as Promise<void> | null,
 }))
 
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
@@ -42,7 +43,7 @@ vi.mock("@/lib/api", () => ({
     createAutomation: async (instanceId: number, payload: AutomationInput) => {
       mocks.creates.push({ instanceId, payload, startedWhileBusy: mocks.busy })
       mocks.busy = true
-      await new Promise(resolve => setTimeout(resolve, 0))
+      await (mocks.hold ?? new Promise(resolve => setTimeout(resolve, 0)))
       mocks.busy = false
       if (payload.name === "Refused") throw new Error("conditions: mixed conditions")
       return { ...payload, id: mocks.creates.length, instanceId }
@@ -61,6 +62,7 @@ afterEach(() => {
   mocks.rules = []
   mocks.creates = []
   mocks.busy = false
+  mocks.hold = null
   mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }]
 })
 
@@ -170,5 +172,61 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
 
     await within(dialog).findByText("1 workflow imported into archive")
     expect(mocks.creates.map(create => create.instanceId)).toEqual([2])
+  })
+
+  it("names the instance that the import went to when the picker is touched while it runs", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }, { id: 2, name: "archive", isActive: true }]
+    let release = () => {}
+    mocks.hold = new Promise(resolve => {
+      release = resolve
+    })
+    Element.prototype.scrollIntoView = () => {}
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+    })
+    const { container } = await renderOverview()
+    fireEvent.click(await headerImport(container))
+
+    const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify({ name: "One", conditions: { schemaVersion: "1" } }) } })
+    fireEvent.keyDown(within(dialog).getByRole("combobox", { name: "Import into" }), { key: "Enter" })
+    fireEvent.keyDown(await screen.findByRole("option", { name: "seedbox" }), { key: "Enter" })
+    const importButton = within(dialog).getByRole("button", { name: "Import" })
+    await waitFor(() => expect(importButton.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(importButton)
+    await waitFor(() => expect(mocks.creates).toHaveLength(1))
+
+    fireEvent.keyDown(within(dialog).getByRole("combobox", { name: "Import into" }), { key: "Enter" })
+    const archive = screen.queryByRole("option", { name: "archive" })
+    if (archive) fireEvent.keyDown(archive, { key: "Enter" })
+    release()
+
+    await within(dialog).findByText("1 workflow imported into seedbox")
+    expect(mocks.creates.map(create => create.instanceId)).toEqual([1])
+  })
+
+  it("keeps Import off until the chosen files are read", async () => {
+    mocks.features = ["workflowSharing"]
+    const { container } = await renderOverview()
+    fireEvent.click(await headerImport(container))
+
+    const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify({ name: "Pasted", conditions: { schemaVersion: "1" } }) } })
+    let finishRead: (text: string) => void = () => {}
+    const file = new File([""], "slow.json", { type: "application/json" })
+    vi.spyOn(file, "text").mockReturnValue(new Promise(resolve => {
+      finishRead = resolve
+    }))
+    fireEvent.change(within(dialog).getByLabelText("Choose files"), { target: { files: [file] } })
+
+    const importButton = within(dialog).getByRole("button", { name: "Import" })
+    expect(importButton.hasAttribute("disabled")).toBe(true)
+    finishRead(JSON.stringify({ name: "From file", conditions: { schemaVersion: "1" } }))
+    await waitFor(() => expect(importButton.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(importButton)
+
+    await within(dialog).findByText("2 workflows imported into seedbox")
+    expect(mocks.creates.map(create => create.payload.name)).toEqual(["From file", "Pasted"])
   })
 })

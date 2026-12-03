@@ -76,7 +76,14 @@ function runningActionConditions(rule: Automation): (RuleCondition | null)[] {
 }
 
 export function firstActionCondition(rule: Automation): RuleCondition | null {
-  return runningActionConditions(rule).find(condition => condition != null) ?? null
+  const running = runningActionConditions(rule)
+  const conditions = running.length > 0 ? running : switchedOffActionConditions(rule)
+  return conditions.find(condition => condition != null) ?? null
+}
+
+function switchedOffActionConditions(rule: Automation): (RuleCondition | null)[] {
+  const { tags = [], ...actions } = getSwitchedOffActions(rule)
+  return [...Object.values(actions), ...tags].map(action => action?.condition ?? null)
 }
 
 export function hasMixedActionConditions(rule: Automation): boolean {

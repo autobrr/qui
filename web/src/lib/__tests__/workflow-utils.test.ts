@@ -413,4 +413,9 @@ describe("firstActionCondition", () => {
     const conditions = { schemaVersion: "1", speedLimits: { enabled: false, condition: unpacked }, pause: { enabled: true } }
     expect(firstActionCondition(makeAutomation({ conditions }))).toBeNull()
   })
+
+  it("shows the filter of a switched-off action when no action runs, so turning it back on keeps the filter", () => {
+    const conditions = { schemaVersion: "1", transferToInstance: { enabled: false, targetInstanceId: 2, savePath: "/data", condition: packed } }
+    expect(firstActionCondition(makeAutomation({ conditions }))).toEqual(packed)
+  })
 })

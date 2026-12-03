@@ -34,6 +34,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
   const [files, setFiles] = useState<ImportSource[]>([])
+  const [readingFiles, setReadingFiles] = useState(false)
   const [paste, setPaste] = useState("")
   const [target, setTarget] = useState(instances.length === 1 ? String(instances[0].id) : "")
   const pastedLabel = t("preferences.workflowsOverview.workflowImport.pasted")
@@ -51,12 +52,17 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
     },
   })
 
-  const targetName = instances.find(instance => String(instance.id) === target)?.name ?? ""
+  const importedInto = instances.find(instance => instance.id === runImport.variables)?.name ?? ""
   const hasInput = files.length > 0 || paste.trim() !== ""
 
   const chooseFiles = async (list: FileList | null) => {
     if (!list) return
-    setFiles(await Promise.all(Array.from(list).map(async file => ({ label: file.name, text: await file.text() }))))
+    setReadingFiles(true)
+    try {
+      setFiles(await Promise.all(Array.from(list).map(async file => ({ label: file.name, text: await file.text() }))))
+    } finally {
+      setReadingFiles(false)
+    }
   }
 
   return (
@@ -69,7 +75,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
 
         {runImport.data ? (
           <div key="result" className="min-h-0 flex-1 overflow-y-auto">
-            <WorkflowImportResult lines={runImport.data} targetName={targetName} />
+            <WorkflowImportResult lines={runImport.data} targetName={importedInto} />
           </div>
         ) : (
           <div key="inputs" className="flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto">
@@ -80,6 +86,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
                   {t("preferences.workflowsOverview.workflowImport.chooseFiles")}
                   <input
                     type="file"
+                    disabled={readingFiles || runImport.isPending}
                     multiple
                     accept=".json,application/json"
                     className="sr-only"
@@ -106,7 +113,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
 
             <div className="flex shrink-0 flex-col gap-2">
               <Label htmlFor="workflow-import-target">{t("preferences.workflowsOverview.workflowImport.targetLabel")}</Label>
-              <Select value={target} onValueChange={setTarget}>
+              <Select value={target} onValueChange={setTarget} disabled={runImport.isPending}>
                 <SelectTrigger id="workflow-import-target" className="w-full">
                   <SelectValue placeholder={t("preferences.workflowsOverview.workflowImport.targetPlaceholder")} />
                 </SelectTrigger>
@@ -132,7 +139,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               <Button variant="outline" onClick={() => onOpenChange(false)} disabled={runImport.isPending}>
                 {t("preferences.workflowsOverview.workflowImport.cancel")}
               </Button>
-              <Button onClick={() => runImport.mutate(Number(target))} disabled={!target || !hasInput || runImport.isPending}>
+              <Button onClick={() => runImport.mutate(Number(target))} disabled={!target || !hasInput || readingFiles || runImport.isPending}>
                 {runImport.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
                 {t(runImport.isPending ? "preferences.workflowsOverview.workflowImport.importing" : "preferences.workflowsOverview.workflowImport.import")}
               </Button>
