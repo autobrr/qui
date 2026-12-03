@@ -216,7 +216,7 @@ func TestMCPToolsOfferGlobalOnlyWhileWorkflowSharingIsOn(t *testing.T) {
 	}
 
 	off := newPermissionRig(t, func(deps *Dependencies) {
-		deps.Experimental = experimental.New([]string{string(experimental.MCP)})
+		deps.Experimental = experimental.New(nil)
 	})
 	session := off.mcpClient(t, off.key(t, models.AllPermissions()...))
 	for tool, schema := range inputSchemas(t, session) {

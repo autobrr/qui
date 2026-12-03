@@ -12,20 +12,15 @@ import { expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { server } from "@/test/msw/server"
-import type { ExperimentalFeature } from "@/types"
 import { Settings } from "./Settings"
 
 vi.mock("@/components/settings/ApplicationSettings", () => ({ ApplicationInfoPanel: () => <div data-testid="section-application" /> }))
 
-function renderMcpTab(experimentalFeatures: ExperimentalFeature[], authMode = "builtin", enabled = false, allowDeletes = false) {
-  let mcpSettingsRead = false
+function renderMcpTab(authMode = "builtin", enabled = false, allowDeletes = false) {
   const writes: unknown[] = []
   server.use(
-    http.get("*/api/application/info", () => HttpResponse.json({ authMode, baseUrl: "/", experimentalFeatures })),
-    http.get("*/api/mcp-settings", () => {
-      mcpSettingsRead = true
-      return HttpResponse.json({ enabled, allowDeletes })
-    }),
+    http.get("*/api/application/info", () => HttpResponse.json({ authMode, baseUrl: "/", experimentalFeatures: [] })),
+    http.get("*/api/mcp-settings", () => HttpResponse.json({ enabled, allowDeletes })),
     http.put("*/api/mcp-settings", async ({ request }) => {
       const change = await request.json()
       writes.push(change)
@@ -43,27 +38,18 @@ function renderMcpTab(experimentalFeatures: ExperimentalFeature[], authMode = "b
       </QueryClientProvider>
     </RouterContextProvider>
   )
-  return { client, mcpSettingsRead: () => mcpSettingsRead, writes }
+  return { writes }
 }
 
-it("shows no MCP tab while the Experimental feature mcp is off", async () => {
-  const { client, mcpSettingsRead } = renderMcpTab([])
+it("shows the MCP tab with the switch off on a new install", async () => {
+  renderMcpTab()
 
-  await waitFor(() => expect(client.getQueryState(["application-info"])?.status).toBe("success"))
-  expect(screen.getByTestId("section-application")).toBeTruthy()
-  expect(screen.queryByRole("link", { name: "MCP" })).toBeNull()
-  expect(screen.queryByRole("button", { name: "MCP" })).toBeNull()
-  expect(screen.queryByRole("switch", { name: "MCP endpoint" })).toBeNull()
-  expect(mcpSettingsRead()).toBe(false)
-})
-
-it("shows the MCP tab with the switch off while the Experimental feature is on and MCP is off", async () => {
-  renderMcpTab(["mcp"])
-
+  expect(screen.getByRole("button", { name: "MCP" })).toBeTruthy()
   const toggle = await screen.findByRole("switch", { name: "MCP endpoint" })
   expect(toggle.getAttribute("aria-checked")).toBe("false")
   expect(screen.getByText(`${window.location.origin}/api/mcp`)).toBeTruthy()
   expect(screen.getByText("Turn the MCP endpoint on first, then pick your MCP client and copy its setup.")).toBeTruthy()
+  expect(screen.getByRole("link", { name: "Docs" }).getAttribute("href")).toBe("https://getqui.com/docs/features/mcp")
 })
 
 const pickClient = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
@@ -71,7 +57,7 @@ const stepText = () => document.querySelector("pre")?.parentElement?.previousEle
 const setupText = () => document.querySelector("pre")?.textContent
 
 it("shows the setup of one client at a time, and opens on Claude Code", async () => {
-  renderMcpTab(["mcp"], "builtin", true)
+  renderMcpTab("builtin", true)
   const address = `${window.location.origin}/api/mcp`
 
   await screen.findByRole("tablist", { name: "MCP client" })
@@ -101,7 +87,7 @@ it("shows the setup of one client at a time, and opens on Claude Code", async ()
 })
 
 it("asks for no API key in any setup while authentication is turned off", async () => {
-  renderMcpTab(["mcp"], "disabled")
+  renderMcpTab("disabled")
 
   await screen.findByRole("tablist", { name: "MCP client" })
   await waitFor(() => expect(stepText()).toBe("Run this in a terminal."))
@@ -115,7 +101,7 @@ it("asks for no API key in any setup while authentication is turned off", async 
 })
 
 it("keeps Allow deletes off and disabled while the MCP endpoint is off", async () => {
-  renderMcpTab(["mcp"])
+  renderMcpTab()
 
   const deletes = await screen.findByRole("switch", { name: "Allow deletes" })
   expect(deletes.getAttribute("aria-checked")).toBe("false")
@@ -124,7 +110,7 @@ it("keeps Allow deletes off and disabled while the MCP endpoint is off", async (
 })
 
 it("sends only the setting that the switch changes", async () => {
-  const { writes } = renderMcpTab(["mcp"], "builtin", true, false)
+  const { writes } = renderMcpTab("builtin", true, false)
 
   const deletes = await screen.findByRole("switch", { name: "Allow deletes" })
   expect(screen.getByText("An MCP client can delete nothing.")).toBeTruthy()

@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -102,21 +101,6 @@ func TestMCPSettingsWriteRefusesEveryAPIKey(t *testing.T) {
 	settings, err := rig.deps.MCPSettingsStore.Get(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, models.MCPSettings{}, settings)
-}
-
-func TestMCPSettingsRoutesAnswer404WhileTheExperimentalFeatureIsOff(t *testing.T) {
-	rig := newPermissionRig(t, func(deps *Dependencies) { deps.Experimental = experimental.New(nil) })
-	key := rig.key(t, models.AllPermissions()...)
-	cookie := rig.sessionCookie(t)
-
-	status, body := rig.send(t, http.MethodGet, mcpSettingsPath, key, nil)
-	require.Equal(t, http.StatusNotFound, status, body)
-	status, body = rig.send(t, http.MethodGet, mcpSettingsPath, "", cookie)
-	require.Equal(t, http.StatusNotFound, status, body)
-	status, body = rig.sendBody(t, http.MethodPut, mcpSettingsPath, "", cookie, `{"enabled":true,"allowDeletes":true}`)
-	require.Equal(t, http.StatusNotFound, status, body)
-	status, body = rig.sendBody(t, http.MethodPut, mcpSettingsPath, key, nil, `{"enabled":true,"allowDeletes":true}`)
-	require.Equal(t, http.StatusNotFound, status, body)
 }
 
 func TestMCPOperationToolsRefuseTheMCPSettings(t *testing.T) {

@@ -21,7 +21,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/config"
-	"github.com/autobrr/qui/internal/experimental"
 	qmcp "github.com/autobrr/qui/internal/mcp"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/secrets"
@@ -80,7 +79,6 @@ func newCeilingRig(t *testing.T, clock *fakeClock) *permissionRig {
 	var err error
 	deps.Config, err = config.New(t.TempDir(), "test")
 	require.NoError(t, err)
-	deps.Experimental = experimental.New([]string{string(experimental.MCP)})
 	turnMCPOn(t, deps)
 	server := NewServer(deps)
 	server.mcpCalls = qmcp.NewCallCeiling(clock.Now)
@@ -160,6 +158,8 @@ var mustRefuse = []struct {
 	{"run_operation", "POST /cross-seed/manual/apply", reasonTorrentFile},
 	{"write_operation", "POST /cross-seed/apply", reasonTorrentFile},
 	{"run_operation", "POST /external-programs/execute", reasonProgram},
+	{"write_operation", "POST /instances/{instanceID}/torrent-creator", reasonSharesFile},
+	{"run_operation", "POST /instances/{instanceID}/torrent-creator", reasonSharesFile},
 	{"write_operation", "PUT /instances/{instanceID}", reasonCredential},
 	{"run_operation", "POST /instances/{instanceID}/backups/runs/{runID}/restore", reasonRestore},
 	{"delete_operation", "POST /instances/{instanceID}/rss/rules", "deletes nothing; run it through `write_operation`"},

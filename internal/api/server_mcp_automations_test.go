@@ -35,7 +35,7 @@ func TestMCPAutomationReferenceIsTheGeneratedReference(t *testing.T) {
 	}
 
 	off := newPermissionRig(t, func(deps *Dependencies) {
-		deps.Experimental = experimental.New([]string{string(experimental.MCP)})
+		deps.Experimental = experimental.New(nil)
 	})
 	require.Equal(t, string(want), reference(off))
 

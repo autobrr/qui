@@ -58,7 +58,7 @@ def wait(url):
 
 stub = subprocess.Popen([sys.executable, STUB, str(STUB_PORT), COUNT])
 env = dict(os.environ, QUI__HOST="127.0.0.1", QUI__PORT=str(QUI_PORT), QUI__CHECK_FOR_UPDATES="false",
-           QUI__LOG_LEVEL="INFO", QUI__EXPERIMENTAL_FEATURES="mcp")
+           QUI__LOG_LEVEL="INFO")
 data = os.path.join(DIR, "data")
 os.makedirs(os.path.join(data, "logs"), exist_ok=True)
 log = open(os.path.join(DIR, "qui.out"), "wb")

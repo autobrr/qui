@@ -20,7 +20,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/api/middleware"
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/secrets"
 )
@@ -160,17 +159,6 @@ func postMCP(t *testing.T, url, key string, header http.Header) (*http.Response,
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	return resp, string(body)
-}
-
-func TestMCPEndpointAnswers404WhileTheExperimentalFeatureIsOff(t *testing.T) {
-	rig := newPermissionRig(t, func(deps *Dependencies) { deps.Experimental = experimental.New(nil) })
-	key := rig.key(t, models.AllPermissions()...)
-
-	resp, body := postMCP(t, rig.url, key, nil)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode, body)
-
-	resp, body = postMCP(t, rig.url, "", nil)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode, body)
 }
 
 func TestMCPEndpointSignIn(t *testing.T) {
@@ -380,7 +368,6 @@ func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
 
 func TestMCPClientOutlivesARestartOfQui(t *testing.T) {
 	deps, db := newTestDependenciesWithDB(t)
-	deps.Experimental = experimental.New([]string{string(experimental.MCP)})
 	turnMCPOn(t, deps)
 	key := newUsedAPIKey(t, db, "script", models.AllPermissions(), nil)
 

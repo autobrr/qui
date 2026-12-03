@@ -10,7 +10,7 @@ export interface ApplicationDatabaseInfo {
   target: string
 }
 
-export type ExperimentalFeature = "problemReports" | "mcp" | "workflowSharing"
+export type ExperimentalFeature = "problemReports" | "workflowSharing"
 
 export interface ApplicationInfo {
   version: string

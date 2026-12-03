@@ -111,7 +111,7 @@ func TestGlobalRuleRefusesWhatNeedsOneInstance(t *testing.T) {
 
 func TestGlobalRuleRoutesAnswer404WithTheFeatureOff(t *testing.T) {
 	rig := newPermissionRig(t, func(deps *Dependencies) {
-		deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.MCP)})
+		deps.Experimental = experimental.New([]string{string(experimental.ProblemReports)})
 	})
 	key := rig.key(t, models.AllPermissions()...)
 	for _, tc := range []struct{ method, path string }{

@@ -19,7 +19,6 @@ const fixture = vi.hoisted(() => ({
   navigateWithSearch: vi.fn(),
   translation: { t: (key: string) => key },
   problemReportsAvailable: true,
-  mcp: false,
 }))
 
 vi.mock("react-i18next", () => ({ useTranslation: () => fixture.translation }))
@@ -29,7 +28,6 @@ vi.mock("@/contexts/LayoutRouteContext", () => ({ useLayoutRoute: () => fixture.
 vi.mock("@/lib/incognito", () => ({ useIncognitoMode: () => fixture.incognito }))
 vi.mock("@/lib/router-search", () => ({ navigateWithSearch: fixture.navigateWithSearch }))
 vi.mock("@/hooks/useProblemReportsAvailable", () => ({ useProblemReportsAvailable: () => fixture.problemReportsAvailable }))
-vi.mock("@/hooks/useExperimentalFeature", () => ({ useExperimentalFeature: (feature: string) => feature === "mcp" && fixture.mcp }))
 vi.mock("./useThemeEntry", () => ({ useThemeEntry: () => ({ id: "action.theme", label: "Theme", icon: Circle }) }))
 
 afterEach(() => {
@@ -37,7 +35,6 @@ afterEach(() => {
   closeProblemReport()
   vi.clearAllMocks()
   fixture.problemReportsAvailable = true
-  fixture.mcp = false
 })
 
 function runEntry(id: string) {
@@ -82,10 +79,7 @@ describe("useDestinations", () => {
     expect(findEntry(groups, "action.report-problem")).toBeUndefined()
   })
 
-  it("lists the MCP section of Settings only while the Experimental feature mcp is on", () => {
-    expect(findEntry(renderHook(() => useDestinations(() => {})).result.current, "settings.mcp")).toBeUndefined()
-
-    fixture.mcp = true
+  it("lists the MCP section of Settings", () => {
     runEntry("settings.mcp")
 
     expect(fixture.navigate).toHaveBeenCalledWith({ to: "/settings", search: { tab: "mcp" } })
