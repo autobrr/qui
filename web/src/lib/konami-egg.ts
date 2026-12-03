@@ -10,14 +10,19 @@ const TAPS_TO_OPEN = 7
 const LONGEST_TAP_GAP_MS = 600
 
 let opens = 0
+let leftAt = 0
 let recentKeys: string[] = []
 let taps = 0
 let lastTapAt = 0
 const readers = new Set<() => void>()
 
+function tellReaders() {
+  for (const reader of readers) reader()
+}
+
 function open() {
   opens += 1
-  for (const reader of readers) reader()
+  tellReaders()
 }
 
 function pressedKey({ key, code }: KeyboardEvent): string {
@@ -49,6 +54,19 @@ function readOpens(): number {
 
 export function useKonamiEggOpens(): number {
   return useSyncExternalStore(subscribe, readOpens)
+}
+
+function readOn(): boolean {
+  return opens !== leftAt
+}
+
+export function useKonamiEggOn(): boolean {
+  return useSyncExternalStore(subscribe, readOn)
+}
+
+export function leaveKonamiEgg() {
+  leftAt = opens
+  tellReaders()
 }
 
 export function tapKonamiEgg(at: number): boolean {

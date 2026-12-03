@@ -714,6 +714,7 @@
     "hint": "Appuyez sur Espace ou touchez l'écran pour sauter.",
     "score": "Score : {{score}}",
     "best": "Record : {{score}}",
-    "gameOver": "Partie terminée"
+    "gameOver": "Partie terminée",
+    "leave": "Retour à la réalité"
   }
 }

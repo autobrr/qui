@@ -695,6 +695,7 @@
     "hint": "按空格键或轻触屏幕即可跳跃。",
     "score": "得分：{{score}}",
     "best": "最高分：{{score}}",
-    "gameOver": "游戏结束"
+    "gameOver": "游戏结束",
+    "leave": "回到现实"
   }
 }

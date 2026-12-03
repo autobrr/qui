@@ -714,6 +714,7 @@
     "hint": "Press Space or tap to jump.",
     "score": "Score: {{score}}",
     "best": "Best: {{score}}",
-    "gameOver": "Game over"
+    "gameOver": "Game over",
+    "leave": "Back to reality"
   }
 }

@@ -714,6 +714,7 @@
     "hint": "Premi Spazio o tocca per saltare.",
     "score": "Punteggio: {{score}}",
     "best": "Record: {{score}}",
-    "gameOver": "Partita finita"
+    "gameOver": "Partita finita",
+    "leave": "Torna alla realtà"
   }
 }

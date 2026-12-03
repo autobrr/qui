@@ -522,7 +522,8 @@
         "On any signed-in page, for example /dashboard, press the keys Up, Up, Down, Down, Left, Right, Left, Right, B, A. qui turns green on black until the next reload, and the dialog \"Rabbit Run\" opens.",
         "Or click the logo beside \"qui\" at the top of the sidebar seven times in a row. In a window as narrow as a phone, tap \"Settings\" in the bar at the bottom, then tap the version line at the bottom of the menu seven times in a row.",
         "Press Space or the Up key, or tap the field, to start the run and to jump over each turtle and snail. \"Score\" counts up while the rabbit runs.",
-        "Let the rabbit run into one. \"Game over\" shows, and \"Best\" keeps the highest score. Press Space again to start a new run, or Escape to close the dialog."
+        "Let the rabbit run into one. \"Game over\" shows, and \"Best\" keeps the highest score. Press Space again to start a new run, or Escape to close the dialog.",
+        "Click \"Back to reality\". The dialog closes and qui looks as it did before, with no reload."
       ]
     },
     "web/src/components/layout/Header.tsx#Header": {

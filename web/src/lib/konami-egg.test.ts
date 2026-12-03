@@ -5,7 +5,7 @@
 
 import { act, renderHook } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
-import { tapKonamiEgg, useKonamiEggOpens } from "./konami-egg"
+import { leaveKonamiEgg, tapKonamiEgg, useKonamiEggOn, useKonamiEggOpens } from "./konami-egg"
 
 interface Press {
   key: string
@@ -177,5 +177,28 @@ describe("tapKonamiEgg", () => {
     })
 
     expect(result.current).toBe(before + 1)
+  })
+})
+
+describe("leaveKonamiEgg", () => {
+  function enter(how: "the code" | "seven taps") {
+    if (how === "the code") {
+      for (const press of [...ARROWS, B, A]) window.dispatchEvent(new KeyboardEvent("keydown", press))
+      return
+    }
+    const start = 10_000_000
+    for (let tap = 0; tap < 7; tap += 1) tapKonamiEgg(start + tap * 150)
+  }
+
+  it.each(["the code", "seven taps"] as const)("turns the egg off until %s turns it on again", (how) => {
+    const { result } = renderHook(() => useKonamiEggOn())
+    act(() => enter(how))
+    const afterEntry = result.current
+
+    act(() => leaveKonamiEgg())
+    const afterLeaving = result.current
+    act(() => enter(how))
+
+    expect([afterEntry, afterLeaving, result.current]).toEqual([true, false, true])
   })
 })

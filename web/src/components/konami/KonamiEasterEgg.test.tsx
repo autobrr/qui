@@ -6,6 +6,7 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
+import { leaveKonamiEgg } from "@/lib/konami-egg"
 import { KonamiEasterEgg } from "./KonamiEasterEgg"
 import { resetRabbitRun, useRabbitRun } from "./rabbit-run-store"
 
@@ -31,7 +32,10 @@ beforeEach(() => {
   _resetClientSettingsForTests()
   vi.stubGlobal("requestAnimationFrame", () => 1)
   vi.stubGlobal("cancelAnimationFrame", () => {})
-  act(() => resetRabbitRun())
+  act(() => {
+    resetRabbitRun()
+    leaveKonamiEgg()
+  })
 })
 
 describe("KonamiEasterEgg", () => {
@@ -61,6 +65,51 @@ describe("KonamiEasterEgg", () => {
 
     enterKonamiCode()
     expect(screen.getByRole("dialog")).toBeTruthy()
+  })
+
+  it("turns the retro look off and closes the game on the way back to reality", () => {
+    render(<KonamiEasterEgg />)
+    enterKonamiCode()
+
+    fireEvent.click(screen.getByRole("button", { name: "konami.leave" }))
+
+    expect(retroIsOn()).toBe(false)
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("turns the retro look on and opens the game again on the next code after the way back", () => {
+    render(<KonamiEasterEgg />)
+    enterKonamiCode()
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    enterKonamiCode()
+    fireEvent.click(screen.getByRole("button", { name: "konami.leave" }))
+
+    enterKonamiCode()
+
+    expect(retroIsOn()).toBe(true)
+    expect(screen.getByRole("dialog", { name: "konami.title" })).toBeTruthy()
+  })
+
+  it("keeps the retro look off when the page mounts again after the way back", () => {
+    const first = render(<KonamiEasterEgg />)
+    enterKonamiCode()
+    fireEvent.click(screen.getByRole("button", { name: "konami.leave" }))
+    first.unmount()
+
+    render(<KonamiEasterEgg />)
+
+    expect(retroIsOn()).toBe(false)
+  })
+
+  it("keeps the retro look on when the page mounts again", () => {
+    const first = render(<KonamiEasterEgg />)
+    enterKonamiCode()
+    first.unmount()
+
+    render(<KonamiEasterEgg />)
+
+    expect(retroIsOn()).toBe(true)
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it.each([
@@ -97,6 +146,17 @@ describe("KonamiEasterEgg", () => {
     enterKonamiCode()
 
     expect(screen.getByText("konami.best 9000")).toBeTruthy()
+  })
+
+  it("puts the rabbit back at the start on the way back to reality", () => {
+    const game = renderHook(() => useRabbitRun())
+    render(<KonamiEasterEgg />)
+    enterKonamiCode()
+    fireEvent.pointerDown(screen.getByTestId("rabbit-run-field"))
+
+    fireEvent.click(screen.getByRole("button", { name: "konami.leave" }))
+
+    expect(game.result.current.phase).toBe("ready")
   })
 
   it("puts the rabbit back at the start when the game closes", () => {

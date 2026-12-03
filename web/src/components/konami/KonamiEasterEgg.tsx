@@ -4,15 +4,16 @@
  */
 
 import { useState } from "react"
-import { useKonamiEggOpens } from "@/lib/konami-egg"
+import { useKonamiEggOn, useKonamiEggOpens } from "@/lib/konami-egg"
 import { RabbitRunDialog } from "./RabbitRunDialog"
 
 const CRT_LAYERS = ["static", "hum", "tear", "veil", "tube"]
 
 export function KonamiEasterEgg() {
   const opens = useKonamiEggOpens()
+  const on = useKonamiEggOn()
   const [closed, setClosed] = useState(opens)
-  if (opens === 0) return null
+  if (!on) return null
 
   return (
     <>

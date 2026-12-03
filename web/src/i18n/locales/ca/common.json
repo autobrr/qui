@@ -714,6 +714,7 @@
     "hint": "Prem Espai o toca per saltar.",
     "score": "Puntuació: {{score}}",
     "best": "Rècord: {{score}}",
-    "gameOver": "Fi de la partida"
+    "gameOver": "Fi de la partida",
+    "leave": "Torna a la realitat"
   }
 }
