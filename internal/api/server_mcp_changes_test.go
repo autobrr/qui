@@ -158,6 +158,8 @@ var mustRefuse = []struct {
 	{"run_operation", "POST /cross-seed/manual/apply", reasonTorrentFile},
 	{"write_operation", "POST /cross-seed/apply", reasonTorrentFile},
 	{"run_operation", "POST /external-programs/execute", reasonProgram},
+	{"write_operation", "POST /instances/{instanceID}/torrent-creator", reasonSharesFile},
+	{"run_operation", "POST /instances/{instanceID}/torrent-creator", reasonSharesFile},
 	{"write_operation", "PUT /instances/{instanceID}", reasonCredential},
 	{"run_operation", "POST /instances/{instanceID}/backups/runs/{runID}/restore", reasonRestore},
 	{"delete_operation", "POST /instances/{instanceID}/rss/rules", "deletes nothing; run it through `write_operation`"},

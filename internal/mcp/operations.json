@@ -188,7 +188,7 @@
 {"method":"GET","route":"/instances/{instanceID}/tags","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"POST","route":"/instances/{instanceID}/tags","permission":{"area":"torrents","level":"write"},"reach":"general"},
 {"method":"POST","route":"/instances/{instanceID}/test","permission":{"area":"instances","level":"write"},"reach":"off limits","reason":"this sets or tests an address that qui or qBittorrent calls with a stored credential, do this in qui"},
-{"method":"POST","route":"/instances/{instanceID}/torrent-creator","permission":{"area":"torrents","level":"write"},"reach":"general"},
+{"method":"POST","route":"/instances/{instanceID}/torrent-creator","permission":{"area":"torrents","level":"write"},"reach":"off limits","reason":"this makes a torrent of any file on the server and can seed it, do this in qui"},
 {"method":"GET","route":"/instances/{instanceID}/torrent-creator/count","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"GET","route":"/instances/{instanceID}/torrent-creator/status","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"DELETE","route":"/instances/{instanceID}/torrent-creator/{taskID}","permission":{"area":"torrents","level":"write"},"reach":"destructive"},

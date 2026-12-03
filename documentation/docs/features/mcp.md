@@ -106,6 +106,7 @@ Some Operations have Reach Off limits and never run through MCP. When an MCP cli
 - Removing a stored credential: deleting an Arr instance, a notification target, or a Torznab indexer.
 - Anything that sets or runs a program: running an External program, saving an Automation rule whose action runs one, running a rule now (because a rule that runs now can run a program), and changing cross-seed settings (because they can pick an External program). This keeps text inside a torrent name from running a command on your server.
 - Reordering rules, checking a drafted Global rule, and turning an instance rule into a Global rule. A delete of a Global rule is a Destructive Operation that `delete_operation` runs while **Allow deletes** is on.
+- Creating a torrent with the torrent creator, because it can make a torrent of any file that qBittorrent can read and seed it to any tracker.
 - Restoring a backup.
 - Routes that return a file, images, or a stream that never ends. Read log files with `read_logs` instead.
 - Routes that have no API description yet.

@@ -15,6 +15,7 @@ const (
 	reasonProgram           = "this runs a program on the server, do this in qui"
 	reasonApplyRule         = "a rule that runs now can run a program on the server, do this in qui"
 	reasonSetsProgram       = "this can choose an External program that qui runs, do this in qui"
+	reasonSharesFile        = "this makes a torrent of any file on the server and can seed it, do this in qui"
 	reasonRestore           = "this restores a backup over an instance, do this in qui"
 	reasonFile              = "this answers with a file, do this in qui"
 	reasonImage             = "this answers with images, do this in qui"
@@ -123,6 +124,7 @@ var reachLines = []reachLine{
 	offLimits("POST /torznab/indexers/{indexerID}/test", reasonCredential),
 	offLimits("POST /torznab/indexers/{indexerID}/caps/sync", reasonCredential),
 	offLimits("POST /external-programs/execute", reasonProgram),
+	offLimits("POST /instances/{instanceID}/torrent-creator", reasonSharesFile),
 	offLimits("POST /instances/{instanceID}/automations/{ruleID}/apply", reasonApplyRule),
 	offLimits("POST /automations/global/{ruleID}/apply", reasonApplyRule),
 	offLimits("PUT /automations/global/order", reasonReorderRules),
@@ -200,7 +202,6 @@ var reachLines = []reachLine{
 	general("POST /instances/{instanceID}/rss/rules"),
 	general("POST /instances/{instanceID}/rss/rules/reprocess"),
 	general("POST /instances/{instanceID}/tags"),
-	general("POST /instances/{instanceID}/torrent-creator"),
 	general("POST /instances/{instanceID}/torrents/add-peers"),
 	general("POST /instances/{instanceID}/torrents/ban-peers"),
 	general("POST /instances/{instanceID}/torrents/{hash}/disc-scans"),
