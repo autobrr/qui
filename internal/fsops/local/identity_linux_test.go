@@ -4,6 +4,7 @@
 package local
 
 import (
+	"errors"
 	"io/fs"
 	"net"
 	"os"
@@ -123,6 +124,34 @@ func TestIdentity_StatxErrorLeavesNoIdentity(t *testing.T) {
 	require.ErrorIs(t, err, fs.ErrNotExist)
 }
 
+func tryChmodSpecial(path string, mode fs.FileMode, chmodFn func(string, fs.FileMode) error) (bool, error) {
+	if err := chmodFn(path, mode); err != nil {
+		if errors.Is(err, unix.EPERM) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+func TestTryChmodSpecial(t *testing.T) {
+	ok, err := tryChmodSpecial("p", 0o4700, func(string, fs.FileMode) error { return nil })
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	ok, err = tryChmodSpecial("p", 0o4700, func(p string, _ fs.FileMode) error {
+		return &fs.PathError{Op: "chmod", Path: p, Err: syscall.EPERM}
+	})
+	require.NoError(t, err)
+	require.False(t, ok)
+
+	ok, err = tryChmodSpecial("p", 0o4700, func(p string, _ fs.FileMode) error {
+		return &fs.PathError{Op: "chmod", Path: p, Err: syscall.EACCES}
+	})
+	require.ErrorIs(t, err, unix.EACCES)
+	require.False(t, ok)
+}
+
 func TestIdentity_StatFieldsMatchOsLstat(t *testing.T) {
 	dir := t.TempDir()
 	paths := map[string]string{
@@ -135,14 +164,23 @@ func TestIdentity_StatFieldsMatchOsLstat(t *testing.T) {
 	}
 	writeFile(t, paths["file"], "data")
 	require.NoError(t, os.Mkdir(paths["dir"], 0o750))
-	require.NoError(t, os.Chmod(paths["dir"], 0o750|fs.ModeSticky|fs.ModeSetgid))
+	applied, err := tryChmodSpecial(paths["dir"], 0o750|fs.ModeSticky|fs.ModeSetgid, os.Chmod)
+	require.NoError(t, err)
+	if !applied {
+		t.Logf("skipping sticky/setgid mode bits on %s: chmod EPERM", paths["dir"])
+	}
 	require.NoError(t, os.Symlink(paths["file"], paths["link"]))
 	require.NoError(t, unix.Mkfifo(paths["fifo"], 0o600))
 	listener, err := net.Listen("unix", paths["sock"])
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = listener.Close() })
 	writeFile(t, paths["suid"], "x")
-	require.NoError(t, os.Chmod(paths["suid"], 0o700|fs.ModeSetuid))
+	applied, err = tryChmodSpecial(paths["suid"], 0o700|fs.ModeSetuid, os.Chmod)
+	require.NoError(t, err)
+	if !applied {
+		t.Logf("skipping setuid case %s: chmod EPERM", paths["suid"])
+		delete(paths, "suid")
+	}
 
 	for name, p := range paths {
 		fi, err := os.Lstat(p)
