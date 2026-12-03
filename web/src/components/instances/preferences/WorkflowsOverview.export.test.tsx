@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
-import type { Automation } from "@/types"
+import type { Automation, GlobalAutomation } from "@/types"
 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   trackerData: { data: undefined },
   features: [] as string[],
   rules: {} as Record<number, Automation[]>,
+  globalRules: [] as GlobalAutomation[],
   downloads: [] as { content: string; filename: string; mimeType?: string }[],
   failing: [] as number[],
   hold: null as Promise<void> | null,
@@ -49,6 +50,7 @@ vi.mock("@/lib/api", () => ({
       if (mocks.failing.includes(instanceId)) throw new Error("instance unreachable")
       return rules
     },
+    listGlobalAutomations: () => Promise.resolve(mocks.globalRules),
     getAutomationActivity: () => Promise.resolve([]),
     getPendingDeletes: () => Promise.resolve({ rules: [] }),
   },
@@ -63,6 +65,7 @@ beforeEach(() => {
 afterEach(() => {
   mocks.features = []
   mocks.rules = {}
+  mocks.globalRules = []
   mocks.downloads = []
   mocks.failing = []
   mocks.hold = null
@@ -70,6 +73,10 @@ afterEach(() => {
 
 function rule(instanceId: number, id: number, name: string, sortOrder: number, extra: Partial<Automation> = {}): Automation {
   return { id, instanceId, name, trackerPattern: "*", enabled: true, dryRun: false, notify: true, sortOrder, conditions: { schemaVersion: "1" }, ...extra }
+}
+
+function globalRule(id: number, name: string, sortOrder: number): GlobalAutomation {
+  return { id, name, trackerPattern: "*", enabled: true, dryRun: false, notify: true, sortOrder, conditions: { schemaVersion: "1" }, willNotRunOn: [] }
 }
 
 function renderOverview(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -106,8 +113,9 @@ describe("WorkflowsOverview Export with workflowSharing", () => {
     expect(screen.queryByRole("button", { name: "Export" })).toBeNull()
   })
 
-  it("downloads one Rule file with each ticked instance in card order and its workflows in order", async () => {
+  it("downloads one Rule file with Global and each ticked instance in card order and their workflows in order", async () => {
     mocks.features = ["workflowSharing"]
+    mocks.globalRules = [globalRule(41, "Everywhere later", 2), globalRule(40, "Everywhere", 1)]
     mocks.rules = {
       1: [rule(1, 11, "Second", 2, { dryRun: true }), rule(1, 10, "First", 1, { intervalSeconds: 3600 })],
       2: [rule(2, 20, "Spare only", 1)],
@@ -115,7 +123,13 @@ describe("WorkflowsOverview Export with workflowSharing", () => {
     }
     const { container } = renderOverview()
     const dialog = await openExport(container)
-    await within(dialog).findByText("2 workflows")
+    await waitFor(() => expect(within(dialog).getAllByText("2 workflows")).toHaveLength(2))
+    expect(within(dialog).getAllByRole("checkbox").map(box => box.closest("label")?.textContent)).toEqual([
+      "Global2 workflows",
+      "main2 workflows",
+      "spare1 workflow",
+      "archive1 workflow",
+    ])
     expect(within(dialog).getAllByRole("checkbox").every(box => box.getAttribute("aria-checked") === "true")).toBe(true)
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /spare/ }))
     const download = within(dialog).getByRole("button", { name: "Download" })
@@ -128,6 +142,10 @@ describe("WorkflowsOverview Export with workflowSharing", () => {
     expect(file.mimeType).toBe("application/json")
     expect(JSON.parse(file.content)).toEqual({
       quiWorkflows: 1,
+      global: [
+        { name: "Everywhere", trackerPattern: "*", conditions: { schemaVersion: "1" } },
+        { name: "Everywhere later", trackerPattern: "*", conditions: { schemaVersion: "1" } },
+      ],
       instances: [
         {
           name: "main",
@@ -140,6 +158,22 @@ describe("WorkflowsOverview Export with workflowSharing", () => {
       ],
     })
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Export workflows" })).toBeNull())
+  })
+
+  it("leaves the global part out when Global is unticked", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [globalRule(40, "Everywhere", 1)]
+    mocks.rules = { 1: [rule(1, 10, "Main rule", 1)] }
+    const { container } = renderOverview()
+    const dialog = await openExport(container)
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Global/ }))
+    const download = within(dialog).getByRole("button", { name: "Download" })
+    await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(download)
+
+    const file = JSON.parse(mocks.downloads[0].content)
+    expect("global" in file).toBe(false)
+    expect(file.instances.map((part: { name: string }) => part.name)).toEqual(["main", "spare", "archive"])
   })
 
   it("says that an instance could not load and downloads the others once it is unticked", async () => {

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { defaultPartTarget, planWorkflowImport, readImportInputs, sendWorkflowImport, type ImportStep, type PartTarget } from "@/lib/workflow-import"
+import { defaultPartTarget, planWorkflowImport, readImportInputs, sendWorkflowImport, type ImportStep, type ImportTarget, type PartTarget } from "@/lib/workflow-import"
 import { ruleFileName } from "@/lib/workflow-rule-file"
 import { describe, expect, it, vi } from "vitest"
 
@@ -33,7 +33,7 @@ describe("planWorkflowImport", () => {
       kind: "create",
       source: "tidy.json",
       name: "Tidy up",
-      instanceId: 7,
+      target: 7,
       payload: { name: "Tidy up", trackerPattern: "*", conditions: { schemaVersion: "1" }, enabled: false },
       notes: [],
     }])
@@ -160,7 +160,7 @@ describe("Rule file import", () => {
     return { quiWorkflows: 1, ...extra, instances: Object.entries(parts).map(([name, workflows]) => ({ name, workflows })) }
   }
 
-  function planParts(sources: { id: string; label: string; text: string }[], picks: PartTarget[], takenNames: [number, string[]][] = [], plain: number | null = null) {
+  function planParts(sources: { id: string; label: string; text: string }[], picks: PartTarget[], takenNames: [ImportTarget, string[]][] = [], plain: number | null = null) {
     const parts = Object.fromEntries(readImportInputs(sources).parts.map((part, index) => [part.key, picks[index]]))
     return planWorkflowImport(sources, { plain, parts, takenNames: new Map(takenNames) })
   }
@@ -170,7 +170,10 @@ describe("Rule file import", () => {
 
     expect(inputs.needsPlainTarget).toBe(false)
     expect(inputs.hasRuleFile).toBe(true)
-    expect(inputs.parts.map(part => [part.source, part.name, part.count])).toEqual([["export.json", "main", 2], ["export.json", "spare", 0]])
+    expect(inputs.parts.map(part => [part.source, part.part, part.count])).toEqual([
+      ["export.json", { kind: "instance", index: 0, name: "main" }, 2],
+      ["export.json", { kind: "instance", index: 1, name: "spare" }, 0],
+    ])
   })
 
   it("keeps the pick of a pasted part when a file is chosen beside it", () => {
@@ -180,7 +183,7 @@ describe("Rule file import", () => {
 
     const steps = planWorkflowImport([file, pasted], { plain: null, parts: { [pastedPart.key]: 2 }, takenNames: new Map() })
 
-    expect(steps.map(step => step.kind === "create" ? [step.instanceId, step.name] : step.kind)).toEqual(["skipped", [2, "From paste"]])
+    expect(steps.map(step => step.kind === "create" ? [step.target, step.name] : step.kind)).toEqual(["skipped", [2, "From paste"]])
   })
 
   it("lets two files with the same name send their parts to different targets", () => {
@@ -192,7 +195,7 @@ describe("Rule file import", () => {
     const steps = planParts(sources, [1, 2])
 
     expect(new Set(readImportInputs(sources).parts.map(part => part.key)).size).toBe(2)
-    expect(creates(steps).map(step => [step.instanceId, step.name])).toEqual([[1, "From host A"], [2, "From host B"]])
+    expect(creates(steps).map(step => [step.target, step.name])).toEqual([[1, "From host A"], [2, "From host B"]])
   })
 
   it.each([
@@ -200,15 +203,15 @@ describe("Rule file import", () => {
     ["Skip when two instances share the name", "box", "skip"],
     ["Skip when no instance has the name", "old seedbox", "skip"],
   ])("starts a part on %s", (_, name, expected) => {
-    expect(defaultPartTarget(name, instances)).toBe(expected)
+    expect(defaultPartTarget({ kind: "instance", index: 0, name }, instances)).toBe(expected)
   })
 
   it("makes a part on Skip one skipped line with its workflow count and sends nothing from it", () => {
     const steps = planParts([source("export.json", ruleFile({ gone: [workflow("A"), workflow("B")], main: [workflow("C")] }))], ["skip", 1])
 
     expect(steps).toEqual([
-      { kind: "skipped", source: "export.json", reason: { kind: "part", name: "gone", count: 2 } },
-      expect.objectContaining({ kind: "create", instanceId: 1, name: "C" }),
+      { kind: "skipped", source: "export.json", reason: { kind: "part", part: { kind: "instance", index: 0, name: "gone" }, count: 2 } },
+      expect.objectContaining({ kind: "create", target: 1, name: "C" }),
     ])
   })
 
@@ -219,13 +222,13 @@ describe("Rule file import", () => {
       [[1, []], [2, []]]
     )
 
-    expect(creates(steps).map(step => [step.instanceId, step.payload.name])).toEqual([[1, "Tidy"], [1, "Tidy (imported)"], [2, "Tidy"]])
+    expect(creates(steps).map(step => [step.target, step.payload.name])).toEqual([[1, "Tidy"], [1, "Tidy (imported)"], [2, "Tidy"]])
   })
 
   it("renames against the names already on each target", () => {
     const steps = planParts([source("export.json", ruleFile({ main: [workflow("Tidy")], archive: [workflow("Tidy")] }))], [1, 2], [[1, []], [2, ["tidy"]]])
 
-    expect(creates(steps).map(step => [step.instanceId, step.payload.name])).toEqual([[1, "Tidy"], [2, "Tidy (imported)"]])
+    expect(creates(steps).map(step => [step.target, step.payload.name])).toEqual([[1, "Tidy"], [2, "Tidy (imported)"]])
   })
 
   it.each([2, 0, "1"])("makes a Rule file of version %j one failed line made by a newer qui", version => {
@@ -243,11 +246,57 @@ describe("Rule file import", () => {
     ])
   })
 
-  it("makes a global part one skipped line", () => {
-    const steps = planParts([source("export.json", ruleFile({ main: [workflow("A")] }, { global: [workflow("Everywhere")] }))], [1])
+  it("lists the global part as a part that starts on Global", () => {
+    const sources = [source("export.json", ruleFile({ main: [workflow("A")] }, { global: [workflow("Everywhere"), workflow("Also")] }))]
+    const [globalPart, mainPart] = readImportInputs(sources).parts
+
+    expect([globalPart.part, globalPart.count]).toEqual([{ kind: "global" }, 2])
+    expect(defaultPartTarget(globalPart.part, instances)).toBe("global")
+    expect(mainPart.part).toEqual({ kind: "instance", index: 0, name: "main" })
+  })
+
+  it("sends the global part to Global in file order, turned off", () => {
+    const steps = planParts(
+      [source("export.json", ruleFile({ main: [workflow("A")] }, { global: [workflow("Everywhere", { enabled: true }), workflow("Also")] }))],
+      ["global", 1]
+    )
+
+    expect(creates(steps).map(step => [step.target, step.name, step.payload.enabled])).toEqual([["global", "Everywhere", false], ["global", "Also", false], [1, "A", false]])
+  })
+
+  it("sends the global part to an instance or skips it when the user picks that", () => {
+    const file = source("export.json", ruleFile({}, { global: [workflow("Everywhere")] }))
+
+    expect(creates(planParts([file], [3])).map(step => [step.target, step.name])).toEqual([[3, "Everywhere"]])
+    expect(planParts([file], ["skip"])).toEqual([{ kind: "skipped", source: "export.json", reason: { kind: "part", part: { kind: "global" }, count: 1 } }])
+  })
+
+  it("clashes a name in Global only with the names in Global", () => {
+    const steps = planParts(
+      [source("export.json", ruleFile({ main: [workflow("Tidy"), workflow("Clean")] }, { global: [workflow("Tidy"), workflow("Clean")] }))],
+      ["global", 1],
+      [["global", ["clean"]], [1, []]]
+    )
+
+    expect(creates(steps).map(step => [step.target, step.payload.name])).toEqual([
+      ["global", "Tidy"],
+      ["global", "Clean (imported)"],
+      [1, "Tidy"],
+      [1, "Clean"],
+    ])
+  })
+
+  it("takes Global as the target of plain workflows", () => {
+    const steps = planWorkflowImport([source("one.json", workflow("Everywhere"))], { plain: "global", parts: {}, takenNames: new Map([["global", ["everywhere"]]]) })
+
+    expect(creates(steps).map(step => [step.target, step.payload.name])).toEqual([["global", "Everywhere (imported)"]])
+  })
+
+  it("makes a global key that is not a list one failed line and imports the parts", () => {
+    const steps = planParts([source("export.json", ruleFile({ main: [workflow("A")] }, { global: { name: "Everywhere" } }))], [1])
 
     expect(steps).toEqual([
-      { kind: "skipped", source: "export.json", reason: { kind: "global" } },
+      { kind: "failed", source: "export.json", name: null, item: null, problem: "globalNotList" },
       expect.objectContaining({ kind: "create", name: "A" }),
     ])
   })
@@ -256,7 +305,7 @@ describe("Rule file import", () => {
     const file = { quiWorkflows: 1, instances: [{ workflows: [] }, { name: "main", workflows: [workflow("A")] }] }
     const sources = [source("export.json", file)]
 
-    expect(readImportInputs(sources).parts.map(part => part.name)).toEqual(["main"])
+    expect(readImportInputs(sources).parts.map(part => part.part)).toEqual([{ kind: "instance", index: 1, name: "main" }])
     expect(planParts(sources, [1])).toEqual([
       { kind: "failed", source: "export.json", name: null, item: 1, problem: "notPart" },
       expect.objectContaining({ kind: "create", name: "A" }),
@@ -268,7 +317,7 @@ describe("Rule file import", () => {
     const steps = planParts(sources, [1], [], 2)
 
     expect(readImportInputs(sources)).toMatchObject({ needsPlainTarget: true, hasRuleFile: true })
-    expect(creates(steps).map(step => [step.instanceId, step.name])).toEqual([[1, "A"], [2, "B"]])
+    expect(creates(steps).map(step => [step.target, step.name])).toEqual([[1, "A"], [2, "B"]])
   })
 })
 
@@ -303,11 +352,11 @@ describe("sendWorkflowImport", () => {
     expect(sent).toEqual(["7:One", "7:Two", "7:Taken (imported)", "7:Refused"])
     expect(maxInFlight).toBe(1)
     expect(lines).toEqual([
-      { status: "imported", source: "a.json", instanceId: 7, name: "One", newName: null, notes: [] },
-      { status: "imported", source: "a.json", instanceId: 7, name: "Two", newName: null, notes: [{ kind: "droppedKey", key: "_slug" }] },
-      { status: "imported", source: "a.json", instanceId: 7, name: "Taken", newName: "Taken (imported)", notes: [] },
-      { status: "failed", source: "bad.json", instanceId: null, name: null, item: null, problem: "invalidJson", detail: expect.any(String) },
-      { status: "failed", source: "c.json", instanceId: 7, name: "Refused", item: null, problem: "server", detail: "conditions.pause: mixed conditions" },
+      { status: "imported", source: "a.json", target: 7, name: "One", newName: null, notes: [] },
+      { status: "imported", source: "a.json", target: 7, name: "Two", newName: null, notes: [{ kind: "droppedKey", key: "_slug" }] },
+      { status: "imported", source: "a.json", target: 7, name: "Taken", newName: "Taken (imported)", notes: [] },
+      { status: "failed", source: "bad.json", target: null, name: null, item: null, problem: "invalidJson", detail: expect.any(String) },
+      { status: "failed", source: "c.json", target: 7, name: "Refused", item: null, problem: "server", detail: "conditions.pause: mixed conditions" },
     ])
   })
 })

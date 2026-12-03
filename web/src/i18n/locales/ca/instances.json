@@ -741,7 +741,8 @@
         "placeholder": "Enganxa un flux de treball o una llista de fluxos de treball",
         "pasted": "JSON enganxat",
         "targetLabel": "Importa a",
-        "targetPlaceholder": "Tria una instància",
+        "targetPlaceholder": "Tria Global o una instància",
+        "global": "Global",
         "cancel": "Cancel·la",
         "import": "Importa",
         "importing": "Important...",
@@ -778,7 +779,8 @@
           "missingName": "El flux de treball no té nom",
           "missingConditions": "El flux de treball no té condicions",
           "newerVersion": "Creat per un qui més nou",
-          "notPart": "No és una part d'instància amb un nom i una llista de fluxos de treball"
+          "notPart": "No és una part d'instància amb un nom i una llista de fluxos de treball",
+          "globalNotList": "La part global no és una llista de fluxos de treball"
         },
         "partsLabel": "On va cada part",
         "partTarget": "Importa {{name}} a",
@@ -790,14 +792,13 @@
         "skipped": {
           "part_one": "Part omesa amb {{count}} flux de treball",
           "part_other": "Part omesa amb {{count}} fluxos de treball",
-          "unknownKey": "Clau desconeguda, omesa",
-          "global": "Aquest qui encara no pot importar fluxos de treball globals",
-          "globalName": "Global"
+          "unknownKey": "Clau desconeguda, omesa"
         }
       },
       "workflowExport": {
         "title": "Exporta fluxos de treball",
-        "description": "Baixa un fitxer amb els fluxos de treball de cada instància que triïs.",
+        "description": "Baixa un fitxer amb els fluxos de treball de cada fila que triïs.",
+        "global": "Global",
         "count_one": "{{count}} flux de treball",
         "count_other": "{{count}} fluxos de treball",
         "loading": "S'està carregant...",

@@ -713,7 +713,8 @@
         "placeholder": "Vložte workflow nebo seznam workflowů",
         "pasted": "Vložený JSON",
         "targetLabel": "Importovat do",
-        "targetPlaceholder": "Vyberte instanci",
+        "targetPlaceholder": "Vyberte globální nebo instanci",
+        "global": "Globální",
         "cancel": "Zrušit",
         "import": "Importovat",
         "importing": "Importuji...",
@@ -754,7 +755,8 @@
           "missingName": "Workflow nemá název",
           "missingConditions": "Workflow nemá podmínky",
           "newerVersion": "Vytvořeno novější verzí qui",
-          "notPart": "Není část instance s názvem a seznamem workflowů"
+          "notPart": "Není část instance s názvem a seznamem workflowů",
+          "globalNotList": "Globální část není seznam workflowů"
         },
         "partsLabel": "Kam jde každá část",
         "partTarget": "Importovat {{name}} do",
@@ -769,14 +771,13 @@
           "part_one": "Přeskočená část s {{count}} workflowem",
           "part_few": "Přeskočená část s {{count}} workflowy",
           "part_other": "Přeskočená část s {{count}} workflowy",
-          "unknownKey": "Neznámý klíč, přeskočeno",
-          "global": "Tento qui zatím neumí importovat globální workflowy",
-          "globalName": "Globální"
+          "unknownKey": "Neznámý klíč, přeskočeno"
         }
       },
       "workflowExport": {
         "title": "Exportovat workflowy",
-        "description": "Stáhne jeden soubor s workflowy každé instance, kterou vyberete.",
+        "description": "Stáhne jeden soubor s workflowy každého řádku, který vyberete.",
+        "global": "Globální",
         "count_one": "{{count}} workflow",
         "count_few": "{{count}} workflowy",
         "count_other": "{{count}} workflowů",

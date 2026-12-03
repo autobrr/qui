@@ -4,29 +4,32 @@
  */
 
 import { inCardOrder, toExportFormat, type WorkflowExport } from "@/lib/workflow-utils"
-import type { Automation } from "@/types"
+import type { AutomationRule } from "@/types"
 import { z } from "zod"
 
 export const RULE_FILE_VERSION = 1
 
 export interface RuleFile {
   quiWorkflows: typeof RULE_FILE_VERSION
+  global?: WorkflowExport[]
   instances: { name: string; workflows: WorkflowExport[] }[]
 }
 
-export type RuleFileSkip = { kind: "unknownKey"; key: string } | { kind: "global" }
+export type RulePart = { kind: "global" } | { kind: "instance"; index: number; name: string }
 
 export type RuleFileEntry =
-  | { kind: "part"; index: number; name: string; items: unknown[] }
+  | { kind: "part"; part: RulePart; items: unknown[] }
   | { kind: "notPart"; index: number | null }
-  | { kind: "skipped"; reason: RuleFileSkip }
+  | { kind: "globalNotList" }
+  | { kind: "unknownKey"; key: string }
 
 const rulePart = z.object({ name: z.string(), workflows: z.array(z.unknown()) })
 
-export function buildRuleFile(parts: { name: string; rules: Automation[] }[]): RuleFile {
+export function buildRuleFile(global: AutomationRule[] | null, instances: { name: string; rules: AutomationRule[] }[]): RuleFile {
   return {
     quiWorkflows: RULE_FILE_VERSION,
-    instances: parts.map(part => ({
+    ...(global === null ? {} : { global: inCardOrder(global).map(toExportFormat) }),
+    instances: instances.map(part => ({
       name: part.name,
       workflows: inCardOrder(part.rules).map(toExportFormat),
     })),
@@ -48,15 +51,15 @@ export function readRuleFile(file: Record<string, unknown>): { ok: true; entries
   for (const [key, value] of Object.entries(file)) {
     if (key === "quiWorkflows") continue
     if (key === "global") {
-      entries.push({ kind: "skipped", reason: { kind: "global" } })
+      entries.push(Array.isArray(value) ? { kind: "part", part: { kind: "global" }, items: value } : { kind: "globalNotList" })
     } else if (key !== "instances") {
-      entries.push({ kind: "skipped", reason: { kind: "unknownKey", key } })
+      entries.push({ kind: "unknownKey", key })
     } else if (!Array.isArray(value)) {
       entries.push({ kind: "notPart", index: null })
     } else {
       value.forEach((item: unknown, index) => {
         const part = rulePart.safeParse(item)
-        entries.push(part.success ? { kind: "part", index, name: part.data.name, items: part.data.workflows } : { kind: "notPart", index })
+        entries.push(part.success ? { kind: "part", part: { kind: "instance", index, name: part.data.name }, items: part.data.workflows } : { kind: "notPart", index })
       })
     }
   }

@@ -692,7 +692,8 @@
         "placeholder": "Paste a workflow or a list of workflows",
         "pasted": "Pasted JSON",
         "targetLabel": "Import into",
-        "targetPlaceholder": "Pick an instance",
+        "targetPlaceholder": "Pick Global or an instance",
+        "global": "Global",
         "cancel": "Cancel",
         "import": "Import",
         "importing": "Importing...",
@@ -729,7 +730,8 @@
           "missingName": "The workflow has no name",
           "missingConditions": "The workflow has no conditions",
           "newerVersion": "Made by a newer qui",
-          "notPart": "Not an instance part with a name and a list of workflows"
+          "notPart": "Not an instance part with a name and a list of workflows",
+          "globalNotList": "The global part is not a list of workflows"
         },
         "partsLabel": "Where each part goes",
         "partTarget": "Import {{name}} into",
@@ -741,14 +743,13 @@
         "skipped": {
           "part_one": "Skipped part with {{count}} workflow",
           "part_other": "Skipped part with {{count}} workflows",
-          "unknownKey": "Unknown key, skipped",
-          "global": "This qui cannot import Global workflows yet",
-          "globalName": "Global"
+          "unknownKey": "Unknown key, skipped"
         }
       },
       "workflowExport": {
         "title": "Export workflows",
-        "description": "Download one file with the workflows of each instance you pick.",
+        "description": "Download one file with the workflows of each row you pick.",
+        "global": "Global",
         "count_one": "{{count}} workflow",
         "count_other": "{{count}} workflows",
         "loading": "Loading...",
