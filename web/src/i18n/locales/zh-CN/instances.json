@@ -479,6 +479,7 @@
       "noAutomationsConfigured": "尚未配置自动化规则。",
       "addFirstRule": "添加第一条规则",
       "import": "导入",
+      "export": "导出",
       "addRule": "添加规则",
       "outcomeFilter": "结果筛选",
       "success": "成功",
@@ -649,12 +650,15 @@
         "renamed": "由 {{name}} 重命名",
         "summary": {
           "imported_other": "已将 {{count}} 个工作流导入 {{instance}}",
-          "failed_other": "{{count}} 个失败"
+          "failed_other": "{{count}} 个失败",
+          "importedAny_other": "已导入 {{count}} 个工作流",
+          "skipped_other": "已跳过 {{count}} 项"
         },
         "status": {
           "imported": "已导入",
           "importedWithNotes": "已导入，附注意事项",
-          "failed": "失败"
+          "failed": "失败",
+          "skipped": "已跳过"
         },
         "notes": {
           "droppedKey": "已移除键 {{key}}",
@@ -668,8 +672,30 @@
           "emptyList": "列表中没有工作流",
           "notObject": "不是工作流",
           "missingName": "工作流没有名称",
-          "missingConditions": "工作流没有条件"
+          "missingConditions": "工作流没有条件",
+          "newerVersion": "由更新版本的 qui 创建",
+          "notPart": "不是带有名称和工作流列表的实例部分"
+        },
+        "partsLabel": "各部分的去向",
+        "partTarget": "将 {{name}} 导入到",
+        "skip": "跳过",
+        "partCount_other": "{{count}} 个工作流",
+        "partCountFrom_other": "来自 {{source}} 的 {{count}} 个工作流",
+        "skipped": {
+          "part_other": "已跳过的部分，含 {{count}} 个工作流",
+          "unknownKey": "未知的键，已跳过",
+          "global": "此 qui 暂时无法导入全局工作流",
+          "globalName": "全局"
         }
+      },
+      "workflowExport": {
+        "title": "导出工作流",
+        "description": "下载一个文件，包含所选每个实例的工作流。",
+        "count_other": "{{count}} 个工作流",
+        "loading": "加载中...",
+        "loadFailed": "无法加载",
+        "cancel": "取消",
+        "download": "下载"
       },
       "editJsonDialog": {
         "title": "以 JSON 编辑“{{name}}”",

@@ -39,7 +39,6 @@ export function parseCustomThemes(files: CustomThemeFile[]): ParsedCustomThemes 
       id: `${CUSTOM_THEME_PREFIX}${file.id}`,
       name: result.metadata.name,
       description: result.metadata.description,
-      lightOnly: result.metadata.lightOnly,
       isPremium: true,
       isCustom: true,
       rawCss: file.css,

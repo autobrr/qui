@@ -4,6 +4,7 @@
  */
 
 import { FALLBACK_THEME } from "@/utils/themeLoader";
+import type { ThemePalettes } from "@/utils/themeLook";
 import { cachedThemeJson } from "@/lib/theme-storage";
 
 export interface Theme {
@@ -11,15 +12,11 @@ export interface Theme {
   name: string;
   isPremium?: boolean;
   description?: string;
-  lightOnly?: boolean;
   variations?: string[];
   isCustom?: boolean;
   locked?: boolean;
   rawCss?: string;
-  cssVars: {
-    light: Record<string, string>;
-    dark: Record<string, string>;
-  };
+  cssVars: ThemePalettes;
 }
 
 export function parseCachedTheme(raw: string | null): Theme | null {

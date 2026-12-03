@@ -1381,6 +1381,12 @@
       "onDescription": "Klienti MCP se mohou připojit k adrese níže.",
       "offDescription": "Dokud je vypnutý, žádný klient MCP se nepřipojí."
     },
+    "allowDeletes": {
+      "label": "Povolit mazání",
+      "onDescription": "Klient MCP může mazat torrenty, jejich soubory a další uložená data, pokud to jeho klíč API dovolí.",
+      "offDescription": "Klient MCP nemůže nic smazat.",
+      "needsEndpoint": "Dostupné, jakmile bude koncový bod MCP zapnutý."
+    },
     "address": {
       "label": "Adresa"
     },
@@ -1423,7 +1429,9 @@
     "toasts": {
       "on": "MCP je zapnuté",
       "off": "MCP je vypnuté",
-      "saveFailed": "Nastavení MCP se nepodařilo uložit"
+      "saveFailed": "Nastavení MCP se nepodařilo uložit",
+      "deletesOn": "Mazání přes MCP je povoleno",
+      "deletesOff": "Mazání přes MCP je vypnuto"
     }
   }
 }

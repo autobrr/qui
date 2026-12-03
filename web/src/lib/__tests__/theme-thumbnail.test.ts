@@ -24,11 +24,18 @@ describe("themeThumbnailPalette", () => {
 
   it("gives a light-only theme its light colors in dark mode", () => {
     const palette = themeThumbnailPalette(theme(
-      { light: { "--background": "white" }, dark: { "--background": "black" } },
-      { lightOnly: true }
+      { light: { "--background": "white" }, dark: { "--background": "black" }, onlyLook: "light" }
     ), true, null)
 
     expect(palette.background).toBe("white")
+  })
+
+  it("gives a dark-only theme its dark colors in light mode", () => {
+    const palette = themeThumbnailPalette(theme(
+      { light: { "--background": "white" }, dark: { "--background": "black" }, onlyLook: "dark" }
+    ), false, null)
+
+    expect(palette.background).toBe("black")
   })
 
   it("follows a token that points at another token, and at the chosen variation", () => {

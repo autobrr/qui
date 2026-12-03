@@ -8177,13 +8177,13 @@ paths:
       tags:
         - MCP
       summary: Set the MCP settings
-      description: Saves both MCP settings. They are in force at once, with no restart. Only a signed-in browser may call it, so no API key and no MCP client can turn MCP or deletes on. It answers 404 unless `mcp` is in `experimentalFeatures`.
+      description: Saves the MCP settings that the body gives and keeps the other one. They are in force at once, with no restart. Turning MCP off also turns Allow deletes off, and Allow deletes cannot be turned on while MCP is off. Only a signed-in browser may call it, so no API key and no MCP client can turn MCP or deletes on. It answers 404 unless `mcp` is in `experimentalFeatures`.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/MCPSettings'
+              $ref: '#/components/schemas/MCPSettingsUpdate'
       responses:
         '200':
           description: The saved MCP settings
@@ -8192,7 +8192,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MCPSettings'
         '400':
-          description: A field is missing or is not true or false
+          description: The body gives neither field, a field is not true or false, or it turns Allow deletes on while MCP is off
           content:
             application/json:
               schema:
@@ -13261,6 +13261,18 @@ components:
         allowDeletes:
           type: boolean
           description: An MCP client may delete torrents and saved data.
+          example: false
+    MCPSettingsUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        enabled:
+          type: boolean
+          description: The MCP endpoint answers. False also turns allowDeletes off.
+          example: true
+        allowDeletes:
+          type: boolean
+          description: An MCP client may delete torrents and saved data. True needs MCP on.
           example: false
     UpdateChannelRequest:
       type: object

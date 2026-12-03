@@ -23,8 +23,9 @@ import (
 )
 
 type caller struct {
-	api   http.Handler
-	outer *http.Request
+	api      http.Handler
+	outer    *http.Request
+	settings Settings
 }
 
 type request struct {

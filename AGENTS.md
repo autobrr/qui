@@ -55,6 +55,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | An issue labelled `ready-for-human` or `needs-grilling` waits on a maintainer | the `maintainer-decision` job of the PR body workflow |
 | A phone drawer or bottom sheet builds on `BottomSheet` or `ResponsiveDialog` from the kit, which set its side and home-bar padding | ESLint `no-restricted-imports` (`ui/drawer`, `vaul`), `no-restricted-syntax` (a bottom `SheetContent`) |
 | A value that Incognito mode hides reaches the screen only through the incognito module (ADR 0103) | ESLint `qui/incognito-screen` (type-aware), `no-restricted-imports` |
+| Code asks `themeLook` (`web/src/utils/themeLook.ts`) which look and which colors a theme shows, and a theme that is always light or always dark says so in its file with `@lightOnly: true` or `@darkOnly: true` | ESLint `qui/theme-look`, the one-look tests of `web/scripts/theme-check.test.mjs` |
 | Each ADR in `docs/adr/` has a number of its own | `TestNoTwoADRsShareANumber` |
 | Stay in scope, no private tracker links or release names in public text, a live run before you report done, new UI copies an existing page | judgment: the rules above and `web/AGENTS.md` |
 

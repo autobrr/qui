@@ -1357,6 +1357,12 @@
       "onDescription": "MCP 用戶端可以連線到下方的位址。",
       "offDescription": "關閉期間，任何 MCP 用戶端都無法連線。"
     },
+    "allowDeletes": {
+      "label": "允許刪除",
+      "onDescription": "MCP 用戶端可以在其 API 金鑰允許的範圍內刪除種子、種子檔案和其他已儲存的資料。",
+      "offDescription": "MCP 用戶端無法刪除任何內容。",
+      "needsEndpoint": "開啟 MCP 端點後可用。"
+    },
     "address": {
       "label": "位址"
     },
@@ -1399,7 +1405,9 @@
     "toasts": {
       "on": "MCP 已開啟",
       "off": "MCP 已關閉",
-      "saveFailed": "無法儲存 MCP 設定"
+      "saveFailed": "無法儲存 MCP 設定",
+      "deletesOn": "已允許 MCP 刪除",
+      "deletesOff": "已關閉 MCP 刪除"
     }
   }
 }

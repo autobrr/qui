@@ -59,7 +59,7 @@ func offLimits(route, reason string) reachLine {
 
 var reachLines = []reachLine{
 	named("GET /instances", "list_instances"),
-	named("GET /instances/{instanceID}/torrents", "search_torrents", "summarize_torrents", "change_torrents"),
+	named("GET /instances/{instanceID}/torrents", "search_torrents", "summarize_torrents", "change_torrents", "delete_torrents"),
 	named("GET /instances/{instanceID}/torrents/{hash}/properties", "get_torrent"),
 	named("GET /instances/{instanceID}/torrents/{hash}/trackers", "get_torrent"),
 	named("GET /instances/{instanceID}/torrents/{hash}/files", "get_torrent"),
@@ -92,7 +92,6 @@ var reachLines = []reachLine{
 	destructive("DELETE /themes/settings"),
 	destructive("DELETE /transfer-history"),
 	destructive("POST /instances/{instanceID}/orphan-scan/runs/{runID}/confirm"),
-	destructive("POST /instances/{instanceID}/automations/{ruleID}/apply"),
 	destructive("DELETE /automations/global/{ruleID}"),
 	destructive("PUT /log-settings"),
 	destructive("PUT /transfer-history/settings"),
@@ -118,6 +117,7 @@ var reachLines = []reachLine{
 	offLimits("POST /torznab/indexers/{indexerID}/test", reasonCredential),
 	offLimits("POST /torznab/indexers/{indexerID}/caps/sync", reasonCredential),
 	offLimits("POST /external-programs/execute", reasonProgram),
+	offLimits("POST /instances/{instanceID}/automations/{ruleID}/apply", reasonApplyRule),
 	offLimits("GET /automations/global", reasonGlobalRules),
 	offLimits("POST /automations/global", reasonSetsProgram),
 	offLimits("PUT /automations/global/{ruleID}", reasonSetsProgram),

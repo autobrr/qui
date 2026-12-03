@@ -1369,6 +1369,12 @@
       "onDescription": "Els clients MCP es poden connectar a l'adreça de sota.",
       "offDescription": "Mentre està desactivat, cap client MCP no s'hi pot connectar."
     },
+    "allowDeletes": {
+      "label": "Permet esborrar",
+      "onDescription": "Un client MCP pot esborrar torrents, els seus fitxers i altres dades desades, fins on li permet la seva clau API.",
+      "offDescription": "Un client MCP no pot esborrar res.",
+      "needsEndpoint": "Disponible quan el punt d'accés MCP estigui activat."
+    },
     "address": {
       "label": "Adreça"
     },
@@ -1411,7 +1417,9 @@
     "toasts": {
       "on": "MCP està activat",
       "off": "MCP està desactivat",
-      "saveFailed": "No s'han pogut desar els paràmetres MCP"
+      "saveFailed": "No s'han pogut desar els paràmetres MCP",
+      "deletesOn": "S'ha permès esborrar per MCP",
+      "deletesOff": "S'ha desactivat esborrar per MCP"
     }
   }
 }

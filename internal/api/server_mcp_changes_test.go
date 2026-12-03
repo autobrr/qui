@@ -154,13 +154,19 @@ var mustRefuse = []struct {
 	{"write_operation", "DELETE /instances/{instanceID}/torrents/{hash}/trackers", "deletes run through `delete_operation`"},
 	{"write_operation", "PUT /instances/{instanceID}/orphan-scan/settings", "deletes run through `delete_operation`"},
 	{"run_operation", "POST /instances/{instanceID}/orphan-scan/runs/{runID}/confirm", "deletes run through `delete_operation`"},
-	{"run_operation", "POST /instances/{instanceID}/automations/{ruleID}/apply", "deletes run through `delete_operation`"},
+	{"run_operation", "POST /instances/{instanceID}/automations/{ruleID}/apply", reasonApplyRule},
+	{"delete_operation", "POST /instances/{instanceID}/automations/{ruleID}/apply", reasonApplyRule},
 	{"run_operation", "POST /cross-seed/manual/assemble", reasonTorrentFile},
 	{"run_operation", "POST /cross-seed/manual/apply", reasonTorrentFile},
 	{"write_operation", "POST /cross-seed/apply", reasonTorrentFile},
 	{"run_operation", "POST /external-programs/execute", reasonProgram},
 	{"write_operation", "PUT /instances/{instanceID}", reasonCredential},
 	{"run_operation", "POST /instances/{instanceID}/backups/runs/{runID}/restore", reasonRestore},
+	{"delete_operation", "POST /instances/{instanceID}/rss/rules", "deletes nothing; run it through `write_operation`"},
+	{"delete_operation", "GET /instances/{instanceID}/categories", "deletes nothing; run it through `read_operation`"},
+	{"delete_operation", "POST /instances/{instanceID}/torrents/bulk-action", "`change_torrents` or `delete_torrents`"},
+	{"delete_operation", "PUT /instances/{instanceID}", reasonCredential},
+	{"delete_operation", "PUT /mcp-settings", reasonMCPSettings},
 }
 
 var operationTools = map[models.PermissionLevel]string{
@@ -170,12 +176,25 @@ var operationTools = map[models.PermissionLevel]string{
 }
 
 func TestMCPOperationToolsRunOnlyThePairsThatTheReachAllows(t *testing.T) {
-	rig := newPermissionRig(t)
-	calls := rig.mcpCallsBelowTheCeiling(t, models.AllPermissions()...)
 	entries := map[string]qmcp.CatalogEntry{}
 	for _, entry := range storedCatalog(t) {
 		entries[entry.Key()] = entry
 	}
+
+	t.Run("delete_operation runs nothing while Allow deletes is off", func(t *testing.T) {
+		calls := newPermissionRig(t).mcpCallsBelowTheCeiling(t, models.AllPermissions()...)
+		for _, entry := range entries {
+			if entry.Reach != qmcp.ReachDestructive {
+				continue
+			}
+			result := calls.call("delete_operation", operationInputFor(t, entry))
+			require.True(t, result.IsError, "%s ran", entry.Key())
+			require.Equal(t, "deletes are turned off in qui's MCP settings", toolText(result), entry.Key())
+		}
+	})
+
+	rig := newPermissionRig(t, allowMCPDeletes(t))
+	calls := rig.mcpCallsBelowTheCeiling(t, models.AllPermissions()...)
 
 	for _, tc := range mustRefuse {
 		entry, ok := entries[tc.operation]
@@ -191,11 +210,11 @@ func TestMCPOperationToolsRunOnlyThePairsThatTheReachAllows(t *testing.T) {
 		if entry.Permission != nil {
 			level = entry.Permission.Level
 		}
-		for _, tool := range []string{"read_operation", "run_operation", "write_operation"} {
+		for _, tool := range []string{"read_operation", "run_operation", "write_operation", "delete_operation"} {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			result, err := calls.callContext(ctx, tool, operationInputFor(t, entry))
 			cancel()
-			allowed := entry.Reach == qmcp.ReachGeneral && operationTools[level] == tool
+			allowed := entry.Reach == qmcp.ReachGeneral && operationTools[level] == tool || entry.Reach == qmcp.ReachDestructive && tool == "delete_operation"
 			if errors.Is(err, context.DeadlineExceeded) {
 				require.True(t, allowed, "%s through %s waited on qui, so the Reach let it pass", entry.Key(), tool)
 				ran[tool]++
@@ -225,6 +244,7 @@ func TestMCPOperationToolsRunOnlyThePairsThatTheReachAllows(t *testing.T) {
 	require.GreaterOrEqual(t, ran["read_operation"], 80)
 	require.GreaterOrEqual(t, ran["run_operation"], 10)
 	require.GreaterOrEqual(t, ran["write_operation"], 30)
+	require.GreaterOrEqual(t, ran["delete_operation"], 15)
 }
 
 const changeRecordProbe = "change record probe"
