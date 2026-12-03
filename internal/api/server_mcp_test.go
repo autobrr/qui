@@ -46,13 +46,14 @@ var mcpToolInputs = map[string]string{
 	"add_torrent":              `{"instance_id":1,"links":["` + stubMagnet + `"],"category":"tv","tags":["mcp"]}`,
 	"set_speed_limits":         `{"instance_id":1,"upload_limit":5000000,"alternative_speed_limits":true}`,
 	"change_torrents":          `{"instance_id":1,"action":"recheck","hashes":["` + stubHashA + `"]}`,
+	"read_logs":                `{"file":"qui.log"}`,
 }
 
 var (
 	readOnlyMCPTools = []string{"get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
-		"preview_automation", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
+		"preview_automation", "read_logs", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
 	everyMCPTool = []string{"add_torrent", "change_torrents", "dry_run_automation", "get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations",
-		"list_instances", "preview_automation", "read_operation", "run_operation", "save_automation", "search_operations", "search_torrents", "set_speed_limits",
+		"list_instances", "preview_automation", "read_logs", "read_operation", "run_operation", "save_automation", "search_operations", "search_torrents", "set_speed_limits",
 		"summarize_torrents", "write_operation"}
 )
 
@@ -320,7 +321,9 @@ func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
 		{"authentication disabled", []func(*Dependencies){authDisabled}, func(*secretsRig) string { return "" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rig := newSecretsRig(t, tc.setup...)
+			logDir := t.TempDir()
+			rig := newSecretsRig(t, append(slices.Clone(tc.setup), logsIn(logDir))...)
+			rig.writeLogWithSecrets(t, logDir)
 			key := tc.key(rig)
 
 			status, trackers := rig.answer(t, routeKey{http.MethodGet, "/api/instances/{instanceID}/torrents/{hash}/trackers"}, key, nil)

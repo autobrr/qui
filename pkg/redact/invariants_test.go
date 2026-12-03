@@ -6,7 +6,6 @@ package redact
 import (
 	"errors"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -172,19 +171,20 @@ func FuzzURLStringRemovesAPasswordFromUserinfo(f *testing.F) {
 	})
 }
 
-var secretMarker = regexp.MustCompile(`(?i)key|pass|token|secret|auth|://|magnet:\?|/proxy/`)
-
 func FuzzTextKeepsTextWithoutASecretMarker(f *testing.F) {
 	for _, seed := range []string{
 		"cross-seed search found 3 results for Fake.Show.S01E01.1080p.WEB-DL-FAKEGRP",
 		`{"level":"info","message":"added 2 torrents","count":2}`,
 		"user: bob, path=/data/downloads; size 12 GiB",
 		"keyless: value",
+		"paſsword=hunter2",
+		"\u212Aey: hunter2",
+		"MAGNET:?xt=urn:btih:abc&tr=udp://tracker.example.invalid?PassKey=hunter2",
 	} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		if secretMarker.MatchString(s) {
+		if HasSecretMarker([]byte(s)) {
 			return
 		}
 		if got := String(s); got != s {

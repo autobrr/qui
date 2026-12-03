@@ -56,7 +56,7 @@ func (c toolCaller) generalRead(key string) generalOperation {
 var namedTools = []namedTool{listInstancesTool, getTorrentTool, searchTorrentsTool, summarizeTorrentsTool,
 	getAutomationReferenceTool, listAutomationsTool, listAutomationActivityTool, previewAutomationTool,
 	dryRunAutomationTool, saveAutomationTool, addTorrentTool, setSpeedLimitsTool,
-	changeTorrentsTool}
+	changeTorrentsTool, readLogsTool}
 
 func (t namedTool) visibleTo(key *models.APIKey) bool {
 	if t.needs != nil && key != nil && !key.Allows(t.needs.Area, t.needs.Level) {
