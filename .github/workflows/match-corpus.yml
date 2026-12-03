@@ -14,6 +14,28 @@ permissions:
   contents: read
 
 jobs:
+  rows-only:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check that the corpus file gains no code
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          file=internal/services/crossseed/match_corpus_test.go
+          code=$(git diff -U0 "$BASE"...HEAD -- "$file" | grep -E '^\+[[:space:]]*func[[:space:](]' || true)
+          if [ -z "$code" ]; then
+            exit 0
+          fi
+          printf '%s\n' "$code"
+          echo "::error file=$file::the corpus file holds only rows. Put the code that runs them in match_corpus_helpers_test.go, which this check does not read."
+          exit 1
+
   corpus:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'corpus-change') }}
     runs-on: ubuntu-latest

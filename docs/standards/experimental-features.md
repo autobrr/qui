@@ -13,4 +13,4 @@ The glossary defines an Experimental feature. `internal/experimental` holds the 
 ## Where the checks go
 
 - Go: a route group checks the name with `features.Require(name)`, and other code with `features.Enabled(name)`.
-- Web: `useExperimentalFeature(name)` answers whether the feature is on. The ticket that adds a name to the Go list also adds it to the `ExperimentalFeature` type in `web/src/types/app.ts`.
+- Web: `useExperimentalFeature(name)` answers whether the feature is on.
