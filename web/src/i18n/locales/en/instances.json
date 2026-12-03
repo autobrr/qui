@@ -479,6 +479,7 @@
       "noAutomationsConfigured": "No automations configured yet.",
       "addFirstRule": "Add your first rule",
       "import": "Import",
+      "export": "Export",
       "addRule": "Add rule",
       "outcomeFilter": "Outcome filter",
       "success": "Success",
@@ -672,12 +673,17 @@
           "imported_one": "{{count}} workflow imported into {{instance}}",
           "imported_other": "{{count}} workflows imported into {{instance}}",
           "failed_one": "{{count}} failed",
-          "failed_other": "{{count}} failed"
+          "failed_other": "{{count}} failed",
+          "importedAny_one": "{{count}} workflow imported",
+          "importedAny_other": "{{count}} workflows imported",
+          "skipped_one": "{{count}} skipped",
+          "skipped_other": "{{count}} skipped"
         },
         "status": {
           "imported": "Imported",
           "importedWithNotes": "Imported with notes",
-          "failed": "Failed"
+          "failed": "Failed",
+          "skipped": "Skipped"
         },
         "notes": {
           "droppedKey": "Dropped the key {{key}}",
@@ -691,8 +697,34 @@
           "emptyList": "The list holds no workflows",
           "notObject": "Not a workflow",
           "missingName": "The workflow has no name",
-          "missingConditions": "The workflow has no conditions"
+          "missingConditions": "The workflow has no conditions",
+          "newerVersion": "Made by a newer qui",
+          "notPart": "Not an instance part with a name and a list of workflows"
+        },
+        "partsLabel": "Where each part goes",
+        "partTarget": "Import {{name}} into",
+        "skip": "Skip",
+        "partCount_one": "{{count}} workflow",
+        "partCount_other": "{{count}} workflows",
+        "partCountFrom_one": "{{count}} workflow from {{source}}",
+        "partCountFrom_other": "{{count}} workflows from {{source}}",
+        "skipped": {
+          "part_one": "Skipped part with {{count}} workflow",
+          "part_other": "Skipped part with {{count}} workflows",
+          "unknownKey": "Unknown key, skipped",
+          "global": "This qui cannot import Global workflows yet",
+          "globalName": "Global"
         }
+      },
+      "workflowExport": {
+        "title": "Export workflows",
+        "description": "Download one file with the workflows of each instance you pick.",
+        "count_one": "{{count}} workflow",
+        "count_other": "{{count}} workflows",
+        "loading": "Loading...",
+        "loadFailed": "Could not load",
+        "cancel": "Cancel",
+        "download": "Download"
       },
       "editJsonDialog": {
         "title": "Edit \"{{name}}\" as JSON",

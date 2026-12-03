@@ -479,6 +479,7 @@
       "noAutomationsConfigured": "Žádné automatizace nejsou nakonfigurovány.",
       "addFirstRule": "Přidejte své první pravidlo",
       "import": "Importovat",
+      "export": "Exportovat",
       "addRule": "Přidat pravidlo",
       "outcomeFilter": "Filtr výsledku",
       "success": "Úspěch",
@@ -695,12 +696,19 @@
           "imported_other": "{{count}} workflowů importováno do {{instance}}",
           "failed_one": "{{count}} selhal",
           "failed_few": "{{count}} selhaly",
-          "failed_other": "{{count}} selhalo"
+          "failed_other": "{{count}} selhalo",
+          "importedAny_one": "{{count}} workflow importován",
+          "importedAny_few": "{{count}} workflowy importovány",
+          "importedAny_other": "{{count}} workflowů importováno",
+          "skipped_one": "{{count}} přeskočen",
+          "skipped_few": "{{count}} přeskočeny",
+          "skipped_other": "{{count}} přeskočeno"
         },
         "status": {
           "imported": "Importováno",
           "importedWithNotes": "Importováno s poznámkami",
-          "failed": "Selhalo"
+          "failed": "Selhalo",
+          "skipped": "Přeskočeno"
         },
         "notes": {
           "droppedKey": "Klíč {{key}} odebrán",
@@ -714,8 +722,38 @@
           "emptyList": "Seznam neobsahuje žádné workflowy",
           "notObject": "Není to workflow",
           "missingName": "Workflow nemá název",
-          "missingConditions": "Workflow nemá podmínky"
+          "missingConditions": "Workflow nemá podmínky",
+          "newerVersion": "Vytvořeno novější verzí qui",
+          "notPart": "Není část instance s názvem a seznamem workflowů"
+        },
+        "partsLabel": "Kam jde každá část",
+        "partTarget": "Importovat {{name}} do",
+        "skip": "Přeskočit",
+        "partCount_one": "{{count}} workflow",
+        "partCount_few": "{{count}} workflowy",
+        "partCount_other": "{{count}} workflowů",
+        "partCountFrom_one": "{{count}} workflow z {{source}}",
+        "partCountFrom_few": "{{count}} workflowy z {{source}}",
+        "partCountFrom_other": "{{count}} workflowů z {{source}}",
+        "skipped": {
+          "part_one": "Přeskočená část s {{count}} workflowem",
+          "part_few": "Přeskočená část s {{count}} workflowy",
+          "part_other": "Přeskočená část s {{count}} workflowy",
+          "unknownKey": "Neznámý klíč, přeskočeno",
+          "global": "Tento qui zatím neumí importovat globální workflowy",
+          "globalName": "Globální"
         }
+      },
+      "workflowExport": {
+        "title": "Exportovat workflowy",
+        "description": "Stáhne jeden soubor s workflowy každé instance, kterou vyberete.",
+        "count_one": "{{count}} workflow",
+        "count_few": "{{count}} workflowy",
+        "count_other": "{{count}} workflowů",
+        "loading": "Načítání...",
+        "loadFailed": "Nelze načíst",
+        "cancel": "Zrušit",
+        "download": "Stáhnout"
       },
       "editJsonDialog": {
         "title": "Upravit „{{name}}“ jako JSON",

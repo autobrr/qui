@@ -473,6 +473,7 @@
       "noAutomationsConfigured": "Aucune automatisation configurée pour le moment.",
       "addFirstRule": "Ajoutez votre première règle",
       "import": "Importer",
+      "export": "Exporter",
       "addRule": "Ajouter une règle",
       "outcomeFilter": "Filtre de résultat",
       "success": "Succès",
@@ -666,12 +667,17 @@
           "imported_one": "{{count}} workflow importé dans {{instance}}",
           "imported_other": "{{count}} workflows importés dans {{instance}}",
           "failed_one": "{{count}} en échec",
-          "failed_other": "{{count}} en échec"
+          "failed_other": "{{count}} en échec",
+          "importedAny_one": "{{count}} workflow importé",
+          "importedAny_other": "{{count}} workflows importés",
+          "skipped_one": "{{count}} ignoré",
+          "skipped_other": "{{count}} ignorés"
         },
         "status": {
           "imported": "Importé",
           "importedWithNotes": "Importé avec des remarques",
-          "failed": "Échec"
+          "failed": "Échec",
+          "skipped": "Ignoré"
         },
         "notes": {
           "droppedKey": "Clé {{key}} supprimée",
@@ -685,8 +691,34 @@
           "emptyList": "La liste ne contient aucun workflow",
           "notObject": "Pas un workflow",
           "missingName": "Le workflow n'a pas de nom",
-          "missingConditions": "Le workflow n'a pas de conditions"
+          "missingConditions": "Le workflow n'a pas de conditions",
+          "newerVersion": "Créé par un qui plus récent",
+          "notPart": "Pas une partie d'instance avec un nom et une liste de workflows"
+        },
+        "partsLabel": "Destination de chaque partie",
+        "partTarget": "Importer {{name}} dans",
+        "skip": "Ignorer",
+        "partCount_one": "{{count}} workflow",
+        "partCount_other": "{{count}} workflows",
+        "partCountFrom_one": "{{count}} workflow de {{source}}",
+        "partCountFrom_other": "{{count}} workflows de {{source}}",
+        "skipped": {
+          "part_one": "Partie ignorée avec {{count}} workflow",
+          "part_other": "Partie ignorée avec {{count}} workflows",
+          "unknownKey": "Clé inconnue, ignorée",
+          "global": "Ce qui ne peut pas encore importer de workflows globaux",
+          "globalName": "Global"
         }
+      },
+      "workflowExport": {
+        "title": "Exporter des workflows",
+        "description": "Télécharge un fichier avec les workflows de chaque instance choisie.",
+        "count_one": "{{count}} workflow",
+        "count_other": "{{count}} workflows",
+        "loading": "Chargement...",
+        "loadFailed": "Chargement impossible",
+        "cancel": "Annuler",
+        "download": "Télécharger"
       },
       "editJsonDialog": {
         "title": "Modifier « {{name}} » en JSON",

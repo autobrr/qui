@@ -3,13 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { planWorkflowImport, sendWorkflowImport, type ImportStep } from "@/lib/workflow-import"
-import { describe, expect, it } from "vitest"
+import { defaultPartTarget, planWorkflowImport, readImportInputs, sendWorkflowImport, type ImportStep, type PartTarget } from "@/lib/workflow-import"
+import { ruleFileName } from "@/lib/workflow-rule-file"
+import { describe, expect, it, vi } from "vitest"
 
-const target = { instanceId: 7, takenNames: [] as string[] }
+function onInstance(instanceId: number, takenNames: string[] = []) {
+  return { plain: instanceId, parts: {}, takenNames: new Map([[instanceId, takenNames]]) }
+}
 
-function source(label: string, value: unknown) {
-  return { label, text: JSON.stringify(value) }
+const target = onInstance(7)
+
+function source(label: string, value: unknown, id = label) {
+  return { id, label, text: JSON.stringify(value) }
 }
 
 function workflow(name: string, extra: Record<string, unknown> = {}) {
@@ -37,10 +42,10 @@ describe("planWorkflowImport", () => {
   it("keeps the order of a list and of the sources", () => {
     const steps = planWorkflowImport([
       source("a.json", [workflow("First"), workflow("Second")]),
-      { label: "pasted", text: JSON.stringify(workflow("Third")) },
+      { id: "pasted", label: "pasted", text: JSON.stringify(workflow("Third")) },
     ], target)
 
-    expect(steps.map(step => [step.source, step.name])).toEqual([["a.json", "First"], ["a.json", "Second"], ["pasted", "Third"]])
+    expect(steps.map(step => step.kind === "create" ? [step.source, step.name] : step.kind)).toEqual([["a.json", "First"], ["a.json", "Second"], ["pasted", "Third"]])
   })
 
   it("sends enabled false for every workflow, also when the file says true", () => {
@@ -50,7 +55,7 @@ describe("planWorkflowImport", () => {
   })
 
   it("makes JSON that does not parse one failed line with the problem", () => {
-    const steps = planWorkflowImport([{ label: "broken.json", text: "{ \"name\": " }, source("ok.json", workflow("Fine"))], target)
+    const steps = planWorkflowImport([{ id: "broken.json", label: "broken.json", text: "{ \"name\": " }, source("ok.json", workflow("Fine"))], target)
 
     expect(steps[0]).toMatchObject({ kind: "failed", source: "broken.json", name: null, problem: "invalidJson" })
     expect(steps[0].kind === "failed" && steps[0].detail).toBeTruthy()
@@ -71,7 +76,7 @@ describe("planWorkflowImport", () => {
   })
 
   it("makes a file that could not be read one failed line with the reason", () => {
-    const steps = planWorkflowImport([{ label: "gone.json", text: "", readError: "The file could not be read" }, source("ok.json", workflow("Fine"))], target)
+    const steps = planWorkflowImport([{ id: "gone.json", label: "gone.json", text: "", readError: "The file could not be read" }, source("ok.json", workflow("Fine"))], target)
 
     expect(steps).toEqual([
       { kind: "failed", source: "gone.json", name: null, item: null, problem: "unreadable", detail: "The file could not be read" },
@@ -131,7 +136,7 @@ describe("planWorkflowImport", () => {
   it("renames a name taken on the target, compared without case, through the (imported) chain", () => {
     const steps = planWorkflowImport(
       [source("a.json", [workflow("Tidy up"), workflow("Clean"), workflow("fresh")])],
-      { instanceId: 7, takenNames: ["TIDY UP", "clean", "Clean (Imported)", "clean (imported 2)"] }
+      onInstance(7, ["TIDY UP", "clean", "Clean (Imported)", "clean (imported 2)"])
     )
 
     expect(creates(steps).map(step => [step.name, step.payload.name])).toEqual([
@@ -148,13 +153,140 @@ describe("planWorkflowImport", () => {
   })
 })
 
+describe("Rule file import", () => {
+  const instances = [{ id: 1, name: "Main" }, { id: 2, name: "archive" }, { id: 3, name: "box" }, { id: 4, name: "BOX" }]
+
+  function ruleFile(parts: Record<string, unknown[]>, extra: Record<string, unknown> = {}) {
+    return { quiWorkflows: 1, ...extra, instances: Object.entries(parts).map(([name, workflows]) => ({ name, workflows })) }
+  }
+
+  function planParts(sources: { id: string; label: string; text: string }[], picks: PartTarget[], takenNames: [number, string[]][] = [], plain: number | null = null) {
+    const parts = Object.fromEntries(readImportInputs(sources).parts.map((part, index) => [part.key, picks[index]]))
+    return planWorkflowImport(sources, { plain, parts, takenNames: new Map(takenNames) })
+  }
+
+  it("lists one part per instance of a Rule file with its workflow count, and needs no plain target", () => {
+    const inputs = readImportInputs([source("export.json", ruleFile({ main: [workflow("A"), workflow("B")], spare: [] }))])
+
+    expect(inputs.needsPlainTarget).toBe(false)
+    expect(inputs.hasRuleFile).toBe(true)
+    expect(inputs.parts.map(part => [part.source, part.name, part.count])).toEqual([["export.json", "main", 2], ["export.json", "spare", 0]])
+  })
+
+  it("keeps the pick of a pasted part when a file is chosen beside it", () => {
+    const pasted = { id: "paste", label: "Pasted JSON", text: JSON.stringify(ruleFile({ main: [workflow("From paste")] })) }
+    const [pastedPart] = readImportInputs([pasted]).parts
+    const file = source("other.json", ruleFile({ main: [workflow("From file")] }))
+
+    const steps = planWorkflowImport([file, pasted], { plain: null, parts: { [pastedPart.key]: 2 }, takenNames: new Map() })
+
+    expect(steps.map(step => step.kind === "create" ? [step.instanceId, step.name] : step.kind)).toEqual(["skipped", [2, "From paste"]])
+  })
+
+  it("lets two files with the same name send their parts to different targets", () => {
+    const sources = [
+      source("qui-workflows-2026-12-03.json", ruleFile({ main: [workflow("From host A")] }), "file-1"),
+      source("qui-workflows-2026-12-03.json", ruleFile({ main: [workflow("From host B")] }), "file-2"),
+    ]
+
+    const steps = planParts(sources, [1, 2])
+
+    expect(new Set(readImportInputs(sources).parts.map(part => part.key)).size).toBe(2)
+    expect(creates(steps).map(step => [step.instanceId, step.name])).toEqual([[1, "From host A"], [2, "From host B"]])
+  })
+
+  it.each([
+    ["the one instance whose name matches in another case", "main", 1],
+    ["Skip when two instances share the name", "box", "skip"],
+    ["Skip when no instance has the name", "old seedbox", "skip"],
+  ])("starts a part on %s", (_, name, expected) => {
+    expect(defaultPartTarget(name, instances)).toBe(expected)
+  })
+
+  it("makes a part on Skip one skipped line with its workflow count and sends nothing from it", () => {
+    const steps = planParts([source("export.json", ruleFile({ gone: [workflow("A"), workflow("B")], main: [workflow("C")] }))], ["skip", 1])
+
+    expect(steps).toEqual([
+      { kind: "skipped", source: "export.json", reason: { kind: "part", name: "gone", count: 2 } },
+      expect.objectContaining({ kind: "create", instanceId: 1, name: "C" }),
+    ])
+  })
+
+  it("clashes names only within each target", () => {
+    const steps = planParts(
+      [source("export.json", ruleFile({ main: [workflow("Tidy"), workflow("Tidy")], archive: [workflow("Tidy")] }))],
+      [1, 2],
+      [[1, []], [2, []]]
+    )
+
+    expect(creates(steps).map(step => [step.instanceId, step.payload.name])).toEqual([[1, "Tidy"], [1, "Tidy (imported)"], [2, "Tidy"]])
+  })
+
+  it("renames against the names already on each target", () => {
+    const steps = planParts([source("export.json", ruleFile({ main: [workflow("Tidy")], archive: [workflow("Tidy")] }))], [1, 2], [[1, []], [2, ["tidy"]]])
+
+    expect(creates(steps).map(step => [step.instanceId, step.payload.name])).toEqual([[1, "Tidy"], [2, "Tidy (imported)"]])
+  })
+
+  it.each([2, 0, "1"])("makes a Rule file of version %j one failed line made by a newer qui", version => {
+    const steps = planParts([source("future.json", { ...ruleFile({ main: [workflow("A")] }), quiWorkflows: version })], [1])
+
+    expect(steps).toEqual([{ kind: "failed", source: "future.json", name: null, item: null, problem: "newerVersion" }])
+  })
+
+  it("makes an unknown top-level key one skipped line that names it, and imports the parts", () => {
+    const steps = planParts([source("export.json", ruleFile({ main: [workflow("A")] }, { programs: [] }))], [1])
+
+    expect(steps).toEqual([
+      { kind: "skipped", source: "export.json", reason: { kind: "unknownKey", key: "programs" } },
+      expect.objectContaining({ kind: "create", name: "A" }),
+    ])
+  })
+
+  it("makes a global part one skipped line", () => {
+    const steps = planParts([source("export.json", ruleFile({ main: [workflow("A")] }, { global: [workflow("Everywhere")] }))], [1])
+
+    expect(steps).toEqual([
+      { kind: "skipped", source: "export.json", reason: { kind: "global" } },
+      expect.objectContaining({ kind: "create", name: "A" }),
+    ])
+  })
+
+  it("makes a part without a name or a workflow list one failed line and imports the other parts", () => {
+    const file = { quiWorkflows: 1, instances: [{ workflows: [] }, { name: "main", workflows: [workflow("A")] }] }
+    const sources = [source("export.json", file)]
+
+    expect(readImportInputs(sources).parts.map(part => part.name)).toEqual(["main"])
+    expect(planParts(sources, [1])).toEqual([
+      { kind: "failed", source: "export.json", name: null, item: 1, problem: "notPart" },
+      expect.objectContaining({ kind: "create", name: "A" }),
+    ])
+  })
+
+  it("needs a plain target and imports plain workflows into it beside the parts of a Rule file", () => {
+    const sources = [source("export.json", ruleFile({ main: [workflow("A")] })), source("one.json", workflow("B"))]
+    const steps = planParts(sources, [1], [], 2)
+
+    expect(readImportInputs(sources)).toMatchObject({ needsPlainTarget: true, hasRuleFile: true })
+    expect(creates(steps).map(step => [step.instanceId, step.name])).toEqual([[1, "A"], [2, "B"]])
+  })
+})
+
+describe("ruleFileName", () => {
+  it("names the file after the local date", () => {
+    vi.stubEnv("TZ", "Pacific/Auckland")
+
+    expect(ruleFileName(new Date(2026, 11, 3, 8, 0))).toBe("qui-workflows-2026-12-03.json")
+  })
+})
+
 describe("sendWorkflowImport", () => {
   it("sends the creates one at a time in file order and lists one line per workflow", async () => {
     const steps = planWorkflowImport([
       source("a.json", [workflow("One"), workflow("Two", { _slug: "two" }), workflow("Taken")]),
-      { label: "bad.json", text: "nope" },
+      { id: "bad.json", label: "bad.json", text: "nope" },
       source("c.json", workflow("Refused")),
-    ], { instanceId: 7, takenNames: ["taken"] })
+    ], onInstance(7, ["taken"]))
 
     const sent: string[] = []
     let inFlight = 0
@@ -171,11 +303,11 @@ describe("sendWorkflowImport", () => {
     expect(sent).toEqual(["7:One", "7:Two", "7:Taken (imported)", "7:Refused"])
     expect(maxInFlight).toBe(1)
     expect(lines).toEqual([
-      { status: "imported", source: "a.json", name: "One", newName: null, notes: [] },
-      { status: "imported", source: "a.json", name: "Two", newName: null, notes: [{ kind: "droppedKey", key: "_slug" }] },
-      { status: "imported", source: "a.json", name: "Taken", newName: "Taken (imported)", notes: [] },
-      { status: "failed", source: "bad.json", name: null, item: null, problem: "invalidJson", detail: expect.any(String) },
-      { status: "failed", source: "c.json", name: "Refused", item: null, problem: "server", detail: "conditions.pause: mixed conditions" },
+      { status: "imported", source: "a.json", instanceId: 7, name: "One", newName: null, notes: [] },
+      { status: "imported", source: "a.json", instanceId: 7, name: "Two", newName: null, notes: [{ kind: "droppedKey", key: "_slug" }] },
+      { status: "imported", source: "a.json", instanceId: 7, name: "Taken", newName: "Taken (imported)", notes: [] },
+      { status: "failed", source: "bad.json", instanceId: null, name: null, item: null, problem: "invalidJson", detail: expect.any(String) },
+      { status: "failed", source: "c.json", instanceId: 7, name: "Refused", item: null, problem: "server", detail: "conditions.pause: mixed conditions" },
     ])
   })
 })

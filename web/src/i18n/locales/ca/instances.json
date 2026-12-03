@@ -530,6 +530,7 @@
       "noAutomationsConfigured": "Encara no hi ha cap automatització configurada.",
       "addFirstRule": "Afegeix la teva primera regla",
       "import": "Importa",
+      "export": "Exporta",
       "addRule": "Afegeix una regla",
       "outcomeFilter": "Filtre de resultat",
       "success": "Correctes",
@@ -721,12 +722,17 @@
           "imported_one": "{{count}} flux de treball importat a {{instance}}",
           "imported_other": "{{count}} fluxos de treball importats a {{instance}}",
           "failed_one": "{{count}} ha fallat",
-          "failed_other": "{{count}} han fallat"
+          "failed_other": "{{count}} han fallat",
+          "importedAny_one": "{{count}} flux de treball importat",
+          "importedAny_other": "{{count}} fluxos de treball importats",
+          "skipped_one": "{{count}} omès",
+          "skipped_other": "{{count}} omesos"
         },
         "status": {
           "imported": "Importat",
           "importedWithNotes": "Importat amb notes",
-          "failed": "Ha fallat"
+          "failed": "Ha fallat",
+          "skipped": "Omès"
         },
         "notes": {
           "droppedKey": "S'ha eliminat la clau {{key}}",
@@ -740,8 +746,34 @@
           "emptyList": "La llista no té cap flux de treball",
           "notObject": "No és un flux de treball",
           "missingName": "El flux de treball no té nom",
-          "missingConditions": "El flux de treball no té condicions"
+          "missingConditions": "El flux de treball no té condicions",
+          "newerVersion": "Creat per un qui més nou",
+          "notPart": "No és una part d'instància amb un nom i una llista de fluxos de treball"
+        },
+        "partsLabel": "On va cada part",
+        "partTarget": "Importa {{name}} a",
+        "skip": "Omet",
+        "partCount_one": "{{count}} flux de treball",
+        "partCount_other": "{{count}} fluxos de treball",
+        "partCountFrom_one": "{{count}} flux de treball de {{source}}",
+        "partCountFrom_other": "{{count}} fluxos de treball de {{source}}",
+        "skipped": {
+          "part_one": "Part omesa amb {{count}} flux de treball",
+          "part_other": "Part omesa amb {{count}} fluxos de treball",
+          "unknownKey": "Clau desconeguda, omesa",
+          "global": "Aquest qui encara no pot importar fluxos de treball globals",
+          "globalName": "Global"
         }
+      },
+      "workflowExport": {
+        "title": "Exporta fluxos de treball",
+        "description": "Baixa un fitxer amb els fluxos de treball de cada instància que triïs.",
+        "count_one": "{{count}} flux de treball",
+        "count_other": "{{count}} fluxos de treball",
+        "loading": "S'està carregant...",
+        "loadFailed": "No s'ha pogut carregar",
+        "cancel": "Cancel·la",
+        "download": "Baixa"
       },
       "editJsonDialog": {
         "title": "Edita «{{name}}» com a JSON",
