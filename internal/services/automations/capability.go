@@ -17,6 +17,7 @@ import (
 const (
 	requiresAllowanceAccess = "local filesystem access, or SSH access with a shell"
 	requiresSSHOnWindows    = "SSH access, because qui runs on Windows"
+	requiresFreeSpaceAtPath = "qBittorrent 5.3+"
 	requiresReadableSource  = "a free space folder that qui can read on this instance"
 )
 
@@ -40,6 +41,9 @@ func meets(capabilities models.FilesystemCapabilities, requires Requirement) boo
 func ruleSkipOn(rule *models.Automation, instance *models.Instance, supports func(qbittorrent.Capability) bool) (RuleSkip, bool) {
 	if skip, ok := ruleSkipOf(rule, supports); ok || !rule.Owner.Global() {
 		return skip, ok
+	}
+	if source := rule.FreeSpaceSource; source != nil && source.Type == models.FreeSpaceSourceQbitPath && ruleUsesCondition(rule, FieldFreeSpace) && !supports(qbittorrent.CapFreeSpaceAtPath) {
+		return RuleSkip{Field: string(FieldFreeSpace), Requires: requiresFreeSpaceAtPath}, true
 	}
 	return accessSkipOf(rule, instance)
 }
