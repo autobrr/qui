@@ -692,7 +692,8 @@
         "placeholder": "Einen Workflow oder eine Liste von Workflows einfügen",
         "pasted": "Eingefügtes JSON",
         "targetLabel": "Importieren in",
-        "targetPlaceholder": "Instanz wählen",
+        "targetPlaceholder": "Global oder Instanz wählen",
+        "global": "Global",
         "cancel": "Abbrechen",
         "import": "Importieren",
         "importing": "Importiere...",
@@ -729,7 +730,8 @@
           "missingName": "Der Workflow hat keinen Namen",
           "missingConditions": "Der Workflow hat keine Bedingungen",
           "newerVersion": "Von einem neueren qui erstellt",
-          "notPart": "Kein Instanzteil mit Name und Workflow-Liste"
+          "notPart": "Kein Instanzteil mit Name und Workflow-Liste",
+          "globalNotList": "Der globale Teil ist keine Workflow-Liste"
         },
         "partsLabel": "Wohin jeder Teil geht",
         "partTarget": "{{name}} importieren in",
@@ -741,14 +743,13 @@
         "skipped": {
           "part_one": "Übersprungener Teil mit {{count}} Workflow",
           "part_other": "Übersprungener Teil mit {{count}} Workflows",
-          "unknownKey": "Unbekannter Schlüssel, übersprungen",
-          "global": "Dieses qui kann noch keine globalen Workflows importieren",
-          "globalName": "Global"
+          "unknownKey": "Unbekannter Schlüssel, übersprungen"
         }
       },
       "workflowExport": {
         "title": "Workflows exportieren",
-        "description": "Lädt eine Datei mit den Workflows jeder gewählten Instanz herunter.",
+        "description": "Lädt eine Datei mit den globalen Workflows und den Workflows jeder gewählten Instanz herunter.",
+        "global": "Global",
         "count_one": "{{count}} Workflow",
         "count_other": "{{count}} Workflows",
         "loading": "Wird geladen...",
