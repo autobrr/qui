@@ -183,7 +183,7 @@
 {"method":"GET","route":"/instances/{instanceID}/torrent-creator/status","permission":{"area":"torrents","level":"read"},"reach":"general"},
 {"method":"DELETE","route":"/instances/{instanceID}/torrent-creator/{taskID}","permission":{"area":"torrents","level":"write"},"reach":"destructive"},
 {"method":"GET","route":"/instances/{instanceID}/torrent-creator/{taskID}/file","permission":{"area":"torrents","level":"write"},"reach":"off limits","reason":"this answers with a file, do this in qui"},
-{"method":"GET","route":"/instances/{instanceID}/torrents","permission":{"area":"torrents","level":"read"},"reach":"named tool","tools":["search_torrents","summarize_torrents","change_torrents"]},
+{"method":"GET","route":"/instances/{instanceID}/torrents","permission":{"area":"torrents","level":"read"},"reach":"named tool","tools":["search_torrents","summarize_torrents","change_torrents","delete_torrents"]},
 {"method":"POST","route":"/instances/{instanceID}/torrents","permission":{"area":"torrents","level":"write"},"reach":"named tool","tools":["add_torrent"]},
 {"method":"POST","route":"/instances/{instanceID}/torrents/add-peers","permission":{"area":"torrents","level":"write"},"reach":"general"},
 {"method":"POST","route":"/instances/{instanceID}/torrents/ban-peers","permission":{"area":"torrents","level":"write"},"reach":"general"},

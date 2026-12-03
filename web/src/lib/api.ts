@@ -2550,10 +2550,10 @@ class ApiClient {
     return this.request<McpSettings>("/mcp-settings")
   }
 
-  async updateMcpSettings(settings: McpSettings): Promise<McpSettings> {
+  async updateMcpSettings(change: Partial<McpSettings>): Promise<McpSettings> {
     return this.request<McpSettings>("/mcp-settings", {
       method: "PUT",
-      body: JSON.stringify(settings),
+      body: JSON.stringify(change),
     })
   }
 

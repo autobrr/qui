@@ -42,26 +42,54 @@ func TestMCPEndpointFollowsTheMCPSettingWithNoRestart(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	require.Contains(t, body, `"list_instances"`)
 
-	status, body = rig.sendBody(t, http.MethodPut, mcpSettingsPath, "", cookie, `{"enabled":false,"allowDeletes":true}`)
+	status, body = rig.sendBody(t, http.MethodPut, mcpSettingsPath, "", cookie, `{"enabled":false}`)
 	require.Equal(t, http.StatusOK, status, body)
 	resp, body = postMCP(t, rig.url, key, nil)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode, body)
 
 	status, body = rig.send(t, http.MethodGet, mcpSettingsPath, key, nil)
 	require.Equal(t, http.StatusOK, status, body)
-	require.JSONEq(t, `{"enabled":false,"allowDeletes":true}`, body)
+	require.JSONEq(t, `{"enabled":false,"allowDeletes":false}`, body)
 }
 
-func TestMCPSettingsWriteTakesBothFields(t *testing.T) {
+func TestMCPSettingsWriteChangesOnlyTheFieldsThatItGives(t *testing.T) {
 	rig := newPermissionRig(t, freshMCPSettings(t))
 	cookie := rig.sessionCookie(t)
-	for _, body := range []string{`{}`, `{"enabled":true}`, `{"allowDeletes":true}`, `{"enabled":"yes","allowDeletes":false}`} {
-		status, answer := rig.sendBody(t, http.MethodPut, mcpSettingsPath, "", cookie, body)
+	put := func(body string) (int, string) {
+		t.Helper()
+		return rig.sendBody(t, http.MethodPut, mcpSettingsPath, "", cookie, body)
+	}
+	stored := func() models.MCPSettings {
+		t.Helper()
+		settings, err := rig.deps.MCPSettingsStore.Get(t.Context())
+		require.NoError(t, err)
+		return settings
+	}
+
+	for _, body := range []string{`{}`, `{"enabled":"yes"}`, `{"enabled":"yes","allowDeletes":false}`, `{"allowDeletes":true}`} {
+		status, answer := put(body)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", body, answer)
 	}
-	settings, err := rig.deps.MCPSettingsStore.Get(t.Context())
-	require.NoError(t, err)
-	require.Equal(t, models.MCPSettings{}, settings)
+	require.Equal(t, models.MCPSettings{}, stored(), "Allow deletes cannot be turned on while MCP is off")
+
+	for _, step := range []struct {
+		body string
+		want models.MCPSettings
+	}{
+		{`{"enabled":true}`, models.MCPSettings{Enabled: true}},
+		{`{"allowDeletes":true}`, models.MCPSettings{Enabled: true, AllowDeletes: true}},
+		{`{"enabled":true}`, models.MCPSettings{Enabled: true, AllowDeletes: true}},
+		{`{"enabled":false}`, models.MCPSettings{}},
+		{`{"enabled":true}`, models.MCPSettings{Enabled: true}},
+		{`{"enabled":true,"allowDeletes":true}`, models.MCPSettings{Enabled: true, AllowDeletes: true}},
+		{`{"allowDeletes":false}`, models.MCPSettings{Enabled: true}},
+		{`{"allowDeletes":true}`, models.MCPSettings{Enabled: true, AllowDeletes: true}},
+		{`{"enabled":false,"allowDeletes":true}`, models.MCPSettings{}},
+	} {
+		status, answer := put(step.body)
+		require.Equal(t, http.StatusOK, status, "%s: %s", step.body, answer)
+		require.Equal(t, step.want, stored(), step.body)
+	}
 }
 
 func TestMCPSettingsWriteRefusesEveryAPIKey(t *testing.T) {

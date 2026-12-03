@@ -30,6 +30,7 @@ const (
 	routeTorrentField  = "POST /instances/{instanceID}/torrents/field"
 	deletesTurnedOff   = "deletes are turned off in qui's MCP settings"
 	trackerEditRefusal = "editTrackers is off limits: this changes an address that qBittorrent calls with a stored credential, do this in qui"
+	shareLimitRemoval  = "change_torrents never sets a limit that can remove torrents, also while deletes are allowed"
 )
 
 var (
@@ -62,9 +63,13 @@ type changeTorrentsOutput struct {
 }
 
 func (in changeTorrentsInput) target() (torrentTarget, error) {
-	hasFilter := in.Filter != nil && !in.Filter.empty()
+	return pickTorrents(in.Hashes, in.Filter, in.All)
+}
+
+func pickTorrents(hashes []string, filter *torrentFilter, all bool) (torrentTarget, error) {
+	hasFilter := filter != nil && !filter.empty()
 	named := 0
-	for _, given := range []bool{len(in.Hashes) > 0, hasFilter, in.All} {
+	for _, given := range []bool{len(hashes) > 0, hasFilter, all} {
 		if given {
 			named++
 		}
@@ -75,10 +80,10 @@ func (in changeTorrentsInput) target() (torrentTarget, error) {
 	case named > 1:
 		return torrentTarget{}, errManyTargets
 	case hasFilter:
-		return torrentTarget{filter: *in.Filter}, nil
+		return torrentTarget{filter: *filter}, nil
 	}
 	var target torrentTarget
-	for _, value := range in.Hashes {
+	for _, value := range hashes {
 		hash, err := infohash.Parse(value)
 		if err != nil {
 			return torrentTarget{}, fmt.Errorf("%q is not an info hash: %w", value, err)
@@ -98,17 +103,26 @@ func (in changeTorrentsInput) option(name string) string {
 
 func (in changeTorrentsInput) refusal() error {
 	switch in.Action {
-	case "removeTrackers":
-		return errors.New("removeTrackers removes trackers, which counts as a delete, and " + deletesTurnedOff)
 	case "editTrackers":
 		return errors.New(trackerEditRefusal)
 	case "setShareLimit":
 		if end := in.option("shareLimitAction"); !slices.Contains(keptLimitEnds, end) {
-			return fmt.Errorf("a share limit that ends in %s can remove torrents, which counts as a delete, and %s; give shareLimitAction Stop or EnableSuperSeeding",
-				cmp.Or(end, "Default, which follows the global setting of qBittorrent,"), deletesTurnedOff)
+			return fmt.Errorf("a share limit that ends in %s can remove torrents, and %s; give shareLimitAction Stop or EnableSuperSeeding, or set this limit in qui",
+				cmp.Or(end, "Default, which follows the global setting of qBittorrent,"), shareLimitRemoval)
 		}
 	}
 	return nil
+}
+
+func (c toolCaller) trackerRemoval(ctx context.Context) (destructiveOperation, error) {
+	proof, err := c.deletesAllowed(ctx)
+	if errors.Is(err, errDeletesOff) {
+		return destructiveOperation{}, fmt.Errorf("removeTrackers removes trackers, which counts as a delete, and %w", err)
+	}
+	if err != nil {
+		return destructiveOperation{}, err
+	}
+	return proof.named(c.tool, routeBulkAction), nil
 }
 
 type torrentFieldRequest struct {
@@ -152,7 +166,7 @@ func resolveTorrents(ctx context.Context, c toolCaller, instanceID int, target t
 func (in changeTorrentsInput) instanceRefusal(list apiTorrentList) error {
 	if in.Action == "setShareLimit" && !list.ShareLimitsActionSupported {
 		return errors.New("qBittorrent on this instance keeps no share limit action for each torrent, so the limit follows its global action, " +
-			"which can remove torrents; that counts as a delete, and " + deletesTurnedOff)
+			"which can remove torrents, and " + shareLimitRemoval + "; set this limit in qui")
 	}
 	return nil
 }
@@ -220,8 +234,8 @@ var changeTorrentsTool = namedTool{
 			Description: "Runs a bulk action of the torrent list, such as pause, resume, recheck, reannounce, setCategory, addTags or setLocation, " +
 				"on the torrents of an instance that hashes, a filter or all name, and answers how many torrents it changed. " +
 				"It has no preview step: count first with summarize_torrents when the user did not name the torrents. " +
-				"It deletes nothing: removeTrackers counts as a delete, setShareLimit takes only the shareLimitAction Stop or EnableSuperSeeding, " +
-				"and editTrackers is off limits.",
+				"removeTrackers counts as a delete and runs only while the user has turned on Allow deletes in qui's MCP settings. " +
+				"setShareLimit takes only the shareLimitAction Stop or EnableSuperSeeding, and editTrackers is off limits.",
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(true)},
 			InputSchema:  changeTorrentsInputSchema(),
 			OutputSchema: changeTorrentsOutputSchema(),
@@ -232,6 +246,12 @@ var changeTorrentsTool = namedTool{
 			}
 			if err := in.refusal(); err != nil {
 				return nil, changeTorrentsOutput{}, err
+			}
+			var run runnable = c.operation(routeBulkAction)
+			if in.Action == "removeTrackers" {
+				if run, err = c.trackerRemoval(ctx); err != nil {
+					return nil, changeTorrentsOutput{}, err
+				}
 			}
 			found, list, err := resolveTorrents(ctx, c, in.InstanceID, target)
 			if err != nil {
@@ -248,7 +268,7 @@ var changeTorrentsTool = namedTool{
 				return nil, changeTorrentsOutput{}, err
 			}
 			instance := strconv.Itoa(in.InstanceID)
-			if _, err := c.send(ctx, c.operation(routeBulkAction), request{path: pathValues{"instanceID": instance}, body: body}); err != nil {
+			if _, err := c.send(ctx, run, request{path: pathValues{"instanceID": instance}, body: body}); err != nil {
 				return nil, changeTorrentsOutput{}, err
 			}
 			changed := found.Len()

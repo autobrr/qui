@@ -244,6 +244,12 @@ func sendGeneral(ctx context.Context, c caller, level models.PermissionLevel, in
 	if err != nil {
 		return nil, request{}, nil, err
 	}
+	req := in.request()
+	answer, err := c.send(ctx, general, req)
+	return op, req, answer, err
+}
+
+func (in operationInput) request() request {
 	req := request{path: pathValues{}, query: url.Values{}, body: in.Body}
 	for name, value := range in.Path {
 		req.path[name] = string(value)
@@ -251,8 +257,7 @@ func sendGeneral(ctx context.Context, c caller, level models.PermissionLevel, in
 	for name, value := range in.Query {
 		req.query.Set(name, string(value))
 	}
-	answer, err := c.send(ctx, general, req)
-	return op, req, answer, err
+	return req
 }
 
 func passOn(op *Operation, answer *httptest.ResponseRecorder) (jsontext.Value, error) {

@@ -323,7 +323,7 @@ func (s *Server) mcpHandler(api http.Handler) http.Handler {
 	if !s.experimental.Enabled(experimental.MCP) {
 		return http.NotFoundHandler()
 	}
-	return mcp.NewHandler(api, s.version, s.mcpCalls)
+	return mcp.NewHandler(api, s.version, s.mcpCalls, s.mcpSettingsStore)
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {

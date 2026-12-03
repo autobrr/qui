@@ -1369,6 +1369,12 @@
       "onDescription": "MCP-Clients können sich mit der Adresse unten verbinden.",
       "offDescription": "Solange er aus ist, kann sich kein MCP-Client verbinden."
     },
+    "allowDeletes": {
+      "label": "Löschen erlauben",
+      "onDescription": "Ein MCP-Client kann Torrents, ihre Dateien und andere gespeicherte Daten löschen, soweit sein API-Schlüssel es erlaubt.",
+      "offDescription": "Ein MCP-Client kann nichts löschen.",
+      "needsEndpoint": "Verfügbar, sobald der MCP-Endpunkt an ist."
+    },
     "address": {
       "label": "Adresse"
     },
@@ -1411,7 +1417,9 @@
     "toasts": {
       "on": "MCP ist an",
       "off": "MCP ist aus",
-      "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden"
+      "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden",
+      "deletesOn": "Löschen über MCP ist erlaubt",
+      "deletesOff": "Löschen über MCP ist aus"
     }
   }
 }

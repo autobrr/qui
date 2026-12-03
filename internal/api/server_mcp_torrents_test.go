@@ -107,9 +107,9 @@ type torrentListRig struct {
 	writes *qbitWrites
 }
 
-func newTorrentListRig(t *testing.T, webAPI string) *torrentListRig {
+func newTorrentListRig(t *testing.T, webAPI string, setup ...func(*Dependencies)) *torrentListRig {
 	t.Helper()
-	rig := &torrentListRig{permissionRig: newPermissionRig(t), writes: &qbitWrites{}}
+	rig := &torrentListRig{permissionRig: newPermissionRig(t, setup...), writes: &qbitWrites{}}
 	instance, err := rig.deps.InstanceStore.Create(t.Context(), "stub", startListQBittorrent(t, webAPI, rig.writes).URL, "admin", "secret", nil, nil, false, nil)
 	require.NoError(t, err)
 	require.Equal(t, 1, instance.ID)
