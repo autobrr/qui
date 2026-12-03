@@ -28,6 +28,7 @@ const (
 
 type previewAutomationInput struct {
 	InstanceID int            `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
+	Global     bool           `json:"global,omitzero" jsonschema:"true when the rule is a Global rule, which runs on every instance; it then previews on the instance of instance_id"`
 	Rule       jsontext.Value `json:"rule" jsonschema:"the drafted rule as JSON, with the keys of get_automation_reference; it needs an enabled delete, category or tag action"`
 	Limit      int            `json:"limit,omitempty" jsonschema:"the most torrents to return; 25 when left out, at most 100"`
 	Offset     int            `json:"offset,omitempty" jsonschema:"the number of matches to skip, to page through them"`
@@ -95,11 +96,11 @@ type previewAutomationOutput struct {
 
 const routePreviewAutomation = "POST /instances/{instanceID}/automations/preview"
 
-var previewAutomationSchemas = sync.OnceValues(func() (*jsonschema.Schema, *jsonschema.Schema) {
+var previewAutomationSchemas = sync.OnceValues(func() (inputSchemas, *jsonschema.Schema) {
 	types := maps.Clone(automationSchemaTypes)
 	types[reflect.TypeFor[jsontext.Value]()] = &jsonschema.Schema{Type: "object"}
 	types[reflect.TypeFor[previewView]()] = &jsonschema.Schema{Type: "string", Enum: []any{string(previewNeeded), string(previewEligible)}}
-	return mustSchema[previewAutomationInput](types), mustSchema[previewAutomationOutput](types)
+	return splitGlobal(mustSchema[previewAutomationInput](types), false), mustSchema[previewAutomationOutput](types)
 })
 
 var previewAutomationTool = namedTool{
@@ -109,10 +110,12 @@ var previewAutomationTool = namedTool{
 		in, out := previewAutomationSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
-			Description: "Gives the torrents that a drafted Automation rule matches now, the way the Preview of the rule editor in qui does, and saves nothing. " +
-				"It previews the delete, the category or the tag action of the rule. Use it to check a rule before the user saves it.",
+			Description: withGlobal(c.workflowSharing,
+				"Gives the torrents that a drafted Automation rule matches now, the way the Preview of the rule editor in qui does, and saves nothing. "+
+					"It previews the delete, the category or the tag action of the rule. Use it to check a rule before the user saves it.",
+				"With global, it previews a drafted Global rule on the instance of instance_id."),
 			Annotations:  readOnly(),
-			InputSchema:  in,
+			InputSchema:  in.offered(c.workflowSharing),
 			OutputSchema: out,
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in previewAutomationInput) (*sdk.CallToolResult, previewAutomationOutput, error) {
 			out, err := previewAutomation(ctx, c, in)
@@ -143,8 +146,8 @@ func previewAutomation(ctx context.Context, c toolCaller, in previewAutomationIn
 		return previewAutomationOutput{}, fmt.Errorf("rule: %w", err)
 	}
 	var preview apiPreview
-	req := request{path: pathValues{"instanceID": strconv.Itoa(in.InstanceID)}, body: raw}
-	if err := c.run(ctx, c.operation(routePreviewAutomation), req, &preview); err != nil {
+	route, req := draftRequest(in.InstanceID, in.Global, routePreviewAutomation, routePreviewGlobalAutomation, raw)
+	if err := c.run(ctx, c.operation(route), req, &preview); err != nil {
 		return previewAutomationOutput{}, err
 	}
 	out := previewAutomationOutput{

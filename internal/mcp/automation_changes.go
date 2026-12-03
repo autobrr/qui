@@ -61,14 +61,17 @@ func checkNoProgram(raw []byte) error {
 	return nil
 }
 
-func automationChangeSchemas[In, Out any]() (*jsonschema.Schema, *jsonschema.Schema) {
-	in := maps.Clone(automationSchemaTypes)
-	in[reflect.TypeFor[jsontext.Value]()] = &jsonschema.Schema{Type: "object"}
-	return mustSchema[In](in), mustSchema[Out](automationSchemaTypes)
+func automationChangeSchemas[In, Out any](instanceOptional bool) func() (inputSchemas, *jsonschema.Schema) {
+	return func() (inputSchemas, *jsonschema.Schema) {
+		in := maps.Clone(automationSchemaTypes)
+		in[reflect.TypeFor[jsontext.Value]()] = &jsonschema.Schema{Type: "object"}
+		return splitGlobal(mustSchema[In](in), instanceOptional), mustSchema[Out](automationSchemaTypes)
+	}
 }
 
 type dryRunAutomationInput struct {
 	InstanceID int            `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
+	Global     bool           `json:"global,omitzero" jsonschema:"true when the rule is a Global rule, which runs on every instance; it then runs on the instance of instance_id"`
 	Rule       jsontext.Value `json:"rule" jsonschema:"the drafted rule as JSON, with the keys of get_automation_reference; it may have any action"`
 }
 
@@ -80,7 +83,7 @@ type dryRunAutomationOutput struct {
 	Activity []automationActivity `json:"activity" jsonschema:"what the rule would do now: an entry for each action, with its counts in details, and an entry for each torrent that a delete would remove; one dry_run_no_match entry when the rule matches nothing"`
 }
 
-var dryRunAutomationSchemas = sync.OnceValues(automationChangeSchemas[dryRunAutomationInput, dryRunAutomationOutput])
+var dryRunAutomationSchemas = sync.OnceValues(automationChangeSchemas[dryRunAutomationInput, dryRunAutomationOutput](false))
 
 var dryRunAutomationTool = namedTool{
 	name:       "dry_run_automation",
@@ -89,10 +92,12 @@ var dryRunAutomationTool = namedTool{
 		in, out := dryRunAutomationSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
-			Description: "Runs a drafted Automation rule once as a Dry run, with any action, and gives what it would do now. It saves no rule and changes no torrent. " +
-				"qui records the result in the Recent Activity as a Dry run. To see which torrents a delete, category or tag action matches, use preview_automation.",
+			Description: withGlobal(c.workflowSharing,
+				"Runs a drafted Automation rule once as a Dry run, with any action, and gives what it would do now. It saves no rule and changes no torrent. "+
+					"qui records the result in the Recent Activity as a Dry run. To see which torrents a delete, category or tag action matches, use preview_automation.",
+				"With global, it runs a drafted Global rule on the instance of instance_id."),
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: new(false)},
-			InputSchema:  in,
+			InputSchema:  in.offered(c.workflowSharing),
 			OutputSchema: out,
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in dryRunAutomationInput) (*sdk.CallToolResult, dryRunAutomationOutput, error) {
 			out, err := dryRunAutomation(ctx, c, in)
@@ -106,8 +111,8 @@ func dryRunAutomation(ctx context.Context, c toolCaller, in dryRunAutomationInpu
 		return dryRunAutomationOutput{}, err
 	}
 	var run apiDryRun
-	req := request{path: pathValues{"instanceID": strconv.Itoa(in.InstanceID)}, body: in.Rule}
-	if err := c.run(ctx, c.operation(routeDryRunAutomation), req, &run); err != nil {
+	route, req := draftRequest(in.InstanceID, in.Global, routeDryRunAutomation, routeDryRunGlobalAutomation, in.Rule)
+	if err := c.run(ctx, c.operation(route), req, &run); err != nil {
 		return dryRunAutomationOutput{}, err
 	}
 	out := dryRunAutomationOutput{Activity: make([]automationActivity, 0, len(run.Activities))}
@@ -119,6 +124,7 @@ func dryRunAutomation(ctx context.Context, c toolCaller, in dryRunAutomationInpu
 
 type saveAutomationInput struct {
 	InstanceID int            `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
+	Global     bool           `json:"global,omitzero" jsonschema:"true to save a Global rule, which runs on every instance, in place of instance_id"`
 	RuleID     int            `json:"rule_id,omitempty" jsonschema:"the ID of the rule to edit, from list_automations; leave it out to save a new rule"`
 	Rule       jsontext.Value `json:"rule" jsonschema:"the rule as JSON, with the keys of get_automation_reference; an edit keeps each top-level key that this leaves out, a key set to null takes the default of qui, and conditions replaces the stored conditions whole, so it holds every action that the rule keeps"`
 }
@@ -136,7 +142,7 @@ const (
 		"Tell the user."
 )
 
-var saveAutomationSchemas = sync.OnceValues(automationChangeSchemas[saveAutomationInput, saveAutomationOutput])
+var saveAutomationSchemas = sync.OnceValues(automationChangeSchemas[saveAutomationInput, saveAutomationOutput](true))
 
 var saveAutomationTool = namedTool{
 	name:       "save_automation",
@@ -145,11 +151,13 @@ var saveAutomationTool = namedTool{
 		in, out := saveAutomationSchemas()
 		sdk.AddTool(server, &sdk.Tool{
 			Name: c.tool,
-			Description: "Saves a new Automation rule, or an edit of a rule, always as a Dry run, also when the rule says otherwise. An edit of a live rule makes it a Dry run, so it stops acting until the user switches it live in qui. " +
-				"Show the user what the rule matches with preview_automation or dry_run_automation, and save only after the user agrees. " +
-				"It refuses a rule with an enabled externalProgram action.",
+			Description: withGlobal(c.workflowSharing,
+				"Saves a new Automation rule, or an edit of a rule, always as a Dry run, also when the rule says otherwise. An edit of a live rule makes it a Dry run, so it stops acting until the user switches it live in qui. "+
+					"Show the user what the rule matches with preview_automation or dry_run_automation, and save only after the user agrees. "+
+					"It refuses a rule with an enabled externalProgram action.",
+				"With global, it saves a Global rule, which runs on every instance."),
 			Annotations:  &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
-			InputSchema:  in,
+			InputSchema:  in.offered(c.workflowSharing),
 			OutputSchema: out,
 		}, func(ctx context.Context, _ *sdk.CallToolRequest, in saveAutomationInput) (*sdk.CallToolResult, saveAutomationOutput, error) {
 			out, err := saveAutomation(ctx, c, in)
@@ -164,15 +172,15 @@ type storedRuleState struct {
 	DryRun  bool `json:"dryRun"`
 }
 
-func storedRule(ctx context.Context, c toolCaller, req request, ruleID int) (ruleBody, bool, error) {
+func storedRule(ctx context.Context, c toolCaller, owner ruleOwner, ruleID int) (ruleBody, bool, error) {
 	var rules []jsontext.Value
-	if err := c.run(ctx, c.operation(routeListAutomations), req, &rules); err != nil {
+	if err := c.run(ctx, c.operation(owner.list), request{path: owner.path}, &rules); err != nil {
 		return nil, false, err
 	}
 	for _, raw := range rules {
 		var state storedRuleState
 		if err := json.Unmarshal(raw, &state); err != nil {
-			return nil, false, fmt.Errorf("qui answered %s with a rule that this tool cannot read: %w", routeListAutomations, err)
+			return nil, false, fmt.Errorf("qui answered %s with a rule that this tool cannot read: %w", owner.list, err)
 		}
 		if state.ID != ruleID {
 			continue
@@ -181,9 +189,10 @@ func storedRule(ctx context.Context, c toolCaller, req request, ruleID int) (rul
 		if err != nil {
 			return nil, false, err
 		}
+		delete(body, "willNotRunOn")
 		return body, state.Enabled && !state.DryRun, nil
 	}
-	return nil, false, fmt.Errorf("instance %s has no rule %d; list_automations lists its rules", req.path["instanceID"], ruleID)
+	return nil, false, fmt.Errorf("%s has no rule %d; list_automations lists its rules", owner.name, ruleID)
 }
 
 func saveAutomation(ctx context.Context, c toolCaller, in saveAutomationInput) (saveAutomationOutput, error) {
@@ -191,15 +200,19 @@ func saveAutomation(ctx context.Context, c toolCaller, in saveAutomationInput) (
 	if err != nil {
 		return saveAutomationOutput{}, err
 	}
-	req := request{path: pathValues{"instanceID": strconv.Itoa(in.InstanceID)}}
-	route, wasLive := routeCreateAutomation, false
+	owner, err := c.ruleOwner(in.InstanceID, in.Global)
+	if err != nil {
+		return saveAutomationOutput{}, err
+	}
+	req := request{path: maps.Clone(owner.path)}
+	route, wasLive := owner.create, false
 	if in.RuleID != 0 {
-		stored, live, err := storedRule(ctx, c, req, in.RuleID)
+		stored, live, err := storedRule(ctx, c, owner, in.RuleID)
 		if err != nil {
 			return saveAutomationOutput{}, err
 		}
 		maps.Copy(stored, body)
-		body, route, wasLive = stored, routeUpdateAutomation, live
+		body, route, wasLive = stored, owner.update, live
 		req.path["ruleID"] = strconv.Itoa(in.RuleID)
 	}
 	body["dryRun"] = jsontext.Value("true")
