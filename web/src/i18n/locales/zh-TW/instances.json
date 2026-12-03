@@ -541,6 +541,7 @@
       "exportJSON": "匯出 JSON",
       "dragToReorder": "拖拽以重新排序工作流",
       "ruleActions": "{{name}} 的動作",
+      "editRule": "編輯 {{name}}",
       "global": {
         "title": "全域",
         "empty": "尚無全域工作流程。",
@@ -568,7 +569,22 @@
           "actionFailed": "此執行個體上有動作失敗。最近活動會顯示是哪一個。",
           "couldNotRun": "qui 無法在此執行個體上執行該規則。完整錯誤請見 qui 日誌。"
         },
-        "fullError": "完整錯誤"
+        "fullError": "完整錯誤",
+        "addRule": "新增全域工作流程",
+        "moveToGlobal": "移至全域",
+        "nameMarked": "{{name}}（全域）",
+        "pendingHere": "在此等待刪除的全域工作流程：",
+        "pendingLine": "{{name}}：{{waiting}}",
+        "move": {
+          "title": "將「{{name}}」移至全域？",
+          "description": "它會離開 {{instance}}，並在每個實例上執行。它以關閉狀態開始。",
+          "confirm": "移至全域",
+          "failed": "無法移動工作流程。",
+          "doneTitle": "「{{name}}」現在是全域工作流程",
+          "turnedOff": "它已關閉。準備好後，在「全域」列中開啟它。",
+          "sameName": "其他實例上同名的工作流程：",
+          "sameNameLine": "{{instance}} 上的 {{name}}"
+        }
       },
       "actions": {
         "ratioLimit": "分享率限制",
@@ -1641,7 +1657,14 @@
         "setUpFilesystemAccessOrDefault": "請在實例設定中設定本機或 SSH 檔案系統存取，或使用預設（qBittorrent）"
       },
       "trackerMatchInclude": "包含",
-      "trackerMatchExclude": "排除"
+      "trackerMatchExclude": "排除",
+      "global": {
+        "addTitle": "新增全域工作流程",
+        "editTitle": "編輯全域工作流程",
+        "pickerHint": "預覽、試執行和建議使用此實例。",
+        "willNotRunTitle": "此工作流程不會執行的位置",
+        "willNotRunLine": "{{instance}}：「{{field}}」需要 {{requires}}。"
+      }
     },
     "sections": {
       "whenAdding": "新增種子時",

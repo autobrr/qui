@@ -39,7 +39,7 @@ import {
   verticalListSortingStrategy
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { AlertTriangle, ArrowDown, ArrowUp, Braces, Clock, CopyPlus, Download, Folder, GripVertical, MoreVertical, Move, Pause, Pencil, Play, RefreshCcw, Scale, Send, Tag, Terminal, Trash2, Zap } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowUp, Braces, Clock, CopyPlus, Download, Folder, Globe, GripVertical, MoreVertical, Move, Pause, Pencil, Play, RefreshCcw, Scale, Send, Tag, Terminal, Trash2, Zap } from "lucide-react"
 import type { CSSProperties, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
@@ -68,6 +68,7 @@ interface RulePreviewProps {
   onDuplicate: () => void
   otherInstances?: InstanceResponse[]
   onCopyToInstance?: (targetInstanceId: number) => void
+  onMoveToGlobal?: () => void
   onEditJson: () => void
   onExport: () => void
   pendingDeleteCount?: number
@@ -203,6 +204,7 @@ function RulePreview({
   onDuplicate,
   otherInstances = [],
   onCopyToInstance,
+  onMoveToGlobal,
   onEditJson,
   onExport,
   pendingDeleteCount = 0,
@@ -365,6 +367,7 @@ function RulePreview({
             size="icon"
             onClick={onEdit}
             className="h-7 w-7"
+            aria-label={t("preferences.workflowsOverview.editRule", { name: rule.name })}
           >
             <Pencil className="h-3.5 w-3.5" />
           </Button>
@@ -403,6 +406,12 @@ function RulePreview({
                   ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+            )}
+            {onMoveToGlobal && (
+              <DropdownMenuItem onClick={onMoveToGlobal}>
+                <Globe className="h-4 w-4 mr-2" />
+                {t("preferences.workflowsOverview.global.moveToGlobal")}
+              </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={onEditJson}>
               <Braces className="h-4 w-4 mr-2" />

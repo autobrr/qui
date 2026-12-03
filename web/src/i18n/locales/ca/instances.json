@@ -591,6 +591,7 @@
       "exportJSON": "Exporta a JSON",
       "dragToReorder": "Arrossega per reordenar el workflow",
       "ruleActions": "Accions per a {{name}}",
+      "editRule": "Edita {{name}}",
       "global": {
         "title": "Global",
         "empty": "Encara no hi ha workflows globals.",
@@ -618,7 +619,22 @@
           "actionFailed": "Una acció ha fallat en aquesta instància. L'activitat recent indica quina.",
           "couldNotRun": "qui no ha pogut executar la regla en aquesta instància. El registre de qui té l'error complet."
         },
-        "fullError": "Error complet"
+        "fullError": "Error complet",
+        "addRule": "Afegeix un workflow global",
+        "moveToGlobal": "Mou a Global",
+        "nameMarked": "{{name}} (Global)",
+        "pendingHere": "Workflows globals pendents d'eliminar aquí:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "Vols moure \"{{name}}\" a Global?",
+          "description": "Surt de {{instance}} i s'executa a totes les instàncies. Comença desactivat.",
+          "confirm": "Mou a Global",
+          "failed": "No s'ha pogut moure el workflow.",
+          "doneTitle": "\"{{name}}\" ara és un workflow global",
+          "turnedOff": "Està desactivat. Activa'l a la fila Global quan estiguis a punt.",
+          "sameName": "Workflows amb el mateix nom en altres instàncies:",
+          "sameNameLine": "{{name}} a {{instance}}"
+        }
       },
       "actions": {
         "ratioLimit": "Límit de ràtio",
@@ -1329,7 +1345,14 @@
         "setUpFilesystemAccessOrDefault": "Configura l'accés al sistema de fitxers local o per SSH a la configuració de la instància, o fes servir Predeterminat (qBittorrent)"
       },
       "trackerMatchInclude": "Inclou",
-      "trackerMatchExclude": "Exclou"
+      "trackerMatchExclude": "Exclou",
+      "global": {
+        "addTitle": "Afegeix un workflow global",
+        "editTitle": "Edita el workflow global",
+        "pickerHint": "La previsualització, la prova en sec i els suggeriments fan servir aquesta instància.",
+        "willNotRunTitle": "On no s'executarà aquest workflow",
+        "willNotRunLine": "{{instance}}: «{{field}}» necessita {{requires}}."
+      }
     },
     "reannounceOverview": {
       "title": "Reanuncia",

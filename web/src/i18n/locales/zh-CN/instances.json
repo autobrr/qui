@@ -541,6 +541,7 @@
       "exportJSON": "导出 JSON",
       "dragToReorder": "拖拽以重新排序工作流",
       "ruleActions": "{{name}} 的操作",
+      "editRule": "编辑 {{name}}",
       "global": {
         "title": "全局",
         "empty": "还没有全局工作流。",
@@ -568,7 +569,22 @@
           "actionFailed": "此实例上有操作失败。最近活动会显示是哪一个。",
           "couldNotRun": "qui 无法在此实例上运行该规则。完整错误见 qui 日志。"
         },
-        "fullError": "完整错误"
+        "fullError": "完整错误",
+        "addRule": "添加全局工作流",
+        "moveToGlobal": "移至全局",
+        "nameMarked": "{{name}}（全局）",
+        "pendingHere": "在此等待删除的全局工作流：",
+        "pendingLine": "{{name}}：{{waiting}}",
+        "move": {
+          "title": "将“{{name}}”移至全局？",
+          "description": "它会离开 {{instance}}，并在每个实例上运行。它以关闭状态开始。",
+          "confirm": "移至全局",
+          "failed": "无法移动工作流。",
+          "doneTitle": "“{{name}}”现在是全局工作流",
+          "turnedOff": "它已关闭。准备好后，在“全局”行中开启它。",
+          "sameName": "其他实例上同名的工作流：",
+          "sameNameLine": "{{instance}} 上的 {{name}}"
+        }
       },
       "actions": {
         "ratioLimit": "分享率限制",
@@ -1641,7 +1657,14 @@
         "setUpFilesystemAccessOrDefault": "请在实例设置中设置本地或 SSH 文件系统访问，或使用默认（qBittorrent）"
       },
       "trackerMatchInclude": "包含",
-      "trackerMatchExclude": "排除"
+      "trackerMatchExclude": "排除",
+      "global": {
+        "addTitle": "添加全局工作流",
+        "editTitle": "编辑全局工作流",
+        "pickerHint": "预览、试运行和建议使用此实例。",
+        "willNotRunTitle": "此工作流不会运行的位置",
+        "willNotRunLine": "{{instance}}：“{{field}}”需要 {{requires}}。"
+      }
     },
     "sections": {
       "whenAdding": "添加种子时",

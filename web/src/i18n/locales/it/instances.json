@@ -542,6 +542,7 @@
       "exportJSON": "Esporta JSON",
       "dragToReorder": "Trascina per riordinare il workflow",
       "ruleActions": "Azioni per {{name}}",
+      "editRule": "Modifica {{name}}",
       "global": {
         "title": "Globale",
         "empty": "Ancora nessun workflow globale.",
@@ -569,7 +570,22 @@
           "actionFailed": "Un'azione non è riuscita su questa istanza. L'attività recente indica quale.",
           "couldNotRun": "qui non è riuscito a eseguire la regola su questa istanza. Il log di qui contiene l'errore completo."
         },
-        "fullError": "Errore completo"
+        "fullError": "Errore completo",
+        "addRule": "Aggiungi workflow globale",
+        "moveToGlobal": "Sposta in Globale",
+        "nameMarked": "{{name}} (Globale)",
+        "pendingHere": "Workflow globali in attesa di eliminazione qui:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "Spostare \"{{name}}\" in Globale?",
+          "description": "Lascia {{instance}} e viene eseguito su ogni istanza. Parte disattivato.",
+          "confirm": "Sposta in Globale",
+          "failed": "Impossibile spostare il workflow.",
+          "doneTitle": "\"{{name}}\" ora è un workflow globale",
+          "turnedOff": "È disattivato. Attivalo nella riga Globale quando sei pronto.",
+          "sameName": "Workflow con lo stesso nome su altre istanze:",
+          "sameNameLine": "{{name}} su {{instance}}"
+        }
       },
       "actions": {
         "ratioLimit": "Limite di rapporto",
@@ -1684,7 +1700,14 @@
         "setUpFilesystemAccessOrDefault": "Configura l'accesso al filesystem locale o via SSH nelle impostazioni dell'istanza, oppure usa Predefinito (qBittorrent)"
       },
       "trackerMatchInclude": "Includi",
-      "trackerMatchExclude": "Escludi"
+      "trackerMatchExclude": "Escludi",
+      "global": {
+        "addTitle": "Aggiungi workflow globale",
+        "editTitle": "Modifica workflow globale",
+        "pickerHint": "Anteprima, prova a vuoto e suggerimenti usano questa istanza.",
+        "willNotRunTitle": "Dove questo workflow non verrà eseguito",
+        "willNotRunLine": "{{instance}}: \"{{field}}\" richiede {{requires}}."
+      }
     },
     "sections": {
       "whenAdding": "All'aggiunta di un torrent",

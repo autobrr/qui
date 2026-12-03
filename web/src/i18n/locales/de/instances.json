@@ -542,6 +542,7 @@
       "exportJSON": "JSON exportieren",
       "dragToReorder": "Zum Umsortieren des Workflows ziehen",
       "ruleActions": "Aktionen für {{name}}",
+      "editRule": "{{name}} bearbeiten",
       "global": {
         "title": "Global",
         "empty": "Noch keine globalen Workflows.",
@@ -569,7 +570,22 @@
           "actionFailed": "Eine Aktion ist auf dieser Instanz fehlgeschlagen. Die letzten Aktivitäten zeigen, welche.",
           "couldNotRun": "qui konnte die Regel auf dieser Instanz nicht ausführen. Das qui-Log enthält den vollständigen Fehler."
         },
-        "fullError": "Vollständiger Fehler"
+        "fullError": "Vollständiger Fehler",
+        "addRule": "Globalen Workflow hinzufügen",
+        "moveToGlobal": "Nach Global verschieben",
+        "nameMarked": "{{name}} (Global)",
+        "pendingHere": "Globale Workflows, die hier auf Löschen warten:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "„{{name}}“ nach Global verschieben?",
+          "description": "Er verlässt {{instance}} und läuft auf jeder Instanz. Er startet ausgeschaltet.",
+          "confirm": "Nach Global verschieben",
+          "failed": "Der Workflow konnte nicht verschoben werden.",
+          "doneTitle": "„{{name}}“ ist jetzt ein globaler Workflow",
+          "turnedOff": "Er ist ausgeschaltet. Schalte ihn in der Zeile Global ein, wenn du so weit bist.",
+          "sameName": "Workflows mit demselben Namen auf anderen Instanzen:",
+          "sameNameLine": "{{name}} auf {{instance}}"
+        }
       },
       "actions": {
         "ratioLimit": "Ratio-Limit",
@@ -1684,7 +1700,14 @@
         "setUpFilesystemAccessOrDefault": "Richte in den Instanzeinstellungen lokalen oder SSH-Dateisystemzugriff ein oder verwende Standard (qBittorrent)"
       },
       "trackerMatchInclude": "Einschließen",
-      "trackerMatchExclude": "Ausschließen"
+      "trackerMatchExclude": "Ausschließen",
+      "global": {
+        "addTitle": "Globalen Workflow hinzufügen",
+        "editTitle": "Globalen Workflow bearbeiten",
+        "pickerHint": "Vorschau, Testlauf und Vorschläge nutzen diese Instanz.",
+        "willNotRunTitle": "Wo dieser Workflow nicht läuft",
+        "willNotRunLine": "{{instance}}: „{{field}}“ braucht {{requires}}."
+      }
     },
     "sections": {
       "whenAdding": "Beim Hinzufügen eines Torrents",

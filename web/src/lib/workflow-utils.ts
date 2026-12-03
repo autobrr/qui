@@ -55,7 +55,7 @@ export function getRuleActions(rule: AutomationRule): ActionType[] {
 
 export type SwitchedOffActions = Omit<ActionConditions, "schemaVersion" | "grouping" | "tag" | "autoManagement">
 
-export function getSwitchedOffActions(rule: Automation): SwitchedOffActions {
+export function getSwitchedOffActions(rule: AutomationRule): SwitchedOffActions {
   const running = getRuleActions(rule)
   const actions = (Object.keys(ACTION_LABEL_KEYS) as ActionType[])
     .filter(action => action !== "tag" && !running.includes(action) && rule.conditions?.[action] != null)
@@ -68,25 +68,25 @@ export function getSwitchedOffActions(rule: Automation): SwitchedOffActions {
   return switchedOff
 }
 
-function runningActionConditions(rule: Automation): (RuleCondition | null)[] {
+function runningActionConditions(rule: AutomationRule): (RuleCondition | null)[] {
   return getRuleActions(rule).flatMap(action => {
     const entries = action === "tag" ? getRuleTagActions(rule).filter(tag => tag.enabled) : [rule.conditions[action]]
     return entries.map(entry => entry?.condition ?? null)
   })
 }
 
-export function firstActionCondition(rule: Automation): RuleCondition | null {
+export function firstActionCondition(rule: AutomationRule): RuleCondition | null {
   const running = runningActionConditions(rule)
   const conditions = running.length > 0 ? running : switchedOffActionConditions(rule)
   return conditions.find(condition => condition != null) ?? null
 }
 
-function switchedOffActionConditions(rule: Automation): (RuleCondition | null)[] {
+function switchedOffActionConditions(rule: AutomationRule): (RuleCondition | null)[] {
   const { tags = [], ...actions } = getSwitchedOffActions(rule)
   return [...Object.values(actions), ...tags].map(action => action?.condition ?? null)
 }
 
-export function hasMixedActionConditions(rule: Automation): boolean {
+export function hasMixedActionConditions(rule: AutomationRule): boolean {
   const shown = JSON.stringify(firstActionCondition(rule))
   return runningActionConditions(rule).some(condition => JSON.stringify(condition) !== shown)
 }

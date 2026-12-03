@@ -50,7 +50,7 @@ import { downloadBlob, toCsv, type CsvColumn } from "@/lib/csv-export"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
-import { createScopedRule, deleteScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, previewScopedRule, reorderScopedRules, rulesQueryKey, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
+import { createScopedRule, deleteScopedRule, GLOBAL_RULES_QUERY_KEY, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, previewScopedRule, reorderScopedRules, rulesQueryKey, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
 import {
   fromImportFormat,
   getRuleTagActions,
@@ -65,15 +65,15 @@ import {
   toRuleInput
 } from "@/lib/workflow-utils"
 import type { Automation, AutomationActivity, AutomationPreviewInput, AutomationPreviewResult, AutomationPreviewTorrent, AutomationRule, PendingDeleteGroup, PreviewView, RuleCondition } from "@/types"
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
-import { Download, Info, Loader2, Plus, RefreshCcw, Search, Trash2, Upload } from "lucide-react"
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Clock, Download, Info, Loader2, Plus, RefreshCcw, Search, Trash2, Upload } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
 import { toast } from "sonner"
 import { AutomationActivityRunDialog } from "./AutomationActivityRunDialog"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
-import { GlobalRunInstancePicker } from "./GlobalRuleDialogs"
+import { GlobalRunInstancePicker, MoveToGlobalDialog } from "./GlobalRuleDialogs"
 import { GlobalWorkflowsItem } from "./GlobalWorkflowsItem"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
@@ -84,6 +84,10 @@ import { WorkflowJsonEditDialog } from "./WorkflowJsonEditDialog"
 import { RunWorkflowNowDialog, type RunWorkflowNowTarget } from "./RunWorkflowNowDialog"
 import { WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
 import { SortableRuleList, SortableRulePreview } from "./WorkflowRuleRow"
+
+function deletesForReal(rule: AutomationRule): boolean {
+  return rule.enabled && !rule.dryRun && rule.conditions?.delete?.enabled === true
+}
 
 function conditionUsesField(condition: RuleCondition | null | undefined, field: string): boolean {
   if (!condition) return false
@@ -349,8 +353,7 @@ export function WorkflowsOverview() {
 
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingRule, setEditingRule] = useState<Automation | null>(null)
-  const [editingInstanceId, setEditingInstanceId] = useState<number | null>(null)
+  const [editing, setEditing] = useState<{ scope: WorkflowScope; rule: AutomationRule | null; startInstanceId?: number; key: number } | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{ scope: WorkflowScope; rule: AutomationRule } | null>(null)
   const [runNowTarget, setRunNowTarget] = useState<RunWorkflowNowTarget | null>(null)
   const [enableConfirm, setEnableConfirm] = useState<PreviewTarget & {
@@ -419,6 +422,7 @@ export function WorkflowsOverview() {
   const [displayLimitMap, setDisplayLimitMap] = useState<Record<number, number>>({})
   const [activityRunDialog, setActivityRunDialog] = useState<{ instanceId: number; activity: AutomationActivity } | null>(null)
   const [pendingDeletesDialog, setPendingDeletesDialog] = useState<{ instanceId: number; ruleId: number; ruleName: string } | null>(null)
+  const [moveToGlobal, setMoveToGlobal] = useState<{ instanceId: number; rule: AutomationRule } | null>(null)
 
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
@@ -798,6 +802,18 @@ export function WorkflowsOverview() {
     return pendingDeleteQueries[index]?.data?.rules.find((group) => group.ruleId === ruleId)
   }
 
+  const globalRulesQuery = useQuery({
+    queryKey: GLOBAL_RULES_QUERY_KEY,
+    queryFn: () => api.listGlobalAutomations(),
+    staleTime: 30000,
+    enabled: workflowSharing,
+  })
+  const globalDeleteRules = workflowSharing ? (globalRulesQuery.data ?? []).filter(deletesForReal) : []
+  const globalPendingDeletesOn = (instanceId: number) => inCardOrder(globalDeleteRules).flatMap(rule => {
+    const torrents = pendingDeletesOf(instanceId, rule.id)?.torrents ?? []
+    return torrents.length > 0 ? [{ rule, count: torrents.length }] : []
+  })
+
   const handleDeleteOldActivity = async (instanceId: number, days: number) => {
     try {
       const result = await api.deleteAutomationActivity(instanceId, days)
@@ -844,15 +860,8 @@ export function WorkflowsOverview() {
     rule_skipped: "bg-warning/10 text-warning border-warning/20",
   }
 
-  const openCreateDialog = (instanceId: number) => {
-    setEditingInstanceId(instanceId)
-    setEditingRule(null)
-    setDialogOpen(true)
-  }
-
-  const openEditDialog = (instanceId: number, rule: Automation) => {
-    setEditingInstanceId(instanceId)
-    setEditingRule(rule)
+  const openEditor = (scope: WorkflowScope, rule: AutomationRule | null, startInstanceId?: number) => {
+    setEditing(prev => ({ scope, rule, startInstanceId, key: (prev?.key ?? 0) + 1 }))
     setDialogOpen(true)
   }
 
@@ -918,6 +927,8 @@ export function WorkflowsOverview() {
               onDuplicate={(rule) => handleDuplicate(GLOBAL_SCOPE, rule)}
               onEditJson={(rule) => setJsonEdit({ scope: GLOBAL_SCOPE, rule })}
               onExport={handleExport}
+              onAdd={(startInstanceId) => openEditor(GLOBAL_SCOPE, null, startInstanceId)}
+              onEdit={(rule, startInstanceId) => openEditor(GLOBAL_SCOPE, rule, startInstanceId)}
             />
           )}
           {activeInstances.map((instance, index) => <InstanceOutcomeFilter key={instance.id} instanceId={instance.id}>{outcome => {
@@ -944,6 +955,7 @@ export function WorkflowsOverview() {
             const allFilteredEvents = searchedEvents.filter((e) => outcome.matches(outcomeFilterOf(e.outcome)))
             const filteredEvents = allFilteredEvents.slice(0, displayLimit)
             const hasMoreEvents = allFilteredEvents.length > displayLimit
+            const globalPending = globalPendingDeletesOn(instance.id)
 
             return (
               <AccordionItem value={String(instance.id)}>
@@ -999,7 +1011,7 @@ export function WorkflowsOverview() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => openCreateDialog(instance.id)}
+                            onClick={() => openEditor(instanceScope(instance.id), null)}
                           >
                             <Plus className="h-4 w-4 mr-2" />
                             {t("preferences.workflowsOverview.addFirstRule")}
@@ -1030,15 +1042,16 @@ export function WorkflowsOverview() {
                               otherInstances={activeInstances.filter(i => i.id !== instance.id)}
                               onToggle={() => handleToggle(instanceScope(instance.id), rule, instance.id)}
                               isToggling={toggleEnabled.isPending || previewRule.isPending}
-                              onEdit={() => openEditDialog(instance.id, rule)}
+                              onEdit={() => openEditor(instanceScope(instance.id), rule)}
                               onDelete={() => setDeleteConfirm({ scope: instanceScope(instance.id), rule })}
                               onRunDryRun={() => dryRunRule.mutate({ instanceId: instance.id, rule })}
                               onRunNow={() => setRunNowTarget({ instanceId: instance.id, rule })}
                               onDuplicate={() => handleDuplicate(instanceScope(instance.id), rule)}
                               onCopyToInstance={(targetId) => handleCopyToInstance(rule, targetId)}
+                              onMoveToGlobal={workflowSharing ? () => setMoveToGlobal({ instanceId: instance.id, rule }) : undefined}
                               onEditJson={() => setJsonEdit({ scope: instanceScope(instance.id), rule })}
                               onExport={() => handleExport(rule)}
-                              pendingDeleteCount={rule.enabled && !rule.dryRun && rule.conditions?.delete?.enabled ? pendingDeletesOf(instance.id, rule.id)?.torrents.length ?? 0 : 0}
+                              pendingDeleteCount={deletesForReal(rule) ? pendingDeletesOf(instance.id, rule.id)?.torrents.length ?? 0 : 0}
                               onShowPendingDeletes={() => setPendingDeletesDialog({ instanceId: instance.id, ruleId: rule.id, ruleName: rule.name })}
                               disableDrag={disableDrag}
                             />
@@ -1048,7 +1061,7 @@ export function WorkflowsOverview() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => openCreateDialog(instance.id)}
+                            onClick={() => openEditor(instanceScope(instance.id), null)}
                             className="flex-1"
                           >
                             <Plus className="h-4 w-4 mr-2" />
@@ -1065,6 +1078,23 @@ export function WorkflowsOverview() {
                             </Button>
                           )}
                         </div>
+                      </div>
+                    )}
+
+                    {globalPending.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-muted-foreground">{t("preferences.workflowsOverview.global.pendingHere")}</span>
+                        {globalPending.map(({ rule, count }) => {
+                          const name = t("preferences.workflowsOverview.global.nameMarked", { name: rule.name })
+                          return (
+                            <Badge key={rule.id} asChild variant="warning" size="sm" className="cursor-pointer max-w-full">
+                              <button type="button" onClick={() => setPendingDeletesDialog({ instanceId: instance.id, ruleId: rule.id, ruleName: name })}>
+                                <Clock className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{t("preferences.workflowsOverview.global.pendingLine", { name, waiting: t("preferences.pendingDeletes.count", { count }) })}</span>
+                              </button>
+                            </Badge>
+                          )
+                        })}
                       </div>
                     )}
 
@@ -1514,7 +1544,7 @@ export function WorkflowsOverview() {
                                           <span className="text-muted-foreground">{t("preferences.workflowsOverview.programLabel", { name: event.details.programName })}</span>
                                         )}
                                         {event.ruleName && (
-                                          <span className="text-muted-foreground">{t("preferences.workflowsOverview.ruleLabel", { name: event.ruleName })}</span>
+                                          <span className="text-muted-foreground">{t("preferences.workflowsOverview.ruleLabel", { name: event.ruleGlobal ? t("preferences.workflowsOverview.global.nameMarked", { name: event.ruleName }) : event.ruleName })}</span>
                                         )}
                                         {event.details?.paths && (() => {
                                           const paths = Object.entries(event.details.paths as Record<string, number>)
@@ -1561,12 +1591,14 @@ export function WorkflowsOverview() {
         </Accordion>
       </CardContent>
 
-      {editingInstanceId !== null && (
+      {editing && (
         <WorkflowDialog
+          key={editing.key}
           open={dialogOpen}
           onOpenChange={setDialogOpen}
-          instanceId={editingInstanceId}
-          rule={editingRule}
+          scope={editing.scope}
+          startInstanceId={editing.startInstanceId}
+          rule={editing.rule}
         />
       )}
 
@@ -1597,6 +1629,15 @@ export function WorkflowsOverview() {
       )}
 
       <RunWorkflowNowDialog target={runNowTarget} onClose={() => setRunNowTarget(null)} />
+
+      {moveToGlobal && (
+        <MoveToGlobalDialog
+          rule={moveToGlobal.rule}
+          instanceId={moveToGlobal.instanceId}
+          instances={instances}
+          onClose={() => setMoveToGlobal(null)}
+        />
+      )}
 
       <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
         <AlertDialogContent>

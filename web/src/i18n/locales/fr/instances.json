@@ -536,6 +536,7 @@
       "exportJSON": "Exporter JSON",
       "dragToReorder": "Faites glisser pour réorganiser le workflow",
       "ruleActions": "Actions pour {{name}}",
+      "editRule": "Modifier {{name}}",
       "global": {
         "title": "Global",
         "empty": "Aucun workflow global pour l'instant.",
@@ -563,7 +564,22 @@
           "actionFailed": "Une action a échoué sur cette instance. Son activité récente indique laquelle.",
           "couldNotRun": "qui n'a pas pu exécuter la règle sur cette instance. Le journal de qui contient l'erreur complète."
         },
-        "fullError": "Erreur complète"
+        "fullError": "Erreur complète",
+        "addRule": "Ajouter un workflow global",
+        "moveToGlobal": "Déplacer vers Global",
+        "nameMarked": "{{name}} (Global)",
+        "pendingHere": "Workflows globaux en attente de suppression ici :",
+        "pendingLine": "{{name}} : {{waiting}}",
+        "move": {
+          "title": "Déplacer « {{name}} » vers Global ?",
+          "description": "Il quitte {{instance}} et s'exécute sur chaque instance. Il démarre désactivé.",
+          "confirm": "Déplacer vers Global",
+          "failed": "Le workflow n'a pas pu être déplacé.",
+          "doneTitle": "« {{name}} » est maintenant un workflow global",
+          "turnedOff": "Il est désactivé. Activez-le dans la ligne Global quand vous êtes prêt.",
+          "sameName": "Workflows du même nom sur d'autres instances :",
+          "sameNameLine": "{{name}} sur {{instance}}"
+        }
       },
       "actions": {
         "ratioLimit": "Limite de ratio",
@@ -1678,7 +1694,14 @@
         "setUpFilesystemAccessOrDefault": "Configurez un accès au système de fichiers local ou via SSH dans les paramètres de l'instance, ou utilisez Par défaut (qBittorrent)"
       },
       "trackerMatchInclude": "Inclure",
-      "trackerMatchExclude": "Exclure"
+      "trackerMatchExclude": "Exclure",
+      "global": {
+        "addTitle": "Ajouter un workflow global",
+        "editTitle": "Modifier le workflow global",
+        "pickerHint": "L'aperçu, le test à blanc et les suggestions utilisent cette instance.",
+        "willNotRunTitle": "Où ce workflow ne s'exécutera pas",
+        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}."
+      }
     },
     "orphanScan": {
       "configureTitle": "Configurer",

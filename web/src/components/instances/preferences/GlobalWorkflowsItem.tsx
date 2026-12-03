@@ -5,12 +5,13 @@
 
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
 import { GLOBAL_RULES_QUERY_KEY } from "@/lib/workflow-scope"
 import { inCardOrder } from "@/lib/workflow-utils"
 import type { GlobalAutomation, InstanceResponse } from "@/types"
 import { useQuery } from "@tanstack/react-query"
-import { Loader2 } from "lucide-react"
+import { Loader2, Plus } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { GlobalDryRunDialog, RunGlobalWorkflowNowDialog } from "./GlobalRuleDialogs"
@@ -26,6 +27,8 @@ interface GlobalWorkflowsItemProps {
   onDuplicate: (rule: GlobalAutomation) => void
   onEditJson: (rule: GlobalAutomation) => void
   onExport: (rule: GlobalAutomation) => void
+  onAdd: (startInstanceId: number) => void
+  onEdit: (rule: GlobalAutomation, startInstanceId: number) => void
 }
 
 function firstInstanceWhereItRuns(rule: GlobalAutomation, instances: InstanceResponse[]): number | undefined {
@@ -43,6 +46,8 @@ export function GlobalWorkflowsItem({
   onDuplicate,
   onEditJson,
   onExport,
+  onAdd,
+  onEdit,
 }: GlobalWorkflowsItemProps) {
   const { t } = useTranslation("instances")
   const [dryRunRule, setDryRunRule] = useState<{ rule: GlobalAutomation; instanceId: number } | null>(null)
@@ -54,6 +59,20 @@ export function GlobalWorkflowsItem({
   })
   const rules = inCardOrder(rulesQuery.data ?? [])
   const enabledCount = rules.filter(rule => rule.enabled).length
+  const firstInstanceId = instances[0]?.id
+  const addButton = (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={firstInstanceId === undefined}
+      onClick={() => {
+        if (firstInstanceId !== undefined) onAdd(firstInstanceId)
+      }}
+    >
+      <Plus className="h-4 w-4 mr-2" />
+      {t("preferences.workflowsOverview.global.addRule")}
+    </Button>
+  )
 
   return (
     <AccordionItem value="global">
@@ -80,33 +99,38 @@ export function GlobalWorkflowsItem({
             {t("preferences.workflowsOverview.loadingRules")}
           </div>
         ) : rules.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-6 text-center border border-dashed rounded-lg">
+          <div className="flex flex-col items-center justify-center py-6 text-center space-y-2 border border-dashed rounded-lg">
             <p className="text-sm text-muted-foreground">{t("preferences.workflowsOverview.global.empty")}</p>
+            {addButton}
           </div>
         ) : (
-          <SortableRuleList rules={rules} isReordering={isReordering} onReorder={onReorder}>
-            {(rule, disableDrag) => {
-              const previewInstanceId = firstInstanceWhereItRuns(rule, instances)
-              return (
-                <SortableRulePreview
-                  key={rule.id}
-                  rule={rule}
-                  willNotRunOn={rule.willNotRunOn}
-                  onToggle={() => onToggle(rule, previewInstanceId)}
-                  isToggling={isToggling || (!rule.enabled && previewInstanceId === undefined)}
-                  onDelete={() => onDelete(rule)}
-                  onRunDryRun={() => {
-                    if (previewInstanceId !== undefined) setDryRunRule({ rule, instanceId: previewInstanceId })
-                  }}
-                  onRunNow={() => setRunNowRule(rule)}
-                  onDuplicate={() => onDuplicate(rule)}
-                  onEditJson={() => onEditJson(rule)}
-                  onExport={() => onExport(rule)}
-                  disableDrag={disableDrag}
-                />
-              )
-            }}
-          </SortableRuleList>
+          <div className="space-y-2">
+            <SortableRuleList rules={rules} isReordering={isReordering} onReorder={onReorder}>
+              {(rule, disableDrag) => {
+                const previewInstanceId = firstInstanceWhereItRuns(rule, instances)
+                return (
+                  <SortableRulePreview
+                    key={rule.id}
+                    rule={rule}
+                    willNotRunOn={rule.willNotRunOn}
+                    onToggle={() => onToggle(rule, previewInstanceId)}
+                    onEdit={previewInstanceId === undefined ? undefined : () => onEdit(rule, previewInstanceId)}
+                    isToggling={isToggling || (!rule.enabled && previewInstanceId === undefined)}
+                    onDelete={() => onDelete(rule)}
+                    onRunDryRun={() => {
+                      if (previewInstanceId !== undefined) setDryRunRule({ rule, instanceId: previewInstanceId })
+                    }}
+                    onRunNow={() => setRunNowRule(rule)}
+                    onDuplicate={() => onDuplicate(rule)}
+                    onEditJson={() => onEditJson(rule)}
+                    onExport={() => onExport(rule)}
+                    disableDrag={disableDrag}
+                  />
+                )
+              }}
+            </SortableRuleList>
+            <div className="grid">{addButton}</div>
+          </div>
         )}
       </AccordionContent>
 

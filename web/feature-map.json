@@ -399,6 +399,19 @@
         "Pick the instance under On and click Dry run"
       ]
     },
+    "web/src/components/instances/preferences/GlobalRuleDialogs.tsx#MoveToGlobalDialog": {
+      "routes": [
+        "/_authenticated/automations"
+      ],
+      "steps": [
+        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
+        "Open Automations",
+        "Click the name of an instance in the Workflows card",
+        "Open the menu of a workflow and click Move to Global",
+        "Click Move to Global and read the workflows with the same name on other instances",
+        "Click Close. The workflow is in the Global row, turned off"
+      ]
+    },
     "web/src/components/instances/preferences/GlobalRuleDialogs.tsx#RunGlobalWorkflowNowDialog": {
       "routes": [
         "/_authenticated/automations"
@@ -475,7 +488,14 @@
       "routes": [
         "/_authenticated/automations"
       ],
-      "steps": []
+      "steps": [
+        "Open Automations",
+        "Click the name of an instance in the Workflows card",
+        "Click Add rule, or the pencil of a workflow",
+        "For a Global workflow: put workflowSharing in experimentalFeatures in config.toml, restart qui, open the Global row and click Add Global workflow or the pencil of a Global workflow",
+        "In a Global workflow, pick the instance under On for Preview, Dry run and suggestions, and read the instances where it will not run",
+        "Click Create or Save"
+      ]
     },
     "web/src/components/instances/preferences/WorkflowExportDialog.tsx#WorkflowExportDialog": {
       "routes": [

@@ -15,14 +15,14 @@ import {
 } from "@/components/ui/alert-dialog"
 import { api, APIError } from "@/lib/api"
 import { ACTION_LABEL_KEYS, getRuleActions } from "@/lib/workflow-utils"
-import type { Automation } from "@/types"
+import type { AutomationRule } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 export interface RunWorkflowNowTarget {
   instanceId: number
-  rule: Automation
+  rule: AutomationRule
 }
 
 interface RunWorkflowNowDialogProps {

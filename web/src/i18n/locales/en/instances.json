@@ -542,6 +542,7 @@
       "exportJSON": "Export JSON",
       "dragToReorder": "Drag to reorder workflow",
       "ruleActions": "Actions for {{name}}",
+      "editRule": "Edit {{name}}",
       "global": {
         "title": "Global",
         "empty": "No Global workflows yet.",
@@ -569,7 +570,22 @@
           "actionFailed": "An action failed on this instance. Its Recent Activity says which.",
           "couldNotRun": "qui could not run the rule on this instance. The qui log has the full error."
         },
-        "fullError": "Full error"
+        "fullError": "Full error",
+        "addRule": "Add Global workflow",
+        "moveToGlobal": "Move to Global",
+        "nameMarked": "{{name}} (Global)",
+        "pendingHere": "Global workflows waiting to delete here:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "Move \"{{name}}\" to Global?",
+          "description": "It leaves {{instance}} and runs on every instance. It starts turned off.",
+          "confirm": "Move to Global",
+          "failed": "The workflow could not move.",
+          "doneTitle": "\"{{name}}\" is now a Global workflow",
+          "turnedOff": "It is turned off. Turn it on in the Global row when you are ready.",
+          "sameName": "Workflows with the same name on other instances:",
+          "sameNameLine": "{{name}} on {{instance}}"
+        }
       },
       "actions": {
         "ratioLimit": "Ratio limit",
@@ -1684,7 +1700,14 @@
         "setUpFilesystemAccessOrDefault": "Set up local or SSH filesystem access in instance settings, or use Default (qBittorrent)"
       },
       "trackerMatchInclude": "Include",
-      "trackerMatchExclude": "Exclude"
+      "trackerMatchExclude": "Exclude",
+      "global": {
+        "addTitle": "Add Global Workflow",
+        "editTitle": "Edit Global Workflow",
+        "pickerHint": "Preview, Dry run and suggestions use this instance.",
+        "willNotRunTitle": "Where this workflow won't run",
+        "willNotRunLine": "{{instance}}: \"{{field}}\" needs {{requires}}."
+      }
     },
     "sections": {
       "whenAdding": "When adding a torrent",

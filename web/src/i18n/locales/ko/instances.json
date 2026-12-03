@@ -541,6 +541,7 @@
       "exportJSON": "JSON 내보내기",
       "dragToReorder": "드래그하여 워크플로 순서 변경",
       "ruleActions": "{{name}} 작업",
+      "editRule": "{{name}} 편집",
       "global": {
         "title": "전역",
         "empty": "아직 전역 워크플로가 없습니다.",
@@ -568,7 +569,22 @@
           "actionFailed": "이 인스턴스에서 작업이 실패했습니다. 최근 활동에서 어떤 작업인지 확인하세요.",
           "couldNotRun": "qui가 이 인스턴스에서 규칙을 실행하지 못했습니다. 전체 오류는 qui 로그에 있습니다."
         },
-        "fullError": "전체 오류"
+        "fullError": "전체 오류",
+        "addRule": "전역 워크플로 추가",
+        "moveToGlobal": "전역으로 이동",
+        "nameMarked": "{{name}} (전역)",
+        "pendingHere": "여기서 삭제 대기 중인 전역 워크플로:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "\"{{name}}\"을(를) 전역으로 이동할까요?",
+          "description": "{{instance}}에서 빠지고 모든 인스턴스에서 실행됩니다. 꺼진 상태로 시작합니다.",
+          "confirm": "전역으로 이동",
+          "failed": "워크플로를 이동하지 못했습니다.",
+          "doneTitle": "\"{{name}}\"은(는) 이제 전역 워크플로입니다",
+          "turnedOff": "꺼져 있습니다. 준비되면 전역 행에서 켜세요.",
+          "sameName": "다른 인스턴스에 있는 같은 이름의 워크플로:",
+          "sameNameLine": "{{instance}}의 {{name}}"
+        }
       },
       "actions": {
         "ratioLimit": "비율 제한",
@@ -1641,7 +1657,14 @@
         "setUpFilesystemAccessOrDefault": "인스턴스 설정에서 로컬 또는 SSH 파일시스템 접근을 설정하거나 기본값(qBittorrent)을 사용하세요"
       },
       "trackerMatchInclude": "포함",
-      "trackerMatchExclude": "제외"
+      "trackerMatchExclude": "제외",
+      "global": {
+        "addTitle": "전역 워크플로 추가",
+        "editTitle": "전역 워크플로 편집",
+        "pickerHint": "미리 보기, 테스트 실행, 제안은 이 인스턴스를 사용합니다.",
+        "willNotRunTitle": "이 워크플로가 실행되지 않는 곳",
+        "willNotRunLine": "{{instance}}: \"{{field}}\"에는 {{requires}}이(가) 필요합니다."
+      }
     },
     "sections": {
       "whenAdding": "토렌트를 추가할 때",

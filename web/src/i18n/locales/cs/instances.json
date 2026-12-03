@@ -543,6 +543,7 @@
       "exportJSON": "Exportovat JSON",
       "dragToReorder": "Přetáhnout pro seřazení postupu automatizace",
       "ruleActions": "Akce pro {{name}}",
+      "editRule": "Upravit {{name}}",
       "global": {
         "title": "Globální",
         "empty": "Zatím žádné globální workflowy.",
@@ -570,7 +571,22 @@
           "actionFailed": "Na této instanci selhala akce. Nedávná aktivita ukazuje kterou.",
           "couldNotRun": "qui nemohl spustit pravidlo na této instanci. Úplná chyba je v logu qui."
         },
-        "fullError": "Úplná chyba"
+        "fullError": "Úplná chyba",
+        "addRule": "Přidat globální workflow",
+        "moveToGlobal": "Přesunout do globálních",
+        "nameMarked": "{{name}} (globální)",
+        "pendingHere": "Globální workflowy čekající na smazání zde:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "Přesunout „{{name}}“ do globálních?",
+          "description": "Opustí {{instance}} a poběží na každé instanci. Začne vypnutý.",
+          "confirm": "Přesunout do globálních",
+          "failed": "Workflow se nepodařilo přesunout.",
+          "doneTitle": "„{{name}}“ je teď globální workflow",
+          "turnedOff": "Je vypnutý. Zapněte ho v řádku Globální, až budete připraveni.",
+          "sameName": "Workflowy se stejným názvem na jiných instancích:",
+          "sameNameLine": "{{name}} na {{instance}}"
+        }
       },
       "actions": {
         "ratioLimit": "Omezení poměru",
@@ -1734,7 +1750,14 @@
         "setUpFilesystemAccessOrDefault": "Nastavte lokální nebo SSH přístup k souborovému systému v nastavení instance, nebo použijte Výchozí (qBittorrent)"
       },
       "trackerMatchInclude": "Zahrnout",
-      "trackerMatchExclude": "Vyloučit"
+      "trackerMatchExclude": "Vyloučit",
+      "global": {
+        "addTitle": "Přidat globální automatizaci",
+        "editTitle": "Upravit globální automatizaci",
+        "pickerHint": "Náhled, zkušební běh a návrhy používají tuto instanci.",
+        "willNotRunTitle": "Kde se tento workflow nespustí",
+        "willNotRunLine": "{{instance}}: „{{field}}“ vyžaduje {{requires}}."
+      }
     },
     "sections": {
       "whenAdding": "Při přidání torrentu",
