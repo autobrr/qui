@@ -9,6 +9,7 @@
     "integrations": "Integrazioni",
     "clientProxy": "Proxy client",
     "apiKeys": "Chiavi API",
+    "mcp": "MCP",
     "externalPrograms": "Programmi esterni",
     "shares": "Condivisioni",
     "notifications": "Notifiche",
@@ -1358,6 +1359,59 @@
     "deleteDialog": {
       "title": "Eliminare la personalizzazione?",
       "description": "I tracker di {{name}} mostreranno di nuovo i propri domini. Questa azione non può essere annullata."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Consenti a un client MCP, come Claude Code, di leggere e modificare qui.",
+    "enabled": {
+      "label": "Endpoint MCP",
+      "onDescription": "I client MCP possono connettersi all'indirizzo qui sotto.",
+      "offDescription": "Finché è disattivato, nessun client MCP può connettersi."
+    },
+    "address": {
+      "label": "Indirizzo"
+    },
+    "header": {
+      "label": "Header della chiave API",
+      "hint": "Crea una chiave in <keys>Chiavi API</keys>. I suoi permessi decidono cosa può fare il client MCP.",
+      "noKey": "Nessuna chiave API necessaria, perché l'autenticazione è disattivata."
+    },
+    "clients": {
+      "title": "Connetti un client",
+      "description": "Scegli il tuo client MCP e copia la sua configurazione.",
+      "descriptionOff": "Attiva prima l'endpoint MCP, poi scegli il tuo client MCP e copia la sua configurazione.",
+      "pick": "Client MCP",
+      "run": "Esegui questo in un terminale.",
+      "runWithKey": "Esegui questo in un terminale, sostituendo <mono>{{placeholder}}</mono> con una chiave API.",
+      "addToFile": "Aggiungi questo a <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Aggiungi questo a <mono>{{file}}</mono>, sostituendo <mono>{{placeholder}}</mono> con una chiave API.",
+      "addToFileWithVariable": "Aggiungi questo a <mono>{{file}}</mono> e imposta <mono>{{variable}}</mono> su una chiave API nell'ambiente in cui è in esecuzione {{client}}.",
+      "needsVersion": "Richiede {{client}} {{version}} o successivo.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "grokBuild": {
+        "name": "Grok Build"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "t3Code": {
+        "name": "T3 Code"
+      },
+      "other": {
+        "value": "Per un altro client, usa Streamable HTTP con l'indirizzo e l'header qui sopra.",
+        "valueNoKey": "Per un altro client, usa Streamable HTTP con l'indirizzo qui sopra."
+      }
+    },
+    "toasts": {
+      "on": "MCP è attivo",
+      "off": "MCP è disattivato",
+      "saveFailed": "Impossibile salvare le impostazioni MCP"
     }
   }
 }

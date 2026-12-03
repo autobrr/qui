@@ -231,6 +231,8 @@
 {"method":"GET","route":"/logs/files/{filename}","permission":{"area":"logs","level":"read"},"reach":"named tool","tools":["read_logs"]},
 {"method":"GET","route":"/logs/stream","permission":{"area":"logs","level":"read"},"reach":"off limits","reason":"this answers with a stream that never ends, do this in qui"},
 {"method":"POST","route":"/mcp","reach":"off limits","reason":"this is the MCP endpoint itself, do this in qui"},
+{"method":"GET","route":"/mcp-settings","permission":{"area":"settings","level":"read"},"reach":"off limits","reason":"the MCP settings are changed in qui, do this in qui"},
+{"method":"PUT","route":"/mcp-settings","reach":"off limits","reason":"the MCP settings are changed in qui, do this in qui"},
 {"method":"GET","route":"/notifications/events","permission":{"area":"notifications","level":"read"},"reach":"general"},
 {"method":"GET","route":"/notifications/targets","permission":{"area":"notifications","level":"read"},"reach":"general"},
 {"method":"POST","route":"/notifications/targets","permission":{"area":"notifications","level":"write"},"reach":"off limits","reason":"this sets or tests an address that qui or qBittorrent calls with a stored credential, do this in qui"},

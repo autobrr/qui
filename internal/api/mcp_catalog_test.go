@@ -163,8 +163,11 @@ func classify(probed []probedRoute, reachLines []reachLine) (entries []mcp.Catal
 		switch {
 		case probe.browserOnly:
 			entry.Reach, entry.Reason = mcp.ReachOffLimits, reasonBrowserOnly
-			if hasLine {
-				problems = append(problems, entry.Key()+" is Browser-only, so it is Off limits with no line")
+			switch {
+			case hasLine && line.reach == mcp.ReachOffLimits:
+				entry.Reason = line.reason
+			case hasLine:
+				problems = append(problems, entry.Key()+" is Browser-only, so it is Off limits")
 			}
 		case hasLine && line.reach == mcp.ReachNamedTool:
 			entry.Reach, entry.Tools = mcp.ReachNamedTool, line.tools

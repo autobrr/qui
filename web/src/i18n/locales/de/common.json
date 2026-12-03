@@ -708,5 +708,10 @@
   "indexerWait": {
     "unavailableInProwlarr": "In Prowlarr nicht verfügbar bis {{time}}",
     "prowlarrQueryLimit": "Prowlarr-Abfragelimit erreicht"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
   }
 }

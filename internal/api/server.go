@@ -104,6 +104,7 @@ type Server struct {
 	trackerCustomizationStore        *models.TrackerCustomizationStore
 	dashboardSettingsStore           *models.DashboardSettingsStore
 	updateSettingsStore              *models.UpdateSettingsStore
+	mcpSettingsStore                 *models.MCPSettingsStore
 	whatsNewPromptStore              *models.WhatsNewPromptStore
 	clientSettingsStore              *models.ClientSettingsStore
 	themeSettingsStore               *models.ThemeSettingsStore
@@ -169,6 +170,7 @@ type Dependencies struct {
 	TrackerCustomizationStore        *models.TrackerCustomizationStore
 	DashboardSettingsStore           *models.DashboardSettingsStore
 	UpdateSettingsStore              *models.UpdateSettingsStore
+	MCPSettingsStore                 *models.MCPSettingsStore
 	WhatsNewPromptStore              *models.WhatsNewPromptStore
 	ClientSettingsStore              *models.ClientSettingsStore
 	ThemeSettingsStore               *models.ThemeSettingsStore
@@ -254,6 +256,7 @@ func NewServer(deps *Dependencies) *Server {
 		trackerCustomizationStore:        deps.TrackerCustomizationStore,
 		dashboardSettingsStore:           deps.DashboardSettingsStore,
 		updateSettingsStore:              deps.UpdateSettingsStore,
+		mcpSettingsStore:                 deps.MCPSettingsStore,
 		whatsNewPromptStore:              deps.WhatsNewPromptStore,
 		clientSettingsStore:              deps.ClientSettingsStore,
 		themeSettingsStore:               deps.ThemeSettingsStore,
@@ -298,6 +301,22 @@ func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	torrentsHandler := handlers.NewTorrentsHandler(s.syncManager, s.jackettService, s.instanceStore, s.crossSeedService)
 	torrentsHandler.SetInstallPaths(s.config)
 	return torrentsHandler
+}
+
+func (s *Server) requireMCPSetting(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		settings, err := s.mcpSettingsStore.Get(r.Context())
+		if err != nil {
+			log.Error().Err(err).Msg("could not read the MCP settings, so the MCP endpoint answers 500")
+			http.Error(w, "Failed to read the MCP settings", http.StatusInternalServerError)
+			return
+		}
+		if !settings.Enabled {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) mcpHandler(api http.Handler) http.Handler {
@@ -485,6 +504,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	rssHandler := handlers.NewRSSHandler(s.syncManager)
 	rssSSEHandler := handlers.NewRSSSSEHandler(s.syncManager, s.shuttingDown)
 	dashboardSettingsHandler := handlers.NewDashboardSettingsHandler(s.dashboardSettingsStore)
+	mcpSettingsHandler := handlers.NewMCPSettingsHandler(s.mcpSettingsStore)
 	updateChannelHandler := handlers.NewUpdateChannelHandler(s.updateSettingsStore, s.updateService, version.ChannelOf(s.version))
 	clientSettingsHandler := handlers.NewClientSettingsHandler(s.clientSettingsStore, s.activityHub)
 	filterViewHandler := handlers.NewFilterViewHandler(s.filterViewStore)
@@ -557,7 +577,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			})
 		}
 
-		r.With(s.experimental.Require(experimental.MCP), authMiddleware, middleware.APIKeyOnly(s.config.Config)).
+		r.With(s.experimental.Require(experimental.MCP), s.requireMCPSetting, authMiddleware, middleware.APIKeyOnly(s.config.Config)).
 			Post("/mcp", s.mcpHandler(apiRouter).ServeHTTP)
 
 		r.Group(func(r chi.Router) {
@@ -659,6 +679,8 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.With(settings.Write).Delete("/version/whats-new/prompt", versionHandler.DismissWhatsNewPrompt)
 			r.With(settings.Read).Get("/update-channel", updateChannelHandler.Get)
 			r.With(settings.Write).Put("/update-channel", updateChannelHandler.Update)
+			r.With(s.experimental.Require(experimental.MCP), settings.Read).Get("/mcp-settings", mcpSettingsHandler.Get)
+			r.With(s.experimental.Require(experimental.MCP), browserOnly).Put("/mcp-settings", mcpSettingsHandler.Update)
 			r.With(system.Read).Get("/system-notices", systemNoticeHandler.List)
 			r.With(settings.Write).Delete("/system-notices/{kind}", systemNoticeHandler.Dismiss)
 			r.With(system.Read).Get("/application/info", applicationHandler.GetInfo)

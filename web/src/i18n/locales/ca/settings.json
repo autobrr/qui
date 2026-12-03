@@ -9,6 +9,7 @@
     "integrations": "Integracions",
     "clientProxy": "Proxy del client",
     "apiKeys": "Claus API",
+    "mcp": "MCP",
     "externalPrograms": "Programes externs",
     "shares": "Comparticions",
     "notifications": "Notificacions",
@@ -1358,6 +1359,59 @@
     "deleteDialog": {
       "title": "Vols eliminar la personalització?",
       "description": "Els trackers de {{name}} tornaran a mostrar els seus propis dominis. No es pot desfer."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Permet que un client MCP, com ara Claude Code, llegeixi i canviï qui.",
+    "enabled": {
+      "label": "Punt d'accés MCP",
+      "onDescription": "Els clients MCP es poden connectar a l'adreça de sota.",
+      "offDescription": "Mentre està desactivat, cap client MCP no s'hi pot connectar."
+    },
+    "address": {
+      "label": "Adreça"
+    },
+    "header": {
+      "label": "Capçalera de la clau API",
+      "hint": "Crea una clau a <keys>Claus API</keys>. Els seus permisos decideixen què pot fer el client MCP.",
+      "noKey": "No cal cap clau API, perquè l'autenticació està desactivada."
+    },
+    "clients": {
+      "title": "Connecta un client",
+      "description": "Tria el teu client MCP i copia'n la configuració.",
+      "descriptionOff": "Primer activa el punt d'accés MCP; després tria el teu client MCP i copia'n la configuració.",
+      "pick": "Client MCP",
+      "run": "Executa això en un terminal.",
+      "runWithKey": "Executa això en un terminal, amb una clau API en lloc de <mono>{{placeholder}}</mono>.",
+      "addToFile": "Afegeix això a <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Afegeix això a <mono>{{file}}</mono>, amb una clau API en lloc de <mono>{{placeholder}}</mono>.",
+      "addToFileWithVariable": "Afegeix això a <mono>{{file}}</mono> i defineix <mono>{{variable}}</mono> amb una clau API a l'entorn on s'executa {{client}}.",
+      "needsVersion": "Cal {{client}} {{version}} o posterior.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "grokBuild": {
+        "name": "Grok Build"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "t3Code": {
+        "name": "T3 Code"
+      },
+      "other": {
+        "value": "Per a un altre client, fes servir Streamable HTTP amb l'adreça i la capçalera de dalt.",
+        "valueNoKey": "Per a un altre client, fes servir Streamable HTTP amb l'adreça de dalt."
+      }
+    },
+    "toasts": {
+      "on": "MCP està activat",
+      "off": "MCP està desactivat",
+      "saveFailed": "No s'han pogut desar els paràmetres MCP"
     }
   }
 }

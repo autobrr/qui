@@ -9,6 +9,7 @@
     "integrations": "Integrations",
     "clientProxy": "Client proxy",
     "apiKeys": "API keys",
+    "mcp": "MCP",
     "externalPrograms": "External programs",
     "shares": "Shares",
     "notifications": "Notifications",
@@ -1358,6 +1359,59 @@
     "deleteDialog": {
       "title": "Delete customization?",
       "description": "The trackers of {{name}} show their own domains again. You cannot undo this."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Let an MCP client, such as Claude Code, read and change qui.",
+    "enabled": {
+      "label": "MCP endpoint",
+      "onDescription": "MCP clients can connect at the address below.",
+      "offDescription": "While it is off, no MCP client can connect."
+    },
+    "address": {
+      "label": "Address"
+    },
+    "header": {
+      "label": "API key header",
+      "hint": "Make a key in <keys>API keys</keys>. Its permissions decide what the MCP client can do.",
+      "noKey": "No API key needed, because authentication is turned off."
+    },
+    "clients": {
+      "title": "Connect a client",
+      "description": "Pick your MCP client and copy its setup.",
+      "descriptionOff": "Turn the MCP endpoint on first, then pick your MCP client and copy its setup.",
+      "pick": "MCP client",
+      "run": "Run this in a terminal.",
+      "runWithKey": "Run this in a terminal, with an API key in place of <mono>{{placeholder}}</mono>.",
+      "addToFile": "Add this to <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Add this to <mono>{{file}}</mono>, with an API key in place of <mono>{{placeholder}}</mono>.",
+      "addToFileWithVariable": "Add this to <mono>{{file}}</mono>, and set <mono>{{variable}}</mono> to an API key in the environment that {{client}} runs in.",
+      "needsVersion": "Needs {{client}} {{version}} or later.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "grokBuild": {
+        "name": "Grok Build"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "t3Code": {
+        "name": "T3 Code"
+      },
+      "other": {
+        "value": "For another client, use Streamable HTTP with the address and header above.",
+        "valueNoKey": "For another client, use Streamable HTTP with the address above."
+      }
+    },
+    "toasts": {
+      "on": "MCP is on",
+      "off": "MCP is off",
+      "saveFailed": "Could not save the MCP settings"
     }
   }
 }

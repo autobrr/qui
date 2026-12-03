@@ -9,6 +9,7 @@
     "integrations": "통합",
     "clientProxy": "클라이언트 프록시",
     "apiKeys": "API 키",
+    "mcp": "MCP",
     "externalPrograms": "외부 프로그램",
     "shares": "공유",
     "notifications": "알림",
@@ -1346,6 +1347,59 @@
     "deleteDialog": {
       "title": "사용자 지정을 삭제하시겠습니까?",
       "description": "{{name}}의 트래커가 다시 원래 도메인으로 표시됩니다. 이 작업은 취소할 수 없습니다."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Claude Code 같은 MCP 클라이언트가 qui를 읽고 변경하게 합니다.",
+    "enabled": {
+      "label": "MCP 엔드포인트",
+      "onDescription": "MCP 클라이언트가 아래 주소로 연결할 수 있습니다.",
+      "offDescription": "꺼져 있는 동안에는 MCP 클라이언트가 연결할 수 없습니다."
+    },
+    "address": {
+      "label": "주소"
+    },
+    "header": {
+      "label": "API 키 헤더",
+      "hint": "<keys>API 키</keys>에서 키를 만드세요. 키의 권한에 따라 MCP 클라이언트가 할 수 있는 일이 정해집니다.",
+      "noKey": "인증이 꺼져 있으므로 API 키가 필요하지 않습니다."
+    },
+    "clients": {
+      "title": "클라이언트 연결",
+      "description": "MCP 클라이언트를 선택하고 설정을 복사하세요.",
+      "descriptionOff": "먼저 MCP 엔드포인트를 켠 다음, MCP 클라이언트를 선택하고 설정을 복사하세요.",
+      "pick": "MCP 클라이언트",
+      "run": "터미널에서 실행하세요.",
+      "runWithKey": "<mono>{{placeholder}}</mono> 자리에 API 키를 넣어 터미널에서 실행하세요.",
+      "addToFile": "<mono>{{file}}</mono>에 추가하세요.",
+      "addToFileWithKey": "<mono>{{placeholder}}</mono> 자리에 API 키를 넣어 <mono>{{file}}</mono>에 추가하세요.",
+      "addToFileWithVariable": "<mono>{{file}}</mono>에 추가하고, {{client}} 실행 환경에서 <mono>{{variable}}</mono> 값을 API 키로 설정하세요.",
+      "needsVersion": "{{client}} {{version}} 이상이 필요합니다.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "grokBuild": {
+        "name": "Grok Build"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "t3Code": {
+        "name": "T3 Code"
+      },
+      "other": {
+        "value": "다른 클라이언트에서는 위의 주소와 헤더로 Streamable HTTP를 사용하세요.",
+        "valueNoKey": "다른 클라이언트에서는 위의 주소로 Streamable HTTP를 사용하세요."
+      }
+    },
+    "toasts": {
+      "on": "MCP가 켜졌습니다",
+      "off": "MCP가 꺼졌습니다",
+      "saveFailed": "MCP 설정을 저장하지 못했습니다"
     }
   }
 }
