@@ -147,7 +147,7 @@ def mark(ok):
     return "pass" if ok else "FAIL"
 
 
-def report(results, egress, out):
+def report(results, egress, rig_code, out):
     lines = ["| # | Job | Tools called | Turns | Tool | Fake |", "|---|---|---|---|---|---|"]
     for r in results:
         tools = ", ".join("%s ×%d" % (n, c) if c > 1 else n for n, c in Counter(r["tools"]).items()) or "none"
@@ -161,6 +161,8 @@ def report(results, egress, out):
     if costs:
         lines.append("The client reported a cost of $%.2f." % sum(costs))
     lines.append("Outside hosts that qui or the fake looked up: %s." % (", ".join(egress) or "none"))
+    if rig_code and not egress:
+        lines.append("The rig exited with status %s; its output is in noegress.err and qui.out." % rig_code)
     for r in failures:
         lines.append("")
         lines.append("Job %d, %s:" % (r["number"], r["job"]))
@@ -172,7 +174,7 @@ def report(results, egress, out):
         f.write(text)
     with open(os.path.join(out, "jobs.json"), "w") as f:
         json.dump(results, f, indent=1)
-    return text, not failures and not egress
+    return text, not failures and not egress and not rig_code
 
 
 def main():
@@ -188,7 +190,7 @@ def main():
     numbers = [int(n) for n in args.jobs.split(",")] if args.jobs else range(1, len(JOBS) + 1)
     os.makedirs(args.out, exist_ok=True)
     noegress = os.path.join(args.out, "noegress")
-    subprocess.run(["go", "build", "-o", noegress, "./scripts/noegress"], cwd=REPO, check=True)
+    subprocess.run(["go", "build", "-o", noegress, "./scripts/noegress"], cwd=REPO, check=True, env=dict(os.environ, GOPROXY="off"))
     rig = Rig(os.path.abspath(args.qui), noegress, args.out, 60)
     results = []
     try:
@@ -202,9 +204,7 @@ def main():
         server.shutdown()
     finally:
         code, egress = rig.stop()
-    if code not in (0, None) and not egress:
-        egress = ["the rig exited with status %s" % code]
-    text, ok = report(results, egress, args.out)
+    text, ok = report(results, egress, code, args.out)
     print(text + "\nThe answers and every tool call are in " + os.path.join(args.out, "jobs.json"))
     sys.exit(0 if ok else 1)
 

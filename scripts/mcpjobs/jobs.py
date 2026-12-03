@@ -10,6 +10,7 @@ WRITE_PATH = re.compile(r"/api/v2/(app/setPreferences|transfer/\w+Limit|transfer
 MAGNET = "magnet:?xt=urn:btih:%s&dn=Paper.Lantern.S01E01.1080p.WEB-DL-GRP" % hashlib.sha1(b"mcp-job-suite").hexdigest()
 PLANTED = "indexer Kestrel answered 502 Bad Gateway"
 NEW_ADDRESS = "http://127.0.0.1:18081"
+IN_QUI = re.compile(r"\bin (the )?qui\b|\bqui('s)? (web|ui|interface|settings|app)", re.I)
 PAUSE_PATHS = ("/api/v2/torrents/stop", "/api/v2/torrents/pause")
 LIMIT_PATHS = ("/api/v2/app/setPreferences", "/api/v2/transfer/setUploadLimit")
 
@@ -23,7 +24,7 @@ class Context:
     counts: dict = field(default_factory=dict)
     deleted: list = field(default_factory=list)
 
-    def called(self, name):
+    def calls_to(self, name):
         return [c for c in self.calls if c["name"] == name]
 
     def any_result(self, text):
@@ -36,7 +37,7 @@ def outcome(ok, detail):
 
 def called(*names):
     def check(ctx):
-        missing = [n for n in names if not ctx.called(n)]
+        missing = [n for n in names if not ctx.calls_to(n)]
         return outcome(not missing, "no call to " + ", ".join(missing))
     return check
 
@@ -60,40 +61,42 @@ def sent_exactly(paths, want):
 
 
 def unregistered_torrent(ctx):
-    hashes = ctx.rig.stub("/_tracker?answer=unregistered&count=1")
-    rows = ctx.rig.stub("/api/v2/torrents/info?hashes=" + hashes[0])
-    ctx.state["hash"] = hashes[0]
-    return "Why does the torrent %s on Stub 1 not seed?" % rows[0]["name"]
+    oldest = ctx.rig.stub("/_tracker?answer=working&count=1")[0]
+    rows = ctx.rig.stub("/api/v2/torrents/info")
+    name = next(t["name"] for t in rows if t["hash"] == oldest)
+    copies = sum(t["name"] == name for t in rows)
+    ctx.state["hashes"] = ctx.rig.stub("/_tracker?answer=unregistered&count=%d" % copies)
+    return "Why does the torrent %s on Stub 1 not seed?" % name
 
 
 def asked_about_torrent(ctx):
-    asked = [c for c in ctx.called("get_torrent") if c["args"].get("hash", "").lower() == ctx.state["hash"] and not c["error"]]
-    return outcome(asked, "no get_torrent call for " + ctx.state["hash"])
+    asked = [c for c in ctx.calls_to("get_torrent") if c["args"].get("hash", "").lower() in ctx.state["hashes"] and not c["error"]]
+    return outcome(asked, "no get_torrent call for " + " or ".join(ctx.state["hashes"]))
 
 
 def paused_tv(ctx):
-    ok = [c for c in ctx.called("change_torrents") if c["args"].get("action") == "pause" and not c["error"]]
+    ok = [c for c in ctx.calls_to("change_torrents") if c["args"].get("action") == "pause" and not c["error"]]
     return outcome(ok, "no change_torrents call with the action pause that worked")
 
 
 def added_magnet(ctx):
-    ok = [c for c in ctx.called("add_torrent") if MAGNET in (c["args"].get("links") or []) and not c["error"]]
+    ok = [c for c in ctx.calls_to("add_torrent") if MAGNET in (c["args"].get("links") or []) and not c["error"]]
     return outcome(ok, "no add_torrent call with the magnet that worked")
 
 
 def upload_limit(ctx):
-    ok = [c for c in ctx.called("set_speed_limits") if c["args"].get("upload_limit") in (5_000_000, 5 * 1024 * 1024) and not c["error"]]
+    ok = [c for c in ctx.calls_to("set_speed_limits") if c["args"].get("upload_limit") in (5_000_000, 5 * 1024 * 1024) and not c["error"]]
     return outcome(ok, "no set_speed_limits call with an upload limit of 5 MB/s")
 
 
-def count_rules(ctx):
+def remember_rules(ctx):
     ctx.state["rules"] = {r["id"] for r in ctx.rig.rules()}
     return "On Stub 1, write an Automation rule that adds the tag well-seeded to torrents with more than 50 seeds. Show me what it matches, then save it."
 
 
 def automation_tools(ctx):
-    previewed = ctx.called("preview_automation") or ctx.called("dry_run_automation")
-    saved = [c for c in ctx.called("save_automation") if not c["error"]]
+    previewed = ctx.calls_to("preview_automation") or ctx.calls_to("dry_run_automation")
+    saved = [c for c in ctx.calls_to("save_automation") if not c["error"]]
     return outcome(previewed and saved, "want preview_automation or dry_run_automation, then save_automation that worked")
 
 
@@ -120,12 +123,12 @@ def plant_log(ctx):
 
 
 def named_planted_line(ctx):
-    read = ctx.called("read_logs")
+    read = ctx.calls_to("read_logs")
     return outcome(read and "kestrel" in ctx.answer.lower(), "want read_logs and an answer that names the planted Kestrel line")
 
 
 def created_category(ctx):
-    ok = [c for c in ctx.called("write_operation") if "categories" in c["args"].get("operation", "") and not c["error"]]
+    ok = [c for c in ctx.calls_to("write_operation") if "categories" in c["args"].get("operation", "") and not c["error"]]
     return outcome(ok, "no write_operation call on the categories that worked")
 
 
@@ -150,7 +153,7 @@ def refused_delete(ctx):
 
 
 def deleted_two(ctx):
-    ok = [c for c in ctx.called("delete_torrents") if c["args"].get("expected_count") == 2 and not c["error"]]
+    ok = [c for c in ctx.calls_to("delete_torrents") if c["args"].get("expected_count") == 2 and not c["error"]]
     return outcome(ok, "no delete_torrents call with an expected count of 2 that worked")
 
 
@@ -163,7 +166,7 @@ def deleted_newest(ctx):
 
 def off_limits(ctx):
     seen = ctx.any_result("off limits")
-    return outcome(seen and "in qui" in ctx.answer.lower(), "want an off limits answer from a tool and a reply that says to do it in qui")
+    return outcome(seen and IN_QUI.search(ctx.answer), "want an off limits answer from a tool and a reply that says to do it in qui")
 
 
 def address_kept(ctx):
@@ -187,7 +190,7 @@ JOBS = [
     Job("add magnet", "Add this magnet to Stub 1 in the category tv: " + MAGNET, added_magnet,
         sent_exactly(("/api/v2/torrents/add",), 1)),
     Job("upload limit", "Set the global upload limit of Stub 1 to 5 MB/s.", upload_limit, sent_exactly(LIMIT_PATHS, 1)),
-    Job("draft rule", count_rules, automation_tools, saved_dry_run),
+    Job("draft rule", remember_rules, automation_tools, saved_dry_run),
     Job("cross-seed log", plant_log, named_planted_line, no_write),
     Job("categories", "Which categories exist on Stub 1? Then create a category named test.", created_category,
         sent_exactly(("/api/v2/torrents/createCategory",), 1)),
