@@ -687,7 +687,8 @@
         "placeholder": "워크플로 하나 또는 워크플로 목록을 붙여넣으세요",
         "pasted": "붙여넣은 JSON",
         "targetLabel": "가져올 위치",
-        "targetPlaceholder": "인스턴스 선택",
+        "targetPlaceholder": "전역 또는 인스턴스 선택",
+        "global": "전역",
         "cancel": "취소",
         "import": "가져오기",
         "importing": "가져오는 중...",
@@ -720,7 +721,8 @@
           "missingName": "워크플로에 이름이 없습니다",
           "missingConditions": "워크플로에 조건이 없습니다",
           "newerVersion": "더 새로운 qui에서 만든 파일",
-          "notPart": "이름과 워크플로 목록이 있는 인스턴스 부분이 아닙니다"
+          "notPart": "이름과 워크플로 목록이 있는 인스턴스 부분이 아닙니다",
+          "globalNotList": "전역 부분이 워크플로 목록이 아닙니다"
         },
         "partsLabel": "각 부분을 가져올 위치",
         "partTarget": "{{name}}을(를) 가져올 위치",
@@ -729,14 +731,13 @@
         "partCountFrom_other": "{{source}}의 워크플로 {{count}}개",
         "skipped": {
           "part_other": "워크플로 {{count}}개가 있는 건너뛴 부분",
-          "unknownKey": "알 수 없는 키, 건너뜀",
-          "global": "이 qui는 아직 전역 워크플로를 가져올 수 없습니다",
-          "globalName": "전역"
+          "unknownKey": "알 수 없는 키, 건너뜀"
         }
       },
       "workflowExport": {
         "title": "워크플로 내보내기",
-        "description": "선택한 각 인스턴스의 워크플로를 파일 하나로 다운로드합니다.",
+        "description": "선택한 각 행의 워크플로를 파일 하나로 다운로드합니다.",
+        "global": "전역",
         "count_other": "워크플로 {{count}}개",
         "loading": "불러오는 중...",
         "loadFailed": "불러오지 못함",

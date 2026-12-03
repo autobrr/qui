@@ -15,8 +15,6 @@ import {
 import { JsonEditor } from "@/components/ui/json-editor"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { api } from "@/lib/api"
-import { invalidateWorkflows, loadWorkflowNames } from "@/lib/workflow-utils"
 import {
   defaultPartTarget,
   planWorkflowImport,
@@ -24,11 +22,14 @@ import {
   sendWorkflowImport,
   type ImportLine,
   type ImportSource,
+  type ImportTarget,
   type ImportTargets,
   type PartTarget
 } from "@/lib/workflow-import"
+import type { RulePart } from "@/lib/workflow-rule-file"
+import { createScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, rulesQueryKey, type WorkflowScope } from "@/lib/workflow-scope"
 import type { InstanceResponse } from "@/types"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { FileUp, Loader2, Upload } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -49,13 +50,27 @@ async function readSource(file: File, id: string): Promise<ImportSource> {
 
 type ChosenTargets = Omit<ImportTargets, "takenNames">
 
-function partTargetOf(value: string): PartTarget {
-  return value === "skip" ? "skip" : Number(value)
+function targetOf(value: string): ImportTarget {
+  return value === "global" ? "global" : Number(value)
 }
 
-function chosenTargetIds(chosen: ChosenTargets): number[] {
-  const ids = Object.values(chosen.parts).filter(target => target !== "skip")
-  return [...new Set(chosen.plain === null ? ids : [chosen.plain, ...ids])]
+function partTargetOf(value: string): PartTarget {
+  return value === "skip" ? "skip" : targetOf(value)
+}
+
+function scopeOf(target: ImportTarget): WorkflowScope {
+  return target === "global" ? GLOBAL_SCOPE : instanceScope(target)
+}
+
+async function currentRuleNames(queryClient: QueryClient, target: ImportTarget): Promise<string[]> {
+  const scope = scopeOf(target)
+  await queryClient.invalidateQueries({ queryKey: rulesQueryKey(scope), exact: true, refetchType: "all" }, { throwOnError: true })
+  return loadRuleNames(queryClient, scope)
+}
+
+function chosenTargets(chosen: ChosenTargets): ImportTarget[] {
+  const targets = Object.values(chosen.parts).filter(target => target !== "skip")
+  return [...new Set(chosen.plain === null ? targets : [chosen.plain, ...targets])]
 }
 
 export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImportDialogProps) {
@@ -75,29 +90,32 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
   const inputs = useMemo(() => readImportInputs(sources), [sources])
   const showPlainTarget = inputs.needsPlainTarget || !inputs.hasRuleFile
   const severalSources = new Set(inputs.parts.map(part => part.source)).size > 1
-  const partPick = (key: string, name: string) => partPicks[key] ?? String(defaultPartTarget(name, instances))
+  const partPick = (key: string, part: RulePart) => partPicks[key] ?? String(defaultPartTarget(part, instances))
+  const globalName = t("preferences.workflowsOverview.workflowImport.global")
+  const targetName = (target: ImportTarget) => target === "global" ? globalName : instances.find(instance => instance.id === target)?.name ?? null
+  const partName = (part: RulePart) => part.kind === "global" ? globalName : part.name
 
   const runImport = useMutation({
     mutationFn: async (chosen: ChosenTargets): Promise<ImportLine[]> => {
-      const targetIds = chosenTargetIds(chosen)
-      const takenNames = new Map(await Promise.all(targetIds.map(async id => [id, await loadWorkflowNames(queryClient, id)] as const)))
+      const targets = chosenTargets(chosen)
+      const takenNames = new Map(await Promise.all(targets.map(async target => [target, await currentRuleNames(queryClient, target)] as const)))
       const steps = planWorkflowImport(sources, { ...chosen, takenNames })
       try {
-        return await sendWorkflowImport(steps, (id, payload) => api.createAutomation(id, payload))
+        return await sendWorkflowImport(steps, (target, payload) => createScopedRule(scopeOf(target), payload))
       } finally {
-        for (const id of targetIds) invalidateWorkflows(queryClient, id)
+        for (const target of targets) invalidateRules(queryClient, scopeOf(target))
       }
     },
   })
 
-  const usedTargets = runImport.variables ? chosenTargetIds(runImport.variables) : []
-  const importedInto = usedTargets.length === 1 ? instances.find(instance => instance.id === usedTargets[0])?.name ?? null : null
+  const usedTargets = runImport.variables ? chosenTargets(runImport.variables) : []
+  const importedInto = usedTargets.length === 1 ? targetName(usedTargets[0]) : null
   const hasInput = files.length > 0 || paste.trim() !== ""
 
   const startImport = () => {
     runImport.mutate({
-      plain: showPlainTarget && target ? Number(target) : null,
-      parts: Object.fromEntries(inputs.parts.map(part => [part.key, partTargetOf(partPick(part.key, part.name))])),
+      plain: showPlainTarget && target ? targetOf(target) : null,
+      parts: Object.fromEntries(inputs.parts.map(part => [part.key, partTargetOf(partPick(part.key, part.part))])),
     })
   }
 
@@ -123,7 +141,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
 
         {runImport.data ? (
           <div key="result" className="min-h-0 flex-1 overflow-y-auto">
-            <WorkflowImportResult lines={runImport.data} targetName={importedInto} instances={instances} />
+            <WorkflowImportResult lines={runImport.data} importedInto={importedInto} targetName={targetName} />
           </div>
         ) : (
           <div key="inputs" className="flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto">
@@ -166,6 +184,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
                   <SelectValue placeholder={t("preferences.workflowsOverview.workflowImport.targetPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="global">{globalName}</SelectItem>
                   {instances.map(instance => (
                     <SelectItem key={instance.id} value={String(instance.id)}>{instance.name}</SelectItem>
                   ))}
@@ -180,7 +199,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
                   {inputs.parts.map(part => (
                     <li key={part.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)] items-center gap-3 px-3 py-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
                       <div className="min-w-0 text-sm">
-                        <div className="break-words font-medium">{part.name}</div>
+                        <div className="break-words font-medium">{partName(part.part)}</div>
                         <div className="break-words text-xs text-muted-foreground">
                           {severalSources
                             ? t("preferences.workflowsOverview.workflowImport.partCountFrom", { count: part.count, source: part.source })
@@ -188,15 +207,16 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
                         </div>
                       </div>
                       <Select
-                        value={partPick(part.key, part.name)}
+                        value={partPick(part.key, part.part)}
                         onValueChange={value => setPartPicks(picks => ({ ...picks, [part.key]: value }))}
                         disabled={runImport.isPending}
                       >
-                        <SelectTrigger className="w-full" aria-label={t("preferences.workflowsOverview.workflowImport.partTarget", { name: part.name })}>
+                        <SelectTrigger className="w-full" aria-label={t("preferences.workflowsOverview.workflowImport.partTarget", { name: partName(part.part) })}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="skip">{t("preferences.workflowsOverview.workflowImport.skip")}</SelectItem>
+                          <SelectItem value="global">{globalName}</SelectItem>
                           {instances.map(instance => (
                             <SelectItem key={instance.id} value={String(instance.id)}>{instance.name}</SelectItem>
                           ))}

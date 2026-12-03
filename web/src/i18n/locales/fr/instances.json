@@ -702,7 +702,8 @@
         "placeholder": "Collez un workflow ou une liste de workflows",
         "pasted": "JSON collé",
         "targetLabel": "Importer dans",
-        "targetPlaceholder": "Choisir une instance",
+        "targetPlaceholder": "Choisir Global ou une instance",
+        "global": "Global",
         "cancel": "Annuler",
         "import": "Importer",
         "importing": "Importation...",
@@ -739,7 +740,8 @@
           "missingName": "Le workflow n'a pas de nom",
           "missingConditions": "Le workflow n'a pas de conditions",
           "newerVersion": "Créé par un qui plus récent",
-          "notPart": "Pas une partie d'instance avec un nom et une liste de workflows"
+          "notPart": "Pas une partie d'instance avec un nom et une liste de workflows",
+          "globalNotList": "La partie globale n'est pas une liste de workflows"
         },
         "partsLabel": "Destination de chaque partie",
         "partTarget": "Importer {{name}} dans",
@@ -751,14 +753,13 @@
         "skipped": {
           "part_one": "Partie ignorée avec {{count}} workflow",
           "part_other": "Partie ignorée avec {{count}} workflows",
-          "unknownKey": "Clé inconnue, ignorée",
-          "global": "Ce qui ne peut pas encore importer de workflows globaux",
-          "globalName": "Global"
+          "unknownKey": "Clé inconnue, ignorée"
         }
       },
       "workflowExport": {
         "title": "Exporter des workflows",
-        "description": "Télécharge un fichier avec les workflows de chaque instance choisie.",
+        "description": "Télécharge un fichier avec les workflows de chaque ligne choisie.",
+        "global": "Global",
         "count_one": "{{count}} workflow",
         "count_other": "{{count}} workflows",
         "loading": "Chargement...",

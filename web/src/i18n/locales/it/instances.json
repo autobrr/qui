@@ -708,7 +708,8 @@
         "placeholder": "Incolla un workflow o un elenco di workflow",
         "pasted": "JSON incollato",
         "targetLabel": "Importa in",
-        "targetPlaceholder": "Scegli un'istanza",
+        "targetPlaceholder": "Scegli Globale o un'istanza",
+        "global": "Globale",
         "cancel": "Annulla",
         "import": "Importa",
         "importing": "Importazione...",
@@ -745,7 +746,8 @@
           "missingName": "Il workflow non ha un nome",
           "missingConditions": "Il workflow non ha condizioni",
           "newerVersion": "Creato da un qui più recente",
-          "notPart": "Non è una parte di istanza con un nome e un elenco di workflow"
+          "notPart": "Non è una parte di istanza con un nome e un elenco di workflow",
+          "globalNotList": "La parte globale non è un elenco di workflow"
         },
         "partsLabel": "Dove va ogni parte",
         "partTarget": "Importa {{name}} in",
@@ -757,14 +759,13 @@
         "skipped": {
           "part_one": "Parte saltata con {{count}} workflow",
           "part_other": "Parte saltata con {{count}} workflow",
-          "unknownKey": "Chiave sconosciuta, saltata",
-          "global": "Questo qui non può ancora importare workflow globali",
-          "globalName": "Globale"
+          "unknownKey": "Chiave sconosciuta, saltata"
         }
       },
       "workflowExport": {
         "title": "Esporta workflow",
-        "description": "Scarica un file con i workflow di ogni istanza scelta.",
+        "description": "Scarica un file con i workflow di ogni riga scelta.",
+        "global": "Globale",
         "count_one": "{{count}} workflow",
         "count_other": "{{count}} workflow",
         "loading": "Caricamento...",

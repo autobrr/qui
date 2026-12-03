@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
-import type { Automation, AutomationInput } from "@/types"
+import type { Automation, AutomationInput, GlobalAutomation } from "@/types"
 
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
@@ -19,9 +19,17 @@ const mocks = vi.hoisted(() => ({
   trackerData: { data: undefined },
   features: [] as string[],
   rules: [] as Automation[],
-  creates: [] as { instanceId: number; payload: AutomationInput; startedWhileBusy: boolean }[],
+  globalRules: [] as GlobalAutomation[],
+  creates: [] as { target: number | "global"; payload: AutomationInput; startedWhileBusy: boolean }[],
   busy: false,
   hold: null as Promise<void> | null,
+  async create(target: number | "global", payload: AutomationInput) {
+    mocks.creates.push({ target, payload, startedWhileBusy: mocks.busy })
+    mocks.busy = true
+    await (mocks.hold ?? new Promise(resolve => setTimeout(resolve, 0)))
+    mocks.busy = false
+    if (payload.name === "Refused") throw new Error("conditions: mixed conditions")
+  },
 }))
 
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
@@ -38,15 +46,16 @@ vi.mock("@/lib/api", () => ({
   api: {
     getApplicationInfo: () => Promise.resolve({ experimentalFeatures: mocks.features }),
     listAutomations: () => Promise.resolve(mocks.rules),
+    listGlobalAutomations: () => Promise.resolve(mocks.globalRules),
     getAutomationActivity: () => Promise.resolve([]),
     getPendingDeletes: () => Promise.resolve({ rules: [] }),
     createAutomation: async (instanceId: number, payload: AutomationInput) => {
-      mocks.creates.push({ instanceId, payload, startedWhileBusy: mocks.busy })
-      mocks.busy = true
-      await (mocks.hold ?? new Promise(resolve => setTimeout(resolve, 0)))
-      mocks.busy = false
-      if (payload.name === "Refused") throw new Error("conditions: mixed conditions")
+      await mocks.create(instanceId, payload)
       return { ...payload, id: mocks.creates.length, instanceId }
+    },
+    createGlobalAutomation: async (payload: AutomationInput) => {
+      await mocks.create("global", payload)
+      return { ...payload, id: mocks.creates.length }
     },
   },
 }))
@@ -60,6 +69,7 @@ beforeEach(() => {
 afterEach(() => {
   mocks.features = []
   mocks.rules = []
+  mocks.globalRules = []
   mocks.creates = []
   mocks.busy = false
   mocks.hold = null
@@ -138,7 +148,7 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
 
     await within(dialog).findByText("2 workflows imported into seedbox")
     expect(within(dialog).getByText("1 failed")).toBeTruthy()
-    expect(mocks.creates.map(create => [create.instanceId, create.payload.name, create.payload.enabled])).toEqual([
+    expect(mocks.creates.map(create => [create.target, create.payload.name, create.payload.enabled])).toEqual([
       [1, "First", false],
       [1, "taken (imported)", false],
       [1, "Refused", false],
@@ -171,7 +181,7 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
     fireEvent.click(importButton)
 
     await within(dialog).findByText("1 workflow imported into archive")
-    expect(mocks.creates.map(create => create.instanceId)).toEqual([2])
+    expect(mocks.creates.map(create => create.target)).toEqual([2])
   })
 
   it("names the instance that the import went to when the picker is touched while it runs", async () => {
@@ -203,7 +213,7 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
     release()
 
     await within(dialog).findByText("1 workflow imported into seedbox")
-    expect(mocks.creates.map(create => create.instanceId)).toEqual([1])
+    expect(mocks.creates.map(create => create.target)).toEqual([1])
   })
 
   it("keeps Import off until the chosen files are read", async () => {
@@ -281,6 +291,57 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
     expect(within(dialog).getByText("1 skipped")).toBeTruthy()
     expect(within(dialog).getByText("old box")).toBeTruthy()
     expect(within(dialog).getByText("Skipped part with 2 workflows")).toBeTruthy()
-    expect(mocks.creates.map(create => [create.instanceId, create.payload.name, create.payload.enabled])).toEqual([[1, "Tidy", false]])
+    expect(mocks.creates.map(create => [create.target, create.payload.name, create.payload.enabled])).toEqual([[1, "Tidy", false]])
+  })
+
+  it("sends the global part of a Rule file to Global and clashes its names only with Global", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.rules = [rule("Tidy")]
+    mocks.globalRules = [{ ...rule("Clean"), willNotRunOn: [] }]
+    const { container } = await renderOverview()
+    fireEvent.click(await headerImport(container))
+
+    const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
+    const ruleFile = {
+      quiWorkflows: 1,
+      global: [{ name: "Tidy", conditions: { schemaVersion: "1" }, enabled: true }, { name: "Clean", conditions: { schemaVersion: "1" } }],
+      instances: [{ name: "seedbox", workflows: [{ name: "Clean", conditions: { schemaVersion: "1" } }] }],
+    }
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
+
+    expect(within(within(dialog).getByRole("combobox", { name: "Import Global into" })).getByText("Global")).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
+
+    await within(dialog).findByText("3 workflows imported")
+    expect(mocks.creates.map(create => [create.target, create.payload.name, create.payload.enabled])).toEqual([
+      ["global", "Tidy", false],
+      ["global", "Clean (imported)", false],
+      [1, "Clean", false],
+    ])
+    expect(within(dialog).getAllByText("Global")).toHaveLength(2)
+    expect(within(dialog).getByText("seedbox")).toBeTruthy()
+  })
+
+  it("reads the current names of each target before it renames, also after the lists were loaded", async () => {
+    mocks.features = ["workflowSharing"]
+    const { container } = await renderOverview()
+    fireEvent.click(await screen.findByRole("button", { name: /^Global/ }))
+    await screen.findByText("No Global workflows yet.")
+    await screen.findByRole("button", { name: ADD_FIRST_RULE })
+    mocks.rules = [rule("Tidy")]
+    mocks.globalRules = [{ ...rule("Clean"), willNotRunOn: [] }]
+    fireEvent.click(await headerImport(container))
+
+    const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
+    const ruleFile = {
+      quiWorkflows: 1,
+      global: [{ name: "Clean", conditions: { schemaVersion: "1" } }],
+      instances: [{ name: "seedbox", workflows: [{ name: "Tidy", conditions: { schemaVersion: "1" } }] }],
+    }
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
+
+    await within(dialog).findByText("2 workflows imported")
+    expect(mocks.creates.map(create => [create.target, create.payload.name])).toEqual([["global", "Clean (imported)"], [1, "Tidy (imported)"]])
   })
 })

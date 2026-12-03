@@ -4,8 +4,7 @@
  */
 
 import { ACTION_LABEL_KEYS } from "@/lib/workflow-utils"
-import type { ImportLine, ImportNote, ImportProblem, SkipReason } from "@/lib/workflow-import"
-import type { InstanceResponse } from "@/types"
+import type { ImportLine, ImportNote, ImportProblem, ImportTarget, SkipReason } from "@/lib/workflow-import"
 import { AlertTriangle, CheckCircle2, MinusCircle, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -19,32 +18,29 @@ const PROBLEM_KEYS: Record<ImportProblem, string> = {
   missingConditions: "preferences.workflowsOverview.workflowImport.problems.missingConditions",
   newerVersion: "preferences.workflowsOverview.workflowImport.problems.newerVersion",
   notPart: "preferences.workflowsOverview.workflowImport.problems.notPart",
+  globalNotList: "preferences.workflowsOverview.workflowImport.problems.globalNotList",
 }
 
 interface WorkflowImportResultProps {
   lines: ImportLine[]
-  targetName: string | null
-  instances: InstanceResponse[]
+  importedInto: string | null
+  targetName: (target: ImportTarget) => string | null
 }
 
-export function WorkflowImportResult({ lines, targetName, instances }: WorkflowImportResultProps) {
+export function WorkflowImportResult({ lines, importedInto, targetName }: WorkflowImportResultProps) {
   const { t } = useTranslation("instances")
   const severalSources = new Set(lines.map(line => line.source)).size > 1
   const imported = lines.filter(line => line.status === "imported").length
   const failed = lines.filter(line => line.status === "failed").length
   const skipped = lines.length - imported - failed
-  const instanceName = (instanceId: number | null) => instances.find(instance => instance.id === instanceId)?.name ?? null
-
   const skipName = (reason: SkipReason) => {
-    if (reason.kind === "part") return reason.name
     if (reason.kind === "unknownKey") return reason.key
-    return t("preferences.workflowsOverview.workflowImport.skipped.globalName")
+    return reason.part.kind === "global" ? t("preferences.workflowsOverview.workflowImport.global") : reason.part.name
   }
 
   const skipText = (reason: SkipReason) => {
     if (reason.kind === "part") return t("preferences.workflowsOverview.workflowImport.skipped.part", { count: reason.count })
-    if (reason.kind === "unknownKey") return t("preferences.workflowsOverview.workflowImport.skipped.unknownKey")
-    return t("preferences.workflowsOverview.workflowImport.skipped.global")
+    return t("preferences.workflowsOverview.workflowImport.skipped.unknownKey")
   }
 
   const noteText = (note: ImportNote) => {
@@ -66,9 +62,9 @@ export function WorkflowImportResult({ lines, targetName, instances }: WorkflowI
     <div className="space-y-3">
       <p className="text-sm">
         <span className="font-medium">
-          {targetName === null
+          {importedInto === null
             ? t("preferences.workflowsOverview.workflowImport.summary.importedAny", { count: imported })
-            : t("preferences.workflowsOverview.workflowImport.summary.imported", { count: imported, instance: targetName })}
+            : t("preferences.workflowsOverview.workflowImport.summary.imported", { count: imported, instance: importedInto })}
         </span>
         {failed > 0 && (
           <>
@@ -86,7 +82,7 @@ export function WorkflowImportResult({ lines, targetName, instances }: WorkflowI
       <ul className="rounded-lg border divide-y">
         {lines.map((line, index) => {
           const hasNotes = line.status === "imported" && line.notes.length > 0
-          const target = targetName === null && line.status !== "skipped" ? instanceName(line.instanceId) : null
+          const target = importedInto === null && line.status !== "skipped" && line.target !== null ? targetName(line.target) : null
           const sideText = [severalSources && (line.status === "skipped" || line.name !== null) ? line.source : null, target].filter(text => text !== null).join(" · ")
           return (
             <li key={index} className="flex items-start gap-2 p-2.5 text-sm">
