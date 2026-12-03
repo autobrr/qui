@@ -4,6 +4,7 @@
 package database
 
 import (
+	"bytes"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,9 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 )
 
 func TestOpenSQLiteWithShorterMigrationSetThenFullSetAppliesTheRest(t *testing.T) {
@@ -65,6 +69,40 @@ func TestOpenSQLiteFailsWhenTheMigrationWithForeignKeysOffFails(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), filename) {
 		t.Fatalf("open database error = %v, want it to name %s", err, filename)
+	}
+}
+
+func TestOpenSQLiteReturnsTheErrorOfAMigrationAfterTheMigrationWithForeignKeysOff(t *testing.T) {
+	var out bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&out)
+	t.Cleanup(func() { log.Logger = previous })
+
+	const broken = "011_breaks_after_foreign_keys_off.sql"
+	set := fstest.MapFS{
+		"010_add_files_cache_and_string_interning.sql": &fstest.MapFile{Data: []byte("CREATE TABLE fk_off_test (id INTEGER);")},
+		broken: &fstest.MapFile{Data: []byte("INSERT INTO no_such_table VALUES (1);")},
+	}
+
+	path := filepath.Join(t.TempDir(), "qui.db")
+	opened := make(chan error, 1)
+	go func() {
+		db, _, err := Open(OpenOptions{Engine: string(DialectSQLite), SQLitePath: path, Migrations: Migrations{SQLite: set}})
+		if err == nil {
+			db.Close()
+		}
+		opened <- err
+	}()
+	select {
+	case err := <-opened:
+		if err == nil || !strings.Contains(err.Error(), broken) {
+			t.Fatalf("open database error = %v, want it to name %s", err, broken)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("open database hangs after a migration that follows the migration with foreign keys off fails")
+	}
+	if strings.Contains(out.String(), "re-enable foreign keys") {
+		t.Fatalf("foreign keys came back on, but the log says they did not: %s", out.String())
 	}
 }
 

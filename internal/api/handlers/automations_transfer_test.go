@@ -54,7 +54,7 @@ func TestAutomationRuleWithATransferSaves(t *testing.T) {
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	var created models.Automation
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
-	stored, err := store.Get(t.Context(), source.ID, created.ID)
+	stored, err := store.Get(t.Context(), models.InstanceRuleOwner(source.ID), created.ID)
 	require.NoError(t, err)
 	require.Equal(t, &models.TransferToInstanceAction{
 		Enabled:          true,
@@ -123,7 +123,7 @@ func TestATransferRuleNeedsTheCrossSeedInstanceOfItsTargetInTheKeyLimit(t *testi
 	require.JSONEq(t, refused, rec.Body.String())
 
 	stored, err := store.Create(t.Context(), &models.Automation{
-		InstanceID: source, Name: "saved Transfer", TrackerPattern: "*", Enabled: true,
+		Owner: models.InstanceRuleOwner(source), Name: "saved Transfer", TrackerPattern: "*", Enabled: true,
 		Conditions: &models.ActionConditions{SchemaVersion: "1", TransferToInstance: &models.TransferToInstanceAction{Enabled: true, TargetInstanceID: target}},
 	})
 	require.NoError(t, err)

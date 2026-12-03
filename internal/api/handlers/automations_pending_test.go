@@ -29,7 +29,7 @@ func TestListPendingDeletesGroupsTheWaitingTorrentsByRule(t *testing.T) {
 	rules := models.NewAutomationStore(db)
 	unregistered := &models.RuleCondition{Field: automations.FieldIsUnregistered, Operator: models.OperatorEqual, Value: "true"}
 	rule, err := rules.Create(t.Context(), &models.Automation{
-		InstanceID: instance.ID, Name: "Clean unregistered", TrackerPattern: "*", Enabled: true,
+		Owner: models.InstanceRuleOwner(instance.ID), Name: "Clean unregistered", TrackerPattern: "*", Enabled: true,
 		Conditions: &models.ActionConditions{SchemaVersion: "1", Delete: &models.DeleteAction{Enabled: true, Mode: automations.DeleteModeKeepFiles, Condition: unregistered}},
 	})
 	require.NoError(t, err)

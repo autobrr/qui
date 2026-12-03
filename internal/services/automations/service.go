@@ -895,7 +895,7 @@ func prepareRuleForPreview(rule *models.Automation, instanceID int) *models.Auto
 func prepareRuleForDryRun(rule *models.Automation, instanceID int) *models.Automation {
 	cloned := *rule
 	cloned.ID = runtimeRuleID(cloned.ID, instanceID)
-	cloned.InstanceID = instanceID
+	cloned.Owner = models.InstanceRuleOwner(instanceID)
 	cloned.Enabled = true
 	cloned.DryRun = true
 	return &cloned
@@ -1522,7 +1522,7 @@ func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bo
 	}
 	defer s.unlockRun(instanceID)
 
-	rules, err := s.ruleStore.ListByInstance(ctx, instanceID)
+	rules, err := s.ruleStore.List(ctx, models.InstanceRuleOwner(instanceID))
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to load rules")
 		s.notifyAutomationFailure(ctx, instanceID, err)

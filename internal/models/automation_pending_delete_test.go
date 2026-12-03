@@ -28,7 +28,7 @@ func TestPendingDeleteStoreKeepsRowsPerRulePostgresIntegration(t *testing.T) {
 
 func pendingDeleteRule(t *testing.T, rules *models.AutomationStore, instanceID int, name string) *models.Automation {
 	t.Helper()
-	rule, err := rules.Create(t.Context(), &models.Automation{InstanceID: instanceID, Name: name, Enabled: true, TrackerPattern: "*",
+	rule, err := rules.Create(t.Context(), &models.Automation{Owner: models.InstanceRuleOwner(instanceID), Name: name, Enabled: true, TrackerPattern: "*",
 		Conditions: &models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Mode: "delete",
 			Condition: &models.RuleCondition{Field: models.FieldRatio, Operator: models.OperatorGreaterThan, Value: "2"}}}})
 	require.NoError(t, err)
@@ -116,12 +116,59 @@ func runPendingDeleteStore(t *testing.T, db *database.DB) {
 	require.Equal(t, map[int][]string{ruleA.ID: {fmt.Sprintf("%040x", 5)}, ruleB.ID: {fmt.Sprintf("%040x", 1)}}, pendingHashes(t, store, first.ID),
 		"a remove of rule a keeps the same torrent under rule b")
 
-	require.NoError(t, rules.Delete(ctx, first.ID, ruleA.ID))
+	require.NoError(t, rules.Delete(ctx, models.InstanceRuleOwner(first.ID), ruleA.ID))
 	require.Equal(t, map[int][]string{ruleB.ID: {fmt.Sprintf("%040x", 1)}}, pendingHashes(t, store, first.ID))
 
 	require.Len(t, pendingHashes(t, store, second.ID), 1)
 	require.NoError(t, instances.Delete(ctx, second.ID))
 	require.Empty(t, pendingHashes(t, store, second.ID))
+}
+
+func TestPendingDeleteStoreKeepsOneWaitPerInstance(t *testing.T) {
+	runPendingDeleteWaitPerInstance(t, testdb.NewMigratedSQLite(t, "pending-deletes-per-instance"))
+}
+
+func TestPendingDeleteStoreKeepsOneWaitPerInstancePostgresIntegration(t *testing.T) {
+	runPendingDeleteWaitPerInstance(t, testdb.NewMigratedPostgres(t, "pending-deletes-per-instance"))
+}
+
+func runPendingDeleteWaitPerInstance(t *testing.T, db *database.DB) {
+	t.Helper()
+	ctx := t.Context()
+
+	instances, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
+	first, err := instances.Create(ctx, "first", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	second, err := instances.Create(ctx, "second", "http://localhost:8081", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	rule := pendingDeleteRule(t, models.NewAutomationStore(db), first.ID, "a")
+
+	store := models.NewPendingDeleteStore(db)
+	hash := fmt.Sprintf("%040x", 7)
+	firstSince := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	secondSince := firstSince.Add(time.Hour)
+	require.NoError(t, store.ApplyPendingDeletes(ctx, first.ID, models.PendingDeleteChange{
+		Put: []models.PendingDelete{{RuleID: rule.ID, Hash: hash, UnregisteredSince: firstSince}},
+	}))
+	require.NoError(t, store.ApplyPendingDeletes(ctx, second.ID, models.PendingDeleteChange{
+		Put: []models.PendingDelete{{RuleID: rule.ID, Hash: hash, UnregisteredSince: secondSince}},
+	}))
+
+	firstRows, err := store.ListPendingDeletes(ctx, first.ID)
+	require.NoError(t, err)
+	require.Len(t, firstRows, 1)
+	require.True(t, firstRows[0].UnregisteredSince.Equal(firstSince), "the wait on the second instance leaves the first one's start")
+	secondRows, err := store.ListPendingDeletes(ctx, second.ID)
+	require.NoError(t, err)
+	require.Len(t, secondRows, 1)
+	require.True(t, secondRows[0].UnregisteredSince.Equal(secondSince))
+
+	require.NoError(t, store.ApplyPendingDeletes(ctx, first.ID, models.PendingDeleteChange{
+		Remove: []models.PendingDelete{{RuleID: rule.ID, Hash: hash}},
+	}))
+	require.Empty(t, pendingHashes(t, store, first.ID))
+	require.Equal(t, map[int][]string{rule.ID: {hash}}, pendingHashes(t, store, second.ID), "removing the wait on one instance keeps the other")
 }
 
 func TestPendingDeleteStoreWritesNoLineWhenTheCommitFails(t *testing.T) {

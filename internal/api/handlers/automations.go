@@ -78,7 +78,7 @@ func (p *AutomationPayload) toModel(instanceID int, id int) *models.Automation {
 
 	automation := &models.Automation{
 		ID:              id,
-		InstanceID:      instanceID,
+		Owner:           models.InstanceRuleOwner(instanceID),
 		Name:            p.Name,
 		TrackerPattern:  trackerPattern,
 		Conditions:      p.Conditions,
@@ -110,7 +110,7 @@ func (h *AutomationHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	automations, err := h.store.ListByInstance(r.Context(), instanceID)
+	automations, err := h.store.List(r.Context(), models.InstanceRuleOwner(instanceID))
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("failed to list automations")
 		RespondError(w, http.StatusInternalServerError, "Failed to load automations")
@@ -159,7 +159,7 @@ func (h *AutomationHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	existing, err := h.store.Get(r.Context(), instanceID, ruleID)
+	existing, err := h.store.Get(r.Context(), models.InstanceRuleOwner(instanceID), ruleID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			RespondError(w, http.StatusNotFound, "Automation not found")
@@ -204,7 +204,7 @@ func (h *AutomationHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.Delete(r.Context(), instanceID, ruleID); err != nil {
+	if err := h.store.Delete(r.Context(), models.InstanceRuleOwner(instanceID), ruleID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			RespondError(w, http.StatusNotFound, "Automation not found")
 			return
@@ -231,7 +231,7 @@ func (h *AutomationHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.Reorder(r.Context(), instanceID, payload.OrderedIDs); err != nil {
+	if err := h.store.Reorder(r.Context(), models.InstanceRuleOwner(instanceID), payload.OrderedIDs); err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("failed to reorder automations")
 		RespondError(w, http.StatusInternalServerError, "Failed to reorder automations")
 		return
@@ -246,7 +246,7 @@ func (h *AutomationHandler) ApplyNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rules, err := h.store.ListByInstance(r.Context(), instanceID)
+	rules, err := h.store.List(r.Context(), models.InstanceRuleOwner(instanceID))
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to list rules for manual apply")
 		RespondError(w, http.StatusInternalServerError, "Failed to apply automations")
@@ -288,7 +288,7 @@ func (h *AutomationHandler) ApplyRuleNow(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	rule, err := h.store.Get(r.Context(), instanceID, ruleID)
+	rule, err := h.store.Get(r.Context(), models.InstanceRuleOwner(instanceID), ruleID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			RespondError(w, http.StatusNotFound, "Automation not found")

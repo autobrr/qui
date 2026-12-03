@@ -22,7 +22,7 @@ import (
 )
 
 type RuleReader interface {
-	Get(ctx context.Context, instanceID, id int) (*models.Automation, error)
+	Get(ctx context.Context, owner models.RuleOwner, id int) (*models.Automation, error)
 }
 
 type TransfersHandler struct {
@@ -183,7 +183,7 @@ func (n *ruleNames) name(ctx context.Context, instanceID int, id *int) string {
 		return name
 	}
 	var name string
-	if rule, err := n.rules.Get(ctx, instanceID, *id); err == nil && rule != nil {
+	if rule, err := n.rules.Get(ctx, models.InstanceRuleOwner(instanceID), *id); err == nil && rule != nil {
 		name = rule.Name
 	}
 	n.names[key] = name

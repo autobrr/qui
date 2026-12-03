@@ -132,7 +132,7 @@ func TestInstanceLimit(t *testing.T) {
 		}
 
 		stored, err := rig.deps.AutomationStore.Create(t.Context(), &models.Automation{
-			InstanceID: first, Name: "saved export", TrackerPattern: "*", Enabled: true,
+			Owner: models.InstanceRuleOwner(first), Name: "saved export", TrackerPattern: "*", Enabled: true,
 			Conditions: &models.ActionConditions{SchemaVersion: "1", ExportToInstance: &models.ExportToInstanceAction{Enabled: true, TargetInstanceID: second, SavePath: "/data"}},
 		})
 		require.NoError(t, err)
@@ -147,7 +147,7 @@ func TestInstanceLimit(t *testing.T) {
 			require.JSONEq(t, refused, body, tc.path)
 		}
 
-		saved, err := rig.deps.AutomationStore.ListByInstance(t.Context(), first)
+		saved, err := rig.deps.AutomationStore.List(t.Context(), models.InstanceRuleOwner(first))
 		require.NoError(t, err)
 		for _, rule := range saved {
 			rule.Enabled = false

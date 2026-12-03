@@ -510,14 +510,14 @@ func TestAutomationReadsIntegerBooleanColumns(t *testing.T) {
 	`)
 
 	store := NewAutomationStore(&capturingQuerier{db: db})
-	items, err := store.ListByInstance(context.Background(), 1)
+	items, err := store.List(context.Background(), InstanceRuleOwner(1))
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 	require.True(t, items[0].Enabled)
 	require.False(t, items[0].DryRun)
 	require.False(t, items[0].Notify)
 
-	item, err := store.Get(context.Background(), 1, items[0].ID)
+	item, err := store.Get(context.Background(), InstanceRuleOwner(1), items[0].ID)
 	require.NoError(t, err)
 	require.True(t, item.Enabled)
 	require.False(t, item.DryRun)
