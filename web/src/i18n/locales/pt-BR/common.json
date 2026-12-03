@@ -709,6 +709,11 @@
     "unavailableInProwlarr": "Indisponível no Prowlarr até {{time}}",
     "prowlarrQueryLimit": "Limite de consultas do Prowlarr atingido"
   },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
   "konami": {
     "title": "Corrida do coelho",
     "hint": "Pressione Espaço ou toque para pular.",

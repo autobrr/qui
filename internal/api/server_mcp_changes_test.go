@@ -4,6 +4,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -80,6 +81,7 @@ func newCeilingRig(t *testing.T, clock *fakeClock) *permissionRig {
 	deps.Config, err = config.New(t.TempDir(), "test")
 	require.NoError(t, err)
 	deps.Experimental = experimental.New([]string{string(experimental.MCP)})
+	turnMCPOn(t, deps)
 	server := NewServer(deps)
 	server.mcpCalls = qmcp.NewCallCeiling(clock.Now)
 	router, err := server.Handler()
@@ -145,6 +147,7 @@ var mustRefuse = []struct {
 	{"write_operation", "POST /instances/{instanceID}/automations", "`save_automation`"},
 	{"write_operation", "PUT /instances/{instanceID}/automations/{ruleID}", "`save_automation`"},
 	{"write_operation", "PATCH /instances/{instanceID}/preferences", "`set_speed_limits`"},
+	{"write_operation", "POST /instances/{instanceID}/alternative-speed-limits/toggle", "`set_speed_limits`"},
 	{"write_operation", "POST /instances/{instanceID}/torrents/bulk-action", "`change_torrents`"},
 	{"write_operation", "POST /instances/{instanceID}/torrents", "`add_torrent`"},
 	{"write_operation", "DELETE /instances/{instanceID}/categories", "deletes run through `delete_operation`"},
@@ -224,39 +227,50 @@ func TestMCPOperationToolsRunOnlyThePairsThatTheReachAllows(t *testing.T) {
 	require.GreaterOrEqual(t, ran["write_operation"], 30)
 }
 
+const changeRecordProbe = "change record probe"
+
+type changeRecorder struct {
+	mu  sync.Mutex
+	out *bytes.Buffer
+}
+
+var changeRecords = &changeRecorder{}
+
+func (r *changeRecorder) Write(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.out == nil {
+		return len(p), nil
+	}
+	return r.out.Write(p)
+}
+
+func (r *changeRecorder) record(out *bytes.Buffer) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	previous := r.out
+	r.out = out
+	if previous == nil {
+		return ""
+	}
+	return previous.String()
+}
+
 func changeLines(t *testing.T, fn func()) []string {
 	t.Helper()
-	var out syncBuffer
-	previous := log.Logger
-	log.Logger = zerolog.New(&out).Level(zerolog.InfoLevel)
-	func() {
-		defer func() { log.Logger = previous }()
-		fn()
-	}()
+	changeRecords.record(&bytes.Buffer{})
+	log.Info().Msg(changeRecordProbe)
+	if !strings.Contains(changeRecords.record(&bytes.Buffer{}), changeRecordProbe) {
+		log.Logger = zerolog.New(changeRecords).Level(zerolog.InfoLevel)
+	}
+	fn()
 	var lines []string
-	for line := range strings.Lines(out.String()) {
+	for line := range strings.Lines(changeRecords.record(nil)) {
 		if strings.Contains(line, `"message":"MCP client changed qui"`) {
 			lines = append(lines, line)
 		}
 	}
 	return lines
-}
-
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf strings.Builder
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
 }
 
 func TestMCPChangeToolsRecordEachChange(t *testing.T) {

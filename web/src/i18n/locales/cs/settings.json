@@ -9,6 +9,7 @@
     "integrations": "Integrace",
     "clientProxy": "Klient proxy",
     "apiKeys": "API klíče",
+    "mcp": "MCP",
     "externalPrograms": "Externí programy",
     "shares": "Sdílení",
     "notifications": "Notifikace",
@@ -1370,6 +1371,59 @@
     "deleteDialog": {
       "title": "Smazat úpravu?",
       "description": "Trackery {{name}} budou znovu zobrazovat své vlastní domény. Tuto akci nelze vrátit zpět."
+    }
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Umožněte klientovi MCP, například Claude Code, číst a měnit qui.",
+    "enabled": {
+      "label": "Koncový bod MCP",
+      "onDescription": "Klienti MCP se mohou připojit k adrese níže.",
+      "offDescription": "Dokud je vypnutý, žádný klient MCP se nepřipojí."
+    },
+    "address": {
+      "label": "Adresa"
+    },
+    "header": {
+      "label": "Hlavička klíče API",
+      "hint": "Vytvořte klíč v sekci <keys>Klíče API</keys>. Jeho oprávnění určují, co klient MCP smí dělat.",
+      "noKey": "Klíč API není potřeba, protože ověřování je vypnuté."
+    },
+    "clients": {
+      "title": "Připojit klienta",
+      "description": "Vyberte svého klienta MCP a zkopírujte jeho nastavení.",
+      "descriptionOff": "Nejprve zapněte koncový bod MCP, potom vyberte svého klienta MCP a zkopírujte jeho nastavení.",
+      "pick": "Klient MCP",
+      "run": "Spusťte to v terminálu.",
+      "runWithKey": "Spusťte to v terminálu a nahraďte <mono>{{placeholder}}</mono> klíčem API.",
+      "addToFile": "Přidejte to do <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Přidejte to do <mono>{{file}}</mono> a nahraďte <mono>{{placeholder}}</mono> klíčem API.",
+      "addToFileWithVariable": "Přidejte to do <mono>{{file}}</mono> a v prostředí, ve kterém běží {{client}}, nastavte <mono>{{variable}}</mono> na klíč API.",
+      "needsVersion": "Vyžaduje {{client}} {{version}} nebo novější.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "grokBuild": {
+        "name": "Grok Build"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "t3Code": {
+        "name": "T3 Code"
+      },
+      "other": {
+        "value": "Pro jiného klienta použijte Streamable HTTP s adresou a hlavičkou výše.",
+        "valueNoKey": "Pro jiného klienta použijte Streamable HTTP s adresou výše."
+      }
+    },
+    "toasts": {
+      "on": "MCP je zapnuté",
+      "off": "MCP je vypnuté",
+      "saveFailed": "Nastavení MCP se nepodařilo uložit"
     }
   }
 }

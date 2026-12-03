@@ -709,6 +709,11 @@
     "unavailableInProwlarr": "In Prowlarr nicht verfügbar bis {{time}}",
     "prowlarrQueryLimit": "Prowlarr-Abfragelimit erreicht"
   },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
   "konami": {
     "title": "Hasenlauf",
     "hint": "Drücke die Leertaste oder tippe, um zu springen.",

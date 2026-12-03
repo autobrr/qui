@@ -392,11 +392,11 @@ func TestRulesCanShareSortingBatch_RejectsRuleScopedSortingContext(t *testing.T)
 func TestPrepareRuleForDryRun(t *testing.T) {
 	interval := 900
 	rule := &models.Automation{
-		ID:         42,
-		InstanceID: 99,
-		Name:       "Test Rule",
-		Enabled:    false,
-		DryRun:     false,
+		ID:      42,
+		Owner:   models.InstanceRuleOwner(99),
+		Name:    "Test Rule",
+		Enabled: false,
+		DryRun:  false,
 		Conditions: &models.ActionConditions{
 			Pause: &models.PauseAction{Enabled: true},
 		},
@@ -407,25 +407,25 @@ func TestPrepareRuleForDryRun(t *testing.T) {
 	require.NotNil(t, got)
 
 	assert.Equal(t, 42, got.ID)
-	assert.Equal(t, 7, got.InstanceID)
+	assert.Equal(t, models.InstanceRuleOwner(7), got.Owner)
 	assert.Equal(t, "Test Rule", got.Name)
 	assert.True(t, got.Enabled)
 	assert.True(t, got.DryRun)
 	assert.Equal(t, rule.Conditions, got.Conditions)
 	assert.Equal(t, rule.IntervalSeconds, got.IntervalSeconds)
 
-	assert.Equal(t, 99, rule.InstanceID)
+	assert.Equal(t, models.InstanceRuleOwner(99), rule.Owner)
 	assert.False(t, rule.Enabled)
 	assert.False(t, rule.DryRun)
 }
 
 func TestPrepareRuleForDryRun_AssignsEphemeralRuleIDForUnsavedRules(t *testing.T) {
 	rule := &models.Automation{
-		ID:         0,
-		InstanceID: 10,
-		Name:       "Unsaved Rule",
-		Enabled:    false,
-		DryRun:     false,
+		ID:      0,
+		Owner:   models.InstanceRuleOwner(10),
+		Name:    "Unsaved Rule",
+		Enabled: false,
+		DryRun:  false,
 		Conditions: &models.ActionConditions{
 			Move: &models.MoveAction{Enabled: true, Path: "/data"},
 		},
@@ -435,12 +435,12 @@ func TestPrepareRuleForDryRun_AssignsEphemeralRuleIDForUnsavedRules(t *testing.T
 	require.NotNil(t, got)
 	require.Positive(t, got.ID)
 	assert.Equal(t, dryRunEphemeralRuleIDBase+7, got.ID)
-	assert.Equal(t, 7, got.InstanceID)
+	assert.Equal(t, models.InstanceRuleOwner(7), got.Owner)
 	assert.True(t, got.Enabled)
 	assert.True(t, got.DryRun)
 
 	assert.Equal(t, 0, rule.ID)
-	assert.Equal(t, 10, rule.InstanceID)
+	assert.Equal(t, models.InstanceRuleOwner(10), rule.Owner)
 	assert.False(t, rule.Enabled)
 	assert.False(t, rule.DryRun)
 }
@@ -448,7 +448,7 @@ func TestPrepareRuleForDryRun_AssignsEphemeralRuleIDForUnsavedRules(t *testing.T
 func TestPrepareRuleForPreview_AssignsEphemeralRuleIDForUnsavedRules(t *testing.T) {
 	rule := &models.Automation{
 		ID:         0,
-		InstanceID: 10,
+		Owner:      models.InstanceRuleOwner(10),
 		Name:       "Unsaved Rule",
 		Conditions: &models.ActionConditions{},
 	}

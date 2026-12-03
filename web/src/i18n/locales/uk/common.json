@@ -747,6 +747,11 @@
     "unavailableInProwlarr": "Недоступний у Prowlarr до {{time}}",
     "prowlarrQueryLimit": "Досягнуто ліміту запитів Prowlarr"
   },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
   "konami": {
     "title": "Кролячий забіг",
     "hint": "Натисніть пробіл або торкніться, щоб стрибнути.",

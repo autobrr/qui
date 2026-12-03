@@ -4,6 +4,8 @@
 package models_test
 
 import (
+	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -35,6 +37,7 @@ func runDialectQueryTests(t *testing.T, open func(testing.TB, string) *database.
 	}{
 		{"automations that run an external program", checkAutomationsOfAnExternalProgram},
 		{"clearing an external program from its automations", checkClearExternalProgramAction},
+		{"a rule with no instance reads as a Global rule", checkGlobalRuleReadsAsGlobal},
 		{"automation activity gets the id of its row", checkAutomationActivityIDs},
 		{"activity torrents page in the order they were written", checkActivityTorrentsPageInOrder},
 		{"activity torrents are not saved without their entry", checkActivityTorrentsSaveWithTheirEntry},
@@ -65,7 +68,7 @@ func createDialectTestInstance(t *testing.T, db *database.DB, name string) int {
 func createExternalProgramAutomation(t *testing.T, store *models.AutomationStore, instanceID int, name string, programID int) *models.Automation {
 	t.Helper()
 	automation, err := store.Create(t.Context(), &models.Automation{
-		InstanceID:     instanceID,
+		Owner:          models.InstanceRuleOwner(instanceID),
 		Name:           name,
 		TrackerPattern: "*",
 		Enabled:        true,
@@ -87,7 +90,7 @@ func checkAutomationsOfAnExternalProgram(t *testing.T, db *database.DB) {
 
 	refs, err := store.FindByExternalProgramID(t.Context(), 7)
 	require.NoError(t, err)
-	require.Equal(t, []*models.AutomationReference{{ID: runs.ID, InstanceID: instanceID, Name: "Runs the program"}}, refs)
+	require.Equal(t, []*models.AutomationReference{{ID: runs.ID, Owner: models.InstanceRuleOwner(instanceID), Name: "Runs the program"}}, refs)
 }
 
 func checkClearExternalProgramAction(t *testing.T, db *database.DB) {
@@ -101,15 +104,62 @@ func checkClearExternalProgramAction(t *testing.T, db *database.DB) {
 	require.NoError(t, err)
 	require.Equal(t, int64(1), cleared)
 
-	got, err := store.Get(ctx, instanceID, runs.ID)
+	got, err := store.Get(ctx, models.InstanceRuleOwner(instanceID), runs.ID)
 	require.NoError(t, err)
 	require.Nil(t, got.Conditions.ExternalProgram)
 	require.NotNil(t, got.Conditions.Pause, "the other actions of the automation stay")
 
-	kept, err := store.Get(ctx, instanceID, other.ID)
+	kept, err := store.Get(ctx, models.InstanceRuleOwner(instanceID), other.ID)
 	require.NoError(t, err)
 	require.NotNil(t, kept.Conditions.ExternalProgram)
 	require.Equal(t, 8, kept.Conditions.ExternalProgram.ProgramID)
+}
+
+func checkGlobalRuleReadsAsGlobal(t *testing.T, db *database.DB) {
+	ctx := t.Context()
+	instanceID := createDialectTestInstance(t, db, "Seedbox")
+	store := models.NewAutomationStore(db)
+	instanceRule := createExternalProgramAutomation(t, store, instanceID, "Instance rule", 7)
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO automations (instance_id, name, tracker_pattern, conditions, enabled, sort_order)
+		VALUES (NULL, 'Global rule', '*', '{"schemaVersion":"1","pause":{"enabled":true},"externalProgram":{"enabled":true,"programId":7}}', 1, 1)
+	`)
+	require.NoError(t, err)
+
+	globalRules, err := store.List(ctx, models.GlobalRuleOwner())
+	require.NoError(t, err)
+	require.Len(t, globalRules, 1)
+	global := globalRules[0]
+	require.Equal(t, "Global rule", global.Name)
+	require.Equal(t, models.GlobalRuleOwner(), global.Owner)
+	data, err := json.Marshal(global)
+	require.NoError(t, err)
+	require.Contains(t, string(data), `"instanceId":null`)
+
+	got, err := store.Get(ctx, models.GlobalRuleOwner(), global.ID)
+	require.NoError(t, err)
+	require.Equal(t, global.ID, got.ID)
+	_, err = store.Get(ctx, models.InstanceRuleOwner(instanceID), global.ID)
+	require.ErrorIs(t, err, sql.ErrNoRows, "an instance does not reach a Global rule")
+
+	instanceRules, err := store.List(ctx, models.InstanceRuleOwner(instanceID))
+	require.NoError(t, err)
+	require.Len(t, instanceRules, 1)
+	require.Equal(t, instanceRule.ID, instanceRules[0].ID)
+
+	refs, err := store.FindByExternalProgramID(ctx, 7)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []*models.AutomationReference{
+		{ID: instanceRule.ID, Owner: models.InstanceRuleOwner(instanceID), Name: "Instance rule"},
+		{ID: global.ID, Owner: models.GlobalRuleOwner(), Name: "Global rule"},
+	}, refs)
+
+	cleared, err := store.ClearExternalProgramAction(ctx, 7)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), cleared)
+	got, err = store.Get(ctx, models.GlobalRuleOwner(), global.ID)
+	require.NoError(t, err)
+	require.Nil(t, got.Conditions.ExternalProgram)
 }
 
 func checkAutomationActivityIDs(t *testing.T, db *database.DB) {

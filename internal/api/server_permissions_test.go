@@ -66,6 +66,7 @@ func newPermissionRig(t *testing.T, setup ...func(*Dependencies)) *permissionRig
 	deps.Config, err = config.New(t.TempDir(), "test")
 	require.NoError(t, err)
 	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.MCP)})
+	turnMCPOn(t, deps)
 	for _, f := range setup {
 		f(deps)
 	}

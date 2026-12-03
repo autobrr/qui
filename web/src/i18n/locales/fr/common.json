@@ -709,6 +709,11 @@
     "unavailableInProwlarr": "Indisponible dans Prowlarr jusqu'à {{time}}",
     "prowlarrQueryLimit": "Limite de requêtes Prowlarr atteinte"
   },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
   "konami": {
     "title": "Course du lapin",
     "hint": "Appuyez sur Espace ou touchez l'écran pour sauter.",

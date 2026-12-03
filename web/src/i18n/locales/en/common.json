@@ -709,6 +709,11 @@
     "unavailableInProwlarr": "Unavailable in Prowlarr until {{time}}",
     "prowlarrQueryLimit": "Prowlarr query limit reached"
   },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
   "konami": {
     "title": "Rabbit Run",
     "hint": "Press Space or tap to jump.",

@@ -238,7 +238,9 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Automations
 
-- **Automation rule**: One saved set of conditions and actions that qui runs against the torrents of one instance on an interval. The UI calls it a workflow. _Avoid_: Workflow (outside UI copy), automation (for one rule).
+- **Automation rule**: One saved set of conditions and actions that qui runs on an interval against the torrents of one instance, or of every instance for a Global rule. The UI calls it a workflow. _Avoid_: Workflow (outside UI copy), automation (for one rule).
+- **Global rule**: An Automation rule that belongs to no instance and runs on every instance, where an instance rule beats it. The UI calls it a Global workflow. _Avoid_: shared rule, template, multi-instance rule.
+- **Instance rule**: An Automation rule that belongs to one instance. _Avoid_: local rule.
 - **Dry run**: A rule mode that evaluates conditions and logs matches to Recent Activity without changing any torrents. _Avoid_: preview (a preview runs on demand without logging), test run.
 - **Condition**: A test of one torrent field against a value with an operator. Conditions combine with AND and OR into the condition tree of a rule. _Avoid_: Filter, criterion.
 - **Sort value**: What a workflow sorts or scores torrents by for one field, a number or text. It can differ from what a Condition compares. ADDED_ON sorts by date added, while a Condition compares age. _Avoid_: sort key.

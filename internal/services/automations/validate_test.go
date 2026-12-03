@@ -926,7 +926,7 @@ func TestValidateRule(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rule := &models.Automation{InstanceID: 1, Name: "Rule", TrackerPattern: "*", Enabled: true, Conditions: pause()}
+			rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Rule", TrackerPattern: "*", Enabled: true, Conditions: pause()}
 			tt.edit(rule)
 
 			err := ValidateRule(rule, tt.instance)
@@ -984,7 +984,7 @@ func TestValidateRule_MovePath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
-			rule := &models.Automation{InstanceID: 1, Name: "Move rule", TrackerPattern: "*", Enabled: true, Conditions: &models.ActionConditions{
+			rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Move rule", TrackerPattern: "*", Enabled: true, Conditions: &models.ActionConditions{
 				Move:  &models.MoveAction{Enabled: tt.enabled, Path: tt.path},
 				Pause: &models.PauseAction{Enabled: true},
 			}}
@@ -1003,7 +1003,7 @@ func TestValidateRule_MovePath(t *testing.T) {
 }
 
 func TestValidateRule_MovePathSkippedWhenRuleDisabled(t *testing.T) {
-	rule := &models.Automation{InstanceID: 1, Name: "Legacy rule", TrackerPattern: "*", Enabled: false, Conditions: &models.ActionConditions{
+	rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Legacy rule", TrackerPattern: "*", Enabled: false, Conditions: &models.ActionConditions{
 		Move: &models.MoveAction{Enabled: true, Path: "archive/done"},
 	}}
 
@@ -1029,7 +1029,7 @@ func TestValidateRuleTransferToInstance(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rule := &models.Automation{InstanceID: 1, Name: "Move old seeds", TrackerPattern: "*", Enabled: true, Conditions: tt.conditions}
+			rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Move old seeds", TrackerPattern: "*", Enabled: true, Conditions: tt.conditions}
 
 			err := ValidateRule(rule, nil)
 

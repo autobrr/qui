@@ -2214,6 +2214,7 @@ paths:
                     - setComment
                     - setCategory
                     - toggleAutoTMM
+                    - forceStart
                     - setShareLimit
                     - setUploadLimit
                     - setDownloadLimit
@@ -2236,19 +2237,19 @@ paths:
                   description: Category name for setCategory action.
                 enable:
                   type: boolean
-                  description: Enable or disable Automatic Torrent Management for toggleAutoTMM.
+                  description: Turns the setting on or off for toggleAutoTMM and forceStart.
                 ratioLimit:
                   type: number
                   format: float
-                  description: Ratio limit for setShareLimit action.
+                  description: Ratio limit for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 seedingTimeLimit:
                   type: integer
                   format: int64
-                  description: Seeding time limit (minutes) for setShareLimit action.
+                  description: Seeding time limit (minutes) for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 inactiveSeedingTimeLimit:
                   type: integer
                   format: int64
-                  description: Inactive seeding time limit (minutes) for setShareLimit action.
+                  description: Inactive seeding time limit (minutes) for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 shareLimitAction:
                   type: string
                   description: Action when share limits are reached (qBittorrent Web API 2.12+). Qt enum names Default, Stop, Remove, EnableSuperSeeding, RemoveWithContent. Omit or empty for global default.
@@ -4145,6 +4146,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+    post:
+      tags:
+        - Instances
+      summary: Create an automation rule
+      description: |
+        Saves a new automation rule on the instance. qui refuses a rule with an unknown key, a value that a key does not allow, or actions that run with different conditions. The error lists each problem. A rule with an External program action needs a program that exists.
+        A key that is left out takes its default: `enabled` and `notify` are true, `dryRun` is false, and the rule goes to the end of the list.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '201':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRule'
+        '400':
+          description: Invalid instance ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/instances/{instanceID}/automations/activity:
     get:
       tags:
@@ -4240,6 +4288,129 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: The automations service is not available, or qui has not yet loaded since when torrents are unregistered after a restart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/dry-run:
+    post:
+      tags:
+        - Instances
+      summary: Dry run a drafted rule
+      description: |
+        Runs a drafted automation rule once as a Dry run, and saves no rule. The rule may have any action. The run changes no torrent and runs no program, and it writes dry-run activity rows that say what the rule would do. A rule that matches nothing writes one `dry_run_no_match` row.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '202':
+          description: The Dry run is complete
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - dry-run-completed
+                  activityIds:
+                    type: array
+                    description: The IDs of the activity rows that the run wrote.
+                    items:
+                      type: integer
+                  activities:
+                    type: array
+                    description: The activity rows that the run wrote.
+                    items:
+                      $ref: '#/components/schemas/AutomationActivity'
+        '400':
+          description: Invalid instance ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The Dry run failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/{ruleID}:
+    put:
+      tags:
+        - Instances
+      summary: Update an automation rule
+      description: |
+        Replaces a saved automation rule with the rule in the body. A key that is left out takes its default, as on create, and `sortOrder` 0 when it is left out. qui checks the rule as on create, and skips the value checks of `conditions` and `sortingConfig` when they equal the saved ones.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '200':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRule'
+        '400':
+          description: Invalid instance ID, automation ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance or automation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
           content:
             application/json:
               schema:
@@ -7406,7 +7577,63 @@ paths:
         '403':
           description: No API key, a signed-in browser with no key, or an Origin of another site.
         '404':
+          description: The Experimental feature `mcp` is off, or MCP is turned off in Settings → MCP.
+
+  /api/mcp-settings:
+    get:
+      tags:
+        - MCP
+      summary: Get the MCP settings
+      description: Returns whether the MCP endpoint answers and whether an MCP client may delete. Both are off on a new install. It answers 404 unless `mcp` is in `experimentalFeatures`.
+      responses:
+        '200':
+          description: The MCP settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPSettings'
+        '404':
           description: The Experimental feature `mcp` is off.
+        '500':
+          description: The settings could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+        - MCP
+      summary: Set the MCP settings
+      description: Saves both MCP settings. They are in force at once, with no restart. Only a signed-in browser may call it, so no API key and no MCP client can turn MCP or deletes on. It answers 404 unless `mcp` is in `experimentalFeatures`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MCPSettings'
+      responses:
+        '200':
+          description: The saved MCP settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPSettings'
+        '400':
+          description: A field is missing or is not true or false
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The request came with an API key
+        '404':
+          description: The Experimental feature `mcp` is off.
+        '500':
+          description: The settings could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/application/info:
     get:
@@ -12345,6 +12572,20 @@ components:
           type: string
           description: Why brrbin refused the sign-in, for example discord_not_member. Present when the state is refused.
 
+    MCPSettings:
+      type: object
+      required:
+        - enabled
+        - allowDeletes
+      properties:
+        enabled:
+          type: boolean
+          description: The MCP endpoint answers. While it is off, `/api/mcp` answers 404.
+          example: true
+        allowDeletes:
+          type: boolean
+          description: An MCP client may delete torrents and saved data.
+          example: false
     UpdateChannelRequest:
       type: object
       required:

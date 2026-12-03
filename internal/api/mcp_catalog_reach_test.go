@@ -22,6 +22,7 @@ const (
 	reasonManifest          = "this needs a backup manifest file, do this in qui"
 	reasonSignIn            = "this signs in to qui, do this in qui"
 	reasonMCPEndpoint       = "this is the MCP endpoint itself, do this in qui"
+	reasonMCPSettings       = "the MCP settings are changed in qui, do this in qui"
 )
 
 var plannedNamedTools = []string{
@@ -55,7 +56,7 @@ func offLimits(route, reason string) reachLine {
 
 var reachLines = []reachLine{
 	named("GET /instances", "list_instances"),
-	named("GET /instances/{instanceID}/torrents", "search_torrents", "summarize_torrents"),
+	named("GET /instances/{instanceID}/torrents", "search_torrents", "summarize_torrents", "change_torrents"),
 	named("GET /instances/{instanceID}/torrents/{hash}/properties", "get_torrent"),
 	named("GET /instances/{instanceID}/torrents/{hash}/trackers", "get_torrent"),
 	named("GET /instances/{instanceID}/torrents/{hash}/files", "get_torrent"),
@@ -65,7 +66,7 @@ var reachLines = []reachLine{
 	named("POST /instances/{instanceID}/torrents", "add_torrent"),
 	named("PATCH /instances/{instanceID}/preferences", "set_speed_limits"),
 	named("POST /instances/{instanceID}/alternative-speed-limits/toggle", "set_speed_limits"),
-	named("GET /instances/{instanceID}/automations", "list_automations"),
+	named("GET /instances/{instanceID}/automations", "list_automations", "save_automation"),
 	named("POST /instances/{instanceID}/automations", "save_automation"),
 	named("PUT /instances/{instanceID}/automations/{ruleID}", "save_automation"),
 	named("POST /instances/{instanceID}/automations/preview", "preview_automation"),
@@ -141,6 +142,8 @@ var reachLines = []reachLine{
 	offLimits("POST /auth/login", reasonSignIn),
 	offLimits("POST /auth/setup", reasonSignIn),
 	offLimits("POST /mcp", reasonMCPEndpoint),
+	offLimits("GET /mcp-settings", reasonMCPSettings),
+	offLimits("PUT /mcp-settings", reasonMCPSettings),
 
 	general("GET /themes"),
 	general("GET /themes/custom"),

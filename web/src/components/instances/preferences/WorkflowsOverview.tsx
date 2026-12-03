@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -49,6 +49,7 @@ import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
+import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { useInstances } from "@/hooks/useInstances"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
@@ -101,6 +102,7 @@ import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
 import { WorkflowDialog } from "./WorkflowDialog"
+import { WorkflowImportDialog } from "./WorkflowImportDialog"
 import { WorkflowJsonEditDialog } from "./WorkflowJsonEditDialog"
 import { RunWorkflowNowDialog, type RunWorkflowNowTarget } from "./RunWorkflowNowDialog"
 import { WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
@@ -432,6 +434,8 @@ export function WorkflowsOverview() {
 
   const [jsonEdit, setJsonEdit] = useState<Automation | null>(null)
 
+  const workflowSharing = useExperimentalFeature("workflowSharing")
+  const [workflowImportOpen, setWorkflowImportOpen] = useState(false)
   const [importDialogOpen, setImportDialogOpen] = useState(false)
   const [importInstanceId, setImportInstanceId] = useState<number | null>(null)
   const [importJSON, setImportJSON] = useState("")
@@ -925,6 +929,14 @@ export function WorkflowsOverview() {
         <CardDescription>
           {t("preferences.workflowsOverview.description")}
         </CardDescription>
+        {workflowSharing && (
+          <CardAction>
+            <Button variant="outline" size="sm" onClick={() => setWorkflowImportOpen(true)}>
+              <Upload className="h-4 w-4 mr-2" />
+              {t("preferences.workflowsOverview.import")}
+            </Button>
+          </CardAction>
+        )}
       </CardHeader>
 
       <CardContent className="p-0">
@@ -1018,14 +1030,16 @@ export function WorkflowsOverview() {
                             <Plus className="h-4 w-4 mr-2" />
                             {t("preferences.workflowsOverview.addFirstRule")}
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openImportDialog(instance.id)}
-                          >
-                            <Upload className="h-4 w-4 mr-2" />
-                            {t("preferences.workflowsOverview.import")}
-                          </Button>
+                          {!workflowSharing && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openImportDialog(instance.id)}
+                            >
+                              <Upload className="h-4 w-4 mr-2" />
+                              {t("preferences.workflowsOverview.import")}
+                            </Button>
+                          )}
                         </div>
                       </div>
                     ) : (
@@ -1085,14 +1099,16 @@ export function WorkflowsOverview() {
                             <Plus className="h-4 w-4 mr-2" />
                             {t("preferences.workflowsOverview.addRule")}
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openImportDialog(instance.id)}
-                          >
-                            <Upload className="h-4 w-4 mr-2" />
-                            {t("preferences.workflowsOverview.import")}
-                          </Button>
+                          {!workflowSharing && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openImportDialog(instance.id)}
+                            >
+                              <Upload className="h-4 w-4 mr-2" />
+                              {t("preferences.workflowsOverview.import")}
+                            </Button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1719,7 +1735,11 @@ export function WorkflowsOverview() {
         <WorkflowJsonEditDialog rule={jsonEdit} onOpenChange={(open) => !open && setJsonEdit(null)} />
       )}
 
-      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+      {workflowSharing && workflowImportOpen && (
+        <WorkflowImportDialog instances={activeInstances} onOpenChange={setWorkflowImportOpen} />
+      )}
+
+      {!workflowSharing && <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
         <DialogContent className="md:max-w-4xl max-h-[85dvh] flex flex-col">
           <DialogHeader>
             <DialogTitle>{t("preferences.workflowsOverview.importDialog.title")}</DialogTitle>
@@ -1763,7 +1783,7 @@ export function WorkflowsOverview() {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </Card>
   )
 }

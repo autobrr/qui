@@ -709,6 +709,11 @@
     "unavailableInProwlarr": "No disponible a Prowlarr fins a {{time}}",
     "prowlarrQueryLimit": "S'ha assolit el límit de consultes de Prowlarr"
   },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
   "konami": {
     "title": "Cursa del conill",
     "hint": "Prem Espai o toca per saltar.",

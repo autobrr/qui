@@ -4,6 +4,7 @@
 package redact
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -155,6 +156,18 @@ var (
 	authorizationRegex     = regexp.MustCompile(`(?i)(authorization:[ \t]*)(?:[^\s"\\]|\\.)(?:="[^"\r\n]*"|[^\r\n"\\]|\\.)*`)
 	keyValueSecretRegex    = regexp.MustCompile(`(^|[^A-Za-z0-9_.\-/@])(` + sensitiveFieldName + `:[ \t]*)(?:\[` + flatJSONItem + `*\]|\{` + flatJSONItem + `*\}|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|` + escapedQuotedValue + `|[^\s,;"'}\]]+)`)
 )
+
+var secretMarkers = [][]byte{[]byte("key"), []byte("pass"), []byte("token"), []byte("secret"), []byte("auth"), []byte("://"), []byte("magnet:?"), []byte("/proxy/")}
+
+func HasSecretMarker(text []byte) bool {
+	folded := bytes.ReplaceAll(bytes.ToLower(text), []byte("ſ"), []byte("s"))
+	for _, marker := range secretMarkers {
+		if bytes.Contains(folded, marker) {
+			return true
+		}
+	}
+	return false
+}
 
 func Text(s string) string {
 	if s == "" {

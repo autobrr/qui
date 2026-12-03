@@ -11,6 +11,7 @@ export interface JsonEditorProps {
   onChange: (value: string) => void
   placeholder?: string
   "aria-label": string
+  fill?: boolean
 }
 
 let loadedCodeMirror: typeof import("./json-editor-codemirror") | undefined
@@ -30,7 +31,7 @@ export function JsonEditor(props: JsonEditorProps) {
           onChange={(e) => props.onChange(e.target.value)}
           placeholder={props.placeholder}
           aria-label={props["aria-label"]}
-          className="min-h-[200px] max-h-[50dvh] font-mono text-sm"
+          className={props.fill ? "min-h-[min(200px,30dvh)] flex-auto font-mono text-sm" : "min-h-[200px] max-h-[50dvh] font-mono text-sm"}
         />
       )}
     >

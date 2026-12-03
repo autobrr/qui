@@ -1,0 +1,109 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { HttpResponse, http } from "msw"
+import { expect, it, vi } from "vitest"
+
+import { TooltipProvider } from "@/components/ui/tooltip"
+import "@/i18n"
+import { server } from "@/test/msw/server"
+import type { ExperimentalFeature } from "@/types"
+import { Settings } from "./Settings"
+
+vi.mock("@/components/settings/ApplicationSettings", () => ({ ApplicationInfoPanel: () => <div data-testid="section-application" /> }))
+
+function renderMcpTab(experimentalFeatures: ExperimentalFeature[], authMode = "builtin", enabled = false) {
+  let mcpSettingsRead = false
+  server.use(
+    http.get("*/api/application/info", () => HttpResponse.json({ authMode, baseUrl: "/", experimentalFeatures })),
+    http.get("*/api/mcp-settings", () => {
+      mcpSettingsRead = true
+      return HttpResponse.json({ enabled, allowDeletes: false })
+    })
+  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory({ initialEntries: ["/settings"] }) })
+  render(
+    <RouterContextProvider router={router}>
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <Settings search={{ tab: "mcp" }} onSearchChange={() => {}} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </RouterContextProvider>
+  )
+  return { client, mcpSettingsRead: () => mcpSettingsRead }
+}
+
+it("shows no MCP tab while the Experimental feature mcp is off", async () => {
+  const { client, mcpSettingsRead } = renderMcpTab([])
+
+  await waitFor(() => expect(client.getQueryState(["application-info"])?.status).toBe("success"))
+  expect(screen.getByTestId("section-application")).toBeTruthy()
+  expect(screen.queryByRole("link", { name: "MCP" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "MCP" })).toBeNull()
+  expect(screen.queryByRole("switch", { name: "MCP endpoint" })).toBeNull()
+  expect(mcpSettingsRead()).toBe(false)
+})
+
+it("shows the MCP tab with the switch off while the Experimental feature is on and MCP is off", async () => {
+  renderMcpTab(["mcp"])
+
+  const toggle = await screen.findByRole("switch", { name: "MCP endpoint" })
+  expect(toggle.getAttribute("aria-checked")).toBe("false")
+  expect(screen.getByText(`${window.location.origin}/api/mcp`)).toBeTruthy()
+  expect(screen.getByText("Turn the MCP endpoint on first, then pick your MCP client and copy its setup.")).toBeTruthy()
+})
+
+const pickClient = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
+const stepText = () => document.querySelector("pre")?.parentElement?.previousElementSibling?.textContent?.replaceAll("\u00a0", " ")
+const setupText = () => document.querySelector("pre")?.textContent
+
+it("shows the setup of one client at a time, and opens on Claude Code", async () => {
+  renderMcpTab(["mcp"], "builtin", true)
+  const address = `${window.location.origin}/api/mcp`
+
+  await screen.findByRole("tablist", { name: "MCP client" })
+  expect(await screen.findByText("Pick your MCP client and copy its setup.")).toBeTruthy()
+  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Claude Code", "Codex", "Grok Build", "VS Code", "T3 Code"])
+  expect(document.querySelectorAll("pre")).toHaveLength(1)
+  expect(stepText()).toBe("Run this in a terminal, with an API key in place of YOUR_API_KEY.")
+  expect(setupText()).toBe(`claude mcp add --transport http qui \\\n  '${address}' \\\n  --header "X-API-Key: YOUR_API_KEY"`)
+
+  pickClient("Codex")
+  expect(document.querySelectorAll("pre")).toHaveLength(1)
+  expect(stepText()).toBe("Add this to ~/.codex/config.toml, with an API key in place of YOUR_API_KEY.")
+  expect(setupText()).toContain("[mcp_servers.qui]")
+
+  pickClient("Grok Build")
+  expect(stepText()).toBe("Add this to ~/.cursor/mcp.json, with an API key in place of YOUR_API_KEY.")
+
+  pickClient("VS Code")
+  expect(stepText()).toBe("Add this to ~/.copilot/mcp-config.json, and set QUI_API_KEY to an API key in the environment that VS Code runs in.")
+  expect(setupText()).toContain("\"X-API-Key\": \"${QUI_API_KEY}\"")
+
+  pickClient("T3 Code")
+  expect(stepText()).toBe("Add this to ~/.t3/userdata/settings.json, and set QUI_API_KEY to an API key in the environment that T3 Code runs in. Needs T3 Code 0.1.14 or later.")
+  expect(setupText()).toContain("\"X-API-Key\": \"${QUI_API_KEY}\"")
+
+  expect(screen.getByText("For another client, use Streamable HTTP with the address and header above.")).toBeTruthy()
+})
+
+it("asks for no API key in any setup while authentication is turned off", async () => {
+  renderMcpTab(["mcp"], "disabled")
+
+  await screen.findByRole("tablist", { name: "MCP client" })
+  await waitFor(() => expect(stepText()).toBe("Run this in a terminal."))
+  expect(setupText()).not.toContain("X-API-Key")
+
+  pickClient("T3 Code")
+  expect(stepText()).toBe("Add this to ~/.t3/userdata/settings.json. Needs T3 Code 0.1.14 or later.")
+  expect(setupText()).not.toContain("QUI_API_KEY")
+
+  expect(screen.getByText("For another client, use Streamable HTTP with the address above.")).toBeTruthy()
+})

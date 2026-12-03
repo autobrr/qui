@@ -68,7 +68,7 @@ func (rig *secretsRig) plantUnregisteredDelete(t *testing.T, db *database.DB, in
 	deps.AutomationService.SetPendingDeleteStore(pendingDeletes)
 
 	rule, err := deps.AutomationStore.Create(ctx, &models.Automation{
-		InstanceID: instanceID, Name: "unregistered", Enabled: true, TrackerPattern: "*",
+		Owner: models.InstanceRuleOwner(instanceID), Name: "unregistered", Enabled: true, TrackerPattern: "*",
 		Conditions: &models.ActionConditions{SchemaVersion: "1", Delete: &models.DeleteAction{
 			Enabled: true, Mode: automations.DeleteModeKeepFiles, UnregisteredWaitSeconds: new(0),
 			Condition: &models.RuleCondition{Operator: models.OperatorAnd, Conditions: []*models.RuleCondition{

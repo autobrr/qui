@@ -709,6 +709,11 @@
     "unavailableInProwlarr": "Non disponibile in Prowlarr fino a {{time}}",
     "prowlarrQueryLimit": "Limite di query di Prowlarr raggiunto"
   },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
   "konami": {
     "title": "Corsa del coniglio",
     "hint": "Premi Spazio o tocca per saltare.",

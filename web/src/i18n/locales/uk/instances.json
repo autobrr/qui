@@ -694,6 +694,52 @@
           "missingConditions": "Поле 'conditions' відсутнє або недійсне"
         }
       },
+      "workflowImport": {
+        "title": "Імпорт робочих процесів",
+        "description": "Імпортовані робочі процеси спочатку вимкнені.",
+        "chooseFiles": "Вибрати файли",
+        "noFiles": "Файли не вибрано",
+        "pasteLabel": "Або вставте JSON",
+        "placeholder": "Вставте робочий процес або список робочих процесів",
+        "pasted": "Вставлений JSON",
+        "targetLabel": "Імпортувати в",
+        "targetPlaceholder": "Виберіть екземпляр",
+        "cancel": "Скасувати",
+        "import": "Імпортувати",
+        "importing": "Імпорт...",
+        "done": "Готово",
+        "item": "{{source}}, елемент {{item}}",
+        "renamed": "Перейменовано з {{name}}",
+        "summary": {
+          "imported_one": "{{count}} робочий процес імпортовано в {{instance}}",
+          "imported_few": "{{count}} робочі процеси імпортовано в {{instance}}",
+          "imported_many": "{{count}} робочих процесів імпортовано в {{instance}}",
+          "imported_other": "{{count}} робочого процесу імпортовано в {{instance}}",
+          "failed_one": "{{count}} з помилкою",
+          "failed_few": "{{count}} з помилкою",
+          "failed_many": "{{count}} з помилкою",
+          "failed_other": "{{count}} з помилкою"
+        },
+        "status": {
+          "imported": "Імпортовано",
+          "importedWithNotes": "Імпортовано з примітками",
+          "failed": "Помилка"
+        },
+        "notes": {
+          "droppedKey": "Ключ {{key}} видалено",
+          "targetOff": "{{action}} вимкнено: виберіть ціль знову",
+          "programOff": "{{action}} вимкнено: виберіть програму знову"
+        },
+        "problems": {
+          "unreadable": "Не вдалося прочитати файл: {{detail}}",
+          "invalidJson": "Недійсний JSON: {{detail}}",
+          "wrongShape": "Це не робочий процес і не список робочих процесів",
+          "emptyList": "Список не містить робочих процесів",
+          "notObject": "Це не робочий процес",
+          "missingName": "Робочий процес не має назви",
+          "missingConditions": "Робочий процес не має умов"
+        }
+      },
       "editJsonDialog": {
         "title": "Редагувати «{{name}}» як JSON",
         "description": "Відредагуйте JSON робочого процесу. Робочий процес зберігає стан увімкнення та позицію.",

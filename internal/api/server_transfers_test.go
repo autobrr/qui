@@ -76,7 +76,7 @@ func TestTransferListAndDetailRoutes(t *testing.T) {
 	rig := newPermissionRig(t)
 	cookie := rig.sessionCookie(t)
 	addInstances(t, rig)
-	rule, err := rig.deps.AutomationStore.Create(t.Context(), &models.Automation{InstanceID: 1, Name: "Move old seeds",
+	rule, err := rig.deps.AutomationStore.Create(t.Context(), &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Move old seeds",
 		TrackerPattern: "*", Conditions: &models.ActionConditions{SchemaVersion: "1", Pause: &models.PauseAction{Enabled: true}}})
 	require.NoError(t, err)
 

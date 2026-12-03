@@ -130,7 +130,7 @@ func TestManualRun_FinishesAfterTheCallerGoesAway(t *testing.T) {
 	t.Run("instance", func(t *testing.T) {
 		svc, instanceID := newRunNowService(t)
 		rule := runNowPauseRule()
-		rule.InstanceID = instanceID
+		rule.Owner = models.InstanceRuleOwner(instanceID)
 		rule.Enabled = true
 		_, err := svc.ruleStore.Create(t.Context(), rule)
 		require.NoError(t, err)

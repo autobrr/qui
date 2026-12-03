@@ -71,6 +71,7 @@ func TestRoutesReadAtMostOneMiBOfABodyWithoutSignIn(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			deps := newTestDependencies(t)
 			deps.Experimental = experimental.New([]string{string(experimental.MCP)})
+			turnMCPOn(t, deps)
 			tc.setup(t, deps)
 			router, err := NewServer(deps).Handler()
 			require.NoError(t, err)

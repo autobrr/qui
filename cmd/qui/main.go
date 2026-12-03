@@ -1053,6 +1053,7 @@ func (app *Application) runServer() {
 		TrackerCustomizationStore:        trackerCustomizationStore,
 		DashboardSettingsStore:           dashboardSettingsStore,
 		UpdateSettingsStore:              updateSettingsStore,
+		MCPSettingsStore:                 models.NewMCPSettingsStore(db),
 		WhatsNewPromptStore:              whatsNewPromptStore,
 		ClientSettingsStore:              clientSettingsStore,
 		ThemeSettingsStore:               themeSettingsStore,

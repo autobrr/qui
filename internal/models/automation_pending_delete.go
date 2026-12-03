@@ -88,7 +88,7 @@ func (s *PendingDeleteStore) ApplyPendingDeletes(ctx context.Context, instanceID
 	if err := putPendingDeletes(ctx, tx, instanceID, change.Put); err != nil {
 		return err
 	}
-	if err := removePendingDeletes(ctx, tx, change.Remove); err != nil {
+	if err := removePendingDeletes(ctx, tx, instanceID, change.Remove); err != nil {
 		return err
 	}
 	ids := make([]int, len(change.Activities))
@@ -151,7 +151,7 @@ func putPendingDeletes(ctx context.Context, tx dbinterface.TxQuerier, instanceID
 		query := dbinterface.BuildQueryWithPlaceholders(`
 			INSERT INTO automation_pending_deletes (instance_id, rule_id, torrent_hash, unregistered_since)
 			VALUES %s
-			ON CONFLICT(rule_id, torrent_hash) DO UPDATE SET unregistered_since = excluded.unregistered_since
+			ON CONFLICT(rule_id, instance_id, torrent_hash) DO UPDATE SET unregistered_since = excluded.unregistered_since
 		`, 4, len(chunk))
 		args := make([]any, 0, 4*len(chunk))
 		for _, row := range chunk {
@@ -164,17 +164,17 @@ func putPendingDeletes(ctx context.Context, tx dbinterface.TxQuerier, instanceID
 	return nil
 }
 
-func removePendingDeletes(ctx context.Context, tx dbinterface.TxQuerier, rows []PendingDelete) error {
+func removePendingDeletes(ctx context.Context, tx dbinterface.TxQuerier, instanceID int, rows []PendingDelete) error {
 	byRule := make(map[int][]string)
 	for _, row := range rows {
 		byRule[row.RuleID] = append(byRule[row.RuleID], row.Hash)
 	}
 	for ruleID, hashes := range byRule {
 		for chunk := range slices.Chunk(hashes, pendingDeleteRemoveChunk) {
-			query := `DELETE FROM automation_pending_deletes WHERE rule_id = ? AND torrent_hash IN (` +
+			query := `DELETE FROM automation_pending_deletes WHERE rule_id = ? AND instance_id = ? AND torrent_hash IN (` +
 				strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",") + `)`
-			args := make([]any, 0, 1+len(chunk))
-			args = append(args, ruleID)
+			args := make([]any, 0, 2+len(chunk))
+			args = append(args, ruleID, instanceID)
 			for _, hash := range chunk {
 				args = append(args, hash)
 			}

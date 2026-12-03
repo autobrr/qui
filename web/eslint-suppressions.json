@@ -313,9 +313,6 @@
     }
   },
   "src/components/instances/preferences/PreferencesFormShell.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 1
     }
