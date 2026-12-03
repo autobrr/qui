@@ -1369,6 +1369,12 @@
       "onDescription": "MCP clients can connect at the address below.",
       "offDescription": "While it is off, no MCP client can connect."
     },
+    "allowDeletes": {
+      "label": "Allow deletes",
+      "onDescription": "An MCP client can delete torrents, their files and other saved data, as far as its API key allows.",
+      "offDescription": "An MCP client can delete nothing.",
+      "needsEndpoint": "Available once the MCP endpoint is on."
+    },
     "address": {
       "label": "Address"
     },
@@ -1411,7 +1417,9 @@
     "toasts": {
       "on": "MCP is on",
       "off": "MCP is off",
-      "saveFailed": "Could not save the MCP settings"
+      "saveFailed": "Could not save the MCP settings",
+      "deletesOn": "MCP deletes are allowed",
+      "deletesOff": "MCP deletes are off"
     }
   }
 }

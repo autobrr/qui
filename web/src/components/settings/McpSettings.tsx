@@ -31,11 +31,15 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
   const [shown, setShown] = useState<McpClientId>(MCP_CLIENT_IDS[0])
   const query = useQuery({ queryKey: MCP_SETTINGS_KEY, queryFn: () => api.getMcpSettings() })
   const mutation = useMutation({
-    mutationFn: (settings: McpSettingsValues) => api.updateMcpSettings(settings),
-    onSuccess: async (settings) => {
+    mutationFn: (change: Partial<McpSettingsValues>) => api.updateMcpSettings(change),
+    onSuccess: async (settings, change) => {
       await queryClient.cancelQueries({ queryKey: MCP_SETTINGS_KEY })
       queryClient.setQueryData(MCP_SETTINGS_KEY, settings)
-      toast.success(t(settings.enabled ? "mcp.toasts.on" : "mcp.toasts.off"))
+      if (change.enabled === undefined) {
+        toast.success(t(settings.allowDeletes ? "mcp.toasts.deletesOn" : "mcp.toasts.deletesOff"))
+      } else {
+        toast.success(t(settings.enabled ? "mcp.toasts.on" : "mcp.toasts.off"))
+      }
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : t("mcp.toasts.saveFailed"))
@@ -68,7 +72,14 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
               description={t(settings.enabled ? "mcp.enabled.onDescription" : "mcp.enabled.offDescription")}
               checked={settings.enabled}
               disabled={mutation.isPending}
-              onCheckedChange={(enabled) => mutation.mutate({ ...settings, enabled })}
+              onCheckedChange={(enabled) => mutation.mutate({ enabled })}
+            />
+            <SwitchRow
+              label={t("mcp.allowDeletes.label")}
+              description={t(!settings.enabled ? "mcp.allowDeletes.needsEndpoint" : settings.allowDeletes ? "mcp.allowDeletes.onDescription" : "mcp.allowDeletes.offDescription")}
+              checked={settings.allowDeletes}
+              disabled={mutation.isPending || !settings.enabled}
+              onCheckedChange={(allowDeletes) => mutation.mutate({ allowDeletes })}
             />
             <Facts
               items={[

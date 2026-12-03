@@ -1357,6 +1357,12 @@
       "onDescription": "MCP 客户端可以连接到下面的地址。",
       "offDescription": "关闭期间，任何 MCP 客户端都无法连接。"
     },
+    "allowDeletes": {
+      "label": "允许删除",
+      "onDescription": "MCP 客户端可以在其 API 密钥允许的范围内删除种子、种子文件和其他已保存的数据。",
+      "offDescription": "MCP 客户端无法删除任何内容。",
+      "needsEndpoint": "开启 MCP 端点后可用。"
+    },
     "address": {
       "label": "地址"
     },
@@ -1399,7 +1405,9 @@
     "toasts": {
       "on": "MCP 已开启",
       "off": "MCP 已关闭",
-      "saveFailed": "无法保存 MCP 设置"
+      "saveFailed": "无法保存 MCP 设置",
+      "deletesOn": "已允许 MCP 删除",
+      "deletesOff": "已关闭 MCP 删除"
     }
   }
 }

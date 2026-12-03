@@ -46,13 +46,15 @@ var mcpToolInputs = map[string]string{
 	"add_torrent":              `{"instance_id":1,"links":["` + stubMagnet + `"],"category":"tv","tags":["mcp"]}`,
 	"set_speed_limits":         `{"instance_id":1,"upload_limit":5000000,"alternative_speed_limits":true}`,
 	"change_torrents":          `{"instance_id":1,"action":"recheck","hashes":["` + stubHashA + `"]}`,
+	"delete_torrents":          `{"instance_id":1,"hashes":["` + stubHashA + `"],"delete_files":false,"expected_count":1}`,
+	"delete_operation":         `{"operation":"DELETE /instances/{instanceID}/rss/rules/{ruleName}","path":{"instanceID":1,"ruleName":"rule"}}`,
 	"read_logs":                `{"file":"qui.log"}`,
 }
 
 var (
 	readOnlyMCPTools = []string{"get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations", "list_instances",
 		"preview_automation", "read_logs", "read_operation", "search_operations", "search_torrents", "summarize_torrents"}
-	everyMCPTool = []string{"add_torrent", "change_torrents", "dry_run_automation", "get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations",
+	everyMCPTool = []string{"add_torrent", "change_torrents", "delete_operation", "delete_torrents", "dry_run_automation", "get_automation_reference", "get_operation", "get_torrent", "list_automation_activity", "list_automations",
 		"list_instances", "preview_automation", "read_logs", "read_operation", "run_operation", "save_automation", "search_operations", "search_torrents", "set_speed_limits",
 		"summarize_torrents", "write_operation"}
 )
@@ -246,14 +248,14 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 	}{
 		{"every Permission", models.AllPermissions(), everyMCPTool},
 		{"read-only", readPermissions(), readOnlyMCPTools},
-		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"add_torrent", "change_torrents", "get_operation", "get_torrent", "read_operation", "search_operations", "search_torrents", "summarize_torrents", "write_operation"}},
-		{"instances at the write level", []models.Permission{{Area: models.AreaInstances, Level: models.LevelWrite}}, []string{"get_operation", "list_instances", "read_operation", "search_operations", "set_speed_limits", "write_operation"}},
-		{"one area at the run level", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []string{"get_operation", "read_operation", "run_operation", "search_operations"}},
+		{"one area", []models.Permission{{Area: models.AreaTorrents, Level: models.LevelWrite}}, []string{"add_torrent", "change_torrents", "delete_operation", "delete_torrents", "get_operation", "get_torrent", "read_operation", "search_operations", "search_torrents", "summarize_torrents", "write_operation"}},
+		{"instances at the write level", []models.Permission{{Area: models.AreaInstances, Level: models.LevelWrite}}, []string{"delete_operation", "get_operation", "list_instances", "read_operation", "search_operations", "set_speed_limits", "write_operation"}},
+		{"one area at the run level", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []string{"delete_operation", "get_operation", "read_operation", "run_operation", "search_operations"}},
 		{"Automations: read", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelRead}}, []string{"get_automation_reference", "get_operation",
 			"list_automation_activity", "list_automations", "preview_automation", "read_operation", "search_operations"}},
-		{"Automations: run", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelRun}}, []string{"dry_run_automation", "get_operation",
+		{"Automations: run", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelRun}}, []string{"delete_operation", "dry_run_automation", "get_operation",
 			"read_operation", "search_operations"}},
-		{"Automations: write", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelWrite}}, []string{"dry_run_automation", "get_automation_reference",
+		{"Automations: write", []models.Permission{{Area: models.AreaAutomations, Level: models.LevelWrite}}, []string{"delete_operation", "dry_run_automation", "get_automation_reference",
 			"get_operation", "list_automation_activity", "list_automations", "preview_automation", "read_operation", "save_automation", "search_operations"}},
 		{"no Permission", nil, []string{}},
 	} {
@@ -262,15 +264,16 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 		})
 	}
 
-	t.Run("an Instance limit hides a tool whose every Operation spans every instance", func(t *testing.T) {
+	t.Run("an Instance limit hides run_operation when its every Operation spans every instance", func(t *testing.T) {
 		key := newUsedAPIKey(t, rig.authDB, "limited", []models.Permission{{Area: models.AreaDirScan, Level: models.LevelRun}}, []int{1})
-		require.Equal(t, []string{"get_operation", "read_operation", "search_operations"}, toolNames(t, rig.mcpClient(t, key)))
+		require.Equal(t, []string{"delete_operation", "get_operation", "read_operation", "search_operations"}, toolNames(t, rig.mcpClient(t, key)))
 	})
 
 	t.Run("each tool declares its answer and its hints for hosts", func(t *testing.T) {
-		changes := []string{"add_torrent", "change_torrents", "dry_run_automation", "run_operation", "save_automation", "set_speed_limits", "write_operation"}
-		overwrites := []string{"change_torrents", "save_automation", "write_operation"}
-		reachesOutside := []string{"add_torrent", "change_torrents", "read_operation", "run_operation", "write_operation"}
+		deletes := []string{"delete_operation", "delete_torrents"}
+		changes := append([]string{"add_torrent", "change_torrents", "dry_run_automation", "run_operation", "save_automation", "set_speed_limits", "write_operation"}, deletes...)
+		overwrites := append([]string{"change_torrents", "save_automation", "write_operation"}, deletes...)
+		reachesOutside := append([]string{"add_torrent", "change_torrents", "read_operation", "run_operation", "write_operation"}, deletes...)
 		listed, err := rig.mcpClient(t, rig.key(t, models.AllPermissions()...)).ListTools(t.Context(), nil)
 		require.NoError(t, err)
 		for _, tool := range listed.Tools {
@@ -283,6 +286,7 @@ func TestMCPToolListFollowsThePermissionsOfTheKey(t *testing.T) {
 				require.NotNil(t, tool.Annotations.DestructiveHint, tool.Name)
 				require.Equal(t, slices.Contains(overwrites, tool.Name), *tool.Annotations.DestructiveHint, "%s can overwrite a value", tool.Name)
 			}
+			require.Equal(t, slices.Contains(deletes, tool.Name), tool.Meta["anthropic/requiresUserInteraction"] == true, "%s asks the host to withhold one-tap approval", tool.Name)
 		}
 	})
 }
@@ -322,7 +326,7 @@ func TestMCPToolsGiveNoPlantedSecret(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			logDir := t.TempDir()
-			rig := newSecretsRig(t, append(slices.Clone(tc.setup), logsIn(logDir))...)
+			rig := newSecretsRig(t, append(slices.Clone(tc.setup), logsIn(logDir), allowMCPDeletes(t))...)
 			rig.writeLogWithSecrets(t, logDir)
 			key := tc.key(rig)
 
