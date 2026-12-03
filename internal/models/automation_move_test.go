@@ -77,3 +77,22 @@ func TestMoveToGlobalLeavesTheRuleAsItWasWhenItFailsHalfway(t *testing.T) {
 	require.Equal(t, rule.SortOrder, after.SortOrder)
 	require.Equal(t, 1, pendingDeletesOf(t, db, rule.ID))
 }
+
+func TestMoveToGlobalChecksTheSortingSettings(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "move-to-global-sorting")
+	ctx := t.Context()
+	instance := createDialectTestInstance(t, db, "Seedbox")
+	store := models.NewAutomationStore(db)
+	rule := createExternalProgramAutomation(t, store, instance, "Rule", 7)
+	rule.SortingConfig = &models.SortingConfig{SchemaVersion: "1", Type: models.SortingTypeSimple, Direction: models.SortDirectionDESC, Field: models.FieldRatio}
+	_, err := store.Update(ctx, rule)
+	require.NoError(t, err)
+
+	var checked *models.SortingConfig
+	_, err = store.MoveToGlobal(ctx, instance, rule.ID, func(moving *models.Automation) error {
+		checked = moving.SortingConfig
+		return nil
+	})
+	require.NoError(t, err)
+	require.Equal(t, rule.SortingConfig, checked)
+}
