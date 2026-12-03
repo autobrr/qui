@@ -320,9 +320,6 @@ func (s *Server) requireMCPSetting(next http.Handler) http.Handler {
 }
 
 func (s *Server) mcpHandler(api http.Handler) http.Handler {
-	if !s.experimental.Enabled(experimental.MCP) {
-		return http.NotFoundHandler()
-	}
 	return mcp.NewHandler(api, s.version, s.mcpCalls, s.mcpSettingsStore)
 }
 
@@ -577,7 +574,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			})
 		}
 
-		r.With(s.experimental.Require(experimental.MCP), s.requireMCPSetting, authMiddleware, middleware.APIKeyOnly(s.config.Config)).
+		r.With(s.requireMCPSetting, authMiddleware, middleware.APIKeyOnly(s.config.Config)).
 			Post("/mcp", s.mcpHandler(apiRouter).ServeHTTP)
 
 		r.Group(func(r chi.Router) {
@@ -679,8 +676,8 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.With(settings.Write).Delete("/version/whats-new/prompt", versionHandler.DismissWhatsNewPrompt)
 			r.With(settings.Read).Get("/update-channel", updateChannelHandler.Get)
 			r.With(settings.Write).Put("/update-channel", updateChannelHandler.Update)
-			r.With(s.experimental.Require(experimental.MCP), settings.Read).Get("/mcp-settings", mcpSettingsHandler.Get)
-			r.With(s.experimental.Require(experimental.MCP), browserOnly).Put("/mcp-settings", mcpSettingsHandler.Update)
+			r.With(settings.Read).Get("/mcp-settings", mcpSettingsHandler.Get)
+			r.With(browserOnly).Put("/mcp-settings", mcpSettingsHandler.Update)
 			r.With(system.Read).Get("/system-notices", systemNoticeHandler.List)
 			r.With(settings.Write).Delete("/system-notices/{kind}", systemNoticeHandler.Dismiss)
 			r.With(system.Read).Get("/application/info", applicationHandler.GetInfo)

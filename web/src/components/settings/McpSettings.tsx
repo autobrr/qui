@@ -4,6 +4,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ExternalLink } from "lucide-react"
 import { useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -12,6 +13,7 @@ import { Facts } from "@/components/kit/Facts"
 import { OptionTabs } from "@/components/kit/OptionTabs"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
+import { Button } from "@/components/ui/button"
 import { CodeBlock } from "@/components/ui/code-block"
 import { api } from "@/lib/api"
 import { withBasePath } from "@/lib/base-url"
@@ -19,6 +21,7 @@ import { MCP_API_KEY_PLACEHOLDER, MCP_CLIENT_IDS, mcpClientConfigs, type McpClie
 import type { ApplicationInfo, McpSettings as McpSettingsValues } from "@/types"
 
 const MCP_SETTINGS_KEY = ["mcp-settings"] as const
+const MCP_DOCS_URL = "https://getqui.com/docs/features/mcp"
 
 interface McpSettingsProps {
   authMode?: ApplicationInfo["authMode"]
@@ -64,7 +67,19 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
 
   return (
     <>
-      <Section title={t("mcp.cardTitle")} description={t("mcp.cardDescription")} queries={[query]}>
+      <Section
+        title={t("mcp.cardTitle")}
+        description={t("mcp.cardDescription")}
+        queries={[query]}
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <a href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer">
+              {t("common:nav.docs")}
+              <ExternalLink />
+            </a>
+          </Button>
+        }
+      >
         {settings && (
           <>
             <SwitchRow

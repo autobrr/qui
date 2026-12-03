@@ -8100,7 +8100,7 @@ paths:
       summary: MCP endpoint
       description: |
         The MCP endpoint, over Streamable HTTP with no session and plain JSON answers.
-        It answers 404 unless `mcp` is in `experimentalFeatures`. It takes an API key in
+        It answers 404 until MCP is turned on in Settings → MCP. It takes an API key in
         the X-API-Key header and refuses a signed-in browser with no key. When
         authentication is disabled, it needs no key. Every API key reaches it, and an
         API key sees a tool only when it holds the Permission that the tool needs. A
@@ -8150,14 +8150,14 @@ paths:
         '403':
           description: No API key, a signed-in browser with no key, or an Origin of another site.
         '404':
-          description: The Experimental feature `mcp` is off, or MCP is turned off in Settings → MCP.
+          description: MCP is turned off in Settings → MCP.
 
   /api/mcp-settings:
     get:
       tags:
         - MCP
       summary: Get the MCP settings
-      description: Returns whether the MCP endpoint answers and whether an MCP client may delete. Both are off on a new install. It answers 404 unless `mcp` is in `experimentalFeatures`.
+      description: Returns whether the MCP endpoint answers and whether an MCP client may delete. Both are off on a new install.
       responses:
         '200':
           description: The MCP settings
@@ -8165,8 +8165,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MCPSettings'
-        '404':
-          description: The Experimental feature `mcp` is off.
         '500':
           description: The settings could not be read
           content:
@@ -8177,7 +8175,7 @@ paths:
       tags:
         - MCP
       summary: Set the MCP settings
-      description: Saves the MCP settings that the body gives and keeps the other one. They are in force at once, with no restart. Turning MCP off also turns Allow deletes off, and Allow deletes cannot be turned on while MCP is off. Only a signed-in browser may call it, so no API key and no MCP client can turn MCP or deletes on. It answers 404 unless `mcp` is in `experimentalFeatures`.
+      description: Saves the MCP settings that the body gives and keeps the other one. They are in force at once, with no restart. Turning MCP off also turns Allow deletes off, and Allow deletes cannot be turned on while MCP is off. Only a signed-in browser may call it, so no API key and no MCP client can turn MCP or deletes on.
       requestBody:
         required: true
         content:
@@ -8199,8 +8197,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came with an API key
-        '404':
-          description: The Experimental feature `mcp` is off.
         '500':
           description: The settings could not be saved
           content:

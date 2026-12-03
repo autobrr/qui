@@ -5,8 +5,6 @@
 
 // i18n-namespace: settings
 
-import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
-
 export const SETTINGS_NAV_GROUPS = [
   {
     labelKey: "nav.general",
@@ -36,7 +34,7 @@ export const SETTINGS_NAV_GROUPS = [
     tabs: [
       { tab: "client-api", labelKey: "tabs.clientProxy" },
       { tab: "api", labelKey: "tabs.apiKeys" },
-      { tab: "mcp", labelKey: "tabs.mcp", feature: "mcp" },
+      { tab: "mcp", labelKey: "tabs.mcp" },
       { tab: "security", labelKey: "tabs.security" },
     ],
   },
@@ -48,19 +46,3 @@ export type SettingsTab = (typeof SETTINGS_NAV_GROUPS)[number]["tabs"][number]["
 export const SETTINGS_TABS = SETTINGS_NAV_GROUPS.flatMap(group => group.tabs.map(entry => entry.tab)) as [SettingsTab, ...SettingsTab[]]
 
 export const DEFAULT_SETTINGS_TAB: SettingsTab = "application"
-
-type SettingsNavGroup = (typeof SETTINGS_NAV_GROUPS)[number]
-type SettingsTabEntry = SettingsNavGroup["tabs"][number]
-
-export interface ShownSettingsNavGroup {
-  labelKey?: Extract<SettingsNavGroup, { labelKey: string }>["labelKey"]
-  tabs: SettingsTabEntry[]
-}
-
-export function useSettingsNavGroups(): ShownSettingsNavGroup[] {
-  const featureOn = { mcp: useExperimentalFeature("mcp") }
-  return SETTINGS_NAV_GROUPS.map((group): ShownSettingsNavGroup => {
-    const tabs: readonly SettingsTabEntry[] = group.tabs
-    return { ...group, tabs: tabs.filter(entry => !("feature" in entry) || featureOn[entry.feature]) }
-  })
-}

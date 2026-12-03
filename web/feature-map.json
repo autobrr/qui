@@ -210,7 +210,7 @@
       },
       "steps": [
         "Click \"Settings\" in the sidebar, or open /settings. The page opens on the section Application.",
-        "Click a section in the list of sections. Each has its own address: Application ?tab=application, Time & language ?tab=datetime, Display profiles ?tab=display-profiles, Statistics ?tab=statistics, Tracker customizations ?tab=trackers, Themes ?tab=themes, Instances ?tab=instances, Indexers ?tab=indexers, Search cache ?tab=search-cache, Integrations ?tab=integrations, Notifications ?tab=notifications, External programs ?tab=external-programs, Shares ?tab=shares, Client proxy ?tab=client-api, API keys ?tab=api, MCP ?tab=mcp (only while the Experimental feature mcp is on in config.toml), Security ?tab=security, Logs ?tab=logs.",
+        "Click a section in the list of sections. Each has its own address: Application ?tab=application, Time & language ?tab=datetime, Display profiles ?tab=display-profiles, Statistics ?tab=statistics, Tracker customizations ?tab=trackers, Themes ?tab=themes, Instances ?tab=instances, Indexers ?tab=indexers, Search cache ?tab=search-cache, Integrations ?tab=integrations, Notifications ?tab=notifications, External programs ?tab=external-programs, Shares ?tab=shares, Client proxy ?tab=client-api, API keys ?tab=api, MCP ?tab=mcp, Security ?tab=security, Logs ?tab=logs.",
         "Open /settings?tab=instances&modal=add-instance. The dialog \"Add instance\" opens.",
         "Open /settings?tab=themes&modal=theme-menu. The dialog \"Choose menu themes\" opens, and qui removes modal from the address.",
         "On Instances, each instance has the switch \"Enabled\" and the buttons \"Edit\", \"Test connection\", and \"Delete\"."
