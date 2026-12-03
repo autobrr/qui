@@ -535,6 +535,31 @@
       "editJSON": "Modifier en JSON",
       "exportJSON": "Exporter JSON",
       "dragToReorder": "Faites glisser pour réorganiser le workflow",
+      "ruleActions": "Actions pour {{name}}",
+      "global": {
+        "title": "Global",
+        "empty": "Aucun workflow global pour l'instant.",
+        "willNotRunOn": "Ne s'exécutera pas sur {{instances}}",
+        "willNotRunOnMore": "Ne s'exécutera pas sur {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}} : {{reason}}",
+        "runOn": "Sur :",
+        "enableEverywhere": "Confirmer active cette règle sur chaque instance.",
+        "dryRunTitle": "Simuler « {{name}} » ?",
+        "dryRunDescription": "qui exécute le workflow une fois sur l'instance choisie et note seulement ce qu'il ferait. Aucun torrent ne change.",
+        "dryRunConfirm": "Simuler",
+        "runNowTitle": "Exécuter « {{name}} » sur chaque instance maintenant ?",
+        "runNowDescription": "qui exécute le workflow enregistré une fois sur chaque instance active et applique ses actions aux torrents correspondants. Il s'exécute aussi quand le workflow est désactivé.",
+        "runResultTitle": "« {{name}} » sur chaque instance",
+        "runResult": "Résultat par instance",
+        "runSummary": "Exécuté sur {{ran}} instance(s) sur {{total}}.",
+        "close": "Fermer",
+        "runStatus": {
+          "ran": "Exécuté",
+          "busy": "Occupé",
+          "failed": "Échec",
+          "skipped": "Ignoré"
+        }
+      },
       "actions": {
         "ratioLimit": "Limite de ratio",
         "seedingTime": "Temps de partage",

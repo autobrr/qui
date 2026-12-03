@@ -27,6 +27,7 @@ vi.mock("@/components/ui/json-editor", () => ({
 }))
 
 import { WorkflowJsonEditDialog } from "@/components/instances/preferences/WorkflowJsonEditDialog"
+import { instanceScope } from "@/lib/workflow-scope"
 
 afterEach(() => {
   cleanup()
@@ -50,7 +51,7 @@ function renderDialog(onOpenChange = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <WorkflowJsonEditDialog rule={rule} onOpenChange={onOpenChange} />
+      <WorkflowJsonEditDialog scope={instanceScope(rule.instanceId)} rule={rule} onOpenChange={onOpenChange} />
     </QueryClientProvider>
   )
   return { editor: screen.getByRole("textbox") as HTMLTextAreaElement, onOpenChange }

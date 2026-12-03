@@ -1,0 +1,279 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
+
+import { TooltipProvider } from "@/components/ui/tooltip"
+import "@/i18n"
+import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import type { AutomationInput, AutomationPreviewInput, AutomationPreviewResult, GlobalAutomation, GlobalRunResult } from "@/types"
+
+import { WorkflowsOverview } from "./WorkflowsOverview"
+
+const mocks = vi.hoisted(() => ({
+  instances: {
+    instances: [
+      { id: 1, name: "main", isActive: true },
+      { id: 2, name: "spare", isActive: true },
+    ],
+  },
+  trackerData: { data: undefined },
+  features: [] as string[],
+  globalRules: [] as GlobalAutomation[],
+  globalReads: 0,
+  previews: [] as number[],
+  preview: null as ((instanceId: number, payload: AutomationPreviewInput) => Promise<AutomationPreviewResult>) | null,
+  updates: [] as { ruleId: number; payload: AutomationInput }[],
+  dryRuns: [] as { instanceId: number; payload: AutomationInput }[],
+  runResult: { instances: [] } as GlobalRunResult,
+}))
+
+vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
+vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => {} }))
+vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => mocks.trackerData }))
+vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerData }))
+vi.mock("@/components/ui/json-editor", () => ({ JsonEditor: () => null, preloadJsonEditor: () => Promise.resolve() }))
+vi.mock("@/lib/api", () => ({
+  api: {
+    getApplicationInfo: () => Promise.resolve({ experimentalFeatures: mocks.features }),
+    listAutomations: () => Promise.resolve([]),
+    getAutomationActivity: () => Promise.resolve([]),
+    getPendingDeletes: () => Promise.resolve({ rules: [] }),
+    listGlobalAutomations: () => {
+      mocks.globalReads++
+      return Promise.resolve(mocks.globalRules)
+    },
+    previewGlobalAutomation: (instanceId: number, payload: AutomationPreviewInput) => {
+      mocks.previews.push(instanceId)
+      return mocks.preview?.(instanceId, payload) ?? Promise.resolve({ totalMatches: 0, examples: [] })
+    },
+    updateGlobalAutomation: (ruleId: number, payload: AutomationInput) => {
+      const unknown = Object.keys(payload).find(key => !["name", "trackerPattern", "conditions", "freeSpaceSource", "sortingConfig", "enabled", "dryRun", "notify", "sortOrder", "intervalSeconds"].includes(key))
+      if (unknown) return Promise.reject(new Error(`${unknown}: unknown key`))
+      mocks.updates.push({ ruleId, payload })
+      return Promise.resolve({ ...mocks.globalRules[0], ...payload })
+    },
+    dryRunGlobalAutomation: (instanceId: number, payload: AutomationInput) => {
+      mocks.dryRuns.push({ instanceId, payload })
+      return Promise.resolve({ status: "dry-run-completed", activities: [] })
+    },
+    applyGlobalAutomationNow: () => Promise.resolve(mocks.runResult),
+  },
+}))
+
+beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  seedAndMarkReady({})
+})
+
+afterEach(() => {
+  mocks.instances.instances = mocks.instances.instances.slice(0, 2)
+  mocks.features = []
+  mocks.globalRules = []
+  mocks.globalReads = 0
+  mocks.previews = []
+  mocks.preview = null
+  mocks.updates = []
+  mocks.dryRuns = []
+  mocks.runResult = { instances: [] }
+})
+
+function globalRule(id: number, name: string, extra: Partial<GlobalAutomation> = {}): GlobalAutomation {
+  return { id, name, trackerPattern: "*", enabled: true, dryRun: false, notify: true, sortOrder: id, conditions: { schemaVersion: "1" }, willNotRunOn: [], ...extra }
+}
+
+const deleteRule = globalRule(7, "Remove unregistered", {
+  enabled: false,
+  conditions: { schemaVersion: "1", delete: { enabled: true, mode: "delete", condition: { field: "IS_UNREGISTERED", operator: "EQUAL", value: "true" } } },
+  willNotRunOn: [{ instanceId: 1, instanceName: "main", field: "IS_UNREGISTERED", requires: "qBittorrent 5.1+" }],
+})
+
+function renderOverview() {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <TooltipProvider>
+        <WorkflowsOverview />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+}
+
+function previewRow(name: string) {
+  return {
+    name, hash: name, size: 1, ratio: 1, seedingTime: 1, tracker: "tracker.example", category: "", tags: "", state: "stalledUP", addedOn: 1,
+    uploaded: 0, downloaded: 0, numSeeds: 0, numComplete: 0, numLeechs: 0, numIncomplete: 0, progress: 1, availability: 0,
+    timeActive: 0, lastActivity: 0, completionOn: 0, totalSize: 1,
+  }
+}
+
+async function openGlobalRow() {
+  fireEvent.click(await screen.findByRole("button", { name: /^Global/ }))
+}
+
+async function openRuleMenu(name: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: `Actions for ${name}` }), { key: "Enter" })
+  return screen.findByRole("menu")
+}
+
+async function pickInstance(container: HTMLElement, name: string) {
+  Element.prototype.scrollIntoView = () => {}
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+  })
+  fireEvent.keyDown(within(container).getByRole("combobox", { name: "On:" }), { key: "Enter" })
+  fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" })
+}
+
+describe("WorkflowsOverview Global row", () => {
+  it("renders no Global row and reads no Global rules while workflowSharing is off", async () => {
+    mocks.globalRules = [globalRule(1, "Everywhere")]
+    renderOverview()
+
+    expect(await screen.findByRole("button", { name: /^main/ })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /^Global/ })).toBeNull()
+    expect(mocks.globalReads).toBe(0)
+  })
+
+  it("puts the Global row first with the count of Global rules that are turned on", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [globalRule(1, "On rule"), globalRule(2, "Off rule", { enabled: false })]
+    renderOverview()
+
+    const row = await screen.findByRole("button", { name: /^Global/ })
+    await within(row).findByText("1/2 active")
+    const rows = screen.getAllByRole("button", { name: /^(Global|main|spare)/ })
+    expect(rows.map(button => button.textContent?.split(/\d/)[0])).toEqual(["Global", "main", "spare"])
+  })
+
+  it("names the instances where a Global rule will not run", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [deleteRule]
+    renderOverview()
+    await openGlobalRow()
+
+    expect(await screen.findByText("Won't run on main")).toBeTruthy()
+  })
+
+  it("offers no Copy to and no Move to Global in the menu of a Global rule", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [globalRule(1, "Everywhere")]
+    renderOverview()
+    await openGlobalRow()
+
+    const menu = await openRuleMenu("Everywhere")
+    expect(within(menu).getAllByRole("menuitem").map(item => item.textContent)).toEqual([
+      "Run dry-run now",
+      "Run now",
+      "Duplicate",
+      "Edit as JSON",
+      "Export JSON",
+      "Delete",
+    ])
+  })
+
+  it("asks for the instance when a Global rule turns on, and previews on the instance picked", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [deleteRule]
+    renderOverview()
+    await openGlobalRow()
+
+    fireEvent.click(await screen.findByRole("switch"))
+    const dialog = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
+    expect(within(dialog).getByRole("combobox", { name: "On:" }).textContent).toBe("spare")
+    expect(mocks.previews).toEqual([2])
+
+    await pickInstance(dialog, "main")
+    const switched = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
+    expect(within(switched).getByRole("combobox", { name: "On:" }).textContent).toBe("main")
+    expect(mocks.previews).toEqual([2, 1])
+
+    fireEvent.click(within(switched).getByRole("button", { name: "Enable Rule" }))
+    await waitFor(() => expect(mocks.updates).toEqual([{ ruleId: 7, payload: expect.objectContaining({ name: "Remove unregistered", enabled: true }) }]))
+  })
+
+  it("turns a Global rule off with the switch", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [{ ...deleteRule, enabled: true }]
+    renderOverview()
+    await openGlobalRow()
+
+    fireEvent.click(await screen.findByRole("switch"))
+
+    await waitFor(() => expect(mocks.updates).toEqual([{ ruleId: 7, payload: expect.objectContaining({ enabled: false }) }]))
+  })
+
+  it("keeps the rows of an earlier instance out of the preview of the instance picked next", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [deleteRule]
+    let releaseMore = () => {}
+    mocks.preview = (instanceId, payload) => {
+      if (instanceId === 1) return Promise.resolve({ totalMatches: 1, examples: [previewRow("main-first")] })
+      if (payload.previewOffset === 0) return Promise.resolve({ totalMatches: 2, examples: [previewRow("spare-first")] })
+      return new Promise(resolve => {
+        releaseMore = () => resolve({ totalMatches: 2, examples: [previewRow("spare-second")] })
+      })
+    }
+    renderOverview()
+    await openGlobalRow()
+
+    fireEvent.click(await screen.findByRole("switch"))
+    const dialog = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
+    await within(dialog).findByText("spare-first")
+    fireEvent.click(within(dialog).getByRole("button", { name: "Load more" }))
+    await pickInstance(dialog, "main")
+    const switched = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
+    await within(switched).findByText("main-first", undefined, { timeout: 3000 })
+    await act(async () => releaseMore())
+
+    expect(within(switched).queryByText("spare-second")).toBeNull()
+    expect(within(switched).getByText("main-first")).toBeTruthy()
+  })
+
+  it("asks for the instance before a Dry run of a Global rule", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [deleteRule]
+    renderOverview()
+    await openGlobalRow()
+
+    const menu = await openRuleMenu("Remove unregistered")
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Run dry-run now" }))
+    const dialog = await screen.findByRole("alertdialog", { name: "Dry run \"Remove unregistered\"?" })
+    await pickInstance(dialog, "main")
+    fireEvent.click(within(dialog).getByRole("button", { name: "Dry run" }))
+
+    await waitFor(() => expect(mocks.dryRuns).toEqual([{ instanceId: 1, payload: expect.objectContaining({ name: "Remove unregistered", dryRun: true }) }]))
+  })
+
+  it("shows one line for each instance after Run now", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.globalRules = [globalRule(1, "Everywhere")]
+    mocks.instances.instances = [...mocks.instances.instances, { id: 3, name: "archive", isActive: true }]
+    mocks.runResult = {
+      instances: [
+        { instanceId: 1, instanceName: "main", status: "ran", activities: [] },
+        { instanceId: 2, instanceName: "spare", status: "busy" },
+        { instanceId: 3, instanceName: "archive", status: "failed", reason: "connection refused" },
+      ],
+    }
+    renderOverview()
+    await openGlobalRow()
+
+    const menu = await openRuleMenu("Everywhere")
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Run now" }))
+    const dialog = await screen.findByRole("alertdialog", { name: "Run \"Everywhere\" on every instance now?" })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Run now" }))
+
+    const lines = within(await screen.findByRole("list", { name: "Result for each instance" })).getAllByRole("listitem")
+    expect(lines.map(line => line.textContent)).toEqual([
+      "mainRan",
+      "spareBusyA run is in progress. Try again in a moment.",
+      "archiveFailedconnection refused",
+    ])
+    expect(within(dialog).getByText("Ran on 1 of 3 instances.")).toBeTruthy()
+  })
+})

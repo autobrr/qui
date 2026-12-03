@@ -542,6 +542,31 @@
       "editJSON": "Upravit jako JSON",
       "exportJSON": "Exportovat JSON",
       "dragToReorder": "Přetáhnout pro seřazení postupu automatizace",
+      "ruleActions": "Akce pro {{name}}",
+      "global": {
+        "title": "Globální",
+        "empty": "Zatím žádné globální workflowy.",
+        "willNotRunOn": "Nespustí se na {{instances}}",
+        "willNotRunOnMore": "Nespustí se na {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "Na:",
+        "enableEverywhere": "Potvrzením se toto pravidlo zapne na každé instanci.",
+        "dryRunTitle": "Zkušební běh „{{name}}“?",
+        "dryRunDescription": "qui spustí workflow jednou na vybrané instanci a jen zaznamená, co by udělal. Žádný torrent se nezmění.",
+        "dryRunConfirm": "Zkušební běh",
+        "runNowTitle": "Spustit „{{name}}“ nyní na každé instanci?",
+        "runNowDescription": "qui spustí uložený workflow jednou na každé aktivní instanci a použije jeho akce na odpovídající torrenty. Spustí se i tehdy, když je workflow vypnutý.",
+        "runResultTitle": "„{{name}}“ na každé instanci",
+        "runResult": "Výsledek pro každou instanci",
+        "runSummary": "Proběhl na {{ran}} z {{total}} instancí.",
+        "close": "Zavřít",
+        "runStatus": {
+          "ran": "Proběhl",
+          "busy": "Zaneprázdněno",
+          "failed": "Selhal",
+          "skipped": "Přeskočen"
+        }
+      },
       "actions": {
         "ratioLimit": "Omezení poměru",
         "seedingTime": "Čas seedování",

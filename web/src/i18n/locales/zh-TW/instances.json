@@ -540,6 +540,31 @@
       "editJSON": "以 JSON 編輯",
       "exportJSON": "匯出 JSON",
       "dragToReorder": "拖拽以重新排序工作流",
+      "ruleActions": "{{name}} 的動作",
+      "global": {
+        "title": "全域",
+        "empty": "尚無全域工作流程。",
+        "willNotRunOn": "不會在 {{instances}} 上執行",
+        "willNotRunOnMore": "不會在 {{instances}} +{{more}} 上執行",
+        "willNotRunReason": "{{instance}}：{{reason}}",
+        "runOn": "在：",
+        "enableEverywhere": "確認後，此規則會在每個執行個體上開啟。",
+        "dryRunTitle": "試執行「{{name}}」？",
+        "dryRunDescription": "qui 會在你選擇的執行個體上執行一次工作流程，只記錄它會做什麼。不會變更任何種子。",
+        "dryRunConfirm": "試執行",
+        "runNowTitle": "現在在每個執行個體上執行「{{name}}」？",
+        "runNowDescription": "qui 會在每個啟用的執行個體上執行一次已儲存的工作流程，並對符合的種子套用其動作。工作流程關閉時也會執行。",
+        "runResultTitle": "「{{name}}」在每個執行個體上的結果",
+        "runResult": "每個執行個體的結果",
+        "runSummary": "已在 {{total}} 個執行個體中的 {{ran}} 個上執行。",
+        "close": "關閉",
+        "runStatus": {
+          "ran": "已執行",
+          "busy": "忙碌",
+          "failed": "失敗",
+          "skipped": "已略過"
+        }
+      },
       "actions": {
         "ratioLimit": "分享率限制",
         "seedingTime": "做種時間",

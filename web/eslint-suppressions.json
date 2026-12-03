@@ -370,15 +370,20 @@
       "count": 2
     }
   },
+  "src/components/instances/preferences/WorkflowRuleRow.tsx": {
+    "shadcn/no-restyle": {
+      "count": 51
+    }
+  },
   "src/components/instances/preferences/WorkflowsOverview.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 6
+      "count": 4
     },
     "qui/no-direct-effect": {
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 94
+      "count": 43
     },
     "shadcn/require-static-classes": {
       "count": 2

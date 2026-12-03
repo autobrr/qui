@@ -387,6 +387,30 @@
       ],
       "steps": []
     },
+    "web/src/components/instances/preferences/GlobalRuleDialogs.tsx#GlobalDryRunDialog": {
+      "routes": [
+        "/_authenticated/automations"
+      ],
+      "steps": [
+        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
+        "Open Automations",
+        "Open the Global row at the top of the Workflows card",
+        "Open the menu of a Global workflow and click Run dry-run now",
+        "Pick the instance under On and click Dry run"
+      ]
+    },
+    "web/src/components/instances/preferences/GlobalRuleDialogs.tsx#RunGlobalWorkflowNowDialog": {
+      "routes": [
+        "/_authenticated/automations"
+      ],
+      "steps": [
+        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
+        "Open Automations",
+        "Open the Global row at the top of the Workflows card",
+        "Open the menu of a Global workflow and click Run now",
+        "Click Run now and read one line per instance"
+      ]
+    },
     "web/src/components/instances/preferences/InstancePreferencesDialog.tsx#InstancePreferencesDialog": {
       "routes": [
         "/_authenticated",
@@ -489,7 +513,14 @@
       "routes": [
         "/_authenticated/automations"
       ],
-      "steps": []
+      "steps": [
+        "Put workflowSharing in experimentalFeatures in config.toml and restart qui",
+        "Open Automations",
+        "Open the Global row at the top of the Workflows card",
+        "Turn on a Global workflow that deletes, tags or sets a category",
+        "Pick the instance to preview under On",
+        "Click Enable Rule"
+      ]
     },
     "web/src/components/instances/preferences/WorkflowsOverview.tsx#WorkflowsOverview": {
       "routes": [

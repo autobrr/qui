@@ -541,6 +541,31 @@
       "editJSON": "Editar como JSON",
       "exportJSON": "Exportar JSON",
       "dragToReorder": "Arraste para reordenar",
+      "ruleActions": "Ações para {{name}}",
+      "global": {
+        "title": "Global",
+        "empty": "Nenhum workflow global ainda.",
+        "willNotRunOn": "Não será executado em {{instances}}",
+        "willNotRunOnMore": "Não será executado em {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "Em:",
+        "enableEverywhere": "Ao confirmar, esta regra é ativada em todas as instâncias.",
+        "dryRunTitle": "Simular \"{{name}}\"?",
+        "dryRunDescription": "O qui executa o workflow uma vez na instância escolhida e só registra o que faria. Nenhum torrent muda.",
+        "dryRunConfirm": "Simular",
+        "runNowTitle": "Executar \"{{name}}\" em todas as instâncias agora?",
+        "runNowDescription": "O qui executa o workflow salvo uma vez em cada instância ativa e aplica suas ações aos torrents correspondentes. Ele também é executado quando o workflow está desativado.",
+        "runResultTitle": "\"{{name}}\" em cada instância",
+        "runResult": "Resultado por instância",
+        "runSummary": "Executado em {{ran}} de {{total}} instâncias.",
+        "close": "Fechar",
+        "runStatus": {
+          "ran": "Executado",
+          "busy": "Ocupado",
+          "failed": "Falhou",
+          "skipped": "Ignorado"
+        }
+      },
       "actions": {
         "ratioLimit": "Limite de ratio",
         "seedingTime": "Tempo de seed",

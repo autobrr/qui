@@ -61,6 +61,7 @@ interface WorkflowPreviewDialogProps {
   previewError?: string | null
   dryRun?: boolean
   onDryRunChange?: (dryRun: boolean) => void
+  instancePicker?: React.ReactNode
 }
 
 export function DryRunToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
@@ -275,6 +276,7 @@ export function WorkflowPreviewDialog({
   previewError = null,
   dryRun = false,
   onDryRunChange,
+  instancePicker,
 }: WorkflowPreviewDialogProps) {
   const { t, i18n } = useTranslation(["instances", "automations"])
   const { t: tTorrents } = useTranslation("torrents")
@@ -310,6 +312,7 @@ export function WorkflowPreviewDialog({
     return (
       <AlertDialog open={open} onOpenChange={onOpenChange}>
         <AlertDialogContent className="sm:max-w-md">
+          {instancePicker}
           <div className="flex flex-col items-center justify-center py-12 gap-4">
             <AnimatedLogo className="h-16 w-16" />
             <p className="text-sm text-muted-foreground">{t("preferences.workflowPreview.loadingPreview")}</p>
@@ -333,6 +336,7 @@ export function WorkflowPreviewDialog({
       <AlertDialogContent className="sm:max-w-5xl max-h-[85dvh] flex flex-col">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
+          {instancePicker}
           <AlertDialogDescription asChild>
             <div className="space-y-3">
               {previewError ? (
