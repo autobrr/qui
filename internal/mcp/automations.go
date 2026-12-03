@@ -43,14 +43,14 @@ var getAutomationReferenceTool = namedTool{
 				"Read it before you write or explain a rule.",
 			Annotations: readOnly(),
 		}, func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, automationReferenceOutput, error) {
-			result := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: automationReference}}}
-			return result, automationReferenceOutput{Reference: automationReference}, nil
+			reference := automationReference
+			if c.workflowSharing {
+				reference += globalRulesReference
+			}
+			result := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: reference}}}
+			return result, automationReferenceOutput{Reference: reference}, nil
 		})
 	},
-}
-
-type instanceInput struct {
-	InstanceID int `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
 }
 
 type automationRule struct {
@@ -65,16 +65,22 @@ type automationRule struct {
 	Conditions      jsontext.Value `json:"conditions" jsonschema:"the actions of the rule, each with its condition, as get_automation_reference describes them"`
 	FreeSpaceSource jsontext.Value `json:"freeSpaceSource,omitempty"`
 	SortingConfig   jsontext.Value `json:"sortingConfig,omitempty"`
+	WillNotRunOn    []instanceSkip `json:"willNotRunOn,omitempty" jsonschema:"for a Global rule, each instance where it does not run, and why"`
 }
 
 type listAutomationsOutput struct {
 	Rules []automationRule `json:"rules" jsonschema:"the rules in the order in which they run, with the keys of get_automation_reference"`
 }
 
+type listAutomationsInput struct {
+	InstanceID int  `json:"instance_id" jsonschema:"the ID of the instance, from list_instances"`
+	Global     bool `json:"global,omitzero" jsonschema:"true for the Global rules, which run on every instance, in place of instance_id"`
+}
+
 const routeListAutomations = "GET /instances/{instanceID}/automations"
 
-var listAutomationsSchemas = sync.OnceValues(func() (*jsonschema.Schema, *jsonschema.Schema) {
-	return mustSchema[instanceInput](automationSchemaTypes), mustSchema[listAutomationsOutput](automationSchemaTypes)
+var listAutomationsSchemas = sync.OnceValues(func() (gatedSchema, gatedSchema) {
+	return splitGlobal(mustSchema[listAutomationsInput](automationSchemaTypes), true), gateGlobal(mustSchema[listAutomationsOutput](automationSchemaTypes))
 })
 
 var listAutomationsTool = namedTool{
@@ -83,15 +89,20 @@ var listAutomationsTool = namedTool{
 	add: func(server *sdk.Server, c toolCaller) {
 		in, out := listAutomationsSchemas()
 		sdk.AddTool(server, &sdk.Tool{
-			Name:         c.tool,
-			Description:  "Lists the Automation rules of an instance, each with its actions and conditions, and whether it is enabled and a Dry run.",
+			Name: c.tool,
+			Description: withGlobal(c.workflowSharing,
+				"Lists the Automation rules of an instance, each with its actions and conditions, and whether it is enabled and a Dry run.",
+				"With global, it lists the Global rules, which run on every instance."),
 			Annotations:  readOnly(),
-			InputSchema:  in,
-			OutputSchema: out,
-		}, func(ctx context.Context, _ *sdk.CallToolRequest, in instanceInput) (*sdk.CallToolResult, listAutomationsOutput, error) {
+			InputSchema:  in.offered(c.workflowSharing),
+			OutputSchema: out.offered(c.workflowSharing),
+		}, func(ctx context.Context, _ *sdk.CallToolRequest, in listAutomationsInput) (*sdk.CallToolResult, listAutomationsOutput, error) {
+			owner, err := c.ruleOwner(in.InstanceID, in.Global)
+			if err != nil {
+				return nil, listAutomationsOutput{}, err
+			}
 			out := listAutomationsOutput{Rules: []automationRule{}}
-			req := request{path: pathValues{"instanceID": strconv.Itoa(in.InstanceID)}}
-			err := c.run(ctx, c.operation(routeListAutomations), req, &out.Rules)
+			err = c.run(ctx, c.operation(owner.list), request{path: owner.path}, &out.Rules)
 			return nil, out, err
 		})
 	},

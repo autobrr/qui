@@ -7,6 +7,7 @@ web/node_modules
 **/*.md
 !go.md
 !internal/mcp/automation_reference.md
+!internal/mcp/automation_reference_global.md
 .goreleaser*.yml
 LICENSE
 AGENTS.md
