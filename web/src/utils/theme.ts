@@ -15,6 +15,7 @@ import {
 } from "@/lib/theme-storage";
 import type { PreviewableThemeCss } from "@/lib/custom-theme-preview";
 import { loadThemeFonts } from "./fontLoader";
+import { themeLook, type ThemePalettes } from "./themeLook";
 import { parseThemeCSS } from "./themeParser";
 import { getStoredVariation, setStoredVariation } from "@/hooks/usePersistedThemeVariation";
 
@@ -80,7 +81,7 @@ const removeCustomThemeStyle = (): void => {
 };
 
 let appliedCustomCss: string | null = null;
-let preview: { css: string; cssVars: Theme["cssVars"]; lightOnly: boolean } | null = null;
+let preview: { css: string; cssVars: ThemePalettes } | null = null;
 
 export const getAppliedCustomThemeCss = (): string | null => appliedCustomCss;
 
@@ -99,7 +100,7 @@ const paintPreview = (isDark: boolean): void => {
   if (!preview) return;
   const root = document.documentElement;
   void loadThemeFonts({ cssVars: preview.cssVars });
-  root.classList.toggle(THEME_DARK, !preview.lightOnly && isDark);
+  root.classList.toggle(THEME_DARK, themeLook(preview, isDark).dark);
   paintCustomCss(preview.css);
   root.style.removeProperty("background-color");
   document.body?.style.removeProperty("background-color");
@@ -125,15 +126,10 @@ const applyTheme = async (theme: Theme, variation: string | null, isDark: boolea
     root.classList.add(THEME_TRANSITION_CLASS);
   }
 
-  const effectiveIsDark = theme.lightOnly ? false : isDark;
+  const look = themeLook(theme, isDark);
+  const cssVars = look.cssVars;
 
-  if (effectiveIsDark) {
-    root.classList.add(THEME_DARK);
-  } else {
-    root.classList.remove(THEME_DARK);
-  }
-
-  const cssVars = effectiveIsDark ? theme.cssVars.dark : theme.cssVars.light;
+  root.classList.toggle(THEME_DARK, look.dark);
 
   if (theme.isCustom && theme.rawCss) {
     paintCustomCss(theme.rawCss);
@@ -292,7 +288,7 @@ export const setThemeMode = async (mode: ThemeMode): Promise<void> => {
 export const paintCustomThemePreview = (css: PreviewableThemeCss): void => {
   const parsed = parseThemeCSS(css);
   if (!parsed) return;
-  preview = { css, cssVars: parsed.cssVars, lightOnly: parsed.metadata.lightOnly === true };
+  preview = { css, cssVars: parsed.cssVars };
   paintPreview(isDarkMode(getCurrentThemeMode()));
 };
 

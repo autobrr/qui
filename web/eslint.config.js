@@ -22,6 +22,7 @@ import { noDirectEffect } from './scripts/no-direct-effect-rule.mjs'
 import { noNativeTitle } from './scripts/no-native-title-rule.mjs'
 import { noRawTable } from './scripts/no-raw-table-rule.mjs'
 import { bottomSheetSelector, drawerImportPatterns, phonePanelExemptions } from './scripts/phone-panel-guard.mjs'
+import { themeLook } from './scripts/theme-look-rule.mjs'
 
 const copyGroupImportPattern = {
   regex: '(^|/)copy-groups$',
@@ -387,7 +388,7 @@ export default tseslint.config([
     },
   },
   {
-    plugins: { qui: { rules: { 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'incognito-screen': incognitoScreen, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle, 'no-raw-table': noRawTable } } },
+    plugins: { qui: { rules: { 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'incognito-screen': incognitoScreen, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle, 'no-raw-table': noRawTable, 'theme-look': themeLook } } },
     rules: {
       'qui/disable-reason': 'error',
       'qui/no-comments': 'error',
@@ -399,6 +400,13 @@ export default tseslint.config([
     ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', 'src/components/ui/table.tsx'],
     rules: {
       'qui/no-raw-table': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', 'src/utils/themeLook.ts'],
+    rules: {
+      'qui/theme-look': 'error',
     },
   },
   {

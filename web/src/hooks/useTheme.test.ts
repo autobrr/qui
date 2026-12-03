@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest"
 const appearance = vi.hoisted(() => ({ dark: true }))
 
 vi.mock("@/utils/theme", () => ({
-  getCurrentTheme: () => ({ id: "minimal" }),
+  getCurrentTheme: () => ({ id: "minimal", cssVars: { light: {}, dark: {} } }),
   getCurrentThemeMode: () => "auto",
   getThemeVariation: () => null,
   isDarkMode: () => appearance.dark,
@@ -27,7 +27,7 @@ describe("useTheme", () => {
 
     appearance.dark = false
     act(() => {
-      window.dispatchEvent(new CustomEvent("themechange", { detail: { theme: { id: "minimal" }, mode: "auto", variant: null } }))
+      window.dispatchEvent(new CustomEvent("themechange", { detail: { theme: { id: "minimal", cssVars: { light: {}, dark: {} } }, mode: "auto", variant: null } }))
     })
 
     expect(result.current.dark).toBe(false)

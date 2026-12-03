@@ -3,6 +3,8 @@ import path from "node:path"
 
 import { converter, formatHex, inGamut, parse, wcagContrast } from "culori"
 
+import { readOnlyLook } from "../src/utils/themeLook.ts"
+
 const scriptPath = fs.realpathSync(import.meta.filename)
 const freeThemesDir = path.resolve(path.dirname(scriptPath), "..", "..", "internal", "themes", "assets")
 const licensedThemesDir = path.join(freeThemesDir, "premium")
@@ -150,11 +152,29 @@ function pairGroups(color, mode) {
   ]
 }
 
+function oneLookProblems(css, onlyLook) {
+  const blocks = Object.fromEntries(MODES.map(([mode, selector]) => [mode, declarations(css, selector)]))
+
+  if (onlyLook) {
+    return Object.keys({ ...blocks.light, ...blocks.dark })
+      .filter(name => blocks.light[name] !== blocks.dark[name])
+      .map(name => `${name} differs between :root and .dark. A theme with one look repeats its block, because a locked theme shows the colors of both blocks`)
+  }
+
+  return MODES.flatMap(([mode, selector]) => {
+    const background = parse(resolve(blocks[mode], "--background"))
+    const look = wcagContrast(background, "#ffffff") > wcagContrast(background, "#000000") ? "dark" : "light"
+    return look === mode ? [] : [`${selector} has a ${look} background. A theme that is always ${look} sets "@${look}Only: true" in its header (internal/themes/AGENTS.md)`]
+  })
+}
+
 export function checkTheme(css) {
   const outsideSrgb = []
   const pairs = []
+  const onlyLook = readOnlyLook(css)
 
   for (const [mode, selector] of MODES) {
+    if (onlyLook && mode !== onlyLook) continue
     const base = declarations(css, selector)
     const app = declarations(appCss, selector)
     const defaults = {
@@ -191,7 +211,7 @@ export function checkTheme(css) {
     }
   }
 
-  return { outsideSrgb, pairs }
+  return { outsideSrgb, pairs, oneLook: oneLookProblems(css, onlyLook) }
 }
 
 export function builtInThemeFiles() {
@@ -201,11 +221,12 @@ export function builtInThemeFiles() {
 }
 
 function report(file) {
-  const { outsideSrgb, pairs } = checkTheme(fs.readFileSync(file, "utf8"))
+  const { outsideSrgb, pairs, oneLook } = checkTheme(fs.readFileSync(file, "utf8"))
   const failed = pairs.filter(pair => !pair.ok)
 
   console.log(`${file}: ${outsideSrgb.length} colors outside sRGB, ${failed.length} of ${pairs.length} pairs below the minimum`)
   for (const line of outsideSrgb) console.log(`  outside sRGB  ${line}`)
+  for (const line of oneLook) console.log(`  one look  ${line}`)
 
   let heading = ""
   for (const pair of failed) {
@@ -215,7 +236,7 @@ function report(file) {
     console.log(`    ${pair.ratio.toFixed(2).padStart(5)} (minimum ${pair.minimum})  ${pair.label}  ${pair.colors}`)
   }
 
-  return outsideSrgb.length + failed.length
+  return outsideSrgb.length + failed.length + oneLook.length
 }
 
 if (fs.existsSync(process.argv[1] ?? "") && fs.realpathSync(process.argv[1]) === scriptPath) {

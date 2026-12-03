@@ -22,7 +22,7 @@ const ocean = {
   cssVars: { light: { "--background": "teal" }, dark: { "--background": "navy" } },
 }
 
-const BOOT_KEYS = ["color-theme", "theme", "theme-cache", "theme-critical-vars", "theme-light-only"]
+const BOOT_KEYS = ["color-theme", "theme", "theme-cache", "theme-critical-vars", "theme-light-only", "theme-dark-only"]
 
 function bootCaches() {
   return BOOT_KEYS.map(key => localStorage.getItem(key))

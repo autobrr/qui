@@ -4,6 +4,7 @@
  */
 
 import type { Theme } from "@/config/themes"
+import { themeLook } from "@/utils/themeLook"
 
 const THUMBNAIL_TOKENS = {
   background: "--background",
@@ -22,7 +23,7 @@ export type ThemeThumbnailPalette = Partial<Record<keyof typeof THUMBNAIL_TOKENS
 const VAR_REFERENCE = /^var\(\s*(--[\w-]+)\s*\)$/
 
 export function themeThumbnailPalette(theme: Theme, dark: boolean, variation: string | null): ThemeThumbnailPalette {
-  const own = dark && !theme.lightOnly ? theme.cssVars.dark : theme.cssVars.light
+  const own = themeLook(theme, dark).cssVars
   const root = theme.cssVars.light
   const token = (name: string): string | undefined => own[name] ?? root[name]
   const lookup = (name: string): string | undefined => {
@@ -51,7 +52,7 @@ export function themeThumbnailPalette(theme: Theme, dark: boolean, variation: st
 }
 
 export function themeVariationColors(theme: Theme, dark: boolean): Array<{ id: string; color: string }> {
-  const own = dark && !theme.lightOnly ? theme.cssVars.dark : theme.cssVars.light
+  const own = themeLook(theme, dark).cssVars
   return (theme.variations ?? []).flatMap((id) => {
     const color = own[`--variation-${id}`] ?? theme.cssVars.light[`--variation-${id}`]
     return color ? [{ id, color }] : []

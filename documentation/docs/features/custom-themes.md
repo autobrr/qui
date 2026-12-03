@@ -214,8 +214,8 @@ Define any of these tokens in the `:root` (light) and `.dark` blocks. If you omi
 
 ### Requirements and notes
 
-- **Both blocks are required.** A file must contain a `:root` block **and** a `.dark` block, each with at least one variable, even for a `@lightOnly` theme. If qui cannot parse a file, it skips the file and lists the error in the **Custom themes** card in **Settings → Themes**.
-- **`@name`** sets the display name. If you omit `@name`, qui defaults to "Untitled Theme". `@description` and `@lightOnly` are optional.
+- **Both blocks are required.** A file must contain a `:root` block **and** a `.dark` block, each with at least one variable, even for a `@lightOnly` or `@darkOnly` theme. If qui cannot parse a file, it skips the file and lists the error in the **Custom themes** card in **Settings → Themes**.
+- **`@name`** sets the display name. If you omit `@name`, qui defaults to "Untitled Theme". `@description`, `@lightOnly`, and `@darkOnly` are optional. A theme with `@lightOnly: true` shows its `:root` colors in dark mode too, and a theme with `@darkOnly: true` shows its `.dark` colors in light mode too.
 - **Fonts.** If you set `--font-sans`, `--font-serif`, or `--font-mono` to a font that qui knows (for example Inter, Montserrat, or JetBrains Mono), qui loads it from Google Fonts. The browser must be able to reach fonts.googleapis.com. To use any other font, embed it with an `@font-face` rule and a `data:` address. A file that you put into the directory yourself can also use `@import`.
 - **Arbitrary CSS works.** qui adds the file to the page as a stylesheet, so you can add rules beyond design tokens. Use the [theme areas](#theme-areas) as selectors, and keep each selector narrow, because a broad selector affects the entire app. qui refuses a theme from the theme editor or the API that [loads a file from another website](#themes-cannot-load-files-from-other-websites). qui does not apply that rule to a file that you put into the directory yourself, so only use theme files that you trust or wrote yourself.
 - **Variations.** qui does not support variations (the multi-swatch built-in themes) in custom themes.
