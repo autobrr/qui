@@ -29,10 +29,11 @@
         try {
           // Check if current theme is lightOnly (e.g., Napster)
           var isLightOnly = !defaultThemeVisit && localStorage.getItem('theme-light-only') === 'true';
+          var isDarkOnly = !defaultThemeVisit && localStorage.getItem('theme-dark-only') === 'true';
 
           // Get stored theme preferences
           var themeMode = localStorage.getItem('theme') || 'auto';
-          var isDark = !isLightOnly && (themeMode === 'dark' ||
+          var isDark = !isLightOnly && (isDarkOnly || themeMode === 'dark' ||
                        (themeMode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches));
 
           // Apply dark class if needed

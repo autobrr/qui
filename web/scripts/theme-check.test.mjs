@@ -147,8 +147,6 @@ const KNOWN_OUTSIDE_SRGB = {
   "napster.css": [
     "light --accent: oklch(0.82 0.18 100)",
     "light --chart-2: oklch(0.82 0.18 100)",
-    "dark --accent: oklch(0.82 0.18 100)",
-    "dark --chart-2: oklch(0.82 0.18 100)",
   ],
   "wave.css": ["light --variation-pink: oklch(0.6931 0.1971 22.11)"],
 }
@@ -203,5 +201,42 @@ test("each built-in theme keeps its status colors readable, except the pairs tha
       .filter(pair => !pair.ok && /^(success|warning|info) text on /.test(pair.label))
       .map(pair => `${pair.mode} ${pair.label}`)
     assert.deepEqual([...new Set(faint)], ACCEPTED_STATUS_PAIRS[name] ?? [], name)
+  }
+})
+
+test("checks a theme with one look in that look only", () => {
+  const modes = header => [...new Set(checkTheme(theme({}, header)).pairs.map(entry => entry.mode))]
+
+  assert.deepEqual(modes(""), ["light", "dark"])
+  assert.deepEqual(modes(" * @lightOnly: true\n"), ["light"])
+  assert.deepEqual(modes(" * @darkOnly: true\n"), ["dark"])
+})
+
+test("reports a theme that paints one look in both blocks and does not say so in its header", () => {
+  const always = look => [`has a ${look} background. A theme that is always ${look} sets "@${look}Only: true" in its header (internal/themes/AGENTS.md)`]
+  const cases = [
+    { tokens: {}, header: "", oneLook: always("light").map(text => `.dark ${text}`) },
+    { tokens: {}, header: " * @lightOnly: true\n", oneLook: [] },
+    { tokens: { background: "#101010" }, header: "", oneLook: always("dark").map(text => `:root ${text}`) },
+    { tokens: { background: "#101010" }, header: " * @darkOnly: true\n", oneLook: [] },
+  ]
+
+  for (const { tokens, header, oneLook } of cases) {
+    assert.deepEqual(checkTheme(theme(tokens, header)).oneLook, oneLook, `${tokens.background ?? "white"} with the header "${header.trim()}"`)
+  }
+})
+
+test("reports a theme with one look whose blocks differ", () => {
+  const css = theme({}, " * @lightOnly: true\n").replace(".dark {\n  --background: #ffffff;", ".dark {\n  --background: #fefefe;")
+
+  assert.deepEqual(checkTheme(css).oneLook, ["--background differs between :root and .dark. A theme with one look repeats its block, because a locked theme shows the colors of both blocks"])
+})
+
+test("each built-in theme with one look says so in its header, and repeats its block", () => {
+  const files = builtInThemeFiles()
+  assert.ok(files.length > 0)
+
+  for (const file of files) {
+    assert.deepEqual(checkTheme(fs.readFileSync(file, "utf8")).oneLook, [], path.basename(file))
   }
 })

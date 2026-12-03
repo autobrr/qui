@@ -3,20 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { readOnlyLook, type ThemePalettes } from "./themeLook";
+
 export interface ThemeMetadata {
   name: string;
   description?: string;
   variations?: string;
-  lightOnly?: boolean;
 }
 
 export interface ParsedTheme {
   metadata: ThemeMetadata;
   variations?: string[];
-  cssVars: {
-    light: Record<string, string>;
-    dark: Record<string, string>;
-  };
+  cssVars: ThemePalettes;
 }
 
 export const THEME_NAME_PATTERN = /@name:\s*(.+?)(?:\s*\n|\s*\*)/;
@@ -44,12 +42,15 @@ export function parseThemeCSS(cssContent: string): ParsedTheme | null {
       variations = parseVariations(metadata.variations, lightVars, darkVars, metadata.name);
     }
 
+    const onlyLook = readOnlyLook(cssContent);
+
     return {
       metadata,
       variations,
       cssVars: {
         light: lightVars,
         dark: darkVars,
+        ...(onlyLook && { onlyLook }),
       },
     };
   } catch (error) {
@@ -65,7 +66,6 @@ function extractMetadata(cssContent: string): ThemeMetadata {
 
   const nameMatch = cssContent.match(THEME_NAME_PATTERN);
   const descMatch = cssContent.match(/@description:\s*(.+?)(?:\s*\n|\s*\*)/);
-  const lightOnlyMatch = cssContent.match(/@lightOnly:\s*(true|false)/);
   const variationsMatch = cssContent.match(/@variations:\s*(.+?)(?:\s*\n|\s*\*\/)/);
 
   if (nameMatch) {
@@ -73,9 +73,6 @@ function extractMetadata(cssContent: string): ThemeMetadata {
   }
   if (descMatch) {
     metadata.description = descMatch[1].trim();
-  }
-  if (lightOnlyMatch) {
-    metadata.lightOnly = lightOnlyMatch[1] === "true";
   }
   if (variationsMatch) {
     metadata.variations = variationsMatch[1].trim();

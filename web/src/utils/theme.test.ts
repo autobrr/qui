@@ -8,6 +8,7 @@ import { endCustomThemePreview, previewCustomTheme } from "@/lib/custom-theme-pr
 import { getAppliedCustomThemeCss, setTheme, setThemeMode } from "./theme"
 import { parseCachedTheme, registerBuiltinThemes, registerCustomThemes } from "@/config/themes"
 import { getStoredVariation } from "@/hooks/usePersistedThemeVariation"
+import { themeLook } from "./themeLook"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 
@@ -120,7 +121,7 @@ const customTheme = {
 }
 
 function bootCaches() {
-  return ["color-theme", "theme", "theme-cache", "theme-critical-vars", "theme-light-only"].map(key => localStorage.getItem(key))
+  return ["color-theme", "theme", "theme-cache", "theme-critical-vars", "theme-light-only", "theme-dark-only"].map(key => localStorage.getItem(key))
 }
 
 function customStyle(): string | null {
@@ -225,6 +226,37 @@ describe("custom theme preview mode", () => {
 
     previewCustomTheme(":root { --background: red; } .dark { --background: maroon; }")
     expect(document.documentElement.classList.contains("dark")).toBe(true)
+  })
+
+  it("shows a dark-only theme in dark mode while qui is in light mode", async () => {
+    await setTheme("minimal", "light")
+    expect(document.documentElement.classList.contains("dark")).toBe(false)
+
+    previewCustomTheme("/* @darkOnly: true */ :root { --background: red; } .dark { --background: maroon; }")
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+
+    previewCustomTheme(":root { --background: red; } .dark { --background: maroon; }")
+    expect(document.documentElement.classList.contains("dark")).toBe(false)
+  })
+})
+
+describe("a theme with one look", () => {
+  it.each([
+    { onlyLook: "light", mode: "dark", dark: false, background: "white" },
+    { onlyLook: "dark", mode: "light", dark: true, background: "black" },
+  ] as const)("paints a theme with only a $onlyLook look in that look in $mode mode, and keeps the mode for the next theme", async ({ onlyLook, mode, dark, background }) => {
+    registerBuiltinThemes([{ id: "minimal", name: "Minimal", cssVars }, { id: "lamp", name: "Lamp", cssVars: { ...cssVars, onlyLook } }])
+
+    await setTheme("lamp", mode)
+
+    expect(document.documentElement.classList.contains("dark")).toBe(dark)
+    expect(document.documentElement.style.getPropertyValue("--background")).toBe(background)
+    const cached = parseCachedTheme(localStorage.getItem("theme-cache"))
+    expect(cached && themeLook(cached, mode === "dark").dark).toBe(dark)
+
+    await setTheme("minimal")
+
+    expect(document.documentElement.classList.contains("dark")).toBe(mode === "dark")
   })
 })
 
