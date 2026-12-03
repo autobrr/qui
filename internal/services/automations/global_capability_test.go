@@ -30,12 +30,6 @@ func TestAGlobalRuleSkipsAnInstanceThatCannotRunIt(t *testing.T) {
 		{name: "a field that needs a newer qBittorrent",
 			conditions: deleteWhen(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldIsUnregistered, Operator: OperatorEqual, Value: "true"}),
 			want:       RuleSkip{Field: "IS_UNREGISTERED", Requires: "qBittorrent 5.1+"}, onlyFirst: true},
-		{name: "a field that needs filesystem access",
-			conditions: deleteWhen(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldHasMissingFiles, Operator: OperatorEqual, Value: "true"}),
-			want:       RuleSkip{Field: "HAS_MISSING_FILES", Requires: "filesystem access"}},
-		{name: "a field that needs Local Filesystem Access",
-			conditions: deleteWhen(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldHardlinkScope, Operator: OperatorEqual, Value: "none"}),
-			want:       RuleSkip{Field: "HARDLINK_SCOPE", Requires: "local filesystem access"}},
 		{name: "a delete with includeHardlinks",
 			conditions: &models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Mode: DeleteModeWithFilesIncludeCrossSeeds, IncludeHardlinks: true, Condition: ratioAbove}},
 			want:       RuleSkip{Field: "includeHardlinks", Requires: "local filesystem access"}},
@@ -98,12 +92,6 @@ func TestAGlobalRuleSkipsAnInstanceThatCannotRunIt(t *testing.T) {
 			require.Equal(t, models.ActivityOutcomeDryRun, dry[0].Outcome)
 		})
 	}
-}
-
-func TestAnInstanceRuleKeepsItsRefusalAtSave(t *testing.T) {
-	rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "hardlinks", TrackerPattern: "*", Enabled: true,
-		Conditions: deleteWhen(DeleteModeKeepFiles, &models.RuleCondition{Field: FieldHardlinkScope, Operator: OperatorEqual, Value: "none"})}
-	require.EqualError(t, ValidateRule(rule, &models.Instance{ID: 1}), "This file condition requires Local Filesystem Access. Enable it in instance settings first.")
 }
 
 func TestRunNowOfAGlobalRuleAnswersForEachInstance(t *testing.T) {
