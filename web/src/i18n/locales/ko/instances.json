@@ -631,6 +631,45 @@
           "missingConditions": "'conditions' 필드가 없거나 잘못되었습니다"
         }
       },
+      "workflowImport": {
+        "title": "워크플로 가져오기",
+        "description": "가져온 워크플로는 꺼진 상태로 시작합니다.",
+        "chooseFiles": "파일 선택",
+        "noFiles": "선택한 파일 없음",
+        "pasteLabel": "또는 JSON 붙여넣기",
+        "placeholder": "워크플로 하나 또는 워크플로 목록을 붙여넣으세요",
+        "pasted": "붙여넣은 JSON",
+        "targetLabel": "가져올 위치",
+        "targetPlaceholder": "인스턴스 선택",
+        "cancel": "취소",
+        "import": "가져오기",
+        "importing": "가져오는 중...",
+        "done": "완료",
+        "item": "{{source}}, 항목 {{item}}",
+        "renamed": "{{name}}에서 이름 변경됨",
+        "summary": {
+          "imported_other": "워크플로 {{count}}개를 {{instance}}에 가져옴",
+          "failed_other": "{{count}}개 실패"
+        },
+        "status": {
+          "imported": "가져옴",
+          "importedWithNotes": "참고 사항과 함께 가져옴",
+          "failed": "실패"
+        },
+        "notes": {
+          "droppedKey": "키 {{key}} 제거됨",
+          "targetOff": "{{action}} 꺼짐: 대상을 다시 선택하세요",
+          "programOff": "{{action}} 꺼짐: 프로그램을 다시 선택하세요"
+        },
+        "problems": {
+          "invalidJson": "유효하지 않은 JSON: {{detail}}",
+          "wrongShape": "워크플로나 워크플로 목록이 아닙니다",
+          "emptyList": "목록에 워크플로가 없습니다",
+          "notObject": "워크플로가 아닙니다",
+          "missingName": "워크플로에 이름이 없습니다",
+          "missingConditions": "워크플로에 조건이 없습니다"
+        }
+      },
       "editJsonDialog": {
         "title": "\"{{name}}\" JSON으로 편집",
         "description": "워크플로 JSON을 편집합니다. 워크플로는 활성화 상태와 위치를 유지합니다.",

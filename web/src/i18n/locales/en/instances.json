@@ -652,6 +652,47 @@
           "missingConditions": "Missing or invalid 'conditions' field"
         }
       },
+      "workflowImport": {
+        "title": "Import workflows",
+        "description": "Imported workflows start turned off.",
+        "chooseFiles": "Choose files",
+        "noFiles": "No files chosen",
+        "pasteLabel": "Or paste JSON",
+        "placeholder": "Paste a workflow or a list of workflows",
+        "pasted": "Pasted JSON",
+        "targetLabel": "Import into",
+        "targetPlaceholder": "Pick an instance",
+        "cancel": "Cancel",
+        "import": "Import",
+        "importing": "Importing...",
+        "done": "Done",
+        "item": "{{source}}, item {{item}}",
+        "renamed": "Renamed from {{name}}",
+        "summary": {
+          "imported_one": "{{count}} workflow imported into {{instance}}",
+          "imported_other": "{{count}} workflows imported into {{instance}}",
+          "failed_one": "{{count}} failed",
+          "failed_other": "{{count}} failed"
+        },
+        "status": {
+          "imported": "Imported",
+          "importedWithNotes": "Imported with notes",
+          "failed": "Failed"
+        },
+        "notes": {
+          "droppedKey": "Dropped the key {{key}}",
+          "targetOff": "{{action}} turned off: pick the target again",
+          "programOff": "{{action}} turned off: pick the program again"
+        },
+        "problems": {
+          "invalidJson": "Not valid JSON: {{detail}}",
+          "wrongShape": "Not a workflow or a list of workflows",
+          "emptyList": "The list holds no workflows",
+          "notObject": "Not a workflow",
+          "missingName": "The workflow has no name",
+          "missingConditions": "The workflow has no conditions"
+        }
+      },
       "editJsonDialog": {
         "title": "Edit \"{{name}}\" as JSON",
         "description": "Edit the workflow JSON. The workflow keeps its enabled state and position.",

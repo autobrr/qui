@@ -652,6 +652,47 @@
           "missingConditions": "Campo 'conditions' ausente ou inválido"
         }
       },
+      "workflowImport": {
+        "title": "Importar workflows",
+        "description": "Workflows importados começam desativados.",
+        "chooseFiles": "Escolher arquivos",
+        "noFiles": "Nenhum arquivo escolhido",
+        "pasteLabel": "Ou cole JSON",
+        "placeholder": "Cole um workflow ou uma lista de workflows",
+        "pasted": "JSON colado",
+        "targetLabel": "Importar para",
+        "targetPlaceholder": "Escolha uma instância",
+        "cancel": "Cancelar",
+        "import": "Importar",
+        "importing": "Importando...",
+        "done": "Concluído",
+        "item": "{{source}}, item {{item}}",
+        "renamed": "Renomeado de {{name}}",
+        "summary": {
+          "imported_one": "{{count}} workflow importado para {{instance}}",
+          "imported_other": "{{count}} workflows importados para {{instance}}",
+          "failed_one": "{{count}} falhou",
+          "failed_other": "{{count}} falharam"
+        },
+        "status": {
+          "imported": "Importado",
+          "importedWithNotes": "Importado com observações",
+          "failed": "Falhou"
+        },
+        "notes": {
+          "droppedKey": "Chave {{key}} removida",
+          "targetOff": "{{action}} desativado: escolha o destino novamente",
+          "programOff": "{{action}} desativado: escolha o programa novamente"
+        },
+        "problems": {
+          "invalidJson": "JSON inválido: {{detail}}",
+          "wrongShape": "Não é um workflow nem uma lista de workflows",
+          "emptyList": "A lista não tem workflows",
+          "notObject": "Não é um workflow",
+          "missingName": "O workflow não tem nome",
+          "missingConditions": "O workflow não tem condições"
+        }
+      },
       "editJsonDialog": {
         "title": "Editar \"{{name}}\" como JSON",
         "description": "Edite o JSON do workflow. O workflow mantém o estado de ativação e a posição.",

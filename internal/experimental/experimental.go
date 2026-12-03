@@ -13,13 +13,15 @@ import (
 type Feature string
 
 var known = []Feature{
-	ProblemReports, // goes away when the maintainer decides, with no ticket
-	MCP,            // goes away in #4947
+	ProblemReports,  // goes away when the maintainer decides, with no ticket
+	MCP,             // goes away in #4947
+	WorkflowSharing, // goes away in #4977
 }
 
 const (
-	ProblemReports Feature = "problemReports"
-	MCP            Feature = "mcp"
+	ProblemReports  Feature = "problemReports"
+	MCP             Feature = "mcp"
+	WorkflowSharing Feature = "workflowSharing"
 )
 
 type Features struct {

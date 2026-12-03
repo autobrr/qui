@@ -631,6 +631,45 @@
           "missingConditions": "缺少或無效的 'conditions' 欄位"
         }
       },
+      "workflowImport": {
+        "title": "匯入工作流程",
+        "description": "匯入的工作流程預設為關閉。",
+        "chooseFiles": "選擇檔案",
+        "noFiles": "未選擇檔案",
+        "pasteLabel": "或貼上 JSON",
+        "placeholder": "貼上一個工作流程或工作流程清單",
+        "pasted": "貼上的 JSON",
+        "targetLabel": "匯入到",
+        "targetPlaceholder": "選擇執行個體",
+        "cancel": "取消",
+        "import": "匯入",
+        "importing": "正在匯入...",
+        "done": "完成",
+        "item": "{{source}}，第 {{item}} 項",
+        "renamed": "由 {{name}} 重新命名",
+        "summary": {
+          "imported_other": "已將 {{count}} 個工作流程匯入 {{instance}}",
+          "failed_other": "{{count}} 個失敗"
+        },
+        "status": {
+          "imported": "已匯入",
+          "importedWithNotes": "已匯入，附注意事項",
+          "failed": "失敗"
+        },
+        "notes": {
+          "droppedKey": "已移除鍵 {{key}}",
+          "targetOff": "{{action}} 已關閉：請重新選擇目標",
+          "programOff": "{{action}} 已關閉：請重新選擇程式"
+        },
+        "problems": {
+          "invalidJson": "無效的 JSON：{{detail}}",
+          "wrongShape": "不是工作流程，也不是工作流程清單",
+          "emptyList": "清單中沒有工作流程",
+          "notObject": "不是工作流程",
+          "missingName": "工作流程沒有名稱",
+          "missingConditions": "工作流程沒有條件"
+        }
+      },
       "editJsonDialog": {
         "title": "以 JSON 編輯「{{name}}」",
         "description": "編輯工作流 JSON。工作流保持其啟用狀態與位置。",
