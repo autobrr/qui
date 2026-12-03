@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { isRuleFile, readRuleFile, type RuleFileEntry, type RuleFileSkip } from "@/lib/workflow-rule-file"
 import type { ActionConditions, AutomationInput } from "@/types"
 import { z } from "zod"
 
@@ -12,12 +13,30 @@ export interface ImportSource {
   readError?: string
 }
 
-export interface ImportTarget {
-  instanceId: number
-  takenNames: string[]
+export type PartTarget = number | "skip"
+
+export interface ImportTargets {
+  plain: number | null
+  parts: Readonly<Record<string, PartTarget>>
+  takenNames: ReadonlyMap<number, readonly string[]>
 }
 
-export type ImportProblem = "unreadable" | "invalidJson" | "wrongShape" | "emptyList" | "notObject" | "missingName" | "missingConditions"
+export interface RuleFilePart {
+  key: string
+  source: string
+  name: string
+  count: number
+}
+
+export interface ImportInputs {
+  needsPlainTarget: boolean
+  hasRuleFile: boolean
+  parts: RuleFilePart[]
+}
+
+export type ImportProblem = "unreadable" | "invalidJson" | "wrongShape" | "emptyList" | "notObject" | "missingName" | "missingConditions" | "newerVersion" | "notPart"
+
+export type SkipReason = RuleFileSkip | { kind: "part"; name: string; count: number }
 
 export type TurnedOffAction = "exportToInstance" | "transferToInstance" | "externalProgram"
 
@@ -30,10 +49,12 @@ export type ImportPayload = AutomationInput & Record<string, unknown>
 export type ImportStep =
   | { kind: "create"; source: string; name: string; instanceId: number; payload: ImportPayload; notes: ImportNote[] }
   | { kind: "failed"; source: string; name: string | null; item: number | null; problem: ImportProblem; detail?: string }
+  | { kind: "skipped"; source: string; reason: SkipReason }
 
 export type ImportLine =
-  | { status: "imported"; source: string; name: string; newName: string | null; notes: ImportNote[] }
-  | { status: "failed"; source: string; name: string | null; item: number | null; problem: ImportProblem | "server"; detail?: string }
+  | { status: "imported"; source: string; instanceId: number; name: string; newName: string | null; notes: ImportNote[] }
+  | { status: "failed"; source: string; instanceId: number | null; name: string | null; item: number | null; problem: ImportProblem | "server"; detail?: string }
+  | { status: "skipped"; source: string; reason: SkipReason }
 
 const jsonObject = z.record(z.string(), z.unknown())
 const workflowName = z.string().refine(name => name.trim() !== "")
@@ -79,58 +100,115 @@ function importedName(name: string, taken: Set<string>): string {
   }
 }
 
-function sourceItems(source: ImportSource): { items: unknown[]; listed: boolean } | { problem: ImportProblem; name: string | null; detail?: string } {
-  if (source.readError !== undefined) return { problem: "unreadable", name: null, detail: source.readError }
+type ReadSource =
+  | { kind: "failed"; problem: ImportProblem; detail?: string }
+  | { kind: "workflows"; items: unknown[]; listed: boolean }
+  | { kind: "ruleFile"; entries: RuleFileEntry[] }
+
+function readSource(source: ImportSource): ReadSource {
+  if (source.readError !== undefined) return { kind: "failed", problem: "unreadable", detail: source.readError }
   let parsed: unknown
   try {
     parsed = JSON.parse(source.text)
   } catch (error) {
-    return { problem: "invalidJson", name: null, detail: error instanceof Error ? error.message : String(error) }
+    return { kind: "failed", problem: "invalidJson", detail: error instanceof Error ? error.message : String(error) }
   }
   if (Array.isArray(parsed)) {
-    return parsed.length === 0 ? { problem: "emptyList", name: null } : { items: parsed, listed: true }
+    return parsed.length === 0 ? { kind: "failed", problem: "emptyList" } : { kind: "workflows", items: parsed, listed: true }
   }
-  if (!jsonObject.safeParse(parsed).success) return { problem: "wrongShape", name: null }
-  return { items: [parsed], listed: false }
+  const object = jsonObject.safeParse(parsed)
+  if (!object.success) return { kind: "failed", problem: "wrongShape" }
+  if (!isRuleFile(object.data)) return { kind: "workflows", items: [object.data], listed: false }
+  const file = readRuleFile(object.data)
+  return file.ok ? { kind: "ruleFile", entries: file.entries } : { kind: "failed", problem: "newerVersion" }
 }
 
-export function planWorkflowImport(sources: ImportSource[], target: ImportTarget): ImportStep[] {
-  const taken = new Set(target.takenNames.map(name => name.toLowerCase()))
+function partKey(sourceIndex: number, index: number, name: string): string {
+  return `${sourceIndex}:${index}:${name}`
+}
+
+export function readImportInputs(sources: ImportSource[]): ImportInputs {
+  const inputs: ImportInputs = { needsPlainTarget: false, hasRuleFile: false, parts: [] }
+  sources.forEach((source, sourceIndex) => {
+    const read = readSource(source)
+    if (read.kind === "workflows") inputs.needsPlainTarget = true
+    if (read.kind !== "ruleFile") return
+    inputs.hasRuleFile = true
+    for (const entry of read.entries) {
+      if (entry.kind !== "part") continue
+      inputs.parts.push({ key: partKey(sourceIndex, entry.index, entry.name), source: source.label, name: entry.name, count: entry.items.length })
+    }
+  })
+  return inputs
+}
+
+export function defaultPartTarget(name: string, instances: { id: number; name: string }[]): PartTarget {
+  const matches = instances.filter(instance => instance.name.toLowerCase() === name.toLowerCase())
+  return matches.length === 1 ? matches[0].id : "skip"
+}
+
+function planItems(source: string, items: unknown[], listed: boolean, instanceId: number, taken: Set<string>): ImportStep[] {
+  return items.map((value, index): ImportStep => {
+    const item = listed ? index + 1 : null
+    const workflow = readWorkflow(value)
+    if (!workflow.ok) return { kind: "failed", source, name: workflow.name, item, problem: workflow.problem }
+
+    const payload: ImportPayload = { ...workflow.workflow }
+    const notes: ImportNote[] = []
+    for (const key of Object.keys(payload)) {
+      if (!key.startsWith("_")) continue
+      delete payload[key]
+      notes.push({ kind: "droppedKey", key })
+    }
+    delete payload.sortOrder
+    const turnedOff = turnOffTargetActions(payload.conditions)
+    payload.conditions = turnedOff.conditions
+    notes.push(...turnedOff.notes)
+    payload.enabled = false
+    payload.name = importedName(workflow.workflow.name, taken)
+    taken.add(payload.name.toLowerCase())
+
+    return { kind: "create", source, name: workflow.workflow.name, instanceId, payload, notes }
+  })
+}
+
+export function planWorkflowImport(sources: ImportSource[], targets: ImportTargets): ImportStep[] {
+  const taken = new Map<number, Set<string>>()
+  const takenOn = (instanceId: number) => {
+    let names = taken.get(instanceId)
+    if (!names) {
+      names = new Set((targets.takenNames.get(instanceId) ?? []).map(name => name.toLowerCase()))
+      taken.set(instanceId, names)
+    }
+    return names
+  }
   const steps: ImportStep[] = []
 
-  for (const source of sources) {
-    const read = sourceItems(source)
-    if ("problem" in read) {
-      steps.push({ kind: "failed", source: source.label, name: read.name, item: null, problem: read.problem, detail: read.detail })
-      continue
+  sources.forEach((source, sourceIndex) => {
+    const read = readSource(source)
+    if (read.kind === "failed") {
+      steps.push({ kind: "failed", source: source.label, name: null, item: null, problem: read.problem, detail: read.detail })
+    } else if (read.kind === "workflows") {
+      if (targets.plain !== null) steps.push(...planItems(source.label, read.items, read.listed, targets.plain, takenOn(targets.plain)))
+    } else {
+      for (const entry of read.entries) {
+        if (entry.kind === "skipped") {
+          steps.push({ kind: "skipped", source: source.label, reason: entry.reason })
+          continue
+        }
+        if (entry.kind === "notPart") {
+          steps.push({ kind: "failed", source: source.label, name: null, item: entry.index === null ? null : entry.index + 1, problem: "notPart" })
+          continue
+        }
+        const target = targets.parts[partKey(sourceIndex, entry.index, entry.name)] ?? "skip"
+        if (target === "skip") {
+          steps.push({ kind: "skipped", source: source.label, reason: { kind: "part", name: entry.name, count: entry.items.length } })
+          continue
+        }
+        steps.push(...planItems(source.label, entry.items, true, target, takenOn(target)))
+      }
     }
-
-    read.items.forEach((value, index) => {
-      const item = read.listed ? index + 1 : null
-      const workflow = readWorkflow(value)
-      if (!workflow.ok) {
-        steps.push({ kind: "failed", source: source.label, name: workflow.name, item, problem: workflow.problem })
-        return
-      }
-
-      const payload: ImportPayload = { ...workflow.workflow }
-      const notes: ImportNote[] = []
-      for (const key of Object.keys(payload)) {
-        if (!key.startsWith("_")) continue
-        delete payload[key]
-        notes.push({ kind: "droppedKey", key })
-      }
-      delete payload.sortOrder
-      const turnedOff = turnOffTargetActions(payload.conditions)
-      payload.conditions = turnedOff.conditions
-      notes.push(...turnedOff.notes)
-      payload.enabled = false
-      payload.name = importedName(workflow.workflow.name, taken)
-      taken.add(payload.name.toLowerCase())
-
-      steps.push({ kind: "create", source: source.label, name: workflow.workflow.name, instanceId: target.instanceId, payload, notes })
-    })
-  }
+  })
 
   return steps
 }
@@ -142,14 +220,18 @@ export async function sendWorkflowImport(
   const lines: ImportLine[] = []
   for (const step of steps) {
     if (step.kind === "failed") {
-      lines.push({ status: "failed", source: step.source, name: step.name, item: step.item, problem: step.problem, detail: step.detail })
+      lines.push({ status: "failed", source: step.source, instanceId: null, name: step.name, item: step.item, problem: step.problem, detail: step.detail })
+      continue
+    }
+    if (step.kind === "skipped") {
+      lines.push({ status: "skipped", source: step.source, reason: step.reason })
       continue
     }
     try {
       await create(step.instanceId, step.payload)
-      lines.push({ status: "imported", source: step.source, name: step.name, newName: step.payload.name === step.name ? null : step.payload.name, notes: step.notes })
+      lines.push({ status: "imported", source: step.source, instanceId: step.instanceId, name: step.name, newName: step.payload.name === step.name ? null : step.payload.name, notes: step.notes })
     } catch (error) {
-      lines.push({ status: "failed", source: step.source, name: step.name, item: null, problem: "server", detail: error instanceof Error ? error.message : String(error) })
+      lines.push({ status: "failed", source: step.source, instanceId: step.instanceId, name: step.name, item: null, problem: "server", detail: error instanceof Error ? error.message : String(error) })
     }
   }
   return lines

@@ -108,6 +108,10 @@ export const ACTION_RUN_ORDER = GENERATED_ACTION_RUN_ORDER satisfies readonly Ac
 
 const DEFAULT_INTERVAL_SECONDS = 900
 
+export function inCardOrder(rules: Automation[]): Automation[] {
+  return [...rules].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+}
+
 export function toExportFormat(workflow: Automation): WorkflowExport {
   const exported: WorkflowExport = {
     name: workflow.name,

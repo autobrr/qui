@@ -479,6 +479,7 @@
       "noAutomationsConfigured": "Автоматизації ще не налаштовано.",
       "addFirstRule": "Додайте своє перше правило",
       "import": "Імпорт",
+      "export": "Експорт",
       "addRule": "Додати правило",
       "outcomeFilter": "Фільтр результату",
       "success": "Успіх",
@@ -718,12 +719,21 @@
           "failed_one": "{{count}} з помилкою",
           "failed_few": "{{count}} з помилкою",
           "failed_many": "{{count}} з помилкою",
-          "failed_other": "{{count}} з помилкою"
+          "failed_other": "{{count}} з помилкою",
+          "importedAny_one": "{{count}} робочий процес імпортовано",
+          "importedAny_few": "{{count}} робочі процеси імпортовано",
+          "importedAny_many": "{{count}} робочих процесів імпортовано",
+          "importedAny_other": "{{count}} робочого процесу імпортовано",
+          "skipped_one": "{{count}} пропущено",
+          "skipped_few": "{{count}} пропущено",
+          "skipped_many": "{{count}} пропущено",
+          "skipped_other": "{{count}} пропущено"
         },
         "status": {
           "imported": "Імпортовано",
           "importedWithNotes": "Імпортовано з примітками",
-          "failed": "Помилка"
+          "failed": "Помилка",
+          "skipped": "Пропущено"
         },
         "notes": {
           "droppedKey": "Ключ {{key}} видалено",
@@ -737,8 +747,42 @@
           "emptyList": "Список не містить робочих процесів",
           "notObject": "Це не робочий процес",
           "missingName": "Робочий процес не має назви",
-          "missingConditions": "Робочий процес не має умов"
+          "missingConditions": "Робочий процес не має умов",
+          "newerVersion": "Створено новішою версією qui",
+          "notPart": "Це не частина екземпляра з назвою і списком робочих процесів"
+        },
+        "partsLabel": "Куди йде кожна частина",
+        "partTarget": "Імпортувати {{name}} в",
+        "skip": "Пропустити",
+        "partCount_one": "{{count}} робочий процес",
+        "partCount_few": "{{count}} робочі процеси",
+        "partCount_many": "{{count}} робочих процесів",
+        "partCount_other": "{{count}} робочого процесу",
+        "partCountFrom_one": "{{count}} робочий процес з {{source}}",
+        "partCountFrom_few": "{{count}} робочі процеси з {{source}}",
+        "partCountFrom_many": "{{count}} робочих процесів з {{source}}",
+        "partCountFrom_other": "{{count}} робочого процесу з {{source}}",
+        "skipped": {
+          "part_one": "Пропущена частина з {{count}} робочим процесом",
+          "part_few": "Пропущена частина з {{count}} робочими процесами",
+          "part_many": "Пропущена частина з {{count}} робочими процесами",
+          "part_other": "Пропущена частина з {{count}} робочого процесу",
+          "unknownKey": "Невідомий ключ, пропущено",
+          "global": "Цей qui ще не може імпортувати глобальні робочі процеси",
+          "globalName": "Глобальні"
         }
+      },
+      "workflowExport": {
+        "title": "Експорт робочих процесів",
+        "description": "Завантажує один файл з робочими процесами кожного вибраного екземпляра.",
+        "count_one": "{{count}} робочий процес",
+        "count_few": "{{count}} робочі процеси",
+        "count_many": "{{count}} робочих процесів",
+        "count_other": "{{count}} робочого процесу",
+        "loading": "Завантаження...",
+        "loadFailed": "Не вдалося завантажити",
+        "cancel": "Скасувати",
+        "download": "Завантажити"
       },
       "editJsonDialog": {
         "title": "Редагувати «{{name}}» як JSON",

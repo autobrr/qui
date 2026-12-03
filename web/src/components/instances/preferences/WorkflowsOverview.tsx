@@ -70,6 +70,7 @@ import {
   pendingDeletesQueryKey,
   toCopyInput,
   toDuplicateInput,
+  inCardOrder,
   toExportFormat,
   toExportJSON
 } from "@/lib/workflow-utils"
@@ -102,6 +103,7 @@ import { DeletePreviewCounts } from "./DeletePreviewCounts"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
 import { WorkflowDialog } from "./WorkflowDialog"
+import { WorkflowExportDialog } from "./WorkflowExportDialog"
 import { WorkflowImportDialog } from "./WorkflowImportDialog"
 import { WorkflowJsonEditDialog } from "./WorkflowJsonEditDialog"
 import { RunWorkflowNowDialog, type RunWorkflowNowTarget } from "./RunWorkflowNowDialog"
@@ -436,6 +438,7 @@ export function WorkflowsOverview() {
 
   const workflowSharing = useExperimentalFeature("workflowSharing")
   const [workflowImportOpen, setWorkflowImportOpen] = useState(false)
+  const [workflowExportOpen, setWorkflowExportOpen] = useState(false)
   const [importDialogOpen, setImportDialogOpen] = useState(false)
   const [importInstanceId, setImportInstanceId] = useState<number | null>(null)
   const [importJSON, setImportJSON] = useState("")
@@ -930,10 +933,14 @@ export function WorkflowsOverview() {
           {t("preferences.workflowsOverview.description")}
         </CardDescription>
         {workflowSharing && (
-          <CardAction>
+          <CardAction className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setWorkflowImportOpen(true)}>
               <Upload className="h-4 w-4 mr-2" />
               {t("preferences.workflowsOverview.import")}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setWorkflowExportOpen(true)}>
+              <Download className="h-4 w-4 mr-2" />
+              {t("preferences.workflowsOverview.export")}
             </Button>
           </CardAction>
         )}
@@ -949,7 +956,7 @@ export function WorkflowsOverview() {
           {activeInstances.map((instance, index) => <InstanceOutcomeFilter key={instance.id} instanceId={instance.id}>{outcome => {
             const rulesQuery = rulesQueries[index]
             const rules = rulesQuery?.data ?? []
-            const sortedRules = [...rules].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+            const sortedRules = inCardOrder(rules)
             const enabledRulesCount = rules.filter(r => r.enabled).length
 
             const activityQuery = activityQueries[index]
@@ -1737,6 +1744,10 @@ export function WorkflowsOverview() {
 
       {workflowSharing && workflowImportOpen && (
         <WorkflowImportDialog instances={activeInstances} onOpenChange={setWorkflowImportOpen} />
+      )}
+
+      {workflowSharing && workflowExportOpen && (
+        <WorkflowExportDialog instances={activeInstances} onOpenChange={setWorkflowExportOpen} />
       )}
 
       {!workflowSharing && <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>

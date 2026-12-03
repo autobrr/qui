@@ -255,4 +255,32 @@ describe("WorkflowsOverview Import with workflowSharing", () => {
     expect(within(dialog).getByText("Could not read the file: The file could not be read")).toBeTruthy()
     expect(mocks.creates).toEqual([])
   })
+
+  it("sends each part of a Rule file to the instance with its name and lists a part on Skip as one line", async () => {
+    mocks.features = ["workflowSharing"]
+    mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }, { id: 2, name: "archive", isActive: true }]
+    const { container } = await renderOverview()
+    fireEvent.click(await headerImport(container))
+
+    const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
+    const ruleFile = {
+      quiWorkflows: 1,
+      instances: [
+        { name: "SEEDBOX", workflows: [{ name: "Tidy", conditions: { schemaVersion: "1" }, enabled: true }] },
+        { name: "old box", workflows: [{ name: "A", conditions: { schemaVersion: "1" } }, { name: "B", conditions: { schemaVersion: "1" } }] },
+      ],
+    }
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
+
+    expect(within(within(dialog).getByRole("combobox", { name: "Import SEEDBOX into" })).getByText("seedbox")).toBeTruthy()
+    expect(within(within(dialog).getByRole("combobox", { name: "Import old box into" })).getByText("Skip")).toBeTruthy()
+    expect(within(dialog).queryByRole("combobox", { name: "Import into" })).toBeNull()
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
+
+    await within(dialog).findByText("1 workflow imported into seedbox")
+    expect(within(dialog).getByText("1 skipped")).toBeTruthy()
+    expect(within(dialog).getByText("old box")).toBeTruthy()
+    expect(within(dialog).getByText("Skipped part with 2 workflows")).toBeTruthy()
+    expect(mocks.creates.map(create => [create.instanceId, create.payload.name, create.payload.enabled])).toEqual([[1, "Tidy", false]])
+  })
 })
