@@ -4,8 +4,10 @@
 package automations
 
 import (
+	"cmp"
 	"context"
 	"slices"
+	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
@@ -125,22 +127,34 @@ func (s *torrentDesiredState) mayDecideTag(tag string, rule *models.Automation) 
 }
 
 func applyInstanceCategoryToCrossSeeds(in runPlanInput) {
+	var sources []string
 	for hash, state := range in.states {
 		rule := in.rules.byID[state.categoryRuleID]
 		if state.category == nil || rule == nil || rule.Owner.Global() || !state.categoryIncludeCrossSeeds || state.categoryGroupID != "" || in.deletions.isClaimed(hash) {
 			continue
 		}
-		if _, deleting := in.deletions.byHash[hash]; deleting {
-			continue
+		if _, deleting := in.deletions.byHash[hash]; !deleting {
+			sources = append(sources, hash)
 		}
+	}
+	slices.SortFunc(sources, func(a, b string) int {
+		return cmp.Or(cmp.Compare(in.rules.pos[in.states[a].categoryRuleID], in.rules.pos[in.states[b].categoryRuleID]), strings.Compare(a, b))
+	})
+	copied := make(map[string]struct{})
+	for _, hash := range sources {
+		state := in.states[hash]
 		for _, member := range in.crossSeeds.members(hash) {
 			other := in.states[member.Hash]
-			if other != nil && other.category != nil && *other.category != *state.category && in.rules.instanceBeatsGlobal(rule.ID, other.categoryRuleID) {
+			if other == nil || other.category == nil || *other.category == *state.category {
+				continue
+			}
+			if _, wasCopied := copied[member.Hash]; wasCopied || in.rules.instanceBeatsGlobal(state.categoryRuleID, other.categoryRuleID) {
 				other.category = state.category
-				other.categoryRuleID = rule.ID
+				other.categoryRuleID = state.categoryRuleID
 				other.categoryRule = state.categoryRule
 				other.categoryIncludeCrossSeeds = false
 				other.categoryGroupID = ""
+				copied[member.Hash] = struct{}{}
 			}
 		}
 	}

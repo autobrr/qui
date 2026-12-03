@@ -155,3 +155,34 @@ func TestAnInstanceTagRuleForTheCrossSeedsBeatsAGlobalTagRuleOnASibling(t *testi
 		})
 	}
 }
+
+func TestTheLaterInstanceCategoryRuleDecidesACrossSeedThatAGlobalRuleChose(t *testing.T) {
+	category := func(id, sortOrder int, owner models.RuleOwner) *models.Automation {
+		return &models.Automation{ID: id, SortOrder: sortOrder, Owner: owner, Enabled: true, TrackerPattern: "*", Conditions: &models.ActionConditions{SchemaVersion: "1"}}
+	}
+	rules := storedOrder(category(1, 1, models.GlobalRuleOwner()), category(2, 1, models.InstanceRuleOwner(1)), category(3, 2, models.InstanceRuleOwner(1)))
+	torrents := []qbt.Torrent{
+		{Hash: "a", SavePath: "/data", ContentPath: "/data/show"},
+		{Hash: "b", SavePath: "/data", ContentPath: "/data/show"},
+		{Hash: "c", SavePath: "/data", ContentPath: "/data/show"},
+	}
+	crossSeeds := crossSeedGroupsForTest(torrents)
+	decide := func(name string, ruleID int, includeCrossSeeds bool) *torrentDesiredState {
+		return &torrentDesiredState{category: &name, categoryRuleID: ruleID, categoryRule: ruleRef{id: ruleID}, categoryIncludeCrossSeeds: includeCrossSeeds}
+	}
+
+	for range 50 {
+		states := map[string]*torrentDesiredState{
+			"a": decide("archive", 2, true),
+			"b": decide("default", 1, false),
+			"c": decide("other", 3, true),
+		}
+		applyInstanceCategoryToCrossSeeds(runPlanInput{states: states, rules: rules, crossSeeds: crossSeeds,
+			deletions: &deletionSelection{byHash: map[string]selectedDeletion{}, triggers: map[string]struct{}{}}})
+
+		require.Equal(t, "other", *states["b"].category, "the instance rule that runs last decides, as for a torrent that both rules match")
+		require.Equal(t, 3, states["b"].categoryRuleID)
+		require.Equal(t, "archive", *states["a"].category, "an instance rule's own choice stays")
+		require.Equal(t, "other", *states["c"].category)
+	}
+}
