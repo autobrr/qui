@@ -45,7 +45,7 @@ function RabbitRunField() {
         type="button"
         data-testid="rabbit-run-field"
         aria-label={t("konami.hint")}
-        className="relative aspect-[5/2] w-full touch-manipulation overflow-hidden border-b-2 border-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative aspect-[5/2] w-full touch-manipulation overflow-hidden border-b-2 border-foreground outline-none"
         onPointerDown={jumpRabbit}
         onKeyDown={(event) => {
           if (!JUMP_KEYS.has(event.key)) return
