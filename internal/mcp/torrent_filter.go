@@ -46,10 +46,14 @@ type apiTorrentFilters struct {
 	Expr        string          `json:"expr,omitempty"`
 }
 
-func (f torrentFilter) query() (url.Values, error) {
-	filters, err := json.Marshal(apiTorrentFilters{
+func (f torrentFilter) apiFilters() apiTorrentFilters {
+	return apiTorrentFilters{
 		Status: f.Status, Categories: f.Categories, Tags: f.Tags, ExcludeTags: f.HideTags, Trackers: f.Trackers, Expr: f.Expression,
-	})
+	}
+}
+
+func (f torrentFilter) query() (url.Values, error) {
+	filters, err := json.Marshal(f.apiFilters())
 	if err != nil {
 		return nil, err
 	}
@@ -58,6 +62,10 @@ func (f torrentFilter) query() (url.Values, error) {
 		query.Set("search", f.Text)
 	}
 	return query, nil
+}
+
+func (f torrentFilter) empty() bool {
+	return f.Text == "" && f.Expression == "" && len(f.Status) == 0 && len(f.Categories) == 0 && len(f.Tags) == 0 && len(f.HideTags) == 0 && len(f.Trackers) == 0
 }
 
 func expressionError(message string) error {
