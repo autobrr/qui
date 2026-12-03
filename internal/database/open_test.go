@@ -4,6 +4,7 @@
 package database
 
 import (
+	"bytes"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,9 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 )
 
 func TestOpenSQLiteWithShorterMigrationSetThenFullSetAppliesTheRest(t *testing.T) {
@@ -69,7 +73,10 @@ func TestOpenSQLiteFailsWhenTheMigrationWithForeignKeysOffFails(t *testing.T) {
 }
 
 func TestOpenSQLiteReturnsTheErrorOfAMigrationAfterTheMigrationWithForeignKeysOff(t *testing.T) {
-	t.Parallel()
+	var out bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&out)
+	t.Cleanup(func() { log.Logger = previous })
 
 	const broken = "011_breaks_after_foreign_keys_off.sql"
 	set := fstest.MapFS{
@@ -93,6 +100,9 @@ func TestOpenSQLiteReturnsTheErrorOfAMigrationAfterTheMigrationWithForeignKeysOf
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("open database hangs after a migration that follows the migration with foreign keys off fails")
+	}
+	if strings.Contains(out.String(), "re-enable foreign keys") {
+		t.Fatalf("foreign keys came back on, but the log says they did not: %s", out.String())
 	}
 }
 
