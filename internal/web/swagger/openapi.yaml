@@ -1017,6 +1017,180 @@ paths:
         '500':
           description: Failed to resolve title
 
+  /api/automations/global:
+    get:
+      tags:
+        - Instances
+      summary: List the Global automation rules
+      description: |
+        Lists the Global rules in their order. A Global rule runs on every instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`.
+        It answers 404 while the Experimental feature `workflowSharing` is off, and 403 to an API key with an Instance limit.
+      responses:
+        '200':
+          description: The Global rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GlobalAutomationRule'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The Experimental feature `workflowSharing` is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rules could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      tags:
+        - Instances
+      summary: Create a Global automation rule
+      description: |
+        Saves a new Global rule, with the checks of a rule of an instance. qui also refuses a Global rule with Export to instance or Transfer to instance turned on, and, for now, a rule that needs something that an instance can lack: a field that needs a newer qBittorrent or filesystem access, `includeHardlinks`, or a free space source that reads a path or an allowance.
+        A key that is left out takes its default: `enabled` and `notify` are true, `dryRun` is false, and the rule goes to the end of the Global list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '201':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlobalAutomationRule'
+        '400':
+          description: Invalid rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The Experimental feature `workflowSharing` is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/{ruleID}:
+    put:
+      tags:
+        - Instances
+      summary: Update a Global automation rule
+      description: |
+        Replaces a saved Global rule with the rule in the body, with the checks of create. A key that is left out takes its default, and `sortOrder` 0 when it is left out.
+      parameters:
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '200':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlobalAutomationRule'
+        '400':
+          description: Invalid automation ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No Global rule has this ID, or the Experimental feature `workflowSharing` is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Instances
+      summary: Delete a Global automation rule
+      description: |
+        Deletes a Global rule. Its activity entries on each instance stay.
+      parameters:
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      responses:
+        '204':
+          description: The rule was deleted
+        '400':
+          description: Invalid automation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No Global rule has this ID, or the Experimental feature `workflowSharing` is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/instances:
     get:
       tags:
@@ -10173,6 +10347,31 @@ components:
               type: string
               format: date-time
 
+    GlobalAutomationRule:
+      allOf:
+        - $ref: '#/components/schemas/AutomationRulePayload'
+        - type: object
+          required:
+            - id
+            - name
+            - trackerPattern
+            - conditions
+            - enabled
+            - dryRun
+            - notify
+            - sortOrder
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
     AutomationActivity:
       type: object
       required:
@@ -10201,6 +10400,9 @@ components:
           type: integer
         ruleName:
           type: string
+        ruleGlobal:
+          type: boolean
+          description: True when the entry names a Global rule. qui sets it when it writes the entry.
         outcome:
           type: string
           enum:

@@ -1,0 +1,116 @@
+// Copyright (c) 2025-2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package handlers
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/models"
+)
+
+func (h *AutomationHandler) ListGlobal(w http.ResponseWriter, r *http.Request) {
+	rules, err := h.store.List(r.Context(), models.GlobalRuleOwner())
+	if err != nil {
+		log.Error().Err(err).Msg("failed to list Global automations")
+		RespondError(w, http.StatusInternalServerError, "Failed to load automations")
+		return
+	}
+	if rules == nil {
+		rules = []*models.Automation{}
+	}
+	RespondJSON(w, r, http.StatusOK, rules)
+}
+
+func (h *AutomationHandler) CreateGlobal(w http.ResponseWriter, r *http.Request) {
+	payload, status, msg := h.decodeGlobalPayload(r, nil)
+	if payload == nil {
+		RespondError(w, status, msg)
+		return
+	}
+	rule, err := h.store.Create(r.Context(), payload.toModel(models.GlobalRuleOwner(), 0))
+	if err != nil {
+		log.Error().Err(err).Msg("failed to create Global automation")
+		RespondError(w, http.StatusInternalServerError, "Failed to create automation")
+		return
+	}
+	RespondJSON(w, r, http.StatusCreated, rule)
+}
+
+func (h *AutomationHandler) UpdateGlobal(w http.ResponseWriter, r *http.Request) {
+	ruleID, ok := parseRuleID(w, r)
+	if !ok {
+		return
+	}
+	existing, err := h.store.Get(r.Context(), models.GlobalRuleOwner(), ruleID)
+	if errors.Is(err, sql.ErrNoRows) {
+		RespondError(w, http.StatusNotFound, "Automation not found")
+		return
+	}
+	if err != nil {
+		log.Error().Err(err).Int("automationID", ruleID).Msg("failed to get Global automation for update")
+		RespondError(w, http.StatusInternalServerError, "Failed to update automation")
+		return
+	}
+	payload, status, msg := h.decodeGlobalPayload(r, existing)
+	if payload == nil {
+		RespondError(w, status, msg)
+		return
+	}
+	rule, err := h.store.Update(r.Context(), payload.toModel(models.GlobalRuleOwner(), ruleID))
+	if errors.Is(err, sql.ErrNoRows) {
+		RespondError(w, http.StatusNotFound, "Automation not found")
+		return
+	}
+	if err != nil {
+		log.Error().Err(err).Int("automationID", ruleID).Msg("failed to update Global automation")
+		RespondError(w, http.StatusInternalServerError, "Failed to update automation")
+		return
+	}
+	RespondJSON(w, r, http.StatusOK, rule)
+}
+
+func (h *AutomationHandler) DeleteGlobal(w http.ResponseWriter, r *http.Request) {
+	ruleID, ok := parseRuleID(w, r)
+	if !ok {
+		return
+	}
+	err := h.store.Delete(r.Context(), models.GlobalRuleOwner(), ruleID)
+	if errors.Is(err, sql.ErrNoRows) {
+		RespondError(w, http.StatusNotFound, "Automation not found")
+		return
+	}
+	if err != nil {
+		log.Error().Err(err).Int("automationID", ruleID).Msg("failed to delete Global automation")
+		RespondError(w, http.StatusInternalServerError, "Failed to delete automation")
+		return
+	}
+	RespondJSON(w, r, http.StatusNoContent, nil)
+}
+
+func (h *AutomationHandler) decodeGlobalPayload(r *http.Request, stored *models.Automation) (*AutomationPayload, int, string) {
+	payload, err := decodeAutomationPayload(r.Body, models.GlobalRuleOwner(), nil, stored, true)
+	if err != nil {
+		log.Warn().Err(err).Msg("automations: invalid Global rule payload")
+		return nil, http.StatusBadRequest, err.Error()
+	}
+	if status, message := h.checkProgram(r, payload.Conditions); status != 0 {
+		return nil, status, message
+	}
+	return payload, 0, ""
+}
+
+func parseRuleID(w http.ResponseWriter, r *http.Request) (int, bool) {
+	ruleID, err := strconv.Atoi(chi.URLParam(r, "ruleID"))
+	if err != nil || ruleID <= 0 {
+		RespondError(w, http.StatusBadRequest, "Invalid automation ID")
+		return 0, false
+	}
+	return ruleID, true
+}

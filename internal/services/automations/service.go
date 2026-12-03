@@ -38,6 +38,7 @@ type Config struct {
 	MaxBatchHashes        int
 	ActivityRetentionDays int
 	ApplyTimeout          time.Duration
+	GlobalRules           bool
 }
 
 const DefaultRuleInterval = 15 * time.Minute
@@ -1522,7 +1523,7 @@ func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bo
 	}
 	defer s.unlockRun(instanceID)
 
-	rules, err := s.ruleStore.List(ctx, models.InstanceRuleOwner(instanceID))
+	rules, err := s.rulesOfInstance(ctx, instanceID)
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to load rules")
 		s.notifyAutomationFailure(ctx, instanceID, err)
@@ -1664,6 +1665,8 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 
 	eligibleRules, skipped := s.skipRulesWithUnknownFields(ctx, instanceID, eligibleRules, now)
 	skipActivities := s.recordRuleSkips(ctx, instanceID, skipped, force, dryRun)
+	order := orderRun(eligibleRules)
+	eligibleRules = order.lastWins
 	if len(torrents) == 0 || len(eligibleRules) == 0 {
 		if kind == runRecorded {
 			skipActivities = append(skipActivities, s.recordPendingDeletes(ctx, instanceID, pendingCompare{rules: eligibleRules, waited: s.waitedNow(instanceID)})...)
@@ -1728,13 +1731,10 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 
 	rulesUsed, consideredTorrents := rulesWithTorrents(eligibleRules, torrents, scope)
 
-	ruleByID := make(map[int]*models.Automation, len(eligibleRules))
-	for _, r := range eligibleRules {
-		ruleByID[r.ID] = r
-	}
+	ruleByID := order.byID
 	ruleStats := make(map[int]*ruleRunStats)
 	deletions := s.selectDeletions(ctx, instanceID, deletionSelectionInput{
-		rules:      eligibleRules,
+		rules:      order.firstWins,
 		torrents:   torrents,
 		evalCtx:    evalCtx,
 		crossSeeds: crossSeeds,
@@ -1859,7 +1859,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		deletions:     deletions,
 		torrents:      torrents,
 		torrentByHash: torrentByHash,
-		ruleByID:      ruleByID,
+		rules:         order,
 		crossSeeds:    crossSeeds,
 		evalCtx:       evalCtx,
 		scope:         scope,
@@ -2249,9 +2249,9 @@ func buildNotifiedAutomationSummary(summary *automationSummary, rules []*models.
 		return nil
 	}
 
-	notifyByRuleID := make(map[int]bool, len(rules))
+	ruleByID := make(map[int]*models.Automation, len(rules))
 	for _, rule := range rules {
-		notifyByRuleID[rule.ID] = rule.Notify
+		ruleByID[rule.ID] = rule
 	}
 
 	filtered := newAutomationSummary()
@@ -2267,7 +2267,8 @@ func buildNotifiedAutomationSummary(summary *automationSummary, rules []*models.
 		if hasActions {
 			actionRules++
 		}
-		if !notifyByRuleID[rule.ruleID] {
+		stored := ruleByID[rule.ruleID]
+		if stored == nil || !stored.Notify {
 			continue
 		}
 		notifiedRules++
@@ -2275,9 +2276,13 @@ func buildNotifiedAutomationSummary(summary *automationSummary, rules []*models.
 			notifiedActionRules++
 		}
 
+		ruleName := rule.ruleName
+		if stored.Owner.Global() {
+			ruleName += " (Global)"
+		}
 		clonedRule := &automationRuleSummary{
 			ruleID:   rule.ruleID,
-			ruleName: rule.ruleName,
+			ruleName: ruleName,
 			applied:  rule.applied,
 			failed:   rule.failed,
 			actions:  make(map[models.ActivityAction]*automationActionCounts, len(rule.actions)),
@@ -2735,7 +2740,7 @@ func (s *Service) verifyFileOverlap(ctx context.Context, instanceID int, torrent
 	return percent >= int64(minOverlapPercent), nil
 }
 
-func expandTagStatesForCrossSeeds(states map[string]*torrentDesiredState, ruleByID map[int]*models.Automation, crossSeeds *crossSeedGroups) {
+func expandTagStatesForCrossSeeds(states map[string]*torrentDesiredState, rules runOrder, crossSeeds *crossSeedGroups) {
 	var triggerHashes []string
 	for hash, state := range states {
 		if state != nil && len(state.tagExpandByTag) > 0 {
@@ -2747,12 +2752,12 @@ func expandTagStatesForCrossSeeds(states map[string]*torrentDesiredState, ruleBy
 	}
 	sort.Strings(triggerHashes)
 
-	exp := tagExpansion{states: states, rulePos: rulePositions(ruleByID), injected: make(map[tagInjectionKey]tagInjection)}
+	exp := tagExpansion{states: states, rulePos: rules.pos, injected: make(map[tagInjectionKey]tagInjection)}
 	for _, hash := range triggerHashes {
 		state := states[hash]
 		for _, tag := range slices.Sorted(maps.Keys(state.tagExpandByTag)) {
 			intent := state.tagExpandByTag[tag]
-			if ruleByID[intent.rule.id] == nil {
+			if rules.byID[intent.rule.id] == nil {
 				continue
 			}
 			for _, sibTorrent := range crossSeeds.members(hash) {
@@ -2762,20 +2767,6 @@ func expandTagStatesForCrossSeeds(states map[string]*torrentDesiredState, ruleBy
 			}
 		}
 	}
-}
-
-func rulePositions(ruleByID map[int]*models.Automation) map[int]int {
-	ordered := slices.SortedFunc(maps.Values(ruleByID), func(a, b *models.Automation) int {
-		if a.SortOrder != b.SortOrder {
-			return a.SortOrder - b.SortOrder
-		}
-		return a.ID - b.ID
-	})
-	pos := make(map[int]int, len(ordered))
-	for i, rule := range ordered {
-		pos[rule.ID] = i
-	}
-	return pos
 }
 
 type tagInjectionKey struct {

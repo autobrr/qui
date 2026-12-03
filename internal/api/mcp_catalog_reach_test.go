@@ -23,6 +23,7 @@ const (
 	reasonSignIn            = "this signs in to qui, do this in qui"
 	reasonMCPEndpoint       = "this is the MCP endpoint itself, do this in qui"
 	reasonMCPSettings       = "the MCP settings are changed in qui, do this in qui"
+	reasonGlobalRules       = "the MCP workflow tools do not take Global rules yet, do this in qui"
 )
 
 var plannedNamedTools = []string{
@@ -90,6 +91,7 @@ var reachLines = []reachLine{
 	destructive("DELETE /transfer-history"),
 	destructive("POST /instances/{instanceID}/orphan-scan/runs/{runID}/confirm"),
 	destructive("POST /instances/{instanceID}/automations/{ruleID}/apply"),
+	destructive("DELETE /automations/global/{ruleID}"),
 	destructive("PUT /log-settings"),
 	destructive("PUT /transfer-history/settings"),
 	destructive("PUT /instances/{instanceID}/orphan-scan/settings"),
@@ -114,6 +116,9 @@ var reachLines = []reachLine{
 	offLimits("POST /torznab/indexers/{indexerID}/test", reasonCredential),
 	offLimits("POST /torznab/indexers/{indexerID}/caps/sync", reasonCredential),
 	offLimits("POST /external-programs/execute", reasonProgram),
+	offLimits("GET /automations/global", reasonGlobalRules),
+	offLimits("POST /automations/global", reasonSetsProgram),
+	offLimits("PUT /automations/global/{ruleID}", reasonSetsProgram),
 	offLimits("PUT /cross-seed/settings", reasonSetsProgram),
 	offLimits("PATCH /cross-seed/settings", reasonSetsProgram),
 	offLimits("POST /instances/{instanceID}/backups/runs/{runID}/restore", reasonRestore),

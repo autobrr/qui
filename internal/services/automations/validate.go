@@ -6,8 +6,10 @@ package automations
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -49,6 +51,9 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 	}
 	conditions.Normalize()
 
+	if err := validateGlobalRule(rule); err != nil {
+		return err
+	}
 	if err := validateInstanceTargets(conditions, rule.Owner); err != nil {
 		return err
 	}
@@ -82,6 +87,31 @@ func ValidateRule(rule *models.Automation, instance *models.Instance) error {
 		return ruleError("External program action requires a valid program selection")
 	}
 
+	return nil
+}
+
+func validateGlobalRule(rule *models.Automation) error {
+	if !rule.Owner.Global() {
+		return nil
+	}
+	conditions := rule.Conditions
+	if export := conditions.ExportToInstance; export != nil && export.Enabled {
+		return ruleError("A Global rule cannot use Export to instance, because that action names one instance")
+	}
+	if transfer := conditions.TransferToInstance; transfer != nil && transfer.Enabled {
+		return ruleError("A Global rule cannot use Transfer to instance, because that action names one instance")
+	}
+	for _, field := range slices.Sorted(maps.Keys(ConditionFields)) {
+		if requires := ConditionFields[field].Requires; requires.Capability == nil && requires.Key != "" && ruleUsesCondition(rule, field) {
+			return ruleError(fmt.Sprintf("A Global rule cannot use %s yet, because it needs %s on every instance", field, requires.Label))
+		}
+	}
+	if del := conditions.Delete; del != nil && del.IncludeHardlinks {
+		return ruleError("A Global rule cannot use includeHardlinks yet, because it needs local filesystem access on every instance")
+	}
+	if source := rule.FreeSpaceSource; source != nil && (source.Type == models.FreeSpaceSourcePath || source.Type == models.FreeSpaceSourceAllowance) && ruleUsesCondition(rule, FieldFreeSpace) {
+		return ruleError(fmt.Sprintf("A Global rule cannot use the %s free space source yet, because it needs filesystem access on every instance", source.Type))
+	}
 	return nil
 }
 

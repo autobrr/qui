@@ -202,7 +202,7 @@ type runPlanInput struct {
 	deletions     *deletionSelection
 	torrents      []*qbt.Torrent
 	torrentByHash map[string]*qbt.Torrent
-	ruleByID      map[int]*models.Automation
+	rules         runOrder
 	crossSeeds    *crossSeedGroups
 	evalCtx       *EvalContext
 	scope         *ruleScope
@@ -227,7 +227,7 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 			state.tagExpandByTag = nil
 		}
 	}
-	expandTagStatesForCrossSeeds(states, in.ruleByID, in.crossSeeds)
+	expandTagStatesForCrossSeeds(states, in.rules, in.crossSeeds)
 	failedTransferTargets := map[int]bool{}
 	for hash, state := range states {
 		if deletions.isClaimed(hash) {
@@ -281,7 +281,7 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 	var waitingExports []pendingExportToInstance
 	plan.exports, waitingExports = exportsAfterMoves(plan.exports, plan.move.rules)
 	if len(plan.transfers) > 1 {
-		pos := rulePositions(in.ruleByID)
+		pos := in.rules.pos
 		slices.SortFunc(plan.transfers, func(a, b pendingTransfer) int {
 			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), strings.Compare(a.hash.String(), b.hash.String()))
 		})
@@ -515,7 +515,7 @@ func (s *Service) planCategoryTrigger(ctx context.Context, in runPlanInput, grou
 	if state.categoryGroupID == "" || state.categoryRuleID <= 0 {
 		return true
 	}
-	rule := in.ruleByID[state.categoryRuleID]
+	rule := in.rules.byID[state.categoryRuleID]
 	if rule == nil {
 		return state.categoryIncludeCrossSeeds
 	}
@@ -673,7 +673,7 @@ func (s *Service) planMoveGroup(ctx context.Context, m *moveExpansion, state *to
 	in := m.in
 	var rule *models.Automation
 	if state.moveRuleID > 0 {
-		rule = in.ruleByID[state.moveRuleID]
+		rule = in.rules.byID[state.moveRuleID]
 	}
 
 	if rule == nil {
@@ -806,7 +806,7 @@ func (s *Service) planPreview(ctx context.Context, instanceID int, rule *models.
 		deletions:     &deletionSelection{},
 		torrents:      torrents,
 		torrentByHash: torrentByHash,
-		ruleByID:      map[int]*models.Automation{rule.ID: rule},
+		rules:         orderRun([]*models.Automation{rule}),
 		crossSeeds:    crossSeeds,
 		evalCtx:       evalCtx,
 		scope:         scope,

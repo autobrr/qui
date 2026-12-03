@@ -39,6 +39,7 @@ func runDialectQueryTests(t *testing.T, open func(testing.TB, string) *database.
 		{"clearing an external program from its automations", checkClearExternalProgramAction},
 		{"a rule with no instance reads as a Global rule", checkGlobalRuleReadsAsGlobal},
 		{"automation activity gets the id of its row", checkAutomationActivityIDs},
+		{"activity that names a Global rule reads as Global", checkActivityMarksAGlobalRule},
 		{"activity torrents page in the order they were written", checkActivityTorrentsPageInOrder},
 		{"activity torrents are not saved without their entry", checkActivityTorrentsSaveWithTheirEntry},
 		{"clearing activity history deletes the torrents of its entries", checkClearActivityHistoryDeletesTorrents},
@@ -134,7 +135,7 @@ func checkGlobalRuleReadsAsGlobal(t *testing.T, db *database.DB) {
 	require.Equal(t, models.GlobalRuleOwner(), global.Owner)
 	data, err := json.Marshal(global)
 	require.NoError(t, err)
-	require.Contains(t, string(data), `"instanceId":null`)
+	require.NotContains(t, string(data), `"instanceId"`)
 
 	got, err := store.Get(ctx, models.GlobalRuleOwner(), global.ID)
 	require.NoError(t, err)
@@ -181,6 +182,38 @@ func checkAutomationActivityIDs(t *testing.T, db *database.DB) {
 	}
 	require.Equal(t, map[string]int{first.Hash: first.ID, second.Hash: secondID}, stored)
 	require.NotEqual(t, first.ID, secondID)
+}
+
+func checkActivityMarksAGlobalRule(t *testing.T, db *database.DB) {
+	ctx := t.Context()
+	instanceID := createDialectTestInstance(t, db, "Seedbox")
+	rules := models.NewAutomationStore(db)
+	instanceRule := createExternalProgramAutomation(t, rules, instanceID, "Instance rule", 7)
+	globalRule, err := rules.Create(ctx, &models.Automation{
+		Owner:          models.GlobalRuleOwner(),
+		Name:           "Global rule",
+		TrackerPattern: "*",
+		Enabled:        true,
+		Conditions:     &models.ActionConditions{SchemaVersion: "1", Pause: &models.PauseAction{Enabled: true}},
+	})
+	require.NoError(t, err)
+
+	store := models.NewAutomationActivityStore(db)
+	for _, activity := range []*models.AutomationActivity{
+		{InstanceID: instanceID, Hash: strings.Repeat("a", 40), RuleID: &instanceRule.ID, Action: models.ActivityActionDeletedRatio, Outcome: models.ActivityOutcomeSuccess},
+		{InstanceID: instanceID, Hash: strings.Repeat("b", 40), RuleID: &globalRule.ID, Action: models.ActivityActionDeletedRatio, Outcome: models.ActivityOutcomeSuccess},
+		{InstanceID: instanceID, Hash: strings.Repeat("c", 40), Action: models.ActivityActionDeletedRatio, Outcome: models.ActivityOutcomeSuccess},
+	} {
+		require.NoError(t, store.Create(ctx, activity, nil))
+	}
+
+	listed, err := store.ListByInstance(ctx, instanceID, 10)
+	require.NoError(t, err)
+	global := make(map[string]bool, len(listed))
+	for _, activity := range listed {
+		global[activity.Hash] = activity.RuleGlobal
+	}
+	require.Equal(t, map[string]bool{strings.Repeat("a", 40): false, strings.Repeat("b", 40): true, strings.Repeat("c", 40): false}, global)
 }
 
 func checkDirScanRunHistoryPrune(t *testing.T, db *database.DB) {

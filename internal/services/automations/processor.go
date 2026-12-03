@@ -78,6 +78,7 @@ type torrentDesiredState struct {
 	moveRuleID           int
 	moveRuleName         string
 	moveRule             ruleRef
+	moveGlobal           bool
 
 	externalProgramID *int
 	programRuleID     int
@@ -255,7 +256,7 @@ func askActionGroups(torrents []*qbt.Torrent, rules []*models.Automation, evalCt
 	categoryGroups := make(map[askedGroup]struct{})
 	var moveHashes, groupHashes []string
 	for _, torrent := range torrents {
-		if state := states[torrent.Hash]; len(moveRules) > 0 && (state == nil || !state.shouldMove) {
+		if state := states[torrent.Hash]; len(moveRules) > 0 && (state == nil || !state.shouldMove || state.moveGlobal) {
 			moveHashes = append(moveHashes, moveAsks(torrent, moveRules, torrents, evalCtx, scope, movedGroups)...)
 		}
 		if len(groupRules) > 0 {
@@ -583,7 +584,7 @@ func processRuleForTorrent(rule *models.Automation, torrent qbt.Torrent, state *
 		}
 	}
 
-	if conditions.Move != nil && conditions.Move.Enabled && !state.shouldMove {
+	if conditions.Move != nil && conditions.Move.Enabled && !state.moveTakenFrom(rule) {
 		evaluateMoveAction(rule, conditions.Move, torrent, evalCtx, crossSeeds, stats, state)
 	}
 }
@@ -664,8 +665,12 @@ func evaluateMoveAction(rule *models.Automation, action *models.MoveAction, torr
 			state.moveRuleID = rule.ID
 			state.moveRuleName = rule.Name
 			state.moveRule = ruleRef{id: rule.ID, name: rule.Name}
+			state.moveGlobal = rule.Owner.Global()
 		}
 		return
+	}
+	if check == moveAtDestination || check == moveReady {
+		state.holdMoveFor(rule)
 	}
 	if stats == nil {
 		return

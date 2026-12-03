@@ -70,7 +70,7 @@ type AutomationDryRunResult struct {
 	Activities  []*models.AutomationActivity `json:"activities,omitempty"`
 }
 
-func (p *AutomationPayload) toModel(instanceID int, id int) *models.Automation {
+func (p *AutomationPayload) toModel(owner models.RuleOwner, id int) *models.Automation {
 	trackerPattern := p.TrackerPattern
 	if strings.TrimSpace(trackerPattern) == "" {
 		trackerPattern = strings.Join(models.SanitizeCommaSeparatedStringSlice(p.TrackerDomains), ",")
@@ -78,7 +78,7 @@ func (p *AutomationPayload) toModel(instanceID int, id int) *models.Automation {
 
 	automation := &models.Automation{
 		ID:              id,
-		Owner:           models.InstanceRuleOwner(instanceID),
+		Owner:           owner,
 		Name:            p.Name,
 		TrackerPattern:  trackerPattern,
 		Conditions:      p.Conditions,
@@ -136,7 +136,7 @@ func (h *AutomationHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	automation, err := h.store.Create(r.Context(), payload.toModel(instanceID, 0))
+	automation, err := h.store.Create(r.Context(), payload.toModel(models.InstanceRuleOwner(instanceID), 0))
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("failed to create automation")
 		RespondError(w, http.StatusInternalServerError, "Failed to create automation")
@@ -176,7 +176,7 @@ func (h *AutomationHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	automation, err := h.store.Update(r.Context(), payload.toModel(instanceID, ruleID))
+	automation, err := h.store.Update(r.Context(), payload.toModel(models.InstanceRuleOwner(instanceID), ruleID))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			log.Error().Err(err).Int("instanceID", instanceID).Int("automationID", ruleID).Msg("automation not found for update")
@@ -346,7 +346,7 @@ func (h *AutomationHandler) DryRunNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	automation := payload.toModel(instanceID, 0)
+	automation := payload.toModel(models.InstanceRuleOwner(instanceID), 0)
 	automation.Enabled = true
 	automation.DryRun = true
 
@@ -441,7 +441,7 @@ func (h *AutomationHandler) decodeAndCheckPayload(r *http.Request, instanceID in
 		}
 	}
 
-	payload, err := decodeAutomationPayload(r.Body, instanceID, instance, stored, saves)
+	payload, err := decodeAutomationPayload(r.Body, models.InstanceRuleOwner(instanceID), instance, stored, saves)
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("automations: invalid rule payload")
 		return nil, http.StatusBadRequest, err.Error()
@@ -462,20 +462,28 @@ func (h *AutomationHandler) decodeAndCheckPayload(r *http.Request, instanceID in
 		}
 	}
 
-	if program := payload.Conditions.ExternalProgram; program != nil && program.Enabled && program.ProgramID > 0 {
-		if h.externalProgramStore == nil {
-			log.Warn().Msg("automations: external program store is nil, skipping program existence check")
-			return nil, http.StatusServiceUnavailable, "External program service not available"
-		}
-		if _, err := h.externalProgramStore.GetByID(ctx, program.ProgramID); err != nil {
-			if errors.Is(err, models.ErrExternalProgramNotFound) {
-				return nil, http.StatusBadRequest, "Referenced external program does not exist"
-			}
-			return nil, http.StatusInternalServerError, "Failed to verify external program"
-		}
+	if status, message := h.checkProgram(r, payload.Conditions); status != 0 {
+		return nil, status, message
 	}
-
 	return payload, 0, ""
+}
+
+func (h *AutomationHandler) checkProgram(r *http.Request, conditions *models.ActionConditions) (int, string) {
+	program := conditions.ExternalProgram
+	if program == nil || !program.Enabled || program.ProgramID <= 0 {
+		return 0, ""
+	}
+	if h.externalProgramStore == nil {
+		log.Warn().Msg("automations: external program store is nil, skipping program existence check")
+		return http.StatusServiceUnavailable, "External program service not available"
+	}
+	if _, err := h.externalProgramStore.GetByID(r.Context(), program.ProgramID); err != nil {
+		if errors.Is(err, models.ErrExternalProgramNotFound) {
+			return http.StatusBadRequest, "Referenced external program does not exist"
+		}
+		return http.StatusInternalServerError, "Failed to verify external program"
+	}
+	return 0, ""
 }
 
 func (h *AutomationHandler) ListActivity(w http.ResponseWriter, r *http.Request) {
@@ -654,7 +662,7 @@ func (h *AutomationHandler) PreviewDeleteRule(w http.ResponseWriter, r *http.Req
 	case previewActionDelete, previewActionCategory, previewActionTag:
 	}
 
-	automation := payload.toModel(instanceID, 0)
+	automation := payload.toModel(models.InstanceRuleOwner(instanceID), 0)
 	previewLimit, previewOffset := payload.previewPagination()
 
 	if action == previewActionCategory {

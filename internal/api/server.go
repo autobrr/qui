@@ -687,6 +687,14 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.With(browserOnly).Post("/system/restart", systemHandler.Restart)
 			r.With(browserOnly).Post("/system/update", systemHandler.Update)
 
+			r.Route("/automations/global", func(r chi.Router) {
+				r.Use(s.experimental.Require(experimental.WorkflowSharing), allInstances)
+				r.With(automations.Read).Get("/", automationsHandler.ListGlobal)
+				r.With(automations.Write).Post("/", automationsHandler.CreateGlobal)
+				r.With(automations.Write).Put("/{ruleID}", automationsHandler.UpdateGlobal)
+				r.With(automations.Write).Delete("/{ruleID}", automationsHandler.DeleteGlobal)
+			})
+
 			r.Route("/instances", func(r chi.Router) {
 				r.With(instances.Read).Get("/", instancesHandler.ListInstances)
 				r.With(instances.Write).Post("/", instancesHandler.CreateInstance)

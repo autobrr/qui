@@ -151,7 +151,7 @@ func (c *SortingConfig) Validate() error {
 
 type Automation struct {
 	ID              int               `json:"id"`
-	Owner           RuleOwner         `json:"instanceId"`
+	Owner           RuleOwner         `json:"instanceId,omitzero"`
 	Name            string            `json:"name"`
 	TrackerPattern  string            `json:"trackerPattern"`
 	Conditions      *ActionConditions `json:"conditions"`
