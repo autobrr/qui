@@ -63,6 +63,7 @@
     "noFilters": "Cap filtre",
     "smartBadge": "Intel·ligent",
     "previewMatches": "Previsualitza les coincidències",
+    "previewNote": "Com en desar, una previsualització fa que qBittorrent torni a revisar els articles no llegits, així que una regla activa pot iniciar una baixada.",
     "editRule": "Edita la regla",
     "removeRule": "Suprimeix la regla…",
     "emptyTitle": "Afegeix una regla de baixada automàtica",
