@@ -135,7 +135,9 @@ export function MatchingTab({ settings, unsavedRef }: { settings: CrossSeedAutom
           </div>
         </div>
       </CardContent>
-      <TabSaveFooter dirty={dirty} pending={patchSettings.isPending} onSave={() => patchSettings.mutate(form)} label={t("rules.saveChanges")} />
+      <TabSaveFooter dirty={dirty} pending={patchSettings.isPending} onSave={() => patchSettings.mutate(form, {
+        onSuccess: (saved) => setForm(current => sameForm(current, form) ? seedMatchingForm(saved) : current),
+      })} label={t("rules.saveChanges")} />
     </Card>
   )
 }
