@@ -21,7 +21,7 @@ vi.mock("@/hooks/useDateTimeFormatters", () => ({
   useDateTimeFormatters: () => ({ formatISOTimestamp: (iso: string) => `pref:${iso}` }),
 }))
 
-const { files, runQuery, confirmMutation } = vi.hoisted(() => {
+const { files, runQuery, confirmMutation, useOrphanScanRun } = vi.hoisted(() => {
   const files: OrphanScanFile[] = [
     { id: 1, runId: 1, filePath: "/data/a.mkv", fileSize: 10, isAbandonedDir: false, status: "pending", modifiedAt: "2026-01-02T03:04:05Z" },
     { id: 2, runId: 1, filePath: "/data/b.mkv", fileSize: 20, isAbandonedDir: false, status: "pending" },
@@ -31,12 +31,13 @@ const { files, runQuery, confirmMutation } = vi.hoisted(() => {
     files,
     runQuery: { data: { files, id: 1, status: "preview_ready", filesFound: 2, partial: false, errorMessage: "", filesystemMode: "local", identityComplete: true } },
     confirmMutation: { isPending: false, mutate: vi.fn() },
+    useOrphanScanRun: vi.fn<(instanceId: number, runId: number, page: { offset: number }) => object>(),
   }
 })
 
 vi.mock("@/hooks/useOrphanScan", () => ({
   ORPHAN_SCAN_PREVIEW_PAGE_SIZE: 200,
-  useOrphanScanRun: () => runQuery,
+  useOrphanScanRun,
   useConfirmOrphanScanDeletion: () => confirmMutation,
 }))
 
@@ -53,6 +54,7 @@ beforeEach(() => {
   runQuery.data.identityComplete = true
   runQuery.data.files[0].errorMessage = undefined
   confirmMutation.mutate.mockClear()
+  useOrphanScanRun.mockImplementation(() => runQuery)
 })
 
 afterEach(() => {
@@ -195,4 +197,19 @@ it("adds the next page under the rows already shown and skips a row it already s
 
   const paths = [...document.body.querySelectorAll("tbody td:nth-child(1)")].map((td) => td.textContent)
   expect(paths).toEqual(["/data/a.mkv", "/data/b.mkv", "/data/leftover"])
+})
+
+it("asks for the first page again when it failed, instead of skipping to the next one", () => {
+  const refetch = vi.fn()
+  useOrphanScanRun.mockImplementation(() => ({ data: undefined, isError: true, isLoading: false, isFetching: false, refetch }))
+  const { getByRole } = render(
+    <TooltipProvider>
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={{ ...runQuery.data, filesFound: 400 } as unknown as OrphanScanRun} />
+    </TooltipProvider>
+  )
+
+  fireEvent.click(getByRole("button", { name: "preferences.orphanScanPreview.loadMore" }))
+
+  expect(useOrphanScanRun.mock.calls.map(([, , page]) => page.offset)).not.toContain(200)
+  expect(refetch).toHaveBeenCalled()
 })

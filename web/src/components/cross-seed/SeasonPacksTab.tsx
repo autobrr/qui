@@ -61,6 +61,10 @@ function seedSeasonPackForm(settings: CrossSeedAutomationSettings): SeasonPackFo
   }
 }
 
+function savedSecret(current: string, sent: string, saved: string | undefined): string {
+  return current === sent ? saved ?? "" : current
+}
+
 export function SeasonPacksTab({ settings, unsavedRef }: { settings: CrossSeedAutomationSettings; unsavedRef?: UnsavedRef }) {
   const { t } = useTranslation("crossseed")
   const formatDateValue = useFormatDateValue()
@@ -263,6 +267,12 @@ export function SeasonPacksTab({ settings, unsavedRef }: { settings: CrossSeedAu
           ...form,
           seasonPackTvdbApiKey: changedSecret(form.seasonPackTvdbApiKey, settings.seasonPackTvdbApiKey),
           seasonPackTvdbPin: changedSecret(form.seasonPackTvdbPin, settings.seasonPackTvdbPin),
+        }, {
+          onSuccess: (saved) => setForm(prev => ({
+            ...prev,
+            seasonPackTvdbApiKey: savedSecret(prev.seasonPackTvdbApiKey, form.seasonPackTvdbApiKey, saved.seasonPackTvdbApiKey),
+            seasonPackTvdbPin: savedSecret(prev.seasonPackTvdbPin, form.seasonPackTvdbPin, saved.seasonPackTvdbPin),
+          })),
         })} label={t("rules.saveChanges")} />
       </Card>
       <Card>

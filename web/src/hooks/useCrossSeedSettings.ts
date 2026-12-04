@@ -96,6 +96,7 @@ export function usePatchCrossSeedSettings() {
     },
     onError: (error: Error, _payload, rollback) => {
       rollback?.()
+      void queryClient.invalidateQueries({ queryKey: CROSS_SEED_SETTINGS_KEY })
       toast.error(t("toast.failedToSaveSettings"), { description: error.message })
     },
   })
