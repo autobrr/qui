@@ -214,6 +214,7 @@ describe("ApiKeysManager edit dialog", () => {
     await user.click(box(dialog, "Logs: read")!)
     await user.click(within(dialog).getByRole("checkbox", { name: "seedbox" }))
     await user.click(within(dialog).getByRole("checkbox", { name: "archive" }))
+    stubs.listGate = new Promise(() => {})
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -222,6 +223,7 @@ describe("ApiKeysManager edit dialog", () => {
     await waitFor(() => expect(row.textContent).toContain("readLogs"))
     expect(row.textContent).toContain("ReachesOnly archive")
     expect(row.textContent).not.toContain("the-raw-key")
+    expect(screen.queryByText("dashboard")).toBeNull()
   })
 
   it("keeps a deleted instance in the limit, so an edit does not open the key to all instances", async () => {
@@ -286,22 +288,6 @@ describe("ApiKeysManager new key", () => {
 })
 
 describe("ApiKeysManager saves", () => {
-  it("shows the saved key in the list before the refetch answers", async () => {
-    stubs.keys = [{ ...key, permissions: [{ area: "torrents", level: "read" }] }]
-    const user = userEvent.setup()
-    renderManager()
-    await user.click(await screen.findByRole("button", { name: "Edit dashboard" }))
-    const dialog = await screen.findByRole("dialog")
-    stubs.listGate = new Promise(() => {})
-    const name = within(dialog).getByLabelText("Name")
-    await user.clear(name)
-    await user.type(name, "wallboard")
-    await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
-
-    expect(await keyRow("wallboard")).toBeTruthy()
-    expect(screen.queryByText("dashboard")).toBeNull()
-  })
-
   it("keeps a revoked key until the server confirms, then drops it", async () => {
     stubs.keys = [key, { ...key, id: 2, name: "wallboard" }]
     let finishDelete = () => {}

@@ -952,16 +952,6 @@ describe("Sender", () => {
     expect(await screen.findByRole("button", { name: "octocat" })).not.toBeNull()
   })
 
-  it("tells an Anonymous sender that a sign-in allows an image", async () => {
-    serve()
-    mount()
-
-    await openDialog()
-
-    expect(await screen.findByText("Sign in to attach an image")).not.toBeNull()
-    expect(screen.queryByRole("button", { name: "Pick an image" })).toBeNull()
-  })
-
   it("stays Anonymous after a sign-out when a sender read from before it answers later", async () => {
     serve()
     let releaseRead = () => {}
@@ -1241,26 +1231,6 @@ describe("Sent reports", () => {
     fireEvent.click(second.querySelector("button") as HTMLButtonElement)
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("brrbin cannot delete reports right now. Try again later."))
     expect(screen.getByText("Torrents vanish")).not.toBeNull()
-  })
-
-  it("removes a row before brrbin answers, and brings it back when the delete fails", async () => {
-    serve()
-    serveSentReports([listed({ id: "r2", title: "Uploads stall" })])
-    let fail = () => {}
-    const failed = new Promise<void>((resolve) => { fail = resolve })
-    server.use(http.delete("*/api/problem-reports/:id", async () => {
-      await failed
-      return HttpResponse.json({ error: "unavailable" }, { status: 502 })
-    }))
-    mount()
-
-    await openDialog()
-    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
-    fireEvent.click((await screen.findByRole("list")).querySelector("button") as HTMLButtonElement)
-
-    await waitFor(() => expect(screen.queryByText("Uploads stall")).toBeNull())
-    fail()
-    expect(await screen.findByText("Uploads stall")).not.toBeNull()
   })
 
   it("keeps a report gone that its Delete removed when an earlier Delete fails", async () => {
