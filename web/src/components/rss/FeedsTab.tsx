@@ -96,10 +96,11 @@ export function FeedsTab({ instanceId, feedsData, feedsLoading, feedsIsError, fe
   const submitEdit = (current: FeedEdit) => {
     const value = current.value.trim()
     setEdit({ ...current, open: false })
+    const openAgain = () => setEdit((latest) => latest?.open ? latest : { ...current, open: true })
     if (current.kind === "url") {
       setFeedURL.mutateAsync({ path: current.path, url: value }).catch((error) => {
         toastFailure(t("toast.failedToUpdateUrl"), error)
-        setEdit({ ...current, open: true })
+        openAgain()
       })
       return
     }
@@ -109,7 +110,7 @@ export function FeedsTab({ instanceId, feedsData, feedsLoading, feedsIsError, fe
     moveItem.mutateAsync({ itemPath: current.path, destPath }).catch((error) => {
       toastFailure(t("toast.failedToRenameFeed"), error)
       if (previous && isInside(previous, current.path)) onFeedSelect(previous)
-      setEdit({ ...current, open: true })
+      openAgain()
     })
   }
 
