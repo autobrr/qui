@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { PreferencesFormShell } from "./PreferencesFormShell"
-import { preferenceViewKey } from "./preferenceView"
+import { networkBindingKey, preferenceViewKey } from "./preferenceView"
 
 interface InstanceSettingsPanelProps {
   instance: Instance
@@ -29,7 +29,8 @@ export function InstanceSettingsPanel({ instance }: InstanceSettingsPanelProps) 
     updateInstance({ id: instance.id, data }, {
       onSuccess: (saved) => {
         if (saved.host !== instance.host) {
-          void queryClient.invalidateQueries({ queryKey: preferenceViewKey(instance.id) })
+          void queryClient.resetQueries({ queryKey: preferenceViewKey(instance.id) })
+          void queryClient.resetQueries({ queryKey: networkBindingKey(instance.id) })
           void queryClient.invalidateQueries({ queryKey: instanceCapabilitiesQuery(instance.id).queryKey })
         }
         toast.success(t("preferences.settingsPanel.toast.updatedTitle"), {
