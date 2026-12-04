@@ -31,7 +31,7 @@ import { refreshCustomThemes } from "@/hooks/useCustomThemes"
 import { APIError, api } from "@/lib/api"
 import { readThemeName, themeIdFromName, writeThemeName } from "@/lib/custom-theme-editor"
 import { CUSTOM_THEME_PREFIX } from "@/lib/custom-themes"
-import { isDefaultThemeVisit } from "@/lib/theme-storage"
+import { isDefaultThemeVisit, storedThemeId } from "@/lib/theme-storage"
 import { endCustomThemePreview, findPreviewProblem, findThemeProblem, previewCustomTheme } from "@/lib/custom-theme-preview"
 import { setTheme } from "@/utils/theme"
 
@@ -147,6 +147,7 @@ export function CustomThemeEditor({ target, onClose }: CustomThemeEditorProps) {
       return
     }
 
+    const themeAtSave = storedThemeId()
     toast.success(t("themes.custom.editor.saved"))
     onClose()
     try {
@@ -155,7 +156,7 @@ export function CustomThemeEditor({ target, onClose }: CustomThemeEditorProps) {
       toast.error(t("themes.custom.editor.savedNotLoaded"))
       return
     }
-    if (target.kind === "new") {
+    if (target.kind === "new" && storedThemeId() === themeAtSave) {
       await setTheme(`${CUSTOM_THEME_PREFIX}${savedId}`)
     }
   }
