@@ -195,6 +195,23 @@ describe("Search", () => {
     expect(sent(1).indexer_ids).toEqual([2])
   })
 
+  it("asks every indexer of a search with a limit again, so the server pages the whole result", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    api.searchTorznab.mockResolvedValue({ ...found, partial: true, jobId: 7 })
+    api.getSearchHistory.mockResolvedValue({ entries: [{ jobId: 7, indexerId: 2, indexerName: "Indexer 2", status: "error", errorMessage: "timeout" }], total: 1, source: "" })
+    renderSearch()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Advanced" }))
+    fireEvent.change(screen.getByLabelText("Limit"), { target: { value: "1" } })
+    await searchFor("Sample Film 2023")
+    fireEvent.click(await screen.findByRole("button", { name: /Ask it again/ }))
+
+    await waitFor(() => expect(api.searchTorznab).toHaveBeenCalledTimes(2))
+    expect(sent(1)).toMatchObject({ indexer_ids: [1, 2], limit: 1 })
+    await waitFor(() => expect(screen.getAllByText("Sample.Film.2023.1080p.WEB-RIG")).toHaveLength(1))
+  })
+
   it("offers Search all indexers when an enabled indexer was not in the search", async () => {
     api.listTorznabIndexers.mockResolvedValue([indexer(1)])
     api.getRecentTorznabSearches.mockResolvedValue([])
