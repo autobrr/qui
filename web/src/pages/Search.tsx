@@ -15,8 +15,10 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { useInstances } from "@/hooks/useInstances"
 import { useSearchType } from "@/hooks/useSearchPreferences"
+import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { inferSearchTypeFromCategories, resolveSuggestionIndexerIds } from "@/lib/search-derived-params"
 import { indexerActivityQuery, recentSearchesQuery } from "@/lib/search-queries"
@@ -64,6 +66,7 @@ function restoreRun(queryClient: QueryClient): SearchRun | null {
 export function Search() {
   const { t } = useTranslation("search")
   const queryClient = useQueryClient()
+  const streamResults = useExperimentalFeature("searchStream")
   const settled = useClientSettingsSettled()
   const { instances: instanceList } = useInstances()
   const instances = useMemo(() => instanceList ?? [], [instanceList])
@@ -106,10 +109,11 @@ export function Search() {
       const finish = (response: TorznabSearchResponse, streaming = false) => run.retry ? mergeRetry(run.retry.base, response, run.retry.indexerIds, streaming) : response
       const arrived: TorznabSearchResult[] = []
       try {
-        const response = await streamTorznabSearch(buildSearchRequest(runRequest(run)), results => {
+        const request = buildSearchRequest(runRequest(run))
+        const response = streamResults ? await streamTorznabSearch(request, results => {
           arrived.push(...results)
           queryClient.setQueryData<SearchRunResult>(searchResultsKey(run), { run, response: finish({ results: [...arrived], total: arrived.length }, true) })
-        })
+        }) : await api.searchTorznab(request)
         return { run, response: finish(response) }
       } finally {
         void queryClient.invalidateQueries({ queryKey: ["torznab", "search", "recent"] })

@@ -14,10 +14,12 @@ type Feature string
 
 var known = []Feature{
 	ProblemReports, // goes away when the maintainer decides, with no ticket
+	SearchStream,   // goes away when the maintainer decides, with no ticket
 }
 
 const (
 	ProblemReports Feature = "problemReports"
+	SearchStream   Feature = "searchStream"
 )
 
 type Features struct {
