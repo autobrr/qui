@@ -708,6 +708,7 @@
         "Open /rss?tab=rules and click \"Add Rule\". The dialog \"Add Auto-Download Rule\" opens.",
         "Type a name in \"Rule Name\" and the words to match in \"Must Contain\". \"Must Not Contain\" takes the words that exclude a release, and \"Use Regex\" reads both fields as regular expressions.",
         "Tick the feeds under \"Affected Feeds\". A rule with no feed never matches.",
+        "Click \"Preview matches\". A sheet lists the articles that the rule in the form matches now, by feed, before the rule is saved.",
         "To set where the torrents go, fill \"Save Path\", \"Category\", and \"Tags\". \"Advanced\" opens the episode filter, the content layout, and \"Add Stopped\".",
         "Click \"Create Rule\". The dialog closes and the rule is in the list with a summary of its terms and feeds. \"Cancel\" closes the dialog and adds nothing."
       ]
@@ -719,6 +720,7 @@
       "steps": [
         "Open /rss?tab=rules and click \"Edit rule\" (the pencil) in the row of a rule. The dialog \"Edit Rule: <name>\" opens with the values of the rule.",
         "Change \"Must Contain\", \"Must Not Contain\", \"Affected Feeds\", or a field under \"Advanced\".",
+        "Click \"Preview matches\". A sheet lists the articles that the changed rule matches, before the change is saved.",
         "Click \"Save Changes\". The dialog closes and the summary in the row follows the change. \"Cancel\" closes the dialog and keeps the rule."
       ]
     },

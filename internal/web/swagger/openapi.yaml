@@ -10481,6 +10481,43 @@ paths:
         '500':
           description: Failed to get RSS matching articles
 
+  /api/instances/{instanceID}/rss/rule-preview:
+    post:
+      tags:
+        - RSS
+      summary: Preview an unsaved RSS rule
+      description: Get the articles that a rule would match before it is saved. qui saves the rule in qBittorrent as a disabled rule named qui-preview-safe-to-delete- and a random code, asks qBittorrent for its matches, and removes it again, also when the match fails. For a key without write access to torrents, each feed given as a scheme and host and a short code becomes the full URL of that feed again, and the answer hides links as the saved-rule preview does.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - rule
+              properties:
+                rule:
+                  $ref: '#/components/schemas/RSSAutoDownloadRule'
+      responses:
+        '200':
+          description: Matching articles, by feed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+        '400':
+          description: Invalid request, or a feed in the short form matches no RSS feed or more than one
+        '409':
+          description: Instance is disabled
+        '500':
+          description: Failed to preview RSS rule
+
   /health:
     get:
       tags:

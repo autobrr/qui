@@ -63,6 +63,7 @@
     "noFilters": "无筛选器",
     "smartBadge": "智能",
     "previewMatches": "预览匹配",
+    "previewNote": "与保存一样，预览可能会让已启用的规则开始下载。",
     "editRule": "编辑规则",
     "removeRule": "移除规则…",
     "emptyTitle": "添加自动下载规则",
@@ -87,7 +88,9 @@
     "description": "与规则「{{ruleName}}」匹配的文章",
     "noMatching": "未找到匹配的文章",
     "matches_one": "{{count}} 个匹配",
-    "matches_other": "{{count}} 个匹配"
+    "matches_other": "{{count}} 个匹配",
+    "draftDescription": "保存前，与表单中规则匹配的文章",
+    "failed": "无法加载匹配的文章"
   },
   "ruleForm": {
     "mustContain": "必须包含",

@@ -63,6 +63,7 @@
     "noFilters": "Nessun filtro",
     "smartBadge": "Intelligente",
     "previewMatches": "Anteprima corrispondenze",
+    "previewNote": "Come il salvataggio, un'anteprima può far avviare un download a una regola attiva.",
     "editRule": "Modifica regola",
     "removeRule": "Rimuovi regola…",
     "emptyTitle": "Aggiungi una regola di download automatico",
@@ -87,7 +88,9 @@
     "description": "Articoli che corrispondono alla regola \"{{ruleName}}\"",
     "noMatching": "Nessun articolo corrispondente trovato",
     "matches_one": "{{count}} corrispondenza",
-    "matches_other": "{{count}} corrispondenze"
+    "matches_other": "{{count}} corrispondenze",
+    "draftDescription": "Articoli che corrispondono alla regola del modulo, prima di salvarla",
+    "failed": "Impossibile caricare gli articoli corrispondenti"
   },
   "ruleForm": {
     "mustContain": "Deve contenere",

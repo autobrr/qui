@@ -63,6 +63,7 @@
     "noFilters": "Nenhum filtro",
     "smartBadge": "Inteligente",
     "previewMatches": "Visualizar correspondências",
+    "previewNote": "Assim como salvar, uma visualização pode fazer uma regra ativa iniciar um download.",
     "editRule": "Editar regra",
     "removeRule": "Remover regra…",
     "emptyTitle": "Adicionar uma regra de download automático",
@@ -87,7 +88,9 @@
     "description": "Artigos que correspondem à regra \"{{ruleName}}\"",
     "noMatching": "Nenhum artigo correspondente encontrado",
     "matches_one": "{{count}} correspondência",
-    "matches_other": "{{count}} correspondências"
+    "matches_other": "{{count}} correspondências",
+    "draftDescription": "Artigos que correspondem à regra do formulário, antes de salvá-la",
+    "failed": "Não foi possível carregar os artigos correspondentes"
   },
   "ruleForm": {
     "mustContain": "Deve Conter",

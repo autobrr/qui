@@ -94,6 +94,8 @@ If a rule matched before, the edit dialog shows the **Last Match** date.
 
 Click the magnifier icon on a rule to open **Matching Articles**. The panel groups matching article titles by feed. If you want to test a filter before you enable the rule, use this preview.
 
+To test a rule before you save it, click **Preview matches** in the add or edit dialog. qui saves a disabled copy named `qui-preview-safe-to-delete-…` in qBittorrent for the check and removes it at once; if you find one left after a crash, you can delete it.
+
 ### Reprocess rules
 
 Click **Reprocess** to check all unread articles against all rules again. If you create or edit a rule, use this action so qBittorrent evaluates articles that arrived before the change.

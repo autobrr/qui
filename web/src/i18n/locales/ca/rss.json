@@ -63,6 +63,7 @@
     "noFilters": "Cap filtre",
     "smartBadge": "Intel·ligent",
     "previewMatches": "Previsualitza les coincidències",
+    "previewNote": "Com en desar, una previsualització pot fer que una regla activa iniciï una baixada.",
     "editRule": "Edita la regla",
     "removeRule": "Suprimeix la regla…",
     "emptyTitle": "Afegeix una regla de baixada automàtica",
@@ -87,7 +88,9 @@
     "description": "Articles que coincideixen amb la regla \"{{ruleName}}\"",
     "noMatching": "No s'ha trobat cap article coincident",
     "matches_one": "{{count}} coincidència",
-    "matches_other": "{{count}} coincidències"
+    "matches_other": "{{count}} coincidències",
+    "draftDescription": "Articles que coincideixen amb la regla del formulari, abans de desar-la",
+    "failed": "No s'han pogut carregar els articles coincidents"
   },
   "ruleForm": {
     "mustContain": "Ha de contenir",

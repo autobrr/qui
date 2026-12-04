@@ -63,6 +63,7 @@
     "noFilters": "Aucun filtre",
     "smartBadge": "Intelligent",
     "previewMatches": "Aperçu des correspondances",
+    "previewNote": "Comme l'enregistrement, un aperçu peut amener une règle activée à lancer un téléchargement.",
     "editRule": "Modifier la règle",
     "removeRule": "Supprimer la règle…",
     "emptyTitle": "Ajouter une règle de téléchargement automatique",
@@ -87,7 +88,9 @@
     "description": "Articles qui correspondent à la règle \"{{ruleName}}\"",
     "noMatching": "Aucun article correspondant trouvé",
     "matches_one": "{{count}} correspondance",
-    "matches_other": "{{count}} correspondances"
+    "matches_other": "{{count}} correspondances",
+    "draftDescription": "Articles qui correspondent à la règle du formulaire, avant de l'enregistrer",
+    "failed": "Impossible de charger les articles correspondants"
   },
   "ruleForm": {
     "mustContain": "Doit contenir",

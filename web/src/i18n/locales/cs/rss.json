@@ -65,6 +65,7 @@
     "noFilters": "Žádné filtry",
     "smartBadge": "Inteligentní",
     "previewMatches": "Náhled shod",
+    "previewNote": "Stejně jako uložení může náhled způsobit, že zapnuté pravidlo spustí stahování.",
     "editRule": "Upravit pravidlo",
     "removeRule": "Odstranit pravidlo…",
     "emptyTitle": "Přidat pravidlo automatického stahování",
@@ -95,7 +96,9 @@
     "matches_one": "{{count}} shoda",
     "matches_few": "{{count}} shody",
     "matches_many": "{{count}} shod",
-    "matches_other": "{{count}} shod"
+    "matches_other": "{{count}} shod",
+    "draftDescription": "Články, které odpovídají pravidlu ve formuláři, ještě před jeho uložením",
+    "failed": "Shodující se články se nepodařilo načíst"
   },
   "ruleForm": {
     "mustContain": "Musí obsahovat",

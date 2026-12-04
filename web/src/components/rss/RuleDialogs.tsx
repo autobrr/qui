@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Eye } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -13,11 +14,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
-import { usePendingRuleNames, useSetRSSRule } from "@/hooks/useRSS"
+import { usePendingRuleNames, useSetRSSRule, type RuleDraft } from "@/hooks/useRSS"
 import { getFeedInfos } from "@/lib/rss-tree"
 import type { Category, RSSAutoDownloadRule, RSSItems } from "@/types"
 import { DEFAULT_RULE_FORM_STATE, formStateOf, ruleOf, type RuleFormState } from "./rule-form"
 import { RuleFormFields } from "./RuleFormFields"
+import { RulePreviewSheet } from "./RulePreviewSheet"
 import { toastFailure } from "./rss-toast"
 
 interface RuleDialogBaseProps {
@@ -85,7 +87,8 @@ export function AddRuleDialog({ instanceId, open, onOpenChange, feedsData, categ
             idPrefix="add"
           />
         </div>
-        <DialogFooter>
+        <DialogFooter className="sm:flex-wrap">
+          <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(draft.form)} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("addRuleDialog.cancel")}
           </Button>
@@ -152,7 +155,8 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
             </div>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="sm:flex-wrap">
+          <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(formState, rule)} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("editRuleDialog.cancel")}
           </Button>
@@ -162,5 +166,38 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+interface DraftPreviewButtonProps {
+  instanceId: number
+  feedsData: RSSItems | undefined
+  draftOf: () => RSSAutoDownloadRule
+}
+
+let previewRuns = 0
+
+function DraftPreviewButton({ instanceId, feedsData, draftOf }: DraftPreviewButtonProps) {
+  const { t } = useTranslation("rss")
+  const [preview, setPreview] = useState<{ draft: RuleDraft; open: boolean }>()
+
+  return (
+    <>
+      <p className="text-xs text-muted-foreground sm:basis-full">{t("rules.previewNote")}</p>
+      <Button variant="outline" className="sm:mr-auto" onClick={() => {
+        previewRuns += 1
+        setPreview({ draft: { rule: draftOf(), run: previewRuns }, open: true })
+      }}>
+        <Eye className="size-4" />
+        {t("rules.previewMatches")}
+      </Button>
+      <RulePreviewSheet
+        instanceId={instanceId}
+        draft={preview?.draft}
+        feedsData={feedsData}
+        open={preview?.open ?? false}
+        onOpenChange={(open) => setPreview((prev) => prev && { ...prev, open })}
+      />
+    </>
   )
 }

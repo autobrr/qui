@@ -172,6 +172,7 @@
 {"method":"GET","route":"/instances/{instanceID}/rss/items","permission":{"area":"rss","level":"read"},"reach":"general"},
 {"method":"POST","route":"/instances/{instanceID}/rss/items/move","permission":{"area":"rss","level":"write"},"reach":"general"},
 {"method":"POST","route":"/instances/{instanceID}/rss/items/refresh","permission":{"area":"rss","level":"run"},"reach":"general"},
+{"method":"POST","route":"/instances/{instanceID}/rss/rule-preview","permission":{"area":"rss","level":"write"},"reach":"general"},
 {"method":"GET","route":"/instances/{instanceID}/rss/rules","permission":{"area":"rss","level":"read"},"reach":"general"},
 {"method":"POST","route":"/instances/{instanceID}/rss/rules","permission":{"area":"rss","level":"write"},"reach":"general"},
 {"method":"POST","route":"/instances/{instanceID}/rss/rules/reprocess","permission":{"area":"rss","level":"run"},"reach":"general"},

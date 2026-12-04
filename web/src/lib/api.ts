@@ -124,6 +124,7 @@ import type {
   RestoreMode,
   RestorePlan,
   RestoreResult,
+  RSSAutoDownloadRule,
   RSSItems,
   RSSMatchingArticles,
   RSSRules,
@@ -3297,6 +3298,13 @@ class ApiClient {
 
   async getRSSMatchingArticles(instanceId: number, ruleName: string): Promise<RSSMatchingArticles> {
     return this.request<RSSMatchingArticles>(`/instances/${instanceId}/rss/rules/${encodeURIComponent(ruleName)}/preview`)
+  }
+
+  async previewRSSRule(instanceId: number, rule: RSSAutoDownloadRule): Promise<RSSMatchingArticles> {
+    return this.request<RSSMatchingArticles>(`/instances/${instanceId}/rss/rule-preview`, {
+      method: "POST",
+      body: JSON.stringify({ rule }),
+    })
   }
 
   async reprocessRSSRules(instanceId: number): Promise<void> {

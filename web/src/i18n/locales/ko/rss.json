@@ -63,6 +63,7 @@
     "noFilters": "필터 없음",
     "smartBadge": "스마트",
     "previewMatches": "일치 항목 미리 보기",
+    "previewNote": "저장할 때처럼 미리 보기로도 활성화된 규칙이 다운로드를 시작할 수 있습니다.",
     "editRule": "규칙 편집",
     "removeRule": "규칙 제거…",
     "emptyTitle": "자동 다운로드 규칙 추가",
@@ -87,7 +88,9 @@
     "description": "\"{{ruleName}}\" 규칙과 일치하는 기사",
     "noMatching": "일치하는 기사를 찾을 수 없습니다",
     "matches_one": "일치 {{count}}개",
-    "matches_other": "일치 {{count}}개"
+    "matches_other": "일치 {{count}}개",
+    "draftDescription": "저장하기 전에 양식의 규칙과 일치하는 기사",
+    "failed": "일치하는 기사를 불러오지 못했습니다"
   },
   "ruleForm": {
     "mustContain": "반드시 포함",

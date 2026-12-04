@@ -63,6 +63,7 @@
     "noFilters": "Keine Filter",
     "smartBadge": "Smart",
     "previewMatches": "Treffer-Vorschau",
+    "previewNote": "Wie beim Speichern kann eine Vorschau dazu führen, dass eine aktive Regel einen Download startet.",
     "editRule": "Regel bearbeiten",
     "removeRule": "Regel entfernen…",
     "emptyTitle": "Regel für automatischen Download hinzufügen",
@@ -87,7 +88,9 @@
     "description": "Artikel, die der Regel „{{ruleName}}“ entsprechen",
     "noMatching": "Keine passenden Artikel gefunden",
     "matches_one": "{{count}} Treffer",
-    "matches_other": "{{count}} Treffer"
+    "matches_other": "{{count}} Treffer",
+    "draftDescription": "Artikel, die der Regel im Formular entsprechen, bevor du sie speicherst",
+    "failed": "Passende Artikel konnten nicht geladen werden"
   },
   "ruleForm": {
     "mustContain": "Muss enthalten",

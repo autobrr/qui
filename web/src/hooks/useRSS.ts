@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react"
-import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { skipToken, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -19,6 +19,7 @@ import type {
   RemoveRSSItemRequest,
   RefreshRSSItemRequest,
   MarkRSSAsReadRequest,
+  RSSAutoDownloadRule,
   RSSItems,
   RSSRules,
   SetRSSRuleRequest,
@@ -31,6 +32,8 @@ export const rssKeys = {
   rules: (instanceId: number) => [...rssKeys.all, "rules", instanceId] as const,
   matching: (instanceId: number, ruleName: string) =>
     [...rssKeys.all, "matching", instanceId, ruleName] as const,
+  draftMatching: (instanceId: number, draft: RuleDraft | undefined) =>
+    [...rssKeys.all, "draftMatching", instanceId, draft] as const,
   markRead: (instanceId: number) => [...rssKeys.all, "markRead", instanceId] as const,
   setRule: (instanceId: number) => [...rssKeys.all, "setRule", instanceId] as const,
 }
@@ -156,6 +159,22 @@ export function useRSSMatchingArticles(
   return useQuery({
     ...rssMatchingQuery(instanceId, ruleName),
     enabled: shouldEnable,
+  })
+}
+
+export interface RuleDraft {
+  rule: RSSAutoDownloadRule
+  run: number
+}
+
+export function useRSSDraftMatchingArticles(instanceId: number, draft: RuleDraft | undefined) {
+  return useQuery({
+    queryKey: rssKeys.draftMatching(instanceId, draft),
+    queryFn: draft ? () => api.previewRSSRule(instanceId, draft.rule) : skipToken,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   })
 }
 
