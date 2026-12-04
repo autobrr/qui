@@ -453,6 +453,30 @@ describe("InstancePreferencesDialog", () => {
     expect(bodies).toEqual([{ rss_refresh_interval: 15 }])
   })
 
+  it("drops an unsaved edit when the open dialog switches to another instance", async () => {
+    serveView()
+    server.use(
+      http.get("*/api/instances/2/preferences", () => HttpResponse.json(view)),
+      http.get("*/api/instances/2/capabilities", () => HttpResponse.json({ webAPIVersion: "2.15.1" }))
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const dialog = (instanceId: number) => (
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <InstancePreferencesDialog open onOpenChange={() => {}} instanceId={instanceId} instanceName="qbit" defaultTab="speed" />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(dialog(1))
+    fireEvent.change(await fieldFor("preferences.speedLimits.uploadLimit"), { target: { value: "3" } })
+    expect(screen.getByRole("button", { name: "preferences.common.saveCount" })).not.toBeNull()
+
+    rerender(dialog(2))
+
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "preferences.common.saveChanges" }).disabled).toBe(true))
+    expect((await fieldFor("preferences.speedLimits.uploadLimit")).value).toBe("2")
+  })
+
   it("shows the qBittorrent tabs again when it reopens while the view is still fresh", async () => {
     serveView()
     const { reopen } = await openAndClose()
