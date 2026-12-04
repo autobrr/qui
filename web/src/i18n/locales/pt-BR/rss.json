@@ -63,7 +63,7 @@
     "noFilters": "Nenhum filtro",
     "smartBadge": "Inteligente",
     "previewMatches": "Visualizar correspondências",
-    "previewNote": "Assim como salvar, uma visualização faz o qBittorrent verificar de novo os artigos não lidos, então uma regra ativa pode iniciar um download.",
+    "previewNote": "Assim como salvar, uma visualização pode fazer uma regra ativa iniciar um download.",
     "editRule": "Editar regra",
     "removeRule": "Remover regra…",
     "emptyTitle": "Adicionar uma regra de download automático",

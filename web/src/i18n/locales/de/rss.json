@@ -63,7 +63,7 @@
     "noFilters": "Keine Filter",
     "smartBadge": "Smart",
     "previewMatches": "Treffer-Vorschau",
-    "previewNote": "Wie beim Speichern prüft qBittorrent bei einer Vorschau ungelesene Artikel erneut, sodass eine aktive Regel einen Download starten kann.",
+    "previewNote": "Wie beim Speichern kann eine Vorschau dazu führen, dass eine aktive Regel einen Download startet.",
     "editRule": "Regel bearbeiten",
     "removeRule": "Regel entfernen…",
     "emptyTitle": "Regel für automatischen Download hinzufügen",

@@ -30,7 +30,11 @@ vi.mock("@/components/ui/field-help", () => ({
   FieldHelp: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
 vi.mock("@/components/cross-seed/CategoryMappingRulesEditor", () => ({
-  CategoryMappingRulesEditor: () => <div data-testid="mapping-editor" />,
+  CategoryMappingRulesEditor: ({ onChange }: { onChange: (rules: CategoryMappingRule[]) => void }) => (
+    <button type="button" onClick={() => onChange([{ contentType: "movie", categories: [" Movies "] }, { contentType: "tv", categories: [] }])}>
+      add rules
+    </button>
+  ),
 }))
 vi.mock("@/lib/api", () => ({
   api: {
@@ -39,7 +43,8 @@ vi.mock("@/lib/api", () => ({
   },
 }))
 
-import type { CrossSeedAutomationSettings } from "@/types"
+import { CROSS_SEED_SETTINGS_KEY, useCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
+import type { CategoryMappingRule, CrossSeedAutomationSettings } from "@/types"
 import { MatchingTab } from "../MatchingTab"
 
 afterEach(() => {
@@ -69,5 +74,27 @@ describe("MatchingTab save", () => {
       skipRecheck: true,
       skipPieceBoundarySafetyCheck: true,
     })
+  })
+
+  it("shows no unsaved change once mapping rules save, though the server answers with them trimmed and an empty one dropped", async () => {
+    mocks.patchSettings.mockResolvedValue({ ...mocks.settings, categoryMappingRules: [{ contentType: "movie", categories: ["Movies"] }] })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(CROSS_SEED_SETTINGS_KEY, mocks.settings)
+    function Live() {
+      const { data } = useCrossSeedSettings()
+      return data ? <MatchingTab settings={data as unknown as CrossSeedAutomationSettings} /> : null
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Live />
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(await screen.findByRole("button", { name: "add rules" }))
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(mocks.patchSettings).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
   })
 })
