@@ -12,6 +12,9 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("@/hooks/useCrossSeedInstanceState", () => ({ useCrossSeedInstanceState: vi.fn() }))
 vi.mock("@/hooks/useTransferQueue", () => ({ useTransferQueue: vi.fn() }))
 
+import { rssFeedsQuery } from "@/hooks/useRSS"
+import { api } from "@/lib/api"
+
 import { navStatuses, useFailingFeeds } from "./nav-status"
 
 const t = i18n.getFixedT(null, "common")
@@ -78,5 +81,19 @@ describe("useFailingFeeds", () => {
     act(() => queryClient.setQueryData(["rss", "feeds", 1], { Shows: { Daily: feed(false), Weekly: feed(false) } }))
     expect(result.current).toBe(1)
     expect(queryClient.isFetching()).toBe(0)
+  })
+
+  it("keeps the failing feeds of a list that the RSS page loaded after the page closes", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(api, "getRSSItems").mockResolvedValue({ Movies: feed(true) })
+    const queryClient = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children)
+    const { result } = renderHook(() => useFailingFeeds(), { wrapper })
+
+    await act(() => queryClient.prefetchQuery(rssFeedsQuery(1)))
+    expect(result.current).toBe(1)
+
+    await act(() => vi.advanceTimersByTimeAsync(60 * 60 * 1000))
+    expect(result.current).toBe(1)
   })
 })
