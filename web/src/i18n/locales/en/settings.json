@@ -24,11 +24,38 @@
   "nav": {
     "general": "General",
     "connections": "Connections",
-    "access": "Access"
+    "access": "Access",
+    "marks": {
+      "update": "Update",
+      "disconnected_one": "{{count}} disconnected",
+      "disconnected_other": "{{count}} disconnected",
+      "license": "Check license"
+    },
+    "hints": {
+      "application": "Version, updates, and server details",
+      "dateTime": "Time zone, date format, and language",
+      "displayProfiles": "Saved looks of the torrent list",
+      "statistics": "What qui records and how long it keeps it",
+      "trackers": "Rename trackers and merge their domains",
+      "premiumThemes": "Themes, the theme menu, and your license",
+      "instances": "The qBittorrent clients that qui manages",
+      "indexers": "Where Search and Cross-seed look for torrents",
+      "searchCache": "How long qui keeps search results",
+      "integrations": "Sonarr and Radarr for more exact matches",
+      "notifications": "Where qui sends alerts, and for which events",
+      "externalPrograms": "Scripts and apps that qui runs on a torrent",
+      "shares": "The tracker behind the torrents you share",
+      "clientProxy": "Let other apps reach qBittorrent through qui",
+      "apiKeys": "Keys for scripts and apps that call qui",
+      "mcp": "Let an AI client read and change qui",
+      "security": "Your password",
+      "logs": "Live log, log files, and log level"
+    }
   },
   "language": {
     "cardTitle": "Language",
-    "cardDescription": "Choose your preferred display language"
+    "cardDescription": "Choose your preferred display language",
+    "loadFailed": "Could not load {{language}}"
   },
   "changePassword": {
     "currentPassword": "Current password",
@@ -61,7 +88,8 @@
     "icons": {
       "title": "Instance icons",
       "description": "Choose how instances appear in the sidebar and menus."
-    }
+    },
+    "testDisabledReason": "Turn the instance on to test it"
   },
   "integrations": {
     "title": "Sonarr and Radarr",
@@ -76,9 +104,7 @@
     "idLabel": "ID: {{id}}",
     "labels": {
       "created": "Created:",
-      "lastUsed": "Last used:",
-      "showHost": "Show host",
-      "hideHost": "Hide host"
+      "lastUsed": "Last used:"
     },
     "createDialog": {
       "title": "New proxy key",
@@ -92,19 +118,16 @@
       "title": "Key created for {{name}}",
       "warning": "Copy the proxy URL now. qui shows it only once.",
       "proxyUrl": "Proxy URL",
-      "showProxyUrl": "Show proxy URL",
-      "hideProxyUrl": "Hide proxy URL",
       "done": "Done"
     },
     "deleteDialog": {
       "title": "Delete key?",
       "description": "{{name}} loses access to qBittorrent through qui. You cannot undo this.",
-      "delete": "Delete"
+      "delete": "Delete",
+      "confirm": "Delete key"
     },
     "toasts": {
-      "created": "Client API key created successfully",
       "createFailed": "Failed to create client API key",
-      "deleted": "Client API key deleted successfully",
       "deleteFailed": "Failed to delete client API key: {{error}}"
     },
     "emptyTitle": "No keys yet",
@@ -115,11 +138,15 @@
       "clientNameRequired": "Client name is required",
       "selectInstance": "Select a qBittorrent instance"
     },
-    "created": "Created {{date}}"
+    "created": "Created {{date}}",
+    "incognito": {
+      "turnOn": "Turn on incognito mode",
+      "turnOff": "Turn off incognito mode"
+    },
+    "createBlocked": "Copy the proxy URL and press Done first"
   },
   "apiKeys": {
     "cardTitle": "API Keys",
-    "loadingAuthMode": "Loading authentication mode...",
     "authDisabledTitle": "API keys are unavailable while built-in auth is disabled",
     "authDisabledDescription": "Requests that pass your reverse proxy and CIDR allowlist can use the qui API directly.",
     "cardDescription": "Manage API keys for external access",
@@ -128,7 +155,6 @@
     "createButton": "Create API Key",
     "editButton": "Edit {{name}}",
     "deleteButton": "Delete {{name}}",
-    "loading": "Loading API keys...",
     "empty": "No API keys created yet",
     "createDialog": {
       "title": "Create API Key",
@@ -136,14 +162,12 @@
       "nameLabel": "Name",
       "namePlaceholder": "e.g., Automation Script",
       "nameRequired": "Name is required",
-      "submit": "Create API Key",
-      "creating": "Creating..."
+      "submit": "Create API Key"
     },
     "editDialog": {
       "title": "Edit API Key",
       "description": "Changes apply on the next request of this key. qui never shows the key itself again.",
-      "submit": "Save changes",
-      "saving": "Saving..."
+      "submit": "Save changes"
     },
     "templates": {
       "title": "Template",
@@ -174,12 +198,15 @@
           "name": "qui-extension (cross-seed)",
           "description": "Add torrents, manual match, and season-pack assembly"
         }
+      },
+      "custom": {
+        "name": "Custom",
+        "description": "Pick each permission yourself"
       }
     },
     "permissions": {
-      "title": "Permissions",
       "help": "Write includes read and run. Run does not include read, because settings hold credentials.",
-      "required": "Pick at least one permission.",
+      "required": "Pick a template, or tick a permission under Customize access.",
       "access": "Access",
       "allAreas": "All areas",
       "allAreasExcept": "All areas except {{areas}}",
@@ -212,37 +239,37 @@
         "settings": "Settings",
         "logs": "Logs",
         "system": "System"
-      }
+      },
+      "customize": "Customize access"
     },
     "instanceLimit": {
-      "title": "Instance limit",
       "help": "Pick the instances that this key can reach. No pick means all instances, also the ones that you add later.",
       "reaches": "Reaches",
       "all": "All instances",
       "only": "Only {{instances}}",
       "none": "No instances. The limit holds only deleted instances.",
-      "deleted": "Deleted instance {{id}}"
+      "deleted": "Deleted instance {{id}}",
+      "toggle": "Limit to some instances",
+      "pickOne": "Pick an instance, or turn off Limit to some instances."
     },
     "newKey": {
-      "label": "Your new API key",
       "warning": "Save this key now. You won't be able to see it again.",
       "done": "Done",
-      "apiKey": "API key"
+      "apiKey": "API key",
+      "title": "Key created for {{name}}"
     },
     "deleteDialog": {
       "title": "Delete API Key?",
-      "description": "This action cannot be undone. Any applications using this key will lose access.",
-      "cancel": "Cancel",
-      "delete": "Delete"
+      "description": "Each app that uses {{name}} loses access to qui. You cannot undo this.",
+      "deleteKey": "Delete key"
     },
     "toasts": {
-      "created": "API key created successfully",
       "createFailed": "Failed to create API key",
-      "deleted": "API key deleted successfully",
       "deleteFailed": "Failed to delete API key",
-      "updated": "API key updated successfully",
       "updateFailed": "Failed to update API key"
-    }
+    },
+    "createBlocked": "Copy the key and press Done first",
+    "emptyDescription": "Create one key for each app that uses the qui API."
   },
   "externalPrograms": {
     "cardTitle": "External programs",
@@ -275,12 +302,10 @@
     "launchInTerminalDescription": "When enabled, the program will open in a new terminal window. Disable for GUI applications or programs that don't need terminal output.",
     "enableProgram": "Enabled",
     "toasts": {
-      "created": "External program created successfully",
       "createFailed": "Failed to create external program: {{error}}",
-      "updated": "External program updated successfully",
       "updateFailed": "Failed to update external program: {{error}}",
-      "deleted": "External program deleted successfully",
-      "deleteFailed": "Failed to delete external program: {{error}}"
+      "deleteFailed": "Failed to delete external program: {{error}}",
+      "toggleFailed": "Failed to update external program"
     },
     "validation": {
       "nameRequired": "Program name is required",
@@ -304,7 +329,8 @@
     "emptyTitle": "No external programs",
     "emptyDescription": "Add a program or script to run it from the torrent context menu.",
     "pathMappingsCount_one": "{{count}} path mapping",
-    "pathMappingsCount_other": "{{count}} path mappings"
+    "pathMappingsCount_other": "{{count}} path mappings",
+    "deleteConfirm": "Delete program"
   },
   "notifications": {
     "cardTitle": "Notifications",
@@ -345,7 +371,8 @@
       "deleteTitle": "Delete notification target?",
       "deleteDescription": "This will remove {{name}}. You can re-add it later if needed.",
       "save": "Save",
-      "delete": "Delete"
+      "delete": "Delete",
+      "deleteConfirm": "Delete target"
     },
     "validation": {
       "nameRequired": "Name is required",
@@ -355,9 +382,7 @@
     "toasts": {
       "created": "Notification target created successfully",
       "createFailed": "Failed to create notification target",
-      "updated": "Notification target updated successfully",
       "updateFailed": "Failed to update notification target",
-      "deleted": "Notification target deleted successfully",
       "deleteFailed": "Failed to delete notification target",
       "testSent": "Test notification sent successfully",
       "testFailed": "Failed to send test notification"
@@ -370,7 +395,6 @@
     "cardTitle": "Date and time",
     "cardDescription": "Configure timezone, date format, and time display preferences",
     "timezone": "Timezone",
-    "detected": "detected",
     "regions": {
       "UTC": "UTC",
       "Americas": "Americas",
@@ -386,7 +410,10 @@
     "euFormat": "European Format (DD/MM/YYYY)",
     "relativeFormat": "Relative (e.g., \"2 hours ago\")",
     "preview": "Preview",
-    "previewDescription": "This is how dates and times will appear in the application"
+    "previewDescription": "This is how dates and times will appear in the application",
+    "searchTimezones": "Search time zones",
+    "noTimezone": "No time zone found",
+    "detectedHeading": "Detected"
   },
   "statistics": {
     "cardTitle": "Statistics",
@@ -406,7 +433,6 @@
       "label": "History size"
     },
     "deleteHistory": {
-      "label": "Delete history",
       "description": "Delete the transfer history of one instance or of all instances. You cannot get it back.",
       "instance": "Instance",
       "allInstances": "All instances",
@@ -414,13 +440,12 @@
       "everything": "Everything",
       "before": "Everything before a date",
       "date": "Date",
-      "button": "Delete history",
       "confirmTitle": "Delete history?",
       "confirmEverything": "qui deletes all the history of {{name}}. Recording starts again with a new baseline. You cannot undo this.",
       "confirmBefore": "qui deletes the history of {{name}} before {{date}}. If recording started before that date, the bytes from before the first recording go too, and \"Recording since\" moves to that date. You cannot undo this.",
       "sqliteSpace": "The database file keeps its size. SQLite uses the free space again for new history.",
       "postgresSpace": "A delete of everything of all instances gives the space back to the disk at once. After another delete, Postgres uses the free space again for new history.",
-      "confirm": "Delete",
+      "confirm": "Delete history",
       "deleted": "History deleted",
       "failed": "Failed to delete the history",
       "shrink": {
@@ -429,17 +454,18 @@
         "nextStart": "qui cannot restart itself on this install. The shrink runs at the next start of qui.",
         "tooLittleSpace": "The disk has {{free}} free, and a shrink needs up to {{need}}. It is safe to leave this off: SQLite uses the free space again for new history.",
         "manualDocs": "Shrink the file by hand"
-      }
+      },
+      "open": "Delete history…"
     },
     "toasts": {
-      "saved": "Statistics settings saved",
       "saveFailed": "Failed to save the Statistics settings"
     }
   },
   "security": {
     "changePassword": {
       "title": "Change password",
-      "description": "Update your account password"
+      "description": "Update your account password",
+      "signOutNote": "Saving signs you out. Sign in again with the new password."
     },
     "browserIntegration": {
       "title": "Browser integration",
@@ -479,7 +505,7 @@
       "mutedCount_other": "{{count}} muted",
       "mutedMessages": "Muted messages",
       "clearAll": "Clear all",
-      "clear": "Clear",
+      "clear": "Clear view",
       "noEntriesMatch": "No entries match the current filter",
       "waiting": "Waiting for log entries...",
       "showing": "Showing {{shown}} of {{total}} entries ({{max}} {{mode}})",
@@ -518,7 +544,8 @@
       "description": "The current log file and its rotated copies.",
       "emptyTitle": "No log files",
       "emptyDescription": "Set a log file path to keep the log on disk.",
-      "download": "Download"
+      "download": "Download",
+      "downloadProgress": "{{percent}}% downloaded"
     },
     "validation": {
       "maxSize": "Enter 1 or more",
@@ -572,8 +599,6 @@
       "premiumRequiredDescription": "Add a valid license to unlock all themes."
     },
     "license": {
-      "loadingTitle": "License Management",
-      "loadingDescription": "Loading theme licenses...",
       "managementTitle": "License Management",
       "managementDescription": "Manage your theme license",
       "providers": {
@@ -653,7 +678,8 @@
         "title": "Remove license?",
         "description": "Are you sure you want to remove this license from this machine? qui will try to free the remote activation slot too, but local removal will still finish if that request fails.",
         "keyLabel": "License Key to Remove:",
-        "recoverPrefix": "If needed, you can recover it later from your"
+        "recoverPrefix": "If needed, you can recover it later from your",
+        "confirm": "Remove license"
       },
       "addDialog": {
         "title": "Add License",
@@ -730,7 +756,7 @@
       "remove": "Remove",
       "removeTitle": "Remove {{theme}}?",
       "removeDescription": "qui deletes the file of this theme from the theme folder. You cannot undo this. A device that uses this theme shows the default theme.",
-      "removeConfirm": "Remove",
+      "removeConfirm": "Remove theme",
       "removed": "Theme removed",
       "removeFailed": "Could not remove the theme: {{message}}",
       "editLoadFailed": "Could not read the theme file: {{message}}",
@@ -762,7 +788,8 @@
         "previewing": "Previewing in this browser",
         "previewWaits": "The preview starts when you change the CSS.",
         "emptyStatus": "Paste or write the CSS of a theme to see a preview."
-      }
+      },
+      "editOpening": "Opening {{theme}}…"
     },
     "layout": {
       "title": "Theme sync",
@@ -789,13 +816,15 @@
     },
     "deleteDialog": {
       "title": "Delete instance?",
-      "description": "qui stops using {{name}} for ID lookups. You cannot undo this."
+      "description": "qui stops using {{name}} for ID lookups. You cannot undo this.",
+      "confirm": "Delete instance"
     },
     "unknownError": "Unknown error",
     "actions": {
       "testConnection": "Test connection",
       "delete": "Delete",
-      "save": "Save"
+      "save": "Save",
+      "testing": "Testing… up to {{seconds}} s"
     },
     "form": {
       "type": "Type",
@@ -821,7 +850,8 @@
         "sonarrShort": "Sonarr",
         "radarrShort": "Radarr"
       },
-      "apiKeyKeep": "Leave empty to keep the current key."
+      "apiKeyKeep": "Leave empty to keep the current key.",
+      "advanced": "Advanced"
     },
     "validation": {
       "nameRequired": "Name is required",
@@ -834,15 +864,13 @@
       "basicPasswordKeepOrEnter": "Enter a new basic auth password or keep the existing one"
     },
     "toasts": {
-      "created": "ARR instance created successfully",
       "createFailed": "Failed to create ARR instance: {{error}}",
-      "updated": "ARR instance updated successfully",
       "updateFailed": "Failed to update ARR instance: {{error}}",
-      "deleted": "ARR instance deleted successfully",
       "deleteFailed": "Failed to delete ARR instance: {{error}}",
       "connectionSuccess": "Connection successful",
       "connectionFailed": "Connection failed: {{error}}",
-      "testFailed": "Failed to test connection: {{error}}"
+      "testFailed": "Failed to test connection: {{error}}",
+      "toggleFailed": "Failed to update ARR instance"
     },
     "status": {
       "connected": "Connected",
@@ -859,7 +887,6 @@
     "deleteAllIndexers": "Delete all indexers",
     "deleteAllDescription": "Are you sure you want to delete all {{count}} indexers? This action cannot be undone.",
     "toast": {
-      "deletedSuccess": "Indexer deleted",
       "deleteFailed": "Failed to delete indexer",
       "deleteAllSuccess": "Deleted all {{count}} indexers",
       "deleteAllPartial": "Deleted {{success}} indexers, {{failed}} failed: {{names}}",
@@ -871,7 +898,9 @@
       "failedIndexers": "Failed indexers: {{names}}",
       "capsSynced": "Capabilities synced from backend",
       "failedToSyncCaps": "Failed to sync caps",
-      "testFailed": "Connection test failed"
+      "testFailed": "Connection test failed",
+      "testingProgress_one": "Tested {{done}} of {{count}} indexer...",
+      "testingProgress_other": "Tested {{done}} of {{count}} indexers..."
     },
     "priorityLabels": {
       "interactive": "Interactive",
@@ -943,7 +972,8 @@
         "native": "Native Torznab"
       },
       "buttons": {
-        "save": "Save"
+        "save": "Save",
+        "contacting": "Contacting the indexer…"
       },
       "toast": {
         "createdSuccess": "Indexer created successfully",
@@ -964,7 +994,8 @@
         "apiKeyRequired": "Enter the API key.",
         "priorityInvalid": "Enter a whole number, 0 or more.",
         "timeoutInvalid": "Enter a whole number from 5 to 120."
-      }
+      },
+      "advanced": "Advanced"
     },
     "autodiscovery": {
       "title": "Discover indexers",
@@ -993,7 +1024,10 @@
         "import": "Import {{count}} indexer",
         "importPlural": "Import {{count}} indexers",
         "selectAll": "Select all",
-        "deselectAll": "Deselect all"
+        "deselectAll": "Deselect all",
+        "importing": "Importing {{done}} of {{total}}",
+        "retry_one": "Retry {{count}} indexer",
+        "retry_other": "Retry {{count}} indexers"
       },
       "selectionCount": "{{selected}} of {{total}} selected",
       "noIndexersFound": "No indexers found",
@@ -1010,7 +1044,6 @@
         "importSuccess": "Success: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} with warnings)",
         "moreWarnings": "...and {{count}} more warnings",
-        "moreErrors": "...and {{count}} more errors",
         "created": "{{count}} created",
         "updated": "{{count}} updated",
         "failed": "{{count}} failed"
@@ -1022,7 +1055,8 @@
         "storedKey": "The stored API key for this server is used.",
         "indexerCount_one": "{{count}} indexer",
         "indexerCount_other": "{{count}} indexers"
-      }
+      },
+      "imported": "Imported"
     },
     "table": {
       "name": "Name",
@@ -1033,7 +1067,6 @@
       "working": "Working",
       "failed": "Failed",
       "untested": "Untested",
-      "testAll": "Test all",
       "clearFilters": "Clear filters",
       "showingCount": "Showing {{shown}} of {{total}} indexers",
       "noMatch": "No indexers match the current filters",
@@ -1053,7 +1086,11 @@
       "sortAndFilter": "Sort & filter",
       "order": "Order",
       "filterEnabled": "Enabled",
-      "filterDisabled": "Disabled"
+      "filterDisabled": "Disabled",
+      "testAllCount_one": "Test {{count}} indexer",
+      "testAllCount_other": "Test all {{count}}",
+      "testShown_one": "Test {{count}} shown",
+      "testShown_other": "Test {{count}} shown"
     },
     "activity": {
       "title": "Scheduler activity",
@@ -1061,18 +1098,18 @@
       "queued": "Queued",
       "rateLimited": "Rate limited",
       "noActiveTasks": "No active tasks or rate limits",
-      "andMore": "...and {{count}} more",
       "workersStatus": "{{used}}/{{total}} workers",
       "ready": "Ready",
       "left": "{{time}} left",
-      "description": "Searches that run now, wait in the queue, or wait out a rate limit."
+      "description": "Searches that run now, wait in the queue, or wait out a rate limit.",
+      "jobTitle": "{{priority}} search, started {{time}}",
+      "indexersDone_one": "{{completed}} of {{count}} indexer done",
+      "indexersDone_other": "{{completed}} of {{count}} indexers done"
     },
     "searchHistory": {
       "title": "Search history",
       "searches": "{{count}} searches",
       "noSearchesYet": "No searches yet",
-      "successful": "{{count}} successful",
-      "failed": "{{count}} failed",
       "source": "Source: {{source}}",
       "results": "{{count}} results",
       "detail": {
@@ -1098,7 +1135,10 @@
       },
       "description": "The latest searches that qui sent to your indexers.",
       "showAll": "Show all {{count}}",
-      "showFewer": "Show fewer"
+      "showFewer": "Show fewer",
+      "lastN_one": "{{successful}} successful, {{failed}} failed in the last search",
+      "lastN_other": "{{successful}} successful, {{failed}} failed in the last {{count}}",
+      "noMatch": "No search matches the filter"
     },
     "list": {
       "testing": "Testing",
@@ -1106,7 +1146,8 @@
       "emptyTitle": "No indexers yet",
       "emptyDescription": "Discover them in Jackett or Prowlarr, or add one by hand.",
       "capabilities_one": "{{count}} capability",
-      "capabilities_other": "{{count}} capabilities"
+      "capabilities_other": "{{count}} capabilities",
+      "testedAgo": "{{status}}, tested {{age}}"
     }
   },
   "gazelle": {
@@ -1210,7 +1251,11 @@
         "restartingTitle": "Restarting qui…",
         "restartingDetail": "The page reloads when qui answers again.",
         "slowTitle": "qui has not answered yet",
-        "slowDetail": "qui may still be starting, and this page keeps waiting. Check the qui logs. If you changed the port or the base URL, open qui at the new address."
+        "slowDetail": "qui may still be starting, and this page keeps waiting. Check the qui logs. If you changed the port or the base URL, open qui at the new address.",
+        "waitingDetail": "qui has stopped. The page reloads when qui starts again and answers.",
+        "reloadingTitle": "qui is back",
+        "reloadingDetail": "Reloading the page…",
+        "shrinkSlowDetail": "A large database can take several minutes. The page reloads when qui answers again. If it takes much longer, check the qui logs."
       }
     },
     "update": {
@@ -1260,7 +1305,13 @@
         "noBackup": "qui updated, but kept no backup: {{error}}. To roll back, download the old version by hand.",
         "rollbackIntro": "If the new version does not start, run this command, then start qui again. If qui then refuses to start, it names the copy of the database to restore, and the rollback steps show how.",
         "rollbackLabel": "Rollback command",
-        "rollbackDocs": "Rollback steps"
+        "rollbackDocs": "Rollback steps",
+        "restartingTitle": "Installed v{{version}}, restarting…"
+      },
+      "howTo": "How to update…",
+      "notesFor": "Notes for {{version}}",
+      "stages": {
+        "downloading": "Downloading and checking {{version}}…"
       }
     },
     "runtime": {
@@ -1286,6 +1337,9 @@
       "database": "Database",
       "configDir": "Config directory",
       "dataDir": "Data directory"
+    },
+    "elapsed": {
+      "clock": "{{time}} so far"
     }
   },
   "trackerCustomizations": {
@@ -1332,8 +1386,8 @@
       "conflictsWith": "Conflicts with: {{name}}",
       "skip": "Skip",
       "overwrite": "Overwrite",
-      "importing": "Importing...",
-      "import": "Import"
+      "import": "Import",
+      "importingProgress": "Importing {{done}} of {{total}}"
     },
     "toasts": {
       "noCustomizationsToExport": "No customizations to export",
@@ -1352,14 +1406,16 @@
     "emptyTitle": "No trackers yet",
     "emptyDescription": "Trackers show here when an instance has torrents.",
     "importButton": "Import",
-    "exportButton": "Export",
     "selectionLabel": "Selected trackers",
     "selectedCount_one": "{{count}} selected",
     "selectedCount_other": "{{count}} selected",
     "deleteDialog": {
       "title": "Delete customization?",
-      "description": "The trackers of {{name}} show their own domains again. You cannot undo this."
-    }
+      "description": "The trackers of {{name}} show their own domains again. You cannot undo this.",
+      "confirm": "Delete customization"
+    },
+    "copyJsonButton": "Copy as JSON",
+    "pickTrackersToMerge": "Pick trackers to merge into {{name}}"
   },
   "mcp": {
     "cardTitle": "MCP",
@@ -1415,11 +1471,7 @@
       }
     },
     "toasts": {
-      "on": "MCP is on",
-      "off": "MCP is off",
-      "saveFailed": "Could not save the MCP settings",
-      "deletesOn": "MCP deletes are allowed",
-      "deletesOff": "MCP deletes are off"
+      "saveFailed": "Could not save the MCP settings"
     }
   }
 }

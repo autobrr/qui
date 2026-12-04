@@ -88,7 +88,8 @@ async function renderOverview() {
       </TooltipProvider>
     </QueryClientProvider>
   )
-  fireEvent.click(await screen.findByRole("button", { name: /seedbox/ }))
+  const seedbox = await screen.findByRole("button", { name: /seedbox/ })
+  if (seedbox.getAttribute("aria-expanded") !== "true") fireEvent.click(seedbox)
   return view
 }
 
@@ -127,7 +128,7 @@ describe("WorkflowsOverview Import", () => {
     const file = new File([JSON.stringify([{ name: "First", conditions: { schemaVersion: "1" } }, { name: "taken", conditions: { schemaVersion: "1" }, _slug: "t" }])], "pack.json", { type: "application/json" })
     fireEvent.change(within(dialog).getByLabelText("Choose files"), { target: { files: [file] } })
     await within(dialog).findByText("pack.json")
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify({ name: "Refused", conditions: { schemaVersion: "1" }, enabled: true }) } })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify({ name: "Refused", conditions: { schemaVersion: "1" }, enabled: true }) } })
     fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
 
     await within(dialog).findByText("2 workflows imported into seedbox")
@@ -154,7 +155,7 @@ describe("WorkflowsOverview Import", () => {
     fireEvent.click(await headerImport(container))
 
     const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify({ name: "One", conditions: { schemaVersion: "1" } }) } })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify({ name: "One", conditions: { schemaVersion: "1" } }) } })
     const importButton = within(dialog).getByRole("button", { name: "Import" })
     expect(importButton.hasAttribute("disabled")).toBe(true)
 
@@ -181,7 +182,7 @@ describe("WorkflowsOverview Import", () => {
     fireEvent.click(await headerImport(container))
 
     const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify({ name: "One", conditions: { schemaVersion: "1" } }) } })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify({ name: "One", conditions: { schemaVersion: "1" } }) } })
     fireEvent.keyDown(within(dialog).getByRole("combobox", { name: "Import into" }), { key: "Enter" })
     fireEvent.keyDown(await screen.findByRole("option", { name: "seedbox" }), { key: "Enter" })
     const importButton = within(dialog).getByRole("button", { name: "Import" })
@@ -203,7 +204,7 @@ describe("WorkflowsOverview Import", () => {
     fireEvent.click(await headerImport(container))
 
     const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify({ name: "Pasted", conditions: { schemaVersion: "1" } }) } })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify({ name: "Pasted", conditions: { schemaVersion: "1" } }) } })
     let finishRead: (text: string) => void = () => {}
     const file = new File([""], "slow.json", { type: "application/json" })
     vi.spyOn(file, "text").mockReturnValue(new Promise(resolve => {
@@ -226,7 +227,7 @@ describe("WorkflowsOverview Import", () => {
     fireEvent.click(await headerImport(container))
 
     const dialog = await screen.findByRole("dialog", { name: "Import workflows" })
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify({ name: "Pasted", conditions: { schemaVersion: "1" } }) } })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify({ name: "Pasted", conditions: { schemaVersion: "1" } }) } })
     let finishRead: (text: string) => void = () => {}
     const file = new File([""], "slow.json", { type: "application/json" })
     vi.spyOn(file, "text").mockReturnValue(new Promise(resolve => {
@@ -285,7 +286,7 @@ describe("WorkflowsOverview Import", () => {
         { name: "old box", workflows: [{ name: "A", conditions: { schemaVersion: "1" } }, { name: "B", conditions: { schemaVersion: "1" } }] },
       ],
     }
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
 
     expect(within(within(dialog).getByRole("combobox", { name: "Import SEEDBOX into" })).getByText("seedbox")).toBeTruthy()
     expect(within(within(dialog).getByRole("combobox", { name: "Import old box into" })).getByText("Skip")).toBeTruthy()
@@ -311,7 +312,7 @@ describe("WorkflowsOverview Import", () => {
       global: [{ name: "Tidy", conditions: { schemaVersion: "1" }, enabled: true }, { name: "Clean", conditions: { schemaVersion: "1" } }],
       instances: [{ name: "seedbox", workflows: [{ name: "Clean", conditions: { schemaVersion: "1" } }] }],
     }
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
 
     expect(within(within(dialog).getByRole("combobox", { name: "Import Global into" })).getByText("Global")).toBeTruthy()
     fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
@@ -341,7 +342,7 @@ describe("WorkflowsOverview Import", () => {
       global: [{ name: "Clean", conditions: { schemaVersion: "1" } }],
       instances: [{ name: "seedbox", workflows: [{ name: "Tidy", conditions: { schemaVersion: "1" } }] }],
     }
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Or paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
     fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
 
     await within(dialog).findByText("2 workflows imported")

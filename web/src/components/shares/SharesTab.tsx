@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { EmptyTile } from "@/components/kit/EmptyTile"
 import { Section } from "@/components/kit/Section"
 import { RowActions, type RowAction } from "@/components/transfers/RowActions"
@@ -13,10 +14,11 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstances } from "@/hooks/useInstances"
 import { useIncognito } from "@/lib/incognito"
 import { listShares, removeShare, sharesQueryKey, shareTorrentUrl, stopShare, unlockShare, type Share, type ShareState } from "@/lib/shares-api"
+import { patchCache } from "@/lib/optimistic"
 import { cn, formatBytes } from "@/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CircleSlash, CircleStop, Download, Loader2, LockOpen, Radio, Trash2, type LucideIcon } from "lucide-react"
-import { useId } from "react"
+import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -26,6 +28,14 @@ const stateIcons: Record<ShareState, { icon: LucideIcon; className: string }> = 
   active: { icon: Radio, className: "text-success" },
   ending: { icon: Loader2, className: "motion-safe:animate-spin" },
   ended: { icon: CircleSlash, className: "text-muted-foreground" },
+}
+
+type ShareStep = "unlock" | "stop" | "remove"
+
+const shareSteps: Record<ShareStep, { run: (id: number) => Promise<void>; patch?: (shares: Share[], id: number) => Share[]; failed: string }> = {
+  unlock: { run: unlockShare, failed: "tab.failed.unlock" },
+  stop: { run: stopShare, patch: (shares, id) => shares.map((share) => share.id === id ? { ...share, state: "ending" } : share), failed: "tab.failed.stop" },
+  remove: { run: removeShare, patch: (shares, id) => shares.filter((share) => share.id !== id), failed: "tab.failed.remove" },
 }
 
 const translatedEndReasons = new Set(["downloaded", "expired", "stopped", "torrent_deleted", "torrent_moved", "files_renamed", "share_torrent_gone"])
@@ -45,7 +55,7 @@ export function SharesTab() {
       queries={[query]}
     >
       {shares.length === 0 ? (
-        <EmptyTile title={t("tab.empty")} />
+        <EmptyTile title={t("tab.empty")} description={t("tab.emptyHow")} />
       ) : (
         <div className="@container -mx-6 border-t max-sm:-mx-4">
           <Table>
@@ -72,10 +82,18 @@ function ShareRow({ share, instanceName }: { share: Share; instanceName: string 
   const queryClient = useQueryClient()
   const incognito = useIncognito()
   const nameId = useId()
+  const [confirmStop, setConfirmStop] = useState(false)
   const action = useMutation({
-    mutationFn: (run: (id: number) => Promise<void>) => run(share.id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: sharesQueryKey }),
-    onError: (error) => toast.error(incognito.reason(error.message)),
+    mutationFn: (step: ShareStep) => shareSteps[step].run(share.id),
+    onMutate: (step) => {
+      const patch = shareSteps[step].patch
+      return patch && patchCache<Share[]>(queryClient, sharesQueryKey, (shares) => patch(shares, share.id))
+    },
+    onError: (error, step, rollback) => {
+      rollback?.()
+      toast.error(t(shareSteps[step].failed), { description: incognito.reason(error.message) })
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: sharesQueryKey, exact: true }),
   })
   const percent = new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language, { style: "percent", maximumFractionDigits: 0 })
   const outside = share.tracker === "outside"
@@ -84,19 +102,18 @@ function ShareRow({ share, instanceName }: { share: Share; instanceName: string 
     ? t("tab.endedAt", { date: formatDate(new Date(share.endedAt)) })
     : t("tab.endsAt", { date: formatDate(new Date(share.expiresAt)) })
 
-  const step = (label: string, icon: LucideIcon, run: (id: number) => Promise<void>, destructive = false): RowAction => ({
+  const step = (label: string, icon: LucideIcon, onSelect: () => void, destructive = false): RowAction => ({
     label,
     icon,
-    onSelect: () => action.mutate(run),
+    onSelect,
     destructive,
-    pending: action.isPending && action.variables === run,
     disabled: action.isPending,
   })
   const actions: RowAction[] = [
     { label: t("dialog.result.torrent"), icon: Download, href: shareTorrentUrl(share.id) },
-    ...(active && share.firstDownloaderOnly && !outside ? [step(t("tab.unlock"), LockOpen, unlockShare)] : []),
-    ...(active ? [step(t("tab.stop"), CircleStop, stopShare, true)] : []),
-    ...(share.state === "ended" ? [step(t("tab.remove"), Trash2, removeShare, true)] : []),
+    ...(active && share.firstDownloaderOnly && !outside ? [step(t("tab.unlock"), LockOpen, () => action.mutate("unlock"))] : []),
+    ...(active ? [step(t("tab.stop"), CircleStop, () => setConfirmStop(true), true)] : []),
+    ...(share.state === "ended" ? [step(t("tab.remove"), Trash2, () => action.mutate("remove"), true)] : []),
   ]
   const progress = (
     <div className="mt-1.5 w-full max-w-48 space-y-1">
@@ -151,6 +168,14 @@ function ShareRow({ share, instanceName }: { share: Share; instanceName: string 
       </TableCell>
       <TableCell className="pr-6 max-sm:pr-4">
         <RowActions actions={actions} describedBy={nameId} />
+        <ConfirmDialog
+          open={confirmStop}
+          onOpenChange={setConfirmStop}
+          title={t("tab.stopConfirm.title")}
+          description={t("tab.stopConfirm.description", { name: incognito.torrentName(share) })}
+          confirmLabel={t("tab.stopConfirm.confirm")}
+          onConfirm={() => action.mutate("stop")}
+        />
       </TableCell>
     </TableRow>
   )

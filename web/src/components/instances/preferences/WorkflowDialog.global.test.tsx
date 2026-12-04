@@ -128,7 +128,7 @@ function renderEditor(scope: WorkflowScope, rule: AutomationRule | null, startIn
 }
 
 async function pickOn(name: string) {
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "On:" }), { key: "Enter" })
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Instance for preview, dry run and suggestions:" }), { key: "Enter" })
   fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" })
 }
 
@@ -201,7 +201,7 @@ describe("WorkflowDialog for a Global rule", () => {
     renderEditor(GLOBAL_SCOPE, null, 2)
 
     expect(screen.getByRole("heading", { name: "Add Global Workflow" })).toBeTruthy()
-    expect(within(screen.getByRole("combobox", { name: "On:" })).getByText("spare")).toBeTruthy()
+    expect(within(screen.getByRole("combobox", { name: "Instance for preview, dry run and suggestions:" })).getByText("spare")).toBeTruthy()
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pause everywhere" } })
     fireEvent.keyDown(screen.getByText("Select an action..."), { key: "ArrowDown" })
     fireEvent.click(await screen.findByRole("option", { name: "Pause" }))
@@ -228,7 +228,7 @@ describe("WorkflowDialog for a Global rule", () => {
     const instanceOptions = await addActionOptions()
     expect(instanceOptions).toContain("Export to instance")
     expect(instanceOptions).toContain("Transfer to instance")
-    expect(screen.queryByRole("combobox", { name: "On:" })).toBeNull()
+    expect(screen.queryByRole("combobox", { name: "Instance for preview, dry run and suggestions:" })).toBeNull()
   })
 
   it("names the instances where the drafted rule will not run, and why", async () => {
@@ -300,11 +300,29 @@ describe("WorkflowDialog for a Global rule", () => {
   it("offers hardlink signature grouping, which a Global rule cannot save, on an instance rule only", () => {
     const grouped: AutomationRule = { ...unregisteredDelete, conditions: { schemaVersion: "1", delete: { enabled: true, mode: "delete", condition: { field: "GROUP_SIZE", operator: "GREATER_THAN", value: "1", groupId: "cross_seed_content_path" } } } }
     const global = renderEditor(GLOBAL_SCOPE, grouped, 1)
+    fireEvent.click(screen.getByRole("button", { name: "Built-in groups (4)" }))
     expect(screen.getAllByText("Cross-seed (content path)").length).toBeGreaterThan(0)
     expect(screen.queryByText("Hardlink signature")).toBeNull()
     global.unmount()
 
     renderEditor(instanceScope(1), grouped)
+    fireEvent.click(screen.getByRole("button", { name: "Built-in groups (5)" }))
     expect(screen.getAllByText("Hardlink signature").length).toBeGreaterThan(0)
+  })
+
+  it("names the keys of a custom group by their field labels, and leaves the hardlink key out of a Global rule", async () => {
+    const grouped: AutomationRule = { ...unregisteredDelete, conditions: { schemaVersion: "1", delete: { enabled: true, mode: "delete", condition: { field: "GROUP_SIZE", operator: "GREATER_THAN", value: "1", groupId: "cross_seed_content_path" } } } }
+    const keysOf = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add custom group" }))
+      const dialog = await screen.findByRole("alertdialog", { name: "Add custom group" })
+      return within(dialog).getAllByRole("checkbox").map(box => box.closest("label")?.textContent)
+    }
+
+    const global = renderEditor(GLOBAL_SCOPE, grouped, 1)
+    expect(await keysOf()).toEqual(["Content Path", "Save Path", "Effective Name", "Content Type", "Tracker", "Source (RLS)", "Resolution (RLS)", "Codec (RLS)", "HDR (RLS)", "Audio (RLS)", "Channels (RLS)", "Group (RLS)"])
+    global.unmount()
+
+    renderEditor(instanceScope(1), grouped)
+    expect((await keysOf()).at(-1)).toBe("Hardlink signature")
   })
 })

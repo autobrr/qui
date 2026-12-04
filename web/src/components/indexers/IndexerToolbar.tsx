@@ -56,12 +56,13 @@ interface IndexerToolbarProps {
   counts: IndexerFilterCounts
   sort: IndexerSort
   onSortChange: (sort: IndexerSort) => void
+  testLabel: string
   onTestAll: () => void
   testing: boolean
   onDeleteAll: () => void
 }
 
-export function IndexerToolbar({ summary, filters, counts, sort, onSortChange, onTestAll, testing, onDeleteAll }: IndexerToolbarProps) {
+export function IndexerToolbar({ summary, filters, counts, sort, onSortChange, testLabel, onTestAll, testing, onDeleteAll }: IndexerToolbarProps) {
   const { t } = useTranslation("settings")
   const phone = useIsPhone()
   const [panelOpen, setPanelOpen] = useState(false)
@@ -120,7 +121,7 @@ export function IndexerToolbar({ summary, filters, counts, sort, onSortChange, o
         <DropdownMenuContent align="end" className="min-w-44">
           <DropdownMenuItem className="pointer-coarse:py-2.5" disabled={testing} onSelect={onTestAll}>
             {testing ? <Loader2 className="animate-spin" /> : <TestTube />}
-            {t("indexers.table.testAll")}
+            {testLabel}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" className="pointer-coarse:py-2.5" onSelect={onDeleteAll}>

@@ -4,6 +4,8 @@
  */
 
 import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
+import { routeQueryOf, warmTorrentList } from "@/components/torrents/torrent-list-warm"
+import { warmWhenSignedIn } from "@/lib/query-client"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { Torrents, type TorrentsSearch } from "@/pages/Torrents"
 import { createFileRoute } from "@tanstack/react-router"
@@ -20,6 +22,8 @@ const unifiedSearchSchema = z.object({
 
 export const Route = createFileRoute("/_authenticated/instances/")({
   validateSearch: unifiedSearchSchema,
+  loaderDeps: ({ search }) => ({ q: routeQueryOf(search) }),
+  loader: ({ context, deps }) => warmWhenSignedIn(context.queryClient, client => warmTorrentList(client, ALL_INSTANCES_ID, deps.q)),
   component: UnifiedInstanceTorrents,
   staticData: {
     title: { titleKey: "unifiedScope.unified", titleNs: "common" },

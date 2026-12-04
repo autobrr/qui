@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "Vybrat instanci",
       "description": "Vyberte, na kterou instanci qBittorrentu chcete přidat tento torrent"
+    },
+    "stage": {
+      "signIn": "Kontrola přihlášení…",
+      "instances": "Načítání instancí…"
+    },
+    "noActiveInstance": {
+      "title": "Žádná aktivní instance",
+      "noneDescription": "Přidejte instanci qBittorrentu a přidejte do ní tento torrent.",
+      "disabledDescription": "Všechny instance jsou deaktivovány. Aktivujte jednu a přidejte do ní tento torrent.",
+      "addInstance": "Přidat instanci…"
     }
   },
   "managementBar": {
@@ -26,23 +36,25 @@
       "enable": "Povolit sekvenční stahování",
       "disable": "Vypnout sekvenční stahování"
     },
-    "setTags": "Nastavit tagy",
-    "setCategory": "Nastavit kategorii",
-    "setLocation": "Nastavit místo",
+    "setTags": "Nastavit tagy…",
+    "setCategory": "Nastavit kategorii…",
+    "setLocation": "Nastavit místo…",
     "queuePriority": "Priorita ve frontě",
     "topPriority": "Nejvyšší priorita",
     "increasePriority": "Zvýšit prioritu",
     "decreasePriority": "Snížit prioritu",
     "bottomPriority": "Nejnižší priorita",
     "limits": "Limity",
-    "setShareLimit": "Nastavit limit sdílení",
-    "setSpeedLimit": "Nastavit limit rychlosti",
+    "setShareLimit": "Nastavit limit sdílení…",
+    "setSpeedLimit": "Nastavit limit rychlosti…",
     "tmm": {
-      "mixed": "TMM (Smíšené)",
-      "disable": "Vypnout TMM",
-      "enable": "Povolit TMM"
+      "disable": "Vypnout TMM…",
+      "enable": "Povolit TMM…",
+      "enableMixed": "Zapnout TMM pro všechny (nyní smíšené)…"
     },
-    "delete": "Smazat"
+    "delete": "Smazat…",
+    "forceRecheckDialog": "Vynutit opětovné ověření…",
+    "reannounceDialog": "Opětovné ohlášení…"
   },
   "contextMenu": {
     "viewDetails": "Zobrazit detaily",
@@ -55,28 +67,28 @@
     "reannounce": "Opětovné ohlášení",
     "enableSequentialDownload": "Povolit sekvenční stahování",
     "disableSequentialDownload": "Vypnout sekvenční stahování",
-    "searchCrossSeeds": "Hledat křížová sdílení",
+    "searchCrossSeeds": "Hledat křížová sdílení…",
     "filterCrossSeeds": "Filtrovat křížová sdílení",
     "filterCrossSeedsSingleOnly": "Filtrovat křížová sdílení (pouze jedna volba)",
-    "manualCrossSeed": "Přidat cross-seed ručně",
-    "setTags": "Nastavit tagy",
-    "setLocation": "Nastavit místo",
-    "setShareLimits": "Nastavit limit sdílení",
-    "setSpeedLimits": "Nastavit limit rychlosti",
-    "enableTmm": "Povolit TMM",
-    "disableTmm": "Vypnout TMM",
+    "manualCrossSeed": "Přidat cross-seed ručně…",
+    "setTags": "Nastavit tagy…",
+    "setLocation": "Nastavit místo…",
+    "setShareLimits": "Nastavit limit sdílení…",
+    "setSpeedLimits": "Nastavit limit rychlosti…",
+    "enableTmm": "Povolit TMM…",
+    "disableTmm": "Vypnout TMM…",
     "externalPrograms": "Externí programy",
     "exportTorrent": "Exportovat torrent",
     "exportTorrents": "Exportovat torrenty ({{count}})",
     "transferToInstance": "Přenést do instance…",
     "shareWithSomeone": "Sdílet s někým…",
-    "copy": "Kopírovat...",
+    "copy": "Kopírovat",
     "copyName": "Kopírovat název",
     "copyHash": "Kopírovat hash",
     "copyFullPath": "Kopírovat celou cestu",
     "copyMagnetLink": "Kopírovat magnetový odkaz",
-    "setComment": "Nastavit komentář",
-    "delete": "Smazat",
+    "setComment": "Nastavit komentář…",
+    "delete": "Smazat…",
     "loadingPrograms": "Načítání programů...",
     "toast": {
       "torrentCopied": "Torrent {{label}} zkopírován do schránky",
@@ -97,8 +109,18 @@
       "externalProgramSuccess": "Externí program úspěšně proveden pro {{count}} torrent(y)",
       "externalProgramAllFailed": "Nepodařilo se spustit externí program pro {{count}} torrent(y)",
       "externalProgramPartial": "Spuštěno pro {{success}} torrent(y), selhalo pro {{failure}}",
-      "externalProgramError": "Nepodařilo se spustit externí program: {{message}}"
-    }
+      "externalProgramError": "Nepodařilo se spustit externí program: {{message}}",
+      "fetchingForCopy": "Načítání hodnot ke zkopírování…",
+      "exportingProgress": "Exportování {{done}} z {{total}} torrentů…",
+      "externalProgramRunning_one": "Spouštění {{name}} pro {{count}} torrent…",
+      "externalProgramRunning_few": "Spouštění {{name}} pro {{count}} torrenty…",
+      "externalProgramRunning_other": "Spouštění {{name}} pro {{count}} torrentů…"
+    },
+    "limits": "Limity",
+    "crossSeed": "Cross-seed",
+    "more": "Více",
+    "renameSingleOnly": "Přejmenovat torrent (pouze jedna volba)",
+    "manualCrossSeedIncomplete": "Přidat cross-seed ručně (pouze dokončené torrenty)"
   },
   "deleteDialog": {
     "title": "Smazat {{count}} torrent(y)?",
@@ -106,7 +128,6 @@
     "totalSize": "Celková velikost: {{size}}",
     "blockCrossSeeds": "Blokovat křížová sdílení infohashů (zabránit opětovnému přidání)",
     "cancel": "Zrušit",
-    "delete": "Smazat",
     "titleSelectAll_one": "Smazat {{count}} torrent, který odpovídá filtru?",
     "titleSelectAll_few": "Smazat {{count}} torrenty, které odpovídají filtru?",
     "titleSelectAll_other": "Smazat {{count}} torrentů, které odpovídají filtru?",
@@ -117,7 +138,11 @@
     "andMore": "a {{more}} dalších",
     "deleteCount_one": "Smazat {{count}} torrent",
     "deleteCount_few": "Smazat {{count}} torrenty",
-    "deleteCount_other": "Smazat {{count}} torrentů"
+    "deleteCount_other": "Smazat {{count}} torrentů",
+    "deleteCountWithFiles_one": "Smazat {{count}} torrent i soubory",
+    "deleteCountWithFiles_few": "Smazat {{count}} torrenty i soubory",
+    "deleteCountWithFiles_many": "Smazat {{count}} torrentu i soubory",
+    "deleteCountWithFiles_other": "Smazat {{count}} torrentů i soubory"
   },
   "deleteFilesPreference": {
     "label": "Také smazat soubory z disku",
@@ -357,7 +382,8 @@
       "toggleSequentialDownload_one": "Selhalo aktualizování sekvenčního stahování pro {{count}} torrent",
       "toggleSequentialDownload_few": "Selhalo aktualizování sekvenčního stahování pro {{count}} torrenty",
       "toggleSequentialDownload_other": "Selhalo aktualizování sekvenčního stahování pro {{count}} torrenty"
-    }
+    },
+    "tryAgain": "Zkusit znovu"
   },
   "dialogs": {
     "tagEditor": {
@@ -380,7 +406,7 @@
       "removeEverywhere": "Odebrat všude: {{tags}}",
       "noTagChanges": "Žádné změny tagů.",
       "cancel": "Zrušit",
-      "apply": "Použít"
+      "addTag": "Přidat tag"
     },
     "setLocation": {
       "title": "Nastavení umístění pro {{count}} torrent(y)",
@@ -388,7 +414,10 @@
       "location": "Umístění",
       "placeholder": "/path/to/save/location",
       "cancel": "Zrušit",
-      "confirm": "Nastavit umístění"
+      "confirmCount_one": "Přesunout {{count}} torrent",
+      "confirmCount_few": "Přesunout {{count}} torrenty",
+      "confirmCount_many": "Přesunout {{count}} torrentu",
+      "confirmCount_other": "Přesunout {{count}} torrentů"
     },
     "setCategory": {
       "title": "Nastavení kategorie pro {{count}} torrent(y)",
@@ -401,12 +430,13 @@
       "noCategoriesFound": "Nebyly nalezeny žádné kategorie odpovídající \"{{query}}\"",
       "createNew": "Nebo vytvořit novou kategorii",
       "createPlaceholder": "Zadejte název nové kategorie",
-      "setCategory": "Nastavit kategorii"
+      "confirmCount_one": "Nastavit kategorii pro {{count}} torrent",
+      "confirmCount_few": "Nastavit kategorii pro {{count}} torrenty",
+      "confirmCount_many": "Nastavit kategorii pro {{count}} torrentu",
+      "confirmCount_other": "Nastavit kategorii pro {{count}} torrentů"
     },
     "locationWarning": {
-      "title": "Nastavení umístění pro {{count}} torrent(y)?",
-      "description": "Změna umístění přesune soubory na disk. Toto může ovlivnit křížová sdílená torrentů sdílející stejná data.",
-      "continue": "Pokračovat"
+      "description": "Změna umístění přesune soubory na disk. Toto může ovlivnit křížová sdílená torrentů sdílející stejná data."
     },
     "tmm": {
       "enableTitle": "Povolit TMM pro {{count}} torrent(y)?",
@@ -414,8 +444,14 @@
       "enableDescription": "Povolí Automatickou správu torrentů (TMM) pro vybrané torrenty. qBittorrent je bude automaticky přesouvat do cesty uložení kategorie.",
       "disableDescription": "Vypne Automatickou správu torrentů (TMM) pro vybrané torrenty. Budou zůstavat na jejich aktuálním umístění.",
       "cancel": "Zrušit",
-      "enable": "Povolit TMM",
-      "disable": "Vypnout TMM"
+      "enableCount_one": "Povolit TMM pro {{count}} torrent",
+      "enableCount_few": "Povolit TMM pro {{count}} torrenty",
+      "enableCount_many": "Povolit TMM pro {{count}} torrentu",
+      "enableCount_other": "Povolit TMM pro {{count}} torrentů",
+      "disableCount_one": "Vypnout TMM pro {{count}} torrent",
+      "disableCount_few": "Vypnout TMM pro {{count}} torrenty",
+      "disableCount_many": "Vypnout TMM pro {{count}} torrentu",
+      "disableCount_other": "Vypnout TMM pro {{count}} torrentů"
     },
     "renameTorrent": {
       "title": "Přejmenovat torrent",
@@ -467,7 +503,13 @@
       "convertHttpToHttps": "Převést všechny HTTP na HTTPS",
       "convertHttpToHttpsHelp": "Upgraduje všechny http:// tracker URL na https:// pro tuto doménu",
       "cancel": "Zrušit",
-      "confirm": "Aktualizovat tracker"
+      "confirm": "Aktualizovat tracker",
+      "confirmCount_one": "Aktualizovat {{count}} torrent",
+      "confirmCount_few": "Aktualizovat {{count}} torrenty",
+      "confirmCount_many": "Aktualizovat {{count}} torrentu",
+      "confirmCount_other": "Aktualizovat {{count}} torrentů",
+      "scanningProgress": "Kontrola torrentů: {{done}} z {{total}}…",
+      "convertingProgress": "Konvertování {{done}} z {{total}}…"
     },
     "shareLimit": {
       "title": "Nastavení limitů sdílení pro {{count}} torrent(y)",
@@ -495,8 +537,7 @@
       "inactiveCustomHelp": "Minuty (10080 = 7 dní)",
       "unresolvedMixed": "Vyberte hodnoty pro všechny smíšené pole před použitím",
       "cancel": "Zrušit",
-      "setting": "Nastavování...",
-      "confirm": "Použít limity"
+      "moreOptions": "Další možnosti"
     },
     "speedLimits": {
       "title": "Nastavení limitů rychlosti pro {{count}} torrent(y)",
@@ -506,9 +547,7 @@
       "selectValue": "Vybrat hodnotu",
       "wasMixed": "(bylo smíšené)",
       "unresolvedMixed": "Vyberte hodnoty pro všechny smíšené pole před použitím",
-      "cancel": "Zrušit",
-      "setting": "Nastavuji...",
-      "confirm": "Použít limity"
+      "cancel": "Zrušit"
     },
     "createAndAssignCategory": {
       "title": "Vytvořit a přiřadit kategorii",
@@ -517,7 +556,11 @@
       "placeholder": "Zadejte název kategorie",
       "cancel": "Zrušit",
       "confirm": "Vytvořit a přiřadit"
-    }
+    },
+    "applyCount_one": "Použít na {{count}} torrent",
+    "applyCount_few": "Použít na {{count}} torrenty",
+    "applyCount_many": "Použít na {{count}} torrentu",
+    "applyCount_other": "Použít na {{count}} torrentů"
   },
   "dropZone": {
     "overlayMessage": "Pro přidání vložte soubory .torrent nebo magnetové odkazy",
@@ -566,12 +609,12 @@
     "createTorrent": "Vytvořit torrent",
     "toast": {
       "taskQueued": "Ukol vytvoření torrentu byl přidán do fronty",
-      "taskFailed": "Nepodařilo se vytvořit úkol vytvoření torrentu"
+      "taskFailed": "Nepodařilo se vytvořit úkol vytvoření torrentu",
+      "viewTasks": "Zobrazit úkoly"
     }
   },
   "creationTasks": {
     "dialogTitle": "Úkoly vytvoření torrentu",
-    "loadingTasks": "Načítání úkolů...",
     "noTasks": "Nebyly nalezeny žádné úkoly vytvoření torrentu",
     "tableHeaders": {
       "source": "Zdroj",
@@ -584,7 +627,6 @@
     "toast": {
       "downloadStarted": "Stahování souboru torrentu bylo zahájeno",
       "downloadFailed": "Nepodařilo se stáhnout soubor torrentu",
-      "taskDeleted": "Úkol vytvoření torrentu byl smazán",
       "taskDeleteFailed": "Nepodařilo se smazat úkol vytvoření torrentu"
     },
     "statusLabels": {
@@ -592,7 +634,10 @@
       "Running": "Běží",
       "Finished": "Dokončeno",
       "Failed": "Selhalo"
-    }
+    },
+    "downloadTorrent": "Stáhnout soubor .torrent",
+    "deleteTask": "Smazat úlohu",
+    "createTorrent": "Vytvořit torrent…"
   },
   "commentDialog": {
     "title": "Nastavit komentář",
@@ -602,7 +647,6 @@
     "loadingPlaceholder": "Načítání aktuálního komentáře...",
     "placeholder": "Zadejte komentář",
     "cancel": "Zrušit",
-    "saving": "Ukládání...",
     "save": "Uložit"
   },
   "fileTree": {
@@ -630,7 +674,8 @@
     "toast": {
       "copied": "{{label}} byl zkopírován do schránky",
       "copyFailed": "Nepodařilo se zkopírovat do schránky"
-    }
+    },
+    "reading": "Čtení hlaviček médií…"
   },
   "discScan": {
     "action": "BDInfo",
@@ -655,16 +700,18 @@
       "copyFailed": "Kopírování do schránky se nezdařilo",
       "completed": "Zpráva BDInfo je připravena",
       "failed": "Skenování BDInfo se nezdařilo: {{error}}"
-    }
+    },
+    "actionStart": "Skenovat disk pomocí BDInfo",
+    "runsInBackground": "Toto okno můžete zavřít. qui vám dá vědět, až bude zpráva hotová."
   },
   "categoryTree": {
     "uncategorized": "Nekategorizovaný",
     "expandCategory": "Rozbalit kategorii",
     "collapseCategory": "Sbalit kategorii",
-    "createSubcategory": "Vytvořit podkategorii",
-    "editCategory": "Upravit kategorii",
-    "deleteCategory": "Smazat kategorii",
-    "removeEmptyCategories": "Odstranit prázdné kategorie"
+    "createSubcategory": "Vytvořit podkategorii…",
+    "editCategory": "Upravit kategorii…",
+    "deleteCategory": "Smazat kategorii…",
+    "removeEmptyCategories": "Odstranit prázdné kategorie…"
   },
   "categorySubmenu": {
     "setCategory": "Nastavit kategorii",
@@ -685,7 +732,7 @@
     "bottomPriorityBatch": "Nejnižší priorita ({{count}})"
   },
   "renameSubmenu": {
-    "renameTorrent": "Přejmenovat torrent"
+    "renameTorrent": "Přejmenovat torrent…"
   },
   "tagCategoryManagement": {
     "createTag": {
@@ -730,16 +777,14 @@
     "editCategory": {
       "title": "Upravit kategorii: {{name}}",
       "description": "Aktualizujte cestu k uložení pro tuto kategorii",
-      "currentSavePath": "Aktuální cesta k uložení",
-      "noSavePath": "Není nastavena žádná cesta k uložení",
-      "newSavePath": "Nová cesta k uložení",
       "placeholder": "např. /downloads/movies",
       "cancel": "Zrušit",
       "save": "Uložit",
       "toast": {
         "success": "Kategorie byla úspěšně aktualizována",
         "error": "Nepodařilo se aktualizovat kategorii"
-      }
+      },
+      "savePath": "Cesta k uložení"
     },
     "deleteCategory": {
       "title": "Smazat kategorii",
@@ -805,11 +850,9 @@
     "retry": "Zkusit znovu",
     "seeders": "{{count}} seederů",
     "match": "Shoda: {{reason}}",
-    "blocking": "Blokování...",
     "select": "Vybrat",
     "blockFor": "Blokovat pro",
     "block": "Blokovat",
-    "addedToBlocklist": "Přidáno do blokovacího seznamu",
     "missingInstance": "Chybí instance pro blokovací seznam",
     "trace": {
       "title": "Podrobnosti hledání",
@@ -917,7 +960,14 @@
     "openOnIndexer": "Otevřít na {{indexer}}",
     "problem": "{{name}}: {{status}}",
     "problemDetail": "{{name}}: {{status}} ({{detail}})",
-    "add": "Přidat"
+    "add": "Přidat",
+    "blocked": "Blokováno",
+    "blockHelp": "Toto vydání už nikdy křížově nesdílet. Vrátit to lze v Křížové sdílení → Blokované.",
+    "blockFailed": "Nepodařilo se přidat do blokovacího seznamu: {{message}}",
+    "searchingCount_one": "Dotaz na {{count}} indexer · {{seconds}} s",
+    "searchingCount_few": "Dotaz na {{count}} indexery · {{seconds}} s",
+    "searchingCount_many": "Dotaz na {{count}} indexerů · {{seconds}} s",
+    "searchingCount_other": "Dotaz na {{count}} indexerů · {{seconds}} s"
   },
   "columnFilter": {
     "filterColumn": "Filtrovat {{column}}",
@@ -987,20 +1037,20 @@
   "emptyState": {
     "noTorrents": "Nenalezen žádný torrent",
     "noFilterMatches": "Aktuálním filtrům neodpovídá žádný torrent",
-    "noSearchMatches": "Aktuálnímu hledání neodpovídá žádný torrent"
+    "noSearchMatches": "Aktuálnímu hledání neodpovídá žádný torrent",
+    "addTorrent": "Přidat torrent…"
   },
   "filterSidebar": {
     "views": {
       "title": "Pohledy",
       "empty": "Zatím žádné uložené pohledy. Vyberte filtry a pak je zde uložte.",
-      "saveCurrent": "Uložit aktuální filtry",
+      "saveCurrent": "Uložit aktuální filtry…",
       "actions": "Akce pohledu",
       "updateFilters": "Aktualizovat filtry",
-      "rename": "Přejmenovat",
-      "delete": "Smazat",
+      "rename": "Přejmenovat…",
+      "delete": "Smazat…",
       "undo": "Zpět",
       "cancel": "Zrušit",
-      "save": "Uložit",
       "saveTitle": "Uložit pohled",
       "saveDescription": "Uloží aktuální výběr filtrů jako pojmenovaný pohled. Vyhledávání, řazení ani filtry sloupců nejsou zahrnuty.",
       "renameTitle": "Přejmenovat pohled",
@@ -1043,21 +1093,20 @@
     "untagged": "Bez tagu",
     "noTracker": "Bez trackeru",
     "hideEmpty": "Skrýt prázdné",
-    "showEmpty": "Zobrazit prázdné",
     "searchCategories": "Hledat kategorie",
     "searchTags": "Hledat tagy",
     "searchTrackers": "Hledat trackery",
     "noCategoriesFound": "Nebyly nalezeny žádné kategorie odpovídající \"{{query}}\"",
     "noTagsFound": "Nebyly nalezeny žádné tagy odpovídající \"{{query}}\"",
-    "createTag": "Vytvořit tag",
-    "createCategory": "Vytvořit kategorii",
-    "createSubcategory": "Vytvořit podkategorii",
-    "editCategory": "Upravit kategorii",
-    "deleteCategory": "Smazat kategorii",
-    "removeEmptyCategories": "Odstranit prázdné kategorie",
-    "deleteTag": "Smazat tag",
-    "deleteUnusedTags": "Smazat nepoužité tagy",
-    "editTracker": "Upravit URL trackeru",
+    "createTag": "Vytvořit tag…",
+    "createCategory": "Vytvořit kategorii…",
+    "createSubcategory": "Vytvořit podkategorii…",
+    "editCategory": "Upravit kategorii…",
+    "deleteCategory": "Smazat kategorii…",
+    "removeEmptyCategories": "Odstranit prázdné kategorie…",
+    "deleteTag": "Smazat tag…",
+    "deleteUnusedTags": "Smazat nepoužité tagy…",
+    "editTracker": "Upravit URL trackeru…",
     "allStatusesEmpty": "Všechny stavy jsou prázdné. Klikněte nahoře, abyste je zobrazili.",
     "crossSeedFilterActive": "Křížový filtr je aktivní. Odškrtněte, abyste filtr vymazali.",
     "loadingCategories": "Načítání kategorií...",
@@ -1098,7 +1147,10 @@
       "trackerDown": "Tracker je nedostupný",
       "crossSeeds": "Křížové sdílení",
       "trackerError": "Chyba trackeru"
-    }
+    },
+    "showEmptyCount_one": "Zobrazit {{count}} prázdnou",
+    "showEmptyCount_few": "Zobrazit {{count}} prázdné",
+    "showEmptyCount_other": "Zobrazit {{count}} prázdných"
   },
   "statusBar": {
     "selected": "{{count}} vybraných",
@@ -1173,7 +1225,12 @@
       "peers": "Peerové",
       "httpSources": "HTTP zdroje",
       "content": "Obsah",
-      "crossSeed": "Křížové sdílení"
+      "crossSeed": "Křížové sdílení",
+      "trackerHealth": {
+        "unregistered": "Tracker hlásí, že tento torrent není registrovaný",
+        "tracker_down": "Tracker neodpovídá",
+        "tracker_error": "Tracker vrátil chybu"
+      }
     },
     "closePanel": "Zavřít detailní panel",
     "unknownError": "Neznámá chyba",
@@ -1183,10 +1240,7 @@
       "peersFailed": "Nepodařilo se přidat peery: {{error}}",
       "peerBanned": "Peer úspěšně zakázán",
       "peerBanFailed": "Nepodařilo se zakázat peer: {{error}}",
-      "trackerUpdated": "Tracker URL úspěšně aktualizována",
       "trackerUpdateFailed": "Nepodařilo se aktualizovat tracker",
-      "fileRenamed": "Soubor přejmenován úspěšně",
-      "folderRenamed": "Složka přejmenována úspěšně",
       "deletedTorrents_one": "Smazán {{count}} torrent",
       "deletedTorrents_few": "Smazány {{count}} torrenty",
       "deletedTorrents_other": "Smazáno {{count}} torrentů",
@@ -1291,14 +1345,17 @@
       "copyIpPort": "Kopírovat adresu",
       "banPeerPermanently": "Permanentně zakázat peer",
       "selectAll": "Všechny",
-      "selectNone": "Žádné"
+      "selectNone": "Žádné",
+      "rowActions": "Akce řádku"
     },
     "emptyStates": {
       "noFilesFound": "Nenalezen žádný soubor"
     },
     "selectAll": "Vybrat vše",
     "deselectAll": "Vybrat žádné",
-    "trackerMessageHidden": "Zpráva trackeru je v režimu Incognito skrytá"
+    "trackerMessageHidden": "Zpráva trackeru je v režimu Incognito skrytá",
+    "loadFailed": "Tuto kartu se nepodařilo načíst.",
+    "retry": "Zkusit znovu"
   },
   "generalTab": {
     "name": "Název:",
@@ -1313,7 +1370,6 @@
     "unlimited": "Neomezeno",
     "useGlobal": "Použít globální",
     "enabled": "Povoleno",
-    "noDataAvailable": "Žádná data k dispozici",
     "transfer": "Přenos",
     "downloaded": "Stáhnuto",
     "uploaded": "Odesláno",
@@ -1337,7 +1393,12 @@
     "pieceSize": "Velikost části",
     "pieces": "Části",
     "createdOn": "Vytvořeno",
-    "queue": "Fronta"
+    "queue": "Fronta",
+    "pieceLegend": {
+      "have": "Staženo",
+      "downloading": "Stahuje se",
+      "missing": "Chybí"
+    }
   },
   "trackersTable": {
     "status": "Stav",
@@ -1350,7 +1411,8 @@
     "noTrackersFound": "Nenalezen žádný tracker"
   },
   "trackerContextMenu": {
-    "editTrackerUrl": "Upravit URL trackeru"
+    "editTrackerUrl": "Upravit URL trackeru…",
+    "editUnsupported": "Vyžaduje qBittorrent s Web API 2.2 nebo novějším"
   },
   "peersTable": {
     "address": "IP/adresa",
@@ -1366,16 +1428,18 @@
     "noPeersConnected": "Žádné peerové připojení",
     "toast": {
       "ipCopied": "Adresa zkopírována do schránky"
-    }
+    },
+    "banPeerMenu": "Zakázat peer…"
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "Načítání instancí...",
       "instanceNotFound": "Instance nenalezena",
-      "instanceId": "ID instance",
-      "availableInstances": "Dostupné instance",
       "instanceDisabled": "Instance deaktivována",
-      "instanceDisabledDescription": "{{name}} je momentálně deaktivována. Aktivujte ji v Nastavení > Instance, abyste mohli pokračovat ve správě torrentů."
+      "instanceDisabledDescription": "{{name}} je deaktivována. Aktivujte ji, abyste mohli znovu spravovat její torrenty.",
+      "instanceNotFoundDescription": "Žádná instance nemá ID {{id}}. Možná byla smazána.",
+      "openInstanceSettings": "Otevřít nastavení instancí",
+      "otherInstances": "Nebo otevřete jinou instanci",
+      "enableInstance": "Aktivovat {{name}}"
     }
   },
   "webSeedsTable": {
@@ -1406,13 +1470,14 @@
       "size": "Velikost"
     },
     "download": "Stáhnout",
-    "mediaInfo": "MediaInfo",
-    "renameFile": "Přejmenovat soubor",
-    "renameFolder": "Přejmenovat složku",
+    "mediaInfo": "MediaInfo…",
+    "renameFile": "Přejmenovat soubor…",
+    "renameFolder": "Přejmenovat složku…",
     "copyPath": "Kopírovat cestu",
     "filePathCopied": "Cesta k souboru zkopírována do schránky",
     "folderPathCopied": "Cesta ke složce zkopírována do schránky",
-    "copyPathFailed": "Nepodařilo se zkopírovat cestu do schránky"
+    "copyPathFailed": "Nepodařilo se zkopírovat cestu do schránky",
+    "waitingForMetadata": "Soubory se zobrazí, jakmile dorazí metadata"
   },
   "crossSeedTable": {
     "name": "Název",
@@ -1429,8 +1494,6 @@
     "matchCount_one": "{{count}} shoda",
     "matchCount_few": "{{count}} shody",
     "matchCount_other": "{{count}} shody",
-    "deleteSelected": "Smazat ({{count}})",
-    "deleteThis": "Smazat",
     "matchTypes": {
       "contentPath": {
         "label": "Obsah",
@@ -1454,7 +1517,14 @@
       }
     },
     "noMatches": "Na jiných instancích nebyly nalezeny shodné torrenty",
-    "loadFailed": "Nepodařilo se zkontrolovat shody cross-seedu. Pro nový pokus stránku znovu načtěte."
+    "loadFailed": "Nepodařilo se zkontrolovat shody cross-seedu. Pro nový pokus stránku znovu načtěte.",
+    "deleteThisTorrent": "Smazat tento torrent…",
+    "open": "Otevřít",
+    "selectionLabel": "Vybrané shody",
+    "deleteMatches_one": "Smazat {{count}} shodu…",
+    "deleteMatches_few": "Smazat {{count}} shody…",
+    "deleteMatches_many": "Smazat {{count}} shod…",
+    "deleteMatches_other": "Smazat {{count}} shod…"
   },
   "addTorrentDialog": {
     "title": "Přidat nový torrent",
@@ -1558,7 +1628,8 @@
       "selectedState": "Vybráno",
       "moreTags_one": "+{{count}} další",
       "moreTags_few": "+{{count}} další",
-      "moreTags_other": "+{{count}} dalších"
+      "moreTags_other": "+{{count}} dalších",
+      "skipHashCheckDescription": "qBittorrent označí data jako kompletní, aniž by je zkontroloval. Použijte to jen tehdy, když víte, že soubory sedí."
     },
     "footer": {
       "adding": "Přidávání...",
@@ -1621,7 +1692,8 @@
       "groups": {
         "control": "Ovládání a příznaky",
         "limits": "Limity a umístění",
-        "transfer": "Přenos, sdílení a export"
+        "transfer": "Přenos, sdílení a export",
+        "edit": "Úpravy a kopírování"
       },
       "summaries": {
         "flagsMixed_one": "{{count}} smíšený",
@@ -1641,7 +1713,7 @@
       },
       "flags": {
         "sequentialDownload": "Sekvenční stahování",
-        "autoTmm": "Auto TMM",
+        "autoTmm": "Auto TMM…",
         "on": "Zap.",
         "off": "Vyp.",
         "mixedShort": "Mix",
@@ -1650,7 +1722,9 @@
         "flagMixedPrompt": "{{label}} má smíšený stav",
         "shortForce": "Vynutit",
         "shortSeq": "Sekv.",
-        "shortTmm": "TMM"
+        "shortTmm": "TMM",
+        "enableAllDialog": "Zapnout vše…",
+        "disableAllDialog": "Vypnout vše…"
       },
       "pinned": {
         "title": "Připnuté · {{count}} / {{max}}",
@@ -1673,16 +1747,33 @@
         "decreasePriority": "Snížit",
         "bottomPriority": "Nejnižší",
         "filterCrossSeeds": "Filtr CS",
-        "searchCrossSeeds": "Hledat CS",
-        "manualCrossSeed": "Ruční CS",
-        "setShareLimit": "Limit sdíl.",
-        "setSpeedLimits": "Rychlost",
-        "setLocation": "Umístění",
-        "transfer": "Přenést",
-        "share": "Sdílet",
-        "export": "Export"
-      }
-    }
+        "searchCrossSeeds": "Hledat CS…",
+        "manualCrossSeed": "Ruční CS…",
+        "setShareLimit": "Limit sdíl.…",
+        "setSpeedLimits": "Rychlost…",
+        "setLocation": "Umístění…",
+        "transfer": "Přenést…",
+        "share": "Sdílet…",
+        "export": "Export",
+        "renameTorrent": "Přejmenovat…",
+        "setComment": "Komentář…",
+        "copyName": "Kop. název",
+        "copyHash": "Kop. hash",
+        "copyFullPath": "Kop. cestu",
+        "copyMagnetLink": "Kop. magnet",
+        "recheckDialog": "Zkontrolovat…",
+        "reannounceDialog": "Znovu ohlásit…",
+        "autoTmmDialog": "Auto TMM…"
+      },
+      "completeOnlyHint": "Dostupné pouze u dokončeného torrentu."
+    },
+    "clearSelection": "Zrušit výběr",
+    "moreActions": "Další akce",
+    "filtersActive_one": "Filtry, {{count}} aktivní",
+    "filtersActive_few": "Filtry, {{count}} aktivní",
+    "filtersActive_other": "Filtry, {{count}} aktivních",
+    "gestureHint": "Podržením karty ji vyberete. Přejetím karty doleva zobrazíte rychlé akce.",
+    "dismissHint": "Zavřít tip"
   },
   "tableView": {
     "ascending": "vzestupně",
@@ -1822,10 +1913,8 @@
     "pickerNoResults": "Žádné torrenty neodpovídají",
     "zeroOverlapWarning": "Vybraný torrent nesdílí s nahraným souborem žádné velikosti souborů. O výsledku rozhodne opětovné ověření; při neúspěchu zůstane torrent pozastavený.",
     "category": "Kategorie",
-    "noCategory": "(bez kategorie)",
     "pinnedCategory": "Nastavení cross-seedu určuje pro každou shodu kategorii „{{category}}“, proto ji zde nelze změnit.",
     "tags": "Štítky",
-    "newTagPlaceholder": "Zadejte štítek a stiskněte Enter",
     "savePath": "Cesta uložení (skutečné umístění)",
     "routedTo": "Křížové sdílení jde do instance pro křížové sdílení {{instance}}.",
     "cancel": "Zrušit",
@@ -1870,6 +1959,15 @@
         "link_failed": "Odkazy nelze vytvořit.",
         "add_failed": "Torrent nelze přidat."
       }
+    },
+    "disabledReason": {
+      "pickFile": "Nejprve vyberte soubor .torrent.",
+      "readingFile": "qui ještě čte soubor .torrent.",
+      "noTarget": "Nejprve vyberte cílový torrent.",
+      "checking": "Počkejte, až qui zkontroluje vybrané epizody.",
+      "checkFailed": "qui nemohlo tento výběr zkontrolovat. Změňte výběr a nechte ho zkontrolovat znovu.",
+      "packNotReady": "qui nemůže z těchto cílů sestavit balíček sezóny.",
+      "comparing": "Počkejte, až qui porovná soubory vybraného torrentu."
     }
   },
   "copyGroups": {

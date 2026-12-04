@@ -174,6 +174,17 @@
       "Mode": "模式",
       "Files": "文件"
     },
+    "fieldTypes": {
+      "string": "文本",
+      "float": "数字",
+      "integer": "整数",
+      "percentage": "百分比",
+      "bytes": "大小",
+      "duration": "时长",
+      "speed": "速度",
+      "boolean": "是/否",
+      "choice": "选项"
+    },
     "operators": {
       "equals": "等于",
       "notEquals": "不等于",
@@ -240,6 +251,12 @@
       "remoteInstance": "远程实例不可用",
       "filesystemAccess": "需要文件系统访问权限。请在实例设置中启用“本地文件系统访问”或设置 SSH 访问。"
     },
-    "ruleSkip": "不在此实例上运行：{{field}} 需要 {{requires}}。"
+    "ruleSkip": "不在此实例上运行：{{field}} 需要 {{requires}}。",
+    "loadingCategories": "正在加载分类…",
+    "removeCondition": "移除条件",
+    "removeGroup": "移除组",
+    "dragCondition": "拖动条件",
+    "switchToOr": "改为匹配任一条件（OR）",
+    "switchToAnd": "改为匹配所有条件（AND）"
   }
 }

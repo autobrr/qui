@@ -6,8 +6,6 @@
     "description": "RSS 피드와 자동 다운로드 규칙을 관리하려면 qBittorrent 인스턴스를 추가하세요."
   },
   "selectInstance": {
-    "title": "인스턴스 선택",
-    "description": "RSS 피드와 자동 다운로드 규칙을 관리할 qBittorrent 인스턴스를 선택하세요.",
     "placeholder": "인스턴스 선택"
   },
   "warnings": {
@@ -28,7 +26,6 @@
     "unread": "읽지 않음 {{count}}개",
     "markAllAsRead": "모두 읽음으로 표시",
     "selectFeed": "기사를 보려면 피드를 선택하세요",
-    "noFeeds": "구성된 RSS 피드가 없습니다. 시작하려면 피드를 추가하세요.",
     "noArticles": "이 피드에 기사가 없습니다",
     "searchArticles": "기사 검색...",
     "noMatchingArticles": "일치하는 기사 없음",
@@ -36,33 +33,61 @@
     "retry": "다시 시도",
     "refresh": "새로 고침",
     "rename": "이름 바꾸기",
-    "editUrl": "URL 편집",
+    "editUrl": "URL 편집…",
     "openUrl": "URL 열기",
-    "remove": "제거",
-    "removeFolder": "폴더 제거",
+    "remove": "제거…",
+    "removeFolder": "폴더 제거…",
     "byAuthor": "작성자: {{author}}",
-    "downloadTorrent": "토렌트 다운로드",
     "openLink": "링크 열기",
     "markAsRead": "읽음으로 표시",
-    "toggleDetails": "세부 정보 전환"
+    "toggleDetails": "세부 정보 전환",
+    "refreshing": "새로 고치는 중",
+    "fetchFailed": "qBittorrent가 이 피드를 가져오지 못했습니다. URL을 확인한 다음 새로 고치세요.",
+    "feedCount_one": "피드 {{count}}개",
+    "feedCount_other": "피드 {{count}}개",
+    "addTorrent": "토렌트 추가…",
+    "showArticles": "표시",
+    "unreadFilter": "읽지 않음",
+    "allRead": "읽지 않은 기사가 없습니다",
+    "updated": "{{time}} 업데이트됨",
+    "emptyTitle": "RSS 피드 추가",
+    "emptyHint": "qBittorrent가 기사를 가져오고, 규칙이 일치하는 기사를 다운로드합니다.",
+    "readFilter": "읽음"
   },
   "rules": {
     "reprocess": "재처리",
     "reprocessTooltip": "읽지 않은 모든 기사를 규칙에 따라 다시 확인합니다",
     "addRule": "규칙 추가",
-    "noRules": "구성된 자동 다운로드 규칙이 없습니다. 피드에서 토렌트를 자동으로 다운로드하려면 규칙을 추가하세요.",
     "failedToLoadRules": "RSS 규칙을 불러오지 못했습니다",
     "retry": "다시 시도",
     "noFilters": "필터 없음",
     "smartBadge": "스마트",
     "previewMatches": "일치 항목 미리 보기",
     "editRule": "규칙 편집",
-    "removeRule": "규칙 제거"
+    "removeRule": "규칙 제거…",
+    "emptyTitle": "자동 다운로드 규칙 추가",
+    "emptyHint": "규칙은 해당 피드에서 필터와 일치하는 기사를 다운로드합니다.",
+    "regexBadge": "정규식",
+    "noFeeds": "피드 없음: 일치하지 않음",
+    "summary": {
+      "match_one": "일치할 용어 {{count}}개",
+      "match_other": "일치할 용어 {{count}}개",
+      "exclude_one": "제외할 용어 {{count}}개",
+      "exclude_other": "제외할 용어 {{count}}개",
+      "episodes": "에피소드 {{filter}}"
+    },
+    "removeDialog": {
+      "title": "{{name}} 규칙을 제거할까요?",
+      "description": "qBittorrent가 규칙과 이미 일치한 에피소드를 잊습니다. 규칙이 추가한 토렌트는 그대로 남습니다.",
+      "confirm": "규칙 제거"
+    }
   },
   "rulePreview": {
     "title": "일치하는 기사",
     "description": "\"{{ruleName}}\" 규칙과 일치하는 기사",
-    "noMatching": "일치하는 기사를 찾을 수 없습니다"
+    "noMatching": "일치하는 기사를 찾을 수 없습니다",
+    "matches_one": "일치 {{count}}개",
+    "matches_other": "일치 {{count}}개"
   },
   "ruleForm": {
     "mustContain": "반드시 포함",
@@ -93,7 +118,9 @@
     "addStopped": "중지 상태로 추가",
     "alwaysAddStopped": "항상 중지 상태로 추가",
     "neverAddStopped": "중지 상태로 추가 안 함",
-    "lastMatch": "마지막 일치"
+    "lastMatch": "마지막 일치",
+    "useRegexHelp": "포함 필수와 제외 필수를 정규식으로 읽습니다. 끄면 * 와 ? 는 와일드카드이고 | 는 용어를 구분합니다.",
+    "advanced": "고급"
   },
   "addFeedDialog": {
     "title": "RSS 피드 추가",
@@ -148,11 +175,13 @@
     "downloadRepack": "REPACK/PROPER 다운로드"
   },
   "sseStatus": {
-    "live": "SSE 실시간",
-    "connecting": "SSE 연결 중",
+    "live": "실시간",
+    "connecting": "연결 중",
     "reconnecting": "재연결 중",
     "reconnectingAttempt": "재연결 중 ({{attempt}}/5)",
-    "disconnected": "연결 끊김"
+    "disconnected": "업데이트 일시 중지됨",
+    "liveHint": "qBittorrent가 피드를 가져올 때마다 목록이 업데이트됩니다.",
+    "disconnectedHint": "5번 실패한 후 실시간 업데이트가 중지되었습니다. 선택하면 다시 연결합니다."
   },
   "toast": {
     "liveRssDisconnected": "실시간 RSS 업데이트 연결이 끊겼습니다",
@@ -160,37 +189,34 @@
     "failedToEnableProcessing": "RSS 처리를 활성화하지 못했습니다",
     "rssAutoDownloadEnabled": "RSS 자동 다운로드가 활성화되었습니다",
     "failedToEnableAutoDownload": "RSS 자동 다운로드를 활성화하지 못했습니다",
-    "refreshingAllFeeds": "모든 피드를 새로 고치는 중...",
     "failedToRefreshFeeds": "피드를 새로 고치지 못했습니다",
     "rulesReprocessed": "규칙이 재처리되었습니다 - 읽지 않은 기사가 모든 규칙에 따라 확인됩니다",
     "failedToReprocessRules": "규칙을 재처리하지 못했습니다",
-    "feedRemoved": "피드가 제거되었습니다",
     "failedToRemoveFeed": "피드를 제거하지 못했습니다",
-    "feedRefreshed": "피드 새로 고침이 시작되었습니다",
     "failedToRefreshFeed": "피드를 새로 고치지 못했습니다",
-    "markedAllAsRead": "모든 기사를 읽음으로 표시했습니다",
     "failedToMarkAsRead": "모두 읽음으로 표시하지 못했습니다",
-    "feedRenamed": "피드 이름을 변경했습니다",
     "failedToRenameFeed": "피드 이름을 변경하지 못했습니다",
-    "feedUrlUpdated": "피드 URL을 업데이트했습니다",
     "failedToUpdateUrl": "피드 URL을 업데이트하지 못했습니다",
     "failedToMarkSingleAsRead": "읽음으로 표시하지 못했습니다",
-    "ruleToggled": "규칙 {{state}}",
-    "ruleStateEnabled": "활성화됨",
-    "ruleStateDisabled": "비활성화됨",
     "failedToUpdateRule": "규칙을 업데이트하지 못했습니다",
-    "ruleRemoved": "규칙이 제거되었습니다",
     "failedToRemoveRule": "규칙을 제거하지 못했습니다",
     "urlRequired": "URL은 필수입니다",
     "feedAdded": "피드가 추가되었습니다",
     "failedToAddFeed": "피드를 추가하지 못했습니다",
     "folderNameRequired": "폴더 이름은 필수입니다",
-    "folderCreated": "폴더가 생성되었습니다",
     "failedToCreateFolder": "폴더를 생성하지 못했습니다",
     "ruleNameRequired": "규칙 이름은 필수입니다",
-    "ruleCreated": "규칙이 생성되었습니다",
     "failedToCreateRule": "규칙을 생성하지 못했습니다",
-    "ruleUpdated": "규칙이 업데이트되었습니다",
-    "failedToUpdateRuleEdit": "규칙을 업데이트하지 못했습니다"
+    "failedToUpdateRuleEdit": "규칙을 업데이트하지 못했습니다",
+    "failedToRemoveFolder": "폴더를 제거하지 못했습니다"
+  },
+  "removeDialog": {
+    "feedTitle": "{{name}} 피드를 제거할까요?",
+    "feedDescription": "qBittorrent가 피드와 기사, 읽음 상태를 제거합니다. 피드가 추가한 토렌트는 그대로 남습니다.",
+    "confirmFeed": "피드 제거",
+    "folderTitle_one": "{{name}} 폴더와 피드 {{count}}개를 제거할까요?",
+    "folderTitle_other": "{{name}} 폴더와 피드 {{count}}개를 제거할까요?",
+    "folderDescription": "qBittorrent가 폴더와 그 안의 모든 피드, 기사를 제거합니다. 피드가 추가한 토렌트는 그대로 남습니다.",
+    "confirmFolder": "폴더 제거"
   }
 }

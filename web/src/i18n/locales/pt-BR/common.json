@@ -16,9 +16,10 @@
     "generalSettings": "Configurações Gerais",
     "manageInstances": "Gerenciar Instâncias",
     "appearance": "Aparência",
-    "instanceBackups": "Backups de Instâncias",
     "backToSite": "Voltar para getqui.com",
-    "docs": "Documentação"
+    "docs": "Documentação",
+    "searchIndexersFailing_one": "{{count}} indexador falhou no último teste",
+    "searchIndexersFailing_other": "{{count}} indexadores falharam no último teste"
   },
   "sidebar": {
     "instances": "Instâncias",
@@ -36,7 +37,9 @@
     "hideSidebar": "Ocultar barra lateral",
     "showSidebar": "Mostrar barra lateral",
     "keepOpen": "Manter barra lateral aberta",
-    "menu": "Menu"
+    "menu": "Menu",
+    "addInstance": "Adicionar uma instância…",
+    "enableInstance": "Ativar uma instância"
   },
   "problemReports": {
     "reportProblem": "Relatar um problema",
@@ -55,7 +58,8 @@
         "unsupported": "Escolha uma imagem PNG, JPEG ou WebP.",
         "unreadable": "O qui não conseguiu ler esta imagem.",
         "tooLarge": "A imagem tem mais de 10 MB."
-      }
+      },
+      "signInFirst": "Entre para anexar uma imagem"
     },
     "subject": {
       "notice": "Aviso do sistema",
@@ -80,7 +84,6 @@
     "view": "Ver",
     "whatGetsSent": "O que é enviado",
     "whatGetsSentNote": "O qui preenche isso. Nada sai do qui até você enviar o relato.",
-    "loadingFacts": "Carregando os detalhes...",
     "factsFailed": "Não foi possível carregar os detalhes: {{message}}",
     "facts": {
       "version": "Versão",
@@ -215,7 +218,9 @@
       "deleteFailed": "Não foi possível excluir o relato: {{message}}",
       "empty": "Nenhum relato enviado.",
       "back": "Voltar para o relato"
-    }
+    },
+    "sendingWithImage": "Enviando com a imagem",
+    "sendingPercent": "Enviando a imagem… {{percent}}%"
   },
   "header": {
     "currentInstance": "Instância atual: {{name}}. Clique para trocar de instância.",
@@ -232,7 +237,7 @@
     "tasksForInstance": "Tarefas para a instância",
     "settingsForInstance": "Configurações para a instância",
     "clearSearch": "Limpar busca",
-    "searchTorrents": "Buscar torrents...",
+    "searchTorrents": "Buscar nome, categoria, tag…",
     "globPattern": "Padrão Glob...",
     "smartSearchTitle": "Recursos de Busca Inteligente:",
     "smartSearchGlob": "Padrões Glob:",
@@ -244,7 +249,7 @@
     "smartSearchDots": "Lida com pontos, sublinhados e colchetes",
     "smartSearchFields": "Busca no nome, categoria e tags",
     "smartSearchEnter": "Pressione Enter para busca instantânea",
-    "smartSearchAuto": "Busca automaticamente após pausa de 500ms",
+    "smartSearchAuto": "Busca automaticamente após pausa de 250ms",
     "smartSearchShortcut": "Pressione {{shortcutKey}} para ir à busca",
     "smartSearchPalette": "Pressione {{shortcutKey}} para abrir a paleta de comandos",
     "torrentCreationTasksTitle": "Tarefas de Criação de Torrent",
@@ -295,7 +300,6 @@
     "qbittorrentClients": "Clientes qBittorrent",
     "instances": "Instâncias",
     "loading": "Carregando...",
-    "noActiveClients": "Nenhum cliente ativo",
     "updateAvailable": "Atualização Disponível",
     "updateVersion": "Versão {{version}}",
     "rssRunning": "RSS de cross-seed rodando",
@@ -303,7 +307,15 @@
     "scanRunning": "Scan rodando",
     "logout": "Sair",
     "version": "Versão {{version}}",
-    "viewOnGitHub": "Ver no GitHub"
+    "viewOnGitHub": "Ver no GitHub",
+    "addInstance": "Adicionar instância",
+    "enableInstance": "Ativar instância",
+    "more": "Mais",
+    "find": "Encontrar",
+    "groupPages": "Páginas",
+    "groupApp": "App",
+    "disconnectedCount_one": "{{count}} instância desconectada",
+    "disconnectedCount_other": "{{count}} instâncias desconectadas"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -378,7 +390,8 @@
     "switchedToMode": "Alterado para o modo {{mode}}",
     "switchedToTheme": "Alterado para o tema {{theme}}",
     "switchedToThemeVariation": "Alterado para o tema {{theme}} ({{variation}})",
-    "premiumThemeError": "Este tema precisa de uma licença. Abra Configurações → Temas para ativar uma licença."
+    "premiumThemeError": "Este tema precisa de uma licença. Abra Configurações → Temas para ativar uma licença.",
+    "unlockThemes": "Desbloquear temas"
   },
   "updateBanner": {
     "updateAvailable": "Atualização Disponível",
@@ -543,12 +556,15 @@
       "effect": "O qui encontrou uma falha que precisa de uma ação sua.",
       "fix": "O log do qui tem os detalhes.",
       "menuFix": "Leia o log do qui"
-    }
+    },
+    "dismissFailed": "Não foi possível dispensar o aviso"
   },
   "databaseShrink": {
     "done": "Arquivo do banco de dados reduzido de {{before}} para {{after}}",
     "nextStart": "A redução será executada na próxima inicialização do qui",
-    "failed": "Falha ao solicitar a redução"
+    "failed": "Falha ao solicitar a redução",
+    "overlayTitle": "Reduzindo o banco de dados…",
+    "overlayDetail": "Isso pode levar alguns minutos em um banco de dados grande. A página recarrega quando o qui responder novamente."
   },
   "pageVersion": {
     "updated": "O qui agora é {{version}}",
@@ -565,7 +581,9 @@
     "reportTo": "sinta-se à vontade para relatar isso no nosso",
     "githubRepository": "repositório do GitHub",
     "getBackOnTrack": "Caso contrário, deixe-nos ajudar você a voltar aos trilhos!",
-    "returnToDashboard": "Voltar ao painel"
+    "returnToDashboard": "Voltar ao painel",
+    "path": "Nenhuma página em",
+    "openPalette": "Buscar páginas…"
   },
   "magnetHandler": {
     "registerPrompt": "Registrar o qui como seu manipulador de links magnet",
@@ -662,7 +680,8 @@
       "help": "Sua chave de apoiador está na página do checkout e no e-mail com o seu recibo.",
       "label": "Chave de apoiador",
       "submit": "Adicionar chave",
-      "back": "Voltar"
+      "back": "Voltar",
+      "activating": "Ativando…"
     },
     "ended": "A chave de apoiador deste servidor não é mais válida. O qui a verifica de novo todos os dias. Se o seu apoio terminou, sua licença dos temas continua. Encontre a chave dela no <portal>portal de licenças</portal> e adicione-a em Configurações, em Temas.",
     "removeKey": "Remover a chave de apoiador deste servidor",
@@ -690,6 +709,11 @@
       "hiddenToastDescription": "O qui não vai perguntar de novo. Traga o atalho de volta em Configurações, em Aplicativo.",
       "notForYou": "Não é para você? <reminder>Desative o lembrete anual</reminder> ou <heart>oculte o coração</heart>. As configurações trazem os dois de volta.",
       "notForYouHeart": "Não é para você? <heart>Oculte o coração</heart>. As configurações o trazem de volta."
+    },
+    "removeKeyConfirm": {
+      "title": "Remover a chave de apoiador?",
+      "description": "Este servidor perde o acesso de apoiador até você adicionar a chave novamente.",
+      "confirm": "Remover chave de apoiador"
     }
   },
   "labels": {
@@ -729,5 +753,17 @@
   "clientSettings": {
     "syncFailed": "Suas configurações não chegaram ao servidor. Outros navegadores ainda mostram as antigas.",
     "tryAgain": "Tentar novamente"
+  },
+  "auth": {
+    "unreachableTitle": "Não foi possível conectar ao qui",
+    "unreachableDescription": "O qui não respondeu. Ele pode estar reiniciando após uma atualização, ou a rede pode estar fora do ar.",
+    "retry": "Tentar novamente",
+    "retrying": "Tentando novamente…"
+  },
+  "routeError": {
+    "title": "Esta página encontrou um erro",
+    "description": "Recarregue a página. Se o erro voltar, relate-o para que os mantenedores possam corrigi-lo.",
+    "reload": "Recarregar página",
+    "report": "Relatar um problema…"
   }
 }

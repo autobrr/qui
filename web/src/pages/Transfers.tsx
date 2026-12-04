@@ -3,11 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useListFilter } from "@/components/kit/use-list-filter"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { SharesTab } from "@/components/shares/SharesTab"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { DEFAULT_TRANSFERS_TAB, TRANSFERS_NAV_GROUPS, type TransfersTab as TransfersSection } from "@/components/transfers/tabs"
+import { TRANSFER_STATUSES } from "@/components/transfers/transfer-cache"
 import { TransfersTab } from "@/components/transfers/TransfersTab"
+import { Badge } from "@/components/ui/badge"
+import { useRunningShares, useRunningTransfers } from "@/hooks/useTransferQueue"
+import { listShares, sharesQueryKey } from "@/lib/shares-api"
+import { transferListQuery } from "@/lib/transfers-api"
+import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
 interface TransfersPageProps {
@@ -17,9 +24,20 @@ interface TransfersPageProps {
 
 export function TransfersPage({ activeTab, onTabChange }: TransfersPageProps) {
   const { t } = useTranslation("transfers")
+  const queryClient = useQueryClient()
+  const status = useListFilter("transfers", TRANSFER_STATUSES)
+  const running: Record<TransfersSection, number> = { transfers: useRunningTransfers(), shares: useRunningShares() }
   const navGroups: SectionNavGroup<TransfersSection>[] = TRANSFERS_NAV_GROUPS.map(group => ({
-    sections: group.tabs.map(entry => ({ value: entry.tab, label: t(entry.labelKey) })),
+    sections: group.tabs.map(entry => ({
+      value: entry.tab,
+      label: t(entry.labelKey),
+      status: running[entry.tab] > 0 ? <Badge variant="info" size="sm">{t("tabs.running", { count: running[entry.tab] })}</Badge> : undefined,
+    })),
   }))
+  const prefetch = (section: TransfersSection) => {
+    if (section === "transfers") void queryClient.prefetchQuery(transferListQuery(status.value, 0))
+    else void queryClient.prefetchQuery({ queryKey: sharesQueryKey, queryFn: listShares })
+  }
 
   return (
     <SectionedPage
@@ -30,6 +48,7 @@ export function TransfersPage({ activeTab, onTabChange }: TransfersPageProps) {
       section={activeTab}
       defaultSection={DEFAULT_TRANSFERS_TAB}
       onSectionChange={onTabChange}
+      onSectionIntent={prefetch}
     >
       {(tab) => (
         <>

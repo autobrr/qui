@@ -16,9 +16,10 @@
     "generalSettings": "Impostazioni generali",
     "manageInstances": "Gestisci istanze",
     "appearance": "Aspetto",
-    "instanceBackups": "Backup delle istanze",
     "backToSite": "Torna a getqui.com",
-    "docs": "Documentazione"
+    "docs": "Documentazione",
+    "searchIndexersFailing_one": "{{count}} indexer non ha superato l'ultimo test",
+    "searchIndexersFailing_other": "{{count}} indexer non hanno superato l'ultimo test"
   },
   "sidebar": {
     "instances": "Istanze",
@@ -36,7 +37,9 @@
     "hideSidebar": "Nascondi barra laterale",
     "showSidebar": "Mostra barra laterale",
     "keepOpen": "Mantieni aperta la barra laterale",
-    "menu": "Menu"
+    "menu": "Menu",
+    "addInstance": "Aggiungi un'istanza…",
+    "enableInstance": "Abilita un'istanza"
   },
   "problemReports": {
     "reportProblem": "Segnala un problema",
@@ -55,7 +58,8 @@
         "unsupported": "Scegli un'immagine PNG, JPEG o WebP.",
         "unreadable": "qui non è riuscito a leggere questa immagine.",
         "tooLarge": "L'immagine supera i 10 MB."
-      }
+      },
+      "signInFirst": "Accedi per allegare un'immagine"
     },
     "subject": {
       "notice": "Avviso di sistema",
@@ -80,7 +84,6 @@
     "view": "Visualizza",
     "whatGetsSent": "Cosa viene inviato",
     "whatGetsSentNote": "qui compila questi dati. Nulla lascia qui finché non invii la segnalazione.",
-    "loadingFacts": "Caricamento dei dettagli...",
     "factsFailed": "Impossibile caricare i dettagli: {{message}}",
     "facts": {
       "version": "Versione",
@@ -215,7 +218,9 @@
       "deleteFailed": "Impossibile eliminare la segnalazione: {{message}}",
       "empty": "Nessuna segnalazione inviata.",
       "back": "Torna alla segnalazione"
-    }
+    },
+    "sendingWithImage": "Invio con immagine in corso",
+    "sendingPercent": "Invio immagine in corso… {{percent}}%"
   },
   "header": {
     "currentInstance": "Istanza attuale: {{name}}. Clicca per cambiare istanza.",
@@ -232,7 +237,7 @@
     "tasksForInstance": "Attività per l'istanza",
     "settingsForInstance": "Impostazioni per l'istanza",
     "clearSearch": "Svuota ricerca",
-    "searchTorrents": "Cerca torrent...",
+    "searchTorrents": "Cerca nome, categoria, tag…",
     "globPattern": "Pattern glob...",
     "smartSearchTitle": "Funzionalità di ricerca intelligente:",
     "smartSearchGlob": "Pattern glob:",
@@ -244,7 +249,7 @@
     "smartSearchDots": "Gestisce punti, trattini bassi e parentesi quadre",
     "smartSearchFields": "Cerca nel nome, nella categoria e nei tag",
     "smartSearchEnter": "Premi Invio per la ricerca istantanea",
-    "smartSearchAuto": "Ricerca automatica dopo una pausa di 500ms",
+    "smartSearchAuto": "Ricerca automatica dopo una pausa di 250ms",
     "smartSearchShortcut": "Premi {{shortcutKey}} per andare alla ricerca",
     "smartSearchPalette": "Premi {{shortcutKey}} per aprire la tavolozza dei comandi",
     "torrentCreationTasksTitle": "Attività di creazione torrent",
@@ -295,7 +300,6 @@
     "qbittorrentClients": "Client qBittorrent",
     "instances": "Istanze",
     "loading": "Caricamento...",
-    "noActiveClients": "Nessun client attivo",
     "updateAvailable": "Aggiornamento disponibile",
     "updateVersion": "Versione {{version}}",
     "rssRunning": "RSS cross-seed in esecuzione",
@@ -303,7 +307,15 @@
     "scanRunning": "Scansione in esecuzione",
     "logout": "Esci",
     "version": "Versione {{version}}",
-    "viewOnGitHub": "Visualizza su GitHub"
+    "viewOnGitHub": "Visualizza su GitHub",
+    "addInstance": "Aggiungi istanza",
+    "enableInstance": "Abilita istanza",
+    "more": "Altro",
+    "find": "Trova",
+    "groupPages": "Pagine",
+    "groupApp": "App",
+    "disconnectedCount_one": "{{count}} istanza disconnessa",
+    "disconnectedCount_other": "{{count}} istanze disconnesse"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -378,7 +390,8 @@
     "switchedToMode": "Passato alla modalità {{mode}}",
     "switchedToTheme": "Passato al tema {{theme}}",
     "switchedToThemeVariation": "Passato al tema {{theme}} ({{variation}})",
-    "premiumThemeError": "Questo tema richiede una licenza. Apri Impostazioni → Temi per attivare una licenza."
+    "premiumThemeError": "Questo tema richiede una licenza. Apri Impostazioni → Temi per attivare una licenza.",
+    "unlockThemes": "Sblocca temi"
   },
   "updateBanner": {
     "updateAvailable": "Aggiornamento disponibile",
@@ -543,12 +556,15 @@
       "effect": "qui ha trovato un errore che richiede un tuo intervento.",
       "fix": "Il log di qui contiene i dettagli.",
       "menuFix": "Leggi il log di qui"
-    }
+    },
+    "dismissFailed": "Impossibile ignorare l'avviso"
   },
   "databaseShrink": {
     "done": "File del database ridotto da {{before}} a {{after}}",
     "nextStart": "La riduzione verrà eseguita al prossimo avvio di qui",
-    "failed": "Impossibile richiedere la riduzione"
+    "failed": "Impossibile richiedere la riduzione",
+    "overlayTitle": "Riduzione del database in corso…",
+    "overlayDetail": "Su un database grande può richiedere alcuni minuti. La pagina si ricarica quando qui risponde di nuovo."
   },
   "pageVersion": {
     "updated": "qui è ora {{version}}",
@@ -565,7 +581,9 @@
     "reportTo": "non esitare a segnalarlo al nostro",
     "githubRepository": "repository GitHub",
     "getBackOnTrack": "Altrimenti, lascia che ti rimettiamo sulla giusta strada!",
-    "returnToDashboard": "Torna alla dashboard"
+    "returnToDashboard": "Torna alla dashboard",
+    "path": "Nessuna pagina in",
+    "openPalette": "Cerca pagine…"
   },
   "magnetHandler": {
     "registerPrompt": "Registra qui come gestore dei link magnet",
@@ -662,7 +680,8 @@
       "help": "La tua chiave da sostenitore si trova nella pagina di pagamento e nell'email con la ricevuta.",
       "label": "Chiave da sostenitore",
       "submit": "Aggiungi chiave",
-      "back": "Indietro"
+      "back": "Indietro",
+      "activating": "Attivazione…"
     },
     "ended": "La chiave da sostenitore su questo server non è più valida. qui la ricontrolla ogni giorno. Se il tuo sostegno è terminato, la licenza dei temi resta tua. Trova la sua chiave nel <portal>portale delle licenze</portal> e aggiungila in Impostazioni, sotto Temi.",
     "removeKey": "Rimuovi la chiave da sostenitore da questo server",
@@ -690,6 +709,11 @@
       "hiddenToastDescription": "qui non lo chiederà più. Ripristina la scorciatoia in Impostazioni, sotto Applicazione.",
       "notForYou": "Non fa per te? <reminder>Disattiva il promemoria annuale</reminder> o <heart>nascondi il cuore</heart>. Le impostazioni li ripristinano entrambi.",
       "notForYouHeart": "Non fa per te? <heart>Nascondi il cuore</heart>. Le impostazioni lo ripristinano."
+    },
+    "removeKeyConfirm": {
+      "title": "Rimuovere la chiave sostenitore?",
+      "description": "Questo server perde l'accesso sostenitore finché non aggiungi di nuovo la chiave.",
+      "confirm": "Rimuovi chiave sostenitore"
     }
   },
   "labels": {
@@ -729,5 +753,17 @@
   "clientSettings": {
     "syncFailed": "Le impostazioni non hanno raggiunto il server. Gli altri browser mostrano ancora quelle vecchie.",
     "tryAgain": "Riprova"
+  },
+  "auth": {
+    "unreachableTitle": "Impossibile raggiungere qui",
+    "unreachableDescription": "qui non risponde. Potrebbe essere in riavvio dopo un aggiornamento, oppure la rete non funziona.",
+    "retry": "Riprova",
+    "retrying": "Nuovo tentativo…"
+  },
+  "routeError": {
+    "title": "Questa pagina ha riscontrato un errore",
+    "description": "Ricarica la pagina. Se l'errore si ripresenta, segnalalo così i manutentori possono correggerlo.",
+    "reload": "Ricarica la pagina",
+    "report": "Segnala un problema…"
   }
 }

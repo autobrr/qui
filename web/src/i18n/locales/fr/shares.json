@@ -51,7 +51,6 @@
     "description_one": "Donnez les fichiers de {{name}} à quelqu'un dont qui ne gère pas le client.",
     "description_other": "Donnez les fichiers de {{count}} torrents à quelqu'un dont qui ne gère pas le client. Chaque torrent reçoit son propre Partage.",
     "cancel": "Annuler",
-    "create": "Créer",
     "done": "Terminé",
     "warning": "Votre ami voit l'adresse IP de votre client. Toute personne qui possède le .torrent peut télécharger jusqu'à la fin du Partage.",
     "refused": "Non partagé",
@@ -69,7 +68,9 @@
       "copyMessage": "Copier le message",
       "copied": "Message copié",
       "copyFailed": "Échec de la copie du message"
-    }
+    },
+    "create_one": "Créer le Partage",
+    "create_other": "Créer {{count}} Partages"
   },
   "message": {
     "intro": "Je partage « {{name}} » ({{size}}) avec toi. Ouvre le fichier .torrent joint dans un client BitTorrent, comme qBittorrent, Transmission ou Deluge, pour le télécharger directement depuis chez moi. Il ne fonctionnera plus à partir du {{date}}.",
@@ -89,7 +90,7 @@
     "connectedPeers": "Pairs connectés",
     "noPeers": "Pas encore",
     "unlock": "Déverrouiller",
-    "stop": "Arrêter",
+    "stop": "Arrêter…",
     "remove": "Retirer",
     "state": {
       "active": "Actif",
@@ -105,6 +106,17 @@
       "torrent_moved": "Le torrent a été déplacé.",
       "files_renamed": "Les fichiers du torrent ont été renommés.",
       "share_torrent_gone": "Le torrent du Partage n'est plus dans le client."
+    },
+    "emptyHow": "Sélectionnez des torrents dans la liste des torrents et choisissez Partager.",
+    "stopConfirm": {
+      "title": "Arrêter ce Partage ?",
+      "description": "Le destinataire ne pourra plus télécharger {{name}} par ce Partage. Un Partage arrêté ne redémarre pas.",
+      "confirm": "Arrêter le Partage"
+    },
+    "failed": {
+      "unlock": "Impossible de déverrouiller le Partage",
+      "stop": "Impossible d'arrêter le Partage",
+      "remove": "Impossible de retirer le Partage"
     }
   }
 }

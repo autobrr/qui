@@ -115,6 +115,7 @@ interface LeafConditionProps {
   onRemove: () => void;
   isOnly?: boolean;
   categoryOptions?: Array<{ label: string; value: string }>;
+  categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
   disabledStateValues?: DisabledStateValue[];
   fieldHints?: FieldHint[];
@@ -128,6 +129,7 @@ export function LeafCondition({
   onRemove,
   isOnly,
   categoryOptions,
+  categoriesLoading,
   disabledFields,
   disabledStateValues,
   fieldHints,
@@ -440,6 +442,7 @@ export function LeafCondition({
         className="cursor-grab touch-none text-muted-foreground hover:text-foreground"
         {...attributes}
         {...listeners}
+        aria-label={t("queryBuilder.dragCondition")}
       >
         <GripVertical className="size-5 sm:size-4" />
       </button>
@@ -838,6 +841,12 @@ export function LeafCondition({
             />
             <span className="text-sm text-muted-foreground">%</span>
           </div>
+        ) : (condition.field === "CATEGORY" && categoriesLoading && (condition.operator === "EXISTS_IN" || condition.operator === "CONTAINS_IN" || isCategoryEqualityOperator)) ? (
+          <Select disabled>
+            <SelectTrigger className="h-8 flex-1 sm:flex-none sm:w-[160px]">
+              <SelectValue placeholder={t("queryBuilder.loadingCategories")} />
+            </SelectTrigger>
+          </Select>
         ) : ((condition.operator === "EXISTS_IN" || condition.operator === "CONTAINS_IN" || isCategoryEqualityOperator) && categorySelectOptions && categorySelectOptions.length > 0) ? (
           <Select value={getCategoryDisplayValue()} onValueChange={handleCategoryValueChange}>
             <SelectTrigger className="h-8 flex-1 sm:flex-none sm:w-[160px]">
@@ -904,6 +913,7 @@ export function LeafCondition({
         className="order-1 sm:order-last ml-auto sm:ml-0 h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
         onClick={onRemove}
         disabled={isOnly}
+        aria-label={t("queryBuilder.removeCondition")}
       >
         <X className="size-4" />
       </Button>

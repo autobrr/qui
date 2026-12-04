@@ -3,13 +3,17 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ChevronDown } from "lucide-react"
 import { useRef, useState, type ChangeEvent } from "react"
+import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 
 import { Editor } from "@/components/kit/Editor"
 import { Facts } from "@/components/kit/Facts"
 import { Field } from "@/components/kit/Field"
 import { SwitchRow } from "@/components/kit/SwitchRow"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { TorznabIndexer, TorznabIndexerFormData } from "@/types"
@@ -49,10 +53,13 @@ type FieldName = "name" | "baseUrl" | "indexerId" | "apiKey" | "basicUsername" |
 type FormErrors = Partial<Record<FieldName, string>>
 
 const FIELD_ORDER: readonly FieldName[] = ["name", "indexerId", "baseUrl", "apiKey", "priority", "timeout", "basicUsername", "basicPassword"]
+const ADVANCED_FIELDS: ReadonlySet<FieldName> = new Set(["priority", "timeout", "basicUsername", "basicPassword"])
+const DEFAULT_PRIORITY = "0"
+const DEFAULT_TIMEOUT = "30"
 
 function initialValues(indexer: TorznabIndexer | null): FormValues {
   if (!indexer) {
-    return { name: "", backend: "jackett", baseUrl: "", indexerId: "", apiKey: "", basicAuth: false, basicUsername: "", basicPassword: "", priority: "0", timeout: "30", enabled: true }
+    return { name: "", backend: "jackett", baseUrl: "", indexerId: "", apiKey: "", basicAuth: false, basicUsername: "", basicPassword: "", priority: DEFAULT_PRIORITY, timeout: DEFAULT_TIMEOUT, enabled: true }
   }
   const basicAuth = Boolean(indexer.basic_username)
   return {
@@ -70,6 +77,10 @@ function initialValues(indexer: TorznabIndexer | null): FormValues {
   }
 }
 
+function hasAdvancedValues(values: FormValues): boolean {
+  return values.priority.trim() !== DEFAULT_PRIORITY || values.timeout.trim() !== DEFAULT_TIMEOUT || values.basicAuth || !values.enabled
+}
+
 const isWholeNumber = (value: string) => /^\d+$/.test(value.trim())
 
 function isAbsoluteUrl(value: string) {
@@ -85,6 +96,7 @@ export function IndexerDialog({ open, onOpenChange, indexer, pending, error, onS
   const { t } = useTranslation("settings")
   const [values, setValues] = useState(() => initialValues(indexer))
   const [errors, setErrors] = useState<FormErrors>({})
+  const [advancedOpen, setAdvancedOpen] = useState(() => hasAdvancedValues(initialValues(indexer)))
   const inputs = useRef<Partial<Record<FieldName, HTMLInputElement | null>>>({})
   const editing = indexer !== null
   const baseUrlPlaceholder = values.backend === "prowlarr" ? "http://localhost:9696" : "http://localhost:9117"
@@ -111,8 +123,11 @@ export function IndexerDialog({ open, onOpenChange, indexer, pending, error, onS
 
   const submit = () => {
     const next = validate()
-    setErrors(next)
     const firstInvalid = FIELD_ORDER.find((name) => next[name])
+    flushSync(() => {
+      setErrors(next)
+      if (FIELD_ORDER.some((name) => next[name] && ADVANCED_FIELDS.has(name))) setAdvancedOpen(true)
+    })
     if (firstInvalid) {
       inputs.current[firstInvalid]?.focus()
       return
@@ -184,6 +199,7 @@ export function IndexerDialog({ open, onOpenChange, indexer, pending, error, onS
       title={t(editing ? "indexers.dialog.editTitle" : "indexers.dialog.addTitle")}
       description={t(editing ? "indexers.dialog.editDescription" : "indexers.dialog.addDescription")}
       submitLabel={t(editing ? "indexers.dialog.buttons.save" : "indexers.dialog.addTitle")}
+      pendingLabel={values.enabled ? t("indexers.dialog.buttons.contacting") : undefined}
       onSubmit={submit}
       pending={pending}
       error={error}
@@ -235,38 +251,48 @@ export function IndexerDialog({ open, onOpenChange, indexer, pending, error, onS
           placeholder={t(editing ? "indexers.dialog.placeholders.apiKeyEdit" : "indexers.dialog.placeholders.apiKeyCreate")}
         />
       </Field>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label={t("indexers.dialog.labels.priority")} error={errors.priority}>
-          <Input {...text("priority")} type="number" inputMode="numeric" />
-        </Field>
-        <Field label={t("indexers.dialog.labels.timeout")} error={errors.timeout}>
-          <Input {...text("timeout")} type="number" inputMode="numeric" />
-        </Field>
-      </div>
-      <SwitchRow
-        label={t("indexers.dialog.labels.basicAuth")}
-        help={t("indexers.dialog.labels.basicAuthDescription")}
-        checked={values.basicAuth}
-        onCheckedChange={(basicAuth) => {
-          update(basicAuth ? { basicAuth } : { basicAuth, basicUsername: "", basicPassword: "" })
-          setErrors((prev) => ({ ...prev, basicUsername: undefined, basicPassword: undefined }))
-        }}
-      />
-      {values.basicAuth && (
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label={t("indexers.dialog.labels.basicUsername")} error={errors.basicUsername}>
-            <Input {...text("basicUsername")} placeholder={t("indexers.dialog.placeholders.username")} />
-          </Field>
-          <Field
-            label={t("indexers.dialog.labels.basicPassword")}
-            description={editing ? t("indexers.dialog.hints.basicPasswordKeep") : undefined}
-            error={errors.basicPassword}
-          >
-            <Input {...text("basicPassword")} type="password" placeholder={editing ? REDACTED : t("indexers.dialog.placeholders.password")} />
-          </Field>
-        </div>
-      )}
-      <SwitchRow label={t("indexers.dialog.labels.enabled")} checked={values.enabled} onCheckedChange={(enabled) => update({ enabled })} />
+      <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
+        <CollapsibleTrigger asChild>
+          <Button type="button" variant="outline" className="group w-full max-sm:h-11">
+            {t("indexers.dialog.advanced")}
+            <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-5 pt-5">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label={t("indexers.dialog.labels.priority")} error={errors.priority}>
+              <Input {...text("priority")} type="number" inputMode="numeric" />
+            </Field>
+            <Field label={t("indexers.dialog.labels.timeout")} error={errors.timeout}>
+              <Input {...text("timeout")} type="number" inputMode="numeric" />
+            </Field>
+          </div>
+          <SwitchRow
+            label={t("indexers.dialog.labels.basicAuth")}
+            help={t("indexers.dialog.labels.basicAuthDescription")}
+            checked={values.basicAuth}
+            onCheckedChange={(basicAuth) => {
+              update(basicAuth ? { basicAuth } : { basicAuth, basicUsername: "", basicPassword: "" })
+              setErrors((prev) => ({ ...prev, basicUsername: undefined, basicPassword: undefined }))
+            }}
+          />
+          {values.basicAuth && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label={t("indexers.dialog.labels.basicUsername")} error={errors.basicUsername}>
+                <Input {...text("basicUsername")} placeholder={t("indexers.dialog.placeholders.username")} />
+              </Field>
+              <Field
+                label={t("indexers.dialog.labels.basicPassword")}
+                description={editing ? t("indexers.dialog.hints.basicPasswordKeep") : undefined}
+                error={errors.basicPassword}
+              >
+                <Input {...text("basicPassword")} type="password" placeholder={editing ? REDACTED : t("indexers.dialog.placeholders.password")} />
+              </Field>
+            </div>
+          )}
+          {editing && <SwitchRow label={t("indexers.dialog.labels.enabled")} checked={values.enabled} onCheckedChange={(enabled) => update({ enabled })} />}
+        </CollapsibleContent>
+      </Collapsible>
       {indexer && (
         <Facts
           items={[

@@ -6,13 +6,31 @@
 import { api } from "@/lib/api"
 import { LICENSE_PORTAL_URL, SUPPORTER_PRODUCT_NAME } from "@/lib/dodo-constants"
 import { getLicenseErrorKey } from "@/lib/license-errors.ts"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+type PremiumAccess = Awaited<ReturnType<typeof api.getLicensedThemes>>
+type StoredLicense = Awaited<ReturnType<typeof api.getAllLicenses>>[number]
+
+const PREMIUM_KEY = ["licenses"] as const
+const LICENSES_KEY = ["licenses", "all"] as const
+
+async function writeLicenses(queryClient: QueryClient, update: (licenses: StoredLicense[]) => StoredLicense[], granted?: string) {
+  await queryClient.cancelQueries({ queryKey: PREMIUM_KEY })
+  const licenses = update(queryClient.getQueryData<StoredLicense[]>(LICENSES_KEY) ?? [])
+  queryClient.setQueryData<StoredLicense[]>(LICENSES_KEY, (old) => old && licenses)
+  const active = licenses.filter((license) => license.status === "active")
+  queryClient.setQueryData<PremiumAccess>(PREMIUM_KEY, (old) => old && {
+    ...old,
+    hasPremiumAccess: active.length > 0 && (old.hasPremiumAccess || granted !== undefined),
+    isSupporter: active.some((license) => license.productName === SUPPORTER_PRODUCT_NAME) && (old.isSupporter || granted === SUPPORTER_PRODUCT_NAME),
+  })
+}
+
 export const usePremiumAccess = () => {
   const query = useQuery({
-    queryKey: ["licenses"],
+    queryKey: PREMIUM_KEY,
     queryFn: () => api.getLicensedThemes(),
     staleTime: 60 * 60 * 1000,
     refetchInterval: 60 * 60 * 1000,
@@ -30,10 +48,15 @@ export const useActivateLicense = () => {
 
   return useMutation({
     mutationFn: (licenseKey: string) => api.activateLicense(licenseKey),
-    onSuccess: (data) => {
+    onSuccess: async (data, licenseKey) => {
       if (data.valid) {
         toast.success(t(data.productName === SUPPORTER_PRODUCT_NAME ? "themes.license.toasts.activationSuccessSupporter" : "themes.license.toasts.activationSuccessPremium"))
-        queryClient.invalidateQueries({ queryKey: ["licenses"] })
+        const productName = data.productName ?? ""
+        await writeLicenses(queryClient, (licenses) => [
+          ...licenses.filter((license) => license.licenseKey !== licenseKey),
+          { licenseKey, productName, status: "active", createdAt: licenses.find((license) => license.licenseKey === licenseKey)?.createdAt ?? new Date().toISOString() },
+        ], productName)
+        queryClient.invalidateQueries({ queryKey: PREMIUM_KEY })
         queryClient.invalidateQueries({ queryKey: ["builtin-themes"] })
       }
     },
@@ -60,9 +83,10 @@ export const useDeleteLicense = () => {
 
   return useMutation({
     mutationFn: (licenseKey: string) => api.deleteLicense(licenseKey),
-    onSuccess: () => {
+    onSuccess: async (_data, licenseKey) => {
       toast.success(t("themes.license.toasts.removedFromMachine"))
-      queryClient.invalidateQueries({ queryKey: ["licenses"] })
+      await writeLicenses(queryClient, (licenses) => licenses.filter((license) => license.licenseKey !== licenseKey))
+      queryClient.invalidateQueries({ queryKey: PREMIUM_KEY })
       queryClient.invalidateQueries({ queryKey: ["builtin-themes"] })
     },
     onError: () => {
@@ -85,7 +109,7 @@ export const useHasPremiumAccess = () => {
 
 export const useLicenseDetails = () => {
   return useQuery({
-    queryKey: ["licenses", "all"],
+    queryKey: LICENSES_KEY,
     queryFn: () => api.getAllLicenses(),
     staleTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,

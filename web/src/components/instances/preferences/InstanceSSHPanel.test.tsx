@@ -272,11 +272,26 @@ describe("InstanceSSHPanel", () => {
     expect(screen.getByText("preferences.ssh.test.unpinnedAtRest")).not.toBeNull()
   })
 
+  it("drops the answer of a test that was running when the endpoint changed under the panel", async () => {
+    let answer: (response: SSHTestResponse) => void = () => {}
+    mocks.api.testSSH.mockReturnValue(new Promise<SSHTestResponse>(resolve => { answer = resolve }))
+    const { rerender } = render(<InstanceSSHPanel instance={storedInstance} />)
+    fireEvent.click(screen.getByText("preferences.ssh.buttons.test"))
+
+    rerender(<InstanceSSHPanel instance={{ ...storedInstance, sshHost: "other.example" }} />)
+    await waitFor(() => expect((document.getElementById("ssh-host") as HTMLInputElement).value).toBe("other.example"))
+    await act(async () => answer({ status: "unpinned", hostKey: "AAAA", fingerprint: "SHA256:abc" }))
+
+    expect(document.querySelector("[data-ssh-status]")).toBeNull()
+  })
+
   it("a refused clear shows the server text inline", async () => {
     mocks.api.clearSSHCredentials.mockRejectedValue(new APIError("Disable hardlink or reflink mode on this instance before removing its SSH credentials", 400))
     render(<InstanceSSHPanel instance={storedInstance} />)
 
     fireEvent.click(screen.getByText("preferences.ssh.buttons.clear"))
+    expect(mocks.api.clearSSHCredentials).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByText("preferences.ssh.removeDialog.confirm"))
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Disable hardlink or reflink mode"))
     expect(mocks.invalidateQueries).not.toHaveBeenCalled()
   })
@@ -284,5 +299,27 @@ describe("InstanceSSHPanel", () => {
   it("says local access wins when the switch is on", () => {
     render(<InstanceSSHPanel instance={makeInstance({ ...storedInstance, hasLocalFilesystemAccess: true })} />)
     expect(screen.getByText("preferences.ssh.localWins")).not.toBeNull()
+  })
+
+  it("says SSH is not needed when local access is on and nothing is stored", () => {
+    render(<InstanceSSHPanel instance={makeInstance({ hasLocalFilesystemAccess: true })} />)
+    expect(screen.getByText("preferences.ssh.localOnNotNeeded")).not.toBeNull()
+  })
+
+  it("keeps the test of its own save when the saved endpoint arrives", async () => {
+    mocks.api.setSSHCredentials.mockResolvedValue(undefined)
+    mocks.api.testSSH.mockResolvedValue({ status: "unpinned", hostKey: "AAAA", fingerprint: "SHA256:abc" })
+    const { rerender } = render(<InstanceSSHPanel instance={storedInstance} />)
+    setValue("ssh-host", "other.example")
+    setValue("ssh-private-key", "KEY")
+    submitForm()
+    await waitFor(() => expect(document.querySelector("[data-ssh-status]")?.getAttribute("data-ssh-status")).toBe("unpinned"))
+    expect(mocks.api.testSSH).toHaveBeenCalledWith(7)
+    expect(screen.getByText("preferences.ssh.buttons.confirm")).not.toBeNull()
+
+    rerender(<InstanceSSHPanel instance={{ ...storedInstance, sshHost: "other.example" }} />)
+
+    await waitFor(() => expect((document.getElementById("ssh-host") as HTMLInputElement).value).toBe("other.example"))
+    expect(document.querySelector("[data-ssh-status]")?.getAttribute("data-ssh-status")).toBe("unpinned")
   })
 })

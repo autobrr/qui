@@ -256,8 +256,10 @@ describe("useTorrentExporter", () => {
       expect(mockedApi.exportTorrent).toHaveBeenNthCalledWith(1, INSTANCE_ID, "aaa")
       expect(mockedApi.exportTorrent).toHaveBeenNthCalledWith(2, INSTANCE_ID, "ccc")
       expect(clickedDownloads).toHaveLength(2)
+      expect(mockedToast.loading).toHaveBeenLastCalledWith("contextMenu.toast.exportingProgress", { id: "archive-toast" })
       expect(mockedToast.success).toHaveBeenCalledWith(
-        "contextMenu.toast.torrentsExported/2"
+        "contextMenu.toast.torrentsExported/2",
+        { id: "archive-toast" }
       )
     })
 

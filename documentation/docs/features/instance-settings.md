@@ -23,29 +23,29 @@ To open the instance settings dialog, go to **Settings → Instances** and click
 
 | Field | Description |
 |-------|-------------|
-| **Instance Name** | Display name in qui's sidebar and instance selector. |
+| **Name** | Display name in qui's sidebar and instance selector. |
 | **URL** | Full URL to the qBittorrent WebUI (for example, `http://localhost:8080`). |
-| **Skip TLS Verification** (**Skip TLS certificate check** in the Add instance form) | Accept self-signed or otherwise untrusted certificates. |
-| **Local Filesystem Access** | Enable for features that read files directly. See [Local Filesystem Access](#local-filesystem-access). |
-| **Public peer address** | The address and port at which other BitTorrent clients reach this qBittorrent. See [Public peer address](#public-peer-address). |
+| **Skip TLS certificate check** (under **Advanced connection options**) | Accept self-signed or otherwise untrusted certificates. |
+| **Local file access** | Enable for features that read files directly. See [Local file access](#local-filesystem-access). |
+| **Public peer address** (under **Advanced connection options**) | The address and port at which other BitTorrent clients reach this qBittorrent. See [Public peer address](#public-peer-address). |
 
 ### Authentication
 
-Select how qui authenticates to qBittorrent under **qBittorrent Authentication**:
+Select how qui authenticates to qBittorrent under **Authentication**:
 
 | Option | When to use |
 |--------|-------------|
 | **None** | qBittorrent bypasses authentication for localhost or whitelisted IPs. |
-| **Username and Password** | Standard WebUI credentials. |
-| **API Key** | The instance accepts an API key instead of credentials. |
+| **Username and password** | Standard WebUI credentials. |
+| **API key** | The instance accepts an API key instead of credentials. |
 
-If a reverse proxy requires credentials in front of qBittorrent, enable **HTTP Basic Authentication**.
+If a reverse proxy requires credentials in front of qBittorrent, open **Advanced connection options** and enable **HTTP basic auth**.
 
 :::note
-HTTP Basic Authentication is separate from qBittorrent's built-in authentication. If your reverse proxy, for example nginx or Caddy, requires credentials before requests reach qBittorrent, enable it.
+HTTP basic auth is separate from qBittorrent's built-in authentication. If your reverse proxy, for example nginx or Caddy, requires credentials before requests reach qBittorrent, enable it.
 :::
 
-## Local Filesystem Access
+## Local file access {#local-filesystem-access}
 
 If enabled, qui reads the same filesystem as qBittorrent. This setting turns on these features:
 
@@ -68,7 +68,7 @@ If qui runs in Docker, mount the same data volumes in the qui container. See [Do
 
 ## SSH Access
 
-If qBittorrent runs on another machine and qui cannot mount its files, set up SSH access on the **SSH** tab of the instance settings dialog. qui then reaches the files of the instance over SSH. Some features still need Local Filesystem Access.
+If qBittorrent runs on another machine and qui cannot mount its files, set up SSH access on the **SSH** tab of the instance settings dialog. qui then reaches the files of the instance over SSH. Some features still need Local file access.
 
 The Add instance form has no SSH tab. Add the instance first, then edit it.
 
@@ -95,7 +95,7 @@ Each instance has an icon. qui shows it in the expanded and collapsed (icon-only
 To change an icon:
 
 1. Open **Settings → Instances**.
-2. Under **Instance icons**, click **Unified** or an instance row to open the icon picker. You can also click **Change icon** in the three-dot menu of an instance in the instance list.
+2. Under **Instance icons**, click **Unified** or an instance row to open the icon picker. You can also click **Change icon** on an instance in the instance list. On a phone, it is in the **More actions** menu of the instance.
 3. Click **Automatic**, type up to 2 characters in **Letters**, or click an icon in the list. Each of the three replaces the other two.
 4. Under **Color**, select one of 8 colors or no color. The color applies to the icon or the letters, and the theme sets the exact shade.
 
@@ -128,7 +128,7 @@ Some preferences are read-only. qui shows the value, and you change it in qBitto
 
 qui does not show the saved proxy and email passwords. Leave a password box empty to keep the saved password, or type a new password to replace it.
 
-All tabs share one form. When you click **Save Changes** on any tab, qui sends only the preferences that you changed, on all tabs. If the save fails, qui shows an error and keeps your changes in the form.
+All tabs share one form. The save button counts your changes, for example **Save 2 changes**. When you click it on any tab, qui sends only the preferences that you changed, on all tabs. If the save fails, qui shows an error and keeps your changes in the form.
 
 Other screens in qui read the preferences each time that you open them. An example is the default save path in the add torrent dialog. If you change a preference in the qBittorrent WebUI, qui shows the new value the next time that you open the screen. qui can take up to 30 seconds to get the change from qBittorrent.
 
@@ -178,7 +178,7 @@ qBittorrent watches folders and adds any torrent file that appears in them. Conf
 2. Under **Watch Folders**, click **Add Folder**.
 3. Enter the path of the folder to monitor.
 4. Select the **Torrent Destination** for discovered torrents: **Monitored folder**, **Default save location**, or **Other** with a custom save path.
-5. Click **Save Changes**.
+5. Click **Save 1 change**.
 
 ### Connect
 

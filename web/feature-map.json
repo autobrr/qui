@@ -123,6 +123,7 @@
       "search": {
         "modal": [
           "add-torrent",
+          "connection",
           "create-torrent",
           "tasks"
         ],
@@ -267,6 +268,7 @@
         "With more than one instance, click an instance under \"Select Instance\". The dialog \"Add New Torrent\" opens with the magnet link filled in.",
         "Add &instance=<id> to the address to skip the choice of instance.",
         "Click \"Cancel\" under \"Select Instance\". qui opens /dashboard.",
+        "Open /add?magnet=<magnet link> on an install with no instance. The card \"No active instance\" shows. Click \"Add an instance…\": the form \"Add Instance\" opens on this page. Save the instance: the dialog \"Add New Torrent\" opens with the magnet link filled in.",
         "Open /add with no magnet link, or with one that is not valid. qui opens /dashboard."
       ]
     },
@@ -306,15 +308,21 @@
     }
   },
   "dialogs": {
+    "web/src/components/backups/RestoreConfirmDialog.tsx#RestoreConfirmDialog": {
+      "routes": [
+        "/_authenticated/backups"
+      ],
+      "steps": [
+        "Open /backups, pick an instance in the instance picker, and click \"Restore from latest\" above the backup history. The dialog \"Restore backup\" shows the plan: the torrents, categories, and tags that the restore adds, updates, or removes.",
+        "Turn off \"Dry run\". The button \"Run dry-run\" becomes \"Execute restore\".",
+        "Click \"Execute restore\". The question \"Restore from this backup?\" names the mode. In Complete mode it also counts the torrents that the restore deletes.",
+        "Click \"Restore: add N, update N, remove N\". A toast says \"Restore executed\" and \"Last execution\" in the dialog shows the counts. \"Cancel\" closes the question and changes nothing."
+      ]
+    },
     "web/src/components/command-palette/CommandPaletteContent.tsx#CommandPaletteContent": {
       "routes": [
-        "/_authenticated"
-      ],
-      "steps": []
-    },
-    "web/src/components/cross-seed/DirScanTab.tsx#DeleteDirectoryDialog": {
-      "routes": [
-        "/_authenticated/cross-seed"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
@@ -343,15 +351,21 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
-    "web/src/components/cross-seed/RunFooter.tsx#RunFooter": {
+    "web/src/components/cross-seed/RunFooter.tsx#CancelRunDialog": {
       "routes": [
         "/_authenticated/cross-seed"
       ],
-      "steps": []
+      "steps": [
+        "Open /cross-seed?tab=library, pick an instance, and click \"Start run\". A toast says \"Search run started\" and the button becomes \"Cancel\".",
+        "Click \"Cancel\". The question \"Cancel Library Scan?\" opens.",
+        "Click \"Cancel Run\". A toast says \"Search run canceled\" and the button is \"Start run\" again. \"Keep Running\" closes the question and the run goes on.",
+        "The same question opens from \"Cancel\" while a run of /cross-seed?tab=rss is active, with the title \"Cancel RSS Automation Run?\", and from the cancel button of a directory that is being scanned on /cross-seed?tab=directories, with the title \"Cancel the scan?\"."
+      ]
     },
     "web/src/components/dashboard/InstanceList.tsx#InstanceSheet": {
       "routes": [
@@ -427,7 +441,8 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
@@ -437,7 +452,8 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
@@ -452,6 +468,18 @@
         "/_authenticated/automations"
       ],
       "steps": []
+    },
+    "web/src/components/instances/preferences/OrphanScanStopDialog.tsx#OrphanScanStopDialog": {
+      "routes": [
+        "/_authenticated/automations"
+      ],
+      "steps": [
+        "Open /automations?tab=orphan-scan and click the arrow of an instance that has local filesystem access. The row opens.",
+        "Click \"Scan Now\". While the scan runs, click \"Cancel scan…\". The question \"Cancel this scan?\" opens.",
+        "Click \"Cancel scan\". The scan stops and \"Recent Scans\" shows it as \"Canceled\". \"Keep scanning\" closes the question and the scan goes on.",
+        "After a scan that found orphan files, click \"Discard results…\" next to \"View Preview\". The question \"Discard the scan results?\" counts the orphan items.",
+        "Click \"Discard results\". The count and \"View Preview\" go away, and no file is deleted. \"Keep results\" closes the question and keeps the list."
+      ]
     },
     "web/src/components/instances/preferences/PendingDeletesDialog.tsx#PendingDeletesDialog": {
       "routes": [
@@ -544,17 +572,23 @@
     },
     "web/src/components/kit/ConfirmDialog.tsx#ConfirmDialog": {
       "routes": [
+        "/_authenticated",
         "/_authenticated/cross-seed",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "/_authenticated/rss",
         "/_authenticated/search",
         "/_authenticated/settings",
-        "/_authenticated/transfers"
+        "/_authenticated/transfers",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/kit/Editor.tsx#Editor": {
       "routes": [
         "/_authenticated/cross-seed",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "/add"
       ],
       "steps": [
         "Open /settings?tab=external-programs and click \"Add program\". The editor \"Add external program\" opens: a dialog on a computer, a sheet from the bottom of the screen at phone width. \"Block a hash\" on /cross-seed?tab=blocklist opens the same editor.",
@@ -570,7 +604,9 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/search",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
@@ -582,13 +618,16 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/search",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/konami/RabbitRunDialog.tsx#RabbitRunDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": [
         "On any signed-in page, for example /dashboard, press the keys Up, Up, Down, Down, Left, Right, Left, Right, B, A. The page fades to black for about 1.5 seconds. Then qui turns green on black, and the dialog \"Rabbit Run\" opens.",
@@ -601,25 +640,96 @@
     },
     "web/src/components/layout/Header.tsx#Header": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
-    "web/src/components/layout/MobileFooterNav.tsx#MobileFooterNav": {
+    "web/src/components/layout/MobileFooterNav.tsx#MobileAppearanceDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
-      "steps": []
+      "steps": [
+        "In a phone-width viewport, tap \"More\" in the bottom bar, then tap \"Appearance\". The dialog \"Appearance\" opens.",
+        "Tap \"Light\", \"Dark\", or \"System\" under \"Mode\". The page changes at once and the dialog closes.",
+        "Open the dialog again and tap \"Normal\", \"Compact\", or \"Ultra\" under \"View Mode\". The torrent cards of /instances/<id> change size and the dialog stays open.",
+        "Tap a theme under \"Theme\". The page takes the theme and the dialog closes. A theme with \"Needs a license\" cannot be tapped. \"Choose menu themes\" and \"Unlock themes\" open /settings?tab=themes."
+      ]
     },
     "web/src/components/problem-reports/ProblemReportDialog.tsx#ProblemReportDialogRoot": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": [
         "Start qui with problemReports in experimentalFeatures, for example QUI__EXPERIMENTAL_FEATURES=problemReports.",
         "Click the Report a problem icon in the sidebar footer. With the sidebar collapsed, pick Report a problem in the More actions menu at its foot. On a phone, pick it in the Settings menu of the bottom bar. Or press Ctrl+K and pick Report a problem.",
         "Type what went wrong in \"Your report\" and press Send. The dialog closes and a toast says \"Report sent\".",
         "Open the dialog again and click Sent reports. Each report shows its status, such as Received or Became issue #N."
+      ]
+    },
+    "web/src/components/rss/FeedAddDialogs.tsx#AddFeedDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss and click \"Add Feed\". The dialog \"Add RSS Feed\" opens.",
+        "Type the address of the feed in \"Feed URL\". To put the feed in a folder, pick the folder under \"Folder (optional)\".",
+        "Click \"Add Feed\". The dialog closes, a toast says \"Feed added successfully\", and the feed is in the list under \"Feeds\". \"Cancel\" closes the dialog and adds nothing."
+      ]
+    },
+    "web/src/components/rss/FeedAddDialogs.tsx#AddFolderDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss and click \"Add Folder\". The dialog \"Add Folder\" opens.",
+        "Type a name in \"Folder Path\". A backslash makes a nested folder, for example \"Linux\\Distros\".",
+        "Click \"Create Folder\". The dialog closes and the folder is in the list under \"Feeds\" with \"0 feeds\". \"Cancel\" closes the dialog and adds nothing."
+      ]
+    },
+    "web/src/components/rss/FeedEditDialog.tsx#FeedEditDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss, click \"More actions\" (the three dots) in the row of a feed, and click \"Rename\". The dialog \"Rename Feed\" opens with the current name selected.",
+        "Type a new name and click \"Rename\". The dialog closes and the row shows the new name. \"Rename\" stays off until the name changes.",
+        "Or click \"Edit URL…\" in the same menu. The dialog \"Edit Feed URL\" opens with the current address.",
+        "Type a new address and click \"Save\". The dialog closes. \"Save\" stays off until the address changes, and \"Cancel\" closes either dialog and changes nothing."
+      ]
+    },
+    "web/src/components/rss/RuleDialogs.tsx#AddRuleDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss?tab=rules and click \"Add Rule\". The dialog \"Add Auto-Download Rule\" opens.",
+        "Type a name in \"Rule Name\" and the words to match in \"Must Contain\". \"Must Not Contain\" takes the words that exclude a release, and \"Use Regex\" reads both fields as regular expressions.",
+        "Tick the feeds under \"Affected Feeds\". A rule with no feed never matches.",
+        "To set where the torrents go, fill \"Save Path\", \"Category\", and \"Tags\". \"Advanced\" opens the episode filter, the content layout, and \"Add Stopped\".",
+        "Click \"Create Rule\". The dialog closes and the rule is in the list with a summary of its terms and feeds. \"Cancel\" closes the dialog and adds nothing."
+      ]
+    },
+    "web/src/components/rss/RuleDialogs.tsx#EditRuleDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss?tab=rules and click \"Edit rule\" (the pencil) in the row of a rule. The dialog \"Edit Rule: <name>\" opens with the values of the rule.",
+        "Change \"Must Contain\", \"Must Not Contain\", \"Affected Feeds\", or a field under \"Advanced\".",
+        "Click \"Save Changes\". The dialog closes and the summary in the row follows the change. \"Cancel\" closes the dialog and keeps the rule."
+      ]
+    },
+    "web/src/components/rss/RulePreviewSheet.tsx#RulePreviewSheet": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss?tab=rules and click \"Preview matches\" (the eye) in the row of a rule. The panel \"Matching Articles\" opens.",
+        "Read the articles that the rule matches now, grouped by feed with a count for each feed.",
+        "Click \"Close\" or press Escape. The preview adds no torrent."
       ]
     },
     "web/src/components/search/ChecklistPicker.tsx#ChecklistPicker": {
@@ -650,7 +760,8 @@
     "web/src/components/settings/InstallUpdateButton.tsx#InstallUpdateButton": {
       "routes": [
         "/_authenticated",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
@@ -663,19 +774,22 @@
     "web/src/components/settings/RestartOverlay.tsx#RestartOverlay": {
       "routes": [
         "/_authenticated",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/shares/ShareDialog.tsx#ShareDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/support/SupportDialog.tsx#SupportDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
@@ -698,7 +812,8 @@
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
         "/_authenticated/search",
-        "/add"
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
@@ -711,7 +826,8 @@
     },
     "web/src/components/torrents/DeleteTorrentDialog.tsx#DeleteTorrentDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": [
         "Open /instances/<id>, right-click a torrent row, and click \"Delete\" at the bottom of the menu. The dialog asks \"Delete 1 torrent(s)?\".",
@@ -726,6 +842,19 @@
       ],
       "steps": []
     },
+    "web/src/components/torrents/LimitSheet.tsx#LimitSheet": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "__root__"
+      ],
+      "steps": [
+        "In a phone-width viewport, long-press a torrent card to enter selection mode, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits…\" or \"Set Speed Limits…\". The sheet opens from the bottom.",
+        "Share limits: for \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\" and type a value, or tap \"Set all to Global\". Speed limits: turn on the upload or the download switch and type a limit in KB/s.",
+        "Tap \"Apply to N torrents\". The sheet closes at once and a toast confirms the change. When the torrents have different limits, the button stays off until each mixed field has a value. \"Cancel\" or a swipe down closes the sheet and changes nothing."
+      ]
+    },
     "web/src/components/torrents/ManualCrossSeedDialog.tsx#ManualCrossSeedDialog": {
       "routes": [
         "/_authenticated",
@@ -733,9 +862,36 @@
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
         "/_authenticated/search",
-        "/add"
+        "/add",
+        "__root__"
       ],
       "steps": []
+    },
+    "web/src/components/torrents/ShareLimitDialog.tsx#ShareLimitDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "__root__"
+      ],
+      "steps": [
+        "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Share Limits…\". The dialog \"Set Share Limits for 1 torrent(s)\" opens. With several rows ticked, the title counts them.",
+        "For \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\". \"Custom\" shows a field for the value. \"Set all to Global\" sets the three fields to \"Use global\".",
+        "Click \"Apply to 1 torrent\". The dialog closes at once and a toast says \"Set share limits for 1 torrent\". \"Cancel\" closes the dialog and changes nothing."
+      ]
+    },
+    "web/src/components/torrents/SpeedLimitsDialog.tsx#SpeedLimitsDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "__root__"
+      ],
+      "steps": [
+        "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Speed Limits…\". The dialog \"Set Speed Limits for 1 torrent(s)\" opens.",
+        "Turn on \"Set upload limit (KB/s)\" or \"Set download limit (KB/s)\" and type the limit. A switch that is off leaves that direction on the global limit.",
+        "Click \"Apply to 1 torrent\". The dialog closes at once and toasts say \"Set upload limit for 1 torrent\" and \"Set download limit for 1 torrent\". \"Cancel\" closes the dialog and changes nothing."
+      ]
     },
     "web/src/components/torrents/TagCategoryManagement.tsx#CreateCategoryDialog": {
       "routes": [
@@ -790,7 +946,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -805,7 +962,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -813,27 +971,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#LimitSheet": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": [
-        "In a phone-width viewport, long-press a torrent card to enter selection mode, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits\" or \"Set Speed Limits\". The sheet opens from the bottom.",
-        "Share limits: for \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\" and type a value, or tap \"Set all to Global\". Speed limits: turn on the upload or the download switch and type a limit in KB/s.",
-        "Tap \"Apply Limits\". The sheet closes and a toast confirms the change. \"Cancel\" or a swipe down closes the sheet and changes nothing."
-      ]
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#LocationWarningDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -841,7 +980,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -849,7 +989,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -857,7 +998,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -865,7 +1007,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -873,7 +1016,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -881,23 +1025,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#ShareLimitDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#SpeedLimitsDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -905,7 +1034,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -913,7 +1043,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -933,7 +1064,8 @@
     },
     "web/src/components/torrents/bulk-actions/BulkActionProvider.tsx#BulkActionProvider": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
@@ -956,13 +1088,15 @@
     },
     "web/src/components/transfers/TransferDialog.tsx#TransferDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/ui/SystemNotice.tsx#SystemNoticeDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
@@ -970,7 +1104,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -983,14 +1118,17 @@
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
         "/_authenticated/search",
-        "/add"
+        "/_authenticated/settings",
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/whats-new/WhatsNewDialog.tsx#WhatsNewDialog": {
       "routes": [
         "/_authenticated",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": [
         "Start a qui build whose version is older than the latest release, with update checks on. The sidebar shows \"Update to\" and the new version.",
@@ -1000,49 +1138,14 @@
     },
     "web/src/layouts/AppLayout.tsx#AppLayoutContent": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/pages/InstanceBackups.tsx#InstanceBackups": {
       "routes": [
         "/_authenticated/backups"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#AddFeedDialog": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#AddFolderDialog": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#AddRuleDialog": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#EditRuleDialog": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#FeedsTab": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#RulePreviewSheet": {
-      "routes": [
-        "/_authenticated/rss"
       ],
       "steps": []
     },

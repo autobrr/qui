@@ -82,4 +82,22 @@ describe("ThemeLayoutSettings", () => {
     expect(split.hasAttribute("disabled")).toBe(true)
     expect(screen.getByText("themes.layout.splitNeedsSync")).toBeTruthy()
   })
+
+  it("flips the switch before the slot write answers, and back when it fails", async () => {
+    let fail: (error: Error) => void = () => {}
+    mockApi.getThemeSettings.mockResolvedValue({ default: { themeId: "minimal", mode: "light" } })
+    mockApi.updateThemeSettings.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+    renderSettings()
+
+    const split = screen.getByRole("switch", { name: "themes.layout.mobileSplit" })
+    await waitFor(() => expect(split.hasAttribute("disabled")).toBe(false))
+    await act(async () => split.click())
+
+    await waitFor(() => expect(split.getAttribute("aria-checked")).toBe("true"))
+    expect(mockApi.updateThemeSettings).toHaveBeenCalledTimes(1)
+
+    await act(async () => fail(new Error("offline")))
+
+    await waitFor(() => expect(split.getAttribute("aria-checked")).toBe("false"))
+  })
 })

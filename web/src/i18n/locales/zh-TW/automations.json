@@ -174,6 +174,17 @@
       "Mode": "模式",
       "Files": "檔案"
     },
+    "fieldTypes": {
+      "string": "文字",
+      "float": "數字",
+      "integer": "整數",
+      "percentage": "百分比",
+      "bytes": "大小",
+      "duration": "時長",
+      "speed": "速度",
+      "boolean": "是/否",
+      "choice": "選項"
+    },
     "operators": {
       "equals": "等於",
       "notEquals": "不等於",
@@ -240,6 +251,12 @@
       "remoteInstance": "遠端實例不可用",
       "filesystemAccess": "需要檔案系統存取權限。請在實例設定中啟用「本機檔案系統存取」或設定 SSH 存取。"
     },
-    "ruleSkip": "不會在此執行個體上執行：{{field}} 需要 {{requires}}。"
+    "ruleSkip": "不會在此執行個體上執行：{{field}} 需要 {{requires}}。",
+    "loadingCategories": "正在載入分類…",
+    "removeCondition": "移除條件",
+    "removeGroup": "移除組",
+    "dragCondition": "拖曳條件",
+    "switchToOr": "改為符合任一條件（OR）",
+    "switchToAnd": "改為符合所有條件（AND）"
   }
 }

@@ -41,9 +41,11 @@ interface CategoryPickerProps {
   categories: Record<string, Category> | undefined
   value: string
   onChange: (value: string) => void
+  allowNone?: boolean
+  disabled?: boolean
 }
 
-export function CategoryPicker({ id, categories, value, onChange }: CategoryPickerProps) {
+export function CategoryPicker({ id, categories, value, onChange, allowNone = true, disabled = false }: CategoryPickerProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const [open, setOpen] = useState(false)
@@ -77,6 +79,7 @@ export function CategoryPicker({ id, categories, value, onChange }: CategoryPick
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          disabled={disabled}
           className="w-full justify-between font-normal h-10"
         >
           <span className={cn("truncate", !value && "text-muted-foreground")}>
@@ -98,7 +101,7 @@ export function CategoryPicker({ id, categories, value, onChange }: CategoryPick
         />
         <ResponsiveCommandList>
           <PickerList>
-            {!query.trim() && (
+            {allowNone && !query.trim() && (
               <PickerItem
                 value="__none__"
                 selected={!value}

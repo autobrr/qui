@@ -29,7 +29,11 @@
     "noIndexersTitle": "尚未設定索引器",
     "noIndexersBody": "新增索引器後，即可在此頁面搜尋。",
     "noIndexersAction": "新增索引器",
-    "indexersFailed": "載入索引器失敗"
+    "indexersFailed": "載入索引器失敗",
+    "allOffTitle_one": "你的索引器已關閉",
+    "allOffTitle_other": "全部 {{count}} 個索引器都已關閉",
+    "allOffBody": "開啟一個索引器，即可在此頁面搜尋它。",
+    "allOffAction": "在設定中管理索引器"
   },
   "searchForm": {
     "advanced": "進階",
@@ -101,7 +105,8 @@
     "offset": {
       "label": "偏移量",
       "placeholder": "0"
-    }
+    },
+    "paging": "分頁"
   },
   "results": {
     "count_other": "{{count}} 筆結果",
@@ -117,7 +122,6 @@
     "partialHint": "部分索引器未回應。重新整理即可再次查詢。",
     "refresh": "重新整理",
     "refreshFromIndexers": "從索引器重新整理",
-    "refreshCooldown": "稍後即可再次重新整理",
     "showMore": "顯示更多",
     "shownOf": "已顯示 {{shown}}/{{total}}",
     "categoryFallback": "分類 {{id}}",
@@ -129,7 +133,19 @@
     "retry": "重試",
     "idleTitle": "搜尋您的索引器",
     "idleHint": "輸入標題、IMDb ID（例如 tt1234567）或 TVDb ID（例如 tvdb 123456）。",
-    "free": "免費"
+    "free": "免費",
+    "progress_one": "{{count}} 個索引器中已有 {{answered}} 個回應",
+    "progress_other": "{{count}} 個索引器中已有 {{answered}} 個回應",
+    "waitingOn": "正在等待",
+    "waitingMore": "另外 {{count}} 個",
+    "waitQueued": "排隊中",
+    "waitRateLimited": "請求受限，還剩 {{time}}",
+    "partialNamed_one": "{{count}} 個索引器未回應：",
+    "partialNamed_other": "{{count}} 個索引器未回應：",
+    "retryMissing_one": "再次查詢",
+    "retryMissing_other": "再次查詢這 {{count}} 個",
+    "refreshCooldownIn": "{{seconds}} 秒後可再次重新整理",
+    "retryMissingShort": "再次查詢"
   },
   "facets": {
     "collection": "服務",
@@ -155,7 +171,8 @@
     "openIndexer": "在索引器上開啟",
     "copyTitle": "複製標題",
     "discount": "{{percent}}%",
-    "upload": "{{factor}}× 上傳"
+    "upload": "{{factor}}× 上傳",
+    "addedTo": "已新增到 {{name}}"
   },
   "bulk": {
     "label": "已選結果",

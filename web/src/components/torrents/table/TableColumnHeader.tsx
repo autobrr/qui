@@ -9,7 +9,7 @@ import type { ColumnFilter } from "@/lib/column-filter-utils"
 import { closestCenter, DndContext } from "@dnd-kit/core"
 import { restrictToHorizontalAxis } from "@dnd-kit/modifiers"
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable"
-import type { Dispatch, SetStateAction } from "react"
+import { useCallback, type Dispatch, type SetStateAction } from "react"
 import { DraggableTableHeader } from "../DraggableTableHeader"
 import type { TorrentTable } from "../tanstackTableFeatures"
 
@@ -36,6 +36,21 @@ export function TableColumnHeader({
   showRowGutter,
   stretchedColumnId,
 }: TableColumnHeaderProps) {
+  const handleFilterChange = useCallback((columnId: string, filter: ColumnFilter | null) => {
+    if (filter === null) {
+      setColumnFilters(columnFilters.filter(f => f.columnId !== columnId))
+    } else {
+      const existing = columnFilters.findIndex(f => f.columnId === columnId)
+      if (existing >= 0) {
+        const newFilters = [...columnFilters]
+        newFilters[existing] = filter
+        setColumnFilters(newFilters)
+      } else {
+        setColumnFilters([...columnFilters, filter])
+      }
+    }
+  }, [columnFilters, setColumnFilters])
+
   if (viewMode === "compact") {
     return null
   }
@@ -67,20 +82,7 @@ export function TableColumnHeader({
                     columnFilters={columnFilters}
                     viewMode={viewMode}
                     stretched={header.column.id === stretchedColumnId}
-                    onFilterChange={(columnId, filter) => {
-                      if (filter === null) {
-                        setColumnFilters(columnFilters.filter(f => f.columnId !== columnId))
-                      } else {
-                        const existing = columnFilters.findIndex(f => f.columnId === columnId)
-                        if (existing >= 0) {
-                          const newFilters = [...columnFilters]
-                          newFilters[existing] = filter
-                          setColumnFilters(newFilters)
-                        } else {
-                          setColumnFilters([...columnFilters, filter])
-                        }
-                      }
-                    }}
+                    onFilterChange={handleFilterChange}
                   />
                 ))}
               </div>

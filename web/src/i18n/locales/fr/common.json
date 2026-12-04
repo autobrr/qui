@@ -16,9 +16,10 @@
     "generalSettings": "Paramètres généraux",
     "manageInstances": "Gérer les instances",
     "appearance": "Apparence",
-    "instanceBackups": "Sauvegardes d'instances",
     "backToSite": "Retour à getqui.com",
-    "docs": "Docs"
+    "docs": "Docs",
+    "searchIndexersFailing_one": "{{count}} indexeur a échoué à son dernier test",
+    "searchIndexersFailing_other": "{{count}} indexeurs ont échoué à leur dernier test"
   },
   "sidebar": {
     "instances": "Instances",
@@ -36,7 +37,9 @@
     "hideSidebar": "Masquer la barre latérale",
     "showSidebar": "Afficher la barre latérale",
     "keepOpen": "Garder la barre latérale ouverte",
-    "menu": "Menu"
+    "menu": "Menu",
+    "addInstance": "Ajouter une instance…",
+    "enableInstance": "Activer une instance"
   },
   "problemReports": {
     "reportProblem": "Signaler un problème",
@@ -55,7 +58,8 @@
         "unsupported": "Choisissez une image PNG, JPEG ou WebP.",
         "unreadable": "qui n'a pas pu lire cette image.",
         "tooLarge": "L'image dépasse 10 Mo."
-      }
+      },
+      "signInFirst": "Connectez-vous pour joindre une image"
     },
     "subject": {
       "notice": "Avis système",
@@ -80,7 +84,6 @@
     "view": "Voir",
     "whatGetsSent": "Ce qui est envoyé",
     "whatGetsSentNote": "qui remplit ces données. Rien ne quitte qui tant que vous n'envoyez pas le rapport.",
-    "loadingFacts": "Chargement des détails...",
     "factsFailed": "Impossible de charger les détails : {{message}}",
     "facts": {
       "version": "Version",
@@ -215,7 +218,9 @@
       "deleteFailed": "Impossible de supprimer le rapport : {{message}}",
       "empty": "Aucun rapport envoyé.",
       "back": "Retour au rapport"
-    }
+    },
+    "sendingWithImage": "Envoi avec l'image",
+    "sendingPercent": "Envoi de l'image… {{percent}} %"
   },
   "header": {
     "currentInstance": "Instance actuelle : {{name}}. Cliquez pour changer d'instance.",
@@ -232,7 +237,7 @@
     "tasksForInstance": "Tâches pour l'instance",
     "settingsForInstance": "Paramètres pour l'instance",
     "clearSearch": "Effacer la recherche",
-    "searchTorrents": "Rechercher des torrents...",
+    "searchTorrents": "Rechercher nom, catégorie, étiquette…",
     "globPattern": "Motif Glob...",
     "smartSearchTitle": "Fonctionnalités de recherche intelligente :",
     "smartSearchGlob": "Motifs Glob :",
@@ -244,7 +249,7 @@
     "smartSearchDots": "Gère les points, tirets bas et crochets",
     "smartSearchFields": "Recherche dans le nom, la catégorie et les étiquettes",
     "smartSearchEnter": "Appuyez sur Entrée pour une recherche instantanée",
-    "smartSearchAuto": "Recherche auto. après une pause de 500ms",
+    "smartSearchAuto": "Recherche auto. après une pause de 250ms",
     "smartSearchShortcut": "Appuyez sur {{shortcutKey}} pour aller à la recherche",
     "smartSearchPalette": "Appuyez sur {{shortcutKey}} pour ouvrir la palette de commandes",
     "torrentCreationTasksTitle": "Tâches de création de torrents",
@@ -295,7 +300,6 @@
     "qbittorrentClients": "Clients qBittorrent",
     "instances": "Instances",
     "loading": "Chargement...",
-    "noActiveClients": "Aucun client actif",
     "updateAvailable": "Mise à jour disponible",
     "updateVersion": "Version {{version}}",
     "rssRunning": "RSS cross-seed en cours d'exécution",
@@ -303,7 +307,15 @@
     "scanRunning": "Analyse en cours",
     "logout": "Déconnexion",
     "version": "Version {{version}}",
-    "viewOnGitHub": "Voir sur GitHub"
+    "viewOnGitHub": "Voir sur GitHub",
+    "addInstance": "Ajouter",
+    "enableInstance": "Activer",
+    "more": "Plus",
+    "find": "Trouver",
+    "groupPages": "Pages",
+    "groupApp": "Application",
+    "disconnectedCount_one": "{{count}} instance déconnectée",
+    "disconnectedCount_other": "{{count}} instances déconnectées"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -378,7 +390,8 @@
     "switchedToMode": "Passé en mode {{mode}}",
     "switchedToTheme": "Passé au thème {{theme}}",
     "switchedToThemeVariation": "Passé au thème {{theme}} ({{variation}})",
-    "premiumThemeError": "Ce thème nécessite une licence. Ouvrez Paramètres → Thèmes pour activer une licence."
+    "premiumThemeError": "Ce thème nécessite une licence. Ouvrez Paramètres → Thèmes pour activer une licence.",
+    "unlockThemes": "Débloquer des thèmes"
   },
   "updateBanner": {
     "updateAvailable": "Mise à jour disponible",
@@ -543,12 +556,15 @@
       "effect": "qui a trouvé une erreur qui demande une action de votre part.",
       "fix": "Le journal de qui contient les détails.",
       "menuFix": "Lisez le journal de qui"
-    }
+    },
+    "dismissFailed": "Impossible d'ignorer l'avis"
   },
   "databaseShrink": {
     "done": "Fichier de base de données réduit de {{before}} à {{after}}",
     "nextStart": "La réduction aura lieu au prochain démarrage de qui",
-    "failed": "Impossible de demander la réduction"
+    "failed": "Impossible de demander la réduction",
+    "overlayTitle": "Réduction de la base de données…",
+    "overlayDetail": "Cela peut prendre quelques minutes sur une grande base de données. La page se recharge quand qui répond à nouveau."
   },
   "pageVersion": {
     "updated": "qui est maintenant en {{version}}",
@@ -565,7 +581,9 @@
     "reportTo": "n'hésitez pas à le signaler sur notre",
     "githubRepository": "dépôt GitHub",
     "getBackOnTrack": "Sinon, laissez-nous vous remettre sur le bon chemin !",
-    "returnToDashboard": "Retour au tableau de bord"
+    "returnToDashboard": "Retour au tableau de bord",
+    "path": "Aucune page à",
+    "openPalette": "Rechercher des pages…"
   },
   "magnetHandler": {
     "registerPrompt": "Enregistrer qui comme gestionnaire de liens magnet",
@@ -662,7 +680,8 @@
       "help": "Votre clé de mécène figure sur la page de paiement et dans l'e-mail contenant votre reçu.",
       "label": "Clé de mécène",
       "submit": "Ajouter la clé",
-      "back": "Retour"
+      "back": "Retour",
+      "activating": "Activation…"
     },
     "ended": "La clé de mécène de ce serveur n'est plus valide. qui la vérifie à nouveau chaque jour. Si votre soutien a pris fin, vous gardez votre licence des thèmes. Retrouvez sa clé sur le <portal>portail des licences</portal>, puis ajoutez-la dans Paramètres, sous Thèmes.",
     "removeKey": "Retirer la clé de mécène de ce serveur",
@@ -690,6 +709,11 @@
       "hiddenToastDescription": "qui ne demandera plus. Réaffichez le raccourci dans Paramètres, sous Application.",
       "notForYou": "Pas pour vous ? <reminder>Désactivez le rappel annuel</reminder> ou <heart>masquez le cœur</heart>. Les paramètres permettent de rétablir les deux.",
       "notForYouHeart": "Pas pour vous ? <heart>Masquez le cœur</heart>. Les paramètres permettent de le rétablir."
+    },
+    "removeKeyConfirm": {
+      "title": "Retirer la clé de soutien ?",
+      "description": "Ce serveur perd l'accès de soutien jusqu'à ce que vous ajoutiez à nouveau la clé.",
+      "confirm": "Retirer la clé de soutien"
     }
   },
   "labels": {
@@ -729,5 +753,17 @@
   "clientSettings": {
     "syncFailed": "Vos réglages ne sont pas parvenus au serveur. Les autres navigateurs affichent encore les anciens.",
     "tryAgain": "Réessayer"
+  },
+  "auth": {
+    "unreachableTitle": "Impossible de joindre qui",
+    "unreachableDescription": "qui ne répond pas. Il redémarre peut-être après une mise à jour, ou le réseau est coupé.",
+    "retry": "Réessayer",
+    "retrying": "Nouvel essai…"
+  },
+  "routeError": {
+    "title": "Cette page a rencontré une erreur",
+    "description": "Rechargez la page. Si l'erreur revient, signalez-la pour que les mainteneurs puissent la corriger.",
+    "reload": "Recharger la page",
+    "report": "Signaler un problème…"
   }
 }

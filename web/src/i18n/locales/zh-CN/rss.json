@@ -6,8 +6,6 @@
     "description": "添加 qBittorrent 实例以管理 RSS 订阅源和自动下载规则。"
   },
   "selectInstance": {
-    "title": "选择实例",
-    "description": "选择一个 qBittorrent 实例以管理其 RSS 订阅源和自动下载规则。",
     "placeholder": "选择实例"
   },
   "warnings": {
@@ -28,7 +26,6 @@
     "unread": "{{count}} 条未读",
     "markAllAsRead": "全部标记为已读",
     "selectFeed": "选择一个订阅源以查看文章",
-    "noFeeds": "尚未配置 RSS 订阅源。添加一个订阅源以开始使用。",
     "noArticles": "此订阅源中没有文章",
     "searchArticles": "搜索文章……",
     "noMatchingArticles": "没有匹配的文章",
@@ -36,33 +33,61 @@
     "retry": "重试",
     "refresh": "刷新",
     "rename": "重命名",
-    "editUrl": "编辑 URL",
+    "editUrl": "编辑 URL…",
     "openUrl": "打开 URL",
-    "remove": "移除",
-    "removeFolder": "移除文件夹",
+    "remove": "移除…",
+    "removeFolder": "移除文件夹…",
     "byAuthor": "作者 {{author}}",
-    "downloadTorrent": "下载种子",
     "openLink": "打开链接",
     "markAsRead": "标记为已读",
-    "toggleDetails": "切换详情"
+    "toggleDetails": "切换详情",
+    "refreshing": "正在刷新",
+    "fetchFailed": "qBittorrent 无法获取此订阅源。请检查 URL，然后刷新。",
+    "feedCount_one": "{{count}} 个订阅源",
+    "feedCount_other": "{{count}} 个订阅源",
+    "addTorrent": "添加种子…",
+    "showArticles": "显示",
+    "unreadFilter": "未读",
+    "allRead": "没有未读文章",
+    "updated": "更新于 {{time}}",
+    "emptyTitle": "添加 RSS 订阅源",
+    "emptyHint": "qBittorrent 获取其文章，你的规则会下载匹配的文章。",
+    "readFilter": "已读"
   },
   "rules": {
     "reprocess": "重新处理",
     "reprocessTooltip": "对所有未读文章重新检查规则",
     "addRule": "添加规则",
-    "noRules": "尚未配置自动下载规则。添加一条规则以自动从订阅源下载种子。",
     "failedToLoadRules": "加载 RSS 规则失败",
     "retry": "重试",
     "noFilters": "无筛选器",
     "smartBadge": "智能",
     "previewMatches": "预览匹配",
     "editRule": "编辑规则",
-    "removeRule": "移除规则"
+    "removeRule": "移除规则…",
+    "emptyTitle": "添加自动下载规则",
+    "emptyHint": "规则会下载其订阅源中符合筛选条件的文章。",
+    "regexBadge": "正则",
+    "noFeeds": "无订阅源：永不匹配",
+    "summary": {
+      "match_one": "{{count}} 个匹配词",
+      "match_other": "{{count}} 个匹配词",
+      "exclude_one": "{{count}} 个排除词",
+      "exclude_other": "{{count}} 个排除词",
+      "episodes": "剧集 {{filter}}"
+    },
+    "removeDialog": {
+      "title": "移除规则 {{name}}？",
+      "description": "qBittorrent 会忘记此规则及其已匹配的剧集。它添加的种子会保留。",
+      "confirm": "移除规则"
+    }
   },
   "rulePreview": {
     "title": "匹配的文章",
     "description": "与规则「{{ruleName}}」匹配的文章",
-    "noMatching": "未找到匹配的文章"
+    "noMatching": "未找到匹配的文章",
+    "matches_one": "{{count}} 个匹配",
+    "matches_other": "{{count}} 个匹配"
   },
   "ruleForm": {
     "mustContain": "必须包含",
@@ -93,7 +118,9 @@
     "addStopped": "添加时暂停",
     "alwaysAddStopped": "始终暂停添加",
     "neverAddStopped": "从不暂停添加",
-    "lastMatch": "最近匹配"
+    "lastMatch": "最近匹配",
+    "useRegexHelp": "将“必须包含”和“不得包含”视为正则表达式。关闭时，* 和 ? 为通配符，| 分隔各个词。",
+    "advanced": "高级"
   },
   "addFeedDialog": {
     "title": "添加 RSS 订阅源",
@@ -148,11 +175,13 @@
     "downloadRepack": "下载 REPACK/PROPER"
   },
   "sseStatus": {
-    "live": "SSE 已连接",
-    "connecting": "SSE 连接中",
+    "live": "实时",
+    "connecting": "正在连接",
     "reconnecting": "重新连接中",
     "reconnectingAttempt": "重新连接中（{{attempt}}/5）",
-    "disconnected": "已断开"
+    "disconnected": "更新已暂停",
+    "liveHint": "qBittorrent 获取订阅源时列表会随之更新。",
+    "disconnectedHint": "实时更新在 5 次尝试失败后已停止。选择以重新连接。"
   },
   "toast": {
     "liveRssDisconnected": "RSS 实时更新已断开",
@@ -160,37 +189,34 @@
     "failedToEnableProcessing": "启用 RSS 处理失败",
     "rssAutoDownloadEnabled": "RSS 自动下载已启用",
     "failedToEnableAutoDownload": "启用 RSS 自动下载失败",
-    "refreshingAllFeeds": "正在刷新所有订阅源……",
     "failedToRefreshFeeds": "刷新订阅源失败",
     "rulesReprocessed": "规则已重新处理 - 将对照所有规则检查未读文章",
     "failedToReprocessRules": "重新处理规则失败",
-    "feedRemoved": "订阅源已移除",
     "failedToRemoveFeed": "移除订阅源失败",
-    "feedRefreshed": "订阅源刷新已触发",
     "failedToRefreshFeed": "刷新订阅源失败",
-    "markedAllAsRead": "已将所有文章标记为已读",
     "failedToMarkAsRead": "标记全部已读失败",
-    "feedRenamed": "订阅源已重命名",
     "failedToRenameFeed": "重命名订阅源失败",
-    "feedUrlUpdated": "订阅源 URL 已更新",
     "failedToUpdateUrl": "更新订阅源 URL 失败",
     "failedToMarkSingleAsRead": "标记为已读失败",
-    "ruleToggled": "规则已{{state}}",
-    "ruleStateEnabled": "启用",
-    "ruleStateDisabled": "禁用",
     "failedToUpdateRule": "更新规则失败",
-    "ruleRemoved": "规则已移除",
     "failedToRemoveRule": "移除规则失败",
     "urlRequired": "URL 为必填项",
     "feedAdded": "订阅源已添加",
     "failedToAddFeed": "添加订阅源失败",
     "folderNameRequired": "文件夹名称为必填项",
-    "folderCreated": "文件夹已创建",
     "failedToCreateFolder": "创建文件夹失败",
     "ruleNameRequired": "规则名称为必填项",
-    "ruleCreated": "规则已创建",
     "failedToCreateRule": "创建规则失败",
-    "ruleUpdated": "规则已更新",
-    "failedToUpdateRuleEdit": "更新规则失败"
+    "failedToUpdateRuleEdit": "更新规则失败",
+    "failedToRemoveFolder": "移除文件夹失败"
+  },
+  "removeDialog": {
+    "feedTitle": "移除订阅源 {{name}}？",
+    "feedDescription": "qBittorrent 会移除此订阅源及其文章和已读状态。它添加的种子会保留。",
+    "confirmFeed": "移除订阅源",
+    "folderTitle_one": "移除 {{name}} 及其 {{count}} 个订阅源？",
+    "folderTitle_other": "移除 {{name}} 及其 {{count}} 个订阅源？",
+    "folderDescription": "qBittorrent 会移除此文件夹、其中的每个订阅源及其文章。它们添加的种子会保留。",
+    "confirmFolder": "移除文件夹"
   }
 }

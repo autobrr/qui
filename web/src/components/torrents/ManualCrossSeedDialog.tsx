@@ -12,10 +12,10 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useCrossSeedInstanceOf } from "@/hooks/useCrossSeedInstanceOf"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
@@ -31,6 +31,18 @@ import { AlertTriangle, FileUp } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { CategoryPicker, TagPicker } from "./AddTorrentPickers"
+import { manualApplyBlocker, type ManualApplyBlocker } from "./manual-apply-blocker"
+
+const blockerKeys = {
+  pickFile: "manualCrossSeed.disabledReason.pickFile",
+  readingFile: "manualCrossSeed.disabledReason.readingFile",
+  noTarget: "manualCrossSeed.disabledReason.noTarget",
+  checking: "manualCrossSeed.disabledReason.checking",
+  checkFailed: "manualCrossSeed.disabledReason.checkFailed",
+  packNotReady: "manualCrossSeed.disabledReason.packNotReady",
+  comparing: "manualCrossSeed.disabledReason.comparing",
+} as const satisfies Record<Exclude<ManualApplyBlocker["kind"], "assemblyUnavailable">, string>
 
 interface ManualCrossSeedDialogProps {
   instanceId: number
@@ -63,7 +75,6 @@ export function ManualCrossSeedDialog({
   const [pinnedHash, setPinnedHash] = useState<string | null>(null)
   const [categoryEdit, setCategoryEdit] = useState<string | null>(null)
   const [tagsEdit, setTagsEdit] = useState<string[] | null>(null)
-  const [newTag, setNewTag] = useState("")
   const [pickerSearch, setPickerSearch] = useState("")
   const [showPicker, setShowPicker] = useState(false)
 
@@ -145,9 +156,6 @@ export function ManualCrossSeedDialog({
     ? preview?.defaultCategory ?? suggestQuery.data?.defaultCategory ?? ""
     : selectedProposal?.category ?? ""))
   const selectedTags = tagsEdit ?? proposalsQuery.data?.defaultTags ?? []
-  const toggleTag = (tag: string) => {
-    setTagsEdit(selectedTags.includes(tag) ? selectedTags.filter(item => item !== tag) : [...selectedTags, tag])
-  }
 
   const debouncedPickerSearch = useDebounce(pickerSearch, 300)
   const pickerQuery = useQuery({
@@ -214,7 +222,6 @@ export function ManualCrossSeedDialog({
       setPinnedHash(null)
       setCategoryEdit(null)
       setTagsEdit(null)
-      setNewTag("")
       setPickerSearch("")
       setShowPicker(false)
     }
@@ -242,16 +249,27 @@ export function ManualCrossSeedDialog({
   const completePickerTorrents = (pickerQuery.data?.torrents ?? []).filter(torrent => torrent.progress >= 1)
 
   const zeroOverlap = selectedProposal !== undefined && selectedProposal.overlapBytes === 0
-  const categoryNames = Object.keys(metadata?.categories ?? {}).sort()
   const availableTags = Array.from(new Set([
     ...(metadata?.tags ?? []),
     ...(proposalsQuery.data?.defaultTags ?? []),
-    ...selectedTags,
-  ])).sort()
+  ]))
   const assemblyReason = (reason: string) => {
     const routeStatusKey = crossSeedRouteStatusKeys[reason]
     return routeStatusKey ? t(routeStatusKey) : t(`manualCrossSeed.pack.reasons.${reason}`, { defaultValue: t("manualCrossSeed.pack.checkFailed") })
   }
+  const applyBlocker = manualApplyBlocker({
+    hasFile: activeFile !== null,
+    fileRead: Boolean(torrentData),
+    targetCount: effectiveSelectedHashes.length,
+    assembling,
+    assemblyUnavailable,
+    checkRunning: checkQuery.isFetching,
+    checkFailed: checkQuery.isError,
+    packReady: preview?.ready ?? false,
+    proposalFound: selectedProposal !== undefined,
+  })
+  const blockerText = (blocker: ManualApplyBlocker) =>
+    blocker.kind === "assemblyUnavailable" ? assemblyReason(blocker.reason) : t(blockerKeys[blocker.kind])
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -277,9 +295,35 @@ export function ManualCrossSeedDialog({
                   setPinnedHash(null)
                   setCategoryEdit(null)
                   setTagsEdit(null)
-                  setNewTag("")
                 }}
               />
+            </div>
+          )}
+
+          {activeFile && !source && !proposalsQuery.isError && (
+            <div aria-busy="true" className="space-y-4">
+              <p className="text-sm text-muted-foreground">{t("manualCrossSeed.loadingProposals")}</p>
+              <div className="flex items-start gap-2 rounded-md border p-3">
+                <Skeleton className="mt-0.5 size-4 shrink-0" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-3.5 w-1/3" />
+                </div>
+              </div>
+              {!preselectedTarget && (
+                <div className="space-y-1 rounded-md border p-1">
+                  <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/4" /></div>
+                  <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/4" /></div>
+                  <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-3/5" /><Skeleton className="h-3 w-1/4" /></div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {preselectedTarget && !source && (
+            <div className="space-y-2">
+              <Label>{t("manualCrossSeed.targetLabel")}</Label>
+              <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm break-words">{targetName(preselectedTarget)}</p>
             </div>
           )}
 
@@ -287,7 +331,7 @@ export function ManualCrossSeedDialog({
             <div className="flex items-start gap-2 rounded-md border p-3 text-sm">
               <FileUp className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
               <div className="min-w-0">
-                <p className="truncate font-medium">{incognito.torrentName({ hash: "", name: source.sourceName })}</p>
+                <p className="font-medium break-words">{incognito.torrentName({ hash: "", name: source.sourceName })}</p>
                 <p className="text-muted-foreground">
                   {t("manualCrossSeed.sourceSummary", {
                     size: formatBytes(source.sourceSize),
@@ -298,9 +342,6 @@ export function ManualCrossSeedDialog({
             </div>
           )}
 
-          {activeFile && proposalsQuery.isLoading && (
-            <p className="text-sm text-muted-foreground">{t("manualCrossSeed.loadingProposals")}</p>
-          )}
           {activeFile && proposalsQuery.isError && (
             <p className="text-sm text-destructive">
               {proposalsQuery.error instanceof Error ? incognito.reason(proposalsQuery.error.message) : t("manualCrossSeed.proposalsFailed")}
@@ -350,7 +391,7 @@ export function ManualCrossSeedDialog({
                             isSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted"
                           }`}
                         >
-                          <span className="block truncate">{incognito.torrentName(proposal)}</span>
+                          <span className="block break-words">{incognito.torrentName(proposal)}</span>
                           {proposal.size > 0 && <span className="block text-xs text-muted-foreground">
                             {formatBytes(proposal.size)} · {t("manualCrossSeed.overlap", { percent: overlapPercent(proposal.overlapFraction) })}
                           </span>}
@@ -386,7 +427,7 @@ export function ManualCrossSeedDialog({
                           onClick={() => handlePickFromSearch(torrent.hash, torrent.name)}
                           className="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
                         >
-                          <span className="block truncate">{incognito.torrentName(torrent)}</span>
+                          <span className="block break-words">{incognito.torrentName(torrent)}</span>
                           <span className="block text-xs text-muted-foreground">{formatBytes(torrent.size)}</span>
                         </button>
                       ))}
@@ -430,27 +471,15 @@ export function ManualCrossSeedDialog({
           {(selectedProposal || assembling) && (
             <div className="space-y-3">
               <div className="space-y-2">
-                <Label>{t("manualCrossSeed.category")}</Label>
-                <Select
-                  value={categoryValue === "" ? "__none__" : categoryValue}
-                  onValueChange={value => setCategoryEdit(value === "__none__" ? "" : value)}
+                <Label htmlFor="manual-cross-seed-category">{t("manualCrossSeed.category")}</Label>
+                <CategoryPicker
+                  id="manual-cross-seed-category"
+                  categories={metadata?.categories}
+                  value={categoryValue}
+                  onChange={setCategoryEdit}
+                  allowNone={assembling || (selectedProposal?.category ?? "") === ""}
                   disabled={pinnedCategory !== ""}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(assembling || (selectedProposal?.category ?? "") === "") && (
-                      <SelectItem value="__none__">{t("manualCrossSeed.noCategory")}</SelectItem>
-                    )}
-                    {categoryNames.map(name => (
-                      <SelectItem key={name} value={name}>{incognito.category(name)}</SelectItem>
-                    ))}
-                    {categoryValue !== "" && !categoryNames.includes(categoryValue) && (
-                      <SelectItem value={categoryValue}>{incognito.category(categoryValue)}</SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
+                />
                 {pinnedCategory !== "" && (
                   <p className="text-xs text-muted-foreground">
                     {t("manualCrossSeed.pinnedCategory", { category: incognito.category(pinnedCategory) })}
@@ -459,39 +488,8 @@ export function ManualCrossSeedDialog({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="manual-cross-seed-new-tag">{t("manualCrossSeed.tags")}</Label>
-                <div className="flex flex-wrap gap-1.5">
-                  {availableTags.map(tag => {
-                    const isActive = selectedTags.includes(tag)
-                    return (
-                      <Badge
-                        key={tag}
-                        asChild
-                        variant={isActive ? "default" : "outline"}
-                        className="cursor-pointer select-none min-h-[44px] px-3 text-sm sm:min-h-0 sm:px-2 sm:text-xs"
-                      >
-                        <button type="button" onClick={() => toggleTag(tag)}>{incognito.tag(tag)}</button>
-                      </Badge>
-                    )
-                  })}
-                </div>
-                <Input
-                  id="manual-cross-seed-new-tag"
-                  enterKeyHint="done"
-                  value={newTag}
-                  onChange={event => setNewTag(event.target.value)}
-                  onKeyDown={event => {
-                    if (event.key === "Enter") {
-                      event.preventDefault()
-                      const tag = newTag.trim()
-                      if (tag !== "" && !selectedTags.includes(tag)) {
-                        setTagsEdit([...selectedTags, tag])
-                      }
-                      setNewTag("")
-                    }
-                  }}
-                  placeholder={t("manualCrossSeed.newTagPlaceholder")}
-                />
+                <Label htmlFor="manual-cross-seed-tags">{t("manualCrossSeed.tags")}</Label>
+                <TagPicker id="manual-cross-seed-tags" availableTags={availableTags} value={selectedTags} onChange={setTagsEdit} />
               </div>
 
               <div className="space-y-1">
@@ -511,13 +509,20 @@ export function ManualCrossSeedDialog({
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
             {t("manualCrossSeed.cancel")}
           </Button>
-          <Button
-            type="button"
-            disabled={!torrentData || effectiveSelectedHashes.length === 0 || applyMutation.isPending || (assembling ? !preview?.ready || checkQuery.isFetching || checkQuery.isError || Boolean(assemblyUnavailable) : !selectedProposal)}
-            onClick={() => applyMutation.mutate()}
-          >
-            {applyMutation.isPending ? t("manualCrossSeed.applying") : t("manualCrossSeed.apply")}
-          </Button>
+          {applyBlocker ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button type="button" disabled className="w-full">{t("manualCrossSeed.apply")}</Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs">{blockerText(applyBlocker)}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Button type="button" pending={applyMutation.isPending} onClick={() => applyMutation.mutate()}>
+              {applyMutation.isPending ? t("manualCrossSeed.applying") : t("manualCrossSeed.apply")}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

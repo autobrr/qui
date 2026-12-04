@@ -118,7 +118,7 @@ export function HeaderInstanceTitle({
                 >
                   <InstanceMarkIcon instanceId={instance.id} problem={!instance.connected} colored={instance.id !== selectedInstanceId} />
                   <span className="flex-1 truncate">{instance.name}</span>
-                  {!instance.connected && <span className="sr-only">{t("header.disconnected")}</span>}
+                  {!instance.connected && <span className="shrink-0 text-xs font-normal text-muted-foreground">{t("header.disconnected")}</span>}
                 </Link>
               </DropdownMenuItem>
             ))}

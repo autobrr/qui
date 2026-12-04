@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ListPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { api } from "@/lib/api"
-import { GLOBAL_RULES_QUERY_KEY } from "@/lib/workflow-scope"
+import { firstInstanceWhereItRuns, globalEditorInstanceIds, globalRulesQueryOptions } from "@/lib/workflow-scope"
 import { inCardOrder } from "@/lib/workflow-utils"
-import type { GlobalAutomation, InstanceResponse } from "@/types"
+import type { AutomationActivity, GlobalAutomation, InstanceResponse } from "@/types"
 import { useQuery } from "@tanstack/react-query"
-import { Loader2, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { GlobalDryRunDialog, RunGlobalWorkflowNowDialog } from "./GlobalRuleDialogs"
@@ -19,8 +20,9 @@ import { SortableRuleList, SortableRulePreview } from "./WorkflowRuleRow"
 
 interface GlobalWorkflowsItemProps {
   instances: InstanceResponse[]
-  isToggling: boolean
-  isReordering: boolean
+  togglingIds: ReadonlySet<number>
+  runningIds: ReadonlySet<number>
+  onWarmEditor: (instanceId: number) => void
   onReorder: (orderedIds: number[]) => void
   onToggle: (rule: GlobalAutomation, previewInstanceId: number | undefined) => void
   onDelete: (rule: GlobalAutomation) => void
@@ -29,17 +31,14 @@ interface GlobalWorkflowsItemProps {
   onExport: (rule: GlobalAutomation) => void
   onAdd: (startInstanceId: number) => void
   onEdit: (rule: GlobalAutomation, startInstanceId: number) => void
-}
-
-function firstInstanceWhereItRuns(rule: GlobalAutomation, instances: InstanceResponse[]): number | undefined {
-  const runs = instances.find(instance => !rule.willNotRunOn.some(skip => skip.instanceId === instance.id))
-  return (runs ?? instances[0])?.id
+  onShowResult: (instanceId: number, activity: AutomationActivity) => void
 }
 
 export function GlobalWorkflowsItem({
   instances,
-  isToggling,
-  isReordering,
+  togglingIds,
+  runningIds,
+  onWarmEditor,
   onReorder,
   onToggle,
   onDelete,
@@ -48,23 +47,25 @@ export function GlobalWorkflowsItem({
   onExport,
   onAdd,
   onEdit,
+  onShowResult,
 }: GlobalWorkflowsItemProps) {
   const { t } = useTranslation("instances")
   const [dryRunRule, setDryRunRule] = useState<{ rule: GlobalAutomation; instanceId: number } | null>(null)
   const [runNowRule, setRunNowRule] = useState<GlobalAutomation | null>(null)
-  const rulesQuery = useQuery({
-    queryKey: GLOBAL_RULES_QUERY_KEY,
-    queryFn: () => api.listGlobalAutomations(),
-    staleTime: 30000,
-  })
+  const rulesQuery = useQuery(globalRulesQueryOptions())
   const rules = inCardOrder(rulesQuery.data ?? [])
   const enabledCount = rules.filter(rule => rule.enabled).length
   const firstInstanceId = instances[0]?.id
+  const warmEditors = () => {
+    for (const instanceId of globalEditorInstanceIds(rules, instances)) onWarmEditor(instanceId)
+  }
   const addButton = (
     <Button
       variant="outline"
       size="sm"
       disabled={firstInstanceId === undefined}
+      onPointerEnter={warmEditors}
+      onFocus={warmEditors}
       onClick={() => {
         if (firstInstanceId !== undefined) onAdd(firstInstanceId)
       }}
@@ -89,23 +90,17 @@ export function GlobalWorkflowsItem({
 
       <AccordionContent className="px-6 pb-4">
         {rulesQuery.isError ? (
-          <div className="h-[100px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
-            <p className="text-sm text-destructive">{t("preferences.workflowsOverview.failedToLoadRules")}</p>
-            <p className="text-xs text-destructive/70 mt-1">{t("preferences.workflowsOverview.checkConnection")}</p>
-          </div>
+          <SectionError queries={[rulesQuery]} />
         ) : rulesQuery.isLoading ? (
-          <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("preferences.workflowsOverview.loadingRules")}
-          </div>
+          <ListPlaceholder rows={2} />
         ) : rules.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-6 text-center space-y-2 border border-dashed rounded-lg">
             <p className="text-sm text-muted-foreground">{t("preferences.workflowsOverview.global.empty")}</p>
             {addButton}
           </div>
         ) : (
-          <div className="space-y-2">
-            <SortableRuleList rules={rules} isReordering={isReordering} onReorder={onReorder}>
+          <div className="space-y-2" onPointerEnter={warmEditors} onFocus={warmEditors}>
+            <SortableRuleList rules={rules} onReorder={onReorder}>
               {(rule, disableDrag) => {
                 const previewInstanceId = firstInstanceWhereItRuns(rule, instances)
                 return (
@@ -115,7 +110,9 @@ export function GlobalWorkflowsItem({
                     willNotRunOn={rule.willNotRunOn}
                     onToggle={() => onToggle(rule, previewInstanceId)}
                     onEdit={previewInstanceId === undefined ? undefined : () => onEdit(rule, previewInstanceId)}
-                    isToggling={isToggling || (!rule.enabled && previewInstanceId === undefined)}
+                    isToggling={togglingIds.has(rule.id)}
+                    isRunning={runningIds.has(rule.id)}
+                    toggleDisabled={!rule.enabled && previewInstanceId === undefined}
                     onDelete={() => onDelete(rule)}
                     onRunDryRun={() => {
                       if (previewInstanceId !== undefined) setDryRunRule({ rule, instanceId: previewInstanceId })
@@ -140,9 +137,10 @@ export function GlobalWorkflowsItem({
           instances={instances}
           initialInstanceId={dryRunRule.instanceId}
           onClose={() => setDryRunRule(null)}
+          onShowResult={onShowResult}
         />
       )}
-      {runNowRule && <RunGlobalWorkflowNowDialog rule={runNowRule} onClose={() => setRunNowRule(null)} />}
+      {runNowRule && <RunGlobalWorkflowNowDialog rule={runNowRule} onClose={() => setRunNowRule(null)} onShowResult={onShowResult} />}
     </AccordionItem>
   )
 }

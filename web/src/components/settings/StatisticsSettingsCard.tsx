@@ -8,15 +8,17 @@ import { Field } from "@/components/kit/Field"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
 import { StatisticsDeleteHistory } from "@/components/settings/StatisticsDeleteHistory"
+import { transferHistoryStatusQuery } from "@/components/settings/tab-queries"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { api } from "@/lib/api"
+import { patchCache } from "@/lib/optimistic"
 import { formatBytes } from "@/lib/utils"
 import type { DetailRetentionDays, TransferHistorySettings, TransferHistorySettingsStatus } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-const TRANSFER_HISTORY_STATUS_QUERY_KEY = ["transfer-history", "settings-status"] as const
+const TRANSFER_HISTORY_STATUS_QUERY_KEY = transferHistoryStatusQuery.queryKey
 
 const RETENTIONS = [
   { days: 90, labelKey: "statistics.retention.days90" },
@@ -27,20 +29,15 @@ const RETENTIONS = [
 export function StatisticsSettingsCard() {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
-  const statusQuery = useQuery({
-    queryKey: TRANSFER_HISTORY_STATUS_QUERY_KEY,
-    queryFn: () => api.getTransferHistorySettingsStatus(),
-  })
+  const statusQuery = useQuery(transferHistoryStatusQuery)
   const mutation = useMutation({
     mutationFn: (settings: TransferHistorySettings) => api.updateTransferHistorySettings(settings),
-    onSuccess: async (settings) => {
-      await queryClient.cancelQueries({ queryKey: TRANSFER_HISTORY_STATUS_QUERY_KEY })
-      queryClient.setQueryData<TransferHistorySettingsStatus>(TRANSFER_HISTORY_STATUS_QUERY_KEY, (old) => old && { ...old, settings })
-      toast.success(t("statistics.toasts.saved"))
-    },
-    onError: (error) => {
+    onMutate: (settings) => patchCache<TransferHistorySettingsStatus>(queryClient, TRANSFER_HISTORY_STATUS_QUERY_KEY, (old) => ({ ...old, settings })),
+    onError: (error, _settings, rollback) => {
+      rollback?.()
       toast.error(error instanceof Error ? error.message : t("statistics.toasts.saveFailed"))
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TRANSFER_HISTORY_STATUS_QUERY_KEY, exact: true }),
   })
 
   const status = statusQuery.data
@@ -58,6 +55,7 @@ export function StatisticsSettingsCard() {
             label={t("statistics.recording.label")}
             help={t("statistics.recording.description")}
             checked={status.settings.recording}
+            pending={mutation.isPending}
             disabled={mutation.isPending}
             onCheckedChange={(recording) => save({ recording })}
           />

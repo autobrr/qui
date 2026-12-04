@@ -121,7 +121,7 @@ qui serves these endpoints from its sync manager for faster responses:
 | `/api/v2/torrents/properties` | Torrent properties |
 | `/api/v2/torrents/trackers` | Torrent trackers, with icon discovery |
 | `/api/v2/torrents/files` | Torrent file list |
-| `/api/v2/torrents/mediainfo` | MediaInfo report for a file on disk (qui-specific, needs **Local Filesystem Access**) |
+| `/api/v2/torrents/mediainfo` | MediaInfo report for a file on disk (qui-specific, needs **Local file access**) |
 
 #### How qui filters torrents/info
 
@@ -169,7 +169,7 @@ These endpoints proxy to qBittorrent and update qui's local state:
 
 qui accepts `/api/v2/torrents/add`, `/api/v2/app/setPreferences`, and each write in this table below `/api/v2/torrents/` only as a POST request, as qBittorrent 4.5 and later do. A request with another method gets `405 Method Not Allowed`, and qui sends nothing to qBittorrent.
 
-qui removes leftover folders only after qBittorrent answers with success, only on an instance with **Local Filesystem Access** or on a [remote instance](./ssh-access.md), and only for a request sent as a URL-encoded form. See [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents).
+qui removes leftover folders only after qBittorrent answers with success, only on an instance with **Local file access** or on a [remote instance](./ssh-access.md), and only for a request sent as a URL-encoded form. See [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents).
 
 #### Torrents that a Transfer or a Share holds
 

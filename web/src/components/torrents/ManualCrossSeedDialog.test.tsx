@@ -5,6 +5,7 @@
 
 import { api } from "@/lib/api"
 import type { ManualAssembleResponse, ManualCrossSeedProposalsResponse } from "@/types"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
@@ -54,7 +55,7 @@ const singleProposals: ManualCrossSeedProposalsResponse = { ...proposals, packMo
 function openDialog() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
-  return render(<RouterContextProvider router={router}><QueryClientProvider client={client}><ManualCrossSeedDialog instanceId={1} open onOpenChange={() => {}} initialFile={new File(["torrent"], "pack.torrent")} /></QueryClientProvider></RouterContextProvider>)
+  return render(<RouterContextProvider router={router}><QueryClientProvider client={client}><TooltipProvider><ManualCrossSeedDialog instanceId={1} open onOpenChange={() => {}} initialFile={new File(["torrent"], "pack.torrent")} /></TooltipProvider></QueryClientProvider></RouterContextProvider>)
 }
 
 it.each(["unsafe_piece_boundary", "layout_mismatch"])("explains %s and links only piece boundary failures to Rules", async reason => {
@@ -85,8 +86,9 @@ it("waits for the current preview and applies the selected set with editable cat
   await waitFor(() => expect(ui.getByText("/links/local")).toBeTruthy())
   expect(ui.queryByText("/old-path")).toBeNull()
   expect(ui.getByRole("combobox").hasAttribute("disabled")).toBe(false)
-  fireEvent.change(ui.getByLabelText("manualCrossSeed.tags"), { target: { value: "chosen" } })
-  fireEvent.keyDown(ui.getByLabelText("manualCrossSeed.tags"), { key: "Enter" })
+  fireEvent.click(ui.getByLabelText("manualCrossSeed.tags"))
+  fireEvent.change(ui.getByPlaceholderText("addTorrentDialog.options.tagsPlaceholder"), { target: { value: "chosen" } })
+  fireEvent.keyDown(ui.getByPlaceholderText("addTorrentDialog.options.tagsPlaceholder"), { key: "Enter" })
   fireEvent.click(ui.getByRole("button", { name: "manualCrossSeed.apply" }))
   await waitFor(() => expect(api.applyManualAssemble).toHaveBeenCalledWith({ instanceId: 1, torrentData: "torrent", targetHashes: ["e1", "e2"], category: "pack", tags: ["cross-seed", "chosen"] }))
   expect(api.applyManualCrossSeed).not.toHaveBeenCalled()
@@ -198,4 +200,23 @@ it("labels a routed assembly reason", async () => {
   const ui = openDialog()
 
   await waitFor(() => expect(ui.getByText("crossseed:routeStatus.unavailable")).toBeTruthy())
+})
+
+it("names the torrent it was opened on before a .torrent file is picked", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+  const ui = render(
+    <RouterContextProvider router={router}>
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <ManualCrossSeedDialog instanceId={1} open onOpenChange={() => {}} preselectedTarget={{ hash: "e1", name: "Cedar Harbor episode 1" }} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </RouterContextProvider>
+  )
+
+  expect(ui.getByText("manualCrossSeed.targetLabel")).toBeTruthy()
+  expect(ui.getByText("Cedar Harbor episode 1")).toBeTruthy()
+  expect(ui.getByRole("button", { name: "manualCrossSeed.apply" }).hasAttribute("disabled")).toBe(true)
+  expect(api.getManualCrossSeedProposals).not.toHaveBeenCalled()
 })

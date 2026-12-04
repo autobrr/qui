@@ -24,7 +24,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [mocks.incognito.on, () => {}] }))
 vi.mock("sonner", () => ({ toast: mocks.toast }))
-vi.mock("@/hooks/useTorrentDetailTab", () => ({ useTorrentDetailTab: () => mocks.tab }))
+vi.mock("@/hooks/useTorrentDetailTab", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/hooks/useTorrentDetailTab")>(),
+  useTorrentDetailTab: () => mocks.tab,
+}))
 vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => mocks.capabilities }))
 vi.mock("@/lib/cross-seed-utils", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/cross-seed-utils")>(),

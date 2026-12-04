@@ -29,7 +29,13 @@
     "noIndexersTitle": "Zatím žádné indexery",
     "noIndexersBody": "Přidejte indexer, abyste ho mohli prohledávat z této stránky.",
     "noIndexersAction": "Přidat indexery",
-    "indexersFailed": "Nepodařilo se načíst indexery"
+    "indexersFailed": "Nepodařilo se načíst indexery",
+    "allOffTitle_one": "Váš indexer je vypnutý",
+    "allOffTitle_few": "Všechny {{count}} indexery jsou vypnuté",
+    "allOffTitle_many": "Všech {{count}} indexerů je vypnutých",
+    "allOffTitle_other": "Všech {{count}} indexerů je vypnutých",
+    "allOffBody": "Zapněte indexer, abyste ho mohli prohledávat z této stránky.",
+    "allOffAction": "Spravovat indexery v Nastavení"
   },
   "searchForm": {
     "advanced": "Pokročilé",
@@ -101,7 +107,8 @@
     "offset": {
       "label": "Posun",
       "placeholder": "0"
-    }
+    },
+    "paging": "Stránkování"
   },
   "results": {
     "count_one": "{{count}} výsledek",
@@ -123,7 +130,6 @@
     "partialHint": "Některé indexery neodpověděly. Obnovením se jich zeptáte znovu.",
     "refresh": "Obnovit",
     "refreshFromIndexers": "Obnovit z indexerů",
-    "refreshCooldown": "Znovu obnovit můžete za chvíli",
     "showMore": "Zobrazit více",
     "shownOf": "Zobrazeno {{shown}} z {{total}}",
     "categoryFallback": "Kategorie {{id}}",
@@ -135,7 +141,25 @@
     "retry": "Zkusit znovu",
     "idleTitle": "Prohledejte své indexery",
     "idleHint": "Zadejte název, IMDb ID jako tt1234567 nebo TVDb ID jako tvdb 123456.",
-    "free": "Free"
+    "free": "Free",
+    "progress_one": "Odpověděl {{answered}} z {{count}} indexeru",
+    "progress_few": "Odpověděly {{answered}} z {{count}} indexerů",
+    "progress_many": "Odpovědělo {{answered}} z {{count}} indexerů",
+    "progress_other": "Odpovědělo {{answered}} z {{count}} indexerů",
+    "waitingOn": "Čeká se na",
+    "waitingMore": "+{{count}} další",
+    "waitQueued": "ve frontě",
+    "waitRateLimited": "omezení požadavků, zbývá {{time}}",
+    "partialNamed_one": "{{count}} indexer neodpověděl:",
+    "partialNamed_few": "{{count}} indexery neodpověděly:",
+    "partialNamed_many": "{{count}} indexerů neodpovědělo:",
+    "partialNamed_other": "{{count}} indexerů neodpovědělo:",
+    "retryMissing_one": "Zeptat se znovu",
+    "retryMissing_few": "Zeptat se těchto {{count}} znovu",
+    "retryMissing_many": "Zeptat se těchto {{count}} znovu",
+    "retryMissing_other": "Zeptat se těchto {{count}} znovu",
+    "refreshCooldownIn": "Znovu obnovit můžete za {{seconds}} s",
+    "retryMissingShort": "Zeptat se znovu"
   },
   "facets": {
     "collection": "Služba",
@@ -161,7 +185,8 @@
     "openIndexer": "Otevřít na indexeru",
     "copyTitle": "Kopírovat název",
     "discount": "{{percent}}%",
-    "upload": "{{factor}}× upload"
+    "upload": "{{factor}}× upload",
+    "addedTo": "Přidáno do {{name}}"
   },
   "bulk": {
     "label": "Vybrané výsledky",

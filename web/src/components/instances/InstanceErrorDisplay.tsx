@@ -54,6 +54,11 @@ export function InstanceErrorDisplay({ instance, onEdit }: { instance: InstanceR
               ))}
             </ul>
           </CollapsibleContent>
+          {!instance.hasDecryptionError && (
+            <Button variant="outline" size="sm" className="mt-2 max-sm:h-10" onClick={onEdit}>
+              {t("errorDisplay.editConnection")}
+            </Button>
+          )}
         </Collapsible>
       )}
     </div>

@@ -137,6 +137,6 @@
     "getStarted": "Comença afegint la teva primera instància de qBittorrent",
     "allDisabled": "Totes les instàncies estan desactivades",
     "enableInstance": "Activa una instància a Configuració → Instàncies per veure les estadístiques del tauler.",
-    "manageInstances": "Gestiona les instàncies"
+    "enableAction": "Obre la configuració de la instància"
   }
 }

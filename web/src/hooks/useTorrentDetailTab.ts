@@ -9,7 +9,7 @@ import { isNeverCompletedTimestamp } from "@/lib/dateTimeUtils"
 import { isStreamUsable, streamFallbackPollInterval } from "@/lib/sync-stream-state"
 import { resolveStreamRow } from "@/lib/torrent-utils"
 import type { SortedPeersResponse, Torrent, TorrentFile, TorrentProperties, TorrentStreamPayload, TorrentTracker, WebSeed } from "@/types"
-import { focusManager, useQuery, useQueryClient, type Query } from "@tanstack/react-query"
+import { focusManager, useQuery, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 
 export interface GeneralTabData {
@@ -32,6 +32,7 @@ export interface TorrentDetailTabResult<T extends TorrentDetailTab> {
   data: TabData[T] | undefined
   isLoading: boolean
   error: Error | null
+  retry: () => void
 }
 
 interface TabQuery {
@@ -57,6 +58,23 @@ const TAB_QUERIES: Record<TorrentDetailTab, TabQuery> = {
   webseeds: { key: "torrent-webseeds", staleTime: 30000, refetchInterval: false, fetch: (instanceId, hash) => api.getTorrentWebSeeds(instanceId, hash) },
 }
 
+const DETAIL_GC_TIME = 5 * 60 * 1000
+
+export function prefetchTorrentDetailTab(queryClient: QueryClient, instanceId: number, hash: string, tab: TorrentDetailTab): void {
+  const tabQuery = TAB_QUERIES[tab]
+  void queryClient.prefetchQuery({
+    queryKey: [tabQuery.key, instanceId, hash],
+    queryFn: () => tabQuery.fetch(instanceId, hash, true),
+    staleTime: tabQuery.staleTime,
+    gcTime: DETAIL_GC_TIME,
+  })
+}
+
+export function prefetchTorrentDetails(queryClient: QueryClient, instanceId: number, hash: string): void {
+  prefetchTorrentDetailTab(queryClient, instanceId, hash, "general")
+  prefetchTorrentDetailTab(queryClient, instanceId, hash, "trackers")
+}
+
 const CHECKING_STATES: ReadonlySet<string> = new Set(["checkingDL", "checkingUP", "checkingResumeData"])
 
 export function useTorrentDetailTab<T extends TorrentDetailTab>(
@@ -66,6 +84,7 @@ export function useTorrentDetailTab<T extends TorrentDetailTab>(
   liveHash: string | null = hash
 ): TorrentDetailTabResult<T> {
   const tabQuery = TAB_QUERIES[tab]
+  const queryClient = useQueryClient()
   const { row, streamState } = useLiveRow(instanceId, tab === "general" || tab === "trackers" || tabQuery.reloadGap ? liveHash : null, hash !== null)
   const streamUsable = isStreamUsable(streamState)
   const checking = CHECKING_STATES.has(row?.state ?? "")
@@ -89,8 +108,9 @@ export function useTorrentDetailTab<T extends TorrentDetailTab>(
       return data
     },
     enabled: hash !== null,
+    placeholderData: hash === null && liveHash !== null ? () => queryClient.getQueryData([tabQuery.key, instanceId, liveHash]) : undefined,
     staleTime: tabQuery.staleTime,
-    gcTime: 5 * 60 * 1000,
+    gcTime: DETAIL_GC_TIME,
     refetchInterval: !tabQuery.reloadGap ? tabQuery.refetchInterval
       : !streamUsable ? streamFallbackPollInterval(streamState, tabQuery.refetchInterval || 0)
         : checking ? tabQuery.refetchInterval : false,
@@ -124,10 +144,13 @@ export function useTorrentDetailTab<T extends TorrentDetailTab>(
     [properties, row]
   )
 
+  const retry = useCallback(() => void refetch(), [refetch])
+
   return {
     data: (tab === "general" ? general : query.data) as TabData[T] | undefined,
     isLoading: query.isLoading,
     error: query.error,
+    retry,
   }
 }
 
@@ -138,6 +161,50 @@ function subscribeFocus(onChange: () => void): () => void {
 function reloadKey(row: Torrent): string {
   const state = row.progress < 1 || CHECKING_STATES.has(row.state) ? row.state : "complete"
   return `${row.progress}|${state}`
+}
+
+export function propertiesFromRow(row: Torrent): TorrentProperties {
+  return mergeLiveRow({
+    addition_date: row.added_on,
+    comment: row.comment ?? "",
+    completion_date: -1,
+    created_by: row.created_by ?? "",
+    creation_date: -1,
+    dl_limit: row.dl_limit,
+    dl_speed: row.dlspeed,
+    dl_speed_avg: 0,
+    download_path: row.download_path,
+    eta: row.eta,
+    hash: row.hash,
+    infohash_v1: row.infohash_v1,
+    infohash_v2: row.infohash_v2,
+    is_private: row.private ?? false,
+    last_seen: row.seen_complete,
+    name: row.name,
+    nb_connections: 0,
+    nb_connections_limit: 0,
+    peers: row.num_leechs,
+    peers_total: row.num_incomplete,
+    piece_size: 0,
+    pieces_have: row.pieces_have ?? 0,
+    pieces_num: row.pieces_num ?? 0,
+    reannounce: row.reannounce ?? 0,
+    save_path: row.save_path,
+    seeding_time: row.seeding_time,
+    seeds: row.num_seeds,
+    seeds_total: row.num_complete,
+    share_ratio: row.ratio,
+    time_elapsed: row.time_active,
+    total_downloaded: row.downloaded,
+    total_downloaded_session: row.downloaded_session,
+    total_size: row.total_size || row.size,
+    total_uploaded: row.uploaded,
+    total_uploaded_session: row.uploaded_session,
+    total_wasted: 0,
+    up_limit: row.up_limit,
+    up_speed: row.upspeed,
+    up_speed_avg: 0,
+  }, row)
 }
 
 function mergeLiveRow(properties: TorrentProperties, row: Torrent | null): TorrentProperties {

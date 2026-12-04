@@ -41,7 +41,11 @@ vi.mock("@/components/ui/field-help", () => ({
   FieldHelp: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
 vi.mock("@/components/cross-seed/SeasonPackCategoryRulesEditor", () => ({
-  SeasonPackCategoryRulesEditor: () => <div data-testid="rules-editor" />,
+  SeasonPackCategoryRulesEditor: ({ onChange }: { onChange: (rules: SeasonPackCategoryRule[]) => void }) => (
+    <button type="button" data-testid="rules-editor" onClick={() => onChange([{ resolution: "2160p", source: "web", category: " tv-4k " }])}>
+      add rule
+    </button>
+  ),
 }))
 vi.mock("@/hooks/useDateTimeFormatters", () => ({
   useDateTimeFormatters: () => ({ formatDate: (date: Date) => date.toISOString() }),
@@ -54,9 +58,10 @@ vi.mock("@/lib/api", () => ({
   },
 }))
 
-import type { CrossSeedAutomationSettings, SeasonPackRun } from "@/types"
+import type { CrossSeedAutomationSettings, SeasonPackCategoryRule, SeasonPackRun } from "@/types"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
+import { CROSS_SEED_SETTINGS_KEY, useCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
 import { SeasonPacksTab } from "../SeasonPacksTab"
 
 beforeEach(() => {
@@ -251,5 +256,58 @@ describe("SeasonPacksTab save", () => {
       seasonPackTvdbApiKey: undefined,
       seasonPackTvdbPin: undefined,
     })
+  })
+
+  it("shows no unsaved change after a new TVDB key saves, though the server answers with the key hidden", async () => {
+    const saved = { ...mocks.settings, seasonPackTvdbApiKey: "<redacted>" }
+    mocks.patchSettings.mockResolvedValue(saved)
+    mocks.listRuns.mockResolvedValue([])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(CROSS_SEED_SETTINGS_KEY, saved)
+    function Live() {
+      const { data } = useCrossSeedSettings()
+      return data ? <SeasonPacksTab settings={data} /> : null
+    }
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <Live />
+      </QueryClientProvider>
+    )
+
+    const key = await waitFor(() => {
+      const input = container.querySelector<HTMLInputElement>("#season-pack-tvdb-api-key")
+      if (!input) throw new Error("card not mounted yet")
+      return input
+    })
+    fireEvent.change(key, { target: { value: "new-key" } })
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(mocks.patchSettings).toHaveBeenCalledWith(expect.objectContaining({ seasonPackTvdbApiKey: "new-key" })))
+    await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
+  })
+
+  it("shows no unsaved change once a category rule saves, though the server answers with it tidied", async () => {
+    const stored = { ...mocks.settings, seasonPackTvdbApiKey: "<redacted>" }
+    mocks.patchSettings.mockResolvedValue({ ...stored, seasonPackCategoryRules: [{ resolution: "2160p", source: "WEB", category: "tv-4k" }] })
+    mocks.listRuns.mockResolvedValue([])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(CROSS_SEED_SETTINGS_KEY, stored)
+    function Live() {
+      const { data } = useCrossSeedSettings()
+      return data ? <SeasonPacksTab settings={data} /> : null
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Live />
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(await screen.findByRole("button", { name: "add rule" }))
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(mocks.patchSettings).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
   })
 })

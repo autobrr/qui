@@ -15,9 +15,10 @@
     "generalSettings": "一般設定",
     "manageInstances": "管理實例",
     "appearance": "外觀",
-    "instanceBackups": "實例備份",
     "backToSite": "返回 getqui.com",
-    "docs": "文件"
+    "docs": "文件",
+    "searchIndexersFailing_one": "{{count}} 個索引器上次測試失敗",
+    "searchIndexersFailing_other": "{{count}} 個索引器上次測試失敗"
   },
   "sidebar": {
     "instances": "實例",
@@ -35,7 +36,9 @@
     "hideSidebar": "隱藏側邊欄",
     "showSidebar": "顯示側邊欄",
     "keepOpen": "固定側邊欄",
-    "menu": "選單"
+    "menu": "選單",
+    "addInstance": "新增實例…",
+    "enableInstance": "啟用實例"
   },
   "problemReports": {
     "reportProblem": "回報問題",
@@ -54,7 +57,8 @@
         "unsupported": "請選擇 PNG、JPEG 或 WebP 圖片。",
         "unreadable": "qui 無法讀取這張圖片。",
         "tooLarge": "圖片大於 10 MB。"
-      }
+      },
+      "signInFirst": "登入後可附加圖片"
     },
     "subject": {
       "notice": "系統通知",
@@ -78,7 +82,6 @@
     "view": "檢視",
     "whatGetsSent": "將傳送的內容",
     "whatGetsSentNote": "由 qui 自動填寫。在你傳送回報之前，不會有任何內容離開 qui。",
-    "loadingFacts": "正在載入回報詳細資料...",
     "factsFailed": "無法載入回報詳細資料：{{message}}",
     "facts": {
       "version": "版本",
@@ -207,7 +210,9 @@
       "deleteFailed": "無法刪除回報：{{message}}",
       "empty": "沒有已傳送的回報。",
       "back": "返回回報"
-    }
+    },
+    "sendingWithImage": "正在傳送（含圖片）",
+    "sendingPercent": "正在傳送圖片… {{percent}}%"
   },
   "header": {
     "currentInstance": "目前實例：{{name}}。點選切換實例。",
@@ -224,7 +229,7 @@
     "tasksForInstance": "實例任務",
     "settingsForInstance": "實例設定",
     "clearSearch": "清除搜尋",
-    "searchTorrents": "搜尋種子...",
+    "searchTorrents": "搜尋名稱、分類、標籤…",
     "globPattern": "Glob 模式...",
     "smartSearchTitle": "智慧搜尋功能：",
     "smartSearchGlob": "Glob 模式：",
@@ -236,7 +241,7 @@
     "smartSearchDots": "自動處理點號、底線和方括號",
     "smartSearchFields": "搜尋名稱、分類和標籤",
     "smartSearchEnter": "按Enter 鍵立即搜尋",
-    "smartSearchAuto": "暫停輸入 500 毫秒後自動搜尋",
+    "smartSearchAuto": "暫停輸入 250 毫秒後自動搜尋",
     "smartSearchShortcut": "按 {{shortcutKey}} 跳至搜尋框",
     "smartSearchPalette": "按 {{shortcutKey}} 開啟指令面板",
     "torrentCreationTasksTitle": "種子建立任務",
@@ -286,7 +291,6 @@
     "qbittorrentClients": "qBittorrent 用戶端",
     "instances": "實例",
     "loading": "載入中...",
-    "noActiveClients": "沒有活動的用戶端",
     "updateAvailable": "有可用更新",
     "updateVersion": "版本 {{version}}",
     "rssRunning": "輔種 RSS 執行中",
@@ -294,7 +298,15 @@
     "scanRunning": "掃描執行中",
     "logout": "登出",
     "version": "版本 {{version}}",
-    "viewOnGitHub": "在 GitHub 上檢視"
+    "viewOnGitHub": "在 GitHub 上檢視",
+    "addInstance": "新增實例",
+    "enableInstance": "啟用實例",
+    "more": "更多",
+    "find": "尋找",
+    "groupPages": "頁面",
+    "groupApp": "應用程式",
+    "disconnectedCount_one": "{{count}} 個實例已中斷",
+    "disconnectedCount_other": "{{count}} 個實例已中斷"
   },
   "footer": {
     "copyright": "© {{years}} autobrr - GPL-2.0-or-later"
@@ -369,7 +381,8 @@
     "switchedToMode": "已切換到{{mode}}模式",
     "switchedToTheme": "已切換到{{theme}}主題",
     "switchedToThemeVariation": "已切換到{{theme}}主題（{{variation}}）",
-    "premiumThemeError": "此主題需要授權。請前往設定 > 主題啟用授權。"
+    "premiumThemeError": "此主題需要授權。請前往設定 > 主題啟用授權。",
+    "unlockThemes": "解鎖主題"
   },
   "updateBanner": {
     "updateAvailable": "有可用更新",
@@ -534,12 +547,15 @@
       "effect": "qui 發現了一個需要你處理的故障。",
       "fix": "詳情請查看 qui 日誌。",
       "menuFix": "查看 qui 日誌"
-    }
+    },
+    "dismissFailed": "無法忽略此通知"
   },
   "databaseShrink": {
     "done": "資料庫檔案已從 {{before}} 壓縮至 {{after}}",
     "nextStart": "壓縮將在 qui 下次啟動時執行",
-    "failed": "無法要求壓縮"
+    "failed": "無法要求壓縮",
+    "overlayTitle": "正在壓縮資料庫…",
+    "overlayDetail": "資料庫較大時可能需要幾分鐘。qui 再次回應後頁面會重新載入。"
   },
   "pageVersion": {
     "updated": "qui 現在是 {{version}}",
@@ -556,7 +572,9 @@
     "reportTo": "歡迎在我們的",
     "githubRepository": "GitHub 儲存庫",
     "getBackOnTrack": "提交反饋。我們來幫您回到正軌！",
-    "returnToDashboard": "返回儀表板"
+    "returnToDashboard": "返回儀表板",
+    "path": "此位址沒有頁面：",
+    "openPalette": "搜尋頁面…"
   },
   "magnetHandler": {
     "registerPrompt": "將 qui 註冊為磁力連結處理程式",
@@ -645,7 +663,8 @@
       "help": "您的贊助者金鑰會顯示在結帳頁面上，也在附有收據的電子郵件中。",
       "label": "贊助者金鑰",
       "submit": "新增金鑰",
-      "back": "返回"
+      "back": "返回",
+      "activating": "正在啟用…"
     },
     "ended": "此伺服器上的贊助者金鑰已失效。qui 每天都會重新檢查。如果您的支援已結束，您的主題授權仍會保留。請在<portal>授權門戶</portal>中找到它的金鑰，然後在設定的主題頁中新增。",
     "removeKey": "從此伺服器移除贊助者金鑰",
@@ -671,6 +690,11 @@
       "hiddenToastDescription": "qui 不會再詢問。可在設定的應用頁中恢復捷徑。",
       "notForYou": "不感興趣？<reminder>關閉年度提醒</reminder>，或<heart>隱藏愛心</heart>。可在設定中恢復兩者。",
       "notForYouHeart": "不感興趣？<heart>隱藏愛心</heart>。可在設定中恢復。"
+    },
+    "removeKeyConfirm": {
+      "title": "移除支持者金鑰？",
+      "description": "在你重新新增金鑰之前，此伺服器將失去支持者權限。",
+      "confirm": "移除支持者金鑰"
     }
   },
   "labels": {
@@ -710,5 +734,17 @@
   "clientSettings": {
     "syncFailed": "你的設定未能儲存到伺服器。其他瀏覽器仍顯示舊設定。",
     "tryAgain": "重試"
+  },
+  "auth": {
+    "unreachableTitle": "無法連線到 qui",
+    "unreachableDescription": "qui 沒有回應。它可能正在更新後重新啟動，或者網路已中斷。",
+    "retry": "重試",
+    "retrying": "正在重試…"
+  },
+  "routeError": {
+    "title": "此頁面發生錯誤",
+    "description": "請重新載入頁面。如果錯誤再次出現，請回報給維護者以便修正。",
+    "reload": "重新載入頁面",
+    "report": "回報問題…"
   }
 }

@@ -50,7 +50,7 @@ describe("CompletionTab save", () => {
         <CompletionTab settings={mocks.settings as unknown as CrossSeedAutomationSettings} />
       </QueryClientProvider>
     )
-    const save = await screen.findByRole("button", { name: "rules.saveChanges" })
+    const save = await screen.findByRole("button", { name: "completion.save" })
     expect(screen.getByTestId("completion-overview")).toBeTruthy()
 
     fireEvent.click(screen.getByRole("switch", { name: "sourceCard.autoResume" }))

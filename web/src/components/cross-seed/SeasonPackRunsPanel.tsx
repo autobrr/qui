@@ -4,6 +4,7 @@
  */
 
 import { ListFilter } from "@/components/kit/ListFilter"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { useListFilter } from "@/components/kit/use-list-filter"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,7 +16,7 @@ import { useInstances } from "@/hooks/useInstances"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import type { SeasonPackRun } from "@/types"
-import { ChevronDown, History, Loader2, RefreshCw, Search } from "lucide-react"
+import { ChevronDown, History, RefreshCw, Search } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -103,17 +104,24 @@ export function SeasonPackRunsPanel({
   }, [runs, search])
 
   const searchedCounts = useMemo(() => countByStatusFilter(searchedRuns), [searchedRuns])
+  const allCounts = useMemo(() => countByStatusFilter(runs), [runs])
 
   const filteredRuns = searchedRuns.filter(run => status.matches(statusFilterOf(run.status)))
 
   return (
-    <div className="pt-3 border-t border-border/50">
+    <div>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger className="flex w-full items-center justify-between gap-3 text-left hover:cursor-pointer">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <History className="h-4 w-4 text-muted-foreground shrink-0" />
             <span className="text-sm font-medium">{t("seasonPackRuns.title")}</span>
-            {runs.length === 0 && <span className="text-xs text-muted-foreground">{t("seasonPackRuns.noRunsYet")}</span>}
+            {runs.length === 0 ? (
+              <span className="text-xs text-muted-foreground">{t("seasonPackRuns.noRunsYet")}</span>
+            ) : (
+              <Badge variant={allCounts.failed > 0 ? "destructive" : "secondary"}>
+                {t("seasonPackRuns.summary", { count: runs.length, applied: allCounts.applied, failed: allCounts.failed })}
+              </Badge>
+            )}
           </div>
           <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform shrink-0 ${open ? "rotate-180" : ""}`} />
         </CollapsibleTrigger>
@@ -152,10 +160,7 @@ export function SeasonPackRunsPanel({
                 {t("seasonPackRuns.loadError")}
               </div>
             ) : isLoading ? (
-              <div className="flex items-center gap-2 rounded-md border border-border/70 bg-background/50 p-3 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {t("seasonPackRuns.loading")}
-              </div>
+              <ListPlaceholder rows={3} />
             ) : runs.length === 0 ? (
               <div className="rounded-md border border-border/70 bg-background/50 p-3 text-sm text-muted-foreground">
                 {t("seasonPackRuns.noActivity")}
@@ -191,7 +196,7 @@ export function SeasonPackRunsPanel({
                             {reasonLabel && <span className="text-xs text-muted-foreground">· {reasonLabel}</span>}
                           </div>
                           <TruncatedText className="block text-sm font-medium">{incognito.torrentName({ hash: "", name: run.torrentName })}</TruncatedText>
-                          {run.message && <p className="line-clamp-2 text-xs text-muted-foreground">{incognito.reason(run.message)}</p>}
+                          {run.message && <TruncatedText wrap className="line-clamp-2 block text-xs text-muted-foreground">{incognito.reason(run.message)}</TruncatedText>}
                         </div>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground @sm:grid-cols-3 @[40rem]:w-80">
                           <span>{t("seasonPackRuns.coverage")} <span className="font-medium text-foreground">{formatSeasonPackCoverage(run)}</span></span>

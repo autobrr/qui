@@ -197,5 +197,6 @@
     "noValue": "Bez hodnoty",
     "empty": "qui v tomto období neuložil žádnou velikost knihovny.",
     "gapNote": "Mezera v čáře jedinečné velikosti je den bez dokončeného výpočtu skupin kopií."
-  }
+  },
+  "partialHelp": "Historie je úplná od {{date}}, takže tomuto období chybí data z doby před tímto datem."
 }

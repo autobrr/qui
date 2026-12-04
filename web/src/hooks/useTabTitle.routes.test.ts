@@ -7,9 +7,10 @@ import { type AnyRoute, createRouter } from "@tanstack/react-router"
 import { beforeAll, expect, it } from "vitest"
 
 import i18n, { changeLanguage, initI18n } from "@/i18n"
+import { queryClient } from "@/lib/query-client"
 import { routeTree } from "@/routeTree.gen"
 
-const routes: AnyRoute[] = Object.values(createRouter({ routeTree }).routesById)
+const routes: AnyRoute[] = Object.values(createRouter({ routeTree, context: { queryClient } }).routesById)
 
 beforeAll(async () => {
   await initI18n()

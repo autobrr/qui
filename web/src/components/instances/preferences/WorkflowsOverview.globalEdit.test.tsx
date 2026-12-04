@@ -136,7 +136,7 @@ describe("WorkflowsOverview Global editing", () => {
     await openRow(/^main/)
 
     const menu = await openRuleMenu("Pause all")
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Move to Global" }))
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Move to Global…" }))
     const dialog = await screen.findByRole("alertdialog", { name: "Move \"Pause all\" to Global?" })
     expect(within(dialog).getByText(/leaves main/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole("button", { name: "Move to Global" }))
@@ -155,7 +155,7 @@ describe("WorkflowsOverview Global editing", () => {
     await openRow(/^main/)
 
     const menu = await openRuleMenu("Pause all")
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Move to Global" }))
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Move to Global…" }))
     const dialog = await screen.findByRole("alertdialog", { name: "Move \"Pause all\" to Global?" })
     const readsBefore = mocks.ruleReads
     fireEvent.click(within(dialog).getByRole("button", { name: "Move to Global" }))

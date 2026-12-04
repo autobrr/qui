@@ -34,7 +34,8 @@
     "byDeletedRule": "Par une règle supprimée",
     "retryAt": "Nouvel essai {{time}}",
     "timeLeft": "Encore {{time}}",
-    "unknownInstance": "Instance {{id}}"
+    "unknownInstance": "Instance {{id}}",
+    "bytes": "{{done}} sur {{total}}"
   },
   "ways": {
     "sftp": "Copie par SFTP",
@@ -64,7 +65,6 @@
     "remove": "Retirer",
     "retried": "Le transfert reprend.",
     "cancelled": "qui annule le transfert et défait ce qu'il a fait.",
-    "removed": "La ligne est retirée.",
     "failed": "Échec : {{message}}"
   },
   "cancelDialog": {
@@ -75,11 +75,18 @@
   },
   "list": {
     "description": "Les torrents que qui déplace vers une autre instance, et les exécutions des règles « Exporter vers l'instance ».",
-    "empty": "Aucun transfert pour l'instant.",
     "pages": "Pages de la liste",
     "range": "{{from}}–{{to}} sur {{total}}",
     "previous": "Précédent",
-    "next": "Suivant"
+    "next": "Suivant",
+    "nothing": {
+      "all": "Aucun transfert pour l'instant",
+      "active": "Rien n'est en cours",
+      "waiting": "Rien n'est en attente",
+      "finished": "Rien n'est encore terminé",
+      "failed": "Aucun échec"
+    },
+    "nothingHint": "Lancez-en un avec « Transférer vers une instance… » dans le menu d'un torrent, ou avec une règle « Exporter vers l'instance »."
   },
   "bulk": {
     "label": "Lignes sélectionnées",
@@ -186,7 +193,12 @@
       "auto": "Auto",
       "copy": "Copier via qui",
       "bittorrent": "Torrent de transfert"
-    }
+    },
+    "categoryNeedsTarget": "Sélectionnez d'abord une instance cible.",
+    "moreOptions": "Plus d’options",
+    "moreOptionsHint": "Chemin de sauvegarde, catégorie, étiquettes, méthode, laisser arrêté",
+    "changedCount_one": "{{count}} modifiée",
+    "changedCount_other": "{{count}} modifiées"
   },
   "dialog": {
     "title": "Transférer vers une autre instance",
@@ -196,7 +208,8 @@
     "start": "Démarrer le transfert",
     "starting": "Démarrage…",
     "started": "Le transfert de {{name}} attend son tour.",
-    "cancel": "Fermer"
+    "cancel": "Fermer",
+    "showTransfers": "Voir les transferts"
   },
   "summary": {
     "title": "Résumé",

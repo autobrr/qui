@@ -6,8 +6,6 @@
     "description": "Füge eine qBittorrent-Instanz hinzu, um RSS-Feeds und Auto-Download-Regeln zu verwalten."
   },
   "selectInstance": {
-    "title": "Instanz auswählen",
-    "description": "Wähle eine qBittorrent-Instanz, um ihre RSS-Feeds und Auto-Download-Regeln zu verwalten.",
     "placeholder": "Instanz auswählen"
   },
   "warnings": {
@@ -28,7 +26,6 @@
     "unread": "{{count}} ungelesen",
     "markAllAsRead": "Alle als gelesen markieren",
     "selectFeed": "Wähle einen Feed, um Artikel anzuzeigen",
-    "noFeeds": "Keine RSS-Feeds konfiguriert. Füge einen Feed hinzu, um loszulegen.",
     "noArticles": "Keine Artikel in diesem Feed",
     "searchArticles": "Artikel durchsuchen...",
     "noMatchingArticles": "Keine passenden Artikel",
@@ -36,33 +33,61 @@
     "retry": "Erneut versuchen",
     "refresh": "Aktualisieren",
     "rename": "Umbenennen",
-    "editUrl": "URL bearbeiten",
+    "editUrl": "URL bearbeiten…",
     "openUrl": "URL öffnen",
-    "remove": "Entfernen",
-    "removeFolder": "Ordner entfernen",
+    "remove": "Entfernen…",
+    "removeFolder": "Ordner entfernen…",
     "byAuthor": "Von {{author}}",
-    "downloadTorrent": "Torrent herunterladen",
     "openLink": "Link öffnen",
     "markAsRead": "Als gelesen markieren",
-    "toggleDetails": "Details umschalten"
+    "toggleDetails": "Details umschalten",
+    "refreshing": "Wird aktualisiert",
+    "fetchFailed": "qBittorrent konnte diesen Feed nicht abrufen. Prüfe die URL und aktualisiere dann.",
+    "feedCount_one": "{{count}} Feed",
+    "feedCount_other": "{{count}} Feeds",
+    "addTorrent": "Torrent hinzufügen…",
+    "showArticles": "Anzeigen",
+    "unreadFilter": "Ungelesen",
+    "allRead": "Keine ungelesenen Artikel",
+    "updated": "Aktualisiert {{time}}",
+    "emptyTitle": "RSS-Feed hinzufügen",
+    "emptyHint": "qBittorrent ruft die Artikel ab, und deine Regeln laden die passenden herunter.",
+    "readFilter": "Gelesen"
   },
   "rules": {
     "reprocess": "Neu verarbeiten",
     "reprocessTooltip": "Alle ungelesenen Artikel erneut gegen die Regeln prüfen",
     "addRule": "Regel hinzufügen",
-    "noRules": "Keine Auto-Download-Regeln konfiguriert. Füge eine Regel hinzu, um Torrents automatisch aus Feeds herunterzuladen.",
     "failedToLoadRules": "RSS-Regeln konnten nicht geladen werden",
     "retry": "Erneut versuchen",
     "noFilters": "Keine Filter",
     "smartBadge": "Smart",
     "previewMatches": "Treffer-Vorschau",
     "editRule": "Regel bearbeiten",
-    "removeRule": "Regel entfernen"
+    "removeRule": "Regel entfernen…",
+    "emptyTitle": "Regel für automatischen Download hinzufügen",
+    "emptyHint": "Eine Regel lädt die Artikel ihrer Feeds herunter, die zu ihren Filtern passen.",
+    "regexBadge": "Regex",
+    "noFeeds": "Keine Feeds: passt nie",
+    "summary": {
+      "match_one": "{{count}} Begriff muss passen",
+      "match_other": "{{count}} Begriffe müssen passen",
+      "exclude_one": "{{count}} Begriff ausgeschlossen",
+      "exclude_other": "{{count}} Begriffe ausgeschlossen",
+      "episodes": "Episoden {{filter}}"
+    },
+    "removeDialog": {
+      "title": "Regel {{name}} entfernen?",
+      "description": "qBittorrent vergisst die Regel und die Episoden, die sie schon erkannt hat. Die Torrents, die sie hinzugefügt hat, bleiben.",
+      "confirm": "Regel entfernen"
+    }
   },
   "rulePreview": {
     "title": "Passende Artikel",
     "description": "Artikel, die der Regel „{{ruleName}}“ entsprechen",
-    "noMatching": "Keine passenden Artikel gefunden"
+    "noMatching": "Keine passenden Artikel gefunden",
+    "matches_one": "{{count}} Treffer",
+    "matches_other": "{{count}} Treffer"
   },
   "ruleForm": {
     "mustContain": "Muss enthalten",
@@ -93,7 +118,9 @@
     "addStopped": "Gestoppt hinzufügen",
     "alwaysAddStopped": "Immer gestoppt hinzufügen",
     "neverAddStopped": "Nie gestoppt hinzufügen",
-    "lastMatch": "Letzter Treffer"
+    "lastMatch": "Letzter Treffer",
+    "useRegexHelp": "Liest „Muss enthalten“ und „Darf nicht enthalten“ als reguläre Ausdrücke. Ohne das sind * und ? Platzhalter, und | trennt die Begriffe.",
+    "advanced": "Erweitert"
   },
   "addFeedDialog": {
     "title": "RSS-Feed hinzufügen",
@@ -148,11 +175,13 @@
     "downloadRepack": "REPACK/PROPER herunterladen"
   },
   "sseStatus": {
-    "live": "SSE Live",
-    "connecting": "SSE verbindet",
+    "live": "Live",
+    "connecting": "Verbindet",
     "reconnecting": "Verbindung wird wiederhergestellt",
     "reconnectingAttempt": "Verbindung wird wiederhergestellt ({{attempt}}/5)",
-    "disconnected": "Getrennt"
+    "disconnected": "Updates pausiert",
+    "liveHint": "Die Liste aktualisiert sich, während qBittorrent die Feeds abruft.",
+    "disconnectedHint": "Live-Updates wurden nach 5 Fehlversuchen beendet. Auswählen, um neu zu verbinden."
   },
   "toast": {
     "liveRssDisconnected": "Live-RSS-Updates getrennt",
@@ -160,37 +189,34 @@
     "failedToEnableProcessing": "RSS-Verarbeitung konnte nicht aktiviert werden",
     "rssAutoDownloadEnabled": "RSS-Auto-Download aktiviert",
     "failedToEnableAutoDownload": "RSS-Auto-Download konnte nicht aktiviert werden",
-    "refreshingAllFeeds": "Alle Feeds werden aktualisiert...",
     "failedToRefreshFeeds": "Feeds konnten nicht aktualisiert werden",
     "rulesReprocessed": "Regeln neu verarbeitet - ungelesene Artikel werden gegen alle Regeln geprüft",
     "failedToReprocessRules": "Regeln konnten nicht neu verarbeitet werden",
-    "feedRemoved": "Feed erfolgreich entfernt",
     "failedToRemoveFeed": "Feed konnte nicht entfernt werden",
-    "feedRefreshed": "Feed-Aktualisierung ausgelöst",
     "failedToRefreshFeed": "Feed konnte nicht aktualisiert werden",
-    "markedAllAsRead": "Alle Artikel als gelesen markiert",
     "failedToMarkAsRead": "Es konnten nicht alle als gelesen markiert werden",
-    "feedRenamed": "Feed erfolgreich umbenannt",
     "failedToRenameFeed": "Feed konnte nicht umbenannt werden",
-    "feedUrlUpdated": "Feed-URL erfolgreich aktualisiert",
     "failedToUpdateUrl": "Feed-URL konnte nicht aktualisiert werden",
     "failedToMarkSingleAsRead": "Konnte nicht als gelesen markiert werden",
-    "ruleToggled": "Regel {{state}}",
-    "ruleStateEnabled": "aktiviert",
-    "ruleStateDisabled": "deaktiviert",
     "failedToUpdateRule": "Regel konnte nicht aktualisiert werden",
-    "ruleRemoved": "Regel erfolgreich entfernt",
     "failedToRemoveRule": "Regel konnte nicht entfernt werden",
     "urlRequired": "URL ist erforderlich",
     "feedAdded": "Feed erfolgreich hinzugefügt",
     "failedToAddFeed": "Feed konnte nicht hinzugefügt werden",
     "folderNameRequired": "Ordnername ist erforderlich",
-    "folderCreated": "Ordner erfolgreich erstellt",
     "failedToCreateFolder": "Ordner konnte nicht erstellt werden",
     "ruleNameRequired": "Regelname ist erforderlich",
-    "ruleCreated": "Regel erfolgreich erstellt",
     "failedToCreateRule": "Regel konnte nicht erstellt werden",
-    "ruleUpdated": "Regel erfolgreich aktualisiert",
-    "failedToUpdateRuleEdit": "Regel konnte nicht aktualisiert werden"
+    "failedToUpdateRuleEdit": "Regel konnte nicht aktualisiert werden",
+    "failedToRemoveFolder": "Ordner konnte nicht entfernt werden"
+  },
+  "removeDialog": {
+    "feedTitle": "Feed {{name}} entfernen?",
+    "feedDescription": "qBittorrent entfernt den Feed und seine Artikel samt Gelesen-Status. Die Torrents, die er hinzugefügt hat, bleiben.",
+    "confirmFeed": "Feed entfernen",
+    "folderTitle_one": "{{name}} und seinen {{count}} Feed entfernen?",
+    "folderTitle_other": "{{name}} und seine {{count}} Feeds entfernen?",
+    "folderDescription": "qBittorrent entfernt den Ordner, jeden Feed darin und deren Artikel. Die Torrents, die sie hinzugefügt haben, bleiben.",
+    "confirmFolder": "Ordner entfernen"
   }
 }

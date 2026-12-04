@@ -8,7 +8,7 @@ import type { InstanceMetadata } from "@/hooks/useInstanceMetadata"
 import type { TorrentAction } from "./bulk-action-requests"
 import type { api } from "@/lib/api"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
-import type { TorrentActionTarget } from "@/lib/torrent-action-targets"
+import { buildTorrentActionTargets, type TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { actionTargetRequest } from "@/lib/torrent-selection"
 import { getTotalSize } from "@/lib/torrent-utils"
 import type { Category } from "@/types"
@@ -26,13 +26,14 @@ export type BulkActionPick =
   | { action: "delete" | "setLocation" | "export" | ValueDialogAction }
   | { action: "setCategory"; category?: undefined }
 
+export type BulkWarmAction = "delete" | "setTags"
+
 export type BulkDialog =
   | { name: "closed" }
   | { name: "recheck" }
   | { name: "reannounce" }
   | { name: "toggleAutoTMM"; enable: boolean }
   | { name: "delete"; deleteCrossSeeds: boolean }
-  | { name: "locationWarning" }
   | { name: "setLocation" | "setCategory" | ValueDialogAction }
 
 type OpenBulkDialog = Exclude<BulkDialog, { name: "closed" }>
@@ -46,9 +47,9 @@ export function isConfirmationDialog(dialog: BulkDialog): dialog is Confirmation
 export type BulkDialogEvent =
   | { type: "open"; dialog: OpenBulkDialog }
   | { type: "close" }
+  | { type: "requestSent"; action: BulkActionPick["action"] | TorrentAction }
   | { type: "requestSucceeded"; action: BulkActionPick["action"] | TorrentAction }
   | { type: "deleteCrossSeeds"; checked: boolean }
-  | { type: "locationWarningConfirmed" }
 
 export const CLOSED_DIALOG: BulkDialog = { name: "closed" }
 
@@ -58,12 +59,12 @@ export function bulkDialogReducer(state: BulkDialog, event: BulkDialogEvent): Bu
       return event.dialog
     case "close":
       return CLOSED_DIALOG
+    case "requestSent":
+      return state.name === event.action && event.action !== "setLocation" ? CLOSED_DIALOG : state
     case "requestSucceeded":
-      return state.name === event.action ? CLOSED_DIALOG : state
+      return state.name === "setLocation" && event.action === "setLocation" ? CLOSED_DIALOG : state
     case "deleteCrossSeeds":
       return state.name === "delete" ? { ...state, deleteCrossSeeds: event.checked } : state
-    case "locationWarningConfirmed":
-      return state.name === "locationWarning" ? { name: "setLocation" } : state
   }
 }
 
@@ -78,10 +79,9 @@ export function resolvePick(pick: BulkActionPick, count: number): PickOutcome {
       return { kind: "open", dialog: { name: pick.action, enable: pick.enable } }
     case "delete":
       return { kind: "open", dialog: { name: pick.action, deleteCrossSeeds: false } }
-    case "setLocation":
-      return { kind: "open", dialog: { name: "locationWarning" } }
     case "setCategory":
       return pick.category === undefined ? { kind: "open", dialog: { name: pick.action } } : { kind: "run", pick }
+    case "setLocation":
     case "setTags":
     case "setShareLimit":
     case "setSpeedLimits":
@@ -107,11 +107,17 @@ export function requestInstanceId(published: TorrentSelectionSummary, targets: T
 
 export type BulkRequestValues = Omit<Parameters<typeof api.bulkAction>[1], "action" | "hashes" | "targets" | "selectAll" | "filters" | "search" | "excludeHashes" | "excludeTargets" | "instanceIds"> & { action: TorrentAction }
 
+export function editTargets({ actionTarget, instanceId }: Pick<TorrentSelectionSummary, "actionTarget" | "instanceId">): TorrentActionTarget[] {
+  if (actionTarget.kind === "selectAll") return buildTorrentActionTargets(actionTarget.previewTorrents, instanceId)
+  return actionTarget.targets ?? actionTarget.hashes.map(hash => ({ instanceId, hash }))
+}
+
 export function bulkRequest(values: BulkRequestValues, published: TorrentSelectionSummary) {
   const { actionTarget, instanceIds } = published
   return {
     scope: requestInstanceId(published),
     count: actionTarget.count,
+    editTargets: editTargets(published),
     body: { ...values, instanceIds, ...actionTargetRequest(actionTarget) },
   }
 }
@@ -120,6 +126,7 @@ export interface DeleteRequest {
   scope: number
   count: number
   clientHashes: string[]
+  editTargets: TorrentActionTarget[]
   body: Parameters<typeof api.bulkAction>[1]
 }
 
@@ -134,6 +141,7 @@ export function deleteRequests(published: TorrentSelectionSummary, crossSeedTarg
     scope: requestInstanceId(published),
     count: actionTarget.count + mergedHashes.length,
     clientHashes: [...targetHashes, ...mergedHashes],
+    editTargets: [...editTargets(published), ...merged],
     body: {
       action: "delete",
       deleteFiles,
@@ -148,6 +156,7 @@ export function deleteRequests(published: TorrentSelectionSummary, crossSeedTarg
       scope: crossSeedScope,
       count: crossSeedTargets.length,
       clientHashes: crossSeedTargets.map(target => target.hash),
+      editTargets: crossSeedTargets,
       body: { action: "delete", deleteFiles, instanceIds, hashes: [], targets: crossSeedTargets },
     })
   }

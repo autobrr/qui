@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { createRootRoute, redirect } from "@tanstack/react-router"
+import { createRootRouteWithContext, redirect } from "@tanstack/react-router"
+import type { RouterContext } from "@/lib/query-client"
 import { RootLayout } from "@/layouts/RootLayout"
-import { NotFound } from "@/pages/NotFound"
+import { ShellNotFound } from "@/pages/NotFound"
 
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<RouterContext>()({
   staticData: { title: null },
   beforeLoad: ({ location }) => {
     if (location.pathname.endsWith("/index.html")) {
@@ -15,5 +16,5 @@ export const Route = createRootRoute({
     }
   },
   component: RootLayout,
-  notFoundComponent: NotFound,
+  notFoundComponent: ShellNotFound,
 })

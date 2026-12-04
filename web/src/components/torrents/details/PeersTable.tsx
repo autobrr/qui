@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Progress } from "@/components/ui/progress"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -24,10 +24,12 @@ import {
 import { sortableDetailsTableFeatures } from "../tanstackTableFeatures"
 import { PeerClientIcon } from "./PeerClientIcon"
 import { SortIcon } from "@/components/ui/sort-icon"
-import { Ban, Copy, Loader2 } from "lucide-react"
-import { memo, useMemo, useState } from "react"
+import { Ban, Copy } from "lucide-react"
+import { memo, useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { LoadingRows } from "./LoadingRows"
+import { ContextMenuActions, RowActionsMenu, type RowAction } from "./RowActions"
 
 interface PeersTableProps {
   peers: SortedPeer[] | undefined
@@ -57,6 +59,21 @@ export const PeersTable = memo(function PeersTable({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const [sorting, setSorting] = useState<SortingState>([{ id: "progress", desc: true }])
+
+  const peerActions = useCallback((peer: SortedPeer): RowAction[] => [
+    {
+      id: "copy",
+      label: t("peersTable.copyIpAddress"),
+      icon: Copy,
+      disabled: incognito.on,
+      onSelect: () => {
+        if (incognito.on) return
+        copyTextToClipboard(peer.key)
+        toast.success(t("peersTable.toast.ipCopied"))
+      },
+    },
+    ...(onBanPeer && canBanPeer(peer) ? [{ id: "ban", label: t("peersTable.banPeerMenu"), icon: Ban, destructive: true, onSelect: () => onBanPeer(peer) }] : []),
+  ], [incognito.on, onBanPeer, t])
 
   const columns = useMemo(() => columnHelper.columns([
     columnHelper.accessor("country_code", {
@@ -194,7 +211,14 @@ export const PeersTable = memo(function PeersTable({
         size: 60,
       }),
     ] : []),
-  ]), [speedUnit, showFlags, incognito, t])
+    columnHelper.display({
+      id: "actions",
+      header: () => <span className="sr-only">{t("detailsPanel.actions.rowActions")}</span>,
+      cell: (info) => <RowActionsMenu actions={peerActions(info.row.original)} />,
+      size: 40,
+      enableSorting: false,
+    }),
+  ]), [speedUnit, showFlags, incognito, peerActions, t])
 
   const data = useMemo(() => peers || [], [peers])
 
@@ -206,21 +230,9 @@ export const PeersTable = memo(function PeersTable({
     onSortingChange: setSorting,
   })
 
-  const handleCopyAddress = (peer: SortedPeer) => {
-    if (incognito.on) return
-    copyTextToClipboard(peer.key)
-    toast.success(t("peersTable.toast.ipCopied"))
-  }
+  const firstLoad = loading && !peers
 
-  if (loading && !peers) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    )
-  }
-
-  if (!peers || peers.length === 0) {
+  if (!firstLoad && (!peers || peers.length === 0)) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
         {t("peersTable.noPeersConnected")}
@@ -255,6 +267,7 @@ export const PeersTable = memo(function PeersTable({
         ))}
       </TableHeader>
       <TableBody>
+        {firstLoad && <LoadingRows columns={columns.length} />}
         {table.getRowModel().rows.map((row) => (
           <ContextMenu key={row.id}>
             <ContextMenuTrigger asChild>
@@ -271,25 +284,7 @@ export const PeersTable = memo(function PeersTable({
               </TableRow>
             </ContextMenuTrigger>
             <ContextMenuContent>
-              <ContextMenuItem
-                onClick={() => handleCopyAddress(row.original)}
-                disabled={incognito.on}
-              >
-                <Copy className="h-3.5 w-3.5 mr-2" />
-                {t("peersTable.copyIpAddress")}
-              </ContextMenuItem>
-              {onBanPeer && canBanPeer(row.original) && (
-                <>
-                  <ContextMenuSeparator />
-                  <ContextMenuItem
-                    onClick={() => onBanPeer(row.original)}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <Ban className="h-3.5 w-3.5 mr-2" />
-                    {t("peersTable.banPeer")}
-                  </ContextMenuItem>
-                </>
-              )}
+              <ContextMenuActions actions={peerActions(row.original)} />
             </ContextMenuContent>
           </ContextMenu>
         ))}

@@ -47,6 +47,7 @@ vi.mock("@/components/themes/ThemeSelector", () => ({ ThemeSelector: () => <div 
 vi.mock("@/components/themes/LicenseManager.tsx", () => ({ LicenseManager: () => null }))
 
 import { SETTINGS_TABS, type SettingsTab } from "@/components/settings/tabs"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { Settings } from "./Settings"
 
 const INLINE_MARKERS: Partial<Record<SettingsTab, string>> = {
@@ -65,7 +66,9 @@ describe("Settings sections", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
-        <Settings search={{ tab }} onSearchChange={() => {}} />
+        <TooltipProvider>
+          <Settings search={{ tab }} onSearchChange={() => {}} />
+        </TooltipProvider>
       </QueryClientProvider>
     )
 

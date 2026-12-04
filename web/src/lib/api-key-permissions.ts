@@ -134,6 +134,7 @@ function templateById(id: ApiKeyTemplateId) {
 export type KeyAccessAction =
   | { type: "togglePermission"; area: PermissionArea; level: PermissionLevel }
   | { type: "toggleInstance"; id: number }
+  | { type: "clearInstances" }
   | { type: "applyTemplate"; id: ApiKeyTemplateId }
 
 export function keyAccessReducer(state: KeyAccess, action: KeyAccessAction): KeyAccess {
@@ -148,6 +149,8 @@ export function keyAccessReducer(state: KeyAccess, action: KeyAccessAction): Key
           ? state.instanceIds.filter(id => id !== action.id)
           : [...state.instanceIds, action.id],
       }
+    case "clearInstances":
+      return { ...state, instanceIds: [] }
     case "applyTemplate": {
       const template = templateById(action.id)
       return {
@@ -157,4 +160,13 @@ export function keyAccessReducer(state: KeyAccess, action: KeyAccessAction): Key
       }
     }
   }
+}
+
+export function matchingTemplate(permissions: readonly ApiKeyPermission[], instanceIds: readonly number[]): ApiKeyTemplateId | null {
+  const accessText = (list: readonly ApiKeyPermission[]) => permissionsToSave(list, instanceIds).map(({ area, level }) => `${area}:${level}`).join(",")
+  const held = accessText(permissions)
+  const match = API_KEY_TEMPLATES.find(template =>
+    (instanceIds.length === 0 || template.allowsInstanceLimit) && accessText(template.permissions) === held
+  )
+  return match?.id ?? null
 }

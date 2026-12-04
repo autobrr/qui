@@ -20,10 +20,12 @@ import {
 } from "@tanstack/react-table"
 import { sortableDetailsTableFeatures } from "../tanstackTableFeatures"
 import { SortIcon } from "@/components/ui/sort-icon"
-import { Loader2 } from "lucide-react"
 import { memo, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { LoadingRows } from "./LoadingRows"
+import { RowActionsMenu } from "./RowActions"
 import { TrackerContextMenu } from "./TrackerContextMenu"
+import { trackerRowActions } from "./tracker-row-actions"
 
 interface TrackersTableProps {
   trackers: TorrentTracker[] | undefined
@@ -140,7 +142,14 @@ export const TrackersTable = memo(function TrackersTable({
       cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
       size: 60,
     }),
-  ]), [incognito, t, trackerIcons])
+    ...(onEditTracker ? [columnHelper.display({
+      id: "actions",
+      header: () => <span className="sr-only">{t("detailsPanel.actions.rowActions")}</span>,
+      cell: (info) => <RowActionsMenu actions={trackerRowActions(info.row.original, onEditTracker, supportsTrackerEditing, t)} />,
+      size: 40,
+      enableSorting: false,
+    })] : []),
+  ]), [incognito, onEditTracker, supportsTrackerEditing, t, trackerIcons])
 
   const data = useMemo(() => trackers || [], [trackers])
 
@@ -152,15 +161,9 @@ export const TrackersTable = memo(function TrackersTable({
     onSortingChange: setSorting,
   })
 
-  if (loading && !trackers) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    )
-  }
+  const firstLoad = loading && !trackers
 
-  if (!trackers || trackers.length === 0) {
+  if (!firstLoad && (!trackers || trackers.length === 0)) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
         {t("trackersTable.noTrackersFound")}
@@ -195,15 +198,14 @@ export const TrackersTable = memo(function TrackersTable({
         ))}
       </TableHeader>
       <TableBody>
+        {firstLoad && <LoadingRows columns={columns.length} />}
         {table.getRowModel().rows.map((row) => {
           const tracker = row.original
 
           return (
             <TrackerContextMenu
               key={row.id}
-              tracker={tracker}
-              onEditTracker={onEditTracker}
-              supportsTrackerEditing={supportsTrackerEditing}
+              actions={trackerRowActions(tracker, onEditTracker, supportsTrackerEditing, t)}
             >
               <TableRow className="border-border/50 hover:bg-muted/30">
                 {row.getAllCells().map((cell) => (

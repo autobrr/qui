@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { TablePlaceholder } from "@/components/kit/Placeholder"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useIncognitoMode } from "@/lib/incognito"
@@ -16,10 +17,11 @@ import {
   tableFeatures,
   useTable
 } from "@tanstack/react-table"
-import { Copy, Loader2, Search, X } from "lucide-react"
-import { memo, useMemo, useState } from "react"
+import { Copy, Search, X } from "lucide-react"
+import { memo, useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { ContextMenuActions, RowActionsMenu, type RowAction } from "./RowActions"
 
 interface WebSeedsTableProps {
   webseeds: WebSeed[] | undefined
@@ -36,6 +38,18 @@ export const WebSeedsTable = memo(function WebSeedsTable({
   const { t } = useTranslation("torrents")
   const [incognitoMode] = useIncognitoMode()
   const [searchQuery, setSearchQuery] = useState("")
+
+  const webSeedActions = useCallback((webseed: WebSeed): RowAction[] => [{
+    id: "copy",
+    label: t("webSeedsTable.copyUrl"),
+    icon: Copy,
+    disabled: incognitoMode,
+    onSelect: () => {
+      if (incognitoMode) return
+      copyTextToClipboard(webseed.url)
+      toast.success(t("webSeedsTable.toast.urlCopied"))
+    },
+  }], [incognitoMode, t])
 
   const columns = useMemo(() => columnHelper.columns([
     columnHelper.accessor("url", {
@@ -61,7 +75,12 @@ export const WebSeedsTable = memo(function WebSeedsTable({
         )
       },
     }),
-  ]), [incognitoMode, t])
+    columnHelper.display({
+      id: "actions",
+      header: () => <span className="sr-only">{t("detailsPanel.actions.rowActions")}</span>,
+      cell: (info) => <RowActionsMenu actions={webSeedActions(info.row.original)} />,
+    }),
+  ]), [incognitoMode, t, webSeedActions])
 
   const filteredData = useMemo(() => {
     const data = webseeds || []
@@ -76,18 +95,8 @@ export const WebSeedsTable = memo(function WebSeedsTable({
     columns,
   })
 
-  const handleCopyUrl = (webseed: WebSeed) => {
-    if (incognitoMode) return
-    copyTextToClipboard(webseed.url)
-    toast.success(t("webSeedsTable.toast.urlCopied"))
-  }
-
   if (loading && !webseeds) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    )
+    return <TablePlaceholder rows={3} columns={2} />
   }
 
   if (!webseeds || webseeds.length === 0) {
@@ -152,13 +161,7 @@ export const WebSeedsTable = memo(function WebSeedsTable({
                 </TableRow>
               </ContextMenuTrigger>
               <ContextMenuContent>
-                <ContextMenuItem
-                  onClick={() => handleCopyUrl(row.original)}
-                  disabled={incognitoMode}
-                >
-                  <Copy className="h-3.5 w-3.5 mr-2" />
-                  {t("webSeedsTable.copyUrl")}
-                </ContextMenuItem>
+                <ContextMenuActions actions={webSeedActions(row.original)} />
               </ContextMenuContent>
             </ContextMenu>
           ))}

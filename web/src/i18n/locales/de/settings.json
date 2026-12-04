@@ -24,11 +24,38 @@
   "nav": {
     "general": "Allgemein",
     "connections": "Verbindungen",
-    "access": "Zugriff"
+    "access": "Zugriff",
+    "marks": {
+      "update": "Update",
+      "disconnected_one": "{{count}} getrennt",
+      "disconnected_other": "{{count}} getrennt",
+      "license": "Lizenz prüfen"
+    },
+    "hints": {
+      "application": "Version, Updates und Serverdetails",
+      "dateTime": "Zeitzone, Datumsformat und Sprache",
+      "displayProfiles": "Gespeicherte Ansichten der Torrent-Liste",
+      "statistics": "Was qui aufzeichnet und wie lange es das behält",
+      "trackers": "Tracker umbenennen und ihre Domains zusammenführen",
+      "premiumThemes": "Themes, das Theme-Menü und deine Lizenz",
+      "instances": "Die qBittorrent-Clients, die qui verwaltet",
+      "indexers": "Wo Suche und Cross-Seed nach Torrents suchen",
+      "searchCache": "Wie lange qui Suchergebnisse behält",
+      "integrations": "Sonarr und Radarr für genauere Treffer",
+      "notifications": "Wohin qui Meldungen sendet und für welche Ereignisse",
+      "externalPrograms": "Skripte und Programme, die qui für einen Torrent ausführt",
+      "shares": "Der Tracker hinter den Torrents, die du teilst",
+      "clientProxy": "Andere Apps über qui auf qBittorrent zugreifen lassen",
+      "apiKeys": "Schlüssel für Skripte und Apps, die qui aufrufen",
+      "mcp": "Einem KI-Client erlauben, qui zu lesen und zu ändern",
+      "security": "Dein Passwort",
+      "logs": "Live-Log, Logdateien und Log-Level"
+    }
   },
   "language": {
     "cardTitle": "Sprache",
-    "cardDescription": "Wähle deine bevorzugte Anzeigesprache"
+    "cardDescription": "Wähle deine bevorzugte Anzeigesprache",
+    "loadFailed": "{{language}} konnte nicht geladen werden"
   },
   "changePassword": {
     "currentPassword": "Aktuelles Passwort",
@@ -61,7 +88,8 @@
     "icons": {
       "title": "Instanzsymbole",
       "description": "Lege fest, wie Instanzen in der Seitenleiste und in Menüs erscheinen."
-    }
+    },
+    "testDisabledReason": "Schalte die Instanz ein, um sie zu testen"
   },
   "integrations": {
     "title": "Sonarr und Radarr",
@@ -76,9 +104,7 @@
     "idLabel": "ID: {{id}}",
     "labels": {
       "created": "Erstellt:",
-      "lastUsed": "Zuletzt verwendet:",
-      "showHost": "Host anzeigen",
-      "hideHost": "Host ausblenden"
+      "lastUsed": "Zuletzt verwendet:"
     },
     "createDialog": {
       "title": "Neuer Proxy-Key",
@@ -92,19 +118,16 @@
       "title": "Key für {{name}} erstellt",
       "warning": "Kopiere die Proxy-URL jetzt. qui zeigt sie nur einmal an.",
       "proxyUrl": "Proxy-URL",
-      "showProxyUrl": "Proxy-URL anzeigen",
-      "hideProxyUrl": "Proxy-URL ausblenden",
       "done": "Fertig"
     },
     "deleteDialog": {
       "title": "Key löschen?",
       "description": "{{name}} verliert den Zugriff auf qBittorrent über qui. Das kann nicht rückgängig gemacht werden.",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "confirm": "Key löschen"
     },
     "toasts": {
-      "created": "Client-API-Key erfolgreich erstellt",
       "createFailed": "Client-API-Key konnte nicht erstellt werden",
-      "deleted": "Client-API-Key erfolgreich gelöscht",
       "deleteFailed": "Client-API-Key konnte nicht gelöscht werden: {{error}}"
     },
     "emptyTitle": "Noch keine Keys",
@@ -115,11 +138,15 @@
       "clientNameRequired": "Client-Name ist erforderlich",
       "selectInstance": "Bitte wähle eine qBittorrent-Instanz aus"
     },
-    "created": "Erstellt {{date}}"
+    "created": "Erstellt {{date}}",
+    "incognito": {
+      "turnOn": "Incognito-Modus einschalten",
+      "turnOff": "Incognito-Modus ausschalten"
+    },
+    "createBlocked": "Kopiere zuerst die Proxy-URL und drücke auf Fertig"
   },
   "apiKeys": {
     "cardTitle": "API-Keys",
-    "loadingAuthMode": "Authentifizierungsmodus wird geladen...",
     "authDisabledTitle": "API-Keys sind nicht verfügbar, solange die integrierte Authentifizierung deaktiviert ist",
     "authDisabledDescription": "Anfragen, die deinen Reverse-Proxy und die CIDR-Allowlist passieren, können die qui-API direkt nutzen.",
     "cardDescription": "Verwalte API-Keys für externen Zugriff",
@@ -128,7 +155,6 @@
     "createButton": "API-Key erstellen",
     "editButton": "{{name}} bearbeiten",
     "deleteButton": "{{name}} löschen",
-    "loading": "API-Keys werden geladen...",
     "empty": "Noch keine API-Keys erstellt",
     "createDialog": {
       "title": "API-Key erstellen",
@@ -136,14 +162,12 @@
       "nameLabel": "Name",
       "namePlaceholder": "z. B. Automatisierungsskript",
       "nameRequired": "Name ist erforderlich",
-      "submit": "API-Key erstellen",
-      "creating": "Wird erstellt..."
+      "submit": "API-Key erstellen"
     },
     "editDialog": {
       "title": "API-Key bearbeiten",
       "description": "Änderungen gelten ab der nächsten Anfrage dieses Keys. qui zeigt den Key selbst nie wieder an.",
-      "submit": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
+      "submit": "Änderungen speichern"
     },
     "templates": {
       "title": "Vorlage",
@@ -174,12 +198,15 @@
           "name": "qui-extension (Cross-Seed)",
           "description": "Torrents hinzufügen, manueller Abgleich und Staffelpakete"
         }
+      },
+      "custom": {
+        "name": "Eigene",
+        "description": "Jede Berechtigung selbst wählen"
       }
     },
     "permissions": {
-      "title": "Berechtigungen",
       "help": "Schreiben umfasst Lesen und Ausführen. Ausführen umfasst nicht Lesen, weil Einstellungen Zugangsdaten enthalten.",
-      "required": "Wähle mindestens eine Berechtigung aus.",
+      "required": "Wähle eine Vorlage oder hake eine Berechtigung unter „Zugriff anpassen“ an.",
       "access": "Zugriff",
       "allAreas": "Alle Bereiche",
       "allAreasExcept": "Alle Bereiche außer {{areas}}",
@@ -212,37 +239,37 @@
         "settings": "Einstellungen",
         "logs": "Protokolle",
         "system": "System"
-      }
+      },
+      "customize": "Zugriff anpassen"
     },
     "instanceLimit": {
-      "title": "Instanzlimit",
       "help": "Wähle die Instanzen aus, die dieser Key erreichen kann. Ohne Auswahl gilt der Key für alle Instanzen, auch für später hinzugefügte.",
       "reaches": "Reichweite",
       "all": "Alle Instanzen",
       "only": "Nur {{instances}}",
       "none": "Keine Instanzen. Das Limit enthält nur gelöschte Instanzen.",
-      "deleted": "Gelöschte Instanz {{id}}"
+      "deleted": "Gelöschte Instanz {{id}}",
+      "toggle": "Auf einige Instanzen beschränken",
+      "pickOne": "Wähle eine Instanz aus oder schalte „Auf einige Instanzen beschränken“ aus."
     },
     "newKey": {
-      "label": "Dein neuer API-Key",
       "warning": "Speichere diesen Key jetzt. Du kannst ihn später nicht erneut einsehen.",
       "done": "Fertig",
-      "apiKey": "API-Key"
+      "apiKey": "API-Key",
+      "title": "Key für {{name}} erstellt"
     },
     "deleteDialog": {
       "title": "API-Key löschen?",
-      "description": "Diese Aktion kann nicht rückgängig gemacht werden. Anwendungen, die diesen Key nutzen, verlieren den Zugriff.",
-      "cancel": "Abbrechen",
-      "delete": "Löschen"
+      "description": "Jede App, die {{name}} nutzt, verliert den Zugriff auf qui. Das kann nicht rückgängig gemacht werden.",
+      "deleteKey": "Key löschen"
     },
     "toasts": {
-      "created": "API-Key erfolgreich erstellt",
       "createFailed": "API-Key konnte nicht erstellt werden",
-      "deleted": "API-Key erfolgreich gelöscht",
       "deleteFailed": "API-Key konnte nicht gelöscht werden",
-      "updated": "API-Key erfolgreich aktualisiert",
       "updateFailed": "API-Key konnte nicht aktualisiert werden"
-    }
+    },
+    "createBlocked": "Kopiere zuerst den Key und drücke auf Fertig",
+    "emptyDescription": "Erstelle einen Key für jede App, die die qui-API nutzt."
   },
   "externalPrograms": {
     "cardTitle": "Externe Programme",
@@ -275,12 +302,10 @@
     "launchInTerminalDescription": "Wenn aktiviert, wird das Programm in einem neuen Terminalfenster geöffnet. Deaktiviere dies für GUI-Anwendungen oder Programme, die keine Terminalausgabe benötigen.",
     "enableProgram": "Aktiviert",
     "toasts": {
-      "created": "Externes Programm erfolgreich erstellt",
       "createFailed": "Externes Programm konnte nicht erstellt werden: {{error}}",
-      "updated": "Externes Programm erfolgreich aktualisiert",
       "updateFailed": "Externes Programm konnte nicht aktualisiert werden: {{error}}",
-      "deleted": "Externes Programm erfolgreich gelöscht",
-      "deleteFailed": "Externes Programm konnte nicht gelöscht werden: {{error}}"
+      "deleteFailed": "Externes Programm konnte nicht gelöscht werden: {{error}}",
+      "toggleFailed": "Externes Programm konnte nicht aktualisiert werden"
     },
     "validation": {
       "nameRequired": "Programmname ist erforderlich",
@@ -304,7 +329,8 @@
     "emptyTitle": "Keine externen Programme",
     "emptyDescription": "Füge ein Programm oder Skript hinzu, um es aus dem Kontextmenü eines Torrents zu starten.",
     "pathMappingsCount_one": "{{count}} Pfad-Zuordnung",
-    "pathMappingsCount_other": "{{count}} Pfad-Zuordnungen"
+    "pathMappingsCount_other": "{{count}} Pfad-Zuordnungen",
+    "deleteConfirm": "Programm löschen"
   },
   "notifications": {
     "cardTitle": "Benachrichtigungen",
@@ -342,7 +368,8 @@
       "deleteTitle": "Benachrichtigungsziel löschen?",
       "deleteDescription": "Dadurch wird {{name}} entfernt. Du kannst es bei Bedarf später wieder hinzufügen.",
       "save": "Speichern",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "deleteConfirm": "Ziel löschen"
     },
     "validation": {
       "nameRequired": "Name ist erforderlich",
@@ -352,9 +379,7 @@
     "toasts": {
       "created": "Benachrichtigungsziel erfolgreich erstellt",
       "createFailed": "Benachrichtigungsziel konnte nicht erstellt werden",
-      "updated": "Benachrichtigungsziel erfolgreich aktualisiert",
       "updateFailed": "Benachrichtigungsziel konnte nicht aktualisiert werden",
-      "deleted": "Benachrichtigungsziel erfolgreich gelöscht",
       "deleteFailed": "Benachrichtigungsziel konnte nicht gelöscht werden",
       "testSent": "Testbenachrichtigung erfolgreich gesendet",
       "testFailed": "Testbenachrichtigung konnte nicht gesendet werden"
@@ -370,7 +395,6 @@
     "cardTitle": "Datum und Uhrzeit",
     "cardDescription": "Konfiguriere Zeitzone, Datumsformat und Zeitanzeige",
     "timezone": "Zeitzone",
-    "detected": "erkannt",
     "regions": {
       "UTC": "UTC",
       "Americas": "Amerika",
@@ -386,7 +410,10 @@
     "euFormat": "Europäisches Format (TT/MM/JJJJ)",
     "relativeFormat": "Relativ (z. B. \"vor 2 Stunden\")",
     "preview": "Vorschau",
-    "previewDescription": "So werden Datum und Uhrzeit in der Anwendung angezeigt"
+    "previewDescription": "So werden Datum und Uhrzeit in der Anwendung angezeigt",
+    "searchTimezones": "Zeitzonen durchsuchen",
+    "noTimezone": "Keine Zeitzone gefunden",
+    "detectedHeading": "Erkannt"
   },
   "statistics": {
     "cardTitle": "Statistik",
@@ -406,7 +433,6 @@
       "label": "Größe des Verlaufs"
     },
     "deleteHistory": {
-      "label": "Verlauf löschen",
       "description": "Löscht den Übertragungsverlauf einer Instanz oder aller Instanzen. Du kannst ihn nicht wiederherstellen.",
       "instance": "Instanz",
       "allInstances": "Alle Instanzen",
@@ -414,13 +440,12 @@
       "everything": "Alles",
       "before": "Alles vor einem Datum",
       "date": "Datum",
-      "button": "Verlauf löschen",
       "confirmTitle": "Verlauf löschen?",
       "confirmEverything": "qui löscht den gesamten Verlauf von {{name}}. Die Aufzeichnung beginnt neu mit einer neuen Basislinie. Das kann nicht rückgängig gemacht werden.",
       "confirmBefore": "qui löscht den Verlauf von {{name}} vor dem {{date}}. Wenn die Aufzeichnung vor diesem Datum begann, werden auch die Bytes von vor der ersten Aufzeichnung gelöscht, und „Aufzeichnung seit“ wechselt auf dieses Datum. Das kann nicht rückgängig gemacht werden.",
       "sqliteSpace": "Die Datenbankdatei behält ihre Größe. SQLite nutzt den freien Platz wieder für neuen Verlauf.",
       "postgresSpace": "Wenn du alles von allen Instanzen löschst, gibt Postgres den Platz sofort an die Festplatte zurück. Nach einem anderen Löschen nutzt Postgres den freien Platz wieder für neuen Verlauf.",
-      "confirm": "Löschen",
+      "confirm": "Verlauf löschen",
       "deleted": "Verlauf gelöscht",
       "failed": "Verlauf konnte nicht gelöscht werden",
       "shrink": {
@@ -429,17 +454,18 @@
         "nextStart": "qui kann sich in dieser Installation nicht selbst neu starten. Das Verkleinern läuft beim nächsten Start von qui.",
         "tooLittleSpace": "Auf dem Datenträger sind {{free}} frei, das Verkleinern braucht bis zu {{need}}. Du kannst das gefahrlos auslassen: SQLite nutzt den freien Platz wieder für neuen Verlauf.",
         "manualDocs": "Datei von Hand verkleinern"
-      }
+      },
+      "open": "Verlauf löschen…"
     },
     "toasts": {
-      "saved": "Statistik-Einstellungen gespeichert",
       "saveFailed": "Statistik-Einstellungen konnten nicht gespeichert werden"
     }
   },
   "security": {
     "changePassword": {
       "title": "Passwort ändern",
-      "description": "Aktualisiere das Passwort deines Kontos"
+      "description": "Aktualisiere das Passwort deines Kontos",
+      "signOutNote": "Beim Speichern werden Sie abgemeldet. Melden Sie sich danach mit dem neuen Passwort an."
     },
     "browserIntegration": {
       "title": "Browser-Integration",
@@ -479,7 +505,7 @@
       "mutedCount_other": "{{count}} stummgeschaltet",
       "mutedMessages": "Stummgeschaltete Nachrichten",
       "clearAll": "Alle löschen",
-      "clear": "Löschen",
+      "clear": "Ansicht leeren",
       "noEntriesMatch": "Keine Einträge passen zum aktuellen Filter",
       "waiting": "Warte auf Protokolleinträge...",
       "showing": "Zeige {{shown}} von {{total}} Einträgen ({{max}} {{mode}})",
@@ -518,7 +544,8 @@
       "description": "Die aktuelle Protokolldatei und ihre rotierten Kopien.",
       "emptyTitle": "Keine Protokolldateien",
       "emptyDescription": "Lege einen Pfad zur Protokolldatei fest, um das Protokoll auf der Festplatte zu speichern.",
-      "download": "Herunterladen"
+      "download": "Herunterladen",
+      "downloadProgress": "{{percent}} % heruntergeladen"
     },
     "validation": {
       "maxSize": "Gib 1 oder mehr ein",
@@ -572,8 +599,6 @@
       "premiumRequiredDescription": "Füge eine gültige Lizenz hinzu, um alle Designs freizuschalten."
     },
     "license": {
-      "loadingTitle": "Lizenzverwaltung",
-      "loadingDescription": "Design-Lizenzen werden geladen...",
       "managementTitle": "Lizenzverwaltung",
       "managementDescription": "Verwalte deine Design-Lizenz",
       "providers": {
@@ -653,7 +678,8 @@
         "title": "Lizenz entfernen?",
         "description": "Bist du sicher, dass du diese Lizenz von diesem Gerät entfernen möchtest? qui versucht, auch den Remote-Aktivierungsslot freizugeben, aber die lokale Entfernung wird trotzdem abgeschlossen, falls diese Anfrage fehlschlägt.",
         "keyLabel": "Zu entfernender Lizenzschlüssel:",
-        "recoverPrefix": "Bei Bedarf kannst du ihn später wiederherstellen über dein"
+        "recoverPrefix": "Bei Bedarf kannst du ihn später wiederherstellen über dein",
+        "confirm": "Lizenz entfernen"
       },
       "addDialog": {
         "title": "Lizenz hinzufügen",
@@ -730,7 +756,7 @@
       "remove": "Entfernen",
       "removeTitle": "{{theme}} entfernen?",
       "removeDescription": "qui löscht die Datei dieses Themes aus dem Theme-Ordner. Das kann nicht rückgängig gemacht werden. Ein Gerät, das dieses Theme nutzt, zeigt dann das Standard-Theme.",
-      "removeConfirm": "Entfernen",
+      "removeConfirm": "Theme entfernen",
       "removed": "Theme entfernt",
       "removeFailed": "Theme konnte nicht entfernt werden: {{message}}",
       "editLoadFailed": "Die Theme-Datei konnte nicht gelesen werden: {{message}}",
@@ -762,7 +788,8 @@
         "previewing": "Vorschau in diesem Browser",
         "previewWaits": "Die Vorschau startet, sobald du das CSS änderst.",
         "emptyStatus": "Füge das CSS eines Themes ein oder schreibe es, um eine Vorschau zu sehen."
-      }
+      },
+      "editOpening": "{{theme}} wird geöffnet…"
     },
     "layout": {
       "title": "Theme-Synchronisierung",
@@ -789,13 +816,15 @@
     },
     "deleteDialog": {
       "title": "Instanz löschen?",
-      "description": "qui nutzt {{name}} nicht mehr für ID-Abfragen. Das kann nicht rückgängig gemacht werden."
+      "description": "qui nutzt {{name}} nicht mehr für ID-Abfragen. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Instanz löschen"
     },
     "unknownError": "Unbekannter Fehler",
     "actions": {
       "testConnection": "Verbindung testen",
       "delete": "Löschen",
-      "save": "Speichern"
+      "save": "Speichern",
+      "testing": "Wird getestet… bis zu {{seconds}} s"
     },
     "form": {
       "type": "Typ",
@@ -821,7 +850,8 @@
         "sonarrShort": "Sonarr",
         "radarrShort": "Radarr"
       },
-      "apiKeyKeep": "Leer lassen, um den aktuellen Key zu behalten."
+      "apiKeyKeep": "Leer lassen, um den aktuellen Key zu behalten.",
+      "advanced": "Erweitert"
     },
     "validation": {
       "nameRequired": "Name ist erforderlich",
@@ -834,15 +864,13 @@
       "basicPasswordKeepOrEnter": "Gib ein neues Basic-Auth-Passwort ein oder behalte das bestehende"
     },
     "toasts": {
-      "created": "ARR-Instanz erfolgreich erstellt",
       "createFailed": "ARR-Instanz konnte nicht erstellt werden: {{error}}",
-      "updated": "ARR-Instanz erfolgreich aktualisiert",
       "updateFailed": "ARR-Instanz konnte nicht aktualisiert werden: {{error}}",
-      "deleted": "ARR-Instanz erfolgreich gelöscht",
       "deleteFailed": "ARR-Instanz konnte nicht gelöscht werden: {{error}}",
       "connectionSuccess": "Verbindung erfolgreich",
       "connectionFailed": "Verbindung fehlgeschlagen: {{error}}",
-      "testFailed": "Verbindungstest fehlgeschlagen: {{error}}"
+      "testFailed": "Verbindungstest fehlgeschlagen: {{error}}",
+      "toggleFailed": "ARR-Instanz konnte nicht aktualisiert werden"
     },
     "status": {
       "connected": "Verbunden",
@@ -859,7 +887,6 @@
     "deleteAllIndexers": "Alle Indexer löschen",
     "deleteAllDescription": "Bist du sicher, dass du alle {{count}} Indexer löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.",
     "toast": {
-      "deletedSuccess": "Indexer gelöscht",
       "deleteFailed": "Indexer konnte nicht gelöscht werden",
       "deleteAllSuccess": "Alle {{count}} Indexer gelöscht",
       "deleteAllPartial": "{{success}} Indexer gelöscht, {{failed}} fehlgeschlagen: {{names}}",
@@ -871,7 +898,9 @@
       "failedIndexers": "Fehlgeschlagene Indexer: {{names}}",
       "capsSynced": "Capabilities vom Backend synchronisiert",
       "failedToSyncCaps": "Caps konnten nicht synchronisiert werden",
-      "testFailed": "Verbindungstest fehlgeschlagen"
+      "testFailed": "Verbindungstest fehlgeschlagen",
+      "testingProgress_one": "{{done}} von {{count}} Indexer getestet...",
+      "testingProgress_other": "{{done}} von {{count}} Indexern getestet..."
     },
     "priorityLabels": {
       "interactive": "Interaktiv",
@@ -943,7 +972,8 @@
         "native": "Native Torznab"
       },
       "buttons": {
-        "save": "Speichern"
+        "save": "Speichern",
+        "contacting": "Indexer wird kontaktiert…"
       },
       "toast": {
         "createdSuccess": "Indexer erfolgreich erstellt",
@@ -964,7 +994,8 @@
         "apiKeyRequired": "Gib den API-Schlüssel ein.",
         "priorityInvalid": "Gib eine ganze Zahl ab 0 ein.",
         "timeoutInvalid": "Gib eine ganze Zahl von 5 bis 120 ein."
-      }
+      },
+      "advanced": "Erweitert"
     },
     "autodiscovery": {
       "title": "Indexer erkennen",
@@ -993,7 +1024,10 @@
         "import": "{{count}} Indexer importieren",
         "importPlural": "{{count}} Indexer importieren",
         "selectAll": "Alle auswählen",
-        "deselectAll": "Alle abwählen"
+        "deselectAll": "Alle abwählen",
+        "importing": "Importiere {{done}} von {{total}}",
+        "retry_one": "{{count}} Indexer erneut versuchen",
+        "retry_other": "{{count}} Indexer erneut versuchen"
       },
       "selectionCount": "{{selected}} von {{total}} ausgewählt",
       "noIndexersFound": "Keine Indexer gefunden",
@@ -1010,7 +1044,6 @@
         "importSuccess": "Erfolg: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} mit Warnungen)",
         "moreWarnings": "...und {{count}} weitere Warnungen",
-        "moreErrors": "...und {{count}} weitere Fehler",
         "created": "{{count}} erstellt",
         "updated": "{{count}} aktualisiert",
         "failed": "{{count}} fehlgeschlagen"
@@ -1022,7 +1055,8 @@
         "storedKey": "Der gespeicherte API-Key für diesen Server wird verwendet.",
         "indexerCount_one": "{{count}} Indexer",
         "indexerCount_other": "{{count}} Indexer"
-      }
+      },
+      "imported": "Importiert"
     },
     "table": {
       "name": "Name",
@@ -1033,7 +1067,6 @@
       "working": "Funktioniert",
       "failed": "Fehlgeschlagen",
       "untested": "Ungetestet",
-      "testAll": "Alle testen",
       "clearFilters": "Filter zurücksetzen",
       "showingCount": "{{shown}} von {{total}} Indexern angezeigt",
       "noMatch": "Keine Indexer entsprechen den aktuellen Filtern",
@@ -1053,7 +1086,11 @@
       "sortAndFilter": "Sortieren & filtern",
       "order": "Reihenfolge",
       "filterEnabled": "Aktiviert",
-      "filterDisabled": "Deaktiviert"
+      "filterDisabled": "Deaktiviert",
+      "testAllCount_one": "{{count}} Indexer testen",
+      "testAllCount_other": "Alle {{count}} testen",
+      "testShown_one": "{{count}} angezeigten testen",
+      "testShown_other": "{{count}} angezeigte testen"
     },
     "activity": {
       "title": "Scheduler-Aktivität",
@@ -1061,18 +1098,18 @@
       "queued": "In Warteschlange",
       "rateLimited": "Rate-limitiert",
       "noActiveTasks": "Keine aktiven Aufgaben oder Rate-Limits",
-      "andMore": "...und {{count}} weitere",
       "workersStatus": "{{used}}/{{total}} Worker",
       "ready": "Bereit",
       "left": "{{time}} verbleibend",
-      "description": "Suchen, die gerade laufen, in der Warteschlange warten oder ein Ratenlimit abwarten."
+      "description": "Suchen, die gerade laufen, in der Warteschlange warten oder ein Ratenlimit abwarten.",
+      "jobTitle": "Suche ({{priority}}), gestartet um {{time}}",
+      "indexersDone_one": "{{completed}} von {{count}} Indexer fertig",
+      "indexersDone_other": "{{completed}} von {{count}} Indexern fertig"
     },
     "searchHistory": {
       "title": "Suchverlauf",
       "searches": "{{count}} Suchen",
       "noSearchesYet": "Noch keine Suchen",
-      "successful": "{{count}} erfolgreich",
-      "failed": "{{count}} fehlgeschlagen",
       "source": "Quelle: {{source}}",
       "results": "{{count}} Ergebnisse",
       "detail": {
@@ -1098,7 +1135,10 @@
       },
       "description": "Die letzten Suchen, die qui an deine Indexer gesendet hat.",
       "showAll": "Alle {{count}} anzeigen",
-      "showFewer": "Weniger anzeigen"
+      "showFewer": "Weniger anzeigen",
+      "lastN_one": "{{successful}} erfolgreich, {{failed}} fehlgeschlagen in der letzten Suche",
+      "lastN_other": "{{successful}} erfolgreich, {{failed}} fehlgeschlagen in den letzten {{count}}",
+      "noMatch": "Keine Suche entspricht dem Filter"
     },
     "list": {
       "testing": "Wird getestet",
@@ -1106,7 +1146,8 @@
       "emptyTitle": "Noch keine Indexer",
       "emptyDescription": "Finde sie in Jackett oder Prowlarr, oder füge einen von Hand hinzu.",
       "capabilities_one": "{{count}} Capability",
-      "capabilities_other": "{{count}} Capabilities"
+      "capabilities_other": "{{count}} Capabilities",
+      "testedAgo": "{{status}}, getestet {{age}}"
     }
   },
   "gazelle": {
@@ -1210,7 +1251,11 @@
         "restartingTitle": "qui wird neu gestartet…",
         "restartingDetail": "Die Seite lädt neu, sobald qui wieder antwortet.",
         "slowTitle": "qui hat noch nicht geantwortet",
-        "slowDetail": "qui startet möglicherweise noch, und diese Seite wartet weiter. Prüfe die Logs von qui. Wenn du den Port oder die Base-URL geändert hast, öffne qui unter der neuen Adresse."
+        "slowDetail": "qui startet möglicherweise noch, und diese Seite wartet weiter. Prüfe die Logs von qui. Wenn du den Port oder die Base-URL geändert hast, öffne qui unter der neuen Adresse.",
+        "waitingDetail": "qui wurde beendet. Die Seite lädt neu, sobald qui wieder startet und antwortet.",
+        "reloadingTitle": "qui ist wieder da",
+        "reloadingDetail": "Seite wird neu geladen…",
+        "shrinkSlowDetail": "Bei einer großen Datenbank kann das mehrere Minuten dauern. Die Seite lädt neu, sobald qui wieder antwortet. Wenn es viel länger dauert, prüfe die Logs von qui."
       }
     },
     "update": {
@@ -1260,7 +1305,13 @@
         "noBackup": "qui wurde aktualisiert, hat aber kein Backup behalten: {{error}}. Für ein Rollback lade die alte Version manuell herunter.",
         "rollbackIntro": "Wenn die neue Version nicht startet, führe diesen Befehl aus und starte qui dann erneut. Verweigert qui danach den Start, nennt es die Kopie der Datenbank, die du wiederherstellen musst, und die Schritte für das Rollback zeigen, wie das geht.",
         "rollbackLabel": "Rollback-Befehl",
-        "rollbackDocs": "Schritte für das Rollback"
+        "rollbackDocs": "Schritte für das Rollback",
+        "restartingTitle": "v{{version}} installiert, Neustart…"
+      },
+      "howTo": "So aktualisieren Sie qui…",
+      "notesFor": "Notizen zu {{version}}",
+      "stages": {
+        "downloading": "{{version}} wird heruntergeladen und geprüft…"
       }
     },
     "runtime": {
@@ -1286,6 +1337,9 @@
       "database": "Datenbank",
       "configDir": "Konfigurationsverzeichnis",
       "dataDir": "Datenverzeichnis"
+    },
+    "elapsed": {
+      "clock": "Bisher {{time}}"
     }
   },
   "trackerCustomizations": {
@@ -1332,8 +1386,8 @@
       "conflictsWith": "Konflikt mit: {{name}}",
       "skip": "Überspringen",
       "overwrite": "Überschreiben",
-      "importing": "Wird importiert...",
-      "import": "Importieren"
+      "import": "Importieren",
+      "importingProgress": "Importiere {{done}} von {{total}}"
     },
     "toasts": {
       "noCustomizationsToExport": "Keine Anpassungen zum Exportieren",
@@ -1352,14 +1406,16 @@
     "emptyTitle": "Noch keine Tracker",
     "emptyDescription": "Tracker erscheinen hier, sobald eine Instanz Torrents hat.",
     "importButton": "Importieren",
-    "exportButton": "Exportieren",
     "selectionLabel": "Ausgewählte Tracker",
     "selectedCount_one": "{{count}} ausgewählt",
     "selectedCount_other": "{{count}} ausgewählt",
     "deleteDialog": {
       "title": "Anpassung löschen?",
-      "description": "Die Tracker von {{name}} zeigen wieder ihre eigenen Domains. Das kann nicht rückgängig gemacht werden."
-    }
+      "description": "Die Tracker von {{name}} zeigen wieder ihre eigenen Domains. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Anpassung löschen"
+    },
+    "copyJsonButton": "Als JSON kopieren",
+    "pickTrackersToMerge": "Wähle Tracker, die in {{name}} zusammengeführt werden"
   },
   "mcp": {
     "cardTitle": "MCP",
@@ -1415,11 +1471,7 @@
       }
     },
     "toasts": {
-      "on": "MCP ist an",
-      "off": "MCP ist aus",
-      "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden",
-      "deletesOn": "Löschen über MCP ist erlaubt",
-      "deletesOff": "Löschen über MCP ist aus"
+      "saveFailed": "Die MCP-Einstellungen konnten nicht gespeichert werden"
     }
   }
 }

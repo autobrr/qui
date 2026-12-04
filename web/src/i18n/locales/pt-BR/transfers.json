@@ -34,7 +34,8 @@
     "byDeletedRule": "Por uma regra que não existe mais",
     "retryAt": "Nova tentativa {{time}}",
     "timeLeft": "Faltam {{time}}",
-    "unknownInstance": "Instância {{id}}"
+    "unknownInstance": "Instância {{id}}",
+    "bytes": "{{done}} de {{total}}"
   },
   "ways": {
     "sftp": "Cópia via SFTP",
@@ -64,7 +65,6 @@
     "remove": "Remover",
     "retried": "A transferência roda de novo.",
     "cancelled": "O qui cancela a transferência e desfaz o que fez.",
-    "removed": "A linha foi removida.",
     "failed": "Falhou: {{message}}"
   },
   "cancelDialog": {
@@ -75,11 +75,18 @@
   },
   "list": {
     "description": "Torrents que o qui move para outra instância e as execuções das regras de exportação para outra instância.",
-    "empty": "Nenhuma transferência aqui ainda.",
     "pages": "Páginas da lista",
     "range": "{{from}}–{{to}} de {{total}}",
     "previous": "Anterior",
-    "next": "Próxima"
+    "next": "Próxima",
+    "nothing": {
+      "all": "Nenhuma transferência ainda",
+      "active": "Nada sendo transferido",
+      "waiting": "Nada aguardando",
+      "finished": "Nada concluído ainda",
+      "failed": "Nada falhou"
+    },
+    "nothingHint": "Inicie uma com \"Transferir para instância…\" no menu de um torrent, ou com uma regra de exportação para instância."
   },
   "bulk": {
     "label": "Linhas selecionadas",
@@ -186,7 +193,12 @@
       "auto": "Automático",
       "copy": "Copiar pelo qui",
       "bittorrent": "Torrent de transferência"
-    }
+    },
+    "categoryNeedsTarget": "Selecione primeiro uma instância de destino.",
+    "moreOptions": "Mais opções",
+    "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, deixar parado",
+    "changedCount_one": "{{count}} alterada",
+    "changedCount_other": "{{count}} alteradas"
   },
   "dialog": {
     "title": "Transferir para outra instância",
@@ -196,7 +208,8 @@
     "start": "Iniciar transferência",
     "starting": "Iniciando…",
     "started": "A transferência de {{name}} aguarda a sua vez.",
-    "cancel": "Fechar"
+    "cancel": "Fechar",
+    "showTransfers": "Mostrar transferências"
   },
   "summary": {
     "title": "Resumo",

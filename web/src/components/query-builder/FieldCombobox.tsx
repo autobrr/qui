@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FIELD_GROUPS, getFieldLabel, getFieldGroupLabel, getFieldType, type DisabledField } from "./constants";
+import { FIELD_GROUPS, getFieldLabel, getFieldGroupLabel, getFieldTypeLabel, type DisabledField } from "./constants";
 import { DisabledOption } from "./DisabledOption";
 
 interface FieldComboboxProps {
@@ -93,7 +93,7 @@ function FieldComboboxContent({
           return (
             <ResponsiveCommandGroup key={group.label} heading={groupLabel}>
               {group.fields.map((field) => {
-                const fieldType = getFieldType(field);
+                const fieldType = getFieldTypeLabel(field, t);
                 const fieldLabel = getFieldLabel(field, t);
                 const disabledReason = getDisabledReason(field);
                 const isDisabled = disabledReason !== null;

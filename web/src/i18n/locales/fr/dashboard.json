@@ -137,6 +137,6 @@
     "getStarted": "Commencez par ajouter votre première instance qBittorrent",
     "allDisabled": "Toutes les instances sont désactivées",
     "enableInstance": "Activez une instance depuis Paramètres → Instances pour voir les statistiques du tableau de bord.",
-    "manageInstances": "Gérer les instances"
+    "enableAction": "Ouvrir les paramètres de l'instance"
   }
 }

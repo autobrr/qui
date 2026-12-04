@@ -50,7 +50,6 @@
     "title": "다른 사람과 공유",
     "description_other": "qui가 관리하지 않는 클라이언트를 쓰는 사람에게 토렌트 {{count}}개의 파일을 전달합니다. 토렌트마다 별도의 공유가 만들어집니다.",
     "cancel": "취소",
-    "create": "생성",
     "done": "완료",
     "warning": "친구는 내 클라이언트의 IP 주소를 볼 수 있습니다. .torrent를 가진 사람은 누구나 공유가 끝날 때까지 다운로드할 수 있습니다.",
     "refused": "공유되지 않음",
@@ -67,7 +66,9 @@
       "copyMessage": "메시지 복사",
       "copied": "메시지를 복사했습니다",
       "copyFailed": "메시지를 복사하지 못했습니다"
-    }
+    },
+    "create_one": "공유 생성",
+    "create_other": "공유 {{count}}개 생성"
   },
   "message": {
     "intro": "\"{{name}}\"({{size}})을(를) 공유해요. 첨부한 .torrent 파일을 qBittorrent, Transmission, Deluge 같은 BitTorrent 클라이언트에서 열면 저한테서 바로 받을 수 있어요. {{date}}에 만료돼요.",
@@ -87,7 +88,7 @@
     "connectedPeers": "연결된 피어",
     "noPeers": "아직 없음",
     "unlock": "잠금 해제",
-    "stop": "중지",
+    "stop": "중지…",
     "remove": "제거",
     "state": {
       "active": "활성",
@@ -103,6 +104,17 @@
       "torrent_moved": "토렌트가 이동되었습니다.",
       "files_renamed": "토렌트의 파일 이름이 변경되었습니다.",
       "share_torrent_gone": "공유 토렌트가 클라이언트에서 사라졌습니다."
+    },
+    "emptyHow": "토렌트 목록에서 토렌트를 선택하고 공유를 고르세요.",
+    "stopConfirm": {
+      "title": "이 공유를 중지할까요?",
+      "description": "받는 사람이 이 공유로 {{name}}을(를) 더 이상 다운로드할 수 없습니다. 중지한 공유는 다시 시작되지 않습니다.",
+      "confirm": "공유 중지"
+    },
+    "failed": {
+      "unlock": "공유를 잠금 해제하지 못했습니다",
+      "stop": "공유를 중지하지 못했습니다",
+      "remove": "공유를 제거하지 못했습니다"
     }
   }
 }

@@ -133,6 +133,6 @@
     "getStarted": "新增您的第一個 qBittorrent 實例以開始使用",
     "allDisabled": "所有實例均已停用",
     "enableInstance": "在設定 > 實例中啟用實例以檢視儀表板統計資料。",
-    "manageInstances": "管理實例"
+    "enableAction": "開啟實例設定"
   }
 }

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, renderHook } from "@testing-library/react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
-import type { OrphanScanFile } from "@/types"
+import type { OrphanScanFile, OrphanScanRun } from "@/types"
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
@@ -21,7 +21,7 @@ vi.mock("@/hooks/useDateTimeFormatters", () => ({
   useDateTimeFormatters: () => ({ formatISOTimestamp: (iso: string) => `pref:${iso}` }),
 }))
 
-const { files, runQuery, confirmMutation } = vi.hoisted(() => {
+const { files, runQuery, confirmMutation, useOrphanScanRun } = vi.hoisted(() => {
   const files: OrphanScanFile[] = [
     { id: 1, runId: 1, filePath: "/data/a.mkv", fileSize: 10, isAbandonedDir: false, status: "pending", modifiedAt: "2026-01-02T03:04:05Z" },
     { id: 2, runId: 1, filePath: "/data/b.mkv", fileSize: 20, isAbandonedDir: false, status: "pending" },
@@ -31,11 +31,13 @@ const { files, runQuery, confirmMutation } = vi.hoisted(() => {
     files,
     runQuery: { data: { files, id: 1, status: "preview_ready", filesFound: 2, partial: false, errorMessage: "", filesystemMode: "local", identityComplete: true } },
     confirmMutation: { isPending: false, mutate: vi.fn() },
+    useOrphanScanRun: vi.fn<(instanceId: number, runId: number, page: { offset: number }) => object>(),
   }
 })
 
 vi.mock("@/hooks/useOrphanScan", () => ({
-  useOrphanScanRun: () => runQuery,
+  ORPHAN_SCAN_PREVIEW_PAGE_SIZE: 200,
+  useOrphanScanRun,
   useConfirmOrphanScanDeletion: () => confirmMutation,
 }))
 
@@ -52,6 +54,7 @@ beforeEach(() => {
   runQuery.data.identityComplete = true
   runQuery.data.files[0].errorMessage = undefined
   confirmMutation.mutate.mockClear()
+  useOrphanScanRun.mockImplementation(() => runQuery)
 })
 
 afterEach(() => {
@@ -62,7 +65,7 @@ afterEach(() => {
 it("formats the Modified column with the date/time preferences", () => {
   render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -73,7 +76,7 @@ it("formats the Modified column with the date/time preferences", () => {
 it("shows no size for an abandoned directory row", () => {
   render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -87,7 +90,7 @@ it("shows a partial-scan warning before allowing manual deletion", () => {
   runQuery.data.errorMessage = "Partial scan: /data/missing is unavailable. Automatic cleanup is disabled."
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -103,7 +106,7 @@ it("keeps Delete disabled for a remote run without complete identity, says why i
   runQuery.data.identityComplete = false
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -121,7 +124,7 @@ it("keeps Delete disabled for a local run without complete identity and says why
   runQuery.data.identityComplete = false
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -136,7 +139,7 @@ it("keeps Delete disabled for a local run without complete identity and says why
 it("offers Delete for a local run without the remote note", () => {
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -150,7 +153,7 @@ it("offers Delete for a remote run whose scan read every file's identity", () =>
   runQuery.data.filesystemMode = "remote"
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -169,7 +172,7 @@ it("shows fake paths and hides the error messages in incognito mode", () => {
   const fake = renderHook(() => useIncognito()).result.current
   render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -185,7 +188,7 @@ it("adds the next page under the rows already shown and skips a row it already s
   runQuery.data.files = [files[0], files[1]]
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -194,4 +197,19 @@ it("adds the next page under the rows already shown and skips a row it already s
 
   const paths = [...document.body.querySelectorAll("tbody td:nth-child(1)")].map((td) => td.textContent)
   expect(paths).toEqual(["/data/a.mkv", "/data/b.mkv", "/data/leftover"])
+})
+
+it("asks for the first page again when it failed, instead of skipping to the next one", () => {
+  const refetch = vi.fn()
+  useOrphanScanRun.mockImplementation(() => ({ data: undefined, isError: true, isLoading: false, isFetching: false, refetch }))
+  const { getByRole } = render(
+    <TooltipProvider>
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={{ ...runQuery.data, filesFound: 400 } as unknown as OrphanScanRun} />
+    </TooltipProvider>
+  )
+
+  fireEvent.click(getByRole("button", { name: "preferences.orphanScanPreview.loadMore" }))
+
+  expect(useOrphanScanRun.mock.calls.map(([, , page]) => page.offset)).not.toContain(200)
+  expect(refetch).toHaveBeenCalled()
 })

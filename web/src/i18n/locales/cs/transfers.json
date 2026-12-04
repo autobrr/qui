@@ -37,7 +37,8 @@
     "byDeletedRule": "Pravidlem, které už neexistuje",
     "retryAt": "Další pokus {{time}}",
     "timeLeft": "Zbývá {{time}}",
-    "unknownInstance": "Instance {{id}}"
+    "unknownInstance": "Instance {{id}}",
+    "bytes": "{{done}} z {{total}}"
   },
   "ways": {
     "sftp": "Kopie přes SFTP",
@@ -67,7 +68,6 @@
     "remove": "Odstranit",
     "retried": "Přenos běží znovu.",
     "cancelled": "qui ruší přenos a vrací zpět, co udělal.",
-    "removed": "Řádek je odstraněn.",
     "failed": "Selhalo: {{message}}"
   },
   "cancelDialog": {
@@ -78,11 +78,18 @@
   },
   "list": {
     "description": "Torrenty, které qui přesouvá do jiné instance, a běhy pravidel s akcí Exportovat do instance.",
-    "empty": "Zatím tu není žádný přenos.",
     "pages": "Stránky seznamu",
     "range": "{{from}}–{{to}} z {{total}}",
     "previous": "Předchozí",
-    "next": "Další"
+    "next": "Další",
+    "nothing": {
+      "all": "Zatím žádný přenos",
+      "active": "Nic se nepřenáší",
+      "waiting": "Nic nečeká",
+      "finished": "Zatím nic nedokončeno",
+      "failed": "Nic neselhalo"
+    },
+    "nothingHint": "Spusťte ho přes „Přenést do instance…“ v nabídce torrentu, nebo pravidlem „Exportovat do instance“."
   },
   "bulk": {
     "label": "Vybrané řádky",
@@ -200,7 +207,13 @@
       "auto": "Auto",
       "copy": "Kopírovat přes qui",
       "bittorrent": "Přenosový torrent"
-    }
+    },
+    "categoryNeedsTarget": "Nejprve vyberte cílovou instanci.",
+    "moreOptions": "Další možnosti",
+    "moreOptionsHint": "Cesta uložení, kategorie, tagy, způsob, nechat zastavený",
+    "changedCount_one": "{{count}} změněna",
+    "changedCount_few": "{{count}} změněny",
+    "changedCount_other": "{{count}} změněno"
   },
   "dialog": {
     "title": "Přenést do jiné instance",
@@ -210,7 +223,8 @@
     "start": "Spustit přenos",
     "starting": "Spouštění…",
     "started": "Přenos {{name}} čeká, až na něj přijde řada.",
-    "cancel": "Zavřít"
+    "cancel": "Zavřít",
+    "showTransfers": "Zobrazit přenosy"
   },
   "summary": {
     "title": "Souhrn",
