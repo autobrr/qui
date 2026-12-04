@@ -63,6 +63,7 @@
     "noFilters": "No filters",
     "smartBadge": "Smart",
     "previewMatches": "Preview matches",
+    "previewNote": "Like saving, a preview makes qBittorrent check unread articles again, so an enabled rule may start a download.",
     "editRule": "Edit rule",
     "removeRule": "Remove rule…",
     "emptyTitle": "Add an auto-download rule",

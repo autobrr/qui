@@ -63,6 +63,7 @@
     "noFilters": "Aucun filtre",
     "smartBadge": "Intelligent",
     "previewMatches": "Aperçu des correspondances",
+    "previewNote": "Comme l'enregistrement, un aperçu fait revérifier les articles non lus par qBittorrent : une règle activée peut alors lancer un téléchargement.",
     "editRule": "Modifier la règle",
     "removeRule": "Supprimer la règle…",
     "emptyTitle": "Ajouter une règle de téléchargement automatique",
