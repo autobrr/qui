@@ -1,8 +1,6 @@
 {
   "pageTitle": "輔種",
   "pageDescription": "識別相容的種子並在實例間自動輔種。",
-  "automationOnBadge": "自動化已開啟",
-  "automationOffBadge": "自動化已關閉",
   "indexersMissing": {
     "title": "缺少 Torznab 索引器",
     "description": "RSS 自動化需要至少一個已啟用的 Torznab 索引器。如果啟用了 Gazelle，做種搜尋仍可透過 Gazelle 執行 OPS/RED 匹配。",
@@ -32,7 +30,13 @@
   "nav": {
     "sources": "來源",
     "matching": "比對",
-    "injection": "注入"
+    "injection": "注入",
+    "status": {
+      "running": "執行中",
+      "failed": "失敗",
+      "on": "開啟",
+      "off": "關閉"
+    }
   },
   "automation": {
     "title": "RSS 自動化",
@@ -88,8 +92,8 @@
     "items": "{{count}} 個項目",
     "failedCount": "{{count}} 個失敗",
     "runError": "錯誤：{{message}}",
-    "runSummary": "{{runs}} 次執行 - +{{added}}",
-    "runSummaryWithFailures": "{{runs}} 次執行 - +{{added}} - {{failed}} 次失敗",
+    "runSummary_other": "{{count}} 次執行 - +{{added}}",
+    "runSummaryWithFailures_other": "{{count}} 次執行 - +{{added}} - {{failed}} 次失敗",
     "runDisabledCooldown": "手動執行的間隔限制為 {{minutes}} 分鐘。請在 {{remaining}} 後重試。"
   },
   "webhook": {
@@ -106,7 +110,8 @@
   },
   "completion": {
     "title": "完成時",
-    "description": "下載完成後觸發的搜尋所新增的交叉做種的標籤與自動恢復設定。請在下方依實例開啟該搜尋。"
+    "description": "下載完成後觸發的搜尋所新增的交叉做種的標籤與自動恢復設定。請在下方依實例開啟該搜尋。",
+    "save": "儲存標籤和自動恢復"
   },
   "sourceCard": {
     "crossSeedTags": "交叉做種標籤",
@@ -152,8 +157,8 @@
     "startRun": "開始執行",
     "runningUpper": "執行中",
     "idleUpper": "空閒",
-    "runSummary": "{{runs}} 次執行 • +{{added}} 個交叉做種",
-    "runSummaryWithFailures": "{{runs}} 次執行 • +{{added}} 個交叉做種 • {{failed}} 失敗",
+    "runSummary_other": "{{count}} 次執行 • +{{added}} 個交叉做種",
+    "runSummaryWithFailures_other": "{{count}} 次執行 • +{{added}} 個交叉做種 • {{failed}} 失敗",
     "searchNeedsTorznabUnlessGazelle": "做種搜尋需要 Torznab 索引器（除非您僅透過 Gazelle 掃描 OPS/RED）。",
     "torrentsCount": "{{count}} 個候選",
     "failedCount": "{{count}} 個失敗",
@@ -206,7 +211,9 @@
       "nextRun": "下次排程執行：{{time}}",
       "dueNow": "排程執行現在到期",
       "dueAfterCurrentRun": "排程執行將在目前執行結束後開始",
-      "scheduledRunActive": "排程執行正在進行。"
+      "scheduledRunActive": "排程執行正在進行。",
+      "runNowHelp": "立即依已儲存的排程設定開始掃描。",
+      "runNowBusy": "掃描正在執行。請等待其結束或將其取消。"
     },
     "runKind": {
       "scheduled": "排程",
@@ -218,7 +225,11 @@
       "exclude": "排除：{{filters}}",
       "categories": "分類 {{list}}",
       "tags": "標籤 {{list}}"
-    }
+    },
+    "advanced": "進階",
+    "advancedSummary": "種子間等待 {{interval}} 秒，冷卻 {{cooldown}} 分鐘",
+    "advancedSummaryNoInterval": "冷卻 {{cooldown}} 分鐘",
+    "startRunHelp": "立即依此表單中的設定開始掃描。"
   },
   "rules": {
     "hardlinkReflink": "硬連結 / 引用連結模式",
@@ -265,7 +276,6 @@
       "ignoreYearDescription": "當一個釋出包含年份而另一個不包含時，仍允許匹配。",
       "tvdbApiKey": "TVDB API 金鑰",
       "pasteTvdbApiKey": "貼上 TVDB API 金鑰",
-      "enableToConfigure": "啟用後進行配置",
       "tvdbPin": "TVDB 訂閱者 PIN",
       "pasteTvdbPin": "貼上 TVDB PIN",
       "tvdbDescription": "可選。當呼叫檢查端點而不帶種子資料時，可提高閾值準確度。TVMaze 會作為免費回退自動使用。",
@@ -287,7 +297,11 @@
           "remux": "Remux",
           "hdtv": "HDTV"
         }
-      }
+      },
+      "offHint": "開啟上方的開關以設定季度包匹配。",
+      "tolerancesNone": "所有細節必須一致",
+      "tolerancesRelaxed_one": "已放寬 {{count}} 項比較",
+      "tolerancesRelaxed_other": "已放寬 {{count}} 項比較"
     },
     "matching": {
       "title": "單集",
@@ -312,7 +326,11 @@
       "pieceBoundaryDisabled": "塊邊界安全檢查目前已停用",
       "pieceBoundaryEnabled": "塊邊界安全檢查已啟用",
       "pieceBoundaryDisabledDescription": "即使額外檔案與內容共享塊也允許匹配。如果內容不同，可能會損壞已做種的檔案。請考慮使用引用連結模式。",
-      "pieceBoundaryEnabledDescription": "當額外檔案與內容共享塊時將阻止匹配，以保護您已做種的檔案。"
+      "pieceBoundaryEnabledDescription": "當額外檔案與內容共享塊時將阻止匹配，以保護您已做種的檔案。",
+      "advanced": "進階安全",
+      "advancedSafe": "重新校驗和分塊邊界檢查已開啟",
+      "advancedRisky": "有一項安全檢查已關閉",
+      "rescueNeedsRecheck": "要使用此功能，請關閉「跳過重新校驗」。"
     },
     "categories": {
       "title": "分類",
@@ -382,10 +400,15 @@
     "tabDescriptions": {
       "matching": "決定 qui 為所有來源加入哪些候選的規則。",
       "categories": "qui 為每個新交叉做種設定的分類和標籤。"
-    }
+    },
+    "saveInstance": "儲存 {{instance}}"
   },
   "run": {
-    "starting": "正在啟動執行。"
+    "starting": "正在啟動執行。",
+    "rssSince": "自 {{time}} 起執行中",
+    "rssProgress": "自 {{time}} 起執行中 · {{items}} 個訂閱項目 · 已新增 {{added}} 個",
+    "progressWithEta": "{{progress}} · 預計 {{eta}} 完成",
+    "noteWithProgress": "{{note}} · {{progress}}"
   },
   "seasonPackRuns": {
     "title": "最近的季度包執行",
@@ -393,7 +416,6 @@
     "filterByName": "按名稱篩選…",
     "refresh": "重新整理",
     "loadError": "載入季度包執行失敗。",
-    "loading": "正在載入季度包執行...",
     "noActivity": "尚無季度包 Webhook 活動。",
     "noMatches": "沒有符合篩選條件的執行。",
     "statusFilter": "狀態篩選",
@@ -413,7 +435,9 @@
       "check": "檢查",
       "apply": "應用",
       "resume": "恢復"
-    }
+    },
+    "summary_one": "{{count}} 次執行 · 已套用 {{applied}} · 失敗 {{failed}}",
+    "summary_other": "{{count}} 次執行 · 已套用 {{applied}} · 失敗 {{failed}}"
   },
   "cancelDialog": {
     "title": "取消 RSS 自動化執行？",
@@ -422,7 +446,6 @@
     "cancelRun": "取消執行"
   },
   "toast": {
-    "settingsUpdated": "設定已更新",
     "settingsSavedKeyUnchecked": "設定已儲存，但 qui 無法檢查新的 API 金鑰",
     "searchRunStarted": "搜尋執行已開始",
     "searchRunCanceled": "搜尋執行已取消",
@@ -437,7 +460,6 @@
     "unknownError": "未知錯誤",
     "noIndexersConfigured": "未配置 Torznab 索引器",
     "pickInstanceBeforeRunning": "執行 RSS 自動化前請先選擇至少一個要搜尋的實例。",
-    "enableAutomationAfterIndexers": "請在配置 Torznab 索引器後再啟用 RSS 自動化。",
     "saveSettingsFirst": "請先儲存 RSS 自動化設定以套用更新的要搜尋的實例後再執行。",
     "selectInstanceToRun": "請選擇一個要執行的實例",
     "seededSearchNeedsGazelle": "所選的 RED/OPS 站點沒有 API 金鑰",
@@ -518,11 +540,11 @@
       "save": "儲存"
     },
     "toast": {
-      "addedToBlocklist": "已新增到封鎖清單",
-      "removedFromBlocklist": "已從封鎖清單移除",
       "invalidInfohash": "Infohash 必須為 40 或 64 個十六進位制字元",
-      "noteSaved": "備註已儲存",
-      "hashCopied": "雜湊已複製"
+      "hashCopied": "雜湊已複製",
+      "addFailed": "無法封鎖該雜湊",
+      "noteSaveFailed": "無法儲存備註",
+      "removeFailed": "無法從封鎖清單中移除該雜湊"
     }
   },
   "routeConfirm": {
@@ -536,13 +558,11 @@
     "routesUnknown": "qui 無法讀取輔種路由，因此無法列出此次刪除後失去保護的來源實例。",
     "routeReadFailed": "qui 無法讀取 {{source}} 的輔種路由，因此未儲存此變更。",
     "routeChanged": "{{source}} 的交叉做種路由已在另一個分頁中變更，因此 qui 未儲存此表單。請檢查路由後再次儲存。",
-    "confirm": "繼續",
     "cancel": "取消"
   },
   "dirScan": {
     "title": "目錄掃描器",
     "description": "掃描本機目錄中的已完成下載並自動輔種。",
-    "settings": "設定",
     "enabled": "已啟用",
     "disabled": "已停用",
     "noLocalAccessWarning": "沒有 qBittorrent 實例具有檔案系統存取權限。要使用目錄掃描器，請在實例設定中啟用「本機檔案系統存取」或設定 SSH 存取。",
@@ -563,7 +583,6 @@
     "added": "已新增 {{count}} 個",
     "noTorrentsAddedOrFailed": "此次執行中沒有種子被新增或失敗。",
     "addedOrFailed": "已新增 / 失敗",
-    "recentScanRuns": "最近的掃描執行",
     "recentScanRunsDescription": "此目錄保留最近 10 次執行記錄。",
     "noScanRunsYet": "尚無掃描執行記錄。",
     "showError": "顯示錯誤",
@@ -579,8 +598,6 @@
     "requeueNoMatchTooltip": "標記未匹配的檔案，以便下次掃描重新搜尋它們。已匹配的檔案不受影響。在新增索引器後使用，或當 tracker 現在可能有該內容時使用。",
     "requeueNoMatchSuccess_other": "下次掃描將重試 {{count}} 個未匹配的檔案。",
     "toast": {
-      "scannerEnabled": "目錄掃描器已啟用",
-      "scannerDisabled": "目錄掃描器已停用",
       "failedToUpdateSettings": "更新設定失敗：{{error}}",
       "scanStarted": "掃描已開始",
       "scanStartFailed": "啟動掃描失敗：{{error}}",
@@ -590,7 +607,6 @@
       "directoryCreateFailed": "新增目錄失敗：{{error}}",
       "directoryUpdated": "目錄已更新",
       "directoryUpdateFailed": "更新目錄失敗：{{error}}",
-      "directoryDeleted": "目錄已刪除",
       "directoryDeleteFailed": "刪除目錄失敗：{{error}}",
       "settingsSaved": "設定已儲存",
       "settingsSaveFailed": "儲存設定失敗：{{error}}",
@@ -663,7 +679,9 @@
       "typeToAddTags": "輸入以新增標籤",
       "noTags": "無標籤",
       "cancel": "取消",
-      "save": "儲存"
+      "save": "儲存",
+      "advanced": "進階",
+      "advancedSummary": "大小容差和每次執行的搜尋數"
     },
     "directoryDialog": {
       "addTitle": "新增掃描目錄",
@@ -700,14 +718,35 @@
       "saveButton": "儲存更改",
       "allowedDownloadClientsLabel": "允許的下載用戶端",
       "allowedDownloadClientsPlaceholder": "所有用戶端（留空表示全部）",
-      "allowedDownloadClientsHelp": "僅當 Sonarr/Radarr 下載用戶端名稱匹配時才觸發 webhook 掃描。準確名稱從 Sonarr/Radarr 複製；匹配不區分大小寫。"
+      "allowedDownloadClientsHelp": "僅當 Sonarr/Radarr 下載用戶端名稱匹配時才觸發 webhook 掃描。準確名稱從 Sonarr/Radarr 複製；匹配不區分大小寫。",
+      "advanced": "進階",
+      "advancedSummary": "qBittorrent 路徑字首和允許的下載用戶端"
     },
     "deleteDialog": {
-      "title": "刪除目錄？",
       "description": "這將移除掃描目錄及其執行歷史。已新增的種子不會受到影響。",
       "cancel": "取消",
-      "delete": "刪除"
-    }
+      "titleFor": "刪除 {{path}}？",
+      "deleteDirectory": "刪除目錄"
+    },
+    "runBlocked": {
+      "disabled": "此目錄已關閉。請編輯並開啟後再掃描。"
+    },
+    "scannerSettings": "掃描器設定…",
+    "actions": {
+      "scanNow": "立即掃描",
+      "cancelScan": "取消掃描",
+      "edit": "編輯目錄",
+      "delete": "刪除目錄…",
+      "showRuns": "顯示執行記錄",
+      "hideRuns": "隱藏執行記錄"
+    },
+    "cancelDialog": {
+      "title": "取消掃描？",
+      "description": "qui 將停止掃描 {{path}}。已新增的種子會保留。"
+    },
+    "showInjections": "顯示已新增和失敗的種子",
+    "hideInjections": "隱藏已新增和失敗的種子",
+    "recentScanRunsFor": "{{path}} 的最近掃描"
   },
   "route": {
     "foundOnAddedTo": "在 {{source}} 上找到，已新增到 {{crossSeed}}",
@@ -743,9 +782,23 @@
       "cannotSeeFolder": "輔種實例看不到該資料夾",
       "cannotWrite": "qui 無法寫入此實例上的資料夾"
     },
-    "markerHint": "網路掛載（NFS）最多可能在 60 秒內顯示舊的資料夾清單。請等待一分鐘後再測試。"
+    "markerHint": "網路掛載（NFS）最多可能在 60 秒內顯示舊的資料夾清單。請等待一分鐘後再測試。",
+    "routesTo": "路由到 {{name}}",
+    "pickCrossSeedInstance": "選擇一個輔種實例以測試或儲存路由。",
+    "receivesFrom": "接收自 {{names}}"
   },
   "form": {
-    "unsavedShort": "未儲存"
+    "unsaved": "有未儲存的變更",
+    "unsavedShort": "未儲存",
+    "discardTitle": "放棄未儲存的變更？",
+    "discardDescription": "此區段有未儲存的變更。離開後這些變更將遺失。",
+    "discard": "放棄變更",
+    "keepEditing": "繼續編輯"
+  },
+  "sourceFilters": {
+    "title": "來源篩選",
+    "noneSet": "所有分類和標籤，未排除任何項目",
+    "someSet_one": "已設定 {{count}} 個篩選",
+    "someSet_other": "已設定 {{count}} 個篩選"
   }
 }

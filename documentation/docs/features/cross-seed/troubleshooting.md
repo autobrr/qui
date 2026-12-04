@@ -196,7 +196,7 @@ If you enable **Skip recheck**, qui skips only decisions that require verificati
 
 Common causes:
 - **Filesystem mismatch**: the hardlink base directory resides on a different filesystem or volume than the download paths. Hardlinks cannot cross filesystems.
-- **Missing filesystem access**: the target instance has no "Local filesystem access" in Instance Settings and no [SSH access](../ssh-access.md). For a remote instance, do not turn on "Local filesystem access". Set up SSH access.
+- **Missing filesystem access**: the target instance has no "Local file access" in Instance Settings and no [SSH access](../ssh-access.md). For a remote instance, do not turn on "Local file access". Set up SSH access.
 - **No hardlinks on the SSH server**: the server of a remote instance cannot create hardlinks. The SSH tab of the instance shows "No hardlinks" in its list of limits.
 - **Permissions**: qui cannot read the instance content paths or write to the hardlink base directory.
 - **Invalid base directory**: the hardlink base directory path does not exist and qui failed to create it.
@@ -251,7 +251,7 @@ Common causes:
 - **Filesystem does not support reflinks**: the filesystem at the base directory does not support copy-on-write clones. On Linux, use BTRFS or XFS (with reflink enabled). On macOS, use APFS.
 - **Pooled/virtual mount**: the base directory resides on a pooled or virtual filesystem (such as `mergerfs`, other FUSE mounts, or `overlayfs`) that does not implement reflink cloning. Use a direct disk mount for both your seeded data and the reflink base directory.
 - **Filesystem mismatch**: the base directory resides on a different filesystem than the download paths.
-- **Missing local filesystem access**: the target instance does not have "Local filesystem access" enabled.
+- **Missing local filesystem access**: the target instance does not have "Local file access" enabled.
 - **Skip recheck enabled**: if reflink mode requires a recheck (extra files), qui skips the cross-seed.
 
 ## Cross-seed skipped: "extra files share pieces with content"

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Disclosure } from "@/components/cross-seed/Disclosure"
 import { Field } from "@/components/kit/Field"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
@@ -97,9 +98,15 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
   const tagPlaceholder = (empty: string) =>
     disabled ? t("automation.selectInstancesToLoadTags") : tagOptions.length ? empty : t("automation.typeToAddTags")
 
+  const setCount = filters.categories.length + filters.tags.length + filters.excludeCategories.length + filters.excludeTags.length
+
   return (
-    <>
-      <div className="grid gap-4 md:grid-cols-2">
+    <Disclosure
+      title={t("sourceFilters.title")}
+      summary={setCount === 0 ? t("sourceFilters.noneSet") : t("sourceFilters.someSet", { count: setCount })}
+      defaultOpen={setCount > 0}
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <FilterPicker
           label={t("automation.includeCategories")}
           options={categoryOptions}
@@ -120,7 +127,7 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <FilterPicker
           label={t("automation.excludeCategories")}
           options={categoryOptions}
@@ -140,7 +147,7 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
           disabled={disabled}
         />
       </div>
-    </>
+    </Disclosure>
   )
 }
 

@@ -1,8 +1,6 @@
 {
   "pageTitle": "Cross-Seed",
   "pageDescription": "Identifica torrents compatibles i automatitza el cross-seeding entre les teves instàncies.",
-  "automationOnBadge": "Automatització activada",
-  "automationOffBadge": "Automatització desactivada",
   "indexersMissing": {
     "title": "Falten indexadors de Torznab",
     "description": "L'automatització d'RSS necessita com a mínim un indexador de Torznab activat. La cerca de torrents sembrats encara pot fer coincidències a OPS/RED amb Gazelle, si està activat.",
@@ -32,7 +30,13 @@
   "nav": {
     "sources": "Fonts",
     "matching": "Coincidència",
-    "injection": "Injecció"
+    "injection": "Injecció",
+    "status": {
+      "running": "En execució",
+      "failed": "Fallit",
+      "on": "Activat",
+      "off": "Desactivat"
+    }
   },
   "automation": {
     "title": "Automatització d'RSS",
@@ -88,8 +92,10 @@
     "items": "{{count}} elements",
     "failedCount": "{{count}} fallits",
     "runError": "Error: {{message}}",
-    "runSummary": "{{runs}} execucions • +{{added}}",
-    "runSummaryWithFailures": "{{runs}} execucions • +{{added}} • {{failed}} fallits",
+    "runSummary_one": "{{count}} execució • +{{added}}",
+    "runSummary_other": "{{count}} execucions • +{{added}}",
+    "runSummaryWithFailures_one": "{{count}} execució • +{{added}} • {{failed}} fallits",
+    "runSummaryWithFailures_other": "{{count}} execucions • +{{added}} • {{failed}} fallits",
     "runDisabledCooldown": "Les execucions manuals estan limitades a un interval de {{minutes}} minuts. Torna-ho a provar d'aquí a {{remaining}}."
   },
   "webhook": {
@@ -106,7 +112,8 @@
   },
   "completion": {
     "title": "En completar",
-    "description": "Etiquetes i represa automàtica per als cross-seeds que afegeix la cerca després d'una baixada completada. Activeu la cerca per instància a sota."
+    "description": "Etiquetes i represa automàtica per als cross-seeds que afegeix la cerca després d'una baixada completada. Activeu la cerca per instància a sota.",
+    "save": "Desa les etiquetes i la represa automàtica"
   },
   "sourceCard": {
     "crossSeedTags": "Etiquetes de cross-seed",
@@ -153,8 +160,10 @@
     "startRun": "Inicia l'execució",
     "runningUpper": "EN EXECUCIÓ",
     "idleUpper": "INACTIVA",
-    "runSummary": "{{runs}} execucions • +{{added}} cross-seed",
-    "runSummaryWithFailures": "{{runs}} execucions • +{{added}} cross-seed • {{failed}} fallits",
+    "runSummary_one": "{{count}} execució • +{{added}} cross-seed",
+    "runSummary_other": "{{count}} execucions • +{{added}} cross-seed",
+    "runSummaryWithFailures_one": "{{count}} execució • +{{added}} cross-seed • {{failed}} fallits",
+    "runSummaryWithFailures_other": "{{count}} execucions • +{{added}} cross-seed • {{failed}} fallits",
     "searchNeedsTorznabUnlessGazelle": "La cerca de torrents sembrats necessita indexadors de Torznab (llevat que només exploris OPS/RED mitjançant Gazelle).",
     "torrentsCount": "{{count}} candidats",
     "failedCount": "{{count}} fallits",
@@ -208,7 +217,9 @@
       "nextRun": "Propera execució programada: {{time}}",
       "dueNow": "Execució programada pendent ara",
       "dueAfterCurrentRun": "L'execució programada comença després de l'execució actual",
-      "scheduledRunActive": "Hi ha una execució programada en curs."
+      "scheduledRunActive": "Hi ha una execució programada en curs.",
+      "runNowHelp": "Inicia ara un escaneig amb la configuració de programació desada.",
+      "runNowBusy": "Hi ha un escaneig en curs. Espera que acabi o cancel·la'l."
     },
     "runKind": {
       "scheduled": "Programada",
@@ -221,7 +232,11 @@
       "exclude": "Exclou: {{filters}}",
       "categories": "categories {{list}}",
       "tags": "etiquetes {{list}}"
-    }
+    },
+    "advanced": "Avançat",
+    "advancedSummary": "Espera {{interval}} s entre torrents, pausa de {{cooldown}} min",
+    "advancedSummaryNoInterval": "Pausa de {{cooldown}} min",
+    "startRunHelp": "Inicia ara un escaneig amb la configuració d'aquest formulari."
   },
   "rules": {
     "hardlinkReflink": "Mode hardlink / reflink",
@@ -268,7 +283,6 @@
       "ignoreYearDescription": "Permet les coincidències quan una release inclou l'any i l'altra no.",
       "tvdbApiKey": "Clau API de TVDB",
       "pasteTvdbApiKey": "Enganxa la clau API de TVDB",
-      "enableToConfigure": "Activa-ho per configurar-ho",
       "tvdbPin": "PIN de subscriptor de TVDB",
       "pasteTvdbPin": "Enganxa el PIN de TVDB",
       "tvdbDescription": "Opcional. Millora la precisió del llindar quan es crida el punt final de comprovació sense dades del torrent. TVMaze es fa servir automàticament com a alternativa gratuïta.",
@@ -290,7 +304,11 @@
           "remux": "Remux",
           "hdtv": "HDTV"
         }
-      }
+      },
+      "offHint": "Activa un interruptor de dalt per configurar la coincidència de packs de temporada.",
+      "tolerancesNone": "Tots els detalls han de coincidir",
+      "tolerancesRelaxed_one": "{{count}} comparació relaxada",
+      "tolerancesRelaxed_other": "{{count}} comparacions relaxades"
     },
     "matching": {
       "title": "Episodis",
@@ -315,7 +333,11 @@
       "pieceBoundaryDisabled": "La comprovació de seguretat dels límits de peces està desactivada",
       "pieceBoundaryEnabled": "La comprovació de seguretat dels límits de peces està activada",
       "pieceBoundaryDisabledDescription": "Permet les coincidències encara que els fitxers de més comparteixin peces amb el contingut. Pot corrompre fitxers que ja sembres si el contingut difereix. Val més que et plantegis el mode reflink.",
-      "pieceBoundaryEnabledDescription": "Les coincidències es bloquegen quan els fitxers de més comparteixen peces amb el contingut, cosa que protegeix els fitxers que ja sembres."
+      "pieceBoundaryEnabledDescription": "Les coincidències es bloquegen quan els fitxers de més comparteixen peces amb el contingut, cosa que protegeix els fitxers que ja sembres.",
+      "advanced": "Seguretat avançada",
+      "advancedSafe": "La reverificació i la comprovació de límits de peces estan activades",
+      "advancedRisky": "Hi ha una comprovació de seguretat desactivada",
+      "rescueNeedsRecheck": "Desactiva Omet la reverificació per fer servir això."
     },
     "categories": {
       "title": "Categories",
@@ -385,10 +407,15 @@
     "tabDescriptions": {
       "matching": "Regles que decideixen quins candidats afegeix qui, per a totes les fonts.",
       "categories": "La categoria i les etiquetes que qui assigna a cada nou cross-seed."
-    }
+    },
+    "saveInstance": "Desa {{instance}}"
   },
   "run": {
-    "starting": "L'execució s'està iniciant."
+    "starting": "L'execució s'està iniciant.",
+    "rssSince": "En execució des de {{time}}",
+    "rssProgress": "En execució des de {{time}} · {{items}} elements del canal · {{added}} afegits",
+    "progressWithEta": "{{progress}} · acabarà cap a {{eta}}",
+    "noteWithProgress": "{{note}} · {{progress}}"
   },
   "seasonPackRuns": {
     "title": "Execucions recents de packs de temporada",
@@ -396,7 +423,6 @@
     "filterByName": "Filtra per nom…",
     "refresh": "Actualitza",
     "loadError": "No s'han pogut carregar les execucions de packs de temporada.",
-    "loading": "S'estan carregant les execucions de packs de temporada...",
     "noActivity": "Encara no hi ha cap activitat del webhook de packs de temporada.",
     "noMatches": "Cap execució coincideix amb els teus filtres.",
     "statusFilter": "Filtre d'estat",
@@ -416,7 +442,9 @@
       "check": "Comprovació",
       "apply": "Aplicació",
       "resume": "Represa"
-    }
+    },
+    "summary_one": "{{count}} execució · {{applied}} aplicades · {{failed}} fallides",
+    "summary_other": "{{count}} execucions · {{applied}} aplicades · {{failed}} fallides"
   },
   "cancelDialog": {
     "title": "Vols cancel·lar l'execució de l'automatització d'RSS?",
@@ -425,7 +453,6 @@
     "cancelRun": "Cancel·la l'execució"
   },
   "toast": {
-    "settingsUpdated": "S'ha actualitzat la configuració",
     "settingsSavedKeyUnchecked": "S'ha desat la configuració, però qui no ha pogut comprovar la nova clau API",
     "searchRunStarted": "S'ha iniciat l'execució de cerca",
     "searchRunCanceled": "S'ha cancel·lat l'execució de cerca",
@@ -440,7 +467,6 @@
     "unknownError": "Error desconegut",
     "noIndexersConfigured": "No hi ha cap indexador de Torznab configurat",
     "pickInstanceBeforeRunning": "Tria com a mínim una instància on cercar abans d'executar l'automatització d'RSS.",
-    "enableAutomationAfterIndexers": "Activa l'automatització d'RSS només després d'haver configurat els indexadors de Torznab.",
     "saveSettingsFirst": "Desa la configuració de l'automatització d'RSS per aplicar les instàncies on cercar actualitzades abans d'executar-la.",
     "selectInstanceToRun": "Selecciona una instància sobre la qual executar-ho",
     "seededSearchNeedsGazelle": "Els llocs RED/OPS triats no tenen clau API",
@@ -524,11 +550,11 @@
       "save": "Desa"
     },
     "toast": {
-      "addedToBlocklist": "S'ha afegit a la llista de bloqueig",
-      "removedFromBlocklist": "S'ha suprimit de la llista de bloqueig",
       "invalidInfohash": "L'infohash ha de tenir 40 o 64 caràcters hexadecimals",
-      "noteSaved": "Nota desada",
-      "hashCopied": "Hash copiat"
+      "hashCopied": "Hash copiat",
+      "addFailed": "No s'ha pogut bloquejar el hash",
+      "noteSaveFailed": "No s'ha pogut desar la nota",
+      "removeFailed": "No s'ha pogut treure el hash de la llista de bloqueig"
     }
   },
   "routeConfirm": {
@@ -543,13 +569,11 @@
     "routesUnknown": "qui no ha pogut llegir les rutes de cross-seed, així que no pot indicar quines instàncies d'origen perden la protecció després d'aquesta eliminació.",
     "routeReadFailed": "qui no ha pogut llegir la ruta de cross-seed de {{source}}, així que no ha desat el canvi.",
     "routeChanged": "La ruta de cross-seed de {{source}} ha canviat en una altra pestanya, per tant qui no ha desat el formulari. Reviseu la ruta i torneu a desar.",
-    "confirm": "Continua",
     "cancel": "Cancel·la"
   },
   "dirScan": {
     "title": "Explorador de directoris",
     "description": "Explora directoris locals a la recerca de baixades completades i en fa cross-seed automàticament.",
-    "settings": "Configuració",
     "enabled": "Activat",
     "disabled": "Desactivat",
     "noLocalAccessWarning": "Cap instància de qBittorrent té accés al sistema de fitxers. Activa «Accés al sistema de fitxers local» o configura l'accés SSH a la configuració de la instància per fer servir l'explorador de directoris.",
@@ -570,7 +594,6 @@
     "added": "{{count}} afegits",
     "noTorrentsAddedOrFailed": "En aquesta execució no s'ha afegit ni ha fallat cap torrent.",
     "addedOrFailed": "Afegits / fallits",
-    "recentScanRuns": "Exploracions recents",
     "recentScanRunsDescription": "D'aquest directori se'n conserven les últimes 10 execucions.",
     "noScanRunsYet": "Encara no hi ha cap exploració.",
     "showError": "Mostra l'error",
@@ -587,8 +610,6 @@
     "requeueNoMatchSuccess_one": "La propera exploració reintentarà {{count}} fitxer sense coincidència.",
     "requeueNoMatchSuccess_other": "La propera exploració reintentarà {{count}} fitxers sense coincidència.",
     "toast": {
-      "scannerEnabled": "S'ha activat l'explorador de directoris",
-      "scannerDisabled": "S'ha desactivat l'explorador de directoris",
       "failedToUpdateSettings": "No s'ha pogut actualitzar la configuració: {{error}}",
       "scanStarted": "S'ha iniciat l'exploració",
       "scanStartFailed": "No s'ha pogut iniciar l'exploració: {{error}}",
@@ -598,7 +619,6 @@
       "directoryCreateFailed": "No s'ha pogut afegir el directori: {{error}}",
       "directoryUpdated": "S'ha actualitzat el directori",
       "directoryUpdateFailed": "No s'ha pogut actualitzar el directori: {{error}}",
-      "directoryDeleted": "S'ha eliminat el directori",
       "directoryDeleteFailed": "No s'ha pogut eliminar el directori: {{error}}",
       "settingsSaved": "S'ha desat la configuració",
       "settingsSaveFailed": "No s'ha pogut desar la configuració: {{error}}",
@@ -671,7 +691,9 @@
       "typeToAddTags": "Escriu per afegir etiquetes",
       "noTags": "Cap etiqueta",
       "cancel": "Cancel·la",
-      "save": "Desa"
+      "save": "Desa",
+      "advanced": "Avançat",
+      "advancedSummary": "Tolerància de mida i cerques per execució"
     },
     "directoryDialog": {
       "addTitle": "Afegeix un directori d'exploració",
@@ -708,14 +730,35 @@
       "saveButton": "Desa els canvis",
       "allowedDownloadClientsLabel": "Clients de baixada permesos",
       "allowedDownloadClientsPlaceholder": "Tots els clients (deixa-ho buit per a tots)",
-      "allowedDownloadClientsHelp": "Activa les exploracions per webhook només quan el nom del client de baixada de Sonarr/Radarr coincideixi. Els noms exactes es copien de Sonarr/Radarr; la coincidència no distingeix majúscules i minúscules."
+      "allowedDownloadClientsHelp": "Activa les exploracions per webhook només quan el nom del client de baixada de Sonarr/Radarr coincideixi. Els noms exactes es copien de Sonarr/Radarr; la coincidència no distingeix majúscules i minúscules.",
+      "advanced": "Avançat",
+      "advancedSummary": "Prefix de camí de qBittorrent i clients de baixada permesos"
     },
     "deleteDialog": {
-      "title": "Vols eliminar el directori?",
       "description": "Això suprimirà el directori d'exploració i el seu historial d'execucions. Els torrents que ja s'hagin afegit no es veuran afectats.",
       "cancel": "Cancel·la",
-      "delete": "Elimina"
-    }
+      "titleFor": "Vols suprimir {{path}}?",
+      "deleteDirectory": "Suprimeix el directori"
+    },
+    "runBlocked": {
+      "disabled": "Aquest directori està desactivat. Edita'l i activa'l per escanejar-lo."
+    },
+    "scannerSettings": "Configuració de l'escàner…",
+    "actions": {
+      "scanNow": "Escaneja ara",
+      "cancelScan": "Cancel·la l'escaneig",
+      "edit": "Edita el directori",
+      "delete": "Suprimeix el directori…",
+      "showRuns": "Mostra les execucions",
+      "hideRuns": "Amaga les execucions"
+    },
+    "cancelDialog": {
+      "title": "Vols cancel·lar l'escaneig?",
+      "description": "qui atura l'escaneig de {{path}}. Els torrents que ja ha afegit es mantenen."
+    },
+    "showInjections": "Mostra els torrents afegits i fallits",
+    "hideInjections": "Amaga els torrents afegits i fallits",
+    "recentScanRunsFor": "Escanejos recents de {{path}}"
   },
   "route": {
     "foundOnAddedTo": "Trobat a {{source}}, afegit a {{crossSeed}}",
@@ -751,9 +794,23 @@
       "cannotSeeFolder": "la instància de cross-seed no veu la carpeta",
       "cannotWrite": "qui no pot escriure a la carpeta d'aquesta instància"
     },
-    "markerHint": "Un muntatge de xarxa (NFS) pot mostrar una llista de carpetes antiga fins a 60 segons. Espera un minut i torna a provar."
+    "markerHint": "Un muntatge de xarxa (NFS) pot mostrar una llista de carpetes antiga fins a 60 segons. Espera un minut i torna a provar.",
+    "routesTo": "Encamina a {{name}}",
+    "pickCrossSeedInstance": "Tria una instància de cross-seed per provar o desar la ruta.",
+    "receivesFrom": "Rep de {{names}}"
   },
   "form": {
-    "unsavedShort": "Sense desar"
+    "unsaved": "Canvis sense desar",
+    "unsavedShort": "Sense desar",
+    "discardTitle": "Voleu descartar els canvis sense desar?",
+    "discardDescription": "Aquesta secció té canvis sense desar. Es perden quan en surts.",
+    "discard": "Descarta els canvis",
+    "keepEditing": "Continua editant"
+  },
+  "sourceFilters": {
+    "title": "Filtres d'origen",
+    "noneSet": "Totes les categories i etiquetes, cap d'exclosa",
+    "someSet_one": "{{count}} filtre definit",
+    "someSet_other": "{{count}} filtres definits"
   }
 }

@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { SaveFooter } from "@/components/ui/save-footer"
 import { AutoResumeSwitch, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
+import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
+import { TabSaveFooter } from "@/components/cross-seed/UnsavedMark"
 import { CompletionOverview } from "@/components/instances/preferences/CompletionOverview"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { usePatchCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
@@ -12,11 +13,16 @@ import type { CrossSeedAutomationSettings } from "@/types"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-export function CompletionTab({ settings }: { settings: CrossSeedAutomationSettings }) {
+export function CompletionTab({ settings, unsavedRef }: { settings: CrossSeedAutomationSettings; unsavedRef?: UnsavedRef }) {
   const { t } = useTranslation("crossseed")
   const patchSettings = usePatchCrossSeedSettings()
   const [completionSearchTags, setCompletionSearchTags] = useState<string[]>(settings.completionSearchTags)
   const [skipAutoResumeCompletion, setSkipAutoResumeCompletion] = useState(settings.skipAutoResumeCompletion)
+  const dirty = !sameForm(
+    { completionSearchTags, skipAutoResumeCompletion },
+    { completionSearchTags: settings.completionSearchTags, skipAutoResumeCompletion: settings.skipAutoResumeCompletion }
+  )
+  useUnsavedMark(unsavedRef, dirty)
 
   return (
     <>
@@ -26,7 +32,7 @@ export function CompletionTab({ settings }: { settings: CrossSeedAutomationSetti
           <CardDescription>{t("completion.description")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <SourceTagsField
               id="completion-search-tags"
               suggestions={[{ label: t("rules.tagging.tagCompletion"), value: "completion" }]}
@@ -42,7 +48,7 @@ export function CompletionTab({ settings }: { settings: CrossSeedAutomationSetti
             />
           </div>
         </CardContent>
-        <SaveFooter pending={patchSettings.isPending} onSave={() => patchSettings.mutate({ completionSearchTags, skipAutoResumeCompletion })} label={t("rules.saveChanges")} />
+        <TabSaveFooter dirty={dirty} pending={patchSettings.isPending} onSave={() => patchSettings.mutate({ completionSearchTags, skipAutoResumeCompletion })} label={t("completion.save")} />
       </Card>
       <CompletionOverview />
     </>

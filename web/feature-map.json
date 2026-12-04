@@ -312,12 +312,6 @@
       ],
       "steps": []
     },
-    "web/src/components/cross-seed/DirScanTab.tsx#DeleteDirectoryDialog": {
-      "routes": [
-        "/_authenticated/cross-seed"
-      ],
-      "steps": []
-    },
     "web/src/components/cross-seed/DirScanTab.tsx#DirectoryDetails": {
       "routes": [
         "/_authenticated/cross-seed"
@@ -347,11 +341,16 @@
       ],
       "steps": []
     },
-    "web/src/components/cross-seed/RunFooter.tsx#RunFooter": {
+    "web/src/components/cross-seed/RunFooter.tsx#CancelRunDialog": {
       "routes": [
         "/_authenticated/cross-seed"
       ],
-      "steps": []
+      "steps": [
+        "Open /cross-seed?tab=library, pick an instance, and click \"Start run\". A toast says \"Search run started\" and the button becomes \"Cancel\".",
+        "Click \"Cancel\". The question \"Cancel Library Scan?\" opens.",
+        "Click \"Cancel Run\". A toast says \"Search run canceled\" and the button is \"Start run\" again. \"Keep Running\" closes the question and the run goes on.",
+        "The same question opens from \"Cancel\" while a run of /cross-seed?tab=rss is active, with the title \"Cancel RSS Automation Run?\", and from the cancel button of a directory that is being scanned on /cross-seed?tab=directories, with the title \"Cancel the scan?\"."
+      ]
     },
     "web/src/components/dashboard/InstanceList.tsx#InstanceSheet": {
       "routes": [

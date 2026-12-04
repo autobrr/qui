@@ -1,8 +1,6 @@
 {
   "pageTitle": "Cross-Seed",
   "pageDescription": "Identify compatible torrents and automate cross-seeding across your instances.",
-  "automationOnBadge": "Automation on",
-  "automationOffBadge": "Automation off",
   "indexersMissing": {
     "title": "Torznab indexers missing",
     "description": "RSS automation needs at least one enabled Torznab indexer. Seeded Torrent Search can still run OPS/RED matches via Gazelle if enabled.",
@@ -32,7 +30,13 @@
   "nav": {
     "sources": "Sources",
     "matching": "Matching",
-    "injection": "Injection"
+    "injection": "Injection",
+    "status": {
+      "running": "Running",
+      "failed": "Failed",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "automation": {
     "title": "RSS Automation",
@@ -88,8 +92,10 @@
     "items": "{{count}} items",
     "failedCount": "{{count}} failed",
     "runError": "Error: {{message}}",
-    "runSummary": "{{runs}} runs • +{{added}}",
-    "runSummaryWithFailures": "{{runs}} runs • +{{added}} • {{failed}} failed",
+    "runSummary_one": "{{count}} run • +{{added}}",
+    "runSummary_other": "{{count}} runs • +{{added}}",
+    "runSummaryWithFailures_one": "{{count}} run • +{{added}} • {{failed}} failed",
+    "runSummaryWithFailures_other": "{{count}} runs • +{{added}} • {{failed}} failed",
     "runDisabledCooldown": "Manual runs are limited to every {{minutes}}-minute interval. Try again in {{remaining}}."
   },
   "webhook": {
@@ -106,7 +112,8 @@
   },
   "completion": {
     "title": "On completion",
-    "description": "Tags and auto-resume for cross-seeds added by completion searches. Turn the search on per instance below."
+    "description": "Tags and auto-resume for cross-seeds added by completion searches. Turn the search on per instance below.",
+    "save": "Save tags and auto-resume"
   },
   "sourceCard": {
     "crossSeedTags": "Cross-seed tags",
@@ -153,8 +160,10 @@
     "startRun": "Start run",
     "runningUpper": "RUNNING",
     "idleUpper": "IDLE",
-    "runSummary": "{{runs}} runs • +{{added}} cross-seeds",
-    "runSummaryWithFailures": "{{runs}} runs • +{{added}} cross-seeds • {{failed}} failed",
+    "runSummary_one": "{{count}} run • +{{added}} cross-seeds",
+    "runSummary_other": "{{count}} runs • +{{added}} cross-seeds",
+    "runSummaryWithFailures_one": "{{count}} run • +{{added}} cross-seeds • {{failed}} failed",
+    "runSummaryWithFailures_other": "{{count}} runs • +{{added}} cross-seeds • {{failed}} failed",
     "searchNeedsTorznabUnlessGazelle": "Seeded Torrent Search needs Torznab indexers (unless you are only scanning OPS/RED via Gazelle).",
     "torrentsCount": "{{count}} candidates",
     "failedCount": "{{count}} failed",
@@ -208,7 +217,9 @@
       "nextRun": "Next scheduled run: {{time}}",
       "dueNow": "Scheduled run due now",
       "dueAfterCurrentRun": "Scheduled run starts after the current run",
-      "scheduledRunActive": "A scheduled run is active."
+      "scheduledRunActive": "A scheduled run is active.",
+      "runNowHelp": "Starts a scan now with the saved schedule settings.",
+      "runNowBusy": "A scan is running. Wait for it to end or cancel it."
     },
     "runKind": {
       "scheduled": "Scheduled",
@@ -221,7 +232,11 @@
       "exclude": "Exclude: {{filters}}",
       "categories": "categories {{list}}",
       "tags": "tags {{list}}"
-    }
+    },
+    "advanced": "Advanced",
+    "advancedSummary": "Wait {{interval}} s between torrents, cooldown {{cooldown}} min",
+    "advancedSummaryNoInterval": "Cooldown {{cooldown}} min",
+    "startRunHelp": "Starts a scan now with the settings in this form."
   },
   "rules": {
     "hardlinkReflink": "Hardlink / Reflink Mode",
@@ -229,7 +244,7 @@
     "hardlinkDescription": "Create hardlinked or reflinked (copy-on-write) file trees for cross-seeds. Each instance can be configured independently. The base directory must be on the same filesystem as the instance's download paths.",
     "reflinkNote": "Reflink mode allows safe cross-seeding of torrents with extra/missing files. When extra files are present, qui triggers a recheck; if below threshold, the torrent stays paused for manual review.",
     "crossSeedMode": "Cross-seed mode",
-    "enableLocalFilesystem": "Hardlink mode needs filesystem write access: enable Local Filesystem Access, or set up SSH access, in Instance Settings. Reflink mode needs Local Filesystem Access.",
+    "enableLocalFilesystem": "Hardlink mode needs filesystem write access: enable Local file access, or set up SSH access, in Instance Settings. Reflink mode needs Local file access.",
     "regular": "Regular",
     "regularDescription": "Reuse existing files in place. Fast, no extra disk space.",
     "hardlink": "Hardlink",
@@ -268,7 +283,6 @@
       "ignoreYearDescription": "Allow matches when one release includes a year and the other does not.",
       "tvdbApiKey": "TVDB API Key",
       "pasteTvdbApiKey": "Paste TVDB API key",
-      "enableToConfigure": "Enable to configure",
       "tvdbPin": "TVDB Subscriber PIN",
       "pasteTvdbPin": "Paste TVDB PIN",
       "tvdbDescription": "Optional. Improves threshold accuracy when the check endpoint is called without torrent data. TVMaze is used automatically as a free fallback.",
@@ -290,7 +304,11 @@
           "remux": "Remux",
           "hdtv": "HDTV"
         }
-      }
+      },
+      "offHint": "Turn on a switch above to set up season pack matching.",
+      "tolerancesNone": "Every detail must match",
+      "tolerancesRelaxed_one": "{{count}} comparison relaxed",
+      "tolerancesRelaxed_other": "{{count}} comparisons relaxed"
     },
     "matching": {
       "title": "Episodes",
@@ -315,7 +333,11 @@
       "pieceBoundaryDisabled": "Piece boundary safety check currently disabled",
       "pieceBoundaryEnabled": "Piece boundary safety check enabled",
       "pieceBoundaryDisabledDescription": "Allow matches even if extra files share pieces with content. May corrupt existing seeded files if content differs. Consider reflink mode instead.",
-      "pieceBoundaryEnabledDescription": "Matches are blocked when extra files share pieces with content, protecting your existing seeded files."
+      "pieceBoundaryEnabledDescription": "Matches are blocked when extra files share pieces with content, protecting your existing seeded files.",
+      "advanced": "Advanced safety",
+      "advancedSafe": "Recheck and piece-boundary check are on",
+      "advancedRisky": "A safety check is off",
+      "rescueNeedsRecheck": "Turn off Skip recheck to use this."
     },
     "categories": {
       "title": "Categories",
@@ -385,10 +407,15 @@
     "tabDescriptions": {
       "matching": "Rules that decide which candidates qui adds, for every source.",
       "categories": "The category and the tags qui gives to every new cross-seed."
-    }
+    },
+    "saveInstance": "Save {{instance}}"
   },
   "run": {
-    "starting": "The run is starting."
+    "starting": "The run is starting.",
+    "rssSince": "Running since {{time}}",
+    "rssProgress": "Running since {{time}} · {{items}} feed items · {{added}} added",
+    "progressWithEta": "{{progress}} · done about {{eta}}",
+    "noteWithProgress": "{{note}} · {{progress}}"
   },
   "seasonPackRuns": {
     "title": "Recent season pack runs",
@@ -396,7 +423,6 @@
     "filterByName": "Filter by name…",
     "refresh": "Refresh",
     "loadError": "Failed to load season pack runs.",
-    "loading": "Loading season pack runs...",
     "noActivity": "No season pack webhook activity yet.",
     "noMatches": "No runs match your filters.",
     "statusFilter": "Status filter",
@@ -416,7 +442,9 @@
       "check": "Check",
       "apply": "Apply",
       "resume": "Resume"
-    }
+    },
+    "summary_one": "{{count}} run · {{applied}} applied · {{failed}} failed",
+    "summary_other": "{{count}} runs · {{applied}} applied · {{failed}} failed"
   },
   "cancelDialog": {
     "title": "Cancel RSS Automation Run?",
@@ -425,7 +453,6 @@
     "cancelRun": "Cancel Run"
   },
   "toast": {
-    "settingsUpdated": "Settings updated",
     "settingsSavedKeyUnchecked": "Settings saved, but qui could not check the new API key",
     "searchRunStarted": "Search run started",
     "searchRunCanceled": "Search run canceled",
@@ -435,12 +462,11 @@
     "settingsSaved": "Settings saved",
     "failedToSaveSettings": "Failed to save settings",
     "cannotEnableMode": "Cannot enable {{mode}} mode",
-    "noLocalFilesystemAccess": "Instance \"{{name}}\" cannot use this mode. Hardlink mode needs filesystem write access, local or over SSH; reflink mode needs Local Filesystem Access.",
+    "noLocalFilesystemAccess": "Instance \"{{name}}\" cannot use this mode. Hardlink mode needs filesystem write access, local or over SSH; reflink mode needs Local file access.",
     "baseDirRequired": "Base directory must be set first.",
     "unknownError": "Unknown error",
     "noIndexersConfigured": "No Torznab indexers configured",
     "pickInstanceBeforeRunning": "Pick at least one instance to search before running RSS automation.",
-    "enableAutomationAfterIndexers": "Enable RSS automation only after configuring Torznab indexers.",
     "saveSettingsFirst": "Save RSS automation settings to apply the updated instances to search before running.",
     "selectInstanceToRun": "Select an instance to run against",
     "seededSearchNeedsGazelle": "The picked RED/OPS sites have no API key",
@@ -524,11 +550,11 @@
       "save": "Save"
     },
     "toast": {
-      "addedToBlocklist": "Added to blocklist",
-      "removedFromBlocklist": "Removed from blocklist",
       "invalidInfohash": "Infohash must be 40 or 64 hex characters",
-      "noteSaved": "Note saved",
-      "hashCopied": "Hash copied"
+      "hashCopied": "Hash copied",
+      "addFailed": "Failed to block the hash",
+      "noteSaveFailed": "Failed to save the note",
+      "removeFailed": "Failed to remove the hash from the blocklist"
     }
   },
   "routeConfirm": {
@@ -543,16 +569,14 @@
     "routesUnknown": "qui could not read the cross-seed routes, so it cannot name the Source instances that lose protection after this delete.",
     "routeReadFailed": "qui could not read the cross-seed route of {{source}}, so it did not save the change.",
     "routeChanged": "The cross-seed route of {{source}} changed in another tab, so qui did not save the form. Check the route, then save again.",
-    "confirm": "Continue",
     "cancel": "Cancel"
   },
   "dirScan": {
     "title": "Directory Scanner",
     "description": "Scan local directories for completed downloads and automatically cross-seed them.",
-    "settings": "Settings",
     "enabled": "Enabled",
     "disabled": "Disabled",
-    "noLocalAccessWarning": "No qBittorrent instance has filesystem access. Enable Local Filesystem Access, or set up SSH access, in instance settings to use the Directory Scanner.",
+    "noLocalAccessWarning": "No qBittorrent instance has filesystem access. Enable Local file access, or set up SSH access, in instance settings to use the Directory Scanner.",
     "scanDirectories": "Scan Directories",
     "scanDirectoriesDescription": "Configure directories to scan for cross-seedable content.",
     "addDirectory": "Add Directory",
@@ -570,7 +594,6 @@
     "added": "{{count}} added",
     "noTorrentsAddedOrFailed": "No torrents were added or failed in this run.",
     "addedOrFailed": "Added / Failed",
-    "recentScanRuns": "Recent Scan Runs",
     "recentScanRunsDescription": "Last 10 runs retained for this directory.",
     "noScanRunsYet": "No scan runs yet.",
     "showError": "Show error",
@@ -587,8 +610,6 @@
     "requeueNoMatchSuccess_one": "The next scan will retry {{count}} unmatched file.",
     "requeueNoMatchSuccess_other": "The next scan will retry {{count}} unmatched files.",
     "toast": {
-      "scannerEnabled": "Directory Scanner enabled",
-      "scannerDisabled": "Directory Scanner disabled",
       "failedToUpdateSettings": "Failed to update settings: {{error}}",
       "scanStarted": "Scan started",
       "scanStartFailed": "Failed to start scan: {{error}}",
@@ -598,7 +619,6 @@
       "directoryCreateFailed": "Failed to add directory: {{error}}",
       "directoryUpdated": "Directory updated",
       "directoryUpdateFailed": "Failed to update directory: {{error}}",
-      "directoryDeleted": "Directory deleted",
       "directoryDeleteFailed": "Failed to delete directory: {{error}}",
       "settingsSaved": "Settings saved",
       "settingsSaveFailed": "Failed to save settings: {{error}}",
@@ -671,7 +691,9 @@
       "typeToAddTags": "Type to add tags",
       "noTags": "No tags",
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "advanced": "Advanced",
+      "advancedSummary": "Size tolerance and searches per run"
     },
     "directoryDialog": {
       "addTitle": "Add Scan Directory",
@@ -701,21 +723,42 @@
       "typeToAddTags": "Type to add tags",
       "tagsLoadError": "Could not load tags from qBittorrent. You can still type custom values.",
       "regularModeTitle": "Regular mode is enabled for this instance",
-      "regularModeHelp": "Select <hardlink>hardlink</hardlink> or <reflink>reflink</reflink> under Cross-Seed > After injection > Hardlink / Reflink Mode to avoid this risk. Hardlink mode needs filesystem write access: enable Local Filesystem Access, or set up SSH access, in Instance Settings. Reflink mode needs Local Filesystem Access.",
+      "regularModeHelp": "Select <hardlink>hardlink</hardlink> or <reflink>reflink</reflink> under Cross-Seed > After injection > Hardlink / Reflink Mode to avoid this risk. Hardlink mode needs filesystem write access: enable Local file access, or set up SSH access, in Instance Settings. Reflink mode needs Local file access.",
       "regularModeAcknowledge": "I understand the risks of using regular mode with media directories",
       "cancel": "Cancel",
       "addButton": "Add Directory",
       "saveButton": "Save Changes",
       "allowedDownloadClientsLabel": "Allowed Download Clients",
       "allowedDownloadClientsPlaceholder": "All clients (leave empty for all)",
-      "allowedDownloadClientsHelp": "Only trigger webhook scans when the Sonarr/Radarr download client name matches. Exact names are copied from Sonarr/Radarr; matching is case-insensitive."
+      "allowedDownloadClientsHelp": "Only trigger webhook scans when the Sonarr/Radarr download client name matches. Exact names are copied from Sonarr/Radarr; matching is case-insensitive.",
+      "advanced": "Advanced",
+      "advancedSummary": "qBittorrent path prefix and allowed download clients"
     },
     "deleteDialog": {
-      "title": "Delete Directory?",
       "description": "This will remove the scan directory and its run history. Torrents already added will not be affected.",
       "cancel": "Cancel",
-      "delete": "Delete"
-    }
+      "titleFor": "Delete {{path}}?",
+      "deleteDirectory": "Delete directory"
+    },
+    "runBlocked": {
+      "disabled": "This directory is off. Edit it and turn it on to scan it."
+    },
+    "scannerSettings": "Scanner settings…",
+    "actions": {
+      "scanNow": "Scan now",
+      "cancelScan": "Cancel scan",
+      "edit": "Edit directory",
+      "delete": "Delete directory…",
+      "showRuns": "Show runs",
+      "hideRuns": "Hide runs"
+    },
+    "cancelDialog": {
+      "title": "Cancel the scan?",
+      "description": "qui stops the scan of {{path}}. Torrents it already added stay."
+    },
+    "showInjections": "Show added and failed torrents",
+    "hideInjections": "Hide added and failed torrents",
+    "recentScanRunsFor": "Recent scan runs of {{path}}"
   },
   "route": {
     "foundOnAddedTo": "Found on {{source}}, added to {{crossSeed}}",
@@ -751,9 +794,23 @@
       "cannotSeeFolder": "the Cross-seed instance cannot see the folder",
       "cannotWrite": "qui cannot write to the folder on this instance"
     },
-    "markerHint": "A network mount (NFS) can show an old folder listing for up to 60 seconds. Wait a minute, then test again."
+    "markerHint": "A network mount (NFS) can show an old folder listing for up to 60 seconds. Wait a minute, then test again.",
+    "routesTo": "Routes to {{name}}",
+    "pickCrossSeedInstance": "Pick a Cross-seed instance to test or save the route.",
+    "receivesFrom": "Receives from {{names}}"
   },
   "form": {
-    "unsavedShort": "Unsaved"
+    "unsaved": "Unsaved changes",
+    "unsavedShort": "Unsaved",
+    "discardTitle": "Discard unsaved changes?",
+    "discardDescription": "This section has changes that are not saved. They are lost when you leave it.",
+    "discard": "Discard changes",
+    "keepEditing": "Keep editing"
+  },
+  "sourceFilters": {
+    "title": "Source filters",
+    "noneSet": "All categories and tags, none excluded",
+    "someSet_one": "{{count}} filter set",
+    "someSet_other": "{{count}} filters set"
   }
 }

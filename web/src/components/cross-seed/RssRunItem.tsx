@@ -64,7 +64,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
                 {result.indexerName && (
                   <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
                 )}
-                <span className="truncate text-muted-foreground">{result.matchedTorrentName && incognito.torrentName({ hash: result.matchedTorrentHash ?? "", name: result.matchedTorrentName })}</span>
+                <TruncatedText className="min-w-0 text-muted-foreground">{result.matchedTorrentName && incognito.torrentName({ hash: result.matchedTorrentHash ?? "", name: result.matchedTorrentName })}</TruncatedText>
               </div>
             ))}
             {successResults.length === 0 && failedResults.length === 0 && run.results && run.results.length > 0 && (
