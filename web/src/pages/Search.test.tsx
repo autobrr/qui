@@ -180,6 +180,21 @@ describe("Search", () => {
     expect(sent(2).cache_mode).toBeUndefined()
   })
 
+  it("says that a search that found nothing is incomplete, and asks the indexer that did not answer again", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    api.searchTorznab.mockResolvedValue({ results: [], total: 0, partial: true, jobId: 7 })
+    api.getSearchHistory.mockResolvedValue({ entries: [{ jobId: 7, indexerId: 2, indexerName: "Indexer 2", status: "error", errorMessage: "timeout" }], total: 1, source: "" })
+    renderSearch()
+
+    await searchFor("Sample Film 2023")
+    expect(await screen.findByText("Incomplete")).toBeTruthy()
+    fireEvent.click(await screen.findByRole("button", { name: /Ask it again/ }))
+
+    await waitFor(() => expect(api.searchTorznab).toHaveBeenCalledTimes(2))
+    expect(sent(1).indexer_ids).toEqual([2])
+  })
+
   it("offers Search all indexers when an enabled indexer was not in the search", async () => {
     api.listTorznabIndexers.mockResolvedValue([indexer(1)])
     api.getRecentTorznabSearches.mockResolvedValue([])
