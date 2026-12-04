@@ -47,7 +47,6 @@ func (s *Service) ApplyTorrentSearchResults(ctx context.Context, instanceID int,
 	if cachedSearchResults == nil || len(cachedSearchResults.results) == 0 {
 		return nil, fmt.Errorf("%w: no cached cross-seed search results found for torrent %s; please run a search before applying selections", ErrInvalidRequest, hash)
 	}
-	cachedSelections := cachedSearchResults.results
 
 	settings, err := s.GetAutomationSettings(ctx)
 	if err != nil {
@@ -61,10 +60,15 @@ func (s *Service) ApplyTorrentSearchResults(ctx context.Context, instanceID int,
 		tagName = "cross-seed"
 	}
 
-	type selectionResult struct {
-		index  int
-		result TorrentSearchAddResult
-		err    error
+	apply := selectionApply{
+		instanceID: instanceID,
+		hash:       hash,
+		sourceID:   sourceID,
+		cached:     cachedSearchResults,
+		defaults:   defaults,
+		req:        req,
+		useTag:     useTag,
+		tagName:    tagName,
 	}
 
 	resultChan := make(chan selectionResult, len(req.Selections))
@@ -74,137 +78,8 @@ func (s *Service) ApplyTorrentSearchResults(ctx context.Context, instanceID int,
 		wg.Add(1)
 		go func(idx int, sel TorrentSearchSelection) {
 			defer wg.Done()
-
-			downloadURL := strings.TrimSpace(sel.DownloadURL)
-			guid := strings.TrimSpace(sel.GUID)
-			if sel.IndexerID == 0 || (downloadURL == "" && guid == "") {
-				resultChan <- selectionResult{idx, TorrentSearchAddResult{
-					Title:   sel.Title,
-					Indexer: sel.Indexer,
-					Success: false,
-					Error:   "invalid selection",
-				}, nil}
-				return
-			}
-
-			cachedResult, err := s.resolveSelectionFromCache(cachedSelections, sel)
-			if err != nil {
-				resultChan <- selectionResult{idx, TorrentSearchAddResult{
-					Title:   sel.Title,
-					Indexer: sel.Indexer,
-					Success: false,
-					Error:   err.Error(),
-				}, nil}
-				return
-			}
-
-			if !cachedResult.SearchDecision.matchesSource(instanceID, sourceID) {
-				resultChan <- selectionResult{idx, TorrentSearchAddResult{Title: cachedResult.Title, Indexer: cachedResult.Indexer, Error: "file-evidence source binding mismatch"}, nil}
-				return
-			}
-			indexerName := sel.Indexer
-			if indexerName == "" {
-				indexerName = cachedResult.Indexer
-			}
-
-			title := sel.Title
-			if title == "" {
-				title = cachedResult.Title
-			}
-
-			duplicateResult, duplicate, err := s.cachedSelectionDuplicateResult(ctx, instanceID, hash, title, indexerName, cachedResult)
-			if err != nil {
-				resultChan <- selectionResult{
-					index: idx,
-					result: TorrentSearchAddResult{
-						Title:   title,
-						Indexer: indexerName,
-						Success: false,
-						Error:   err.Error(),
-					},
-					err: err,
-				}
-				return
-			}
-			if duplicate {
-				resultChan <- selectionResult{idx, duplicateResult, nil}
-				return
-			}
-			if cachedResult.SearchDecision.Class == searchCandidateClassTitleRescue {
-				if defaults.skipRecheck {
-					resultChan <- selectionResult{idx, TorrentSearchAddResult{
-						Title:   title,
-						Indexer: indexerName,
-						Success: false,
-						Error:   skippedRecheckMessage,
-					}, nil}
-					return
-				}
-				if !cachedSearchResults.reserveTitleRescueAttempt() {
-					resultChan <- selectionResult{idx, TorrentSearchAddResult{
-						Title:   title,
-						Indexer: indexerName,
-						Success: false,
-						Error:   "title rescue attempt limit reached for this search",
-					}, nil}
-					return
-				}
-			}
-
-			torrentBytes, err := s.downloadTorrent(ctx, jackett.TorrentDownloadRequest{
-				IndexerID:   cachedResult.IndexerID,
-				DownloadURL: cachedResult.DownloadURL,
-				GUID:        cachedResult.GUID,
-				Title:       cachedResult.Title,
-				Size:        cachedResult.Size,
-			}, 0)
-			if err != nil {
-				resultChan <- selectionResult{idx, TorrentSearchAddResult{
-					Title:   title,
-					Indexer: indexerName,
-					Success: false,
-					Error:   fmt.Sprintf("download torrent: %v", err),
-				}, nil}
-				return
-			}
-
-			payload := defaults.request(base64.StdEncoding.EncodeToString(torrentBytes), indexerName)
-			payload.TargetInstanceIDs = []int{instanceID}
-			if req.StartPaused != nil {
-				payload.StartPaused = req.StartPaused
-			}
-			if useTag {
-				payload.Tags = []string{tagName}
-			}
-			payload.FindIndividualEpisodes = req.FindIndividualEpisodes
-			payload.SearchDecision = cachedResult.SearchDecision.bindSource(instanceID, sourceID)
-
-			resp, err := s.injection.CrossSeed(ctx, payload)
-			if err != nil {
-				resultChan <- selectionResult{idx, TorrentSearchAddResult{
-					Title:   title,
-					Indexer: indexerName,
-					Success: false,
-					Error:   err.Error(),
-				}, nil}
-				return
-			}
-
-			torrentName := ""
-			infoHash := ""
-			if resp.TorrentInfo != nil {
-				torrentName = resp.TorrentInfo.Name
-				infoHash = resp.TorrentInfo.Hash
-			}
-
-			resultChan <- selectionResult{idx, TorrentSearchAddResult{
-				Title:           title,
-				Indexer:         indexerName,
-				TorrentName:     torrentName,
-				InfoHash:        infoHash,
-				Success:         resp.Success,
-				InstanceResults: resp.Results,
-			}, nil}
+			result, err := s.applySelection(ctx, apply, sel)
+			resultChan <- selectionResult{index: idx, result: result, err: err}
 		}(i, selection)
 	}
 
@@ -228,6 +103,129 @@ func (s *Service) ApplyTorrentSearchResults(ctx context.Context, instanceID int,
 	return &ApplyTorrentSearchResponse{
 		Results: results,
 	}, nil
+}
+
+type selectionResult struct {
+	index  int
+	result TorrentSearchAddResult
+	err    error
+}
+
+type selectionApply struct {
+	instanceID int
+	hash       string
+	sourceID   infohash.Hash
+	cached     *cachedTorrentSearchResults
+	defaults   triggerDefaults
+	req        *ApplyTorrentSearchRequest
+	useTag     bool
+	tagName    string
+}
+
+func failedSelection(title, indexer, message string) TorrentSearchAddResult {
+	return TorrentSearchAddResult{
+		Title:   title,
+		Indexer: indexer,
+		Success: false,
+		Error:   message,
+	}
+}
+
+func (s *Service) applySelection(ctx context.Context, apply selectionApply, sel TorrentSearchSelection) (TorrentSearchAddResult, error) {
+	downloadURL := strings.TrimSpace(sel.DownloadURL)
+	guid := strings.TrimSpace(sel.GUID)
+	if sel.IndexerID == 0 || (downloadURL == "" && guid == "") {
+		return failedSelection(sel.Title, sel.Indexer, "invalid selection"), nil
+	}
+
+	cachedResult, err := s.resolveSelectionFromCache(apply.cached.results, sel)
+	if err != nil {
+		return failedSelection(sel.Title, sel.Indexer, err.Error()), nil
+	}
+
+	if !cachedResult.SearchDecision.matchesSource(apply.instanceID, apply.sourceID) {
+		return TorrentSearchAddResult{Title: cachedResult.Title, Indexer: cachedResult.Indexer, Error: "file-evidence source binding mismatch"}, nil
+	}
+	indexerName := sel.Indexer
+	if indexerName == "" {
+		indexerName = cachedResult.Indexer
+	}
+
+	title := sel.Title
+	if title == "" {
+		title = cachedResult.Title
+	}
+
+	duplicateResult, duplicate, err := s.cachedSelectionDuplicateResult(ctx, apply.instanceID, apply.hash, title, indexerName, cachedResult)
+	if err != nil {
+		return failedSelection(title, indexerName, err.Error()), err
+	}
+	if duplicate {
+		return duplicateResult, nil
+	}
+	if message, blocked := apply.titleRescueBlock(cachedResult); blocked {
+		return failedSelection(title, indexerName, message), nil
+	}
+
+	return s.injectSelection(ctx, apply, cachedResult, title, indexerName), nil
+}
+
+func (apply selectionApply) titleRescueBlock(cachedResult *TorrentSearchResult) (string, bool) {
+	if cachedResult.SearchDecision.Class != searchCandidateClassTitleRescue {
+		return "", false
+	}
+	if apply.defaults.skipRecheck {
+		return skippedRecheckMessage, true
+	}
+	if !apply.cached.reserveTitleRescueAttempt() {
+		return "title rescue attempt limit reached for this search", true
+	}
+	return "", false
+}
+
+func (s *Service) injectSelection(ctx context.Context, apply selectionApply, cachedResult *TorrentSearchResult, title, indexerName string) TorrentSearchAddResult {
+	torrentBytes, err := s.downloadTorrent(ctx, jackett.TorrentDownloadRequest{
+		IndexerID:   cachedResult.IndexerID,
+		DownloadURL: cachedResult.DownloadURL,
+		GUID:        cachedResult.GUID,
+		Title:       cachedResult.Title,
+		Size:        cachedResult.Size,
+	}, 0)
+	if err != nil {
+		return failedSelection(title, indexerName, fmt.Sprintf("download torrent: %v", err))
+	}
+
+	payload := apply.defaults.request(base64.StdEncoding.EncodeToString(torrentBytes), indexerName)
+	payload.TargetInstanceIDs = []int{apply.instanceID}
+	if apply.req.StartPaused != nil {
+		payload.StartPaused = apply.req.StartPaused
+	}
+	if apply.useTag {
+		payload.Tags = []string{apply.tagName}
+	}
+	payload.FindIndividualEpisodes = apply.req.FindIndividualEpisodes
+	payload.SearchDecision = cachedResult.SearchDecision.bindSource(apply.instanceID, apply.sourceID)
+
+	resp, err := s.injection.CrossSeed(ctx, payload)
+	if err != nil {
+		return failedSelection(title, indexerName, err.Error())
+	}
+
+	torrentName := ""
+	infoHash := ""
+	if resp.TorrentInfo != nil {
+		torrentName = resp.TorrentInfo.Name
+		infoHash = resp.TorrentInfo.Hash
+	}
+
+	return TorrentSearchAddResult{
+		Title:           title,
+		Indexer:         indexerName,
+		TorrentName:     torrentName,
+		InfoHash:        infoHash,
+		Success:         resp.Success,
+		InstanceResults: resp.Results,
+	}
 }
 
 func (s *Service) cachedSelectionDuplicateResult(ctx context.Context, instanceID int, sourceHash, title, indexerName string, cachedResult *TorrentSearchResult) (TorrentSearchAddResult, bool, error) {
