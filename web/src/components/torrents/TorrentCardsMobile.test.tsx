@@ -407,14 +407,17 @@ describe("TorrentCardsMobile Copy groups", () => {
       expect(pausedHashes(view)).toEqual(["hash-plain", "hash-third"])
     })
 
-    it("takes no Select all while the cards of the previous filter show", () => {
+    it("takes no Select all and offers no Load More while the cards of the previous filter show", () => {
+      scenario.hasLoadedAll = false
       const view = renderCards(flatRows(3))
+      expect(view.queryByRole("button", { name: "mobileCards.loadMore" })).not.toBeNull()
       longPress(cardOf(view.container, "Release 0"))
       scenario.showsPreviousScope = true
       view.showRows(flatRows(3))
 
       fireEvent.click(view.getByRole("button", { name: "detailsPanel.selectAll" }))
 
+      expect(view.queryByRole("button", { name: "mobileCards.loadMore" })).toBeNull()
       expect(tickedCards(view.container)).toEqual(["Release 0"])
       expect(pausedHashes(view)).toEqual(["hash-0"])
     })

@@ -537,6 +537,35 @@ describe("LibraryTab schedule controls", () => {
     expect(screen.queryByRole("button", { name: "scan.schedule.runNow" })).toBeNull()
   })
 
+  it("starts Run schedule now only on the settings of a save that the server has stored", async () => {
+    let stored = { ...defaultSearchSettings }
+    let answerGlobal: (settings: unknown) => void = () => {}
+    mocks.patchSettings.mockImplementation(() => new Promise((resolve) => { answerGlobal = resolve }))
+    mocks.patchSearch.mockImplementation((patch: typeof stored) => {
+      stored = { ...stored, ...patch }
+      return Promise.resolve(stored)
+    })
+    const runsOn: number[] = []
+    mocks.runScheduleNow.mockImplementation(() => {
+      runsOn.push(stored.scheduleMaxSearches)
+      return Promise.resolve({ id: 9 })
+    })
+    renderTab()
+    const save = await findSave()
+    openAdvanced()
+    fireEvent.click(screen.getByRole("switch", { name: "scan.schedule.enableLabel" }))
+    fireEvent.change(screen.getByLabelText("scan.schedule.maxSearchesLabel"), { target: { value: "2" } })
+    fireEvent.click(save)
+
+    fireEvent.click(await screen.findByRole("button", { name: "scan.schedule.runNow" }))
+    await act(async () => answerGlobal(mocks.settings))
+    await waitFor(() => expect(stored.scheduleMaxSearches).toBe(2))
+    fireEvent.click(await screen.findByRole("button", { name: "scan.schedule.runNow" }))
+
+    await waitFor(() => expect(runsOn.length).toBeGreaterThan(0))
+    expect(runsOn).toEqual([2])
+  })
+
   it("starts a scheduled run from Run schedule now", async () => {
     mocks.searchSettings = { ...defaultSearchSettings, scheduleEnabled: true }
     mocks.runScheduleNow.mockResolvedValue({ id: 9 })
