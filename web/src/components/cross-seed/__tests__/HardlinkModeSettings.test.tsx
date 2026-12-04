@@ -98,6 +98,25 @@ describe("HardlinkModeSettings", () => {
     }
   })
 
+  it("lets no other instance save while the save of one is on its way", async () => {
+    const first = cases[0].instance
+    const second = { ...first, id: 2, name: "seedbox" }
+    mocks.instances.instances = [first, second]
+    render(<HardlinkModeSettings />)
+    fireEvent.click(screen.getByText("qbit"))
+    fireEvent.click(screen.getByText("seedbox"))
+    const [firstDir, secondDir] = screen.getAllByPlaceholderText("rules.baseDirectoriesPlaceholder")
+    fireEvent.change(firstDir, { target: { value: "/data/one" } })
+    fireEvent.change(secondDir, { target: { value: "/data/two" } })
+
+    fireEvent.click(screen.getAllByRole("button", { name: "rules.saveInstance" })[0])
+    await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getAllByRole("button", { name: "rules.saveInstance" })[1])
+    await act(async () => {})
+
+    expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1)
+  })
+
   describe("on a Source instance", () => {
     const source = { ...cases[0].instance, hardlinkBaseDir: "/data/links, /data/more/" }
     const seedbox = { ...cases[0].instance, id: 2, name: "seedbox" }
