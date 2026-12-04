@@ -31,28 +31,29 @@ interface RuleDialogBaseProps {
   tags: string[]
 }
 
+const EMPTY_RULE_DRAFT: { name: string; form: RuleFormState } = { name: "", form: DEFAULT_RULE_FORM_STATE }
+
 export function AddRuleDialog({ instanceId, open, onOpenChange, feedsData, categories, tags: availableTags }: RuleDialogBaseProps) {
   const { t } = useTranslation("rss")
-  const [name, setName] = useState("")
-  const [formState, setFormState] = useState<RuleFormState>(DEFAULT_RULE_FORM_STATE)
+  const [draft, setDraft] = useState(EMPTY_RULE_DRAFT)
   const setRule = useSetRSSRule(instanceId)
   const feeds = useMemo(() => getFeedInfos(feedsData), [feedsData])
 
   const handleFieldChange = <K extends keyof RuleFormState>(field: K, value: RuleFormState[K]) => {
-    setFormState((prev) => ({ ...prev, [field]: value }))
+    setDraft((prev) => ({ ...prev, form: { ...prev.form, [field]: value } }))
   }
 
   const handleSubmit = () => {
-    if (!name.trim()) {
+    if (!draft.name.trim()) {
       toast.error(t("toast.ruleNameRequired"))
       return
     }
+    const submitted = draft
+    setDraft(EMPTY_RULE_DRAFT)
     onOpenChange(false)
-    setRule.mutateAsync({ name: name.trim(), rule: ruleOf(formState) }).then(() => {
-      setName("")
-      setFormState(DEFAULT_RULE_FORM_STATE)
-    }, (error) => {
+    setRule.mutateAsync({ name: submitted.name.trim(), rule: ruleOf(submitted.form) }).catch((error) => {
       toastFailure(t("toast.failedToCreateRule"), error)
+      setDraft((current) => current === EMPTY_RULE_DRAFT ? submitted : current)
       onOpenChange(true)
     })
   }
@@ -70,15 +71,15 @@ export function AddRuleDialog({ instanceId, open, onOpenChange, feedsData, categ
             <Input
               id="add-rule-name"
               placeholder={t("addRuleDialog.ruleNamePlaceholder")}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={draft.name}
+              onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
             />
           </div>
 
           <Separator />
 
           <RuleFormFields
-            state={formState}
+            state={draft.form}
             onChange={handleFieldChange}
             feeds={feeds}
             categories={categories}
@@ -87,7 +88,7 @@ export function AddRuleDialog({ instanceId, open, onOpenChange, feedsData, categ
           />
         </div>
         <DialogFooter>
-          <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(formState)} />
+          <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(draft.form)} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("addRuleDialog.cancel")}
           </Button>
