@@ -14,7 +14,7 @@ type Feature string
 
 var known = []Feature{
 	ProblemReports, // goes away when the maintainer decides, with no ticket
-	SearchStream,   // goes away when the maintainer decides, with no ticket
+	SearchStream,   // goes away in #5040
 }
 
 const (
