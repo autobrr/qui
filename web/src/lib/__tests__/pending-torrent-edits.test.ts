@@ -19,6 +19,7 @@ import {
   UNSETTLED_EDIT_LIFETIME_MS
 } from "../pending-torrent-edits"
 import { predictRowEdit, tagsPatch } from "../torrent-edit-predictions"
+import { buildShareLimitFormState } from "@/components/torrents/torrentLimitDialogHelpers"
 import type { CrossInstanceTorrent, Torrent } from "@/types"
 
 const row = (hash: string, fields: Partial<Torrent> = {}) => ({ hash, state: "uploading", progress: 1, category: "", tags: "", ...fields }) as Torrent
@@ -139,5 +140,14 @@ describe("predictRowEdit", () => {
     expect(predicted({ action: "setUploadLimit", uploadLimit: 100 }, row("aa"))).toEqual({ up_limit: 102400 })
     expect(predicted({ action: "setDownloadLimit", downloadLimit: 0 }, row("aa"))).toEqual({ dl_limit: 0 })
     expect(predicted({ action: "setShareLimit", ratioLimit: 2 }, row("aa"))).toEqual({ ratio_limit: 2 })
+  })
+
+  it("seeds a Share Limits dialog reopened before the reply with the action and the mode of the save, so a second save does not send the old ones back", () => {
+    const current = row("aa", { ratio_limit: 1, share_limit_action: "RemoveWithContent", share_limits_mode: "MatchAny" })
+    beginTorrentEdit([{ instanceId: 1, hash: "aa" }], predictRowEdit({ action: "setShareLimit", ratioLimit: 2, seedingTimeLimit: -2, inactiveSeedingTimeLimit: -2, shareLimitAction: "Stop", shareLimitsMode: "MatchAll" }))
+
+    const reopened = buildShareLimitFormState(applyTorrentEdits([current], getTorrentEdits(), 1).rows)
+
+    expect([reopened.ratio.customValue, reopened.action.value, reopened.matchingMode.value]).toEqual([2, "Stop", "MatchAll"])
   })
 })
