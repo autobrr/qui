@@ -355,6 +355,7 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
             id="tracker-monitoring"
             checked={settings.enabled}
             onCheckedChange={handleToggleEnabled}
+            disabled={saveMutation.isPending}
           />
         </div>
       </div>

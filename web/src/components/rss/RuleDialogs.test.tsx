@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
@@ -28,6 +28,7 @@ function renderDialog() {
       </TooltipProvider>
     </QueryClientProvider>
   )
+  return queryClient
 }
 
 describe("AddRuleDialog preview", () => {
@@ -70,5 +71,27 @@ describe("AddRuleDialog preview", () => {
 
     expect(await screen.findByText(title)).toBeTruthy()
     expect(calls).toBe(2)
+  })
+
+  it.each([
+    { name: "answered", status: 200, shown: title },
+    { name: "failed", status: 500, shown: "rulePreview.failed" },
+  ])("sends no second preview when the connection comes back after one that $name", async ({ status, shown }) => {
+    let calls = 0
+    server.use(
+      http.post("*/api/instances/1/rss/rule-preview", () => {
+        calls++
+        return status === 200 ? HttpResponse.json({ Feed: [title] }) : HttpResponse.json({ error: "Failed to preview RSS rule" }, { status })
+      })
+    )
+    const queryClient = renderDialog()
+    fireEvent.click(screen.getByRole("button", { name: "rules.previewMatches" }))
+    expect(await screen.findByText(shown)).toBeTruthy()
+
+    onlineManager.setOnline(false)
+    onlineManager.setOnline(true)
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+
+    expect(calls).toBe(1)
   })
 })

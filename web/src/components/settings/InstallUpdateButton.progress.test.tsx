@@ -68,4 +68,19 @@ describe("Install update progress", () => {
     expect(await screen.findByText("application.update.stages.installing v1.31.0")).toBeTruthy()
     expect(screen.queryByRole("progressbar")).toBeNull()
   })
+
+  it("shows the step without a percent while the progress reads fail", async () => {
+    renderButton()
+    const button = (await screen.findByText("application.update.button")).closest("button")
+    await vi.waitFor(() => expect(button?.disabled).toBe(false))
+    fireEvent.click(screen.getByText("application.update.button"))
+    progress = { stage: "downloading", receivedBytes: 13_000_000, totalBytes: 31_457_280 }
+    fireEvent.click(screen.getByText("application.update.confirm"))
+    expect(await screen.findByText("application.update.stages.downloadingPercent v1.31.0 41")).toBeTruthy()
+
+    server.use(http.get("*/api/system/update", () => HttpResponse.json({ error: "qui is busy" }, { status: 500 })))
+
+    expect(await screen.findByText("application.update.stages.downloading v1.31.0", undefined, { timeout: 5000 })).toBeTruthy()
+    expect(screen.queryByRole("progressbar")).toBeNull()
+  })
 })
