@@ -151,4 +151,39 @@ describe("CompletionOverview", () => {
     await waitFor(() => expect(screen.getByRole("switch", { name: "music" }).getAttribute("aria-busy")).toBeNull())
     expect(screen.getByLabelText<HTMLInputElement>("preferences.completionOverview.searchDelay").value).toBe("30")
   })
+  it("shows the switch as the server stores it when a Save is clicked while the switch still saves and the switch save fails", async () => {
+    let stored: InstanceCrossSeedCompletionSettings = {
+      instanceId: 1, enabled: false, categories: [], tags: [], excludeCategories: [], excludeTags: [],
+      indexerIds: [], gazelleSites: [], bypassTorznabCache: false, delaySeconds: 0,
+    }
+    vi.spyOn(api, "getInstanceCompletionSettings").mockImplementation(() => Promise.resolve(stored))
+    let failToggle: (error: Error) => void = () => {}
+    mocks.updateSettings.mockReset()
+    mocks.updateSettings.mockImplementationOnce(() => new Promise((_resolve, reject) => { failToggle = reject }))
+    mocks.updateSettings.mockImplementation((_id: number, settings: Omit<InstanceCrossSeedCompletionSettings, "instanceId">) => {
+      stored = { instanceId: 1, ...settings }
+      return Promise.resolve(stored)
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <CompletionOverview />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(await screen.findByText("music"))
+    const toggle = await screen.findByRole("switch", { name: "music" })
+    await waitFor(() => expect(toggle.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(toggle)
+    fireEvent.change(await screen.findByLabelText("preferences.completionOverview.searchDelay"), { target: { value: "30" } })
+    fireEvent.click(screen.getByRole("button", { name: "preferences.completionOverview.saveChanges" }))
+    await Promise.resolve()
+
+    failToggle(new Error("boom"))
+    await waitFor(() => expect(screen.getByRole("switch", { name: "music" }).getAttribute("aria-busy")).toBeNull())
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(screen.getByRole("switch", { name: "music" }).getAttribute("aria-checked")).toBe(String(stored.enabled))
+  })
 })

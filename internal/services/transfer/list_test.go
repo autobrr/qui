@@ -132,7 +132,7 @@ func TestTheListNamesTheStepATransferIsAtPostgresIntegration(t *testing.T) {
 		}
 		finishing := add("aaaa", transfer.StateFinishing, "prepare", "add", "remove from source")
 		named := add("bbbb", transfer.StateCopying, "prepare", "names")
-		failed := add("cccc", transfer.StateFailed, "prepare", "copy the missing files")
+		failed := add("cccc", transfer.StateFailed, "prepare", "copy the missing files", "failed")
 		waiting := add("dddd", transfer.StateWaiting)
 		done := add("eeee", transfer.StateDone, "prepare", "add", "clean up")
 		require.NoError(t, store.Finish(ctx, done, transfer.StateDone))

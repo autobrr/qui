@@ -51,4 +51,9 @@ describe("the step of a row", () => {
     expect(rowStepKey(row({ state: "copying", step: "teleport" }))).toBeNull()
     expect(rowStepKey(row({ state: "copying", step: "start" }))).toBeNull()
   })
+
+  it("stops naming the preparation once the copy counts bytes, as a fresh copy records no step of its own", () => {
+    expect(rowStepKey(row({ state: "copying", step: "prepare" }))).toBe("currentSteps.prepare")
+    expect(rowStepKey(row({ state: "copying", step: "prepare", progress: { done: 0, total: 1000, speed: 0 } }))).toBeNull()
+  })
 })
