@@ -196,6 +196,34 @@ it("tells its caller which links qBittorrent took, and leaves out the ones that 
   await waitFor(() => expect(onAdded).toHaveBeenCalledWith([magnet]))
 })
 
+it("tells its caller which links it added after a switch to the File tab while the add runs", async () => {
+  vi.mocked(api.checkTorrentDuplicates).mockResolvedValue({ duplicates: [] })
+  vi.mocked(api.getInstancePreferenceView).mockReturnValue(new Promise(() => {}))
+  let answer: (response: { added: number; failed: number; message: string }) => void = () => {}
+  vi.mocked(api.addTorrent).mockReturnValue(new Promise(resolve => { answer = resolve }))
+  const onAdded = vi.fn()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  client.setQueryData(["instance-preferences", 1], preferences)
+
+  const dialog = (dropPayload: AddTorrentDropPayload | null) => (
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <AddTorrentDialog instanceId={1} open onOpenChange={() => {}} dropPayload={dropPayload} onAdded={onAdded} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+  const ui = render(dialog({ type: "url", urls: [magnet] }))
+  ui.rerender(dialog(null))
+
+  fireEvent.click(ui.getByRole("button", { name: /^addTorrentDialog\.footer\.add/ }))
+  await waitFor(() => expect(api.addTorrent).toHaveBeenCalled())
+  fireEvent.mouseDown(ui.getByRole("tab", { name: "addTorrentDialog.file" }))
+  await waitFor(() => expect(ui.getByRole("tab", { name: "addTorrentDialog.file" }).getAttribute("aria-selected")).toBe("true"))
+  answer({ added: 1, failed: 0, message: "" })
+
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith([magnet]))
+})
+
 it("sends the category and tags picked in the pickers, a new tag included", async () => {
   metadataResult.data = {
     categories: { "tv/x265": { name: "tv/x265", savePath: "/data/tv" } } as never,

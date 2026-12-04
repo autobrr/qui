@@ -514,7 +514,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
 
   const mutation = useMutation({
     retry: false,
-    mutationFn: async ({ session, ...data }: FormData & { session: number }) => {
+    mutationFn: async ({ session, tab, ...data }: FormData & { session: number; tab: TabValue }) => {
       const autoTMM = data.autoTMM
       const tempPathChanged =
         !autoTMM && (data.tempPathEnabled !== preferenceDefaults.tempPathEnabled ||
@@ -539,11 +539,11 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
         rename: data.rename || undefined,
       }
 
-      if (activeTab === "file" && data.torrentFiles && data.torrentFiles.length > 0) {
+      if (tab === "file" && data.torrentFiles && data.torrentFiles.length > 0) {
         return addFilesInBatches(request => api.addTorrent(instanceId, request), submitData, data.torrentFiles, (current, total) => {
           if (session === dialogSessionRef.current) setBatchProgress({ current, total })
         })
-      } else if (activeTab === "url" && data.urls) {
+      } else if (tab === "url" && data.urls) {
         const urls = data.urls.split("\n").map(u => u.trim()).filter(Boolean)
         return addUrlsByIndexer(request => api.addTorrent(instanceId, request), submitData, urls, data.indexerByUrl)
       }
@@ -580,10 +580,10 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
         duration: 5000,
       })
     },
-    onSuccess: (response: AddTorrentResponse, { session, urls }) => {
+    onSuccess: (response: AddTorrentResponse, { session, tab, urls }) => {
       refetchAfterAdd()
 
-      if (activeTab === "url" && response.added > 0) {
+      if (tab === "url" && response.added > 0) {
         const failed = new Set(response.failedURLs?.map(entry => entry.url))
         onAdded?.(urls.split("\n").map(url => url.trim()).filter(url => url && !failed.has(url)))
       }
@@ -639,7 +639,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
       indexerByUrl: undefined as Record<string, number> | undefined,
     },
     onSubmit: async ({ value }) => {
-      await mutation.mutateAsync({ ...value, session: dialogSessionRef.current }).catch(() => undefined)
+      await mutation.mutateAsync({ ...value, session: dialogSessionRef.current, tab: activeTab }).catch(() => undefined)
     },
   })
 

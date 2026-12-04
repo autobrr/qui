@@ -162,6 +162,7 @@ function SentReportRow({ report, brrbinUrl }: { report: ListedProblemReport; brr
     onMutate: () => patchCache<SentProblemReportList>(queryClient, SENT_REPORTS_KEY, (list) => ({ ...list, reports: list.reports.filter((row) => row.id !== report.id) })),
     onError: (error, _variables, rollback) => {
       rollback?.()
+      void queryClient.invalidateQueries({ queryKey: SENT_REPORTS_KEY })
       toast.error(error instanceof APIError && error.message === "unavailable"
         ? t("problemReports.sentReports.deleteUnavailable")
         : t("problemReports.sentReports.deleteFailed", { message: error.message }))
