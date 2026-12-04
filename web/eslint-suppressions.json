@@ -425,9 +425,6 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
     },
-    "qui/no-direct-effect": {
-      "count": 2
-    },
     "shadcn/no-raw-colors": {
       "count": 1
     },
@@ -1446,11 +1443,6 @@
       "count": 1
     }
   },
-  "src/hooks/useAuth.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/hooks/useClientSettingsSync.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -1983,11 +1975,6 @@
       "count": 4
     }
   },
-  "src/pages/NotFound.tsx": {
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
   "src/pages/RSSPage.tsx": {
     "shadcn/no-restyle": {
       "count": 2
@@ -2030,11 +2017,6 @@
       "count": 2
     }
   },
-  "src/router.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/routes/_authenticated.tsx": {
     "react-refresh/only-export-components": {
       "count": 1
@@ -2060,7 +2042,7 @@
       "count": 1
     },
     "react-refresh/only-export-components": {
-      "count": 2
+      "count": 1
     }
   },
   "src/routes/_authenticated/instances.index.tsx": {

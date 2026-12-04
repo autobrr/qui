@@ -15,9 +15,10 @@
     "generalSettings": "一般設定",
     "manageInstances": "管理實例",
     "appearance": "外觀",
-    "instanceBackups": "實例備份",
     "backToSite": "返回 getqui.com",
-    "docs": "文件"
+    "docs": "文件",
+    "searchIndexersFailing_one": "{{count}} 個索引器上次測試失敗",
+    "searchIndexersFailing_other": "{{count}} 個索引器上次測試失敗"
   },
   "sidebar": {
     "instances": "實例",
@@ -35,7 +36,9 @@
     "hideSidebar": "隱藏側邊欄",
     "showSidebar": "顯示側邊欄",
     "keepOpen": "固定側邊欄",
-    "menu": "選單"
+    "menu": "選單",
+    "addInstance": "新增實例…",
+    "enableInstance": "啟用實例"
   },
   "problemReports": {
     "reportProblem": "回報問題",
@@ -226,7 +229,7 @@
     "tasksForInstance": "實例任務",
     "settingsForInstance": "實例設定",
     "clearSearch": "清除搜尋",
-    "searchTorrents": "搜尋種子...",
+    "searchTorrents": "搜尋名稱、分類、標籤…",
     "globPattern": "Glob 模式...",
     "smartSearchTitle": "智慧搜尋功能：",
     "smartSearchGlob": "Glob 模式：",
@@ -238,7 +241,7 @@
     "smartSearchDots": "自動處理點號、底線和方括號",
     "smartSearchFields": "搜尋名稱、分類和標籤",
     "smartSearchEnter": "按Enter 鍵立即搜尋",
-    "smartSearchAuto": "暫停輸入 500 毫秒後自動搜尋",
+    "smartSearchAuto": "暫停輸入 250 毫秒後自動搜尋",
     "smartSearchShortcut": "按 {{shortcutKey}} 跳至搜尋框",
     "smartSearchPalette": "按 {{shortcutKey}} 開啟指令面板",
     "torrentCreationTasksTitle": "種子建立任務",
@@ -288,7 +291,6 @@
     "qbittorrentClients": "qBittorrent 用戶端",
     "instances": "實例",
     "loading": "載入中...",
-    "noActiveClients": "沒有活動的用戶端",
     "updateAvailable": "有可用更新",
     "updateVersion": "版本 {{version}}",
     "rssRunning": "輔種 RSS 執行中",
@@ -296,7 +298,15 @@
     "scanRunning": "掃描執行中",
     "logout": "登出",
     "version": "版本 {{version}}",
-    "viewOnGitHub": "在 GitHub 上檢視"
+    "viewOnGitHub": "在 GitHub 上檢視",
+    "addInstance": "新增實例",
+    "enableInstance": "啟用實例",
+    "more": "更多",
+    "find": "尋找",
+    "groupPages": "頁面",
+    "groupApp": "應用程式",
+    "disconnectedCount_one": "{{count}} 個實例已中斷",
+    "disconnectedCount_other": "{{count}} 個實例已中斷"
   },
   "footer": {
     "copyright": "© {{years}} autobrr - GPL-2.0-or-later"
@@ -537,7 +547,8 @@
       "effect": "qui 發現了一個需要你處理的故障。",
       "fix": "詳情請查看 qui 日誌。",
       "menuFix": "查看 qui 日誌"
-    }
+    },
+    "dismissFailed": "無法忽略此通知"
   },
   "databaseShrink": {
     "done": "資料庫檔案已從 {{before}} 壓縮至 {{after}}",
@@ -561,7 +572,9 @@
     "reportTo": "歡迎在我們的",
     "githubRepository": "GitHub 儲存庫",
     "getBackOnTrack": "提交反饋。我們來幫您回到正軌！",
-    "returnToDashboard": "返回儀表板"
+    "returnToDashboard": "返回儀表板",
+    "path": "此位址沒有頁面：",
+    "openPalette": "搜尋頁面…"
   },
   "magnetHandler": {
     "registerPrompt": "將 qui 註冊為磁力連結處理程式",
@@ -721,5 +734,17 @@
   "clientSettings": {
     "syncFailed": "你的設定未能儲存到伺服器。其他瀏覽器仍顯示舊設定。",
     "tryAgain": "重試"
+  },
+  "auth": {
+    "unreachableTitle": "無法連線到 qui",
+    "unreachableDescription": "qui 沒有回應。它可能正在更新後重新啟動，或者網路已中斷。",
+    "retry": "重試",
+    "retrying": "正在重試…"
+  },
+  "routeError": {
+    "title": "此頁面發生錯誤",
+    "description": "請重新載入頁面。如果錯誤再次出現，請回報給維護者以便修正。",
+    "reload": "重新載入頁面",
+    "report": "回報問題…"
   }
 }

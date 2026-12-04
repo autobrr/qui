@@ -64,7 +64,6 @@
     "remove": "移除",
     "retried": "传输将重新运行。",
     "cancelled": "qui 取消此传输并撤销已完成的操作。",
-    "removed": "该行已移除。",
     "failed": "失败：{{message}}"
   },
   "cancelDialog": {

@@ -3,11 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { AppShellSkeleton } from "@/components/layout/AppShellSkeleton"
+import { ServerUnreachable } from "@/components/layout/ServerUnreachable"
+import { ShellNotFound } from "@/pages/NotFound"
 import { useAuth } from "@/hooks/useAuth"
 import { AppLayout } from "@/layouts/AppLayout"
 import { isDemo } from "@/lib/demo"
 import { createFileRoute, Navigate, redirect } from "@tanstack/react-router"
-import { useTranslation } from "react-i18next"
 
 export const Route = createFileRoute("/_authenticated")({
   staticData: { title: null },
@@ -17,14 +19,18 @@ export const Route = createFileRoute("/_authenticated")({
     }
   },
   component: AuthLayout,
+  notFoundComponent: ShellNotFound,
 })
 
 function AuthLayout() {
-  const { t } = useTranslation("common")
-  const { isAuthenticated, isLoading } = useAuth()
+  const { isAuthenticated, isLoading, serverUnreachable, isCheckingAuth, retryAuthCheck } = useAuth()
 
   if (isLoading) {
-    return <div className="hidden">{t("mobileNav.loading")}</div>
+    return <AppShellSkeleton />
+  }
+
+  if (serverUnreachable) {
+    return <ServerUnreachable retrying={isCheckingAuth} onRetry={retryAuthCheck} />
   }
 
   if (!isAuthenticated) {

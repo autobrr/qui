@@ -65,7 +65,6 @@
     "remove": "Rimuovi",
     "retried": "Il trasferimento riparte.",
     "cancelled": "qui annulla il trasferimento e ripristina ciò che ha fatto.",
-    "removed": "La riga è stata rimossa.",
     "failed": "Non riuscito: {{message}}"
   },
   "cancelDialog": {

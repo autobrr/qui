@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "Select Instance",
       "description": "Choose which qBittorrent instance to add this torrent to"
+    },
+    "stage": {
+      "signIn": "Checking sign-in…",
+      "instances": "Loading instances…"
+    },
+    "noActiveInstance": {
+      "title": "No active instance",
+      "noneDescription": "Add a qBittorrent instance to add this torrent to it.",
+      "disabledDescription": "All instances are disabled. Enable one to add this torrent to it.",
+      "addInstance": "Add an instance…"
     }
   },
   "managementBar": {
@@ -1326,12 +1336,13 @@
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "Loading instances...",
       "instanceNotFound": "Instance not found",
-      "instanceId": "Instance ID",
-      "availableInstances": "Available instances",
       "instanceDisabled": "Instance disabled",
-      "instanceDisabledDescription": "{{name}} is currently disabled. Enable it from Settings > Instances to resume torrent management."
+      "instanceDisabledDescription": "{{name}} is disabled. Enable it to manage its torrents again.",
+      "instanceNotFoundDescription": "No instance has the ID {{id}}. It may have been deleted.",
+      "openInstanceSettings": "Open instance settings",
+      "otherInstances": "Or open another instance",
+      "enableInstance": "Enable {{name}}"
     }
   },
   "webSeedsTable": {

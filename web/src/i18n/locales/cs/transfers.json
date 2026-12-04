@@ -68,7 +68,6 @@
     "remove": "Odstranit",
     "retried": "Přenos běží znovu.",
     "cancelled": "qui ruší přenos a vrací zpět, co udělal.",
-    "removed": "Řádek je odstraněn.",
     "failed": "Selhalo: {{message}}"
   },
   "cancelDialog": {

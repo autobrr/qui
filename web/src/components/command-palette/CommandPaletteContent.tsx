@@ -162,7 +162,10 @@ export function CommandPaletteContent({ close, startText = "" }: { close: () => 
         loop
         vimBindings={isMac}
         value={highlighted?.id ?? ""}
-        onValueChange={id => dispatch({ type: "highlighted", id })}
+        onValueChange={id => {
+          dispatch({ type: "highlighted", id })
+          rows.find(entry => entry.id === id)?.preload?.()
+        }}
         onKeyDown={onKeyDown}
         label={t("common:commandPalette.title")}
         className="h-auto min-h-0 rounded-none"

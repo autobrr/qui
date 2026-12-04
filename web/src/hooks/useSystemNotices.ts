@@ -3,10 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { api } from "@/lib/api"
+import { patchCache } from "@/lib/optimistic"
 import type { SystemNotice } from "@/types"
 
 export const systemNoticesQueryKey = ["system-notices"]
@@ -38,4 +41,18 @@ export function useOpenSystemNotice(notices: SystemNotice[]) {
     },
     close: () => setOpenKind(undefined),
   }
+}
+
+export function useDismissSystemNotice() {
+  const { t } = useTranslation("common")
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (kind: string) => api.dismissSystemNotice(kind),
+    onMutate: (kind) => patchCache<SystemNotice[]>(queryClient, systemNoticesQueryKey, (notices) => notices.filter((notice) => notice.kind !== kind)),
+    onError: (error, _kind, rollback) => {
+      rollback?.()
+      toast.error(t("systemNotice.dismissFailed"), { description: error.message })
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: systemNoticesQueryKey }),
+  })
 }

@@ -123,6 +123,7 @@
       "search": {
         "modal": [
           "add-torrent",
+          "connection",
           "create-torrent",
           "tasks"
         ],
@@ -267,6 +268,7 @@
         "With more than one instance, click an instance under \"Select Instance\". The dialog \"Add New Torrent\" opens with the magnet link filled in.",
         "Add &instance=<id> to the address to skip the choice of instance.",
         "Click \"Cancel\" under \"Select Instance\". qui opens /dashboard.",
+        "Open /add?magnet=<magnet link> on an install with no instance. The card \"No active instance\" shows. Click \"Add an instance…\": the form \"Add Instance\" opens on this page. Save the instance: the dialog \"Add New Torrent\" opens with the magnet link filled in.",
         "Open /add with no magnet link, or with one that is not valid. qui opens /dashboard."
       ]
     },
@@ -319,7 +321,8 @@
     },
     "web/src/components/command-palette/CommandPaletteContent.tsx#CommandPaletteContent": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
@@ -348,7 +351,8 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
@@ -437,7 +441,8 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
@@ -447,7 +452,8 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
@@ -573,14 +579,16 @@
         "/_authenticated/rss",
         "/_authenticated/search",
         "/_authenticated/settings",
-        "/_authenticated/transfers"
+        "/_authenticated/transfers",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/kit/Editor.tsx#Editor": {
       "routes": [
         "/_authenticated/cross-seed",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "/add"
       ],
       "steps": [
         "Open /settings?tab=external-programs and click \"Add program\". The editor \"Add external program\" opens: a dialog on a computer, a sheet from the bottom of the screen at phone width. \"Block a hash\" on /cross-seed?tab=blocklist opens the same editor.",
@@ -596,7 +604,9 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/search",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
@@ -608,13 +618,16 @@
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
         "/_authenticated/search",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/konami/RabbitRunDialog.tsx#RabbitRunDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": [
         "On any signed-in page, for example /dashboard, press the keys Up, Up, Down, Down, Left, Right, Left, Right, B, A. The page fades to black for about 1.5 seconds. Then qui turns green on black, and the dialog \"Rabbit Run\" opens.",
@@ -627,19 +640,27 @@
     },
     "web/src/components/layout/Header.tsx#Header": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
-    "web/src/components/layout/MobileFooterNav.tsx#MobileFooterNav": {
+    "web/src/components/layout/MobileFooterNav.tsx#MobileAppearanceDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
-      "steps": []
+      "steps": [
+        "In a phone-width viewport, tap \"More\" in the bottom bar, then tap \"Appearance\". The dialog \"Appearance\" opens.",
+        "Tap \"Light\", \"Dark\", or \"System\" under \"Mode\". The page changes at once and the dialog closes.",
+        "Open the dialog again and tap \"Normal\", \"Compact\", or \"Ultra\" under \"View Mode\". The torrent cards of /instances/<id> change size and the dialog stays open.",
+        "Tap a theme under \"Theme\". The page takes the theme and the dialog closes. A theme with \"Needs a license\" cannot be tapped. \"Choose menu themes\" and \"Unlock themes\" open /settings?tab=themes."
+      ]
     },
     "web/src/components/problem-reports/ProblemReportDialog.tsx#ProblemReportDialogRoot": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": [
         "Start qui with problemReports in experimentalFeatures, for example QUI__EXPERIMENTAL_FEATURES=problemReports.",
@@ -739,7 +760,8 @@
     "web/src/components/settings/InstallUpdateButton.tsx#InstallUpdateButton": {
       "routes": [
         "/_authenticated",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
@@ -752,19 +774,22 @@
     "web/src/components/settings/RestartOverlay.tsx#RestartOverlay": {
       "routes": [
         "/_authenticated",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/shares/ShareDialog.tsx#ShareDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/support/SupportDialog.tsx#SupportDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
@@ -787,7 +812,8 @@
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
         "/_authenticated/search",
-        "/add"
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
@@ -800,7 +826,8 @@
     },
     "web/src/components/torrents/DeleteTorrentDialog.tsx#DeleteTorrentDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": [
         "Open /instances/<id>, right-click a torrent row, and click \"Delete\" at the bottom of the menu. The dialog asks \"Delete 1 torrent(s)?\".",
@@ -819,7 +846,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": [
         "In a phone-width viewport, long-press a torrent card to enter selection mode, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits…\" or \"Set Speed Limits…\". The sheet opens from the bottom.",
@@ -834,7 +862,8 @@
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
         "/_authenticated/search",
-        "/add"
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
@@ -842,7 +871,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": [
         "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Share Limits…\". The dialog \"Set Share Limits for 1 torrent(s)\" opens. With several rows ticked, the title counts them.",
@@ -854,7 +884,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": [
         "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Speed Limits…\". The dialog \"Set Speed Limits for 1 torrent(s)\" opens.",
@@ -915,7 +946,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -930,7 +962,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -938,7 +971,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -946,7 +980,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -954,7 +989,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -962,7 +998,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -970,7 +1007,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -978,7 +1016,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -986,7 +1025,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -994,7 +1034,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -1002,7 +1043,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -1022,7 +1064,8 @@
     },
     "web/src/components/torrents/bulk-actions/BulkActionProvider.tsx#BulkActionProvider": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
@@ -1045,13 +1088,15 @@
     },
     "web/src/components/transfers/TransferDialog.tsx#TransferDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/ui/SystemNotice.tsx#SystemNoticeDialog": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },
@@ -1059,7 +1104,8 @@
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
+        "/_authenticated/instances/$instanceId",
+        "__root__"
       ],
       "steps": []
     },
@@ -1073,14 +1119,16 @@
         "/_authenticated/rss",
         "/_authenticated/search",
         "/_authenticated/settings",
-        "/add"
+        "/add",
+        "__root__"
       ],
       "steps": []
     },
     "web/src/components/whats-new/WhatsNewDialog.tsx#WhatsNewDialog": {
       "routes": [
         "/_authenticated",
-        "/_authenticated/settings"
+        "/_authenticated/settings",
+        "__root__"
       ],
       "steps": [
         "Start a qui build whose version is older than the latest release, with update checks on. The sidebar shows \"Update to\" and the new version.",
@@ -1090,7 +1138,8 @@
     },
     "web/src/layouts/AppLayout.tsx#AppLayoutContent": {
       "routes": [
-        "/_authenticated"
+        "/_authenticated",
+        "__root__"
       ],
       "steps": []
     },

@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "选择实例",
       "description": "选择要将此种子添加到哪个 qBittorrent 实例"
+    },
+    "stage": {
+      "signIn": "正在检查登录状态…",
+      "instances": "正在加载实例…"
+    },
+    "noActiveInstance": {
+      "title": "没有已启用的实例",
+      "noneDescription": "添加一个 qBittorrent 实例即可将此种子添加到其中。",
+      "disabledDescription": "所有实例均已禁用。启用一个实例即可将此种子添加到其中。",
+      "addInstance": "添加实例…"
     }
   },
   "managementBar": {
@@ -1247,12 +1257,13 @@
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "正在加载实例...",
       "instanceNotFound": "未找到实例",
-      "instanceId": "实例 ID",
-      "availableInstances": "可用实例",
       "instanceDisabled": "实例已禁用",
-      "instanceDisabledDescription": "{{name}} 当前已禁用。从设置 > 实例中启用它以恢复种子管理。"
+      "instanceDisabledDescription": "{{name}} 已禁用。启用它即可再次管理其种子。",
+      "instanceNotFoundDescription": "没有 ID 为 {{id}} 的实例。它可能已被删除。",
+      "openInstanceSettings": "打开实例设置",
+      "otherInstances": "或打开其他实例",
+      "enableInstance": "启用 {{name}}"
     }
   },
   "webSeedsTable": {

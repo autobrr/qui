@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useAuth } from "./useAuth"
+import { authUserQuery, isSignedOutError, useAuth } from "./useAuth"
 
 const mocks = vi.hoisted(() => ({
   setup: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }))
 
 beforeEach(() => {
-  mocks.checkAuth.mockRejectedValue(new Error("signed out"))
+  mocks.checkAuth.mockRejectedValue(Object.assign(new Error("signed out"), { status: 401 }))
   mocks.setup.mockResolvedValue({ user: { id: 1, username: "owner" } })
 })
 
@@ -47,5 +47,34 @@ describe("useAuth setup", () => {
 
     await waitFor(() => expect(result.current.setupSucceeded).toBe(true))
     expect(queryClient.getQueryData(["setup-required"])).toBe(false)
+  })
+})
+
+describe("auth check", () => {
+  it("stops at a 401 or 403, and tries a failed connection again", () => {
+    const retry = authUserQuery().retry
+    if (typeof retry !== "function") throw new Error("retry is not a function")
+    const refused = Object.assign(new Error("Unauthorized"), { status: 401 })
+    const restarting = Object.assign(new Error("Bad Gateway"), { status: 502 })
+
+    expect(isSignedOutError(refused)).toBe(true)
+    expect(retry(0, refused)).toBe(false)
+    expect(retry(0, restarting)).toBe(true)
+    expect(retry(0, new TypeError("Failed to fetch"))).toBe(true)
+    expect(retry(3, restarting)).toBe(false)
+  })
+
+  it("reports an unreachable server, not a sign-out, when the check fails without a 401", async () => {
+    mocks.checkAuth.mockRejectedValue(new TypeError("Failed to fetch"))
+    const queryClient = new QueryClient()
+    queryClient.setQueryDefaults(["auth", "user"], { retryDelay: 0 })
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+    })
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(result.current.serverUnreachable).toBe(true)
   })
 })

@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "Виберіть екземпляр",
       "description": "Виберіть, до якого екземпляра qBittorrent додати цей торент"
+    },
+    "stage": {
+      "signIn": "Перевірка входу…",
+      "instances": "Завантаження екземплярів…"
+    },
+    "noActiveInstance": {
+      "title": "Немає активного екземпляра",
+      "noneDescription": "Додайте екземпляр qBittorrent, щоб додати до нього цей торент.",
+      "disabledDescription": "Усі екземпляри вимкнено. Увімкніть один, щоб додати до нього цей торент.",
+      "addInstance": "Додати екземпляр…"
     }
   },
   "managementBar": {
@@ -1504,12 +1514,13 @@
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "Завантаження екземплярів...",
       "instanceNotFound": "Екземпляр не знайдено",
-      "instanceId": "Екземпляр ID",
-      "availableInstances": "Доступні екземпляри",
       "instanceDisabled": "Екземпляр вимкнено",
-      "instanceDisabledDescription": "{{name}} наразі вимкнено. Увімкніть його в Налаштуваннях > Екземпляри, щоб відновити керування торентами."
+      "instanceDisabledDescription": "{{name}} вимкнено. Увімкніть його, щоб знову керувати його торентами.",
+      "instanceNotFoundDescription": "Немає екземпляра з ID {{id}}. Можливо, його видалено.",
+      "openInstanceSettings": "Відкрити налаштування екземплярів",
+      "otherInstances": "Або відкрийте інший екземпляр",
+      "enableInstance": "Увімкнути {{name}}"
     }
   },
   "webSeedsTable": {

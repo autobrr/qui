@@ -5,7 +5,9 @@
 
 import { createRouter } from "@tanstack/react-router"
 import { routeTree } from "./routeTree.gen"
+import { RouteError } from "./components/layout/RouteError"
 import { getBaseUrl } from "./lib/base-url"
+import { queryClient } from "./lib/query-client"
 
 const basepath = getBaseUrl().slice(0, -1) || undefined
 
@@ -13,9 +15,9 @@ export const router = createRouter({
   routeTree,
   basepath,
   defaultPreload: "intent",
-  context: {
-    auth: undefined!,
-  },
+  defaultPreloadStaleTime: 0,
+  defaultErrorComponent: RouteError,
+  context: { queryClient },
 })
 
 declare module "@tanstack/react-router" {

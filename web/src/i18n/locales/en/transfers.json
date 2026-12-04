@@ -65,7 +65,6 @@
     "remove": "Remove",
     "retried": "The Transfer runs again.",
     "cancelled": "qui cancels the Transfer and takes back what it did.",
-    "removed": "The row is removed.",
     "failed": "Failed: {{message}}"
   },
   "cancelDialog": {

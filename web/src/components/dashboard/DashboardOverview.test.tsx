@@ -456,7 +456,7 @@ describe("DashboardOverview instances", () => {
       "red attention.offline name=instance 1",
       "yellow attention.firewalled name=instance 2",
     ])
-    expect(within(attention).getByText("attention.firewalled name=instance 2").closest("a")?.getAttribute("href")).toBe("/instances/2")
+    expect(within(attention).getByText("attention.firewalled name=instance 2").closest("a")?.getAttribute("href")).toBe("/instances/2?modal=connection")
   })
 
   it("does not list a disk as almost full when qui only estimates its size", () => {

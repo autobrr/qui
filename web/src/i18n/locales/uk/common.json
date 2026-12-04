@@ -18,9 +18,12 @@
     "generalSettings": "Загальні налаштування",
     "manageInstances": "Керування екземплярами",
     "appearance": "Зовнішній вигляд",
-    "instanceBackups": "Резервні копії екземплярів",
     "backToSite": "Назад на getqui.com",
-    "docs": "Документація"
+    "docs": "Документація",
+    "searchIndexersFailing_one": "{{count}} індексатор не пройшов останню перевірку",
+    "searchIndexersFailing_few": "{{count}} індексатори не пройшли останню перевірку",
+    "searchIndexersFailing_many": "{{count}} індексаторів не пройшли останню перевірку",
+    "searchIndexersFailing_other": "{{count}} індексатора не пройшли останню перевірку"
   },
   "sidebar": {
     "instances": "Екземпляри",
@@ -38,7 +41,9 @@
     "hideSidebar": "Приховати бічну панель",
     "showSidebar": "Показати бічну панель",
     "keepOpen": "Залишати бічну панель відкритою",
-    "menu": "Меню"
+    "menu": "Меню",
+    "addInstance": "Додати екземпляр…",
+    "enableInstance": "Увімкнути екземпляр"
   },
   "problemReports": {
     "reportProblem": "Повідомити про проблему",
@@ -250,7 +255,7 @@
     "tasksForInstance": "Завдання екземпляра",
     "settingsForInstance": "Налаштування екземпляра",
     "clearSearch": "Очистити пошук",
-    "searchTorrents": "Пошук торентів...",
+    "searchTorrents": "Пошук за назвою, категорією, тегом…",
     "globPattern": "Glob шаблон...",
     "smartSearchTitle": "Можливості розумного пошуку:",
     "smartSearchGlob": "Glob шаблони:",
@@ -262,7 +267,7 @@
     "smartSearchDots": "Обробляє крапки, підкреслення та дужки",
     "smartSearchFields": "Пошук за назвою, категорією та тегами",
     "smartSearchEnter": "Натисніть Enter для миттєвого пошуку",
-    "smartSearchAuto": "Автопошук після паузи 500 мс",
+    "smartSearchAuto": "Автопошук після паузи 250 мс",
     "smartSearchShortcut": "Натисніть {{shortcutKey}}, щоб перейти до пошуку",
     "smartSearchPalette": "Натисніть {{shortcutKey}}, щоб відкрити палітру команд",
     "torrentCreationTasksTitle": "Завдання створення торента",
@@ -315,7 +320,6 @@
     "qbittorrentClients": "Клієнти qBittorrent",
     "instances": "Екземпляри",
     "loading": "Завантаження...",
-    "noActiveClients": "Немає активних клієнтів",
     "updateAvailable": "Доступне оновлення",
     "updateVersion": "Версія {{version}}",
     "rssRunning": "RSS cross-seed активний",
@@ -323,7 +327,17 @@
     "scanRunning": "Сканування активне",
     "logout": "Вийти",
     "version": "Версія {{version}}",
-    "viewOnGitHub": "Переглянути на GitHub"
+    "viewOnGitHub": "Переглянути на GitHub",
+    "addInstance": "Додати екземпляр",
+    "enableInstance": "Увімкнути екземпляр",
+    "more": "Більше",
+    "find": "Знайти",
+    "groupPages": "Сторінки",
+    "groupApp": "Застосунок",
+    "disconnectedCount_one": "{{count}} екземпляр від'єднано",
+    "disconnectedCount_other": "{{count}} екземплярів від'єднано",
+    "disconnectedCount_few": "{{count}} екземпляри від'єднано",
+    "disconnectedCount_many": "{{count}} екземплярів від'єднано"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -564,7 +578,8 @@
       "effect": "qui знайшов збій, який потребує вашої дії.",
       "fix": "Подробиці є в журналі qui.",
       "menuFix": "Перегляньте журнал qui"
-    }
+    },
+    "dismissFailed": "Не вдалося закрити сповіщення"
   },
   "databaseShrink": {
     "done": "Файл бази даних стиснуто з {{before}} до {{after}}",
@@ -588,7 +603,9 @@
     "reportTo": "будь ласка, повідомте про це в наш",
     "githubRepository": "репозиторій GitHub",
     "getBackOnTrack": "Інакше дозвольте нам допомогти вам повернутися!",
-    "returnToDashboard": "Повернутися на панель керування"
+    "returnToDashboard": "Повернутися на панель керування",
+    "path": "Немає сторінки за адресою",
+    "openPalette": "Шукати сторінки…"
   },
   "magnetHandler": {
     "registerPrompt": "Зареєструвати qui як обробник магнет-посилань",
@@ -778,5 +795,17 @@
   "clientSettings": {
     "syncFailed": "Налаштування не дійшли до сервера. Інші браузери досі показують старі.",
     "tryAgain": "Спробувати ще раз"
+  },
+  "auth": {
+    "unreachableTitle": "Не вдається зв'язатися з qui",
+    "unreachableDescription": "qui не відповідає. Можливо, він перезапускається після оновлення, або мережа недоступна.",
+    "retry": "Спробувати ще раз",
+    "retrying": "Повторна спроба…"
+  },
+  "routeError": {
+    "title": "На цій сторінці сталася помилка",
+    "description": "Перезавантажте сторінку. Якщо помилка повториться, повідомте про неї, щоб розробники могли її виправити.",
+    "reload": "Перезавантажити сторінку",
+    "report": "Повідомити про проблему…"
   }
 }

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { AddStage, NoActiveInstance } from "@/components/layout/AddRouteStates"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "@/components/torrents/AddTorrentDialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,7 +14,6 @@ import { consumeLaunchQueueEvent, subscribeLaunchQueueEvents, type LaunchQueueEv
 import { normalizeMagnetLink } from "@/lib/magnet"
 import type { InstanceResponse } from "@/types"
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router"
-import { Loader2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -134,11 +134,7 @@ function AddTorrentHandler() {
   }, [navigate, resolvedInstanceId])
 
   if (authLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    )
+    return <AddStage label={t("addRoute.stage.signIn", { ns: "torrents" })} />
   }
 
   if (!isAuthenticated) {
@@ -155,15 +151,11 @@ function AddTorrentHandler() {
   }
 
   if (instancesLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    )
+    return <AddStage label={t("addRoute.stage.instances", { ns: "torrents" })} />
   }
 
   if (activeInstances.length === 0) {
-    return <Navigate to="/settings" search={{ tab: "instances" }} />
+    return <NoActiveInstance instances={instances ?? []} onCancel={handleCancel} />
   }
 
   if (!resolvedInstanceId && activeInstances.length > 1) {
@@ -191,12 +183,7 @@ function AddTorrentHandler() {
   }
 
   if (resolvedInstanceId) {
-    return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">{t("addRoute.waitingForTorrentData", { ns: "torrents" })}</p>
-      </div>
-    )
+    return <AddStage label={t("addRoute.waitingForTorrentData", { ns: "torrents" })} />
   }
 
   return <Navigate to="/" />
@@ -228,11 +215,9 @@ function InstanceSelector({ instances, onSelect, onCancel }: InstanceSelectorPro
               className="w-full justify-start"
               onClick={() => onSelect(instance.id)}
             >
-              <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${instance.connected ? "bg-success" : "bg-destructive"
-                }`} />
-                <span>{instance.name || `Instance ${instance.id}`}</span>
-              </div>
+              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${instance.connected ? "bg-success" : "bg-destructive"}`} />
+              <span className="min-w-0 truncate">{instance.name || `Instance ${instance.id}`}</span>
+              {!instance.connected && <span className="ml-auto text-xs font-normal text-muted-foreground">{t("header.disconnected", { ns: "common" })}</span>}
             </Button>
           ))}
           <Button

@@ -6,9 +6,11 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import App from "./App.tsx"
+import { authUserQuery } from "@/hooks/useAuth"
 import { keepDocumentAtTop } from "@/lib/document-scroll"
 import { setupLaunchQueueConsumer } from "@/lib/launch-queue"
 import { markArrivalAfterReload } from "@/lib/page-version"
+import { queryClient } from "@/lib/query-client"
 import { initializePWANativeTheme } from "@/utils/pwaNativeTheme"
 import { initializeTheme } from "@/utils/theme"
 import { initI18n } from "./i18n"
@@ -21,6 +23,7 @@ markArrivalAfterReload()
 setupLaunchQueueConsumer()
 keepDocumentAtTop()
 
+void queryClient.prefetchQuery(authUserQuery())
 void initI18n().finally(() => {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

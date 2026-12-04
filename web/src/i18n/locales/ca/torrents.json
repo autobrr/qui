@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "Selecciona una instància",
       "description": "Tria a quina instància de qBittorrent vols afegir aquest torrent"
+    },
+    "stage": {
+      "signIn": "S'està comprovant l'inici de sessió…",
+      "instances": "S'estan carregant les instàncies…"
+    },
+    "noActiveInstance": {
+      "title": "Cap instància activa",
+      "noneDescription": "Afegeix una instància de qBittorrent per afegir-hi aquest torrent.",
+      "disabledDescription": "Totes les instàncies estan desactivades. Activa'n una per afegir-hi aquest torrent.",
+      "addInstance": "Afegeix una instància…"
     }
   },
   "managementBar": {
@@ -330,12 +340,13 @@
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "S'estan carregant les instàncies...",
       "instanceNotFound": "No s'ha trobat la instància",
-      "instanceId": "ID de la instància",
-      "availableInstances": "Instàncies disponibles",
       "instanceDisabled": "Instància desactivada",
-      "instanceDisabledDescription": "Ara mateix {{name}} està desactivada. Activa-la a Configuració > Instàncies per reprendre la gestió dels torrents."
+      "instanceDisabledDescription": "{{name}} està desactivada. Activa-la per tornar a gestionar-ne els torrents.",
+      "instanceNotFoundDescription": "Cap instància té l'ID {{id}}. Potser s'ha suprimit.",
+      "openInstanceSettings": "Obre la configuració de les instàncies",
+      "otherInstances": "O obre una altra instància",
+      "enableInstance": "Activa {{name}}"
     }
   },
   "webSeedsTable": {

@@ -4,6 +4,8 @@
  */
 
 import { automationsSearchSchema, type AutomationsTab } from "@/components/automations/tabs"
+import { warmAutomations } from "@/components/layout/page-warm"
+import { warmWhenSignedIn } from "@/lib/query-client"
 import { Automations } from "@/pages/Automations"
 import { createFileRoute } from "@tanstack/react-router"
 
@@ -12,6 +14,7 @@ export const Route = createFileRoute("/_authenticated/automations")({
     title: { titleKey: "nav.automations", titleNs: "common" },
   },
   validateSearch: automationsSearchSchema,
+  loader: ({ context }) => warmWhenSignedIn(context.queryClient, warmAutomations),
   component: AutomationsRoute,
 })
 

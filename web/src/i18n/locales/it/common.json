@@ -16,9 +16,10 @@
     "generalSettings": "Impostazioni generali",
     "manageInstances": "Gestisci istanze",
     "appearance": "Aspetto",
-    "instanceBackups": "Backup delle istanze",
     "backToSite": "Torna a getqui.com",
-    "docs": "Documentazione"
+    "docs": "Documentazione",
+    "searchIndexersFailing_one": "{{count}} indexer non ha superato l'ultimo test",
+    "searchIndexersFailing_other": "{{count}} indexer non hanno superato l'ultimo test"
   },
   "sidebar": {
     "instances": "Istanze",
@@ -36,7 +37,9 @@
     "hideSidebar": "Nascondi barra laterale",
     "showSidebar": "Mostra barra laterale",
     "keepOpen": "Mantieni aperta la barra laterale",
-    "menu": "Menu"
+    "menu": "Menu",
+    "addInstance": "Aggiungi un'istanza…",
+    "enableInstance": "Abilita un'istanza"
   },
   "problemReports": {
     "reportProblem": "Segnala un problema",
@@ -234,7 +237,7 @@
     "tasksForInstance": "Attività per l'istanza",
     "settingsForInstance": "Impostazioni per l'istanza",
     "clearSearch": "Svuota ricerca",
-    "searchTorrents": "Cerca torrent...",
+    "searchTorrents": "Cerca nome, categoria, tag…",
     "globPattern": "Pattern glob...",
     "smartSearchTitle": "Funzionalità di ricerca intelligente:",
     "smartSearchGlob": "Pattern glob:",
@@ -246,7 +249,7 @@
     "smartSearchDots": "Gestisce punti, trattini bassi e parentesi quadre",
     "smartSearchFields": "Cerca nel nome, nella categoria e nei tag",
     "smartSearchEnter": "Premi Invio per la ricerca istantanea",
-    "smartSearchAuto": "Ricerca automatica dopo una pausa di 500ms",
+    "smartSearchAuto": "Ricerca automatica dopo una pausa di 250ms",
     "smartSearchShortcut": "Premi {{shortcutKey}} per andare alla ricerca",
     "smartSearchPalette": "Premi {{shortcutKey}} per aprire la tavolozza dei comandi",
     "torrentCreationTasksTitle": "Attività di creazione torrent",
@@ -297,7 +300,6 @@
     "qbittorrentClients": "Client qBittorrent",
     "instances": "Istanze",
     "loading": "Caricamento...",
-    "noActiveClients": "Nessun client attivo",
     "updateAvailable": "Aggiornamento disponibile",
     "updateVersion": "Versione {{version}}",
     "rssRunning": "RSS cross-seed in esecuzione",
@@ -305,7 +307,15 @@
     "scanRunning": "Scansione in esecuzione",
     "logout": "Esci",
     "version": "Versione {{version}}",
-    "viewOnGitHub": "Visualizza su GitHub"
+    "viewOnGitHub": "Visualizza su GitHub",
+    "addInstance": "Aggiungi istanza",
+    "enableInstance": "Abilita istanza",
+    "more": "Altro",
+    "find": "Trova",
+    "groupPages": "Pagine",
+    "groupApp": "App",
+    "disconnectedCount_one": "{{count}} istanza disconnessa",
+    "disconnectedCount_other": "{{count}} istanze disconnesse"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -546,7 +556,8 @@
       "effect": "qui ha trovato un errore che richiede un tuo intervento.",
       "fix": "Il log di qui contiene i dettagli.",
       "menuFix": "Leggi il log di qui"
-    }
+    },
+    "dismissFailed": "Impossibile ignorare l'avviso"
   },
   "databaseShrink": {
     "done": "File del database ridotto da {{before}} a {{after}}",
@@ -570,7 +581,9 @@
     "reportTo": "non esitare a segnalarlo al nostro",
     "githubRepository": "repository GitHub",
     "getBackOnTrack": "Altrimenti, lascia che ti rimettiamo sulla giusta strada!",
-    "returnToDashboard": "Torna alla dashboard"
+    "returnToDashboard": "Torna alla dashboard",
+    "path": "Nessuna pagina in",
+    "openPalette": "Cerca pagine…"
   },
   "magnetHandler": {
     "registerPrompt": "Registra qui come gestore dei link magnet",
@@ -740,5 +753,17 @@
   "clientSettings": {
     "syncFailed": "Le impostazioni non hanno raggiunto il server. Gli altri browser mostrano ancora quelle vecchie.",
     "tryAgain": "Riprova"
+  },
+  "auth": {
+    "unreachableTitle": "Impossibile raggiungere qui",
+    "unreachableDescription": "qui non risponde. Potrebbe essere in riavvio dopo un aggiornamento, oppure la rete non funziona.",
+    "retry": "Riprova",
+    "retrying": "Nuovo tentativo…"
+  },
+  "routeError": {
+    "title": "Questa pagina ha riscontrato un errore",
+    "description": "Ricarica la pagina. Se l'errore si ripresenta, segnalalo così i manutentori possono correggerlo.",
+    "reload": "Ricarica la pagina",
+    "report": "Segnala un problema…"
   }
 }
