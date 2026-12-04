@@ -4,6 +4,8 @@
 package transfer_test
 
 import (
+	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 func TestTheListFiltersTheTransfersByChipPostgresIntegration(t *testing.T) {
@@ -133,6 +136,7 @@ func TestTheListNamesTheStepATransferIsAtPostgresIntegration(t *testing.T) {
 		finishing := add("aaaa", transfer.StateFinishing, "prepare", "add", "remove from source")
 		named := add("bbbb", transfer.StateCopying, "prepare", "names")
 		failed := add("cccc", transfer.StateFailed, "prepare", "copy the missing files", "failed")
+		cleaned := add("ffff", transfer.StateFailed, "prepare", "place", "clean up", "remove the placed files", "failed")
 		waiting := add("dddd", transfer.StateWaiting)
 		done := add("eeee", transfer.StateDone, "prepare", "add", "clean up")
 		require.NoError(t, store.Finish(ctx, done, transfer.StateDone))
@@ -147,8 +151,36 @@ func TestTheListNamesTheStepATransferIsAtPostgresIntegration(t *testing.T) {
 			finishing: "remove from source",
 			named:     "prepare",
 			failed:    "copy the missing files",
+			cleaned:   "place",
 			waiting:   "",
 			done:      "",
 		}, steps)
 	})
+}
+
+func TestAPermanentlyFailedTransferNamesTheStepItFailedAtNotItsCleanup(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	var once sync.Once
+	r.disk.onWrite = func(string) {
+		once.Do(func() {
+			r.src.Edit(s.hash, func(t *qbtstub.Torrent) { t.SavePath = filepath.Join(r.srcDir, "moved") })
+		})
+	}
+
+	record := r.run(r.request(s))
+
+	require.Equal(t, transfer.StateFailed, record.State)
+	require.Equal(t, transfer.FailurePermanent, record.FailureClass)
+	trail := make([]string, 0, len(record.Steps))
+	for _, step := range record.Steps {
+		trail = append(trail, step.Name)
+	}
+	require.Equal(t, []string{"start", "prepare", "names", "clean up", "failed"}, trail)
+	list, err := r.store.List(t.Context(), transfer.FilterFailed, 10, 0)
+	require.NoError(t, err)
+	require.Len(t, list.Rows, 1)
+	require.Equal(t, "prepare", list.Rows[0].Step)
+	require.Equal(t, "prepare", transfer.CurrentStep(record.State, record.Steps))
 }
