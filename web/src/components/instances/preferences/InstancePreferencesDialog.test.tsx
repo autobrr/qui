@@ -673,6 +673,24 @@ describe("InstancePreferencesDialog", () => {
     await waitFor(() => expect(sent.count).toBe(1))
   })
 
+  it("says to save email notification on first when the off test email button is tapped on a touch screen", async () => {
+    const touchWindow = window as Window & { ontouchstart?: unknown }
+    touchWindow.ontouchstart = null
+    try {
+      serveView(emailView(false), { supportsTestEmail: true })
+      renderDialog("downloads")
+      const button = await screen.findByRole("button", { name: "preferences.fields.sendTestEmail" })
+
+      fireEvent.pointerDown(button, { pointerType: "touch" })
+      fireEvent.pointerUp(button, { pointerType: "touch" })
+      fireEvent(button, new PointerEvent("click", { bubbles: true, cancelable: true, pointerType: "mouse" }))
+
+      expect((await screen.findByRole("tooltip")).textContent).toContain("preferences.fields.sendTestEmailSaveFirst")
+    } finally {
+      delete touchWindow.ontouchstart
+    }
+  })
+
   it("shows the proxy with a password box behind the authentication switch", async () => {
     const bodies = recordSaves()
     serveView([

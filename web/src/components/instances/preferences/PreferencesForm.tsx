@@ -221,7 +221,7 @@ function SendTestEmailButton({ instanceId, disabled }: { instanceId: number; dis
   }
 
   return (
-    <Tooltip open={disabled ? undefined : false}>
+    <Tooltip disabled={!disabled}>
       <TooltipTrigger asChild>
         <span className="inline-flex" tabIndex={disabled ? 0 : undefined}>
           <Button type="button" variant="outline" disabled={disabled} pending={isSending} onClick={send}>
