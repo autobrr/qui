@@ -32,8 +32,8 @@ export const rssKeys = {
   rules: (instanceId: number) => [...rssKeys.all, "rules", instanceId] as const,
   matching: (instanceId: number, ruleName: string) =>
     [...rssKeys.all, "matching", instanceId, ruleName] as const,
-  draftMatching: (instanceId: number, rule: RSSAutoDownloadRule | undefined) =>
-    [...rssKeys.all, "draftMatching", instanceId, rule] as const,
+  draftMatching: (instanceId: number, draft: RuleDraft | undefined) =>
+    [...rssKeys.all, "draftMatching", instanceId, draft] as const,
   markRead: (instanceId: number) => [...rssKeys.all, "markRead", instanceId] as const,
   setRule: (instanceId: number) => [...rssKeys.all, "setRule", instanceId] as const,
 }
@@ -162,10 +162,15 @@ export function useRSSMatchingArticles(
   })
 }
 
-export function useRSSDraftMatchingArticles(instanceId: number, rule: RSSAutoDownloadRule | undefined) {
+export interface RuleDraft {
+  rule: RSSAutoDownloadRule
+  run: number
+}
+
+export function useRSSDraftMatchingArticles(instanceId: number, draft: RuleDraft | undefined) {
   return useQuery({
-    queryKey: rssKeys.draftMatching(instanceId, rule),
-    queryFn: rule ? () => api.previewRSSRule(instanceId, rule) : skipToken,
+    queryKey: rssKeys.draftMatching(instanceId, draft),
+    queryFn: draft ? () => api.previewRSSRule(instanceId, draft.rule) : skipToken,
     retry: false,
   })
 }
