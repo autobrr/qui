@@ -748,7 +748,7 @@ export function InstanceBackups() {
       })
       if (reqId === restorePlanReqRef.current) {
         setRestoreResult(result)
-        setRestorePlan(prev => (restoreDryRun ? mergeExcludedRows(result.plan, prev, restoreExcludedHashes) : result.plan))
+        setRestorePlan(prev => (restoreDryRun ? mergeExcludedRows(result.plan, prev, restoreExcludedHashes) : null))
         setRestorePlanError(null)
       }
       if (!restoreDryRun || reqId === restorePlanReqRef.current) {
