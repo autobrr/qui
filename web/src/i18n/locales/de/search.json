@@ -29,7 +29,11 @@
     "noIndexersTitle": "Noch keine Indexer",
     "noIndexersBody": "Füge einen Indexer hinzu, um ihn auf dieser Seite zu durchsuchen.",
     "noIndexersAction": "Indexer hinzufügen",
-    "indexersFailed": "Fehler beim Laden der Indexer"
+    "indexersFailed": "Fehler beim Laden der Indexer",
+    "allOffTitle_one": "Dein Indexer ist aus",
+    "allOffTitle_other": "Alle {{count}} Indexer sind aus",
+    "allOffBody": "Schalte einen Indexer ein, um ihn auf dieser Seite zu durchsuchen.",
+    "allOffAction": "Indexer in den Einstellungen verwalten"
   },
   "searchForm": {
     "advanced": "Erweitert",
@@ -101,7 +105,8 @@
     "offset": {
       "label": "Offset",
       "placeholder": "0"
-    }
+    },
+    "paging": "Seiten"
   },
   "results": {
     "count_one": "{{count}} Ergebnis",
@@ -120,7 +125,6 @@
     "partialHint": "Einige Indexer haben nicht geantwortet. Aktualisiere, um sie erneut abzufragen.",
     "refresh": "Aktualisieren",
     "refreshFromIndexers": "Von Indexern aktualisieren",
-    "refreshCooldown": "Du kannst gleich erneut aktualisieren",
     "showMore": "Mehr anzeigen",
     "shownOf": "{{shown}} von {{total}} angezeigt",
     "categoryFallback": "Kategorie {{id}}",
@@ -132,7 +136,19 @@
     "retry": "Erneut versuchen",
     "idleTitle": "Durchsuche deine Indexer",
     "idleHint": "Gib einen Titel, eine IMDb-ID wie tt1234567 oder eine TVDb-ID wie tvdb 123456 ein.",
-    "free": "Free"
+    "free": "Free",
+    "progress_one": "{{answered}} von {{count}} Indexer hat geantwortet",
+    "progress_other": "{{answered}} von {{count}} Indexern haben geantwortet",
+    "waitingOn": "Warte auf",
+    "waitingMore": "+{{count}} weitere",
+    "waitQueued": "in Warteschlange",
+    "waitRateLimited": "Ratenlimit, noch {{time}}",
+    "partialNamed_one": "{{count}} Indexer hat nicht geantwortet:",
+    "partialNamed_other": "{{count}} Indexer haben nicht geantwortet:",
+    "retryMissing_one": "Erneut abfragen",
+    "retryMissing_other": "Diese {{count}} erneut abfragen",
+    "refreshCooldownIn": "Erneut aktualisieren in {{seconds}} s",
+    "retryMissingShort": "Erneut abfragen"
   },
   "facets": {
     "collection": "Dienst",
@@ -158,7 +174,8 @@
     "openIndexer": "Beim Indexer öffnen",
     "copyTitle": "Titel kopieren",
     "discount": "{{percent}}%",
-    "upload": "{{factor}}× Upload"
+    "upload": "{{factor}}× Upload",
+    "addedTo": "Zu {{name}} hinzugefügt"
   },
   "bulk": {
     "label": "Ausgewählte Ergebnisse",

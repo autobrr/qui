@@ -92,6 +92,7 @@ export function usePatchCrossSeedSettings() {
       queryClient.setQueryData(CROSS_SEED_SETTINGS_KEY, data)
       void queryClient.refetchQueries({ queryKey: CROSS_SEED_STATUS_KEY })
       void queryClient.invalidateQueries({ queryKey: GAZELLE_SITES_KEY })
+      void queryClient.invalidateQueries({ queryKey: ["cross-seed", "analysis"] })
     },
     onError: (error: Error, _payload, rollback) => {
       rollback?.()

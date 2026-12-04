@@ -141,6 +141,6 @@
     "getStarted": "Začněte přidáním své první instance qBittorrent",
     "allDisabled": "Všechny instance jsou zakázány",
     "enableInstance": "Povolit instanci z Nastavení → Instance pro zobrazení statistik dashboardu.",
-    "manageInstances": "Spravovat instance"
+    "enableAction": "Otevřít nastavení instance"
   }
 }

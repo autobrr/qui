@@ -45,7 +45,7 @@ describe("SearchHistoryPanel", () => {
 
     expect(screen.getByText("Unavailable in Prowlarr until 2026-12-01 12:00")).toBeTruthy()
     expect(screen.getByText("Prowlarr query limit reached")).toBeTruthy()
-    expect(screen.getByText("Rate limited")).toBeTruthy()
+    expect(screen.getAllByText("Rate limited").some(label => !label.closest("[role=tab]"))).toBe(true)
     expect(screen.queryByText("go error text 1")).toBeNull()
     expect(screen.getByText("go error text 3")).toBeTruthy()
   })

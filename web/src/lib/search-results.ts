@@ -12,6 +12,7 @@ export type AdvancedField = (typeof ADVANCED_FIELDS)[number]
 export type AdvancedParams = Partial<Record<AdvancedField, string>>
 
 export const NUMERIC_FIELDS: ReadonlySet<AdvancedField> = new Set(["season", "episode", "year", "limit", "offset"])
+export const PAGING_FIELDS: ReadonlySet<AdvancedField> = new Set(["limit", "offset"])
 
 const FIELDS_BY_TYPE: Record<SearchType, AdvancedField[]> = {
   movies: ["imdbId", "year", "limit", "offset"],
@@ -168,4 +169,25 @@ function compare(a: TorznabSearchResult, b: TorznabSearchResult, key: SortKey): 
 export function sortResults(results: TorznabSearchResult[], sort: ResultSort): TorznabSearchResult[] {
   const direction = sort.desc ? -1 : 1
   return [...results].sort((a, b) => direction * compare(a, b, sort.key) || b.seeders - a.seeders)
+}
+
+export type AddedResults = ReadonlyMap<string, readonly string[]>
+
+export function markAdded(added: AddedResults, urls: readonly string[], keyByUrl: ReadonlyMap<string, string>, instanceName: string): AddedResults {
+  const next = new Map(added)
+  for (const url of urls) {
+    const key = keyByUrl.get(url)
+    if (key === undefined) continue
+    const names = next.get(key) ?? []
+    if (!names.includes(instanceName)) next.set(key, [...names, instanceName])
+  }
+  return next
+}
+
+export function newlyAdded(before: AddedResults, after: AddedResults): Set<string> {
+  const keys = new Set<string>()
+  for (const [key, names] of after) {
+    if (before.get(key) !== names) keys.add(key)
+  }
+  return keys
 }

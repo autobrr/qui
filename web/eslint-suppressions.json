@@ -1696,11 +1696,6 @@
       "count": 1
     }
   },
-  "src/hooks/useStatisticsPeriod.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/hooks/useSwipeActions.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1

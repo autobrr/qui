@@ -5,6 +5,7 @@
 
 import { api } from "@/lib/api"
 import { HISTORY_WRITE_MS } from "@/lib/statistics"
+import { transferHistoryStatusQuery, transferRowsKey, transferRowsQuery } from "@/lib/statistics-queries"
 import type { TransferHistoryInstance, TransferHistoryQuery, TransferHistoryRow } from "@/types"
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { useCallback } from "react"
@@ -12,12 +13,13 @@ import { useCallback } from "react"
 export interface InstanceRows {
   rows?: TransferHistoryRow[][]
   error?: Error
+  failed: UseQueryResult<TransferHistoryRow[]>[]
   pending: boolean
 }
 
 function transferQuery(instanceId: number, query: TransferHistoryQuery | undefined) {
   return {
-    queryKey: ["transfer-history", instanceId, query?.groupBy, query?.groupOf, query?.group, query?.limit, query?.bucket, query?.timeZone, query?.from?.toISOString(), query?.to.toISOString()],
+    queryKey: transferRowsKey(instanceId, query),
     queryFn: () => api.getTransferHistory(instanceId, query!),
   }
 }
@@ -27,6 +29,7 @@ export function useTransferHistoryRows(instances: TransferHistoryInstance[], que
   const combine = useCallback((results: UseQueryResult<TransferHistoryRow[]>[]): InstanceRows => ({
     rows: enabled && results.every(result => result.data) ? results.map(result => result.data!) : undefined,
     error: results.find(result => result.error)?.error ?? undefined,
+    failed: results.filter(result => result.error),
     pending: enabled && results.some(result => result.isPending),
   }), [enabled])
   return useQueries({
@@ -39,11 +42,12 @@ export function usePrefetchTransferHistoryRows() {
   const queryClient = useQueryClient()
   return useCallback((instances: TransferHistoryInstance[], query: TransferHistoryQuery) => {
     for (const instance of instances) {
-      void queryClient.prefetchQuery({ ...transferQuery(instance.instanceId, query), staleTime: HISTORY_WRITE_MS })
+      void queryClient.prefetchQuery(transferRowsQuery(instance.instanceId, query))
     }
   }, [queryClient])
 }
 
 export function useTransferHistoryStatus() {
-  return useQuery({ queryKey: ["transfer-history", "status"], queryFn: () => api.getTransferHistoryStatus(), refetchInterval: HISTORY_WRITE_MS })
+  const { queryKey, queryFn } = transferHistoryStatusQuery()
+  return useQuery({ queryKey, queryFn, refetchInterval: HISTORY_WRITE_MS })
 }

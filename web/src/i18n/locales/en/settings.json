@@ -859,7 +859,6 @@
     "deleteAllIndexers": "Delete all indexers",
     "deleteAllDescription": "Are you sure you want to delete all {{count}} indexers? This action cannot be undone.",
     "toast": {
-      "deletedSuccess": "Indexer deleted",
       "deleteFailed": "Failed to delete indexer",
       "deleteAllSuccess": "Deleted all {{count}} indexers",
       "deleteAllPartial": "Deleted {{success}} indexers, {{failed}} failed: {{names}}",
@@ -871,7 +870,9 @@
       "failedIndexers": "Failed indexers: {{names}}",
       "capsSynced": "Capabilities synced from backend",
       "failedToSyncCaps": "Failed to sync caps",
-      "testFailed": "Connection test failed"
+      "testFailed": "Connection test failed",
+      "testingProgress_one": "Tested {{done}} of {{count}} indexer...",
+      "testingProgress_other": "Tested {{done}} of {{count}} indexers..."
     },
     "priorityLabels": {
       "interactive": "Interactive",
@@ -943,7 +944,8 @@
         "native": "Native Torznab"
       },
       "buttons": {
-        "save": "Save"
+        "save": "Save",
+        "contacting": "Contacting the indexer…"
       },
       "toast": {
         "createdSuccess": "Indexer created successfully",
@@ -964,7 +966,8 @@
         "apiKeyRequired": "Enter the API key.",
         "priorityInvalid": "Enter a whole number, 0 or more.",
         "timeoutInvalid": "Enter a whole number from 5 to 120."
-      }
+      },
+      "advanced": "Advanced"
     },
     "autodiscovery": {
       "title": "Discover indexers",
@@ -993,7 +996,10 @@
         "import": "Import {{count}} indexer",
         "importPlural": "Import {{count}} indexers",
         "selectAll": "Select all",
-        "deselectAll": "Deselect all"
+        "deselectAll": "Deselect all",
+        "importing": "Importing {{done}} of {{total}}",
+        "retry_one": "Retry {{count}} indexer",
+        "retry_other": "Retry {{count}} indexers"
       },
       "selectionCount": "{{selected}} of {{total}} selected",
       "noIndexersFound": "No indexers found",
@@ -1010,7 +1016,6 @@
         "importSuccess": "Success: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} with warnings)",
         "moreWarnings": "...and {{count}} more warnings",
-        "moreErrors": "...and {{count}} more errors",
         "created": "{{count}} created",
         "updated": "{{count}} updated",
         "failed": "{{count}} failed"
@@ -1022,7 +1027,8 @@
         "storedKey": "The stored API key for this server is used.",
         "indexerCount_one": "{{count}} indexer",
         "indexerCount_other": "{{count}} indexers"
-      }
+      },
+      "imported": "Imported"
     },
     "table": {
       "name": "Name",
@@ -1033,7 +1039,6 @@
       "working": "Working",
       "failed": "Failed",
       "untested": "Untested",
-      "testAll": "Test all",
       "clearFilters": "Clear filters",
       "showingCount": "Showing {{shown}} of {{total}} indexers",
       "noMatch": "No indexers match the current filters",
@@ -1053,7 +1058,11 @@
       "sortAndFilter": "Sort & filter",
       "order": "Order",
       "filterEnabled": "Enabled",
-      "filterDisabled": "Disabled"
+      "filterDisabled": "Disabled",
+      "testAllCount_one": "Test {{count}} indexer",
+      "testAllCount_other": "Test all {{count}}",
+      "testShown_one": "Test {{count}} shown",
+      "testShown_other": "Test {{count}} shown"
     },
     "activity": {
       "title": "Scheduler activity",
@@ -1061,18 +1070,18 @@
       "queued": "Queued",
       "rateLimited": "Rate limited",
       "noActiveTasks": "No active tasks or rate limits",
-      "andMore": "...and {{count}} more",
       "workersStatus": "{{used}}/{{total}} workers",
       "ready": "Ready",
       "left": "{{time}} left",
-      "description": "Searches that run now, wait in the queue, or wait out a rate limit."
+      "description": "Searches that run now, wait in the queue, or wait out a rate limit.",
+      "jobTitle": "{{priority}} search, started {{time}}",
+      "indexersDone_one": "{{completed}} of {{count}} indexer done",
+      "indexersDone_other": "{{completed}} of {{count}} indexers done"
     },
     "searchHistory": {
       "title": "Search history",
       "searches": "{{count}} searches",
       "noSearchesYet": "No searches yet",
-      "successful": "{{count}} successful",
-      "failed": "{{count}} failed",
       "source": "Source: {{source}}",
       "results": "{{count}} results",
       "detail": {
@@ -1098,7 +1107,10 @@
       },
       "description": "The latest searches that qui sent to your indexers.",
       "showAll": "Show all {{count}}",
-      "showFewer": "Show fewer"
+      "showFewer": "Show fewer",
+      "lastN_one": "{{successful}} successful, {{failed}} failed in the last search",
+      "lastN_other": "{{successful}} successful, {{failed}} failed in the last {{count}}",
+      "noMatch": "No search matches the filter"
     },
     "list": {
       "testing": "Testing",
@@ -1106,7 +1118,8 @@
       "emptyTitle": "No indexers yet",
       "emptyDescription": "Discover them in Jackett or Prowlarr, or add one by hand.",
       "capabilities_one": "{{count}} capability",
-      "capabilities_other": "{{count}} capabilities"
+      "capabilities_other": "{{count}} capabilities",
+      "testedAgo": "{{status}}, tested {{age}}"
     }
   },
   "gazelle": {

@@ -133,6 +133,6 @@
     "getStarted": "첫 번째 qBittorrent 인스턴스를 추가하여 시작하세요",
     "allDisabled": "모든 인스턴스가 비활성화되어 있습니다",
     "enableInstance": "설정 → 인스턴스에서 인스턴스를 활성화하면 대시보드 통계를 볼 수 있습니다.",
-    "manageInstances": "인스턴스 관리"
+    "enableAction": "인스턴스 설정 열기"
   }
 }

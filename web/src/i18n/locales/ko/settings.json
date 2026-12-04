@@ -852,7 +852,6 @@
     "deleteAllIndexers": "모든 인덱서 삭제",
     "deleteAllDescription": "인덱서 {{count}}개를 모두 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
     "toast": {
-      "deletedSuccess": "인덱서가 삭제되었습니다",
       "deleteFailed": "인덱서를 삭제하지 못했습니다",
       "deleteAllSuccess": "인덱서 {{count}}개를 모두 삭제했습니다",
       "deleteAllPartial": "인덱서 {{success}}개 삭제, {{failed}}개 실패: {{names}}",
@@ -864,7 +863,9 @@
       "failedIndexers": "실패한 인덱서: {{names}}",
       "capsSynced": "백엔드에서 기능이 동기화되었습니다",
       "failedToSyncCaps": "기능을 동기화하지 못했습니다",
-      "testFailed": "연결 테스트에 실패했습니다"
+      "testFailed": "연결 테스트에 실패했습니다",
+      "testingProgress_one": "인덱서 {{count}}개 중 {{done}}개 테스트 완료...",
+      "testingProgress_other": "인덱서 {{count}}개 중 {{done}}개 테스트 완료..."
     },
     "priorityLabels": {
       "interactive": "대화형",
@@ -936,7 +937,8 @@
         "native": "기본 Torznab"
       },
       "buttons": {
-        "save": "저장"
+        "save": "저장",
+        "contacting": "인덱서에 연결하는 중…"
       },
       "toast": {
         "createdSuccess": "인덱서가 생성되었습니다",
@@ -957,7 +959,8 @@
         "apiKeyRequired": "API 키를 입력하세요.",
         "priorityInvalid": "0 이상의 정수를 입력하세요.",
         "timeoutInvalid": "5에서 120 사이의 정수를 입력하세요."
-      }
+      },
+      "advanced": "고급"
     },
     "autodiscovery": {
       "title": "인덱서 검색",
@@ -986,7 +989,10 @@
         "import": "인덱서 {{count}}개 가져오기",
         "importPlural": "인덱서 {{count}}개 가져오기",
         "selectAll": "모두 선택",
-        "deselectAll": "모두 선택 해제"
+        "deselectAll": "모두 선택 해제",
+        "importing": "{{total}}개 중 {{done}}개 가져오는 중",
+        "retry_one": "인덱서 {{count}}개 다시 시도",
+        "retry_other": "인덱서 {{count}}개 다시 시도"
       },
       "selectionCount": "{{total}}개 중 {{selected}}개 선택됨",
       "noIndexersFound": "인덱서를 찾을 수 없습니다",
@@ -1003,7 +1009,6 @@
         "importSuccess": "성공: {{details}}",
         "importWithWarnings": "{{details}} (경고 {{warningCount}}개)",
         "moreWarnings": "...그리고 경고 {{count}}개 더",
-        "moreErrors": "...그리고 오류 {{count}}개 더",
         "created": "{{count}}개 생성됨",
         "updated": "{{count}}개 업데이트됨",
         "failed": "{{count}}개 실패"
@@ -1014,7 +1019,8 @@
         "manual": "직접 입력",
         "storedKey": "이 서버에 저장된 API 키를 사용합니다.",
         "indexerCount_other": "인덱서 {{count}}개"
-      }
+      },
+      "imported": "가져옴"
     },
     "table": {
       "name": "이름",
@@ -1025,7 +1031,6 @@
       "working": "정상",
       "failed": "실패",
       "untested": "테스트 안 됨",
-      "testAll": "모두 테스트",
       "clearFilters": "필터 지우기",
       "showingCount": "인덱서 {{total}}개 중 {{shown}}개 표시",
       "noMatch": "현재 필터와 일치하는 인덱서가 없습니다",
@@ -1045,7 +1050,11 @@
       "sortAndFilter": "정렬 및 필터",
       "order": "순서",
       "filterEnabled": "활성화됨",
-      "filterDisabled": "비활성화됨"
+      "filterDisabled": "비활성화됨",
+      "testAllCount_one": "인덱서 {{count}}개 테스트",
+      "testAllCount_other": "{{count}}개 모두 테스트",
+      "testShown_one": "표시된 {{count}}개 테스트",
+      "testShown_other": "표시된 {{count}}개 테스트"
     },
     "activity": {
       "title": "스케줄러 활동",
@@ -1053,18 +1062,18 @@
       "queued": "대기 중",
       "rateLimited": "속도 제한됨",
       "noActiveTasks": "활성 작업 또는 속도 제한 없음",
-      "andMore": "...그리고 {{count}}개 더",
       "workersStatus": "워커 {{used}}/{{total}}",
       "ready": "준비됨",
       "left": "{{time}} 남음",
-      "description": "지금 실행 중이거나, 대기열에 있거나, 속도 제한이 끝나기를 기다리는 검색입니다."
+      "description": "지금 실행 중이거나, 대기열에 있거나, 속도 제한이 끝나기를 기다리는 검색입니다.",
+      "jobTitle": "{{priority}} 검색, {{time}} 시작",
+      "indexersDone_one": "인덱서 {{count}}개 중 {{completed}}개 완료",
+      "indexersDone_other": "인덱서 {{count}}개 중 {{completed}}개 완료"
     },
     "searchHistory": {
       "title": "검색 기록",
       "searches": "검색 {{count}}회",
       "noSearchesYet": "아직 검색 없음",
-      "successful": "{{count}}개 성공",
-      "failed": "{{count}}개 실패",
       "source": "소스: {{source}}",
       "results": "결과 {{count}}개",
       "detail": {
@@ -1090,14 +1099,18 @@
       },
       "description": "qui가 인덱서에 보낸 최근 검색입니다.",
       "showAll": "모두 표시 ({{count}})",
-      "showFewer": "간단히 표시"
+      "showFewer": "간단히 표시",
+      "lastN_one": "최근 검색 1개 중 {{successful}}개 성공, {{failed}}개 실패",
+      "lastN_other": "최근 {{count}}개 중 {{successful}}개 성공, {{failed}}개 실패",
+      "noMatch": "필터와 일치하는 검색이 없습니다"
     },
     "list": {
       "testing": "테스트 중",
       "priority": "우선순위 {{priority}}",
       "emptyTitle": "아직 인덱서가 없습니다",
       "emptyDescription": "Jackett 또는 Prowlarr에서 찾거나 직접 추가하세요.",
-      "capabilities_other": "기능 {{count}}개"
+      "capabilities_other": "기능 {{count}}개",
+      "testedAgo": "{{status}}, {{age}} 테스트함"
     }
   },
   "gazelle": {

@@ -852,7 +852,6 @@
     "deleteAllIndexers": "刪除所有索引器",
     "deleteAllDescription": "確定要刪除全部 {{count}} 個索引器嗎？此操作無法復原。",
     "toast": {
-      "deletedSuccess": "索引器已刪除",
       "deleteFailed": "刪除索引器失敗",
       "deleteAllSuccess": "已刪除全部 {{count}} 個索引器",
       "deleteAllPartial": "已刪除 {{success}} 個索引器，{{failed}} 個失敗：{{names}}",
@@ -864,7 +863,9 @@
       "failedIndexers": "失敗的索引器：{{names}}",
       "capsSynced": "已從後端同步功能資訊",
       "failedToSyncCaps": "同步功能資訊失敗",
-      "testFailed": "連線測試失敗"
+      "testFailed": "連線測試失敗",
+      "testingProgress_one": "已測試 {{done}}/{{count}} 個索引器...",
+      "testingProgress_other": "已測試 {{done}}/{{count}} 個索引器..."
     },
     "priorityLabels": {
       "interactive": "互動式",
@@ -936,7 +937,8 @@
         "native": "原生 Torznab"
       },
       "buttons": {
-        "save": "儲存"
+        "save": "儲存",
+        "contacting": "正在聯絡索引器…"
       },
       "toast": {
         "createdSuccess": "索引器建立成功",
@@ -957,7 +959,8 @@
         "apiKeyRequired": "請輸入 API 金鑰。",
         "priorityInvalid": "請輸入 0 或更大的整數。",
         "timeoutInvalid": "請輸入 5 到 120 之間的整數。"
-      }
+      },
+      "advanced": "進階"
     },
     "autodiscovery": {
       "title": "發現索引器",
@@ -986,7 +989,10 @@
         "import": "匯入 {{count}} 個索引器",
         "importPlural": "匯入 {{count}} 個索引器",
         "selectAll": "全選",
-        "deselectAll": "取消全選"
+        "deselectAll": "取消全選",
+        "importing": "正在匯入 {{done}}/{{total}}",
+        "retry_one": "重試 {{count}} 個索引器",
+        "retry_other": "重試 {{count}} 個索引器"
       },
       "selectionCount": "已選擇 {{selected}} / {{total}}",
       "noIndexersFound": "未找到索引器",
@@ -1003,7 +1009,6 @@
         "importSuccess": "成功：{{details}}",
         "importWithWarnings": "{{details}}（{{warningCount}} 個有警告）",
         "moreWarnings": "...還有 {{count}} 個警告",
-        "moreErrors": "...還有 {{count}} 個錯誤",
         "created": "{{count}} 個已建立",
         "updated": "{{count}} 個已更新",
         "failed": "{{count}} 個失敗"
@@ -1014,7 +1019,8 @@
         "manual": "手動輸入",
         "storedKey": "將使用該伺服器已儲存的 API 金鑰。",
         "indexerCount_other": "{{count}} 個索引器"
-      }
+      },
+      "imported": "已匯入"
     },
     "table": {
       "name": "名稱",
@@ -1025,7 +1031,6 @@
       "working": "正常",
       "failed": "失敗",
       "untested": "未測試",
-      "testAll": "全部測試",
       "clearFilters": "清除篩選",
       "showingCount": "顯示 {{shown}} / {{total}} 個索引器",
       "noMatch": "沒有索引器匹配目前篩選條件",
@@ -1045,7 +1050,11 @@
       "sortAndFilter": "排序和篩選",
       "order": "順序",
       "filterEnabled": "已啟用",
-      "filterDisabled": "已停用"
+      "filterDisabled": "已停用",
+      "testAllCount_one": "測試 {{count}} 個索引器",
+      "testAllCount_other": "測試全部 {{count}} 個",
+      "testShown_one": "測試顯示的 {{count}} 個",
+      "testShown_other": "測試顯示的 {{count}} 個"
     },
     "activity": {
       "title": "排程器活動",
@@ -1053,18 +1062,18 @@
       "queued": "排隊中",
       "rateLimited": "速率受限",
       "noActiveTasks": "沒有活動任務或速率限制",
-      "andMore": "...還有 {{count}} 個",
       "workersStatus": "{{used}}/{{total}} 個工作執行緒",
       "ready": "就緒",
       "left": "剩餘 {{time}}",
-      "description": "正在執行、在佇列中等待或等待速率限制結束的搜尋。"
+      "description": "正在執行、在佇列中等待或等待速率限制結束的搜尋。",
+      "jobTitle": "{{priority}}搜尋，開始於 {{time}}",
+      "indexersDone_one": "已完成 {{completed}}/{{count}} 個索引器",
+      "indexersDone_other": "已完成 {{completed}}/{{count}} 個索引器"
     },
     "searchHistory": {
       "title": "搜尋歷史",
       "searches": "{{count}} 次搜尋",
       "noSearchesYet": "暫無搜尋記錄",
-      "successful": "{{count}} 次成功",
-      "failed": "{{count}} 次失敗",
       "source": "來源：{{source}}",
       "results": "{{count}} 個結果",
       "detail": {
@@ -1090,14 +1099,18 @@
       },
       "description": "qui 最近傳送到索引器的搜尋。",
       "showAll": "顯示全部（{{count}}）",
-      "showFewer": "收合"
+      "showFewer": "收合",
+      "lastN_one": "最近 1 次搜尋中 {{successful}} 次成功，{{failed}} 次失敗",
+      "lastN_other": "最近 {{count}} 次中 {{successful}} 次成功，{{failed}} 次失敗",
+      "noMatch": "沒有符合篩選條件的搜尋"
     },
     "list": {
       "testing": "測試中",
       "priority": "優先順序 {{priority}}",
       "emptyTitle": "還沒有索引器",
       "emptyDescription": "從 Jackett 或 Prowlarr 中探索，或手動新增一個。",
-      "capabilities_other": "{{count}} 項功能"
+      "capabilities_other": "{{count}} 項功能",
+      "testedAgo": "{{status}}，{{age}}測試"
     }
   },
   "gazelle": {
