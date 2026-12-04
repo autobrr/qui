@@ -813,7 +813,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                       className="min-h-11 md:min-h-9"
                       onClick={() => runScheduleNowMutation.mutate()}
                       pending={runScheduleNowMutation.isPending}
-                      disabled={searchRunning}
+                      disabled={searchRunning || saveMutation.isPending}
                     >
                       <CalendarClock className="mr-2 h-4 w-4" />
                       {t("scan.schedule.runNow")}

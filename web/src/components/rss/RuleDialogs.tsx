@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
-import { useSetRSSRule } from "@/hooks/useRSS"
+import { useSetRSSRule, type RuleDraft } from "@/hooks/useRSS"
 import { getFeedInfos } from "@/lib/rss-tree"
 import type { Category, RSSAutoDownloadRule, RSSItems } from "@/types"
 import { DEFAULT_RULE_FORM_STATE, formStateOf, ruleOf, type RuleFormState } from "./rule-form"
@@ -175,17 +175,17 @@ interface DraftPreviewButtonProps {
 
 function DraftPreviewButton({ instanceId, feedsData, draftOf }: DraftPreviewButtonProps) {
   const { t } = useTranslation("rss")
-  const [preview, setPreview] = useState<{ rule: RSSAutoDownloadRule; open: boolean }>()
+  const [preview, setPreview] = useState<{ draft: RuleDraft; open: boolean }>()
 
   return (
     <>
-      <Button variant="outline" className="sm:mr-auto" onClick={() => setPreview({ rule: draftOf(), open: true })}>
+      <Button variant="outline" className="sm:mr-auto" onClick={() => setPreview((prev) => ({ draft: { rule: draftOf(), run: (prev?.draft.run ?? 0) + 1 }, open: true }))}>
         <Eye className="size-4" />
         {t("rules.previewMatches")}
       </Button>
       <RulePreviewSheet
         instanceId={instanceId}
-        draft={preview?.rule}
+        draft={preview?.draft}
         feedsData={feedsData}
         open={preview?.open ?? false}
         onOpenChange={(open) => setPreview((prev) => prev && { ...prev, open })}

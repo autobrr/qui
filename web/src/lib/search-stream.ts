@@ -44,6 +44,7 @@ async function readSearchStream(response: Response, onResults: (results: Torznab
 }
 
 export async function streamTorznabSearch(request: TorznabSearchRequest, onResults: (results: TorznabSearchResult[]) => void): Promise<TorznabSearchResponse> {
+  if (request.limit !== undefined || request.offset !== undefined) return api.searchTorznab(request)
   try {
     return await readSearchStream(await api.openTorznabSearchStream(request), onResults)
   } catch (error) {

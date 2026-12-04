@@ -11,14 +11,14 @@ import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TruncatedText } from "@/components/ui/truncated-text"
-import { useRSSDraftMatchingArticles, useRSSMatchingArticles } from "@/hooks/useRSS"
+import { useRSSDraftMatchingArticles, useRSSMatchingArticles, type RuleDraft } from "@/hooks/useRSS"
 import { feedTitleByURL } from "@/lib/rss-tree"
-import type { RSSAutoDownloadRule, RSSItems } from "@/types"
+import type { RSSItems } from "@/types"
 
 interface RulePreviewSheetProps {
   instanceId: number
   ruleName?: string
-  draft?: RSSAutoDownloadRule
+  draft?: RuleDraft
   feedsData: RSSItems | undefined
   open: boolean
   onOpenChange: (open: boolean) => void

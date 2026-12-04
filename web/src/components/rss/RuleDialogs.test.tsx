@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
@@ -50,5 +50,25 @@ describe("AddRuleDialog preview", () => {
     expect(await screen.findByText(shown)).toBeTruthy()
     expect(screen.queryByText(hidden)).toBeNull()
     expect(sent).toEqual([{ rule: expect.objectContaining({ mustContain: "Show", enabled: true }) }])
+  })
+
+  it("asks again on each click, so a failed preview can succeed when the user tries again", async () => {
+    let calls = 0
+    server.use(
+      http.post("*/api/instances/1/rss/rule-preview", () => {
+        calls++
+        return calls === 1 ? HttpResponse.json({ error: "Failed to preview RSS rule" }, { status: 500 }) : HttpResponse.json({ Feed: [title] })
+      })
+    )
+    renderDialog()
+
+    fireEvent.click(screen.getByRole("button", { name: "rules.previewMatches" }))
+    expect(await screen.findByText("rulePreview.failed")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "actions.close" }))
+    await waitFor(() => expect(screen.queryByText("rulePreview.failed")).toBeNull())
+    fireEvent.click(screen.getByRole("button", { name: "rules.previewMatches" }))
+
+    expect(await screen.findByText(title)).toBeTruthy()
+    expect(calls).toBe(2)
   })
 })

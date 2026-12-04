@@ -8,16 +8,21 @@ export type ZipEntryProgress = (done: number) => void
 const LOCAL_HEADER_SIGNATURE = 0x04034b50
 const LOCAL_HEADER_SIZE = 30
 const DATA_DESCRIPTOR_FLAG = 0x8
+const ERROR_REPORT_NAME = "export-errors.txt"
 
 export function zipEntryCounter(onEntry: ZipEntryProgress): (chunk: Uint8Array) => void {
   const header = new Uint8Array(LOCAL_HEADER_SIZE)
   const view = new DataView(header.buffer)
+  const decoder = new TextDecoder()
   let headerFilled = 0
+  let name = new Uint8Array(0)
+  let nameFilled = 0
   let remaining = 0
   let done = 0
   let stopped = false
 
   const finishEntry = () => {
+    if (decoder.decode(name) === ERROR_REPORT_NAME) return
     done += 1
     onEntry(done)
   }
@@ -27,6 +32,9 @@ export function zipEntryCounter(onEntry: ZipEntryProgress): (chunk: Uint8Array) 
     while (!stopped && offset < chunk.length) {
       if (remaining > 0) {
         const step = Math.min(remaining, chunk.length - offset)
+        const nameStep = Math.min(step, name.length - nameFilled)
+        name.set(chunk.subarray(offset, offset + nameStep), nameFilled)
+        nameFilled += nameStep
         remaining -= step
         offset += step
         if (remaining === 0) finishEntry()
@@ -44,7 +52,9 @@ export function zipEntryCounter(onEntry: ZipEntryProgress): (chunk: Uint8Array) 
         stopped = true
         return
       }
-      remaining = view.getUint16(26, true) + view.getUint16(28, true) + view.getUint32(18, true)
+      name = new Uint8Array(view.getUint16(26, true))
+      nameFilled = 0
+      remaining = name.length + view.getUint16(28, true) + view.getUint32(18, true)
       if (remaining === 0) finishEntry()
     }
   }

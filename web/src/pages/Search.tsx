@@ -6,6 +6,7 @@
 import { torznabIndexersQuery } from "@/components/indexers/indexer-queries"
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Page } from "@/components/layout/Page"
+import { PartialStatus } from "@/components/search/PartialStatus"
 import { RecentMeta, SearchForm } from "@/components/search/SearchForm"
 import { Searching, SearchProgressBar } from "@/components/search/SearchProgress"
 import { RefreshButton, SearchResults } from "@/components/search/SearchResults"
@@ -256,7 +257,8 @@ export function Search() {
                     <SearchIcon className="size-8 text-muted-foreground/60" />
                     <p className="font-medium">{shown.run.search.query.trim() ? t("results.noResultsFor", { query: shown.run.search.query.trim() }) : t("results.noResults")}</p>
                     <p className="max-w-md text-sm text-muted-foreground">{t("results.noResultsHint")}</p>
-                    <div className="flex flex-wrap justify-center gap-2">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {shown.response.partial === true && <PartialStatus jobId={shown.response.jobId} retrying={searching} onRetry={retryMissing} />}
                       {indexers.some(indexer => !shown.run.search.indexerIds.includes(indexer.id)) && (
                         <Button type="button" variant="outline" size="sm" disabled={searching} onClick={searchAllIndexers}>
                           <Server className="size-3.5" />

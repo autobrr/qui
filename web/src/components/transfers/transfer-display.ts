@@ -68,6 +68,7 @@ const runningStates = new Set(["copying", "checking", "finishing"])
 
 export function rowStepKey(row: TransferRow): string | null {
   if (!runningStates.has(row.state) || !Object.hasOwn(stepKeys, row.step) || row.step === "start") return null
+  if (row.step === "prepare" && row.progress !== null) return null
   const key = stepKeys[row.step]
   return runningStepKeys.has(key) ? `currentSteps.${key}` : `steps.${key}`
 }
