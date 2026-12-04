@@ -206,36 +206,38 @@ function RSSInstancePage({
           <RSSTabsList unread={unread} rulesOn={rulesOn} rulesTotal={ruleList.length} />
 
           {activeTab === "feeds" && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-sm:contents">
               {feeds.sseStatus !== "disabled" && isRSSProcessingEnabled && feedsData && Object.keys(feedsData).length > 0 && (
                 <LiveBadge status={feeds.sseStatus} attempt={feeds.sseReconnectAttempt} onReconnect={feeds.reconnect} />
               )}
-              <Button
-                variant="outline"
-                size="sm"
-                pending={refreshAllFeeds.isPending}
-                onClick={() => {
-                  refreshAllFeeds.mutate({ itemPath: "" }, {
-                    onError: (error) => toastFailure(t("toast.failedToRefreshFeeds"), error),
-                  })
-                }}
-              >
-                <RefreshCw />
-                {t("feeds.refreshAll")}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setAddFolderOpen(true)}>
-                <Folder />
-                {t("addFolderDialog.title")}
-              </Button>
-              <Button size="sm" onClick={() => setAddFeedOpen(true)}>
-                <Plus />
-                {t("addFeedDialog.addFeed")}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2 max-sm:basis-full">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  pending={refreshAllFeeds.isPending}
+                  onClick={() => {
+                    refreshAllFeeds.mutate({ itemPath: "" }, {
+                      onError: (error) => toastFailure(t("toast.failedToRefreshFeeds"), error),
+                    })
+                  }}
+                >
+                  <RefreshCw />
+                  {t("feeds.refreshAll")}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setAddFolderOpen(true)}>
+                  <Folder />
+                  {t("addFolderDialog.title")}
+                </Button>
+                <Button size="sm" onClick={() => setAddFeedOpen(true)}>
+                  <Plus />
+                  {t("addFeedDialog.addFeed")}
+                </Button>
+              </div>
             </div>
           )}
 
           {activeTab === "rules" && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-sm:basis-full">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
