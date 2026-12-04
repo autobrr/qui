@@ -56,8 +56,9 @@ function LoadedPreferencesForm({ instanceId, fields, draft, onChange, onSaved }:
 
   const byKey = new Map(fields.map(field => [field.key, field]))
   const valueOf = (field: PreferenceField) => !field.readOnly && field.key in values ? values[field.key] : field.value
+  const parentOf = (field: PreferenceField) => field.dependsOn ? byKey.get(field.dependsOn) : undefined
   const isEnabled = (field: PreferenceField): boolean => {
-    const parent = field.dependsOn ? byKey.get(field.dependsOn) : undefined
+    const parent = parentOf(field)
     return !parent || (valueOf(parent) === true && isEnabled(parent))
   }
 
@@ -114,9 +115,17 @@ function LoadedPreferencesForm({ instanceId, fields, draft, onChange, onSaved }:
       return labels !== undefined && (!filter || matchesLabel(labels.labelKey) ||
         (field.optionSource === "networkInterfaces" && matchesLabel(preferenceTabLabels.advanced.fields.current_interface_address.labelKey)))
     }
+    const shown = new Set<string>()
+    for (const field of fields) {
+      if (field.tab !== tab || !matches(field)) continue
+      shown.add(field.key)
+      for (let parent = filter ? parentOf(field) : undefined; parent; parent = parentOf(parent)) {
+        shown.add(parent.key)
+      }
+    }
     const sections = new Map<string, PreferenceField[]>()
     for (const field of fields) {
-      if (field.tab === tab && !NETWORK_BINDING_PARTS.has(field.key) && (field.readOnly || isEnabled(field)) && matches(field)) {
+      if (field.tab === tab && !NETWORK_BINDING_PARTS.has(field.key) && (field.readOnly || isEnabled(field)) && shown.has(field.key)) {
         sections.set(field.section, [...sections.get(field.section) ?? [], field])
       }
     }
