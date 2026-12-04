@@ -39,6 +39,7 @@ export const rssFeedsQuery = (instanceId: number) => ({
   queryKey: rssKeys.feeds(instanceId),
   queryFn: () => api.getRSSItems(instanceId, true),
   staleTime: Infinity,
+  gcTime: Infinity,
 })
 
 export const rssRulesQuery = (instanceId: number) => ({

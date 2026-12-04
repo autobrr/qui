@@ -18,7 +18,13 @@
     "backToSite": "返回 getqui.com",
     "docs": "文件",
     "searchIndexersFailing_one": "{{count}} 個索引器上次測試失敗",
-    "searchIndexersFailing_other": "{{count}} 個索引器上次測試失敗"
+    "searchIndexersFailing_other": "{{count}} 個索引器上次測試失敗",
+    "backupsFailing_one": "{{count}} 個實例備份失敗",
+    "backupsFailing_other": "{{count}} 個實例備份失敗",
+    "automationsFailing_one": "過去 24 小時內有 {{count}} 個操作失敗",
+    "automationsFailing_other": "過去 24 小時內有 {{count}} 個操作失敗",
+    "rssFeedsFailing_one": "{{count}} 個訂閱源更新失敗",
+    "rssFeedsFailing_other": "{{count}} 個訂閱源更新失敗"
   },
   "sidebar": {
     "instances": "實例",

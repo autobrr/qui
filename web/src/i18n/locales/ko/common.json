@@ -18,7 +18,13 @@
     "backToSite": "getqui.com으로 돌아가기",
     "docs": "문서",
     "searchIndexersFailing_one": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다",
-    "searchIndexersFailing_other": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다"
+    "searchIndexersFailing_other": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다",
+    "backupsFailing_one": "백업에 실패한 인스턴스 {{count}}개",
+    "backupsFailing_other": "백업에 실패한 인스턴스 {{count}}개",
+    "automationsFailing_one": "최근 24시간 동안 실패한 작업 {{count}}개",
+    "automationsFailing_other": "최근 24시간 동안 실패한 작업 {{count}}개",
+    "rssFeedsFailing_one": "피드 {{count}}개를 업데이트하지 못했습니다",
+    "rssFeedsFailing_other": "피드 {{count}}개를 업데이트하지 못했습니다"
   },
   "sidebar": {
     "instances": "인스턴스",

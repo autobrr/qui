@@ -230,6 +230,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		PeerClientIconService:     peerClientIconService,
 		BackupService:             backups.NewService(models.NewBackupStore(db), syncManager, backups.Config{}, notificationService),
 		AutomationStore:           models.NewAutomationStore(db),
+		AutomationActivityStore:   models.NewAutomationActivityStore(db),
 		TrackerCustomizationStore: trackerCustomizationStore,
 		DashboardSettingsStore:    models.NewDashboardSettingsStore(db),
 		UpdateSettingsStore:       models.NewUpdateSettingsStore(db),

@@ -23,7 +23,19 @@
     "searchIndexersFailing_one": "{{count}} індексатор не пройшов останню перевірку",
     "searchIndexersFailing_few": "{{count}} індексатори не пройшли останню перевірку",
     "searchIndexersFailing_many": "{{count}} індексаторів не пройшли останню перевірку",
-    "searchIndexersFailing_other": "{{count}} індексатора не пройшли останню перевірку"
+    "searchIndexersFailing_other": "{{count}} індексатора не пройшли останню перевірку",
+    "backupsFailing_one": "{{count}} екземпляр із невдалою резервною копією",
+    "backupsFailing_few": "{{count}} екземпляри з невдалою резервною копією",
+    "backupsFailing_many": "{{count}} екземплярів з невдалою резервною копією",
+    "backupsFailing_other": "{{count}} екземпляра з невдалою резервною копією",
+    "automationsFailing_one": "{{count}} невдала дія за останні 24 години",
+    "automationsFailing_few": "{{count}} невдалі дії за останні 24 години",
+    "automationsFailing_many": "{{count}} невдалих дій за останні 24 години",
+    "automationsFailing_other": "{{count}} невдалої дії за останні 24 години",
+    "rssFeedsFailing_one": "{{count}} стрічку не вдалося оновити",
+    "rssFeedsFailing_few": "{{count}} стрічки не вдалося оновити",
+    "rssFeedsFailing_many": "{{count}} стрічок не вдалося оновити",
+    "rssFeedsFailing_other": "{{count}} стрічки не вдалося оновити"
   },
   "sidebar": {
     "instances": "Екземпляри",

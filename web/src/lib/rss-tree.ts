@@ -63,6 +63,10 @@ export function countFeeds(items: RSSItems): number {
   return Object.values(items).reduce((sum, item) => sum + (isRSSFeed(item) ? 1 : countFeeds(item)), 0)
 }
 
+export function countFailingFeeds(items: RSSItems): number {
+  return Object.values(items).reduce((sum, item) => sum + (isRSSFeed(item) ? Number(item.hasError) : countFailingFeeds(item)), 0)
+}
+
 export function countUnreadArticles(items: RSSItems): number {
   return Object.values(items).reduce((sum, item) => sum + (isRSSFeed(item) ? unreadOf(item) : countUnreadArticles(item)), 0)
 }

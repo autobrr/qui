@@ -21,7 +21,16 @@
     "docs": "Dokumentace",
     "searchIndexersFailing_one": "{{count}} indexer neprošel posledním testem",
     "searchIndexersFailing_few": "{{count}} indexery neprošly posledním testem",
-    "searchIndexersFailing_other": "{{count}} indexerů neprošlo posledním testem"
+    "searchIndexersFailing_other": "{{count}} indexerů neprošlo posledním testem",
+    "backupsFailing_one": "{{count}} instance s neúspěšnou zálohou",
+    "backupsFailing_few": "{{count}} instance s neúspěšnou zálohou",
+    "backupsFailing_other": "{{count}} instancí s neúspěšnou zálohou",
+    "automationsFailing_one": "{{count}} neúspěšná akce za posledních 24 hodin",
+    "automationsFailing_few": "{{count}} neúspěšné akce za posledních 24 hodin",
+    "automationsFailing_other": "{{count}} neúspěšných akcí za posledních 24 hodin",
+    "rssFeedsFailing_one": "{{count}} kanál se nepodařilo aktualizovat",
+    "rssFeedsFailing_few": "{{count}} kanály se nepodařilo aktualizovat",
+    "rssFeedsFailing_other": "{{count}} kanálů se nepodařilo aktualizovat"
   },
   "sidebar": {
     "instances": "Instance",

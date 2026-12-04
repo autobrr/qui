@@ -8182,6 +8182,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/nav-status:
+    get:
+      tags:
+        - System
+      summary: Read the failures that the navigation marks
+      description: >-
+        Returns the number of instances whose newest finished backup failed, and the number of automation actions that
+        failed in the last 24 hours. The web UI marks Backups and Automations in its navigation while a number is above
+        zero. Only a browser session can call this route; an API key gets 403.
+      security:
+        - SessionAuth: []
+      responses:
+        '200':
+          description: The failure counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NavStatus'
+        '403':
+          description: An API key called the route
+        '500':
+          description: The counts could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/system-notices:
     get:
       tags:
@@ -12718,6 +12745,28 @@ components:
           type: object
           additionalProperties: true
           description: Opaque torrent filter selections
+
+    NavStatus:
+      type: object
+      description: The failures that the navigation of the web UI marks
+      required:
+        - backups
+        - automations
+      properties:
+        backups:
+          $ref: '#/components/schemas/NavFailure'
+        automations:
+          $ref: '#/components/schemas/NavFailure'
+
+    NavFailure:
+      type: object
+      required:
+        - failed
+      properties:
+        failed:
+          type: integer
+          minimum: 0
+          description: For backups, the instances whose newest finished backup failed. For automations, the actions that failed in the last 24 hours.
 
     SystemNotice:
       type: object

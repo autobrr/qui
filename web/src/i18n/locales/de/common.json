@@ -19,7 +19,13 @@
     "backToSite": "Zurück zu getqui.com",
     "docs": "Doku",
     "searchIndexersFailing_one": "{{count}} Indexer hat den letzten Test nicht bestanden",
-    "searchIndexersFailing_other": "{{count}} Indexer haben den letzten Test nicht bestanden"
+    "searchIndexersFailing_other": "{{count}} Indexer haben den letzten Test nicht bestanden",
+    "backupsFailing_one": "{{count}} Instanz mit fehlgeschlagenem Backup",
+    "backupsFailing_other": "{{count}} Instanzen mit fehlgeschlagenem Backup",
+    "automationsFailing_one": "{{count}} fehlgeschlagene Aktion in den letzten 24 Stunden",
+    "automationsFailing_other": "{{count}} fehlgeschlagene Aktionen in den letzten 24 Stunden",
+    "rssFeedsFailing_one": "{{count}} Feed konnte nicht aktualisiert werden",
+    "rssFeedsFailing_other": "{{count}} Feeds konnten nicht aktualisiert werden"
   },
   "sidebar": {
     "instances": "Instanzen",

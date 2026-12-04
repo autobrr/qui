@@ -49,6 +49,8 @@ func runDialectQueryTests(t *testing.T, open func(testing.TB, string) *database.
 		{"instances sort by name without case", checkInstancesSortByNameWithoutCase},
 		{"log exclusions start with one default row", checkLogExclusionsDefault},
 		{"season pack run gets the id of its row", checkSeasonPackRunIDs},
+		{"instances whose newest finished backup failed", checkInstancesWithAFailedBackup},
+		{"failed automation activity since a time", checkFailedActivitySince},
 	}
 
 	for _, tt := range tests {
