@@ -67,6 +67,10 @@ export function NotFound({ inShell = false }: { inShell?: boolean }) {
   )
 }
 
+export function InShellNotFound() {
+  return <NotFound inShell />
+}
+
 export function ShellNotFound() {
   const signedIn = useIsAuthed()
 
