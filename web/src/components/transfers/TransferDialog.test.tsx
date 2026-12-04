@@ -21,6 +21,9 @@ import { TransferDialog } from "./TransferDialog"
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
 
+const navigate = vi.hoisted(() => vi.fn())
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }))
+
 const incognito = vi.hoisted(() => ({ on: false }))
 vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
@@ -104,6 +107,7 @@ const figureLabels = () => Array.from(summaryPanel().querySelectorAll("dt"), lab
 const figure = (label: string) =>
   Array.from(summaryPanel().querySelectorAll("dt")).find(term => term.textContent === label)?.nextElementSibling?.textContent ?? null
 const memberRow = (name: string) => Array.from(summaryPanel().querySelectorAll("li")).find(row => row.firstElementChild?.textContent === name)?.textContent ?? null
+const openMoreOptions = () => fireEvent.click(screen.getByRole("button", { name: /More options/ }))
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog", () => {
@@ -132,6 +136,7 @@ describe("the Transfer dialog", () => {
     expect((await screen.findAllByRole("option")).map(option => option.textContent)).toEqual(["homelab", "crossbox"])
     expect(summaries).toEqual([])
     fireEvent.click(screen.getByRole("option", { name: "homelab" }))
+    openMoreOptions()
     fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "moved,, kept, " } })
 
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
@@ -153,7 +158,9 @@ describe("the Transfer dialog", () => {
     expect(starts[0]).toEqual(summaries.at(-1))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(onStarted).toHaveBeenCalledOnce()
-    expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn.")
+    expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn.", { action: expect.objectContaining({ label: "Show Transfers" }) })
+    toast.success.mock.calls[0][1].action.onClick()
+    expect(navigate).toHaveBeenCalledWith({ to: "/transfers" })
   })
 
   it("warns about free space and a target without file access next to Start, and hints at TCP and μTP", async () => {
@@ -311,6 +318,7 @@ describe("the Transfer dialog", () => {
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
     expect(summaryPanel().getAttribute("aria-busy")).toBe("false")
 
+    openMoreOptions()
     fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "kept" } })
     await waitFor(() => expect(summaries).toHaveLength(2))
     expect(figureLabels()).toEqual(labels)
@@ -330,6 +338,7 @@ describe("the Transfer dialog", () => {
 
     onlineManager.setOnline(false)
     try {
+      openMoreOptions()
       fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "kept" } })
       await waitFor(() => expect(queryClient.getQueryCache().findAll({ queryKey: ["transfers", "summary"] })
         .some(query => query.state.fetchStatus === "paused")).toBe(true))
@@ -361,13 +370,21 @@ describe("the Transfer dialog", () => {
     expect(startButton().disabled).toBe(true)
   })
 
-  it("starts the Transfer into a target category whose name equals the value of No category", async () => {
+  it("folds the extra options, asks for a target before a category, counts the options that are set, and starts the Transfer into a target category whose name equals the value of No category", async () => {
     server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({ __none__: { name: "__none__", savePath: "" } })))
     renderDialog()
+    await screen.findByRole("combobox", { name: "Target instance" })
+    expect(screen.queryByLabelText("Tags")).toBeNull()
+    openMoreOptions()
+    const waiting = screen.getByRole<HTMLButtonElement>("combobox", { name: "Category" })
+    expect(waiting.disabled).toBe(true)
+    expect(waiting.textContent).toContain("Select a target instance first.")
+
     await pickTarget("homelab")
     const category = screen.getByRole("combobox", { name: "Category" })
     fireEvent.keyDown(category, { key: "Enter" })
     fireEvent.click(await screen.findByRole("option", { name: "__none__" }))
+    expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
 
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())
@@ -402,7 +419,7 @@ describe("the Transfer dialog", () => {
 
     cleanup()
     answer()
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn."))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn.", expect.anything()))
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(onStarted).not.toHaveBeenCalled()
   })

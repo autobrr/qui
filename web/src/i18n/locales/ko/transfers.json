@@ -33,7 +33,8 @@
     "byDeletedRule": "삭제된 규칙으로 시작",
     "retryAt": "{{time}} 다시 시도",
     "timeLeft": "{{time}} 남음",
-    "unknownInstance": "인스턴스 {{id}}"
+    "unknownInstance": "인스턴스 {{id}}",
+    "bytes": "{{total}} 중 {{done}}"
   },
   "ways": {
     "sftp": "SFTP로 복사",
@@ -74,11 +75,18 @@
   },
   "list": {
     "description": "qui가 다른 인스턴스로 옮기는 토렌트와 인스턴스로 내보내기 규칙의 실행 기록입니다.",
-    "empty": "아직 전송이 없습니다.",
     "pages": "목록 페이지",
     "range": "{{total}}개 중 {{from}}–{{to}}",
     "previous": "이전",
-    "next": "다음"
+    "next": "다음",
+    "nothing": {
+      "all": "아직 전송이 없습니다",
+      "active": "진행 중인 전송이 없습니다",
+      "waiting": "대기 중인 전송이 없습니다",
+      "finished": "아직 완료된 전송이 없습니다",
+      "failed": "실패한 전송이 없습니다"
+    },
+    "nothingHint": "토렌트 메뉴의 \"인스턴스로 전송…\" 또는 \"인스턴스로 내보내기\" 규칙으로 시작하세요."
   },
   "bulk": {
     "label": "선택한 행",
@@ -174,7 +182,12 @@
       "auto": "자동",
       "copy": "qui를 통해 복사",
       "bittorrent": "전송 토렌트"
-    }
+    },
+    "categoryNeedsTarget": "먼저 대상 인스턴스를 선택하세요.",
+    "moreOptions": "추가 옵션",
+    "moreOptionsHint": "저장 경로, 카테고리, 태그, 방식, 중지 상태 유지",
+    "changedCount_one": "{{count}}개 변경됨",
+    "changedCount_other": "{{count}}개 변경됨"
   },
   "dialog": {
     "title": "다른 인스턴스로 전송",
@@ -184,7 +197,8 @@
     "start": "전송 시작",
     "starting": "시작 중…",
     "started": "{{name}} 전송이 차례를 기다립니다.",
-    "cancel": "닫기"
+    "cancel": "닫기",
+    "showTransfers": "전송 보기"
   },
   "summary": {
     "title": "요약",

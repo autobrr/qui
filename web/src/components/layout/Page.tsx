@@ -19,7 +19,7 @@ interface PageProps {
 
 export function Page({ title, description, badge, controls, fill = false, back, children }: PageProps) {
   return (
-    <div className={cn("p-4 lg:p-6", fill && "flex h-full flex-col overflow-hidden")}>
+    <div className={cn("p-4 lg:p-6", fill && "lg:flex lg:h-full lg:flex-col lg:overflow-hidden")}>
       <div className="mb-6 flex shrink-0 flex-wrap items-start gap-x-4 gap-y-3">
         <div className="min-w-0 flex-auto space-y-1">
           {back && (
@@ -40,7 +40,7 @@ export function Page({ title, description, badge, controls, fill = false, back, 
         </div>
         {controls && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 max-sm:w-full max-sm:flex-nowrap sm:gap-4">{controls}</div>}
       </div>
-      <div className={fill ? "flex min-h-0 flex-1 flex-col" : "space-y-6"}>{children}</div>
+      <div className={fill ? "flex flex-col lg:min-h-0 lg:flex-1" : "space-y-6"}>{children}</div>
     </div>
   )
 }

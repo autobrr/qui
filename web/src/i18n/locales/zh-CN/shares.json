@@ -50,7 +50,6 @@
     "title": "与他人分享",
     "description_other": "把 {{count}} 个种子的文件交给客户端不由 qui 管理的人。每个种子都有自己的分享。",
     "cancel": "取消",
-    "create": "创建",
     "done": "完成",
     "warning": "你的朋友会看到你客户端的 IP 地址。在分享结束前，任何拥有该 .torrent 的人都可以下载。",
     "refused": "未分享",
@@ -67,7 +66,9 @@
       "copyMessage": "复制消息",
       "copied": "消息已复制",
       "copyFailed": "复制消息失败"
-    }
+    },
+    "create_one": "创建分享",
+    "create_other": "创建 {{count}} 个分享"
   },
   "message": {
     "intro": "我正在和你分享“{{name}}”（{{size}}）。用 BitTorrent 客户端（例如 qBittorrent、Transmission 或 Deluge）打开附带的 .torrent 文件，就能直接从我这里下载。它将在 {{date}} 失效。",
@@ -87,7 +88,7 @@
     "connectedPeers": "已连接的节点",
     "noPeers": "暂无",
     "unlock": "解锁",
-    "stop": "停止",
+    "stop": "停止…",
     "remove": "移除",
     "state": {
       "active": "活跃",
@@ -103,6 +104,17 @@
       "torrent_moved": "种子已被移动。",
       "files_renamed": "种子的文件已被重命名。",
       "share_torrent_gone": "分享种子已不在客户端中。"
+    },
+    "emptyHow": "在种子列表中选择种子，然后选择分享。",
+    "stopConfirm": {
+      "title": "停止此分享？",
+      "description": "接收者将无法再通过此分享下载 {{name}}。已停止的分享不会重新开始。",
+      "confirm": "停止分享"
+    },
+    "failed": {
+      "unlock": "无法解锁分享",
+      "stop": "无法停止分享",
+      "remove": "无法移除分享"
     }
   }
 }

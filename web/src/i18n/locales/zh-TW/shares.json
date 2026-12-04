@@ -50,7 +50,6 @@
     "title": "與他人分享",
     "description_other": "把 {{count}} 個種子的檔案交給用戶端不由 qui 管理的人。每個種子都有自己的分享。",
     "cancel": "取消",
-    "create": "建立",
     "done": "完成",
     "warning": "您的朋友會看到您用戶端的 IP 位址。在分享結束前，任何擁有該 .torrent 的人都能下載。",
     "refused": "未分享",
@@ -67,7 +66,9 @@
       "copyMessage": "複製訊息",
       "copied": "訊息已複製",
       "copyFailed": "複製訊息失敗"
-    }
+    },
+    "create_one": "建立分享",
+    "create_other": "建立 {{count}} 個分享"
   },
   "message": {
     "intro": "我正在和你分享「{{name}}」（{{size}}）。用 BitTorrent 用戶端（例如 qBittorrent、Transmission 或 Deluge）開啟附加的 .torrent 檔案，就能直接從我這裡下載。它會在 {{date}} 失效。",
@@ -87,7 +88,7 @@
     "connectedPeers": "已連線的節點",
     "noPeers": "尚無",
     "unlock": "解鎖",
-    "stop": "停止",
+    "stop": "停止…",
     "remove": "移除",
     "state": {
       "active": "進行中",
@@ -103,6 +104,17 @@
       "torrent_moved": "種子已被移動。",
       "files_renamed": "種子的檔案已被重新命名。",
       "share_torrent_gone": "分享種子已不在用戶端中。"
+    },
+    "emptyHow": "在種子清單中選取種子，然後選擇分享。",
+    "stopConfirm": {
+      "title": "停止此分享？",
+      "description": "接收者將無法再透過此分享下載 {{name}}。已停止的分享不會重新開始。",
+      "confirm": "停止分享"
+    },
+    "failed": {
+      "unlock": "無法解鎖分享",
+      "stop": "無法停止分享",
+      "remove": "無法移除分享"
     }
   }
 }

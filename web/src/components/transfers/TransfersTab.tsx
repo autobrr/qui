@@ -8,7 +8,6 @@ import { EmptyTile } from "@/components/kit/EmptyTile"
 import { ListFilter } from "@/components/kit/ListFilter"
 import { Section } from "@/components/kit/Section"
 import { useListFilter } from "@/components/kit/use-list-filter"
-import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -16,34 +15,27 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TorrentName } from "@/components/ui/torrent-name"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { useIncognito } from "@/lib/incognito"
-import { transferListQuery, transferPageSize, transfersApi, type TransferBulkAction, type TransferBulkRequest, type TransferBulkResult, type TransferFilter, type TransferRow } from "@/lib/transfers-api"
+import { transferListQuery, transferPageSize, type TransferBulkAction, type TransferFilter, type TransferRow } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight, FileText, RotateCcw, Trash2, X, type LucideIcon } from "lucide-react"
 import { useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 import { RowActions, type RowAction } from "./RowActions"
 import { canCancel, canRemove, canRetry } from "./transfer-display"
-import { fittingIds, noSelection, offeredActions, tickRow, type Selection } from "./transfer-selection"
+import { fitsFilter, TRANSFER_STATUSES as STATUSES } from "./transfer-cache"
+import { fits, fittingIds, noSelection, offeredActions, tickRow, type Selection } from "./transfer-selection"
 import { TransferDetailsDialog } from "./TransferDetailsDialog"
 import { TransferHints } from "./TransferHints"
 import { TransferSelectionBar } from "./TransferSelectionBar"
 import { StartedBy, StateDetail, StateLabel } from "./TransferState"
 import { useInstanceName } from "./use-instance-name"
+import { useTransferActions, type RowStep } from "./use-transfer-actions"
 
-const STATUSES = ["active", "waiting", "finished", "failed"] as const satisfies readonly TransferFilter[]
-const retryKey = ["transfers", "retry"]
-const cancelKey = ["transfers", "cancel"]
-const removeKey = ["transfers", "remove"]
-const bulkKey = ["transfers", "bulk"]
 const CHECKBOX_TAP = "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
-
-type RowStep = "retry" | "cancel" | "remove"
 
 export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: number }) {
   const { t, i18n } = useTranslation("transfers")
-  const queryClient = useQueryClient()
   const [page, setPage] = useState(0)
   const top = useRef<HTMLDivElement>(null)
   const [detailsId, setDetailsId] = useState<number | null>(null)
@@ -72,60 +64,10 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
     refetchInterval: 3000,
   })
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["transfers"] })
   const incognito = useIncognito()
-  const onError = (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) }))
-  const retry = useMutation({
-    mutationKey: retryKey,
-    mutationFn: transfersApi.retry,
-    onSuccess: () => { toast.success(t("actions.retried")); void refresh() },
-    onError,
-  })
-  const cancel = useMutation({
-    mutationKey: cancelKey,
-    mutationFn: transfersApi.cancel,
-    onSuccess: () => { toast.success(t("actions.cancelled")); void refresh() },
-    onError,
-  })
-  const remove = useMutation({
-    mutationKey: removeKey,
-    mutationFn: transfersApi.remove,
-    onSuccess: () => { toast.success(t("actions.removed")); void refresh() },
-    onError,
-  })
-  const bulk = useMutation({
-    mutationKey: bulkKey,
-    mutationFn: ({ request }: { request: TransferBulkRequest; unfit: number }) => transfersApi.bulk(request),
-    onSuccess: (result: TransferBulkResult, { request, unfit }) => {
-      reportBulk(request.action, { ...result, skipped: result.skipped + unfit })
-      clearSelection()
-      void refresh()
-    },
-    onError,
-  })
-  const reportBulk = (action: TransferBulkAction, { done, skipped, failed, reasons }: TransferBulkResult) => {
-    const why = reasons.map(reason => incognito.reason(reason)).join(" ")
-    const more = [
-      skipped > 0 && t("bulk.skipped", { count: skipped }),
-      failed > 0 && (why ? t("bulk.failedBecause", { count: failed, reasons: why }) : t("bulk.failed", { count: failed })),
-    ].filter(Boolean).join(" ")
-    if (done === 0 && failed === 0) toast.info(t("bulk.nothing"))
-    else if (failed > 0) toast.error(t(`bulk.done.${action}`, { count: done }), { description: more })
-    else toast.success(t(`bulk.done.${action}`, { count: done }), more ? { description: more } : undefined)
-  }
-
-  const retrying = usePendingIds(retryKey)
-  const cancelRuns = usePendingIds(cancelKey)
-  const removing = usePendingIds(removeKey)
-  const bulkStep = (id: number): RowStep | null => {
-    if (!bulk.isPending) return null
-    const { request } = bulk.variables
-    return !("ids" in request) || request.ids.includes(id) ? request.action : null
-  }
-  const runningStep = (id: number): RowStep | null =>
-    retrying.has(id) ? "retry" : cancelRuns.has(id) ? "cancel" : removing.has(id) ? "remove" : bulkStep(id)
-  const counts = list.data?.counts
   const rows = list.data?.rows ?? []
+  const { retry, cancel, remove, bulk, runningStep, cancelled } = useTransferActions(rows, clearSelection)
+  const counts = list.data?.counts
   const stale = list.isPlaceholderData
   const formatCount = useMemo(() => new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language), [i18n.resolvedLanguage, i18n.language])
   const countOf = (value: TransferFilter) => counts && (value === "all" ? counts.active + counts.waiting + counts.finished + counts.failed : counts[value])
@@ -151,9 +93,13 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
     else setSelection({ kind: "rows", ids: new Set(rows.map(row => row.id)) })
   }
   const runBulk = (action: TransferBulkAction) => {
-    if (selection.kind === "filter" && action !== "retry") return bulk.mutateAsync({ request: { action, filter }, unfit: 0 })
+    if (selection.kind === "filter" && action !== "retry") {
+      const fitting = rows.filter(fits[action])
+      return bulk.mutateAsync({ request: { action, filter }, unfit: 0, rows: fitting, drop: row => fits[action](row) && fitsFilter(row, filter) })
+    }
     const ids = fittingIds(action, picked.filter(row => runningStep(row.id) === null))
-    return bulk.mutateAsync({ request: { action, ids }, unfit: picked.length - ids.length })
+    const chosen = new Set(ids)
+    return bulk.mutateAsync({ request: { action, ids }, unfit: picked.length - ids.length, rows: rows.filter(row => chosen.has(row.id)), drop: row => chosen.has(row.id) })
   }
   const pickAction = (action: TransferBulkAction) => {
     if (action === "retry") runBulk(action).catch(() => {})
@@ -177,7 +123,7 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
           </div>
 
           {rows.length === 0 ? (
-            <EmptyTile title={t("list.empty")} />
+            <EmptyTile title={t(`list.nothing.${filter}`)} description={filter === "all" ? t("list.nothingHint") : undefined} />
           ) : (
             <div className="-mx-6 border-t max-sm:-mx-4">
               <div aria-busy={stale} className={cn("@container transition-opacity", stale && "opacity-60")}>
@@ -204,9 +150,10 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
                         onTick={range => tick(index, range)}
                         onDetails={() => setDetailsId(row.id)}
                         running={runningStep(row.id)}
+                        cancelling={cancelled.has(row.id) || runningStep(row.id) === "cancel"}
                         onRetry={() => retry.mutate(row.id)}
                         onCancel={() => setCancelling({ row, open: true })}
-                        onRemove={() => remove.mutate(row.id)}
+                        onRemove={() => remove.mutate(row)}
                       />
                     ))}
                   </TableBody>
@@ -273,6 +220,7 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
           description={t(`bulk.${asking.action}Dialog.description`, { count: asking.count })}
           confirmLabel={t(`bulk.${asking.action}Dialog.confirm`)}
           cancelLabel={t(`bulk.${asking.action}Dialog.keep`)}
+          reversible={asking.action === "remove"}
           onConfirm={() => runBulk(asking.action)}
         />
       )}
@@ -286,25 +234,27 @@ interface TransferTableRowProps {
   stale: boolean
   onTick: (range: boolean) => void
   running: RowStep | null
+  cancelling: boolean
   onDetails: () => void
   onRetry: () => void
   onCancel: () => void
   onRemove: () => void
 }
 
-function TransferTableRow({ row, picked, stale, onTick, running, onDetails, onRetry, onCancel, onRemove }: TransferTableRowProps) {
+function TransferTableRow({ row, picked, stale, onTick, running, cancelling, onDetails, onRetry, onCancel, onRemove }: TransferTableRowProps) {
   const { t } = useTranslation("transfers")
   const instanceName = useInstanceName()
   const incognito = useIncognito()
   const nameId = useId()
   const started = formatRelativeTime(row.createdAt)
+  const shownState = cancelling && row.finishedAt === null ? "cancelling" : row.state
   const step = (name: RowStep, label: string, icon: LucideIcon, onSelect: () => void, destructive = false): RowAction =>
     ({ label, icon, onSelect, destructive, pending: running === name, disabled: stale || running !== null })
   const actions: RowAction[] = [
     { label: t("actions.details"), icon: FileText, onSelect: onDetails, disabled: stale },
     ...(canRetry(row) ? [step("retry", t("actions.retry"), RotateCcw, onRetry)] : []),
-    ...(canCancel(row) ? [step("cancel", t("actions.cancel"), X, onCancel)] : []),
-    ...(canRemove(row) ? [step("remove", t("actions.remove"), Trash2, onRemove, true)] : []),
+    ...(canCancel(row) && (!cancelling || running === "cancel") ? [step("cancel", t("actions.cancel"), X, onCancel, true)] : []),
+    ...(canRemove(row) ? [step("remove", t("actions.remove"), Trash2, onRemove)] : []),
   ]
 
   return (
@@ -351,7 +301,7 @@ function TransferTableRow({ row, picked, stale, onTick, running, onDetails, onRe
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground @3xl:hidden">
           <span className="flex items-center gap-1.5 @lg:hidden">
-            <StateLabel state={row.state} />
+            <StateLabel state={shownState} />
             <span aria-hidden="true">·</span>
           </span>
           <span className="flex items-center gap-1.5">
@@ -370,7 +320,7 @@ function TransferTableRow({ row, picked, stale, onTick, running, onDetails, onRe
         {row.size > 0 ? formatBytes(row.size) : <span aria-hidden="true" className="text-muted-foreground">–</span>}
       </TableCell>
       <TableCell className="hidden align-top @lg:table-cell">
-        <StateLabel state={row.state} className="text-sm" />
+        <StateLabel state={shownState} className="text-sm" />
         <StateDetail row={row} />
       </TableCell>
       <TableCell className="hidden align-top @3xl:table-cell">

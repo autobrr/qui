@@ -6,12 +6,13 @@
 import { Field } from "@/components/kit/Field"
 import { Section } from "@/components/kit/Section"
 import { ShareOptionFields } from "@/components/shares/ShareOptionFields"
+import { shareSettingsQueryOptions } from "@/components/shares/share-settings-query"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
-import { getShareSettings, saveShareSettings, shareSettingsQueryKey, type ShareSettings } from "@/lib/shares-api"
+import { saveShareSettings, shareSettingsQueryKey, type ShareSettings } from "@/lib/shares-api"
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -79,10 +80,10 @@ function settingsOf(draft: Draft, saved: ShareSettings): ShareSettings {
 
 export function ShareSettingsForm() {
   const { t } = useTranslation("shares")
-  const query = useQuery({ queryKey: shareSettingsQueryKey, queryFn: getShareSettings })
+  const query = useQuery(shareSettingsQueryOptions)
 
   if (!query.data) {
-    return <Section title={t("settings.title")} description={t("settings.description")} queries={[query]} />
+    return <Section title={t("settings.title")} description={t("settings.description")} queries={[query]} loadingShape="form" />
   }
   return <SettingsSection saved={query.data} query={query} />
 }
@@ -105,6 +106,7 @@ function SettingsSection({ saved, query }: { saved: ShareSettings; query: UseQue
     if (mutation.isError) mutation.reset()
   }
 
+  const dirty = JSON.stringify(settingsOf(draft, saved)) !== JSON.stringify(settingsOf(draftOf(saved), saved))
   const inUseKey = saved.trackerInUse === "own" ? "settings.inUse.own" : saved.trackerInUse === "outside" ? "settings.inUse.outside" : "settings.inUse.none"
 
   return (
@@ -112,7 +114,7 @@ function SettingsSection({ saved, query }: { saved: ShareSettings; query: UseQue
       title={t("settings.title")}
       description={t("settings.description")}
       queries={[query]}
-      submit={{ label: t("settings.save"), pending: mutation.isPending, onSubmit: () => mutation.mutate(settingsOf(draft, saved)) }}
+      submit={{ label: t("settings.save"), pending: mutation.isPending, dirty, onSubmit: () => mutation.mutate(settingsOf(draft, saved)) }}
     >
       <section className="space-y-4">
         <div className="space-y-1">

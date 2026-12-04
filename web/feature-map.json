@@ -556,6 +556,7 @@
     "web/src/components/kit/ConfirmDialog.tsx#ConfirmDialog": {
       "routes": [
         "/_authenticated/cross-seed",
+        "/_authenticated/rss",
         "/_authenticated/search",
         "/_authenticated/settings",
         "/_authenticated/transfers"
@@ -631,6 +632,69 @@
         "Click the Report a problem icon in the sidebar footer. With the sidebar collapsed, pick Report a problem in the More actions menu at its foot. On a phone, pick it in the Settings menu of the bottom bar. Or press Ctrl+K and pick Report a problem.",
         "Type what went wrong in \"Your report\" and press Send. The dialog closes and a toast says \"Report sent\".",
         "Open the dialog again and click Sent reports. Each report shows its status, such as Received or Became issue #N."
+      ]
+    },
+    "web/src/components/rss/FeedAddDialogs.tsx#AddFeedDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss and click \"Add Feed\". The dialog \"Add RSS Feed\" opens.",
+        "Type the address of the feed in \"Feed URL\". To put the feed in a folder, pick the folder under \"Folder (optional)\".",
+        "Click \"Add Feed\". The dialog closes, a toast says \"Feed added successfully\", and the feed is in the list under \"Feeds\". \"Cancel\" closes the dialog and adds nothing."
+      ]
+    },
+    "web/src/components/rss/FeedAddDialogs.tsx#AddFolderDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss and click \"Add Folder\". The dialog \"Add Folder\" opens.",
+        "Type a name in \"Folder Path\". A backslash makes a nested folder, for example \"Linux\\Distros\".",
+        "Click \"Create Folder\". The dialog closes and the folder is in the list under \"Feeds\" with \"0 feeds\". \"Cancel\" closes the dialog and adds nothing."
+      ]
+    },
+    "web/src/components/rss/FeedEditDialog.tsx#FeedEditDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss, click \"More actions\" (the three dots) in the row of a feed, and click \"Rename\". The dialog \"Rename Feed\" opens with the current name selected.",
+        "Type a new name and click \"Rename\". The dialog closes and the row shows the new name. \"Rename\" stays off until the name changes.",
+        "Or click \"Edit URL…\" in the same menu. The dialog \"Edit Feed URL\" opens with the current address.",
+        "Type a new address and click \"Save\". The dialog closes. \"Save\" stays off until the address changes, and \"Cancel\" closes either dialog and changes nothing."
+      ]
+    },
+    "web/src/components/rss/RuleDialogs.tsx#AddRuleDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss?tab=rules and click \"Add Rule\". The dialog \"Add Auto-Download Rule\" opens.",
+        "Type a name in \"Rule Name\" and the words to match in \"Must Contain\". \"Must Not Contain\" takes the words that exclude a release, and \"Use Regex\" reads both fields as regular expressions.",
+        "Tick the feeds under \"Affected Feeds\". A rule with no feed never matches.",
+        "To set where the torrents go, fill \"Save Path\", \"Category\", and \"Tags\". \"Advanced\" opens the episode filter, the content layout, and \"Add Stopped\".",
+        "Click \"Create Rule\". The dialog closes and the rule is in the list with a summary of its terms and feeds. \"Cancel\" closes the dialog and adds nothing."
+      ]
+    },
+    "web/src/components/rss/RuleDialogs.tsx#EditRuleDialog": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss?tab=rules and click \"Edit rule\" (the pencil) in the row of a rule. The dialog \"Edit Rule: <name>\" opens with the values of the rule.",
+        "Change \"Must Contain\", \"Must Not Contain\", \"Affected Feeds\", or a field under \"Advanced\".",
+        "Click \"Save Changes\". The dialog closes and the summary in the row follows the change. \"Cancel\" closes the dialog and keeps the rule."
+      ]
+    },
+    "web/src/components/rss/RulePreviewSheet.tsx#RulePreviewSheet": {
+      "routes": [
+        "/_authenticated/rss"
+      ],
+      "steps": [
+        "Open /rss?tab=rules and click \"Preview matches\" (the eye) in the row of a rule. The panel \"Matching Articles\" opens.",
+        "Read the articles that the rule matches now, grouped by feed with a count for each feed.",
+        "Click \"Close\" or press Escape. The preview adds no torrent."
       ]
     },
     "web/src/components/search/ChecklistPicker.tsx#ChecklistPicker": {
@@ -1018,42 +1082,6 @@
     "web/src/pages/InstanceBackups.tsx#InstanceBackups": {
       "routes": [
         "/_authenticated/backups"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#AddFeedDialog": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#AddFolderDialog": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#AddRuleDialog": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#EditRuleDialog": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#FeedsTab": {
-      "routes": [
-        "/_authenticated/rss"
-      ],
-      "steps": []
-    },
-    "web/src/pages/RSSPage.tsx#RulePreviewSheet": {
-      "routes": [
-        "/_authenticated/rss"
       ],
       "steps": []
     },

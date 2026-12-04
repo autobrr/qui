@@ -34,7 +34,8 @@
     "byDeletedRule": "Durch eine gelöschte Regel",
     "retryAt": "Neuer Versuch {{time}}",
     "timeLeft": "Noch {{time}}",
-    "unknownInstance": "Instanz {{id}}"
+    "unknownInstance": "Instanz {{id}}",
+    "bytes": "{{done}} von {{total}}"
   },
   "ways": {
     "sftp": "Kopie über SFTP",
@@ -75,11 +76,18 @@
   },
   "list": {
     "description": "Torrents, die qui auf eine andere Instanz verschiebt, und die Läufe der Regeln „In Instanz exportieren“.",
-    "empty": "Hier gibt es noch keinen Transfer.",
     "pages": "Seiten der Liste",
     "range": "{{from}}–{{to}} von {{total}}",
     "previous": "Zurück",
-    "next": "Weiter"
+    "next": "Weiter",
+    "nothing": {
+      "all": "Noch kein Transfer",
+      "active": "Nichts wird übertragen",
+      "waiting": "Nichts wartet",
+      "finished": "Noch nichts beendet",
+      "failed": "Nichts ist fehlgeschlagen"
+    },
+    "nothingHint": "Starte einen mit „An Instanz übertragen…“ im Menü eines Torrents oder mit einer Regel „In Instanz exportieren“."
   },
   "bulk": {
     "label": "Ausgewählte Zeilen",
@@ -186,7 +194,12 @@
       "auto": "Auto",
       "copy": "Über qui kopieren",
       "bittorrent": "Transfer-Torrent"
-    }
+    },
+    "categoryNeedsTarget": "Wähle zuerst eine Zielinstanz.",
+    "moreOptions": "Weitere Optionen",
+    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt lassen",
+    "changedCount_one": "{{count}} geändert",
+    "changedCount_other": "{{count}} geändert"
   },
   "dialog": {
     "title": "Auf eine andere Instanz übertragen",
@@ -196,7 +209,8 @@
     "start": "Transfer starten",
     "starting": "Wird gestartet…",
     "started": "Der Transfer von {{name}} wartet, bis er an der Reihe ist.",
-    "cancel": "Schließen"
+    "cancel": "Schließen",
+    "showTransfers": "Transfers anzeigen"
   },
   "summary": {
     "title": "Zusammenfassung",

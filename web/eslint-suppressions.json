@@ -2056,20 +2056,8 @@
     }
   },
   "src/pages/RSSPage.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 9
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "qui/no-direct-effect": {
-      "count": 4
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
-      "count": 32
+      "count": 2
     }
   },
   "src/pages/Search.tsx": {

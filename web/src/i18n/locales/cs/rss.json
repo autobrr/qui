@@ -6,8 +6,6 @@
     "description": "Přidejte instanci qBittorrentu pro správu RSS vláken a pravidel automatického stahování."
   },
   "selectInstance": {
-    "title": "Vyberte instanci",
-    "description": "Vyberte instanci qBittorrentu pro správu jejích RSS vláken a pravidel automatického stahování.",
     "placeholder": "Vyberte instanci"
   },
   "warnings": {
@@ -28,7 +26,6 @@
     "unread": "{{count}} nepřečteno",
     "markAllAsRead": "Označit vše jako přečteno",
     "selectFeed": "Vyberte vlákno pro zobrazení článků",
-    "noFeeds": "Žádná RSS vlákna nenakonfigurována. Přidejte vlákno a začněte.",
     "noArticles": "Žádné články v tomto vlákně",
     "searchArticles": "Hledat články...",
     "noMatchingArticles": "Žádné shodující se články",
@@ -36,33 +33,69 @@
     "retry": "Zkusit znovu",
     "refresh": "Obnovit",
     "rename": "Přejmenovat",
-    "editUrl": "Upravit URL",
+    "editUrl": "Upravit URL…",
     "openUrl": "Otevřít URL",
-    "remove": "Odstranit",
-    "removeFolder": "Odstranit složku",
+    "remove": "Odstranit…",
+    "removeFolder": "Odstranit složku…",
     "byAuthor": "Od {{author}}",
-    "downloadTorrent": "Stáhnout torrent",
     "openLink": "Otevřít odkaz",
     "markAsRead": "Označit jako přečteno",
-    "toggleDetails": "Přepnout detaily"
+    "toggleDetails": "Přepnout detaily",
+    "refreshing": "Obnovuje se",
+    "fetchFailed": "qBittorrent nemohl načíst toto vlákno. Zkontrolujte URL a pak obnovte.",
+    "feedCount_one": "{{count}} vlákno",
+    "feedCount_few": "{{count}} vlákna",
+    "feedCount_many": "{{count}} vláken",
+    "feedCount_other": "{{count}} vláken",
+    "addTorrent": "Přidat torrent…",
+    "showArticles": "Zobrazit",
+    "unreadFilter": "Nepřečtené",
+    "allRead": "Žádné nepřečtené články",
+    "updated": "Aktualizováno {{time}}",
+    "emptyTitle": "Přidat RSS vlákno",
+    "emptyHint": "qBittorrent načítá jeho články a vaše pravidla stáhnou ty, které odpovídají.",
+    "readFilter": "Přečtené"
   },
   "rules": {
     "reprocess": "Znovu zpracovat",
     "reprocessTooltip": "Zkontrolujte všechny nepřečtené články podle pravidel",
     "addRule": "Přidat pravidlo",
-    "noRules": "Žádná pravidla automatického stahování nenakonfigurována. Přidejte pravidlo pro automatické stahování torrentů z vláken.",
     "failedToLoadRules": "Selhalo načítání RSS pravidel",
     "retry": "Zkusit znovu",
     "noFilters": "Žádné filtry",
     "smartBadge": "Inteligentní",
     "previewMatches": "Náhled shod",
     "editRule": "Upravit pravidlo",
-    "removeRule": "Odstranit pravidlo"
+    "removeRule": "Odstranit pravidlo…",
+    "emptyTitle": "Přidat pravidlo automatického stahování",
+    "emptyHint": "Pravidlo stáhne články svých vláken, které odpovídají jeho filtrům.",
+    "regexBadge": "Regex",
+    "noFeeds": "Žádná vlákna: nikdy neodpovídá",
+    "summary": {
+      "match_one": "{{count}} výraz ke shodě",
+      "match_few": "{{count}} výrazy ke shodě",
+      "match_many": "{{count}} výrazů ke shodě",
+      "match_other": "{{count}} výrazů ke shodě",
+      "exclude_one": "{{count}} výraz k vyloučení",
+      "exclude_few": "{{count}} výrazy k vyloučení",
+      "exclude_many": "{{count}} výrazů k vyloučení",
+      "exclude_other": "{{count}} výrazů k vyloučení",
+      "episodes": "Epizody {{filter}}"
+    },
+    "removeDialog": {
+      "title": "Odstranit pravidlo {{name}}?",
+      "description": "qBittorrent zapomene pravidlo a epizody, které už zachytilo. Torrenty, které přidalo, zůstanou.",
+      "confirm": "Odstranit pravidlo"
+    }
   },
   "rulePreview": {
     "title": "Shodující se články",
     "description": "Články, které odpovídají pravidlu \"{{ruleName}}\"",
-    "noMatching": "Žádné shodující se články nebyly nalezeny"
+    "noMatching": "Žádné shodující se články nebyly nalezeny",
+    "matches_one": "{{count}} shoda",
+    "matches_few": "{{count}} shody",
+    "matches_many": "{{count}} shod",
+    "matches_other": "{{count}} shod"
   },
   "ruleForm": {
     "mustContain": "Musí obsahovat",
@@ -93,7 +126,9 @@
     "addStopped": "Přidat pozastavené",
     "alwaysAddStopped": "Vždy přidat pozastaveno",
     "neverAddStopped": "Nikdy nepřidat pozastaveno",
-    "lastMatch": "Poslední shoda"
+    "lastMatch": "Poslední shoda",
+    "useRegexHelp": "Čte „Musí obsahovat“ a „Nesmí obsahovat“ jako regulární výrazy. Bez toho jsou * a ? zástupné znaky a | odděluje výrazy.",
+    "advanced": "Pokročilé"
   },
   "addFeedDialog": {
     "title": "Přidat RSS vlákno",
@@ -148,11 +183,13 @@
     "downloadRepack": "Stáhnout REPACK/PROPER"
   },
   "sseStatus": {
-    "live": "SSE Živé",
-    "connecting": "SSE Připojování",
+    "live": "Živě",
+    "connecting": "Připojování",
     "reconnecting": "Znovu připojování",
     "reconnectingAttempt": "Znovu připojování ({{attempt}}/5)",
-    "disconnected": "Odpojeno"
+    "disconnected": "Aktualizace pozastaveny",
+    "liveHint": "Seznam se aktualizuje, jak qBittorrent načítá vlákna.",
+    "disconnectedHint": "Živé aktualizace se zastavily po 5 neúspěšných pokusech. Vyberte pro nové připojení."
   },
   "toast": {
     "liveRssDisconnected": "Živé RSS aktualizace odpojeny",
@@ -160,37 +197,36 @@
     "failedToEnableProcessing": "Nepodařilo se povolit RSS zpracování",
     "rssAutoDownloadEnabled": "RSS automatické stahování povoleno",
     "failedToEnableAutoDownload": "Nepodařilo se povolit RSS automatické stahování",
-    "refreshingAllFeeds": "Obnovení všech vláken...",
     "failedToRefreshFeeds": "Nepodařilo se obnovit vlákna",
     "rulesReprocessed": "Pravidla znovu zpracována - nepřečtené články budou zkontrolovány podle všech pravidel",
     "failedToReprocessRules": "Nepodařilo se znovu zpracovat pravidla",
-    "feedRemoved": "Vlákno odstraněno úspěšně",
     "failedToRemoveFeed": "Nepodařilo se odstranit vlákno",
-    "feedRefreshed": "Obnovení vlákna zahájeno",
     "failedToRefreshFeed": "Nepodařilo se obnovit vlákno",
-    "markedAllAsRead": "Označeno všechny články jako přečtené",
     "failedToMarkAsRead": "Nepodařilo se označit všechny jako přečtené",
-    "feedRenamed": "Vlákno přejmenováno úspěšně",
     "failedToRenameFeed": "Nepodařilo se přejmenovat vlákno",
-    "feedUrlUpdated": "URL vlákna aktualizována úspěšně",
     "failedToUpdateUrl": "Nepodařilo se aktualizovat URL vlákna",
     "failedToMarkSingleAsRead": "Nepodařilo se označit jako přečtené",
-    "ruleToggled": "Pravidlo {{state}}",
-    "ruleStateEnabled": "povoleno",
-    "ruleStateDisabled": "vypnuto",
     "failedToUpdateRule": "Nepodařilo se aktualizovat pravidlo",
-    "ruleRemoved": "Pravidlo odstraněno úspěšně",
     "failedToRemoveRule": "Nepodařilo se odstranit pravidlo",
     "urlRequired": "URL je povinné",
     "feedAdded": "Vlákno přidáno úspěšně",
     "failedToAddFeed": "Nepodařilo se přidat vlákno",
     "folderNameRequired": "Název složky je povinný",
-    "folderCreated": "Složka vytvořena úspěšně",
     "failedToCreateFolder": "Nepodařilo se vytvořit složku",
     "ruleNameRequired": "Název pravidla je povinný",
-    "ruleCreated": "Pravidlo vytvořeno úspěšně",
     "failedToCreateRule": "Nepodařilo se vytvořit pravidlo",
-    "ruleUpdated": "Pravidlo aktualizováno úspěšně",
-    "failedToUpdateRuleEdit": "Nepodařilo se aktualizovat pravidlo"
+    "failedToUpdateRuleEdit": "Nepodařilo se aktualizovat pravidlo",
+    "failedToRemoveFolder": "Nepodařilo se odstranit složku"
+  },
+  "removeDialog": {
+    "feedTitle": "Odstranit vlákno {{name}}?",
+    "feedDescription": "qBittorrent odstraní vlákno a jeho články i se stavem přečtení. Torrenty, které přidalo, zůstanou.",
+    "confirmFeed": "Odstranit vlákno",
+    "folderTitle_one": "Odstranit {{name}} a jeho {{count}} vlákno?",
+    "folderTitle_few": "Odstranit {{name}} a jeho {{count}} vlákna?",
+    "folderTitle_many": "Odstranit {{name}} a jeho {{count}} vláken?",
+    "folderTitle_other": "Odstranit {{name}} a jeho {{count}} vláken?",
+    "folderDescription": "qBittorrent odstraní složku, všechna vlákna v ní a jejich články. Torrenty, které přidala, zůstanou.",
+    "confirmFolder": "Odstranit složku"
   }
 }

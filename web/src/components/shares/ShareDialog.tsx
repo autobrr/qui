@@ -3,17 +3,17 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { shareSettingsQueryOptions } from "@/components/shares/share-settings-query"
 import { ShareOptionFields } from "@/components/shares/ShareOptionFields"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { APIError } from "@/lib/api"
 import { useIncognito } from "@/lib/incognito"
 import {
-  getShareSettings,
-  shareSettingsQueryKey,
   sharesQueryKey,
   shareTorrentUrl,
   startShares,
@@ -25,7 +25,7 @@ import { copyTextToClipboard, formatBytes } from "@/lib/utils"
 import type { TFunction } from "i18next"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Copy, Download, Loader2, TriangleAlert } from "lucide-react"
+import { Copy, Download, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -45,7 +45,7 @@ interface ShareDialogProps {
 export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareDialogProps) {
   const { t } = useTranslation("shares")
   const incognito = useIncognito()
-  const settingsQuery = useQuery({ queryKey: shareSettingsQueryKey, queryFn: getShareSettings, enabled: open })
+  const settingsQuery = useQuery({ ...shareSettingsQueryOptions, enabled: open })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -54,13 +54,38 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
           <DialogTitle className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></DialogTitle>
           <DialogDescription>{t("dialog.description", { count: torrents.length, name: torrents[0] ? incognito.torrentName(torrents[0]) : "" })}</DialogDescription>
         </DialogHeader>
-        {settingsQuery.isPending && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
+        {settingsQuery.isPending && <ShareFlowPlaceholder />}
         {settingsQuery.isError && <p className="text-sm text-destructive">{t("settings.loadFailed")}</p>}
         {settingsQuery.data && (
           <ShareFlow settings={settingsQuery.data} instanceId={instanceId} torrents={torrents} onClose={() => onOpenChange(false)} />
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function ShareFlowPlaceholder() {
+  return (
+    <div aria-busy="true" className="space-y-5">
+      <div className="space-y-1.5">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-3.5 w-56" />
+      </div>
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-9 w-full sm:w-32" />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <Skeleton className="h-3.5 w-44" />
+          <Skeleton className="h-5 w-9 rounded-full" />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <Skeleton className="h-3.5 w-52" />
+          <Skeleton className="h-5 w-9 rounded-full" />
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -136,10 +161,10 @@ function ShareFlow({ settings, instanceId, torrents, onClose }: ShareFlowProps) 
         <Button variant="outline" onClick={onClose}>{t("dialog.cancel")}</Button>
         <Button
           onClick={() => validDays !== null && mutation.mutate(validDays)}
-          disabled={settings.trackerInUse === "" || validDays === null || mutation.isPending}
+          disabled={settings.trackerInUse === "" || validDays === null}
+          pending={mutation.isPending}
         >
-          {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {t("dialog.create")}
+          {t("dialog.create", { count: torrents.length })}
         </Button>
       </DialogFooter>
     </>

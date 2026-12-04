@@ -34,7 +34,8 @@
     "byDeletedRule": "By a rule that is gone",
     "retryAt": "Retry {{time}}",
     "timeLeft": "{{time}} left",
-    "unknownInstance": "Instance {{id}}"
+    "unknownInstance": "Instance {{id}}",
+    "bytes": "{{done}} of {{total}}"
   },
   "ways": {
     "sftp": "Copy over SFTP",
@@ -75,11 +76,18 @@
   },
   "list": {
     "description": "Torrents that qui moves to another instance, and the runs of Export to Instance rules.",
-    "empty": "No Transfer here yet.",
     "pages": "Pages of the list",
     "range": "{{from}}–{{to}} of {{total}}",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "nothing": {
+      "all": "No Transfer yet",
+      "active": "Nothing is moving",
+      "waiting": "Nothing is waiting",
+      "finished": "Nothing finished yet",
+      "failed": "Nothing failed"
+    },
+    "nothingHint": "Start one with Transfer to instance… in the menu of a torrent, or with an Export to instance rule."
   },
   "bulk": {
     "label": "Selected rows",
@@ -186,7 +194,12 @@
       "auto": "Auto",
       "copy": "Copy through qui",
       "bittorrent": "Transfer torrent"
-    }
+    },
+    "categoryNeedsTarget": "Select a target instance first.",
+    "moreOptions": "More options",
+    "moreOptionsHint": "Save path, category, tags, way, leave stopped",
+    "changedCount_one": "{{count}} changed",
+    "changedCount_other": "{{count}} changed"
   },
   "dialog": {
     "title": "Transfer to another instance",
@@ -196,7 +209,8 @@
     "start": "Start Transfer",
     "starting": "Starting…",
     "started": "The Transfer of {{name}} waits for its turn.",
-    "cancel": "Close"
+    "cancel": "Close",
+    "showTransfers": "Show Transfers"
   },
   "summary": {
     "title": "Summary",
