@@ -16,6 +16,8 @@ export interface PredictableRequest {
   ratioLimit?: number
   seedingTimeLimit?: number
   inactiveSeedingTimeLimit?: number
+  shareLimitAction?: string
+  shareLimitsMode?: string
   uploadLimit?: number
   downloadLimit?: number
 }
@@ -69,6 +71,8 @@ export function predictRowEdit(request: PredictableRequest): RowEdit {
           ratio_limit: request.ratioLimit,
           seeding_time_limit: request.seedingTimeLimit,
           inactive_seeding_time_limit: request.inactiveSeedingTimeLimit,
+          share_limit_action: request.shareLimitAction,
+          share_limits_mode: request.shareLimitsMode,
         }),
       }
     case "setUploadLimit":
