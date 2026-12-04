@@ -146,17 +146,13 @@ describe("requestSent", () => {
 })
 
 describe("editTargets", () => {
-  it("names each ticked torrent on the instance of the page, or on its own instance in the unified list", () => {
+  it("names each ticked torrent on the instance of the page or on its own instance in the unified list, and the loaded rows of a Select all without its Exclusions", () => {
     const ticks: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [] }
     const pairs: ActionTarget = { kind: "ticks", hashes: [], targets: [{ instanceId: 3, hash: "x" }], count: 1, previewTorrents: [] }
+    const selectAll: ActionTarget = { kind: "selectAll", selectAll: { filters: makeFilters(), search: "" }, count: 40, previewTorrents: [makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })] }
 
     expect(editTargets({ instanceId: 7, actionTarget: ticks })).toEqual([{ instanceId: 7, hash: "a" }])
     expect(editTargets({ instanceId: 0, actionTarget: pairs })).toEqual([{ instanceId: 3, hash: "x" }])
-  })
-
-  it("names the loaded rows of a Select all, without its Exclusions", () => {
-    const selectAll: ActionTarget = { kind: "selectAll", selectAll: { filters: makeFilters(), search: "" }, count: 40, previewTorrents: [makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })] }
-
     expect(editTargets({ instanceId: 7, actionTarget: selectAll })).toEqual([{ instanceId: 7, hash: "a" }, { instanceId: 7, hash: "b" }])
   })
 
