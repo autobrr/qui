@@ -1310,7 +1310,10 @@
       "howTo": "Come aggiornare…",
       "notesFor": "Note di {{version}}",
       "stages": {
-        "downloading": "Download e verifica di {{version}}…"
+        "downloading": "Download e verifica di {{version}}…",
+        "checking": "Ricerca di {{version}}…",
+        "downloadingPercent": "Download di {{version}}… {{percent}}%",
+        "installing": "Verifica e installazione di {{version}}…"
       }
     },
     "runtime": {

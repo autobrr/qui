@@ -225,7 +225,7 @@
       "empty": "Aucun rapport envoyé.",
       "back": "Retour au rapport"
     },
-    "sendingWithImage": "Envoi avec l'image",
+    "sendingWithImage": "qui transmet le rapport…",
     "sendingPercent": "Envoi de l'image… {{percent}} %"
   },
   "header": {

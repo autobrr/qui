@@ -217,7 +217,7 @@
       "empty": "보낸 신고가 없습니다.",
       "back": "신고로 돌아가기"
     },
-    "sendingWithImage": "이미지와 함께 보내는 중",
+    "sendingWithImage": "qui가 신고 내용을 전달하는 중…",
     "sendingPercent": "이미지 보내는 중… {{percent}}%"
   },
   "header": {

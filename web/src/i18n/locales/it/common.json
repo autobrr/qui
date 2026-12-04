@@ -225,7 +225,7 @@
       "empty": "Nessuna segnalazione inviata.",
       "back": "Torna alla segnalazione"
     },
-    "sendingWithImage": "Invio con immagine in corso",
+    "sendingWithImage": "qui sta inoltrando la segnalazione…",
     "sendingPercent": "Invio immagine in corso… {{percent}}%"
   },
   "header": {

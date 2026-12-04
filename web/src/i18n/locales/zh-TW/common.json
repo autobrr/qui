@@ -217,7 +217,7 @@
       "empty": "沒有已傳送的回報。",
       "back": "返回回報"
     },
-    "sendingWithImage": "正在傳送（含圖片）",
+    "sendingWithImage": "qui 正在轉送回報…",
     "sendingPercent": "正在傳送圖片… {{percent}}%"
   },
   "header": {

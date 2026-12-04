@@ -89,6 +89,12 @@ export interface SelfUpdateResult {
   backupError: string
 }
 
+export interface SelfUpdateProgress {
+  stage: "idle" | "checking" | "downloading" | "installing"
+  receivedBytes: number
+  totalBytes: number
+}
+
 export interface PreferenceField {
   key: string
   value: unknown

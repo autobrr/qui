@@ -9501,6 +9501,18 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /api/system/update:
+    get:
+      tags:
+        - System
+      summary: Get the progress of a self-update
+      description: Returns the step of the self-update that runs now, and during the download the bytes received so far. The stage is idle when no update runs. A browser polls it while its POST to this path waits.
+      responses:
+        '200':
+          description: The current step
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelfUpdateProgress'
     post:
       tags:
         - System
@@ -11506,6 +11518,29 @@ components:
           type: string
           description: Empty when the backup exists. Otherwise it names the path that qui checked and the cause.
           example: ""
+
+    SelfUpdateProgress:
+      type: object
+      required:
+        - stage
+        - receivedBytes
+        - totalBytes
+      properties:
+        stage:
+          type: string
+          enum: [idle, checking, downloading, installing]
+          description: idle when no update runs. checking while qui looks up the release, downloading while it receives the release archive, installing while it checks the signature and replaces the binary.
+          example: downloading
+        receivedBytes:
+          type: integer
+          format: int64
+          description: Bytes of the release archive received so far. 0 outside the downloading stage.
+          example: 12582912
+        totalBytes:
+          type: integer
+          format: int64
+          description: Size of the release archive. 0 outside the downloading stage.
+          example: 31457280
 
     TorznabSearchRequest:
       type: object

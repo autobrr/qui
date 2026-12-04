@@ -226,6 +226,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		WebHandler:                &web.Handler{},
 		LicenseService:            license.NewLicenseService(database.NewLicenseRepo(db), nil, dataDir),
 		UpdateService:             &update.Service{},
+		SelfUpdater:               update.NewUpdater(update.Config{}),
 		TrackerIconService:        trackerIconService,
 		PeerClientIconService:     peerClientIconService,
 		BackupService:             backups.NewService(models.NewBackupStore(db), syncManager, backups.Config{}, notificationService),

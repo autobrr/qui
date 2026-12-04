@@ -1332,7 +1332,10 @@
       "howTo": "Jak aktualizovat…",
       "notesFor": "Poznámky k {{version}}",
       "stages": {
-        "downloading": "Stahování a ověřování {{version}}…"
+        "downloading": "Stahování a ověřování {{version}}…",
+        "checking": "Hledání {{version}}…",
+        "downloadingPercent": "Stahování {{version}}… {{percent}} %",
+        "installing": "Ověřování a instalace {{version}}…"
       }
     },
     "runtime": {

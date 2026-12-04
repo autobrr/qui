@@ -249,7 +249,7 @@
       "empty": "Немає надісланих звітів.",
       "back": "Назад до звіту"
     },
-    "sendingWithImage": "Надсилання із зображенням",
+    "sendingWithImage": "qui пересилає звіт…",
     "sendingPercent": "Надсилання зображення… {{percent}}%"
   },
   "header": {

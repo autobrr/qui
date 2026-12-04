@@ -225,7 +225,7 @@
       "empty": "Keine gesendeten Meldungen.",
       "back": "Zurück zur Meldung"
     },
-    "sendingWithImage": "Wird mit Bild gesendet",
+    "sendingWithImage": "qui leitet die Meldung weiter…",
     "sendingPercent": "Bild wird gesendet… {{percent}} %"
   },
   "header": {

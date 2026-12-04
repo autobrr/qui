@@ -114,6 +114,7 @@ beforeEach(() => {
       }
       return HttpResponse.json(qui === "old" ? { startedAt: OLD_STARTED_AT, version: "1.30.0" } : { startedAt: NEW_STARTED_AT, version: newVersion })
     }),
+    http.get("*/api/system/update", () => new HttpResponse(null, { status: 405 })),
     http.post("*/api/system/update", async ({ request }) => {
       updateBodies.push(await request.json())
       return HttpResponse.json(updateResult)

@@ -237,7 +237,7 @@
       "empty": "Žádná odeslaná hlášení.",
       "back": "Zpět na hlášení"
     },
-    "sendingWithImage": "Odesílání s obrázkem",
+    "sendingWithImage": "qui přeposílá hlášení…",
     "sendingPercent": "Odesílání obrázku… {{percent}} %"
   },
   "header": {

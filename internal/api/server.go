@@ -684,6 +684,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.With(system.Read).Get("/application/info", applicationHandler.GetInfo)
 			r.With(browserOnly).Get("/nav-status", navStatusHandler.Get)
 			r.With(browserOnly).Post("/system/restart", systemHandler.Restart)
+			r.With(system.Read).Get("/system/update", systemHandler.UpdateStatus)
 			r.With(browserOnly).Post("/system/update", systemHandler.Update)
 
 			r.Route("/automations/global", func(r chi.Router) {

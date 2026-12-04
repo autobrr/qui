@@ -155,6 +155,7 @@ import type {
   TrackerCustomizationInput,
   TransferInfo,
   BuiltinTheme,
+  SelfUpdateProgress,
   SelfUpdateResult,
   ThemeSettings,
   ThemeSlot,
@@ -2616,6 +2617,10 @@ class ApiClient {
 
   async restartQui(): Promise<void> {
     await this.request<void>("/system/restart", { method: "POST" })
+  }
+
+  async getSelfUpdateProgress(): Promise<SelfUpdateProgress> {
+    return this.request<SelfUpdateProgress>("/system/update")
   }
 
   async selfUpdateQui(version: string): Promise<SelfUpdateResult> {

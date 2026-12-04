@@ -1301,7 +1301,10 @@
       "howTo": "如何更新…",
       "notesFor": "{{version}} 发行说明",
       "stages": {
-        "downloading": "正在下载并校验 {{version}}…"
+        "downloading": "正在下载并校验 {{version}}…",
+        "checking": "正在查找 {{version}}…",
+        "downloadingPercent": "正在下载 {{version}}… {{percent}}%",
+        "installing": "正在校验并安装 {{version}}…"
       }
     },
     "runtime": {
