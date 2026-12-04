@@ -16,7 +16,7 @@ import type { LaunchQueueEvent } from "@/lib/launch-queue"
 const MAGNET = "magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01"
 
 const mocks = vi.hoisted(() => {
-  const search: { magnet?: string; expectingFiles?: string } = {}
+  const search: { magnet?: string; expectingFiles?: string; instance?: number } = {}
   const launchEvents: LaunchQueueEvent[] = []
   return {
     translation: { t: (key: string) => key },
@@ -49,12 +49,17 @@ vi.mock("@/lib/launch-queue", () => ({
 }))
 
 vi.mock("@/components/torrents/AddTorrentDialog", () => ({
-  AddTorrentDialog: ({ dropPayload, onDropPayloadConsumed }: { dropPayload: AddTorrentDropPayload | null; onDropPayloadConsumed: () => void }) => {
+  AddTorrentDialog: ({ instanceId, dropPayload, onDropPayloadConsumed }: { instanceId: number; dropPayload: AddTorrentDropPayload | null; onDropPayloadConsumed: () => void }) => {
     const [firstPayload] = useState(dropPayload)
     useEffect(() => {
       if (dropPayload) onDropPayloadConsumed()
     }, [dropPayload, onDropPayloadConsumed])
-    return <p>{firstPayload?.type === "url" ? firstPayload.urls.join(" ") : "empty form"}</p>
+    return (
+      <>
+        <p>{firstPayload?.type === "url" ? firstPayload.urls.join(" ") : "empty form"}</p>
+        <p>{`adds to instance ${instanceId}`}</p>
+      </>
+    )
   },
 }))
 
@@ -130,6 +135,30 @@ describe("the add route", () => {
     fireEvent.click(secondEnable)
 
     expect(await screen.findByText(MAGNET)).toBeTruthy()
+  })
+
+  it.each([
+    { enabled: 2, name: "another instance" },
+    { enabled: 1, name: "the instance of the link" },
+  ])("adds to the instance that the user enables when that is $name", async ({ enabled }) => {
+    let stored = [disabled, { ...disabled, id: 2, name: "Homebox" }]
+    mocks.search = { magnet: MAGNET, instance: 1 }
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json(stored)),
+      http.put("*/api/instances/:id/status", ({ params }) => {
+        stored = stored.map((instance) => String(instance.id) === params.id ? { ...instance, isActive: true, connected: true } : instance)
+        return HttpResponse.json(stored.find((instance) => String(instance.id) === params.id))
+      }),
+      http.post("*/api/instances/:id/test", () => HttpResponse.json({ connected: true, message: "" }))
+    )
+
+    renderAdd()
+
+    const enableButtons = await screen.findAllByRole("button", { name: "torrents:routes.instanceTorrents.enableInstance" })
+    fireEvent.click(enableButtons[enabled - 1])
+
+    expect(await screen.findByText(MAGNET)).toBeTruthy()
+    expect(screen.getByText(`adds to instance ${enabled}`)).toBeTruthy()
   })
 
   it("opens the waiting link after a sign-in check that outlasts the wait for it", async () => {
