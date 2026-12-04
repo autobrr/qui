@@ -2111,7 +2111,8 @@
         "weeklyTooltip": "Viene eseguito quando l'ultimo backup ha almeno sette giorni.",
         "monthly": "Mensile",
         "monthlyDescription": "Quanti snapshot mensili conservare prima della rotazione.",
-        "monthlyTooltip": "Viene eseguito quando l'esecuzione precedente risale a un mese di calendario anteriore."
+        "monthlyTooltip": "Viene eseguito quando l'esecuzione precedente risale a un mese di calendario anteriore.",
+        "offHint": "Attiva i backup per scegliere una pianificazione."
       },
       "actions": {
         "runManualBackup": "Esegui backup manuale",

@@ -164,7 +164,11 @@
     "label": "Ausgewählte Ergebnisse",
     "selected_one": "{{count}} ausgewählt",
     "selected_other": "{{count}} ausgewählt",
-    "selectShown": "Alle angezeigten auswählen"
+    "selectShown": "Alle angezeigten auswählen",
+    "addCount_one": "{{count}} hinzufügen",
+    "addCount_other": "{{count}} hinzufügen",
+    "addCountTo_one": "{{count}} zu {{name}} hinzufügen",
+    "addCountTo_other": "{{count}} zu {{name}} hinzufügen"
   },
   "historyMeta": "{{type}} · {{count}} Ergebnisse · {{timestamp}}",
   "table": {

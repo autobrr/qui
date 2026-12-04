@@ -25,6 +25,11 @@ function parseSaved(raw: string): string {
   return parsed
 }
 
+export function readListFilter<const V extends string>(id: string, values: readonly V[]): ListFilterPick<V> {
+  const saved = readClientSetting(`qui-list-filter:${id}`, SETTING)
+  return values.find(candidate => candidate === saved) ?? LIST_FILTER_ALL
+}
+
 export function useListFilter<const V extends string>(
   id: string,
   values: readonly V[],

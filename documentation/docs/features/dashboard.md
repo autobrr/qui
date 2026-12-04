@@ -162,19 +162,19 @@ Each browser uses one profile, and only that browser remembers its pick. A brows
 
 A change to a Display setting goes to the profile of the browser. The other profiles do not change. If two browsers use the same profile, a change in one browser also shows in the other. If you clear the site data of a browser, the browser uses Default again. Pick your profile again to get its Display settings back.
 
-To make a profile, click the profile chip in the status bar under the torrent table. Then click **New profile from this setup…**, enter a name, and click **Create**. The new profile copies these values from the profile of the browser:
+To make a profile, click the profile chip in the status bar under the torrent table. Then click **New profile from this setup…**, enter a name, and click **Create profile**. The new profile copies these values from the profile of the browser:
 
 - Every Display setting, for every instance
 - The switches **Same columns on every instance** and **Own sort and filters**
 - The own sort and filters, if the source profile keeps its own
 
-The new profile does not copy the icon or the color. After **Create**, this browser uses the new profile. **Settings → Display profiles** has the same button.
+The new profile does not copy the icon or the color. After **Create profile**, this browser uses the new profile. **Settings → Display profiles** has the same button.
 
 A name has 1 to 32 characters. Two profiles cannot have the same name, also if the letter case is different. While you type the name, qui selects an icon that fits it, for example a smartphone for "Phone". To use a different icon or a color, click the icon button in the dialog.
 
 To use a different profile in this browser, click the chip, and then click the profile. The table changes at once. On a phone, open the sort menu above the cards and tap **Display profile**. Then tap the profile in the sheet that opens. The sheet also has the **New profile from this setup…** button.
 
-**Settings → Display profiles** lists the profiles. Click a profile to open it in the editor. In the editor, you can change the name, the icon, the color, and the two switches, and you can delete the profile. **Use in this browser** makes this browser use the profile. On a phone, tap a profile to use it, and tap **›** to open the editor. You can rename Default, but you cannot delete it. When you delete a profile, each browser that uses it moves to Default. The other browsers show a message, for example "The Laptop profile was deleted. This browser now uses Default."
+**Settings → Display profiles** lists the profiles. Click a profile to open it in the editor. In the editor, you can change the name, the icon, the color, and the two switches, and you can delete the profile. **Use in this browser** makes this browser use the profile. On a phone, tap a profile to use it, and tap **›** to open the editor. You can rename Default, but you cannot delete it. When you delete a profile, each browser that uses it moves to Default. qui does not ask first: the message **Deleted** has an **Undo** button that brings the profile back. The other browsers show a message, for example "The Laptop profile was deleted. This browser now uses Default."
 
 ### Own sort and filters
 

@@ -315,7 +315,9 @@
     "scrollToTop": "Rolar para o topo",
     "search": "Buscar",
     "select": "Selecionar",
-    "copyValue": "Copiar {{label}}"
+    "copyValue": "Copiar {{label}}",
+    "clearSearch": "Limpar pesquisa",
+    "removeItem": "Remover {{item}}"
   },
   "featureNotice": {
     "gotIt": "Entendi",
@@ -700,7 +702,10 @@
     "edit": "Editar",
     "moreActions": "Mais ações",
     "enabled": "Ativado",
-    "clearSelection": "Limpar seleção"
+    "clearSelection": "Limpar seleção",
+    "undo": "Desfazer",
+    "unsaved": "Alterações não salvas",
+    "refreshFailed": "Não foi possível atualizar. Os valores exibidos podem estar desatualizados."
   },
   "listFilter": {
     "all": "Todos"
@@ -720,5 +725,9 @@
     "score": "Pontuação: {{score}}",
     "best": "Recorde: {{score}}",
     "gameOver": "Fim de jogo"
+  },
+  "clientSettings": {
+    "syncFailed": "Suas configurações não chegaram ao servidor. Outros navegadores ainda mostram as antigas.",
+    "tryAgain": "Tentar novamente"
   }
 }

@@ -164,7 +164,11 @@
     "label": "Resultats seleccionats",
     "selected_one": "{{count}} seleccionat",
     "selected_other": "{{count}} seleccionats",
-    "selectShown": "Selecciona tots els mostrats"
+    "selectShown": "Selecciona tots els mostrats",
+    "addCount_one": "Afegeix-ne {{count}}",
+    "addCount_other": "Afegeix-ne {{count}}",
+    "addCountTo_one": "Afegeix-ne {{count}} a {{name}}",
+    "addCountTo_other": "Afegeix-ne {{count}} a {{name}}"
   },
   "historyMeta": "{{type}} · {{count}} resultats · {{timestamp}}",
   "table": {

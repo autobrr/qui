@@ -1735,10 +1735,8 @@
       "cancelRename": "이름 바꾸기 취소",
       "editAriaLabel": "{{name}} 편집",
       "editTitle": "프로필 편집",
-      "delete": "삭제…",
-      "deleteTitle": "{{name}}을(를) 삭제할까요?",
+      "delete": "프로필 삭제",
       "deleteDescription": "이 프로필을 사용하는 다른 브라우저는 {{defaultName}}(으)로 전환됩니다.",
-      "deleteConfirm": "삭제",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "테이블 행",
@@ -1746,7 +1744,9 @@
         "stacked": "스택 카드"
       },
       "filterSidebarOpen": "필터 사이드바 열림",
-      "filterSidebarClosed": "필터 사이드바 닫힘"
+      "filterSidebarClosed": "필터 사이드바 닫힘",
+      "deleted": "{{name}}을(를) 삭제했습니다",
+      "tapToUse": "탭하여 이 브라우저에서 사용"
     },
     "nameErrors": {
       "empty": "이름을 입력하세요.",
@@ -1769,7 +1769,7 @@
       "namePlaceholder": "예: 노트북",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "취소",
-      "create": "만들기"
+      "create": "프로필 만들기"
     },
     "iconPicker": {
       "trigger": "아이콘: {{icon}}. 아이콘과 색 변경",

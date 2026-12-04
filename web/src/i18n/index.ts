@@ -32,7 +32,7 @@ for (const [path, loader] of Object.entries(lazyLoaders)) {
 
 const loadedLanguages = new Set<string>(["en"])
 
-async function loadLanguageResources(lng: string): Promise<void> {
+export async function loadLanguageResources(lng: string): Promise<void> {
   if (loadedLanguages.has(lng)) return
   const loaders = namespaceLoaders[lng]
   if (!loaders) return

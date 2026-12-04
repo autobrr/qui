@@ -160,7 +160,11 @@
   "bulk": {
     "label": "선택한 결과",
     "selected_other": "{{count}}개 선택됨",
-    "selectShown": "표시된 결과 모두 선택"
+    "selectShown": "표시된 결과 모두 선택",
+    "addCount_one": "{{count}}개 추가",
+    "addCount_other": "{{count}}개 추가",
+    "addCountTo_one": "{{name}}에 {{count}}개 추가",
+    "addCountTo_other": "{{name}}에 {{count}}개 추가"
   },
   "historyMeta": "{{type}} · 결과 {{count}}개 · {{timestamp}}",
   "table": {

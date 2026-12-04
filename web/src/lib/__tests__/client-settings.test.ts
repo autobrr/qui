@@ -4,6 +4,7 @@
  */
 
 import { act, cleanup, renderHook } from "@testing-library/react"
+import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -285,7 +286,7 @@ describe("push queue", () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 500 })
     seedAndMarkReady({})
     writeRaw("qui-test-bool", "true")
-    await vi.runAllTimersAsync()
+    await vi.advanceTimersByTimeAsync(1_000)
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     writeRaw("qui-test-other", "1")
@@ -295,6 +296,41 @@ describe("push queue", () => {
       "qui-test-bool": "true",
       "qui-test-other": "1",
     })
+  })
+
+  it("retries a failed save after 2 s, 10 s, and 60 s, and after the second failure tells the user once with Try again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const warning = vi.spyOn(toast, "warning")
+    const dismiss = vi.spyOn(toast, "dismiss")
+    fetchMock.mockResolvedValue({ ok: false, status: 500 })
+    seedAndMarkReady({})
+    writeRaw("qui-test-bool", "true")
+
+    await vi.advanceTimersByTimeAsync(805)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(warning).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(warning).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(warning).toHaveBeenCalledTimes(1)
+
+    const options = warning.mock.calls[0][1]
+    const action = options?.action
+    if (typeof action !== "object" || action === null || !("onClick" in action)) throw new Error("the warning has no Try again action")
+    fetchMock.mockResolvedValue({ ok: true, status: 200 })
+    Reflect.apply(action.onClick, undefined, [])
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect(JSON.parse(fetchMock.mock.calls[4][1].body)).toEqual({ "qui-test-bool": "true" })
+    expect(dismiss).toHaveBeenCalledWith(options?.id)
   })
 })
 
@@ -349,7 +385,7 @@ describe("large batches", () => {
     }
     const deliver = fetchMock.getMockImplementation()!
     fetchMock.mockImplementationOnce(deliver).mockResolvedValueOnce({ ok: false, status: 500 })
-    await vi.runAllTimersAsync()
+    await vi.advanceTimersByTimeAsync(1_000)
     expect(server).not.toEqual(edited)
 
     _resetClientSettingsForTests()
@@ -909,6 +945,33 @@ describe("display profiles", () => {
 
     expect(localStorage.getItem("qui-display-profile-active")).toBe(DEFAULT_DISPLAY_PROFILE_ID)
     expect(result.current[0]).toBe(false)
+  })
+
+  it("the restore that a delete returns brings the profile back under a new id with its name, look, and values, and uses it again", () => {
+    writeClientSetting("qui-sidebar-icon-only", false)
+    const laptop = createDisplayProfile("Laptop")
+    setDisplayProfileIcon(laptop, "laptop")
+    writeClientSetting("qui-sidebar-icon-only", true)
+    const { result } = renderHook(() => useClientSetting("qui-sidebar-icon-only", boolSetting))
+
+    let restore: () => string = () => ""
+    act(() => {
+      restore = deleteDisplayProfile(laptop)
+    })
+    expect(result.current[0]).toBe(false)
+
+    let restored = ""
+    act(() => {
+      restored = restore()
+    })
+
+    expect(restored).not.toBe(laptop)
+    const profile = getDisplayProfiles().profiles.find((candidate) => candidate.id === restored)
+    expect(profile?.name).toBe("Laptop")
+    expect(profile?.icon).toBe("laptop")
+    expect(getDisplayProfiles().active.id).toBe(restored)
+    expect(result.current[0]).toBe(true)
+    expect(getDisplayProfiles().profiles.some((candidate) => candidate.id === laptop)).toBe(false)
   })
 
   it("a browser on a profile that another browser deleted moves to Default, drops its unsaved writes, and keeps the outbox right", async () => {

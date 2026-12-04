@@ -315,7 +315,9 @@
     "scrollToTop": "Scroll to top",
     "search": "Search",
     "select": "Select",
-    "copyValue": "Copy {{label}}"
+    "copyValue": "Copy {{label}}",
+    "clearSearch": "Clear search",
+    "removeItem": "Remove {{item}}"
   },
   "featureNotice": {
     "gotIt": "Got it",
@@ -700,7 +702,10 @@
     "edit": "Edit",
     "moreActions": "More actions",
     "enabled": "Enabled",
-    "clearSelection": "Clear selection"
+    "clearSelection": "Clear selection",
+    "undo": "Undo",
+    "unsaved": "Unsaved changes",
+    "refreshFailed": "Could not refresh. The values shown may be out of date."
   },
   "listFilter": {
     "all": "All"
@@ -720,5 +725,9 @@
     "score": "Score: {{score}}",
     "best": "Best: {{score}}",
     "gameOver": "Game over"
+  },
+  "clientSettings": {
+    "syncFailed": "Your settings did not reach the server. Other browsers still show the old ones.",
+    "tryAgain": "Try again"
   }
 }

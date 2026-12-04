@@ -324,7 +324,9 @@
     "scrollToTop": "Posunout na začátek",
     "search": "Hledat",
     "select": "Vybrat",
-    "copyValue": "Kopírovat {{label}}"
+    "copyValue": "Kopírovat {{label}}",
+    "clearSearch": "Vymazat hledání",
+    "removeItem": "Odebrat {{item}}"
   },
   "featureNotice": {
     "gotIt": "Rozumím",
@@ -719,7 +721,10 @@
     "edit": "Upravit",
     "moreActions": "Další akce",
     "enabled": "Povoleno",
-    "clearSelection": "Zrušit výběr"
+    "clearSelection": "Zrušit výběr",
+    "undo": "Zpět",
+    "unsaved": "Neuložené změny",
+    "refreshFailed": "Obnovení se nezdařilo. Zobrazené hodnoty nemusí být aktuální."
   },
   "listFilter": {
     "all": "Vše"
@@ -739,5 +744,9 @@
     "score": "Skóre: {{score}}",
     "best": "Rekord: {{score}}",
     "gameOver": "Konec hry"
+  },
+  "clientSettings": {
+    "syncFailed": "Nastavení se nedostalo na server. Ostatní prohlížeče stále zobrazují to staré.",
+    "tryAgain": "Zkusit znovu"
   }
 }

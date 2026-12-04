@@ -255,14 +255,29 @@ export function renameDisplayProfile(profileId: string, name: string): void {
   updateDisplayProfileEntry(profile, { name: name.trim() })
 }
 
-export function deleteDisplayProfile(profileId: string): void {
+export function deleteDisplayProfile(profileId: string): () => string {
   if (profileId === DEFAULT_DISPLAY_PROFILE_ID) throw new Error("the Default Display profile cannot be deleted")
   const wasActive = readRaw(ACTIVE_PROFILE_KEY) === profileId
+  const entry = readRaw(profileEntryKey(profileId)) ?? ""
+  const valuePrefix = profileValueKey(profileId, "")
+  const values: [string, string][] = []
+  for (const key of storedKeys()) {
+    const raw = key.startsWith(valuePrefix) ? readRaw(key) : null
+    if (raw) values.push([key.slice(valuePrefix.length), raw])
+  }
   writeRaw(profileTombstoneKey(profileId), "1")
   writeRaw(profileEntryKey(profileId), "")
-  const valuePrefix = profileValueKey(profileId, "")
   for (const key of storedKeys()) if (key.startsWith(valuePrefix)) writeRaw(key, "")
   if (wasActive) pickDisplayProfile(DEFAULT_DISPLAY_PROFILE_ID)
+  return () => restoreDisplayProfile(entry, values, wasActive)
+}
+
+function restoreDisplayProfile(entry: string, values: readonly [string, string][], pick: boolean): string {
+  const id = randomProfileId()
+  for (const [key, raw] of values) writeRaw(profileValueKey(id, key), raw)
+  writeRaw(profileEntryKey(id), entry)
+  if (pick) pickDisplayProfile(id)
+  return id
 }
 
 function updateDisplayProfileEntry(profile: DisplayProfile, change: Partial<DisplayProfileEntry>): void {

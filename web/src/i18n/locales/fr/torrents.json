@@ -1831,10 +1831,8 @@
       "cancelRename": "Annuler le renommage",
       "editAriaLabel": "Modifier {{name}}",
       "editTitle": "Modifier le profil",
-      "delete": "Supprimer…",
-      "deleteTitle": "Supprimer {{name}} ?",
+      "delete": "Supprimer le profil",
       "deleteDescription": "Les autres navigateurs qui l’utilisent passent à {{defaultName}}.",
-      "deleteConfirm": "Supprimer",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "Lignes en tableau",
@@ -1842,7 +1840,9 @@
         "stacked": "Cartes empilées"
       },
       "filterSidebarOpen": "barre de filtres ouverte",
-      "filterSidebarClosed": "barre de filtres fermée"
+      "filterSidebarClosed": "barre de filtres fermée",
+      "deleted": "{{name}} supprimé",
+      "tapToUse": "Touchez pour l'utiliser dans ce navigateur"
     },
     "nameErrors": {
       "empty": "Saisissez un nom.",
@@ -1865,7 +1865,7 @@
       "namePlaceholder": "Par exemple, Portable",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "Annuler",
-      "create": "Créer"
+      "create": "Créer le profil"
     },
     "iconPicker": {
       "trigger": "Icône : {{icon}}. Changer l’icône et la couleur",

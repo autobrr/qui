@@ -6,6 +6,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
+import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MOBILE_QUERY } from "@/hooks/useMediaQuery"
@@ -74,7 +75,7 @@ function profileActions(): HTMLButtonElement[] {
     inEditor.getByRole("button", { name: /^Icon:/ }),
     inEditor.getByRole("button", { name: /^Rename/ }),
     inEditor.getByRole("button", { name: "Use in this browser" }),
-    inEditor.getByRole("button", { name: "Delete…" }),
+    inEditor.getByRole("button", { name: "Delete profile" }),
     inEditor.getByRole("switch", { name: "Same columns on every instance" }),
     inEditor.getByRole("switch", { name: "Own sort and filters" }),
   ] as HTMLButtonElement[]
@@ -168,31 +169,28 @@ describe("DisplayProfilesSettings", () => {
     expect(document.activeElement).toBe(within(editor()).getByRole("button", { name: "Rename Laptop" }))
   })
 
-  it("Delete… asks first, and the delete then leaves the editor on the profile of this browser", async () => {
+  it("Delete profile deletes at once, leaves the editor on the profile of this browser, and offers Undo in a toast", async () => {
+    const success = vi.spyOn(toast, "success")
     const user = userEvent.setup()
     renderWithThreeProfiles()
     await user.click(row("Phone"))
 
-    await user.click(within(editor()).getByRole("button", { name: "Delete…" }))
-    const confirm = screen.getByRole("alertdialog")
-    expect(within(confirm).getByRole("heading").textContent).toBe("Delete Phone?")
-    expect(within(confirm).getByText("Other browsers that use it move to Default.")).not.toBeNull()
-    await user.click(within(confirm).getByRole("button", { name: "Delete" }))
+    await user.click(within(editor()).getByRole("button", { name: "Delete profile" }))
 
     expect(screen.queryByRole("alertdialog")).toBeNull()
     expect(getDisplayProfiles().profiles.map((profile) => profile.name)).toEqual(["", "Laptop"])
     expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Default", "LaptopThis browser"])
     expect(screen.getByRole("region", { name: "Laptop" })).toBe(editor())
-  })
+    const [message, options] = success.mock.calls[0]
+    expect(message).toBe("Deleted Phone")
+    expect(options?.description).toBe("Other browsers that use it move to Default.")
 
-  it("Cancel in the delete dialog keeps the profile", async () => {
-    const user = userEvent.setup()
-    renderWithThreeProfiles()
-
-    await user.click(within(editor()).getByRole("button", { name: "Delete…" }))
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }))
+    const action = options?.action
+    if (typeof action !== "object" || action === null || !("onClick" in action)) throw new Error("the toast has no Undo action")
+    act(() => Reflect.apply(action.onClick, undefined, []))
 
     expect(getDisplayProfiles().profiles.map((profile) => profile.name)).toEqual(["", "Laptop", "Phone"])
+    expect(getDisplayProfiles().active.name).toBe("Laptop")
   })
 
   it("holds both switches of a profile", () => {
@@ -203,14 +201,14 @@ describe("DisplayProfilesSettings", () => {
     expect(within(editor()).getByRole("switch", { name: "Own sort and filters" }).getAttribute("aria-checked")).toBe("true")
   })
 
-  it("Default has the Same columns switch, a line that it always shares sort and filters, and no Delete…", () => {
+  it("Default has the Same columns switch, a line that it always shares sort and filters, and no Delete profile", () => {
     renderWithThreeProfiles()
     fireEvent.click(row("Default"))
 
     expect(within(editor()).getByRole("switch", { name: "Same columns on every instance" })).not.toBeNull()
     expect(within(editor()).queryByRole("switch", { name: "Own sort and filters" })).toBeNull()
     expect(within(editor()).getByText("Always shares sort and filters")).not.toBeNull()
-    expect(within(editor()).queryByRole("button", { name: "Delete…" })).toBeNull()
+    expect(within(editor()).queryByRole("button", { name: "Delete profile" })).toBeNull()
   })
 
   it("while only Default exists, a dashed tile opens the New profile dialog, and the editor then shows the new profile", async () => {
@@ -315,14 +313,15 @@ describe("DisplayProfilesSettings below 768 px", () => {
     expect(getDisplayProfiles().active.name).toBe("Laptop")
   })
 
-  it("shows the list with no editor, and a tap on a row picks that profile for this browser", () => {
+  it("shows the list with no editor, says that a tap on a row uses it, and a tap picks that profile for this browser", () => {
     renderWithThreeProfiles()
     expect(screen.queryByRole("region")).toBeNull()
+    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultTap to use in this browser", "LaptopThis browser", "PhoneTap to use in this browser"])
 
     fireEvent.click(row("Phone"))
 
     expect(getDisplayProfiles().active.name).toBe("Phone")
-    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Default", "Laptop", "PhoneThis browser"])
+    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultTap to use in this browser", "LaptopTap to use in this browser", "PhoneThis browser"])
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
@@ -373,11 +372,10 @@ describe("DisplayProfilesSettings below 768 px", () => {
     renderWithThreeProfiles()
     await user.click(within(list()).getByRole("button", { name: "Edit Phone" }))
 
-    await user.click(within(screen.getByRole("dialog", { name: "Edit profile" })).getByRole("button", { name: "Delete…" }))
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }))
+    await user.click(within(screen.getByRole("dialog", { name: "Edit profile" })).getByRole("button", { name: "Delete profile" }))
 
     expect(screen.queryByRole("dialog")).toBeNull()
     expect(screen.queryByRole("alertdialog")).toBeNull()
-    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Default", "LaptopThis browser"])
+    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultTap to use in this browser", "LaptopThis browser"])
   })
 })

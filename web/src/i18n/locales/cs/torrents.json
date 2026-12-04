@@ -1927,10 +1927,8 @@
       "cancelRename": "Zrušit přejmenování",
       "editAriaLabel": "Upravit {{name}}",
       "editTitle": "Upravit profil",
-      "delete": "Smazat…",
-      "deleteTitle": "Smazat {{name}}?",
+      "delete": "Smazat profil",
       "deleteDescription": "Ostatní prohlížeče, které ho používají, přejdou na {{defaultName}}.",
-      "deleteConfirm": "Smazat",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "Řádky tabulky",
@@ -1938,7 +1936,9 @@
         "stacked": "Skládané karty"
       },
       "filterSidebarOpen": "panel filtrů otevřený",
-      "filterSidebarClosed": "panel filtrů zavřený"
+      "filterSidebarClosed": "panel filtrů zavřený",
+      "deleted": "Profil {{name}} byl smazán",
+      "tapToUse": "Klepnutím použijete v tomto prohlížeči"
     },
     "nameErrors": {
       "empty": "Zadejte název.",
@@ -1961,7 +1961,7 @@
       "namePlaceholder": "Například Notebook",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "Zrušit",
-      "create": "Vytvořit"
+      "create": "Vytvořit profil"
     },
     "iconPicker": {
       "trigger": "Ikona: {{icon}}. Změnit ikonu a barvu",

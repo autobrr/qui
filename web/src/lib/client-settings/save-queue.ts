@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import i18n from "i18next"
+import { toast } from "sonner"
+
 import { getApiBaseUrl } from "@/lib/base-url"
 import { getStored, readRaw, removeStored, SERVER_COPY_PREFIX, setStored, writeLocal } from "./local-store"
 
@@ -182,6 +185,53 @@ function logPushError(error: unknown): void {
   console.error("Failed to push client settings:", error)
 }
 
+const RETRY_DELAYS_MS = [2_000, 10_000, 60_000]
+const TOAST_AFTER_FAILURES = 2
+const SYNC_FAILED_TOAST_ID = "client-settings-sync-failed"
+let failedPushes = 0
+let retriedByUser = false
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearRetry(): void {
+  if (retryTimer !== null) clearTimeout(retryTimer)
+  retryTimer = null
+}
+
+function retryNow(): void {
+  clearRetry()
+  retriedByUser = true
+  void flushPending()
+}
+
+function pushFailed(error: unknown): void {
+  logPushError(error)
+  failedPushes++
+  if (failedPushes === TOAST_AFTER_FAILURES || (retriedByUser && failedPushes > TOAST_AFTER_FAILURES)) {
+    toast.warning(i18n.t("clientSettings.syncFailed", { ns: "common" }), {
+      id: SYNC_FAILED_TOAST_ID,
+      duration: Infinity,
+      action: { label: i18n.t("clientSettings.tryAgain", { ns: "common" }), onClick: retryNow },
+    })
+  }
+  retriedByUser = false
+  const delay = RETRY_DELAYS_MS[failedPushes - 1]
+  clearRetry()
+  if (delay !== undefined) {
+    retryTimer = setTimeout(() => {
+      retryTimer = null
+      void flushPending()
+    }, delay)
+  }
+}
+
+function pushSucceeded(): void {
+  retriedByUser = false
+  if (failedPushes === 0) return
+  failedPushes = 0
+  clearRetry()
+  toast.dismiss(SYNC_FAILED_TOAST_ID)
+}
+
 async function flushPending(atPageHide = false): Promise<void> {
   if (flushInFlight) {
     flushRequestedInFlight = true
@@ -192,8 +242,10 @@ async function flushPending(atPageHide = false): Promise<void> {
   flushInFlight = true
   try {
     await putPending(atPageHide)
+    pushSucceeded()
   } catch (error) {
-    logPushError(error)
+    if (atPageHide) logPushError(error)
+    else pushFailed(error)
   } finally {
     flushInFlight = false
     flushIfRequested()
@@ -230,6 +282,9 @@ export function resetSaveQueueForTests(): void {
   keepaliveInFlight = false
   flushRequestedInFlight = false
   putsInFlight = 0
+  failedPushes = 0
+  retriedByUser = false
+  clearRetry()
   snapshotFailed = false
   setSyncReady(false)
   loadPersistedPending()

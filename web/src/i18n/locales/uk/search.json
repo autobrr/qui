@@ -172,7 +172,15 @@
     "selected_few": "Вибрано: {{count}}",
     "selected_many": "Вибрано: {{count}}",
     "selected_other": "Вибрано: {{count}}",
-    "selectShown": "Вибрати всі показані"
+    "selectShown": "Вибрати всі показані",
+    "addCount_one": "Додати {{count}}",
+    "addCount_few": "Додати {{count}}",
+    "addCount_many": "Додати {{count}}",
+    "addCount_other": "Додати {{count}}",
+    "addCountTo_one": "Додати {{count}} до {{name}}",
+    "addCountTo_few": "Додати {{count}} до {{name}}",
+    "addCountTo_many": "Додати {{count}} до {{name}}",
+    "addCountTo_other": "Додати {{count}} до {{name}}"
   },
   "historyMeta": "{{type}} · {{count}} результатів · {{timestamp}}",
   "table": {

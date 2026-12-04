@@ -8,7 +8,7 @@ import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "rea
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 
-import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { toastWithUndo } from "@/components/kit/toast-with-undo"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -48,12 +48,19 @@ interface DisplayProfileEditorProps {
 export function DisplayProfileEditor({ profile }: DisplayProfileEditorProps) {
   const { t } = useTranslation("torrents")
   const { profiles, active, settled, pick, setIcon, setColor, delete: deleteProfile } = useNamedDisplayProfiles()
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const { instances } = useInstances()
   const view = useTableView(profile.id)
   const titleId = useId()
   const isActive = profile.id === active.id
   const iconLabelKey = findDisplayProfileIcon(profile.icon)?.labelKey
+  const remove = () => {
+    const restore = deleteProfile(profile.id)
+    toastWithUndo(
+      t("displayProfiles.settings.deleted", { name: profile.name }),
+      restore,
+      t("displayProfiles.settings.deleteDescription", { defaultName: profiles[0].name })
+    )
+  }
   const lookLine = t("displayProfiles.settings.look", {
     density: t(DENSITY_LABEL_KEYS[view.density]),
     filterSidebar: view.filterSidebarOpen ? t("displayProfiles.settings.filterSidebarOpen") : t("displayProfiles.settings.filterSidebarClosed"),
@@ -101,7 +108,7 @@ export function DisplayProfileEditor({ profile }: DisplayProfileEditorProps) {
               </span>
             </Button>
             {!profile.isDefault && (
-              <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={!settled} onClick={() => setConfirmDelete(true)}>
+              <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={!settled} onClick={remove}>
                 {t("displayProfiles.settings.delete")}
               </Button>
             )}
@@ -112,14 +119,6 @@ export function DisplayProfileEditor({ profile }: DisplayProfileEditorProps) {
         <div className="px-4 py-3"><SameColumnsSwitch profileId={profile.id} instances={instances ?? []} /></div>
         <div className="px-4 py-3"><OwnSortAndFiltersSetting profile={profile} /></div>
       </div>
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title={t("displayProfiles.settings.deleteTitle", { name: profile.name })}
-        description={t("displayProfiles.settings.deleteDescription", { defaultName: profiles[0].name })}
-        confirmLabel={t("displayProfiles.settings.deleteConfirm")}
-        onConfirm={() => deleteProfile(profile.id)}
-      />
     </section>
   )
 }

@@ -113,4 +113,19 @@ describe("Editor", () => {
     expect(screen.getByRole("textbox", { name: "Letters" }).closest("form")).not.toBeNull()
     expect(screen.getByRole("heading", { name: "Icon for main" }).compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
+
+  it("marks Submit busy while the save runs, and names the step with the pending label", () => {
+    const onSubmit = vi.fn()
+    render(
+      <Editor open onOpenChange={() => {}} title="Sonarr" submitLabel="Save" pendingLabel="Testing the connection…" onSubmit={onSubmit} pending>
+        <input aria-label="URL" />
+      </Editor>
+    )
+
+    const submit = screen.getByRole("button", { name: "Testing the connection…" }) as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+    expect(submit.getAttribute("aria-busy")).toBe("true")
+    fireEvent.submit(submit.form ?? document.createElement("form"))
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
 })

@@ -89,3 +89,19 @@ describe("browser language detection", () => {
     expect(i18n.language).toBe("zh-CN")
   })
 })
+
+describe("warming a language", () => {
+  it("loads the language files without switching to the language", async () => {
+    vi.resetModules()
+    localStorage.setItem("qui.language", "en")
+    const { initI18n, loadLanguageResources } = await import("./index")
+    const i18n = await initI18n()
+    expect(i18n.hasResourceBundle("de", "common")).toBe(false)
+
+    await loadLanguageResources("de")
+
+    expect(i18n.hasResourceBundle("de", "common")).toBe(true)
+    expect(i18n.resolvedLanguage).toBe("en")
+    expect(i18n.t("nav.dashboard")).toBe("Dashboard")
+  })
+})

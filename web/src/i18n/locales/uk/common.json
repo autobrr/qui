@@ -333,7 +333,9 @@
     "scrollToTop": "Прокрутити вгору",
     "search": "Пошук",
     "select": "Вибрати",
-    "copyValue": "Копіювати {{label}}"
+    "copyValue": "Копіювати {{label}}",
+    "clearSearch": "Очистити пошук",
+    "removeItem": "Прибрати {{item}}"
   },
   "featureNotice": {
     "gotIt": "Зрозуміло",
@@ -738,7 +740,10 @@
     "edit": "Редагувати",
     "moreActions": "Інші дії",
     "enabled": "Увімкнено",
-    "clearSelection": "Скасувати вибір"
+    "clearSelection": "Скасувати вибір",
+    "undo": "Скасувати",
+    "unsaved": "Незбережені зміни",
+    "refreshFailed": "Не вдалося оновити. Показані значення можуть бути застарілими."
   },
   "listFilter": {
     "all": "Усі"
@@ -758,5 +763,9 @@
     "score": "Рахунок: {{score}}",
     "best": "Рекорд: {{score}}",
     "gameOver": "Гру закінчено"
+  },
+  "clientSettings": {
+    "syncFailed": "Налаштування не дійшли до сервера. Інші браузери досі показують старі.",
+    "tryAgain": "Спробувати ще раз"
   }
 }

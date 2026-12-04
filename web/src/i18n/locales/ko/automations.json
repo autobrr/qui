@@ -7,7 +7,12 @@
   "tabs": {
     "workflows": "워크플로",
     "reannounce": "재요청",
-    "orphanScan": "고아 항목 스캔"
+    "orphanScan": "고아 항목 스캔",
+    "activeWorkflows_one": "{{count}}개 켜짐",
+    "activeWorkflows_other": "{{count}}개 켜짐",
+    "instancesOn_one": "{{count}}개 켜짐",
+    "instancesOn_other": "{{count}}개 켜짐",
+    "scanRunning": "실행 중"
   },
   "queryBuilder": {
     "noConditions": "조건 없음",

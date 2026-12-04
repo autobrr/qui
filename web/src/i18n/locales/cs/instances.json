@@ -2161,7 +2161,8 @@
         "weeklyTooltip": "Spustí se jednou, když je poslední záloha nejméně sedm dní stará.",
         "monthly": "Měsíčně",
         "monthlyDescription": "Kolik měsíčních záloh si mám uchovat před rotací.",
-        "monthlyTooltip": "Spustí se, když je předchozí záloha z předchozího kalendářního měsíce."
+        "monthlyTooltip": "Spustí se, když je předchozí záloha z předchozího kalendářního měsíce.",
+        "offHint": "Zapněte zálohy a vyberte plán."
       },
       "actions": {
         "runManualBackup": "Spustit manuální zálohu",

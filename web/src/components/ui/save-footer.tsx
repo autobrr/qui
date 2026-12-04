@@ -5,7 +5,6 @@
 
 import { Button } from "@/components/ui/button"
 import { CardFooter } from "@/components/ui/card"
-import { Loader2 } from "lucide-react"
 
 interface SaveFooterProps {
   pending: boolean
@@ -16,8 +15,7 @@ interface SaveFooterProps {
 export function SaveFooter({ pending, onSave, label }: SaveFooterProps) {
   return (
     <CardFooter className="flex justify-end">
-      <Button className="min-h-11 md:min-h-9" onClick={onSave} disabled={pending}>
-        {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      <Button className="min-h-11 md:min-h-9" onClick={onSave} pending={pending}>
         {label}
       </Button>
     </CardFooter>
