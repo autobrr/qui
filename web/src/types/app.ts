@@ -67,6 +67,11 @@ export interface SystemNotice {
   openedAt: string
 }
 
+export interface NavFailures {
+  backups: { failed: number }
+  automations: { failed: number }
+}
+
 export interface DatabaseShrinkStatus {
   available: boolean
   fileBytes: number

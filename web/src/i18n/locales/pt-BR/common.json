@@ -19,7 +19,13 @@
     "backToSite": "Voltar para getqui.com",
     "docs": "Documentação",
     "searchIndexersFailing_one": "{{count}} indexador falhou no último teste",
-    "searchIndexersFailing_other": "{{count}} indexadores falharam no último teste"
+    "searchIndexersFailing_other": "{{count}} indexadores falharam no último teste",
+    "backupsFailing_one": "{{count}} instância com backup com falha",
+    "backupsFailing_other": "{{count}} instâncias com backup com falha",
+    "automationsFailing_one": "{{count}} ação com falha nas últimas 24 horas",
+    "automationsFailing_other": "{{count}} ações com falha nas últimas 24 horas",
+    "rssFeedsFailing_one": "{{count}} feed não foi atualizado",
+    "rssFeedsFailing_other": "{{count}} feeds não foram atualizados"
   },
   "sidebar": {
     "instances": "Instâncias",

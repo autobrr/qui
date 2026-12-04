@@ -1492,6 +1492,10 @@ func (s *Service) CountRuns(ctx context.Context, instanceID int) (int, error) {
 	return s.store.CountRuns(ctx, instanceID)
 }
 
+func (s *Service) CountInstancesWithFailedBackup(ctx context.Context) (int, error) {
+	return s.store.CountInstancesWithFailedBackup(ctx)
+}
+
 func (s *Service) GetRun(ctx context.Context, runID int64) (*models.BackupRun, error) {
 	return s.store.GetRun(ctx, runID)
 }

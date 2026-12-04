@@ -163,6 +163,7 @@ import type {
   User,
   VersionInfo,
   SystemNotice,
+  NavFailures,
   DatabaseShrinkStatus,
   WarningResponse,
   WebSeed,
@@ -2664,6 +2665,10 @@ class ApiClient {
       method: "PUT",
       body: JSON.stringify(change),
     })
+  }
+
+  async getNavFailures(): Promise<NavFailures> {
+    return this.request<NavFailures>("/nav-status")
   }
 
   async getSystemNotices(): Promise<SystemNotice[]> {

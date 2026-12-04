@@ -19,7 +19,13 @@
     "backToSite": "Torna a getqui.com",
     "docs": "Documentació",
     "searchIndexersFailing_one": "{{count}} indexador ha fallat l'última prova",
-    "searchIndexersFailing_other": "{{count}} indexadors han fallat l'última prova"
+    "searchIndexersFailing_other": "{{count}} indexadors han fallat l'última prova",
+    "backupsFailing_one": "{{count}} instància amb una còpia de seguretat fallida",
+    "backupsFailing_other": "{{count}} instàncies amb una còpia de seguretat fallida",
+    "automationsFailing_one": "{{count}} acció fallida en les últimes 24 hores",
+    "automationsFailing_other": "{{count}} accions fallides en les últimes 24 hores",
+    "rssFeedsFailing_one": "{{count}} canal no s'ha pogut actualitzar",
+    "rssFeedsFailing_other": "{{count}} canals no s'han pogut actualitzar"
   },
   "sidebar": {
     "instances": "Instàncies",
