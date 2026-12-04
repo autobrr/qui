@@ -205,7 +205,7 @@ describe("the Transfers tab", () => {
     expect(text).toContain("+2 cross-seeds")
     expect(text).toContain("seedbox → homelab")
     expect(text).toContain("Copy over SFTP")
-    expect(text).toContain("50% · 1 MiB/s · 8m left")
+    expect(text).toContain("50% · 512 MiB of 1 GiB · 1 MiB/s · 8m left")
     expect(text).toContain("Copying")
     expect(text).toContain("By you")
     expect(buttonNames(tr)).toEqual(["Details", "Cancel"])
@@ -416,7 +416,7 @@ describe("the Transfers tab", () => {
     expect(requests.filter(r => r.endsWith("/retry"))).toEqual(["POST /api/transfers/2/retry", "POST /api/transfers/4/retry"])
   })
 
-  it("sends one Cancel and one Remove for a row while the answers wait, and keeps the Cancel question open until its answer", async () => {
+  it("takes a removed row off the list before the answer, sends one Cancel while its answer waits, and keeps the Cancel question open until its answer", async () => {
     let answer: () => void = () => {}
     const answered = new Promise<void>(resolve => { answer = resolve })
     server.use(
@@ -434,8 +434,8 @@ describe("the Transfers tab", () => {
     renderTab()
     const remove = within(await rowOf("Film.2019.2160p-ABC")).getByRole<HTMLButtonElement>("button", { name: "Remove" })
     fireEvent.click(remove)
-    await waitFor(() => expect(remove.disabled).toBe(true))
-    fireEvent.click(remove)
+    await waitFor(() => expect(screen.queryByText("Film.2019.2160p-ABC")).toBeNull())
+    expect(screen.getByRole("tab", { name: /^Failed/ }).textContent).toBe("Failed 1")
 
     const cancel = within(await rowOf("Show.S01.1080p-GRP")).getByRole<HTMLButtonElement>("button", { name: "Cancel" })
     fireEvent.click(cancel)
@@ -444,11 +444,41 @@ describe("the Transfers tab", () => {
     await waitFor(() => expect(requests).toContain("POST /api/transfers/1/cancel"))
     expect(screen.getByRole("alertdialog")).toBe(dialog)
     expect(cancel.disabled).toBe(true)
+    expect((await rowOf("Show.S01.1080p-GRP")).textContent).toContain("Cancelling…")
     answer()
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     expect(requests.filter(r => r.startsWith("DELETE") || r.endsWith("/cancel"))).toEqual(["DELETE /api/transfers/2", "POST /api/transfers/1/cancel"])
+  })
+
+  it("brings a removed row back and says why when qui refuses the remove", async () => {
+    let refuse: () => void = () => {}
+    const refused = new Promise<void>(resolve => { refuse = resolve })
+    server.use(http.delete("*/api/transfers/:id", async () => {
+      await refused
+      return HttpResponse.json({ error: "The row is in use." }, { status: 409 })
+    }))
+    renderTab()
+    fireEvent.click(within(await rowOf("Film.2019.2160p-ABC")).getByRole("button", { name: "Remove" }))
+    await waitFor(() => expect(screen.queryByText("Film.2019.2160p-ABC")).toBeNull())
+
+    refuse()
+    expect(await rowOf("Film.2019.2160p-ABC")).toBeTruthy()
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+  })
+
+  it("shows a cancelled row as Cancelling, without Cancel, until it ends", async () => {
+    server.use(http.post("*/api/transfers/:id/cancel", () => new HttpResponse(null, { status: 202, headers: { "Content-Length": "0" } })))
+    renderTab()
+    fireEvent.click(within(await rowOf("Show.S01.1080p-GRP")).getByRole("button", { name: "Cancel" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel the Transfer" }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+
+    const tr = await rowOf("Show.S01.1080p-GRP")
+    expect(tr.textContent).toContain("Cancelling…")
+    expect(tr.textContent).not.toContain("Copying")
+    expect(buttonNames(tr)).toEqual(["Details"])
   })
 
   it("cancels a Transfer only after the user confirms", async () => {

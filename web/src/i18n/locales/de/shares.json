@@ -51,7 +51,6 @@
     "description_one": "Gib die Dateien von {{name}} an jemanden, dessen Client qui nicht verwaltet.",
     "description_other": "Gib die Dateien von {{count}} Torrents an jemanden, dessen Client qui nicht verwaltet. Jeder Torrent bekommt eine eigene Freigabe.",
     "cancel": "Abbrechen",
-    "create": "Erstellen",
     "done": "Fertig",
     "warning": "Dein Freund sieht die IP-Adresse deines Clients. Jeder, der die .torrent hat, kann herunterladen, bis die Freigabe endet.",
     "refused": "Nicht freigegeben",
@@ -69,7 +68,9 @@
       "copyMessage": "Nachricht kopieren",
       "copied": "Nachricht kopiert",
       "copyFailed": "Die Nachricht konnte nicht kopiert werden"
-    }
+    },
+    "create_one": "Freigabe erstellen",
+    "create_other": "{{count}} Freigaben erstellen"
   },
   "message": {
     "intro": "Ich teile „{{name}}“ ({{size}}) mit dir. Öffne die angehängte .torrent-Datei in einem BitTorrent-Client wie qBittorrent, Transmission oder Deluge, um es direkt von mir herunterzuladen. Ab {{date}} funktioniert sie nicht mehr.",
@@ -89,7 +90,7 @@
     "connectedPeers": "Verbundene Peers",
     "noPeers": "Noch keine",
     "unlock": "Entsperren",
-    "stop": "Stoppen",
+    "stop": "Stoppen…",
     "remove": "Entfernen",
     "state": {
       "active": "Aktiv",
@@ -105,6 +106,17 @@
       "torrent_moved": "Der Torrent wurde verschoben.",
       "files_renamed": "Die Dateien des Torrents wurden umbenannt.",
       "share_torrent_gone": "Der Freigabe-Torrent ist nicht mehr im Client."
+    },
+    "emptyHow": "Wähle Torrents in der Torrent-Liste aus und wähle Teilen.",
+    "stopConfirm": {
+      "title": "Diese Freigabe stoppen?",
+      "description": "Der Empfänger kann {{name}} über diese Freigabe nicht mehr herunterladen. Eine gestoppte Freigabe startet nicht wieder.",
+      "confirm": "Freigabe stoppen"
+    },
+    "failed": {
+      "unlock": "Die Freigabe konnte nicht entsperrt werden",
+      "stop": "Die Freigabe konnte nicht gestoppt werden",
+      "remove": "Die Freigabe konnte nicht entfernt werden"
     }
   }
 }

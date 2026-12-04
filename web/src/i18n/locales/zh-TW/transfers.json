@@ -33,7 +33,8 @@
     "byDeletedRule": "由已刪除的規則啟動",
     "retryAt": "{{time}}重試",
     "timeLeft": "剩餘 {{time}}",
-    "unknownInstance": "實例 {{id}}"
+    "unknownInstance": "實例 {{id}}",
+    "bytes": "{{done}} / {{total}}"
   },
   "ways": {
     "sftp": "透過 SFTP 複製",
@@ -74,11 +75,18 @@
   },
   "list": {
     "description": "qui 移到其他實例的種子，以及「匯出到實例」規則的執行紀錄。",
-    "empty": "尚無傳輸。",
     "pages": "清單分頁",
     "range": "第 {{from}}–{{to}} 項，共 {{total}} 項",
     "previous": "上一頁",
-    "next": "下一頁"
+    "next": "下一頁",
+    "nothing": {
+      "all": "尚無傳輸",
+      "active": "沒有進行中的傳輸",
+      "waiting": "沒有等待中的傳輸",
+      "finished": "尚無已完成的傳輸",
+      "failed": "沒有失敗的傳輸"
+    },
+    "nothingHint": "可在種子選單中選擇「傳輸到實例…」，或透過「匯出到實例」規則開始傳輸。"
   },
   "bulk": {
     "label": "已選列",
@@ -174,7 +182,12 @@
       "auto": "自動",
       "copy": "透過 qui 複製",
       "bittorrent": "傳輸種子"
-    }
+    },
+    "categoryNeedsTarget": "請先選擇目標實例。",
+    "moreOptions": "更多選項",
+    "moreOptionsHint": "儲存路徑、分類、標籤、方式、保持停止",
+    "changedCount_one": "已變更 {{count}} 項",
+    "changedCount_other": "已變更 {{count}} 項"
   },
   "dialog": {
     "title": "傳輸到另一個實例",
@@ -184,7 +197,8 @@
     "start": "開始傳輸",
     "starting": "正在開始…",
     "started": "{{name}} 的傳輸正在排隊等候。",
-    "cancel": "關閉"
+    "cancel": "關閉",
+    "showTransfers": "查看傳輸"
   },
   "summary": {
     "title": "摘要",

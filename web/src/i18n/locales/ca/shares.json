@@ -51,7 +51,6 @@
     "description_one": "Dona els fitxers de {{name}} a algú el client del qual qui no gestiona.",
     "description_other": "Dona els fitxers de {{count}} torrents a algú el client del qual qui no gestiona. Cada torrent té la seva pròpia Compartició.",
     "cancel": "Cancel·la",
-    "create": "Crea",
     "done": "Fet",
     "warning": "El teu amic veu l'adreça IP del teu client. Qualsevol persona que tingui el .torrent pot baixar fins que acabi la Compartició.",
     "refused": "No compartit",
@@ -69,7 +68,9 @@
       "copyMessage": "Copia el missatge",
       "copied": "S'ha copiat el missatge",
       "copyFailed": "No s'ha pogut copiar el missatge"
-    }
+    },
+    "create_one": "Crea la Compartició",
+    "create_other": "Crea {{count}} Comparticions"
   },
   "message": {
     "intro": "Comparteixo «{{name}}» ({{size}}) amb tu. Obre el fitxer .torrent adjunt en un client BitTorrent, com ara qBittorrent, Transmission o Deluge, per baixar-lo directament de mi. Deixa de funcionar el {{date}}.",
@@ -89,7 +90,7 @@
     "connectedPeers": "Parells connectats",
     "noPeers": "Encara cap",
     "unlock": "Desbloqueja",
-    "stop": "Atura",
+    "stop": "Atura…",
     "remove": "Suprimeix",
     "state": {
       "active": "Activa",
@@ -105,6 +106,17 @@
       "torrent_moved": "El torrent s'ha mogut.",
       "files_renamed": "Els fitxers del torrent s'han reanomenat.",
       "share_torrent_gone": "El torrent de la Compartició ja no és al client."
+    },
+    "emptyHow": "Selecciona torrents a la llista de torrents i tria Comparteix.",
+    "stopConfirm": {
+      "title": "Vols aturar aquesta Compartició?",
+      "description": "El destinatari ja no podrà baixar {{name}} amb aquesta Compartició. Una Compartició aturada no torna a començar.",
+      "confirm": "Atura la Compartició"
+    },
+    "failed": {
+      "unlock": "No s'ha pogut desbloquejar la Compartició",
+      "stop": "No s'ha pogut aturar la Compartició",
+      "remove": "No s'ha pogut suprimir la Compartició"
     }
   }
 }

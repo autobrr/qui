@@ -51,7 +51,6 @@
     "description_one": "Give the files of {{name}} to someone whose client qui does not manage.",
     "description_other": "Give the files of {{count}} torrents to someone whose client qui does not manage. Each torrent gets its own Share.",
     "cancel": "Cancel",
-    "create": "Create",
     "done": "Done",
     "warning": "Your friend sees the IP address of your client. Anyone who has the .torrent can download until the Share ends.",
     "refused": "Not shared",
@@ -69,7 +68,9 @@
       "copyMessage": "Copy message",
       "copied": "Message copied",
       "copyFailed": "Failed to copy the message"
-    }
+    },
+    "create_one": "Create Share",
+    "create_other": "Create {{count}} Shares"
   },
   "message": {
     "intro": "I am sharing \"{{name}}\" ({{size}}) with you. Open the attached .torrent file in a BitTorrent client, such as qBittorrent, Transmission, or Deluge, to download it from me. It stops working on {{date}}.",
@@ -89,7 +90,7 @@
     "connectedPeers": "Connected peers",
     "noPeers": "None yet",
     "unlock": "Unlock",
-    "stop": "Stop",
+    "stop": "Stop…",
     "remove": "Remove",
     "state": {
       "active": "Active",
@@ -105,6 +106,17 @@
       "torrent_moved": "The torrent was moved.",
       "files_renamed": "The files of the torrent were renamed.",
       "share_torrent_gone": "The Share torrent is gone from the client."
+    },
+    "emptyHow": "Select torrents in the torrent list and pick Share.",
+    "stopConfirm": {
+      "title": "Stop this Share?",
+      "description": "The recipient can no longer download {{name}} through this Share. A stopped Share does not start again.",
+      "confirm": "Stop Share"
+    },
+    "failed": {
+      "unlock": "Could not unlock the Share",
+      "stop": "Could not stop the Share",
+      "remove": "Could not remove the Share"
     }
   }
 }

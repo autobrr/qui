@@ -15,6 +15,7 @@ import { useIncognito } from "@/lib/incognito"
 import { transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangle, ChevronDown, Info, Loader2, ShieldCheck } from "lucide-react"
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
@@ -41,6 +42,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const instanceName = useInstanceName()
   const shownName = incognito.torrentName({ hash, name })
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const stacked = useMediaQuery(BELOW_LG_QUERY)
   const { instances } = useInstances()
   const targets = useMemo(() => instances?.filter(instance => instance.id !== sourceInstanceId), [instances, sourceInstanceId])
@@ -59,7 +61,9 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const start = useMutation({
     mutationFn: (req: TransferRequest) => transfersApi.start(req),
     onSuccess: () => {
-      toast.success(t("dialog.started", { name: shownName }))
+      toast.success(t("dialog.started", { name: shownName }), {
+        action: { label: t("dialog.showTransfers"), onClick: () => void navigate({ to: "/transfers" }) },
+      })
       void queryClient.invalidateQueries({ queryKey: ["transfers", "list"] })
     },
     onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
@@ -73,7 +77,6 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
 
   const settled = request !== null && JSON.stringify(request) === JSON.stringify(debounced)
   const current = settled && summary.isSuccess && !summary.isFetching && !summary.isPlaceholderData
-  const canStart = current && !start.isPending
 
   let state: SummaryState
   if (request === null) state = { kind: "pickTarget" }
@@ -125,8 +128,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
           </div>
           <div className="flex gap-2 sm:justify-end">
             <Button variant="outline" className="h-11 px-5 sm:h-10" onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
-            <Button className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none" disabled={!canStart} onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}>
-              {start.isPending && <Loader2 className="animate-spin" aria-hidden />}
+            <Button className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none" disabled={!current} pending={start.isPending} onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}>
               {start.isPending ? t("dialog.starting") : t("dialog.start")}
             </Button>
           </div>

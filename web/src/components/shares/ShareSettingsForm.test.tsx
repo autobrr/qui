@@ -95,6 +95,22 @@ describe("ShareSettingsForm", () => {
     expect(await screen.findByText("New Shares use qui's tracker.")).not.toBeNull()
   })
 
+  it("keeps Save off until a value changes, and marks the form unsaved until the save lands", async () => {
+    renderForm()
+    await screen.findByLabelText("Port")
+    const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" })
+    expect(save().disabled).toBe(true)
+    expect(screen.queryByText("Unsaved changes")).toBeNull()
+
+    type("Trusted proxies", "10.0.0.0/8 ")
+    expect(save().disabled).toBe(false)
+    expect(screen.getByText("Unsaved changes")).not.toBeNull()
+    fireEvent.click(save())
+
+    await waitFor(() => expect(screen.queryByText("Unsaved changes")).toBeNull())
+    expect(save().disabled).toBe(true)
+  })
+
   it("switches to an outside tracker and closes qui's port", async () => {
     stored = { ...defaults, port: 6969, publicAddress: "https://share.example.com", trackerInUse: "own" }
     renderForm()

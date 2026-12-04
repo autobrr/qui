@@ -4,7 +4,8 @@
  */
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { ArticlesPanel, FeedTree } from "@/pages/RSSPage"
+import { ArticlesPanel } from "@/components/rss/ArticlesPanel"
+import { FeedTree } from "@/components/rss/FeedTree"
 import type { RSSArticle } from "@/types"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -24,7 +25,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en", resolvedLanguage: "en" } }),
 }))
 
 vi.mock("@/hooks/useDateTimeFormatters", () => ({
@@ -33,7 +34,7 @@ vi.mock("@/hooks/useDateTimeFormatters", () => ({
 
 vi.mock("@/hooks/useRSS", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/hooks/useRSS")>(),
-  useMarkRSSAsRead: () => ({ mutateAsync: mocks.markAsRead }),
+  useMarkRSSAsRead: () => ({ mutate: mocks.markAsRead }),
 }))
 
 vi.mock("@tanstack/react-virtual", () => ({

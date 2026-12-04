@@ -58,7 +58,7 @@ The articles panel lists the articles of the selected feed, newest first. The se
 
 Each article has these actions:
 
-- **Download torrent** opens the Add Torrent dialog and fills in the torrent URL.
+- **Add torrent** opens the Add Torrent dialog and fills in the torrent URL.
 - **Open link** opens the article link in a new browser tab.
 - **Mark as read** clears the unread state of one article. **Mark all as read** clears the whole feed.
 
@@ -85,6 +85,8 @@ Click **Add Rule** to create a rule, or click the pencil icon to edit one. A rul
 | Ignore subsequent matches for | Days to ignore new matches after a match, default 0 |
 | Torrent Content Layout | Original, create subfolder, no subfolder, or the global qBittorrent value |
 | Add Stopped | Adds matched torrents in the stopped state, or uses the global value |
+
+Episode Filter, Smart Episode Filter, Ignore subsequent matches for, Torrent Content Layout, and Add Stopped are under **Advanced** in the dialog.
 
 If a rule matched before, the edit dialog shows the **Last Match** date.
 
