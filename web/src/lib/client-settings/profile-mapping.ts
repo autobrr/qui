@@ -6,6 +6,7 @@
 import {
   DEFAULT_DISPLAY_PROFILE_ENTRY,
   DEFAULT_DISPLAY_PROFILE_ID,
+  DISPLAY_PROFILE_NAME_MAX_LENGTH,
   newDisplayProfileEntry,
   parseDisplayProfileEntry,
   validateDisplayProfileName,
@@ -274,10 +275,26 @@ export function deleteDisplayProfile(profileId: string): () => string {
 
 function restoreDisplayProfile(entry: string, values: readonly [string, string][], pick: boolean): string {
   const id = randomProfileId()
+  const named = withFreeName(entry)
   for (const [key, raw] of values) writeRaw(profileValueKey(id, key), raw)
-  writeRaw(profileEntryKey(id), entry)
+  writeRaw(profileEntryKey(id), named)
   if (pick) pickDisplayProfile(id)
   return id
+}
+
+function withFreeName(raw: string): string {
+  const entry = parseDisplayProfileEntry(raw)
+  if (!entry) return raw
+  const { profiles } = getDisplayProfiles()
+  const base = entry.name.trim()
+  let name = base
+  for (let n = 2; validateDisplayProfileName(name, profiles) === "duplicate"; n++) {
+    const suffix = ` ${n}`
+    name = [...base].slice(0, DISPLAY_PROFILE_NAME_MAX_LENGTH - suffix.length).join("").trimEnd() + suffix
+  }
+  if (name === base) return raw
+  const stored: object = JSON.parse(raw)
+  return JSON.stringify({ ...stored, name })
 }
 
 function updateDisplayProfileEntry(profile: DisplayProfile, change: Partial<DisplayProfileEntry>): void {

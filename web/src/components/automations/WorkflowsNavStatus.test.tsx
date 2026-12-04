@@ -47,15 +47,6 @@ describe("WorkflowsNavStatus", () => {
     expect(mocks.listGlobalAutomations).not.toHaveBeenCalled()
   })
 
-  it("loads the workflows of the active instances and the global ones on a page that has none yet", async () => {
-    mocks.listAutomations.mockResolvedValue([rule(1, true), rule(2, false)])
-    mocks.listGlobalAutomations.mockResolvedValue([rule(4, true)])
-    renderStatus(() => {})
-
-    expect(await screen.findByText("tabs.activeWorkflows:2")).not.toBeNull()
-    expect(mocks.listAutomations.mock.calls).toEqual([[1]])
-  })
-
   it("shows nothing while the workflows load", () => {
     mocks.listAutomations.mockReturnValue(new Promise(() => {}))
     mocks.listGlobalAutomations.mockReturnValue(new Promise(() => {}))

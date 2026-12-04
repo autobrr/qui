@@ -8,11 +8,12 @@ import { AddTorrentDialog, type AddTorrentDropPayload } from "@/components/torre
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAuth } from "@/hooks/useAuth"
-import { useInstances } from "@/hooks/useInstances"
+import { instanceStatusKey, useInstances } from "@/hooks/useInstances"
 import { clearAddIntent, storeAddIntent } from "@/lib/add-intent"
 import { consumeLaunchQueueEvent, subscribeLaunchQueueEvents, type LaunchQueueEvent } from "@/lib/launch-queue"
 import { normalizeMagnetLink } from "@/lib/magnet"
 import type { InstanceResponse } from "@/types"
+import { useIsMutating } from "@tanstack/react-query"
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -40,6 +41,7 @@ function AddTorrentHandler() {
   const { magnet: magnetParam, url, instance, expectingFiles: expectingFilesParam } = Route.useSearch()
   const navigate = useNavigate()
   const { instances, isLoading: instancesLoading } = useInstances()
+  const enablingInstance = useIsMutating({ mutationKey: instanceStatusKey }) > 0
 
   const expectingFiles = expectingFilesParam === "true"
   const magnet = normalizeMagnetLink(magnetParam) ?? normalizeMagnetLink(url) ?? undefined
@@ -154,7 +156,7 @@ function AddTorrentHandler() {
     return <AddStage label={t("addRoute.stage.instances", { ns: "torrents" })} />
   }
 
-  if (activeInstances.length === 0) {
+  if (activeInstances.length === 0 || enablingInstance) {
     return <NoActiveInstance instances={instances ?? []} onCancel={handleCancel} />
   }
 

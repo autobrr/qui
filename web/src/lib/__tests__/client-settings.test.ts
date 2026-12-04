@@ -332,6 +332,25 @@ describe("push queue", () => {
     expect(JSON.parse(fetchMock.mock.calls[4][1].body)).toEqual({ "qui-test-bool": "true" })
     expect(dismiss).toHaveBeenCalledWith(options?.id)
   })
+
+  it("takes the sync warning down when another browser deletes the profile that held every unsaved change", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const warning = vi.spyOn(toast, "warning")
+    const dismiss = vi.spyOn(toast, "dismiss")
+    seedAndMarkReady({})
+    const laptop = createDisplayProfile("Laptop")
+    await vi.runAllTimersAsync()
+    fetchMock.mockResolvedValue({ ok: false, status: 500 })
+    writeClientSetting("qui-sidebar-icon-only", true)
+    await vi.advanceTimersByTimeAsync(805 + 2_000)
+    expect(warning).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      applyServerSettings({ [`qui-display-profile-deleted:${laptop}`]: "1", [`qui-display-profile-entry:${laptop}`]: "" })
+    })
+
+    expect(dismiss).toHaveBeenCalledWith(warning.mock.calls[0][1]?.id)
+  })
 })
 
 describe("large batches", () => {
@@ -972,6 +991,24 @@ describe("display profiles", () => {
     expect(getDisplayProfiles().active.id).toBe(restored)
     expect(result.current[0]).toBe(true)
     expect(getDisplayProfiles().profiles.some((candidate) => candidate.id === laptop)).toBe(false)
+  })
+
+  it("the restore gives the profile a free name when another profile took its name after the delete", () => {
+    const phone = createDisplayProfile("Phone")
+    const laptop = createDisplayProfile("Laptop")
+    const long = createDisplayProfile("A name that is exactly 32 chars!")
+    const restorePhone = deleteDisplayProfile(phone)
+    const restoreLong = deleteDisplayProfile(long)
+    renameDisplayProfile(laptop, "phone")
+    createDisplayProfile("A name that is exactly 32 chars!")
+
+    const restoredPhone = restorePhone()
+    const restoredLong = restoreLong()
+
+    const names = getDisplayProfiles().profiles.map((profile) => profile.name)
+    expect(getDisplayProfiles().profiles.find((profile) => profile.id === restoredPhone)?.name).toBe("Phone 2")
+    expect(getDisplayProfiles().profiles.find((profile) => profile.id === restoredLong)?.name).toBe("A name that is exactly 32 char 2")
+    expect(new Set(names.map((name) => name.toLocaleLowerCase())).size).toBe(names.length)
   })
 
   it("a browser on a profile that another browser deleted moves to Default, drops its unsaved writes, and keeps the outbox right", async () => {

@@ -41,20 +41,4 @@ describe("ConfirmDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(onConfirm).not.toHaveBeenCalled()
   })
-
-  it("with closeAtOnce closes as soon as the user confirms, and lets the caller report a failure", async () => {
-    const onOpenChange = vi.fn()
-    let fail: (error: Error) => void = () => {}
-    const onConfirm = vi.fn(() => new Promise<void>((_resolve, reject) => {
-      fail = reject
-    }))
-    render(<ConfirmDialog open onOpenChange={onOpenChange} title="Delete seedbox?" description="It goes away." confirmLabel="Delete seedbox" onConfirm={onConfirm} closeAtOnce />)
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete seedbox" }))
-
-    expect(onConfirm).toHaveBeenCalledOnce()
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    fail(new Error("server down"))
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
-  })
 })

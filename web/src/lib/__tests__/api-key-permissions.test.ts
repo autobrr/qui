@@ -116,18 +116,12 @@ describe("keyAccessReducer", () => {
 })
 
 describe("matchingTemplate", () => {
-  it("names the template whose access the key holds", () => {
+  it("names the template whose access the key holds, and none for more, other, or refused access", () => {
     expect(matchingTemplate([{ area: "crossSeed", level: "run" }], [])).toBe("autobrr")
     expect(matchingTemplate([{ area: "torrents", level: "write" }, { area: "instances", level: "read" }], [2])).toBe("quiExtension")
-  })
-
-  it("names no template for a key that holds more or other access", () => {
     expect(matchingTemplate(everything, [])).toBeNull()
     expect(matchingTemplate([{ area: "instances", level: "read" }, { area: "logs", level: "read" }], [])).toBeNull()
     expect(matchingTemplate([], [])).toBeNull()
-  })
-
-  it("names no template whose tool refuses the Instance limit of the key", () => {
     expect(matchingTemplate([{ area: "dirScan", level: "run" }], [1])).toBeNull()
   })
 })

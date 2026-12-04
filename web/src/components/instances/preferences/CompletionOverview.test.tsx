@@ -8,7 +8,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import type { Instance } from "@/types"
+import { api } from "@/lib/api"
+import type { Instance, InstanceCrossSeedCompletionSettings } from "@/types"
 
 const mocks = vi.hoisted(() => ({
   instances: { instances: [{ id: 1, name: "music", isActive: true }] },
@@ -121,5 +122,33 @@ describe("CompletionOverview", () => {
 
     fireEvent.change(delay, { target: { value: "0" } })
     expect(screen.queryByText("crossseed:form.unsavedShort")).toBeNull()
+  })
+
+  it("keeps an edit made while the switch that turns it on is still saving", async () => {
+    vi.spyOn(api, "getInstanceCompletionSettings").mockResolvedValue({
+      instanceId: 1, enabled: false, categories: [], tags: [], excludeCategories: [], excludeTags: [],
+      indexerIds: [], gazelleSites: [], bypassTorznabCache: false, delaySeconds: 0,
+    })
+    let answer: (settings: InstanceCrossSeedCompletionSettings) => void = () => {}
+    mocks.updateSettings.mockReset()
+    mocks.updateSettings.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <CompletionOverview />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(await screen.findByText("music"))
+    const toggle = await screen.findByRole("switch", { name: "music" })
+    await waitFor(() => expect(toggle.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(toggle)
+    fireEvent.change(await screen.findByLabelText("preferences.completionOverview.searchDelay"), { target: { value: "30" } })
+
+    answer({ instanceId: 1, ...mocks.updateSettings.mock.calls[0][1] })
+    await waitFor(() => expect(screen.getByRole("switch", { name: "music" }).getAttribute("aria-busy")).toBeNull())
+    expect(screen.getByLabelText<HTMLInputElement>("preferences.completionOverview.searchDelay").value).toBe("30")
   })
 })

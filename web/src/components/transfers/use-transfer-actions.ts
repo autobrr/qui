@@ -73,7 +73,7 @@ export function useTransferActions(rows: readonly TransferRow[], onBulkDone: () 
     mutationFn: ({ request }: BulkRun) => transfersApi.bulk(request),
     onMutate: ({ request, rows: gone, drop }) => request.action === "remove" ? dropRows(drop, gone) : undefined,
     onSuccess: (result, { request, unfit, rows: acted }) => {
-      if (request.action === "cancel") markCancelled("ids" in request ? request.ids : acted.map(row => row.id))
+      if (request.action === "cancel" && result.failed === 0 && result.skipped === 0) markCancelled("ids" in request ? request.ids : acted.map(row => row.id))
       reportBulk(request.action, { ...result, skipped: result.skipped + unfit })
       onBulkDone()
     },

@@ -150,22 +150,20 @@ describe("TagEditorDialog", () => {
     selectionRequest: { instanceId: 1, hashes: [], selectAll: true, filters: makeFilters(), search: "", excludeHashes: [] },
   })
 
-  it("holds the tag list shape with the known tags while the Select all tags load", async () => {
+  it("holds the tag list shape with the known tags while the Select all tags load, and shows them at once on a second open", async () => {
     api.getTorrentField.mockClear()
-    render(<TagEditorDialog {...selectAllProps(true)} />, { wrapper: withQueryClient() })
+    let answer: (value: { values: string[]; total: number }) => void = () => {}
+    api.getTorrentField.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+    const wrapper = withQueryClient()
+    const { rerender } = render(<TagEditorDialog {...selectAllProps(true)} />, { wrapper })
 
     await waitFor(() => expect(api.getTorrentField).toHaveBeenCalledTimes(1))
     expect(screen.getByText("alpha")).toBeTruthy()
     expect(screen.getByText("beta")).toBeTruthy()
     expect(screen.getByRole("button", { name: "dialogs.tagEditor.clearAll" }).hasAttribute("disabled")).toBe(true)
     expect(screen.queryByText("dialogs.tagEditor.off")).toBeNull()
-  })
 
-  it("shows the Select all tags at once on a second open", async () => {
-    api.getTorrentField.mockClear()
-    api.getTorrentField.mockImplementationOnce(() => Promise.resolve({ values: ["alpha"], total: 7500 }))
-    const wrapper = withQueryClient()
-    const { rerender } = render(<TagEditorDialog {...selectAllProps(true)} />, { wrapper })
+    answer({ values: ["alpha"], total: 7500 })
     await screen.findByText("dialogs.tagEditor.mixed")
 
     rerender(<TagEditorDialog {...selectAllProps(false)} />)
