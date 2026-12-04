@@ -5,6 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { HttpResponse, http } from "msw"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -12,7 +13,8 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { formatNarrowAge } from "@/lib/dateTimeUtils"
 import { DEFAULT_SORT, resultKey, type AddedResults } from "@/lib/search-results"
-import type { InstanceResponse, TorznabSearchResult } from "@/types"
+import { server } from "@/test/msw/server"
+import type { InstanceResponse, PreferenceField, TorznabSearchResult } from "@/types"
 
 import { SearchResults } from "./SearchResults"
 
@@ -75,6 +77,13 @@ function renderResults(results: TorznabSearchResult[], onAdd = vi.fn(), onOpenIn
   return onAdd
 }
 
+function servePreferences() {
+  server.use(http.get("*/api/instances/:instanceId/preferences", ({ params }) => {
+    const field: PreferenceField = { key: "save_path", value: `/data/${String(params.instanceId)}`, tab: "downloads", section: "saving", control: "path" }
+    return HttpResponse.json([field])
+  }))
+}
+
 const box = (title: string) => screen.getByRole("checkbox", { name: title })
 const openMenu = (trigger: HTMLElement) => fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
 
@@ -96,30 +105,31 @@ describe("SearchResults", () => {
     expect(onAdd.mock.calls[0][1]).toBe(2)
   })
 
-  it("loads the preferences of an instance once a pointer or focus reaches its Add item", () => {
-    const prefetch = vi.spyOn(queryClient, "prefetchQuery").mockResolvedValue()
+  it("loads the preferences of an instance once a pointer or focus reaches its Add item", async () => {
+    servePreferences()
     renderResults([first])
 
     fireEvent.click(box(first.title))
     openMenu(within(screen.getByRole("region", { name: "Selected results" })).getByRole("button", { name: /^Add/ }))
     fireEvent.pointerEnter(screen.getByRole("menuitem", { name: /Stub 2/ }))
-    expect(prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ["instance-preferences", 2] }))
+    await waitFor(() => expect(queryClient.getQueryData(["instance-preferences", 2])).toEqual({ save_path: "/data/2" }))
+    expect(queryClient.getQueryData(["instance-preferences", 1])).toBeUndefined()
 
     fireEvent.focus(screen.getByRole("menuitem", { name: /Stub 1/ }))
-    expect(prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ["instance-preferences", 1] }))
+    await waitFor(() => expect(queryClient.getQueryData(["instance-preferences", 1])).toEqual({ save_path: "/data/1" }))
   })
 
-  it("loads the preferences of the only instance once a pointer or focus reaches the Add button", () => {
-    const prefetch = vi.spyOn(queryClient, "prefetchQuery").mockResolvedValue()
+  it("loads the preferences of the only instance once a pointer or focus reaches the Add button", async () => {
+    servePreferences()
     renderResults([first], vi.fn(), vi.fn(), [instances[1]])
 
     fireEvent.pointerEnter(screen.getByRole("button", { name: "Add to Stub 2" }))
-    expect(prefetch).toHaveBeenCalledTimes(1)
-    expect(prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ["instance-preferences", 2] }))
+    await waitFor(() => expect(queryClient.getQueryData(["instance-preferences", 2])).toEqual({ save_path: "/data/2" }))
 
+    queryClient.removeQueries({ queryKey: ["instance-preferences", 2] })
     fireEvent.click(box(first.title))
     fireEvent.focus(within(screen.getByRole("region", { name: "Selected results" })).getByRole("button", { name: "Add 1 to Stub 2" }))
-    expect(prefetch).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(queryClient.getQueryData(["instance-preferences", 2])).toEqual({ save_path: "/data/2" }))
   })
 
   it("ticks the range from the row ticked before, also when React renders both ticks at once", () => {
