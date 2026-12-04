@@ -279,7 +279,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
             {sortHeader("name", t("fileTable.headers.name"), "flex-1")}
             {sortHeader("progress", t("fileTable.headers.progress"), "w-28 shrink-0")}
             {sortHeader("size", t("fileTable.headers.size"), "w-24 shrink-0 justify-end")}
-            {supportsFilePriority && sortHeader("priority", t("filePriority.header"), "w-36 shrink-0")}
+            {supportsFilePriority && sortHeader("priority", t("filePriority.header"), "w-40 shrink-0")}
             {withActions && <div className="w-9 shrink-0" />}
           </div>
           <div
@@ -383,7 +383,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                     {formatBytes(node.totalSize)}
                   </div>
                   {supportsFilePriority && (
-                    <div className="w-36 px-2 shrink-0 flex items-center">
+                    <div className="w-40 px-2 shrink-0 flex items-center">
                       <FilePrioritySelect
                         value={node.priority}
                         className="w-full"
