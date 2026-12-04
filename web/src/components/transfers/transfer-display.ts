@@ -62,6 +62,16 @@ export function shownSteps(steps: TransferStep[]): TransferStep[] {
 
 const endStates = new Set(["done", "failed", "cancelled"])
 
+const runningStepKeys = new Set(["prepare", "copyHardlink", "check", "checkFiles", "checkPartials", "place", "after", "removePlaced", "fallBackToSftp"])
+
+const runningStates = new Set(["copying", "checking", "finishing"])
+
+export function rowStepKey(row: TransferRow): string | null {
+  if (!runningStates.has(row.state) || !Object.hasOwn(stepKeys, row.step) || row.step === "start") return null
+  const key = stepKeys[row.step]
+  return runningStepKeys.has(key) ? `currentSteps.${key}` : `steps.${key}`
+}
+
 export function stepKey(name: string): string | null {
   if (endStates.has(name)) return `states.${name}`
   return Object.hasOwn(stepKeys, name) ? `steps.${stepKeys[name]}` : null

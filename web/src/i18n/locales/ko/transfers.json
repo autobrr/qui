@@ -216,5 +216,16 @@
     "crossSeedsStayForced_other": "크로스시드 {{count}}개는 {{source}}에 남습니다. 하드링크로 이 파일을 읽는데, 전송 토렌트는 하드링크를 만들 수 없습니다. 함께 옮기려면 방식에서 \"자동\" 또는 \"qui를 통해 복사\"를 선택하세요.",
     "crossSeed": "크로스시드",
     "crossSeedInstance": "{{instance}}(으)로"
+  },
+  "currentSteps": {
+    "prepare": "양쪽 준비 중",
+    "copyHardlink": "하드링크 복사 중",
+    "check": "대상에서 확인 중",
+    "checkFiles": "대상에서 파일 확인 중",
+    "checkPartials": "대상에서 일부만 받은 파일 확인 중",
+    "place": "파일 배치 중",
+    "after": "원본 처리 중",
+    "removePlaced": "배치한 파일 제거 중",
+    "fallBackToSftp": "대신 SFTP로 복사 중"
   }
 }

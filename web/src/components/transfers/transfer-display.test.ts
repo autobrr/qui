@@ -7,14 +7,14 @@ import { describe, expect, it } from "vitest"
 
 import type { TransferRow } from "@/lib/transfers-api"
 
-import { canRetry, percentOf, timeLeftMs } from "./transfer-display"
+import { canRetry, percentOf, rowStepKey, timeLeftMs } from "./transfer-display"
 
 function row(edit: Partial<TransferRow>): TransferRow {
   return {
     id: 1, kind: "transfer", way: "sftp", state: "waiting", startedBy: "user", ruleId: null, ruleName: "",
     sourceInstanceId: 1, targetInstanceId: 2, hash: "aaaa", name: "Show.S01.1080p-GRP", torrents: 1, size: 0,
     after: "removeWithFiles", leaveStopped: false, retryAt: null, failureClass: "", failureReason: "",
-    createdAt: "2026-11-17T10:00:00Z", finishedAt: null, hints: [], progress: null,
+    createdAt: "2026-11-17T10:00:00Z", finishedAt: null, hints: [], step: "", progress: null,
     ...edit,
   }
 }
@@ -36,5 +36,19 @@ describe("the progress of a row", () => {
   it("knows the time left only with a speed", () => {
     expect(timeLeftMs({ done: 400, total: 1000, speed: 200 })).toBe(3000)
     expect(timeLeftMs({ done: 400, total: 1000, speed: 0 })).toBeNull()
+  })
+})
+
+describe("the step of a row", () => {
+  it("names the step a running row is at, in the present for a step that the details name in the past", () => {
+    expect(rowStepKey(row({ state: "finishing", step: "remove from source" }))).toBe("steps.removeFromSource")
+    expect(rowStepKey(row({ state: "checking", step: "check on the target" }))).toBe("currentSteps.check")
+    expect(rowStepKey(row({ state: "finishing", step: "added" }))).toBe("steps.added")
+  })
+
+  it("names no step for a row that does not run, a step it does not know, or the start", () => {
+    expect(rowStepKey(row({ state: "failed", step: "copy the missing files" }))).toBeNull()
+    expect(rowStepKey(row({ state: "copying", step: "teleport" }))).toBeNull()
+    expect(rowStepKey(row({ state: "copying", step: "start" }))).toBeNull()
   })
 })

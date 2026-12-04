@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,6 +59,7 @@ type Row struct {
 	CreatedAt        time.Time
 	FinishedAt       time.Time
 	Hints            []Hint
+	Step             string
 }
 
 type Counts struct {
@@ -75,7 +77,7 @@ type List struct {
 func (s *Store) List(ctx context.Context, filter Filter, limit, offset int) (*List, error) {
 	query := `SELECT t.id, t.kind, t.way, t.state, t.started_by, t.rule_id, t.source_instance_id, t.target_instance_id,
 			m.hash, m.name, (SELECT COUNT(*) FROM torrent_transfer_members c WHERE c.transfer_id = t.id),
-			t.size, t.options_json, t.log_json, t.retry_at, t.failure_class, t.failure_reason, t.created_at, t.finished_at
+			t.size, t.options_json, t.log_json, t.steps_json, t.retry_at, t.failure_class, t.failure_reason, t.created_at, t.finished_at
 		FROM torrent_transfers t
 		JOIN torrent_transfer_members m ON m.transfer_id = t.id AND m.position = 0`
 	clause, args := whereState(filter, "t.state")
@@ -139,12 +141,12 @@ func scanRow(rows *sql.Rows) (Row, error) {
 		r                           Row
 		kind, way, state, startedBy string
 		ruleID                      sql.NullInt64
-		options, logLines           string
+		options, logLines, steps    string
 		failureClass                string
 		retryAt, finishedAt         sql.NullTime
 	)
 	if err := rows.Scan(&r.ID, &kind, &way, &state, &startedBy, &ruleID, &r.SourceInstanceID, &r.TargetInstanceID,
-		&r.Hash, &r.Name, &r.Torrents, &r.Size, &options, &logLines, &retryAt, &failureClass, &r.FailureReason, &r.CreatedAt, &finishedAt); err != nil {
+		&r.Hash, &r.Name, &r.Torrents, &r.Size, &options, &logLines, &steps, &retryAt, &failureClass, &r.FailureReason, &r.CreatedAt, &finishedAt); err != nil {
 		return Row{}, fmt.Errorf("list transfers: %w", err)
 	}
 	r.Kind, r.Way, r.State, r.StartedBy, r.FailureClass = Kind(kind), Way(way), State(state), StartedBy(startedBy), FailureClass(failureClass)
@@ -164,7 +166,23 @@ func scanRow(rows *sql.Rows) (Row, error) {
 			r.Hints = append(r.Hints, *line.Hint)
 		}
 	}
+	if r.State != StateDone && r.State != StateCancelled {
+		var trail []Step
+		if err := json.Unmarshal([]byte(steps), &trail); err != nil {
+			return Row{}, fmt.Errorf("decode transfer %d: %w", r.ID, err)
+		}
+		r.Step = LastStep(trail)
+	}
 	return r, nil
+}
+
+func LastStep(steps []Step) string {
+	for _, step := range slices.Backward(steps) {
+		if step.Name != stepNames {
+			return step.Name
+		}
+	}
+	return ""
 }
 
 func (s *Store) counts(ctx context.Context) (Counts, error) {

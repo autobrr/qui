@@ -11,7 +11,7 @@ import { cn, formatBytes } from "@/lib/utils"
 import { Ban, CircleCheck, CircleX, Clock, Loader2, type LucideIcon } from "lucide-react"
 import { Fragment } from "react"
 import { useTranslation } from "react-i18next"
-import { percentOf, timeLeftMs, waitsForRetry } from "./transfer-display"
+import { percentOf, rowStepKey, timeLeftMs, waitsForRetry } from "./transfer-display"
 
 export type ShownState = TransferState | "cancelling"
 
@@ -64,6 +64,13 @@ export function StateDetail({ row }: { row: TransferRow }) {
     return <div className="mt-1 text-xs text-muted-foreground">{t("row.retryAt", { time: formatRelativeTime(row.retryAt) })}</div>
   }
   return null
+}
+
+export function StepNote({ row }: { row: TransferRow }) {
+  const { t } = useTranslation("transfers")
+  const key = rowStepKey(row)
+  if (key === null) return null
+  return <div className="mt-1 text-xs text-muted-foreground">{t(key)}</div>
 }
 
 export function StartedBy({ row }: { row: TransferRow }) {

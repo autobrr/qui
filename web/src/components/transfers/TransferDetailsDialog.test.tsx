@@ -23,7 +23,7 @@ function row(edit: Partial<TransferRow>): TransferRow {
     id: 2, kind: "transfer", way: "sftp", state: "failed", startedBy: "user", ruleId: null, ruleName: "",
     sourceInstanceId: 1, targetInstanceId: 2, hash: "aaaa", name: "Film.2019.2160p-ABC", torrents: 1, size: 0,
     after: "removeWithFiles", leaveStopped: false, retryAt: null, failureClass: "permanent", failureReason: "A file on the target does not match.",
-    createdAt: "2026-11-17T10:00:00Z", finishedAt: "2026-11-17T11:00:00Z", hints: [], progress: null,
+    createdAt: "2026-11-17T10:00:00Z", finishedAt: "2026-11-17T11:00:00Z", hints: [], step: "", progress: null,
     ...edit,
   }
 }

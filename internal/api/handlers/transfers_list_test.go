@@ -60,6 +60,17 @@ func TestTheTransferListAnswersOnePage(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	require.Equal(t, []int64{ids[2], ids[1], ids[0]}, rowIDs(res), "without a limit, the first page of the default size")
 
+	copying, err := store.Get(t.Context(), ids[2])
+	require.NoError(t, err)
+	copying.State = transfer.StateFinishing
+	copying.Steps = append(copying.Steps, transfer.Step{Name: "remove from source", Detail: "Show.S01.1080p-GRP/episode.mkv"})
+	require.NoError(t, store.Save(t.Context(), copying))
+	rec := httptest.NewRecorder()
+	h.List(rec, httptest.NewRequest(http.MethodGet, "/api/transfers?limit=1", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"step":"remove from source"`, "a row names the step it is at")
+	require.NotContains(t, rec.Body.String(), "Show.S01.1080p-GRP", "a row leaves out the detail of the step")
+
 	for _, query := range []string{"?limit=0", "?limit=501", "?limit=many", "?offset=-1", "?offset=next"} {
 		code, _ := list(query)
 		require.Equal(t, http.StatusBadRequest, code, query)

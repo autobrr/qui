@@ -216,5 +216,16 @@
     "crossSeedsStayForced_other": "{{count}} 个辅种会留在 {{source}}。它们通过硬链接读取这些文件，而传输种子无法创建硬链接。若要一并传输，请选择方式“自动”或“通过 qui 复制”。",
     "crossSeed": "辅种",
     "crossSeedInstance": "添加到 {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "正在准备两端",
+    "copyHardlink": "正在复制硬链接",
+    "check": "正在目标上校验",
+    "checkFiles": "正在目标上检查文件",
+    "checkPartials": "正在目标上检查不完整的文件",
+    "place": "正在放置文件",
+    "after": "正在处理来源",
+    "removePlaced": "正在移除放置的文件",
+    "fallBackToSftp": "正在改为通过 SFTP 复制"
   }
 }

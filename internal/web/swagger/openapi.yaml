@@ -11122,6 +11122,7 @@ components:
         - createdAt
         - finishedAt
         - hints
+        - step
         - progress
       properties:
         id:
@@ -11206,6 +11207,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TransferHint'
+        step:
+          type: string
+          description: >-
+            The name of the last step the Transfer recorded, empty when it has none or has ended as done or cancelled.
+            Known names: start, prepare, pass by BitTorrent, passed by BitTorrent, fall back to SFTP, copy a hardlink,
+            check on the target, check the files on the target, copy the missing files, check the partial files on the target,
+            copy the pieces that failed the check, place, add, added, rename, after, remove from source, clean up,
+            remove the placed files.
         progress:
           type: object
           nullable: true

@@ -111,3 +111,44 @@ func TestTheListFiltersTheTransfersByChipPostgresIntegration(t *testing.T) {
 		require.True(t, byID[copying].FinishedAt.IsZero())
 	})
 }
+
+func TestTheListNamesTheStepATransferIsAtPostgresIntegration(t *testing.T) {
+	t.Parallel()
+
+	engines(t, func(t *testing.T, db *database.DB) {
+		store := open(t, db)
+		ctx := t.Context()
+		add := func(hash string, state transfer.State, steps ...string) int64 {
+			t.Helper()
+			record := group(hash)
+			require.NoError(t, store.Create(ctx, record))
+			record.State = state
+			record.Steps = nil
+			for _, name := range steps {
+				record.Steps = append(record.Steps, transfer.Step{Name: name, Detail: "Show.S01.1080p-GRP/episode.mkv"})
+			}
+			require.NoError(t, store.Save(ctx, record))
+			return record.ID
+		}
+		finishing := add("aaaa", transfer.StateFinishing, "prepare", "add", "remove from source")
+		named := add("bbbb", transfer.StateCopying, "prepare", "names")
+		failed := add("cccc", transfer.StateFailed, "prepare", "copy the missing files")
+		waiting := add("dddd", transfer.StateWaiting)
+		done := add("eeee", transfer.StateDone, "prepare", "add", "clean up")
+		require.NoError(t, store.Finish(ctx, done, transfer.StateDone))
+
+		list, err := store.List(ctx, transfer.FilterAll, 100, 0)
+		require.NoError(t, err)
+		steps := map[int64]string{}
+		for _, row := range list.Rows {
+			steps[row.ID] = row.Step
+		}
+		require.Equal(t, map[int64]string{
+			finishing: "remove from source",
+			named:     "prepare",
+			failed:    "copy the missing files",
+			waiting:   "",
+			done:      "",
+		}, steps)
+	})
+}

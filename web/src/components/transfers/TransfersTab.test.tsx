@@ -42,17 +42,17 @@ function row(edit: Partial<TransferRow>): TransferRow {
     id: 1, kind: "transfer", way: "sftp", state: "waiting", startedBy: "user", ruleId: null, ruleName: "",
     sourceInstanceId: 1, targetInstanceId: 2, hash: "aaaa", name: "Show.S01.1080p-GRP", torrents: 1, size: 0,
     after: "removeWithFiles", leaveStopped: false, retryAt: null, failureClass: "", failureReason: "",
-    createdAt: "2026-11-17T10:00:00Z", finishedAt: null, hints: [], progress: null,
+    createdAt: "2026-11-17T10:00:00Z", finishedAt: null, hints: [], step: "", progress: null,
     ...edit,
   }
 }
 
 const copying = row({
-  id: 1, name: "Show.S01.1080p-GRP", state: "copying", torrents: 3, size: 1024 * 1024 * 1024,
+  id: 1, name: "Show.S01.1080p-GRP", state: "copying", step: "check the files on the target", torrents: 3, size: 1024 * 1024 * 1024,
   progress: { done: 512 * 1024 * 1024, total: 1024 * 1024 * 1024, speed: 1024 * 1024 },
 })
 const failed = row({
-  id: 2, name: "Film.2019.2160p-ABC", state: "failed", way: "bittorrent", startedBy: "rule", ruleId: 7, ruleName: "Move old seeds",
+  id: 2, name: "Film.2019.2160p-ABC", state: "failed", step: "pass by BitTorrent", way: "bittorrent", startedBy: "rule", ruleId: 7, ruleName: "Move old seeds",
   failureClass: "permanent", failureReason: "A file on the target does not match.", finishedAt: finished,
   hints: [{ kind: "tcpAndUtp", instanceId: 2 }],
 })
@@ -207,12 +207,14 @@ describe("the Transfers tab", () => {
     expect(text).toContain("Copy over SFTP")
     expect(text).toContain("50% · 512 MiB of 1 GiB · 1 MiB/s · 8m left")
     expect(text).toContain("Copying")
+    expect(within(tr).getAllByText("Checking the files on the target")).toHaveLength(2)
     expect(text).toContain("By you")
     expect(buttonNames(tr)).toEqual(["Details", "Cancel"])
     expect(within(tr).getAllByText("1 GiB")).toHaveLength(2)
 
     const failedRow = await rowOf("Film.2019.2160p-ABC")
     expect(within(failedRow).queryAllByText(/iB$/)).toEqual([])
+    expect(failedRow.textContent).not.toContain("Passing by a Transfer torrent")
     expect(failedRow.textContent).toContain("A file on the target does not match.")
     expect(failedRow.textContent).toContain("By rule Move old seeds")
     expect(failedRow.textContent).toContain("homelab uses qBittorrent's default \"TCP and μTP\"")

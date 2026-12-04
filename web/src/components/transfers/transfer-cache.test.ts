@@ -11,7 +11,7 @@ import { fitsFilter, stillCancelling, withoutRows } from "./transfer-cache"
 const row = (id: number, state: TransferRow["state"], finishedAt: string | null = "2026-11-17T10:00:00Z"): TransferRow => ({
   id, kind: "transfer", way: "sftp", state, startedBy: "user", ruleId: null, ruleName: "", sourceInstanceId: 1, targetInstanceId: 2,
   hash: "", name: `Built.Name.${id}-GRP`, torrents: 1, size: 0, after: "keepSeeding", leaveStopped: false, retryAt: null,
-  failureClass: "", failureReason: "", createdAt: "2026-11-17T09:00:00Z", finishedAt, hints: [], progress: null,
+  failureClass: "", failureReason: "", createdAt: "2026-11-17T09:00:00Z", finishedAt, hints: [], step: "", progress: null,
 })
 
 describe("transfer cache", () => {
