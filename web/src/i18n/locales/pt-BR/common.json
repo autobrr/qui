@@ -55,7 +55,8 @@
         "unsupported": "Escolha uma imagem PNG, JPEG ou WebP.",
         "unreadable": "O qui não conseguiu ler esta imagem.",
         "tooLarge": "A imagem tem mais de 10 MB."
-      }
+      },
+      "signInFirst": "Entre para anexar uma imagem"
     },
     "subject": {
       "notice": "Aviso do sistema",
@@ -80,7 +81,6 @@
     "view": "Ver",
     "whatGetsSent": "O que é enviado",
     "whatGetsSentNote": "O qui preenche isso. Nada sai do qui até você enviar o relato.",
-    "loadingFacts": "Carregando os detalhes...",
     "factsFailed": "Não foi possível carregar os detalhes: {{message}}",
     "facts": {
       "version": "Versão",
@@ -215,7 +215,9 @@
       "deleteFailed": "Não foi possível excluir o relato: {{message}}",
       "empty": "Nenhum relato enviado.",
       "back": "Voltar para o relato"
-    }
+    },
+    "sendingWithImage": "Enviando com a imagem",
+    "sendingPercent": "Enviando a imagem… {{percent}}%"
   },
   "header": {
     "currentInstance": "Instância atual: {{name}}. Clique para trocar de instância.",
@@ -378,7 +380,8 @@
     "switchedToMode": "Alterado para o modo {{mode}}",
     "switchedToTheme": "Alterado para o tema {{theme}}",
     "switchedToThemeVariation": "Alterado para o tema {{theme}} ({{variation}})",
-    "premiumThemeError": "Este tema precisa de uma licença. Abra Configurações → Temas para ativar uma licença."
+    "premiumThemeError": "Este tema precisa de uma licença. Abra Configurações → Temas para ativar uma licença.",
+    "unlockThemes": "Desbloquear temas"
   },
   "updateBanner": {
     "updateAvailable": "Atualização Disponível",
@@ -548,7 +551,9 @@
   "databaseShrink": {
     "done": "Arquivo do banco de dados reduzido de {{before}} para {{after}}",
     "nextStart": "A redução será executada na próxima inicialização do qui",
-    "failed": "Falha ao solicitar a redução"
+    "failed": "Falha ao solicitar a redução",
+    "overlayTitle": "Reduzindo o banco de dados…",
+    "overlayDetail": "Isso pode levar alguns minutos em um banco de dados grande. A página recarrega quando o qui responder novamente."
   },
   "pageVersion": {
     "updated": "O qui agora é {{version}}",
@@ -662,7 +667,8 @@
       "help": "Sua chave de apoiador está na página do checkout e no e-mail com o seu recibo.",
       "label": "Chave de apoiador",
       "submit": "Adicionar chave",
-      "back": "Voltar"
+      "back": "Voltar",
+      "activating": "Ativando…"
     },
     "ended": "A chave de apoiador deste servidor não é mais válida. O qui a verifica de novo todos os dias. Se o seu apoio terminou, sua licença dos temas continua. Encontre a chave dela no <portal>portal de licenças</portal> e adicione-a em Configurações, em Temas.",
     "removeKey": "Remover a chave de apoiador deste servidor",
@@ -690,6 +696,11 @@
       "hiddenToastDescription": "O qui não vai perguntar de novo. Traga o atalho de volta em Configurações, em Aplicativo.",
       "notForYou": "Não é para você? <reminder>Desative o lembrete anual</reminder> ou <heart>oculte o coração</heart>. As configurações trazem os dois de volta.",
       "notForYouHeart": "Não é para você? <heart>Oculte o coração</heart>. As configurações o trazem de volta."
+    },
+    "removeKeyConfirm": {
+      "title": "Remover a chave de apoiador?",
+      "description": "Este servidor perde o acesso de apoiador até você adicionar a chave novamente.",
+      "confirm": "Remover chave de apoiador"
     }
   },
   "labels": {

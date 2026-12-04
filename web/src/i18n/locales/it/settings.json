@@ -24,11 +24,38 @@
   "nav": {
     "general": "Generale",
     "connections": "Connessioni",
-    "access": "Accesso"
+    "access": "Accesso",
+    "marks": {
+      "update": "Aggiornamento",
+      "disconnected_one": "{{count}} disconnessa",
+      "disconnected_other": "{{count}} disconnesse",
+      "license": "Controlla la licenza"
+    },
+    "hints": {
+      "application": "Versione, aggiornamenti e dettagli del server",
+      "dateTime": "Fuso orario, formato della data e lingua",
+      "displayProfiles": "Aspetti salvati dell'elenco dei torrent",
+      "statistics": "Cosa registra qui e per quanto tempo lo conserva",
+      "trackers": "Rinomina i tracker e unisci i loro domini",
+      "premiumThemes": "Temi, menu dei temi e la tua licenza",
+      "instances": "I client qBittorrent gestiti da qui",
+      "indexers": "Dove Ricerca e Cross-seed cercano i torrent",
+      "searchCache": "Per quanto tempo qui conserva i risultati di ricerca",
+      "integrations": "Sonarr e Radarr per corrispondenze più esatte",
+      "notifications": "Dove qui invia gli avvisi e per quali eventi",
+      "externalPrograms": "Script e app che qui esegue su un torrent",
+      "shares": "Il tracker dietro i torrent che condividi",
+      "clientProxy": "Consenti ad altre app di raggiungere qBittorrent tramite qui",
+      "apiKeys": "Chiavi per script e app che chiamano qui",
+      "mcp": "Consenti a un client IA di leggere e modificare qui",
+      "security": "La tua password",
+      "logs": "Log in tempo reale, file di log e livello di log"
+    }
   },
   "language": {
     "cardTitle": "Lingua",
-    "cardDescription": "Scegli la lingua di visualizzazione preferita"
+    "cardDescription": "Scegli la lingua di visualizzazione preferita",
+    "loadFailed": "Impossibile caricare {{language}}"
   },
   "changePassword": {
     "currentPassword": "Password attuale",
@@ -77,9 +104,7 @@
     "idLabel": "ID: {{id}}",
     "labels": {
       "created": "Creata:",
-      "lastUsed": "Ultimo utilizzo:",
-      "showHost": "Mostra host",
-      "hideHost": "Nascondi host"
+      "lastUsed": "Ultimo utilizzo:"
     },
     "createDialog": {
       "title": "Nuova chiave proxy",
@@ -93,19 +118,16 @@
       "title": "Chiave creata per {{name}}",
       "warning": "Copia ora l'URL del proxy. qui lo mostra una sola volta.",
       "proxyUrl": "URL del proxy",
-      "showProxyUrl": "Mostra URL del proxy",
-      "hideProxyUrl": "Nascondi URL del proxy",
       "done": "Fatto"
     },
     "deleteDialog": {
       "title": "Eliminare la chiave?",
       "description": "{{name}} perderà l'accesso a qBittorrent tramite qui. Questa azione non può essere annullata.",
-      "delete": "Elimina"
+      "delete": "Elimina",
+      "confirm": "Elimina la chiave"
     },
     "toasts": {
-      "created": "Chiave API client creata con successo",
       "createFailed": "Impossibile creare la chiave API client",
-      "deleted": "Chiave API client eliminata con successo",
       "deleteFailed": "Impossibile eliminare la chiave API client: {{error}}"
     },
     "emptyTitle": "Nessuna chiave",
@@ -116,11 +138,15 @@
       "clientNameRequired": "Il nome del client è obbligatorio",
       "selectInstance": "Seleziona un'istanza qBittorrent"
     },
-    "created": "Creata: {{date}}"
+    "created": "Creata: {{date}}",
+    "incognito": {
+      "turnOn": "Attiva la modalità incognito",
+      "turnOff": "Disattiva la modalità incognito"
+    },
+    "createBlocked": "Prima copia l'URL del proxy e premi Fatto"
   },
   "apiKeys": {
     "cardTitle": "Chiavi API",
-    "loadingAuthMode": "Caricamento modalità di autenticazione...",
     "authDisabledTitle": "Le chiavi API non sono disponibili quando l'autenticazione integrata è disabilitata",
     "authDisabledDescription": "Le richieste che superano il tuo reverse proxy e la lista consentita CIDR possono usare direttamente l'API di qui.",
     "cardDescription": "Gestisci le chiavi API per l'accesso esterno",
@@ -129,7 +155,6 @@
     "createButton": "Crea chiave API",
     "editButton": "Modifica {{name}}",
     "deleteButton": "Elimina {{name}}",
-    "loading": "Caricamento chiavi API...",
     "empty": "Nessuna chiave API ancora creata",
     "createDialog": {
       "title": "Crea chiave API",
@@ -137,14 +162,12 @@
       "nameLabel": "Nome",
       "namePlaceholder": "es. Script di automazione",
       "nameRequired": "Il nome è obbligatorio",
-      "submit": "Crea chiave API",
-      "creating": "Creazione in corso..."
+      "submit": "Crea chiave API"
     },
     "editDialog": {
       "title": "Modifica chiave API",
       "description": "Le modifiche valgono dalla prossima richiesta di questa chiave. qui non mostra mai più la chiave stessa.",
-      "submit": "Salva modifiche",
-      "saving": "Salvataggio..."
+      "submit": "Salva modifiche"
     },
     "templates": {
       "title": "Modello",
@@ -175,12 +198,15 @@
           "name": "qui-extension (Cross-Seed)",
           "description": "Aggiunta torrent, abbinamento manuale e pacchetti stagione"
         }
+      },
+      "custom": {
+        "name": "Personalizzato",
+        "description": "Scegli tu ogni permesso"
       }
     },
     "permissions": {
-      "title": "Permessi",
       "help": "La scrittura include lettura ed esecuzione. L'esecuzione non include la lettura, perché le impostazioni contengono credenziali.",
-      "required": "Scegli almeno un permesso.",
+      "required": "Scegli un modello o spunta un permesso in Personalizza l'accesso.",
       "access": "Accesso",
       "allAreas": "Tutte le aree",
       "allAreasExcept": "Tutte le aree tranne {{areas}}",
@@ -213,37 +239,37 @@
         "settings": "Impostazioni",
         "logs": "Log",
         "system": "Sistema"
-      }
+      },
+      "customize": "Personalizza l'accesso"
     },
     "instanceLimit": {
-      "title": "Limite di istanze",
       "help": "Scegli le istanze che questa chiave può raggiungere. Senza una scelta, la chiave raggiunge tutte le istanze, anche quelle aggiunte in seguito.",
       "reaches": "Ambito",
       "all": "Tutte le istanze",
       "only": "Solo {{instances}}",
       "none": "Nessuna istanza. Il limite contiene solo istanze eliminate.",
-      "deleted": "Istanza eliminata {{id}}"
+      "deleted": "Istanza eliminata {{id}}",
+      "toggle": "Limita ad alcune istanze",
+      "pickOne": "Scegli un'istanza o disattiva Limita ad alcune istanze."
     },
     "newKey": {
-      "label": "La tua nuova chiave API",
       "warning": "Salva questa chiave ora. Non potrai più visualizzarla in seguito.",
       "done": "Fatto",
-      "apiKey": "Chiave API"
+      "apiKey": "Chiave API",
+      "title": "Chiave creata per {{name}}"
     },
     "deleteDialog": {
       "title": "Eliminare la chiave API?",
-      "description": "Questa azione non può essere annullata. Tutte le applicazioni che usano questa chiave perderanno l'accesso.",
-      "cancel": "Annulla",
-      "delete": "Elimina"
+      "description": "Tutte le app che usano {{name}} perderanno l'accesso a qui. Questa azione non può essere annullata.",
+      "deleteKey": "Elimina la chiave"
     },
     "toasts": {
-      "created": "Chiave API creata con successo",
       "createFailed": "Impossibile creare la chiave API",
-      "deleted": "Chiave API eliminata con successo",
       "deleteFailed": "Impossibile eliminare la chiave API",
-      "updated": "Chiave API aggiornata con successo",
       "updateFailed": "Impossibile aggiornare la chiave API"
-    }
+    },
+    "createBlocked": "Prima copia la chiave e premi Fatto",
+    "emptyDescription": "Crea una chiave per ogni app che usa l'API di qui."
   },
   "externalPrograms": {
     "cardTitle": "Programmi esterni",
@@ -276,12 +302,10 @@
     "launchInTerminalDescription": "Se abilitato, il programma si aprirà in una nuova finestra del terminale. Disabilita per le applicazioni grafiche o per i programmi che non necessitano di output sul terminale.",
     "enableProgram": "Abilitato",
     "toasts": {
-      "created": "Programma esterno creato con successo",
       "createFailed": "Impossibile creare il programma esterno: {{error}}",
-      "updated": "Programma esterno aggiornato con successo",
       "updateFailed": "Impossibile aggiornare il programma esterno: {{error}}",
-      "deleted": "Programma esterno eliminato con successo",
-      "deleteFailed": "Impossibile eliminare il programma esterno: {{error}}"
+      "deleteFailed": "Impossibile eliminare il programma esterno: {{error}}",
+      "toggleFailed": "Impossibile aggiornare il programma esterno"
     },
     "validation": {
       "nameRequired": "Il nome del programma è obbligatorio",
@@ -305,7 +329,8 @@
     "emptyTitle": "Nessun programma esterno",
     "emptyDescription": "Aggiungi un programma o uno script per eseguirlo dal menu contestuale del torrent.",
     "pathMappingsCount_one": "{{count}} mappatura del percorso",
-    "pathMappingsCount_other": "{{count}} mappature dei percorsi"
+    "pathMappingsCount_other": "{{count}} mappature dei percorsi",
+    "deleteConfirm": "Elimina il programma"
   },
   "notifications": {
     "cardTitle": "Notifiche",
@@ -343,7 +368,8 @@
       "deleteTitle": "Eliminare la destinazione di notifica?",
       "deleteDescription": "Questo rimuoverà {{name}}. Potrai aggiungerlo di nuovo in seguito se necessario.",
       "save": "Salva",
-      "delete": "Elimina"
+      "delete": "Elimina",
+      "deleteConfirm": "Elimina la destinazione"
     },
     "validation": {
       "nameRequired": "Il nome è obbligatorio",
@@ -353,9 +379,7 @@
     "toasts": {
       "created": "Destinazione di notifica creata con successo",
       "createFailed": "Impossibile creare la destinazione di notifica",
-      "updated": "Destinazione di notifica aggiornata con successo",
       "updateFailed": "Impossibile aggiornare la destinazione di notifica",
-      "deleted": "Destinazione di notifica eliminata con successo",
       "deleteFailed": "Impossibile eliminare la destinazione di notifica",
       "testSent": "Notifica di test inviata con successo",
       "testFailed": "Impossibile inviare la notifica di test"
@@ -371,7 +395,6 @@
     "cardTitle": "Data e ora",
     "cardDescription": "Configura il fuso orario, il formato della data e le preferenze di visualizzazione dell'ora",
     "timezone": "Fuso orario",
-    "detected": "rilevato",
     "regions": {
       "UTC": "UTC",
       "Americas": "Americhe",
@@ -387,7 +410,10 @@
     "euFormat": "Formato europeo (GG/MM/AAAA)",
     "relativeFormat": "Relativo (es. \"2 ore fa\")",
     "preview": "Anteprima",
-    "previewDescription": "Ecco come appariranno le date e gli orari nell'applicazione"
+    "previewDescription": "Ecco come appariranno le date e gli orari nell'applicazione",
+    "searchTimezones": "Cerca fusi orari",
+    "noTimezone": "Nessun fuso orario trovato",
+    "detectedHeading": "Rilevato"
   },
   "statistics": {
     "cardTitle": "Statistiche",
@@ -407,7 +433,6 @@
       "label": "Dimensione dello storico"
     },
     "deleteHistory": {
-      "label": "Elimina cronologia",
       "description": "Elimina la cronologia dei trasferimenti di un'istanza o di tutte le istanze. Non potrai recuperarla.",
       "instance": "Istanza",
       "allInstances": "Tutte le istanze",
@@ -415,13 +440,12 @@
       "everything": "Tutto",
       "before": "Tutto prima di una data",
       "date": "Data",
-      "button": "Elimina cronologia",
       "confirmTitle": "Eliminare la cronologia?",
       "confirmEverything": "qui elimina tutta la cronologia di {{name}}. La registrazione riparte con una nuova base. Questa azione non può essere annullata.",
       "confirmBefore": "qui elimina la cronologia di {{name}} prima del {{date}}. Se la registrazione è iniziata prima di quella data, vengono eliminati anche i byte precedenti alla prima registrazione, e \"Registrazione dal\" passa a quella data. Questa azione non può essere annullata.",
       "sqliteSpace": "Il file del database mantiene la sua dimensione. SQLite riutilizza lo spazio libero per la nuova cronologia.",
       "postgresSpace": "Eliminare tutto di tutte le istanze restituisce subito lo spazio al disco. Dopo un'altra eliminazione, Postgres riutilizza lo spazio libero per la nuova cronologia.",
-      "confirm": "Elimina",
+      "confirm": "Elimina cronologia",
       "deleted": "Cronologia eliminata",
       "failed": "Impossibile eliminare la cronologia",
       "shrink": {
@@ -430,17 +454,18 @@
         "nextStart": "qui non può riavviarsi da solo in questa installazione. La riduzione verrà eseguita al prossimo avvio di qui.",
         "tooLittleSpace": "Il disco ha {{free}} liberi e una riduzione richiede fino a {{need}}. Puoi lasciare questa opzione disattivata senza rischi: SQLite riutilizza lo spazio libero per la nuova cronologia.",
         "manualDocs": "Riduci il file a mano"
-      }
+      },
+      "open": "Elimina cronologia…"
     },
     "toasts": {
-      "saved": "Impostazioni delle statistiche salvate",
       "saveFailed": "Impossibile salvare le impostazioni delle statistiche"
     }
   },
   "security": {
     "changePassword": {
       "title": "Cambia password",
-      "description": "Aggiorna la password del tuo account"
+      "description": "Aggiorna la password del tuo account",
+      "signOutNote": "Il salvataggio ti disconnette. Accedi di nuovo con la nuova password."
     },
     "browserIntegration": {
       "title": "Integrazione con il browser",
@@ -480,7 +505,7 @@
       "mutedCount_other": "{{count}} silenziati",
       "mutedMessages": "Messaggi silenziati",
       "clearAll": "Svuota tutto",
-      "clear": "Svuota",
+      "clear": "Svuota la vista",
       "noEntriesMatch": "Nessuna voce corrisponde al filtro attuale",
       "waiting": "In attesa di nuove voci di log...",
       "showing": "Visualizzazione di {{shown}} su {{total}} voci ({{max}} {{mode}})",
@@ -519,7 +544,8 @@
       "description": "Il file di log attuale e le sue copie ruotate.",
       "emptyTitle": "Nessun file di log",
       "emptyDescription": "Imposta un percorso del file di log per salvare il log su disco.",
-      "download": "Scarica"
+      "download": "Scarica",
+      "downloadProgress": "{{percent}}% scaricato"
     },
     "validation": {
       "maxSize": "Inserisci 1 o più",
@@ -573,8 +599,6 @@
       "premiumRequiredDescription": "Aggiungi una licenza valida per sbloccare tutti i temi."
     },
     "license": {
-      "loadingTitle": "Gestione licenza",
-      "loadingDescription": "Caricamento delle licenze dei temi...",
       "managementTitle": "Gestione licenza",
       "managementDescription": "Gestisci la tua licenza dei temi",
       "providers": {
@@ -654,7 +678,8 @@
         "title": "Rimuovere la licenza?",
         "description": "Sei sicuro di voler rimuovere questa licenza da questa macchina? qui proverà a liberare anche lo slot di attivazione remoto, ma la rimozione locale verrà comunque completata se quella richiesta fallisce.",
         "keyLabel": "Chiave di licenza da rimuovere:",
-        "recoverPrefix": "Se necessario, potrai recuperarla in seguito dal tuo"
+        "recoverPrefix": "Se necessario, potrai recuperarla in seguito dal tuo",
+        "confirm": "Rimuovi licenza"
       },
       "addDialog": {
         "title": "Aggiungi licenza",
@@ -731,7 +756,7 @@
       "remove": "Rimuovi",
       "removeTitle": "Rimuovere {{theme}}?",
       "removeDescription": "qui elimina il file di questo tema dalla cartella dei temi. Questa operazione non può essere annullata. Un dispositivo che usa questo tema mostrerà il tema predefinito.",
-      "removeConfirm": "Rimuovi",
+      "removeConfirm": "Rimuovi tema",
       "removed": "Tema rimosso",
       "removeFailed": "Impossibile rimuovere il tema: {{message}}",
       "editLoadFailed": "Impossibile leggere il file del tema: {{message}}",
@@ -763,7 +788,8 @@
         "previewing": "Anteprima in questo browser",
         "previewWaits": "L'anteprima parte quando modifichi il CSS.",
         "emptyStatus": "Incolla o scrivi il CSS di un tema per vederne l'anteprima."
-      }
+      },
+      "editOpening": "Apertura di {{theme}}…"
     },
     "layout": {
       "title": "Sincronizzazione del tema",
@@ -790,13 +816,15 @@
     },
     "deleteDialog": {
       "title": "Eliminare l'istanza?",
-      "description": "qui smetterà di usare {{name}} per cercare gli ID. Questa azione non può essere annullata."
+      "description": "qui smetterà di usare {{name}} per cercare gli ID. Questa azione non può essere annullata.",
+      "confirm": "Elimina l'istanza"
     },
     "unknownError": "Errore sconosciuto",
     "actions": {
       "testConnection": "Testa la connessione",
       "delete": "Elimina",
-      "save": "Salva"
+      "save": "Salva",
+      "testing": "Test in corso… fino a {{seconds}} s"
     },
     "form": {
       "type": "Tipo",
@@ -822,7 +850,8 @@
         "sonarrShort": "Sonarr",
         "radarrShort": "Radarr"
       },
-      "apiKeyKeep": "Lascia vuoto per mantenere la chiave attuale."
+      "apiKeyKeep": "Lascia vuoto per mantenere la chiave attuale.",
+      "advanced": "Avanzate"
     },
     "validation": {
       "nameRequired": "Il nome è obbligatorio",
@@ -835,15 +864,13 @@
       "basicPasswordKeepOrEnter": "Inserisci una nuova password Basic o mantieni quella esistente"
     },
     "toasts": {
-      "created": "Istanza ARR creata con successo",
       "createFailed": "Creazione dell'istanza ARR non riuscita: {{error}}",
-      "updated": "Istanza ARR aggiornata con successo",
       "updateFailed": "Aggiornamento dell'istanza ARR non riuscito: {{error}}",
-      "deleted": "Istanza ARR eliminata con successo",
       "deleteFailed": "Eliminazione dell'istanza ARR non riuscita: {{error}}",
       "connectionSuccess": "Connessione riuscita",
       "connectionFailed": "Connessione non riuscita: {{error}}",
-      "testFailed": "Test della connessione non riuscito: {{error}}"
+      "testFailed": "Test della connessione non riuscito: {{error}}",
+      "toggleFailed": "Aggiornamento dell'istanza ARR non riuscito"
     },
     "status": {
       "connected": "Connessa",
@@ -1224,7 +1251,11 @@
         "restartingTitle": "Riavvio di qui…",
         "restartingDetail": "La pagina si ricarica quando qui risponde di nuovo.",
         "slowTitle": "qui non ha ancora risposto",
-        "slowDetail": "qui potrebbe essere ancora in avvio, e questa pagina continua ad attendere. Controlla i log di qui. Se hai cambiato la porta o l'URL di base, apri qui al nuovo indirizzo."
+        "slowDetail": "qui potrebbe essere ancora in avvio, e questa pagina continua ad attendere. Controlla i log di qui. Se hai cambiato la porta o l'URL di base, apri qui al nuovo indirizzo.",
+        "waitingDetail": "qui si è fermato. La pagina si ricarica quando qui riparte e risponde.",
+        "reloadingTitle": "qui è di nuovo attivo",
+        "reloadingDetail": "Ricaricamento della pagina…",
+        "shrinkSlowDetail": "Un database grande può richiedere diversi minuti. La pagina si ricarica quando qui risponde di nuovo. Se ci vuole molto di più, controlla i log di qui."
       }
     },
     "update": {
@@ -1274,7 +1305,13 @@
         "noBackup": "qui è stato aggiornato, ma non ha conservato alcun backup: {{error}}. Per il rollback, scarica manualmente la versione precedente.",
         "rollbackIntro": "Se la nuova versione non si avvia, esegui questo comando, poi avvia di nuovo qui. Se poi qui si rifiuta di avviarsi, indica la copia del database da ripristinare, e i passaggi per il rollback spiegano come fare.",
         "rollbackLabel": "Comando di rollback",
-        "rollbackDocs": "Passaggi per il rollback"
+        "rollbackDocs": "Passaggi per il rollback",
+        "restartingTitle": "v{{version}} installata, riavvio…"
+      },
+      "howTo": "Come aggiornare…",
+      "notesFor": "Note di {{version}}",
+      "stages": {
+        "downloading": "Download e verifica di {{version}}…"
       }
     },
     "runtime": {
@@ -1300,6 +1337,9 @@
       "database": "Database",
       "configDir": "Directory di configurazione",
       "dataDir": "Directory dei dati"
+    },
+    "elapsed": {
+      "clock": "{{time}} finora"
     }
   },
   "trackerCustomizations": {
@@ -1346,8 +1386,8 @@
       "conflictsWith": "In conflitto con: {{name}}",
       "skip": "Ignora",
       "overwrite": "Sovrascrivi",
-      "importing": "Importazione...",
-      "import": "Importa"
+      "import": "Importa",
+      "importingProgress": "Importazione {{done}} di {{total}}"
     },
     "toasts": {
       "noCustomizationsToExport": "Nessuna personalizzazione da esportare",
@@ -1366,14 +1406,16 @@
     "emptyTitle": "Ancora nessun tracker",
     "emptyDescription": "I tracker compaiono qui quando un'istanza ha dei torrent.",
     "importButton": "Importa",
-    "exportButton": "Esporta",
     "selectionLabel": "Tracker selezionati",
     "selectedCount_one": "{{count}} selezionato",
     "selectedCount_other": "{{count}} selezionati",
     "deleteDialog": {
       "title": "Eliminare la personalizzazione?",
-      "description": "I tracker di {{name}} mostreranno di nuovo i propri domini. Questa azione non può essere annullata."
-    }
+      "description": "I tracker di {{name}} mostreranno di nuovo i propri domini. Questa azione non può essere annullata.",
+      "confirm": "Elimina la personalizzazione"
+    },
+    "copyJsonButton": "Copia come JSON",
+    "pickTrackersToMerge": "Scegli i tracker da unire in {{name}}"
   },
   "mcp": {
     "cardTitle": "MCP",
@@ -1429,11 +1471,7 @@
       }
     },
     "toasts": {
-      "on": "MCP è attivo",
-      "off": "MCP è disattivato",
-      "saveFailed": "Impossibile salvare le impostazioni MCP",
-      "deletesOn": "Le eliminazioni MCP sono consentite",
-      "deletesOff": "Le eliminazioni MCP sono disattivate"
+      "saveFailed": "Impossibile salvare le impostazioni MCP"
     }
   }
 }

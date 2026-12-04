@@ -3,19 +3,17 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Fragment, useState, useEffect, useCallback } from "react";
+import { Fragment, useState, useCallback } from "react";
 import {
-  getCurrentThemeMode,
-  getCurrentTheme,
-  isDarkMode,
   setTheme,
   setThemeMode,
   setThemeVariation,
   getThemeVariation,
   type ThemeMode
 } from "@/utils/theme";
-import { getThemeById, type Theme } from "@/config/themes";
-import { Sun, Moon, Monitor, Palette, ListChecks } from "lucide-react";
+import { getThemeById } from "@/config/themes";
+import { useThemeState } from "@/components/themes/useThemeState";
+import { Sun, Moon, Monitor, Palette, ListChecks, KeyRound } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -37,35 +35,6 @@ import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { themeThumbnailPalette, themeVariationColors } from "@/lib/theme-thumbnail";
 import { QuickThemeRow } from "@/components/themes/QuickThemeRow";
 
-const THEME_CHANGE_EVENT = "themechange";
-
-const useThemeChange = (customThemes: readonly Theme[]) => {
-  const [currentMode, setCurrentMode] = useState<ThemeMode>(getCurrentThemeMode());
-  const [currentTheme, setCurrentTheme] = useState(getCurrentTheme());
-  const [dark, setDark] = useState(() => isDarkMode(getCurrentThemeMode()));
-
-  const checkTheme = useCallback(() => {
-    setCurrentMode(getCurrentThemeMode());
-    setCurrentTheme(getCurrentTheme());
-    setDark(isDarkMode(getCurrentThemeMode()));
-  }, []);
-
-  useEffect(() => {
-    const handleThemeChange = () => {
-      checkTheme();
-    };
-
-    window.addEventListener(THEME_CHANGE_EVENT, handleThemeChange);
-    return () => {
-      window.removeEventListener(THEME_CHANGE_EVENT, handleThemeChange);
-    };
-  }, [checkTheme]);
-
-  useEffect(checkTheme, [checkTheme, customThemes]);
-
-  return { currentMode, currentTheme, dark };
-};
-
 const MODES = [
   { mode: "light", icon: Sun, labelKey: "themeToggle.light" },
   { mode: "dark", icon: Moon, labelKey: "themeToggle.dark" },
@@ -75,7 +44,7 @@ const MODES = [
 export const ThemeToggle: React.FC = () => {
   const { t } = useTranslation("common");
   const { customThemes } = useCustomThemes();
-  const { currentMode, currentTheme, dark } = useThemeChange(customThemes);
+  const { currentMode, currentTheme, dark } = useThemeState();
   const [open, setOpen] = useState(false);
   const [visibility] = useThemeVisibility();
 
@@ -116,16 +85,21 @@ export const ThemeToggle: React.FC = () => {
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn("transition-transform duration-300")}
-        >
-          <Palette className={cn("h-5 w-5 transition-transform duration-200")} />
-          <span className="sr-only">{t("themeToggle.changeTheme")}</span>
-        </Button>
-      </DropdownMenuTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn("transition-transform duration-300")}
+              aria-label={t("themeToggle.changeTheme")}
+            >
+              <Palette className={cn("h-5 w-5 transition-transform duration-200")} />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{t("themeToggle.changeTheme")}</TooltipContent>
+      </Tooltip>
       <DropdownMenuContent
         align="end"
         className="w-72 max-w-[calc(100vw-1rem)]"
@@ -216,6 +190,14 @@ export const ThemeToggle: React.FC = () => {
             {t("settings:themes.menu.button")}
           </Link>
         </DropdownMenuItem>
+        {sortedThemes.some((theme) => theme.locked) && (
+          <DropdownMenuItem asChild>
+            <Link to="/settings" search={{ tab: "themes" }} hash="license-manager">
+              <KeyRound className="size-4" />
+              {t("themeToggle.unlockThemes")}
+            </Link>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

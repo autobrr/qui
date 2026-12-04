@@ -18,13 +18,13 @@ const licenses = vi.hoisted(() => ({
 }))
 const invalidLicenses = licenses.data
 const deleteLicense = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }))
-const premiumAccess = vi.hoisted(() => ({ hasPremiumAccess: false, isSupporter: false, isLoading: false }))
+const premiumAccess = vi.hoisted(() => ({ hasPremiumAccess: false, isSupporter: false }))
 const formatters = vi.hoisted(() => ({ formatDate: () => "" }))
 
 vi.mock("@/hooks/useLicense", () => ({
   useActivateLicense: () => activation,
   useDeleteLicense: () => deleteLicense,
-  useHasPremiumAccess: () => premiumAccess,
+  usePremiumAccess: () => ({ data: premiumAccess }),
   useLicenseDetails: () => licenses,
 }))
 

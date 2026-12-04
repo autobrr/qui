@@ -55,7 +55,8 @@
         "unsupported": "Wähle ein PNG-, JPEG- oder WebP-Bild.",
         "unreadable": "qui konnte dieses Bild nicht lesen.",
         "tooLarge": "Das Bild ist größer als 10 MB."
-      }
+      },
+      "signInFirst": "Melde dich an, um ein Bild anzuhängen"
     },
     "subject": {
       "notice": "Systemhinweis",
@@ -80,7 +81,6 @@
     "view": "Anzeigen",
     "whatGetsSent": "Was gesendet wird",
     "whatGetsSentNote": "qui füllt dies aus. Nichts verlässt qui, bis du die Meldung sendest.",
-    "loadingFacts": "Berichtsdetails werden geladen...",
     "factsFailed": "Berichtsdetails konnten nicht geladen werden: {{message}}",
     "facts": {
       "version": "Version",
@@ -215,7 +215,9 @@
       "deleteFailed": "Die Meldung konnte nicht gelöscht werden: {{message}}",
       "empty": "Keine gesendeten Meldungen.",
       "back": "Zurück zur Meldung"
-    }
+    },
+    "sendingWithImage": "Wird mit Bild gesendet",
+    "sendingPercent": "Bild wird gesendet… {{percent}} %"
   },
   "header": {
     "currentInstance": "Aktuelle Instanz: {{name}}. Zum Wechseln der Instanz klicken.",
@@ -378,7 +380,8 @@
     "switchedToMode": "Zu Modus {{mode}} gewechselt",
     "switchedToTheme": "Zu Design {{theme}} gewechselt",
     "switchedToThemeVariation": "Zu Design {{theme}} ({{variation}}) gewechselt",
-    "premiumThemeError": "Dieses Design erfordert eine Lizenz. Öffne Einstellungen → Designs, um eine Lizenz zu aktivieren."
+    "premiumThemeError": "Dieses Design erfordert eine Lizenz. Öffne Einstellungen → Designs, um eine Lizenz zu aktivieren.",
+    "unlockThemes": "Themes freischalten"
   },
   "updateBanner": {
     "updateAvailable": "Update verfügbar",
@@ -548,7 +551,9 @@
   "databaseShrink": {
     "done": "Datenbankdatei von {{before}} auf {{after}} verkleinert",
     "nextStart": "Das Verkleinern läuft beim nächsten Start von qui",
-    "failed": "Verkleinern konnte nicht angefordert werden"
+    "failed": "Verkleinern konnte nicht angefordert werden",
+    "overlayTitle": "Datenbank wird verkleinert…",
+    "overlayDetail": "Bei einer großen Datenbank kann das einige Minuten dauern. Die Seite lädt neu, sobald qui wieder antwortet."
   },
   "pageVersion": {
     "updated": "qui ist jetzt {{version}}",
@@ -662,7 +667,8 @@
       "help": "Dein Supporter-Schlüssel steht auf der Checkout-Seite und in der E-Mail mit deiner Quittung.",
       "label": "Supporter-Schlüssel",
       "submit": "Schlüssel hinzufügen",
-      "back": "Zurück"
+      "back": "Zurück",
+      "activating": "Wird aktiviert…"
     },
     "ended": "Der Supporter-Schlüssel auf diesem Server ist nicht mehr gültig. qui prüft ihn jeden Tag erneut. Wenn deine Unterstützung beendet ist, bleibt deine Design-Lizenz erhalten. Ihren Schlüssel findest du im <portal>Lizenzportal</portal>. Füge ihn unter Einstellungen, Designs hinzu.",
     "removeKey": "Supporter-Schlüssel von diesem Server entfernen",
@@ -690,6 +696,11 @@
       "hiddenToastDescription": "qui fragt nicht mehr. Hole die Verknüpfung unter Einstellungen, Anwendung zurück.",
       "notForYou": "Nichts für dich? <reminder>Schalte die jährliche Erinnerung aus</reminder> oder <heart>blende das Herz aus</heart>. Die Einstellungen bringen beides zurück.",
       "notForYouHeart": "Nichts für dich? <heart>Blende das Herz aus</heart>. Die Einstellungen bringen es zurück."
+    },
+    "removeKeyConfirm": {
+      "title": "Supporter-Schlüssel entfernen?",
+      "description": "Dieser Server verliert den Supporter-Zugang, bis du den Schlüssel wieder hinzufügst.",
+      "confirm": "Supporter-Schlüssel entfernen"
     }
   },
   "labels": {

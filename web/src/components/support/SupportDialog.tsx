@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { LicenseError, LicensePortalLink } from "@/components/themes/LicenseError"
 import { Button } from "@/components/ui/button"
@@ -176,6 +177,7 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
   const reminder = useSupportReminder()
   const [reminderDays] = useState(reminder.due ? reminder.days : null)
   const deleteLicense = useDeleteLicense()
+  const [confirmingRemove, setConfirmingRemove] = useState(false)
   const { planId, setPlanId, addingKey, setAddingKey } = state
   const { licenses, licensed, selectedId, supporterPlan } = useSupporterPlan(planId)
 
@@ -185,14 +187,24 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
 
   const supporterKey = licenses?.find((license) => license.productName === SUPPORTER_PRODUCT_NAME)
   const removeKey = supporterKey && (
-    <button
-      type="button"
-      className={LINK}
-      disabled={deleteLicense.isPending}
-      onClick={() => deleteLicense.mutate(supporterKey.licenseKey)}
-    >
-      {t("support.removeKey")}
-    </button>
+    <>
+      <button
+        type="button"
+        className={LINK}
+        disabled={deleteLicense.isPending}
+        onClick={() => setConfirmingRemove(true)}
+      >
+        {t("support.removeKey")}
+      </button>
+      <ConfirmDialog
+        open={confirmingRemove}
+        onOpenChange={setConfirmingRemove}
+        title={t("support.removeKeyConfirm.title")}
+        description={t("support.removeKeyConfirm.description")}
+        confirmLabel={t("support.removeKeyConfirm.confirm")}
+        onConfirm={() => deleteLicense.mutateAsync(supporterKey.licenseKey)}
+      />
+    </>
   )
 
   if (isSupporter) {
@@ -359,8 +371,8 @@ function SupporterKeyForm({ onDone }: { onDone: () => void }) {
         <Button type="button" variant="outline" className="h-11 flex-1 sm:h-10" disabled={activateLicense.isPending} onClick={onDone}>
           {t("support.key.back")}
         </Button>
-        <Button type="submit" className="h-11 flex-1 sm:h-10" disabled={!key.trim() || activateLicense.isPending}>
-          {t("support.key.submit")}
+        <Button type="submit" className="h-11 flex-1 sm:h-10" disabled={!key.trim()} pending={activateLicense.isPending}>
+          {activateLicense.isPending ? t("support.key.activating") : t("support.key.submit")}
         </Button>
       </div>
     </form>

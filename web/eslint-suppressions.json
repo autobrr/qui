@@ -152,11 +152,6 @@
       "count": 1
     }
   },
-  "src/components/database/ShrinkFailedActions.tsx": {
-    "shadcn/no-restyle": {
-      "count": 2
-    }
-  },
   "src/components/display-profiles/DisplayProfileChip.tsx": {
     "shadcn/no-restyle": {
       "count": 10
@@ -594,24 +589,11 @@
       "count": 11
     }
   },
-  "src/components/settings/ApiKeysManager.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
   "src/components/settings/ApplicationSettings.tsx": {
     "qui/no-direct-effect": {
       "count": 2
     },
     "shadcn/require-static-classes": {
-      "count": 1
-    }
-  },
-  "src/components/settings/ArrInstancesManager.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
@@ -621,9 +603,6 @@
     }
   },
   "src/components/settings/ExternalProgramsManager.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 2
     }
@@ -667,7 +646,7 @@
   },
   "src/components/settings/TimeLanguageSettings.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/settings/TrackerCustomizationsManager.tsx": {
@@ -1250,9 +1229,6 @@
   "src/components/ui/ThemeToggle.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
-    },
-    "qui/no-direct-effect": {
-      "count": 2
     }
   },
   "src/components/ui/badge.tsx": {

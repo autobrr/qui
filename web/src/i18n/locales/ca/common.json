@@ -55,7 +55,8 @@
         "unsupported": "Tria una imatge PNG, JPEG o WebP.",
         "unreadable": "qui no ha pogut llegir aquesta imatge.",
         "tooLarge": "La imatge fa més de 10 MB."
-      }
+      },
+      "signInFirst": "Inicia la sessió per adjuntar una imatge"
     },
     "subject": {
       "notice": "Avís del sistema",
@@ -80,7 +81,6 @@
     "view": "Mostra",
     "whatGetsSent": "Què s'envia",
     "whatGetsSentNote": "qui omple això. Res surt de qui fins que enviïs l'informe.",
-    "loadingFacts": "S'estan carregant els detalls...",
     "factsFailed": "No s'han pogut carregar els detalls: {{message}}",
     "facts": {
       "version": "Versió",
@@ -215,7 +215,9 @@
       "deleteFailed": "No s'ha pogut esborrar l'informe: {{message}}",
       "empty": "No hi ha informes enviats.",
       "back": "Torna a l'informe"
-    }
+    },
+    "sendingWithImage": "S'està enviant amb la imatge",
+    "sendingPercent": "S'està enviant la imatge… {{percent}} %"
   },
   "header": {
     "currentInstance": "Instància actual: {{name}}. Fes clic per canviar d'instància.",
@@ -378,7 +380,8 @@
     "switchedToMode": "S'ha canviat al mode {{mode}}",
     "switchedToTheme": "S'ha canviat al tema {{theme}}",
     "switchedToThemeVariation": "S'ha canviat al tema {{theme}} ({{variation}})",
-    "premiumThemeError": "Aquest tema necessita una llicència. Obre Configuració → Temes per activar-ne una."
+    "premiumThemeError": "Aquest tema necessita una llicència. Obre Configuració → Temes per activar-ne una.",
+    "unlockThemes": "Desbloqueja temes"
   },
   "updateBanner": {
     "updateAvailable": "Actualització disponible",
@@ -548,7 +551,9 @@
   "databaseShrink": {
     "done": "Fitxer de la base de dades reduït de {{before}} a {{after}}",
     "nextStart": "La reducció s'executa en el proper inici de qui",
-    "failed": "No s'ha pogut demanar la reducció"
+    "failed": "No s'ha pogut demanar la reducció",
+    "overlayTitle": "S'està reduint la base de dades…",
+    "overlayDetail": "Pot trigar uns minuts en una base de dades gran. La pàgina es torna a carregar quan qui torna a respondre."
   },
   "pageVersion": {
     "updated": "qui ara és {{version}}",
@@ -662,7 +667,8 @@
       "help": "La clau de mecenes és a la pàgina de pagament i al correu amb el rebut.",
       "label": "Clau de mecenes",
       "submit": "Afegeix la clau",
-      "back": "Enrere"
+      "back": "Enrere",
+      "activating": "S'està activant…"
     },
     "ended": "La clau de mecenes d'aquest servidor ja no és vàlida. qui la torna a comprovar cada dia. Si el teu suport ha acabat, conserves la llicència dels temes. Troba'n la clau al <portal>portal de llicències</portal> i afegeix-la a Configuració, a Temes.",
     "removeKey": "Elimina la clau de mecenes d'aquest servidor",
@@ -690,6 +696,11 @@
       "hiddenToastDescription": "qui no ho tornarà a demanar. Recupera la drecera a Configuració, a Aplicació.",
       "notForYou": "No és per a tu? <reminder>Desactiva el recordatori anual</reminder> o <heart>amaga el cor</heart>. La configuració els recupera tots dos.",
       "notForYouHeart": "No és per a tu? <heart>Amaga el cor</heart>. La configuració el recupera."
+    },
+    "removeKeyConfirm": {
+      "title": "Vols suprimir la clau de suport?",
+      "description": "Aquest servidor perd l'accés de suport fins que tornis a afegir la clau.",
+      "confirm": "Suprimeix la clau de suport"
     }
   },
   "labels": {

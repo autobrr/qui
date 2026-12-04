@@ -55,7 +55,8 @@
         "unsupported": "Pick a PNG, JPEG, or WebP image.",
         "unreadable": "qui could not read this image.",
         "tooLarge": "The image is larger than 10 MB."
-      }
+      },
+      "signInFirst": "Sign in to attach an image"
     },
     "subject": {
       "notice": "System notice",
@@ -80,7 +81,6 @@
     "view": "View",
     "whatGetsSent": "What gets sent",
     "whatGetsSentNote": "qui fills this in. Nothing leaves qui until you send the report.",
-    "loadingFacts": "Loading report details...",
     "factsFailed": "Could not load report details: {{message}}",
     "facts": {
       "version": "Version",
@@ -215,7 +215,9 @@
       "deleteFailed": "Could not delete the report: {{message}}",
       "empty": "No sent reports.",
       "back": "Back to report"
-    }
+    },
+    "sendingWithImage": "Sending with image",
+    "sendingPercent": "Sending image… {{percent}}%"
   },
   "header": {
     "currentInstance": "Current instance: {{name}}. Click to switch instances.",
@@ -378,7 +380,8 @@
     "switchedToMode": "Switched to {{mode}} mode",
     "switchedToTheme": "Switched to {{theme}} theme",
     "switchedToThemeVariation": "Switched to {{theme}} theme ({{variation}})",
-    "premiumThemeError": "This theme needs a license. Open Settings → Themes to activate one."
+    "premiumThemeError": "This theme needs a license. Open Settings → Themes to activate one.",
+    "unlockThemes": "Unlock themes"
   },
   "updateBanner": {
     "updateAvailable": "Update Available",
@@ -548,7 +551,9 @@
   "databaseShrink": {
     "done": "Database file shrunk from {{before}} to {{after}}",
     "nextStart": "The shrink runs at the next start of qui",
-    "failed": "Failed to request the shrink"
+    "failed": "Failed to request the shrink",
+    "overlayTitle": "Shrinking the database…",
+    "overlayDetail": "This can take a few minutes on a large database. The page reloads when qui answers again."
   },
   "pageVersion": {
     "updated": "qui is now {{version}}",
@@ -662,7 +667,8 @@
       "help": "Your supporter key is on the checkout page and in the email with your receipt.",
       "label": "Supporter key",
       "submit": "Add key",
-      "back": "Back"
+      "back": "Back",
+      "activating": "Activating…"
     },
     "ended": "The supporter key on this server is not valid any more. qui checks it again each day. If your support ended, your theme license stays. Find its key in the <portal>license portal</portal>, and add it in Settings, under Themes.",
     "removeKey": "Remove the supporter key from this server",
@@ -690,6 +696,11 @@
       "hiddenToastDescription": "qui will not ask again. Bring the shortcut back in Settings, under Application.",
       "notForYou": "Not for you? <reminder>Turn off the yearly reminder</reminder>, or <heart>hide the heart</heart>. Settings brings both back.",
       "notForYouHeart": "Not for you? <heart>Hide the heart</heart>. Settings brings it back."
+    },
+    "removeKeyConfirm": {
+      "title": "Remove the supporter key?",
+      "description": "This server loses supporter access until you add the key again.",
+      "confirm": "Remove supporter key"
     }
   },
   "labels": {

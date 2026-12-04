@@ -15,15 +15,15 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import {
   useActivateLicense,
   useDeleteLicense,
-  useHasPremiumAccess,
-  useLicenseDetails
+  useLicenseDetails,
+  usePremiumAccess
 } from "@/hooks/useLicense"
 import { themeLicenseCheckoutUrl } from "@/lib/license-checkout"
 import { getLicenseErrorKey } from "@/lib/license-errors"
 import { QUI_DISCORD_URL, SUPPORT_CRYPTOCURRENCY_URL } from "@/lib/support-constants"
 import { copyTextToClipboard } from "@/lib/utils"
 import { useForm } from "@tanstack/react-form"
-import { AlertTriangle, Bitcoin, Copy, ExternalLink, Heart, Key, RefreshCw, Sparkles, Trash2 } from "lucide-react"
+import { AlertTriangle, Bitcoin, ChevronRight, Copy, ExternalLink, Heart, Key, RefreshCw, Sparkles, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -51,8 +51,11 @@ export function LicenseManager({
   const { formatDate } = useDateTimeFormatters()
   const [selectedLicenseKey, setSelectedLicenseKey] = useState<string | null>(null)
 
-  const { hasPremiumAccess, isSupporter, isLoading } = useHasPremiumAccess()
-  const { data: licenses } = useLicenseDetails()
+  const premiumQuery = usePremiumAccess()
+  const hasPremiumAccess = premiumQuery.data?.hasPremiumAccess ?? false
+  const isSupporter = premiumQuery.data?.isSupporter ?? false
+  const licenseDetailsQuery = useLicenseDetails()
+  const licenses = licenseDetailsQuery.data
   const activateLicense = useActivateLicense()
   const deleteLicense = useDeleteLicense()
   const { reset: resetActivation, isError: activationFailed } = activateLicense
@@ -129,22 +132,13 @@ export function LicenseManager({
 
   const activationErrorKey = getLicenseErrorKey(activateLicense.error)
 
-  if (isLoading) {
-    return (
-      <Section title={t("themes.license.loadingTitle")} description={t("themes.license.loadingDescription")}>
-        <div className="animate-pulse space-y-2">
-          <div className="h-4 bg-muted rounded w-3/4"></div>
-          <div className="h-4 bg-muted rounded w-1/2"></div>
-        </div>
-      </Section>
-    )
-  }
-
   return (
     <>
       <Section
         title={t("themes.license.managementTitle")}
         description={t("themes.license.managementDescription")}
+        queries={[premiumQuery, licenseDetailsQuery]}
+        loadingShape="facts"
         actions={canAddLicense ? (
           <Button size="sm" onClick={() => setAddLicenseOpen(true)}>
             <Key className="sm:mr-2" />
@@ -292,7 +286,7 @@ export function LicenseManager({
         onOpenChange={(open) => !open && setSelectedLicenseKey(null)}
         title={t("themes.license.deleteDialog.title")}
         description={t("themes.license.deleteDialog.description")}
-        confirmLabel={t("themes.license.actions.remove")}
+        confirmLabel={t("themes.license.deleteDialog.confirm")}
         onConfirm={() => {
           if (selectedLicenseKey) return deleteLicense.mutateAsync(selectedLicenseKey)
         }}
@@ -416,52 +410,55 @@ export function LicenseManager({
                 </Button>
               </li>
 
-              <li className="space-y-2">
-                <p className="inline-flex items-center gap-1 text-sm font-medium">
-                  {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoTitle")}
-                  <Bitcoin className="h-4 w-4 text-orange-500" />
-                </p>
-                <p className="text-xs font-medium text-muted-foreground">
-                  {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoDescription")}
-                </p>
-                <ol className="space-y-1 text-xs text-muted-foreground list-decimal pl-5">
-                  <li>
-                    {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.readmePrefix")}{" "}
-                    <a
-                      href={SUPPORT_CRYPTOCURRENCY_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
-                    >
-                      README
-                      <ExternalLink className="h-3 w-3" />
+              <li>
+                <details className="group space-y-2">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
+                    {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoTitle")}
+                    <Bitcoin className="h-4 w-4 text-orange-500" />
+                  </summary>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoDescription")}
+                  </p>
+                  <ol className="space-y-1 text-xs text-muted-foreground list-decimal pl-5">
+                    <li>
+                      {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.readmePrefix")}{" "}
+                      <a
+                        href={SUPPORT_CRYPTOCURRENCY_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
+                      >
+                        README
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                      {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.readmeSuffix")}
+                    </li>
+                    <li>
+                      {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.verifyPrefix")}{" "}
+                      <a
+                        href="https://crypto.getqui.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
+                      >
+                        crypto.getqui.com
+                        <ExternalLink className="h-3 w-3" />
+                      </a>{" "}{t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.verifySuffix")}
+                    </li>
+                    <li>{t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.applyCode")}</li>
+                    <li>{t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.completeCheckout")}</li>
+                  </ol>
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={checkoutUrl}>
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      {t("themes.license.actions.openDodoCheckout")}
                     </a>
-                    {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.readmeSuffix")}
-                  </li>
-                  <li>
-                    {t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.verifyPrefix")}{" "}
-                    <a
-                      href="https://crypto.getqui.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
-                    >
-                      crypto.getqui.com
-                      <ExternalLink className="h-3 w-3" />
-                    </a>{" "}{t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.verifySuffix")}
-                  </li>
-                  <li>{t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.applyCode")}</li>
-                  <li>{t("themes.license.paymentDialog.steps.choosePaymentMethod.cryptoSteps.completeCheckout")}</li>
-                </ol>
-                <Button size="sm" variant="outline" asChild>
-                  <a href={checkoutUrl}>
-                    <ExternalLink className="h-4 w-4 mr-2" />
-                    {t("themes.license.actions.openDodoCheckout")}
-                  </a>
-                </Button>
-                <p className="text-xs text-muted-foreground">
-                  {t("themes.license.paymentDialog.steps.choosePaymentMethod.xmrHelp")}
-                </p>
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {t("themes.license.paymentDialog.steps.choosePaymentMethod.xmrHelp")}
+                  </p>
+                </details>
               </li>
             </ul>
           </div>

@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { api } from "@/lib/api"
+import { patchCache } from "@/lib/optimistic"
 import type { ProblemReportProvider, ProblemReportSender } from "@/types"
 
 export const SENDER_KEY = ["problem-reports", "sender"]
@@ -89,12 +90,16 @@ export function useSender(): SenderControls {
       latestStart.current?.abort()
       setWatched(null)
       startMutation.reset()
+      return patchCache<ProblemReportSender>(queryClient, SENDER_KEY, () => ({ anonymous: true }))
     },
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: SENDER_KEY })
       queryClient.setQueryData<ProblemReportSender>(SENDER_KEY, { anonymous: true })
     },
-    onError: (error) => toast.error(t("problemReports.sender.errors.signOutFailed", { message: error.message })),
+    onError: (error, _variables, rollback) => {
+      rollback?.()
+      toast.error(t("problemReports.sender.errors.signOutFailed", { message: error.message }))
+    },
   })
 
   return {

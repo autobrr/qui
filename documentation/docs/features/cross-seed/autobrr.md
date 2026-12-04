@@ -32,7 +32,7 @@ Right after qui starts, an instance reconnects, or you change your category mapp
 - Go to **Settings → API keys**
 - Click **Create API Key**
 - Name it (for example "autobrr webhook")
-- Under **Permissions**, pick **Cross-seed: run**. Pick no instance under **Instance limit**, because the cross-seed routes refuse a key with an Instance limit. See [API key permissions](../../api/permissions.md).
+- Under **Template**, pick **autobrr**. It ticks **Run** for **Cross-seed** under **Customize access**. Leave **Limit to some instances** off, because the cross-seed routes refuse a key with an Instance limit. See [API key permissions](../../api/permissions.md).
 - Copy the generated key
 
 ### 2. Configure autobrr External Filter

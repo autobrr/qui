@@ -11,10 +11,17 @@ import { REPORT_IMAGE_TYPES } from "@/components/problem-reports/image"
 import type { ReportImageControls } from "@/components/problem-reports/report-image"
 import { Button } from "@/components/ui/button"
 
-export function ReportImageField({ controls }: { controls: ReportImageControls }) {
+export function ReportImageField({ controls, anonymous }: { controls: ReportImageControls; anonymous: boolean }) {
   const { t } = useTranslation("common")
   const inputRef = useRef<HTMLInputElement>(null)
-  if (!controls.available) return null
+  if (!controls.available) {
+    return anonymous ? (
+      <div aria-disabled="true" className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground opacity-60">
+        <ImagePlus className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">{t("problemReports.image.signInFirst")}</span>
+      </div>
+    ) : null
+  }
   const { state, disabled } = controls
   const pick = () => inputRef.current?.click()
 

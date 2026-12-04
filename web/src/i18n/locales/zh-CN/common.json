@@ -54,7 +54,8 @@
         "unsupported": "请选择 PNG、JPEG 或 WebP 图片。",
         "unreadable": "qui 无法读取这张图片。",
         "tooLarge": "图片大于 10 MB。"
-      }
+      },
+      "signInFirst": "登录后可附加图片"
     },
     "subject": {
       "notice": "系统通知",
@@ -78,7 +79,6 @@
     "view": "查看",
     "whatGetsSent": "将发送的内容",
     "whatGetsSentNote": "由 qui 自动填写。在你发送报告之前，不会有任何内容离开 qui。",
-    "loadingFacts": "正在加载报告详情...",
     "factsFailed": "无法加载报告详情：{{message}}",
     "facts": {
       "version": "版本",
@@ -207,7 +207,9 @@
       "deleteFailed": "无法删除报告：{{message}}",
       "empty": "没有已发送的报告。",
       "back": "返回报告"
-    }
+    },
+    "sendingWithImage": "正在发送（含图片）",
+    "sendingPercent": "正在发送图片… {{percent}}%"
   },
   "header": {
     "currentInstance": "当前实例：{{name}}。点击切换实例。",
@@ -369,7 +371,8 @@
     "switchedToMode": "已切换到{{mode}}模式",
     "switchedToTheme": "已切换到{{theme}}主题",
     "switchedToThemeVariation": "已切换到{{theme}}主题（{{variation}}）",
-    "premiumThemeError": "此主题需要许可证。请前往设置 > 主题激活许可证。"
+    "premiumThemeError": "此主题需要许可证。请前往设置 > 主题激活许可证。",
+    "unlockThemes": "解锁主题"
   },
   "updateBanner": {
     "updateAvailable": "有可用更新",
@@ -539,7 +542,9 @@
   "databaseShrink": {
     "done": "数据库文件已从 {{before}} 压缩到 {{after}}",
     "nextStart": "压缩将在 qui 下次启动时执行",
-    "failed": "无法请求压缩"
+    "failed": "无法请求压缩",
+    "overlayTitle": "正在压缩数据库…",
+    "overlayDetail": "数据库较大时可能需要几分钟。qui 再次响应后页面会重新加载。"
   },
   "pageVersion": {
     "updated": "qui 现在是 {{version}}",
@@ -645,7 +650,8 @@
       "help": "您的赞助者密钥显示在结账页面上，也在附有收据的邮件中。",
       "label": "赞助者密钥",
       "submit": "添加密钥",
-      "back": "返回"
+      "back": "返回",
+      "activating": "正在激活…"
     },
     "ended": "此服务器上的赞助者密钥已失效。qui 每天都会重新检查它。如果您的支持已结束，您的主题许可证仍然保留。请在<portal>许可证门户</portal>中找到它的密钥，然后在设置的主题页中添加。",
     "removeKey": "从此服务器移除赞助者密钥",
@@ -671,6 +677,11 @@
       "hiddenToastDescription": "qui 不会再询问。可在设置的应用页中恢复快捷方式。",
       "notForYou": "不感兴趣？<reminder>关闭年度提醒</reminder>，或<heart>隐藏爱心</heart>。可在设置中恢复两者。",
       "notForYouHeart": "不感兴趣？<heart>隐藏爱心</heart>。可在设置中恢复。"
+    },
+    "removeKeyConfirm": {
+      "title": "移除支持者密钥？",
+      "description": "在你重新添加密钥之前，此服务器将失去支持者权限。",
+      "confirm": "移除支持者密钥"
     }
   },
   "labels": {

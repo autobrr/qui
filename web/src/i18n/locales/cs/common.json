@@ -56,7 +56,8 @@
         "unsupported": "Vyberte obrázek PNG, JPEG nebo WebP.",
         "unreadable": "qui nemohl tento obrázek přečíst.",
         "tooLarge": "Obrázek je větší než 10 MB."
-      }
+      },
+      "signInFirst": "Pro přiložení obrázku se přihlaste"
     },
     "subject": {
       "notice": "Systémové upozornění",
@@ -82,7 +83,6 @@
     "view": "Zobrazit",
     "whatGetsSent": "Co se odešle",
     "whatGetsSentNote": "qui tyto údaje doplní samo. Nic qui neopustí, dokud hlášení neodešlete.",
-    "loadingFacts": "Načítání podrobností...",
     "factsFailed": "Podrobnosti se nepodařilo načíst: {{message}}",
     "facts": {
       "version": "Verze",
@@ -223,7 +223,9 @@
       "deleteFailed": "Hlášení se nepodařilo smazat: {{message}}",
       "empty": "Žádná odeslaná hlášení.",
       "back": "Zpět na hlášení"
-    }
+    },
+    "sendingWithImage": "Odesílání s obrázkem",
+    "sendingPercent": "Odesílání obrázku… {{percent}} %"
   },
   "header": {
     "currentInstance": "Aktuální instance: {{name}}. Klikněte pro přepnutí instance.",
@@ -387,7 +389,8 @@
     "switchedToMode": "Přepnuto na {{mode}} režim",
     "switchedToTheme": "Přepnuto na {{theme}} vzhled",
     "switchedToThemeVariation": "Přepnuto na {{theme}} vzhled ({{variation}})",
-    "premiumThemeError": "Tento vzhled vyžaduje licenci. Otevřete Nastavení → Motivy pro aktivaci licence."
+    "premiumThemeError": "Tento vzhled vyžaduje licenci. Otevřete Nastavení → Motivy pro aktivaci licence.",
+    "unlockThemes": "Odemknout motivy"
   },
   "updateBanner": {
     "updateAvailable": "Aktualizace dostupná",
@@ -557,7 +560,9 @@
   "databaseShrink": {
     "done": "Soubor databáze zmenšen z {{before}} na {{after}}",
     "nextStart": "Zmenšení proběhne při příštím spuštění qui",
-    "failed": "Zmenšení se nepodařilo vyžádat"
+    "failed": "Zmenšení se nepodařilo vyžádat",
+    "overlayTitle": "Zmenšování databáze…",
+    "overlayDetail": "U velké databáze to může trvat několik minut. Stránka se znovu načte, až qui opět odpoví."
   },
   "pageVersion": {
     "updated": "qui je nyní {{version}}",
@@ -679,7 +684,8 @@
       "help": "Klíč podporovatele najdete na stránce platby a v e-mailu s potvrzením platby.",
       "label": "Klíč podporovatele",
       "submit": "Přidat klíč",
-      "back": "Zpět"
+      "back": "Zpět",
+      "activating": "Aktivace…"
     },
     "ended": "Klíč podporovatele na tomto serveru už není platný. qui ho každý den kontroluje znovu. Pokud vaše podpora skončila, licence k motivům vám zůstává. Její klíč najdete v <portal>licenčním portálu</portal>. Přidejte ho v Nastavení, v části Motivy.",
     "removeKey": "Odebrat klíč podporovatele z tohoto serveru",
@@ -709,6 +715,11 @@
       "hiddenToastDescription": "qui se už nezeptá. Zkratku vrátíte v Nastavení, v části Aplikace.",
       "notForYou": "Není to pro vás? <reminder>Vypněte roční připomínku</reminder>, nebo <heart>skryjte srdce</heart>. V Nastavení obojí vrátíte.",
       "notForYouHeart": "Není to pro vás? <heart>Skryjte srdce</heart>. V Nastavení ho vrátíte."
+    },
+    "removeKeyConfirm": {
+      "title": "Odstranit klíč podporovatele?",
+      "description": "Tento server ztratí přístup podporovatele, dokud klíč znovu nepřidáte.",
+      "confirm": "Odstranit klíč podporovatele"
     }
   },
   "labels": {

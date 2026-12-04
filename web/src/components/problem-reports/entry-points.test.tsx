@@ -178,6 +178,22 @@ describe("Problem report entry points", () => {
   })
 })
 
+describe("Report a problem in a menu", () => {
+  const menu = entryPoints[1]
+
+  it("starts loading the facts on a hover, before the pick", async () => {
+    serve(on)
+    loadClientSettings()
+    const queryClient = mount(menu.node)
+
+    const item = await screen.findByRole("menuitem", { name: "Report a problem" })
+    expect(queryClient.getQueryState(["problem-reports", "facts", "menu", null])).toBeUndefined()
+    fireEvent.pointerEnter(item)
+
+    await waitFor(() => expect(queryClient.getQueryState(["problem-reports", "facts", "menu", null])?.status).toBe("success"))
+  })
+})
+
 describe("useProblemReportsAvailable", () => {
   function availability() {
     const queryClient = newQueryClient()
