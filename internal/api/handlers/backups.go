@@ -285,6 +285,8 @@ type backupRunWithProgress struct {
 type backupRunsResponse struct {
 	Runs    []*backupRunWithProgress `json:"runs"`
 	HasMore bool                     `json:"hasMore"`
+	Total   int                      `json:"total"`
+	Restore *backups.RestoreProgress `json:"restore,omitzero"`
 }
 
 func (h *BackupsHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
@@ -322,6 +324,12 @@ func (h *BackupsHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
 		runs = runs[:requestedLimit]
 	}
 
+	total, err := h.service.CountRuns(r.Context(), instanceID)
+	if err != nil {
+		RespondError(w, http.StatusInternalServerError, "Failed to count backup runs")
+		return
+	}
+
 	runsWithProgress := make([]*backupRunWithProgress, len(runs))
 	for i, run := range runs {
 		runWithProgress := &backupRunWithProgress{BackupRun: run}
@@ -338,6 +346,8 @@ func (h *BackupsHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
 	response := &backupRunsResponse{
 		Runs:    runsWithProgress,
 		HasMore: hasMore,
+		Total:   total,
+		Restore: h.service.RestoreProgress(instanceID),
 	}
 
 	RespondJSON(w, r, http.StatusOK, response)
@@ -1013,7 +1023,7 @@ func (h *BackupsHandler) ExecuteRestore(w http.ResponseWriter, r *http.Request) 
 		autoResume = *req.AutoResumeVerified
 	}
 
-	result, err := h.service.ExecuteRestore(r.Context(), runID, mode, backups.RestoreOptions{
+	result, err := h.service.ExecuteRestore(r.Context(), instanceID, runID, mode, backups.RestoreOptions{
 		DryRun:             req.DryRun,
 		StartPaused:        startPaused,
 		SkipHashCheck:      skipHashCheck,

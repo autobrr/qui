@@ -2221,6 +2221,12 @@
         "completeDeletes_one": "El mode complet treu de qBittorrent {{count}} torrent que no és en aquesta còpia. Els seus fitxers es queden al disc.",
         "completeDeletes_other": "El mode complet treu de qBittorrent {{count}} torrents que no són en aquesta còpia. Els seus fitxers es queden al disc.",
         "action": "Restaura: afegeix {{add}}, actualitza {{update}}, treu {{delete}}"
+      },
+      "progress": {
+        "planning": "S'està comparant la còpia de seguretat amb qBittorrent…",
+        "categories": "S'estan restaurant les categories…",
+        "tags": "S'estan restaurant les etiquetes…",
+        "torrents": "S'estan restaurant els torrents: {{done}} de {{total}}"
       }
     },
     "import": {
@@ -2279,7 +2285,9 @@
         "tar": "Baixa-ho en TAR"
       },
       "deleteAllConfirm": "Elimina totes les còpies",
-      "deleteOneConfirm": "Elimina la còpia"
+      "deleteOneConfirm": "Elimina la còpia",
+      "deleteAllDescriptionCount_one": "Això suprimeix la {{count}} còpia de seguretat desada d'aquesta instància, amb el seu arxiu i manifest. Aquesta acció no es pot desfer.",
+      "deleteAllDescriptionCount_other": "Això suprimeix les {{count}} còpies de seguretat desades d'aquesta instància, amb els seus arxius i manifests. Aquesta acció no es pot desfer."
     },
     "manifest": {
       "title": "Manifest de la còpia de seguretat",

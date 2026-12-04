@@ -63,6 +63,10 @@ export function useUpdateBackupSettings(instanceId: number) {
   })
 }
 
+function shiftTotal(total: number | undefined, by: number) {
+  return total === undefined ? undefined : total + by
+}
+
 function prependRun(queryClient: QueryClient, instanceId: number, run: BackupRun) {
   queryClient.setQueriesData<BackupRunsResponse>(
     {
@@ -74,15 +78,19 @@ function prependRun(queryClient: QueryClient, instanceId: number, run: BackupRun
         return { runs: [run], hasMore: false }
       }
       const filtered = existing.runs.filter(item => item.id !== run.id)
-      return { ...existing, runs: [run, ...filtered] }
+      const added = filtered.length === existing.runs.length ? 1 : 0
+      return { ...existing, runs: [run, ...filtered], total: shiftTotal(existing.total, added) }
     }
   )
 }
 
 function removeRun(queryClient: QueryClient, instanceId: number, runId: number) {
-  queryClient.setQueriesData<BackupRunsResponse>({ queryKey: runsKey(instanceId) }, (existing) =>
-    existing && { ...existing, runs: existing.runs.filter((run) => run.id !== runId) }
-  )
+  queryClient.setQueriesData<BackupRunsResponse>({ queryKey: runsKey(instanceId) }, (existing) => {
+    if (!existing) return existing
+    const runs = existing.runs.filter((run) => run.id !== runId)
+    const removed = existing.runs.length - runs.length
+    return { ...existing, runs, total: shiftTotal(existing.total, -removed) }
+  })
 }
 
 export function useTriggerBackup(instanceId: number) {
@@ -109,10 +117,11 @@ export function useTriggerBackup(instanceId: number) {
 
 export function useBackupRuns(
   instanceId: number,
-  options?: { limit?: number; offset?: number; enabled?: boolean }
+  options?: { limit?: number; offset?: number; enabled?: boolean; restoring?: boolean }
 ) {
   const limit = options?.limit
   const offset = options?.offset
+  const restoring = options?.restoring ?? false
   const shouldEnable = (options?.enabled ?? true) && instanceId > 0
 
   useActivityStream(shouldEnable)
@@ -125,13 +134,16 @@ export function useBackupRuns(
     enabled: shouldEnable,
     placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === instanceId ? previous : undefined,
     refetchInterval: (query) => {
+      if (restoring) {
+        return 500
+      }
       const response = query.state.data as BackupRunsResponse | undefined
       const runs = response?.runs
       if (!runs) {
         return false
       }
       const hasActiveRun = runs.some((run: BackupRun) => run.status === "pending" || run.status === "running")
-      return hasActiveRun ? 500 : false
+      return hasActiveRun || response?.restore ? 500 : false
     },
   })
 }
@@ -167,7 +179,7 @@ export function useDeleteAllBackupRuns(instanceId: number) {
     mutationFn: () => api.deleteAllBackups(instanceId),
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: runsKey(instanceId) })
-      queryClient.setQueriesData<BackupRunsResponse>({ queryKey: runsKey(instanceId) }, (existing) => existing && { runs: [], hasMore: false })
+      queryClient.setQueriesData<BackupRunsResponse>({ queryKey: runsKey(instanceId) }, (existing) => existing && { runs: [], hasMore: false, total: existing.total === undefined ? undefined : 0 })
       void queryClient.invalidateQueries({ queryKey: runsKey(instanceId) })
     },
   })

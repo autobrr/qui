@@ -48,9 +48,20 @@ export interface BackupRun {
   progressPercentage?: number
 }
 
+export type RestoreStage = "planning" | "categories" | "tags" | "torrents"
+
+export interface RestoreProgress {
+  runId: number
+  stage: RestoreStage
+  done: number
+  total: number
+}
+
 export interface BackupRunsResponse {
   runs: BackupRun[]
   hasMore: boolean
+  total?: number
+  restore?: RestoreProgress
 }
 
 export interface BackupManifestItem {

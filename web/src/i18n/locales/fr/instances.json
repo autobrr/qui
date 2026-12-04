@@ -2221,6 +2221,12 @@
         "completeDeletes_one": "Le mode complet retire de qBittorrent {{count}} torrent absent de cette sauvegarde. Ses fichiers restent sur le disque.",
         "completeDeletes_other": "Le mode complet retire de qBittorrent {{count}} torrents absents de cette sauvegarde. Leurs fichiers restent sur le disque.",
         "action": "Restaurer : ajouter {{add}}, mettre à jour {{update}}, retirer {{delete}}"
+      },
+      "progress": {
+        "planning": "Comparaison de la sauvegarde avec qBittorrent…",
+        "categories": "Restauration des catégories…",
+        "tags": "Restauration des étiquettes…",
+        "torrents": "Restauration des torrents : {{done}} sur {{total}}"
       }
     },
     "import": {
@@ -2279,7 +2285,9 @@
         "tar": "Télécharger en TAR"
       },
       "deleteAllConfirm": "Supprimer toutes les sauvegardes",
-      "deleteOneConfirm": "Supprimer la sauvegarde"
+      "deleteOneConfirm": "Supprimer la sauvegarde",
+      "deleteAllDescriptionCount_one": "Cela supprime la {{count}} sauvegarde stockée de cette instance, avec son archive et son manifeste. Cette action ne peut pas être annulée.",
+      "deleteAllDescriptionCount_other": "Cela supprime les {{count}} sauvegardes stockées de cette instance, avec leurs archives et leurs manifestes. Cette action ne peut pas être annulée."
     },
     "manifest": {
       "title": "Manifeste de sauvegarde",

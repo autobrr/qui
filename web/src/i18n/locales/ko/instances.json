@@ -2177,6 +2177,12 @@
         "completeDeletes_one": "전체 모드는 이 백업에 없는 토렌트 {{count}}개를 qBittorrent에서 제거합니다. 파일은 디스크에 남습니다.",
         "completeDeletes_other": "전체 모드는 이 백업에 없는 토렌트 {{count}}개를 qBittorrent에서 제거합니다. 파일은 디스크에 남습니다.",
         "action": "복원: {{add}}개 추가, {{update}}개 업데이트, {{delete}}개 제거"
+      },
+      "progress": {
+        "planning": "백업을 qBittorrent와 비교하는 중…",
+        "categories": "카테고리를 복원하는 중…",
+        "tags": "태그를 복원하는 중…",
+        "torrents": "토렌트 복원 중: {{total}}개 중 {{done}}개"
       }
     },
     "import": {
@@ -2235,7 +2241,8 @@
         "tar": "TAR로 다운로드"
       },
       "deleteAllConfirm": "모든 백업 삭제",
-      "deleteOneConfirm": "백업 삭제"
+      "deleteOneConfirm": "백업 삭제",
+      "deleteAllDescriptionCount_other": "이 인스턴스에 저장된 백업 {{count}}개와 그 아카이브, 매니페스트가 모두 제거됩니다. 이 작업은 취소할 수 없습니다."
     },
     "manifest": {
       "title": "백업 매니페스트",

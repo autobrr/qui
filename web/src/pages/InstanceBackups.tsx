@@ -28,6 +28,7 @@ import {
 import { ExpandableBadges } from "@/components/backups/ExpandableBadges"
 import { RestoreConfirmDialog } from "@/components/backups/RestoreConfirmDialog"
 import { RestorePlanGroup } from "@/components/backups/RestorePlanGroup"
+import { RestoreProgressStatus } from "@/components/backups/RestoreProgressStatus"
 import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { Page } from "@/components/layout/Page"
@@ -240,12 +241,17 @@ export function InstanceBackups() {
 
   const { data: settings, isLoading: settingsLoading } = useBackupSettings(instanceId ?? 0, { enabled: shouldLoadData })
 
+  const executeRestore = useExecuteRestore(instanceId ?? 0)
+  const restoring = executeRestore.isPending && executeRestore.variables?.dryRun === false
   const backupsOffset = (backupsPage - 1) * BACKUPS_PER_PAGE
   const { data: runsResponse, isLoading: runsLoading, isPlaceholderData: runsStale } = useBackupRuns(instanceId ?? 0, {
     limit: BACKUPS_PER_PAGE,
     offset: backupsOffset,
     enabled: shouldLoadData,
+    restoring,
   })
+  const runningRestore = runsResponse?.restore
+  const restoreProgress = executeRestore.isIdle || (restoring && runningRestore?.runId === executeRestore.variables?.runId) ? runningRestore : undefined
   const visibleRuns = runsResponse?.runs ?? []
   const runs = useMemo(() => (runsResponse?.runs ?? []).filter(run => run.instanceId === instanceId), [runsResponse?.runs, instanceId])
   const queryClient = useQueryClient()
@@ -271,7 +277,6 @@ export function InstanceBackups() {
   const deleteRun = useDeleteBackupRun(instanceId ?? 0)
   const deleteAllRuns = useDeleteAllBackupRuns(instanceId ?? 0)
   const previewRestore = usePreviewRestore(instanceId ?? 0)
-  const executeRestore = useExecuteRestore(instanceId ?? 0)
   const importManifest = useImportBackupManifest(instanceId ?? 0)
   const deletingRuns = usePendingIds(deleteBackupRunKey(instanceId ?? 0))
   const incognito = useIncognito()
@@ -744,7 +749,7 @@ export function InstanceBackups() {
       })
       if (reqId === restorePlanReqRef.current) {
         setRestoreResult(result)
-        setRestorePlan(prev => (restoreDryRun ? mergeExcludedRows(result.plan, prev, restoreExcludedHashes) : result.plan))
+        setRestorePlan(prev => (restoreDryRun ? mergeExcludedRows(result.plan, prev, restoreExcludedHashes) : null))
         setRestorePlanError(null)
       }
       if (!restoreDryRun || reqId === restorePlanReqRef.current) {
@@ -1081,15 +1086,17 @@ export function InstanceBackups() {
               <Button
                 onClick={() => restoreDryRun ? handleExecuteRestore() : setRestoreConfirmOpen(true)}
                 disabled={!restoreTargetRun || restorePlanLoading || (!restoreDryRun && !restorePlan)}
-                pending={executeRestore.isPending}
+                pending={executeRestore.isPending || !!restoreProgress}
               >
                 {executeRestore.isPending
-                  ? !restoreDryRun && restorePlanCounts
+                  ? !restoreDryRun && restorePlanCounts && !restoreProgress
                     ? t("backups.restore.applying", { add: restorePlanCounts.torrents.added, update: restorePlanCounts.torrents.updated, delete: restorePlanCounts.torrents.deleted })
                     : t("backups.restore.executing")
                   : restoreDryRun ? t("backups.restore.runDryRun") : t("backups.restore.execute")}
               </Button>
             </div>
+
+            {restoreProgress && <RestoreProgressStatus progress={restoreProgress} />}
 
             {!restoreDryRun && (restorePlanCounts?.torrents.added ?? 0) > 0 && (
               <div className="basis-full space-y-2 rounded-md border p-3">
@@ -1490,7 +1497,7 @@ export function InstanceBackups() {
                   </div>
                 )}
               </div>
-            ) : (
+            ) : restoreResult ? null : (
               <p className="text-sm text-muted-foreground">{t("backups.restore.selectBackup")}</p>
             )}
           </div>
@@ -1569,9 +1576,9 @@ export function InstanceBackups() {
       <div ref={backupHistoryRef}>
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
               <CardTitle>{t("backups.history.title")}</CardTitle>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button
@@ -1587,7 +1594,9 @@ export function InstanceBackups() {
                     <AlertDialogHeader>
                       <AlertDialogTitle>{t("backups.history.deleteAllTitle")}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        {t("backups.history.deleteAllDescription")}
+                        {runsResponse?.total === undefined
+                          ? t("backups.history.deleteAllDescription")
+                          : t("backups.history.deleteAllDescriptionCount", { count: runsResponse.total })}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

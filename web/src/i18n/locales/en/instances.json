@@ -2221,6 +2221,12 @@
         "completeDeletes_one": "Complete mode removes {{count}} torrent that is not in this backup from qBittorrent. Its files stay on disk.",
         "completeDeletes_other": "Complete mode removes {{count}} torrents that are not in this backup from qBittorrent. Their files stay on disk.",
         "action": "Restore: add {{add}}, update {{update}}, remove {{delete}}"
+      },
+      "progress": {
+        "planning": "Comparing the backup with qBittorrent…",
+        "categories": "Restoring categories…",
+        "tags": "Restoring tags…",
+        "torrents": "Restoring torrents: {{done}} of {{total}}"
       }
     },
     "import": {
@@ -2279,7 +2285,9 @@
         "tar": "Download as TAR"
       },
       "deleteAllConfirm": "Delete all backups",
-      "deleteOneConfirm": "Delete backup"
+      "deleteOneConfirm": "Delete backup",
+      "deleteAllDescriptionCount_one": "This removes {{count}} stored backup of this instance, with its archive and manifest. This action cannot be undone.",
+      "deleteAllDescriptionCount_other": "This removes all {{count}} stored backups of this instance, with their archives and manifests. This action cannot be undone."
     },
     "manifest": {
       "title": "Backup manifest",

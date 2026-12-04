@@ -36,6 +36,7 @@ func runDialectQueryTests(t *testing.T, open func(testing.TB, string) *database.
 		run  func(*testing.T, *database.DB)
 	}{
 		{"automations that run an external program", checkAutomationsOfAnExternalProgram},
+		{"backup runs count per instance", checkBackupRunsCountPerInstance},
 		{"clearing an external program from its automations", checkClearExternalProgramAction},
 		{"a rule with no instance reads as a Global rule", checkGlobalRuleReadsAsGlobal},
 		{"an instance rule moves to Global", checkMoveToGlobal},
@@ -310,4 +311,18 @@ func checkSeasonPackRunIDs(t *testing.T, db *database.DB) {
 		stored[run.ID] = run.TorrentName
 	}
 	require.Equal(t, map[int64]string{first.ID: first.TorrentName, second.ID: second.TorrentName}, stored)
+}
+
+func checkBackupRunsCountPerInstance(t *testing.T, db *database.DB) {
+	ctx := t.Context()
+	seedbox := createDialectTestInstance(t, db, "Seedbox")
+	other := createDialectTestInstance(t, db, "Other")
+	store := models.NewBackupStore(db)
+	for _, instanceID := range []int{seedbox, seedbox, other} {
+		require.NoError(t, store.CreateRun(ctx, &models.BackupRun{InstanceID: instanceID, Kind: models.BackupRunKindManual, Status: models.BackupRunStatusSuccess, RequestedBy: "tester"}))
+	}
+
+	count, err := store.CountRuns(ctx, seedbox)
+	require.NoError(t, err)
+	require.Equal(t, 2, count)
 }

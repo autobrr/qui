@@ -689,6 +689,12 @@ func (s *BackupStore) ListRuns(ctx context.Context, instanceID int, limit, offse
 	return results, nil
 }
 
+func (s *BackupStore) CountRuns(ctx context.Context, instanceID int) (int, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM instance_backup_runs WHERE instance_id = ?`, instanceID).Scan(&count)
+	return count, err
+}
+
 func (s *BackupStore) ListRunIDs(ctx context.Context, instanceID int) ([]int64, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id

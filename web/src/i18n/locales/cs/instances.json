@@ -2287,6 +2287,12 @@
         "completeDeletes_many": "Úplný režim odebere z qBittorrentu {{count}} torrentů, které v této záloze nejsou. Jejich soubory zůstanou na disku.",
         "completeDeletes_other": "Úplný režim odebere z qBittorrentu {{count}} torrentů, které v této záloze nejsou. Jejich soubory zůstanou na disku.",
         "action": "Obnovit: přidat {{add}}, aktualizovat {{update}}, odebrat {{delete}}"
+      },
+      "progress": {
+        "planning": "Porovnává se záloha s qBittorrentem…",
+        "categories": "Obnovují se kategorie…",
+        "tags": "Obnovují se štítky…",
+        "torrents": "Obnovují se torrenty: {{done}} z {{total}}"
       }
     },
     "import": {
@@ -2345,7 +2351,11 @@
         "tar": "Stáhnout jako TAR"
       },
       "deleteAllConfirm": "Smazat všechny zálohy",
-      "deleteOneConfirm": "Smazat zálohu"
+      "deleteOneConfirm": "Smazat zálohu",
+      "deleteAllDescriptionCount_one": "Odstraní {{count}} uloženou zálohu této instance i s jejím archivem a manifestem. Tuto akci nelze vrátit zpět.",
+      "deleteAllDescriptionCount_few": "Odstraní všechny {{count}} uložené zálohy této instance i s jejich archivy a manifesty. Tuto akci nelze vrátit zpět.",
+      "deleteAllDescriptionCount_many": "Odstraní všech {{count}} uložených záloh této instance i s jejich archivy a manifesty. Tuto akci nelze vrátit zpět.",
+      "deleteAllDescriptionCount_other": "Odstraní všech {{count}} uložených záloh této instance i s jejich archivy a manifesty. Tuto akci nelze vrátit zpět."
     },
     "manifest": {
       "title": "Manifest zálohy",

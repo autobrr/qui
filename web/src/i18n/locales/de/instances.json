@@ -2221,6 +2221,12 @@
         "completeDeletes_one": "Der vollständige Modus entfernt {{count}} Torrent, der nicht in diesem Backup ist, aus qBittorrent. Seine Dateien bleiben auf der Festplatte.",
         "completeDeletes_other": "Der vollständige Modus entfernt {{count}} Torrents, die nicht in diesem Backup sind, aus qBittorrent. Ihre Dateien bleiben auf der Festplatte.",
         "action": "Wiederherstellen: {{add}} hinzufügen, {{update}} aktualisieren, {{delete}} entfernen"
+      },
+      "progress": {
+        "planning": "Backup wird mit qBittorrent verglichen…",
+        "categories": "Kategorien werden wiederhergestellt…",
+        "tags": "Tags werden wiederhergestellt…",
+        "torrents": "Torrents werden wiederhergestellt: {{done}} von {{total}}"
       }
     },
     "import": {
@@ -2279,7 +2285,9 @@
         "tar": "Als TAR herunterladen"
       },
       "deleteAllConfirm": "Alle Backups löschen",
-      "deleteOneConfirm": "Backup löschen"
+      "deleteOneConfirm": "Backup löschen",
+      "deleteAllDescriptionCount_one": "Dies entfernt das {{count}} gespeicherte Backup dieser Instanz mit seinem Archiv und Manifest. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "deleteAllDescriptionCount_other": "Dies entfernt alle {{count}} gespeicherten Backups dieser Instanz mit ihren Archiven und Manifesten. Diese Aktion kann nicht rückgängig gemacht werden."
     },
     "manifest": {
       "title": "Backup-Manifest",
