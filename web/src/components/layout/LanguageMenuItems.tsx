@@ -4,7 +4,7 @@
  */
 
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { changeLanguage, languageNames, supportedLanguages, type AppLanguage } from "@/i18n"
+import { changeLanguage, isLanguageLoading, languageNames, supportedLanguages, type AppLanguage } from "@/i18n"
 import { Check, Loader2 } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -23,7 +23,7 @@ export function LanguageMenuItems() {
       key={lng}
       aria-busy={pending === lng || undefined}
       onSelect={(event) => {
-        if (i18n.language === lng && pending === null) return
+        if (i18n.language === lng && !isLanguageLoading()) return
         event.preventDefault()
         pick(lng)
       }}

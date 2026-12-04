@@ -13,7 +13,7 @@ import { useNavigate } from "@tanstack/react-router"
 const AUTH_CHECK_RETRIES = 3
 
 export function isSignedOutError(error: unknown): boolean {
-  return error instanceof Error && "status" in error && (error.status === 401 || error.status === 403)
+  return error instanceof Error && "status" in error && (error.status === 401 || error.status === 403 || error.status === 428)
 }
 
 export function authUserQuery() {
