@@ -1842,7 +1842,7 @@
       "filterSidebarOpen": "barre de filtres ouverte",
       "filterSidebarClosed": "barre de filtres fermée",
       "deleted": "{{name}} supprimé",
-      "tapToUse": "Touchez pour l'utiliser dans ce navigateur"
+      "selectToUse": "Sélectionnez-le pour l'utiliser dans ce navigateur"
     },
     "nameErrors": {
       "empty": "Saisissez un nom.",

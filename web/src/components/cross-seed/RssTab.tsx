@@ -143,7 +143,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
   const automationRunning = status?.running ?? false
   const cooldown = useManualRunCooldown(form.runIntervalMinutes, latestRun?.startedAt)
   const hasTargets = form.targetInstanceIds.length > 0
-  const targetsSaved = sameIds(settings.targetInstanceIds ?? [], form.targetInstanceIds)
+  const targetsSaved = !patchSettings.isPending && sameIds(settings.targetInstanceIds ?? [], form.targetInstanceIds)
   const activeRun = automationRunning && latestRun?.status === "running" ? latestRun : undefined
 
   const runState = rssRunState({
