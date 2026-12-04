@@ -183,9 +183,11 @@ function SortableRows({ keys, onDragEnd, children }: { keys: RowKey[]; onDragEnd
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-      <SortableContext items={keys} strategy={verticalListSortingStrategy}>{children}</SortableContext>
-    </DndContext>
+    <div>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={keys} strategy={verticalListSortingStrategy}>{children}</SortableContext>
+      </DndContext>
+    </div>
   )
 }
 
@@ -277,7 +279,7 @@ function ResourceListRow({ row, selectable, runningAction, onRun, sortable }: Re
               aria-label={sortable.handle.label}
               {...sortable.attributes}
               {...sortable.listeners}
-              className={cn("size-7 shrink-0 cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing max-sm:size-11", sortable.handle.disabled && "cursor-default")}
+              className={cn("relative size-7 shrink-0 cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing pointer-coarse:after:absolute pointer-coarse:after:-inset-2", sortable.handle.disabled && "cursor-default")}
             >
               <GripVertical />
             </Button>
