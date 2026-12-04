@@ -4,7 +4,7 @@
  */
 
 import { AlertCircle, Rss } from "lucide-react"
-import { useState } from "react"
+import { useState, type Dispatch, type SetStateAction } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
@@ -34,7 +34,7 @@ interface FeedsTabProps {
   onRetry: () => void
   onAddFeed: () => void
   selectedFeedPath?: string
-  onFeedSelect: (feedPath: string | undefined) => void
+  onFeedSelect: Dispatch<SetStateAction<string | undefined>>
 }
 
 export function FeedsTab({ instanceId, feedsData, feedsLoading, feedsIsError, feedsError, onRetry, onAddFeed, selectedFeedPath, onFeedSelect }: FeedsTabProps) {
@@ -89,7 +89,7 @@ export function FeedsTab({ instanceId, feedsData, feedsLoading, feedsIsError, fe
     if (previous && isInside(previous, item.path)) onFeedSelect(undefined)
     removeItem.mutateAsync({ path: item.path }).catch((error) => {
       toastFailure(t(item.kind === "feed" ? "toast.failedToRemoveFeed" : "toast.failedToRemoveFolder"), error)
-      if (previous && isInside(previous, item.path)) onFeedSelect(previous)
+      if (previous && isInside(previous, item.path)) onFeedSelect((selected) => selected ?? previous)
     })
   }
 
@@ -109,7 +109,7 @@ export function FeedsTab({ instanceId, feedsData, feedsLoading, feedsIsError, fe
     if (previous && isInside(previous, current.path)) onFeedSelect(movedPath(previous, current.path, destPath))
     moveItem.mutateAsync({ itemPath: current.path, destPath }).catch((error) => {
       toastFailure(t("toast.failedToRenameFeed"), error)
-      if (previous && isInside(previous, current.path)) onFeedSelect(previous)
+      onFeedSelect((selected) => selected && movedPath(selected, destPath, current.path))
       openAgain()
     })
   }

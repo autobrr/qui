@@ -25,7 +25,7 @@ interface DeletePlan {
 
 type BlockCrossSeedHashes = ReturnType<typeof useCrossSeedBlocklistActions>["blockCrossSeedHashes"]
 
-export function useBulkDelete(blockCrossSeedHashes: BlockCrossSeedHashes) {
+export function useBulkDelete(blockCrossSeedHashes: BlockCrossSeedHashes, hasActionTarget: () => boolean) {
   const { t } = useTranslation("torrents")
   const queryClient = useQueryClient()
   const { dispatch: dispatchSelection } = useTorrentSelectionContext()
@@ -60,7 +60,7 @@ export function useBulkDelete(blockCrossSeedHashes: BlockCrossSeedHashes) {
         }
       } finally {
         unsettled.forEach(dropTorrentEdit)
-        if (!selectionIsStale) dispatchSelection({ type: "restore", selection })
+        if (!selectionIsStale && !hasActionTarget()) dispatchSelection({ type: "restore", selection })
       }
     },
   })
