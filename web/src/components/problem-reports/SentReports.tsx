@@ -153,6 +153,11 @@ function DeleteButton({ onClick, disabled }: { onClick: () => void; disabled?: b
   )
 }
 
+function withReport(reports: ListedProblemReport[], report: ListedProblemReport): ListedProblemReport[] {
+  const newer = reports.filter((row) => Date.parse(row.sentAt) >= Date.parse(report.sentAt))
+  return [...newer, report, ...reports.slice(newer.length)]
+}
+
 function SentReportRow({ report, brrbinUrl }: { report: ListedProblemReport; brrbinUrl: string }) {
   const { t } = useTranslation("common")
   const { formatDateOnly } = useDateTimeFormatters()
@@ -160,9 +165,10 @@ function SentReportRow({ report, brrbinUrl }: { report: ListedProblemReport; brr
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteProblemReport(report.id),
     onMutate: () => patchCache<SentProblemReportList>(queryClient, SENT_REPORTS_KEY, (list) => ({ ...list, reports: list.reports.filter((row) => row.id !== report.id) })),
-    onError: (error, _variables, rollback) => {
-      rollback?.()
-      void queryClient.invalidateQueries({ queryKey: SENT_REPORTS_KEY })
+    onError: (error) => {
+      queryClient.setQueryData<SentProblemReportList>(SENT_REPORTS_KEY, (list) => list && !list.reports.some((row) => row.id === report.id)
+        ? { ...list, reports: withReport(list.reports, report) }
+        : list)
       toast.error(error instanceof APIError && error.message === "unavailable"
         ? t("problemReports.sentReports.deleteUnavailable")
         : t("problemReports.sentReports.deleteFailed", { message: error.message }))

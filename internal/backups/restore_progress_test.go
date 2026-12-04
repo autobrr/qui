@@ -139,9 +139,9 @@ func (r *restoreProgressRig) next(t *testing.T, call string) restoreStep {
 }
 
 func TestARestoreReportsItsStageAndTheTorrentStepsDone(t *testing.T) {
-	first, second, kept, gone := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("d", 40), strings.Repeat("c", 40)
-	rig := newRestoreProgressRig(t, kept, gone)
-	runID := rig.backup(t, first, second, kept)
+	first, second, kept, alsoKept, gone := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("d", 40), strings.Repeat("e", 40), strings.Repeat("c", 40)
+	rig := newRestoreProgressRig(t, kept, alsoKept, gone)
+	runID := rig.backup(t, first, second, kept, alsoKept)
 
 	done := rig.start(t, runID, RestoreModeComplete, RestoreOptions{})
 
@@ -150,9 +150,9 @@ func TestARestoreReportsItsStageAndTheTorrentStepsDone(t *testing.T) {
 	require.Nil(t, rig.svc.RestoreProgress(rig.instanceID+1))
 	close(step.release)
 
-	for i, call := range []string{"add", "add", "update", "delete"} {
+	for i, call := range []string{"add", "add", "update", "update", "delete"} {
 		step = rig.next(t, call)
-		require.Equal(t, &RestoreProgress{RunID: runID, Stage: RestoreStageTorrents, Done: i, Total: 4}, rig.svc.RestoreProgress(rig.instanceID))
+		require.Equal(t, &RestoreProgress{RunID: runID, Stage: RestoreStageTorrents, Done: i, Total: 5}, rig.svc.RestoreProgress(rig.instanceID))
 		close(step.release)
 	}
 
