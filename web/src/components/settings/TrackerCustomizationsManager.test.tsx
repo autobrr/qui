@@ -204,6 +204,32 @@ describe("TrackerCustomizationsManager", () => {
     fireEvent.click(await screen.findByRole("button", { name: "trackerCustomizations.customizeDialog.renameAction" }))
     await waitFor(() => expect(mocks.createTrackerCustomization).toHaveBeenLastCalledWith({ displayName: "Bravo", domains: ["b.example.invalid"] }))
   })
+
+  it("renames the tracker of an open rename when an earlier merge fails", async () => {
+    mocks.instances = [{ id: 1, isActive: true }]
+    mocks.activeTrackers = {
+      "a.example.invalid": "https://a.example.invalid/announce",
+      "b.example.invalid": "https://b.example.invalid/announce",
+      "g.example.invalid": "https://g.example.invalid/announce",
+    }
+    mocks.customizations = [customization(1, "Group", ["g.example.invalid"])]
+    mocks.listTrackerCustomizations.mockImplementation(() => Promise.resolve(mocks.customizations))
+    let refuse = () => {}
+    mocks.updateTrackerCustomization.mockReturnValue(new Promise((_resolve, reject) => { refuse = () => reject(new Error("refused")) }))
+    mocks.createTrackerCustomization.mockImplementation((data: { displayName: string; domains: string[] }) => Promise.resolve(customization(10, data.displayName, data.domains)))
+    renderManager()
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "a.example.invalid" }))
+    fireEvent.click(within(screen.getByRole("listitem", { name: "Group" })).getAllByRole("button", { name: "trackerCustomizations.mergeTooltip" })[0])
+    await waitFor(() => expect(mocks.updateTrackerCustomization).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(within(screen.getByRole("listitem", { name: "b.example.invalid" })).getAllByRole("button", { name: "trackerCustomizations.rename" })[0])
+    fireEvent.change(await screen.findByLabelText("trackerCustomizations.customizeDialog.displayName"), { target: { value: "Bravo" } })
+    await act(async () => refuse())
+
+    fireEvent.click(await screen.findByRole("button", { name: "trackerCustomizations.customizeDialog.renameAction" }))
+    await waitFor(() => expect(mocks.createTrackerCustomization).toHaveBeenLastCalledWith({ displayName: "Bravo", domains: ["b.example.invalid"] }))
+  })
 })
 
 describe("useUpdateTrackerCustomization", () => {
