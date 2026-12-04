@@ -295,7 +295,7 @@ export const TorrentFileTree = memo(function TorrentFileTree({
                         <FilePrioritySelect
                           value={node.priority}
                           onChange={(priority) => onSetFilePriority(file, priority)}
-                          className="w-32 shrink-0"
+                          className="w-36 shrink-0"
                         />
                       )}
                     </div>
@@ -410,7 +410,7 @@ export const TorrentFileTree = memo(function TorrentFileTree({
                       <FilePrioritySelect
                         value={node.priority}
                         onChange={(priority) => onSetFolderPriority(node.id, priority)}
-                        className="w-32 shrink-0"
+                        className="w-36 shrink-0"
                       />
                     )}
                   </div>
