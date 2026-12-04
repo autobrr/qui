@@ -155,6 +155,7 @@ type fileKeys struct {
 	incomplete  bool
 	fileDirs    map[string]struct{}
 	walked      atomic.Int64
+	found       atomic.Int64
 }
 
 type aliasRef struct {
@@ -600,6 +601,7 @@ func walkScanRootWithUnitFilter(
 			}
 			existing = &OrphanFile{Path: unitPath, Status: FileStatusPending}
 			w.orphanUnits[unitPath] = existing
+			w.keys.found.Add(1)
 		}
 		existing.Size += entry.Size
 		existing.files++
