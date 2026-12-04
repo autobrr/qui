@@ -2,6 +2,7 @@ name: Benchmark comparison
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "**.go"
       - go.mod
@@ -17,6 +18,9 @@ concurrency:
 jobs:
   compare:
     name: Benchmarks against the merge base
+    if: >-
+      !github.event.pull_request.draft &&
+      (github.event.pull_request.base.ref == 'develop' || github.event.pull_request.base.ref == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     permissions:
