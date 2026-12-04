@@ -309,6 +309,7 @@ export function InstanceConnectionForm({ instance, onSave, children }: InstanceC
                   <PublicPeerAddressField
                     value={field.state.value ?? ""}
                     resolvedValue={instance.resolvedPublicPeerAddress}
+                    hidden={hidden}
                     onChange={field.handleChange}
                   />
                 )}
