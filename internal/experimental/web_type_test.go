@@ -16,7 +16,7 @@ import (
 func TestWebTypeNamesEveryKnownFeature(t *testing.T) {
 	source, err := os.ReadFile("../../web/src/types/app.ts")
 	require.NoError(t, err)
-	declared := regexp.MustCompile(`export type ExperimentalFeature = ([^\n]+)`).FindSubmatch(source)
+	declared := regexp.MustCompile(`export type ExperimentalFeature =((?:\s*\|?\s*"[^"]+")+)`).FindSubmatch(source)
 	require.NotNil(t, declared, "ExperimentalFeature moved out of web/src/types/app.ts")
 
 	quoted := regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(declared[1], -1)
