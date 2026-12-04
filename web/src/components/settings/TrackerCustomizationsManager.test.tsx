@@ -297,6 +297,41 @@ describe("tracker customization mutations", () => {
     expect(stored.domains).toEqual(["a.example.invalid", "c.example.invalid", "d.example.invalid"])
   })
 
+  it("keeps a merge that is still queued when a later merge starts after the first save answers", async () => {
+    let stored = customization(1, "Alpha", ["a.example.invalid"])
+    const waiting: (() => void)[] = []
+    mocks.updateTrackerCustomization.mockImplementation((_id: number, data: { displayName: string; domains: string[] }) => new Promise(resolve => {
+      waiting.push(() => {
+        stored = { ...stored, ...data }
+        resolve(stored)
+      })
+    }))
+    const { result, cached } = renderMutations([stored])
+    mocks.listTrackerCustomizations.mockImplementation(() => Promise.resolve([stored]))
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1))
+    const merge = async (domain: string) => {
+      act(() => result.current.update.mutate({
+        id: 1,
+        data: { displayName: "Alpha", domains: [...new Set([...cached()?.[0]?.domains ?? [], domain])] },
+      }))
+      await waitFor(() => expect(cached()?.[0]?.domains).toContain(domain))
+    }
+    const answer = async () => {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0))
+      await act(async () => waiting.shift()?.())
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    }
+
+    await merge("c.example.invalid")
+    await merge("d.example.invalid")
+    await answer()
+    await merge("e.example.invalid")
+    await answer()
+    await answer()
+
+    expect(stored.domains).toEqual(["a.example.invalid", "c.example.invalid", "d.example.invalid", "e.example.invalid"])
+  })
+
   it("removes a deleted customization at once and brings it back when the delete fails", async () => {
     const answer = gate()
     mocks.deleteTrackerCustomization.mockReturnValue(answer.promise)

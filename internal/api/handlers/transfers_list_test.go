@@ -4,12 +4,15 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/transfer"
@@ -75,4 +78,30 @@ func TestTheTransferListAnswersOnePage(t *testing.T) {
 		code, _ := list(query)
 		require.Equal(t, http.StatusBadRequest, code, query)
 	}
+}
+
+func TestTheDetailOfAnEndedTransferNamesNoStep(t *testing.T) {
+	store, err := transfer.NewStore(t.Context(), testdb.NewMigratedSQLite(t, "transfer-detail-step"))
+	require.NoError(t, err)
+	record := &transfer.Record{
+		Kind: transfer.KindTransfer, State: transfer.StateWaiting, StartedBy: transfer.StartedByUser,
+		SourceInstanceID: 1, TargetInstanceID: 2,
+		Members: []transfer.Member{{Hash: heldHash(t, strings.Repeat("a", 40)), Name: "Show.S01.1080p-GRP", SourceSavePath: "/src", TargetInstanceID: 2}},
+	}
+	require.NoError(t, store.Create(t.Context(), record))
+	record.State = transfer.StateDone
+	record.Steps = []transfer.Step{{Name: "prepare"}, {Name: "clean up"}, {Name: string(transfer.StateDone)}}
+	require.NoError(t, store.Save(t.Context(), record))
+	require.NoError(t, store.Finish(t.Context(), record.ID, transfer.StateDone))
+	h := NewTransfersHandler(&transfer.Service{}, store, nil)
+
+	routes := chi.NewRouteContext()
+	routes.URLParams.Add("transferID", strconv.FormatInt(record.ID, 10))
+	req := httptest.NewRequest(http.MethodGet, "/api/transfers/1", nil)
+	rec := httptest.NewRecorder()
+	h.Get(rec, req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, routes)))
+	require.Equal(t, http.StatusOK, rec.Code)
+	var res transferDetail
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &res))
+	require.Empty(t, res.Step, "an ended Transfer names no step, as in the list")
 }
