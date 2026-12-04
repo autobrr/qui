@@ -22,7 +22,7 @@ import { useClientSettingsSettled } from "@/lib/client-settings"
 import { inferSearchTypeFromCategories, resolveSuggestionIndexerIds } from "@/lib/search-derived-params"
 import { indexerActivityQuery, recentSearchesQuery } from "@/lib/search-queries"
 import { activeAdvancedFields, buildSearchRequest, DEFAULT_SORT, markAdded, resultKey, type AddedResults, type AdvancedParams, type ResultSort, type SubmittedSearch } from "@/lib/search-results"
-import { mergeRetry, newRun, runIndexerIds, runRequest, searchResultsKey, type SearchRun, type SearchRunResult } from "@/lib/search-run"
+import { mergeRetry, newRun, retryRun, runIndexerIds, runRequest, searchResultsKey, type SearchRun, type SearchRunResult } from "@/lib/search-run"
 import { cn } from "@/lib/utils"
 import type { TorznabIndexer, TorznabRecentSearch, TorznabSearchResult } from "@/types"
 import { keepPreviousData, skipToken, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
@@ -151,7 +151,7 @@ export function Search() {
   }
 
   const retryMissing = (indexerIds: number[]) => {
-    if (shown) start(newRun({ ...shown.run.search, bypassCache: false }, { indexerIds, base: shown.response }))
+    if (shown) start(retryRun(shown, indexerIds))
   }
 
   const onAdd = useCallback((picked: TorznabSearchResult[], instanceId: number) => {

@@ -4,22 +4,28 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { useEffect, useState } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { server } from "@/test/msw/server"
 import type { AddTorrentDropPayload } from "@/components/torrents/AddTorrentDialog"
+import type { LaunchQueueEvent } from "@/lib/launch-queue"
 
 const MAGNET = "magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01"
 
-const mocks = vi.hoisted(() => ({
-  translation: { t: (key: string) => key },
-  navigate: vi.fn(),
-  search: { magnet: "magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01" },
-  auth: { isAuthenticated: true, isLoading: false },
-}))
+const mocks = vi.hoisted(() => {
+  const search: { magnet?: string; expectingFiles?: string } = {}
+  const launchEvents: LaunchQueueEvent[] = []
+  return {
+    translation: { t: (key: string) => key },
+    navigate: vi.fn(),
+    search,
+    auth: { isAuthenticated: true, isLoading: false },
+    launchEvents,
+  }
+})
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
@@ -35,6 +41,11 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => mocks.auth,
+}))
+
+vi.mock("@/lib/launch-queue", () => ({
+  consumeLaunchQueueEvent: () => mocks.launchEvents.shift() ?? null,
+  subscribeLaunchQueueEvents: () => () => {},
 }))
 
 vi.mock("@/components/torrents/AddTorrentDialog", () => ({
@@ -67,15 +78,20 @@ function renderAdd() {
   const Component = Route.options.component
   if (!Component) throw new Error("the add route has no component")
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  render(
+  const page = () => (
     <QueryClientProvider client={queryClient}>
       <Component />
     </QueryClientProvider>
   )
+  const view = render(page())
+  return { rerender: () => view.rerender(page()) }
 }
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }))
+  mocks.search = { magnet: MAGNET }
+  mocks.auth = { isAuthenticated: true, isLoading: false }
+  mocks.launchEvents.length = 0
 })
 
 describe("the add route", () => {
@@ -112,6 +128,27 @@ describe("the add route", () => {
     const secondEnable = enable()
     if (!secondEnable) throw new Error("the Enable button did not come back")
     fireEvent.click(secondEnable)
+
+    expect(await screen.findByText(MAGNET)).toBeTruthy()
+  })
+
+  it("opens the waiting link after a sign-in check that outlasts the wait for it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    mocks.search = { expectingFiles: "true" }
+    mocks.auth = { isAuthenticated: false, isLoading: true }
+    mocks.launchEvents.push({ kind: "payload", payload: { type: "url", urls: [MAGNET] } })
+    server.use(http.get("*/api/instances", () => HttpResponse.json([{ ...disabled, isActive: true, connected: true }])))
+
+    const { rerender } = renderAdd()
+    act(() => {
+      vi.advanceTimersByTime(2500)
+    })
+
+    expect(mocks.navigate).not.toHaveBeenCalled()
+
+    vi.useRealTimers()
+    mocks.auth = { isAuthenticated: true, isLoading: false }
+    rerender()
 
     expect(await screen.findByText(MAGNET)).toBeTruthy()
   })

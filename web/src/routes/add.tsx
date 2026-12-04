@@ -98,6 +98,7 @@ function AddTorrentHandler() {
     (navigator as Navigator & { standalone?: boolean }).standalone === true
 
   useEffect(() => {
+    if (authLoading) return
     if (hasReceivedPayload.current) return
     if (!expectingFiles && !isStandalone) return
     if (magnet) return
@@ -112,7 +113,7 @@ function AddTorrentHandler() {
     }, 2000)
 
     return () => clearTimeout(timeout)
-  }, [expectingFiles, isStandalone, magnet, navigate, t])
+  }, [authLoading, expectingFiles, isStandalone, magnet, navigate, t])
 
   const handleCancel = useCallback(() => {
     navigate({ to: "/" })
