@@ -268,7 +268,7 @@ export function SeasonPacksTab({ settings, unsavedRef }: { settings: CrossSeedAu
           seasonPackTvdbApiKey: changedSecret(form.seasonPackTvdbApiKey, settings.seasonPackTvdbApiKey),
           seasonPackTvdbPin: changedSecret(form.seasonPackTvdbPin, settings.seasonPackTvdbPin),
         }, {
-          onSuccess: (saved) => setForm(prev => ({
+          onSuccess: (saved) => setForm(prev => sameForm(prev, form) ? seedSeasonPackForm(saved) : ({
             ...prev,
             seasonPackTvdbApiKey: savedSecret(prev.seasonPackTvdbApiKey, form.seasonPackTvdbApiKey, saved.seasonPackTvdbApiKey),
             seasonPackTvdbPin: savedSecret(prev.seasonPackTvdbPin, form.seasonPackTvdbPin, saved.seasonPackTvdbPin),
