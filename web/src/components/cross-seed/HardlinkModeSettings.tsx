@@ -377,7 +377,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
                           size="sm"
                           onClick={() => handleSave(instance)}
                           pending={saving}
-                          disabled={checking}
+                          disabled={checking || savingId !== null}
                         >
                           {t("rules.saveInstance", { instance: instance.name })}
                         </Button>

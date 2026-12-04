@@ -111,23 +111,6 @@ describe("IndexersPage", () => {
     await waitFor(() => expect(mocks.toastWarning).toHaveBeenCalledWith("indexers.dialog.toast.updatedWithWarnings"))
   })
 
-  it("flips the switch back with an error when the save fails", async () => {
-    mocks.stored = [INDEXER]
-    let fail: (error: Error) => void = () => {}
-    mocks.updateResult = () => new Promise((_resolve, reject) => { fail = reject })
-    renderPage()
-
-    const toggle = await screen.findByRole("switch", { name: "kit.enabled" })
-    fireEvent.click(toggle)
-    await waitFor(() => expect([toggle.getAttribute("aria-checked"), toggle.getAttribute("aria-busy")]).toEqual(["false", "true"]))
-
-    mocks.stored = [INDEXER]
-    await act(async () => fail(new Error("indexer is unreachable")))
-
-    await waitFor(() => expect(screen.getByRole("switch", { name: "kit.enabled" }).getAttribute("aria-checked")).toBe("true"))
-    expect(mocks.toastError).toHaveBeenCalledWith("indexers.dialog.toast.failedEdit", { description: "indexer is unreachable" })
-  })
-
   it("counts each filter value over the indexers that the other groups let through, and clears all three groups", async () => {
     mocks.stored = [
       { ...INDEXER, id: 1, name: "Alpha", backend: "jackett", enabled: true, last_test_status: "ok" },

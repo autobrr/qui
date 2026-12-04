@@ -60,7 +60,7 @@ export function DisplayProfilesSettings() {
             <DisplayProfileList
               selectedId={active.id}
               rowsDisabled={!settled}
-              rowHint={t("displayProfiles.settings.tapToUse")}
+              rowHint={t("displayProfiles.settings.selectToUse")}
               onSelect={(profile) => pick(profile.id)}
               onEdit={(profile) => setSheet({ profileId: profile.id, open: true })}
               onNewProfile={() => setNewProfileOpen(true)}

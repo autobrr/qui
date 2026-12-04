@@ -249,7 +249,8 @@
       "only": "Només {{instances}}",
       "none": "Cap instància. El límit només conté instàncies eliminades.",
       "deleted": "Instància eliminada {{id}}",
-      "toggle": "Limita a algunes instàncies"
+      "toggle": "Limita a algunes instàncies",
+      "pickOne": "Tria una instància o desactiva Limita a algunes instàncies."
     },
     "newKey": {
       "warning": "Desa aquesta clau ara. No la podràs tornar a veure.",

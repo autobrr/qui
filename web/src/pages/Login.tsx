@@ -120,7 +120,7 @@ export function Login() {
   }
 
   const callbackParams = new URLSearchParams(window.location.search)
-  const finishingSignIn = callbackParams.has("code") && callbackParams.has("state") && !callbackFailed
+  const finishingSignIn = Boolean(callbackParams.get("code") && callbackParams.get("state")) && !callbackFailed
   const waiting = finishingSignIn || oidcConfigPending || setupCheckPending || setupRequired === true
   const showBuiltInLogin = !oidcConfig?.enabled || !oidcConfig?.disableBuiltInLogin
   const showOIDC = oidcConfig?.enabled || oidcUnavailable

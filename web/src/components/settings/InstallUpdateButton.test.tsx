@@ -229,37 +229,6 @@ describe("Install update", () => {
     expect(updateBodies).toEqual([{ version: "v1.31.0" }])
   })
 
-  it("names the download stage and the time so far while the install request runs", async () => {
-    let finishUpdate = () => {}
-    server.use(http.post("*/api/system/update", async () => {
-      await new Promise<void>((resolve) => {
-        finishUpdate = resolve
-      })
-      return HttpResponse.json(updateResult)
-    }))
-    renderBanner()
-    await confirmInstall()
-
-    expect(await screen.findByText("application.update.stages.downloading v1.31.0")).toBeTruthy()
-    expect(screen.getByText(/^application\.elapsed\.clock 0:0\d$/)).toBeTruthy()
-    expect(screen.queryByText("application.update.runningWork")).toBeNull()
-    finishUpdate()
-    expect(await screen.findByText("application.update.overlay.restartingTitle 1.31.0")).toBeTruthy()
-  })
-
-  it("says qui stopped once it no longer answers", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    renderBanner()
-    await confirmInstall()
-    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
-    expect(screen.getByText("application.restart.overlay.restartingDetail")).toBeTruthy()
-
-    qui = "down"
-    await advance(3_000)
-    expect(screen.getByText("application.restart.overlay.waitingDetail")).toBeTruthy()
-    expect(screen.getByText("application.update.overlay.restartingTitle 1.31.0")).toBeTruthy()
-  })
-
   it("keeps the last support answer while it checks support again", async () => {
     renderBanner()
     await openWhatsNew()
@@ -354,13 +323,18 @@ describe("Install update", () => {
     renderBanner()
     await confirmInstall()
     await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
+    expect(screen.getByText("application.restart.overlay.restartingDetail")).toBeTruthy()
     qui = "down"
 
     await advance(58_000)
     expect(screen.queryByText(updateResult.rollbackCommand)).toBeNull()
+    expect(screen.getByText("application.restart.overlay.waitingDetail")).toBeTruthy()
+    expect(screen.getByText("application.update.overlay.restartingTitle 1.31.0")).toBeTruthy()
+    expect(screen.getByText(/^application\.elapsed\.clock 0:5\d$/)).toBeTruthy()
 
     await advance(3_000)
     expect(screen.getByText("application.restart.overlay.slowTitle")).toBeTruthy()
+    expect(screen.getByText(/^application\.elapsed\.clock 1:0\d$/)).toBeTruthy()
     expect(screen.getByText("application.update.overlay.rollbackIntro")).toBeTruthy()
     expect(screen.getByText(updateResult.rollbackCommand)).toBeTruthy()
     expect(screen.getByRole("button", { name: /^actions\.copyValue/ })).toBeTruthy()
@@ -424,6 +398,9 @@ describe("Install update", () => {
     await confirmInstall()
     await updateRequested
     await vi.waitFor(() => expect(screen.getByText("common:actions.cancel").closest("button")?.disabled).toBe(true))
+    expect(screen.getByText("application.update.stages.downloading v1.31.0")).toBeTruthy()
+    expect(screen.getByText(/^application\.elapsed\.clock 0:0\d$/)).toBeTruthy()
+    expect(screen.queryByText("application.update.runningWork")).toBeNull()
     expect(await navigateTo("/settings")).toBe("/dashboard")
 
     finishUpdate()

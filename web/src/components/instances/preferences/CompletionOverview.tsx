@@ -107,7 +107,10 @@ export function CompletionOverview() {
       rollback?.()
       showSaveError(error)
     },
-    onSuccess: applySaved,
+    onSuccess: (data, { id }) => {
+      queryClient.setQueryData(settingsKey(id), data)
+      setEnabledInForm(id, data.enabled)
+    },
     onSettled: (_data, _error, { id }) => queryClient.invalidateQueries({ queryKey: settingsKey(id) }),
   })
 

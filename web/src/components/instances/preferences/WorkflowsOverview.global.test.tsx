@@ -146,6 +146,18 @@ describe("WorkflowsOverview Global row", () => {
     expect(rows.map(button => button.textContent?.split(/\d/)[0])).toEqual(["Global", "main", "spare"])
   })
 
+  it("opens no row before the saved open rows arrive from the server", async () => {
+    _resetClientSettingsForTests()
+    mocks.globalRules = [globalRule(1, "Everywhere")]
+    renderOverview()
+    await openGlobalRow()
+
+    expect(screen.queryByText("Everywhere")).toBeNull()
+    act(() => seedAndMarkReady({}))
+    await openGlobalRow()
+    expect(await screen.findByText("Everywhere")).toBeTruthy()
+  })
+
   it("names the instances where a Global rule will not run", async () => {
     mocks.globalRules = [deleteRule]
     renderOverview()

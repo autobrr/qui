@@ -52,13 +52,13 @@ export const PieceBar = memo(function PieceBar({
     if (!ctx) return
 
     let rafId: number | undefined
-    const finishedColor = themeColor(container, "--success")
-    const downloadingColor = themeColor(container, "--warning")
-    const emptyColor = themeColor(container, "--muted")
 
     const draw = () => {
       const containerWidth = container.clientWidth
       if (containerWidth <= 0) return
+      const finishedColor = themeColor(container, "--success")
+      const downloadingColor = themeColor(container, "--warning")
+      const emptyColor = themeColor(container, "--muted")
 
       const barHeight = 12
 
@@ -103,6 +103,7 @@ export const PieceBar = memo(function PieceBar({
     scheduleDraw()
 
     const view = container.ownerDocument.defaultView
+    view?.addEventListener("themechange", scheduleDraw)
 
     const ResizeObserverImpl = (globalThis as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver
     let observer: ResizeObserver | undefined
@@ -117,6 +118,7 @@ export const PieceBar = memo(function PieceBar({
       if (rafId != null) cancelAnimationFrame(rafId)
       observer?.disconnect()
       view?.removeEventListener("resize", scheduleDraw)
+      view?.removeEventListener("themechange", scheduleDraw)
     }
   }, [pieceStates])
 

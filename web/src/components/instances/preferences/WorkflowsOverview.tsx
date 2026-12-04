@@ -37,7 +37,7 @@ import { useInstances } from "@/hooks/useInstances"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
-import { useClientSetting } from "@/lib/client-settings"
+import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
 import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { previewRowCount } from "@/lib/delete-wait"
@@ -335,6 +335,7 @@ export function WorkflowsOverview() {
   }, [])
 
   const [expandedInstances, setExpandedInstances] = useClientSetting<string[] | null>(EXPANDED_SETTING_KEY, EXPANDED_SETTING)
+  const settingsSettled = useClientSettingsSettled()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<{ scope: WorkflowScope; rule: AutomationRule | null; startInstanceId?: number; key: number } | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{ scope: WorkflowScope; rule: AutomationRule } | null>(null)
@@ -356,6 +357,7 @@ export function WorkflowsOverview() {
     { scope: WorkflowScope; orderedIds: number[] },
     { previousRules?: AutomationRule[] }
   >({
+    scope: { id: "workflow-reorder" },
     mutationFn: ({ scope, orderedIds }) => reorderScopedRules(scope, orderedIds),
     onMutate: async ({ scope, orderedIds }) => {
       await queryClient.cancelQueries({ queryKey: rulesQueryKey(scope) })
@@ -840,6 +842,7 @@ export function WorkflowsOverview() {
           type="multiple"
           value={expandedInstances ?? (activeInstances.length === 1 ? [String(activeInstances[0].id)] : [])}
           onValueChange={handleExpandedChange}
+          disabled={!settingsSettled}
           className="border-t"
         >
           <GlobalWorkflowsItem

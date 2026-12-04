@@ -249,7 +249,8 @@
       "only": "Uniquement {{instances}}",
       "none": "Aucune instance. La limite ne contient que des instances supprimées.",
       "deleted": "Instance supprimée {{id}}",
-      "toggle": "Limiter à certaines instances"
+      "toggle": "Limiter à certaines instances",
+      "pickOne": "Choisissez une instance ou désactivez Limiter à certaines instances."
     },
     "newKey": {
       "warning": "Sauvegardez cette clé maintenant. Vous ne pourrez plus la voir par la suite.",

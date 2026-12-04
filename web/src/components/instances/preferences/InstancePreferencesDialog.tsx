@@ -290,7 +290,7 @@ export function InstancePreferencesDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <PreferenceTabs instanceId={instanceId} instance={currentInstance} defaultTab={defaultTab} onEnable={(then) => setActive(true, then)} />
+          <PreferenceTabs key={instanceId} instanceId={instanceId} instance={currentInstance} defaultTab={defaultTab} onEnable={(then) => setActive(true, then)} />
         </DialogContent>
       </Dialog>
 

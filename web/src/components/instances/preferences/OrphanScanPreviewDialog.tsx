@@ -71,6 +71,10 @@ export function OrphanScanPreviewDialog({
   const totalSize = run.bytesReclaimed || 0
 
   const handleLoadMore = () => {
+    if (runQuery.isError) {
+      void runQuery.refetch()
+      return
+    }
     setOffset((prev) => prev + ORPHAN_SCAN_PREVIEW_PAGE_SIZE)
   }
 

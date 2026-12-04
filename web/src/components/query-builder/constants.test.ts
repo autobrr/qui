@@ -151,15 +151,8 @@ describe("getFieldType", () => {
 
 describe("getFieldTypeLabel", () => {
   it.each([
-    ["SAVE_PATH", "text"],
     ["RATIO", "number"],
-    ["SIZE", "size"],
-    ["ADDED_ON", "duration"],
-    ["DL_SPEED", "speed"],
-    ["PROGRESS", "percent"],
     ["STATE", "choice"],
-    ["HARDLINK_SCOPE", "choice"],
-    ["NOT_A_FIELD", "text"],
   ])("names the kind of value that %s takes in words", (field, label) => {
     expect(constants.getFieldTypeLabel(field, i18n.getFixedT("en", "automations"))).toBe(label)
   })

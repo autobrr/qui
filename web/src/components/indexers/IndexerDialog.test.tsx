@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { IndexerDialog } from "@/components/indexers/IndexerDialog"
@@ -30,7 +30,16 @@ function renderDialog(indexer: TorznabIndexer | null, onSave = vi.fn(), pending 
 const advanced = () => screen.getByRole("button", { name: "indexers.dialog.advanced" })
 
 describe("IndexerDialog", () => {
-  it("asks a new indexer only for the fields it needs, and keeps the rest behind Advanced", () => {
+  it("names the call to the indexer on Save only while an enabled indexer saves", () => {
+    renderDialog({ ...INDEXER }, vi.fn(), true)
+    expect(screen.getByRole("button", { name: "indexers.dialog.buttons.contacting" })).toBeTruthy()
+    cleanup()
+
+    renderDialog({ ...INDEXER, enabled: false }, vi.fn(), true)
+    expect(screen.getByRole("button", { name: "indexers.dialog.buttons.save" })).toBeTruthy()
+  })
+
+  it("asks a new indexer only for the fields it needs, and keeps the rest behind Advanced, which opens on its own for an indexer with a value other than the default", () => {
     renderDialog(null)
 
     expect(screen.getByLabelText("indexers.dialog.labels.apiKey")).toBeTruthy()
@@ -40,21 +49,8 @@ describe("IndexerDialog", () => {
     fireEvent.click(advanced())
     expect(screen.getByLabelText("indexers.dialog.labels.priority")).toBeTruthy()
     expect(screen.queryByRole("switch", { name: "indexers.dialog.labels.enabled" })).toBeNull()
-  })
+    cleanup()
 
-  it("names the call to the indexer on Save while an enabled indexer saves", () => {
-    renderDialog({ ...INDEXER }, vi.fn(), true)
-
-    expect(screen.getByRole("button", { name: "indexers.dialog.buttons.contacting" })).toBeTruthy()
-  })
-
-  it("keeps the plain Save label while a disabled indexer saves", () => {
-    renderDialog({ ...INDEXER, enabled: false }, vi.fn(), true)
-
-    expect(screen.getByRole("button", { name: "indexers.dialog.buttons.save" })).toBeTruthy()
-  })
-
-  it("opens Advanced on its own for an indexer with a value other than the default", () => {
     renderDialog({ ...INDEXER, priority: 5 })
 
     expect(advanced().getAttribute("aria-expanded")).toBe("true")

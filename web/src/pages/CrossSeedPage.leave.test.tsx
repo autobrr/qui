@@ -113,6 +113,16 @@ describe("CrossSeedPage with unsaved changes", () => {
     router.history.destroy()
   })
 
+  it("asks before a shortcut opens another section", async () => {
+    const router = renderAt("/cross-seed?tab=rss")
+    await screen.findByTestId("tab-rss")
+
+    act(() => void router.navigate({ to: "/cross-seed", search: { tab: "webhook" } }))
+
+    expect(await screen.findByText("form.discardTitle")).toBeTruthy()
+    expect(screen.getByTestId("tab-rss")).toBeTruthy()
+  })
+
   it("asks one time when the user opens another section", async () => {
     renderAt("/cross-seed?tab=rss")
     await screen.findByTestId("tab-rss")

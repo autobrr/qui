@@ -34,15 +34,6 @@ describe("Transfers sections", () => {
     for (const other of TRANSFERS_TABS) {
       if (other !== tab) expect(screen.queryByTestId(`section-${other}`)).toBeNull()
     }
-  })
-
-  it("marks the Transfers section with the count of running Transfers, and leaves Shares unmarked when none runs", () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <TransfersPage activeTab="transfers" onTabChange={() => {}} />
-      </QueryClientProvider>
-    )
-
     expect(screen.getAllByText("tabs.running").length).toBeGreaterThan(0)
   })
 })

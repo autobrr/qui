@@ -389,7 +389,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     visibleTorrents: visibleRows,
     groupExpansion,
     groupedRows: copyGroupsReady === true,
-    isReadOnly,
+    isReadOnly: isReadOnly || showsPreviousScope,
     isCrossInstanceEndpoint,
     instanceId,
     getVisibleRows: () => table.getRowModel().rows,

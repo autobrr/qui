@@ -1137,6 +1137,7 @@ export function TorrentCardsMobile({
             </div>
             <button
               onClick={handleSelectAll}
+              disabled={showsPreviousScope}
               className="text-sm font-medium"
             >
               {effectiveSelectionCount === totalCount ? t("detailsPanel.deselectAll") : t("detailsPanel.selectAll")}

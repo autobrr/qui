@@ -251,7 +251,8 @@
       "only": "Jen {{instances}}",
       "none": "Žádné instance. Omezení obsahuje jen smazané instance.",
       "deleted": "Smazaná instance {{id}}",
-      "toggle": "Omezit na některé instance"
+      "toggle": "Omezit na některé instance",
+      "pickOne": "Vyberte instanci, nebo vypněte Omezit na některé instance."
     },
     "newKey": {
       "warning": "Uložte tento klíč nyní. Nemůžete se na něj podívat znovu.",
