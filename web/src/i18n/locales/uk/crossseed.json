@@ -36,7 +36,11 @@
       "failed": "Невдача",
       "on": "Увімкнено",
       "off": "Вимкнено"
-    }
+    },
+    "blocked_one": "{{count}} заблокований",
+    "blocked_few": "{{count}} заблоковані",
+    "blocked_many": "{{count}} заблокованих",
+    "blocked_other": "{{count}} заблокованого"
   },
   "automation": {
     "title": "RSS Автоматизація",

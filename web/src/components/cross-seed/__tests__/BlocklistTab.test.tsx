@@ -80,7 +80,24 @@ describe("BlocklistTab instance", () => {
 
     await waitFor(() => expect(mocks.addBlocklist).toHaveBeenCalledTimes(1))
     expect(mocks.addBlocklist.mock.calls[0]).toEqual([{ instanceId: 1, infoHash: "a".repeat(40), note: undefined }])
-    expect(mocks.listBlocklist).not.toHaveBeenCalledWith(2)
+  })
+
+  it("shows the blocked torrents of its own instance from one list of every instance", async () => {
+    const mine = { instanceId: 1, infoHash: "e".repeat(40), torrentName: "Show.S01.1080p-GRP", createdAt: "2026-11-28T19:59:57Z" }
+    const other = { instanceId: 2, infoHash: "f".repeat(40), torrentName: "Film.2019.2160p-ABC", createdAt: "2026-11-28T19:59:57Z" }
+    mocks.listBlocklist.mockImplementationOnce(() => Promise.resolve([mine, other] as never[]))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <BlocklistTab instances={[alpha, beta]} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    await screen.findByText(mine.torrentName)
+    expect(screen.queryByText(other.torrentName)).toBeNull()
+    expect(mocks.listBlocklist.mock.calls).toEqual([[]])
   })
 
   it("moves to the first instance when its instance is removed", async () => {

@@ -36,7 +36,9 @@
       "failed": "실패",
       "on": "켜짐",
       "off": "꺼짐"
-    }
+    },
+    "blocked_one": "{{count}}개 차단됨",
+    "blocked_other": "{{count}}개 차단됨"
   },
   "automation": {
     "title": "RSS 자동화",

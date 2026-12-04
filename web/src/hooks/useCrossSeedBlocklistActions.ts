@@ -94,9 +94,7 @@ export function useCrossSeedBlocklistActions(instanceId: number) {
       resolvedTargets.map((target) => api.addCrossSeedBlocklist({ instanceId: target.instanceId, infoHash: target.hash }))
     )
 
-    for (const targetInstanceId of new Set(resolvedTargets.map((target) => target.instanceId))) {
-      void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist", targetInstanceId] })
-    }
+    void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist"] })
 
     const failed = results.filter((result) => result.status === "rejected").length
     if (failed > 0) {

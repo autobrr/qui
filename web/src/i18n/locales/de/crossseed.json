@@ -36,7 +36,9 @@
       "failed": "Fehlgeschlagen",
       "on": "An",
       "off": "Aus"
-    }
+    },
+    "blocked_one": "{{count}} blockiert",
+    "blocked_other": "{{count}} blockiert"
   },
   "automation": {
     "title": "RSS-Automatisierung",

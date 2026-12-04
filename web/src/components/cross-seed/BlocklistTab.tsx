@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Ban, Copy, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { crossSeedBlocklistQuery } from "@/components/cross-seed/blocklist-query"
 import { Editor } from "@/components/kit/Editor"
 import { Field } from "@/components/kit/Field"
 import { ResourceList } from "@/components/kit/ResourceList"
@@ -39,10 +40,14 @@ type EditorState = { mode: "closed" } | { mode: "add" } | { mode: "edit"; entry:
 
 const infoHashRegex = /^[a-f0-9]{40}$|^[a-f0-9]{64}$/
 
-const blocklistKey = (instanceId: number | null) => ["cross-seed", "blocklist", instanceId] as const
+const blocklistKey = crossSeedBlocklistQuery.queryKey
+
+function sameEntry(entry: CrossSeedBlocklistEntry, other: Pick<CrossSeedBlocklistEntry, "instanceId" | "infoHash">): boolean {
+  return entry.instanceId === other.instanceId && entry.infoHash === other.infoHash
+}
 
 function withBlocklistEntry(entries: CrossSeedBlocklistEntry[], payload: BlocklistPayload): CrossSeedBlocklistEntry[] {
-  const existing = entries.find((entry) => entry.infoHash === payload.infoHash)
+  const existing = entries.find((entry) => sameEntry(entry, payload))
   if (existing) return entries.map((entry) => entry === existing ? { ...entry, note: payload.note } : entry)
   return [{ instanceId: payload.instanceId, infoHash: payload.infoHash, note: payload.note, createdAt: new Date().toISOString() }, ...entries]
 }
@@ -67,30 +72,27 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
     }
   }
 
-  const blocklistQuery = useQuery({
-    queryKey: blocklistKey(instanceId),
-    queryFn: () => instanceId ? api.listCrossSeedBlocklist(instanceId) : Promise.resolve([]),
-    enabled: instanceId !== null,
-  })
+  const blocklistQuery = useQuery(crossSeedBlocklistQuery)
+  const entries = useMemo(() => (blocklistQuery.data ?? []).filter((entry) => entry.instanceId === instanceId), [blocklistQuery.data, instanceId])
 
   const saveMutation = useMutation({
     mutationFn: ({ payload }: SaveVariables) => api.addCrossSeedBlocklist(payload),
-    onMutate: ({ payload }) => patchCache<CrossSeedBlocklistEntry[]>(queryClient, blocklistKey(payload.instanceId), (entries) => withBlocklistEntry(entries, payload)),
+    onMutate: ({ payload }) => patchCache<CrossSeedBlocklistEntry[]>(queryClient, blocklistKey, (all) => withBlocklistEntry(all, payload)),
     onError: (error: Error, { edit }, rollback) => {
       rollback?.()
       toast.error(t(edit ? "blocklist.toast.noteSaveFailed" : "blocklist.toast.addFailed"), { description: incognito.reason(error.message) })
     },
-    onSettled: (_data, _error, { payload }) => queryClient.invalidateQueries({ queryKey: blocklistKey(payload.instanceId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: blocklistKey }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (entry: CrossSeedBlocklistEntry) => api.deleteCrossSeedBlocklist(entry.instanceId, entry.infoHash),
-    onMutate: (entry) => patchCache<CrossSeedBlocklistEntry[]>(queryClient, blocklistKey(entry.instanceId), (entries) => entries.filter((other) => other.infoHash !== entry.infoHash)),
+    onMutate: (entry) => patchCache<CrossSeedBlocklistEntry[]>(queryClient, blocklistKey, (all) => all.filter((other) => !sameEntry(other, entry))),
     onError: (error: Error, _entry, rollback) => {
       rollback?.()
       toast.error(t("blocklist.toast.removeFailed"), { description: incognito.reason(error.message) })
     },
-    onSettled: (_data, _error, entry) => queryClient.invalidateQueries({ queryKey: blocklistKey(entry.instanceId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: blocklistKey }),
   })
 
   const save = (payload: BlocklistPayload) => {
@@ -152,7 +154,7 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
         <div>
           <ResourceList
             label={t("blocklist.sectionTitle")}
-            items={blocklistQuery.data ?? []}
+            items={entries}
             itemKey={(entry) => `${entry.instanceId}-${entry.infoHash}`}
             row={(entry) => {
               const { name, tracker, trackerName } = describe(entry)

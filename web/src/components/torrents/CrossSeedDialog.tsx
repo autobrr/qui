@@ -376,7 +376,7 @@ const CrossSeedDialogComponent = ({
     setBlockedKeys(prev => new Set(prev).add(key))
     try {
       await api.addCrossSeedBlocklist({ instanceId, infoHash, torrentName })
-      void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist", instanceId] })
+      void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist"] })
     } catch (error) {
       setBlockedKeys((prev) => {
         const next = new Set(prev)

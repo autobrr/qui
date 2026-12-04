@@ -36,7 +36,11 @@
       "failed": "Selhalo",
       "on": "Zapnuto",
       "off": "Vypnuto"
-    }
+    },
+    "blocked_one": "{{count}} blokovaný",
+    "blocked_few": "{{count}} blokované",
+    "blocked_many": "{{count}} blokovaných",
+    "blocked_other": "{{count}} blokovaných"
   },
   "automation": {
     "title": "Automatizace RSS",
