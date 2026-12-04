@@ -185,12 +185,15 @@ func CurrentStep(state State, steps []Step) string {
 		return ""
 	}
 	for _, step := range slices.Backward(steps) {
-		if step.Name != stepNames && step.Name != string(state) {
-			return step.Name
+		if step.Name == stepNames || step.Name == string(state) || state == StateFailed && cleanupSteps[step.Name] {
+			continue
 		}
+		return step.Name
 	}
 	return ""
 }
+
+var cleanupSteps = map[string]bool{stepCleanUp: true, stepRemovePlaced: true}
 
 func (s *Store) counts(ctx context.Context) (Counts, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT state, COUNT(*) FROM torrent_transfers GROUP BY state`)
