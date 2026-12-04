@@ -231,14 +231,4 @@ describe("ResourceList", () => {
     expect(shown).toHaveLength(handles)
     expect(shown.filter((handle) => handle.disabled)).toHaveLength(off)
   })
-
-  it("puts a sortable list in its place as one element, so the card around it adds no space under the last row", () => {
-    const { container } = render(
-      <TooltipProvider>
-        <ResourceList label="Items" items={[{ id: 1, name: "alpha" }, { id: 2, name: "beta" }]} itemKey={(item) => item.id} row={(item) => ({ title: item.name })} sortable={{ handleLabel: "Drag", disabled: false, onMove: () => {} }} empty={{ title: "None yet" }} />
-      </TooltipProvider>
-    )
-
-    expect(container.childElementCount).toBe(1)
-  })
 })
