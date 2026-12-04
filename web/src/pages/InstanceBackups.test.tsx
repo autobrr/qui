@@ -167,6 +167,7 @@ describe("InstanceBackups", () => {
     expect(restoreCount).toBe(1)
     expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(true)
     expect(screen.queryByText("First Torrent")).toBeNull()
+    expect(screen.queryByText("backups.restore.selectBackup")).toBeNull()
 
     fireEvent.click(screen.getByRole("button", { name: "backups.restore.refreshPlan" }))
     await screen.findByText("First Torrent")
