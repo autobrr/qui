@@ -16,7 +16,8 @@ jobs:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - id: checkout
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
@@ -24,18 +25,11 @@ jobs:
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_check_pr_body.py'
       - name: Require complete PR template sections
         run: python3 -B .github/scripts/check_pr_body.py
-
-  title:
-    if: github.event.pull_request.user.type != 'Bot'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
       - name: Test the PR title check
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event.pull_request.user.type != 'Bot' }}
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_check_pr_title.py'
       - name: Require a Conventional Commits title that fits the squash subject
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event.pull_request.user.type != 'Bot' }}
         run: python3 -B .github/scripts/check_pr_title.py
 
   maintainer-decision:
