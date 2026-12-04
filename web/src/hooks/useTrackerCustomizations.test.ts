@@ -3,9 +3,15 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { http, HttpResponse } from "msw"
+import { createElement, type ReactNode } from "react"
 import { describe, expect, it } from "vitest"
-import type { TrackerCustomization } from "@/types"
-import { buildTrackerCustomizationMaps, trackerGroupKey } from "./useTrackerCustomizations"
+import "@/i18n"
+import { server } from "@/test/msw/server"
+import type { TrackerCustomization, TrackerCustomizationInput } from "@/types"
+import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations, useUpdateTrackerCustomization } from "./useTrackerCustomizations"
 
 function customization(id: number, displayName: string, domains: string[]): TrackerCustomization {
   return { id, displayName, domains, createdAt: "", updatedAt: "" }
@@ -46,5 +52,46 @@ describe("trackerGroupKey", () => {
   it("groups uncustomized domains case-insensitively", () => {
     const keys = groupKeys(["Plain.example", "plain.example"], [])
     expect(new Set(keys).size).toBe(1)
+  })
+})
+
+describe("useUpdateTrackerCustomization", () => {
+  it("keeps a queued merge when the merge before it fails and a third merge starts while it saves", async () => {
+    let stored = customization(1, "Alpha", ["a.example.invalid"])
+    const answers: ((fail: boolean) => void)[] = []
+    server.use(
+      http.get("*/api/tracker-customizations", () => HttpResponse.json([stored])),
+      http.put<never, TrackerCustomizationInput>("*/api/tracker-customizations/1", async ({ request }) => {
+        const data = await request.json()
+        const fail = await new Promise<boolean>((resolve) => answers.push(resolve))
+        if (fail) return HttpResponse.json({ error: "refused" }, { status: 500 })
+        stored = { ...stored, ...data }
+        return HttpResponse.json(stored)
+      })
+    )
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+    const { result } = renderHook(() => ({ list: useTrackerCustomizations(), update: useUpdateTrackerCustomization() }), { wrapper })
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1))
+    const cachedDomains = () => client.getQueryData<TrackerCustomization[]>(["tracker-customizations"])?.[0]?.domains ?? []
+    const merge = async (domain: string) => {
+      act(() => result.current.update.mutate({ id: 1, data: { displayName: "Alpha", domains: [...new Set([...cachedDomains(), domain])] } }))
+      await waitFor(() => expect(cachedDomains()).toContain(domain))
+    }
+    const answer = async (fail: boolean) => {
+      await waitFor(() => expect(answers).toHaveLength(1))
+      await act(async () => answers.shift()?.(fail))
+    }
+
+    await merge("c.example.invalid")
+    await merge("d.example.invalid")
+    await answer(true)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await merge("e.example.invalid")
+    await answer(false)
+    await answer(false)
+    await waitFor(() => expect(result.current.update.isPending).toBe(false))
+
+    expect(stored.domains).toEqual(["a.example.invalid", "c.example.invalid", "d.example.invalid", "e.example.invalid"])
   })
 })

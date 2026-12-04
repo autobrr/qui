@@ -250,7 +250,8 @@ export function InstanceBackups() {
     enabled: shouldLoadData,
     restoring,
   })
-  const restoreProgress = restoring && runsResponse?.restore?.runId === executeRestore.variables?.runId ? runsResponse.restore : undefined
+  const runningRestore = runsResponse?.restore
+  const restoreProgress = executeRestore.isIdle || (restoring && runningRestore?.runId === executeRestore.variables?.runId) ? runningRestore : undefined
   const visibleRuns = runsResponse?.runs ?? []
   const runs = useMemo(() => (runsResponse?.runs ?? []).filter(run => run.instanceId === instanceId), [runsResponse?.runs, instanceId])
   const queryClient = useQueryClient()
@@ -1085,7 +1086,7 @@ export function InstanceBackups() {
               <Button
                 onClick={() => restoreDryRun ? handleExecuteRestore() : setRestoreConfirmOpen(true)}
                 disabled={!restoreTargetRun || restorePlanLoading || (!restoreDryRun && !restorePlan)}
-                pending={executeRestore.isPending}
+                pending={executeRestore.isPending || !!restoreProgress}
               >
                 {executeRestore.isPending
                   ? !restoreDryRun && restorePlanCounts && !restoreProgress
