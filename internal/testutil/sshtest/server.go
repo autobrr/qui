@@ -94,6 +94,9 @@ type Server struct {
 	keepalives     int
 	inFlight       int
 	maxInFlight    int
+	holdFor        int
+	holding        bool
+	held           chan struct{}
 	commands       [][]string
 	live           map[*ssh.ServerConn]struct{}
 	admitted       map[*ssh.ServerConn]int
@@ -108,6 +111,8 @@ type Server struct {
 	stallTimer   *time.Timer
 	stallRelease chan struct{}
 	releaseStall func()
+	releaseHeld  func()
+	heldTimer    *time.Timer
 	stalled      chan struct{}
 	markStalled  func()
 }
@@ -116,8 +121,10 @@ func NewServer(t testing.TB, hostKey ssh.Signer, exec ExecMode) *Server {
 	t.Helper()
 
 	server := &Server{exec: exec, HostKey: hostKey.PublicKey(), live: map[*ssh.ServerConn]struct{}{},
-		admitted: map[*ssh.ServerConn]int{}, readIndex: map[readKey]int{}, stallRelease: make(chan struct{}), stalled: make(chan struct{})}
+		admitted: map[*ssh.ServerConn]int{}, readIndex: map[readKey]int{}, stallRelease: make(chan struct{}), stalled: make(chan struct{}),
+		held: make(chan struct{})}
 	server.releaseStall = sync.OnceFunc(func() { close(server.stallRelease) })
+	server.releaseHeld = sync.OnceFunc(func() { close(server.held) })
 	server.markStalled = sync.OnceFunc(func() { close(server.stalled) })
 	config := &ssh.ServerConfig{
 		PublicKeyCallback: func(ssh.ConnMetadata, ssh.PublicKey) (*ssh.Permissions, error) {
@@ -158,10 +165,14 @@ func NewServer(t testing.TB, hostKey ssh.Signer, exec ExecMode) *Server {
 
 	t.Cleanup(func() {
 		server.ReleaseStall()
+		server.releaseHeld()
 		_ = listener.Close()
 		server.wg.Wait()
 		if server.stallTimer != nil {
 			server.stallTimer.Stop()
+		}
+		if server.heldTimer != nil {
+			server.heldTimer.Stop()
 		}
 	})
 
@@ -369,6 +380,7 @@ func (s *Server) serveSFTP(conn *ssh.ServerConn, channel ssh.Channel) {
 	cutter := &requestCutter{Channel: channel, conn: conn, server: s}
 	s.mu.Lock()
 	latency := s.latency
+	hold := s.holdFor > 0
 	cutter.fsync = s.fsync
 	stderr := s.stderr
 	s.mu.Unlock()
@@ -378,7 +390,7 @@ func (s *Server) serveSFTP(conn *ssh.ServerConn, channel ssh.Channel) {
 	if cutter.fsync {
 		cutter.Channel = &requestRewriter{Channel: channel, fsync: cutter.fsync}
 	}
-	if latency > 0 {
+	if latency > 0 || hold {
 		cutter.latency = newLatencyWriter(channel, latency, s, &s.wg)
 		defer cutter.latency.close()
 	}
@@ -592,6 +604,31 @@ func (s *Server) SetLatency(d time.Duration) {
 	s.mu.Unlock()
 }
 
+func (s *Server) HoldAnswersFromTheFirstWrite(inFlight int) {
+	s.mu.Lock()
+	s.holdFor = inFlight
+	s.mu.Unlock()
+}
+
+func (s *Server) holdFromWrite() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.holdFor == 0 || s.holding {
+		return
+	}
+	s.holding = true
+	s.heldTimer = time.AfterFunc(stallTimeout, s.releaseHeld)
+}
+
+func (s *Server) answerGate() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.holding {
+		return nil
+	}
+	return s.held
+}
+
 func (s *Server) SetMaxConnections(n int) {
 	s.mu.Lock()
 	s.maxConns = n
@@ -737,6 +774,9 @@ func (t *requestCutter) Read(p []byte) (int, error) {
 	default:
 	}
 	if t.readRequestType(p[:n]) {
+		if p[0] == fxpWrite {
+			t.server.holdFromWrite()
+		}
 		t.server.requested()
 		if p[0] == fxpRead {
 			t.server.read(t.conn, p[:n])
@@ -816,6 +856,9 @@ func (s *Server) requested() {
 	s.mu.Lock()
 	s.inFlight++
 	s.maxInFlight = max(s.maxInFlight, s.inFlight)
+	if s.holding && s.inFlight >= s.holdFor {
+		s.releaseHeld()
+	}
 	s.mu.Unlock()
 }
 
@@ -858,6 +901,13 @@ func (c *latencyWriter) forward() {
 			case <-c.done:
 				timer.Stop()
 				return
+			}
+			if held := c.server.answerGate(); held != nil {
+				select {
+				case <-held:
+				case <-c.done:
+					return
+				}
 			}
 			if d.answer {
 				c.server.answered()
