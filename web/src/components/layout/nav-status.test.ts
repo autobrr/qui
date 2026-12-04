@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("@/hooks/useCrossSeedInstanceState", () => ({ useCrossSeedInstanceState: vi.fn() }))
 vi.mock("@/hooks/useTransferQueue", () => ({ useTransferQueue: vi.fn() }))
 
+import { instancesKey } from "@/hooks/useInstances"
 import { rssFeedsQuery } from "@/hooks/useRSS"
 import { api } from "@/lib/api"
 
@@ -94,6 +95,19 @@ describe("useFailingFeeds", () => {
     expect(result.current).toBe(1)
 
     await act(() => vi.advanceTimersByTimeAsync(60 * 60 * 1000))
+    expect(result.current).toBe(1)
+  })
+
+  it("stops counting the failing feeds of an instance that is deleted", () => {
+    const queryClient = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children)
+    queryClient.setQueryData(instancesKey, [{ id: 1 }, { id: 2 }])
+    queryClient.setQueryData(["rss", "feeds", 1], { Shows: { Daily: feed(true) } })
+    queryClient.setQueryData(["rss", "feeds", 2], { Movies: feed(true) })
+    const { result } = renderHook(() => useFailingFeeds(), { wrapper })
+    expect(result.current).toBe(2)
+
+    act(() => queryClient.setQueryData(instancesKey, [{ id: 2 }]))
     expect(result.current).toBe(1)
   })
 })
