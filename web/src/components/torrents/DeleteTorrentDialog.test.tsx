@@ -63,12 +63,6 @@ describe("DeleteTorrentDialog", () => {
     expect(screen.getByRole("button", { name: "Delete 2 torrents" })).not.toBeNull()
   })
 
-  it("names the files on the confirm button when the files go too", () => {
-    renderDialog({ count: 1, previewTorrents: torrents.slice(0, 1), deleteFiles: true })
-
-    expect(screen.getByRole("button", { name: "Delete 1 torrent and files" })).not.toBeNull()
-  })
-
   it("keeps a slot for the unregistered warning while it loads", () => {
     renderDialog({ count: 1, previewTorrents: torrents.slice(0, 1), isUnregisteredWarningLoading: true })
 
@@ -166,7 +160,7 @@ describe("DeleteTorrentDialog", () => {
     }
   })
 
-  it("names the instance of a match on another instance", () => {
+  it("names the instance of a match on another instance, and the files on the confirm button", () => {
     renderDialog({
       deleteFiles: true,
       crossSeedWarning: {
@@ -179,6 +173,7 @@ describe("DeleteTorrentDialog", () => {
 
     fireEvent.click(screen.getByText("Show affected torrents"))
     expect(screen.getByText("Second")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 1 torrent and files" })).not.toBeNull()
   })
   it("warns about torrents that qui first saw as unregistered less than 2 days ago, and keeps Delete enabled", () => {
     renderDialog({

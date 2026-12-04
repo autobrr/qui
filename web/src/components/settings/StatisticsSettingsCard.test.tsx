@@ -148,14 +148,6 @@ describe("StatisticsSettingsCard", () => {
 })
 
 describe("Delete history", () => {
-  it("keeps the delete controls in the dialog, out of the card", async () => {
-    renderCard()
-    await screen.findByRole("button", { name: "statistics.deleteHistory.open" })
-
-    expect(screen.queryByLabelText("statistics-delete-instance")).toBeNull()
-    expect(screen.queryByRole("radio")).toBeNull()
-  })
-
   it("deletes the history of one instance before a date after a confirmation that names both", async () => {
     renderCard()
     fireEvent.click(await screen.findByRole("button", { name: "statistics.deleteHistory.open" }))

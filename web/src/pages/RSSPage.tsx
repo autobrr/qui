@@ -52,7 +52,11 @@ export function RSSPage({
   const { t } = useTranslation("rss")
   const { instances, isLoading: instancesLoading } = useInstances()
   const [savedInstanceId, setSelectedInstanceId] = usePersistedInstanceSelection("rss")
-  const instanceId = resolveInstanceSelection(instances, savedInstanceId) ?? 0
+  const [shownInstanceId, setShownInstanceId] = useState<number>()
+  const savedExists = !instances || instances.some((instance) => instance.id === savedInstanceId)
+  const resolvedInstanceId = resolveInstanceSelection(instances, savedExists ? savedInstanceId : shownInstanceId)
+  if (resolvedInstanceId !== shownInstanceId) setShownInstanceId(resolvedInstanceId)
+  const instanceId = resolvedInstanceId ?? 0
 
   const feeds = useRSSFeeds(instanceId, { enabled: instanceId > 0 })
   const rules = useRSSRules(instanceId, { enabled: instanceId > 0 })

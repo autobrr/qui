@@ -5,13 +5,16 @@
 
 import { InstanceConnectionForm } from "@/components/instances/InstanceConnectionForm"
 import { Button } from "@/components/ui/button"
+import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import type { Instance, InstanceFormData } from "@/types"
+import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { PreferencesFormShell } from "./PreferencesFormShell"
+import { preferenceViewKey } from "./preferenceView"
 
 interface InstanceSettingsPanelProps {
   instance: Instance
@@ -19,11 +22,16 @@ interface InstanceSettingsPanelProps {
 
 export function InstanceSettingsPanel({ instance }: InstanceSettingsPanelProps) {
   const { t } = useTranslation("instances")
+  const queryClient = useQueryClient()
   const { updateInstance, isUpdating } = useInstances()
 
   const save = (data: InstanceFormData) => {
     updateInstance({ id: instance.id, data }, {
-      onSuccess: () => {
+      onSuccess: (saved) => {
+        if (saved.host !== instance.host) {
+          void queryClient.invalidateQueries({ queryKey: preferenceViewKey(instance.id) })
+          void queryClient.invalidateQueries({ queryKey: instanceCapabilitiesQuery(instance.id).queryKey })
+        }
         toast.success(t("preferences.settingsPanel.toast.updatedTitle"), {
           description: t("preferences.settingsPanel.toast.updatedDescription"),
         })

@@ -62,7 +62,7 @@ export function bulkDialogReducer(state: BulkDialog, event: BulkDialogEvent): Bu
     case "requestSent":
       return state.name === event.action && event.action !== "setLocation" ? CLOSED_DIALOG : state
     case "requestSucceeded":
-      return state.name === event.action ? CLOSED_DIALOG : state
+      return state.name === "setLocation" && event.action === "setLocation" ? CLOSED_DIALOG : state
     case "deleteCrossSeeds":
       return state.name === "delete" ? { ...state, deleteCrossSeeds: event.checked } : state
   }
