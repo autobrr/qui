@@ -363,7 +363,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
                 <span className="text-sm font-medium">{t("automation.recentRssRuns")}</span>
                 {runs && runs.length > 0 ? (
                   <Badge variant="secondary">
-                    {runSummaryStats.totalFailed > 0? t("automation.runSummaryWithFailures", { runs: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded, failed: runSummaryStats.totalFailed }): t("automation.runSummary", { runs: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded })}
+                    {runSummaryStats.totalFailed > 0? t("automation.runSummaryWithFailures", { count: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded, failed: runSummaryStats.totalFailed }): t("automation.runSummary", { count: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded })}
                   </Badge>
                 ) : (
                   <span className="text-xs text-muted-foreground">{t("automation.noRunsYet")}</span>
