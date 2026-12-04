@@ -98,7 +98,7 @@ describe("HardlinkModeSettings", () => {
     }
   })
 
-  it("lets no other instance save while the save of one is on its way", async () => {
+  it("keeps the Save of every other instance off until the save of one lands", async () => {
     const first = cases[0].instance
     const second = { ...first, id: 2, name: "seedbox" }
     mocks.instances.instances = [first, second]
@@ -111,10 +111,18 @@ describe("HardlinkModeSettings", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "rules.saveInstance" })[0])
     await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
-    fireEvent.click(screen.getAllByRole("button", { name: "rules.saveInstance" })[1])
-    await act(async () => {})
+    expect(screen.getAllByRole("button", { name: "rules.saveInstance" })[1].hasAttribute("disabled")).toBe(true)
 
-    expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1)
+    const [, firstSave] = mocks.instances.updateInstance.mock.calls[0]
+    act(() => {
+      firstSave.onSuccess()
+      firstSave.onSettled()
+    })
+    const [secondSave] = screen.getAllByRole("button", { name: "rules.saveInstance" })
+    expect(secondSave.hasAttribute("disabled")).toBe(false)
+    fireEvent.click(secondSave)
+    await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(2))
+    expect(mocks.instances.updateInstance.mock.calls[1][0]).toMatchObject({ id: 2, data: { hardlinkBaseDir: "/data/two" } })
   })
 
   describe("on a Source instance", () => {
@@ -245,13 +253,19 @@ describe("HardlinkModeSettings", () => {
     const seedbox = { ...makeInstance(true, local), id: 2, name: "seedbox" }
     const library = makeInstance(true, local)
 
-    it("names the Source instances it receives from on its header", () => {
+    it("names the Cross-seed instance on the header of its Source, and the Source on the header of the Cross-seed instance", () => {
+      mocks.translation.t = ((key: string, options?: { name?: string; names?: string }) => options?.name ?? options?.names ? `${key}:${options.name ?? options.names}` : key) as typeof mocks.translation.t
       mocks.instances.instances = [library, seedbox]
       mocks.routes.data = [{ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [] }]
-      render(<HardlinkModeSettings />)
+      try {
+        render(<HardlinkModeSettings />)
 
-      expect(screen.getByText("routeForm.receivesFrom")).toBeTruthy()
-      expect(screen.getByText("routeForm.routesTo")).toBeTruthy()
+        const headerOf = (name: string) => screen.getByText(name).closest("button")
+        expect(headerOf("qbit")?.textContent).toContain("routeForm.routesTo:seedbox")
+        expect(headerOf("seedbox")?.textContent).toContain("routeForm.receivesFrom:qbit")
+      } finally {
+        mocks.translation.t = (key: string) => key
+      }
     })
   })
 
