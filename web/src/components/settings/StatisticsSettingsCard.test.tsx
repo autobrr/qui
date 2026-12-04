@@ -103,7 +103,7 @@ describe("StatisticsSettingsCard", () => {
     await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"))
   })
 
-  it("flips the switch while the save runs, and flips it back with an error when the save fails", async () => {
+  it("flips the switch while the save runs, keeps both controls off until it answers, and flips it back with an error when the save fails", async () => {
     const toastError = vi.spyOn(toast, "error")
     let fail = () => {}
     const failed = new Promise<void>((resolve) => {
@@ -119,11 +119,14 @@ describe("StatisticsSettingsCard", () => {
     fireEvent.click(recording)
 
     await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"))
-    expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(false)
+    expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(true)
+    expect(screen.getByLabelText<HTMLSelectElement>("retention").disabled).toBe(true)
     expect(screen.getByRole("switch").getAttribute("aria-busy")).toBe("true")
     fail()
     await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true"))
     expect(screen.getByRole("switch").getAttribute("aria-busy")).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(false)
+    expect(screen.getByLabelText<HTMLSelectElement>("retention").disabled).toBe(false)
     expect(toastError).toHaveBeenCalledWith("database is locked")
   })
 
