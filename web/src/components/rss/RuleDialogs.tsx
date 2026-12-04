@@ -87,7 +87,7 @@ export function AddRuleDialog({ instanceId, open, onOpenChange, feedsData, categ
             idPrefix="add"
           />
         </div>
-        <DialogFooter>
+        <DialogFooter className="sm:flex-wrap">
           <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(draft.form)} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("addRuleDialog.cancel")}
@@ -154,7 +154,7 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
             </div>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="sm:flex-wrap">
           <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(formState, rule)} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("editRuleDialog.cancel")}
@@ -180,13 +180,11 @@ function DraftPreviewButton({ instanceId, feedsData, draftOf }: DraftPreviewButt
 
   return (
     <>
-      <div className="flex flex-col gap-1.5 sm:mr-auto sm:max-w-xs">
-        <Button variant="outline" className="sm:self-start" onClick={() => setPreview((prev) => ({ draft: { rule: draftOf(), run: (prev?.draft.run ?? 0) + 1 }, open: true }))}>
-          <Eye className="size-4" />
-          {t("rules.previewMatches")}
-        </Button>
-        <p className="text-xs text-muted-foreground">{t("rules.previewNote")}</p>
-      </div>
+      <p className="text-xs text-muted-foreground sm:basis-full">{t("rules.previewNote")}</p>
+      <Button variant="outline" className="sm:mr-auto" onClick={() => setPreview((prev) => ({ draft: { rule: draftOf(), run: (prev?.draft.run ?? 0) + 1 }, open: true }))}>
+        <Eye className="size-4" />
+        {t("rules.previewMatches")}
+      </Button>
       <RulePreviewSheet
         instanceId={instanceId}
         draft={preview?.draft}

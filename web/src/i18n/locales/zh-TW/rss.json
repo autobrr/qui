@@ -63,7 +63,7 @@
     "noFilters": "無篩選器",
     "smartBadge": "智慧",
     "previewMatches": "預覽匹配",
-    "previewNote": "與儲存一樣，預覽會讓 qBittorrent 重新檢查未讀文章，因此已啟用的規則可能會開始下載。",
+    "previewNote": "與儲存一樣，預覽可能會讓已啟用的規則開始下載。",
     "editRule": "編輯規則",
     "removeRule": "移除規則…",
     "emptyTitle": "新增自動下載規則",
