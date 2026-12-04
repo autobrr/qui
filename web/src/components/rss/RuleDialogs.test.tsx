@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { HttpResponse, http } from "msw"
+import { describe, expect, it, vi } from "vitest"
+
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { server } from "@/test/msw/server"
+import { AddRuleDialog } from "./RuleDialogs"
+
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-i18next")>(),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en", resolvedLanguage: "en" } }),
+}))
+
+const title = "Show.S01E01.1080p.WEB-DL-GRP"
+
+function renderDialog() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <AddRuleDialog instanceId={1} open onOpenChange={vi.fn()} feedsData={{}} categories={{}} tags={[]} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+}
+
+describe("AddRuleDialog preview", () => {
+  it.each([
+    { name: "the matches of the unsaved rule", status: 200, shown: title, hidden: "rulePreview.failed" },
+    { name: "a failure, not an empty list, when the preview fails", status: 500, shown: "rulePreview.failed", hidden: "rulePreview.noMatching" },
+  ])("shows $name", async ({ status, shown, hidden }) => {
+    const sent: unknown[] = []
+    server.use(
+      http.post("*/api/instances/1/rss/rule-preview", async ({ request }) => {
+        sent.push(await request.json())
+        return status === 200 ? HttpResponse.json({ Feed: [title] }) : HttpResponse.json({ error: "Failed to preview RSS rule" }, { status })
+      })
+    )
+    renderDialog()
+
+    fireEvent.change(screen.getByLabelText("ruleForm.mustContain"), { target: { value: "Show" } })
+    fireEvent.click(screen.getByRole("button", { name: "rules.previewMatches" }))
+
+    expect(await screen.findByText(shown)).toBeTruthy()
+    expect(screen.queryByText(hidden)).toBeNull()
+    expect(sent).toEqual([{ rule: expect.objectContaining({ mustContain: "Show", enabled: true }) }])
+  })
+})

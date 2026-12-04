@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Eye } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -18,6 +19,7 @@ import { getFeedInfos } from "@/lib/rss-tree"
 import type { Category, RSSAutoDownloadRule, RSSItems } from "@/types"
 import { DEFAULT_RULE_FORM_STATE, formStateOf, ruleOf, type RuleFormState } from "./rule-form"
 import { RuleFormFields } from "./RuleFormFields"
+import { RulePreviewSheet } from "./RulePreviewSheet"
 import { toastFailure } from "./rss-toast"
 
 interface RuleDialogBaseProps {
@@ -88,6 +90,7 @@ export function AddRuleDialog({ instanceId, open, onOpenChange, feedsData, categ
           />
         </div>
         <DialogFooter>
+          <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(formState)} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("addRuleDialog.cancel")}
           </Button>
@@ -156,6 +159,7 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
           )}
         </div>
         <DialogFooter>
+          <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(formState, rule)} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("editRuleDialog.cancel")}
           </Button>
@@ -165,5 +169,32 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+interface DraftPreviewButtonProps {
+  instanceId: number
+  feedsData: RSSItems | undefined
+  draftOf: () => RSSAutoDownloadRule
+}
+
+function DraftPreviewButton({ instanceId, feedsData, draftOf }: DraftPreviewButtonProps) {
+  const { t } = useTranslation("rss")
+  const [preview, setPreview] = useState<{ rule: RSSAutoDownloadRule; open: boolean }>()
+
+  return (
+    <>
+      <Button variant="outline" className="sm:mr-auto" onClick={() => setPreview({ rule: draftOf(), open: true })}>
+        <Eye className="size-4" />
+        {t("rules.previewMatches")}
+      </Button>
+      <RulePreviewSheet
+        instanceId={instanceId}
+        draft={preview?.rule}
+        feedsData={feedsData}
+        open={preview?.open ?? false}
+        onOpenChange={(open) => setPreview((prev) => prev && { ...prev, open })}
+      />
+    </>
   )
 }

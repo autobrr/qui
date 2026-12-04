@@ -87,7 +87,9 @@
     "description": "Articles that match the rule \"{{ruleName}}\"",
     "noMatching": "No matching articles found",
     "matches_one": "{{count}} match",
-    "matches_other": "{{count}} matches"
+    "matches_other": "{{count}} matches",
+    "draftDescription": "Articles that the rule in the form matches, before you save it",
+    "failed": "Could not load the matching articles"
   },
   "ruleForm": {
     "mustContain": "Must Contain",

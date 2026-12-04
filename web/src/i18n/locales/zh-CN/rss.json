@@ -87,7 +87,9 @@
     "description": "与规则「{{ruleName}}」匹配的文章",
     "noMatching": "未找到匹配的文章",
     "matches_one": "{{count}} 个匹配",
-    "matches_other": "{{count}} 个匹配"
+    "matches_other": "{{count}} 个匹配",
+    "draftDescription": "保存前，与表单中规则匹配的文章",
+    "failed": "无法加载匹配的文章"
   },
   "ruleForm": {
     "mustContain": "必须包含",

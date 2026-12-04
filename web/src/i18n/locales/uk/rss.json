@@ -95,7 +95,9 @@
     "matches_one": "{{count}} збіг",
     "matches_few": "{{count}} збіги",
     "matches_many": "{{count}} збігів",
-    "matches_other": "{{count}} збігу"
+    "matches_other": "{{count}} збігу",
+    "draftDescription": "Статті, що відповідають правилу у формі, ще до його збереження",
+    "failed": "Не вдалося завантажити відповідні статті"
   },
   "ruleForm": {
     "mustContain": "Має містити",

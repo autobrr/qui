@@ -95,7 +95,9 @@
     "matches_one": "{{count}} shoda",
     "matches_few": "{{count}} shody",
     "matches_many": "{{count}} shod",
-    "matches_other": "{{count}} shod"
+    "matches_other": "{{count}} shod",
+    "draftDescription": "Články, které odpovídají pravidlu ve formuláři, ještě před jeho uložením",
+    "failed": "Shodující se články se nepodařilo načíst"
   },
   "ruleForm": {
     "mustContain": "Musí obsahovat",

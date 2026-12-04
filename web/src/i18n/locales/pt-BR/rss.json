@@ -87,7 +87,9 @@
     "description": "Artigos que correspondem à regra \"{{ruleName}}\"",
     "noMatching": "Nenhum artigo correspondente encontrado",
     "matches_one": "{{count}} correspondência",
-    "matches_other": "{{count}} correspondências"
+    "matches_other": "{{count}} correspondências",
+    "draftDescription": "Artigos que correspondem à regra do formulário, antes de salvá-la",
+    "failed": "Não foi possível carregar os artigos correspondentes"
   },
   "ruleForm": {
     "mustContain": "Deve Conter",
