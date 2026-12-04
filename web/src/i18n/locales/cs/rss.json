@@ -65,7 +65,7 @@
     "noFilters": "Žádné filtry",
     "smartBadge": "Inteligentní",
     "previewMatches": "Náhled shod",
-    "previewNote": "Stejně jako uložení přiměje náhled qBittorrent znovu projít nepřečtené články, takže zapnuté pravidlo může spustit stahování.",
+    "previewNote": "Stejně jako uložení může náhled způsobit, že zapnuté pravidlo spustí stahování.",
     "editRule": "Upravit pravidlo",
     "removeRule": "Odstranit pravidlo…",
     "emptyTitle": "Přidat pravidlo automatického stahování",
