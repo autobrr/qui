@@ -24,10 +24,10 @@ function countInChunks(archive: Uint8Array<ArrayBuffer>, chunkSize: number): num
 }
 
 describe("zipEntryCounter", () => {
-  it("counts each entry of the server archive once, whatever the chunk size", () => {
+  it("counts each torrent of the server archive once, whatever the chunk size, and not the error report", () => {
     const archive = bytesOf(archiveWithSizedHeaders)
     for (let chunkSize = 1; chunkSize <= archive.length; chunkSize += 1) {
-      expect(countInChunks(archive, chunkSize)).toEqual([1, 2, 3])
+      expect(countInChunks(archive, chunkSize)).toEqual([1, 2])
     }
   })
 
@@ -56,6 +56,6 @@ describe("readZipCountingEntries", () => {
 
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(archive)
     expect(blob.type).toBe("application/zip")
-    expect(seen).toEqual([1, 2, 3])
+    expect(seen).toEqual([1, 2])
   })
 })
