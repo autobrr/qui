@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { SchedulerStatus, SchedulerTaskStatus } from "@/types"
+import type { SchedulerStatus, SchedulerTaskStatus, TorrentName } from "@/types"
 
 export interface ActivityJob {
   jobId: number
@@ -13,6 +13,8 @@ export interface ActivityJob {
   running: SchedulerTaskStatus[]
   queued: SchedulerTaskStatus[]
   progress?: { completed: number; total: number }
+  query?: TorrentName
+  releaseName?: TorrentName
 }
 
 export function activityJobs(scheduler: SchedulerStatus | undefined): ActivityJob[] {
@@ -27,9 +29,12 @@ export function activityJobs(scheduler: SchedulerStatus | undefined): ActivityJo
   }
   scheduler.inFlightTasks.forEach((task) => add(task, "running"))
   scheduler.queuedTasks.forEach((task) => add(task, "queued"))
-  for (const { jobId, completedTasks, totalTasks } of scheduler.activeJobs) {
+  for (const { jobId, completedTasks, totalTasks, query, releaseName } of scheduler.activeJobs) {
     const job = jobs.get(jobId)
-    if (job) job.progress = { completed: completedTasks, total: totalTasks }
+    if (!job) continue
+    job.progress = { completed: completedTasks, total: totalTasks }
+    job.query = query
+    job.releaseName = releaseName
   }
   return [...jobs.values()]
 }

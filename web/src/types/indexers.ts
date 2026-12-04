@@ -84,6 +84,8 @@ export interface SchedulerJobStatus {
   jobId: number
   totalTasks: number
   completedTasks: number
+  query?: TorrentName
+  releaseName?: TorrentName
 }
 
 export interface SchedulerStatus {
