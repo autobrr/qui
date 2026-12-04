@@ -149,7 +149,7 @@ func TestProxyReadsNoMaindataWhenNothingIsHeldOnTheInstance(t *testing.T) {
 func TestProxyRefusesWithA503WhenTheSyncFails(t *testing.T) {
 	t.Parallel()
 	r := newHeldProxyRig(t)
-	r.stub.Close()
+	r.stub.FailSyncs = r.stub.Syncs() + 100
 
 	for _, hashes := range []string{goneHash, "all"} {
 		rec := r.post(r.handler.handleSetLocation, "torrents/setLocation", "hashes="+hashes+"&location="+r.p("torrents/movies"))
