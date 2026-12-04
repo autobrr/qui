@@ -4,7 +4,7 @@
  */
 
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
@@ -19,8 +19,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
 
 const title = "Show.S01E01.1080p.WEB-DL-GRP"
 
-function renderDialog() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderDialog(queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -70,6 +69,26 @@ describe("AddRuleDialog preview", () => {
     fireEvent.click(screen.getByRole("button", { name: "rules.previewMatches" }))
 
     expect(await screen.findByText(title)).toBeTruthy()
+    expect(calls).toBe(2)
+  })
+
+  it("asks qBittorrent again when the dialog is opened again with the same rule, so new articles show", async () => {
+    let calls = 0
+    server.use(
+      http.post("*/api/instances/1/rss/rule-preview", () => {
+        calls++
+        return HttpResponse.json({ Feed: [calls === 1 ? title : "Show.S01E02.1080p.WEB-DL-GRP"] })
+      })
+    )
+    const queryClient = renderDialog()
+    fireEvent.click(screen.getByRole("button", { name: "rules.previewMatches" }))
+    expect(await screen.findByText(title)).toBeTruthy()
+
+    cleanup()
+    renderDialog(queryClient)
+    fireEvent.click(screen.getByRole("button", { name: "rules.previewMatches" }))
+
+    expect(await screen.findByText("Show.S01E02.1080p.WEB-DL-GRP")).toBeTruthy()
     expect(calls).toBe(2)
   })
 

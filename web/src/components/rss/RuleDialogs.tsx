@@ -174,6 +174,8 @@ interface DraftPreviewButtonProps {
   draftOf: () => RSSAutoDownloadRule
 }
 
+let previewRuns = 0
+
 function DraftPreviewButton({ instanceId, feedsData, draftOf }: DraftPreviewButtonProps) {
   const { t } = useTranslation("rss")
   const [preview, setPreview] = useState<{ draft: RuleDraft; open: boolean }>()
@@ -181,7 +183,10 @@ function DraftPreviewButton({ instanceId, feedsData, draftOf }: DraftPreviewButt
   return (
     <>
       <p className="text-xs text-muted-foreground sm:basis-full">{t("rules.previewNote")}</p>
-      <Button variant="outline" className="sm:mr-auto" onClick={() => setPreview((prev) => ({ draft: { rule: draftOf(), run: (prev?.draft.run ?? 0) + 1 }, open: true }))}>
+      <Button variant="outline" className="sm:mr-auto" onClick={() => {
+        previewRuns += 1
+        setPreview({ draft: { rule: draftOf(), run: previewRuns }, open: true })
+      }}>
         <Eye className="size-4" />
         {t("rules.previewMatches")}
       </Button>
