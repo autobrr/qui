@@ -20,13 +20,20 @@ on:
   # skips the build and test jobs when only ignored files change. A skipped
   # job reports success, so "Run tests" can be a required check.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     - cron: '23 2 * * *'
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && 'nightly' || github.event_name == 'pull_request' && format('release-pr-{0}', github.event.pull_request.number) || format('release-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: >-
+    ${{
+      github.event_name == 'workflow_dispatch' && 'nightly' ||
+      github.event_name == 'pull_request' && format('release-pr-{0}', github.event.pull_request.number) ||
+      github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'release-push-develop' ||
+      format('release-{0}', github.run_id)
+    }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/develop') }}
 
 env:
   REGISTRY: ghcr.io
@@ -57,6 +64,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.files.outputs.code }}
+      go: ${{ steps.files.outputs.go }}
+      web: ${{ steps.files.outputs.web }}
+      docker: ${{ steps.files.outputs.docker }}
       nightly: ${{ steps.release.outputs.build == 'true' }}
       release_tag: ${{ steps.release.outputs.tag }}
       previous_tag: ${{ steps.release.outputs.previous }}
@@ -88,30 +98,69 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           CHANGED: ${{ github.event.pull_request.changed_files }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           NIGHTLY_BUILD: ${{ steps.release.outputs.build }}
         run: |
-          # Keep this list the same as paths-ignore above.
           ignored='^(\.github/ISSUE_TEMPLATE/|\.github/images/|documentation/)|^(config\.toml|distrib/docker/docker-compose\.yml|Makefile)$|\.md$'
-          # A push already skips these files with paths-ignore above. If the
-          # file list cannot be read, run everything, because a skipped
-          # "Run tests" counts as a pass. The API returns at most 3000
-          # files, so a larger PR also runs everything.
           code=true
+          go=true
+          web=true
+          docker=true
           if [[ $NIGHTLY_BUILD == false ]]; then
             code=false
-          elif [[ $GITHUB_EVENT_NAME == pull_request ]] && ((CHANGED < 3000)) &&
-            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename') &&
-            ! grep -qvE "$ignored" <<<"$files"; then
-            code=false
+            go=false
+            web=false
+            docker=false
+          elif [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            if ((CHANGED < 3000)) &&
+              files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
+              if ! grep -qvE "$ignored" <<<"$files"; then
+                code=false
+                go=false
+                web=false
+              else
+                if ! grep -qE '\.go$' <<<"$files" && ! grep -qvE "$ignored|^web/" <<<"$files"; then
+                  go=false
+                fi
+                if ! grep -qE '^web/|^internal/themes/assets/|^scripts/notices/|^go\.(mod|sum)$|^\.github/workflows/release\.yml$' <<<"$files"; then
+                  web=false
+                fi
+              fi
+            fi
+            if [[ $code != true || $DRAFT == true || ($BASE_REF != develop && $BASE_REF != main) ]]; then
+              docker=false
+            fi
           fi
-          echo "code=$code" >>"$GITHUB_OUTPUT"
+          {
+            echo "code=$code"
+            echo "go=$go"
+            echo "web=$web"
+            echo "docker=$docker"
+          } >>"$GITHUB_OUTPUT"
 
   web:
     name: Build web
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: >-
+      !cancelled() && (
+        needs.changes.result == 'failure' ||
+        (needs.changes.result == 'success' && (
+          needs.changes.outputs.web == 'true' ||
+          needs.changes.outputs.docker == 'true' ||
+          needs.changes.outputs.release_tag != '' ||
+          needs.changes.outputs.nightly == 'true' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/develop')
+        ))
+      )
     runs-on: ubuntu-latest
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find code changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -175,9 +224,15 @@ jobs:
   web-test:
     name: Run frontend tests
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.web == 'true')) }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find code changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -380,7 +435,7 @@ jobs:
   docker-matrix:
     name: Determine Docker platforms
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     outputs:
       platforms: ${{ steps.set.outputs.platforms }}
@@ -395,7 +450,7 @@ jobs:
 
   docker:
     name: Build Docker images
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     needs: [changes, web, docker-matrix]
     strategy:
       fail-fast: true
@@ -439,6 +494,7 @@ jobs:
             latest=auto
 
       - name: Set up QEMU
+        if: matrix.platform != 'linux/amd64' && matrix.platform != 'linux/arm64'
         uses: docker/setup-qemu-action@v4.4.0
 
       - name: Set up Docker Buildx
@@ -482,8 +538,10 @@ jobs:
     name: Publish Docker multi-arch manifest
     if: >-
       !cancelled() &&
-      needs.docker.result == 'success' && needs.test.result == 'success' &&
-      needs.web-test.result == 'success' &&
+      needs.changes.outputs.docker == 'true' &&
+      needs.docker.result == 'success' &&
+      contains(fromJSON('["success", "skipped"]'), needs.test.result) &&
+      contains(fromJSON('["success", "skipped"]'), needs.web-test.result) &&
       (needs.changes.outputs.release_tag == '' || needs.goreleaserbuild.result == 'success') &&
       (needs.changes.outputs.nightly != 'true' || needs.nightly-notes.result == 'success') &&
       (github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request')
@@ -539,7 +597,7 @@ jobs:
   test-shard:
     name: Go tests (${{ matrix.shard }})
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -592,9 +650,15 @@ jobs:
   test:
     name: Run tests
     needs: [changes, test-shard]
-    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.go == 'true')) }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find code changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Check the test shards
         if: needs.test-shard.result != 'success'
         run: |
