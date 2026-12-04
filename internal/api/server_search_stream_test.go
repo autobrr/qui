@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
@@ -76,6 +77,21 @@ func TestSearchStreamHidesLinksFromAReadKey(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestSearchStreamAnswersNotFoundWhileItsExperimentalFeatureIsOff(t *testing.T) {
+	rig := newSecretsRig(t, func(deps *Dependencies) {
+		deps.Experimental = experimental.New(nil)
+	})
+	key := rig.key(t, readPermissions()...)
+	body := `{"query":"Show","cache_mode":"bypass"}`
+
+	status, response := rig.post(t, "/api/torznab/search/stream", key, nil, body)
+	require.Equal(t, http.StatusNotFound, status, response)
+
+	status, response = rig.post(t, "/api/torznab/search", key, nil, body)
+	require.Equal(t, http.StatusOK, status, response)
+	require.Contains(t, response, `"total":1`)
 }
 
 func parseSearchStream(t *testing.T, body string) []searchStreamLine {
