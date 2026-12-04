@@ -897,7 +897,15 @@
         "description_other": "고아 항목 {{count}}개 목록이 사라집니다. 파일은 삭제되지 않으며 다음 스캔에서 다시 찾습니다.",
         "keep": "결과 유지",
         "confirm": "결과 버리기"
-      }
+      },
+      "progressTorrents": "qBittorrent에서 토렌트 읽는 중",
+      "progressWalking": "경로 {{total}}개 중 {{current}}번째 탐색 중",
+      "progressFilesSeen_one": "파일 {{files}}개 확인",
+      "progressFilesSeen_other": "파일 {{files}}개 확인",
+      "progressOrphans_one": "지금까지 고아 파일 {{orphans}}개",
+      "progressOrphans_other": "지금까지 고아 파일 {{orphans}}개",
+      "progressChecking": "파일 식별 정보 확인 중",
+      "progressSaving": "미리 보기 저장 중"
     },
     "orphanScanPreview": {
       "title": "고아 항목 미리 보기",

@@ -984,7 +984,19 @@
         "description_other": "Seznam {{count}} nepárových položek zmizí. Žádný soubor se nesmaže a příští vyhledávání je najde znovu.",
         "keep": "Ponechat výsledky",
         "confirm": "Zahodit výsledky"
-      }
+      },
+      "progressTorrents": "Načítají se torrenty z qBittorrentu",
+      "progressWalking": "Prochází se cesta {{current}} z {{total}}",
+      "progressFilesSeen_one": "{{files}} soubor prohlédnut",
+      "progressFilesSeen_few": "{{files}} soubory prohlédnuty",
+      "progressFilesSeen_many": "{{files}} souborů prohlédnuto",
+      "progressFilesSeen_other": "{{files}} souborů prohlédnuto",
+      "progressOrphans_one": "Zatím {{orphans}} osiřelý soubor",
+      "progressOrphans_few": "Zatím {{orphans}} osiřelé soubory",
+      "progressOrphans_many": "Zatím {{orphans}} osiřelých souborů",
+      "progressOrphans_other": "Zatím {{orphans}} osiřelých souborů",
+      "progressChecking": "Kontroluje se identita souborů",
+      "progressSaving": "Ukládá se náhled"
     },
     "orphanScanPreview": {
       "title": "Náhled sirotků",

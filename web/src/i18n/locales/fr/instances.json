@@ -926,7 +926,15 @@
         "description_other": "La liste de {{count}} éléments orphelins disparaît. Aucun fichier n'est supprimé, et la prochaine analyse les retrouvera.",
         "keep": "Conserver les résultats",
         "confirm": "Ignorer les résultats"
-      }
+      },
+      "progressTorrents": "Lecture des torrents depuis qBittorrent",
+      "progressWalking": "Parcours du chemin {{current}} sur {{total}}",
+      "progressFilesSeen_one": "{{files}} fichier vu",
+      "progressFilesSeen_other": "{{files}} fichiers vus",
+      "progressOrphans_one": "{{orphans}} fichier orphelin pour l'instant",
+      "progressOrphans_other": "{{orphans}} fichiers orphelins pour l'instant",
+      "progressChecking": "Vérification de l'identité des fichiers",
+      "progressSaving": "Enregistrement de l'aperçu"
     },
     "orphanScanPreview": {
       "title": "Aperçu des orphelins",
