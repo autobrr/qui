@@ -327,6 +327,21 @@ describe("InstancePreferencesDialog", () => {
     expect(screen.getByText("preferences.dialog.filterEmpty")).not.toBeNull()
   })
 
+  it("shows the switch of a setting that is off when the filter names that setting, and the setting once the switch is on", async () => {
+    serveView()
+    renderDialog("bittorrent")
+
+    await fieldFor("preferences.networkDiscovery.enableDht")
+    fireEvent.change(screen.getByRole("searchbox", { name: "preferences.dialog.filterPlaceholder" }), { target: { value: "preferences.seedingLimits.maxShareRatio" } })
+
+    expect(screen.queryByText("preferences.dialog.filterEmpty")).toBeNull()
+    expect(screen.queryByText("preferences.seedingLimits.maxShareRatio")).toBeNull()
+    expect(screen.queryByText("preferences.networkDiscovery.enableDht")).toBeNull()
+    fireEvent.click(await fieldFor("preferences.seedingLimits.enableShareRatioLimit"))
+    expect((await fieldFor("preferences.seedingLimits.maxShareRatio")).disabled).toBe(false)
+    expect(screen.getByText("preferences.seedingLimits.enableShareRatioLimit")).not.toBeNull()
+  })
+
   it("sends only the changed keys, in the wire unit", async () => {
     const bodies = recordSaves()
     serveView()
