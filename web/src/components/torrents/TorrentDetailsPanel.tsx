@@ -110,7 +110,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
   const incognito = useIncognito()
   const sendBulkAction: SendBulkAction = (scope, body) => api.bulkAction(scope, body)
   const edits = useDetailEdits(instanceId, sendBulkAction)
-  const { pendingFileIndices } = edits
+  const pendingFileIndices = edits.pendingFileIndices(torrent?.hash)
   const { mutate: setFilePriority } = edits.setFilePriority
   const [fileSort, setFileSort] = useState(DEFAULT_FILE_SORT)
   const supportsFilePriority = capabilities?.supportsFilePriority ?? false

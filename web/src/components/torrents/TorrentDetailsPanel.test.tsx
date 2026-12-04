@@ -4,9 +4,10 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { FilesystemCapabilities } from "@/types"
+import { api } from "@/lib/api"
 import { makeTorrent } from "@/test/mockTorrent"
 
 const mocks = vi.hoisted(() => {
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => {
       "torrent-files": { ...empty, data: [{ index: 0, name: "Show.S01/BDMV/index.bdmv", size: 1, progress: 1, priority: 1 }] },
       "torrent-properties": { ...empty, data: { save_path: "/data" } },
     } as Record<string, unknown>,
+    capabilities: empty as { data: unknown; isLoading: boolean },
     tab: ["content", () => {}],
     stream: { connected: true, error: null },
     matches: { matchingTorrents: [], isLoadingMatches: false, allInstances: [] },
@@ -37,7 +39,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }))
 vi.mock("@/hooks/usePersistedTabState", () => ({ usePersistedTabState: () => mocks.tab }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({ useInstanceMetadata: () => mocks.empty }))
-vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => mocks.empty }))
+vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => mocks.capabilities }))
 vi.mock("@/contexts/SyncStreamContext", () => ({ useSyncStream: () => mocks.stream }))
 vi.mock("@/lib/cross-seed-utils", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/cross-seed-utils")>(),
@@ -52,9 +54,12 @@ vi.mock("@/hooks/useDiscScans", () => ({
 }))
 vi.mock("./TorrentFileTree", () => ({
   TorrentFileSortBar: () => null,
-  TorrentFileTree: (props: Record<string, unknown>) => (
-    <div data-testid="file-tree">
-      {["onDownloadFile", "onShowMediaInfo", "onShowDiscReport"].filter(name => props[name]).join(",")}
+  TorrentFileTree: (props: Record<string, unknown> & { files: unknown[]; onToggleFile: (file: unknown, selected: boolean) => void }) => (
+    <div>
+      <div data-testid="file-tree">
+        {["onDownloadFile", "onShowMediaInfo", "onShowDiscReport"].filter(name => props[name]).join(",")}
+      </div>
+      <button type="button" onClick={() => props.onToggleFile(props.files[0], false)}>skip the first file</button>
     </div>
   ),
 }))
@@ -63,6 +68,8 @@ import { TorrentDetailsPanel } from "./TorrentDetailsPanel"
 
 afterEach(() => {
   cleanup()
+  mocks.capabilities = mocks.empty
+  vi.restoreAllMocks()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
@@ -88,5 +95,26 @@ describe("TorrentDetailsPanel content actions", () => {
     const tree = await screen.findByTestId("file-tree")
     expect(tree.textContent).toBe(canReadContent ? "onDownloadFile,onShowMediaInfo,onShowDiscReport" : "")
     expect(mocks.discScansEnabled).toHaveBeenLastCalledWith(canReadContent)
+  })
+})
+
+describe("TorrentDetailsPanel file selection", () => {
+  it("deselects every file of a torrent while a file change of another torrent still waits", async () => {
+    mocks.capabilities = { ...mocks.empty, data: { supportsFilePriority: true } }
+    const setPriority = vi.spyOn(api, "setTorrentFilePriority").mockReturnValue(new Promise(() => {}))
+    const client = new QueryClient()
+    const panel = (hash: string) => (
+      <QueryClientProvider client={client}>
+        <TorrentDetailsPanel instanceId={1} torrent={makeTorrent({ hash, name: "Show.S01", state: "uploading", progress: 1 })} layout="mobile" />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(panel("abc"))
+
+    fireEvent.click(await screen.findByRole("button", { name: "skip the first file" }))
+    await vi.waitFor(() => expect(setPriority).toHaveBeenLastCalledWith(1, "abc", [0], 0))
+    rerender(panel("def"))
+    fireEvent.click(await screen.findByRole("button", { name: "detailsPanel.actions.selectNone" }))
+
+    await vi.waitFor(() => expect(setPriority).toHaveBeenLastCalledWith(1, "def", [0], 0))
   })
 })
