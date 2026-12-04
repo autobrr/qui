@@ -4,6 +4,7 @@
  */
 
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
+import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers"
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { ChevronDown, ChevronRight, GripVertical, Loader2, MoreHorizontal, Pencil, type LucideIcon } from "lucide-react"
@@ -76,6 +77,8 @@ interface RowHandle {
 }
 
 const INLINE_ACTIONS = 3
+
+const SORT_MODIFIERS = [restrictToVerticalAxis, restrictToParentElement]
 
 const TONE_DOT: Record<ResourceTone, string> = {
   ok: "bg-success",
@@ -184,7 +187,7 @@ function SortableRows({ keys, onDragEnd, children }: { keys: RowKey[]; onDragEnd
   )
   return (
     <div>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={SORT_MODIFIERS} onDragEnd={onDragEnd}>
         <SortableContext items={keys} strategy={verticalListSortingStrategy}>{children}</SortableContext>
       </DndContext>
     </div>
