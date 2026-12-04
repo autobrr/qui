@@ -652,11 +652,12 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
   const { formatDate } = useDateTimeFormatters()
   const updateSettings = useUpdateDirScanSettings()
   const [form, setForm] = useState(() => buildSettingsFormState(settings))
+  const [wasOpen, setWasOpen] = useState(open)
 
-  useEffect(() => {
-    if (!open) return
-    setForm(buildSettingsFormState(settings))
-  }, [open, settings])
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setForm(buildSettingsFormState(settings))
+  }
 
   const instanceIds = useMemo(
     () => Array.from(new Set(instances.map((i) => i.id).filter((id) => id > 0))),
