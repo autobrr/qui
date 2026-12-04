@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
-import { useSetRSSRule, type RuleDraft } from "@/hooks/useRSS"
+import { usePendingRuleNames, useSetRSSRule, type RuleDraft } from "@/hooks/useRSS"
 import { getFeedInfos } from "@/lib/rss-tree"
 import type { Category, RSSAutoDownloadRule, RSSItems } from "@/types"
 import { DEFAULT_RULE_FORM_STATE, formStateOf, ruleOf, type RuleFormState } from "./rule-form"
@@ -111,6 +111,7 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
   const [formState, setFormState] = useState<RuleFormState>(() => formStateOf(rule))
   const { formatDate } = useDateTimeFormatters()
   const setRule = useSetRSSRule(instanceId)
+  const saving = usePendingRuleNames(instanceId).has(ruleName)
   const feeds = useMemo(() => getFeedInfos(feedsData), [feedsData])
   const lastMatchDate = useMemo(() => {
     if (!rule.lastMatch) return null
@@ -159,7 +160,7 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("editRuleDialog.cancel")}
           </Button>
-          <Button onClick={handleSubmit}>
+          <Button onClick={handleSubmit} pending={saving}>
             {t("editRuleDialog.saveChanges")}
           </Button>
         </DialogFooter>
