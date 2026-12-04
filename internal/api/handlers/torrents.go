@@ -840,8 +840,10 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if ctx.Err() != nil {
-					log.Warn().Int("instanceID", instanceID).Msg("Request cancelled, stopping torrent additions")
-					break
+					failedURLs = append(failedURLs, failedURL{URL: url, Error: errURLNotTried.Error()})
+					failedCount++
+					lastError = errURLNotTried
+					continue
 				}
 
 				if strings.HasPrefix(strings.ToLower(url), "magnet:") {
@@ -885,7 +887,7 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 								return
 							}
 							log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(magnetURL)).Msg("Failed to add magnet link from indexer redirect")
-							failedURLs = append(failedURLs, failedURL{URL: magnetURL, Error: err.Error()})
+							failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
 							failedCount++
 							lastError = err
 						} else if err := torrentURLAddFailureError(resp); err != nil {
@@ -896,7 +898,7 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 								Int64("failureCount", resp.FailureCount).
 								Int64("pendingCount", resp.PendingCount).
 								Msg("qBittorrent reported failed magnet link from indexer redirect")
-							failedURLs = append(failedURLs, failedURL{URL: magnetURL, Error: err.Error()})
+							failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
 							failedCount++
 							lastError = err
 						} else {
@@ -937,8 +939,10 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if ctx.Err() != nil {
-					log.Warn().Int("instanceID", instanceID).Msg("Request cancelled, stopping torrent additions")
-					break
+					failedURLs = append(failedURLs, failedURL{URL: url, Error: errURLNotTried.Error()})
+					failedCount++
+					lastError = errURLNotTried
+					continue
 				}
 
 				resp, err := h.torrentAdder.AddTorrentFromURLs(ctx, instanceID, []string{url}, options)
@@ -1010,6 +1014,8 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 	}
 	RespondJSON(w, r, http.StatusCreated, response)
 }
+
+var errURLNotTried = errors.New("request timed out before qui tried this URL")
 
 func torrentURLAddFailureError(resp *qbt.TorrentAddResponse) error {
 	if resp == nil || resp.FailureCount == 0 {

@@ -921,6 +921,7 @@
       "scannedPaths": "Vybrané cesty ke skenování ({{total}})",
       "scanPathsLoading": "Načítání cest ke skenování...",
       "scanPathsLoadFailed": "Cesty ke skenování se nepodařilo načíst",
+      "runsLoadFailed": "Skeny se nepodařilo načíst",
       "zeroOrphans": "0 sirotků",
       "deletedStats": "{{deleted}} smazáno · {{size}}",
       "deletedFiles_one": "{{count}} soubor",
