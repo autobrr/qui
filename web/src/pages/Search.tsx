@@ -82,7 +82,7 @@ export function Search() {
   const [run, setRun] = useState(restored)
   const [query, setQuery] = useState(restored?.search.query ?? "")
   const [params, setParams] = useState<AdvancedParams>(restored?.search.params ?? {})
-  const [pickedIndexers, setPickedIndexers] = useState<Set<number> | null>(null)
+  const [pickedIndexers, setPickedIndexers] = useState<Set<number> | null>(() => restored && new Set(restored.search.indexerIds))
   const selectedIndexerIds = useMemo(
     () => new Set(indexers.filter(indexer => pickedIndexers === null || pickedIndexers.has(indexer.id)).map(indexer => indexer.id)),
     [indexers, pickedIndexers]

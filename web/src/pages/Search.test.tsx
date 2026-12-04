@@ -237,6 +237,23 @@ describe("Search", () => {
     expect(api.searchTorznab).toHaveBeenCalledTimes(1)
   })
 
+  it("keeps the indexers of the last search on a return to the page, so a new search asks the same ones", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([{ ...recent, indexerIds: [2] }])
+    api.searchTorznab.mockResolvedValue(found)
+    const client = renderSearch()
+
+    fireEvent.click(await screen.findByRole("button", { name: /Sample Film 2023/ }))
+    await screen.findByText(found.results[0].title)
+    cleanup()
+    renderSearch(client)
+
+    await screen.findByText(found.results[0].title)
+    fireEvent.submit(screen.getByRole("search"))
+    await waitFor(() => expect(api.searchTorznab).toHaveBeenCalledTimes(2))
+    expect(sent(1).indexer_ids).toEqual([2])
+  })
+
   it("says that every indexer is off instead of asking to add one", async () => {
     api.listTorznabIndexers.mockResolvedValue([indexer(1, false), indexer(2, false)])
     api.getRecentTorznabSearches.mockResolvedValue([])
