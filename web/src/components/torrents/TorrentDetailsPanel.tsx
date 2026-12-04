@@ -34,7 +34,7 @@ import { breakableName, cn, copyTextToClipboard, formatBytes } from "@/lib/utils
 import type { SortedPeer, Torrent, TorrentFile, TorrentTracker } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Ban, ChevronRight, Copy, FolderTree, Info, Link2, Loader2, RadioTower, Trash2, UserPlus, Users, X } from "lucide-react"
-import { memo, useCallback, useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { CategoryTagBadges } from "./details/CategoryTagBadges"
@@ -477,14 +477,17 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     })
   }, [selectedCrossSeedTorrents, matchingTorrents, deleteCrossSeedFiles, deleteTorrents, t])
 
+  const shownHashRef = useRef(torrent?.hash)
+  shownHashRef.current = torrent?.hash
   const handleDeleteCurrent = useCallback(() => {
     if (!torrent) return
     const name = incognito.torrentName(torrent)
-    deleteTorrents({ targets: [{ instanceId, hash: torrent.hash }], deleteFiles: deleteCurrentFiles }, {
+    const hash = torrent.hash
+    deleteTorrents({ targets: [{ instanceId, hash }], deleteFiles: deleteCurrentFiles }, {
       onSuccess: () => {
         toast.success(t("detailsPanel.toast.deletedTorrent", { name }))
         setShowDeleteCurrentDialog(false)
-        onClose?.()
+        if (shownHashRef.current === hash) onClose?.()
       },
     })
   }, [torrent, instanceId, deleteCurrentFiles, deleteTorrents, incognito, onClose, t])
