@@ -94,13 +94,23 @@ function persistLanguage(lng: AppLanguage) {
 }
 
 let latestLanguageRequest = 0
+let languageLoading = false
+
+export function isLanguageLoading() {
+  return languageLoading
+}
 
 export async function changeLanguage(lng: AppLanguage) {
   persistLanguage(lng)
   const requestId = ++latestLanguageRequest
-  await loadLanguageResources(lng)
-  if (requestId !== latestLanguageRequest) return
-  return i18n.changeLanguage(lng)
+  languageLoading = true
+  try {
+    await loadLanguageResources(lng)
+    if (requestId !== latestLanguageRequest) return
+    return await i18n.changeLanguage(lng)
+  } finally {
+    if (requestId === latestLanguageRequest) languageLoading = false
+  }
 }
 
 export const namespaces = [

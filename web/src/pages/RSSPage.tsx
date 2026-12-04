@@ -31,6 +31,7 @@ import { resolveInstanceSelection, usePersistedInstanceSelection } from "@/hooks
 import { useRSSPreferences } from "@/hooks/usePreferenceValues"
 import { useRefreshRSSFeed, useReprocessRSSRules, useRSSFeeds, useRSSRules } from "@/hooks/useRSS"
 import { countUnreadArticles } from "@/lib/rss-tree"
+import type { InstanceResponse } from "@/types"
 
 interface RSSPageProps {
   activeTab: "feeds" | "rules"
@@ -41,14 +42,7 @@ interface RSSPageProps {
   onRuleSelect: (ruleName: string | undefined) => void
 }
 
-export function RSSPage({
-  activeTab,
-  selectedFeedPath,
-  selectedRuleName,
-  onTabChange,
-  onFeedSelect,
-  onRuleSelect,
-}: RSSPageProps) {
+export function RSSPage(props: RSSPageProps) {
   const { t } = useTranslation("rss")
   const { instances, isLoading: instancesLoading } = useInstances()
   const [savedInstanceId, setSelectedInstanceId] = usePersistedInstanceSelection("rss")
@@ -57,20 +51,7 @@ export function RSSPage({
   const resolvedInstanceId = resolveInstanceSelection(instances, savedExists ? savedInstanceId : shownInstanceId)
   if (resolvedInstanceId !== shownInstanceId) setShownInstanceId(resolvedInstanceId)
   const instanceId = resolvedInstanceId ?? 0
-
-  const feeds = useRSSFeeds(instanceId, { enabled: instanceId > 0 })
-  const rules = useRSSRules(instanceId, { enabled: instanceId > 0 })
-  const { updatePreferences, isUpdating: isUpdatingPreferences } = useInstancePreferences(instanceId, {
-    enabled: instanceId > 0,
-  })
-  const rssPreferences = useRSSPreferences(instanceId, { enabled: instanceId > 0 })
-  const { data: metadata } = useInstanceMetadata(instanceId)
-  const reprocessRules = useReprocessRSSRules(instanceId)
-  const refreshAllFeeds = useRefreshRSSFeed(instanceId)
-
-  const [addFeedOpen, setAddFeedOpen] = useState(false)
-  const [addFolderOpen, setAddFolderOpen] = useState(false)
-  const [addRuleOpen, setAddRuleOpen] = useState(false)
+  const { activeTab, onTabChange } = props
 
   const pickTab = (value: string) => onTabChange(value === "rules" ? "rules" : "feeds")
 
@@ -109,6 +90,43 @@ export function RSSPage({
     )
   }
 
+  return <RSSInstancePage key={instanceId} {...props} instances={instances} instanceId={instanceId} onPick={setSelectedInstanceId} />
+}
+
+interface RSSInstancePageProps extends RSSPageProps {
+  instances: readonly InstanceResponse[]
+  instanceId: number
+  onPick: (instanceId: number) => void
+}
+
+function RSSInstancePage({
+  activeTab,
+  selectedFeedPath,
+  selectedRuleName,
+  onTabChange,
+  onFeedSelect,
+  onRuleSelect,
+  instances,
+  instanceId,
+  onPick,
+}: RSSInstancePageProps) {
+  const { t } = useTranslation("rss")
+  const feeds = useRSSFeeds(instanceId, { enabled: instanceId > 0 })
+  const rules = useRSSRules(instanceId, { enabled: instanceId > 0 })
+  const { updatePreferences, isUpdating: isUpdatingPreferences } = useInstancePreferences(instanceId, {
+    enabled: instanceId > 0,
+  })
+  const rssPreferences = useRSSPreferences(instanceId, { enabled: instanceId > 0 })
+  const { data: metadata } = useInstanceMetadata(instanceId)
+  const reprocessRules = useReprocessRSSRules(instanceId)
+  const refreshAllFeeds = useRefreshRSSFeed(instanceId)
+
+  const [addFeedOpen, setAddFeedOpen] = useState(false)
+  const [addFolderOpen, setAddFolderOpen] = useState(false)
+  const [addRuleOpen, setAddRuleOpen] = useState(false)
+
+  const pickTab = (value: string) => onTabChange(value === "rules" ? "rules" : "feeds")
+
   const feedsData = feeds.data
   const rulesData = rules.data
   const isRSSProcessingEnabled = rssPreferences.processingEnabled
@@ -126,7 +144,7 @@ export function RSSPage({
       description={t("pageDescription")}
       controls={
         <>
-          <InstancePicker instances={instances} instanceId={instanceId} onPick={setSelectedInstanceId} />
+          <InstancePicker instances={instances} instanceId={instanceId} onPick={onPick} />
           <InstanceSettingsButton
             instanceId={instanceId}
             instanceName={instances.find(inst => inst.id === instanceId)?.name ?? ""}
