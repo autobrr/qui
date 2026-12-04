@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { SubmittedSearch } from "@/lib/search-results"
+import { buildSearchRequest, type SubmittedSearch } from "@/lib/search-results"
 import type { TorznabSearchResponse } from "@/types"
 
 export interface SearchRun {
@@ -28,6 +28,13 @@ let lastRunId = 0
 export function newRun(search: SubmittedSearch, retry?: SearchRun["retry"]): SearchRun {
   lastRunId = Math.max(lastRunId + 1, Date.now())
   return retry ? { id: lastRunId, search, retry } : { id: lastRunId, search }
+}
+
+export function retryRun(shown: SearchRunResult, indexerIds: number[]): SearchRun {
+  const search = { ...shown.run.search, bypassCache: false }
+  const request = buildSearchRequest(search)
+  const paged = request.limit !== undefined || request.offset !== undefined
+  return paged ? newRun(search) : newRun(search, { indexerIds, base: shown.response })
 }
 
 export function runIndexerIds(run: SearchRun): number[] {
