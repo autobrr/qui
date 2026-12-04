@@ -81,17 +81,15 @@ export function FeedsTab({ instanceId, feedsData, feedsLoading, feedsIsError, fe
   const selectedFeed = selectedFeedPath ? findFeedByPath(feedsData, selectedFeedPath) : null
 
   const refresh = (itemPath: string) => {
-    refreshFeed.mutate({ itemPath }, { onError: (error) => toastFailure(t("toast.failedToRefreshFeed"), error) })
+    refreshFeed.mutateAsync({ itemPath }).catch((error) => toastFailure(t("toast.failedToRefreshFeed"), error))
   }
 
   const confirmRemove = (item: FeedTreeItem) => {
     const previous = selectedFeedPath
     if (previous && isInside(previous, item.path)) onFeedSelect(undefined)
-    removeItem.mutate({ path: item.path }, {
-      onError: (error) => {
-        toastFailure(t(item.kind === "feed" ? "toast.failedToRemoveFeed" : "toast.failedToRemoveFolder"), error)
-        if (previous && isInside(previous, item.path)) onFeedSelect(previous)
-      },
+    removeItem.mutateAsync({ path: item.path }).catch((error) => {
+      toastFailure(t(item.kind === "feed" ? "toast.failedToRemoveFeed" : "toast.failedToRemoveFolder"), error)
+      if (previous && isInside(previous, item.path)) onFeedSelect(previous)
     })
   }
 
@@ -99,23 +97,19 @@ export function FeedsTab({ instanceId, feedsData, feedsLoading, feedsIsError, fe
     const value = current.value.trim()
     setEdit({ ...current, open: false })
     if (current.kind === "url") {
-      setFeedURL.mutate({ path: current.path, url: value }, {
-        onError: (error) => {
-          toastFailure(t("toast.failedToUpdateUrl"), error)
-          setEdit({ ...current, open: true })
-        },
+      setFeedURL.mutateAsync({ path: current.path, url: value }).catch((error) => {
+        toastFailure(t("toast.failedToUpdateUrl"), error)
+        setEdit({ ...current, open: true })
       })
       return
     }
     const destPath = renamedPath(current.path, value)
     const previous = selectedFeedPath
     if (previous && isInside(previous, current.path)) onFeedSelect(movedPath(previous, current.path, destPath))
-    moveItem.mutate({ itemPath: current.path, destPath }, {
-      onError: (error) => {
-        toastFailure(t("toast.failedToRenameFeed"), error)
-        if (previous && isInside(previous, current.path)) onFeedSelect(previous)
-        setEdit({ ...current, open: true })
-      },
+    moveItem.mutateAsync({ itemPath: current.path, destPath }).catch((error) => {
+      toastFailure(t("toast.failedToRenameFeed"), error)
+      if (previous && isInside(previous, current.path)) onFeedSelect(previous)
+      setEdit({ ...current, open: true })
     })
   }
 
@@ -127,7 +121,7 @@ export function FeedsTab({ instanceId, feedsData, feedsLoading, feedsIsError, fe
   const openEditURL = (path: string, url: string) => setEdit({ kind: "url", path, initial: url, value: url, open: true })
 
   const markAllAsRead = (feedPath: string) => {
-    markAsRead.mutate({ itemPath: feedPath }, { onError: (error) => toastFailure(t("toast.failedToMarkAsRead"), error) })
+    markAsRead.mutateAsync({ itemPath: feedPath }).catch((error) => toastFailure(t("toast.failedToMarkAsRead"), error))
   }
 
   const unreadCount = countUnreadArticles(feedsData)

@@ -1908,7 +1908,7 @@
       "filterSidebarOpen": "barra dei filtri aperta",
       "filterSidebarClosed": "barra dei filtri chiusa",
       "deleted": "{{name}} eliminato",
-      "tapToUse": "Tocca per usarlo in questo browser"
+      "selectToUse": "Selezionalo per usarlo in questo browser"
     },
     "nameErrors": {
       "empty": "Inserisci un nome.",

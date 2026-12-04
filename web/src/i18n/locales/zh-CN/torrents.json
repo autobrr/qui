@@ -1812,7 +1812,7 @@
       "filterSidebarOpen": "筛选侧边栏展开",
       "filterSidebarClosed": "筛选侧边栏收起",
       "deleted": "已删除 {{name}}",
-      "tapToUse": "轻点即可在此浏览器中使用"
+      "selectToUse": "选择即可在此浏览器中使用"
     },
     "nameErrors": {
       "empty": "请输入名称。",

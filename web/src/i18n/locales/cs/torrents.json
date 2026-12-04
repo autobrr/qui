@@ -2025,7 +2025,7 @@
       "filterSidebarOpen": "panel filtrů otevřený",
       "filterSidebarClosed": "panel filtrů zavřený",
       "deleted": "Profil {{name}} byl smazán",
-      "tapToUse": "Klepnutím použijete v tomto prohlížeči"
+      "selectToUse": "Vyberte pro použití v tomto prohlížeči"
     },
     "nameErrors": {
       "empty": "Zadejte název.",
