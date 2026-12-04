@@ -3,11 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { QueryClient } from "@tanstack/react-query"
+import { useQuery, type QueryClient } from "@tanstack/react-query"
 import type { ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 
+import { crossSeedBlocklistQuery } from "@/components/cross-seed/blocklist-query"
 import { SectionStateMark } from "@/components/cross-seed/SectionStateMark"
 import type { CrossSeedTab } from "@/components/cross-seed/tabs"
+import { Badge } from "@/components/ui/badge"
 import {
   crossSeedRunsQuery,
   crossSeedSearchSettingsQuery,
@@ -49,11 +52,14 @@ export function crossSeedSectionStates(input: SectionStateInput): Partial<Record
 }
 
 export function useCrossSeedSectionStatus(settings: CrossSeedAutomationSettings | undefined): (tab: CrossSeedTab) => ReactNode {
+  const { t } = useTranslation("crossseed")
   const { data: status } = useCrossSeedStatus()
   const { data: searchStatus } = useCrossSeedSearchStatus()
   const { data: searchSettings } = useCrossSeedSearchSettings()
   const { data: dirScanSettings } = useDirScanSettings()
   const dirScanRunning = useDirScanRunning()
+  const { data: blocklist } = useQuery(crossSeedBlocklistQuery)
+  const blocked = blocklist?.length ?? 0
 
   const states = crossSeedSectionStates({
     settings,
@@ -66,6 +72,7 @@ export function useCrossSeedSectionStatus(settings: CrossSeedAutomationSettings 
   })
 
   return (tab) => {
+    if (tab === "blocklist") return blocked > 0 && <Badge variant="outline" size="sm">{t("nav.blocked", { count: blocked })}</Badge>
     const state = states[tab]
     return state && <SectionStateMark state={state} />
   }

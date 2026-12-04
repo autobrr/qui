@@ -36,7 +36,9 @@
       "failed": "Fallit",
       "on": "Activat",
       "off": "Desactivat"
-    }
+    },
+    "blocked_one": "{{count}} blocat",
+    "blocked_other": "{{count}} blocats"
   },
   "automation": {
     "title": "Automatització d'RSS",

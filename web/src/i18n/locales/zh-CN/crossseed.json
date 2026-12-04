@@ -36,7 +36,9 @@
       "failed": "失败",
       "on": "开启",
       "off": "关闭"
-    }
+    },
+    "blocked_one": "已屏蔽 {{count}} 个",
+    "blocked_other": "已屏蔽 {{count}} 个"
   },
   "automation": {
     "title": "RSS 自动化",

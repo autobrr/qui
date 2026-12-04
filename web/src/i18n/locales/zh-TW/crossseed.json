@@ -36,7 +36,9 @@
       "failed": "失敗",
       "on": "開啟",
       "off": "關閉"
-    }
+    },
+    "blocked_one": "已封鎖 {{count}} 個",
+    "blocked_other": "已封鎖 {{count}} 個"
   },
   "automation": {
     "title": "RSS 自動化",
