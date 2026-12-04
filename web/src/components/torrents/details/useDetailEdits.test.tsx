@@ -61,12 +61,12 @@ describe("useDetailEdits", () => {
     act(() => result.current.setFilePriority.mutate({ hash: "abc", indices: [1], priority: 0 }))
 
     await waitFor(() => expect(queryClient.getQueryData<TorrentFile[]>(filesKey)?.map(file => file.priority)).toEqual([1, 0]))
-    expect(result.current.pendingFileIndices.has(1)).toBe(true)
+    expect(result.current.pendingFileIndices("abc").has(1)).toBe(true)
 
     await act(async () => request.reject(new Error("qBittorrent refused")))
 
     await waitFor(() => expect(queryClient.getQueryData<TorrentFile[]>(filesKey)?.map(file => file.priority)).toEqual([1, 1]))
-    expect(result.current.pendingFileIndices.size).toBe(0)
+    expect(result.current.pendingFileIndices("abc").size).toBe(0)
     expect(mocks.toast.error).toHaveBeenCalledWith("qBittorrent refused")
   })
 
