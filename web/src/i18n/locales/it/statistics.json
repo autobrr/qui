@@ -21,7 +21,6 @@
   "instances": {
     "all": "Tutte le istanze",
     "count_one": "{{count}} istanza",
-    "count_many": "{{count}} istanze",
     "count_other": "{{count}} istanze",
     "removed": "rimossa"
   },

@@ -21,7 +21,6 @@
   "instances": {
     "all": "Toutes les instances",
     "count_one": "{{count}} instance",
-    "count_many": "{{count}} instances",
     "count_other": "{{count}} instances",
     "removed": "supprimée"
   },
