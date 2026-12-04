@@ -356,6 +356,7 @@ export function WorkflowsOverview() {
     { scope: WorkflowScope; orderedIds: number[] },
     { previousRules?: AutomationRule[] }
   >({
+    scope: { id: "workflow-reorder" },
     mutationFn: ({ scope, orderedIds }) => reorderScopedRules(scope, orderedIds),
     onMutate: async ({ scope, orderedIds }) => {
       await queryClient.cancelQueries({ queryKey: rulesQueryKey(scope) })
