@@ -277,6 +277,8 @@ describe("InstanceSSHPanel", () => {
     render(<InstanceSSHPanel instance={storedInstance} />)
 
     fireEvent.click(screen.getByText("preferences.ssh.buttons.clear"))
+    expect(mocks.api.clearSSHCredentials).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByText("preferences.ssh.removeDialog.confirm"))
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Disable hardlink or reflink mode"))
     expect(mocks.invalidateQueries).not.toHaveBeenCalled()
   })
@@ -284,5 +286,37 @@ describe("InstanceSSHPanel", () => {
   it("says local access wins when the switch is on", () => {
     render(<InstanceSSHPanel instance={makeInstance({ ...storedInstance, hasLocalFilesystemAccess: true })} />)
     expect(screen.getByText("preferences.ssh.localWins")).not.toBeNull()
+  })
+
+  it("says SSH is not needed when local access is on and nothing is stored", () => {
+    render(<InstanceSSHPanel instance={makeInstance({ hasLocalFilesystemAccess: true })} />)
+    expect(screen.getByText("preferences.ssh.localOnNotNeeded")).not.toBeNull()
+  })
+
+  it("tests the stored credentials right after a save, so the fingerprint shows at once", async () => {
+    mocks.api.setSSHCredentials.mockResolvedValue(undefined)
+    mocks.api.testSSH.mockResolvedValue({ status: "unpinned", hostKey: "AAAA", fingerprint: "SHA256:abc" })
+    render(<InstanceSSHPanel instance={storedInstance} />)
+    setValue("ssh-private-key", "KEY")
+    submitForm()
+
+    await waitFor(() => expect(document.querySelector("[data-ssh-status]")?.getAttribute("data-ssh-status")).toBe("unpinned"))
+    expect(mocks.api.testSSH).toHaveBeenCalledWith(7)
+    expect(screen.getByText("preferences.ssh.buttons.confirm")).not.toBeNull()
+  })
+
+  it("keeps the test of its own save when the saved endpoint arrives", async () => {
+    mocks.api.setSSHCredentials.mockResolvedValue(undefined)
+    mocks.api.testSSH.mockResolvedValue({ status: "unpinned", hostKey: "AAAA", fingerprint: "SHA256:abc" })
+    const { rerender } = render(<InstanceSSHPanel instance={storedInstance} />)
+    setValue("ssh-host", "other.example")
+    setValue("ssh-private-key", "KEY")
+    submitForm()
+    await waitFor(() => expect(document.querySelector("[data-ssh-status]")).not.toBeNull())
+
+    rerender(<InstanceSSHPanel instance={{ ...storedInstance, sshHost: "other.example" }} />)
+
+    await waitFor(() => expect((document.getElementById("ssh-host") as HTMLInputElement).value).toBe("other.example"))
+    expect(document.querySelector("[data-ssh-status]")?.getAttribute("data-ssh-status")).toBe("unpinned")
   })
 })

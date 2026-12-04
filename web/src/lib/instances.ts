@@ -91,3 +91,19 @@ export function instanceInitials(names: readonly string[]): string[] {
     return initials
   })
 }
+
+export type InstanceConnection = "off" | "connecting" | "connected" | "disconnected"
+
+export function instanceConnection(instance: { isActive: boolean; connected: boolean }, checking: boolean): InstanceConnection {
+  if (!instance.isActive) return "off"
+  if (instance.connected) return "connected"
+  return checking ? "connecting" : "disconnected"
+}
+
+export function connectionTestReason(result: { connected: boolean; message: string; error?: string }): string {
+  return result.message || result.error || ""
+}
+
+export function markInstanceConnected<T extends { id: number; connected: boolean }>(instances: readonly T[], id: number, connected: boolean): T[] {
+  return instances.map(instance => instance.id === id ? { ...instance, connected } : instance)
+}

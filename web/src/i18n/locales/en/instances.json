@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Disabled",
       "connected": "Connected",
-      "disconnected": "Disconnected"
+      "disconnected": "Disconnected",
+      "connecting": "Connecting…"
     },
     "tooltips": {
       "moveUp": "Move up",
@@ -19,18 +20,13 @@
       "title": "Delete instance",
       "description": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
       "cancel": "Cancel",
-      "confirm": "Delete"
+      "confirm": "Delete {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Instance disabled",
       "testSuccessTitle": "Connection test passed",
       "testSuccessDescription": "Successfully connected to qBittorrent instance",
       "testFailedTitle": "Connection test failed",
       "testFailedDescription": "Could not connect to qBittorrent instance",
-      "connectionFailed": "Connection failed",
-      "instanceEnabledTitle": "Instance enabled",
-      "instanceEnabledDescription": "qui will resume connecting to this qBittorrent instance.",
-      "instanceDisabledDescription": "qui will stop attempting to reach this qBittorrent instance.",
       "statusUpdateFailedTitle": "Status update failed",
       "statusUpdateFailedDescription": "Failed to update instance status",
       "instanceDeletedTitle": "Instance deleted",
@@ -49,7 +45,8 @@
       "authentication": "Authentication",
       "ban": "Ban",
       "api": "API"
-    }
+    },
+    "editConnection": "Edit connection…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "API key is required"
     },
     "buttons": {
-      "updateInstance": "Update instance",
       "addInstance": "Add instance"
     },
     "toast": {
-      "instanceUpdatedTitle": "Instance updated",
-      "instanceUpdatedDescription": "Instance updated successfully. Connection testing in background...",
-      "updateFailedDescription": "Failed to update instance",
       "instanceCreatedTitle": "Instance created",
-      "instanceCreatedDescription": "Instance created successfully. Connection testing in background...",
       "createFailedDescription": "Failed to create instance"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "SSH access to the instance's files is set up in the instance's settings after you save.",
     "addTitle": "Add instance",
     "addDescription": "Configure a new qBittorrent instance",
-    "editTitle": "Edit instance"
+    "advancedConnection": "Advanced connection options"
   },
   "settingsButton": {
     "tooltip": "Instance Settings"
   },
   "passwordBanner": {
     "title": "Password issues detected",
-    "description": "Some instances cannot decrypt their saved passwords, likely due to a configuration change. Check the affected instances below to resolve this issue."
+    "description": "Some instances cannot decrypt their saved passwords, likely after a configuration change. Re-enter the password of each affected instance.",
+    "openSettings": "Re-enter passwords"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "Configure all settings and preferences for",
       "instanceNotAvailable": "Instance data not available. Please close and reopen this dialog.",
       "loadingFallback": "Loading...",
-      "errorFallback": "Failed to load settings. Please try again.",
       "retry": "Retry",
-      "deleteDialog": {
-        "title": "Delete Instance",
-        "description": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
-        "cancel": "Cancel",
-        "confirm": "Delete"
-      },
       "actions": {
         "disableInstance": "Disable Instance",
         "enableInstance": "Enable Instance",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Ready",
+          "unpinned": "Key unconfirmed"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "SSH Access",
           "description": "Reach this instance's files over SSH when qui and qBittorrent run on different machines"
         }
-      }
+      },
+      "filterPlaceholder": "Filter settings on this tab",
+      "filterEmpty": "No setting on this tab matches the filter.",
+      "sectionCount_one": "{{count}} setting",
+      "sectionCount_other": "{{count}} settings",
+      "unsavedChanges": "Unsaved changes",
+      "disabledFallback": "Enable the instance to change its qBittorrent settings."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Instance Name",
-        "url": "URL",
-        "skipTlsVerification": "Skip TLS Verification",
-        "skipTlsDescription": "Allow connections to qBittorrent instances that use self-signed or otherwise untrusted certificates.",
-        "localFilesystemAccess": "Local Filesystem Access",
-        "localFilesystemDescription": "Enable if qui can access this instance's download paths (required for hardlink detection in automations).",
-        "httpBasicAuth": "HTTP Basic Authentication",
-        "httpBasicAuthDescription": "Enable if your qBittorrent is behind a reverse proxy with Basic Auth",
-        "username": "Username",
-        "password": "Password",
-        "qbittorrentAuth": "qBittorrent Authentication",
-        "qbittorrentAuthDescription": "Select how qui should authenticate to qBittorrent."
-      },
       "placeholders": {
-        "instanceName": "e.g., Main Server",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Leave empty to keep current",
-        "basicUsername": "Username",
-        "basicPassword": "Password"
-      },
-      "validation": {
-        "nameRequired": "Instance name is required",
-        "passwordRequired": "Password required",
-        "apiKeyRequired": "API key is required for API key authentication"
+        "passwordKeepCurrent": "Leave empty to keep current"
       },
       "toast": {
-        "missingCredentialsTitle": "Missing Credentials",
         "updatedTitle": "Instance Updated",
         "updatedDescription": "Instance settings updated successfully.",
         "updateFailedTitle": "Update Failed",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "Save Changes",
-      "saving": "Saving..."
+      "saveCount_one": "Save {{count}} change",
+      "saveCount_other": "Save {{count}} changes"
     },
     "speedLimits": {
       "downloadLimit": "Download Limit",
@@ -1975,7 +1947,8 @@
       "i2pOutboundLength": "I2P outbound length",
       "i2pInboundLengthVariance": "I2P inbound length variance",
       "i2pOutboundLengthVariance": "I2P outbound length variance",
-      "optionValue": "Value {{value}}"
+      "optionValue": "Value {{value}}",
+      "sendTestEmailSaveFirst": "Turn on email notifications and save them to send a test email."
     },
     "units": {
       "minutes": "minutes"
@@ -1985,7 +1958,8 @@
       "allAddresses": "All addresses",
       "allIPv4Addresses": "All IPv4 addresses",
       "allIPv6Addresses": "All IPv6 addresses",
-      "notAvailable": "(not available)"
+      "notAvailable": "(not available)",
+      "loadFailed": "qui could not list the network interfaces of this instance, so the binding is read-only."
     },
     "toast": {
       "saved": "Preferences saved",
@@ -1996,7 +1970,7 @@
       "held": "A Transfer or a Share uses a torrent with Auto TMM on this instance, and a new default save path or download path would move it or turn off its Auto TMM. Save again after the Transfer or the Share ends."
     },
     "ssh": {
-      "localWins": "Local Filesystem Access is on, so qui reads this instance's files locally and does not use these SSH settings.",
+      "localWins": "Local file access is on, so qui reads this instance's files locally and does not use these SSH settings.",
       "labels": {
         "host": "SSH host",
         "hostDescription": "Hostname or IP address of the machine that holds this instance's files, without a scheme or port. Changing the host or port drops the pinned host key, so the next test is a first contact again.",
@@ -2022,7 +1996,8 @@
         "test": "Test connection",
         "testing": "Testing...",
         "confirm": "Confirm host key",
-        "replace": "Replace host key"
+        "replace": "Replace host key",
+        "confirming": "Confirming…"
       },
       "test": {
         "title": "Connection",
@@ -2079,14 +2054,19 @@
       "toast": {
         "saved": "SSH settings saved",
         "cleared": "SSH access removed"
-      }
+      },
+      "removeDialog": {
+        "title": "Remove SSH access?",
+        "description": "qui deletes the stored key. To restore SSH access, paste the key again.",
+        "confirm": "Remove SSH access"
+      },
+      "localOnNotNeeded": "Local file access is on, so qui reads this instance's files locally and needs no SSH access."
     }
   },
   "backups": {
     "pageTitle": "Backups",
     "pageDescription": "Manage torrent backups for your instances",
     "selectInstancePlaceholder": "Select an instance",
-    "loadingCapabilities": "Loading instance capabilities...",
     "statusLabels": {
       "pending": "Pending",
       "running": "Running",
@@ -2107,12 +2087,10 @@
     },
     "selection": {
       "checkingHeading": "Checking instance compatibility",
-      "selectHeading": "Select an instance to manage backups",
       "noCompatibleHeading": "No compatible instances found",
       "connectHeading": "Connect a qBittorrent instance",
       "noInstancesDescription": "No qBittorrent instances configured. Add an instance first to use the backup feature.",
       "checkingDescription": "Checking which instances support torrent backups.",
-      "chooseDescription": "Choose a qBittorrent instance from the dropdown above to view and manage its backups.",
       "noCompatibleDescription": "None of your qBittorrent instances support torrent backups yet. Upgrade to qBittorrent 4.5.0+ (Web API 2.8.11+) to enable this feature.",
       "goToInstances": "Go to Instances"
     },
@@ -2236,7 +2214,19 @@
       "includedAllToast": "Included all torrents",
       "dryRunCompleted": "Restore dry-run completed",
       "executed": "Restore executed",
-      "failedToExecute": "Failed to execute restore"
+      "failedToExecute": "Failed to execute restore",
+      "applying": "Adding {{add}}, updating {{update}}, removing {{delete}}…",
+      "addOptions": "For added torrents",
+      "planSummary": "{{add}} to add, {{update}} to update, {{delete}} to remove",
+      "planLoadingSummary_one": "{{kind}} backup from {{date}} with {{count}} torrent. Building the restore plan…",
+      "planLoadingSummary_other": "{{kind}} backup from {{date}} with {{count}} torrents. Building the restore plan…",
+      "confirm": {
+        "title": "Restore from this backup?",
+        "description": "{{mode}} mode changes the torrents in qBittorrent now. A dry run shows the same plan without changing anything.",
+        "completeDeletes_one": "Complete mode removes {{count}} torrent that is not in this backup from qBittorrent. Its files stay on disk.",
+        "completeDeletes_other": "Complete mode removes {{count}} torrents that are not in this backup from qBittorrent. Their files stay on disk.",
+        "action": "Restore: add {{add}}, update {{update}}, remove {{delete}}"
+      }
     },
     "import": {
       "title": "Import backup",
@@ -2252,15 +2242,12 @@
     "history": {
       "title": "Backup history",
       "deleteAll": "Delete all",
-      "delete": "Delete",
       "cancel": "Cancel",
       "deleteAllTitle": "Delete all backups?",
       "deleteAllDescription": "This removes every stored backup archive and manifest for this instance. This action cannot be undone.",
       "deleteOneTitle": "Delete backup?",
       "deleteOneDescription": "This will remove the backup archive and manifest from disk. This action cannot be undone.",
-      "queueBackup": "Queue backup",
       "restoreFromLatest": "Restore from latest",
-      "loading": "Loading backups...",
       "noBackupsOnPage": "No backups on this page. Use pagination to go back.",
       "noBackupsYet": "No backups have been created yet.",
       "paginationSummary": "Page {{page}} • Showing {{count}} backup",
@@ -2281,7 +2268,12 @@
         "restoreFromBackup": "Restore torrents from this backup",
         "downloadBackup": "Download backup archive",
         "downloadUnavailable": "Download unavailable",
-        "deleteBackup": "Delete this backup"
+        "deleteBackup": "Delete this backup",
+        "downloadUnavailableReason": {
+          "running": "The backup is still running",
+          "empty": "This backup holds no torrents",
+          "failed": "This backup did not finish"
+        }
       },
       "downloadFormats": {
         "zip": "Download as ZIP",
@@ -2290,13 +2282,14 @@
         "tarBr": "Download as TAR.BR",
         "tarXz": "Download as TAR.XZ",
         "tar": "Download as TAR"
-      }
+      },
+      "deleteAllConfirm": "Delete all backups",
+      "deleteOneConfirm": "Delete backup"
     },
     "manifest": {
       "title": "Backup manifest",
       "runDescription": "Run #{{id}}",
       "emptyDescription": "Select a backup to view its manifest",
-      "loading": "Loading manifest...",
       "torrentsCount": "Torrents: {{count}}",
       "categoriesCount": "Categories: {{count}}",
       "tagsCount": "Tags: {{count}}",
@@ -2316,7 +2309,8 @@
         "tags": "Tags",
         "size": "Size",
         "cachedTorrent": "Cached Torrent"
-      }
+      },
+      "showFewer": "Show fewer"
     },
     "toasts": {
       "settingsUpdated": "Backup settings updated",
@@ -2325,9 +2319,7 @@
       "settingsAppliedPartial": "Applied to {{applied}}/{{total}} instances",
       "backupQueued": "Backup queued",
       "failedToQueueBackup": "Failed to queue backup",
-      "backupDeleted": "Backup run deleted",
       "failedToDeleteBackup": "Failed to delete backup run",
-      "allBackupsDeleted": "Deleted all backups",
       "failedToDeleteBackups": "Failed to delete backups"
     }
   },

@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Désactivé",
       "connected": "Connecté",
-      "disconnected": "Déconnecté"
+      "disconnected": "Déconnecté",
+      "connecting": "Connexion…"
     },
     "tooltips": {
       "moveUp": "Monter",
@@ -19,18 +20,13 @@
       "title": "Supprimer l'instance",
       "description": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible.",
       "cancel": "Annuler",
-      "confirm": "Supprimer"
+      "confirm": "Supprimer {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Instance désactivée",
       "testSuccessTitle": "Test de connexion réussi",
       "testSuccessDescription": "Connexion réussie à l'instance qBittorrent",
       "testFailedTitle": "Échec du test de connexion",
       "testFailedDescription": "Impossible de se connecter à l'instance qBittorrent",
-      "connectionFailed": "Échec de la connexion",
-      "instanceEnabledTitle": "Instance activée",
-      "instanceEnabledDescription": "qui va recommencer à se connecter à cette instance.",
-      "instanceDisabledDescription": "qui arrêtera d'essayer d'atteindre cette instance.",
       "statusUpdateFailedTitle": "Échec de la mise à jour du statut",
       "statusUpdateFailedDescription": "Échec de la mise à jour du statut de l'instance",
       "instanceDeletedTitle": "Instance supprimée",
@@ -49,7 +45,8 @@
       "authentication": "Authentification",
       "ban": "Bannissement",
       "api": "API"
-    }
+    },
+    "editConnection": "Modifier la connexion…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "La clé API est requise"
     },
     "buttons": {
-      "updateInstance": "Mettre à jour l'instance",
       "addInstance": "Ajouter une instance"
     },
     "toast": {
-      "instanceUpdatedTitle": "Instance mise à jour",
-      "instanceUpdatedDescription": "Instance mise à jour avec succès. Test de connexion en arrière-plan...",
-      "updateFailedDescription": "Échec de la mise à jour de l'instance",
       "instanceCreatedTitle": "Instance créée",
-      "instanceCreatedDescription": "Instance créée avec succès. Test de connexion en arrière-plan...",
       "createFailedDescription": "Échec de la création de l'instance"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "L'accès SSH aux fichiers de l'instance se configure dans les paramètres de l'instance après l'enregistrement.",
     "addTitle": "Ajouter une instance",
     "addDescription": "Configurer une nouvelle instance qBittorrent",
-    "editTitle": "Modifier l'instance"
+    "advancedConnection": "Options de connexion avancées"
   },
   "settingsButton": {
     "tooltip": "Paramètres de l'instance"
   },
   "passwordBanner": {
     "title": "Problèmes de mot de passe détectés",
-    "description": "Certaines instances ne peuvent pas déchiffrer leurs mots de passe, probablement à cause d'un changement de configuration. Vérifiez-les ci-dessous."
+    "description": "Certaines instances ne peuvent pas déchiffrer leurs mots de passe enregistrés, probablement après un changement de configuration. Ressaisissez le mot de passe de chaque instance concernée.",
+    "openSettings": "Ressaisir les mots de passe"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "Configurer tous les paramètres et préférences pour",
       "instanceNotAvailable": "Données d'instance indisponibles. Veuillez fermer et rouvrir cette boîte de dialogue.",
       "loadingFallback": "Chargement...",
-      "errorFallback": "Échec du chargement des paramètres. Veuillez réessayer.",
       "retry": "Réessayer",
-      "deleteDialog": {
-        "title": "Supprimer l'instance",
-        "description": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible.",
-        "cancel": "Annuler",
-        "confirm": "Supprimer"
-      },
       "actions": {
         "disableInstance": "Désactiver l'instance",
         "enableInstance": "Activer l'instance",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Prêt",
+          "unpinned": "Clé non confirmée"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "Accès SSH",
           "description": "Accéder aux fichiers de cette instance via SSH lorsque qui et qBittorrent tournent sur des machines différentes"
         }
-      }
+      },
+      "filterPlaceholder": "Filtrer les paramètres de cet onglet",
+      "filterEmpty": "Aucun paramètre de cet onglet ne correspond au filtre.",
+      "sectionCount_one": "{{count}} paramètre",
+      "sectionCount_other": "{{count}} paramètres",
+      "unsavedChanges": "Modifications non enregistrées",
+      "disabledFallback": "Activez l'instance pour modifier ses paramètres qBittorrent."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Nom de l'instance",
-        "url": "URL",
-        "skipTlsVerification": "Ignorer la vérification TLS",
-        "skipTlsDescription": "Autoriser les connexions aux instances qBittorrent qui utilisent des certificats auto-signés ou non fiables.",
-        "localFilesystemAccess": "Accès au système de fichiers local",
-        "localFilesystemDescription": "Activez si qui peut accéder aux chemins de téléchargement (requis pour la détection des hardlinks dans les automatisations).",
-        "httpBasicAuth": "Authentification HTTP Basic",
-        "httpBasicAuthDescription": "Activez si votre qBittorrent est derrière un reverse proxy avec Basic Auth",
-        "username": "Nom d'utilisateur",
-        "password": "Mot de passe",
-        "qbittorrentAuth": "Authentification qBittorrent",
-        "qbittorrentAuthDescription": "Sélectionnez comment qui doit s'authentifier auprès de qBittorrent."
-      },
       "placeholders": {
-        "instanceName": "ex: Serveur Principal",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Laissez vide pour conserver l'actuel",
-        "basicUsername": "Nom d'utilisateur",
-        "basicPassword": "Mot de passe"
-      },
-      "validation": {
-        "nameRequired": "Le nom de l'instance est requis",
-        "passwordRequired": "Mot de passe requis",
-        "apiKeyRequired": "La clé API est requise pour l'authentification par clé API"
+        "passwordKeepCurrent": "Laissez vide pour conserver l'actuel"
       },
       "toast": {
-        "missingCredentialsTitle": "Identifiants manquants",
         "updatedTitle": "Instance mise à jour",
         "updatedDescription": "Paramètres de l'instance mis à jour avec succès.",
         "updateFailedTitle": "Échec de la mise à jour",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "Sauvegarder les modifications",
-      "saving": "Enregistrement..."
+      "saveCount_one": "Enregistrer {{count}} modification",
+      "saveCount_other": "Enregistrer {{count}} modifications"
     },
     "speedLimits": {
       "downloadLimit": "Limite de téléchargement",
@@ -1975,7 +1947,8 @@
       "i2pOutboundLength": "Longueur I2P sortante",
       "i2pInboundLengthVariance": "Variance de longueur I2P entrante",
       "i2pOutboundLengthVariance": "Variance de longueur I2P sortante",
-      "optionValue": "Valeur {{value}}"
+      "optionValue": "Valeur {{value}}",
+      "sendTestEmailSaveFirst": "Activez les notifications par e-mail et enregistrez-les pour envoyer un e-mail de test."
     },
     "units": {
       "minutes": "minutes"
@@ -1985,7 +1958,8 @@
       "allAddresses": "Toutes les adresses",
       "allIPv4Addresses": "Toutes les adresses IPv4",
       "allIPv6Addresses": "Toutes les adresses IPv6",
-      "notAvailable": "(non disponible)"
+      "notAvailable": "(non disponible)",
+      "loadFailed": "qui n'a pas pu lister les interfaces réseau de cette instance : la liaison est en lecture seule."
     },
     "toast": {
       "saved": "Préférences enregistrées",
@@ -2022,7 +1996,8 @@
         "test": "Tester la connexion",
         "testing": "Test en cours...",
         "confirm": "Confirmer la clé d'hôte",
-        "replace": "Remplacer la clé d'hôte"
+        "replace": "Remplacer la clé d'hôte",
+        "confirming": "Confirmation…"
       },
       "test": {
         "title": "Connexion",
@@ -2079,14 +2054,19 @@
       "toast": {
         "saved": "Paramètres SSH enregistrés",
         "cleared": "Accès SSH supprimé"
-      }
+      },
+      "removeDialog": {
+        "title": "Supprimer l'accès SSH ?",
+        "description": "qui supprime la clé enregistrée. Pour rétablir l'accès SSH, collez de nouveau la clé.",
+        "confirm": "Supprimer l'accès SSH"
+      },
+      "localOnNotNeeded": "L'accès local aux fichiers est activé : qui lit les fichiers de cette instance localement et n'a pas besoin d'accès SSH."
     }
   },
   "backups": {
     "pageTitle": "Sauvegardes",
     "pageDescription": "Gérer les sauvegardes de torrents pour vos instances",
     "selectInstancePlaceholder": "Sélectionner une instance",
-    "loadingCapabilities": "Chargement des capacités de l'instance...",
     "statusLabels": {
       "pending": "En attente",
       "running": "En cours",
@@ -2107,12 +2087,10 @@
     },
     "selection": {
       "checkingHeading": "Vérification de la compatibilité de l'instance",
-      "selectHeading": "Sélectionnez une instance pour gérer les sauvegardes",
       "noCompatibleHeading": "Aucune instance compatible trouvée",
       "connectHeading": "Connecter une instance qBittorrent",
       "noInstancesDescription": "Aucune instance qBittorrent configurée. Ajoutez d'abord une instance pour utiliser la fonctionnalité de sauvegarde.",
       "checkingDescription": "Vérification de quelles instances supportent les sauvegardes de torrents.",
-      "chooseDescription": "Choisissez une instance qBittorrent dans la liste déroulante ci-dessus pour voir et gérer ses sauvegardes.",
       "noCompatibleDescription": "Aucune de vos instances qBittorrent ne supporte encore les sauvegardes de torrents. Mettez à niveau vers qBittorrent 4.5.0+ (Web API 2.8.11+) pour activer cette fonctionnalité.",
       "goToInstances": "Aller aux Instances"
     },
@@ -2236,7 +2214,19 @@
       "includedAllToast": "Tous les torrents inclus",
       "dryRunCompleted": "Simulation de restauration terminée",
       "executed": "Restauration exécutée",
-      "failedToExecute": "Échec de l'exécution de la restauration"
+      "failedToExecute": "Échec de l'exécution de la restauration",
+      "applying": "Ajout de {{add}}, mise à jour de {{update}}, retrait de {{delete}}…",
+      "addOptions": "Pour les torrents ajoutés",
+      "planSummary": "{{add}} à ajouter, {{update}} à mettre à jour, {{delete}} à retirer",
+      "planLoadingSummary_one": "Sauvegarde {{kind}} du {{date}} avec {{count}} torrent. Préparation du plan de restauration…",
+      "planLoadingSummary_other": "Sauvegarde {{kind}} du {{date}} avec {{count}} torrents. Préparation du plan de restauration…",
+      "confirm": {
+        "title": "Restaurer depuis cette sauvegarde ?",
+        "description": "Le mode {{mode}} modifie maintenant les torrents dans qBittorrent. Un essai montre le même plan sans rien modifier.",
+        "completeDeletes_one": "Le mode complet retire de qBittorrent {{count}} torrent absent de cette sauvegarde. Ses fichiers restent sur le disque.",
+        "completeDeletes_other": "Le mode complet retire de qBittorrent {{count}} torrents absents de cette sauvegarde. Leurs fichiers restent sur le disque.",
+        "action": "Restaurer : ajouter {{add}}, mettre à jour {{update}}, retirer {{delete}}"
+      }
     },
     "import": {
       "title": "Importer une sauvegarde",
@@ -2252,15 +2242,12 @@
     "history": {
       "title": "Historique des sauvegardes",
       "deleteAll": "Tout supprimer",
-      "delete": "Supprimer",
       "cancel": "Annuler",
       "deleteAllTitle": "Supprimer toutes les sauvegardes ?",
       "deleteAllDescription": "Cela supprime toutes les archives de sauvegarde et tous les manifestes stockés pour cette instance. Cette action ne peut pas être annulée.",
       "deleteOneTitle": "Supprimer la sauvegarde ?",
       "deleteOneDescription": "Cela supprimera l'archive de sauvegarde et le manifeste du disque. Cette action ne peut pas être annulée.",
-      "queueBackup": "Mettre une sauvegarde en file d'attente",
       "restoreFromLatest": "Restaurer depuis la dernière",
-      "loading": "Chargement des sauvegardes...",
       "noBackupsOnPage": "Aucune sauvegarde sur cette page. Utilisez la pagination pour revenir en arrière.",
       "noBackupsYet": "Aucune sauvegarde n'a encore été créée.",
       "paginationSummary": "Page {{page}} • Affichage de {{count}} sauvegarde",
@@ -2281,7 +2268,12 @@
         "restoreFromBackup": "Restaurer les torrents depuis cette sauvegarde",
         "downloadBackup": "Télécharger l'archive de sauvegarde",
         "downloadUnavailable": "Téléchargement indisponible",
-        "deleteBackup": "Supprimer cette sauvegarde"
+        "deleteBackup": "Supprimer cette sauvegarde",
+        "downloadUnavailableReason": {
+          "running": "La sauvegarde est encore en cours",
+          "empty": "Cette sauvegarde ne contient aucun torrent",
+          "failed": "Cette sauvegarde ne s'est pas terminée"
+        }
       },
       "downloadFormats": {
         "zip": "Télécharger en ZIP",
@@ -2290,13 +2282,14 @@
         "tarBr": "Télécharger en TAR.BR",
         "tarXz": "Télécharger en TAR.XZ",
         "tar": "Télécharger en TAR"
-      }
+      },
+      "deleteAllConfirm": "Supprimer toutes les sauvegardes",
+      "deleteOneConfirm": "Supprimer la sauvegarde"
     },
     "manifest": {
       "title": "Manifeste de sauvegarde",
       "runDescription": "Exécution #{{id}}",
       "emptyDescription": "Sélectionnez une sauvegarde pour voir son manifeste",
-      "loading": "Chargement du manifeste...",
       "torrentsCount": "Torrents : {{count}}",
       "categoriesCount": "Catégories : {{count}}",
       "tagsCount": "Tags : {{count}}",
@@ -2316,7 +2309,8 @@
         "tags": "Tags",
         "size": "Taille",
         "cachedTorrent": "Torrent en Cache"
-      }
+      },
+      "showFewer": "Afficher moins"
     },
     "toasts": {
       "settingsUpdated": "Paramètres de sauvegarde mis à jour",
@@ -2325,9 +2319,7 @@
       "settingsAppliedPartial": "Appliqué à {{applied}}/{{total}} instances",
       "backupQueued": "Sauvegarde mise en file d'attente",
       "failedToQueueBackup": "Échec de la mise en file d'attente de la sauvegarde",
-      "backupDeleted": "Exécution de sauvegarde supprimée",
       "failedToDeleteBackup": "Échec de la suppression de l'exécution de sauvegarde",
-      "allBackupsDeleted": "Toutes les sauvegardes supprimées",
       "failedToDeleteBackups": "Échec de la suppression des sauvegardes"
     }
   },

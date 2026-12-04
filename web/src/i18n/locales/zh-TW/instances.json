@@ -4,7 +4,8 @@
     "status": {
       "disabled": "已停用",
       "connected": "已連線",
-      "disconnected": "已斷開"
+      "disconnected": "已斷開",
+      "connecting": "連線中…"
     },
     "tooltips": {
       "moveUp": "上移",
@@ -19,18 +20,13 @@
       "title": "刪除實例",
       "description": "確定要刪除\"{{name}}\"嗎？此操作無法復原。",
       "cancel": "取消",
-      "confirm": "刪除"
+      "confirm": "刪除 {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "實例已停用",
       "testSuccessTitle": "連線測試成功",
       "testSuccessDescription": "已成功連線到 qBittorrent 實例",
       "testFailedTitle": "連線測試失敗",
       "testFailedDescription": "無法連線到 qBittorrent 實例",
-      "connectionFailed": "連線失敗",
-      "instanceEnabledTitle": "實例已啟用",
-      "instanceEnabledDescription": "qui 將恢復連線此 qBittorrent 實例。",
-      "instanceDisabledDescription": "qui 將停止嘗試連線此 qBittorrent 實例。",
       "statusUpdateFailedTitle": "狀態更新失敗",
       "statusUpdateFailedDescription": "無法更新實例狀態",
       "instanceDeletedTitle": "實例已刪除",
@@ -49,7 +45,8 @@
       "authentication": "身分驗證",
       "ban": "封鎖",
       "api": "API"
-    }
+    },
+    "editConnection": "編輯連線…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "必須填寫 API 金鑰"
     },
     "buttons": {
-      "updateInstance": "更新實例",
       "addInstance": "新增實例"
     },
     "toast": {
-      "instanceUpdatedTitle": "實例已更新",
-      "instanceUpdatedDescription": "實例更新成功。正在後臺測試連線...",
-      "updateFailedDescription": "無法更新實例",
       "instanceCreatedTitle": "實例已建立",
-      "instanceCreatedDescription": "實例建立成功。正在後臺測試連線...",
       "createFailedDescription": "無法建立實例"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "儲存後，可在實例設定中設定透過 SSH 存取該實例的檔案。",
     "addTitle": "新增實例",
     "addDescription": "配置一個新的 qBittorrent 實例",
-    "editTitle": "編輯實例"
+    "advancedConnection": "進階連線選項"
   },
   "settingsButton": {
     "tooltip": "實例設定"
   },
   "passwordBanner": {
     "title": "檢測到密碼問題",
-    "description": "部分實例無法解密其儲存的密碼，可能是由於配置變更所致。請檢查下方受影響的實例以解決此問題。"
+    "description": "部分實例無法解密其儲存的密碼，可能是配置變更所致。請重新輸入每個受影響實例的密碼。",
+    "openSettings": "重新輸入密碼"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "配置所有設定和偏好設定，適用於",
       "instanceNotAvailable": "實例資料不可用。請關閉並重新開啟此對話方塊。",
       "loadingFallback": "載入中...",
-      "errorFallback": "載入設定失敗。請重試。",
       "retry": "重試",
-      "deleteDialog": {
-        "title": "刪除實例",
-        "description": "確定要刪除\"{{name}}\"嗎？此操作無法復原。",
-        "cancel": "取消",
-        "confirm": "刪除"
-      },
       "actions": {
         "disableInstance": "停用實例",
         "enableInstance": "啟用實例",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "就緒",
+          "unpinned": "金鑰未確認"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "SSH 存取",
           "description": "當 qui 與 qBittorrent 在不同機器上執行時，透過 SSH 存取此實例的檔案"
         }
-      }
+      },
+      "filterPlaceholder": "篩選此分頁的設定",
+      "filterEmpty": "此分頁中沒有符合篩選條件的設定。",
+      "sectionCount_one": "{{count}} 項設定",
+      "sectionCount_other": "{{count}} 項設定",
+      "unsavedChanges": "未儲存的變更",
+      "disabledFallback": "啟用此實例後才能變更其 qBittorrent 設定。"
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "實例名稱",
-        "url": "URL",
-        "skipTlsVerification": "跳過 TLS 驗證",
-        "skipTlsDescription": "允許連線使用自簽名或其他不受信任憑證的 qBittorrent 實例。",
-        "localFilesystemAccess": "本機檔案系統存取",
-        "localFilesystemDescription": "如果 qui 能存取此實例的下載路徑，請啟用此選項（自動化中的硬連結檢測需要此功能）。",
-        "httpBasicAuth": "HTTP 基本認證",
-        "httpBasicAuthDescription": "如果您的 qBittorrent 位於啟用了基本認證的反向代理之後，請啟用此選項",
-        "username": "使用者名稱",
-        "password": "密碼",
-        "qbittorrentAuth": "qBittorrent 認證",
-        "qbittorrentAuthDescription": "選擇 qui 連線 qBittorrent 時使用的認證方式。"
-      },
       "placeholders": {
-        "instanceName": "例如：主伺服器",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "留空則保持目前密碼",
-        "basicUsername": "使用者名稱",
-        "basicPassword": "密碼"
-      },
-      "validation": {
-        "nameRequired": "實例名稱為必填項",
-        "passwordRequired": "密碼為必填項",
-        "apiKeyRequired": "API 金鑰認證需要 API 金鑰"
+        "passwordKeepCurrent": "留空則保持目前密碼"
       },
       "toast": {
-        "missingCredentialsTitle": "缺少憑據",
         "updatedTitle": "實例已更新",
         "updatedDescription": "實例設定更新成功。",
         "updateFailedTitle": "更新失敗",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "儲存更改",
-      "saving": "儲存中..."
+      "saveCount_one": "儲存 {{count}} 項變更",
+      "saveCount_other": "儲存 {{count}} 項變更"
     },
     "speedLimits": {
       "downloadLimit": "下載限制",
@@ -1932,7 +1904,8 @@
       "i2pOutboundLength": "I2P 傳出長度",
       "i2pInboundLengthVariance": "I2P 傳入長度偏差",
       "i2pOutboundLengthVariance": "I2P 傳出長度偏差",
-      "optionValue": "值 {{value}}"
+      "optionValue": "值 {{value}}",
+      "sendTestEmailSaveFirst": "請開啟郵件通知並儲存後再傳送測試郵件。"
     },
     "units": {
       "minutes": "分鐘"
@@ -1942,7 +1915,8 @@
       "allAddresses": "所有位址",
       "allIPv4Addresses": "所有 IPv4 位址",
       "allIPv6Addresses": "所有 IPv6 位址",
-      "notAvailable": "（無法使用）"
+      "notAvailable": "（無法使用）",
+      "loadFailed": "qui 無法列出此實例的網路介面，因此繫結設定為唯讀。"
     },
     "toast": {
       "saved": "偏好設定已儲存",
@@ -1979,7 +1953,8 @@
         "test": "測試連線",
         "testing": "測試中...",
         "confirm": "確認主機金鑰",
-        "replace": "取代主機金鑰"
+        "replace": "取代主機金鑰",
+        "confirming": "確認中…"
       },
       "test": {
         "title": "連線",
@@ -2036,14 +2011,19 @@
       "toast": {
         "saved": "SSH 設定已儲存",
         "cleared": "已移除 SSH 存取"
-      }
+      },
+      "removeDialog": {
+        "title": "移除 SSH 存取？",
+        "description": "qui 會刪除已儲存的金鑰。要恢復 SSH 存取，請重新貼上金鑰。",
+        "confirm": "移除 SSH 存取"
+      },
+      "localOnNotNeeded": "本機檔案存取已開啟，qui 會在本機讀取此實例的檔案，無需 SSH 存取。"
     }
   },
   "backups": {
     "pageTitle": "備份",
     "pageDescription": "管理實例的種子備份",
     "selectInstancePlaceholder": "選擇實例",
-    "loadingCapabilities": "正在載入實例功能...",
     "statusLabels": {
       "pending": "等待中",
       "running": "執行中",
@@ -2064,12 +2044,10 @@
     },
     "selection": {
       "checkingHeading": "正在檢查實例相容性",
-      "selectHeading": "選擇要管理備份的實例",
       "noCompatibleHeading": "未找到相容的實例",
       "connectHeading": "連線 qBittorrent 實例",
       "noInstancesDescription": "未配置 qBittorrent 實例。請先新增實例以使用備份功能。",
       "checkingDescription": "正在檢查哪些實例支援種子備份。",
-      "chooseDescription": "從上方下拉選單中選擇一個 qBittorrent 實例以檢視和管理其備份。",
       "noCompatibleDescription": "您的 qBittorrent 實例尚不支援種子備份。升級到 qBittorrent 4.5.0+（Web API 2.8.11+）以啟用此功能。",
       "goToInstances": "前往實例"
     },
@@ -2192,7 +2170,19 @@
       "includedAllToast": "已包含所有種子",
       "dryRunCompleted": "還原模擬執行完成",
       "executed": "還原已執行",
-      "failedToExecute": "執行還原失敗"
+      "failedToExecute": "執行還原失敗",
+      "applying": "正在新增 {{add}} 個，更新 {{update}} 個，移除 {{delete}} 個…",
+      "addOptions": "對於新增的種子",
+      "planSummary": "新增 {{add}} 個，更新 {{update}} 個，移除 {{delete}} 個",
+      "planLoadingSummary_one": "{{date}} 的{{kind}}備份，含 {{count}} 個種子。正在產生還原計畫…",
+      "planLoadingSummary_other": "{{date}} 的{{kind}}備份，含 {{count}} 個種子。正在產生還原計畫…",
+      "confirm": {
+        "title": "從此備份還原？",
+        "description": "{{mode}}模式會立即變更 qBittorrent 中的種子。試執行會顯示同樣的計畫，但不做任何變更。",
+        "completeDeletes_one": "完整模式會從 qBittorrent 中移除 {{count}} 個不在此備份中的種子。其檔案保留在磁碟上。",
+        "completeDeletes_other": "完整模式會從 qBittorrent 中移除 {{count}} 個不在此備份中的種子。其檔案保留在磁碟上。",
+        "action": "還原：新增 {{add}} 個，更新 {{update}} 個，移除 {{delete}} 個"
+      }
     },
     "import": {
       "title": "匯入備份",
@@ -2208,15 +2198,12 @@
     "history": {
       "title": "備份歷史記錄",
       "deleteAll": "全部刪除",
-      "delete": "刪除",
       "cancel": "取消",
       "deleteAllTitle": "刪除所有備份？",
       "deleteAllDescription": "這將移除此實例所有已儲存的備份封存和清單。此操作無法復原。",
       "deleteOneTitle": "刪除備份？",
       "deleteOneDescription": "這將從磁碟中移除備份封存和清單。此操作無法復原。",
-      "queueBackup": "排隊備份",
       "restoreFromLatest": "從最新備份還原",
-      "loading": "正在載入備份...",
       "noBackupsOnPage": "此頁無備份。使用分頁返回。",
       "noBackupsYet": "尚未建立備份。",
       "paginationSummary": "第 {{page}} 頁 · 顯示 {{count}} 個備份",
@@ -2237,7 +2224,12 @@
         "restoreFromBackup": "從此備份還原種子",
         "downloadBackup": "下載備份封存",
         "downloadUnavailable": "下載不可用",
-        "deleteBackup": "刪除此備份"
+        "deleteBackup": "刪除此備份",
+        "downloadUnavailableReason": {
+          "running": "備份仍在進行中",
+          "empty": "此備份不含任何種子",
+          "failed": "此備份未完成"
+        }
       },
       "downloadFormats": {
         "zip": "下載為 ZIP",
@@ -2246,13 +2238,14 @@
         "tarBr": "下載為 TAR.BR",
         "tarXz": "下載為 TAR.XZ",
         "tar": "下載為 TAR"
-      }
+      },
+      "deleteAllConfirm": "刪除所有備份",
+      "deleteOneConfirm": "刪除備份"
     },
     "manifest": {
       "title": "備份清單",
       "runDescription": "執行 #{{id}}",
       "emptyDescription": "選擇備份以檢視其清單",
-      "loading": "正在載入清單...",
       "torrentsCount": "種子：{{count}}",
       "categoriesCount": "分類：{{count}}",
       "tagsCount": "標籤：{{count}}",
@@ -2272,7 +2265,8 @@
         "tags": "標籤",
         "size": "大小",
         "cachedTorrent": "快取種子"
-      }
+      },
+      "showFewer": "收合"
     },
     "toasts": {
       "settingsUpdated": "備份設定已更新",
@@ -2281,9 +2275,7 @@
       "settingsAppliedPartial": "已應用到 {{applied}}/{{total}} 個實例",
       "backupQueued": "備份已排隊",
       "failedToQueueBackup": "排隊備份失敗",
-      "backupDeleted": "備份已刪除",
       "failedToDeleteBackup": "刪除備份失敗",
-      "allBackupsDeleted": "所有備份已刪除",
       "failedToDeleteBackups": "刪除備份失敗"
     }
   },

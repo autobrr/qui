@@ -61,7 +61,8 @@
     "icons": {
       "title": "Instance icons",
       "description": "Choose how instances appear in the sidebar and menus."
-    }
+    },
+    "testDisabledReason": "Turn the instance on to test it"
   },
   "integrations": {
     "title": "Sonarr and Radarr",

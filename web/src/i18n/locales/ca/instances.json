@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Desactivada",
       "connected": "Connectada",
-      "disconnected": "Desconnectada"
+      "disconnected": "Desconnectada",
+      "connecting": "S'està connectant…"
     },
     "tooltips": {
       "moveUp": "Mou cap amunt",
@@ -19,18 +20,13 @@
       "title": "Elimina la instància",
       "description": "Segur que vols eliminar \"{{name}}\"? Aquesta acció no es pot desfer.",
       "cancel": "Cancel·la",
-      "confirm": "Elimina"
+      "confirm": "Elimina {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Instància desactivada",
       "testSuccessTitle": "La prova de connexió ha anat bé",
       "testSuccessDescription": "S'ha connectat correctament a la instància de qBittorrent",
       "testFailedTitle": "Ha fallat la prova de connexió",
       "testFailedDescription": "No s'ha pogut connectar a la instància de qBittorrent",
-      "connectionFailed": "Ha fallat la connexió",
-      "instanceEnabledTitle": "Instància activada",
-      "instanceEnabledDescription": "qui tornarà a connectar-se a aquesta instància de qBittorrent.",
-      "instanceDisabledDescription": "qui deixarà d'intentar connectar-se a aquesta instància de qBittorrent.",
       "statusUpdateFailedTitle": "No s'ha pogut actualitzar l'estat",
       "statusUpdateFailedDescription": "No s'ha pogut actualitzar l'estat de la instància",
       "instanceDeletedTitle": "Instància eliminada",
@@ -49,7 +45,8 @@
       "authentication": "Autenticació",
       "ban": "Bloqueig",
       "api": "API"
-    }
+    },
+    "editConnection": "Edita la connexió…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "Cal una clau d'API"
     },
     "buttons": {
-      "updateInstance": "Actualitza la instància",
       "addInstance": "Afegeix la instància"
     },
     "toast": {
-      "instanceUpdatedTitle": "Instància actualitzada",
-      "instanceUpdatedDescription": "S'ha actualitzat la instància correctament. S'està provant la connexió en segon pla...",
-      "updateFailedDescription": "No s'ha pogut actualitzar la instància",
       "instanceCreatedTitle": "Instància creada",
-      "instanceCreatedDescription": "S'ha creat la instància correctament. S'està provant la connexió en segon pla...",
       "createFailedDescription": "No s'ha pogut crear la instància"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "L'accés SSH als fitxers de la instància es configura a la configuració de la instància després de desar.",
     "addTitle": "Afegeix una instància",
     "addDescription": "Configura una instància nova de qBittorrent",
-    "editTitle": "Edita la instància"
+    "advancedConnection": "Opcions avançades de connexió"
   },
   "settingsButton": {
     "tooltip": "Configuració de la instància"
   },
   "passwordBanner": {
     "title": "S'han detectat problemes amb les contrasenyes",
-    "description": "Hi ha instàncies que no poden desxifrar les contrasenyes desades, probablement per un canvi de configuració. Revisa les instàncies afectades de sota per resoldre-ho."
+    "description": "Hi ha instàncies que no poden desxifrar les contrasenyes desades, probablement després d'un canvi de configuració. Torna a introduir la contrasenya de cada instància afectada.",
+    "openSettings": "Torna a introduir les contrasenyes"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "Configura totes les opcions i preferències de",
       "instanceNotAvailable": "Les dades de la instància no estan disponibles. Tanca i torna a obrir aquest diàleg.",
       "loadingFallback": "S'està carregant...",
-      "errorFallback": "No s'ha pogut carregar la configuració. Torna-ho a provar.",
       "retry": "Torna-ho a provar",
-      "deleteDialog": {
-        "title": "Elimina la instància",
-        "description": "Segur que vols eliminar \"{{name}}\"? Aquesta acció no es pot desfer.",
-        "cancel": "Cancel·la",
-        "confirm": "Elimina"
-      },
       "actions": {
         "disableInstance": "Desactiva la instància",
         "enableInstance": "Activa la instància",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "A punt",
+          "unpinned": "Clau sense confirmar"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "Accés SSH",
           "description": "Accedeix als fitxers d'aquesta instància per SSH quan qui i qBittorrent s'executen en màquines diferents"
         }
-      }
+      },
+      "filterPlaceholder": "Filtra la configuració d'aquesta pestanya",
+      "filterEmpty": "Cap opció d'aquesta pestanya coincideix amb el filtre.",
+      "sectionCount_one": "{{count}} opció",
+      "sectionCount_other": "{{count}} opcions",
+      "unsavedChanges": "Canvis sense desar",
+      "disabledFallback": "Activa la instància per canviar-ne la configuració de qBittorrent."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Nom de la instància",
-        "url": "URL",
-        "skipTlsVerification": "Omet la verificació TLS",
-        "skipTlsDescription": "Permet connectar-se a instàncies de qBittorrent que facin servir certificats autofirmats o que no siguin de confiança.",
-        "localFilesystemAccess": "Accés al sistema de fitxers local",
-        "localFilesystemDescription": "Activa-ho si qui pot accedir als camins de baixada d'aquesta instància (cal per detectar hardlinks a les automatitzacions).",
-        "httpBasicAuth": "Autenticació bàsica HTTP",
-        "httpBasicAuthDescription": "Activa-ho si el teu qBittorrent és darrere d'un proxy invers amb autenticació bàsica",
-        "username": "Nom d'usuari",
-        "password": "Contrasenya",
-        "qbittorrentAuth": "Autenticació a qBittorrent",
-        "qbittorrentAuthDescription": "Selecciona com s'ha d'autenticar qui a qBittorrent."
-      },
       "placeholders": {
-        "instanceName": "p. ex., Servidor principal",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Deixa-ho buit per mantenir l'actual",
-        "basicUsername": "Nom d'usuari",
-        "basicPassword": "Contrasenya"
-      },
-      "validation": {
-        "nameRequired": "El nom de la instància és obligatori",
-        "passwordRequired": "Cal la contrasenya",
-        "apiKeyRequired": "La clau API és obligatòria per a l'autenticació per clau API"
+        "passwordKeepCurrent": "Deixa-ho buit per mantenir l'actual"
       },
       "toast": {
-        "missingCredentialsTitle": "Falten credencials",
         "updatedTitle": "Instància actualitzada",
         "updatedDescription": "S'ha actualitzat la configuració de la instància correctament.",
         "updateFailedTitle": "No s'ha pogut actualitzar",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "Desa els canvis",
-      "saving": "S'està desant..."
+      "saveCount_one": "Desa {{count}} canvi",
+      "saveCount_other": "Desa {{count}} canvis"
     },
     "speedLimits": {
       "downloadLimit": "Límit de baixada",
@@ -1975,7 +1947,8 @@
       "i2pOutboundLength": "Longitud I2P de sortida",
       "i2pInboundLengthVariance": "Variància de la longitud I2P d'entrada",
       "i2pOutboundLengthVariance": "Variància de la longitud I2P de sortida",
-      "optionValue": "Valor {{value}}"
+      "optionValue": "Valor {{value}}",
+      "sendTestEmailSaveFirst": "Activa les notificacions per correu i desa-les per enviar un correu de prova."
     },
     "units": {
       "minutes": "minuts"
@@ -1985,7 +1958,8 @@
       "allAddresses": "Totes les adreces",
       "allIPv4Addresses": "Totes les adreces IPv4",
       "allIPv6Addresses": "Totes les adreces IPv6",
-      "notAvailable": "(no disponible)"
+      "notAvailable": "(no disponible)",
+      "loadFailed": "qui no ha pogut llistar les interfícies de xarxa d'aquesta instància, així que la vinculació és de només lectura."
     },
     "toast": {
       "saved": "Preferències desades",
@@ -2022,7 +1996,8 @@
         "test": "Prova la connexió",
         "testing": "S'està provant...",
         "confirm": "Confirma la clau d'amfitrió",
-        "replace": "Substitueix la clau d'amfitrió"
+        "replace": "Substitueix la clau d'amfitrió",
+        "confirming": "S'està confirmant…"
       },
       "test": {
         "title": "Connexió",
@@ -2079,14 +2054,19 @@
       "toast": {
         "saved": "S'ha desat la configuració SSH",
         "cleared": "S'ha suprimit l'accés SSH"
-      }
+      },
+      "removeDialog": {
+        "title": "Vols suprimir l'accés SSH?",
+        "description": "qui suprimeix la clau desada. Per recuperar l'accés SSH, torna a enganxar la clau.",
+        "confirm": "Suprimeix l'accés SSH"
+      },
+      "localOnNotNeeded": "L'accés local als fitxers està activat, així que qui llegeix els fitxers d'aquesta instància localment i no necessita accés SSH."
     }
   },
   "backups": {
     "pageTitle": "Còpies de seguretat",
     "pageDescription": "Gestiona les còpies de seguretat dels torrents de les teves instàncies",
     "selectInstancePlaceholder": "Selecciona una instància",
-    "loadingCapabilities": "S'estan carregant les capacitats de la instància...",
     "statusLabels": {
       "pending": "Pendent",
       "running": "En execució",
@@ -2107,12 +2087,10 @@
     },
     "selection": {
       "checkingHeading": "S'està comprovant la compatibilitat de la instància",
-      "selectHeading": "Selecciona una instància per gestionar-ne les còpies de seguretat",
       "noCompatibleHeading": "No s'ha trobat cap instància compatible",
       "connectHeading": "Connecta una instància de qBittorrent",
       "noInstancesDescription": "No hi ha cap instància de qBittorrent configurada. Afegeix-ne una per fer servir les còpies de seguretat.",
       "checkingDescription": "S'està comprovant quines instàncies admeten còpies de seguretat dels torrents.",
-      "chooseDescription": "Tria una instància de qBittorrent del desplegable de dalt per veure i gestionar-ne les còpies de seguretat.",
       "noCompatibleDescription": "Cap de les teves instàncies de qBittorrent no admet encara les còpies de seguretat dels torrents. Actualitza a qBittorrent 4.5.0 o superior (API web 2.8.11 o superior) per activar aquesta funció.",
       "goToInstances": "Vés a les instàncies"
     },
@@ -2236,7 +2214,19 @@
       "includedAllToast": "S'han inclòs tots els torrents",
       "dryRunCompleted": "S'ha completat l'execució de prova de la restauració",
       "executed": "S'ha executat la restauració",
-      "failedToExecute": "No s'ha pogut executar la restauració"
+      "failedToExecute": "No s'ha pogut executar la restauració",
+      "applying": "S'estan afegint {{add}}, actualitzant {{update}} i traient {{delete}}…",
+      "addOptions": "Per als torrents afegits",
+      "planSummary": "{{add}} per afegir, {{update}} per actualitzar, {{delete}} per treure",
+      "planLoadingSummary_one": "Còpia {{kind}} del {{date}} amb {{count}} torrent. S'està preparant el pla de restauració…",
+      "planLoadingSummary_other": "Còpia {{kind}} del {{date}} amb {{count}} torrents. S'està preparant el pla de restauració…",
+      "confirm": {
+        "title": "Vols restaurar des d'aquesta còpia?",
+        "description": "El mode {{mode}} canvia ara els torrents de qBittorrent. Una prova mostra el mateix pla sense canviar res.",
+        "completeDeletes_one": "El mode complet treu de qBittorrent {{count}} torrent que no és en aquesta còpia. Els seus fitxers es queden al disc.",
+        "completeDeletes_other": "El mode complet treu de qBittorrent {{count}} torrents que no són en aquesta còpia. Els seus fitxers es queden al disc.",
+        "action": "Restaura: afegeix {{add}}, actualitza {{update}}, treu {{delete}}"
+      }
     },
     "import": {
       "title": "Importa una còpia de seguretat",
@@ -2252,15 +2242,12 @@
     "history": {
       "title": "Historial de còpies de seguretat",
       "deleteAll": "Elimina-les totes",
-      "delete": "Elimina",
       "cancel": "Cancel·la",
       "deleteAllTitle": "Vols eliminar totes les còpies de seguretat?",
       "deleteAllDescription": "Això suprimeix tots els arxius i manifests de còpia de seguretat desats d'aquesta instància. Aquesta acció no es pot desfer.",
       "deleteOneTitle": "Vols eliminar la còpia de seguretat?",
       "deleteOneDescription": "Això suprimirà del disc l'arxiu i el manifest de la còpia de seguretat. Aquesta acció no es pot desfer.",
-      "queueBackup": "Posa una còpia de seguretat a la cua",
       "restoreFromLatest": "Restaura des de l'última",
-      "loading": "S'estan carregant les còpies de seguretat...",
       "noBackupsOnPage": "No hi ha cap còpia de seguretat en aquesta pàgina. Fes servir la paginació per tornar enrere.",
       "noBackupsYet": "Encara no s'ha creat cap còpia de seguretat.",
       "paginationSummary": "Pàgina {{page}} • Es mostra {{count}} còpia de seguretat",
@@ -2281,7 +2268,12 @@
         "restoreFromBackup": "Restaura els torrents d'aquesta còpia de seguretat",
         "downloadBackup": "Baixa l'arxiu de la còpia de seguretat",
         "downloadUnavailable": "La baixada no està disponible",
-        "deleteBackup": "Elimina aquesta còpia de seguretat"
+        "deleteBackup": "Elimina aquesta còpia de seguretat",
+        "downloadUnavailableReason": {
+          "running": "La còpia encara s'està fent",
+          "empty": "Aquesta còpia no conté cap torrent",
+          "failed": "Aquesta còpia no es va completar"
+        }
       },
       "downloadFormats": {
         "zip": "Baixa-ho en ZIP",
@@ -2290,13 +2282,14 @@
         "tarBr": "Baixa-ho en TAR.BR",
         "tarXz": "Baixa-ho en TAR.XZ",
         "tar": "Baixa-ho en TAR"
-      }
+      },
+      "deleteAllConfirm": "Elimina totes les còpies",
+      "deleteOneConfirm": "Elimina la còpia"
     },
     "manifest": {
       "title": "Manifest de la còpia de seguretat",
       "runDescription": "Execució núm. {{id}}",
       "emptyDescription": "Selecciona una còpia de seguretat per veure'n el manifest",
-      "loading": "S'està carregant el manifest...",
       "torrentsCount": "Torrents: {{count}}",
       "categoriesCount": "Categories: {{count}}",
       "tagsCount": "Etiquetes: {{count}}",
@@ -2316,7 +2309,8 @@
         "tags": "Etiquetes",
         "size": "Mida",
         "cachedTorrent": "Torrent a la memòria cau"
-      }
+      },
+      "showFewer": "Mostra'n menys"
     },
     "toasts": {
       "settingsUpdated": "S'ha actualitzat la configuració de les còpies de seguretat",
@@ -2325,9 +2319,7 @@
       "settingsAppliedPartial": "S'ha aplicat a {{applied}}/{{total}} instàncies",
       "backupQueued": "S'ha posat la còpia de seguretat a la cua",
       "failedToQueueBackup": "No s'ha pogut posar la còpia de seguretat a la cua",
-      "backupDeleted": "S'ha eliminat l'execució de còpia de seguretat",
       "failedToDeleteBackup": "No s'ha pogut eliminar l'execució de còpia de seguretat",
-      "allBackupsDeleted": "S'han eliminat totes les còpies de seguretat",
       "failedToDeleteBackups": "No s'han pogut eliminar les còpies de seguretat"
     }
   },

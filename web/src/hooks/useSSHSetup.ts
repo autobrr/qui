@@ -21,6 +21,7 @@ export type SSHSetupAction =
   | { type: "pin" }
   | { type: "testFailed"; error: string }
   | { type: "failed"; error: string }
+  | { type: "reset" }
 
 export const initialSSHSetupState: SSHSetupState = { kind: "idle", result: null, error: null }
 
@@ -40,6 +41,8 @@ export function sshSetupReducer(state: SSHSetupState, action: SSHSetupAction): S
       return { kind: "idle", result: null, error: action.error }
     case "failed":
       return { kind: "idle", result: state.result, error: action.error }
+    case "reset":
+      return initialSSHSetupState
   }
 }
 
@@ -83,12 +86,13 @@ export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
       await api.setSSHCredentials(instanceId, credentials)
       await onChanged()
       dispatch({ type: "saved" })
+      void test()
       return true
     } catch (error) {
       dispatch({ type: "failed", error: errorText(error) })
       return false
     }
-  }, [instanceId, onChanged])
+  }, [instanceId, onChanged, test])
 
   const clear = useCallback(async () => {
     dispatch({ type: "save" })
@@ -125,5 +129,7 @@ export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
     await test()
   }, [instanceId, onChanged, state.result?.hostKey, test])
 
-  return { state, test, save, clear, pin }
+  const reset = useCallback(() => dispatch({ type: "reset" }), [])
+
+  return { state, test, save, clear, pin, reset }
 }

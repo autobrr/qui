@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Вимкнено",
       "connected": "Підключено",
-      "disconnected": "Від'єднано"
+      "disconnected": "Від'єднано",
+      "connecting": "Підключення…"
     },
     "tooltips": {
       "moveUp": "Перемістити вгору",
@@ -19,18 +20,13 @@
       "title": "Видалити екземпляр",
       "description": "Ви впевнені, що хочете видалити \"{{name}}\"? Цю дію не можна скасувати.",
       "cancel": "Скасувати",
-      "confirm": "Видалити"
+      "confirm": "Видалити {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Екземпляр вимкнено",
       "testSuccessTitle": "Перевірка підключення успішна",
       "testSuccessDescription": "Успішно підключено до екземпляра qBittorrent",
       "testFailedTitle": "Помилка тестового підключення",
       "testFailedDescription": "Не вдалося підключитися до екземпляра qBittorrent",
-      "connectionFailed": "Помилка підключення",
-      "instanceEnabledTitle": "Екземпляр увімкнено",
-      "instanceEnabledDescription": "qui відновить підключення до цього екземпляра qBittorrent.",
-      "instanceDisabledDescription": "qui припинить спроби отримати доступ до цього екземпляра qBittorrent.",
       "statusUpdateFailedTitle": "Помилка оновлення статусу",
       "statusUpdateFailedDescription": "Не вдалося оновити статус екземпляра",
       "instanceDeletedTitle": "Екземпляр видалено",
@@ -49,7 +45,8 @@
       "authentication": "Автентифікація",
       "ban": "Блокування",
       "api": "API"
-    }
+    },
+    "editConnection": "Змінити підключення…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "Потрібен ключ API"
     },
     "buttons": {
-      "updateInstance": "Оновити екземпляр",
       "addInstance": "Додати екземпляр"
     },
     "toast": {
-      "instanceUpdatedTitle": "Екземпляр оновлено",
-      "instanceUpdatedDescription": "Екземпляр успішно оновлено. Тестування підключення у фоновому режимі...",
-      "updateFailedDescription": "Не вдалося оновити екземпляр",
       "instanceCreatedTitle": "Екземпляр створено",
-      "instanceCreatedDescription": "Екземпляр успішно створено. Тестування підключення у фоновому режимі...",
       "createFailedDescription": "Не вдалося створити екземпляр"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "Доступ через SSH до файлів екземпляра налаштовується в налаштуваннях екземпляра після збереження.",
     "addTitle": "Додати екземпляр",
     "addDescription": "Налаштуйте новий екземпляр qBittorrent",
-    "editTitle": "Редагувати екземпляр"
+    "advancedConnection": "Додаткові параметри підключення"
   },
   "settingsButton": {
     "tooltip": "Налаштування екземпляра"
   },
   "passwordBanner": {
     "title": "Виявлено проблеми з паролем",
-    "description": "Деякі екземпляри не можуть розшифрувати збережені паролі, ймовірно, через зміну конфігурації. Щоб вирішити цю проблему, перегляньте наведені нижче випадки, на які впливає проблема."
+    "description": "Деякі екземпляри не можуть розшифрувати збережені паролі, ймовірно, після зміни конфігурації. Повторно введіть пароль кожного такого екземпляра.",
+    "openSettings": "Повторно ввести паролі"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "Налаштуйте усі параметри та налаштування для",
       "instanceNotAvailable": "Дані екземпляра недоступні. Закрийте та знову відкрийте це діалогове вікно.",
       "loadingFallback": "Завантаження...",
-      "errorFallback": "Не вдалося завантажити налаштування. Спробуйте ще раз.",
       "retry": "Повторити",
-      "deleteDialog": {
-        "title": "Видалити екземпляр",
-        "description": "Ви впевнені, що хочете видалити \"{{name}}\"? Цю дію не можна скасувати.",
-        "cancel": "Скасувати",
-        "confirm": "Видалити"
-      },
       "actions": {
         "disableInstance": "Вимкнути екземпляр",
         "enableInstance": "Увімкнути екземпляр",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Готово",
+          "unpinned": "Ключ не підтверджено"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,21 @@
           "title": "Доступ через SSH",
           "description": "Отримуйте доступ до файлів цього екземпляра через SSH, коли qui та qBittorrent працюють на різних машинах"
         }
-      }
+      },
+      "filterPlaceholder": "Фільтрувати налаштування на цій вкладці",
+      "filterEmpty": "Жодне налаштування на цій вкладці не відповідає фільтру.",
+      "sectionCount_one": "{{count}} налаштування",
+      "sectionCount_few": "{{count}} налаштування",
+      "sectionCount_many": "{{count}} налаштувань",
+      "sectionCount_other": "{{count}} налаштування",
+      "unsavedChanges": "Незбережені зміни",
+      "disabledFallback": "Увімкніть екземпляр, щоб змінити його налаштування qBittorrent."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Ім'я екземпляра",
-        "url": "URL",
-        "skipTlsVerification": "Пропустити перевірку TLS",
-        "skipTlsDescription": "Дозволити підключення до екземплярів qBittorrent, які використовують самопідписані або інші ненадійні сертифікати.",
-        "localFilesystemAccess": "Доступ до локальної файлової системи",
-        "localFilesystemDescription": "Увімкніть, якщо qui може отримати доступ до шляхів завантаження цього екземпляра (потрібен для виявлення жорсткого посилання в автоматизації).",
-        "httpBasicAuth": "HTTP Базова автентифікація",
-        "httpBasicAuthDescription": "Увімкніть, якщо ваш qBittorrent знаходиться за зворотним проксі-сервером із базовою автентифікацією",
-        "username": "Ім'я користувача",
-        "password": "Пароль",
-        "qbittorrentAuth": "Автентифікація qBittorrent",
-        "qbittorrentAuthDescription": "Виберіть спосіб автентифікації qui для qBittorrent."
-      },
       "placeholders": {
-        "instanceName": "наприклад, Головний сервер",
-        "url": "http://localhost:8080",
-        "username": "адмін",
-        "passwordKeepCurrent": "Залиште порожнім, щоб зберегти актуальність",
-        "basicUsername": "Ім'я користувача",
-        "basicPassword": "Пароль"
-      },
-      "validation": {
-        "nameRequired": "Потрібна назва екземпляра",
-        "passwordRequired": "Потрібен пароль",
-        "apiKeyRequired": "Ключ API потрібен для автентифікації ключа API"
+        "passwordKeepCurrent": "Залиште порожнім, щоб зберегти актуальність"
       },
       "toast": {
-        "missingCredentialsTitle": "Відсутні облікові дані",
         "updatedTitle": "Екземпляр оновлено",
         "updatedDescription": "Налаштування екземпляра успішно оновлено.",
         "updateFailedTitle": "Не вдалося оновити",
@@ -203,7 +176,10 @@
     },
     "common": {
       "saveChanges": "Зберегти зміни",
-      "saving": "Збереження..."
+      "saveCount_one": "Зберегти {{count}} зміну",
+      "saveCount_few": "Зберегти {{count}} зміни",
+      "saveCount_many": "Зберегти {{count}} змін",
+      "saveCount_other": "Зберегти {{count}} зміни"
     },
     "speedLimits": {
       "downloadLimit": "Обмеження завантаження",
@@ -2075,7 +2051,8 @@
       "i2pOutboundLength": "Довжина вихідних I2P",
       "i2pInboundLengthVariance": "Відхилення довжини вхідних I2P",
       "i2pOutboundLengthVariance": "Відхилення довжини вихідних I2P",
-      "optionValue": "Значення {{value}}"
+      "optionValue": "Значення {{value}}",
+      "sendTestEmailSaveFirst": "Щоб надіслати тестовий лист, увімкніть сповіщення електронною поштою та збережіть їх."
     },
     "units": {
       "minutes": "хвилини"
@@ -2085,7 +2062,8 @@
       "allAddresses": "Усі адреси",
       "allIPv4Addresses": "Усі адреси IPv4",
       "allIPv6Addresses": "Усі адреси IPv6",
-      "notAvailable": "(недоступно)"
+      "notAvailable": "(недоступно)",
+      "loadFailed": "qui не зміг отримати список мережевих інтерфейсів цього екземпляра, тому прив'язка доступна лише для читання."
     },
     "toast": {
       "saved": "Налаштування збережено",
@@ -2122,7 +2100,8 @@
         "test": "Перевірити підключення",
         "testing": "Перевірка...",
         "confirm": "Підтвердити ключ хоста",
-        "replace": "Замінити ключ хоста"
+        "replace": "Замінити ключ хоста",
+        "confirming": "Підтвердження…"
       },
       "test": {
         "title": "Підключення",
@@ -2179,14 +2158,19 @@
       "toast": {
         "saved": "Налаштування SSH збережено",
         "cleared": "Доступ через SSH вилучено"
-      }
+      },
+      "removeDialog": {
+        "title": "Вилучити доступ через SSH?",
+        "description": "qui видалить збережений ключ. Щоб відновити доступ через SSH, вставте ключ знову.",
+        "confirm": "Вилучити доступ через SSH"
+      },
+      "localOnNotNeeded": "Локальний доступ до файлів увімкнено, тому qui читає файли цього екземпляра локально й не потребує доступу через SSH."
     }
   },
   "backups": {
     "pageTitle": "Резервні копії",
     "pageDescription": "Керуйте резервними копіями торент-файлів для своїх екземплярів",
     "selectInstancePlaceholder": "Виберіть екземпляр",
-    "loadingCapabilities": "Завантаження можливостей екземпляра...",
     "runKinds": {
       "manual": "Вручну",
       "hourly": "Щогодини",
@@ -2200,12 +2184,10 @@
     },
     "selection": {
       "checkingHeading": "Перевірка сумісності екземплярів",
-      "selectHeading": "Виберіть екземпляр для керування резервними копіями",
       "noCompatibleHeading": "Сумісних екземплярів не знайдено",
       "connectHeading": "Підключіть екземпляр qBittorrent",
       "noInstancesDescription": "Немає налаштованих екземплярів qBittorrent. Спочатку додайте екземпляр, щоб скористатися функцією резервного копіювання.",
       "checkingDescription": "Перевірка того, які екземпляри підтримують резервне копіювання торентів.",
-      "chooseDescription": "Виберіть екземпляр qBittorrent зі спадного списку вище, щоб переглянути його резервні копії та керувати ними.",
       "noCompatibleDescription": "Жоден із ваших екземплярів qBittorrent ще не підтримує резервне копіювання торентів. Оновіть до qBittorrent 4.5.0+ (Web API 2.8.11+), щоб увімкнути цю функцію.",
       "goToInstances": "Перейдіть до екземплярів"
     },
@@ -2331,7 +2313,23 @@
       "executed": "Відновлення виконано",
       "failedToExecute": "Не вдалося виконати відновлення",
       "excludedSummary_few": "Торенти {{count}} виключені з цього відновлення.",
-      "excludedSummary_many": "Торентів {{count}} виключені з цього відновлення."
+      "excludedSummary_many": "Торентів {{count}} виключені з цього відновлення.",
+      "applying": "Додається {{add}}, оновлюється {{update}}, вилучається {{delete}}…",
+      "addOptions": "Для доданих торентів",
+      "planSummary": "Додати: {{add}}, оновити: {{update}}, вилучити: {{delete}}",
+      "planLoadingSummary_one": "Резервна копія {{kind}} від {{date}} з {{count}} торентом. Складається план відновлення…",
+      "planLoadingSummary_few": "Резервна копія {{kind}} від {{date}} з {{count}} торентами. Складається план відновлення…",
+      "planLoadingSummary_many": "Резервна копія {{kind}} від {{date}} з {{count}} торентами. Складається план відновлення…",
+      "planLoadingSummary_other": "Резервна копія {{kind}} від {{date}} з {{count}} торента. Складається план відновлення…",
+      "confirm": {
+        "title": "Відновити з цієї резервної копії?",
+        "description": "Режим {{mode}} зараз змінить торенти в qBittorrent. Пробний запуск покаже той самий план без жодних змін.",
+        "completeDeletes_one": "Повний режим вилучить із qBittorrent {{count}} торент, якого немає в цій резервній копії. Його файли залишаться на диску.",
+        "completeDeletes_few": "Повний режим вилучить із qBittorrent {{count}} торенти, яких немає в цій резервній копії. Їхні файли залишаться на диску.",
+        "completeDeletes_many": "Повний режим вилучить із qBittorrent {{count}} торентів, яких немає в цій резервній копії. Їхні файли залишаться на диску.",
+        "completeDeletes_other": "Повний режим вилучить із qBittorrent {{count}} торента, яких немає в цій резервній копії. Їхні файли залишаться на диску.",
+        "action": "Відновити: додати {{add}}, оновити {{update}}, вилучити {{delete}}"
+      }
     },
     "import": {
       "title": "Імпорт резервної копії",
@@ -2347,15 +2345,12 @@
     "history": {
       "title": "Історія резервного копіювання",
       "deleteAll": "Видалити все",
-      "delete": "Видалити",
       "cancel": "Скасувати",
       "deleteAllTitle": "Видалити усі резервні копії?",
       "deleteAllDescription": "Це видаляє усі збережені резервні архіви та маніфест для цього екземпляра. Цю дію не можна скасувати.",
       "deleteOneTitle": "Видалити резервну копію?",
       "deleteOneDescription": "Це призведе до видалення архіву резервної копії та маніфесту з диска. Цю дію не можна скасувати.",
-      "queueBackup": "Резервне копіювання черги",
       "restoreFromLatest": "Відновити з останнього",
-      "loading": "Завантаження резервних копій...",
       "noBackupsOnPage": "На цій сторінці немає резервних копій. Використовуйте нумерацію сторінок, щоб повернутися назад.",
       "noBackupsYet": "Резервних копій ще не створено.",
       "paginationSummary": "Сторінка {{page}} • Показано резервну копію {{count}}",
@@ -2376,7 +2371,12 @@
         "restoreFromBackup": "Відновити торенти з цієї резервної копії",
         "downloadBackup": "Завантажте резервну копію архіву",
         "downloadUnavailable": "Завантаження недоступне",
-        "deleteBackup": "Видалити цю резервну копію"
+        "deleteBackup": "Видалити цю резервну копію",
+        "downloadUnavailableReason": {
+          "running": "Резервне копіювання ще триває",
+          "empty": "Ця резервна копія не містить торентів",
+          "failed": "Це резервне копіювання не завершилося"
+        }
       },
       "downloadFormats": {
         "zip": "Завантажити як ZIP",
@@ -2385,13 +2385,14 @@
         "tarBr": "Завантажити як TAR.BR",
         "tarXz": "Завантажити як TAR.XZ",
         "tar": "Завантажити як TAR"
-      }
+      },
+      "deleteAllConfirm": "Видалити всі резервні копії",
+      "deleteOneConfirm": "Видалити резервну копію"
     },
     "manifest": {
       "title": "Маніфест резервного копіювання",
       "runDescription": "Запустіть #{{id}}",
       "emptyDescription": "Виберіть резервну копію, щоб переглянути її маніфест",
-      "loading": "Завантаження маніфесту...",
       "torrentsCount": "Торенти: {{count}}",
       "categoriesCount": "Категорії: {{count}}",
       "tagsCount": "Теги: {{count}}",
@@ -2411,7 +2412,8 @@
         "tags": "Теги",
         "size": "Розмір",
         "cachedTorrent": "Кешований торент"
-      }
+      },
+      "showFewer": "Показати менше"
     },
     "toasts": {
       "settingsUpdated": "Налаштування резервного копіювання оновлено",
@@ -2420,9 +2422,7 @@
       "settingsAppliedPartial": "Застосовується до екземплярів {{applied}}/{{total}}",
       "backupQueued": "Резервне копіювання в черзі",
       "failedToQueueBackup": "Не вдалося поставити резервну копію в чергу",
-      "backupDeleted": "Резервний запуск видалено",
       "failedToDeleteBackup": "Не вдалося видалити резервне копіювання",
-      "allBackupsDeleted": "Видалено усі резервні копії",
       "failedToDeleteBackups": "Не вдалося видалити резервні копії"
     },
     "statusLabels": {

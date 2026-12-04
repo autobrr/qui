@@ -42,6 +42,7 @@ describe("sshSetupReducer", () => {
     ["pin holds the result it pins", withResult, { type: "pin" }, { kind: "pinning", result: unpinned }],
     ["save keeps the result until it lands", withResult, { type: "save" }, { kind: "saving", result: unpinned }],
     ["saved drops the result, since it answered for other credentials", { kind: "saving", result: unpinned }, { type: "saved" }, initialSSHSetupState],
+    ["reset drops the result and the error", { kind: "idle", result: unpinned, error: "old" }, { type: "reset" }, initialSSHSetupState],
   ])("%s", (_name, state, action, want) => {
     expect(sshSetupReducer(state, action)).toEqual(want)
   })
@@ -127,8 +128,8 @@ describe("useSSHSetup", () => {
     expect(result.current.state).toEqual({ kind: "idle", result: unpinned, error: "Could not connect to the SSH host" })
   })
 
-  it("save sends the credentials, refreshes, and forgets the last result", async () => {
-    mocks.testSSH.mockResolvedValue(unpinned)
+  it("save sends the credentials, refreshes, and tests the stored credentials at once", async () => {
+    mocks.testSSH.mockResolvedValueOnce(pinned).mockResolvedValueOnce(unpinned)
     mocks.setSSHCredentials.mockResolvedValue(undefined)
     const { result } = renderHook(() => useSSHSetup({ instanceId: 7, onChanged }))
     const credentials = { host: "box.example", port: 22, username: "qui", privateKey: "KEY" }
@@ -139,8 +140,9 @@ describe("useSSHSetup", () => {
 
     expect(ok).toBe(true)
     expect(mocks.setSSHCredentials).toHaveBeenCalledWith(7, credentials)
-    expect(onChanged).toHaveBeenCalledTimes(2)
-    expect(result.current.state).toEqual(initialSSHSetupState)
+    await vi.waitFor(() => expect(result.current.state).toEqual({ kind: "idle", result: unpinned, error: null }))
+    expect(mocks.testSSH).toHaveBeenCalledTimes(2)
+    expect(onChanged).toHaveBeenCalledTimes(3)
   })
 
   it("a refused clear is an inline error", async () => {

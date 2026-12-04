@@ -6,16 +6,18 @@
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Instance } from "@/types"
+import { useQueryClient } from "@tanstack/react-query"
 import { Cog } from "lucide-react"
-import { useState } from "react"
+import { useState, type SyntheticEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { InstancePreferencesDialog } from "./preferences/InstancePreferencesDialog"
+import { warmInstancePreferences } from "./warmInstancePreferences"
 
 interface InstanceSettingsButtonProps {
   instanceId: number
   instanceName: string
   instance?: Instance
-  onClick?: (e: React.MouseEvent) => void
+  onClick?: (e: SyntheticEvent) => void
   showButton?: boolean
   defaultTab?: string
   asButton?: boolean
@@ -31,9 +33,11 @@ export function InstanceSettingsButton({
   asButton = false,
 }: InstanceSettingsButtonProps) {
   const { t } = useTranslation("instances")
+  const queryClient = useQueryClient()
   const [preferencesOpen, setPreferencesOpen] = useState(false)
+  const warm = () => warmInstancePreferences(queryClient, instanceId)
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = (e: SyntheticEvent) => {
     e.preventDefault()
     e.stopPropagation()
     onClick?.(e)
@@ -50,6 +54,9 @@ export function InstanceSettingsButton({
                 variant="ghost"
                 size="icon"
                 onClick={handleClick}
+                onPointerEnter={warm}
+                onFocus={warm}
+                onTouchStart={warm}
                 aria-label={t("header.instanceSettings", { ns: "common" })}
               >
                 <Cog className="h-4 w-4" />
@@ -61,10 +68,13 @@ export function InstanceSettingsButton({
                 tabIndex={0}
                 className="inline-flex size-11 cursor-pointer items-center justify-center sm:size-auto"
                 onClick={handleClick}
+                onPointerEnter={warm}
+                onFocus={warm}
+                onTouchStart={warm}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault()
-                    handleClick(e as unknown as React.MouseEvent)
+                    handleClick(e)
                   }
                 }}
               >

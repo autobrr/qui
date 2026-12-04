@@ -61,7 +61,8 @@
     "icons": {
       "title": "Ícones das instâncias",
       "description": "Escolha como as instâncias aparecem na barra lateral e nos menus."
-    }
+    },
+    "testDisabledReason": "Ative a instância para testá-la"
   },
   "integrations": {
     "title": "Sonarr e Radarr",

@@ -3,20 +3,39 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { api } from "@/lib/api"
-import type { BackupRun, BackupRunsResponse, BackupSettings, RestoreMode, RestorePlan, RestoreResult } from "@/types"
+import type { BackupRun, BackupRunKind, BackupRunsResponse, BackupSettings, RestoreMode, RestorePlan, RestoreResult } from "@/types"
+
+const runsKey = (instanceId: number) => ["instance-backups", instanceId, "runs"] as const
+
+export const deleteBackupRunKey = (instanceId: number) => ["instance-backups", instanceId, "delete"] as const
+
+export function backupSettingsQueryOptions(instanceId: number) {
+  return queryOptions({
+    queryKey: ["instance-backups", instanceId, "settings"],
+    queryFn: () => api.getBackupSettings(instanceId),
+    staleTime: 30_000,
+  })
+}
+
+export const BACKUPS_PER_PAGE = 10
+
+export function backupRunsQueryOptions(instanceId: number, page: { limit?: number; offset?: number } = {}) {
+  return queryOptions({
+    queryKey: [...runsKey(instanceId), page.limit ?? null, page.offset ?? null],
+    queryFn: () => api.listBackupRuns(instanceId, page),
+  })
+}
 
 export function useBackupSettings(instanceId: number, options?: { enabled?: boolean }) {
   const shouldEnable = (options?.enabled ?? true) && instanceId > 0
 
   return useQuery({
-    queryKey: ["instance-backups", instanceId, "settings"],
-    queryFn: () => api.getBackupSettings(instanceId),
+    ...backupSettingsQueryOptions(instanceId),
     enabled: shouldEnable,
-    staleTime: 30_000,
   })
 }
 
@@ -47,7 +66,7 @@ export function useUpdateBackupSettings(instanceId: number) {
 function prependRun(queryClient: QueryClient, instanceId: number, run: BackupRun) {
   queryClient.setQueriesData<BackupRunsResponse>(
     {
-      queryKey: ["instance-backups", instanceId, "runs"],
+      queryKey: runsKey(instanceId),
       predicate: (query) => !query.queryKey[4],
     },
     (existing) => {
@@ -60,15 +79,31 @@ function prependRun(queryClient: QueryClient, instanceId: number, run: BackupRun
   )
 }
 
+function removeRun(queryClient: QueryClient, instanceId: number, runId: number) {
+  queryClient.setQueriesData<BackupRunsResponse>({ queryKey: runsKey(instanceId) }, (existing) =>
+    existing && { ...existing, runs: existing.runs.filter((run) => run.id !== runId) }
+  )
+}
+
 export function useTriggerBackup(instanceId: number) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: { kind?: string; requestedBy?: string } = {}) => api.triggerBackup(instanceId, payload),
-    onSuccess: (run: BackupRun) => {
-      queryClient.invalidateQueries({ queryKey: ["instance-backups", instanceId, "runs"] })
+    mutationFn: (payload: { kind: BackupRunKind; requestedBy: string }) => api.triggerBackup(instanceId, payload),
+    onMutate: async ({ kind, requestedBy }) => {
+      await queryClient.cancelQueries({ queryKey: runsKey(instanceId) })
+      const queued: BackupRun = { id: -Date.now(), instanceId, kind, status: "pending", requestedBy, requestedAt: new Date().toISOString(), totalBytes: 0, torrentCount: 0 }
+      prependRun(queryClient, instanceId, queued)
+      return queued.id
+    },
+    onError: (_error, _payload, queuedId) => {
+      if (queuedId !== undefined) removeRun(queryClient, instanceId, queuedId)
+    },
+    onSuccess: (run: BackupRun, _payload, queuedId) => {
+      removeRun(queryClient, instanceId, queuedId)
       prependRun(queryClient, instanceId, run)
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: runsKey(instanceId) }),
   })
 }
 
@@ -83,13 +118,12 @@ export function useBackupRuns(
   useActivityStream(shouldEnable)
 
   return useQuery({
-    queryKey: ["instance-backups", instanceId, "runs", limit ?? null, offset ?? null],
-    queryFn: () =>
-      api.listBackupRuns(instanceId, {
-        ...(limit !== undefined ? { limit } : {}),
-        ...(offset !== undefined ? { offset } : {}),
-      }),
+    ...backupRunsQueryOptions(instanceId, {
+      ...(limit !== undefined ? { limit } : {}),
+      ...(offset !== undefined ? { offset } : {}),
+    }),
     enabled: shouldEnable,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === instanceId ? previous : undefined,
     refetchInterval: (query) => {
       const response = query.state.data as BackupRunsResponse | undefined
       const runs = response?.runs
@@ -116,9 +150,12 @@ export function useDeleteBackupRun(instanceId: number) {
   const queryClient = useQueryClient()
 
   return useMutation({
+    mutationKey: deleteBackupRunKey(instanceId),
     mutationFn: (runId: number) => api.deleteBackupRun(instanceId, runId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["instance-backups", instanceId, "runs"] })
+    onSuccess: async (_data, runId) => {
+      await queryClient.cancelQueries({ queryKey: runsKey(instanceId) })
+      removeRun(queryClient, instanceId, runId)
+      void queryClient.invalidateQueries({ queryKey: runsKey(instanceId) })
     },
   })
 }
@@ -128,8 +165,10 @@ export function useDeleteAllBackupRuns(instanceId: number) {
 
   return useMutation({
     mutationFn: () => api.deleteAllBackups(instanceId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["instance-backups", instanceId, "runs"] })
+    onSuccess: async () => {
+      await queryClient.cancelQueries({ queryKey: runsKey(instanceId) })
+      queryClient.setQueriesData<BackupRunsResponse>({ queryKey: runsKey(instanceId) }, (existing) => existing && { runs: [], hasMore: false })
+      void queryClient.invalidateQueries({ queryKey: runsKey(instanceId) })
     },
   })
 }
@@ -147,7 +186,7 @@ export function useExecuteRestore(instanceId: number) {
     mutationFn: ({ runId, mode, dryRun, excludeHashes, startPaused, skipHashCheck, autoResumeVerified }) =>
       api.executeRestore(instanceId, runId, { mode, dryRun, excludeHashes, startPaused, skipHashCheck, autoResumeVerified }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["instance-backups", instanceId, "runs"] })
+      queryClient.invalidateQueries({ queryKey: runsKey(instanceId) })
     },
   })
 }
@@ -158,7 +197,7 @@ export function useImportBackupManifest(instanceId: number) {
   return useMutation({
     mutationFn: (manifestFile: File) => api.importBackupManifest(instanceId, manifestFile),
     onSuccess: (run: BackupRun) => {
-      queryClient.invalidateQueries({ queryKey: ["instance-backups", instanceId, "runs"] })
+      queryClient.invalidateQueries({ queryKey: runsKey(instanceId) })
       prependRun(queryClient, instanceId, run)
     },
   })

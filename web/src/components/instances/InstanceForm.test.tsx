@@ -10,6 +10,7 @@ import type { Instance } from "@/types"
 
 const mocks = vi.hoisted(() => ({
   instances: { createInstance: vi.fn(), updateInstance: vi.fn(), isCreating: false, isUpdating: false },
+  incognito: [false, vi.fn()],
   translation: { t: (key: string) => key },
 }))
 
@@ -22,8 +23,10 @@ vi.mock("@/components/ui/field-help", () => ({
   FieldHelp: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
+vi.mock("@/lib/incognito", () => ({ useIncognitoMode: () => mocks.incognito }))
 
 import { InstanceForm } from "./InstanceForm"
+import { InstanceSettingsPanel } from "./preferences/InstanceSettingsPanel"
 
 afterEach(() => {
   cleanup()
@@ -51,31 +54,56 @@ const instance = {
   } as Instance["reannounceSettings"],
 } as Instance
 
+function saveChanges() {
+  fireEvent.click(screen.getByText("preferences.common.saveChanges"))
+}
+
 describe("InstanceForm", () => {
   it("points a new instance at the SSH tab, and an existing one not", () => {
     const { unmount } = render(<InstanceForm open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
     expect(screen.getByText("form.sshAfterSave")).not.toBeNull()
     unmount()
 
-    render(<InstanceForm open onOpenChange={vi.fn()} instance={instance} onSuccess={vi.fn()} />)
+    render(<InstanceSettingsPanel instance={instance} />)
     expect(screen.queryByText("form.sshAfterSave")).toBeNull()
+  })
+
+  it("asks a new instance for a username and password, and folds the rare connection options", () => {
+    render(<InstanceForm open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
+
+    expect(screen.getByText("form.labels.username")).not.toBeNull()
+    expect(screen.getByText("form.labels.password")).not.toBeNull()
+    expect(screen.queryByText("form.labels.skipTlsVerification")).toBeNull()
+    expect(screen.queryByText("form.labels.httpBasicAuth")).toBeNull()
+
+    fireEvent.click(screen.getByText("form.advancedConnection"))
+    expect(screen.getByText("form.labels.skipTlsVerification")).not.toBeNull()
+    expect(screen.getByText("form.labels.httpBasicAuth")).not.toBeNull()
+  })
+
+  it("opens the rare connection options by itself when one of them is set", () => {
+    render(<InstanceSettingsPanel instance={{ ...instance, tlsSkipVerify: true }} />)
+
+    expect(screen.getByText("form.labels.skipTlsVerification")).not.toBeNull()
   })
 
   it("shows the worked-out peer address as a placeholder and never saves it", async () => {
     const { unmount } = render(<InstanceForm open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
+    fireEvent.click(screen.getByText("form.advancedConnection"))
     expect(screen.queryByText("publicPeerAddress.label")).toBeNull()
     unmount()
 
-    render(<InstanceForm open onOpenChange={vi.fn()} instance={{ ...instance, publicPeerAddress: "", resolvedPublicPeerAddress: "203.0.113.7:51413" }} onSuccess={vi.fn()} />)
+    render(<InstanceSettingsPanel instance={{ ...instance, publicPeerAddress: "", resolvedPublicPeerAddress: "203.0.113.7:51413" }} />)
+    fireEvent.click(screen.getByText("form.advancedConnection"))
     const field = screen.getByPlaceholderText("203.0.113.7:51413") as HTMLInputElement
     expect(field.value).toBe("")
 
-    fireEvent.click(screen.getByText("form.buttons.updateInstance"))
+    saveChanges()
     await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenLastCalledWith(
       { id: 7, data: expect.objectContaining({ publicPeerAddress: "" }) }, expect.anything()))
 
     fireEvent.change(field, { target: { value: "seedbox.example.org:6881" } })
-    fireEvent.click(screen.getByText("form.buttons.updateInstance"))
+    saveChanges()
     await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenLastCalledWith(
       { id: 7, data: expect.objectContaining({ publicPeerAddress: "seedbox.example.org:6881" }) }, expect.anything()))
   })

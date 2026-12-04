@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { instanceInitials } from "../instances"
+import { connectionTestReason, instanceConnection, instanceInitials, markInstanceConnected } from "../instances"
 
 describe("instanceInitials", () => {
   it.each([
@@ -19,5 +19,31 @@ describe("instanceInitials", () => {
     { names: ["x", "", "下载机", "🙂"], want: ["X", "", "下载", ""] },
   ])("$names", ({ names, want }) => {
     expect(instanceInitials(names)).toEqual(want)
+  })
+})
+
+describe("instanceConnection", () => {
+  it.each([
+    ["off while disabled, also during a check", { isActive: false, connected: false }, true, "off"],
+    ["connected once the server says so", { isActive: true, connected: true }, false, "connected"],
+    ["connecting while a check runs", { isActive: true, connected: false }, true, "connecting"],
+    ["disconnected when no check runs", { isActive: true, connected: false }, false, "disconnected"],
+  ] as const)("%s", (_name, instance, checking, want) => {
+    expect(instanceConnection(instance, checking)).toBe(want)
+  })
+})
+
+describe("connectionTestReason", () => {
+  it("prefers the message, then the error field of the answer", () => {
+    expect(connectionTestReason({ connected: true, message: "Connection successful" })).toBe("Connection successful")
+    expect(connectionTestReason({ connected: false, message: "", error: "connection refused" } as { connected: boolean; message: string })).toBe("connection refused")
+    expect(connectionTestReason({ connected: false, message: "" })).toBe("")
+  })
+})
+
+describe("markInstanceConnected", () => {
+  it("changes only the instance with the id", () => {
+    const instances = [{ id: 1, connected: false }, { id: 2, connected: false }]
+    expect(markInstanceConnected(instances, 2, true)).toEqual([{ id: 1, connected: false }, { id: 2, connected: true }])
   })
 })

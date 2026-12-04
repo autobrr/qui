@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Vypnuto",
       "connected": "Připojeno",
-      "disconnected": "Odpojeno"
+      "disconnected": "Odpojeno",
+      "connecting": "Připojování…"
     },
     "tooltips": {
       "moveUp": "Přesunout nahoru",
@@ -19,18 +20,13 @@
       "title": "Smazat instanci",
       "description": "Jste si jisti, že chcete smazat \"{{name}}\"? Tato akce nemůže být vrácena.",
       "cancel": "Zrušit",
-      "confirm": "Smazat"
+      "confirm": "Smazat {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Instance vypnutá",
       "testSuccessTitle": "Test připojení úspěšný",
       "testSuccessDescription": "Úspěšně připojeno k instanci qBittorrentu",
       "testFailedTitle": "Test připojení selhal",
       "testFailedDescription": "Nepodařilo se připojit k instanci qBittorrentu",
-      "connectionFailed": "Připojení selhalo",
-      "instanceEnabledTitle": "Instance zapnutá",
-      "instanceEnabledDescription": "qui bude pokračovat v připojení k této instanci qBittorrentu.",
-      "instanceDisabledDescription": "qui se přestane pokoušet dosáhnout této instance qBittorrentu.",
       "statusUpdateFailedTitle": "Status aktualizace selhal",
       "statusUpdateFailedDescription": "Nepodařilo se aktualizovat status instance",
       "instanceDeletedTitle": "Instance smazána",
@@ -49,7 +45,8 @@
       "authentication": "Ověření",
       "ban": "Zákaz",
       "api": "API"
-    }
+    },
+    "editConnection": "Upravit připojení…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "Klíč API je povinný"
     },
     "buttons": {
-      "updateInstance": "Aktualizovat instanci",
       "addInstance": "Přidat instanci"
     },
     "toast": {
-      "instanceUpdatedTitle": "Instance aktualizována",
-      "instanceUpdatedDescription": "Instance aktualizována úspěšně. Testování připojení probíhá v pozadí...",
-      "updateFailedDescription": "Nepodařilo se aktualizovat instanci",
       "instanceCreatedTitle": "Instance vytvořena",
-      "instanceCreatedDescription": "Instance vytvořena úspěšně. Testování připojení probíhá v pozadí...",
       "createFailedDescription": "Nepodařilo se vytvořit instanci"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "Přístup přes SSH k souborům instance se nastavuje v nastavení instance po uložení.",
     "addTitle": "Přidat instanci",
     "addDescription": "Nastavte novou qBittorrent instanci",
-    "editTitle": "Upravit instanci"
+    "advancedConnection": "Pokročilé možnosti připojení"
   },
   "settingsButton": {
     "tooltip": "Nastavení instance"
   },
   "passwordBanner": {
     "title": "Detekovány problémy s heslem",
-    "description": "Některé instance nemohou dešifrovat svá uložená hesla, pravděpodobně kvůli změně konfigurace. Zkontrolujte postižené instance níže a vyřešte tento problém."
+    "description": "Některé instance nemohou dešifrovat svá uložená hesla, pravděpodobně po změně konfigurace. Znovu zadejte heslo každé postižené instance.",
+    "openSettings": "Znovu zadat hesla"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "Nastavte všechna nastavení a předvolby pro",
       "instanceNotAvailable": "Instance data není dostupná. Zavřete a znovu otevřete tento dialog.",
       "loadingFallback": "Načítám...",
-      "errorFallback": "Nepodařilo se načíst nastavení. Zkuste to znovu.",
       "retry": "Zkusit znovu",
-      "deleteDialog": {
-        "title": "Smazat instanci",
-        "description": "Jste si jisti, že chcete smazat \"{{name}}\"? Tato akce je nevratná.",
-        "cancel": "Zrušit",
-        "confirm": "Smazat"
-      },
       "actions": {
         "disableInstance": "Vypnout instanci",
         "enableInstance": "Zapnout instanci",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Připraveno",
+          "unpinned": "Klíč nepotvrzen"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,21 @@
           "title": "Přístup přes SSH",
           "description": "Přistupujte k souborům této instance přes SSH, když qui a qBittorrent běží na různých strojích"
         }
-      }
+      },
+      "filterPlaceholder": "Filtrovat nastavení na této kartě",
+      "filterEmpty": "Filtru neodpovídá žádné nastavení na této kartě.",
+      "sectionCount_one": "{{count}} nastavení",
+      "sectionCount_few": "{{count}} nastavení",
+      "sectionCount_many": "{{count}} nastavení",
+      "sectionCount_other": "{{count}} nastavení",
+      "unsavedChanges": "Neuložené změny",
+      "disabledFallback": "Zapněte instanci, abyste mohli měnit její nastavení qBittorrentu."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Název instance",
-        "url": "URL",
-        "skipTlsVerification": "Přeskočit TLS ověření",
-        "skipTlsDescription": "Povolit připojení k instancím qBittorrent, které používají vlastně podepsané nebo jinak neautoritativní certifikáty.",
-        "localFilesystemAccess": "Lokální přístup k souborům",
-        "localFilesystemDescription": "Povolte, pokud qui může přístupovat k lokálním cestám ke stažení této instance (vyžadováno pro detekci hardlinků v automatizacích).",
-        "httpBasicAuth": "HTTP Basic Autentizace",
-        "httpBasicAuthDescription": "Povolte, pokud je váš qBittorrent za reverzní proxy s Basic Autentizací",
-        "username": "Uživatelské jméno",
-        "password": "Heslo",
-        "qbittorrentAuth": "qBittorrent Autentizace",
-        "qbittorrentAuthDescription": "Vyberte, jak se má qui autentizovat k qBittorrentu."
-      },
       "placeholders": {
-        "instanceName": "např. Hlavní server",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Ponechte prázdné pro zachování aktuálního hesla",
-        "basicUsername": "Uživatelské jméno",
-        "basicPassword": "Heslo"
-      },
-      "validation": {
-        "nameRequired": "Název instance je povinný",
-        "passwordRequired": "Heslo je povinné",
-        "apiKeyRequired": "API klíč je povinný pro autentizaci API klíčem"
+        "passwordKeepCurrent": "Ponechte prázdné pro zachování aktuálního hesla"
       },
       "toast": {
-        "missingCredentialsTitle": "Chybí přihlašovací údaje",
         "updatedTitle": "Instance aktualizována",
         "updatedDescription": "Instance nastavení aktualizována úspěšně.",
         "updateFailedTitle": "Aktualizace selhala",
@@ -203,7 +176,10 @@
     },
     "common": {
       "saveChanges": "Uložit změny",
-      "saving": "Ukládám..."
+      "saveCount_one": "Uložit {{count}} změnu",
+      "saveCount_few": "Uložit {{count}} změny",
+      "saveCount_many": "Uložit {{count}} změny",
+      "saveCount_other": "Uložit {{count}} změn"
     },
     "speedLimits": {
       "downloadLimit": "Stahovací limit",
@@ -2039,7 +2015,8 @@
       "i2pOutboundLength": "Délka odchozích I2P",
       "i2pInboundLengthVariance": "Odchylka délky příchozích I2P",
       "i2pOutboundLengthVariance": "Odchylka délky odchozích I2P",
-      "optionValue": "Hodnota {{value}}"
+      "optionValue": "Hodnota {{value}}",
+      "sendTestEmailSaveFirst": "Pro odeslání testovacího e-mailu zapněte e-mailová oznámení a uložte je."
     },
     "units": {
       "minutes": "minuty"
@@ -2049,7 +2026,8 @@
       "allAddresses": "Všechny adresy",
       "allIPv4Addresses": "Všechny adresy IPv4",
       "allIPv6Addresses": "Všechny adresy IPv6",
-      "notAvailable": "(není k dispozici)"
+      "notAvailable": "(není k dispozici)",
+      "loadFailed": "qui nemohl načíst síťová rozhraní této instance, proto je vazba jen pro čtení."
     },
     "toast": {
       "saved": "Předvolby uloženy",
@@ -2086,7 +2064,8 @@
         "test": "Testovat připojení",
         "testing": "Testuje se...",
         "confirm": "Potvrdit klíč hostitele",
-        "replace": "Nahradit klíč hostitele"
+        "replace": "Nahradit klíč hostitele",
+        "confirming": "Potvrzuje se…"
       },
       "test": {
         "title": "Připojení",
@@ -2143,14 +2122,19 @@
       "toast": {
         "saved": "Nastavení SSH uloženo",
         "cleared": "Přístup přes SSH odebrán"
-      }
+      },
+      "removeDialog": {
+        "title": "Odebrat přístup přes SSH?",
+        "description": "qui smaže uložený klíč. Pro obnovení přístupu přes SSH klíč znovu vložte.",
+        "confirm": "Odebrat přístup přes SSH"
+      },
+      "localOnNotNeeded": "Lokální přístup k souborům je zapnutý, takže qui čte soubory této instance lokálně a přístup přes SSH nepotřebuje."
     }
   },
   "backups": {
     "pageTitle": "Zálohy",
     "pageDescription": "Spravujte zálohy torrentů pro vaše instance",
     "selectInstancePlaceholder": "Vyberte instanci",
-    "loadingCapabilities": "Načítání schopností instance...",
     "runKinds": {
       "manual": "Manuální",
       "hourly": "Hodinově",
@@ -2164,12 +2148,10 @@
     },
     "selection": {
       "checkingHeading": "Kontrola kompatibility instance",
-      "selectHeading": "Vyberte instanci pro správu záloh",
       "noCompatibleHeading": "Nebyly nalezeny kompatibilní instance",
       "connectHeading": "Připojte qBittorrent instanci",
       "noInstancesDescription": "Nejsou nakonfigurované žádné qBittorrent instance. Nejprve přidejte instanci pro použití funkce zálohování.",
       "checkingDescription": "Kontroluji, které instance podporují zálohování torrentů.",
-      "chooseDescription": "Vyberte qBittorrent instanci z rozbalovacího menu výše pro zobrazení a správu jejích záloh.",
       "noCompatibleDescription": "Žádná z vašich qBittorrent instance nepodporuje zálohování torrentů. Upgradujte na qBittorrent 4.5.0+ (Web API 2.8.11+) pro povolení této funkce.",
       "goToInstances": "Přejít k instancím"
     },
@@ -2294,7 +2276,23 @@
       "includedAllToast": "Zahrnout všechny torrenty",
       "dryRunCompleted": "Simulace obnovení dokončena",
       "executed": "Obnovení dokončeno",
-      "failedToExecute": "Selhalo spuštění obnovení"
+      "failedToExecute": "Selhalo spuštění obnovení",
+      "applying": "Přidává se {{add}}, aktualizuje {{update}}, odebírá {{delete}}…",
+      "addOptions": "Pro přidané torrenty",
+      "planSummary": "{{add}} k přidání, {{update}} k aktualizaci, {{delete}} k odebrání",
+      "planLoadingSummary_one": "Záloha {{kind}} z {{date}} s {{count}} torrentem. Sestavuje se plán obnovy…",
+      "planLoadingSummary_few": "Záloha {{kind}} z {{date}} se {{count}} torrenty. Sestavuje se plán obnovy…",
+      "planLoadingSummary_many": "Záloha {{kind}} z {{date}} s {{count}} torrenty. Sestavuje se plán obnovy…",
+      "planLoadingSummary_other": "Záloha {{kind}} z {{date}} s {{count}} torrenty. Sestavuje se plán obnovy…",
+      "confirm": {
+        "title": "Obnovit z této zálohy?",
+        "description": "Režim {{mode}} teď změní torrenty v qBittorrentu. Zkušební běh ukáže stejný plán bez jakékoli změny.",
+        "completeDeletes_one": "Úplný režim odebere z qBittorrentu {{count}} torrent, který v této záloze není. Jeho soubory zůstanou na disku.",
+        "completeDeletes_few": "Úplný režim odebere z qBittorrentu {{count}} torrenty, které v této záloze nejsou. Jejich soubory zůstanou na disku.",
+        "completeDeletes_many": "Úplný režim odebere z qBittorrentu {{count}} torrentů, které v této záloze nejsou. Jejich soubory zůstanou na disku.",
+        "completeDeletes_other": "Úplný režim odebere z qBittorrentu {{count}} torrentů, které v této záloze nejsou. Jejich soubory zůstanou na disku.",
+        "action": "Obnovit: přidat {{add}}, aktualizovat {{update}}, odebrat {{delete}}"
+      }
     },
     "import": {
       "title": "Importovat zálohu",
@@ -2310,15 +2308,12 @@
     "history": {
       "title": "Historie záloh",
       "deleteAll": "Smazat vše",
-      "delete": "Smazat",
       "cancel": "Zrušit",
       "deleteAllTitle": "Smazat všechny zálohy?",
       "deleteAllDescription": "Odstraní všechny uložené archivy záloh a manifesty pro tuto instanci. Tato akce nelze vrátit zpět.",
       "deleteOneTitle": "Smazat zálohu?",
       "deleteOneDescription": "Odstraní archiv zálohy a manifest z disku. Tato akce nelze vrátit zpět.",
-      "queueBackup": "Zálohovat do fronty",
       "restoreFromLatest": "Obnovit z poslední zálohy",
-      "loading": "Načítání záloh...",
       "noBackupsOnPage": "Na této stránce nejsou žádné zálohy. Použijte stránkování pro návrat.",
       "noBackupsYet": "Zatím nejsou žádné zálohy.",
       "paginationSummary": "Stránka {{page}} • Zobrazují se {{count}} záloh",
@@ -2339,7 +2334,12 @@
         "restoreFromBackup": "Obnovit torrenty z této zálohy",
         "downloadBackup": "Stáhnout archiv zálohy",
         "downloadUnavailable": "Není možné stáhnout",
-        "deleteBackup": "Smazat tuto zálohu"
+        "deleteBackup": "Smazat tuto zálohu",
+        "downloadUnavailableReason": {
+          "running": "Záloha stále probíhá",
+          "empty": "Tato záloha neobsahuje žádné torrenty",
+          "failed": "Tato záloha nebyla dokončena"
+        }
       },
       "downloadFormats": {
         "zip": "Stáhnout jako ZIP",
@@ -2348,13 +2348,14 @@
         "tarBr": "Stáhnout jako TAR.BR",
         "tarXz": "Stáhnout jako TAR.XZ",
         "tar": "Stáhnout jako TAR"
-      }
+      },
+      "deleteAllConfirm": "Smazat všechny zálohy",
+      "deleteOneConfirm": "Smazat zálohu"
     },
     "manifest": {
       "title": "Manifest zálohy",
       "runDescription": "Spustit #{{id}}",
       "emptyDescription": "Vyberte zálohu pro zobrazení jejího manifestu",
-      "loading": "Načítání manifestu...",
       "torrentsCount": "Torrenty: {{count}}",
       "categoriesCount": "Kategorie: {{count}}",
       "tagsCount": "Tagy: {{count}}",
@@ -2374,7 +2375,8 @@
         "tags": "Tagy",
         "size": "Velikost",
         "cachedTorrent": "Zachovaný torrent"
-      }
+      },
+      "showFewer": "Zobrazit méně"
     },
     "toasts": {
       "settingsUpdated": "Nastavení zálohy aktualizována",
@@ -2383,9 +2385,7 @@
       "settingsAppliedPartial": "Aplikována na {{applied}}/{{total}} instance",
       "backupQueued": "Záloha vložena do fronty",
       "failedToQueueBackup": "Selhalo vložení zálohy do fronty",
-      "backupDeleted": "Záloha smazána",
       "failedToDeleteBackup": "Selhalo smazání zálohy",
-      "allBackupsDeleted": "Všechny zálohy smazány",
       "failedToDeleteBackups": "Selhalo smazání záloh"
     },
     "statusLabels": {
