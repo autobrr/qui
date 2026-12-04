@@ -392,7 +392,8 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 
 	if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, deleteTargets, false, restoreActor); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Strs("hashes", deleteTargets).Msg("Restore: bulk torrent delete failed, retry individually")
-		for _, hash := range deleteTargets {
+		for i, hash := range deleteTargets {
+			tracker.reached(len(plan.Torrents.Add) + len(plan.Torrents.Update) + i)
 			if err := ctx.Err(); err != nil {
 				return warnings, err
 			}
