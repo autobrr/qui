@@ -758,7 +758,9 @@ export function InstanceBackups() {
       }
     } catch (error) {
       if (error instanceof APIError && error.status === 409) {
-        executeRestore.reset()
+        if (reqId === restorePlanReqRef.current) {
+          executeRestore.reset()
+        }
         toast.error(t("backups.restore.alreadyRunning"))
         return
       }
