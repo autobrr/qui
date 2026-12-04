@@ -993,6 +993,24 @@ describe("display profiles", () => {
     expect(getDisplayProfiles().profiles.some((candidate) => candidate.id === laptop)).toBe(false)
   })
 
+  it("the restore gives the profile a free name when another profile took its name after the delete", () => {
+    const phone = createDisplayProfile("Phone")
+    const laptop = createDisplayProfile("Laptop")
+    const long = createDisplayProfile("A name that is exactly 32 chars!")
+    const restorePhone = deleteDisplayProfile(phone)
+    const restoreLong = deleteDisplayProfile(long)
+    renameDisplayProfile(laptop, "phone")
+    createDisplayProfile("A name that is exactly 32 chars!")
+
+    const restoredPhone = restorePhone()
+    const restoredLong = restoreLong()
+
+    const names = getDisplayProfiles().profiles.map((profile) => profile.name)
+    expect(getDisplayProfiles().profiles.find((profile) => profile.id === restoredPhone)?.name).toBe("Phone 2")
+    expect(getDisplayProfiles().profiles.find((profile) => profile.id === restoredLong)?.name).toBe("A name that is exactly 32 char 2")
+    expect(new Set(names.map((name) => name.toLocaleLowerCase())).size).toBe(names.length)
+  })
+
   it("a browser on a profile that another browser deleted moves to Default, drops its unsaved writes, and keeps the outbox right", async () => {
     writeClientSetting("qui-sidebar-icon-only", false)
     const laptop = createDisplayProfile("Laptop")
