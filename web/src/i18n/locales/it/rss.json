@@ -63,6 +63,7 @@
     "noFilters": "Nessun filtro",
     "smartBadge": "Intelligente",
     "previewMatches": "Anteprima corrispondenze",
+    "previewNote": "Come il salvataggio, un'anteprima fa ricontrollare a qBittorrent gli articoli non letti, quindi una regola attiva può avviare un download.",
     "editRule": "Modifica regola",
     "removeRule": "Rimuovi regola…",
     "emptyTitle": "Aggiungi una regola di download automatico",
