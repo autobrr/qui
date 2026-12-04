@@ -5,6 +5,7 @@
 
 import { RSSPage } from "@/pages/RSSPage"
 import { createFileRoute } from "@tanstack/react-router"
+import type { Dispatch, SetStateAction } from "react"
 import { z } from "zod"
 
 const rssSearchSchema = z.object({
@@ -32,9 +33,9 @@ function RSSRoute() {
     })
   }
 
-  const handleFeedSelect = (feedPath: string | undefined) => {
+  const handleFeedSelect: Dispatch<SetStateAction<string | undefined>> = (feedPath) => {
     navigate({
-      search: (prev) => ({ ...prev, feedPath }),
+      search: (prev) => ({ ...prev, feedPath: typeof feedPath === "function" ? feedPath(prev.feedPath) : feedPath }),
       replace: true,
     })
   }

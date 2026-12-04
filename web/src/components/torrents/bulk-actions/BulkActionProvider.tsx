@@ -168,7 +168,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     },
   })
 
-  const mutateDelete = useBulkDelete(blockCrossSeedHashes)
+  const hasActionTarget = useCallback(() => Boolean(publishedRef.current?.actionTarget.count), [])
+  const mutateDelete = useBulkDelete(blockCrossSeedHashes, hasActionTarget)
 
   const { mutate: mutateTags } = useMutation({
     mutationFn: async ({ scope, plan, request }: TagRequest) => {
