@@ -685,7 +685,7 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 				resp := &SearchResponse{
 					Results:             results,
 					Total:               total,
-					Partial:             len(missing) > 0,
+					Partial:             true,
 					MissingIndexerIDs:   missing,
 					JobID:               jobID,
 					RequestedIndexerIDs: requestedIndexerIDs,
