@@ -681,10 +681,12 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 					Int("cached_results", len(cachedResults)).
 					Msg("Returning cached torznab search results after search failure")
 				results, total := responseSearchResults(cachedResults, req.Offset, req.Limit, req.ReturnAllResults)
+				missing := missingIndexerIDs(requestedIndexerIDs, cachedIndexerCoverage)
 				resp := &SearchResponse{
 					Results:             results,
 					Total:               total,
-					Partial:             true,
+					Partial:             len(missing) > 0,
+					MissingIndexerIDs:   missing,
 					JobID:               jobID,
 					RequestedIndexerIDs: requestedIndexerIDs,
 					CoveredIndexerIDs:   cachedIndexerCoverage,
@@ -701,7 +703,8 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 			return
 		}
 		effectiveCoverage := mergeIndexerCoverage(cachedIndexerCoverage, networkCoverage)
-		partial := len(intersectIndexerIDs(effectiveCoverage, requestedIndexerIDs)) < len(requestedIndexerIDs)
+		missing := missingIndexerIDs(requestedIndexerIDs, effectiveCoverage)
+		partial := len(missing) > 0
 
 		networkConverted := s.convertResults(allResults)
 		combined := make([]SearchResult, 0, len(cachedResults)+len(networkConverted))
@@ -717,6 +720,7 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 			Results:             pageResults,
 			Total:               total,
 			Partial:             partial,
+			MissingIndexerIDs:   missing,
 			JobID:               jobID,
 			RequestedIndexerIDs: requestedIndexerIDs,
 			CoveredIndexerIDs:   effectiveCoverage,
@@ -825,14 +829,16 @@ func (s *Service) Recent(ctx context.Context, limit, offset int, indexerIDs []in
 			return
 		}
 
-		partial := len(coverage) < len(indexersToSearch)
+		missing := missingIndexerIDs(collectIndexerIDs(indexersToSearch), coverage)
+		partial := len(missing) > 0
 		searchResults := s.convertResults(results)
 
 		resp := &SearchResponse{
-			Results: searchResults,
-			Total:   len(searchResults),
-			Partial: partial,
-			JobID:   jobID,
+			Results:           searchResults,
+			Total:             len(searchResults),
+			Partial:           partial,
+			MissingIndexerIDs: missing,
+			JobID:             jobID,
 		}
 		if partial {
 			log.Debug().
@@ -1390,6 +1396,12 @@ func intersectIndexerIDs(a, b []int) []int {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+func missingIndexerIDs(requested, covered []int) []int {
+	return slices.DeleteFunc(slices.Clone(requested), func(id int) bool {
+		return slices.Contains(covered, id)
+	})
 }
 
 func excludeIndexers(indexers []*models.TorznabIndexer, exclude []int) []*models.TorznabIndexer {

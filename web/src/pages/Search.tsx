@@ -273,6 +273,7 @@ export function Search() {
                     cache={shown.response.cache}
                     partial={shown.response.partial === true}
                     jobId={shown.response.jobId}
+                    missingIndexerIds={shown.response.missingIndexerIds}
                     onRetryMissing={retryMissing}
                     added={added}
                     categoryName={categoryName}

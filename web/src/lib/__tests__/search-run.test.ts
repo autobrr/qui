@@ -40,6 +40,15 @@ describe("search runs", () => {
     expect(merged.results.map(each => each.guid)).toEqual(["a", "new"])
     expect(merged).toMatchObject({ total: 2, partial: false, jobId: 9, cache: base.cache })
   })
+
+  it("keeps the answer incomplete while an indexer that was not asked again is still missing", () => {
+    const base: TorznabSearchResponse = { results: [result(1, "a")], total: 1, partial: true, missingIndexerIds: [2, 3], jobId: 7 }
+    const next: TorznabSearchResponse = { results: [result(3, "new")], total: 1, jobId: 9 }
+
+    expect(mergeRetry(base, next, [3])).toMatchObject({ partial: true, missingIndexerIds: [2] })
+    expect(mergeRetry({ ...base, missingIndexerIds: [3] }, next, [3])).toMatchObject({ partial: false, missingIndexerIds: [] })
+    expect(mergeRetry(base, { ...next, partial: true, missingIndexerIds: [3] }, [3])).toMatchObject({ partial: true, missingIndexerIds: [2, 3] })
+  })
 })
 
 describe("added results", () => {

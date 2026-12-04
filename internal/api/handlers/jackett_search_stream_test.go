@@ -113,3 +113,50 @@ func TestSearchStreamSendsEachIndexerWhenItAnswersAndTheFullAnswerLast(t *testin
 	_, err = reader.ReadByte()
 	require.Error(t, err, "the stream ends after the done line")
 }
+
+func TestSearchStreamDoneLineNamesTheIndexersThatDidNotAnswer(t *testing.T) {
+	answering := streamIndexer(t, "Live.Movie.2025.1080p-GRP", "5", nil)
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("t") == "caps" {
+			_, _ = w.Write([]byte(streamCaps))
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(failing.Close)
+
+	store := newTorznabStore(t)
+	_, err := store.CreateWithIndexerID(t.Context(), "Answering", answering.URL, "answering", "key", nil, nil, true, 0, 30, models.TorznabBackendJackett)
+	require.NoError(t, err)
+	failingIndexer, err := store.CreateWithIndexerID(t.Context(), "Failing", failing.URL, "failing", "key", nil, nil, true, 0, 30, models.TorznabBackendJackett)
+	require.NoError(t, err)
+	handler := NewJackettHandler(jackett.NewService(store), store)
+	server := httptest.NewServer(http.HandlerFunc(handler.SearchStream))
+	t.Cleanup(server.Close)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL, strings.NewReader(`{"query":"movie 2025","categories":[2000]}`))
+	require.NoError(t, err)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	type doneLine struct {
+		Type     string `json:"type"`
+		Response struct {
+			Partial           bool  `json:"partial"`
+			MissingIndexerIDs []int `json:"missingIndexerIds"`
+		} `json:"response"`
+	}
+	scanner := bufio.NewScanner(resp.Body)
+	var last doneLine
+	for scanner.Scan() {
+		var line doneLine
+		require.NoError(t, json.Unmarshal(scanner.Bytes(), &line), scanner.Text())
+		last = line
+	}
+	require.NoError(t, scanner.Err())
+	require.Equal(t, "done", last.Type)
+	require.True(t, last.Response.Partial)
+	require.Equal(t, []int{failingIndexer.ID}, last.Response.MissingIndexerIDs)
+}

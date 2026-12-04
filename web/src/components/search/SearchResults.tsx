@@ -49,6 +49,7 @@ interface SearchResultsProps extends ResultActions {
   cache?: TorznabSearchCacheMetadata | null
   partial: boolean
   jobId?: number
+  missingIndexerIds?: readonly number[]
   onRetryMissing?: (indexerIds: number[]) => void
   added?: AddedResults
   categoryName: CategoryName
@@ -92,7 +93,7 @@ function facetLabel(t: TFunction, facet: FacetKey, value: string): string {
   return discountLabel(t, Number(value)) ?? t("facets.normal")
 }
 
-export function SearchResults({ results, cache, partial, jobId, onRetryMissing, added = NO_ADDED, categoryName, sort, onSortChange, onRefresh, refreshReady, refreshCooldownUntil, searching = false, ...actions }: SearchResultsProps) {
+export function SearchResults({ results, cache, partial, jobId, missingIndexerIds, onRetryMissing, added = NO_ADDED, categoryName, sort, onSortChange, onRefresh, refreshReady, refreshCooldownUntil, searching = false, ...actions }: SearchResultsProps) {
   const { t } = useTranslation("search")
   const { formatDate } = useDateTimeFormatters()
   const [text, setText] = useState("")
@@ -166,7 +167,7 @@ export function SearchResults({ results, cache, partial, jobId, onRetryMissing, 
             <p className="text-sm tabular-nums">{t("results.count", { count: results.length })}</p>
           )}
           {cache && <CacheStatus cache={cache} />}
-          {partial && <PartialStatus jobId={jobId} retrying={searching} onRetry={ids => onRetryMissing?.(ids)} />}
+          {partial && <PartialStatus jobId={jobId} missingIndexerIds={missingIndexerIds} retrying={searching} onRetry={ids => onRetryMissing?.(ids)} />}
           <RefreshButton ready={refreshReady} cooldownUntil={refreshCooldownUntil} onRefresh={onRefresh} className="ml-auto" />
         </div>
         <div className="flex flex-col gap-2 @2xl:flex-row @2xl:items-center">

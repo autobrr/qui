@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { IndexerActivityStatus, IndexerWait, SchedulerTaskStatus, SearchHistoryEntry } from "@/types"
+import type { IndexerActivityStatus, IndexerWait, SchedulerTaskStatus, SearchHistoryEntry, TorznabIndexer } from "@/types"
 
 export type WaitingState = "running" | "queued" | "cooldown"
 
@@ -75,4 +75,9 @@ export function missingIndexers(entries: readonly SearchHistoryEntry[] | undefin
     seen.add(entry.indexerId)
     return [{ indexerId: entry.indexerId, name: entry.indexerName, status: entry.status, error: entry.errorMessage, wait: entry.wait }]
   })
+}
+
+export function namedMissingIndexers(ids: readonly number[], fromHistory: readonly MissingIndexer[], indexers: readonly Pick<TorznabIndexer, "id" | "name">[] | undefined): MissingIndexer[] {
+  const rows = new Map(fromHistory.map(each => [each.indexerId, each]))
+  return ids.map(id => rows.get(id) ?? { indexerId: id, name: indexers?.find(indexer => indexer.id === id)?.name ?? String(id), status: "error" })
 }
