@@ -272,6 +272,19 @@ describe("InstanceSSHPanel", () => {
     expect(screen.getByText("preferences.ssh.test.unpinnedAtRest")).not.toBeNull()
   })
 
+  it("drops the answer of a test that was running when the endpoint changed under the panel", async () => {
+    let answer: (response: SSHTestResponse) => void = () => {}
+    mocks.api.testSSH.mockReturnValue(new Promise<SSHTestResponse>(resolve => { answer = resolve }))
+    const { rerender } = render(<InstanceSSHPanel instance={storedInstance} />)
+    fireEvent.click(screen.getByText("preferences.ssh.buttons.test"))
+
+    rerender(<InstanceSSHPanel instance={{ ...storedInstance, sshHost: "other.example" }} />)
+    await waitFor(() => expect((document.getElementById("ssh-host") as HTMLInputElement).value).toBe("other.example"))
+    await act(async () => answer({ status: "unpinned", hostKey: "AAAA", fingerprint: "SHA256:abc" }))
+
+    expect(document.querySelector("[data-ssh-status]")).toBeNull()
+  })
+
   it("a refused clear shows the server text inline", async () => {
     mocks.api.clearSSHCredentials.mockRejectedValue(new APIError("Disable hardlink or reflink mode on this instance before removing its SSH credentials", 400))
     render(<InstanceSSHPanel instance={storedInstance} />)
