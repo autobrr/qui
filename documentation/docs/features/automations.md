@@ -633,7 +633,7 @@ If you enable "Include hardlinked copies" (available only with `deleteWithFilesI
 
 qui follows both hardlinks and shared file paths until it finds every affected torrent. If a hardlinked episode shares its path with a season pack, qui includes the pack and its other cross-seeds. If a file check fails, qui skips the entire deletion group.
 
-- **Requires**: You must enable Local Filesystem Access on the instance. The option is not available on a [remote instance](./ssh-access.md).
+- **Requires**: You must enable Local file access on the instance. The option is not available on a [remote instance](./ssh-access.md).
 - **Safe scope**: qui includes only hardlinks fully contained within qBittorrent's torrent set. qui never follows hardlinks to files outside qBittorrent (for example, your media library).
 - **Preview**: The preview marks hardlink-expanded torrents as "Cross-seed (hardlinked)".
 - **Free Space projection**: If you use Free Space conditions, qui deduplicates hardlink groups in the space projection. Torrents that share the same physical files count once.
@@ -1087,7 +1087,7 @@ If you use both fields together, you can distinguish cross-instance hardlinks fr
 
 `HARDLINK_SCOPE_CROSS` requires:
 
-1. **Local Filesystem Access** enabled on **all** instances whose files you want considered. qui skips instances without this access. Their files are not scanned, and unresolved hardlinks show as `outside_qbittorrent`.
+1. **Local file access** enabled on **all** instances whose files you want considered. qui skips instances without this access. Their files are not scanned, and unresolved hardlinks show as `outside_qbittorrent`.
 2. **Same filesystem** across all instances. Hardlinks cannot cross filesystem boundaries.
 3. **Matching paths in Docker**: The same volume mount requirements as `HARDLINK_SCOPE`, applied to every instance.
 
@@ -1207,7 +1207,7 @@ The `Has Missing Files` field detects whether any file of a completed torrent is
 - If **any** file is missing from its expected path, this condition returns `true`.
 
 :::note
-Requires filesystem access on the instance: "Local filesystem access", or [SSH access](./ssh-access.md) for a remote instance. On a remote instance, qui looks for the files on the remote machine. If the connection drops during the check, the torrents that qui did not check stay unknown until the next run.
+Requires filesystem access on the instance: "Local file access", or [SSH access](./ssh-access.md) for a remote instance. On a remote instance, qui looks for the files on the remote machine. If the connection drops during the check, the torrents that qui did not check stay unknown until the next run.
 :::
 
 ## Important behavior
@@ -1348,7 +1348,7 @@ By default, Free Space uses qBittorrent's reported free space, based on its defa
 | Allowance on a path | Subtracts the size of the files under a path from an allowance that you enter |
 
 :::note
-Path on server requires filesystem access on the instance: "Local Filesystem Access", or [SSH access](./ssh-access.md) for a remote instance. With SSH access, qui reads the free space on the remote machine, and the server must report free space (see [Read the test result](./ssh-access.md#read-the-test-result)). If qui cannot reach the remote machine, the run fails and sends a notification. qui does not use the value from qBittorrent instead, because that value can come from a different disk.
+Path on server requires filesystem access on the instance: "Local file access", or [SSH access](./ssh-access.md) for a remote instance. With SSH access, qui reads the free space on the remote machine, and the server must report free space (see [Read the test result](./ssh-access.md#read-the-test-result)). If qui cannot reach the remote machine, the run fails and sends a notification. qui does not use the value from qBittorrent instead, because that value can come from a different disk.
 
 Path on the qBittorrent host needs no filesystem access. qBittorrent measures the free space, so the disk must exist only on the qBittorrent host. It needs qBittorrent 5.3 (WebAPI 2.15.2) or later. On older instances, the UI disables the option.
 :::
@@ -1371,7 +1371,7 @@ On a shared seedbox, the free space of the disk is not the space that you may fi
 - If qui cannot read a folder or a file under the path, the run fails and sends a notification.
 
 :::note
-Allowance on a path needs "Local Filesystem Access", or a remote instance where qui can run commands on the host (see [SSH access](./ssh-access.md#read-the-test-result)). On a remote instance where qui only has SFTP, qui cannot tell a hardlinked file from a second copy, so the source is not available. It is also not available on Windows with local access.
+Allowance on a path needs "Local file access", or a remote instance where qui can run commands on the host (see [SSH access](./ssh-access.md#read-the-test-result)). On a remote instance where qui only has SFTP, qui cannot tell a hardlinked file from a second copy, so the source is not available. It is also not available on Windows with local access.
 :::
 
 :::note
@@ -1390,7 +1390,7 @@ The Workflows card has a **Global** row at the top, above the instance rows. It 
 
 A Global workflow has one value for each path and setting on every instance. There are no per-instance overrides, and you cannot pick which instances it covers. Instances that are turned off in qui are skipped.
 
-The menu of a Global workflow has **Edit**, **Run dry-run now**, **Run now**, **Duplicate**, **Edit as JSON**, **Export JSON**, and **Delete**. It has no **Copy to...** and no **Move to Global**.
+The menu of a Global workflow has **Run dry-run now**, **Run now**, **Duplicate**, **Edit as JSON**, **Copy as JSON**, and **Delete**. It has no **Copy to...** and no **Move to Global**.
 
 ### Order and intervals
 
@@ -1436,7 +1436,7 @@ Turn the moved workflow on in the **Global** row when you are ready.
 
 A rule can move as JSON. The workflow menu has two JSON entries, and **Import** and **Export** sit in the header of the Workflows card:
 
-- **Export JSON** copies the rule to the clipboard.
+- **Copy as JSON** copies the rule to the clipboard.
 - **Edit as JSON** opens the rule's JSON in an editor. Save updates the rule in place. The rule keeps its enabled state and its position in the list.
 
 The JSON carries the name, the tracker fields, the conditions, the sorting config, the free space source, the interval, dry-run, and notify. It does not carry the id, the instance id, the enabled state, or the sort order. The export omits `intervalSeconds` at the default 15 minutes, `dryRun` when off, and `notify` when on; when you remove one of these keys, the rule goes back to that default.
@@ -1469,7 +1469,7 @@ If you edit a rule and do not change its conditions, qui does not run these cond
 You can pass workflows as files, pasted JSON, or both in one import:
 
 - **Choose files** takes one or more `.json` files at once.
-- **Or paste JSON** takes pasted JSON in an editor that highlights syntax errors.
+- **Paste JSON** takes pasted JSON in an editor that highlights syntax errors.
 
 Each file or paste can be one workflow, a list of workflows, or a Rule file (an object with `quiWorkflows`). Anything else is one failed line. A list item that is not a workflow fails on its own line, and the other items still import.
 
@@ -1501,7 +1501,7 @@ qui checks each imported workflow as strictly as **Edit as JSON** does, with the
 
 ### Export and the Rule file
 
-**Export** in the header of the Workflows card opens **Export workflows**: one checkbox row for Global and each instance with its workflow count, all ticked. **Download** writes one file, `qui-workflows-<YYYY-MM-DD>.json`.
+**Export** in the header of the Workflows card opens **Export workflows**: one checkbox row for Global and each instance with its workflow count, all ticked. The download button names the number of ticked workflows, for example **Download 12 workflows**. It writes one file, `qui-workflows-<YYYY-MM-DD>.json`.
 
 The file is a Rule file (one JSON object):
 
@@ -1510,7 +1510,7 @@ The file is a Rule file (one JSON object):
 - `instances` holds one part per ticked instance, with its `name` and its `workflows`.
 - Workflows keep their order within each part.
 
-Each workflow inside is the same JSON that **Export JSON** copies for one workflow. The file holds no workflow or instance IDs of its own. Instance and program IDs inside actions stay as they are; Import turns those actions off. **Export JSON** in the menu of one workflow still copies that one workflow as plain JSON.
+Each workflow inside is the same JSON that **Copy as JSON** copies for one workflow. The file holds no workflow or instance IDs of its own. Instance and program IDs inside actions stay as they are; Import turns those actions off. **Copy as JSON** in the menu of one workflow still copies that one workflow as plain JSON.
 
 ```json
 {

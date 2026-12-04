@@ -752,5 +752,8 @@
       "cannotWrite": "qui no pot escriure a la carpeta d'aquesta instància"
     },
     "markerHint": "Un muntatge de xarxa (NFS) pot mostrar una llista de carpetes antiga fins a 60 segons. Espera un minut i torna a provar."
+  },
+  "form": {
+    "unsavedShort": "Sense desar"
   }
 }

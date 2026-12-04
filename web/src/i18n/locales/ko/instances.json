@@ -437,8 +437,7 @@
     },
     "reannounce": {
       "title": "재요청 구성",
-      "saveChanges": "변경 사항 저장",
-      "saving": "저장 중..."
+      "saveChanges": "변경 사항 저장"
     },
     "orphanScan": {
       "configureTitle": "고아 항목 스캔 구성",
@@ -470,12 +469,8 @@
       "description": "조건부 규칙으로 토렌트 관리를 자동화합니다.",
       "noInstancesDescription": "구성된 인스턴스가 없습니다. 이 서비스를 사용하려면 설정에서 인스턴스를 추가하세요.",
       "activeCount": "{{enabled}}/{{total}} 활성",
-      "today": "오늘 {{count}}개",
       "failed": "실패 {{count}}개",
       "outcomeFailed": "실패",
-      "failedToLoadRules": "규칙을 불러오지 못했습니다",
-      "checkConnection": "인스턴스 연결을 확인하세요.",
-      "loadingRules": "규칙 불러오는 중...",
       "noAutomationsConfigured": "아직 구성된 자동화가 없습니다.",
       "addFirstRule": "첫 번째 규칙 추가",
       "import": "가져오기",
@@ -496,12 +491,10 @@
       "deleteAll": "모두 삭제",
       "cancel": "취소",
       "filterPlaceholder": "이름, 해시 또는 규칙",
-      "failedToLoadActivity": "활동을 불러오지 못했습니다",
-      "loadingActivity": "활동 불러오는 중...",
       "noMatchingEvents": "일치하는 이벤트를 찾을 수 없습니다.",
       "noActivityYet": "아직 기록된 활동이 없습니다.",
       "tryDifferentSearch": "다른 검색어를 시도하거나 필터를 지우세요.",
-      "eventsWillAppear": "자동화가 토렌트를 삭제하면 여기에 이벤트가 표시됩니다.",
+      "eventsWillAppear": "이 인스턴스 워크플로의 실행과 모의 실행이 여기에 표시됩니다. 워크플로 메뉴에서 시작하세요.",
       "loadMore": "더 불러오기({{remaining}}개 남음)",
       "dryRun": "모의 실행",
       "removed": "제거됨",
@@ -537,8 +530,7 @@
       "runDryRunNow": "지금 모의 실행",
       "duplicate": "복제",
       "copyTo": "복사 대상...",
-      "editJSON": "JSON으로 편집",
-      "exportJSON": "JSON 내보내기",
+      "editJSON": "JSON으로 편집…",
       "dragToReorder": "드래그하여 워크플로 순서 변경",
       "ruleActions": "{{name}} 작업",
       "editRule": "{{name}} 편집",
@@ -571,7 +563,7 @@
         },
         "fullError": "전체 오류",
         "addRule": "전역 워크플로 추가",
-        "moveToGlobal": "전역으로 이동",
+        "moveToGlobal": "전역으로 이동…",
         "nameMarked": "{{name}} (전역)",
         "pendingHere": "여기서 토렌트 삭제를 기다리는 전역 워크플로:",
         "pendingLine": "{{name}}: {{waiting}}",
@@ -584,7 +576,8 @@
           "turnedOff": "꺼져 있습니다. 준비되면 전역 행에서 켜세요.",
           "sameName": "다른 인스턴스에 있는 같은 이름의 워크플로:",
           "sameNameLine": "{{instance}}의 {{name}}"
-        }
+        },
+        "wontRunHere": "(여기서 실행되지 않음)"
       },
       "actions": {
         "ratioLimit": "비율 제한",
@@ -676,7 +669,7 @@
         "description": "가져온 워크플로는 꺼진 상태로 시작합니다.",
         "chooseFiles": "파일 선택",
         "noFiles": "선택한 파일 없음",
-        "pasteLabel": "또는 JSON 붙여넣기",
+        "pasteLabel": "JSON 붙여넣기",
         "placeholder": "워크플로 하나 또는 워크플로 목록을 붙여넣으세요",
         "pasted": "붙여넣은 JSON",
         "targetLabel": "가져올 위치",
@@ -725,7 +718,8 @@
         "skipped": {
           "part_other": "워크플로 {{count}}개가 있는 건너뛴 부분",
           "unknownKey": "알 수 없는 키, 건너뜀"
-        }
+        },
+        "importingCount": "{{total}}개 중 {{done}}개 가져오는 중…"
       },
       "workflowExport": {
         "title": "워크플로 내보내기",
@@ -735,7 +729,9 @@
         "loading": "불러오는 중...",
         "loadFailed": "불러오지 못함",
         "cancel": "취소",
-        "download": "다운로드"
+        "downloadCount_one": "워크플로 {{count}}개 다운로드",
+        "downloadCount_other": "워크플로 {{count}}개 다운로드",
+        "nothingToDownload": "선택한 인스턴스에 워크플로가 없습니다."
       },
       "editJsonDialog": {
         "title": "\"{{name}}\" JSON으로 편집",
@@ -746,7 +742,6 @@
         "save": "저장"
       },
       "toast": {
-        "workflowDeleted": "워크플로가 삭제되었습니다",
         "deleteAutomationFailed": "자동화를 삭제하지 못했습니다",
         "toggleRuleFailed": "규칙을 전환하지 못했습니다",
         "dryRunCompleted": "\"{{name}}\"의 모의 실행이 완료되었습니다",
@@ -756,7 +751,6 @@
         "switchViewFailed": "미리 보기 보기를 전환하지 못했습니다",
         "workflowCopied": "워크플로가 클립보드에 복사되었습니다",
         "copyFailed": "클립보드에 복사하지 못했습니다",
-        "createdWorkflow": "\"{{name}}\"을(를) 생성했습니다",
         "copiedWorkflow": "\"{{name}}\"을(를) {{instance}}(으)로 복사했습니다",
         "updatedWorkflow": "\"{{name}}\" 업데이트됨",
         "createFailed": "워크플로를 생성하지 못했습니다",
@@ -764,14 +758,27 @@
         "exportedTorrents": "토렌트 {{count}}개를 CSV로 내보냈습니다",
         "exportFailed": "미리 보기를 내보내지 못했습니다",
         "deletedActivityEntries": "활동 항목 {{count}}개를 삭제했습니다",
-        "deleteActivityFailed": "활동을 삭제하지 못했습니다"
+        "deleteActivityFailed": "활동을 삭제하지 못했습니다",
+        "showResult": "결과 보기",
+        "dryRunRunning": "\"{{name}}\" 모의 실행 중…",
+        "exportProgress": "토렌트 {{total}}개 중 {{done}}개 내보내는 중…"
       },
       "exported": "내보냄",
       "transferStarted": "시작됨",
-      "skipped": "건너뜀"
+      "skipped": "건너뜀",
+      "deleteEntries": "항목 삭제",
+      "running": "실행 중",
+      "saving": "저장 중",
+      "moreActions": "추가 작업",
+      "enableWorkflow": "{{name}} 사용",
+      "copyJSON": "JSON으로 복사",
+      "deleteMenu": "삭제…",
+      "deletedToday": "오늘 삭제: {{count}}",
+      "allInstancesOffDescription": "모든 인스턴스가 꺼져 있습니다. 워크플로를 실행하려면 설정에서 하나를 켜세요.",
+      "openInstanceSettings": "인스턴스 설정 열기"
     },
     "runWorkflowNow": {
-      "action": "지금 실행",
+      "action": "지금 실행…",
       "title": "\"{{name}}\"을(를) 지금 실행할까요?",
       "description": "qui가 저장된 워크플로를 지금 한 번 실행하고 일치하는 토렌트에 작업을 적용합니다. 워크플로가 비활성화되어 있어도 실행됩니다.",
       "dryRunDescription": "이 워크플로는 모의 실행으로 설정되어 있어 qui는 수행할 작업만 기록합니다. 토렌트는 변경되지 않습니다.",
@@ -787,7 +794,8 @@
         "inProgress": "다른 실행이 진행 중입니다. 잠시 후 다시 시도하세요.",
         "failed": "워크플로를 실행하지 못했습니다",
         "skipped": "\"{{name}}\"이(가) 실행되지 않았습니다. 활동 로그를 확인하세요."
-      }
+      },
+      "noDeletes": "지금은 삭제 작업에 해당하는 토렌트가 없습니다."
     },
     "workflowPreview": {
       "loadingPreview": "미리 보기 불러오는 중. 시간이 걸릴 수 있습니다...",
@@ -851,9 +859,7 @@
       "summaryGrace": "유예 {{grace}}분",
       "summaryInterval": "간격 {{interval}}시간",
       "summaryMax": "최대 {{max}}개 항목",
-      "loading": "불러오는 중...",
       "itemsSummary_other": "항목 {{count}}개 ({{size}})",
-      "cancel": "취소",
       "autoCleanupEnabled": "자동 정리 활성화됨 (≤{{max}}개 파일)",
       "autoCleanupDisabled": "자동 정리 비활성화됨",
       "autoCleanupRemote": "이 원격 인스턴스는 자동 정리 없음",
@@ -868,6 +874,7 @@
       "scannedPaths": "선택한 검사 경로 ({{total}})",
       "scanPathsLoading": "검사 경로를 불러오는 중...",
       "scanPathsLoadFailed": "검사 경로를 불러오지 못했습니다",
+      "runsLoadFailed": "스캔을 불러오지 못했습니다",
       "zeroOrphans": "고아 항목 0개",
       "deletedStats": "{{deleted}} 삭제됨 · {{size}}",
       "deletedFiles_other": "파일 {{count}}개",
@@ -886,19 +893,39 @@
       "statusFailed": "실패",
       "statusCanceled": "취소됨",
       "toast": {
-        "scanningEnabled": "예약 스캔이 활성화되었습니다",
-        "scanningDisabled": "예약 스캔이 비활성화되었습니다",
         "updateFailed": "업데이트 실패",
         "updateFailedDescription": "설정을 업데이트할 수 없습니다",
         "scanStarted": "스캔이 시작되었습니다",
         "scanStartFailed": "스캔을 시작하지 못했습니다",
         "scanCanceled": "스캔이 취소되었습니다",
-        "cancelFailed": "취소하지 못했습니다"
+        "cancelFailed": "취소하지 못했습니다",
+        "discardFailed": "결과를 버리지 못했습니다"
       },
       "errorMessage": "오류 메시지",
       "scanPaths": "검사 경로",
       "noFilesystemAccess": "파일시스템 접근 없음",
-      "noFilesystemAccessTooltip": "고아 항목 스캔에는 이 인스턴스의 파일에 대한 접근이 필요합니다. 인스턴스 설정에서 \"로컬 파일시스템 접근\"을 활성화하거나 SSH 접근을 설정하세요."
+      "noFilesystemAccessTooltip": "고아 항목 스캔에는 이 인스턴스의 파일에 대한 접근이 필요합니다. 인스턴스 설정에서 \"로컬 파일시스템 접근\"을 활성화하거나 SSH 접근을 설정하세요.",
+      "scanningPaths_one": "경로 {{count}}개 스캔 중",
+      "scanningPaths_other": "경로 {{count}}개 스캔 중",
+      "deletingItems_one": "항목 {{count}}개 삭제 중",
+      "deletingItems_other": "항목 {{count}}개 삭제 중",
+      "scanNowBlocked": "이미 스캔이 실행 중입니다",
+      "cancelScan": "스캔 취소…",
+      "discardResults": "결과 버리기…",
+      "showOlderScans": "이전 스캔 표시",
+      "cancelConfirm": {
+        "title": "이 스캔을 취소할까요?",
+        "description": "스캔이 바로 멈추며 파일은 삭제되지 않습니다. 언제든 새 스캔을 시작할 수 있습니다.",
+        "keep": "계속 스캔",
+        "confirm": "스캔 취소"
+      },
+      "discardConfirm": {
+        "title": "스캔 결과를 버릴까요?",
+        "description_one": "고아 항목 {{count}}개 목록이 사라집니다. 파일은 삭제되지 않으며 다음 스캔에서 다시 찾습니다.",
+        "description_other": "고아 항목 {{count}}개 목록이 사라집니다. 파일은 삭제되지 않으며 다음 스캔에서 다시 찾습니다.",
+        "keep": "결과 유지",
+        "confirm": "결과 버리기"
+      }
     },
     "orphanScanPreview": {
       "title": "고아 항목 미리 보기",
@@ -910,13 +937,11 @@
       "size": "크기",
       "modified": "수정됨",
       "status": "상태",
-      "loadingFiles": "불러오는 중…",
       "noItems": "표시할 내용이 없습니다.",
       "showing": "{{total}}개 중 {{shown}}개 표시",
       "loadMore": "더 불러오기",
       "exportCSV": "CSV 내보내기",
       "close": "닫기",
-      "deleteItems": "삭제",
       "remoteDeleteUnavailable": "원격 인스턴스가 파일 식별 정보를 제공하지 않거나 스캔이 모든 파일의 식별 정보를 읽지 못해 이 스캔으로는 삭제할 수 없습니다. 목록을 내보낸 후 서버에서 직접 파일을 삭제하세요.",
       "localDeleteUnavailable": "스캔이 모든 파일의 식별 정보를 읽지 못해(예: 읽을 수 없는 폴더나 권한 문제) 이 스캔으로는 삭제할 수 없습니다. 목록을 내보내거나 폴더 권한을 수정한 후 새 스캔을 실행하세요.",
       "statusLabels": {
@@ -932,7 +957,10 @@
         "exportedItems_other": "항목 {{count}}개를 CSV로 내보냈습니다",
         "exportFailed": "내보내지 못했습니다"
       },
-      "directory": "디렉터리"
+      "directory": "디렉터리",
+      "exporting": "{{total}}개 중 {{done}}개 내보내는 중",
+      "deleteItems_one": "항목 {{count}}개 삭제 ({{size}})",
+      "deleteItems_other": "항목 {{count}}개 삭제 ({{size}})"
     },
     "orphanScanSettings": {
       "settingsTitle": "설정",
@@ -979,13 +1007,12 @@
       "ignorePaths": "무시 경로",
       "ignorePathsTooltip": "스캔에서 제외할 경로입니다. 이 디렉터리의 파일은 절대 고아 파일로 표시되지 않습니다. 한 줄에 경로 하나를 입력하세요.",
       "ignorePathsPlaceholder": "/downloads/preserve\n/downloads/manual\n/data/keep",
-      "saving": "저장 중...",
-      "saveChanges": "변경 사항 저장",
       "toast": {
         "settingsSaved": "고아 항목 스캔이 업데이트되었습니다",
         "updateFailed": "업데이트 실패",
         "updateFailedDescription": "설정을 업데이트할 수 없습니다"
-      }
+      },
+      "scanIntervalOff": "예약 스캔이 켜져 있을 때 적용됩니다"
     },
     "completionOverview": {
       "title": "완료 시 자동 검색",
@@ -995,7 +1022,6 @@
       "description": "토렌트가 완료되는 순간 cross-seed 검색을 시작합니다.",
       "on": "켜짐",
       "off": "꺼짐",
-      "failedToLoadSettings": "설정을 불러오지 못했습니다. 페이지를 새로 고쳐 보세요.",
       "metadataWarning": "qBittorrent에서 카테고리와 태그를 불러올 수 없습니다. 사용자 지정 값을 직접 입력할 수 있습니다.",
       "indexerWarning": "Torznab 인덱서를 불러올 수 없습니다. 완료 검색은 사용 가능한 모든 인덱서를 사용합니다.",
       "noIndexersWarning": "활성화된 Torznab 인덱서를 찾을 수 없습니다. 설정 → 인덱서에서 하나 이상 활성화하세요.",
@@ -1026,9 +1052,9 @@
       "cannotToggle": "전환할 수 없음 - 설정을 불러오지 못했습니다",
       "cannotSave": "저장할 수 없음 - 설정을 불러오지 못했습니다",
       "toast": {
-        "settingsSaved": "설정이 저장되었습니다",
         "saveFailed": "설정을 저장하지 못했습니다"
-      }
+      },
+      "enableAction": "자동 검색 켜기"
     },
     "unregisteredDeleteFacts": {
       "since": "{{time}}부터 등록되지 않음",
@@ -1047,9 +1073,7 @@
       "ratio": "비율",
       "added": "추가됨",
       "original": "원본: {{domain}}",
-      "loading": "불러오는 중...",
       "noActivityTorrents": "이 항목에 저장된 토렌트 목록이 없습니다.",
-      "failedToLoad": "실행 세부 정보를 불러오지 못했습니다.",
       "noTorrents": "이 실행에 기록된 토렌트가 없습니다.",
       "torrentCount": "토렌트 {{count}}개",
       "torrentCount_other": "토렌트 {{count}}개",
@@ -1130,7 +1154,6 @@
       "form": {
         "instanceMissing": "인스턴스 누락",
         "settingsSaved": "설정이 저장되었습니다.",
-        "monitoringDisabled": "모니터링이 비활성화되었습니다",
         "updated": "트래커 모니터링이 업데이트되었습니다",
         "updateFailed": "업데이트 실패",
         "unableToUpdate": "설정을 업데이트할 수 없습니다",
@@ -1164,7 +1187,6 @@
         "selectTags": "태그 선택...",
         "trackerDomains": "트래커 도메인",
         "selectTrackerDomains": "트래커 도메인 선택...",
-        "saving": "저장 중...",
         "saveChanges": "변경 사항 저장",
         "refresh": "새로 고침",
         "activityEnabled": "재요청 시도 및 결과의 실시간 로그.",
@@ -1172,16 +1194,17 @@
         "trackersLabel": "트래커:",
         "reasonLabel": "이유:",
         "activityTab": "활동 로그",
-        "settingsTab": "설정"
+        "settingsTab": "설정",
+        "advanced": "고급",
+        "offHint": "타이밍과 범위를 설정하려면 모니터링을 켜세요."
       },
       "collapse": "접기",
       "expand": "펼치기",
       "toast": {
-        "monitoringEnabled": "모니터링이 활성화되었습니다",
-        "monitoringDisabled": "모니터링이 비활성화되었습니다",
         "updateFailed": "업데이트 실패",
         "updateFailedDescription": "설정을 업데이트할 수 없습니다"
-      }
+      },
+      "enableAction": "모니터링 켜기…"
     },
     "workflowDialog": {
       "editWorkflow": "워크플로 편집",
@@ -1251,7 +1274,8 @@
         "contentLayoutDefaultPlaceholder": "기본값(기본 설정 없음)",
         "contentLayoutDefault": "기본값",
         "skipChecking": "확인 건너뛰기",
-        "addPaused": "일시 정지 상태로 추가"
+        "addPaused": "일시 정지 상태로 추가",
+        "addInstance": "설정에서 인스턴스 추가"
       },
       "transfer": {
         "title": "인스턴스로 전송",
@@ -1278,7 +1302,8 @@
         "addFieldMultiplier": "필드 곱셈기 추가",
         "addBonus": "보너스 추가",
         "notSupportedForSimpleSort": "단순 정렬에서 지원되지 않음",
-        "notSupportedForScoreMultiplier": "점수 곱셈기에서 지원되지 않음"
+        "notSupportedForScoreMultiplier": "점수 곱셈기에서 지원되지 않음",
+        "removeScoreRule": "점수 규칙 제거"
       },
       "conditionsLabel": "조건(선택 사항)",
       "mixedActionConditions": "이 워크플로의 작업마다 조건이 따로 있습니다. 이제 qui는 워크플로마다 조건을 하나만 사용합니다. 저장하면 모든 작업에 위의 조건이 적용됩니다. 다른 조건을 유지하려면 먼저 조건마다 워크플로를 하나씩 만드세요.",
@@ -1301,7 +1326,9 @@
         "move": "이동",
         "externalProgram": "외부 프로그램 실행",
         "exportToInstance": "인스턴스로 내보내기",
-        "transferToInstance": "인스턴스로 전송"
+        "transferToInstance": "인스턴스로 전송",
+        "deleteRunsAlone": "삭제는 단독으로 실행됩니다. 먼저 다른 작업을 제거하세요.",
+        "deleteAloneHint": "삭제는 단독으로 실행됩니다. 다른 작업을 추가하려면 삭제를 제거하세요."
       },
       "option": {
         "noChange": "변경 없음",
@@ -1346,7 +1373,8 @@
         "aboutDisplayNames": "표시 이름 정보",
         "displayNameDescription": "원시 도메인 대신 트래커 사용자 지정의 친숙한 이름을 사용합니다(예: \"tracker.example.com\" 대신 \"MyTracker\").",
         "addAction": "태그 작업 추가",
-        "multipleActionsHelp": "다른 모드가 필요할 때 여러 태그 작업을 사용하세요(예: 동일한 워크플로에서 한 태그를 추가하고 다른 태그를 제거)."
+        "multipleActionsHelp": "다른 모드가 필요할 때 여러 태그 작업을 사용하세요(예: 동일한 워크플로에서 한 태그를 추가하고 다른 태그를 제거).",
+        "loadingTags": "태그 불러오는 중…"
       },
       "category": {
         "moveToCategory": "카테고리로 이동",
@@ -1417,7 +1445,9 @@
           "pathRequired": "\"서버의 경로\"를 사용할 때는 경로가 필요합니다.",
           "filesystemAccessRequired": "경로 기반 여유 공간 소스에는 로컬 또는 SSH 파일시스템 접근이 필요합니다.",
           "allowanceRequired": "0보다 큰 허용 용량을 입력하세요.",
-          "allowanceAccessRequired": "허용 용량 소스에는 로컬 파일시스템 접근 또는 셸이 있는 SSH 접근이 필요합니다."
+          "allowanceAccessRequired": "허용 용량 소스에는 로컬 파일시스템 접근 또는 셸이 있는 SSH 접근이 필요합니다.",
+          "remedyUseDefault": "소스를 기본값(qBittorrent)으로 바꾸세요.",
+          "remedySetUpAccess": "인스턴스 설정에서 로컬 또는 SSH 파일시스템 접근을 설정하거나 소스를 기본값(qBittorrent)으로 바꾸세요."
         },
         "pathSourceFilesystemAccessRequired": "서버의 경로(로컬 또는 SSH 접근 필요)",
         "allowanceSource": "경로의 허용 용량",
@@ -1439,7 +1469,6 @@
         "aria": "그룹화 구성 정보",
         "tooltip": "GROUP_SIZE 및 IS_GROUPED는 이제 조건 행마다 그룹화를 선택합니다. 해당 선택기를 위한 선택적 사용자 지정 그룹을 여기에 정의하세요.",
         "description": "각 GROUP_SIZE / IS_GROUPED 조건 행에서 직접 그룹을 선택하세요. 기본 제공 그룹은 항상 사용 가능하며, 아래의 사용자 지정 그룹은 선택 사항입니다.",
-        "builtInTitle": "기본 제공 그룹",
         "customGroupsTitle": "사용자 지정 그룹(그룹화된 조건 선택기 및 작업 그룹 ID에서 사용 가능)",
         "keys": "키: {{keys}}",
         "addCustomGroup": "사용자 지정 그룹 추가",
@@ -1467,7 +1496,9 @@
             "label": "하드링크 시그니처",
             "description": "하드링크를 통해 동일한 물리 파일을 공유하는 토렌트 그룹화(로컬 파일시스템 접근 필요)"
           }
-        }
+        },
+        "builtInCount_one": "기본 제공 그룹 ({{count}})",
+        "builtInCount_other": "기본 제공 그룹 ({{count}})"
       },
       "interval": {
         "default": "기본값(15분)",
@@ -1484,7 +1515,8 @@
         "custom": "사용자 지정({{seconds}}초)",
         "cooldownAria": "여유 공간 대기 시간 정보",
         "cooldownDescription": "파일을 제거한 후, qui는 qBittorrent이 디스크 여유 공간을 새로 고칠 수 있도록 여유 공간 삭제를 다시 실행하기 전에 약 5분 동안 기다립니다.",
-        "cooldownWarning": "대기 시간으로 인해 유효 최소값은 약 5분입니다"
+        "cooldownWarning": "대기 시간으로 인해 유효 최소값은 약 5분입니다",
+        "oneMinuteFreeSpace": "1분 (여유 공간과 함께 사용 불가)"
       },
       "csv": {
         "name": "이름",
@@ -1615,7 +1647,6 @@
         "enableAction": "작업을 하나 이상 활성화하세요",
         "deleteRequiresCondition": "삭제에는 조건이 하나 이상 필요합니다",
         "moveRequiresPath": "이동에는 경로가 필요합니다",
-        "invalidRegexPatternUnsupported": "잘못된 정규식 패턴 - Go/RE2는 lookahead/lookbehind 같은 Perl 기능을 지원하지 않습니다",
         "selectExternalProgram": "외부 프로그램을 선택하세요",
         "dryRunCompleted": "모의 실행이 완료되었습니다",
         "dryRunFailed": "모의 실행을 실행하지 못했습니다",
@@ -1629,8 +1660,6 @@
         "switchedIntervalForFreeSpace": "여유 공간 삭제에는 약 5분의 대기 시간이 있으므로 5분 간격으로 전환했습니다",
         "pathSourceUnsupportedWindows": "경로 기반 여유 공간 소스는 Windows에서 지원되지 않습니다. qBittorrent 기본값으로 전환했습니다.",
         "qbitPathSourceUnsupported": "이 인스턴스는 경로의 여유 공간을 알려줄 수 없어 기본 소스로 전환했습니다.",
-        "switchFreeSpaceSourceDefault": "여유 공간 소스를 기본값(qBittorrent)으로 전환",
-        "enterPathOrDefault": "경로를 입력하거나 여유 공간 소스를 기본값(qBittorrent)으로 다시 전환하세요",
         "addScoreRule": "점수 정렬을 위해 점수 규칙을 하나 이상 추가하세요",
         "fieldMultiplierInvalid": "필드 곱셈기는 유효한 숫자여야 합니다",
         "conditionalScoreInvalid": "조건부 점수는 유효한 숫자여야 합니다",
@@ -1646,17 +1675,35 @@
         "groupIdInvalid": "그룹 ID는 영숫자와 밑줄만 포함해야 합니다",
         "selectGroupKey": "키를 하나 이상 선택하세요",
         "groupExists": "이 ID를 가진 그룹이 이미 존재합니다",
-        "customGroupAdded": "사용자 지정 그룹이 추가되었습니다",
-        "setUpFilesystemAccessOrDefault": "인스턴스 설정에서 로컬 또는 SSH 파일시스템 접근을 설정하거나 기본값(qBittorrent)을 사용하세요"
+        "customGroupAdded": "사용자 지정 그룹이 추가되었습니다"
       },
       "trackerMatchInclude": "포함",
       "trackerMatchExclude": "제외",
+      "advanced": {
+        "title": "고급",
+        "hint": "우선순위, 일정, 모의 실행, 알림",
+        "changedCount_one": "{{count}}개 변경됨",
+        "changedCount_other": "{{count}}개 변경됨",
+        "everyInterval": "{{interval}}마다",
+        "dryRunHelp": "워크플로가 수행할 작업만 기록하고 토렌트는 변경하지 않습니다.",
+        "dryRunNowHelp": "양식을 한 번 모의 실행하고 변경될 내용을 보여 줍니다. 저장되지 않습니다.",
+        "notifyOff": "알림 꺼짐"
+      },
+      "livePreview": {
+        "pickTracker": "영향받는 토렌트를 미리 보려면 트래커를 선택하세요.",
+        "pickCategory": "영향받는 토렌트를 미리 보려면 카테고리를 선택하세요.",
+        "fixFreeSpaceSource": "영향받는 토렌트를 미리 보려면 여유 공간 소스를 수정하세요."
+      },
+      "trackersLoading": "트래커 불러오는 중… 도메인을 입력할 수 있습니다",
+      "removeItem": "{{name}} 제거",
+      "opensInNewTab": "(새 탭에서 열림)",
       "global": {
         "addTitle": "전역 워크플로 추가",
         "editTitle": "전역 워크플로 편집",
-        "pickerHint": "미리 보기, 테스트 실행, 제안은 이 인스턴스를 사용합니다.",
+        "pickerHint": "워크플로 자체는 실행할 수 있는 모든 활성 인스턴스에서 실행됩니다.",
         "willNotRunTitle": "이 워크플로가 실행되지 않는 곳",
-        "willNotRunLine": "{{instance}}: \"{{field}}\"에는 {{requires}}이(가) 필요합니다."
+        "willNotRunLine": "{{instance}}: \"{{field}}\"에는 {{requires}}이(가) 필요합니다.",
+        "previewOn": "미리 보기, 테스트 실행, 제안에 쓸 인스턴스:"
       }
     },
     "sections": {

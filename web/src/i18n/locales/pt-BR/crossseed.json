@@ -752,5 +752,8 @@
       "cannotWrite": "o qui não consegue gravar na pasta desta instância"
     },
     "markerHint": "Uma montagem de rede (NFS) pode mostrar uma listagem de pasta antiga por até 60 segundos. Aguarde um minuto e teste novamente."
+  },
+  "form": {
+    "unsavedShort": "Não salvo"
   }
 }

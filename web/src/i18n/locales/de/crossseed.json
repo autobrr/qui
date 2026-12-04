@@ -752,5 +752,8 @@
       "cannotWrite": "qui kann nicht in den Ordner auf dieser Instanz schreiben"
     },
     "markerHint": "Ein Netzwerk-Mount (NFS) kann bis zu 60 Sekunden lang eine alte Ordnerliste zeigen. Warte eine Minute und teste dann erneut."
+  },
+  "form": {
+    "unsavedShort": "Nicht gespeichert"
   }
 }

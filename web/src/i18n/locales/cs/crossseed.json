@@ -763,5 +763,8 @@
       "cannotWrite": "qui nemůže zapisovat do složky na této instanci"
     },
     "markerHint": "Síťové připojení (NFS) může až 60 sekund zobrazovat starý výpis složky. Počkejte minutu a otestujte znovu."
+  },
+  "form": {
+    "unsavedShort": "Neuloženo"
   }
 }

@@ -744,5 +744,8 @@
       "cannotWrite": "qui 无法写入此实例上的文件夹"
     },
     "markerHint": "网络挂载（NFS）最多可能在 60 秒内显示旧的文件夹列表。请等待一分钟后再测试。"
+  },
+  "form": {
+    "unsavedShort": "未保存"
   }
 }

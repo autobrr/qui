@@ -239,16 +239,8 @@
     }
   },
   "src/components/instances/preferences/AutomationActivityRunDialog.tsx": {
-    "qui/no-direct-effect": {
-      "count": 2
-    },
     "shadcn/no-restyle": {
       "count": 10
-    }
-  },
-  "src/components/instances/preferences/CompletionOverview.tsx": {
-    "shadcn/no-restyle": {
-      "count": 4
     }
   },
   "src/components/instances/preferences/InstancePreferencesDialog.tsx": {
@@ -275,9 +267,6 @@
   "src/components/instances/preferences/OrphanScanOverview.tsx": {
     "shadcn/no-restyle": {
       "count": 1
-    },
-    "shadcn/require-static-classes": {
-      "count": 2
     }
   },
   "src/components/instances/preferences/OrphanScanPreviewDialog.tsx": {
@@ -335,11 +324,8 @@
     "qui/no-direct-effect": {
       "count": 3
     },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
-      "count": 12
+      "count": 9
     },
     "shadcn/require-static-classes": {
       "count": 1
@@ -359,7 +345,7 @@
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 87
+      "count": 82
     }
   },
   "src/components/instances/preferences/WorkflowPreviewDialog.tsx": {
@@ -1632,7 +1618,7 @@
   },
   "src/hooks/useOrphanScan.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 1
     }
   },
   "src/hooks/usePathAutocomplete.ts": {

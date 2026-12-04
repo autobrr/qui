@@ -5,32 +5,37 @@
 
 import { OrphanScanPreviewDialog } from "@/components/instances/preferences/OrphanScanPreviewDialog"
 import { OrphanScanRemoteLimits } from "@/components/instances/preferences/OrphanScanRemoteLimits"
+import { getOrphanScanStatusBadge } from "@/components/instances/preferences/orphan-scan-status"
+import { OrphanScanRunItem } from "@/components/instances/preferences/OrphanScanRunItem"
+import { OrphanScanStopDialog, type OrphanScanStop } from "@/components/instances/preferences/OrphanScanStopDialog"
 import { SettingsSummary } from "@/components/instances/preferences/SettingsSummary"
-import { CopyButton } from "@/components/ui/copy-button"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useInstances } from "@/hooks/useInstances"
-import { useIncognito } from "@/lib/incognito"
 import {
+  ORPHAN_SCAN_RUNS_PAGE_SIZE,
   useCancelOrphanScanRun,
-  useOrphanScanRunPaths,
+  useDiscardOrphanScanResults,
   useOrphanScanRuns,
   useOrphanScanSettings,
-  useTriggerOrphanScan,
-  useUpdateOrphanScanSettings
+  usePrefetchOrphanScanPreview,
+  useToggleOrphanScan,
+  useTriggerOrphanScan
 } from "@/hooks/useOrphanScan"
 import { cn, formatBytes } from "@/lib/utils"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import type { Instance, OrphanScanRun } from "@/types"
-import { AlertTriangle, ChevronDown as ChevronDownIcon, Eye, Files, Info, Loader2, Play, Settings2, X } from "lucide-react"
+import type { Instance } from "@/types"
+import { AlertTriangle, ChevronDown as ChevronDownIcon, Eye, Files, Loader2, Play, Settings2, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { OverviewCardHeading } from "./OverviewCardHeading"
 
 interface OrphanScanOverviewProps {
   onConfigureInstance?: (instanceId: number) => void
@@ -38,136 +43,7 @@ interface OrphanScanOverviewProps {
   onExpandedInstancesChange?: (values: string[]) => void
 }
 
-function getStatusBadge(run: OrphanScanRun, t: (key: string) => string) {
-  const { status, filesFound } = run
-  if (run.partial && (status === "completed" || status === "preview_ready")) {
-    return { variant: "warning" as const, label: t("preferences.orphanScanOverview.statusPartial") }
-  }
-  if ((status === "completed" || status === "preview_ready") && filesFound === 0 && !run.errorMessage) {
-    return { variant: "outline" as const, className: "bg-muted text-muted-foreground border-border/60", label: t("preferences.orphanScanOverview.statusClean") }
-  }
-
-  switch (status) {
-    case "pending":
-    case "scanning":
-      return { variant: "info" as const, label: status === "pending" ? t("preferences.orphanScanOverview.statusStarting") : t("preferences.orphanScanOverview.statusScanning") }
-    case "preview_ready":
-      return { variant: "warning" as const, label: t("preferences.orphanScanOverview.statusReadyForReview") }
-    case "deleting":
-      return { variant: "outline" as const, className: "bg-orange-500/10 text-orange-500 border-orange-500/20", label: t("preferences.orphanScanOverview.statusDeleting") }
-    case "completed":
-      return { variant: "success" as const, label: t("preferences.orphanScanOverview.statusCompleted") }
-    case "failed":
-      return { variant: "outline" as const, className: "bg-destructive/10 text-destructive border-destructive/30", label: t("preferences.orphanScanOverview.statusFailed") }
-    case "canceled":
-      return { variant: "outline" as const, className: "bg-muted text-muted-foreground border-border/60", label: t("preferences.orphanScanOverview.statusCanceled") }
-    default:
-      return { variant: "outline" as const, className: "", label: status }
-  }
-}
-
-export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
-  const { t } = useTranslation("instances")
-  const incognito = useIncognito()
-  const statusBadge = getStatusBadge(run, t)
-  const hasError = !!run.errorMessage
-  const hasScanPaths = run.scanPathCount > 0
-  const hasDetails = hasError || hasScanPaths
-  const [opened, setOpened] = useState(false)
-  const pathsQuery = useOrphanScanRunPaths(run.instanceId, run.id, opened && hasScanPaths)
-  const pathsBox = pathsQuery.data
-    ? { className: "font-mono", text: pathsQuery.data.map(incognito.savePath).join("\n") }
-    : pathsQuery.isError
-      ? { className: "text-destructive", text: t("preferences.orphanScanOverview.scanPathsLoadFailed") }
-      : { className: "text-muted-foreground", text: t("preferences.orphanScanOverview.scanPathsLoading") }
-
-  const hasWarning = run.status === "completed" && hasError && !run.partial
-
-  const rowContent = (
-    <div className="p-3 flex items-center gap-3">
-      <div className="flex flex-1 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex items-center gap-3">
-          <Badge {...statusBadge} className={statusBadge.className}>
-            {statusBadge.label}
-          </Badge>
-          {hasWarning && (
-            <Tooltip>
-              <TooltipTrigger asChild openOnTap>
-                <AlertTriangle className="h-3.5 w-3.5 text-warning" />
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>{t("preferences.orphanScanOverview.partialFailureExpand")}</p>
-              </TooltipContent>
-            </Tooltip>
-          )}
-          <span className="text-xs text-muted-foreground capitalize">{run.triggeredBy}</span>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {(run.status === "completed" || run.status === "preview_ready") && run.filesFound === 0 && !run.partial && !hasError && (
-            <span>{t("preferences.orphanScanOverview.zeroOrphans")}</span>
-          )}
-          {run.status === "completed" && run.filesFound > 0 && (
-            <span>
-              {t("preferences.orphanScanOverview.deletedStats", {
-                deleted: [
-                  ...run.filesDeleted > 0 || run.foldersDeleted === 0 ? [t("preferences.orphanScanOverview.deletedFiles", { count: run.filesDeleted })] : [],
-                  ...run.foldersDeleted > 0 ? [t("preferences.orphanScanOverview.deletedDirs", { count: run.foldersDeleted })] : [],
-                ].join(t("preferences.orphanScanOverview.deletedSeparator")),
-                size: formatBytes(run.bytesReclaimed).replace(" ", "\u00a0"),
-              })}
-            </span>
-          )}
-          {run.startedAt && (
-            <span className="whitespace-nowrap">{formatRelativeTime(run.startedAt)}</span>
-          )}
-        </div>
-      </div>
-      {hasDetails && (
-        <ChevronDownIcon className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
-      )}
-    </div>
-  )
-
-  if (!hasDetails) {
-    return <div>{rowContent}</div>
-  }
-
-  return (
-    <Collapsible className="group" onOpenChange={(open) => open && setOpened(true)}>
-      <CollapsibleTrigger className="w-full text-left cursor-pointer hover:bg-muted/50 transition-colors">
-        {rowContent}
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="px-3 pb-3 pt-0 space-y-3">
-          {hasError && (
-            <div className={cn(
-              "relative p-3 rounded-md text-sm font-mono whitespace-pre-wrap break-all",
-              run.status === "failed"? "bg-destructive/10 text-destructive border border-destructive/20": "bg-warning/10 text-warning border border-warning/20"
-            )}>
-              <CopyButton value={run.errorMessage ?? ""} label={t("preferences.orphanScanOverview.errorMessage")} className="absolute top-1 right-1 h-7 w-7 opacity-60 hover:opacity-100" />
-              {incognito.reason(run.errorMessage ?? "")}
-            </div>
-          )}
-          {hasScanPaths && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {t("preferences.orphanScanOverview.scannedPaths", { total: run.scanPathCount })}
-                </p>
-                {pathsQuery.data && (
-                  <CopyButton value={pathsQuery.data.join("\n")} label={t("preferences.orphanScanOverview.scanPaths")} className="h-7 w-7 opacity-60 hover:opacity-100" />
-                )}
-              </div>
-              <div className={cn("p-3 rounded-md border bg-muted/40 text-xs whitespace-pre-wrap break-all max-h-48 overflow-y-auto", pathsBox.className)}>
-                {pathsBox.text}
-              </div>
-            </div>
-          )}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
+const MAX_RUNS_LIMIT = 100
 
 function InstanceOrphanScanItem({
   instance,
@@ -182,36 +58,34 @@ function InstanceOrphanScanItem({
 }) {
   const { t } = useTranslation("instances")
   const hasAccess = instance.capabilities.read
+  const [runsLimit, setRunsLimit] = useState(ORPHAN_SCAN_RUNS_PAGE_SIZE)
   const settingsQuery = useOrphanScanSettings(instance.id, { enabled: hasAccess })
-  const runsQuery = useOrphanScanRuns(instance.id, { limit: 5, enabled: hasAccess })
+  const runsQuery = useOrphanScanRuns(instance.id, { limit: runsLimit, enabled: hasAccess })
   const triggerMutation = useTriggerOrphanScan(instance.id)
-  const updateSettingsMutation = useUpdateOrphanScanSettings(instance.id)
+  const toggleMutation = useToggleOrphanScan(instance.id)
   const cancelMutation = useCancelOrphanScanRun(instance.id)
+  const discardMutation = useDiscardOrphanScanResults(instance.id)
+  const prefetchPreview = usePrefetchOrphanScanPreview(instance.id)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [stop, setStop] = useState<OrphanScanStop | null>(null)
 
   const settings = settingsQuery.data
   const runs = runsQuery.data ?? []
   const latestRun = runs[0]
 
   const isEnabled = settings?.enabled ?? false
-  const isActiveRun = latestRun && ["pending", "scanning", "deleting"].includes(latestRun.status)
+  const isActiveRun = latestRun !== undefined && ["pending", "scanning", "deleting"].includes(latestRun.status)
+  const canCancel = latestRun !== undefined && ["pending", "scanning"].includes(latestRun.status)
 
   const handleToggleEnabled = (enabled: boolean) => {
-    updateSettingsMutation.mutate(
-      { enabled },
-      {
-        onSuccess: () => {
-          toast.success(enabled ? t("preferences.orphanScanOverview.toast.scanningEnabled") : t("preferences.orphanScanOverview.toast.scanningDisabled"), {
-            description: instance.name,
-          })
-        },
-        onError: (error) => {
-          toast.error(t("preferences.orphanScanOverview.toast.updateFailed"), {
-            description: error instanceof Error ? error.message : t("preferences.orphanScanOverview.toast.updateFailedDescription"),
-          })
-        },
-      }
-    )
+    if (toggleMutation.isPending) return
+    toggleMutation.mutate(enabled, {
+      onError: (error) => {
+        toast.error(t("preferences.orphanScanOverview.toast.updateFailed"), {
+          description: error instanceof Error ? error.message : t("preferences.orphanScanOverview.toast.updateFailedDescription"),
+        })
+      },
+    })
   }
 
   const handleTriggerScan = () => {
@@ -221,26 +95,38 @@ function InstanceOrphanScanItem({
       },
       onError: (error) => {
         toast.error(t("preferences.orphanScanOverview.toast.scanStartFailed"), {
-          description: error instanceof Error ? error.message : "Unknown error",
+          description: error instanceof Error ? error.message : undefined,
         })
       },
     })
   }
 
-  const handleCancelRun = (runId: number) => {
-    cancelMutation.mutate(runId, {
+  const handleStop = (confirmed: OrphanScanStop) => {
+    setStop(null)
+    if (confirmed.kind === "discard") {
+      discardMutation.mutate(confirmed.runId, {
+        onError: (error) => {
+          toast.error(t("preferences.orphanScanOverview.toast.discardFailed"), {
+            description: error instanceof Error ? error.message : undefined,
+          })
+        },
+      })
+      return
+    }
+    cancelMutation.mutate(confirmed.runId, {
       onSuccess: () => {
         toast.success(t("preferences.orphanScanOverview.toast.scanCanceled"), { description: instance.name })
       },
       onError: (error) => {
         toast.error(t("preferences.orphanScanOverview.toast.cancelFailed"), {
-          description: error instanceof Error ? error.message : "Unknown error",
+          description: error instanceof Error ? error.message : undefined,
         })
       },
     })
   }
 
-  const latestRunBadge = latestRun ? getStatusBadge(latestRun, t) : null
+  const latestRunBadge = latestRun ? getOrphanScanStatusBadge(latestRun, t) : null
+  const showPreviewBanner = latestRun?.status === "preview_ready" && latestRun.filesFound > 0
 
   if (!hasAccess) {
     return (
@@ -263,6 +149,20 @@ function InstanceOrphanScanItem({
     )
   }
 
+  const scanNowButton = (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={handleTriggerScan}
+      disabled={isActiveRun}
+      pending={triggerMutation.isPending}
+      className="h-8"
+    >
+      <Play />
+      {t("preferences.orphanScanOverview.scanNow")}
+    </Button>
+  )
+
   return (
     <AccordionItem value={String(instance.id)} className="group/item">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center px-6">
@@ -270,12 +170,8 @@ function InstanceOrphanScanItem({
           <div className="flex items-center justify-between gap-3 w-full min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
               <span className="font-medium min-w-0 wrap-anywhere">{instance.name}</span>
-              {latestRunBadge && (
-                <Badge {...latestRunBadge} className={latestRunBadge.className}>
-                  {latestRunBadge.label}
-                </Badge>
-              )}
-              {latestRun?.status === "preview_ready" && latestRun.filesFound > 0 && (
+              {latestRunBadge && <Badge variant={latestRunBadge.variant}>{latestRunBadge.label}</Badge>}
+              {showPreviewBanner && (
                 <Badge variant="outline">
                   {t("preferences.orphanScanOverview.itemsSummary", {
                     count: latestRun.filesFound,
@@ -307,16 +203,19 @@ function InstanceOrphanScanItem({
             className="flex items-center gap-2"
             onClick={(e) => e.stopPropagation()}
           >
+            {toggleMutation.isPending && <span className="animate-appear"><Loader2 aria-hidden="true" className="size-3.5 animate-spin text-muted-foreground" /></span>}
             <span className={cn(
               "text-xs font-medium",
               isEnabled ? "text-success" : "text-muted-foreground"
             )}>
-              {isEnabled ? t("preferences.orphanScanOverview.on") : t("preferences.orphanScanOverview.off")}
+              {settingsQuery.isLoading ? null : isEnabled ? t("preferences.orphanScanOverview.on") : t("preferences.orphanScanOverview.off")}
             </span>
             <Switch
+              aria-label={instance.name}
               checked={isEnabled}
               onCheckedChange={handleToggleEnabled}
-              disabled={updateSettingsMutation.isPending}
+              disabled={settingsQuery.isLoading}
+              aria-busy={toggleMutation.isPending || undefined}
               className="scale-90"
             />
           </div>
@@ -335,57 +234,50 @@ function InstanceOrphanScanItem({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-y-3 p-3 rounded-lg bg-muted/40 border">
             <div className="space-y-0.5 flex-1">
-              <p className="text-sm text-muted-foreground">
-                {settings? (
-                  <SettingsSummary
-                    parts={[
-                      t("preferences.orphanScanOverview.summaryGrace", { grace: settings.gracePeriodMinutes }),
-                      t("preferences.orphanScanOverview.summaryInterval", { interval: settings.scanIntervalHours }),
-                      t("preferences.orphanScanOverview.summaryMax", { max: settings.maxFilesPerRun }),
-                    ]}
-                  />
-                ): t("preferences.orphanScanOverview.loading")}
-              </p>
-              <p className="text-xs text-muted-foreground/70">
-                {instance.filesystemMode === "remote" && !instance.capabilities.identity? t("preferences.orphanScanOverview.autoCleanupRemote"): settings?.autoCleanupEnabled? t("preferences.orphanScanOverview.autoCleanupEnabled", { max: settings.autoCleanupMaxFiles }): t("preferences.orphanScanOverview.autoCleanupDisabled")}
-                {settings?.ignorePaths && settings.ignorePaths.length > 0 && (
-                  <>{t("preferences.orphanScanOverview.pathsIgnored", { count: settings.ignorePaths.length })}</>
-                )}
-              </p>
+              {settings ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    <SettingsSummary
+                      parts={[
+                        t("preferences.orphanScanOverview.summaryGrace", { grace: settings.gracePeriodMinutes }),
+                        t("preferences.orphanScanOverview.summaryInterval", { interval: settings.scanIntervalHours }),
+                        t("preferences.orphanScanOverview.summaryMax", { max: settings.maxFilesPerRun }),
+                      ]}
+                    />
+                  </p>
+                  <p className="text-xs text-muted-foreground/70">
+                    {instance.filesystemMode === "remote" && !instance.capabilities.identity ? t("preferences.orphanScanOverview.autoCleanupRemote") : settings.autoCleanupEnabled ? t("preferences.orphanScanOverview.autoCleanupEnabled", { max: settings.autoCleanupMaxFiles }) : t("preferences.orphanScanOverview.autoCleanupDisabled")}
+                    {settings.ignorePaths && settings.ignorePaths.length > 0 && (
+                      <>{t("preferences.orphanScanOverview.pathsIgnored", { count: settings.ignorePaths.length })}</>
+                    )}
+                  </p>
+                </>
+              ) : (
+                <div aria-busy="true" className="space-y-1.5 py-0.5">
+                  <Skeleton className="h-3.5 w-64 max-w-full" />
+                  <Skeleton className="h-3 w-40" />
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleTriggerScan}
-                disabled={isActiveRun || triggerMutation.isPending}
-                className="h-8"
-              >
-                {triggerMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <Play className="h-4 w-4 mr-2" />
-                    {t("preferences.orphanScanOverview.scanNow")}
-                  </>
-                )}
-              </Button>
-              {latestRun && ["pending", "scanning"].includes(latestRun.status) && (
+              {isActiveRun ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex" tabIndex={0}>{scanNowButton}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("preferences.orphanScanOverview.scanNowBlocked")}</TooltipContent>
+                </Tooltip>
+              ) : scanNowButton}
+              {canCancel && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => handleCancelRun(latestRun.id)}
-                  disabled={cancelMutation.isPending}
+                  onClick={() => setStop({ kind: "cancel", runId: latestRun.id })}
+                  pending={cancelMutation.isPending}
                   className="h-8"
                 >
-                  {cancelMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <X className="h-4 w-4 mr-2" />
-                      {t("preferences.orphanScanOverview.cancel")}
-                    </>
-                  )}
+                  <X />
+                  {t("preferences.orphanScanOverview.cancelScan")}
                 </Button>
               )}
               {onConfigureInstance && (
@@ -404,7 +296,7 @@ function InstanceOrphanScanItem({
 
           {instance.filesystemMode === "remote" && <OrphanScanRemoteLimits hasIdentity={instance.capabilities.identity} />}
 
-          {latestRun?.status === "preview_ready" && latestRun.filesFound > 0 && (
+          {showPreviewBanner && (
             <div className="p-4 rounded-lg border border-warning/40 bg-warning/10 space-y-3">
               <div className="flex items-start gap-3">
                 <Files className="h-5 w-5 text-warning shrink-0 mt-0.5" />
@@ -423,6 +315,8 @@ function InstanceOrphanScanItem({
                   variant="outline"
                   size="sm"
                   onClick={() => setPreviewOpen(true)}
+                  onPointerEnter={() => prefetchPreview(latestRun.id)}
+                  onFocus={() => prefetchPreview(latestRun.id)}
                   className="h-auto min-h-8 max-w-full py-1.5"
                 >
                   <Eye className="h-4 w-4 mr-2" />
@@ -431,38 +325,55 @@ function InstanceOrphanScanItem({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleCancelRun(latestRun.id)}
-                  disabled={cancelMutation.isPending}
+                  onClick={() => setStop({ kind: "discard", runId: latestRun.id, count: latestRun.filesFound })}
                   className="h-8"
                 >
                   <X className="h-4 w-4 mr-2" />
-                  {t("preferences.orphanScanOverview.cancel")}
+                  {t("preferences.orphanScanOverview.discardResults")}
                 </Button>
               </div>
             </div>
           )}
 
-          {previewOpen && latestRun?.status === "preview_ready" && latestRun.filesFound > 0 && (
+          {previewOpen && showPreviewBanner && (
             <OrphanScanPreviewDialog
               open={previewOpen}
               onOpenChange={setPreviewOpen}
               instanceId={instance.id}
-              runId={latestRun.id}
+              run={latestRun}
             />
           )}
 
-          {runs.length > 0 && (
+          {runsQuery.isLoading ? (
+            <ListPlaceholder rows={2} />
+          ) : runs.length > 0 ? (
             <div className="space-y-2">
               <h4 className="text-sm font-medium">{t("preferences.orphanScanOverview.recentScans")}</h4>
-              <div className="rounded-md border divide-y">
+              <div aria-busy={runsQuery.isPlaceholderData || undefined} className={cn("rounded-md border divide-y", runsQuery.isPlaceholderData && "opacity-60")}>
                 {runs.map((run) => (
                   <OrphanScanRunItem key={run.id} run={run} />
                 ))}
               </div>
+              {runs.length >= runsLimit && runsLimit < MAX_RUNS_LIMIT && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="w-full"
+                  pending={runsQuery.isPlaceholderData}
+                  onClick={() => setRunsLimit((limit) => Math.min(MAX_RUNS_LIMIT, limit + ORPHAN_SCAN_RUNS_PAGE_SIZE * 4))}
+                >
+                  {t("preferences.orphanScanOverview.showOlderScans")}
+                </Button>
+              )}
             </div>
-          )}
-
-          {runs.length === 0 && !runsQuery.isLoading && (
+          ) : runsQuery.isError ? (
+            <div className="flex flex-col items-center justify-center py-6 text-center space-y-2 border border-dashed rounded-lg">
+              <p className="text-sm text-muted-foreground">{t("preferences.orphanScanOverview.runsLoadFailed")}</p>
+              <Button variant="outline" size="xs" onClick={() => runsQuery.refetch()}>
+                {t("preferences.orphanScanSettings.retry")}
+              </Button>
+            </div>
+          ) : (
             <div className="flex flex-col items-center justify-center py-6 text-center space-y-2 border border-dashed rounded-lg">
               <div className="p-2 rounded-full bg-muted/50">
                 <Files className="h-5 w-5 text-muted-foreground/50" />
@@ -474,6 +385,7 @@ function InstanceOrphanScanItem({
           )}
         </div>
       </AccordionContent>
+      <OrphanScanStopDialog stop={stop} onOpenChange={(open) => !open && setStop(null)} onConfirm={handleStop} />
     </AccordionItem>
   )
 }
@@ -484,7 +396,7 @@ export function OrphanScanOverview({
   onExpandedInstancesChange,
 }: OrphanScanOverviewProps) {
   const { t } = useTranslation("instances")
-  const { instances } = useInstances()
+  const { instances, isLoading } = useInstances()
 
   const [internalExpanded, setInternalExpanded] = useState<string[]>([])
 
@@ -496,38 +408,37 @@ export function OrphanScanOverview({
     [instances]
   )
 
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <OverviewCardHeading title={t("preferences.orphanScanOverview.title")} description={t("preferences.orphanScanOverview.description")} />
+        </CardHeader>
+        <CardContent>
+          <ListPlaceholder />
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (!instances || instances.length === 0) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("preferences.orphanScanOverview.title")}</CardTitle>
-          <CardDescription>
-            {t("preferences.orphanScanOverview.noInstancesDescription")}
-          </CardDescription>
+          <OverviewCardHeading title={t("preferences.orphanScanOverview.title")} description={t("preferences.orphanScanOverview.noInstancesDescription")} />
         </CardHeader>
       </Card>
     )
   }
 
   return (
-    <Card>
+    <Card className="pb-0">
       <CardHeader>
-        <div className="flex items-center gap-2">
-          <CardTitle>{t("preferences.orphanScanOverview.title")}</CardTitle>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-[300px]">
-              <p>
-                {t("preferences.orphanScanOverview.tooltip")}
-              </p>
-            </TooltipContent>
-          </Tooltip>
-        </div>
-        <CardDescription>
-          {t("preferences.orphanScanOverview.description")}
-        </CardDescription>
+        <OverviewCardHeading
+          title={t("preferences.orphanScanOverview.title")}
+          description={t("preferences.orphanScanOverview.description")}
+          help={t("preferences.orphanScanOverview.tooltip")}
+        />
       </CardHeader>
 
       <CardContent className="p-0">

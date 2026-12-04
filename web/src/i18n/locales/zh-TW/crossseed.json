@@ -744,5 +744,8 @@
       "cannotWrite": "qui 無法寫入此實例上的資料夾"
     },
     "markerHint": "網路掛載（NFS）最多可能在 60 秒內顯示舊的資料夾清單。請等待一分鐘後再測試。"
+  },
+  "form": {
+    "unsavedShort": "未儲存"
   }
 }

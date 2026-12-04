@@ -223,9 +223,13 @@ export function planWorkflowImport(sources: ImportSource[], targets: ImportTarge
 
 export async function sendWorkflowImport(
   steps: ImportStep[],
-  create: (target: ImportTarget, payload: ImportPayload) => Promise<unknown>
+  create: (target: ImportTarget, payload: ImportPayload) => Promise<unknown>,
+  onProgress: (done: number, total: number) => void = () => {}
 ): Promise<ImportLine[]> {
   const lines: ImportLine[] = []
+  const total = steps.filter(step => step.kind === "create").length
+  let done = 0
+  onProgress(done, total)
   for (const step of steps) {
     if (step.kind === "failed") {
       lines.push({ status: "failed", source: step.source, target: null, name: step.name, item: step.item, problem: step.problem, detail: step.detail })
@@ -236,7 +240,7 @@ export async function sendWorkflowImport(
       continue
     }
     try {
-      await create(step.target, step.payload)
+      await create(step.target, step.payload).finally(() => onProgress(++done, total))
       lines.push({ status: "imported", source: step.source, target: step.target, name: step.name, newName: step.payload.name === step.name ? null : step.payload.name, notes: step.notes })
     } catch (error) {
       lines.push({ status: "failed", source: step.source, target: step.target, name: step.name, item: null, problem: "server", detail: error instanceof Error ? error.message : String(error) })

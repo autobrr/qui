@@ -437,8 +437,7 @@
     },
     "reannounce": {
       "title": "Configure Reannounce",
-      "saveChanges": "Save Changes",
-      "saving": "Saving..."
+      "saveChanges": "Save Changes"
     },
     "orphanScan": {
       "configureTitle": "Configure Orphan Scan",
@@ -470,12 +469,8 @@
       "description": "Automate torrent management with conditional rules.",
       "noInstancesDescription": "No instances configured. Add one in Settings to use this service.",
       "activeCount": "{{enabled}}/{{total}} active",
-      "today": "{{count}} today",
       "failed": "{{count}} failed",
       "outcomeFailed": "Failed",
-      "failedToLoadRules": "Failed to load rules",
-      "checkConnection": "Check connection to the instance.",
-      "loadingRules": "Loading rules...",
       "noAutomationsConfigured": "No automations configured yet.",
       "addFirstRule": "Add your first rule",
       "import": "Import",
@@ -496,12 +491,10 @@
       "deleteAll": "Delete all",
       "cancel": "Cancel",
       "filterPlaceholder": "Name, hash or rule",
-      "failedToLoadActivity": "Failed to load activity",
-      "loadingActivity": "Loading activity...",
       "noMatchingEvents": "No matching events found.",
       "noActivityYet": "No activity recorded yet.",
       "tryDifferentSearch": "Try a different search term or clear the filter.",
-      "eventsWillAppear": "Events will appear here when automations delete torrents.",
+      "eventsWillAppear": "Runs and dry runs of this instance's workflows show here. Start one from the menu of a workflow.",
       "loadMore": "Load more ({{remaining}} remaining)",
       "dryRun": "Dry run",
       "removed": "Removed",
@@ -538,8 +531,7 @@
       "runDryRunNow": "Run dry-run now",
       "duplicate": "Duplicate",
       "copyTo": "Copy to...",
-      "editJSON": "Edit as JSON",
-      "exportJSON": "Export JSON",
+      "editJSON": "Edit as JSON…",
       "dragToReorder": "Drag to reorder workflow",
       "ruleActions": "Actions for {{name}}",
       "editRule": "Edit {{name}}",
@@ -572,7 +564,7 @@
         },
         "fullError": "Full error",
         "addRule": "Add Global workflow",
-        "moveToGlobal": "Move to Global",
+        "moveToGlobal": "Move to Global…",
         "nameMarked": "{{name}} (Global)",
         "pendingHere": "Global workflows waiting to delete torrents here:",
         "pendingLine": "{{name}}: {{waiting}}",
@@ -585,7 +577,8 @@
           "turnedOff": "It is turned off. Turn it on in the Global row when you are ready.",
           "sameName": "Workflows with the same name on other instances:",
           "sameNameLine": "{{name}} on {{instance}}"
-        }
+        },
+        "wontRunHere": "(won't run here)"
       },
       "actions": {
         "ratioLimit": "Ratio limit",
@@ -697,7 +690,7 @@
         "description": "Imported workflows start turned off.",
         "chooseFiles": "Choose files",
         "noFiles": "No files chosen",
-        "pasteLabel": "Or paste JSON",
+        "pasteLabel": "Paste JSON",
         "placeholder": "Paste a workflow or a list of workflows",
         "pasted": "Pasted JSON",
         "targetLabel": "Import into",
@@ -753,7 +746,8 @@
           "part_one": "Skipped part with {{count}} workflow",
           "part_other": "Skipped part with {{count}} workflows",
           "unknownKey": "Unknown key, skipped"
-        }
+        },
+        "importingCount": "Importing {{done}} of {{total}}…"
       },
       "workflowExport": {
         "title": "Export workflows",
@@ -764,7 +758,9 @@
         "loading": "Loading...",
         "loadFailed": "Could not load",
         "cancel": "Cancel",
-        "download": "Download"
+        "downloadCount_one": "Download {{count}} workflow",
+        "downloadCount_other": "Download {{count}} workflows",
+        "nothingToDownload": "The instances you picked have no workflows."
       },
       "editJsonDialog": {
         "title": "Edit \"{{name}}\" as JSON",
@@ -775,7 +771,6 @@
         "save": "Save"
       },
       "toast": {
-        "workflowDeleted": "Workflow deleted",
         "deleteAutomationFailed": "Failed to delete automation",
         "toggleRuleFailed": "Failed to toggle rule",
         "dryRunCompleted": "Dry-run completed for \"{{name}}\"",
@@ -785,7 +780,6 @@
         "switchViewFailed": "Failed to switch preview view",
         "workflowCopied": "Workflow copied to clipboard",
         "copyFailed": "Failed to copy to clipboard",
-        "createdWorkflow": "Created \"{{name}}\"",
         "copiedWorkflow": "Copied \"{{name}}\" to {{instance}}",
         "updatedWorkflow": "Updated \"{{name}}\"",
         "createFailed": "Failed to create workflow",
@@ -793,14 +787,27 @@
         "exportedTorrents": "Exported {{count}} torrents to CSV",
         "exportFailed": "Failed to export preview",
         "deletedActivityEntries": "Deleted {{count}} activity entries",
-        "deleteActivityFailed": "Failed to delete activity"
+        "deleteActivityFailed": "Failed to delete activity",
+        "showResult": "Show result",
+        "dryRunRunning": "Running a dry run of \"{{name}}\"…",
+        "exportProgress": "Exporting {{done}} of {{total}} torrents…"
       },
       "exported": "Exported",
       "transferStarted": "Started",
-      "skipped": "Skipped"
+      "skipped": "Skipped",
+      "deleteEntries": "Delete entries",
+      "running": "Running",
+      "saving": "Saving",
+      "moreActions": "More actions",
+      "enableWorkflow": "Enable {{name}}",
+      "copyJSON": "Copy as JSON",
+      "deleteMenu": "Delete…",
+      "deletedToday": "Deleted today: {{count}}",
+      "allInstancesOffDescription": "Every instance is turned off. Turn one on in Settings to run its workflows.",
+      "openInstanceSettings": "Open instance settings"
     },
     "runWorkflowNow": {
-      "action": "Run now",
+      "action": "Run now…",
       "title": "Run \"{{name}}\" now?",
       "description": "qui runs the saved workflow one time now and applies its actions to the matching torrents. It also runs when the workflow is disabled.",
       "dryRunDescription": "This workflow is set to dry-run, so qui only records what it would do. No torrent changes.",
@@ -816,7 +823,8 @@
         "inProgress": "A run is in progress. Try again in a moment.",
         "failed": "Failed to run the workflow",
         "skipped": "\"{{name}}\" did not run. See the activity log."
-      }
+      },
+      "noDeletes": "No torrent matches the delete action right now."
     },
     "workflowPreview": {
       "loadingPreview": "Loading preview. This might take a while...",
@@ -872,7 +880,7 @@
     "orphanScanOverview": {
       "title": "Orphan Scan",
       "noInstancesDescription": "No instances configured. Add one in Settings to use this service.",
-      "tooltip": "Finds files on disk that are not associated with any torrent in qBittorrent.\nNeeds access to each instance's files. Enable Local Filesystem Access, or set up SSH access, in instance settings.",
+      "tooltip": "Finds files on disk that are not associated with any torrent in qBittorrent.\nNeeds access to each instance's files. Enable Local file access, or set up SSH access, in instance settings.",
       "description": "Scans download directories and identifies orphan files for cleanup.",
       "remoteLimits": "Deletion and auto-cleanup on a remote instance need file identity, which qui reads only when the server lets it run GNU find and stat.",
       "remoteNoIdentity": "This remote instance does not let qui run them, so qui cannot tell when two paths are the same file, and a file reachable at a second path, such as through a bind mount, can be listed even when a torrent uses it. Scans here can be previewed and exported, but not deleted.",
@@ -881,10 +889,8 @@
       "summaryGrace": "Grace {{grace}}min",
       "summaryInterval": "Interval {{interval}}h",
       "summaryMax": "Max {{max}} items",
-      "loading": "Loading...",
       "itemsSummary_one": "{{count}} item ({{size}})",
       "itemsSummary_other": "{{count}} items ({{size}})",
-      "cancel": "Cancel",
       "autoCleanupEnabled": "Auto-cleanup enabled (≤{{max}} files)",
       "autoCleanupDisabled": "Auto-cleanup disabled",
       "autoCleanupRemote": "No auto-cleanup on this remote instance",
@@ -901,6 +907,7 @@
       "scannedPaths": "Selected scan paths ({{total}})",
       "scanPathsLoading": "Loading scan paths...",
       "scanPathsLoadFailed": "Failed to load scan paths",
+      "runsLoadFailed": "Failed to load scans",
       "zeroOrphans": "0 orphans",
       "deletedStats": "{{deleted}} deleted · {{size}}",
       "deletedFiles_one": "{{count}} file",
@@ -921,19 +928,39 @@
       "statusFailed": "Failed",
       "statusCanceled": "Canceled",
       "toast": {
-        "scanningEnabled": "Scheduled scanning enabled",
-        "scanningDisabled": "Scheduled scanning disabled",
         "updateFailed": "Update failed",
         "updateFailedDescription": "Unable to update settings",
         "scanStarted": "Scan started",
         "scanStartFailed": "Failed to start scan",
         "scanCanceled": "Scan canceled",
-        "cancelFailed": "Failed to cancel"
+        "cancelFailed": "Failed to cancel",
+        "discardFailed": "Failed to discard results"
       },
       "errorMessage": "Error message",
       "scanPaths": "Scan paths",
       "noFilesystemAccess": "No filesystem access",
-      "noFilesystemAccessTooltip": "Orphan scanning needs access to this instance's files. Enable Local Filesystem Access, or set up SSH access, in instance settings."
+      "noFilesystemAccessTooltip": "Orphan scanning needs access to this instance's files. Enable Local file access, or set up SSH access, in instance settings.",
+      "scanningPaths_one": "Scanning {{count}} path",
+      "scanningPaths_other": "Scanning {{count}} paths",
+      "deletingItems_one": "Deleting {{count}} item",
+      "deletingItems_other": "Deleting {{count}} items",
+      "scanNowBlocked": "A scan is already running",
+      "cancelScan": "Cancel scan…",
+      "discardResults": "Discard results…",
+      "showOlderScans": "Show older scans",
+      "cancelConfirm": {
+        "title": "Cancel this scan?",
+        "description": "The scan stops now and deletes no files. You can start a new scan at any time.",
+        "keep": "Keep scanning",
+        "confirm": "Cancel scan"
+      },
+      "discardConfirm": {
+        "title": "Discard the scan results?",
+        "description_one": "The list of {{count}} orphan item goes away. No file is deleted, and the next scan finds it again.",
+        "description_other": "The list of {{count}} orphan items goes away. No file is deleted, and the next scan finds them again.",
+        "keep": "Keep results",
+        "confirm": "Discard results"
+      }
     },
     "orphanScanPreview": {
       "title": "Orphan Preview",
@@ -946,13 +973,11 @@
       "size": "Size",
       "modified": "Modified",
       "status": "Status",
-      "loadingFiles": "Loading…",
       "noItems": "Nothing to display.",
       "showing": "Showing {{shown}} of {{total}}",
       "loadMore": "Load more",
       "exportCSV": "Export CSV",
       "close": "Close",
-      "deleteItems": "Delete",
       "remoteDeleteUnavailable": "This scan cannot delete, because the remote instance does not report file identity or the scan could not read it for every file. Export the list to remove the files on the server yourself.",
       "localDeleteUnavailable": "This scan cannot delete, because the scan could not read file identity for every file (for example, due to unreadable folders or permissions). Export the list or fix folder permissions and run a new scan.",
       "statusLabels": {
@@ -969,7 +994,10 @@
         "exportedItems_other": "Exported {{count}} items to CSV",
         "exportFailed": "Failed to export"
       },
-      "directory": "Directory"
+      "directory": "Directory",
+      "exporting": "Exporting {{done}} of {{total}}",
+      "deleteItems_one": "Delete {{count}} item ({{size}})",
+      "deleteItems_other": "Delete {{count}} items ({{size}})"
     },
     "orphanScanSettings": {
       "settingsTitle": "Settings",
@@ -1016,13 +1044,12 @@
       "ignorePaths": "Ignore Paths",
       "ignorePathsTooltip": "Paths to exclude from scanning. Files in these directories will never be flagged as orphans. Enter one path per line. Paths are matched as prefixes.",
       "ignorePathsPlaceholder": "/downloads/preserve\n/downloads/manual\n/data/keep",
-      "saving": "Saving...",
-      "saveChanges": "Save Changes",
       "toast": {
         "settingsSaved": "Orphan scan updated",
         "updateFailed": "Update failed",
         "updateFailedDescription": "Unable to update settings"
-      }
+      },
+      "scanIntervalOff": "Applies when scheduled scans are on"
     },
     "completionOverview": {
       "title": "Auto-search on completion",
@@ -1032,7 +1059,6 @@
       "description": "Kick off a cross-seed search the moment a torrent finishes.",
       "on": "On",
       "off": "Off",
-      "failedToLoadSettings": "Failed to load settings. Please try refreshing the page.",
       "metadataWarning": "Could not load categories and tags from qBittorrent. You can still type custom values.",
       "indexerWarning": "Could not load Torznab indexers. Completion searches will use all available indexers.",
       "noIndexersWarning": "No enabled Torznab indexers found. Enable at least one in Settings → Indexers.",
@@ -1066,9 +1092,9 @@
       "cannotToggle": "Cannot toggle - settings failed to load",
       "cannotSave": "Cannot save - settings failed to load",
       "toast": {
-        "settingsSaved": "Settings saved",
         "saveFailed": "Failed to save settings"
-      }
+      },
+      "enableAction": "Turn on auto-search"
     },
     "unregisteredDeleteFacts": {
       "since": "Unregistered since {{time}}",
@@ -1087,9 +1113,7 @@
       "ratio": "Ratio",
       "added": "Added",
       "original": "Original: {{domain}}",
-      "loading": "Loading...",
       "noActivityTorrents": "No torrent list was saved for this entry.",
-      "failedToLoad": "Failed to load run details.",
       "noTorrents": "No torrents recorded for this run.",
       "torrentCount": "{{count}} torrent",
       "torrentCount_other": "{{count}} torrents",
@@ -1171,7 +1195,6 @@
       "form": {
         "instanceMissing": "Instance missing",
         "settingsSaved": "Settings saved successfully.",
-        "monitoringDisabled": "Monitoring disabled",
         "updated": "Tracker monitoring updated",
         "updateFailed": "Update failed",
         "unableToUpdate": "Unable to update settings",
@@ -1205,7 +1228,6 @@
         "selectTags": "Select tags...",
         "trackerDomains": "Tracker Domains",
         "selectTrackerDomains": "Select tracker domains...",
-        "saving": "Saving...",
         "saveChanges": "Save Changes",
         "refresh": "Refresh",
         "activityEnabled": "Real-time log of reannounce attempts and results.",
@@ -1213,16 +1235,17 @@
         "trackersLabel": "Trackers:",
         "reasonLabel": "Reason:",
         "activityTab": "Activity Log",
-        "settingsTab": "Settings"
+        "settingsTab": "Settings",
+        "advanced": "Advanced",
+        "offHint": "Turn on monitoring to set its timing and scope."
       },
       "collapse": "Collapse",
       "expand": "Expand",
       "toast": {
-        "monitoringEnabled": "Monitoring enabled",
-        "monitoringDisabled": "Monitoring disabled",
         "updateFailed": "Update failed",
         "updateFailedDescription": "Unable to update settings"
-      }
+      },
+      "enableAction": "Turn on monitoring…"
     },
     "workflowDialog": {
       "editWorkflow": "Edit Workflow",
@@ -1292,7 +1315,8 @@
         "contentLayoutDefaultPlaceholder": "Default (no preference)",
         "contentLayoutDefault": "Default",
         "skipChecking": "Skip checking",
-        "addPaused": "Add paused"
+        "addPaused": "Add paused",
+        "addInstance": "Add an instance in Settings"
       },
       "transfer": {
         "title": "Transfer to instance",
@@ -1319,7 +1343,8 @@
         "addFieldMultiplier": "Add Field Multiplier",
         "addBonus": "Add Bonus",
         "notSupportedForSimpleSort": "Not supported for simple sorting",
-        "notSupportedForScoreMultiplier": "Not supported for score multipliers"
+        "notSupportedForScoreMultiplier": "Not supported for score multipliers",
+        "removeScoreRule": "Remove score rule"
       },
       "conditionsLabel": "Conditions (optional)",
       "mixedActionConditions": "Each action in this workflow has its own condition. qui now uses one condition per workflow. If you save, every action gets the condition above. To keep the others, make one workflow for each condition first.",
@@ -1342,7 +1367,9 @@
         "move": "Move",
         "externalProgram": "Run external program",
         "exportToInstance": "Export to instance",
-        "transferToInstance": "Transfer to instance"
+        "transferToInstance": "Transfer to instance",
+        "deleteRunsAlone": "Delete runs alone. Remove the other actions first.",
+        "deleteAloneHint": "Delete runs alone. Remove it to add other actions."
       },
       "option": {
         "noChange": "No change",
@@ -1387,7 +1414,8 @@
         "aboutDisplayNames": "About display names",
         "displayNameDescription": "Uses friendly names from Tracker Customizations instead of raw domains (e.g., \"MyTracker\" instead of \"tracker.example.com\").",
         "addAction": "Add tag action",
-        "multipleActionsHelp": "Use multiple tag actions when you need different modes (for example add one tag and remove another in the same workflow)."
+        "multipleActionsHelp": "Use multiple tag actions when you need different modes (for example add one tag and remove another in the same workflow).",
+        "loadingTags": "Loading tags…"
       },
       "category": {
         "moveToCategory": "Move to category",
@@ -1416,7 +1444,7 @@
         "withFilesIncludeCrossSeeds": "Remove with files (include cross-seeds)",
         "includeHardlinkedCopies": "Include hardlinked copies",
         "includeHardlinkedCopiesDescription": "Also delete torrents that share the same underlying files via hardlinks. Only includes hardlinks fully inside qBittorrent; never follows hardlinks outside.",
-        "localAccessRequired": "Requires \"Local Filesystem Access\" to be enabled in instance settings.",
+        "localAccessRequired": "Requires \"Local file access\" to be enabled in instance settings.",
         "remoteNotAvailable": "Not available on remote instances",
         "wait": "Unregistered for at least",
         "waitHelp": "The rule deletes a torrent only once it has been unregistered this long. 0 deletes it on the first match.",
@@ -1458,7 +1486,9 @@
           "pathRequired": "Path is required when using \"Path on server\".",
           "filesystemAccessRequired": "Path-based free space source requires local or SSH filesystem access.",
           "allowanceRequired": "Enter an allowance above 0.",
-          "allowanceAccessRequired": "The allowance source requires local filesystem access, or SSH access with a shell."
+          "allowanceAccessRequired": "The allowance source requires local file access, or SSH access with a shell.",
+          "remedyUseDefault": "Switch the source to Default (qBittorrent).",
+          "remedySetUpAccess": "Set up local or SSH filesystem access in the instance settings, or switch the source to Default (qBittorrent)."
         },
         "pathSourceFilesystemAccessRequired": "Path on server (requires local or SSH access)",
         "allowanceSource": "Allowance on a path",
@@ -1480,7 +1510,6 @@
         "aria": "About grouping configuration",
         "tooltip": "GROUP_SIZE and IS_GROUPED now select a grouping per condition row. Define optional custom groups here for those selectors.",
         "description": "Choose the group directly on each GROUP_SIZE / IS_GROUPED condition row. Built-ins are always available; custom groups below are optional.",
-        "builtInTitle": "Built-in groups",
         "customGroupsTitle": "Custom groups (available in grouped condition selectors and action group IDs)",
         "keys": "Keys: {{keys}}",
         "addCustomGroup": "Add custom group",
@@ -1506,9 +1535,11 @@
           },
           "hardlinkSignature": {
             "label": "Hardlink signature",
-            "description": "Group torrents that share the same physical files via hardlinks (requires local filesystem access)"
+            "description": "Group torrents that share the same physical files via hardlinks (requires local file access)"
           }
-        }
+        },
+        "builtInCount_one": "Built-in groups ({{count}})",
+        "builtInCount_other": "Built-in groups ({{count}})"
       },
       "interval": {
         "default": "Default (15m)",
@@ -1525,7 +1556,8 @@
         "custom": "Custom ({{seconds}}s)",
         "cooldownAria": "About Free Space cooldown",
         "cooldownDescription": "After removing files, qui waits ~5 minutes before running Free Space deletes again to allow qBittorrent to refresh disk free space.",
-        "cooldownWarning": "Effective minimum ~5m due to cooldown"
+        "cooldownWarning": "Effective minimum ~5m due to cooldown",
+        "oneMinuteFreeSpace": "1 minute (not with Free Space)"
       },
       "csv": {
         "name": "Name",
@@ -1658,7 +1690,6 @@
         "enableAction": "Enable at least one action",
         "deleteRequiresCondition": "Delete requires at least one condition",
         "moveRequiresPath": "Move requires a path",
-        "invalidRegexPatternUnsupported": "Invalid regex pattern - Go/RE2 does not support Perl features like lookahead/lookbehind",
         "selectExternalProgram": "Select an external program",
         "dryRunCompleted": "Dry-run completed",
         "dryRunFailed": "Failed to run dry-run",
@@ -1672,8 +1703,6 @@
         "switchedIntervalForFreeSpace": "Switched to 5 minute interval because Free Space deletes have a ~5 minute cooldown",
         "pathSourceUnsupportedWindows": "Path-based free space source is not supported on Windows. Switched to qBittorrent default.",
         "qbitPathSourceUnsupported": "This instance cannot report free space at a path. Switched to the default source.",
-        "switchFreeSpaceSourceDefault": "Switch Free space source to Default (qBittorrent)",
-        "enterPathOrDefault": "Enter a path or switch Free space source back to Default (qBittorrent)",
         "addScoreRule": "Add at least one score rule for Score sorting",
         "fieldMultiplierInvalid": "Field multiplier must be a valid number",
         "conditionalScoreInvalid": "Conditional score must be a valid number",
@@ -1689,17 +1718,35 @@
         "groupIdInvalid": "Group ID must contain only alphanumeric characters and underscores",
         "selectGroupKey": "Select at least one key",
         "groupExists": "A group with this ID already exists",
-        "customGroupAdded": "Custom group added",
-        "setUpFilesystemAccessOrDefault": "Set up local or SSH filesystem access in instance settings, or use Default (qBittorrent)"
+        "customGroupAdded": "Custom group added"
       },
       "trackerMatchInclude": "Include",
       "trackerMatchExclude": "Exclude",
+      "advanced": {
+        "title": "Advanced",
+        "hint": "Priority, schedule, dry run and notifications",
+        "changedCount_one": "{{count}} changed",
+        "changedCount_other": "{{count}} changed",
+        "everyInterval": "Every {{interval}}",
+        "dryRunHelp": "The workflow logs what it would do and changes no torrent.",
+        "dryRunNowHelp": "Runs the form once as a dry run and shows what it would change. Nothing is saved.",
+        "notifyOff": "Notify off"
+      },
+      "livePreview": {
+        "pickTracker": "Pick a tracker to preview impacted torrents.",
+        "pickCategory": "Pick a category to preview impacted torrents.",
+        "fixFreeSpaceSource": "Fix the Free Space source to preview impacted torrents."
+      },
+      "trackersLoading": "Loading trackers… you can type a domain",
+      "removeItem": "Remove {{name}}",
+      "opensInNewTab": "(opens in a new tab)",
       "global": {
         "addTitle": "Add Global Workflow",
         "editTitle": "Edit Global Workflow",
-        "pickerHint": "Preview, Dry run and suggestions use this instance.",
+        "pickerHint": "The workflow itself runs on every active instance where it can.",
         "willNotRunTitle": "Where this workflow won't run",
-        "willNotRunLine": "{{instance}}: \"{{field}}\" needs {{requires}}."
+        "willNotRunLine": "{{instance}}: \"{{field}}\" needs {{requires}}.",
+        "previewOn": "Instance for preview, dry run and suggestions:"
       }
     },
     "sections": {

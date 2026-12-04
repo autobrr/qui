@@ -453,6 +453,18 @@
       ],
       "steps": []
     },
+    "web/src/components/instances/preferences/OrphanScanStopDialog.tsx#OrphanScanStopDialog": {
+      "routes": [
+        "/_authenticated/automations"
+      ],
+      "steps": [
+        "Open /automations?tab=orphan-scan and click the arrow of an instance that has local filesystem access. The row opens.",
+        "Click \"Scan Now\". While the scan runs, click \"Cancel scan…\". The question \"Cancel this scan?\" opens.",
+        "Click \"Cancel scan\". The scan stops and \"Recent Scans\" shows it as \"Canceled\". \"Keep scanning\" closes the question and the scan goes on.",
+        "After a scan that found orphan files, click \"Discard results…\" next to \"View Preview\". The question \"Discard the scan results?\" counts the orphan items.",
+        "Click \"Discard results\". The count and \"View Preview\" go away, and no file is deleted. \"Keep results\" closes the question and keeps the list."
+      ]
+    },
     "web/src/components/instances/preferences/PendingDeletesDialog.tsx#PendingDeletesDialog": {
       "routes": [
         "/_authenticated/automations"

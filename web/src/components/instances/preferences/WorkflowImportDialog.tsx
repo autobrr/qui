@@ -30,7 +30,7 @@ import type { RulePart } from "@/lib/workflow-rule-file"
 import { createScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, rulesQueryKey, type WorkflowScope } from "@/lib/workflow-scope"
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { FileUp, Loader2, Upload } from "lucide-react"
+import { FileUp, Upload } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { WorkflowImportResult } from "./WorkflowImportResult"
@@ -84,6 +84,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
   const [paste, setPaste] = useState("")
   const [target, setTarget] = useState(instances.length === 1 ? String(instances[0].id) : "")
   const [partPicks, setPartPicks] = useState<Record<string, string>>({})
+  const [progress, setProgress] = useState({ done: 0, total: 0 })
   const pastedLabel = t("preferences.workflowsOverview.workflowImport.pasted")
   const sources = useMemo(
     () => (paste.trim() ? [...files, { id: "paste", label: pastedLabel, text: paste }] : files),
@@ -103,7 +104,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
       const takenNames = new Map(await Promise.all(targets.map(async target => [target, await currentRuleNames(queryClient, target)] as const)))
       const steps = planWorkflowImport(sources, { ...chosen, takenNames })
       try {
-        return await sendWorkflowImport(steps, (target, payload) => createScopedRule(scopeOf(target), payload))
+        return await sendWorkflowImport(steps, (target, payload) => createScopedRule(scopeOf(target), payload), (done, total) => setProgress({ done, total }))
       } finally {
         for (const target of targets) invalidateRules(queryClient, scopeOf(target))
       }
@@ -245,9 +246,11 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               <Button variant="outline" onClick={() => onOpenChange(false)} disabled={runImport.isPending}>
                 {t("preferences.workflowsOverview.workflowImport.cancel")}
               </Button>
-              <Button onClick={startImport} disabled={(inputs.needsPlainTarget && !target) || !hasInput || readingFiles || runImport.isPending}>
-                {runImport.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                {t(runImport.isPending ? "preferences.workflowsOverview.workflowImport.importing" : "preferences.workflowsOverview.workflowImport.import")}
+              <Button onClick={startImport} disabled={(inputs.needsPlainTarget && !target) || !hasInput || readingFiles} pending={runImport.isPending}>
+                <Upload className="h-4 w-4 mr-2" />
+                {runImport.isPending && progress.total > 0
+                  ? t("preferences.workflowsOverview.workflowImport.importingCount", { done: progress.done, total: progress.total })
+                  : t(runImport.isPending ? "preferences.workflowsOverview.workflowImport.importing" : "preferences.workflowsOverview.workflowImport.import")}
               </Button>
             </>
           )}

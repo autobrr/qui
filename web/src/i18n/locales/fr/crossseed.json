@@ -752,5 +752,8 @@
       "cannotWrite": "qui ne peut pas écrire dans le dossier sur cette instance"
     },
     "markerHint": "Un montage réseau (NFS) peut afficher une ancienne liste de dossier pendant 60 secondes au maximum. Attendez une minute, puis testez à nouveau."
+  },
+  "form": {
+    "unsavedShort": "Non enregistré"
   }
 }
