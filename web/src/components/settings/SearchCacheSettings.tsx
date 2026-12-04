@@ -79,7 +79,6 @@ function CacheTTLSection({ query }: { query: UseQueryResult<TorznabSearchCacheSt
     mutationFn: (minutes: number) => api.updateTorznabSearchCacheSettings(minutes),
     onSuccess: (updated) => {
       toast.success(t("searchCache.toasts.ttlUpdated", { minutes: updated.ttlMinutes }))
-      setDraft(null)
       queryClient.setQueryData(searchCacheStatsQuery.queryKey, updated)
       void queryClient.invalidateQueries({ queryKey: ["torznab", "search-cache"] })
     },
@@ -104,7 +103,8 @@ function CacheTTLSection({ query }: { query: UseQueryResult<TorznabSearchCacheSt
       reject(t("searchCache.validation.ttlMinimum", { min: TORZNAB_CACHE_MIN_TTL_MINUTES }))
       return
     }
-    mutation.mutate(minutes)
+    const typed = draft
+    mutation.mutate(minutes, { onSuccess: () => setDraft((current) => current === typed ? null : current) })
   }
 
   return (
