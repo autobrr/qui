@@ -29,7 +29,11 @@
     "noIndexersTitle": "아직 인덱서가 없습니다",
     "noIndexersBody": "인덱서를 추가하면 이 페이지에서 검색할 수 있습니다.",
     "noIndexersAction": "인덱서 추가",
-    "indexersFailed": "인덱서를 불러오지 못했습니다"
+    "indexersFailed": "인덱서를 불러오지 못했습니다",
+    "allOffTitle_one": "인덱서가 꺼져 있습니다",
+    "allOffTitle_other": "인덱서 {{count}}개가 모두 꺼져 있습니다",
+    "allOffBody": "이 페이지에서 검색하려면 인덱서를 켜세요.",
+    "allOffAction": "설정에서 인덱서 관리"
   },
   "searchForm": {
     "advanced": "고급",
@@ -101,7 +105,8 @@
     "offset": {
       "label": "오프셋",
       "placeholder": "0"
-    }
+    },
+    "paging": "페이지"
   },
   "results": {
     "count_other": "결과 {{count}}개",
@@ -117,7 +122,6 @@
     "partialHint": "일부 인덱서가 응답하지 않았습니다. 새로 고침하여 다시 요청하세요.",
     "refresh": "새로 고침",
     "refreshFromIndexers": "인덱서에서 새로 고침",
-    "refreshCooldown": "잠시 후 다시 새로 고칠 수 있습니다",
     "showMore": "더 보기",
     "shownOf": "{{total}}개 중 {{shown}}개 표시",
     "categoryFallback": "카테고리 {{id}}",
@@ -129,7 +133,19 @@
     "retry": "다시 시도",
     "idleTitle": "인덱서 검색",
     "idleHint": "제목, tt1234567 같은 IMDb ID 또는 tvdb 123456 같은 TVDb ID를 입력하세요.",
-    "free": "무료"
+    "free": "무료",
+    "progress_one": "인덱서 {{count}}개 중 {{answered}}개 응답",
+    "progress_other": "인덱서 {{count}}개 중 {{answered}}개 응답",
+    "waitingOn": "대기 중",
+    "waitingMore": "+{{count}}개 더",
+    "waitQueued": "대기열",
+    "waitRateLimited": "요청 제한, {{time}} 남음",
+    "partialNamed_one": "인덱서 {{count}}개가 응답하지 않았습니다:",
+    "partialNamed_other": "인덱서 {{count}}개가 응답하지 않았습니다:",
+    "retryMissing_one": "다시 요청",
+    "retryMissing_other": "이 {{count}}개에 다시 요청",
+    "refreshCooldownIn": "{{seconds}}초 후 다시 새로 고칠 수 있습니다",
+    "retryMissingShort": "다시 요청"
   },
   "facets": {
     "collection": "서비스",
@@ -155,7 +171,8 @@
     "openIndexer": "인덱서에서 열기",
     "copyTitle": "제목 복사",
     "discount": "{{percent}}%",
-    "upload": "업로드 {{factor}}×"
+    "upload": "업로드 {{factor}}×",
+    "addedTo": "{{name}}에 추가됨"
   },
   "bulk": {
     "label": "선택한 결과",

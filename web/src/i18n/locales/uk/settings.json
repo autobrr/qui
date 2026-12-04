@@ -873,7 +873,6 @@
     "deleteAllIndexers": "Видалити усі індексатори",
     "deleteAllDescription": "Ви впевнені, що бажаєте видалити усі {{count}} індексаторів? Цю дію не можна скасувати.",
     "toast": {
-      "deletedSuccess": "Індексатор видалено",
       "deleteFailed": "Не вдалося видалити індексатор",
       "deleteAllSuccess": "Видалено усі {{count}} індексаторів",
       "deleteAllPartial": "Видалено {{success}} індексаторів, {{failed}} не вдалося: {{names}}",
@@ -885,7 +884,11 @@
       "failedIndexers": "Помилка індексаторів: {{names}}",
       "capsSynced": "Можливості, синхронізовані з серверної частини",
       "failedToSyncCaps": "Не вдалося синхронізувати можливості",
-      "testFailed": "Перевірка підключення не вдалася"
+      "testFailed": "Перевірка підключення не вдалася",
+      "testingProgress_one": "Перевірено {{done}} з {{count}} індексатора...",
+      "testingProgress_few": "Перевірено {{done}} з {{count}} індексаторів...",
+      "testingProgress_many": "Перевірено {{done}} з {{count}} індексаторів...",
+      "testingProgress_other": "Перевірено {{done}} з {{count}} індексаторів..."
     },
     "page": {
       "summary": "{{enabled}} увімкнено, {{capabilities}} із можливостями",
@@ -936,7 +939,8 @@
         "native": "Власний Torznab"
       },
       "buttons": {
-        "save": "Зберегти"
+        "save": "Зберегти",
+        "contacting": "Зв'язок з індексатором…"
       },
       "toast": {
         "createdSuccess": "Індексатор створено успішно",
@@ -957,7 +961,8 @@
         "apiKeyRequired": "Введіть ключ API.",
         "priorityInvalid": "Введіть ціле число від 0.",
         "timeoutInvalid": "Введіть ціле число від 5 до 120."
-      }
+      },
+      "advanced": "Розширено"
     },
     "autodiscovery": {
       "title": "Виявлення індексаторів",
@@ -986,7 +991,12 @@
         "import": "Імпортувати {{count}} індексатор",
         "importPlural": "Імпортувати {{count}} індексатори",
         "selectAll": "Виберіть усі",
-        "deselectAll": "Зняти вибір із усіх"
+        "deselectAll": "Зняти вибір із усіх",
+        "importing": "Імпорт {{done}} з {{total}}",
+        "retry_one": "Повторити {{count}} індексатор",
+        "retry_few": "Повторити {{count}} індексатори",
+        "retry_many": "Повторити {{count}} індексаторів",
+        "retry_other": "Повторити {{count}} індексаторів"
       },
       "selectionCount": "Вибрано {{selected}} з {{total}}",
       "noIndexersFound": "Індексаторів не знайдено",
@@ -1003,7 +1013,6 @@
         "importSuccess": "Успіх: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} із застереженнями)",
         "moreWarnings": "...і {{count}} більше попереджень",
-        "moreErrors": "...і ще {{count}} помилок",
         "created": "{{count}} створено",
         "updated": "{{count}} оновлено",
         "failed": "{{count}} не вдалося"
@@ -1017,7 +1026,8 @@
         "indexerCount_few": "{{count}} індексатори",
         "indexerCount_many": "{{count}} індексаторів",
         "indexerCount_other": "{{count}} індексатора"
-      }
+      },
+      "imported": "Імпортовано"
     },
     "table": {
       "name": "Назва",
@@ -1028,7 +1038,6 @@
       "working": "Працює",
       "failed": "Не вдалося",
       "untested": "Неперевірено",
-      "testAll": "Перевірити все",
       "clearFilters": "Очистити фільтри",
       "showingCount": "Показано {{shown}} із {{total}} індексаторів",
       "noMatch": "Жоден індексатор не відповідає поточним фільтрам",
@@ -1048,7 +1057,15 @@
       "sortAndFilter": "Сортування й фільтри",
       "order": "Порядок",
       "filterEnabled": "Увімкнені",
-      "filterDisabled": "Вимкнені"
+      "filterDisabled": "Вимкнені",
+      "testAllCount_one": "Перевірити {{count}} індексатор",
+      "testAllCount_few": "Перевірити всі {{count}}",
+      "testAllCount_many": "Перевірити всі {{count}}",
+      "testAllCount_other": "Перевірити всі {{count}}",
+      "testShown_one": "Перевірити {{count}} показаний",
+      "testShown_few": "Перевірити {{count}} показані",
+      "testShown_many": "Перевірити {{count}} показаних",
+      "testShown_other": "Перевірити {{count}} показаних"
     },
     "activity": {
       "title": "Активність планувальника",
@@ -1056,18 +1073,20 @@
       "queued": "У черзі",
       "rateLimited": "Обмежено за швидкістю",
       "noActiveTasks": "Немає активних завдань або обмежень по швидкості",
-      "andMore": "...та ще {{count}}",
       "workersStatus": "{{used}}/{{total}} воркерів",
       "ready": "Готово",
       "left": "залишилось {{time}}",
-      "description": "Пошуки, що виконуються зараз, чекають у черзі або чекають кінця обмеження частоти."
+      "description": "Пошуки, що виконуються зараз, чекають у черзі або чекають кінця обмеження частоти.",
+      "jobTitle": "Пошук ({{priority}}), розпочато о {{time}}",
+      "indexersDone_one": "Готово {{completed}} з {{count}} індексатора",
+      "indexersDone_few": "Готово {{completed}} з {{count}} індексаторів",
+      "indexersDone_many": "Готово {{completed}} з {{count}} індексаторів",
+      "indexersDone_other": "Готово {{completed}} з {{count}} індексатора"
     },
     "searchHistory": {
       "title": "Історія пошуку",
       "searches": "{{count}} пошуків",
       "noSearchesYet": "Пошуків ще немає",
-      "successful": "{{count}} успішно",
-      "failed": "{{count}} не вдалося",
       "source": "Джерело: {{source}}",
       "results": "{{count}} результатів",
       "detail": {
@@ -1093,7 +1112,12 @@
       },
       "description": "Останні пошуки, які qui надіслав вашим індексаторам.",
       "showAll": "Показати всі ({{count}})",
-      "showFewer": "Показати менше"
+      "showFewer": "Показати менше",
+      "lastN_one": "{{successful}} успішно, {{failed}} не вдалося в останньому пошуку",
+      "lastN_few": "{{successful}} успішно, {{failed}} не вдалося з останніх {{count}}",
+      "lastN_many": "{{successful}} успішно, {{failed}} не вдалося з останніх {{count}}",
+      "lastN_other": "{{successful}} успішно, {{failed}} не вдалося з останніх {{count}}",
+      "noMatch": "Жоден пошук не відповідає фільтру"
     },
     "priorityLabels": {
       "interactive": "Інтерактивний",
@@ -1124,7 +1148,8 @@
       "capabilities_one": "{{count}} можливість",
       "capabilities_few": "{{count}} можливості",
       "capabilities_many": "{{count}} можливостей",
-      "capabilities_other": "{{count}} можливості"
+      "capabilities_other": "{{count}} можливості",
+      "testedAgo": "{{status}}, перевірено {{age}}"
     }
   },
   "gazelle": {

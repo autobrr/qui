@@ -196,5 +196,6 @@
     "noValue": "No value",
     "empty": "qui stored no library size in this period.",
     "gapNote": "A gap in the Unique size line is a day without a completed Copy groups build."
-  }
+  },
+  "partialHelp": "The history starts on {{date}}, so this period is missing data before then."
 }

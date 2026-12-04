@@ -4,6 +4,8 @@
  */
 
 import { ListFilter } from "@/components/kit/ListFilter"
+import { TablePlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { LIST_FILTER_ALL, useListFilter, type ListFilterPick } from "@/components/kit/use-list-filter"
 import { PAGE_ROWS, Pager } from "@/components/statistics/Pager"
 import { Button } from "@/components/ui/button"
@@ -63,6 +65,7 @@ interface DeletesPages {
   deletes?: InstanceDelete[]
   counts?: TransferHistoryDeletesAnswer["counts"]
   error?: Error
+  failed: UseQueryResult<TransferHistoryDeletesAnswer>[]
   loadingMore: boolean
   retry: () => void
 }
@@ -93,6 +96,7 @@ function useDeletesPages(instances: TransferHistoryInstance[], period: { from?: 
         return { automation: sum.automation + counts.automation, user: sum.user + counts.user, other: sum.other + counts.other }
       }, { automation: 0, user: 0, other: 0 }) : undefined,
       error: results.find(result => result.error)?.error ?? undefined,
+      failed: results.filter(result => result.error),
       loadingMore: loaded > 0 && results.some(result => result.isFetching),
       retry: () => results.filter(result => result.error).forEach(result => void result.refetch()),
     }
@@ -136,7 +140,7 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
   const shownCause = keep ? kept.cause : cause
   const shownView = `${scope}:${shownCause}`
   const stale = shownCause !== cause
-  const { deletes, counts, error, loadingMore, retry } = keep ? kept.pages : loaded
+  const { deletes, counts, error, failed, loadingMore, retry } = keep ? kept.pages : loaded
   const instanceNames = instances.length > 1 ? new Map(instances.map(instance => [instance.instanceId, instance.name])) : undefined
   const formatCount = useMemo(() => new Intl.NumberFormat(locale), [locale])
 
@@ -242,9 +246,9 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
       <div ref={body} style={{ minHeight }}>
         <div ref={content} aria-busy={stale} className={cn("transition-opacity", stale && "pointer-events-none opacity-60")}>
           {error && !rows ? (
-            <div className="flex h-24 items-center justify-center border-t px-4 text-sm text-destructive sm:px-6">{t("errors.load", { message: error.message })}</div>
+            <div className="border-t px-4 pt-4 sm:px-6"><SectionError queries={failed} /></div>
           ) : !rows ? (
-            <div className="flex h-24 items-center justify-center border-t"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+            <TablePlaceholder rows={narrow ? PHONE_ROWS : 10} className="border-t" />
           ) : rows.length === 0 ? (
             <div className="flex h-24 items-center justify-center border-t px-4 text-sm text-muted-foreground sm:px-6">{t("deletes.empty")}</div>
           ) : (
@@ -299,7 +303,7 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
                               <TorrentName name={name} className="min-w-0 line-clamp-2" />
                             </div>
                           ) : <TorrentName name={name} className="line-clamp-2 @4xl:line-clamp-1" />}
-                          <div className={cn("flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground @4xl:hidden", line)}>{trackerIcon}<span className="truncate">{tracker}</span></div>
+                          <div className={cn("flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground @4xl:hidden", line)}>{trackerIcon}<TruncatedText wrap={full} openOnTap={!narrow}>{tracker}</TruncatedText></div>
                           <div className={cn("text-xs font-normal @2xl:hidden", line)}><Cause kind={event.cause.kind} name={event.cause.name} wrap={full} openOnTap={!narrow} /></div>
                           <div className={cn("text-xs font-normal text-muted-foreground tabular-nums @4xl:hidden", line)}>{t("deletes.final", { ratio, seeded })}</div>
                         </TableCell>

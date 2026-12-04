@@ -29,7 +29,13 @@
     "noIndexersTitle": "Ще немає індексаторів",
     "noIndexersBody": "Додайте індексатор, щоб шукати в ньому з цієї сторінки.",
     "noIndexersAction": "Додати індексатори",
-    "indexersFailed": "Не вдалося завантажити індексатори"
+    "indexersFailed": "Не вдалося завантажити індексатори",
+    "allOffTitle_one": "Ваш індексатор вимкнено",
+    "allOffTitle_few": "Усі {{count}} індексатори вимкнено",
+    "allOffTitle_many": "Усі {{count}} індексаторів вимкнено",
+    "allOffTitle_other": "Усі {{count}} індексаторів вимкнено",
+    "allOffBody": "Увімкніть індексатор, щоб шукати в ньому з цієї сторінки.",
+    "allOffAction": "Керувати індексаторами в Налаштуваннях"
   },
   "searchForm": {
     "advanced": "Розширено",
@@ -101,7 +107,8 @@
     "offset": {
       "label": "Зміщення",
       "placeholder": "0"
-    }
+    },
+    "paging": "Сторінки"
   },
   "results": {
     "count_one": "{{count}} результат",
@@ -126,7 +133,6 @@
     "partialHint": "Деякі індексатори не відповіли. Оновіть, щоб опитати їх знову.",
     "refresh": "Оновити",
     "refreshFromIndexers": "Оновити з індексаторів",
-    "refreshCooldown": "Оновити знову можна буде за мить",
     "showMore": "Показати більше",
     "shownOf": "Показано {{shown}} із {{total}}",
     "categoryFallback": "Категорія {{id}}",
@@ -138,7 +144,25 @@
     "retry": "Повторити",
     "idleTitle": "Шукайте у своїх індексаторах",
     "idleHint": "Введіть назву, IMDb ID, наприклад tt1234567, або TVDb ID, наприклад tvdb 123456.",
-    "free": "Безкоштовно"
+    "free": "Безкоштовно",
+    "progress_one": "Відповіли {{answered}} з {{count}} індексатора",
+    "progress_few": "Відповіли {{answered}} з {{count}} індексаторів",
+    "progress_many": "Відповіли {{answered}} з {{count}} індексаторів",
+    "progress_other": "Відповіли {{answered}} з {{count}} індексаторів",
+    "waitingOn": "Очікуємо",
+    "waitingMore": "+{{count}} ще",
+    "waitQueued": "у черзі",
+    "waitRateLimited": "ліміт запитів, залишилось {{time}}",
+    "partialNamed_one": "{{count}} індексатор не відповів:",
+    "partialNamed_few": "{{count}} індексатори не відповіли:",
+    "partialNamed_many": "{{count}} індексаторів не відповіли:",
+    "partialNamed_other": "{{count}} індексаторів не відповіли:",
+    "retryMissing_one": "Опитати знову",
+    "retryMissing_few": "Опитати ці {{count}} знову",
+    "retryMissing_many": "Опитати ці {{count}} знову",
+    "retryMissing_other": "Опитати ці {{count}} знову",
+    "refreshCooldownIn": "Оновити знову можна через {{seconds}} с",
+    "retryMissingShort": "Опитати знову"
   },
   "facets": {
     "collection": "Сервіс",
@@ -164,7 +188,8 @@
     "openIndexer": "Відкрити на індексаторі",
     "copyTitle": "Копіювати назву",
     "discount": "{{percent}}%",
-    "upload": "{{factor}}× віддача"
+    "upload": "{{factor}}× віддача",
+    "addedTo": "Додано до {{name}}"
   },
   "bulk": {
     "label": "Вибрані результати",

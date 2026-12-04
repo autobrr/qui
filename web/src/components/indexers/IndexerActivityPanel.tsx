@@ -4,27 +4,33 @@
  */
 
 import { useQuery } from "@tanstack/react-query"
-import { Clock, Pause, Zap } from "lucide-react"
+import { ChevronDown, Clock, Pause, Zap } from "lucide-react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { activityJobs, type ActivityJob } from "@/components/indexers/activity-jobs"
+import { Facts } from "@/components/kit/Facts"
 import { ResourceList, type ResourceRow } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
+import { Button } from "@/components/ui/button"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { indexerWaitText } from "@/lib/indexer-wait"
-import type { IndexerCooldownStatus, SchedulerTaskStatus } from "@/types"
+import { cn } from "@/lib/utils"
+import type { IndexerCooldownStatus } from "@/types"
 
 const QUEUE_SHOWN = 10
 
 type ActivityItem =
-  | { kind: "running" | "queued"; task: SchedulerTaskStatus }
+  | { kind: "running" | "queued"; job: ActivityJob }
   | { kind: "cooldown"; cooldown: IndexerCooldownStatus }
 
 export function IndexerActivityPanel() {
   const { t } = useTranslation("settings")
-  const { formatISOTimestamp } = useDateTimeFormatters()
+  const { formatISOTimestamp, formatTimeOnly } = useDateTimeFormatters()
+  const [showAll, setShowAll] = useState(false)
   useActivityStream(true)
   const query = useQuery({
     queryKey: ["indexer-activity"],
@@ -33,11 +39,12 @@ export function IndexerActivityPanel() {
   })
 
   const scheduler = query.data?.scheduler
-  const queued = scheduler?.queuedTasks ?? []
+  const jobs = activityJobs(scheduler)
+  const queued = jobs.filter((job) => job.running.length === 0)
   const items: ActivityItem[] = [
-    ...(scheduler?.inFlightTasks ?? []).map((task) => ({ kind: "running" as const, task })),
+    ...jobs.filter((job) => job.running.length > 0).map((job) => ({ kind: "running" as const, job })),
     ...(query.data?.cooldownIndexers ?? []).map((cooldown) => ({ kind: "cooldown" as const, cooldown })),
-    ...queued.slice(0, QUEUE_SHOWN).map((task) => ({ kind: "queued" as const, task })),
+    ...(showAll ? queued : queued.slice(0, QUEUE_SHOWN)).map((job) => ({ kind: "queued" as const, job })),
   ]
 
   const priorityLabel = (priority: string) => t([`indexers.priorityLabels.${priority}`, "common:status.unknown"])
@@ -55,18 +62,25 @@ export function IndexerActivityPanel() {
         meta: cooldown.kind === "prowlarr_unavailable" ? [] : [left],
       }
     }
-    const { task } = item
+    const { job } = item
     return {
-      title: task.indexerName,
+      title: t("indexers.activity.jobTitle", { priority: priorityLabel(job.priority), time: formatTimeOnly(Date.parse(job.startedAt) / 1000, true) }),
       icon: item.kind === "running" ? Zap : Clock,
       status: item.kind === "running"
         ? { tone: "ok", label: t("indexers.activity.running") }
         : { tone: "off", label: t("indexers.activity.queued") },
       meta: [
-        priorityLabel(task.priority),
-        ...(task.isRss && task.priority !== "rss" ? [t("indexers.priorityLabels.rss")] : []),
-        formatRelativeTime(new Date(task.createdAt)),
+        ...(job.progress ? [t("indexers.activity.indexersDone", { completed: job.progress.completed, count: job.progress.total })] : []),
+        ...(job.isRss && job.priority !== "rss" ? [t("indexers.priorityLabels.rss")] : []),
       ],
+      expand: (
+        <Facts
+          items={[
+            ...job.running.map((task) => ({ label: task.indexerName, value: t("indexers.activity.running") })),
+            ...job.queued.map((task) => ({ label: task.indexerName, value: t("indexers.activity.queued") })),
+          ]}
+        />
+      ),
     }
   }
 
@@ -77,16 +91,21 @@ export function IndexerActivityPanel() {
       footer={scheduler && t("indexers.activity.workersStatus", { used: scheduler.workersInUse, total: scheduler.workerCount })}
       queries={[query]}
     >
-      <ResourceList
-        label={t("indexers.activity.title")}
-        items={items}
-        itemKey={(item) => item.kind === "cooldown" ? `cooldown-${item.cooldown.indexerId}-${item.cooldown.kind}` : `${item.kind}-${item.task.taskId}`}
-        row={row}
-        empty={{ title: t("indexers.activity.noActiveTasks") }}
-      />
-      {queued.length > QUEUE_SHOWN && (
-        <p className="-mt-4 text-xs text-muted-foreground">{t("indexers.activity.andMore", { count: queued.length - QUEUE_SHOWN })}</p>
-      )}
+      <div className="space-y-2">
+        <ResourceList
+          label={t("indexers.activity.title")}
+          items={items}
+          itemKey={(item) => item.kind === "cooldown" ? `cooldown-${item.cooldown.indexerId}-${item.cooldown.kind}` : `job-${item.job.jobId}`}
+          row={row}
+          empty={{ title: t("indexers.activity.noActiveTasks") }}
+        />
+        {queued.length > QUEUE_SHOWN && (
+          <Button variant="ghost" size="sm" className="w-full max-sm:h-10" onClick={() => setShowAll(!showAll)}>
+            {showAll ? t("indexers.searchHistory.showFewer") : t("indexers.searchHistory.showAll", { count: queued.length })}
+            <ChevronDown className={cn("transition-transform", showAll && "rotate-180")} />
+          </Button>
+        )}
+      </div>
     </Section>
   )
 }

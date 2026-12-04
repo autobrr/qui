@@ -137,6 +137,6 @@
     "getStarted": "Inizia aggiungendo la tua prima istanza qBittorrent",
     "allDisabled": "Tutte le istanze sono disabilitate",
     "enableInstance": "Abilita un'istanza da Impostazioni → Istanze per vedere le statistiche della dashboard.",
-    "manageInstances": "Gestisci istanze"
+    "enableAction": "Apri le impostazioni dell'istanza"
   }
 }

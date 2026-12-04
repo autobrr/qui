@@ -859,7 +859,6 @@
     "deleteAllIndexers": "Excluir Todos os Indexadores",
     "deleteAllDescription": "Tem certeza de que deseja excluir todos os {{count}} indexadores? Esta ação não pode ser desfeita.",
     "toast": {
-      "deletedSuccess": "Indexador excluído",
       "deleteFailed": "Falha ao excluir indexador",
       "deleteAllSuccess": "Excluídos todos os {{count}} indexadores",
       "deleteAllPartial": "Excluídos {{success}} indexadores, {{failed}} falharam: {{names}}",
@@ -871,7 +870,9 @@
       "failedIndexers": "Indexadores que falharam: {{names}}",
       "capsSynced": "Recursos (capabilities) sincronizados do servidor",
       "failedToSyncCaps": "Falha ao sincronizar recursos (capabilities)",
-      "testFailed": "Falha no teste de conexão"
+      "testFailed": "Falha no teste de conexão",
+      "testingProgress_one": "{{done}} de {{count}} indexador testado...",
+      "testingProgress_other": "{{done}} de {{count}} indexadores testados..."
     },
     "priorityLabels": {
       "interactive": "Interativo",
@@ -943,7 +944,8 @@
         "native": "Torznab Nativo"
       },
       "buttons": {
-        "save": "Salvar"
+        "save": "Salvar",
+        "contacting": "Contatando o indexador…"
       },
       "toast": {
         "createdSuccess": "Indexador criado com sucesso",
@@ -964,7 +966,8 @@
         "apiKeyRequired": "Informe a chave de API.",
         "priorityInvalid": "Informe um número inteiro, 0 ou mais.",
         "timeoutInvalid": "Informe um número inteiro de 5 a 120."
-      }
+      },
+      "advanced": "Avançado"
     },
     "autodiscovery": {
       "title": "Descobrir Indexadores",
@@ -993,7 +996,10 @@
         "import": "Importar {{count}} indexador",
         "importPlural": "Importar {{count}} indexadores",
         "selectAll": "Selecionar Todos",
-        "deselectAll": "Desmarcar Todos"
+        "deselectAll": "Desmarcar Todos",
+        "importing": "Importando {{done}} de {{total}}",
+        "retry_one": "Tentar de novo {{count}} indexador",
+        "retry_other": "Tentar de novo {{count}} indexadores"
       },
       "selectionCount": "{{selected}} de {{total}} selecionados",
       "noIndexersFound": "Nenhum indexador encontrado",
@@ -1010,7 +1016,6 @@
         "importSuccess": "Sucesso: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} com avisos)",
         "moreWarnings": "...e mais {{count}} avisos",
-        "moreErrors": "...e mais {{count}} erros",
         "created": "{{count}} criados",
         "updated": "{{count}} atualizados",
         "failed": "{{count}} falharam"
@@ -1022,7 +1027,8 @@
         "storedKey": "A chave API salva para este servidor é usada.",
         "indexerCount_one": "{{count}} indexador",
         "indexerCount_other": "{{count}} indexadores"
-      }
+      },
+      "imported": "Importado"
     },
     "table": {
       "name": "Nome",
@@ -1033,7 +1039,6 @@
       "working": "Funcionando",
       "failed": "Falhou",
       "untested": "Não Testado",
-      "testAll": "Testar Todos",
       "clearFilters": "Limpar filtros",
       "showingCount": "Mostrando {{shown}} de {{total}} indexadores",
       "noMatch": "Nenhum indexador corresponde aos filtros atuais",
@@ -1053,7 +1058,11 @@
       "sortAndFilter": "Ordenar e filtrar",
       "order": "Ordem",
       "filterEnabled": "Ativados",
-      "filterDisabled": "Desativados"
+      "filterDisabled": "Desativados",
+      "testAllCount_one": "Testar {{count}} indexador",
+      "testAllCount_other": "Testar todos os {{count}}",
+      "testShown_one": "Testar {{count}} exibido",
+      "testShown_other": "Testar {{count}} exibidos"
     },
     "activity": {
       "title": "Atividade do Agendador (Scheduler)",
@@ -1061,18 +1070,18 @@
       "queued": "Na Fila",
       "rateLimited": "Com Limite de Taxa",
       "noActiveTasks": "Sem tarefas ativas ou limites de taxa",
-      "andMore": "...e mais {{count}}",
       "workersStatus": "{{used}}/{{total}} workers",
       "ready": "Pronto",
       "left": "{{time}} restantes",
-      "description": "Buscas em execução, na fila ou aguardando o fim de um limite de taxa."
+      "description": "Buscas em execução, na fila ou aguardando o fim de um limite de taxa.",
+      "jobTitle": "Busca ({{priority}}), iniciada às {{time}}",
+      "indexersDone_one": "{{completed}} de {{count}} indexador concluído",
+      "indexersDone_other": "{{completed}} de {{count}} indexadores concluídos"
     },
     "searchHistory": {
       "title": "Histórico de Buscas",
       "searches": "{{count}} buscas",
       "noSearchesYet": "Nenhuma busca ainda",
-      "successful": "{{count}} bem-sucedidas",
-      "failed": "{{count}} falharam",
       "source": "Origem: {{source}}",
       "results": "{{count}} resultados",
       "detail": {
@@ -1098,7 +1107,10 @@
       },
       "description": "As buscas mais recentes que o qui enviou aos seus indexadores.",
       "showAll": "Mostrar todas ({{count}})",
-      "showFewer": "Mostrar menos"
+      "showFewer": "Mostrar menos",
+      "lastN_one": "{{successful}} bem-sucedidas, {{failed}} falharam na última busca",
+      "lastN_other": "{{successful}} bem-sucedidas, {{failed}} falharam nas últimas {{count}}",
+      "noMatch": "Nenhuma busca corresponde ao filtro"
     },
     "list": {
       "testing": "Testando",
@@ -1106,7 +1118,8 @@
       "emptyTitle": "Nenhum indexador ainda",
       "emptyDescription": "Descubra-os no Jackett ou no Prowlarr, ou adicione um manualmente.",
       "capabilities_one": "{{count}} recurso",
-      "capabilities_other": "{{count}} recursos"
+      "capabilities_other": "{{count}} recursos",
+      "testedAgo": "{{status}}, testado {{age}}"
     }
   },
   "gazelle": {

@@ -233,7 +233,9 @@ afterEach(() => {
 function renderRoute() {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <StatisticsRoute />
+      <TooltipProvider>
+        <StatisticsRoute />
+      </TooltipProvider>
     </QueryClientProvider>
   )
 }
@@ -607,7 +609,8 @@ describe("Statistics", () => {
     server.use(http.get("*/api/instances/2/transfer-history", () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
     renderPage()
 
-    await vi.waitFor(() => expect(screen.getAllByText("errors.load message=database is locked")).toHaveLength(3))
+    await vi.waitFor(() => expect(screen.getAllByText("database is locked")).toHaveLength(3))
+    expect(screen.getAllByRole("alert").filter(alert => alert.textContent?.includes("kit.loadFailed"))).toHaveLength(3)
     expect(screen.queryByText("chart.empty")).toBeNull()
   })
 
@@ -615,7 +618,8 @@ describe("Statistics", () => {
     server.use(http.get("*/api/transfer-history/status", () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
     renderPage()
 
-    await vi.waitFor(() => expect(screen.getAllByText("errors.load message=database is locked")).toHaveLength(6))
+    await vi.waitFor(() => expect(screen.getAllByText("database is locked")).toHaveLength(6))
+    expect(screen.getAllByRole("alert").filter(alert => alert.textContent?.includes("kit.loadFailed"))).toHaveLength(6)
   })
 
   it("says that a period with no transfer has none", async () => {
@@ -827,7 +831,7 @@ describe("Statistics", () => {
     expect(screen.queryByText("table.showFewer")).toBeNull()
   })
 
-  it("shows a spinner while the query of a release attribute runs, then its rows with None for no value", async () => {
+  it("shows a placeholder while the query of a release attribute runs, then its rows with None for no value", async () => {
     let release = () => {}
     answer = ({ bucket, groupBy }) => groupBy === "resolution" && bucket === "total" ? [row("1080p", 1024, 0, { width: "total" }), row("", 512, 0, { width: "total" })] : []
     renderPage()
@@ -839,7 +843,7 @@ describe("Statistics", () => {
     await vi.waitFor(() => expect(requests.some(request => request.groupBy === "resolution" && request.bucket === "total")).toBe(true))
     const tableCard = screen.getByText("table.title").closest("[data-slot=card]")
     expect(screen.queryByRole("table")).toBeNull()
-    expect(tableCard?.querySelector(".animate-spin")).not.toBeNull()
+    expect(tableCard?.querySelector("[aria-busy=true] [data-slot=skeleton]")).not.toBeNull()
 
     release()
     const table = await screen.findByRole("table")
@@ -1016,7 +1020,13 @@ describe("Statistics", () => {
     expect([seeded("Alpha"), seeded("Bravo"), seeded("Charlie")]).toEqual(["table.seededValue value=3.00", "table.seededValue value=0.50", "–"])
     expect(cells(table, "Bravo")[header.indexOf("table.columns.ratio")]).toBe("∞")
     expect([belowUpload("Alpha"), belowUpload("Bravo"), belowUpload("Charlie")]).toEqual(["table.seededValue value=3.00", "table.seededValue value=0.50", "–"])
-    expect(screen.getByText("topTorrents.seededNote")).toBeTruthy()
+    const topTitle = screen.getByText("topTorrents.title").closest("[data-slot=card-title]")
+    if (!(topTitle instanceof HTMLElement)) throw new Error("no Top torrents title")
+    const help = within(topTitle).getByRole("button")
+    fireEvent.pointerDown(help, { pointerType: "touch" })
+    fireEvent.pointerUp(help, { pointerType: "touch" })
+    fireEvent.click(help)
+    expect((await screen.findAllByText("topTorrents.seededNote")).length).toBeGreaterThan(0)
   })
 
   it("opens the tooltip of a mark on a tap, without opening the row", async () => {
@@ -1576,7 +1586,7 @@ describe("Statistics", () => {
     await within(table).findByText("a.test")
 
     expect(columnHeader(table, "table.columns.downloaded").closest("button")).toBeNull()
-    expect(within(table.querySelector("thead")!).queryAllByRole("button")).toEqual([])
+    expect(within(table.querySelector("thead")!).queryAllByRole("button").filter(button => button.getAttribute("aria-label") !== "fieldHelp.trigger")).toEqual([])
   })
 
   it("keeps each row of the last grouping on a phone after Show all until the next grouping loads, then shows ten of it", async () => {

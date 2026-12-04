@@ -5,11 +5,11 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import type { TorznabIndexer, TorznabRecentSearch, TorznabSearchRequest, TorznabSearchResponse } from "@/types"
+import type { IndexerActivityStatus, TorznabIndexer, TorznabRecentSearch, TorznabSearchRequest, TorznabSearchResponse } from "@/types"
 
 import { Search } from "./Search"
 
@@ -17,8 +17,12 @@ const api = vi.hoisted(() => ({
   listTorznabIndexers: vi.fn(),
   getRecentTorznabSearches: vi.fn(),
   searchTorznab: vi.fn(),
+  getIndexerActivityStatus: vi.fn(),
+  getSearchHistory: vi.fn(),
 }))
 vi.mock("@/lib/api", () => ({ api }))
+
+vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => {} }))
 
 const instances = vi.hoisted(() => ({ instances: [{ id: 1, name: "Stub 1", connected: true }] }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => instances }))
@@ -39,8 +43,17 @@ vi.mock("@/hooks/useMediaQuery", () => ({
   useMediaQuery: () => false,
 }))
 
+vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a href="/settings?tab=indexers">{children}</a> }))
+
 vi.mock("@/components/torrents/AddTorrentDialog", () => ({ AddTorrentDialog: () => null }))
 
+
+const idle: IndexerActivityStatus = { cooldownIndexers: [] }
+
+beforeEach(() => {
+  api.getIndexerActivityStatus.mockResolvedValue(idle)
+  api.getSearchHistory.mockResolvedValue({ entries: [], total: 0, source: "" })
+})
 
 afterEach(() => {
   cleanup()
@@ -72,8 +85,9 @@ const found: TorznabSearchResponse = {
 
 const never = () => new Promise<never>(() => {})
 
-function renderSearch() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+
+function renderSearch(client = newClient()) {
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
@@ -179,5 +193,67 @@ describe("Search", () => {
     client.setQueryData(["torznab", "indexers"], [indexer(1, false), indexer(2)])
 
     expect(await screen.findByRole("button", { name: "Search all indexers" })).toBeTruthy()
+  })
+
+  it("keeps the old results dimmed with their filter while a refresh runs, and counts the indexers that answered", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    api.searchTorznab.mockResolvedValueOnce(found).mockImplementation(never)
+    renderSearch()
+
+    await searchFor("Sample Film 2023")
+    const filter = await screen.findByRole("textbox", { name: "Filter results..." })
+    fireEvent.change(filter, { target: { value: "1080p" } })
+    api.getIndexerActivityStatus.mockResolvedValue({
+      cooldownIndexers: [],
+      scheduler: {
+        inFlightTasks: [{ jobId: 5, taskId: 1, indexerId: 2, indexerName: "Indexer 2", priority: "interactive", createdAt: "2026-11-21T09:00:00Z", isRss: false }],
+        queuedTasks: [], activeJobs: [{ jobId: 5, totalTasks: 2, completedTasks: 1 }], queueLength: 0, workerCount: 2, workersInUse: 1,
+      },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh now" }))
+
+    expect(await screen.findByText("1 of 2 indexers answered")).toBeTruthy()
+    expect(screen.getByText("Indexer 2")).toBeTruthy()
+    expect(screen.getByText(found.results[0].title).closest("[aria-busy=true]")).toBeTruthy()
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Filter results..." }).value).toBe("1080p")
+    expect(sent(1).cache_mode).toBe("bypass")
+  })
+
+  it("shows the last results at once on a return to the page, without a new search", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    api.searchTorznab.mockResolvedValue(found)
+    const client = renderSearch()
+
+    await searchFor("Sample Film 2023")
+    await screen.findByText(found.results[0].title)
+    cleanup()
+    renderSearch(client)
+
+    expect(await screen.findByText(found.results[0].title)).toBeTruthy()
+    expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Search Query" }).value).toBe("Sample Film 2023")
+    expect(api.searchTorznab).toHaveBeenCalledTimes(1)
+  })
+
+  it("says that every indexer is off instead of asking to add one", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1, false), indexer(2, false)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    renderSearch()
+
+    expect(await screen.findByText("All 2 indexers are off")).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Manage indexers in Settings" })).toBeTruthy()
+    expect(screen.queryByText("No indexers yet")).toBeNull()
+  })
+
+  it("shows no empty state while the recent searches load", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1)])
+    api.getRecentTorznabSearches.mockImplementation(never)
+    renderSearch()
+
+    await screen.findByRole("combobox", { name: "Search Query" })
+    await act(async () => {})
+    expect(screen.queryByText("Search your indexers")).toBeNull()
   })
 })

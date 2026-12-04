@@ -866,7 +866,6 @@
     "deleteAllIndexers": "Odstranit všechny indexery",
     "deleteAllDescription": "Jste si jisti, že chcete odstranit všechny {{count}} indexery? Tato akce nemůže být vrácena.",
     "toast": {
-      "deletedSuccess": "Indexer odstraněn",
       "deleteFailed": "Nepodařilo se odstranit indexer",
       "deleteAllSuccess": "Odstraněno všechny {{count}} indexery",
       "deleteAllPartial": "Odstraněno {{success}} indexerů, {{failed}} selhalo: {{names}}",
@@ -878,7 +877,11 @@
       "failedIndexers": "Selhalo indexery: {{names}}",
       "capsSynced": "Schopnosti synchronizovány z backendu",
       "failedToSyncCaps": "Nepodařilo se synchronizovat schopnosti",
-      "testFailed": "Test připojení selhal"
+      "testFailed": "Test připojení selhal",
+      "testingProgress_one": "Otestováno {{done}} z {{count}} indexeru...",
+      "testingProgress_few": "Otestováno {{done}} z {{count}} indexerů...",
+      "testingProgress_many": "Otestováno {{done}} z {{count}} indexerů...",
+      "testingProgress_other": "Otestováno {{done}} z {{count}} indexerů..."
     },
     "page": {
       "summary": "{{enabled}} povolený, {{capabilities}} s schopnostmi",
@@ -929,7 +932,8 @@
         "native": "Nativní Torznab"
       },
       "buttons": {
-        "save": "Uložit"
+        "save": "Uložit",
+        "contacting": "Kontaktování indexeru…"
       },
       "toast": {
         "createdSuccess": "Indexer vytvořen úspěšně",
@@ -950,7 +954,8 @@
         "apiKeyRequired": "Zadejte klíč API.",
         "priorityInvalid": "Zadejte celé číslo, 0 nebo více.",
         "timeoutInvalid": "Zadejte celé číslo od 5 do 120."
-      }
+      },
+      "advanced": "Pokročilé"
     },
     "autodiscovery": {
       "title": "Najít indexery",
@@ -979,7 +984,12 @@
         "import": "Import {{count}} indexeru",
         "importPlural": "Import {{count}} indexerů",
         "selectAll": "Vybrat vše",
-        "deselectAll": "Zrušit výběr všech"
+        "deselectAll": "Zrušit výběr všech",
+        "importing": "Importuji {{done}} z {{total}}",
+        "retry_one": "Zkusit znovu {{count}} indexer",
+        "retry_few": "Zkusit znovu {{count}} indexery",
+        "retry_many": "Zkusit znovu {{count}} indexerů",
+        "retry_other": "Zkusit znovu {{count}} indexerů"
       },
       "selectionCount": "{{selected}} z {{total}} vybráno",
       "noIndexersFound": "Žádné indexery nalezeny",
@@ -996,7 +1006,6 @@
         "importSuccess": "Úspěch: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} s upozorněními)",
         "moreWarnings": "...a {{count}} dalších upozornění",
-        "moreErrors": "...a {{count}} dalších chyb",
         "created": "{{count}} vytvořeno",
         "updated": "{{count}} aktualizováno",
         "failed": "{{count}} selhalo"
@@ -1009,7 +1018,8 @@
         "indexerCount_one": "{{count}} indexer",
         "indexerCount_few": "{{count}} indexery",
         "indexerCount_other": "{{count}} indexerů"
-      }
+      },
+      "imported": "Importováno"
     },
     "table": {
       "name": "Jméno",
@@ -1020,7 +1030,6 @@
       "working": "Funkční",
       "failed": "Selhalo",
       "untested": "Neprovedený test",
-      "testAll": "Test všech",
       "clearFilters": "Vymazat filtry",
       "showingCount": "Zobrazuji {{shown}} z {{total}} indexerů",
       "noMatch": "Žádné indexery odpovídají aktuálním filtům",
@@ -1040,7 +1049,15 @@
       "sortAndFilter": "Řazení a filtry",
       "order": "Pořadí",
       "filterEnabled": "Povolené",
-      "filterDisabled": "Vypnuté"
+      "filterDisabled": "Vypnuté",
+      "testAllCount_one": "Otestovat {{count}} indexer",
+      "testAllCount_few": "Otestovat všechny {{count}}",
+      "testAllCount_many": "Otestovat všech {{count}}",
+      "testAllCount_other": "Otestovat všech {{count}}",
+      "testShown_one": "Otestovat {{count}} zobrazený",
+      "testShown_few": "Otestovat {{count}} zobrazené",
+      "testShown_many": "Otestovat {{count}} zobrazených",
+      "testShown_other": "Otestovat {{count}} zobrazených"
     },
     "activity": {
       "title": "Aktivita plánovače",
@@ -1048,18 +1065,19 @@
       "queued": "V frontě",
       "rateLimited": "Omezeno",
       "noActiveTasks": "Žádné aktivní úlohy nebo omezení",
-      "andMore": "...a {{count}} dalších",
       "workersStatus": "{{used}}/{{total}} pracovníků",
       "ready": "Připraveno",
       "left": "{{time}} zbývá",
-      "description": "Vyhledávání, která právě běží, čekají ve frontě nebo čekají na konec limitu."
+      "description": "Vyhledávání, která právě běží, čekají ve frontě nebo čekají na konec limitu.",
+      "jobTitle": "Vyhledávání ({{priority}}), zahájeno v {{time}}",
+      "indexersDone_one": "Hotovo {{completed}} z {{count}} indexeru",
+      "indexersDone_few": "Hotovo {{completed}} ze {{count}} indexerů",
+      "indexersDone_other": "Hotovo {{completed}} z {{count}} indexerů"
     },
     "searchHistory": {
       "title": "Historie vyhledávání",
       "searches": "{{count}} vyhledávání",
       "noSearchesYet": "Žádné vyhledávání",
-      "successful": "{{count}} úspěšné",
-      "failed": "{{count}} selhalo",
       "source": "Source: {{source}}",
       "results": "{{count}} výsledků",
       "detail": {
@@ -1085,7 +1103,12 @@
       },
       "description": "Poslední vyhledávání, která qui odeslal vašim indexerům.",
       "showAll": "Zobrazit vše ({{count}})",
-      "showFewer": "Zobrazit méně"
+      "showFewer": "Zobrazit méně",
+      "lastN_one": "{{successful}} úspěšné, {{failed}} selhalo v posledním hledání",
+      "lastN_few": "{{successful}} úspěšné, {{failed}} selhalo v posledních {{count}}",
+      "lastN_many": "{{successful}} úspěšné, {{failed}} selhalo v posledních {{count}}",
+      "lastN_other": "{{successful}} úspěšné, {{failed}} selhalo v posledních {{count}}",
+      "noMatch": "Filtru neodpovídá žádné hledání"
     },
     "priorityLabels": {
       "interactive": "Interaktivní",
@@ -1115,7 +1138,8 @@
       "emptyDescription": "Najděte je v Jackettu nebo Prowlarru, nebo jeden přidejte ručně.",
       "capabilities_one": "{{count}} schopnost",
       "capabilities_few": "{{count}} schopnosti",
-      "capabilities_other": "{{count}} schopností"
+      "capabilities_other": "{{count}} schopností",
+      "testedAgo": "{{status}}, otestováno {{age}}"
     }
   },
   "gazelle": {

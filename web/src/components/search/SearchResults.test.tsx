@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import type { ReactNode } from "react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { formatNarrowAge } from "@/lib/dateTimeUtils"
-import { DEFAULT_SORT } from "@/lib/search-results"
+import { DEFAULT_SORT, resultKey, type AddedResults } from "@/lib/search-results"
 import type { InstanceResponse, TorznabSearchResult } from "@/types"
 
 import { SearchResults } from "./SearchResults"
@@ -20,6 +22,15 @@ vi.mock("@/hooks/useMediaQuery", () => ({
   useIsMobile: () => screenSize.phone,
   useMediaQuery: (query: string) => query === "(min-width: 1440px)" && screenSize.wide,
 }))
+
+let queryClient = new QueryClient()
+function Queries({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+}
+
+beforeEach(() => {
+  queryClient = new QueryClient()
+})
 
 afterEach(() => {
   cleanup()
@@ -42,7 +53,7 @@ const second = result({ guid: "2", seeders: 20, indexer: "Cobalt", indexerId: 3,
 const third = result({ guid: "3", seeders: 10, title: "Sample.Film.2023.720p.WEB-RIG" })
 const instances = [{ id: 1, name: "Stub 1", connected: true }, { id: 2, name: "Stub 2", connected: false }] as InstanceResponse[]
 
-function renderResults(results: TorznabSearchResult[], onAdd = vi.fn(), onOpenInfo = vi.fn()) {
+function renderResults(results: TorznabSearchResult[], onAdd = vi.fn(), onOpenInfo = vi.fn(), clients = instances) {
   render(
     <TooltipProvider delayDuration={0}>
       <SearchResults
@@ -53,12 +64,13 @@ function renderResults(results: TorznabSearchResult[], onAdd = vi.fn(), onOpenIn
         onSortChange={() => {}}
         onRefresh={() => {}}
         refreshReady
-        instances={instances}
+        instances={clients}
         onAdd={onAdd}
         onDownload={() => {}}
         onOpenInfo={onOpenInfo}
       />
-    </TooltipProvider>
+    </TooltipProvider>,
+    { wrapper: Queries }
   )
   return onAdd
 }
@@ -82,6 +94,32 @@ describe("SearchResults", () => {
     expect(onAdd).toHaveBeenCalledTimes(1)
     expect(onAdd.mock.calls[0][0].map((picked: TorznabSearchResult) => picked.guid)).toEqual(["1", "3"])
     expect(onAdd.mock.calls[0][1]).toBe(2)
+  })
+
+  it("loads the preferences of an instance once a pointer or focus reaches its Add item", () => {
+    const prefetch = vi.spyOn(queryClient, "prefetchQuery").mockResolvedValue()
+    renderResults([first])
+
+    fireEvent.click(box(first.title))
+    openMenu(within(screen.getByRole("region", { name: "Selected results" })).getByRole("button", { name: /^Add/ }))
+    fireEvent.pointerEnter(screen.getByRole("menuitem", { name: /Stub 2/ }))
+    expect(prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ["instance-preferences", 2] }))
+
+    fireEvent.focus(screen.getByRole("menuitem", { name: /Stub 1/ }))
+    expect(prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ["instance-preferences", 1] }))
+  })
+
+  it("loads the preferences of the only instance once a pointer or focus reaches the Add button", () => {
+    const prefetch = vi.spyOn(queryClient, "prefetchQuery").mockResolvedValue()
+    renderResults([first], vi.fn(), vi.fn(), [instances[1]])
+
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "Add to Stub 2" }))
+    expect(prefetch).toHaveBeenCalledTimes(1)
+    expect(prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ["instance-preferences", 2] }))
+
+    fireEvent.click(box(first.title))
+    fireEvent.focus(within(screen.getByRole("region", { name: "Selected results" })).getByRole("button", { name: "Add 1 to Stub 2" }))
+    expect(prefetch).toHaveBeenCalledTimes(2)
   })
 
   it("ticks the range from the row ticked before, also when React renders both ticks at once", () => {
@@ -209,5 +247,36 @@ describe("SearchResults", () => {
     fireEvent.click(add.closest("td")!)
     expect(box(noPage.title).getAttribute("aria-checked")).toBe("false")
     expect(screen.queryByRole("region", { name: "Selected results" })).toBeNull()
+  })
+
+  it("marks a result that reached a client and drops it from the selection, and names the count on the add button", () => {
+    const view = (added: AddedResults) => (
+      <TooltipProvider delayDuration={0}>
+        <SearchResults
+          results={[first, second]}
+          partial={false}
+          added={added}
+          categoryName={() => "Movies"}
+          sort={DEFAULT_SORT}
+          onSortChange={() => {}}
+          onRefresh={() => {}}
+          refreshReady
+          instances={instances}
+          onAdd={() => {}}
+          onDownload={() => {}}
+          onOpenInfo={() => {}}
+        />
+      </TooltipProvider>
+    )
+    const { rerender } = render(view(new Map()), { wrapper: Queries })
+    fireEvent.click(box(first.title))
+    fireEvent.click(box(second.title))
+    expect(within(screen.getByRole("region", { name: "Selected results" })).getByRole("button", { name: "Add 2" })).toBeTruthy()
+
+    rerender(view(new Map([[resultKey(first), ["Stub 1"]]])))
+
+    expect(screen.getAllByText("Added to Stub 1").length).toBeGreaterThan(0)
+    expect(box(first.title).getAttribute("aria-checked")).toBe("false")
+    expect(within(screen.getByRole("region", { name: "Selected results" })).getByText("1 selected")).toBeTruthy()
   })
 })

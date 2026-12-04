@@ -136,6 +136,11 @@ export function recordingSince(instances: TransferHistoryInstance[]): Date | und
   return times.length > 0 ? new Date(Math.min(...times)) : undefined
 }
 
+export function latestRecordingStart(instances: TransferHistoryInstance[]): Date | undefined {
+  const times = instances.map(instance => Date.parse(instance.firstRecordedAt))
+  return times.length > 0 ? new Date(Math.max(...times)) : undefined
+}
+
 export function recordedFrom(instances: TransferHistoryInstance[], from: Date): boolean {
   return instances.every(instance => Date.parse(instance.firstRecordedAt) <= from.getTime())
 }

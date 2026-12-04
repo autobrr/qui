@@ -8,31 +8,36 @@ import { PointedLayerContext, PointLayerContext, usePointedLayer, usePointLayer 
 import { Library, NeedsAttention, Storage } from "@/components/dashboard/SidePanels"
 import { StreamChart, type StreamChartProps } from "@/components/dashboard/StreamChart"
 import { TopTrackerGroups } from "@/components/dashboard/TopTrackerGroups"
+import { ChartPlaceholder } from "@/components/kit/Placeholder"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useDashboardChartView, type DashboardChartView } from "@/hooks/useDashboardChartView"
 import { useLastDayPeriod } from "@/hooks/useLastDayPeriod"
-import { useLiveSamples } from "@/hooks/useLiveSamples"
+import { useLiveSamples, usePrefetchLiveSamples } from "@/hooks/useLiveSamples"
 import { usePersistedDateTimePreferences } from "@/hooks/usePersistedDateTimePreferences"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { useTransferHistoryRows, useTransferHistoryStatus } from "@/hooks/useTransferHistoryRows"
 import {
   buildDayChart,
   buildLiveLayers,
+  instanceHealth,
   instanceLayers,
   layerPeaks,
   LIVE_SLOTS,
   trackerGroupShares,
   type DashboardInstanceStats
 } from "@/lib/dashboard-overview"
-import { recordedFrom, sumBytes, type StatisticsPeriod } from "@/lib/statistics"
+import { formatCalendarDay } from "@/lib/dateTimeUtils"
+import { latestRecordingStart, recordedFrom, sumBytes, type StatisticsPeriod } from "@/lib/statistics"
+import { chartQuery } from "@/lib/statistics-queries"
 import { formatSpeedWithUnit, useSpeedUnits } from "@/lib/speedUnits"
 import { themeArea } from "@/lib/theme-areas"
 import { formatBytes } from "@/lib/utils"
 import type { TransferHistoryRow } from "@/types"
-import { ArrowDown, ArrowUp, Loader2 } from "lucide-react"
+import { ArrowDown, ArrowUp } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -69,7 +74,7 @@ export function DashboardOverview({ statsData }: { statsData: DashboardInstanceS
   const hasHistory = statuses.some(status => instanceIds.includes(status.instanceId))
 
   const period = useLastDayPeriod()
-  const day = useTransferHistoryRows(hasHistory ? statuses : [], hasHistory ? { from: period.from, to: period.to, bucket: "hour", groupBy: "tracker" } : undefined)
+  const day = useTransferHistoryRows(hasHistory ? statuses : [], hasHistory ? chartQuery(period) : undefined)
   const [shown, setShown] = useState<ShownDay>()
   if (day.rows && shown?.rows !== day.rows) {
     setShown({ period, rows: day.rows, instanceIds: statuses.map(status => status.instanceId) })
@@ -86,12 +91,13 @@ export function DashboardOverview({ statsData }: { statsData: DashboardInstanceS
       const hours = own.layers.find(layer => layer.layer === index) ?? { layer: index, up: [], down: [] }
       return [id, { ...sumBytes(current.rows[index], false), hours }]
     }))
+    const recorded = statuses.filter(status => current.instanceIds.includes(status.instanceId))
     return {
       range,
       days,
       totals: sumBytes(current.rows.flat(), false),
       shares: trackerGroupShares(current.rows.flat()),
-      partial: !recordedFrom(statuses.filter(status => current.instanceIds.includes(status.instanceId)), current.period.from),
+      partialSince: recordedFrom(recorded, current.period.from) ? undefined : latestRecordingStart(recorded),
     }
   }, [current, statuses])
   const layerOf = useMemo(() => instanceLayers(instanceIds), [instanceIds])
@@ -101,8 +107,10 @@ export function DashboardOverview({ statsData }: { statsData: DashboardInstanceS
   const settingsLoaded = useClientSettingsSettled()
   const range: DashboardChartView = noHistory ? "live" : chosen
   const live = useLiveSamples(settingsLoaded && range === "live")
+  const prefetchLive = usePrefetchLiveSamples()
   const liveLayers = useMemo(() => live.data && !live.error ? buildLiveLayers(live.data, layerOf) : [], [live.data, live.error, layerOf])
 
+  const waiting = statsData.every(d => instanceHealth(d) === "loading")
   const totalUp = statsData.reduce((sum, d) => sum + (d.stats?.totalUploadSpeed ?? 0), 0)
   const totalDown = statsData.reduce((sum, d) => sum + (d.stats?.totalDownloadSpeed ?? 0), 0)
   const seeding = statsData.reduce((sum, d) => sum + (d.stats?.seeding ?? 0), 0)
@@ -135,23 +143,22 @@ export function DashboardOverview({ statsData }: { statsData: DashboardInstanceS
   const peakDown = peaks && (range === "day" ? t("stream.peakHour", { size: formatBytes(peaks.down) }) : t("stream.peakSpeed", { speed: formatSpeedWithUnit(peaks.down, unit) }))
 
   const chartError = range === "live" ? live.error : failed
+  const placeholder = <ChartPlaceholder className="h-36 px-4 lg:h-56 lg:px-6" />
   let chart: ReactNode
-  if (!settingsLoaded) {
-    chart = (
-      <div className="flex h-36 items-center justify-center lg:h-56">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      </div>
-    )
+  if (!settingsLoaded || (range === "live" && !chartError && live.isPending)) {
+    chart = placeholder
   } else if (range === "live" && !chartError) {
     chart = <PointedChart layers={liveLayers} kind="areas" slots={LIVE_SLOTS} label={t("stream.liveLabel")} className="h-36 lg:h-56" />
   } else if (range === "day" && dayChart) {
     chart = <PointedChart layers={dayChart.layers} kind="bars" gaps={hours.map(hour => hour.gapSeconds)} label={t("stream.dayLabel")} className="h-36 lg:h-56" />
-  } else {
+  } else if (chartError) {
     chart = (
       <div className="flex h-36 items-center justify-center text-sm lg:h-56">
-        {chartError ? <span className="text-destructive">{t("stream.loadError", { message: chartError.message })}</span> : <Loader2 className="size-6 animate-spin text-muted-foreground" />}
+        <span className="text-destructive">{t("stream.loadError", { message: chartError.message })}</span>
       </div>
     )
+  } else {
+    chart = placeholder
   }
 
   const axis = range === "day"
@@ -168,7 +175,7 @@ export function DashboardOverview({ statsData }: { statsData: DashboardInstanceS
             <TooltipContent className="max-w-xs">{t("stream.noHistory")}</TooltipContent>
           </Tooltip>
         ) : dayTrigger}
-        <TabsTrigger value="live" disabled={!settingsLoaded} className="px-2.5 text-xs">{t("stream.live")}</TabsTrigger>
+        <TabsTrigger value="live" disabled={!settingsLoaded} className="px-2.5 text-xs" onPointerEnter={prefetchLive} onFocus={prefetchLive}>{t("stream.live")}</TabsTrigger>
       </TabsList>
     </Tabs>
   )
@@ -181,23 +188,30 @@ export function DashboardOverview({ statsData }: { statsData: DashboardInstanceS
             <div className="flex min-w-0 flex-wrap items-end gap-x-10 gap-y-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1 text-3xl font-semibold tabular-nums tracking-tight lg:text-4xl" aria-label={t("stream.uploadSpeed")}>
-                  <ArrowUp className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />{formatSpeedWithUnit(totalUp, unit)}
+                  <ArrowUp className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />{waiting ? <SpeedPlaceholder /> : formatSpeedWithUnit(totalUp, unit)}
                 </div>
                 <div className="line-clamp-2 min-h-4 text-xs text-muted-foreground lg:line-clamp-1">
-                  <span data-testid="upload-caption">{upCaption}</span>{peakUp && <> · <span>{peakUp}</span></>}
+                  {waiting && range === "live" ? <CaptionPlaceholder /> : <><span data-testid="upload-caption">{upCaption}</span>{peakUp && <> · <span>{peakUp}</span></>}</>}
                 </div>
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1 text-3xl font-semibold tabular-nums tracking-tight lg:text-4xl" aria-label={t("stream.downloadSpeed")}>
-                  <ArrowDown className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />{formatSpeedWithUnit(totalDown, unit)}
+                  <ArrowDown className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />{waiting ? <SpeedPlaceholder /> : formatSpeedWithUnit(totalDown, unit)}
                 </div>
                 <div className="line-clamp-2 min-h-4 text-xs text-muted-foreground lg:line-clamp-1">
-                  <span data-testid="download-caption">{downCaption}</span>{peakDown && <> · <span>{peakDown}</span></>}
+                  {waiting && range === "live" ? <CaptionPlaceholder /> : <><span data-testid="download-caption">{downCaption}</span>{peakDown && <> · <span>{peakDown}</span></>}</>}
                 </div>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {range === "day" && dayData?.partial && <Badge variant="outline" className="border-warning/50 py-0 text-10 text-warning">{t("statistics:partial")}</Badge>}
+              {range === "day" && dayData?.partialSince && (
+                <Tooltip>
+                  <TooltipTrigger>
+                    <Badge variant="outline" className="border-warning/50 py-0 text-10 text-warning">{t("statistics:partial")}</Badge>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">{t("statistics:partialHelp", { date: formatCalendarDay(dayData.partialSince, preferences) })}</TooltipContent>
+                </Tooltip>
+              )}
               {controls}
             </div>
           </div>
@@ -223,4 +237,12 @@ export function DashboardOverview({ statsData }: { statsData: DashboardInstanceS
       </div>
     </PointedLayerProvider>
   )
+}
+
+function SpeedPlaceholder() {
+  return <Skeleton className="my-1 h-7 w-28 lg:h-8" />
+}
+
+function CaptionPlaceholder() {
+  return <Skeleton className="mt-0.5 h-3 w-40" />
 }

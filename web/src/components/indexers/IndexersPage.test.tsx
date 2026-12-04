@@ -29,14 +29,18 @@ const mocks = vi.hoisted(() => ({
   stored: [] as TorznabIndexer[],
   translation: { t: (key: string) => key, i18n: { language: "en", resolvedLanguage: "en" } },
   syncTorznabCaps: vi.fn(),
+  deleteTorznabIndexer: vi.fn(),
   toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+  toastWarning: vi.fn(),
+  updateResult: (indexer: TorznabIndexer | undefined): Promise<unknown> => Promise.resolve(indexer),
 }))
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => mocks.translation,
 }))
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: mocks.toastSuccess, warning: vi.fn() } }))
+vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: mocks.toastSuccess, warning: mocks.toastWarning } }))
 vi.mock("@/components/indexers/IndexerActivityPanel", () => ({ IndexerActivityPanel: () => null }))
 vi.mock("@/components/indexers/SearchHistoryPanel", () => ({ SearchHistoryPanel: () => null }))
 vi.mock("@/lib/api", () => ({
@@ -44,9 +48,10 @@ vi.mock("@/lib/api", () => ({
     listTorznabIndexers: () => Promise.resolve(mocks.stored),
     updateTorznabIndexer: (id: number, data: Partial<TorznabIndexer>) => {
       mocks.stored = mocks.stored.map((indexer) => indexer.id === id ? { ...indexer, ...data } : indexer)
-      return Promise.resolve(mocks.stored.find((indexer) => indexer.id === id))
+      return mocks.updateResult(mocks.stored.find((indexer) => indexer.id === id))
     },
     syncTorznabCaps: mocks.syncTorznabCaps,
+    deleteTorznabIndexer: mocks.deleteTorznabIndexer,
   },
 }))
 
@@ -65,6 +70,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  mocks.updateResult = (indexer) => Promise.resolve(indexer)
   localStorage.clear()
   _resetClientSettingsForTests()
   seedAndMarkReady({})
@@ -93,6 +99,33 @@ describe("IndexersPage", () => {
 
     expect(screen.getByRole("switch", { name: "kit.enabled" }).getAttribute("aria-checked")).toBe("false")
     expect(screen.queryByText("indexers.list.capabilities")).not.toBeNull()
+  })
+
+  it("shows the warnings of a switch flip that saved", async () => {
+    mocks.stored = [INDEXER]
+    mocks.updateResult = (indexer) => Promise.resolve({ ...indexer, warnings: ["Failed to fetch capabilities - sync manually later"] })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("switch", { name: "kit.enabled" }))
+
+    await waitFor(() => expect(mocks.toastWarning).toHaveBeenCalledWith("indexers.dialog.toast.updatedWithWarnings"))
+  })
+
+  it("flips the switch back with an error when the save fails", async () => {
+    mocks.stored = [INDEXER]
+    let fail: (error: Error) => void = () => {}
+    mocks.updateResult = () => new Promise((_resolve, reject) => { fail = reject })
+    renderPage()
+
+    const toggle = await screen.findByRole("switch", { name: "kit.enabled" })
+    fireEvent.click(toggle)
+    await waitFor(() => expect([toggle.getAttribute("aria-checked"), toggle.getAttribute("aria-busy")]).toEqual(["false", "true"]))
+
+    mocks.stored = [INDEXER]
+    await act(async () => fail(new Error("indexer is unreachable")))
+
+    await waitFor(() => expect(screen.getByRole("switch", { name: "kit.enabled" }).getAttribute("aria-checked")).toBe("true"))
+    expect(mocks.toastError).toHaveBeenCalledWith("indexers.dialog.toast.failedEdit", { description: "indexer is unreachable" })
   })
 
   it("counts each filter value over the indexers that the other groups let through, and clears all three groups", async () => {
@@ -157,5 +190,27 @@ describe("IndexersPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "indexers.table.clearFilters" }))
     expect(trigger.textContent).toBe("indexers.table.sortAndFilter")
     expect(screen.queryByText("Alpha")).not.toBeNull()
+  })
+
+  it("removes a deleted indexer before the server answers, and puts it back with the server's reason when the delete fails", async () => {
+    mocks.stored = [{ ...INDEXER, id: 1, name: "Alpha" }, { ...INDEXER, id: 2, name: "Bravo" }]
+    let failDelete: (error: Error) => void = () => {}
+    mocks.deleteTorznabIndexer.mockImplementation(() => new Promise((_resolve, reject) => { failDelete = reject }))
+    renderPage()
+    await screen.findByText("Alpha")
+
+    const row = screen.getByRole("listitem", { name: "Alpha" })
+    fireEvent.pointerDown(within(row).getByRole("button", { name: "kit.moreActions" }), { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole("menuitem", { name: "indexers.table.tooltipDelete" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "indexers.table.tooltipDelete" }))
+
+    await waitFor(() => expect(screen.queryByText("Alpha")).toBeNull())
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(screen.getByText("Bravo")).toBeTruthy()
+
+    await act(async () => failDelete(new Error("indexer is in use")))
+
+    expect(await screen.findByText("Alpha")).toBeTruthy()
+    expect(mocks.toastError).toHaveBeenCalledWith("indexer is in use")
   })
 })

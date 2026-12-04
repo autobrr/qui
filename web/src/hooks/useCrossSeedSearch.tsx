@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -24,6 +24,15 @@ import type {
 } from "@/types"
 
 const CROSS_SEED_REFRESH_COOLDOWN_MS = 30_000
+
+export function crossSeedAnalysisQueryOptions(instanceId: number, hash: string) {
+  return queryOptions({
+    queryKey: ["cross-seed", "analysis", instanceId, hash] as const,
+    queryFn: () => api.analyzeTorrentForCrossSeedSearch(instanceId, hash),
+    staleTime: 60_000,
+    retry: false,
+  })
+}
 
 export function useCrossSeedSearch(instanceId: number) {
   const { t } = useTranslation("crossseed")
@@ -279,8 +288,8 @@ export function useCrossSeedSearch(instanceId: number) {
 
   const loadAnalysis = useCallback(
     (torrent: Torrent, opening: number) => {
-      void api
-        .analyzeTorrentForCrossSeedSearch(instanceId, torrent.hash)
+      void queryClient
+        .fetchQuery(crossSeedAnalysisQueryOptions(instanceId, torrent.hash))
         .then(torrentInfo => {
           if (opening !== openingRef.current) {
             return
@@ -301,7 +310,7 @@ export function useCrossSeedSearch(instanceId: number) {
           setCrossSeedSearchError(message)
         })
     },
-    [instanceId, t]
+    [instanceId, queryClient, t]
   )
 
   const handleCrossSeedSearch = useCallback(

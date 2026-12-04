@@ -137,6 +137,6 @@
     "getStarted": "Lege los, indem du deine erste qBittorrent-Instanz hinzufügst",
     "allDisabled": "Alle Instanzen sind deaktiviert",
     "enableInstance": "Aktiviere eine Instanz unter Einstellungen → Instanzen, um Dashboard-Statistiken zu sehen.",
-    "manageInstances": "Instanzen verwalten"
+    "enableAction": "Instanzeinstellungen öffnen"
   }
 }

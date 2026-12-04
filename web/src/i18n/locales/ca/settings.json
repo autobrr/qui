@@ -859,7 +859,6 @@
     "deleteAllIndexers": "Elimina tots els indexadors",
     "deleteAllDescription": "Segur que vols eliminar els {{count}} indexadors? Aquesta acció no es pot desfer.",
     "toast": {
-      "deletedSuccess": "S'ha eliminat l'indexador",
       "deleteFailed": "No s'ha pogut eliminar l'indexador",
       "deleteAllSuccess": "S'han eliminat els {{count}} indexadors",
       "deleteAllPartial": "S'han eliminat {{success}} indexadors; {{failed}} han fallat: {{names}}",
@@ -871,7 +870,9 @@
       "failedIndexers": "Indexadors fallits: {{names}}",
       "capsSynced": "S'han sincronitzat les capacitats des del backend",
       "failedToSyncCaps": "No s'han pogut sincronitzar les capacitats",
-      "testFailed": "La prova de connexió ha fallat"
+      "testFailed": "La prova de connexió ha fallat",
+      "testingProgress_one": "S'han provat {{done}} de {{count}} indexador...",
+      "testingProgress_other": "S'han provat {{done}} de {{count}} indexadors..."
     },
     "priorityLabels": {
       "interactive": "Interactiu",
@@ -943,7 +944,8 @@
         "native": "Torznab natiu"
       },
       "buttons": {
-        "save": "Desa"
+        "save": "Desa",
+        "contacting": "S'està contactant amb l'indexador…"
       },
       "toast": {
         "createdSuccess": "S'ha creat l'indexador correctament",
@@ -964,7 +966,8 @@
         "apiKeyRequired": "Introdueix la clau de l'API.",
         "priorityInvalid": "Introdueix un nombre enter, 0 o més.",
         "timeoutInvalid": "Introdueix un nombre enter del 5 al 120."
-      }
+      },
+      "advanced": "Avançat"
     },
     "autodiscovery": {
       "title": "Descobreix indexadors",
@@ -993,7 +996,10 @@
         "import": "Importa {{count}} indexador",
         "importPlural": "Importa {{count}} indexadors",
         "selectAll": "Selecciona'ls tots",
-        "deselectAll": "Desselecciona'ls tots"
+        "deselectAll": "Desselecciona'ls tots",
+        "importing": "S'estan important {{done}} de {{total}}",
+        "retry_one": "Torna a provar {{count}} indexador",
+        "retry_other": "Torna a provar {{count}} indexadors"
       },
       "selectionCount": "{{selected}} de {{total}} seleccionats",
       "noIndexersFound": "No s'ha trobat cap indexador",
@@ -1010,7 +1016,6 @@
         "importSuccess": "Correcte: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} amb avisos)",
         "moreWarnings": "...i {{count}} avisos més",
-        "moreErrors": "...i {{count}} errors més",
         "created": "{{count}} creats",
         "updated": "{{count}} actualitzats",
         "failed": "{{count}} fallits"
@@ -1022,7 +1027,8 @@
         "storedKey": "Es fa servir la clau API desada d'aquest servidor.",
         "indexerCount_one": "{{count}} indexador",
         "indexerCount_other": "{{count}} indexadors"
-      }
+      },
+      "imported": "Importat"
     },
     "table": {
       "name": "Nom",
@@ -1033,7 +1039,6 @@
       "working": "Funcionant",
       "failed": "Ha fallat",
       "untested": "Sense provar",
-      "testAll": "Prova'ls tots",
       "clearFilters": "Neteja els filtres",
       "showingCount": "Es mostren {{shown}} de {{total}} indexadors",
       "noMatch": "Cap indexador coincideix amb els filtres actuals",
@@ -1053,7 +1058,11 @@
       "sortAndFilter": "Ordena i filtra",
       "order": "Ordre",
       "filterEnabled": "Activats",
-      "filterDisabled": "Desactivats"
+      "filterDisabled": "Desactivats",
+      "testAllCount_one": "Prova {{count}} indexador",
+      "testAllCount_other": "Prova'ls tots ({{count}})",
+      "testShown_one": "Prova el {{count}} mostrat",
+      "testShown_other": "Prova els {{count}} mostrats"
     },
     "activity": {
       "title": "Activitat del planificador",
@@ -1061,18 +1070,18 @@
       "queued": "En cua",
       "rateLimited": "Limitat per freqüència",
       "noActiveTasks": "No hi ha cap tasca activa ni cap límit de freqüència",
-      "andMore": "...i {{count}} més",
       "workersStatus": "{{used}}/{{total}} processos",
       "ready": "A punt",
       "left": "en queden {{time}}",
-      "description": "Cerques que s'executen ara, esperen a la cua o esperen que passi un límit de freqüència."
+      "description": "Cerques que s'executen ara, esperen a la cua o esperen que passi un límit de freqüència.",
+      "jobTitle": "Cerca ({{priority}}), iniciada a les {{time}}",
+      "indexersDone_one": "{{completed}} de {{count}} indexador fet",
+      "indexersDone_other": "{{completed}} de {{count}} indexadors fets"
     },
     "searchHistory": {
       "title": "Historial de cerques",
       "searches": "{{count}} cerques",
       "noSearchesYet": "Encara no hi ha cap cerca",
-      "successful": "{{count}} correctes",
-      "failed": "{{count}} fallides",
       "source": "Origen: {{source}}",
       "results": "{{count}} resultats",
       "detail": {
@@ -1098,7 +1107,10 @@
       },
       "description": "Les últimes cerques que qui ha enviat als teus indexadors.",
       "showAll": "Mostra'ls tots ({{count}})",
-      "showFewer": "Mostra'n menys"
+      "showFewer": "Mostra'n menys",
+      "lastN_one": "{{successful}} correctes, {{failed}} fallides en l'última cerca",
+      "lastN_other": "{{successful}} correctes, {{failed}} fallides de les últimes {{count}}",
+      "noMatch": "Cap cerca coincideix amb el filtre"
     },
     "list": {
       "testing": "Provant",
@@ -1106,7 +1118,8 @@
       "emptyTitle": "Encara no hi ha indexadors",
       "emptyDescription": "Descobreix-los a Jackett o Prowlarr, o afegeix-ne un a mà.",
       "capabilities_one": "{{count}} capacitat",
-      "capabilities_other": "{{count}} capacitats"
+      "capabilities_other": "{{count}} capacitats",
+      "testedAgo": "{{status}}, provat {{age}}"
     }
   },
   "gazelle": {

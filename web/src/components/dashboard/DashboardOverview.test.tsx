@@ -367,6 +367,24 @@ describe("DashboardOverview, Live", () => {
     expect(screen.getAllByText(/^stream.peakSpeed/).map(peak => peak.textContent)).toEqual(["stream.peakSpeed speed=4 KiB/s", "stream.peakSpeed speed=0 B/s"])
   })
 
+  it("reads the Live samples when the pointer or the focus reaches the Live tab, before the tap", async () => {
+    let reads = 0
+    server.use(http.get("*/api/live-samples", () => {
+      reads++
+      return HttpResponse.json(liveSamples)
+    }))
+    answer = () => [hourRow("a.test", 1, GiB, 0)]
+    renderOverview([stats(1)])
+    await vi.waitFor(() => expect(screen.getByTestId("upload-caption").textContent).toContain("stream.dayUploaded"))
+    const live = screen.getByRole("tab", { name: "stream.live" })
+    expect(reads).toBe(0)
+
+    fireEvent.pointerEnter(live)
+    await vi.waitFor(() => expect(reads).toBe(1))
+    fireEvent.focus(live)
+    expect(reads).toBe(1)
+  })
+
   it("shows the error in place of the Live chart when a later read of the samples fails", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
     localStorage.setItem("qui-dashboard-chart-view", JSON.stringify("live"))
@@ -438,6 +456,7 @@ describe("DashboardOverview instances", () => {
       "red attention.offline name=instance 1",
       "yellow attention.firewalled name=instance 2",
     ])
+    expect(within(attention).getByText("attention.firewalled name=instance 2").closest("a")?.getAttribute("href")).toBe("/instances/2")
   })
 
   it("does not list a disk as almost full when qui only estimates its size", () => {
@@ -792,6 +811,25 @@ describe("DashboardOverview library", () => {
     renderOverview([stats(1), stats(2)])
     expect(screen.getByTestId("library-total").textContent).toBe(`${formatBytes(160 * GiB)}library.totalSize`)
     expect(screen.getByTestId("library-seeding").textContent).toBe(`${formatBytes(140 * GiB)}library.seedingSize`)
+  })
+
+  it("shows placeholders, not zero speeds and counts, while every instance loads its first stats", () => {
+    const loading = { stats: null, serverState: null, torrentCounts: undefined, isLoading: true }
+    renderOverview([stats(1, loading, { connected: false }), stats(2, loading, { connected: false })])
+
+    expect(screen.getByLabelText("stream.uploadSpeed").textContent).toBe("")
+    expect(screen.getByLabelText("stream.downloadSpeed").textContent).toBe("")
+    expect(screen.getByTestId("library-torrents").textContent).toBe("library.torrents")
+    expect(screen.getByTestId("library-instances").textContent).toBe("library.instances")
+    expect(within(screen.getByTestId("attention-list")).getByRole("listitem").getAttribute("aria-busy")).toBe("true")
+    expect(within(screen.getByRole("region", { name: "storage.title" })).getAllByRole("listitem")).toHaveLength(2)
+  })
+
+  it("links a nearly full disk in Needs attention to the torrent list of its instance", () => {
+    renderOverview([stats(1, { disk: { freeBytes: 5 * GiB, totalBytes: 1000 * GiB } }, {}, { free_space_on_disk: 5 * GiB })])
+
+    const item = within(screen.getByTestId("attention-list")).getByRole("link")
+    expect(item.getAttribute("href")).toBe("/instances/1")
   })
 
   it("adds up the all-time transfer of the instances, and shows no ratio when nothing was downloaded", () => {
