@@ -96,8 +96,8 @@ export function TrackerCustomizationsManager() {
     const before = { domains: selectedDomains, groupId: selectedGroupId }
     clearSelection()
     return () => {
-      setSelectedDomains(before.domains)
-      setSelectedGroupId(before.groupId)
+      setSelectedDomains(current => current.size === 0 ? before.domains : current)
+      setSelectedGroupId(current => current ?? before.groupId)
     }
   }
 

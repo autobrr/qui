@@ -35,7 +35,6 @@ export function OrphanScanNavStatus() {
   const runs = useQueries({
     queries: scanned.map(instance => ({
       ...orphanScanRunsQueryOptions(instance.id, ORPHAN_SCAN_RUNS_PAGE_SIZE),
-      enabled: (query: { state: { data: OrphanScanRun[] | undefined; isInvalidated: boolean } }) => query.state.isInvalidated || isRunning(query.state.data),
       refetchInterval: (query: { state: { data: OrphanScanRun[] | undefined } }) => isRunning(query.state.data) ? 5_000 : false,
     })),
   })

@@ -65,14 +65,15 @@ describe("ReannounceNavStatus", () => {
 })
 
 describe("OrphanScanNavStatus", () => {
-  it("loads the scan settings of the active instances it can read on a page that has none yet, and asks for no runs", async () => {
+  it("loads the scan settings and the latest runs of the active instances it can read on a page that has none yet", async () => {
     mocks.getSettings.mockImplementation((instanceId: number) => Promise.resolve(settings(instanceId, instanceId === 1)))
+    mocks.listRuns.mockResolvedValue([run("completed")])
     renderStatus(<OrphanScanNavStatus />)
 
     expect(screen.queryByText(/tabs\./)).toBeNull()
     expect(await screen.findByText("tabs.instancesOn:1")).not.toBeNull()
     expect(mocks.getSettings.mock.calls.map(([instanceId]) => instanceId).sort()).toEqual([1, 2])
-    expect(mocks.listRuns).not.toHaveBeenCalled()
+    expect(mocks.listRuns.mock.calls.map(([instanceId]) => instanceId).sort()).toEqual([1, 2])
   })
 
   it("counts the instances where the scan is on from the loaded settings", () => {
@@ -84,7 +85,6 @@ describe("OrphanScanNavStatus", () => {
 
     expect(screen.getByText("tabs.instancesOn:1")).not.toBeNull()
     expect(mocks.getSettings).not.toHaveBeenCalled()
-    expect(mocks.listRuns).not.toHaveBeenCalled()
   })
 
   it("says a scan runs while a loaded run is in progress", () => {
@@ -110,6 +110,14 @@ describe("OrphanScanNavStatus", () => {
 
     mocks.listRuns.mockResolvedValue([run("scanning")])
     fireEvent.click(screen.getByRole("button", { name: "Scan now" }))
+
+    expect(await screen.findByText("tabs.scanRunning")).not.toBeNull()
+  })
+
+  it("says a scan runs when the page opens while a scan already runs", async () => {
+    mocks.getSettings.mockImplementation((instanceId: number) => Promise.resolve(settings(instanceId, true)))
+    mocks.listRuns.mockImplementation((instanceId: number) => Promise.resolve(instanceId === 2 ? [run("scanning")] : [run("completed")]))
+    renderStatus(<OrphanScanNavStatus />)
 
     expect(await screen.findByText("tabs.scanRunning")).not.toBeNull()
   })
