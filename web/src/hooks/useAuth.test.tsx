@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { authUserQuery, isSignedOutError, useAuth } from "./useAuth"
+import { useAuth } from "./useAuth"
 
 const mocks = vi.hoisted(() => ({
   setup: vi.fn(),
@@ -51,20 +51,7 @@ describe("useAuth setup", () => {
 })
 
 describe("auth check", () => {
-  it("stops at a 401 or 403, and tries a failed connection again", () => {
-    const retry = authUserQuery().retry
-    if (typeof retry !== "function") throw new Error("retry is not a function")
-    const refused = Object.assign(new Error("Unauthorized"), { status: 401 })
-    const restarting = Object.assign(new Error("Bad Gateway"), { status: 502 })
-
-    expect(isSignedOutError(refused)).toBe(true)
-    expect(retry(0, refused)).toBe(false)
-    expect(retry(0, restarting)).toBe(true)
-    expect(retry(0, new TypeError("Failed to fetch"))).toBe(true)
-    expect(retry(3, restarting)).toBe(false)
-  })
-
-  it("reports an unreachable server, not a sign-out, when the check fails without a 401", async () => {
+  it("reports an unreachable server, not a sign-out, after 3 more tries when the check fails without a 401", async () => {
     mocks.checkAuth.mockRejectedValue(new TypeError("Failed to fetch"))
     const queryClient = new QueryClient()
     queryClient.setQueryDefaults(["auth", "user"], { retryDelay: 0 })
@@ -76,6 +63,7 @@ describe("auth check", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(result.current.isAuthenticated).toBe(false)
     expect(result.current.serverUnreachable).toBe(true)
+    expect(mocks.checkAuth).toHaveBeenCalledTimes(4)
   })
 
   it("treats a fresh install that still needs setup as signed out, not as an unreachable server", async () => {
