@@ -585,12 +585,12 @@ func TestTransferRollbackStartsOnlyWhatQuiStopped(t *testing.T) {
 			var id int64
 			if tc.restart || tc.killAtStop {
 				plan := crash{DB: r.dbPath, Request: r.request(s), At: "after:clean up"}
-				child := make(chan *os.Process, 1)
+				child := newCrashChild()
 				if tc.killAtStop {
 					plan.At = ""
 					r.src.OnWrite = func(endpoint string) {
 						if endpoint == "torrents/stop" {
-							require.NoError(t, (<-child).Kill())
+							child.kill(t)
 						}
 					}
 				}
