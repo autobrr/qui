@@ -74,7 +74,7 @@ beforeEach(() => {
 })
 
 describe("TransferDetailsDialog", () => {
-  it("shows the name, the state, and the overview of the list row before the details answer", async () => {
+  it("shows the name, the state, and the overview of the list row before the details answer, and retries a failed Transfer from there", async () => {
     detailAnswer = () => delay("infinite")
     renderDialog(row({}))
     const dialog = await screen.findByRole("dialog")
@@ -83,30 +83,19 @@ describe("TransferDetailsDialog", () => {
     expect(within(dialog).getByText("A file on the target does not match.")).not.toBeNull()
     expect(within(dialog).queryByText("Loading the Transfer…")).toBeNull()
     expect(within(dialog).getByRole("tab", { name: "Torrents" })).not.toBeNull()
-  })
-
-  it("retries a failed Transfer from the details", async () => {
-    renderDialog(row({}))
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Retry" }))
 
     await waitFor(() => expect(requests).toEqual(["retry 2"]))
     expect(toast.success).toHaveBeenCalledWith("The Transfer runs again.")
   })
 
-  it("asks before it cancels a Transfer that still runs", async () => {
+  it("asks before it cancels a Transfer that still runs, then shows Cancelling and offers no second cancel", async () => {
     renderDialog(row({ state: "copying", failureReason: "", failureClass: "", finishedAt: null }))
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }))
     expect(requests).toEqual([])
-
     fireEvent.click(await screen.findByRole("button", { name: "Cancel the Transfer" }))
     await waitFor(() => expect(requests).toEqual(["cancel 2"]))
-  })
-
-  it("shows Cancelling and offers no second cancel once the cancel was sent, while the Transfer still runs", async () => {
-    renderDialog(row({ state: "copying", failureReason: "", failureClass: "", finishedAt: null }))
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }))
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel the Transfer" }))
 
     const sent = await screen.findByRole<HTMLButtonElement>("button", { name: "Cancelling…" })
     expect(sent.disabled).toBe(true)

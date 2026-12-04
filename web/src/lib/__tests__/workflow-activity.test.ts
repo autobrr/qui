@@ -46,12 +46,9 @@ describe("keepRecentActivity", () => {
     activity({ id: 3, createdAt: "2026-11-20T10:00:00Z" }),
   ]
 
-  it("keeps the events of the last days the user picked", () => {
+  it("keeps the events of the last days the user picked, and nothing for Delete all", () => {
     expect(keepRecentActivity(events, 1, now).map(event => event.id)).toEqual([1])
     expect(keepRecentActivity(events, 3, now).map(event => event.id)).toEqual([1, 2])
-  })
-
-  it("keeps nothing for Delete all", () => {
     expect(keepRecentActivity(events, 0, now)).toEqual([])
   })
 })

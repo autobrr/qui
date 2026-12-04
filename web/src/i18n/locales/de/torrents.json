@@ -1908,7 +1908,7 @@
       "filterSidebarOpen": "Filterleiste offen",
       "filterSidebarClosed": "Filterleiste geschlossen",
       "deleted": "{{name}} gelöscht",
-      "tapToUse": "Tippen, um ihn in diesem Browser zu verwenden"
+      "selectToUse": "Auswählen, um ihn in diesem Browser zu verwenden"
     },
     "nameErrors": {
       "empty": "Gib einen Namen ein.",

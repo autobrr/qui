@@ -256,7 +256,7 @@
     "removeCondition": "조건 제거",
     "removeGroup": "그룹 제거",
     "dragCondition": "조건 드래그",
-    "switchToOr": "클릭하여 조건 중 하나만 일치하도록 변경 (OR)",
-    "switchToAnd": "클릭하여 모든 조건이 일치하도록 변경 (AND)"
+    "switchToOr": "하나 이상의 조건이 일치하도록 전환 (OR)",
+    "switchToAnd": "모든 조건이 일치하도록 전환 (AND)"
   }
 }

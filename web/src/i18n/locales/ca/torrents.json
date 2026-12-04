@@ -1908,7 +1908,7 @@
       "filterSidebarOpen": "barra de filtres oberta",
       "filterSidebarClosed": "barra de filtres tancada",
       "deleted": "S'ha suprimit {{name}}",
-      "tapToUse": "Toca per fer-lo servir en aquest navegador"
+      "selectToUse": "Selecciona'l per fer-lo servir en aquest navegador"
     },
     "nameErrors": {
       "empty": "Introdueix un nom.",

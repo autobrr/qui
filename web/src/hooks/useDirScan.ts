@@ -50,7 +50,10 @@ export function useUpdateDirScanSettings() {
   return useMutation({
     mutationFn: (data: DirScanSettingsUpdate) => api.updateDirScanSettings(data),
     onMutate: (data) => patchCache<DirScanSettings>(queryClient, DIR_SCAN_SETTINGS_KEY, (current) => ({ ...current, ...data })),
-    onError: (_error, _data, rollback) => rollback?.(),
+    onError: (_error, _data, rollback) => {
+      rollback?.()
+      void queryClient.invalidateQueries({ queryKey: DIR_SCAN_SETTINGS_KEY })
+    },
     onSuccess: (settings: DirScanSettings) => {
       queryClient.setQueryData<DirScanSettings>(DIR_SCAN_SETTINGS_KEY, settings)
     },
