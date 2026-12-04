@@ -14,7 +14,6 @@ import { ReannounceSettingsDialog } from "@/components/instances/preferences/Rea
 import { WorkflowsOverview } from "@/components/instances/preferences/WorkflowsOverview"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { useInstances } from "@/hooks/useInstances"
-import { ORPHAN_SCAN_RUNS_PAGE_SIZE, orphanScanRunsQueryOptions, orphanScanSettingsQueryOptions } from "@/hooks/useOrphanScan"
 import { prefetchWorkflows } from "@/lib/workflow-scope"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState, type ReactNode } from "react"
@@ -67,12 +66,6 @@ export function Automations({ activeTab, onTabChange }: AutomationsProps) {
           if (section === "workflows") prefetchWorkflows(queryClient, active.map(instance => instance.id))
           if (section === "reannounce") {
             active.filter(instance => instance.reannounceSettings?.enabled).forEach(instance => void queryClient.prefetchQuery(reannounceActivityQueryOptions(instance.id)))
-          }
-          if (section === "orphan-scan") {
-            active.filter(instance => instance.capabilities.read).forEach(instance => {
-              void queryClient.prefetchQuery(orphanScanSettingsQueryOptions(instance.id))
-              void queryClient.prefetchQuery({ ...orphanScanRunsQueryOptions(instance.id, ORPHAN_SCAN_RUNS_PAGE_SIZE), staleTime: 5_000 })
-            })
           }
         }}
       >
