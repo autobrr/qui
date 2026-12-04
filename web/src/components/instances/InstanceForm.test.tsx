@@ -29,7 +29,7 @@ vi.mock("@/lib/incognito", () => ({ useIncognitoMode: () => mocks.incognito }))
 import { InstanceForm } from "./InstanceForm"
 import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { InstanceSettingsPanel } from "./preferences/InstanceSettingsPanel"
-import { preferenceViewKey } from "./preferences/preferenceView"
+import { networkBindingKey, preferenceViewKey } from "./preferences/preferenceView"
 
 afterEach(() => {
   cleanup()
@@ -125,11 +125,12 @@ describe("InstanceForm", () => {
       { id: 7, data: expect.objectContaining({ publicPeerAddress: "seedbox.example.org:6881" }) }, expect.anything()))
   })
 
-  it("loads the qBittorrent settings and capabilities again after a save that changes the URL, and not after a rename", async () => {
+  it("drops the qBittorrent settings of the old URL and loads the capabilities again after a save that changes the URL, and not after a rename", async () => {
     const queryClient = new QueryClient()
-    const cached = [preferenceViewKey(7), instanceCapabilitiesQuery(7).queryKey]
-    for (const key of cached) queryClient.setQueryData(key, {})
-    const invalidated = () => cached.map(key => queryClient.getQueryState(key)?.isInvalidated)
+    const settings = [preferenceViewKey(7), networkBindingKey(7)]
+    const capabilities = instanceCapabilitiesQuery(7).queryKey
+    for (const key of [...settings, capabilities]) queryClient.setQueryData(key, {})
+    const kept = () => settings.map(key => queryClient.getQueryData(key) !== undefined)
     const answer = (variables: { data: Partial<Instance> }, callbacks: { onSuccess: (saved: Instance) => void }) => callbacks.onSuccess({ ...instance, ...variables.data })
     mocks.instances.updateInstance.mockReset()
     mocks.instances.updateInstance.mockImplementationOnce(answer).mockImplementationOnce(answer)
@@ -138,11 +139,13 @@ describe("InstanceForm", () => {
     fireEvent.change(screen.getByDisplayValue("Seedbox"), { target: { value: "Seedbox 2" } })
     saveChanges()
     await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
-    expect(invalidated()).toEqual([false, false])
+    expect(kept()).toEqual([true, true])
+    expect(queryClient.getQueryState(capabilities)?.isInvalidated).toBe(false)
 
     fireEvent.change(screen.getByDisplayValue("http://seedbox.example:8080"), { target: { value: "http://other.example:8080" } })
     saveChanges()
     await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(2))
-    expect(invalidated()).toEqual([true, true])
+    expect(kept()).toEqual([false, false])
+    expect(queryClient.getQueryState(capabilities)?.isInvalidated).toBe(true)
   })
 })
