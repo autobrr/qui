@@ -4,11 +4,15 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { http, HttpResponse } from "msw"
+import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { registerBuiltinThemes, registerCustomThemes } from "@/config/themes"
+import { getThemeById, registerBuiltinThemes, registerCustomThemes } from "@/config/themes"
+import { storedThemeId } from "@/lib/theme-storage"
+import { server } from "@/test/msw/server"
 import { setTheme, setThemeMode } from "@/utils/theme"
 
 vi.mock("@/utils/fontLoader", () => ({ loadThemeFonts: vi.fn() }))
@@ -67,5 +71,51 @@ describe("CustomThemeEditor", () => {
     await act(async () => {})
     expect(customStyle()).toBeNull()
     expect(document.documentElement.getAttribute("data-theme")).toBe("minimal")
+  })
+
+  it("keeps a theme picked while a saved new theme still loads", async () => {
+    registerBuiltinThemes([
+      { id: "minimal", name: "Minimal", cssVars: { light: { "--background": "white" }, dark: { "--background": "black" } } },
+      { id: "plain", name: "Plain", cssVars: { light: { "--background": "gray" }, dark: { "--background": "gray" } } },
+    ])
+    await setTheme("minimal", "dark")
+    const saved = { id: "draft", filename: "draft.css", css: DRAFT }
+    let releaseList = () => {}
+    const listHeld = new Promise<void>(resolve => { releaseList = resolve })
+    server.use(
+      http.post("*/api/themes/custom", () => HttpResponse.json(saved, { status: 201 })),
+      http.get("*/api/themes/custom", async () => {
+        await listHeld
+        return HttpResponse.json({ directory: "/themes", themes: [saved] })
+      })
+    )
+    function Host() {
+      const [open, setOpen] = useState(true)
+      return open ? <CustomThemeEditor target={{ kind: "new" }} onClose={() => setOpen(false)} /> : null
+    }
+    const client = new QueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <Host />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    fireEvent.change(screen.getByLabelText("themes.custom.editor.css"), { target: { value: DRAFT } })
+    fireEvent.click(screen.getByRole("button", { name: "themes.custom.editor.save" }))
+    await waitFor(() => expect(screen.queryByLabelText("themes.custom.editor.css")).toBeNull())
+
+    await act(async () => {
+      await setTheme("plain")
+    })
+    await act(async () => {
+      releaseList()
+      await waitFor(() => expect(getThemeById("custom:draft")).toBeDefined())
+    })
+    await act(async () => {})
+
+    expect(storedThemeId()).toBe("plain")
+    expect(document.documentElement.getAttribute("data-theme")).toBe("plain")
   })
 })
