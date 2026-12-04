@@ -16,15 +16,15 @@ type StoredLicense = Awaited<ReturnType<typeof api.getAllLicenses>>[number]
 const PREMIUM_KEY = ["licenses"] as const
 const LICENSES_KEY = ["licenses", "all"] as const
 
-async function writeLicenses(queryClient: QueryClient, update: (licenses: StoredLicense[]) => StoredLicense[]) {
+async function writeLicenses(queryClient: QueryClient, update: (licenses: StoredLicense[]) => StoredLicense[], granted?: string) {
   await queryClient.cancelQueries({ queryKey: PREMIUM_KEY })
   const licenses = update(queryClient.getQueryData<StoredLicense[]>(LICENSES_KEY) ?? [])
   queryClient.setQueryData<StoredLicense[]>(LICENSES_KEY, (old) => old && licenses)
   const active = licenses.filter((license) => license.status === "active")
   queryClient.setQueryData<PremiumAccess>(PREMIUM_KEY, (old) => old && {
     ...old,
-    hasPremiumAccess: active.length > 0,
-    isSupporter: active.some((license) => license.productName === SUPPORTER_PRODUCT_NAME),
+    hasPremiumAccess: active.length > 0 && (old.hasPremiumAccess || granted !== undefined),
+    isSupporter: active.some((license) => license.productName === SUPPORTER_PRODUCT_NAME) && (old.isSupporter || granted === SUPPORTER_PRODUCT_NAME),
   })
 }
 
@@ -55,7 +55,7 @@ export const useActivateLicense = () => {
         await writeLicenses(queryClient, (licenses) => [
           ...licenses.filter((license) => license.licenseKey !== licenseKey),
           { licenseKey, productName, status: "active", createdAt: licenses.find((license) => license.licenseKey === licenseKey)?.createdAt ?? new Date().toISOString() },
-        ])
+        ], productName)
         queryClient.invalidateQueries({ queryKey: PREMIUM_KEY })
         queryClient.invalidateQueries({ queryKey: ["builtin-themes"] })
       }

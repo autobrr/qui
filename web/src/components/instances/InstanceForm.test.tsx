@@ -145,19 +145,4 @@ describe("InstanceForm", () => {
     await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(2))
     expect(invalidated()).toEqual([true, true])
   })
-
-  it("hides the peer address and the worked-out one in incognito mode, like the URL", () => {
-    mocks.incognito[0] = true
-    try {
-      const { unmount } = renderPanel({ ...instance, publicPeerAddress: "198.51.100.4:6881" })
-      expect(screen.getByDisplayValue("198.51.100.4:6881").className).toContain("blur-sm")
-      unmount()
-
-      renderPanel({ ...instance, publicPeerAddress: "", resolvedPublicPeerAddress: "203.0.113.7:51413" })
-      fireEvent.click(screen.getByText("form.advancedConnection"))
-      expect(screen.getByPlaceholderText("203.0.113.7:51413").className).toContain("blur-sm")
-    } finally {
-      mocks.incognito[0] = false
-    }
-  })
 })

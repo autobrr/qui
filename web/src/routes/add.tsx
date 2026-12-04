@@ -123,7 +123,7 @@ function AddTorrentHandler() {
     setDropPayload(null)
   }, [])
 
-  const resolvedInstanceId = selectedInstanceId ??
+  const resolvedInstanceId = activeInstances.find(i => i.id === selectedInstanceId)?.id ??
     (activeInstances.length === 1 ? activeInstances[0].id : null)
 
   const handleOpenChange = useCallback((open: boolean) => {
