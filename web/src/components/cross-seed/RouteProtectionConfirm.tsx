@@ -53,8 +53,9 @@ export function RouteProtectionConfirmDialog({
   open,
   onOpenChange,
   onConfirm,
+  confirmLabel,
   ...notice
-}: RouteProtectionNoticeProps & { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+}: RouteProtectionNoticeProps & { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void; confirmLabel: string }) {
   const { t } = useTranslation("crossseed")
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -67,7 +68,7 @@ export function RouteProtectionConfirmDialog({
         </AlertDialogDescription>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("routeConfirm.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={notice.routedTorrents === undefined}>{t("routeConfirm.confirm")}</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm} disabled={notice.routedTorrents === undefined}>{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

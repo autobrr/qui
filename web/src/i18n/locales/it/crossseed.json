@@ -1,8 +1,6 @@
 {
   "pageTitle": "Cross-Seed",
   "pageDescription": "Identifica i torrent compatibili e automatizza il cross-seeding tra le tue istanze.",
-  "automationOnBadge": "Automazione attiva",
-  "automationOffBadge": "Automazione disattivata",
   "indexersMissing": {
     "title": "Indexer Torznab mancanti",
     "description": "L'automazione RSS richiede almeno un indexer Torznab abilitato. La ricerca dei torrent in distribuzione può comunque eseguire le corrispondenze OPS/RED tramite Gazelle, se abilitato.",
@@ -32,7 +30,13 @@
   "nav": {
     "sources": "Sorgenti",
     "matching": "Corrispondenza",
-    "injection": "Iniezione"
+    "injection": "Iniezione",
+    "status": {
+      "running": "In esecuzione",
+      "failed": "Non riuscito",
+      "on": "Attivo",
+      "off": "Disattivo"
+    }
   },
   "automation": {
     "title": "Automazione RSS",
@@ -106,7 +110,8 @@
   },
   "completion": {
     "title": "Al completamento",
-    "description": "Tag e ripresa automatica per i cross-seed aggiunti dalla ricerca avviata dopo un download completato. Attiva la ricerca per istanza qui sotto."
+    "description": "Tag e ripresa automatica per i cross-seed aggiunti dalla ricerca avviata dopo un download completato. Attiva la ricerca per istanza qui sotto.",
+    "save": "Salva tag e ripresa automatica"
   },
   "sourceCard": {
     "crossSeedTags": "Tag cross-seed",
@@ -208,7 +213,9 @@
       "nextRun": "Prossima esecuzione pianificata: {{time}}",
       "dueNow": "Esecuzione pianificata da avviare ora",
       "dueAfterCurrentRun": "L'esecuzione pianificata parte dopo quella in corso",
-      "scheduledRunActive": "È in corso un'esecuzione pianificata."
+      "scheduledRunActive": "È in corso un'esecuzione pianificata.",
+      "runNowHelp": "Avvia ora una scansione con le impostazioni di pianificazione salvate.",
+      "runNowBusy": "È in corso una scansione. Attendi che finisca o annullala."
     },
     "runKind": {
       "scheduled": "Pianificata",
@@ -221,7 +228,11 @@
       "exclude": "Escludi: {{filters}}",
       "categories": "categorie {{list}}",
       "tags": "tag {{list}}"
-    }
+    },
+    "advanced": "Avanzate",
+    "advancedSummary": "Attesa di {{interval}} s tra i torrent, pausa di {{cooldown}} min",
+    "advancedSummaryNoInterval": "Pausa di {{cooldown}} min",
+    "startRunHelp": "Avvia ora una scansione con le impostazioni di questo modulo."
   },
   "rules": {
     "hardlinkReflink": "Modalità Hardlink / Reflink",
@@ -268,7 +279,6 @@
       "ignoreYearDescription": "Consenti le corrispondenze quando una release include un anno e l'altra no.",
       "tvdbApiKey": "Chiave API TVDB",
       "pasteTvdbApiKey": "Incolla la chiave API TVDB",
-      "enableToConfigure": "Abilita per configurare",
       "tvdbPin": "PIN abbonato TVDB",
       "pasteTvdbPin": "Incolla il PIN TVDB",
       "tvdbDescription": "Facoltativo. Migliora la precisione della soglia quando l'endpoint di verifica viene chiamato senza dati del torrent. TVMaze viene usato automaticamente come ripiego gratuito.",
@@ -290,7 +300,11 @@
           "remux": "Remux",
           "hdtv": "HDTV"
         }
-      }
+      },
+      "offHint": "Attiva uno degli interruttori sopra per configurare la corrispondenza dei pacchetti stagionali.",
+      "tolerancesNone": "Ogni dettaglio deve corrispondere",
+      "tolerancesRelaxed_one": "{{count}} confronto allentato",
+      "tolerancesRelaxed_other": "{{count}} confronti allentati"
     },
     "matching": {
       "title": "Episodi",
@@ -315,7 +329,11 @@
       "pieceBoundaryDisabled": "Verifica di sicurezza dei confini dei pezzi attualmente disabilitata",
       "pieceBoundaryEnabled": "Verifica di sicurezza dei confini dei pezzi abilitata",
       "pieceBoundaryDisabledDescription": "Consenti le corrispondenze anche se i file aggiuntivi condividono pezzi con il contenuto. Può corrompere i file esistenti in distribuzione se il contenuto differisce. Considera invece la modalità reflink.",
-      "pieceBoundaryEnabledDescription": "Le corrispondenze vengono bloccate quando i file aggiuntivi condividono pezzi con il contenuto, proteggendo i tuoi file esistenti in distribuzione."
+      "pieceBoundaryEnabledDescription": "Le corrispondenze vengono bloccate quando i file aggiuntivi condividono pezzi con il contenuto, proteggendo i tuoi file esistenti in distribuzione.",
+      "advanced": "Sicurezza avanzata",
+      "advancedSafe": "Il ricontrollo e il controllo dei confini dei pezzi sono attivi",
+      "advancedRisky": "Un controllo di sicurezza è disattivato",
+      "rescueNeedsRecheck": "Disattiva Salta il ricontrollo per usarlo."
     },
     "categories": {
       "title": "Categorie",
@@ -385,10 +403,15 @@
     "tabDescriptions": {
       "matching": "Regole che decidono quali candidati qui aggiunge, per tutte le sorgenti.",
       "categories": "La categoria e i tag che qui assegna a ogni nuovo cross-seed."
-    }
+    },
+    "saveInstance": "Salva {{instance}}"
   },
   "run": {
-    "starting": "L'esecuzione è in fase di avvio."
+    "starting": "L'esecuzione è in fase di avvio.",
+    "rssSince": "In esecuzione da {{time}}",
+    "rssProgress": "In esecuzione da {{time}} · {{items}} elementi del feed · {{added}} aggiunti",
+    "progressWithEta": "{{progress}} · fine verso {{eta}}",
+    "noteWithProgress": "{{note}} · {{progress}}"
   },
   "seasonPackRuns": {
     "title": "Esecuzioni recenti dei pacchetti stagionali",
@@ -396,7 +419,6 @@
     "filterByName": "Filtra per nome…",
     "refresh": "Aggiorna",
     "loadError": "Caricamento delle esecuzioni dei pacchetti stagionali non riuscito.",
-    "loading": "Caricamento delle esecuzioni dei pacchetti stagionali...",
     "noActivity": "Ancora nessuna attività del webhook dei pacchetti stagionali.",
     "noMatches": "Nessuna esecuzione corrisponde ai tuoi filtri.",
     "statusFilter": "Filtro di stato",
@@ -416,7 +438,9 @@
       "check": "Verifica",
       "apply": "Applicazione",
       "resume": "Ripresa"
-    }
+    },
+    "summary_one": "{{count}} esecuzione · {{applied}} applicate · {{failed}} non riuscite",
+    "summary_other": "{{count}} esecuzioni · {{applied}} applicate · {{failed}} non riuscite"
   },
   "cancelDialog": {
     "title": "Annullare l'esecuzione dell'automazione RSS?",
@@ -425,7 +449,6 @@
     "cancelRun": "Annulla esecuzione"
   },
   "toast": {
-    "settingsUpdated": "Impostazioni aggiornate",
     "settingsSavedKeyUnchecked": "Impostazioni salvate, ma qui non è riuscito a verificare la nuova chiave API",
     "searchRunStarted": "Ricerca avviata",
     "searchRunCanceled": "Ricerca annullata",
@@ -440,7 +463,6 @@
     "unknownError": "Errore sconosciuto",
     "noIndexersConfigured": "Nessun indexer Torznab configurato",
     "pickInstanceBeforeRunning": "Scegli almeno un'istanza da cercare prima di avviare l'automazione RSS.",
-    "enableAutomationAfterIndexers": "Abilita l'automazione RSS solo dopo aver configurato gli indexer Torznab.",
     "saveSettingsFirst": "Salva le impostazioni dell'automazione RSS per applicare le istanze da cercare aggiornate prima dell'esecuzione.",
     "selectInstanceToRun": "Seleziona un'istanza su cui eseguire",
     "seededSearchNeedsGazelle": "I siti RED/OPS scelti non hanno una chiave API",
@@ -524,11 +546,11 @@
       "save": "Salva"
     },
     "toast": {
-      "addedToBlocklist": "Aggiunto alla blocklist",
-      "removedFromBlocklist": "Rimosso dalla blocklist",
       "invalidInfohash": "L'infohash deve avere 40 o 64 caratteri esadecimali",
-      "noteSaved": "Nota salvata",
-      "hashCopied": "Hash copiato"
+      "hashCopied": "Hash copiato",
+      "addFailed": "Impossibile bloccare l'hash",
+      "noteSaveFailed": "Impossibile salvare la nota",
+      "removeFailed": "Impossibile rimuovere l'hash dalla blocklist"
     }
   },
   "routeConfirm": {
@@ -543,13 +565,11 @@
     "routesUnknown": "qui non è riuscito a leggere le route di cross-seed, quindi non può indicare le istanze di origine che perdono la protezione dopo questa eliminazione.",
     "routeReadFailed": "qui non è riuscito a leggere la route di cross-seed di {{source}}, quindi non ha salvato la modifica.",
     "routeChanged": "Il percorso di cross-seed di {{source}} è cambiato in un'altra scheda, quindi qui non ha salvato il modulo. Controlla il percorso, poi salva di nuovo.",
-    "confirm": "Continua",
     "cancel": "Annulla"
   },
   "dirScan": {
     "title": "Scanner di directory",
     "description": "Analizza le directory locali per individuare i download completati e sottoporli automaticamente a cross-seed.",
-    "settings": "Impostazioni",
     "enabled": "Abilitato",
     "disabled": "Disabilitato",
     "noLocalAccessWarning": "Nessuna istanza qBittorrent ha accesso al filesystem. Abilita \"Accesso al filesystem locale\" o configura l'accesso SSH nelle impostazioni dell'istanza per usare lo Scanner di directory.",
@@ -570,7 +590,6 @@
     "added": "{{count}} aggiunti",
     "noTorrentsAddedOrFailed": "Nessun torrent aggiunto o non riuscito in questa esecuzione.",
     "addedOrFailed": "Aggiunti / Non riusciti",
-    "recentScanRuns": "Esecuzioni recenti",
     "recentScanRunsDescription": "Ultime 10 esecuzioni conservate per questa directory.",
     "noScanRunsYet": "Ancora nessuna esecuzione di analisi.",
     "showError": "Mostra errore",
@@ -587,8 +606,6 @@
     "requeueNoMatchSuccess_one": "La prossima scansione riproverà {{count}} file senza corrispondenza.",
     "requeueNoMatchSuccess_other": "La prossima scansione riproverà {{count}} file senza corrispondenza.",
     "toast": {
-      "scannerEnabled": "Scanner di directory abilitato",
-      "scannerDisabled": "Scanner di directory disabilitato",
       "failedToUpdateSettings": "Aggiornamento delle impostazioni non riuscito: {{error}}",
       "scanStarted": "Analisi avviata",
       "scanStartFailed": "Avvio dell'analisi non riuscito: {{error}}",
@@ -598,7 +615,6 @@
       "directoryCreateFailed": "Aggiunta della directory non riuscita: {{error}}",
       "directoryUpdated": "Directory aggiornata",
       "directoryUpdateFailed": "Aggiornamento della directory non riuscito: {{error}}",
-      "directoryDeleted": "Directory eliminata",
       "directoryDeleteFailed": "Eliminazione della directory non riuscita: {{error}}",
       "settingsSaved": "Impostazioni salvate",
       "settingsSaveFailed": "Salvataggio delle impostazioni non riuscito: {{error}}",
@@ -666,7 +682,9 @@
       "typeToAddTags": "Digita per aggiungere tag",
       "noTags": "Nessun tag",
       "cancel": "Annulla",
-      "save": "Salva"
+      "save": "Salva",
+      "advanced": "Avanzate",
+      "advancedSummary": "Tolleranza di dimensione e ricerche per esecuzione"
     },
     "directoryDialog": {
       "addTitle": "Aggiungi directory di scansione",
@@ -703,19 +721,40 @@
       "saveButton": "Salva le modifiche",
       "allowedDownloadClientsLabel": "Client di download consentiti",
       "allowedDownloadClientsPlaceholder": "Tutti i client (lascia vuoto per tutti)",
-      "allowedDownloadClientsHelp": "Attiva le scansioni da webhook solo quando il nome del client di download di Sonarr/Radarr corrisponde. I nomi esatti vengono copiati da Sonarr/Radarr; la corrispondenza non distingue tra maiuscole e minuscole."
+      "allowedDownloadClientsHelp": "Attiva le scansioni da webhook solo quando il nome del client di download di Sonarr/Radarr corrisponde. I nomi esatti vengono copiati da Sonarr/Radarr; la corrispondenza non distingue tra maiuscole e minuscole.",
+      "advanced": "Avanzate",
+      "advancedSummary": "Prefisso percorso qBittorrent e client di download consentiti"
     },
     "deleteDialog": {
-      "title": "Eliminare la directory?",
       "description": "Questa operazione rimuoverà la directory di scansione e la sua cronologia delle esecuzioni. I torrent già aggiunti non saranno interessati.",
       "cancel": "Annulla",
-      "delete": "Elimina"
+      "titleFor": "Eliminare {{path}}?",
+      "deleteDirectory": "Elimina la directory"
     },
     "linkModeLabels": {
       "regular": "Normale",
       "hardlink": "Hardlink",
       "reflink": "Reflink"
-    }
+    },
+    "runBlocked": {
+      "disabled": "Questa directory è disattivata. Modificala e attivala per scansionarla."
+    },
+    "scannerSettings": "Impostazioni dello scanner…",
+    "actions": {
+      "scanNow": "Scansiona ora",
+      "cancelScan": "Annulla la scansione",
+      "edit": "Modifica la directory",
+      "delete": "Elimina la directory…",
+      "showRuns": "Mostra le esecuzioni",
+      "hideRuns": "Nascondi le esecuzioni"
+    },
+    "cancelDialog": {
+      "title": "Annullare la scansione?",
+      "description": "qui interrompe la scansione di {{path}}. I torrent già aggiunti restano."
+    },
+    "showInjections": "Mostra i torrent aggiunti e non riusciti",
+    "hideInjections": "Nascondi i torrent aggiunti e non riusciti",
+    "recentScanRunsFor": "Scansioni recenti di {{path}}"
   },
   "route": {
     "foundOnAddedTo": "Trovato su {{source}}, aggiunto a {{crossSeed}}",
@@ -751,9 +790,23 @@
       "cannotSeeFolder": "l'istanza di cross-seed non vede la cartella",
       "cannotWrite": "qui non può scrivere nella cartella su questa istanza"
     },
-    "markerHint": "Un mount di rete (NFS) può mostrare un elenco di cartelle vecchio fino a 60 secondi. Attendi un minuto, poi testa di nuovo."
+    "markerHint": "Un mount di rete (NFS) può mostrare un elenco di cartelle vecchio fino a 60 secondi. Attendi un minuto, poi testa di nuovo.",
+    "routesTo": "Instrada a {{name}}",
+    "pickCrossSeedInstance": "Scegli un'istanza di cross-seed per testare o salvare l'instradamento.",
+    "receivesFrom": "Riceve da {{names}}"
   },
   "form": {
-    "unsavedShort": "Non salvato"
+    "unsaved": "Modifiche non salvate",
+    "unsavedShort": "Non salvato",
+    "discardTitle": "Scartare le modifiche non salvate?",
+    "discardDescription": "Questa sezione ha modifiche non salvate. Andranno perse se la lasci.",
+    "discard": "Scarta le modifiche",
+    "keepEditing": "Continua a modificare"
+  },
+  "sourceFilters": {
+    "title": "Filtri di origine",
+    "noneSet": "Tutte le categorie e i tag, nessuno escluso",
+    "someSet_one": "{{count}} filtro impostato",
+    "someSet_other": "{{count}} filtri impostati"
   }
 }

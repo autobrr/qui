@@ -4,8 +4,10 @@
  */
 
 import { CategoryMappingRulesEditor } from "@/components/cross-seed/CategoryMappingRulesEditor"
-import { SaveFooter } from "@/components/ui/save-footer"
+import { Disclosure } from "@/components/cross-seed/Disclosure"
 import { TitleRescueSetting } from "@/components/cross-seed/TitleRescueSetting"
+import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
+import { TabSaveFooter } from "@/components/cross-seed/UnsavedMark"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
@@ -27,19 +29,26 @@ interface MatchingFormState {
   skipPieceBoundarySafetyCheck: boolean
 }
 
-export function MatchingTab({ settings }: { settings: CrossSeedAutomationSettings }) {
-  const { t } = useTranslation("crossseed")
-  const patchSettings = usePatchCrossSeedSettings()
-  const { activeInstanceIds } = useActiveInstances()
-  const { data: metadata } = useAggregatedInstanceMetadata(activeInstanceIds)
-
-  const [form, setForm] = useState<MatchingFormState>(() => ({
+function seedMatchingForm(settings: CrossSeedAutomationSettings): MatchingFormState {
+  return {
     categoryMappingRules: settings.categoryMappingRules ?? [],
     findIndividualEpisodes: settings.findIndividualEpisodes,
     rescueTitleMismatches: settings.rescueTitleMismatches,
     skipRecheck: settings.skipRecheck,
     skipPieceBoundarySafetyCheck: settings.skipPieceBoundarySafetyCheck,
-  }))
+  }
+}
+
+export function MatchingTab({ settings, unsavedRef }: { settings: CrossSeedAutomationSettings; unsavedRef?: UnsavedRef }) {
+  const { t } = useTranslation("crossseed")
+  const patchSettings = usePatchCrossSeedSettings()
+  const { activeInstanceIds } = useActiveInstances()
+  const { data: metadata } = useAggregatedInstanceMetadata(activeInstanceIds)
+
+  const [form, setForm] = useState<MatchingFormState>(() => seedMatchingForm(settings))
+  const dirty = !sameForm(form, seedMatchingForm(settings))
+  useUnsavedMark(unsavedRef, dirty)
+  const riskySafety = form.skipRecheck || form.skipPieceBoundarySafetyCheck
 
   return (
     <Card>
@@ -67,38 +76,48 @@ export function MatchingTab({ settings }: { settings: CrossSeedAutomationSetting
           </div>
           <TitleRescueSetting
             checked={form.rescueTitleMismatches && !form.skipRecheck}
-            disabled={form.skipRecheck}
+            disabledReason={form.skipRecheck ? t("rules.safety.rescueNeedsRecheck") : undefined}
             onCheckedChange={rescueTitleMismatches => setForm(prev => ({ ...prev, rescueTitleMismatches }))}
           />
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/50">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="skip-recheck">{t("rules.safety.skipRecheck")}</Label>
-              <FieldHelp>{t("rules.safety.skipRecheckDescription")}</FieldHelp>
+          <Disclosure
+            title={t("rules.safety.advanced")}
+            summary={(
+              <span className={riskySafety ? "text-warning" : undefined}>
+                {riskySafety ? t("rules.safety.advancedRisky") : t("rules.safety.advancedSafe")}
+              </span>
+            )}
+            defaultOpen={riskySafety}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="skip-recheck">{t("rules.safety.skipRecheck")}</Label>
+                <FieldHelp>{t("rules.safety.skipRecheckDescription")}</FieldHelp>
+              </div>
+              <Switch
+                id="skip-recheck"
+                checked={form.skipRecheck}
+                onCheckedChange={value => setForm(prev => ({ ...prev, skipRecheck: !!value }))}
+              />
             </div>
-            <Switch
-              id="skip-recheck"
-              checked={form.skipRecheck}
-              onCheckedChange={value => setForm(prev => ({ ...prev, skipRecheck: !!value }))}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/50">
-            <div className="space-y-0.5">
-              <Label
-                htmlFor="skip-piece-boundary-check"
-                className={form.skipPieceBoundarySafetyCheck ? "text-warning" : "text-success"}
-              >
-                {form.skipPieceBoundarySafetyCheck ? t("rules.safety.pieceBoundaryDisabled") : t("rules.safety.pieceBoundaryEnabled")}
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {form.skipPieceBoundarySafetyCheck ? t("rules.safety.pieceBoundaryDisabledDescription") : t("rules.safety.pieceBoundaryEnabledDescription")}
-              </p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <Label
+                  htmlFor="skip-piece-boundary-check"
+                  className={form.skipPieceBoundarySafetyCheck ? "text-warning" : "text-success"}
+                >
+                  {form.skipPieceBoundarySafetyCheck ? t("rules.safety.pieceBoundaryDisabled") : t("rules.safety.pieceBoundaryEnabled")}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {form.skipPieceBoundarySafetyCheck ? t("rules.safety.pieceBoundaryDisabledDescription") : t("rules.safety.pieceBoundaryEnabledDescription")}
+                </p>
+              </div>
+              <Switch
+                id="skip-piece-boundary-check"
+                checked={!form.skipPieceBoundarySafetyCheck}
+                onCheckedChange={value => setForm(prev => ({ ...prev, skipPieceBoundarySafetyCheck: !value }))}
+              />
             </div>
-            <Switch
-              id="skip-piece-boundary-check"
-              checked={!form.skipPieceBoundarySafetyCheck}
-              onCheckedChange={value => setForm(prev => ({ ...prev, skipPieceBoundarySafetyCheck: !value }))}
-            />
-          </div>
+          </Disclosure>
         </div>
 
         <div className="rounded-lg border border-border/70 bg-muted/40 p-4 space-y-3">
@@ -116,7 +135,7 @@ export function MatchingTab({ settings }: { settings: CrossSeedAutomationSetting
           </div>
         </div>
       </CardContent>
-      <SaveFooter pending={patchSettings.isPending} onSave={() => patchSettings.mutate(form)} label={t("rules.saveChanges")} />
+      <TabSaveFooter dirty={dirty} pending={patchSettings.isPending} onSave={() => patchSettings.mutate(form)} label={t("rules.saveChanges")} />
     </Card>
   )
 }

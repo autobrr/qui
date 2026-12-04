@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { CrossSeedRouteForm } from "@/components/cross-seed/CrossSeedRouteForm"
-import { PooledCompletionSetting } from "@/components/cross-seed/PooledCompletionSetting"
+import { CrossSeedRouteForm, type RouteDraft } from "@/components/cross-seed/CrossSeedRouteForm"
 import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
+import { useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,12 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
+import { TruncatedText } from "@/components/ui/truncated-text"
+import { useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
 import type { Instance } from "@/types"
-import { ChevronDown, Loader2 } from "lucide-react"
+import { ChevronDown } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -33,17 +35,14 @@ function baseDirKey(dir: string): string {
   return dir.trim().normalize("NFC").replace(/(?<=.)([\\/])[\\/]+/g, "$1").replace(/(?<=.)[\\/]+$/, "")
 }
 
-export function HardlinkModeSettings({
-  pooledPartialCompletionEnabled,
-  onPooledPartialCompletionEnabledChange,
-}: {
-  pooledPartialCompletionEnabled: boolean
-  onPooledPartialCompletionEnabledChange: (checked: boolean) => void
-}) {
+export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }) {
   const { t } = useTranslation("crossseed")
-  const { instances, updateInstance, isUpdating } = useInstances()
+  const { instances, updateInstance } = useInstances()
+  const { data: routes = [] } = useCrossSeedRoutes()
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [dirtyMap, setDirtyMap] = useState<Record<number, boolean>>({})
+  const [routeDrafts, setRouteDrafts] = useState<Record<number, RouteDraft | null>>({})
+  const [savingId, setSavingId] = useState<number | null>(null)
   type InstanceFormState = {
     useHardlinks: boolean
     useReflinks: boolean
@@ -64,6 +63,10 @@ export function HardlinkModeSettings({
   if (isOpen === undefined && instances !== undefined) {
     setIsOpen(activeInstances.length <= 3)
   }
+
+  useUnsavedMark(unsavedRef, Object.values(dirtyMap).some(Boolean) || Object.values(routeDrafts).some(draft => draft !== null))
+
+  const instanceName = (id: number) => instances?.find(other => other.id === id)?.name ?? ""
 
   const getForm = useCallback((instance: Instance) => {
     return formMap[instance.id] ?? {
@@ -145,6 +148,7 @@ export function HardlinkModeSettings({
 
   const saveInstance = (instance: Instance) => {
     const form = getForm(instance)
+    setSavingId(instance.id)
     updateInstance({
       id: instance.id,
       data: {
@@ -169,16 +173,9 @@ export function HardlinkModeSettings({
           description: error instanceof Error ? error.message : t("toast.unknownError"),
         })
       },
+      onSettled: () => setSavingId((current) => current === instance.id ? null : current),
     })
   }
-
-  const pooledCompletionSetting = (
-    <PooledCompletionSetting
-      id="pooled-partial-completion"
-      checked={pooledPartialCompletionEnabled}
-      onCheckedChange={onPooledPartialCompletionEnabledChange}
-    />
-  )
 
   if (!activeInstances.length) {
     return (
@@ -190,7 +187,6 @@ export function HardlinkModeSettings({
         <CollapsibleContent>
           <div className="border-t border-border/70 p-4 pt-4 space-y-4">
             <p className="text-sm text-muted-foreground">{t("rules.noActiveInstances")}</p>
-            {pooledCompletionSetting}
           </div>
         </CollapsibleContent>
       </Collapsible>
@@ -205,7 +201,7 @@ export function HardlinkModeSettings({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <p className="text-xs text-muted-foreground px-4">
-          {t("rules.hardlinkDescription")}
+          {t("rules.hardlinkDescription")}{" "}
           <strong>{t("rules.reflinkNote")}</strong>
         </p>
         <div className="border-t border-border/70 p-4 space-y-4">
@@ -219,6 +215,10 @@ export function HardlinkModeSettings({
             {activeInstances.map((instance) => {
               const form = getForm(instance)
               const isDirty = dirtyMap[instance.id] ?? false
+              const routeDraft = routeDrafts[instance.id] ?? null
+              const saving = savingId === instance.id
+              const routesTo = routes.find(route => route.sourceInstanceId === instance.id)
+              const receivesFrom = routes.filter(route => route.crossSeedInstanceId === instance.id).map(route => instanceName(route.sourceInstanceId))
               const canEnableModes = instance.capabilities.write
               const canEnableReflink = reflinkAllowed(instance)
 
@@ -229,8 +229,8 @@ export function HardlinkModeSettings({
                   className="border border-border/70 rounded-lg bg-background/50"
                 >
                   <AccordionTrigger className="px-4 py-3 hover:no-underline">
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <span className="font-medium truncate">{instance.name}</span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 flex-1 min-w-0">
+                      <span className="font-medium truncate min-w-0 max-w-full">{instance.name}</span>
                       {form.useHardlinks && (
                         <Badge variant="outline" className="shrink-0 bg-chart-2/10 border-chart-2/30">
                           {t("rules.hardlink")}
@@ -244,6 +244,21 @@ export function HardlinkModeSettings({
                       {!canEnableModes && (
                         <Badge variant="outline" className="shrink-0 bg-muted text-muted-foreground border-muted-foreground/30">
                           {t("rules.noLocalAccess")}
+                        </Badge>
+                      )}
+                      {routesTo && (
+                        <Badge variant="info" size="sm" className="min-w-0 max-w-full">
+                          <TruncatedText openOnTap={false}>{t("routeForm.routesTo", { name: instanceName(routesTo.crossSeedInstanceId) })}</TruncatedText>
+                        </Badge>
+                      )}
+                      {receivesFrom.length > 0 && (
+                        <Badge variant="info" size="sm" className="min-w-0 max-w-full">
+                          <TruncatedText openOnTap={false}>{t("routeForm.receivesFrom", { names: receivesFrom.join(", ") })}</TruncatedText>
+                        </Badge>
+                      )}
+                      {(isDirty || routeDraft !== null) && (
+                        <Badge variant="warning" size="sm" className="shrink-0">
+                          {t("form.unsavedShort")}
                         </Badge>
                       )}
                     </div>
@@ -260,7 +275,7 @@ export function HardlinkModeSettings({
                         <RadioGroup
                           value={form.useReflinks ? "reflink" : form.useHardlinks ? "hardlink" : "regular"}
                           onValueChange={(value) => handleModeChange(instance.id, value as "regular" | "hardlink" | "reflink", form)}
-                          disabled={isUpdating || checking}
+                          disabled={saving || checking}
                           className="space-y-2"
                         >
                           <div className="flex items-start gap-3">
@@ -361,22 +376,25 @@ export function HardlinkModeSettings({
                         <Button
                           size="sm"
                           onClick={() => handleSave(instance)}
-                          disabled={isUpdating || checking}
+                          pending={saving}
+                          disabled={checking}
                         >
-                          {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                          {t("rules.saveChanges")}
+                          {t("rules.saveInstance", { instance: instance.name })}
                         </Button>
                       )}
 
-                      <CrossSeedRouteForm instance={instance} localWrite={canEnableReflink} />
+                      <CrossSeedRouteForm
+                        instance={instance}
+                        localWrite={canEnableReflink}
+                        draft={routeDraft}
+                        onDraftChange={(draft) => setRouteDrafts(prev => ({ ...prev, [instance.id]: draft }))}
+                      />
                     </div>
                   </AccordionContent>
                 </AccordionItem>
               )
             })}
           </Accordion>
-
-          {pooledCompletionSetting}
         </div>
       </CollapsibleContent>
       <RouteProtectionConfirmDialog
@@ -385,6 +403,7 @@ export function HardlinkModeSettings({
         sourceName={pendingSave?.instance.name ?? ""}
         crossSeedName={pendingSave?.crossSeedName ?? ""}
         routedTorrents={pendingSave?.routedTorrents}
+        confirmLabel={t("rules.saveInstance", { instance: pendingSave?.instance.name ?? "" })}
         onConfirm={() => {
           if (pendingSave) saveInstance(pendingSave.instance)
           setPendingSave(null)

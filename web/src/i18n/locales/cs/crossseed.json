@@ -1,8 +1,6 @@
 {
   "pageTitle": "Křížové sdílení",
   "pageDescription": "Identifikuj kompatibilní torrenty a automatizuj křížové sdílení napříč vašimi instancemi.",
-  "automationOnBadge": "Automatizace zapnutá",
-  "automationOffBadge": "Automatizace vypnutá",
   "indexersMissing": {
     "title": "Chybějící Torznab indexery",
     "description": "Automatizace RSS vyžaduje alespoň jeden zapnutý Torznab indexer. Sdílený torrent vyhledávač může i tak spouštět OPS/RED shody přes Gazelle, pokud je to zapnuto.",
@@ -32,7 +30,13 @@
   "nav": {
     "sources": "Zdroje",
     "matching": "Párování",
-    "injection": "Vložení"
+    "injection": "Vložení",
+    "status": {
+      "running": "Běží",
+      "failed": "Selhalo",
+      "on": "Zapnuto",
+      "off": "Vypnuto"
+    }
   },
   "automation": {
     "title": "Automatizace RSS",
@@ -106,7 +110,8 @@
   },
   "completion": {
     "title": "Po dokončení",
-    "description": "Štítky a automatické obnovení pro cross-seedy, které přidá vyhledávání po dokončeném stahování. Vyhledávání zapněte níže pro každou instanci."
+    "description": "Štítky a automatické obnovení pro cross-seedy, které přidá vyhledávání po dokončeném stahování. Vyhledávání zapněte níže pro každou instanci.",
+    "save": "Uložit štítky a automatické obnovení"
   },
   "sourceCard": {
     "crossSeedTags": "Štítky cross-seedu",
@@ -211,7 +216,9 @@
       "nextRun": "Další plánované hledání: {{time}}",
       "dueNow": "Plánované hledání je na řadě teď",
       "dueAfterCurrentRun": "Plánované hledání začne po aktuálním spuštění",
-      "scheduledRunActive": "Běží plánované hledání."
+      "scheduledRunActive": "Běží plánované hledání.",
+      "runNowHelp": "Spustí prohledávání hned s uloženým nastavením plánu.",
+      "runNowBusy": "Probíhá prohledávání. Počkejte, až skončí, nebo ho zrušte."
     },
     "runKind": {
       "scheduled": "Plánované",
@@ -225,7 +232,11 @@
       "exclude": "Vyloučit: {{filters}}",
       "categories": "kategorie {{list}}",
       "tags": "štítky {{list}}"
-    }
+    },
+    "advanced": "Pokročilé",
+    "advancedSummary": "Čekat {{interval}} s mezi torrenty, prodleva {{cooldown}} min",
+    "advancedSummaryNoInterval": "Prodleva {{cooldown}} min",
+    "startRunHelp": "Spustí prohledávání hned s nastavením v tomto formuláři."
   },
   "rules": {
     "hardlinkReflink": "Hardlink / Reflink režim",
@@ -272,7 +283,6 @@
       "ignoreYearDescription": "Povolit shody, když jedna release obsahuje rok a druhá ne.",
       "tvdbApiKey": "TVDB API klíč",
       "pasteTvdbApiKey": "Vložit TVDB API klíč",
-      "enableToConfigure": "Povolit konfiguraci",
       "tvdbPin": "TVDB Předplatný PIN",
       "pasteTvdbPin": "Vložit TVDB PIN",
       "tvdbDescription": "Volitelné. Zlepšuje přesnost prahové hodnoty, když se kontrola volá bez dat torrentu. TVMaze se automaticky používá jako bezplatný zpětný odkaz.",
@@ -294,7 +304,13 @@
           "remux": "Remux",
           "hdtv": "HDTV"
         }
-      }
+      },
+      "offHint": "Zapněte některý přepínač výše a nastavte párování balíků celých sezón.",
+      "tolerancesNone": "Všechny údaje se musí shodovat",
+      "tolerancesRelaxed_one": "Uvolněno {{count}} porovnání",
+      "tolerancesRelaxed_few": "Uvolněna {{count}} porovnání",
+      "tolerancesRelaxed_many": "Uvolněno {{count}} porovnání",
+      "tolerancesRelaxed_other": "Uvolněno {{count}} porovnání"
     },
     "matching": {
       "title": "Epizody",
@@ -319,7 +335,11 @@
       "pieceBoundaryDisabled": "Kontrola hranice kusu souborů vypnutá",
       "pieceBoundaryEnabled": "Kontrola hranice kusu souborů povolena",
       "pieceBoundaryDisabledDescription": "Povolit shody i když extra soubory sdílí kousky s obsahem. Může poškodit již seedované soubory, pokud se obsah liší. Zvažte reflink režim místo tohohle.",
-      "pieceBoundaryEnabledDescription": "Shody jsou blokovány, když extra soubory sdílí kousky s obsahem, chrání vaše již seedovaná data."
+      "pieceBoundaryEnabledDescription": "Shody jsou blokovány, když extra soubory sdílí kousky s obsahem, chrání vaše již seedovaná data.",
+      "advanced": "Pokročilé zabezpečení",
+      "advancedSafe": "Opětovná kontrola a kontrola hranic dílů jsou zapnuté",
+      "advancedRisky": "Jedna bezpečnostní kontrola je vypnutá",
+      "rescueNeedsRecheck": "Chcete-li to použít, vypněte Přeskočit opětovnou kontrolu."
     },
     "categories": {
       "title": "Kategorie",
@@ -389,10 +409,15 @@
     "tabDescriptions": {
       "matching": "Pravidla, která rozhodují, které kandidáty qui přidá, pro všechny zdroje.",
       "categories": "Kategorie a tagy, které qui přiřadí každému novému cross-seedu."
-    }
+    },
+    "saveInstance": "Uložit {{instance}}"
   },
   "run": {
-    "starting": "Spouštění probíhá."
+    "starting": "Spouštění probíhá.",
+    "rssSince": "Běží od {{time}}",
+    "rssProgress": "Běží od {{time}} · položky kanálu: {{items}} · přidáno: {{added}}",
+    "progressWithEta": "{{progress}} · hotovo přibližně {{eta}}",
+    "noteWithProgress": "{{note}} · {{progress}}"
   },
   "seasonPackRuns": {
     "title": "Nedávno spuštěné balíky celých sezón",
@@ -400,7 +425,6 @@
     "filterByName": "Filtrovat podle názvu…",
     "refresh": "Aktualizovat",
     "loadError": "Selhalo načítání balíků celých sezón.",
-    "loading": "Načítání balíků celých sezón...",
     "noActivity": "Žádná aktivita webhooku balíků celých sezón nebyla zaznamenána.",
     "noMatches": "Žádné spuštění neodpovídají vašim filtrům.",
     "statusFilter": "Filtr stavu",
@@ -420,7 +444,11 @@
       "check": "Kontrola",
       "apply": "Použít",
       "resume": "Obnovit"
-    }
+    },
+    "summary_one": "{{count}} běh · použito: {{applied}} · selhalo: {{failed}}",
+    "summary_few": "{{count}} běhy · použito: {{applied}} · selhalo: {{failed}}",
+    "summary_many": "{{count}} běhu · použito: {{applied}} · selhalo: {{failed}}",
+    "summary_other": "{{count}} běhů · použito: {{applied}} · selhalo: {{failed}}"
   },
   "cancelDialog": {
     "title": "Zrušit automatizaci RSS?",
@@ -429,7 +457,6 @@
     "cancelRun": "Zrušit"
   },
   "toast": {
-    "settingsUpdated": "Nastavení aktualizována",
     "settingsSavedKeyUnchecked": "Nastavení uloženo, ale qui nemohl ověřit nový klíč API",
     "searchRunStarted": "Hledání spuštěno",
     "searchRunCanceled": "Hledání zrušeno",
@@ -444,7 +471,6 @@
     "unknownError": "Neznámá chyba",
     "noIndexersConfigured": "Žádné Torznab indexery",
     "pickInstanceBeforeRunning": "Před spuštěním automatizace RSS vyberte alespoň jednu instanci k prohledání.",
-    "enableAutomationAfterIndexers": "Povolit automatizaci RSS pouze po konfiguraci Torznab indexerů.",
     "saveSettingsFirst": "Uložte nastavení automatizace RSS, aby se před spuštěním použily aktualizované prohledávané instance.",
     "selectInstanceToRun": "Vyberte instanci, proti které se má spustit",
     "seededSearchNeedsGazelle": "Vybrané weby RED/OPS nemají klíč API",
@@ -531,11 +557,11 @@
       "save": "Uložit"
     },
     "toast": {
-      "addedToBlocklist": "Přidáno do blokovaných hashů",
-      "removedFromBlocklist": "Odstraněno z blokovaných hashů",
       "invalidInfohash": "Infohash musí být 40 nebo 64 hex znaků",
-      "noteSaved": "Poznámka uložena",
-      "hashCopied": "Hash zkopírován"
+      "hashCopied": "Hash zkopírován",
+      "addFailed": "Hash se nepodařilo zablokovat",
+      "noteSaveFailed": "Poznámku se nepodařilo uložit",
+      "removeFailed": "Hash se nepodařilo odebrat ze seznamu blokovaných"
     }
   },
   "routeConfirm": {
@@ -552,13 +578,11 @@
     "routesUnknown": "qui nemohl načíst trasy křížového sdílení, takže nemůže uvést zdrojové instance, které po tomto smazání ztratí ochranu.",
     "routeReadFailed": "qui nemohl načíst trasu křížového sdílení instance {{source}}, takže změnu neuložil.",
     "routeChanged": "Cross-seed trasa {{source}} se změnila v jiné kartě, proto qui formulář neuložil. Zkontrolujte trasu a uložte znovu.",
-    "confirm": "Pokračovat",
     "cancel": "Zrušit"
   },
   "dirScan": {
     "title": "Skenovač adresářů",
     "description": "Skenujte lokální adresáře pro dokončené stažení a automaticky je křížově sdílí.",
-    "settings": "Nastavení",
     "enabled": "Povoleno",
     "disabled": "Vypnuto",
     "noLocalAccessWarning": "Žádná instance qBittorrentu nemá přístup k souborovému systému. Povolte „Lokální přístup k souborům“ nebo nastavte přístup přes SSH v nastavení instance, abyste mohli používat skenovač adresářů.",
@@ -579,7 +603,6 @@
     "added": "{{count}} přidáno",
     "noTorrentsAddedOrFailed": "Žádné torrenty nebyly přidány nebo selhaly v této operaci.",
     "addedOrFailed": "Přidáno / Selhalo",
-    "recentScanRuns": "Poslední skenování",
     "recentScanRunsDescription": "Posledních 10 skenování jsou uchovány pro tento adresář.",
     "noScanRunsYet": "Žádné skenování nebylo provedeno.",
     "showError": "Ukázat chybu",
@@ -598,8 +621,6 @@
     "requeueNoMatchSuccess_many": "Příští skenování zopakuje {{count}} souboru bez shody.",
     "requeueNoMatchSuccess_other": "Příští skenování zopakuje {{count}} souborů bez shody.",
     "toast": {
-      "scannerEnabled": "Skenovač adresářů povolen",
-      "scannerDisabled": "Skenovač adresářů vypnut",
       "failedToUpdateSettings": "Selhalo aktualizace nastavení: {{error}}",
       "scanStarted": "Skenování spuštěno",
       "scanStartFailed": "Selhalo spuštění skenování: {{error}}",
@@ -609,7 +630,6 @@
       "directoryCreateFailed": "Selhalo přidání adresáře: {{error}}",
       "directoryUpdated": "Adresář aktualizován",
       "directoryUpdateFailed": "Selhalo aktualizace adresáře: {{error}}",
-      "directoryDeleted": "Adresář odstraněn",
       "directoryDeleteFailed": "Selhalo odstranění adresáře: {{error}}",
       "settingsSaved": "Nastavení uložena",
       "settingsSaveFailed": "Selhalo uložení nastavení: {{error}}",
@@ -677,7 +697,9 @@
       "typeToAddTags": "Zadat tagy",
       "noTags": "Žádné tagy",
       "cancel": "Zrušit",
-      "save": "Uložit"
+      "save": "Uložit",
+      "advanced": "Pokročilé",
+      "advancedSummary": "Tolerance velikosti a počet hledání na běh"
     },
     "directoryDialog": {
       "addTitle": "Přidat adresář pro skenování",
@@ -714,19 +736,40 @@
       "saveButton": "Uložit změny",
       "allowedDownloadClientsLabel": "Povolené stahování klientů",
       "allowedDownloadClientsPlaceholder": "Všechny klienty (nechat prázdné pro všechny)",
-      "allowedDownloadClientsHelp": "Spustit skenování webhooku pouze když název stahování klienta Sonarr/Radarr odpovídá. Přesné názvy jsou zkopírovány ze Sonarru/Radarru; porovnávání nerozlišuje velikost písmen."
+      "allowedDownloadClientsHelp": "Spustit skenování webhooku pouze když název stahování klienta Sonarr/Radarr odpovídá. Přesné názvy jsou zkopírovány ze Sonarru/Radarru; porovnávání nerozlišuje velikost písmen.",
+      "advanced": "Pokročilé",
+      "advancedSummary": "Předpona cesty qBittorrentu a povolení klienti pro stahování"
     },
     "deleteDialog": {
-      "title": "Odstranit adresář?",
       "description": "Toto odstraní adresář pro skenování a jeho historii. Torrenty již přidáné nebudou ovlivněny.",
       "cancel": "Zrušit",
-      "delete": "Odstranit"
+      "titleFor": "Smazat {{path}}?",
+      "deleteDirectory": "Smazat adresář"
     },
     "linkModeLabels": {
       "regular": "Běžný",
       "hardlink": "Hardlink",
       "reflink": "Reflink"
-    }
+    },
+    "runBlocked": {
+      "disabled": "Tento adresář je vypnutý. Upravte ho a zapněte, abyste ho mohli prohledat."
+    },
+    "scannerSettings": "Nastavení skeneru…",
+    "actions": {
+      "scanNow": "Prohledat nyní",
+      "cancelScan": "Zrušit prohledávání",
+      "edit": "Upravit adresář",
+      "delete": "Smazat adresář…",
+      "showRuns": "Zobrazit běhy",
+      "hideRuns": "Skrýt běhy"
+    },
+    "cancelDialog": {
+      "title": "Zrušit prohledávání?",
+      "description": "qui zastaví prohledávání {{path}}. Už přidané torrenty zůstanou."
+    },
+    "showInjections": "Zobrazit přidané a neúspěšné torrenty",
+    "hideInjections": "Skrýt přidané a neúspěšné torrenty",
+    "recentScanRunsFor": "Nedávná prohledávání {{path}}"
   },
   "route": {
     "foundOnAddedTo": "Nalezeno na {{source}}, přidáno do {{crossSeed}}",
@@ -762,9 +805,25 @@
       "cannotSeeFolder": "instance pro křížové sdílení složku nevidí",
       "cannotWrite": "qui nemůže zapisovat do složky na této instanci"
     },
-    "markerHint": "Síťové připojení (NFS) může až 60 sekund zobrazovat starý výpis složky. Počkejte minutu a otestujte znovu."
+    "markerHint": "Síťové připojení (NFS) může až 60 sekund zobrazovat starý výpis složky. Počkejte minutu a otestujte znovu.",
+    "routesTo": "Směruje na {{name}}",
+    "pickCrossSeedInstance": "Vyberte instanci pro křížové sdílení, abyste mohli trasu otestovat nebo uložit.",
+    "receivesFrom": "Přijímá z {{names}}"
   },
   "form": {
-    "unsavedShort": "Neuloženo"
+    "unsaved": "Neuložené změny",
+    "unsavedShort": "Neuloženo",
+    "discardTitle": "Zahodit neuložené změny?",
+    "discardDescription": "Tato sekce obsahuje neuložené změny. Když ji opustíte, ztratí se.",
+    "discard": "Zahodit změny",
+    "keepEditing": "Pokračovat v úpravách"
+  },
+  "sourceFilters": {
+    "title": "Filtry zdrojů",
+    "noneSet": "Všechny kategorie a štítky, nic vyloučeno",
+    "someSet_one": "Nastaven {{count}} filtr",
+    "someSet_few": "Nastaveny {{count}} filtry",
+    "someSet_many": "Nastaveno {{count}} filtru",
+    "someSet_other": "Nastaveno {{count}} filtrů"
   }
 }

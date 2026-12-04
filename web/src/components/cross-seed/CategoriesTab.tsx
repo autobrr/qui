@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { SaveFooter } from "@/components/ui/save-footer"
+import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
+import { TabSaveFooter } from "@/components/cross-seed/UnsavedMark"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
@@ -47,19 +48,25 @@ function categoriesPatch({ categoryMode, ...rest }: CategoriesFormState): CrossS
   }
 }
 
-export function CategoriesTab({ settings }: { settings: CrossSeedAutomationSettings }) {
-  const { t } = useTranslation("crossseed")
-  const patchSettings = usePatchCrossSeedSettings()
-  const { activeInstanceIds } = useActiveInstances()
-  const { data: metadata } = useAggregatedInstanceMetadata(activeInstanceIds)
-
-  const [form, setForm] = useState<CategoriesFormState>(() => ({
+function seedCategoriesForm(settings: CrossSeedAutomationSettings): CategoriesFormState {
+  return {
     categoryMode: categoryModeOf(settings),
     categoryAffixMode: settings.categoryAffixMode,
     categoryAffix: settings.categoryAffix,
     customCategory: settings.customCategory ?? "",
     inheritSourceTags: settings.inheritSourceTags,
-  }))
+  }
+}
+
+export function CategoriesTab({ settings, unsavedRef }: { settings: CrossSeedAutomationSettings; unsavedRef?: UnsavedRef }) {
+  const { t } = useTranslation("crossseed")
+  const patchSettings = usePatchCrossSeedSettings()
+  const { activeInstanceIds } = useActiveInstances()
+  const { data: metadata } = useAggregatedInstanceMetadata(activeInstanceIds)
+
+  const [form, setForm] = useState<CategoriesFormState>(() => seedCategoriesForm(settings))
+  const dirty = !sameForm(form, seedCategoriesForm(settings))
+  useUnsavedMark(unsavedRef, dirty)
   const [customCategoryError, setCustomCategoryError] = useState("")
 
   const customCategorySelectOptions = useMemo(
@@ -203,7 +210,7 @@ export function CategoriesTab({ settings }: { settings: CrossSeedAutomationSetti
           </div>
         </div>
       </CardContent>
-      <SaveFooter pending={patchSettings.isPending} onSave={handleSave} label={t("rules.saveChanges")} />
+      <TabSaveFooter dirty={dirty} pending={patchSettings.isPending} onSave={handleSave} label={t("rules.saveChanges")} />
     </Card>
   )
 }

@@ -4,9 +4,9 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
-import type { ChangeEvent, ReactNode } from "react"
+import { useState, type ChangeEvent, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { toast } from "sonner"
 
@@ -41,7 +41,12 @@ vi.mock("@/components/ui/select", () => ({
   SelectValue: () => null,
 }))
 
-import { CrossSeedRouteForm } from "../CrossSeedRouteForm"
+import { CrossSeedRouteForm, type RouteDraft } from "../CrossSeedRouteForm"
+
+function RouteForm({ instance, localWrite }: { instance: Instance; localWrite: boolean }) {
+  const [draft, setDraft] = useState<RouteDraft | null>(null)
+  return <CrossSeedRouteForm instance={instance} localWrite={localWrite} draft={draft} onDraftChange={setDraft} />
+}
 
 afterEach(() => {
   cleanup()
@@ -95,7 +100,7 @@ function renderForm(instance: Instance, canWriteLocally = instance.capabilities.
   const view = render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <CrossSeedRouteForm instance={instance} localWrite={canWriteLocally} />
+        <RouteForm instance={instance} localWrite={canWriteLocally} />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -191,6 +196,21 @@ describe("CrossSeedRouteForm rows", () => {
     }]))
   })
 
+  it("marks the route Unsaved from the first edit until the save lands", async () => {
+    mocks.instances.instances = [source, crossSeed]
+    serve()
+    server.use(http.put("*/api/cross-seed/routes/1", () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [] })))
+    renderForm(source)
+
+    await waitFor(() => expect(optionNames()).toEqual(["seedbox"]))
+    expect(screen.queryByText("form.unsaved")).toBeNull()
+    fireEvent.change(picker(), { target: { value: "2" } })
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
+
+    await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
+  })
+
   it.each([
     { name: "nested folders", a: "/mnt/data", b: "/mnt/data/b" },
     { name: "an empty row inside a mapped row", a: "/data", b: "" },
@@ -233,8 +253,8 @@ describe("CrossSeedRouteForm rows", () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={queryClient}>
-        <CrossSeedRouteForm instance={source} localWrite />
-        <CrossSeedRouteForm instance={other} localWrite />
+        <RouteForm instance={source} localWrite />
+        <RouteForm instance={other} localWrite />
       </QueryClientProvider>
     )
 
@@ -289,7 +309,7 @@ describe("CrossSeedRouteForm rows", () => {
 
     fireEvent.change(await screen.findByLabelText("/data/a"), { target: { value: "/mnt/new" } })
     fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
-    fireEvent.click(await screen.findByRole("button", { name: "routeConfirm.confirm" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "routeForm.saveRoute" }))
     await waitFor(() => expect(reads).toBe(3))
 
     expect(screen.getByLabelText<HTMLInputElement>("/data/a").value).toBe("/mnt/new")
@@ -422,7 +442,7 @@ describe("CrossSeedRouteForm confirm", () => {
     return writes
   }
 
-  const confirmButton = () => screen.findByRole("button", { name: "routeConfirm.confirm" })
+  const confirmButton = async () => within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^routeForm\.(saveRoute|clearRoute)$/ })
 
   it("asks before a row edit, with the routed torrents under the edited row", async () => {
     const writes = serveSaved()

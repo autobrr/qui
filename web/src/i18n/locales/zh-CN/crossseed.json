@@ -1,8 +1,6 @@
 {
   "pageTitle": "辅种",
   "pageDescription": "识别兼容的种子并在实例间自动辅种。",
-  "automationOnBadge": "自动化已开启",
-  "automationOffBadge": "自动化已关闭",
   "indexersMissing": {
     "title": "缺少 Torznab 索引器",
     "description": "RSS 自动化需要至少一个已启用的 Torznab 索引器。如果启用了 Gazelle，做种搜索仍可通过 Gazelle 运行 OPS/RED 匹配。",
@@ -32,7 +30,13 @@
   "nav": {
     "sources": "来源",
     "matching": "匹配",
-    "injection": "注入"
+    "injection": "注入",
+    "status": {
+      "running": "运行中",
+      "failed": "失败",
+      "on": "开启",
+      "off": "关闭"
+    }
   },
   "automation": {
     "title": "RSS 自动化",
@@ -106,7 +110,8 @@
   },
   "completion": {
     "title": "完成时",
-    "description": "下载完成后触发的搜索所添加的交叉做种的标签和自动恢复设置。请在下方按实例开启该搜索。"
+    "description": "下载完成后触发的搜索所添加的交叉做种的标签和自动恢复设置。请在下方按实例开启该搜索。",
+    "save": "保存标签和自动恢复"
   },
   "sourceCard": {
     "crossSeedTags": "交叉做种标签",
@@ -206,7 +211,9 @@
       "nextRun": "下次计划运行：{{time}}",
       "dueNow": "计划运行现在到期",
       "dueAfterCurrentRun": "计划运行将在当前运行结束后开始",
-      "scheduledRunActive": "计划运行正在进行。"
+      "scheduledRunActive": "计划运行正在进行。",
+      "runNowHelp": "立即按已保存的计划设置开始扫描。",
+      "runNowBusy": "扫描正在运行。请等待其结束或将其取消。"
     },
     "runKind": {
       "scheduled": "计划",
@@ -218,7 +225,11 @@
       "exclude": "排除：{{filters}}",
       "categories": "分类 {{list}}",
       "tags": "标签 {{list}}"
-    }
+    },
+    "advanced": "高级",
+    "advancedSummary": "种子间等待 {{interval}} 秒，冷却 {{cooldown}} 分钟",
+    "advancedSummaryNoInterval": "冷却 {{cooldown}} 分钟",
+    "startRunHelp": "立即按此表单中的设置开始扫描。"
   },
   "rules": {
     "hardlinkReflink": "硬链接 / 引用链接模式",
@@ -265,7 +276,6 @@
       "ignoreYearDescription": "当一个发布包含年份而另一个不包含时，仍允许匹配。",
       "tvdbApiKey": "TVDB API 密钥",
       "pasteTvdbApiKey": "粘贴 TVDB API 密钥",
-      "enableToConfigure": "启用后进行配置",
       "tvdbPin": "TVDB 订阅者 PIN",
       "pasteTvdbPin": "粘贴 TVDB PIN",
       "tvdbDescription": "可选。当调用检查端点而不带种子数据时，可提高阈值准确度。TVMaze 会作为免费回退自动使用。",
@@ -287,7 +297,11 @@
           "remux": "Remux",
           "hdtv": "HDTV"
         }
-      }
+      },
+      "offHint": "开启上方的开关以设置季度包匹配。",
+      "tolerancesNone": "所有细节必须一致",
+      "tolerancesRelaxed_one": "已放宽 {{count}} 项比较",
+      "tolerancesRelaxed_other": "已放宽 {{count}} 项比较"
     },
     "matching": {
       "title": "单集",
@@ -312,7 +326,11 @@
       "pieceBoundaryDisabled": "块边界安全检查当前已禁用",
       "pieceBoundaryEnabled": "块边界安全检查已启用",
       "pieceBoundaryDisabledDescription": "即使额外文件与内容共享块也允许匹配。如果内容不同，可能会损坏已做种的文件。请考虑使用引用链接模式。",
-      "pieceBoundaryEnabledDescription": "当额外文件与内容共享块时将阻止匹配，以保护你已做种的文件。"
+      "pieceBoundaryEnabledDescription": "当额外文件与内容共享块时将阻止匹配，以保护你已做种的文件。",
+      "advanced": "高级安全",
+      "advancedSafe": "重新校验和分块边界检查已开启",
+      "advancedRisky": "有一项安全检查已关闭",
+      "rescueNeedsRecheck": "要使用此功能，请关闭“跳过重新校验”。"
     },
     "categories": {
       "title": "分类",
@@ -382,10 +400,15 @@
     "tabDescriptions": {
       "matching": "决定 qui 为所有来源添加哪些候选的规则。",
       "categories": "qui 为每个新交叉做种设置的分类和标签。"
-    }
+    },
+    "saveInstance": "保存 {{instance}}"
   },
   "run": {
-    "starting": "正在启动运行。"
+    "starting": "正在启动运行。",
+    "rssSince": "自 {{time}} 起运行中",
+    "rssProgress": "自 {{time}} 起运行中 · {{items}} 个订阅条目 · 已添加 {{added}} 个",
+    "progressWithEta": "{{progress}} · 预计 {{eta}} 完成",
+    "noteWithProgress": "{{note}} · {{progress}}"
   },
   "seasonPackRuns": {
     "title": "最近的季度包运行",
@@ -393,7 +416,6 @@
     "filterByName": "按名称筛选…",
     "refresh": "刷新",
     "loadError": "加载季度包运行失败。",
-    "loading": "正在加载季度包运行...",
     "noActivity": "尚无季度包 Webhook 活动。",
     "noMatches": "没有符合筛选条件的运行。",
     "statusFilter": "状态筛选",
@@ -413,7 +435,9 @@
       "check": "检查",
       "apply": "应用",
       "resume": "恢复"
-    }
+    },
+    "summary_one": "{{count}} 次运行 · 已应用 {{applied}} · 失败 {{failed}}",
+    "summary_other": "{{count}} 次运行 · 已应用 {{applied}} · 失败 {{failed}}"
   },
   "cancelDialog": {
     "title": "取消 RSS 自动化运行？",
@@ -422,7 +446,6 @@
     "cancelRun": "取消运行"
   },
   "toast": {
-    "settingsUpdated": "设置已更新",
     "settingsSavedKeyUnchecked": "设置已保存，但 qui 无法检查新的 API 密钥",
     "searchRunStarted": "搜索运行已开始",
     "searchRunCanceled": "搜索运行已取消",
@@ -437,7 +460,6 @@
     "unknownError": "未知错误",
     "noIndexersConfigured": "未配置 Torznab 索引器",
     "pickInstanceBeforeRunning": "运行 RSS 自动化前请先选择至少一个要搜索的实例。",
-    "enableAutomationAfterIndexers": "请在配置 Torznab 索引器后再启用 RSS 自动化。",
     "saveSettingsFirst": "请先保存 RSS 自动化设置以应用更新的要搜索的实例后再运行。",
     "selectInstanceToRun": "请选择一个要运行的实例",
     "seededSearchNeedsGazelle": "所选的 RED/OPS 站点没有 API 密钥",
@@ -518,11 +540,11 @@
       "save": "保存"
     },
     "toast": {
-      "addedToBlocklist": "已添加到屏蔽列表",
-      "removedFromBlocklist": "已从屏蔽列表移除",
       "invalidInfohash": "Infohash 必须为 40 或 64 个十六进制字符",
-      "noteSaved": "备注已保存",
-      "hashCopied": "哈希已复制"
+      "hashCopied": "哈希已复制",
+      "addFailed": "无法屏蔽该哈希",
+      "noteSaveFailed": "无法保存备注",
+      "removeFailed": "无法从屏蔽列表中移除该哈希"
     }
   },
   "routeConfirm": {
@@ -536,13 +558,11 @@
     "routesUnknown": "qui 无法读取辅种路由，因此无法列出此次删除后失去保护的源实例。",
     "routeReadFailed": "qui 无法读取 {{source}} 的辅种路由，因此未保存此更改。",
     "routeChanged": "{{source}} 的交叉做种路由已在另一个标签页中更改，因此 qui 未保存此表单。请检查路由后再次保存。",
-    "confirm": "继续",
     "cancel": "取消"
   },
   "dirScan": {
     "title": "目录扫描器",
     "description": "扫描本地目录中的已完成下载并自动辅种。",
-    "settings": "设置",
     "enabled": "已启用",
     "disabled": "已禁用",
     "noLocalAccessWarning": "没有 qBittorrent 实例具有文件系统访问权限。要使用目录扫描器，请在实例设置中启用“本地文件系统访问”或设置 SSH 访问。",
@@ -563,7 +583,6 @@
     "added": "已添加 {{count}} 个",
     "noTorrentsAddedOrFailed": "此次运行中没有种子被添加或失败。",
     "addedOrFailed": "已添加 / 失败",
-    "recentScanRuns": "最近的扫描运行",
     "recentScanRunsDescription": "此目录保留最近 10 次运行记录。",
     "noScanRunsYet": "尚无扫描运行记录。",
     "showError": "显示错误",
@@ -579,8 +598,6 @@
     "requeueNoMatchTooltip": "标记未匹配的文件，以便下次扫描重新搜索它们。已匹配的文件不受影响。在添加索引器后使用，或当 tracker 现在可能有该内容时使用。",
     "requeueNoMatchSuccess_other": "下次扫描将重试 {{count}} 个未匹配的文件。",
     "toast": {
-      "scannerEnabled": "目录扫描器已启用",
-      "scannerDisabled": "目录扫描器已禁用",
       "failedToUpdateSettings": "更新设置失败：{{error}}",
       "scanStarted": "扫描已开始",
       "scanStartFailed": "启动扫描失败：{{error}}",
@@ -590,7 +607,6 @@
       "directoryCreateFailed": "添加目录失败：{{error}}",
       "directoryUpdated": "目录已更新",
       "directoryUpdateFailed": "更新目录失败：{{error}}",
-      "directoryDeleted": "目录已删除",
       "directoryDeleteFailed": "删除目录失败：{{error}}",
       "settingsSaved": "设置已保存",
       "settingsSaveFailed": "保存设置失败：{{error}}",
@@ -663,7 +679,9 @@
       "typeToAddTags": "输入以添加标签",
       "noTags": "无标签",
       "cancel": "取消",
-      "save": "保存"
+      "save": "保存",
+      "advanced": "高级",
+      "advancedSummary": "大小容差和每次运行的搜索数"
     },
     "directoryDialog": {
       "addTitle": "添加扫描目录",
@@ -700,14 +718,35 @@
       "saveButton": "保存更改",
       "allowedDownloadClientsLabel": "允许的下载客户端",
       "allowedDownloadClientsPlaceholder": "所有客户端（留空表示全部）",
-      "allowedDownloadClientsHelp": "仅当 Sonarr/Radarr 下载客户端名称匹配时才触发 webhook 扫描。准确名称从 Sonarr/Radarr 复制；匹配不区分大小写。"
+      "allowedDownloadClientsHelp": "仅当 Sonarr/Radarr 下载客户端名称匹配时才触发 webhook 扫描。准确名称从 Sonarr/Radarr 复制；匹配不区分大小写。",
+      "advanced": "高级",
+      "advancedSummary": "qBittorrent 路径前缀和允许的下载客户端"
     },
     "deleteDialog": {
-      "title": "删除目录？",
       "description": "这将移除扫描目录及其运行历史。已添加的种子不会受到影响。",
       "cancel": "取消",
-      "delete": "删除"
-    }
+      "titleFor": "删除 {{path}}？",
+      "deleteDirectory": "删除目录"
+    },
+    "runBlocked": {
+      "disabled": "此目录已关闭。请编辑并开启后再扫描。"
+    },
+    "scannerSettings": "扫描器设置…",
+    "actions": {
+      "scanNow": "立即扫描",
+      "cancelScan": "取消扫描",
+      "edit": "编辑目录",
+      "delete": "删除目录…",
+      "showRuns": "显示运行记录",
+      "hideRuns": "隐藏运行记录"
+    },
+    "cancelDialog": {
+      "title": "取消扫描？",
+      "description": "qui 将停止扫描 {{path}}。已添加的种子会保留。"
+    },
+    "showInjections": "显示已添加和失败的种子",
+    "hideInjections": "隐藏已添加和失败的种子",
+    "recentScanRunsFor": "{{path}} 的最近扫描"
   },
   "route": {
     "foundOnAddedTo": "在 {{source}} 上找到，已添加到 {{crossSeed}}",
@@ -743,9 +782,23 @@
       "cannotSeeFolder": "辅种实例看不到该文件夹",
       "cannotWrite": "qui 无法写入此实例上的文件夹"
     },
-    "markerHint": "网络挂载（NFS）最多可能在 60 秒内显示旧的文件夹列表。请等待一分钟后再测试。"
+    "markerHint": "网络挂载（NFS）最多可能在 60 秒内显示旧的文件夹列表。请等待一分钟后再测试。",
+    "routesTo": "路由到 {{name}}",
+    "pickCrossSeedInstance": "选择一个辅种实例以测试或保存路由。",
+    "receivesFrom": "接收自 {{names}}"
   },
   "form": {
-    "unsavedShort": "未保存"
+    "unsaved": "有未保存的更改",
+    "unsavedShort": "未保存",
+    "discardTitle": "放弃未保存的更改？",
+    "discardDescription": "此部分有未保存的更改。离开后这些更改将丢失。",
+    "discard": "放弃更改",
+    "keepEditing": "继续编辑"
+  },
+  "sourceFilters": {
+    "title": "来源筛选",
+    "noneSet": "所有分类和标签，未排除任何项",
+    "someSet_one": "已设置 {{count}} 个筛选",
+    "someSet_other": "已设置 {{count}} 个筛选"
   }
 }
