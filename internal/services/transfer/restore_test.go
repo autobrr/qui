@@ -5,7 +5,6 @@ package transfer_test
 
 import (
 	"io/fs"
-	"os"
 	"testing"
 	"testing/fstest"
 
@@ -33,7 +32,7 @@ func TestARestoredCopyResumesNoTransferAndRetryStartsANewOne(t *testing.T) {
 	r := newRig(t)
 	s := newShow(t, showName)
 	r.seed(s)
-	runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:remove from source"}, make(chan *os.Process, 1), false)
+	runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:remove from source"}, newCrashChild(), false)
 	closeService(t, r.svc)
 	var id int64
 	require.NoError(t, r.db.QueryRowContext(t.Context(), `SELECT id FROM torrent_transfers`).Scan(&id))
