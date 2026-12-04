@@ -64,3 +64,30 @@ it("drops the key and premium as soon as the removal answers, before the refetch
   expect(queryClient.getQueryData(["licenses", "all"])).toEqual([])
   release()
 })
+
+it("keeps premium locked when a removal leaves only a key the server no longer counts", async () => {
+  queryClient.setQueryData(["licenses"], { hasPremiumAccess: false, isSupporter: false })
+  queryClient.setQueryData(["licenses", "all"], [
+    { licenseKey: "EXPIRED-0000", productName: "supporter", status: "active", createdAt: "2025-01-01T00:00:00Z" },
+    { licenseKey: "OLD-KEY-0000", productName: "premium-access", status: "invalid", createdAt: "2026-01-01T00:00:00Z" },
+  ])
+  const { result } = renderHook(() => useDeleteLicense(), { wrapper })
+
+  await act(() => result.current.mutateAsync("OLD-KEY-0000"))
+
+  expect(queryClient.getQueryData(["licenses"])).toEqual({ hasPremiumAccess: false, isSupporter: false })
+  release()
+})
+
+it("does not make an activation a supporter because of a key the server no longer counts", async () => {
+  queryClient.setQueryData(["licenses"], { hasPremiumAccess: false, isSupporter: false })
+  queryClient.setQueryData(["licenses", "all"], [
+    { licenseKey: "EXPIRED-0000", productName: "supporter", status: "active", createdAt: "2025-01-01T00:00:00Z" },
+  ])
+  const { result } = renderHook(() => useActivateLicense(), { wrapper })
+
+  await act(() => result.current.mutateAsync("NEW-KEY-0000"))
+
+  expect(queryClient.getQueryData(["licenses"])).toEqual({ hasPremiumAccess: true, isSupporter: false })
+  release()
+})
