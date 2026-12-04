@@ -8,11 +8,51 @@ on:
       - develop
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('test-pr-{0}', github.event.pull_request.number) || format('test-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'pull_request' && format('test-pr-{0}', github.event.pull_request.number) || format('test-push-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' }}
 
 jobs:
+  changes:
+    name: Find test changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.files.outputs.go }}
+      automation_docs: ${{ steps.files.outputs.automation_docs }}
+      arrcapture: ${{ steps.files.outputs.arrcapture }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          go=true
+          automation_docs=true
+          arrcapture=true
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && ((CHANGED < 3000)) &&
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename'); then
+            if ! grep -qE '\.go$|^go\.(mod|sum)$|^internal/database/|^Makefile$|^\.github/workflows/test\.yml$' <<<"$files"; then
+              go=false
+            fi
+            if [[ $go == false ]] && ! grep -qE '^documentation/docs/features/automations\.md$|^documentation/docs/_partials/_automations-json-reference\.mdx$|^web/src/i18n/locales/en/automations\.json$|\.generated\.ts$' <<<"$files"; then
+              automation_docs=false
+            fi
+            if ! grep -qE '^scripts/arrcapture/|^\.github/workflows/test\.yml$' <<<"$files"; then
+              arrcapture=false
+            fi
+          fi
+          {
+            echo "go=$go"
+            echo "automation_docs=$automation_docs"
+            echo "arrcapture=$arrcapture"
+          } >>"$GITHUB_OUTPUT"
+
   test-postgres:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -52,6 +92,8 @@ jobs:
 
   # release.yml skips Go tests on a PR that changes only documentation/.
   automation-docs-examples:
+    needs: changes
+    if: needs.changes.outputs.automation_docs == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -72,6 +114,8 @@ jobs:
         run: go test -count=1 -run '^(TestAutomationDocsExamples|TestGeneratedFilesAreCurrent)$' ./internal/api/handlers ./internal/automationsgen
 
   arr-capture:
+    needs: changes
+    if: needs.changes.outputs.arrcapture == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -100,6 +144,8 @@ jobs:
           go test -count=1 ./...
 
   migration-parity:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:

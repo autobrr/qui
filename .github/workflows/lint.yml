@@ -11,8 +11,47 @@ env:
   NODE_VERSION: "24.15.0"
 
 jobs:
+  changes:
+    name: Find lint changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.files.outputs.go }}
+      backend: ${{ steps.files.outputs.backend }}
+      web: ${{ steps.files.outputs.web }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          go=true
+          backend=true
+          web=true
+          if ((CHANGED < 3000)) && files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename'); then
+            if ! grep -qE '\.go$|^go\.(mod|sum)$|^\.github/workflows/lint\.yml$' <<<"$files"; then
+              go=false
+            fi
+            if [[ $go == false ]] && ! grep -qE '^internal/database/(migrations|postgres_migrations)/|^docs/adr/|^\.golangci\.ya?ml$|^scripts/ratchet/' <<<"$files"; then
+              backend=false
+            fi
+            if ! grep -qE '^web/|^\.github/workflows/lint\.yml$' <<<"$files"; then
+              web=false
+            fi
+          fi
+          {
+            echo "go=$go"
+            echo "backend=$backend"
+            echo "web=$web"
+          } >>"$GITHUB_OUTPUT"
+
   windows:
     name: Windows compile gate
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -41,6 +80,8 @@ jobs:
         run: go vet ./...
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -95,6 +136,8 @@ jobs:
         run: make check-mojibake
 
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -143,6 +186,9 @@ jobs:
 
       - name: Check that no two ADRs share a number
         run: go test -count=1 ./scripts/adr/
+
+      - name: Check for mojibake
+        run: make check-mojibake
 
       # continue-on-error so a gofix failure reports itself without taking the
       # lint step with it: the job used to fail here and skip linting entirely.
