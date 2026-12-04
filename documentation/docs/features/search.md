@@ -107,7 +107,7 @@ To control how long results stay cached, set **Cache TTL (minutes)** under **Cac
 
 When you have at least one indexer, **Settings > Indexers** shows two live sections below the indexer list.
 
-**Scheduler activity** shows the search scheduler in real time: active searches, queued searches, worker usage, and indexers in a rate-limit cooldown with the time until they are ready again.
+**Scheduler activity** shows the search scheduler in real time: active searches, queued searches, worker usage, and indexers in a rate-limit cooldown with the time until they are ready again. Each search shows the release or the query that it looks for. Incognito mode hides both.
 
 An indexer behind Prowlarr that Prowlarr turned off after failures shows **Unavailable in Prowlarr until** a time. qui sends it nothing until Prowlarr turns it back on, and checks Prowlarr each minute.
 

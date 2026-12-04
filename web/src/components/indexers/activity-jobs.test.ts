@@ -39,4 +39,22 @@ describe("activityJobs", () => {
     expect(jobs[1]).toMatchObject({ startedAt: "2026-12-01T11:58:00Z", progress: { completed: 2, total: 4 }, running: [] })
     expect(activityJobs(undefined)).toEqual([])
   })
+
+  it("carries what each job searches for", () => {
+    const jobs = activityJobs({
+      inFlightTasks: [task(1, 1, "2026-12-01T12:00:00Z"), task(2, 2, "2026-12-01T12:00:00Z", { isRss: true })],
+      queuedTasks: [],
+      activeJobs: [
+        { jobId: 1, totalTasks: 1, completedTasks: 0, query: "Show Name S01", releaseName: "Show.Name.S01.1080p.WEB-DL-GRP" },
+        { jobId: 2, totalTasks: 1, completedTasks: 0 },
+      ],
+      queueLength: 0,
+      workerCount: 4,
+      workersInUse: 2,
+    })
+
+    expect(jobs[0]).toMatchObject({ query: "Show Name S01", releaseName: "Show.Name.S01.1080p.WEB-DL-GRP" })
+    expect(jobs[1].query).toBeUndefined()
+    expect(jobs[1].releaseName).toBeUndefined()
+  })
 })

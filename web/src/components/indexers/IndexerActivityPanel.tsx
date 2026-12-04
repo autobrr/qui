@@ -17,6 +17,7 @@ import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { useIncognito } from "@/lib/incognito"
 import { indexerWaitText } from "@/lib/indexer-wait"
 import { cn } from "@/lib/utils"
 import type { IndexerCooldownStatus } from "@/types"
@@ -31,6 +32,7 @@ export function IndexerActivityPanel() {
   const { t } = useTranslation("settings")
   const { formatISOTimestamp, formatTimeOnly } = useDateTimeFormatters()
   const [showAll, setShowAll] = useState(false)
+  const incognito = useIncognito()
   useActivityStream(true)
   const query = useQuery({
     queryKey: ["indexer-activity"],
@@ -63,13 +65,16 @@ export function IndexerActivityPanel() {
       }
     }
     const { job } = item
+    const jobTitle = t("indexers.activity.jobTitle", { priority: priorityLabel(job.priority), time: formatTimeOnly(Date.parse(job.startedAt) / 1000, true) })
+    const searched = job.releaseName || job.query
     return {
-      title: t("indexers.activity.jobTitle", { priority: priorityLabel(job.priority), time: formatTimeOnly(Date.parse(job.startedAt) / 1000, true) }),
+      title: searched ? incognito.torrentName({ hash: "", name: searched }) : jobTitle,
       icon: item.kind === "running" ? Zap : Clock,
       status: item.kind === "running"
         ? { tone: "ok", label: t("indexers.activity.running") }
         : { tone: "off", label: t("indexers.activity.queued") },
       meta: [
+        ...(searched ? [jobTitle] : []),
         ...(job.progress ? [t("indexers.activity.indexersDone", { completed: job.progress.completed, count: job.progress.total })] : []),
         ...(job.isRss && job.priority !== "rss" ? [t("indexers.priorityLabels.rss")] : []),
       ],
