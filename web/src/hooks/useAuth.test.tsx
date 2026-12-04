@@ -77,4 +77,18 @@ describe("auth check", () => {
     expect(result.current.isAuthenticated).toBe(false)
     expect(result.current.serverUnreachable).toBe(true)
   })
+
+  it("treats a fresh install that still needs setup as signed out, not as an unreachable server", async () => {
+    mocks.checkAuth.mockRejectedValue(Object.assign(new Error("Initial setup required"), { status: 428 }))
+    const queryClient = new QueryClient()
+    queryClient.setQueryDefaults(["auth", "user"], { retryDelay: 0 })
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+    })
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.serverUnreachable).toBe(false)
+    expect(mocks.checkAuth).toHaveBeenCalledTimes(1)
+  })
 })
