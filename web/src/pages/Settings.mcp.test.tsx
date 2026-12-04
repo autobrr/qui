@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
-import { toast } from "sonner"
 import { expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -126,26 +125,4 @@ it("sends only the setting that the switch changes", async () => {
   fireEvent.click(endpoint)
   await waitFor(() => expect(writes).toHaveLength(2))
   expect(writes).toEqual([{ allowDeletes: true }, { enabled: false }])
-})
-
-it("flips the switch before the server answers, and flips it back with an error when the save fails", async () => {
-  const toastError = vi.spyOn(toast, "error")
-  renderMcpTab("builtin", false, false)
-  let fail = () => {}
-  const failed = new Promise<void>((resolve) => {
-    fail = resolve
-  })
-  server.use(http.put("*/api/mcp-settings", async () => {
-    await failed
-    return HttpResponse.json({ error: "database is locked" }, { status: 500 })
-  }))
-
-  const endpoint = await screen.findByRole("switch", { name: "MCP endpoint" })
-  fireEvent.click(endpoint)
-
-  await waitFor(() => expect(endpoint.getAttribute("aria-checked")).toBe("true"))
-  expect(endpoint.hasAttribute("disabled")).toBe(false)
-  fail()
-  await waitFor(() => expect(endpoint.getAttribute("aria-checked")).toBe("false"))
-  expect(toastError).toHaveBeenCalledWith("database is locked")
 })

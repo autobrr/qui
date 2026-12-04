@@ -316,12 +316,12 @@ describe("DisplayProfilesSettings below 768 px", () => {
   it("shows the list with no editor, says that a tap on a row uses it, and a tap picks that profile for this browser", () => {
     renderWithThreeProfiles()
     expect(screen.queryByRole("region")).toBeNull()
-    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultTap to use in this browser", "LaptopThis browser", "PhoneTap to use in this browser"])
+    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultSelect to use in this browser", "LaptopThis browser", "PhoneSelect to use in this browser"])
 
     fireEvent.click(row("Phone"))
 
     expect(getDisplayProfiles().active.name).toBe("Phone")
-    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultTap to use in this browser", "LaptopTap to use in this browser", "PhoneThis browser"])
+    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultSelect to use in this browser", "LaptopSelect to use in this browser", "PhoneThis browser"])
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
@@ -376,6 +376,6 @@ describe("DisplayProfilesSettings below 768 px", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull()
     expect(screen.queryByRole("alertdialog")).toBeNull()
-    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultTap to use in this browser", "LaptopThis browser"])
+    expect(within(list()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["DefaultSelect to use in this browser", "LaptopThis browser"])
   })
 })

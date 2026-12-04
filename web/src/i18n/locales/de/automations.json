@@ -256,7 +256,7 @@
     "removeCondition": "Bedingung entfernen",
     "removeGroup": "Gruppe entfernen",
     "dragCondition": "Bedingung ziehen",
-    "switchToOr": "Klicken, um eine beliebige Bedingung zu erfüllen (OR)",
-    "switchToAnd": "Klicken, um alle Bedingungen zu erfüllen (AND)"
+    "switchToOr": "Auf eine beliebige Bedingung umstellen (OR)",
+    "switchToAnd": "Auf alle Bedingungen umstellen (AND)"
   }
 }

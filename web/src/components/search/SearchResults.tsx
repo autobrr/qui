@@ -21,6 +21,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { warmAddTorrent } from "@/hooks/useInstancePreferences"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { useNow } from "@/hooks/useNow"
 import { formatNarrowAge, formatRelativeTime } from "@/lib/dateTimeUtils"
 import { FACETS, facetOptions, filterResults, newlyAdded, resultKey, sortResults, tickResult, type AddedResults, type CategoryName, type FacetKey, type FacetSelection, type ResultSort, type SortKey } from "@/lib/search-results"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
@@ -299,7 +300,8 @@ export function RefreshButton({ ready, cooldownUntil, onRefresh, className }: { 
 
 function CooldownLeft({ until }: { until: number }) {
   const { t } = useTranslation("search")
-  return t("results.refreshCooldownIn", { seconds: Math.max(1, Math.ceil((until - Date.now()) / 1000)) })
+  const now = useNow(1000)
+  return t("results.refreshCooldownIn", { seconds: Math.max(1, Math.ceil((until - now) / 1000)) })
 }
 
 function SortHeader({ sortKey, label, sort, onSortChange, className, end = false }: { sortKey: SortKey; label: string; sort: ResultSort; onSortChange: (sort: ResultSort) => void; className?: string; end?: boolean }) {

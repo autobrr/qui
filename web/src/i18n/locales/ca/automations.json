@@ -256,7 +256,7 @@
     "removeCondition": "Elimina la condició",
     "removeGroup": "Elimina el grup",
     "dragCondition": "Arrossega la condició",
-    "switchToOr": "Fes clic per coincidir amb qualsevol condició (OR)",
-    "switchToAnd": "Fes clic per coincidir amb totes les condicions (AND)"
+    "switchToOr": "Passa a coincidir amb qualsevol condició (OR)",
+    "switchToAnd": "Passa a coincidir amb totes les condicions (AND)"
   }
 }

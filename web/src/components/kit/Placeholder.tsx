@@ -15,7 +15,7 @@ const pick = (widths: readonly string[], index: number) => widths[index % widths
 
 export function ListPlaceholder({ rows = 3, className }: { rows?: number; className?: string }) {
   return (
-    <div aria-busy="true" className={cn("space-y-1.5", className)}>
+    <div aria-busy="true" className={cn("animate-appear space-y-1.5", className)}>
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="flex h-14 items-center gap-3 rounded-lg border border-transparent bg-muted/30 px-4">
           <Skeleton className="h-5 w-9 rounded-full" />
@@ -58,7 +58,7 @@ export function FactsPlaceholder({ rows = 4, className }: { rows?: number; class
 
 export function TablePlaceholder({ rows = 5, columns = 4, className }: { rows?: number; columns?: number; className?: string }) {
   return (
-    <div aria-busy="true" className={cn("divide-y", className)}>
+    <div aria-busy="true" className={cn("animate-appear divide-y", className)}>
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="flex h-11 items-center gap-4 px-4">
           {Array.from({ length: columns }, (_, column) => (

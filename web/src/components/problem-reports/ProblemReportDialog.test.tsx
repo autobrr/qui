@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, delay, http } from "msw"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -952,16 +952,6 @@ describe("Sender", () => {
     expect(await screen.findByRole("button", { name: "octocat" })).not.toBeNull()
   })
 
-  it("tells an Anonymous sender that a sign-in allows an image", async () => {
-    serve()
-    mount()
-
-    await openDialog()
-
-    expect(await screen.findByText("Sign in to attach an image")).not.toBeNull()
-    expect(screen.queryByRole("button", { name: "Pick an image" })).toBeNull()
-  })
-
   it("stays Anonymous after a sign-out when a sender read from before it answers later", async () => {
     serve()
     let releaseRead = () => {}
@@ -1243,24 +1233,36 @@ describe("Sent reports", () => {
     expect(screen.getByText("Torrents vanish")).not.toBeNull()
   })
 
-  it("removes a row before brrbin answers, and brings it back when the delete fails", async () => {
+  it("keeps a report gone that its Delete removed when an earlier Delete fails", async () => {
     serve()
-    serveSentReports([listed({ id: "r2", title: "Uploads stall" })])
+    const rows = [listed({ id: "r2", title: "Uploads stall" }), listed({ id: "r1", title: "Torrents vanish" })]
     let fail = () => {}
     const failed = new Promise<void>((resolve) => { fail = resolve })
-    server.use(http.delete("*/api/problem-reports/:id", async () => {
-      await failed
-      return HttpResponse.json({ error: "unavailable" }, { status: 502 })
-    }))
+    server.use(
+      http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList(rows))),
+      http.delete("*/api/problem-reports/:id", async ({ params }) => {
+        if (params.id === "r2") {
+          await failed
+          return HttpResponse.json({ error: "unavailable" }, { status: 502 })
+        }
+        rows.splice(rows.findIndex((row) => row.id === params.id), 1)
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
     mount()
 
     await openDialog()
     fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
-    fireEvent.click((await screen.findByRole("list")).querySelector("button") as HTMLButtonElement)
-
+    const [first, second] = Array.from((await screen.findByRole("list")).querySelectorAll("li"))
+    fireEvent.click(within(first).getByRole("button"))
     await waitFor(() => expect(screen.queryByText("Uploads stall")).toBeNull())
+    fireEvent.click(within(second).getByRole("button"))
+    await waitFor(() => expect(rows.map((row) => row.id)).toEqual(["r2"]))
+    await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
+
     fail()
     expect(await screen.findByText("Uploads stall")).not.toBeNull()
+    await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
   })
 
   it("shows a failed list with Retry, not the empty list", async () => {

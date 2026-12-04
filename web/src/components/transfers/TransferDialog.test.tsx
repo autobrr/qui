@@ -370,28 +370,21 @@ describe("the Transfer dialog", () => {
     expect(startButton().disabled).toBe(true)
   })
 
-  it("folds the extra options, asks for a target before a category, and counts the options that are set", async () => {
+  it("folds the extra options, asks for a target before a category, counts the options that are set, and starts the Transfer into a target category whose name equals the value of No category", async () => {
+    server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({ __none__: { name: "__none__", savePath: "" } })))
     renderDialog()
     await screen.findByRole("combobox", { name: "Target instance" })
     expect(screen.queryByLabelText("Tags")).toBeNull()
-
     openMoreOptions()
-    const category = screen.getByRole<HTMLButtonElement>("combobox", { name: "Category" })
-    expect(category.disabled).toBe(true)
-    expect(category.textContent).toContain("Select a target instance first.")
-    fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "kept" } })
+    const waiting = screen.getByRole<HTMLButtonElement>("combobox", { name: "Category" })
+    expect(waiting.disabled).toBe(true)
+    expect(waiting.textContent).toContain("Select a target instance first.")
 
-    expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
-  })
-
-  it("starts the Transfer into a target category whose name equals the value of No category", async () => {
-    server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({ __none__: { name: "__none__", savePath: "" } })))
-    renderDialog()
     await pickTarget("homelab")
-    openMoreOptions()
     const category = screen.getByRole("combobox", { name: "Category" })
     fireEvent.keyDown(category, { key: "Enter" })
     fireEvent.click(await screen.findByRole("option", { name: "__none__" }))
+    expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
 
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())

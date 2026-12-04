@@ -39,7 +39,7 @@ describe("searchProgress", () => {
     })
   })
 
-  it("gives no count before the scheduler lists the job, and names an asked indexer that waits out a rate limit once", () => {
+  it("gives no count before the scheduler lists the job or without activity data, and names an asked indexer that waits out a rate limit once", () => {
     const cooldown = { indexerId: 4, indexerName: "Indexer 4", cooldownEnd: "2026-12-03T12:05:00Z", kind: "rate_limit" as const, scopes: ["query" as const] }
     const status = activity({}, [cooldown, { ...cooldown, scopes: ["grab"] }, { ...cooldown, indexerId: 8 }, { ...cooldown, indexerId: 5, cooldownEnd: "2026-12-03T11:00:00Z" }])
 
@@ -48,9 +48,6 @@ describe("searchProgress", () => {
       total: 2,
       waitingOn: [{ indexerId: 4, name: "Indexer 4", state: "cooldown", wait: { kind: "rate_limit", until: "2026-12-03T12:05:00Z" } }],
     })
-  })
-
-  it("gives no count without activity data", () => {
     expect(searchProgress(undefined, [1, 2], NOW)).toEqual({ answered: null, total: 2, waitingOn: [] })
   })
 })

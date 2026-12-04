@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
+import { fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 
@@ -19,16 +19,25 @@ const mocks = vi.hoisted(() => ({
   ],
   listRuns: vi.fn(),
   getSettings: vi.fn(),
+  trigger: vi.fn(),
 }))
 
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => ({ instances: mocks.instances }) }))
-vi.mock("@/lib/api", () => ({ api: { listOrphanScanRuns: mocks.listRuns, getOrphanScanSettings: mocks.getSettings } }))
+vi.mock("@/lib/api", () => ({ api: { listOrphanScanRuns: mocks.listRuns, getOrphanScanSettings: mocks.getSettings, triggerOrphanScan: mocks.trigger } }))
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({ t: (key: string, options?: { count?: number }) => options?.count === undefined ? key : `${key}:${options.count}` }),
 }))
 
+import { orphanScanRunsQueryOptions, useTriggerOrphanScan } from "@/hooks/useOrphanScan"
+
 import { OrphanScanNavStatus, ReannounceNavStatus } from "./AutomationsNavStatus"
+
+function OlderScansCard() {
+  useQuery(orphanScanRunsQueryOptions(1, 25))
+  const trigger = useTriggerOrphanScan(1)
+  return <button type="button" onClick={() => trigger.mutate()}>Scan now</button>
+}
 
 function run(status: OrphanScanRun["status"]): OrphanScanRun {
   return {
@@ -87,5 +96,21 @@ describe("OrphanScanNavStatus", () => {
     })
 
     expect(screen.getByText("tabs.scanRunning")).not.toBeNull()
+  })
+
+  it("says a scan runs once it starts from a card that shows older scans", async () => {
+    mocks.trigger.mockResolvedValue({ runId: 2 })
+    renderStatus(<><OrphanScanNavStatus /><OlderScansCard /></>, (client) => {
+      client.setQueryData(["orphan-scan", 1, "settings"], settings(1, true))
+      client.setQueryData(["orphan-scan", 2, "settings"], settings(2, false))
+      client.setQueryData(["orphan-scan", 1, "runs", 5], [run("completed")])
+      client.setQueryData(["orphan-scan", 1, "runs", 25], [run("completed")])
+    })
+    expect(screen.getByText("tabs.instancesOn:1")).not.toBeNull()
+
+    mocks.listRuns.mockResolvedValue([run("scanning")])
+    fireEvent.click(screen.getByRole("button", { name: "Scan now" }))
+
+    expect(await screen.findByText("tabs.scanRunning")).not.toBeNull()
   })
 })
