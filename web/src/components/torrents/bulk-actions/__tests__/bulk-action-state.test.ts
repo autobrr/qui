@@ -65,11 +65,6 @@ describe("bulkDialogReducer", () => {
     expect(state).toEqual({ name: "toggleAutoTMM", enable: true })
   })
 
-  it("closes on a request of its own action, and stays open on another one", () => {
-    expect(bulkDialogReducer(recheck, { type: "requestSucceeded", action: "recheck" })).toBe(CLOSED_DIALOG)
-    expect(bulkDialogReducer(recheck, { type: "requestSucceeded", action: "pause" })).toBe(recheck)
-  })
-
   it("starts each open of the delete dialog with \"also delete cross-seeds\" cleared", () => {
     const openDelete = (state: BulkDialog) => {
       const outcome = resolvePick({ action: "delete" }, 2)
@@ -85,12 +80,6 @@ describe("bulkDialogReducer", () => {
 
   it("keeps \"also delete cross-seeds\" out of the other dialogs", () => {
     expect(bulkDialogReducer(recheck, { type: "deleteCrossSeeds", checked: true })).toBe(recheck)
-  })
-
-  it("closes a dialog with values on a request of its own action", () => {
-    const category: BulkDialog = { name: "setCategory" }
-    expect(bulkDialogReducer(category, { type: "requestSucceeded", action: "setCategory" })).toBe(CLOSED_DIALOG)
-    expect(bulkDialogReducer(category, { type: "requestSucceeded", action: "setLocation" })).toBe(category)
   })
 
   it("closes on close", () => {
@@ -146,6 +135,13 @@ describe("requestSent", () => {
     expect(bulkDialogReducer(category, { type: "requestSent", action: "pause" })).toBe(category)
     expect(bulkDialogReducer(location, { type: "requestSent", action: "setLocation" })).toBe(location)
     expect(bulkDialogReducer(location, { type: "requestSucceeded", action: "setLocation" })).toBe(CLOSED_DIALOG)
+  })
+
+  it.each(["setCategory", "setComment", "recheck"] as const)("keeps a %s dialog that opened after the request was sent open when that request succeeds", (name) => {
+    const sent = bulkDialogReducer({ name }, { type: "requestSent", action: name })
+    const reopened = bulkDialogReducer(sent, { type: "open", dialog: { name } })
+
+    expect(bulkDialogReducer(reopened, { type: "requestSucceeded", action: name })).toBe(reopened)
   })
 })
 
