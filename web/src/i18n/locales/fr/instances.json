@@ -873,6 +873,7 @@
       "scannedPaths": "Chemins sélectionnés pour l’analyse ({{total}})",
       "scanPathsLoading": "Chargement des chemins d’analyse...",
       "scanPathsLoadFailed": "Impossible de charger les chemins d’analyse",
+      "runsLoadFailed": "Impossible de charger les analyses",
       "zeroOrphans": "0 orphelins",
       "deletedStats": "{{deleted}} supprimés · {{size}}",
       "deletedFiles_one": "{{count}} fichier",

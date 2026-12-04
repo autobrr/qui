@@ -67,7 +67,7 @@ const { instancesQuery, settingsQuery, runsQuery, mutation, useOrphanScanRuns } 
     settingsQuery: { data: settings as unknown as OrphanScanSettings },
     runsQuery: { data: [run as unknown as OrphanScanRun], isLoading: false },
     mutation: { isPending: false, mutate: vi.fn() },
-    useOrphanScanRuns: vi.fn<(instanceId: number, options: { limit: number }) => { data: OrphanScanRun[]; isLoading: boolean; isPlaceholderData: boolean }>(
+    useOrphanScanRuns: vi.fn<(instanceId: number, options: { limit: number }) => { data: OrphanScanRun[] | undefined; isLoading: boolean; isPlaceholderData: boolean; isError?: boolean; refetch?: () => void }>(
       () => ({ data: [run as unknown as OrphanScanRun], isLoading: false, isPlaceholderData: false })
     ),
   }
@@ -129,5 +129,20 @@ describe("OrphanScanOverview instance card", () => {
     }
 
     expect(Math.max(...useOrphanScanRuns.mock.calls.map(([, options]) => options.limit))).toBe(100)
+  })
+
+  it("says that older scans failed to load instead of saying that no scan ran, and loads them again on Retry", () => {
+    const refetch = vi.fn()
+    useOrphanScanRuns.mockImplementation((_instanceId, { limit }) => limit === 5
+      ? { data: Array.from({ length: 5 }, (_, index) => ({ ...runsQuery.data[0], id: index + 1 })), isLoading: false, isPlaceholderData: false }
+      : { data: undefined, isLoading: false, isPlaceholderData: false, isError: true, refetch })
+    renderExpanded()
+
+    fireEvent.click(screen.getByText("preferences.orphanScanOverview.showOlderScans"))
+
+    expect(screen.queryByText("preferences.orphanScanOverview.noScansYet")).toBeNull()
+    expect(screen.getByText("preferences.orphanScanOverview.runsLoadFailed")).not.toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "preferences.orphanScanSettings.retry" }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })
