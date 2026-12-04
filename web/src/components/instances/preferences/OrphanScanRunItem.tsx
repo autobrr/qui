@@ -68,6 +68,8 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
       : { className: "text-muted-foreground", text: t("preferences.orphanScanOverview.scanPathsLoading") }
 
   const hasWarning = run.status === "completed" && hasError && !run.partial
+  const deleted = run.status === "completed" && run.filesFound > 0
+  const hasResult = deleted || run.status === "pending" || run.status === "scanning" || run.status === "deleting"
 
   const rowContent = (
     <div className="p-3 flex items-center gap-3">
@@ -86,21 +88,25 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
           )}
           <span className="text-xs text-muted-foreground capitalize">{run.triggeredBy}</span>
         </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <RunProgress run={run} />
+        {hasResult && (
+          <div className="order-last flex basis-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:order-none sm:basis-auto sm:flex-1 sm:justify-end">
+            <RunProgress run={run} />
+            {deleted && (
+              <span>
+                {t("preferences.orphanScanOverview.deletedStats", {
+                  deleted: [
+                    ...run.filesDeleted > 0 || run.foldersDeleted === 0 ? [t("preferences.orphanScanOverview.deletedFiles", { count: run.filesDeleted })] : [],
+                    ...run.foldersDeleted > 0 ? [t("preferences.orphanScanOverview.deletedDirs", { count: run.foldersDeleted })] : [],
+                  ].join(t("preferences.orphanScanOverview.deletedSeparator")),
+                  size: formatBytes(run.bytesReclaimed).replace(" ", "\u00a0"),
+                })}
+              </span>
+            )}
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-x-3 text-xs text-muted-foreground">
           {(run.status === "completed" || run.status === "preview_ready") && run.filesFound === 0 && !run.partial && !hasError && (
             <span>{t("preferences.orphanScanOverview.zeroOrphans")}</span>
-          )}
-          {run.status === "completed" && run.filesFound > 0 && (
-            <span>
-              {t("preferences.orphanScanOverview.deletedStats", {
-                deleted: [
-                  ...run.filesDeleted > 0 || run.foldersDeleted === 0 ? [t("preferences.orphanScanOverview.deletedFiles", { count: run.filesDeleted })] : [],
-                  ...run.foldersDeleted > 0 ? [t("preferences.orphanScanOverview.deletedDirs", { count: run.foldersDeleted })] : [],
-                ].join(t("preferences.orphanScanOverview.deletedSeparator")),
-                size: formatBytes(run.bytesReclaimed).replace(" ", "\u00a0"),
-              })}
-            </span>
           )}
           {run.startedAt && (
             <span className="whitespace-nowrap">{formatRelativeTime(run.startedAt)}</span>
