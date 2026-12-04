@@ -80,16 +80,12 @@ export function RulesTab({ instanceId, rulesData, rulesLoading, rulesIsError, ru
 
   const toggleRule = (name: string, rule: RSSAutoDownloadRule) => {
     if (pendingNames.has(name)) return
-    setRule.mutate({ name, rule: { ...rule, enabled: !rule.enabled } }, {
-      onError: (error) => toastFailure(t("toast.failedToUpdateRule"), error),
-    })
+    setRule.mutateAsync({ name, rule: { ...rule, enabled: !rule.enabled } }).catch((error) => toastFailure(t("toast.failedToUpdateRule"), error))
   }
 
   const confirmRemove = (name: string) => {
     if (selectedRuleName === name) onRuleSelect(undefined)
-    removeRule.mutate(name, {
-      onError: (error) => toastFailure(t("toast.failedToRemoveRule"), error),
-    })
+    removeRule.mutateAsync(name).catch((error) => toastFailure(t("toast.failedToRemoveRule"), error))
   }
 
   const rules = Object.entries(rulesData).sort(([a], [b]) => a.localeCompare(b))
@@ -125,7 +121,7 @@ export function RulesTab({ instanceId, rulesData, rulesLoading, rulesIsError, ru
           key={editing.session}
           instanceId={instanceId}
           open={editing.open}
-          onOpenChange={(open) => setEditing((prev) => prev && { ...prev, open })}
+          onOpenChange={(open) => setEditing((prev) => prev && (prev.session === editing.session ? { ...prev, open } : prev))}
           ruleName={editing.name}
           rule={editing.rule}
           feedsData={feedsData}

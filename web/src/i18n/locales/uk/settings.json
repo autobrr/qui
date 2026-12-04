@@ -1114,7 +1114,7 @@
       "description": "Останні пошуки, які qui надіслав вашим індексаторам.",
       "showAll": "Показати всі ({{count}})",
       "showFewer": "Показати менше",
-      "lastN_one": "{{successful}} успішно, {{failed}} не вдалося в останньому пошуку",
+      "lastN_one": "{{successful}} успішно, {{failed}} не вдалося серед останніх пошуків",
       "lastN_few": "{{successful}} успішно, {{failed}} не вдалося з останніх {{count}}",
       "lastN_many": "{{successful}} успішно, {{failed}} не вдалося з останніх {{count}}",
       "lastN_other": "{{successful}} успішно, {{failed}} не вдалося з останніх {{count}}",

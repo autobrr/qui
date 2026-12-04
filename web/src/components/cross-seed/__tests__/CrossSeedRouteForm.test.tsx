@@ -174,7 +174,7 @@ describe("CrossSeedRouteForm picker", () => {
 })
 
 describe("CrossSeedRouteForm rows", () => {
-  it("shows one row for each base folder and saves the typed paths", async () => {
+  it("shows one row for each base folder, saves the typed paths, and marks the route Unsaved from the first edit until the save lands", async () => {
     mocks.instances.instances = [source, crossSeed]
     serve()
     const saves: unknown[] = []
@@ -185,7 +185,9 @@ describe("CrossSeedRouteForm rows", () => {
     renderForm(source)
 
     await waitFor(() => expect(optionNames()).toEqual(["seedbox"]))
+    expect(screen.queryByText("form.unsaved")).toBeNull()
     fireEvent.change(picker(), { target: { value: "2" } })
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
     fireEvent.change(screen.getByLabelText("/data/a"), { target: { value: " /mnt/a " } })
     expect(screen.getByLabelText<HTMLInputElement>("/data/b").value).toBe("")
     fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
@@ -194,20 +196,6 @@ describe("CrossSeedRouteForm rows", () => {
       crossSeedInstanceId: 2,
       rows: [{ baseDir: "/data/a", mappedPath: "/mnt/a" }, { baseDir: "/data/b", mappedPath: "" }],
     }]))
-  })
-
-  it("marks the route Unsaved from the first edit until the save lands", async () => {
-    mocks.instances.instances = [source, crossSeed]
-    serve()
-    server.use(http.put("*/api/cross-seed/routes/1", () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [] })))
-    renderForm(source)
-
-    await waitFor(() => expect(optionNames()).toEqual(["seedbox"]))
-    expect(screen.queryByText("form.unsaved")).toBeNull()
-    fireEvent.change(picker(), { target: { value: "2" } })
-    expect(screen.getByText("form.unsaved")).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
-
     await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
   })
 

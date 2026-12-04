@@ -63,9 +63,7 @@ export function ArticlesPanel({ instanceId, feed, feedPath, onDownload, onRefres
   })
 
   const handleMarkAsRead = (articleId: string) => {
-    markAsRead.mutate({ itemPath: feedPath, articleId }, {
-      onError: (error) => toastFailure(t("toast.failedToMarkSingleAsRead"), error),
-    })
+    markAsRead.mutateAsync({ itemPath: feedPath, articleId }).catch((error) => toastFailure(t("toast.failedToMarkSingleAsRead"), error))
   }
 
   const errorAlert = feed.hasError && (

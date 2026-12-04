@@ -256,7 +256,7 @@
     "removeCondition": "Remover condição",
     "removeGroup": "Remover grupo",
     "dragCondition": "Arrastar condição",
-    "switchToOr": "Clique para corresponder a qualquer condição (OR)",
-    "switchToAnd": "Clique para corresponder a todas as condições (AND)"
+    "switchToOr": "Passar a corresponder a qualquer condição (OR)",
+    "switchToAnd": "Passar a corresponder a todas as condições (AND)"
   }
 }
