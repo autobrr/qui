@@ -41,7 +41,7 @@ export function SwitchRow({ label, help, description, checked, onCheckedChange, 
         disabled={disabled}
         aria-busy={pending || undefined}
         onCheckedChange={(next) => !pending && onCheckedChange(next)}
-        className="relative mt-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
+        className="relative mt-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-3 pointer-coarse:after:-left-3 pointer-coarse:after:right-0"
       />
     </div>
   )
