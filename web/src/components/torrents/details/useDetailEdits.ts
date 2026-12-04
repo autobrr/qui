@@ -35,25 +35,31 @@ export interface TrackerEdit {
   newURL: string
 }
 
+const NO_PENDING_FILES: ReadonlySet<number> = new Set()
+
 const errorText = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback
 
 export function useDetailEdits(instanceId: number, sendBulkAction: SendBulkAction) {
   const { t } = useTranslation("torrents")
   const queryClient = useQueryClient()
-  const [pendingFileIndices, setPendingFileIndices] = useState<ReadonlySet<number>>(() => new Set())
+  const [pendingFiles, setPendingFiles] = useState<ReadonlyMap<string, ReadonlySet<number>>>(() => new Map())
   const filesKey = (hash: string) => ["torrent-files", instanceId, hash]
   const refreshFiles = (hash: string) => void queryClient.invalidateQueries({ queryKey: filesKey(hash) })
   const refreshFilesAfterRename = (hash: string) => setTimeout(() => refreshFiles(hash), RENAME_APPLY_DELAY_MS)
-  const markPending = (indices: readonly number[], pending: boolean) => setPendingFileIndices(previous => {
-    const next = new Set(previous)
-    indices.forEach(index => pending ? next.add(index) : next.delete(index))
+  const markPending = (hash: string, indices: readonly number[], pending: boolean) => setPendingFiles(previous => {
+    const files = new Set(previous.get(hash))
+    indices.forEach(index => pending ? files.add(index) : files.delete(index))
+    const next = new Map(previous)
+    if (files.size > 0) next.set(hash, files)
+    else next.delete(hash)
     return next
   })
+  const pendingFileIndices = (hash: string | undefined): ReadonlySet<number> => (hash === undefined ? undefined : pendingFiles.get(hash)) ?? NO_PENDING_FILES
 
   const setFilePriority = useMutation<void, unknown, FilePriorityEdit, Rollback>({
     mutationFn: ({ hash, indices, priority }) => api.setTorrentFilePriority(instanceId, hash, indices, priority),
     onMutate: ({ hash, indices, priority }) => {
-      markPending(indices, true)
+      markPending(hash, indices, true)
       return patchCache<TorrentFile[]>(queryClient, filesKey(hash), files => withFilePriority(files, indices, priority))
     },
     onError: (error, _variables, rollback) => {
@@ -61,7 +67,7 @@ export function useDetailEdits(instanceId: number, sendBulkAction: SendBulkActio
       toast.error(errorText(error, t("details.failedToUpdatePriorities")))
     },
     onSettled: (_data, _error, { hash, indices }) => {
-      markPending(indices, false)
+      markPending(hash, indices, false)
       refreshFiles(hash)
     },
   })
