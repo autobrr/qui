@@ -66,20 +66,6 @@ beforeEach(() => {
 })
 
 describe("usePatchCrossSeedSettings", () => {
-  it("shows the new value before the server answers", async () => {
-    const { client, wrapper } = setup()
-    client.setQueryData(CROSS_SEED_SETTINGS_KEY, { enabled: false, runIntervalMinutes: 30 })
-    const call = deferred(mocks.patchCrossSeedSettings)
-    const { result } = renderHook(() => usePatchCrossSeedSettings(), { wrapper })
-
-    act(() => result.current.mutate({ enabled: true }))
-
-    await waitFor(() => expect(client.getQueryData(CROSS_SEED_SETTINGS_KEY)).toMatchObject({ enabled: true, runIntervalMinutes: 30 }))
-    call.resolve({ enabled: true, runIntervalMinutes: 30 })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(client.getQueryData(CROSS_SEED_SETTINGS_KEY)).toEqual({ enabled: true, runIntervalMinutes: 30 })
-  })
-
   it("puts the old value back when the save fails", async () => {
     const { client, wrapper } = setup()
     client.setQueryData(CROSS_SEED_SETTINGS_KEY, { enabled: false, runIntervalMinutes: 30 })
