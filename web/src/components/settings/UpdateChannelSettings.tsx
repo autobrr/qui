@@ -81,7 +81,7 @@ export function UpdateChannelSettings() {
 
   const settings = channelQuery.data
   const save = (value: string) => {
-    if (!settings || mutation.isPending || !isUpdateChannel(value) || value === settings.channel) {
+    if (!settings || !isUpdateChannel(value) || value === settings.channel) {
       return
     }
     if (value === "nightly") {
@@ -101,7 +101,7 @@ export function UpdateChannelSettings() {
           description={stuckOnNightly ? <StableOnNightlyBuildNote engine={engine} /> : undefined}
         >
           {(control) => (
-            <Select value={settings.channel} onValueChange={save}>
+            <Select value={settings.channel} disabled={mutation.isPending} onValueChange={save}>
               <SelectTrigger {...control} className="h-9 w-full sm:w-48">
                 <SelectValue />
               </SelectTrigger>

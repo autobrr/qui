@@ -168,7 +168,7 @@ it("shows the notes of the running version that the new channel finds", async ()
   expect(await screen.findByText("notes v1.38.0-nightly.20261201")).toBeTruthy()
 })
 
-it("shows the picked channel while the save runs, and the old one with an error when it fails", async () => {
+it("shows the picked channel and keeps the picker off while the save runs, and the old one with an error when it fails", async () => {
   channel = "nightly"
   const toastError = vi.spyOn(toast, "error")
   let fail = () => {}
@@ -186,9 +186,10 @@ it("shows the picked channel while the save runs, and the old one with an error 
   fireEvent.change(select, { target: { value: "stable" } })
 
   await waitFor(() => expect(select.value).toBe("stable"))
-  expect(select.disabled).toBe(false)
+  expect(select.disabled).toBe(true)
   fail()
   await waitFor(() => expect(select.value).toBe("nightly"))
+  expect(select.disabled).toBe(false)
   expect(toastError).toHaveBeenCalledWith("disk full")
 })
 
