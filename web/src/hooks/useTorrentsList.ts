@@ -8,12 +8,13 @@ import { useSyncStream } from "@/contexts/SyncStreamContext"
 import { useDelayedVisibility } from "@/hooks/useDelayedVisibility"
 import { refreshChangedCapabilities, useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
+import { usePendingTorrentEdits } from "@/hooks/usePendingTorrentEdits"
+import { fetchTorrentListPage, TORRENT_LIST_PAGE_SIZE, torrentListQueryOptions, torrentListScope } from "@/hooks/useTorrentsListQuery"
 import type { InstanceMetadata } from "@/hooks/useInstanceMetadata"
-import { api } from "@/lib/api"
 import { applyStreamDelta, mergeStreamedCrossInstanceFirstPage, normalizeStreamedSnapshot } from "@/lib/cross-instance-torrents"
 import { isAllInstancesScope } from "@/lib/instances"
+import { applyTorrentEdits } from "@/lib/pending-torrent-edits"
 import { mergeStreamedFirstPage } from "@/lib/stream-merge"
-import { isCrossSeedExpr } from "@/lib/torrent-filters"
 import type {
   Category,
   CrossInstanceTorrent,
@@ -160,6 +161,11 @@ export function useTorrentsList(
 
   const [currentPage, setCurrentPage] = useState(0)
   const [allTorrents, setAllTorrents] = useState<Torrent[]>([])
+  const [previousScope, setPreviousScope] = useState<{ instanceId: number; rows: Torrent[]; total: number }>({ instanceId, rows: [], total: 0 })
+  const committedRowsRef = useRef<Torrent[]>([])
+  const committedTotalRef = useRef(0)
+  const lastResetInstanceIdRef = useRef(instanceId)
+  const pendingEdits = usePendingTorrentEdits()
   const [hasLoadedAll, setHasLoadedAll] = useState(false)
   const lastRequestTimeRef = useRef(0)
   const [lastKnownTotal, setLastKnownTotal] = useState(0)
@@ -171,12 +177,14 @@ export function useTorrentsList(
   const lastFullSnapshotRef = useRef<TorrentResponse | null>(null)
   const streamRevisionRef = useRef<object | null>(null)
   const lastAppliedDataRef = useRef<TorrentResponse | null>(null)
-  const pageSize = 300
+  const pageSize = TORRENT_LIST_PAGE_SIZE
   const queryClient = useQueryClient()
 
   useEffect(() => {
     committedCountsSnapshotRef.current = lastCountsSnapshot
-  }, [lastCountsSnapshot])
+    committedRowsRef.current = allTorrents
+    committedTotalRef.current = lastKnownTotal
+  }, [lastCountsSnapshot, allTorrents, lastKnownTotal])
 
   const { isHiddenDelayed } = useDelayedVisibility(STREAM_HIDDEN_PAUSE_DELAY_MS)
 
@@ -232,14 +240,11 @@ export function useTorrentsList(
     )
   }, [])
 
-  const isCrossSeedFiltering = isCrossSeedExpr(filters?.expr)
-  const useCrossInstanceEndpoint = isAllInstancesView || isCrossSeedFiltering
-  const requestGroups = groupCopies && !isCrossSeedFiltering
-
-  const instanceIdsKey = useMemo(
-    () => (instanceIds && instanceIds.length > 0 ? [...instanceIds].sort((left, right) => left - right).join(",") : ""),
-    [instanceIds]
+  const view = useMemo(
+    () => ({ instanceId, instanceIds, filters, search, sort, order, groupCopies }),
+    [instanceId, instanceIds, filters, search, sort, order, groupCopies]
   )
+  const { instanceIdsKey, useCrossInstanceEndpoint, isCrossSeedFiltering, requestGroups } = torrentListScope(view)
   const filterKey = JSON.stringify(filters)
   const searchKey = search || ""
   const viewScopeKey = `${instanceId}|${instanceIdsKey}|${filterKey}|${searchKey}|${sort}|${order}|${useCrossInstanceEndpoint}|${isCrossSeedFiltering}|${requestGroups}`
@@ -248,10 +253,7 @@ export function useTorrentsList(
     currentViewScopeKeyRef.current = viewScopeKey
   }, [viewScopeKey])
 
-  const streamQueryKey = useMemo(
-    () => ["torrents-list", instanceId, instanceIdsKey, 0, filters, search, sort, order, useCrossInstanceEndpoint, isCrossSeedFiltering, requestGroups] as const,
-    [instanceId, instanceIdsKey, filters, search, sort, order, useCrossInstanceEndpoint, isCrossSeedFiltering, requestGroups]
-  )
+  const streamQueryKey = useMemo(() => torrentListQueryOptions(view).queryKey, [view])
 
   const { instances } = useInstances()
   const activeInstanceIds = useMemo(
@@ -305,10 +307,8 @@ export function useTorrentsList(
     }
   }, [enabled, filters, instanceId, useCrossInstanceEndpoint, isCrossSeedFiltering, streamInstanceIds, order, pageSize, search, sort, requestGroups])
 
-  const listQueryKey = useMemo(
-    () => ["torrents-list", instanceId, instanceIdsKey, currentPage, filters, search, sort, order, useCrossInstanceEndpoint, isCrossSeedFiltering, requestGroups] as const,
-    [instanceId, instanceIdsKey, currentPage, filters, search, sort, order, useCrossInstanceEndpoint, isCrossSeedFiltering, requestGroups]
-  )
+  const listQuery = useMemo(() => torrentListQueryOptions(view, currentPage), [view, currentPage])
+  const listQueryKey = listQuery.queryKey
 
   const handleStreamPayload = useCallback(
     (payload: TorrentStreamPayload) => {
@@ -379,6 +379,16 @@ export function useTorrentsList(
   const queryEnabled = enabled && (currentPage > 0 || !shouldDisablePolling)
 
   useEffect(() => {
+    const committedRows = committedRowsRef.current
+    const committedTotal = committedTotalRef.current
+    const sameInstance = lastResetInstanceIdRef.current === instanceId
+    lastResetInstanceIdRef.current = instanceId
+    setPreviousScope(previous => {
+      if (!sameInstance) {
+        return { instanceId, rows: [], total: 0 }
+      }
+      return committedRows.length > 0 ? { instanceId, rows: committedRows, total: Math.max(committedTotal, committedRows.length) } : previous
+    })
     setCurrentPage(0)
     lastRequestTimeRef.current = 0
     setAllTorrents([])
@@ -389,7 +399,7 @@ export function useTorrentsList(
     lastStreamSnapshotScopeRef.current = ""
     lastFullSnapshotRef.current = null
     lastAppliedDataRef.current = null
-  }, [viewScopeKey])
+  }, [instanceId, viewScopeKey])
 
   useEffect(() => {
     if (lastKnownTotal <= 0) {
@@ -414,31 +424,7 @@ export function useTorrentsList(
     queryKey: listQueryKey,
     queryFn: async ({ signal }) => {
       const revisionAtStart = streamRevisionRef.current
-      const fetchPage = (page: number): Promise<TorrentResponse> => {
-        if (useCrossInstanceEndpoint) {
-          return api.getCrossInstanceTorrents({
-            page,
-            limit: pageSize,
-            sort,
-            order,
-            search,
-            filters,
-            instanceIds,
-            groupCopies: requestGroups,
-          }, signal)
-        }
-
-        return api.getTorrents(instanceId, {
-          page,
-          limit: pageSize,
-          sort,
-          order,
-          search,
-          filters,
-          preferCached: preferCachedQuery,
-          groupCopies: requestGroups,
-        }, signal)
-      }
+      const fetchPage = (page: number) => fetchTorrentListPage(view, page, { preferCached: preferCachedQuery, signal })
 
       if (currentPage === 0 || queryClient.getQueryData(listQueryKey) === undefined) {
         const page = await fetchPage(currentPage)
@@ -463,7 +449,7 @@ export function useTorrentsList(
     },
     structuralSharing: shareResponse,
     staleTime: currentPage > 0 ? LOADED_WINDOW_POLL_INTERVAL_MS : 0,
-    gcTime: 300000,
+    gcTime: listQuery.gcTime,
     placeholderData: currentPage > 0
       ? (previousData, previousQuery) =>
         previousQuery && hashKey(previousQuery.queryKey.map((part, index) => index === 3 ? 0 : part)) === hashKey(streamQueryKey)
@@ -594,25 +580,6 @@ export function useTorrentsList(
 
   }, [data, currentPage, lastProcessedPage, isFetching, isPlaceholderData, getNewerStreamSnapshot, queryClient, rememberCountsSnapshot, updateAppInfoCache, updateMetadataCache, viewScopeKey])
 
-  const loadMore = () => {
-    const now = Date.now()
-
-    if (hasLoadedAll || isFetchingNewPage) {
-      return
-    }
-
-    if (now - lastRequestTimeRef.current < 500) {
-      return
-    }
-
-    lastRequestTimeRef.current = now
-    if (isError && currentPage !== lastProcessedPage) {
-      void refetch()
-      return
-    }
-    setCurrentPage(prev => prev + 1)
-  }
-
   const stats = useMemo(() => {
     const source = activeData ?? data
 
@@ -663,6 +630,36 @@ export function useTorrentsList(
   const effectiveIsFetching =
     currentPage === 0 ? (queryEnabled && isFetching) : isFetching
 
+  const showsPreviousScope =
+    effectiveIsLoading &&
+    allTorrents.length === 0 &&
+    previousScope.instanceId === instanceId &&
+    previousScope.rows.length > 0
+  const shownRows = showsPreviousScope ? previousScope.rows : allTorrents
+  const edited = useMemo(
+    () => applyTorrentEdits(shownRows, pendingEdits, instanceId),
+    [shownRows, pendingEdits, instanceId]
+  )
+
+  const loadMore = () => {
+    const now = Date.now()
+
+    if (hasLoadedAll || isFetchingNewPage || showsPreviousScope) {
+      return
+    }
+
+    if (now - lastRequestTimeRef.current < 500) {
+      return
+    }
+
+    lastRequestTimeRef.current = now
+    if (isError && currentPage !== lastProcessedPage) {
+      void refetch()
+      return
+    }
+    setCurrentPage(prev => prev + 1)
+  }
+
   const effectiveTotalCount =
     currentPage > 0 ? lastKnownTotal : activeData?.total ?? lastKnownTotal
 
@@ -676,8 +673,9 @@ export function useTorrentsList(
   )
 
   return {
-    torrents: allTorrents,
-    totalCount: effectiveTotalCount,
+    torrents: edited.rows,
+    totalCount: Math.max(0, (showsPreviousScope ? previousScope.total : effectiveTotalCount) - edited.removed),
+    showsPreviousScope,
     stats,
     counts: effectiveCounts,
     appInfo: activeData?.appInfo ?? data?.appInfo ?? null,

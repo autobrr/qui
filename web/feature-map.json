@@ -801,6 +801,18 @@
       ],
       "steps": []
     },
+    "web/src/components/torrents/LimitSheet.tsx#LimitSheet": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId"
+      ],
+      "steps": [
+        "In a phone-width viewport, long-press a torrent card to enter selection mode, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits…\" or \"Set Speed Limits…\". The sheet opens from the bottom.",
+        "Share limits: for \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\" and type a value, or tap \"Set all to Global\". Speed limits: turn on the upload or the download switch and type a limit in KB/s.",
+        "Tap \"Apply to N torrents\". The sheet closes at once and a toast confirms the change. When the torrents have different limits, the button stays off until each mixed field has a value. \"Cancel\" or a swipe down closes the sheet and changes nothing."
+      ]
+    },
     "web/src/components/torrents/ManualCrossSeedDialog.tsx#ManualCrossSeedDialog": {
       "routes": [
         "/_authenticated",
@@ -811,6 +823,30 @@
         "/add"
       ],
       "steps": []
+    },
+    "web/src/components/torrents/ShareLimitDialog.tsx#ShareLimitDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId"
+      ],
+      "steps": [
+        "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Share Limits…\". The dialog \"Set Share Limits for 1 torrent(s)\" opens. With several rows ticked, the title counts them.",
+        "For \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\". \"Custom\" shows a field for the value. \"Set all to Global\" sets the three fields to \"Use global\".",
+        "Click \"Apply to 1 torrent\". The dialog closes at once and a toast says \"Set share limits for 1 torrent\". \"Cancel\" closes the dialog and changes nothing."
+      ]
+    },
+    "web/src/components/torrents/SpeedLimitsDialog.tsx#SpeedLimitsDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId"
+      ],
+      "steps": [
+        "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Speed Limits…\". The dialog \"Set Speed Limits for 1 torrent(s)\" opens.",
+        "Turn on \"Set upload limit (KB/s)\" or \"Set download limit (KB/s)\" and type the limit. A switch that is off leaves that direction on the global limit.",
+        "Click \"Apply to 1 torrent\". The dialog closes at once and toasts say \"Set upload limit for 1 torrent\" and \"Set download limit for 1 torrent\". \"Cancel\" closes the dialog and changes nothing."
+      ]
     },
     "web/src/components/torrents/TagCategoryManagement.tsx#CreateCategoryDialog": {
       "routes": [
@@ -892,26 +928,6 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/TorrentDialogs.tsx#LimitSheet": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": [
-        "In a phone-width viewport, long-press a torrent card to enter selection mode, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits\" or \"Set Speed Limits\". The sheet opens from the bottom.",
-        "Share limits: for \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\" and type a value, or tap \"Set all to Global\". Speed limits: turn on the upload or the download switch and type a limit in KB/s.",
-        "Tap \"Apply Limits\". The sheet closes and a toast confirms the change. \"Cancel\" or a swipe down closes the sheet and changes nothing."
-      ]
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#LocationWarningDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/TorrentDialogs.tsx#RenameTorrentDialog": {
       "routes": [
         "/_authenticated",
@@ -953,22 +969,6 @@
       "steps": []
     },
     "web/src/components/torrents/TorrentDialogs.tsx#SetLocationDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#ShareLimitDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#SpeedLimitsDialog": {
       "routes": [
         "/_authenticated",
         "/_authenticated/instances/",

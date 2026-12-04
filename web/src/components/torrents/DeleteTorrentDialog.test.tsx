@@ -60,7 +60,20 @@ describe("DeleteTorrentDialog", () => {
 
     expect(screen.getByRole("heading").textContent).toBe("Delete 2 torrent(s)?")
     expect(screen.queryByText("Alpha")).toBeNull()
-    expect(screen.getByRole("button", { name: "Delete" })).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 2 torrents" })).not.toBeNull()
+  })
+
+  it("names the files on the confirm button when the files go too", () => {
+    renderDialog({ count: 1, previewTorrents: torrents.slice(0, 1), deleteFiles: true })
+
+    expect(screen.getByRole("button", { name: "Delete 1 torrent and files" })).not.toBeNull()
+  })
+
+  it("keeps a slot for the unregistered warning while it loads", () => {
+    renderDialog({ count: 1, previewTorrents: torrents.slice(0, 1), isUnregisteredWarningLoading: true })
+
+    expect(document.querySelector("[data-slot=skeleton]")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 1 torrent" }).hasAttribute("disabled")).toBe(false)
   })
 
   it("names three torrents and the rest of the count in a large delete", () => {
@@ -208,7 +221,7 @@ describe("DeleteTorrentDialog", () => {
 
     expect(screen.getByText("First seen unregistered 1 day ago.")).not.toBeNull()
     expect(screen.queryByText(/oldest/i)).toBeNull()
-    expect(screen.getByRole("button", { name: "Delete" }).hasAttribute("disabled")).toBe(false)
+    expect(screen.getByRole("button", { name: "Delete 1 torrent" }).hasAttribute("disabled")).toBe(false)
   })
 
   it("names the exact time when one of several selected torrents is recent", () => {

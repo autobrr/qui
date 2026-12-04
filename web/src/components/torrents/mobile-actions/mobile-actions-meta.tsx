@@ -19,11 +19,17 @@ import {
   FolderOpen,
   Gauge,
   GitBranch,
+  Hash,
+  Magnet,
+  MessageSquare,
+  Pencil,
   Radio,
+  Route,
   Search,
   Settings2,
   Share2,
-  Sprout
+  Sprout,
+  Type
 } from "lucide-react"
 import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
 import type { MobileActionGroupId, MobileActionId, MobileFlagActionId } from "./mobile-actions-state"
@@ -68,6 +74,18 @@ export function renderActionIcon(id: MobileActionId, className: string) {
       return <Share2 className={className} aria-hidden="true" />
     case "export":
       return <Download className={className} aria-hidden="true" />
+    case "renameTorrent":
+      return <Pencil className={className} aria-hidden="true" />
+    case "setComment":
+      return <MessageSquare className={className} aria-hidden="true" />
+    case "copyName":
+      return <Type className={className} aria-hidden="true" />
+    case "copyHash":
+      return <Hash className={className} aria-hidden="true" />
+    case "copyFullPath":
+      return <Route className={className} aria-hidden="true" />
+    case "copyMagnetLink":
+      return <Magnet className={className} aria-hidden="true" />
   }
 }
 
@@ -84,6 +102,8 @@ export function renderGroupIcon(id: MobileActionGroupId) {
       return <Gauge className={className} aria-hidden="true" />
     case "transfer":
       return <ArrowRightLeft className={className} aria-hidden="true" />
+    case "edit":
+      return <Pencil className={className} aria-hidden="true" />
   }
 }
 
@@ -99,15 +119,17 @@ export function groupTitle(group: MobileActionGroupId, t: TFunction<"torrents">)
       return t("mobileCards.actionsSheet.groups.limits")
     case "transfer":
       return t("mobileCards.actionsSheet.groups.transfer")
+    case "edit":
+      return t("mobileCards.actionsSheet.groups.edit")
   }
 }
 
 export function actionLabel(id: MobileActionId, count: number, t: TFunction<"torrents">): string {
   switch (id) {
     case "recheck":
-      return t("managementBar.forceRecheck")
+      return count > 1 ? t("managementBar.forceRecheckDialog") : t("managementBar.forceRecheck")
     case "reannounce":
-      return t("managementBar.reannounce")
+      return count > 1 ? t("managementBar.reannounceDialog") : t("managementBar.reannounce")
     case "forceStart":
       return t("contextMenu.forceStart")
     case "sequentialDownload":
@@ -140,21 +162,43 @@ export function actionLabel(id: MobileActionId, count: number, t: TFunction<"tor
       return t("contextMenu.shareWithSomeone")
     case "export":
       return count > 1 ? t("contextMenu.exportTorrents", { count }) : t("contextMenu.exportTorrent")
+    case "renameTorrent":
+      return t("renameSubmenu.renameTorrent")
+    case "setComment":
+      return t("contextMenu.setComment")
+    case "copyName":
+      return t("contextMenu.copyName")
+    case "copyHash":
+      return t("contextMenu.copyHash")
+    case "copyFullPath":
+      return t("contextMenu.copyFullPath")
+    case "copyMagnetLink":
+      return t("contextMenu.copyMagnetLink")
   }
 }
 
-export function actionShortLabel(id: MobileActionId, t: TFunction<"torrents">): string {
-  switch (id) {
-    case "recheck":
-      return t("mobileCards.actionsSheet.shortLabels.recheck")
-    case "reannounce":
-      return t("mobileCards.actionsSheet.shortLabels.reannounce")
+export function flagShortLabel(flag: MobileFlagActionId, t: TFunction<"torrents">): string {
+  switch (flag) {
     case "forceStart":
       return t("mobileCards.actionsSheet.shortLabels.forceStart")
     case "sequentialDownload":
       return t("mobileCards.actionsSheet.shortLabels.sequentialDownload")
     case "autoTmm":
       return t("mobileCards.actionsSheet.shortLabels.autoTmm")
+  }
+}
+
+export function actionShortLabel(id: MobileActionId, count: number, t: TFunction<"torrents">): string {
+  switch (id) {
+    case "recheck":
+      return count > 1 ? t("mobileCards.actionsSheet.shortLabels.recheckDialog") : t("mobileCards.actionsSheet.shortLabels.recheck")
+    case "reannounce":
+      return count > 1 ? t("mobileCards.actionsSheet.shortLabels.reannounceDialog") : t("mobileCards.actionsSheet.shortLabels.reannounce")
+    case "forceStart":
+    case "sequentialDownload":
+      return flagShortLabel(id, t)
+    case "autoTmm":
+      return t("mobileCards.actionsSheet.shortLabels.autoTmmDialog")
     case "topPriority":
       return t("mobileCards.actionsSheet.shortLabels.topPriority")
     case "increasePriority":
@@ -181,6 +225,18 @@ export function actionShortLabel(id: MobileActionId, t: TFunction<"torrents">): 
       return t("mobileCards.actionsSheet.shortLabels.share")
     case "export":
       return t("mobileCards.actionsSheet.shortLabels.export")
+    case "renameTorrent":
+      return t("mobileCards.actionsSheet.shortLabels.renameTorrent")
+    case "setComment":
+      return t("mobileCards.actionsSheet.shortLabels.setComment")
+    case "copyName":
+      return t("mobileCards.actionsSheet.shortLabels.copyName")
+    case "copyHash":
+      return t("mobileCards.actionsSheet.shortLabels.copyHash")
+    case "copyFullPath":
+      return t("mobileCards.actionsSheet.shortLabels.copyFullPath")
+    case "copyMagnetLink":
+      return t("mobileCards.actionsSheet.shortLabels.copyMagnetLink")
   }
 }
 

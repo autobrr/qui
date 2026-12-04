@@ -48,6 +48,7 @@ function renderCompactRow(overrides: {
       showCheckbox={overrides.showCheckbox ?? true}
       onClick={vi.fn()}
       onContextMenu={vi.fn()}
+      onPointerDown={vi.fn()}
       onCheckboxPointerDown={vi.fn()}
       onCheckboxChange={overrides.onCheckboxChange ?? vi.fn()}
       incognito={incognitoView(overrides.incognitoMode ?? false)}

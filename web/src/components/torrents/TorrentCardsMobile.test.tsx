@@ -159,6 +159,7 @@ function BulkActionSpy({ children }: { children: ReactNode }) {
   publishedRef.current = published
   const value = useMemo(() => ({
     pick: (pick: BulkActionPick) => picks.push({ pick, target: publishedRef.current?.actionTarget }),
+    warm: () => {},
     isPending: false,
     isExporting: false,
   }), [])
@@ -644,7 +645,7 @@ describe("TorrentCardsMobile Display profile", () => {
 
 describe("TorrentCardsMobile Transfer and Share", () => {
   const openTransferGroup = (view: ReturnType<typeof render>) => {
-    fireEvent.click(view.getByRole("button", { name: "mobileCards.more" }))
+    fireEvent.click(view.getByRole("button", { name: "mobileCards.moreActions" }))
     const sheet = within(view.getByRole("dialog"))
     const groupButton = sheet.queryByRole("button", { name: /mobileCards\.actionsSheet\.groups\.transfer/ })
     if (groupButton) {

@@ -25,23 +25,25 @@
       "enable": "Activa la baixada seqüencial",
       "disable": "Desactiva la baixada seqüencial"
     },
-    "setTags": "Defineix les etiquetes",
-    "setCategory": "Defineix la categoria",
-    "setLocation": "Defineix la ubicació",
+    "setTags": "Defineix les etiquetes…",
+    "setCategory": "Defineix la categoria…",
+    "setLocation": "Defineix la ubicació…",
     "queuePriority": "Prioritat a la cua",
     "topPriority": "Prioritat màxima",
     "increasePriority": "Augmenta la prioritat",
     "decreasePriority": "Redueix la prioritat",
     "bottomPriority": "Prioritat mínima",
     "limits": "Límits",
-    "setShareLimit": "Defineix el límit de compartició",
-    "setSpeedLimit": "Defineix el límit de velocitat",
+    "setShareLimit": "Defineix el límit de compartició…",
+    "setSpeedLimit": "Defineix el límit de velocitat…",
     "tmm": {
-      "mixed": "TMM (mixt)",
-      "disable": "Desactiva el TMM",
-      "enable": "Activa el TMM"
+      "disable": "Desactiva el TMM…",
+      "enable": "Activa el TMM…",
+      "enableMixed": "Activa el TMM per a tots (ara mixt)…"
     },
-    "delete": "Elimina"
+    "delete": "Elimina…",
+    "forceRecheckDialog": "Força la comprovació…",
+    "reannounceDialog": "Reanuncia…"
   },
   "contextMenu": {
     "viewDetails": "Mostra els detalls",
@@ -54,28 +56,28 @@
     "reannounce": "Reanuncia",
     "enableSequentialDownload": "Activa la baixada seqüencial",
     "disableSequentialDownload": "Desactiva la baixada seqüencial",
-    "searchCrossSeeds": "Cerca cross-seed",
+    "searchCrossSeeds": "Cerca cross-seed…",
     "filterCrossSeeds": "Filtra els cross-seed",
     "filterCrossSeedsSingleOnly": "Filtra els cross-seed (només amb un de seleccionat)",
-    "manualCrossSeed": "Afegeix un cross-seed manualment",
-    "setTags": "Defineix les etiquetes",
-    "setLocation": "Defineix la ubicació",
-    "setShareLimits": "Defineix els límits de compartició",
-    "setSpeedLimits": "Defineix els límits de velocitat",
-    "enableTmm": "Activa el TMM",
-    "disableTmm": "Desactiva el TMM",
+    "manualCrossSeed": "Afegeix un cross-seed manualment…",
+    "setTags": "Defineix les etiquetes…",
+    "setLocation": "Defineix la ubicació…",
+    "setShareLimits": "Defineix els límits de compartició…",
+    "setSpeedLimits": "Defineix els límits de velocitat…",
+    "enableTmm": "Activa el TMM…",
+    "disableTmm": "Desactiva el TMM…",
     "externalPrograms": "Programes externs",
     "exportTorrent": "Exporta el torrent",
     "exportTorrents": "Exporta els torrents ({{count}})",
     "transferToInstance": "Transfereix a una instància…",
     "shareWithSomeone": "Comparteix amb algú…",
-    "copy": "Copia...",
+    "copy": "Copia",
     "copyName": "Copia el nom",
     "copyHash": "Copia el hash",
     "copyFullPath": "Copia el camí complet",
     "copyMagnetLink": "Copia l'enllaç magnet",
-    "setComment": "Defineix el comentari",
-    "delete": "Elimina",
+    "setComment": "Defineix el comentari…",
+    "delete": "Elimina…",
     "loadingPrograms": "S'estan carregant els programes...",
     "toast": {
       "torrentCopied": "S'ha copiat {{label}} del torrent al porta-retalls",
@@ -96,8 +98,17 @@
       "externalProgramSuccess": "S'ha executat correctament el programa extern per a {{count}} torrent(s)",
       "externalProgramAllFailed": "No s'ha pogut executar el programa extern per a cap dels {{count}} torrent(s)",
       "externalProgramPartial": "S'ha executat per a {{success}} torrent(s) i ha fallat per a {{failure}}",
-      "externalProgramError": "No s'ha pogut executar el programa extern: {{message}}"
-    }
+      "externalProgramError": "No s'ha pogut executar el programa extern: {{message}}",
+      "fetchingForCopy": "S'estan obtenint els valors per copiar…",
+      "exportingProgress": "S'estan exportant {{done}} de {{total}} torrents…",
+      "externalProgramRunning_one": "S'està executant {{name}} per a {{count}} torrent…",
+      "externalProgramRunning_other": "S'està executant {{name}} per a {{count}} torrents…"
+    },
+    "limits": "Límits",
+    "crossSeed": "Cross-seed",
+    "more": "Més",
+    "renameSingleOnly": "Reanomena el torrent (només amb un de seleccionat)",
+    "manualCrossSeedIncomplete": "Afegeix un cross-seed manualment (només torrents complets)"
   },
   "deleteDialog": {
     "title": "Vols eliminar {{count}} torrent(s)?",
@@ -105,7 +116,6 @@
     "totalSize": "Mida total: {{size}}",
     "blockCrossSeeds": "Bloqueja els infohash dels cross-seed (evita que es tornin a afegir)",
     "cancel": "Cancel·la",
-    "delete": "Elimina",
     "titleSelectAll_one": "Vols eliminar el {{count}} torrent que coincideix amb el filtre?",
     "titleSelectAll_other": "Vols eliminar els {{count}} torrents que coincideixen amb el filtre?",
     "selectAllNotice": "Selecciona-ho tot està activat. Això elimina els torrents seleccionats que coincideixen amb el filtre actual.",
@@ -113,7 +123,9 @@
     "notLoaded_other": "{{count}} d'ells no estan carregats a la taula.",
     "andMore": "i {{more}} més",
     "deleteCount_one": "Elimina {{count}} torrent",
-    "deleteCount_other": "Elimina {{count}} torrents"
+    "deleteCount_other": "Elimina {{count}} torrents",
+    "deleteCountWithFiles_one": "Elimina {{count}} torrent i els fitxers",
+    "deleteCountWithFiles_other": "Elimina {{count}} torrents i els fitxers"
   },
   "deleteFilesPreference": {
     "label": "Elimina també els fitxers del disc",
@@ -198,7 +210,6 @@
     "loadingPlaceholder": "S'està carregant el comentari actual...",
     "placeholder": "Introdueix un comentari",
     "cancel": "Cancel·la",
-    "saving": "S'està desant...",
     "save": "Desa"
   },
   "fileTree": {
@@ -226,7 +237,8 @@
     "toast": {
       "copied": "S'ha copiat {{label}} al porta-retalls",
       "copyFailed": "No s'ha pogut copiar al porta-retalls"
-    }
+    },
+    "reading": "S'estan llegint les capçaleres multimèdia…"
   },
   "discScan": {
     "action": "BDInfo",
@@ -251,16 +263,18 @@
       "copyFailed": "No s'ha pogut copiar al porta-retalls",
       "completed": "L'informe de BDInfo és a punt",
       "failed": "Ha fallat l'exploració de BDInfo: {{error}}"
-    }
+    },
+    "actionStart": "Explora el disc amb BDInfo",
+    "runsInBackground": "Pots tancar això. qui t'avisarà quan l'informe estigui a punt."
   },
   "categoryTree": {
     "uncategorized": "Sense categoria",
     "expandCategory": "Amplia la categoria",
     "collapseCategory": "Redueix la categoria",
-    "createSubcategory": "Crea una subcategoria",
-    "editCategory": "Edita la categoria",
-    "deleteCategory": "Elimina la categoria",
-    "removeEmptyCategories": "Suprimeix les categories buides"
+    "createSubcategory": "Crea una subcategoria…",
+    "editCategory": "Edita la categoria…",
+    "deleteCategory": "Elimina la categoria…",
+    "removeEmptyCategories": "Suprimeix les categories buides…"
   },
   "categorySubmenu": {
     "setCategory": "Defineix la categoria",
@@ -281,7 +295,7 @@
     "bottomPriorityBatch": "Prioritat mínima ({{count}})"
   },
   "renameSubmenu": {
-    "renameTorrent": "Reanomena el torrent"
+    "renameTorrent": "Reanomena el torrent…"
   },
   "trackersTable": {
     "status": "Estat",
@@ -294,7 +308,8 @@
     "noTrackersFound": "No s'ha trobat cap tracker"
   },
   "trackerContextMenu": {
-    "editTrackerUrl": "Edita l'URL del tracker"
+    "editTrackerUrl": "Edita l'URL del tracker…",
+    "editUnsupported": "Cal qBittorrent amb Web API 2.2 o posterior"
   },
   "peersTable": {
     "address": "IP/Adreça",
@@ -310,7 +325,8 @@
     "noPeersConnected": "No hi ha cap parell connectat",
     "toast": {
       "ipCopied": "S'ha copiat l'adreça al porta-retalls"
-    }
+    },
+    "banPeerMenu": "Expulsa el parell…"
   },
   "routes": {
     "instanceTorrents": {
@@ -356,13 +372,14 @@
       "size": "Mida"
     },
     "download": "Baixa",
-    "mediaInfo": "MediaInfo",
-    "renameFile": "Reanomena el fitxer",
-    "renameFolder": "Reanomena la carpeta",
+    "mediaInfo": "MediaInfo…",
+    "renameFile": "Reanomena el fitxer…",
+    "renameFolder": "Reanomena la carpeta…",
     "copyPath": "Copia el camí",
     "filePathCopied": "S'ha copiat el camí del fitxer al porta-retalls",
     "folderPathCopied": "S'ha copiat el camí de la carpeta al porta-retalls",
-    "copyPathFailed": "No s'ha pogut copiar el camí al porta-retalls"
+    "copyPathFailed": "No s'ha pogut copiar el camí al porta-retalls",
+    "waitingForMetadata": "Els fitxers apareixeran quan arribin les metadades"
   },
   "shareLimits": {
     "whenLimitsReached": "Quan s'arribi als límits",
@@ -550,7 +567,8 @@
       "setLocation_other": "No s'ha pogut definir la ubicació de {{count}} torrents",
       "toggleSequentialDownload_one": "No s'ha pogut actualitzar la baixada seqüencial d'{{count}} torrent",
       "toggleSequentialDownload_other": "No s'ha pogut actualitzar la baixada seqüencial de {{count}} torrents"
-    }
+    },
+    "tryAgain": "Torna-ho a provar"
   },
   "statusBar": {
     "selected": "{{count}} seleccionats",
@@ -697,7 +715,8 @@
       "groups": {
         "control": "Control i opcions",
         "limits": "Límits i ubicació",
-        "transfer": "Transfereix, comparteix i exporta"
+        "transfer": "Transfereix, comparteix i exporta",
+        "edit": "Edita i copia"
       },
       "summaries": {
         "flagsMixed_one": "{{count}} mixt",
@@ -714,7 +733,7 @@
       },
       "flags": {
         "sequentialDownload": "Baixada seqüencial",
-        "autoTmm": "Auto TMM",
+        "autoTmm": "Auto TMM…",
         "on": "Activat",
         "off": "Desactivat",
         "mixedShort": "Mixt",
@@ -723,7 +742,9 @@
         "flagMixedPrompt": "{{label}} és mixt",
         "shortForce": "Força",
         "shortSeq": "Seq",
-        "shortTmm": "TMM"
+        "shortTmm": "TMM",
+        "enableAllDialog": "Activa tots…",
+        "disableAllDialog": "Desactiva tots…"
       },
       "pinned": {
         "title": "Fixades · {{count}} / {{max}}",
@@ -746,16 +767,32 @@
         "decreasePriority": "Baixa",
         "bottomPriority": "Fons",
         "filterCrossSeeds": "Filtra CS",
-        "searchCrossSeeds": "Cerca CS",
-        "manualCrossSeed": "CS manual",
-        "setShareLimit": "Límit share",
-        "setSpeedLimits": "Velocitat",
-        "setLocation": "Ubicació",
-        "transfer": "Transfereix",
-        "share": "Comparteix",
-        "export": "Exporta"
-      }
-    }
+        "searchCrossSeeds": "Cerca CS…",
+        "manualCrossSeed": "CS manual…",
+        "setShareLimit": "Límit share…",
+        "setSpeedLimits": "Velocitat…",
+        "setLocation": "Ubicació…",
+        "transfer": "Transfereix…",
+        "share": "Comparteix…",
+        "export": "Exporta",
+        "renameTorrent": "Reanomena…",
+        "setComment": "Comentari…",
+        "copyName": "Copia nom",
+        "copyHash": "Copia hash",
+        "copyFullPath": "Copia camí",
+        "copyMagnetLink": "Copia magnet",
+        "recheckDialog": "Reverifica…",
+        "reannounceDialog": "Reanuncia…",
+        "autoTmmDialog": "Auto TMM…"
+      },
+      "completeOnlyHint": "Només disponible quan el torrent és complet."
+    },
+    "clearSelection": "Esborra la selecció",
+    "moreActions": "Més accions",
+    "filtersActive_one": "Filtres, {{count}} actiu",
+    "filtersActive_other": "Filtres, {{count}} actius",
+    "gestureHint": "Mantén premuda una targeta per seleccionar-la. Llisca una targeta cap a l'esquerra per a les accions ràpides.",
+    "dismissHint": "Descarta el consell"
   },
   "crossSeedTable": {
     "name": "Nom",
@@ -771,8 +808,6 @@
     "selectedCount": "{{selected}} de {{total}} seleccionats",
     "matchCount_one": "{{count}} coincidència",
     "matchCount_other": "{{count}} coincidències",
-    "deleteSelected": "Elimina ({{count}})",
-    "deleteThis": "Elimina aquest",
     "matchTypes": {
       "contentPath": {
         "label": "Contingut",
@@ -796,20 +831,24 @@
       }
     },
     "noMatches": "No s'ha trobat cap torrent coincident a les altres instàncies",
-    "loadFailed": "No s'han pogut comprovar les coincidències de cross-seed. Torna a carregar per provar-ho de nou."
+    "loadFailed": "No s'han pogut comprovar les coincidències de cross-seed. Torna a carregar per provar-ho de nou.",
+    "deleteThisTorrent": "Elimina aquest torrent…",
+    "open": "Obre",
+    "selectionLabel": "Coincidències seleccionades",
+    "deleteMatches_one": "Elimina {{count}} coincidència…",
+    "deleteMatches_other": "Elimina {{count}} coincidències…"
   },
   "filterSidebar": {
     "views": {
       "title": "Vistes",
       "empty": "Encara no hi ha cap vista desada. Tria uns quants filtres i desa'ls aquí.",
-      "saveCurrent": "Desa els filtres actuals",
+      "saveCurrent": "Desa els filtres actuals…",
       "actions": "Accions de la vista",
       "updateFilters": "Actualitza els filtres",
-      "rename": "Reanomena",
-      "delete": "Elimina",
+      "rename": "Reanomena…",
+      "delete": "Elimina…",
       "undo": "Desfés",
       "cancel": "Cancel·la",
-      "save": "Desa",
       "saveTitle": "Desa la vista",
       "saveDescription": "Desa la selecció de filtres actual com a vista amb nom. No s'hi inclouen la cerca, l'ordenació ni els filtres de columna.",
       "renameTitle": "Reanomena la vista",
@@ -852,21 +891,20 @@
     "untagged": "Sense etiquetar",
     "noTracker": "Sense tracker",
     "hideEmpty": "Amaga els buits",
-    "showEmpty": "Mostra els buits",
     "searchCategories": "Cerca categories",
     "searchTags": "Cerca etiquetes",
     "searchTrackers": "Cerca trackers",
     "noCategoriesFound": "No s'ha trobat cap categoria que coincideixi amb \"{{query}}\"",
     "noTagsFound": "No s'ha trobat cap etiqueta que coincideixi amb \"{{query}}\"",
-    "createTag": "Crea una etiqueta",
-    "createCategory": "Crea una categoria",
-    "createSubcategory": "Crea una subcategoria",
-    "editCategory": "Edita la categoria",
-    "deleteCategory": "Elimina la categoria",
-    "removeEmptyCategories": "Suprimeix les categories buides",
-    "deleteTag": "Elimina l'etiqueta",
-    "deleteUnusedTags": "Elimina les etiquetes no utilitzades",
-    "editTracker": "Edita l'URL del tracker",
+    "createTag": "Crea una etiqueta…",
+    "createCategory": "Crea una categoria…",
+    "createSubcategory": "Crea una subcategoria…",
+    "editCategory": "Edita la categoria…",
+    "deleteCategory": "Elimina la categoria…",
+    "removeEmptyCategories": "Suprimeix les categories buides…",
+    "deleteTag": "Elimina l'etiqueta…",
+    "deleteUnusedTags": "Elimina les etiquetes no utilitzades…",
+    "editTracker": "Edita l'URL del tracker…",
     "allStatusesEmpty": "Tots els estats són buits. Fes clic a dalt per mostrar-los.",
     "crossSeedFilterActive": "El filtre de cross-seed està actiu. Desmarca'l per netejar-lo.",
     "loadingCategories": "S'estan carregant les categories...",
@@ -905,7 +943,9 @@
       "trackerDown": "Tracker caigut",
       "crossSeeds": "Cross-seed",
       "trackerError": "Error del tracker"
-    }
+    },
+    "showEmptyCount_one": "Mostra {{count}} buit",
+    "showEmptyCount_other": "Mostra {{count}} buits"
   },
   "columnFilter": {
     "filterColumn": "Filtra {{column}}",
@@ -975,7 +1015,8 @@
   "emptyState": {
     "noTorrents": "No s'ha trobat cap torrent",
     "noFilterMatches": "Cap torrent coincideix amb els filtres actuals",
-    "noSearchMatches": "Cap torrent coincideix amb la cerca actual"
+    "noSearchMatches": "Cap torrent coincideix amb la cerca actual",
+    "addTorrent": "Afegeix un torrent…"
   },
   "tagCategoryManagement": {
     "createTag": {
@@ -1020,16 +1061,14 @@
     "editCategory": {
       "title": "Edita la categoria: {{name}}",
       "description": "Actualitza el camí de desada d'aquesta categoria",
-      "currentSavePath": "Camí de desada actual",
-      "noSavePath": "No hi ha cap camí de desada configurat",
-      "newSavePath": "Camí de desada nou",
       "placeholder": "p. ex. /downloads/movies",
       "cancel": "Cancel·la",
       "save": "Desa",
       "toast": {
         "success": "S'ha actualitzat la categoria correctament",
         "error": "No s'ha pogut actualitzar la categoria"
-      }
+      },
+      "savePath": "Camí de desada"
     },
     "deleteCategory": {
       "title": "Elimina la categoria",
@@ -1077,7 +1116,12 @@
       "peers": "Parells",
       "httpSources": "Fonts HTTP",
       "content": "Contingut",
-      "crossSeed": "Cross-Seed"
+      "crossSeed": "Cross-Seed",
+      "trackerHealth": {
+        "unregistered": "El tracker diu que aquest torrent no està registrat",
+        "tracker_down": "El tracker no respon",
+        "tracker_error": "El tracker ha retornat un error"
+      }
     },
     "closePanel": "Tanca el plafó de detalls",
     "unknownError": "Error desconegut",
@@ -1087,10 +1131,7 @@
       "peersFailed": "No s'han pogut afegir els parells: {{error}}",
       "peerBanned": "S'ha expulsat el parell correctament",
       "peerBanFailed": "No s'ha pogut expulsar el parell: {{error}}",
-      "trackerUpdated": "S'ha actualitzat l'URL del tracker correctament",
       "trackerUpdateFailed": "No s'ha pogut actualitzar el tracker",
-      "fileRenamed": "S'ha reanomenat el fitxer correctament",
-      "folderRenamed": "S'ha reanomenat la carpeta correctament",
       "deletedTorrents_one": "S'ha eliminat {{count}} torrent",
       "deletedTorrents_other": "S'han eliminat {{count}} torrents",
       "deletedTorrent": "S'ha eliminat el torrent: {{name}}",
@@ -1187,14 +1228,17 @@
       "copyIpPort": "Copia l'adreça",
       "banPeerPermanently": "Expulsa el parell permanentment",
       "selectAll": "Tots",
-      "selectNone": "Cap"
+      "selectNone": "Cap",
+      "rowActions": "Accions de la fila"
     },
     "emptyStates": {
       "noFilesFound": "No s'ha trobat cap fitxer"
     },
     "selectAll": "Selecciona-ho tot",
     "deselectAll": "Desselecciona-ho tot",
-    "trackerMessageHidden": "Missatge del tracker ocult en mode incògnit"
+    "trackerMessageHidden": "Missatge del tracker ocult en mode incògnit",
+    "loadFailed": "No s'ha pogut carregar aquesta pestanya.",
+    "retry": "Torna-ho a provar"
   },
   "generalTab": {
     "name": "Nom:",
@@ -1209,7 +1253,6 @@
     "unlimited": "Il·limitat",
     "useGlobal": "Fes servir el global",
     "enabled": "Activat",
-    "noDataAvailable": "No hi ha dades disponibles",
     "transfer": "Transferència",
     "downloaded": "Baixat",
     "uploaded": "Pujat",
@@ -1233,7 +1276,12 @@
     "pieceSize": "Mida de la peça",
     "pieces": "Peces",
     "createdOn": "Data de creació",
-    "queue": "Cua"
+    "queue": "Cua",
+    "pieceLegend": {
+      "have": "Baixat",
+      "downloading": "S'està baixant",
+      "missing": "Falta"
+    }
   },
   "creationTasks": {
     "dialogTitle": "Tasques de creació de torrents",
@@ -1243,7 +1291,6 @@
       "Finished": "Acabada",
       "Failed": "Ha fallat"
     },
-    "loadingTasks": "S'estan carregant les tasques...",
     "noTasks": "No s'ha trobat cap tasca de creació de torrents",
     "tableHeaders": {
       "source": "Origen",
@@ -1256,9 +1303,11 @@
     "toast": {
       "downloadStarted": "S'ha iniciat la baixada del fitxer torrent",
       "downloadFailed": "No s'ha pogut baixar el fitxer torrent",
-      "taskDeleted": "S'ha eliminat la tasca de creació de torrent",
       "taskDeleteFailed": "No s'ha pogut eliminar la tasca de creació de torrent"
-    }
+    },
+    "downloadTorrent": "Baixa el fitxer .torrent",
+    "deleteTask": "Elimina la tasca",
+    "createTorrent": "Crea un torrent…"
   },
   "dialogs": {
     "tagEditor": {
@@ -1281,7 +1330,7 @@
       "removeEverywhere": "Suprimeix-ho de tot arreu: {{tags}}",
       "noTagChanges": "Cap canvi d'etiquetes.",
       "cancel": "Cancel·la",
-      "apply": "Aplica"
+      "addTag": "Afegeix l'etiqueta"
     },
     "setLocation": {
       "title": "Defineix la ubicació de {{count}} torrent(s)",
@@ -1289,7 +1338,8 @@
       "location": "Ubicació",
       "placeholder": "/camí/a/la/ubicació",
       "cancel": "Cancel·la",
-      "confirm": "Defineix la ubicació"
+      "confirmCount_one": "Mou {{count}} torrent",
+      "confirmCount_other": "Mou {{count}} torrents"
     },
     "setCategory": {
       "title": "Defineix la categoria de {{count}} torrent(s)",
@@ -1302,12 +1352,11 @@
       "noCategoriesFound": "No s'ha trobat cap categoria que coincideixi amb \"{{query}}\"",
       "createNew": "O crea una categoria nova",
       "createPlaceholder": "Introdueix el nom de la categoria nova",
-      "setCategory": "Defineix la categoria"
+      "confirmCount_one": "Defineix la categoria de {{count}} torrent",
+      "confirmCount_other": "Defineix la categoria de {{count}} torrents"
     },
     "locationWarning": {
-      "title": "Vols definir la ubicació de {{count}} torrent(s)?",
-      "description": "Canviar la ubicació de desada mourà els fitxers al disc. Això pot afectar els torrents amb cross-seed que comparteixin les mateixes dades.",
-      "continue": "Continua"
+      "description": "Canviar la ubicació de desada mourà els fitxers al disc. Això pot afectar els torrents amb cross-seed que comparteixin les mateixes dades."
     },
     "tmm": {
       "enableTitle": "Vols activar el TMM per a {{count}} torrent(s)?",
@@ -1315,8 +1364,10 @@
       "enableDescription": "Això activarà la gestió automàtica dels torrents (TMM) per als torrents seleccionats. qBittorrent els mourà automàticament al camí de desada de la categoria.",
       "disableDescription": "Això desactivarà la gestió automàtica dels torrents (TMM) per als torrents seleccionats. Es mantindran a la ubicació actual.",
       "cancel": "Cancel·la",
-      "enable": "Activa el TMM",
-      "disable": "Desactiva el TMM"
+      "enableCount_one": "Activa el TMM per a {{count}} torrent",
+      "enableCount_other": "Activa el TMM per a {{count}} torrents",
+      "disableCount_one": "Desactiva el TMM per a {{count}} torrent",
+      "disableCount_other": "Desactiva el TMM per a {{count}} torrents"
     },
     "renameTorrent": {
       "title": "Reanomena el torrent",
@@ -1368,7 +1419,11 @@
       "convertHttpToHttps": "Converteix tot l'HTTP a HTTPS",
       "convertHttpToHttpsHelp": "Actualitza tots els URL de tracker http:// a https:// d'aquest domini",
       "cancel": "Cancel·la",
-      "confirm": "Actualitza el tracker"
+      "confirm": "Actualitza el tracker",
+      "confirmCount_one": "Actualitza {{count}} torrent",
+      "confirmCount_other": "Actualitza {{count}} torrents",
+      "scanningProgress": "S'estan comprovant els torrents: {{done}} de {{total}}…",
+      "convertingProgress": "S'està convertint {{done}} de {{total}}…"
     },
     "shareLimit": {
       "title": "Defineix els límits de compartició de {{count}} torrent(s)",
@@ -1396,8 +1451,7 @@
       "inactiveCustomHelp": "Minuts (10080 = 7 dies)",
       "unresolvedMixed": "Selecciona valors per a tots els camps mixtos abans d'aplicar-ho",
       "cancel": "Cancel·la",
-      "setting": "S'està definint...",
-      "confirm": "Aplica els límits"
+      "moreOptions": "Més opcions"
     },
     "speedLimits": {
       "title": "Defineix els límits de velocitat de {{count}} torrent(s)",
@@ -1407,9 +1461,7 @@
       "selectValue": "Selecciona un valor",
       "wasMixed": "(era mixt)",
       "unresolvedMixed": "Selecciona valors per a tots els camps mixtos abans d'aplicar-ho",
-      "cancel": "Cancel·la",
-      "setting": "S'està definint...",
-      "confirm": "Aplica els límits"
+      "cancel": "Cancel·la"
     },
     "createAndAssignCategory": {
       "title": "Crea i assigna una categoria",
@@ -1418,7 +1470,9 @@
       "placeholder": "Introdueix el nom de la categoria",
       "cancel": "Cancel·la",
       "confirm": "Crea i assigna"
-    }
+    },
+    "applyCount_one": "Aplica a {{count}} torrent",
+    "applyCount_other": "Aplica a {{count}} torrents"
   },
   "creatorDialog": {
     "title": "Crea un torrent",
@@ -1463,7 +1517,8 @@
     "createTorrent": "Crea el torrent",
     "toast": {
       "taskQueued": "S'ha posat la tasca de creació del torrent a la cua",
-      "taskFailed": "No s'ha pogut crear la tasca del torrent"
+      "taskFailed": "No s'ha pogut crear la tasca del torrent",
+      "viewTasks": "Mostra les tasques"
     }
   },
   "crossSeedDialog": {
@@ -1485,11 +1540,9 @@
     "retry": "Torna-ho a provar",
     "seeders": "{{count}} llavors",
     "match": "Coincidència: {{reason}}",
-    "blocking": "S'està bloquejant...",
     "select": "Selecciona",
     "blockFor": "Bloqueja per a",
     "block": "Bloqueja",
-    "addedToBlocklist": "S'ha afegit a la llista de bloqueig",
     "missingInstance": "Falta la instància per a la llista de bloqueig",
     "trace": {
       "title": "Detalls de la cerca",
@@ -1592,7 +1645,12 @@
     "openOnIndexer": "Obre a {{indexer}}",
     "problem": "{{name}}: {{status}}",
     "problemDetail": "{{name}}: {{status}} ({{detail}})",
-    "add": "Afegeix"
+    "add": "Afegeix",
+    "blocked": "Bloquejat",
+    "blockHelp": "No tornis a fer cross-seed d'aquest llançament. Desfés-ho a Cross-Seed → Llista de bloqueig.",
+    "blockFailed": "No s'ha pogut afegir a la llista de bloqueig: {{message}}",
+    "searchingCount_one": "S'està consultant {{count}} indexador · {{seconds}} s",
+    "searchingCount_other": "S'està consultant {{count}} indexadors · {{seconds}} s"
   },
   "manualCrossSeed": {
     "title": "Coincidència manual de cross-seed",
@@ -1610,10 +1668,8 @@
     "pickerNoResults": "No hi ha cap torrent coincident",
     "zeroOverlapWarning": "El torrent seleccionat no comparteix cap mida de fitxer amb la pujada. La comprovació decidirà el resultat; si falla, el torrent es mantindrà aturat.",
     "category": "Categoria",
-    "noCategory": "(cap categoria)",
     "pinnedCategory": "La configuració de cross-seed fixa totes les coincidències a «{{category}}», així que això no es pot canviar aquí.",
     "tags": "Etiquetes",
-    "newTagPlaceholder": "Afegeix una etiqueta i prem Retorn",
     "savePath": "Camí de desada (destinació efectiva)",
     "routedTo": "El cross-seed va a la instància de cross-seed {{instance}}.",
     "cancel": "Cancel·la",
@@ -1658,6 +1714,15 @@
         "link_failed": "No s'han pogut crear els enllaços.",
         "add_failed": "No s'ha pogut afegir el torrent."
       }
+    },
+    "disabledReason": {
+      "pickFile": "Primer tria un fitxer .torrent.",
+      "readingFile": "qui encara llegeix el fitxer .torrent.",
+      "noTarget": "Primer tria un torrent de destinació.",
+      "checking": "Espera que qui hagi comprovat els episodis seleccionats.",
+      "checkFailed": "qui no ha pogut comprovar aquesta selecció. Canvia la selecció per tornar-la a comprovar.",
+      "packNotReady": "qui no pot muntar el paquet de temporada amb aquestes destinacions.",
+      "comparing": "Espera que qui hagi comparat els fitxers del torrent triat."
     }
   },
   "addTorrentDialog": {
@@ -1756,7 +1821,8 @@
       "addTypedTags": "Afegeix etiquetes: {{tags}}",
       "selectedState": "Seleccionat",
       "moreTags_one": "+{{count}} més",
-      "moreTags_other": "+{{count}} més"
+      "moreTags_other": "+{{count}} més",
+      "skipHashCheckDescription": "qBittorrent marca les dades com a completes sense comprovar-les. Fes-ho servir només si saps que els fitxers coincideixen."
     },
     "footer": {
       "adding": "S'està afegint...",

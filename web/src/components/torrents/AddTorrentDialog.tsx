@@ -112,6 +112,7 @@ interface AddTorrentDialogProps {
   dropPayload?: AddTorrentDropPayload | null
   onDropPayloadConsumed?: () => void
   torrents?: Torrent[]
+  onAdded?: (urls: string[]) => void
 }
 
 type TabValue = "file" | "url"
@@ -165,7 +166,7 @@ function linesDescription(lines: string[]) {
   return { description: lines.join("\n"), descriptionClassName: "whitespace-pre-line" }
 }
 
-export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChange, dropPayload, onDropPayloadConsumed, torrents = [] }: AddTorrentDialogProps) {
+export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChange, dropPayload, onDropPayloadConsumed, torrents = [], onAdded }: AddTorrentDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const [internalOpen, setInternalOpen] = useState(false)
@@ -579,8 +580,13 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
         duration: 5000,
       })
     },
-    onSuccess: (response: AddTorrentResponse, { session }) => {
+    onSuccess: (response: AddTorrentResponse, { session, urls }) => {
       refetchAfterAdd()
+
+      if (activeTab === "url" && response.added > 0) {
+        const failed = new Set(response.failedURLs?.map(entry => entry.url))
+        onAdded?.(urls.split("\n").map(url => url.trim()).filter(url => url && !failed.has(url)))
+      }
 
       if (response.failed === 0) {
         toast.success(
@@ -1028,7 +1034,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                             }
                             return (
                               <div key={urlKey} className="text-warning space-y-1">
-                                <div className="font-medium truncate">{duplicateInfo.label}</div>
+                                <TruncatedText className="block font-medium">{duplicateInfo.label}</TruncatedText>
                                 {duplicateInfo.matches.length > 0 && renderDuplicateMatches(duplicateInfo.matches)}
                               </div>
                             )
@@ -1133,6 +1139,21 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                         ) : null
                       }}
                     </form.Subscribe>
+                    <form.Subscribe selector={(state) => [state.values.autoTMM, state.values.savePath] as const}>
+                      {([autoTMM, savePath]) => (
+                        <DestinationFreeSpace
+                          instanceId={instanceId}
+                          path={resolveDestinationPath({
+                            autoTMM,
+                            savePath,
+                            category: field.state.value,
+                            categories,
+                            defaultSavePath: preferenceDefaults.savePath,
+                            parentCategoryPaths,
+                          })}
+                        />
+                      )}
+                    </form.Subscribe>
                   </div>
                 )}
               </form.Field>
@@ -1165,23 +1186,14 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
               </form.Field>
             </section>
 
-            <section className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <section>
               <form.Field name="startPaused">
                 {(field) => (
                   <OptionSwitch
                     id="startPaused"
                     label={t("addTorrentDialog.options.startPaused")}
                     checked={field.state.value}
-                    onCheckedChange={field.handleChange}
-                  />
-                )}
-              </form.Field>
-              <form.Field name="skipHashCheck">
-                {(field) => (
-                  <OptionSwitch
-                    id="skipHashCheck"
-                    label={t("addTorrentDialog.options.skipHashCheck")}
-                    checked={field.state.value}
+                    disabled={!addTorrentPreferences.loaded}
                     onCheckedChange={field.handleChange}
                   />
                 )}
@@ -1329,22 +1341,6 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                     )}
                   </form.Subscribe>
 
-                  <form.Subscribe selector={(state) => [state.values.autoTMM, state.values.savePath, state.values.category] as const}>
-                    {([autoTMM, savePath, category]) => (
-                      <DestinationFreeSpace
-                        instanceId={instanceId}
-                        path={resolveDestinationPath({
-                          autoTMM,
-                          savePath,
-                          category,
-                          categories,
-                          defaultSavePath: preferenceDefaults.savePath,
-                          parentCategoryPaths,
-                        })}
-                      />
-                    )}
-                  </form.Subscribe>
-
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <form.Field name="contentLayout">
                       {(field) => (
@@ -1400,6 +1396,17 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                           id="firstLastPiecePrio"
                           label={t("addTorrentDialog.options.firstLastPiecePriority")}
                           help={t("addTorrentDialog.options.firstLastPiecePriorityDescription")}
+                          checked={field.state.value}
+                          onCheckedChange={field.handleChange}
+                        />
+                      )}
+                    </form.Field>
+                    <form.Field name="skipHashCheck">
+                      {(field) => (
+                        <OptionSwitch
+                          id="skipHashCheck"
+                          label={t("addTorrentDialog.options.skipHashCheck")}
+                          help={t("addTorrentDialog.options.skipHashCheckDescription")}
                           checked={field.state.value}
                           onCheckedChange={field.handleChange}
                         />
@@ -1495,15 +1502,14 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
               {({ canSubmit, isSubmitting, torrentFiles, urls }) => {
                 const count = activeTab === "file"? (Array.isArray(torrentFiles) ? torrentFiles.length : 0): urls.split("\n").filter(u => u.trim()).length
                 const isPending = isSubmitting || mutation.isPending
-                const isDisabled = !canSubmit || isPending || count === 0
                 return (
                   <Button
                     type="button"
-                    disabled={isDisabled}
+                    disabled={!canSubmit || count === 0}
+                    pending={isPending}
                     className="h-11 sm:h-10 flex-1 sm:flex-none sm:min-w-36"
                     onClick={() => form.handleSubmit()}
                   >
-                    {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                     {isPending? batchProgress && batchProgress.total > 1? t("addTorrentDialog.footer.addingBatch", batchProgress): t("addTorrentDialog.footer.adding"): count > 1? t("addTorrentDialog.footer.addCount", { count }): t("addTorrentDialog.footer.add")}
                   </Button>
                 )
@@ -1525,20 +1531,21 @@ function OptionGroup({ title, children }: { title: string; children: React.React
   )
 }
 
-function OptionSwitch({ id, label, help, status, checked, onCheckedChange }: {
+function OptionSwitch({ id, label, help, status, checked, disabled = false, onCheckedChange }: {
   id: string
   label: string
   help?: string
   status?: string
   checked: boolean
+  disabled?: boolean
   onCheckedChange: (checked: boolean) => void
 }) {
   return (
     <div
-      className="flex cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2.5"
+      className={cn("flex items-center justify-between gap-3 rounded-md border px-3 py-2.5", disabled ? "opacity-60" : "cursor-pointer")}
       onClick={(e) => {
         const target = e.target as HTMLElement
-        if (e.currentTarget.contains(target) && !target.closest("button, label, input")) onCheckedChange(!checked)
+        if (!disabled && e.currentTarget.contains(target) && !target.closest("button, label, input")) onCheckedChange(!checked)
       }}
     >
       <div className="min-w-0 space-y-0.5">
@@ -1548,7 +1555,7 @@ function OptionSwitch({ id, label, help, status, checked, onCheckedChange }: {
         </div>
         {status && <p className="text-xs text-muted-foreground">{status}</p>}
       </div>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
     </div>
   )
 }
@@ -1624,6 +1631,7 @@ function countChangedOptions(
     values.rename !== "",
     values.sequentialDownload,
     values.firstLastPiecePrio,
+    values.skipHashCheck,
     values.limitDownloadSpeed > 0,
     values.limitUploadSpeed > 0,
     values.limitRatio > 0,

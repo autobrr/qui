@@ -64,6 +64,14 @@ describe("useTorrentListNarrowing", () => {
     expect(result.current.active).toEqual(expected)
   })
 
+  it("counts each sidebar filter value and the expression", () => {
+    const sidebar = renderHook(() => usePersistedFilters(1))
+    act(() => sidebar.result.current[1]({ ...EMPTY_SIDEBAR_FILTERS, tags: ["kept", "other"], excludeStatus: ["paused"], expr: "ratio > 1" }))
+    const { result } = renderHook(() => useTorrentListNarrowing(1))
+
+    expect(result.current.sidebarCount).toBe(4)
+  })
+
   it.each<[Narrowing[], boolean, boolean, boolean]>([
     [["sidebar"], true, false, false],
     [["columns"], false, true, false],

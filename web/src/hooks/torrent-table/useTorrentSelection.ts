@@ -89,12 +89,15 @@ export function useTorrentSelection({
     [isCrossInstanceEndpoint, instanceId]
   )
 
+  const { isAllSelected, selected, excluded } = selection
+  const marks = useMemo(() => ({ isAllSelected, selected, excluded }), [isAllSelected, selected, excluded])
+
   const isTorrentSelected = useCallback(
-    (torrent: Torrent) => isKeySelected(selection, getSelectionIdentity(torrent)),
-    [selection, getSelectionIdentity]
+    (torrent: Torrent) => isKeySelected(marks, getSelectionIdentity(torrent)),
+    [marks, getSelectionIdentity]
   )
 
-  const handleSelectAll = useCallback(() => send(headerCheckboxEvent(selection)), [send, selection])
+  const handleSelectAll = useCallback(() => send(headerCheckboxEvent(marks)), [send, marks])
   const selectAll = useCallback(() => {
     send({ type: "selectAll" })
     lastSelectedIndexRef.current = null

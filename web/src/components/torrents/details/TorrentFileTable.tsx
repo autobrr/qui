@@ -5,8 +5,9 @@
 
 import { FilePrioritySelect } from "@/components/torrents/FilePrioritySelect"
 import { DiscReportButton } from "@/components/torrents/TorrentDiscReportDialog"
+import { TablePlaceholder } from "@/components/kit/Placeholder"
 import { Checkbox } from "@/components/ui/checkbox"
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { SortIcon } from "@/components/ui/sort-icon"
@@ -16,19 +17,20 @@ import type { FilePriorityValue } from "@/lib/file-priority"
 import { buildFileTree, DEFAULT_FILE_SORT, discPathOf, sortFileTree, toggleFileSort, type FileSortColumn, type FileTreeNode } from "@/lib/file-tree"
 import { reconcileExpandedFolders } from "@/lib/file-tree-expansion"
 import { useIncognito } from "@/lib/incognito"
-import { cn, copyTextToClipboard, formatBytes, joinPath } from "@/lib/utils"
+import { cn, formatBytes } from "@/lib/utils"
 import type { DiscScanRun, TorrentFile } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ChevronDown, ChevronRight, Copy, Download, File, Folder, Info, Loader2, Pencil, Search, X } from "lucide-react"
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ChevronDown, ChevronRight, File, Folder, Search, X } from "lucide-react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
+import { fileRowActions, hasFileRowActions } from "./file-row-actions"
+import { ContextMenuActions, RowActionsMenu } from "./RowActions"
 
 interface TorrentFileTableProps {
   files: TorrentFile[] | undefined
   loading: boolean
+  emptyText?: string
   supportsFilePriority: boolean
-  pendingFileIndices: Set<number>
   torrentHash: string
   savePath?: string
   onToggleFile: (file: TorrentFile, selected: boolean) => void
@@ -85,8 +87,8 @@ function flattenTree(
 export const TorrentFileTable = memo(function TorrentFileTable({
   files,
   loading,
+  emptyText,
   supportsFilePriority,
-  pendingFileIndices,
   torrentHash,
   savePath,
   onToggleFile,
@@ -212,20 +214,19 @@ export const TorrentFileTable = memo(function TorrentFileTable({
   }
 
   if (loading && !files) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    )
+    return <TablePlaceholder rows={6} columns={supportsFilePriority ? 4 : 3} />
   }
 
   if (!files || files.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-        {t("fileTable.noFiles")}
+      <div className="flex items-center justify-center h-full p-4 text-center text-muted-foreground text-sm">
+        {emptyText ?? t("fileTable.noFiles")}
       </div>
     )
   }
+
+  const rowHandlers = { savePath, incognito: incognito.on, onRenameFile, onRenameFolder, onDownloadFile, onShowMediaInfo }
+  const withActions = hasFileRowActions(rowHandlers)
 
   return (
     <div className="h-full flex flex-col min-h-0">
@@ -279,6 +280,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
             {sortHeader("progress", t("fileTable.headers.progress"), "w-28 shrink-0")}
             {sortHeader("size", t("fileTable.headers.size"), "w-24 shrink-0 justify-end")}
             {supportsFilePriority && sortHeader("priority", t("filePriority.header"), "w-36 shrink-0")}
+            {withActions && <div className="w-9 shrink-0" />}
           </div>
           <div
             style={{
@@ -293,13 +295,12 @@ export const TorrentFileTable = memo(function TorrentFileTable({
               const { node, depth, isExpanded, hasChildren } = row
               const isFile = node.kind === "file"
               const file = node.file
-              const isPending = file && pendingFileIndices.has(file.index)
               const isSelected = isFile ? (file?.priority !== 0) : (node.selectedCount === node.totalCount)
               const isIndeterminate = !isFile && node.selectedCount > 0 && node.selectedCount < node.totalCount
               const progress = node.totalSize > 0 ? (node.totalProgress / node.totalSize) * 100 : 0
               const discPath = onShowDiscReport ? discPathOf(node) : null
 
-              const rowContent = (
+              const rowContent = (actionCell: ReactNode) => (
                 <div
                   className="flex items-center border-b border-border/30 hover:bg-muted/30 cursor-default text-xs"
                   style={{
@@ -324,7 +325,6 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                             onToggleFolder(node.id, checked === true)
                           }
                         }}
-                        disabled={isPending}
                         className="h-3.5 w-3.5"
                       />
                     </div>
@@ -353,10 +353,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                       ) : (
                         <Folder className="h-3.5 w-3.5 text-chart-4 shrink-0" />
                       )}
-                      <TruncatedText
-                        className={cn(isPending && "opacity-50")}
-                        tooltipSide="top"
-                      >
+                      <TruncatedText tooltipSide="top">
                         {node.name}
                       </TruncatedText>
                       {!isFile && (
@@ -389,7 +386,6 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                     <div className="w-36 px-2 shrink-0 flex items-center">
                       <FilePrioritySelect
                         value={node.priority}
-                        disabled={isPending}
                         className="w-full"
                         onChange={(priority: FilePriorityValue) => {
                           if (isFile && file) {
@@ -401,66 +397,25 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                       />
                     </div>
                   )}
+                  {actionCell}
                 </div>
               )
 
-              if (onRenameFile || onRenameFolder || onDownloadFile || onShowMediaInfo) {
+              if (withActions) {
+                const actions = fileRowActions(node, rowHandlers, t)
                 return (
                   <ContextMenu key={node.id}>
                     <ContextMenuTrigger asChild>
-                      {rowContent}
+                      {rowContent(<div className="flex w-9 shrink-0 justify-center"><RowActionsMenu actions={actions} /></div>)}
                     </ContextMenuTrigger>
                     <ContextMenuContent>
-                      <ContextMenuItem
-                        onClick={async () => {
-                          const fullPath = savePath ? joinPath(savePath, node.id) : node.id
-                          try {
-                            await copyTextToClipboard(fullPath)
-                            toast.success(isFile ? t("fileTable.filePathCopied") : t("fileTable.folderPathCopied"))
-                          } catch {
-                            toast.error(t("fileTable.copyPathFailed"))
-                          }
-                        }}
-                      >
-                        <Copy className="h-3.5 w-3.5 mr-2" />
-                        {t("fileTable.copyPath")}
-                      </ContextMenuItem>
-                      {isFile && onDownloadFile && node.file && (
-                        <ContextMenuItem
-                          onClick={() => onDownloadFile(node.file!)}
-                          disabled={incognito.on}
-                        >
-                          <Download className="h-3.5 w-3.5 mr-2" />
-                          {t("fileTable.download")}
-                        </ContextMenuItem>
-                      )}
-                      {isFile && onShowMediaInfo && node.file && (
-                        <ContextMenuItem
-                          onClick={() => onShowMediaInfo(node.file!)}
-                          disabled={incognito.on}
-                        >
-                          <Info className="h-3.5 w-3.5 mr-2" />
-                          {t("fileTable.mediaInfo")}
-                        </ContextMenuItem>
-                      )}
-                      {isFile && onRenameFile && (
-                        <ContextMenuItem onClick={() => onRenameFile(node.id)}>
-                          <Pencil className="h-3.5 w-3.5 mr-2" />
-                          {t("fileTable.renameFile")}
-                        </ContextMenuItem>
-                      )}
-                      {!isFile && onRenameFolder && (
-                        <ContextMenuItem onClick={() => onRenameFolder(node.id)}>
-                          <Pencil className="h-3.5 w-3.5 mr-2" />
-                          {t("fileTable.renameFolder")}
-                        </ContextMenuItem>
-                      )}
+                      <ContextMenuActions actions={actions} />
                     </ContextMenuContent>
                   </ContextMenu>
                 )
               }
 
-              return <div key={node.id} className="contents">{rowContent}</div>
+              return <div key={node.id} className="contents">{rowContent(null)}</div>
             })}
           </div>
         </div>

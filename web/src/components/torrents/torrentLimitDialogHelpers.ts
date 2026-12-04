@@ -192,3 +192,12 @@ export function speedLimitValues(form: SpeedLimitFormState): { uploadLimit: numb
     downloadLimit: form.download.enabled ? form.download.limit : 0,
   }
 }
+
+export function showsShareLimitChoices(
+  form: Pick<ShareLimitFormState, "action" | "matchingMode">,
+  supportsShareLimitsAction: boolean,
+  supportsShareLimitsMode: boolean
+): boolean {
+  const setOrMixed = (field: ShareLimitChoiceField) => field.isMixed || field.value !== "default"
+  return (supportsShareLimitsAction && setOrMixed(form.action)) || (supportsShareLimitsMode && setOrMixed(form.matchingMode))
+}

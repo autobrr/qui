@@ -35,6 +35,7 @@ import { useDebounce } from "@/hooks/useDebounce"
 import { useInstanceCapabilities, useInstancesSupport } from "@/hooks/useInstanceCapabilities"
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { useInstances } from "@/hooks/useInstances"
+import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import { useItemPartition } from "@/hooks/useItemPartition"
 import { usePersistedAccordion } from "@/hooks/usePersistedAccordion"
 import { usePersistedCollapsedCategories } from "@/hooks/usePersistedCollapsedCategories"
@@ -75,6 +76,7 @@ import { useTranslation } from "react-i18next"
 import { CategoryTree } from "./CategoryTree"
 import { FilterClearButton } from "./FilterClearButton"
 import { FilterViewsSection } from "./FilterViewsSection"
+import { SidebarListPlaceholder } from "./SidebarListPlaceholder"
 import {
   CreateCategoryDialog,
   CreateTagDialog,
@@ -183,6 +185,11 @@ const TORRENT_STATES: Array<{ value: string; labelKey: string; icon: LucideIcon 
 ]
 
 
+interface TrackerURLProgress {
+  done: number
+  total: number
+}
+
 const FilterSidebarComponent = ({
   instanceId,
   instanceIds,
@@ -231,11 +238,7 @@ const FilterSidebarComponent = ({
   const { viewMode, cycleViewMode } = usePersistedCompactViewState(isMobile ? "mobile" : "desktop")
 
   const getDisplayCount = useCallback((key: string): string => {
-    if (isLoading) {
-      return "0"
-    }
-
-    if (!torrentCounts) {
+    if (isLoading || !torrentCounts) {
       return "..."
     }
 
@@ -286,8 +289,9 @@ const FilterSidebarComponent = ({
   const [showEditTrackerDialog, setShowEditTrackerDialog] = useState(false)
   const [trackerToEdit, setTrackerToEdit] = useState("")
   const [trackerFullURLs, setTrackerFullURLs] = useState<string[]>([])
-  const [loadingTrackerURLs, setLoadingTrackerURLs] = useState(false)
-  const [isConvertingScheme, setIsConvertingScheme] = useState(false)
+  const [trackerURLScan, setTrackerURLScan] = useState<TrackerURLProgress | null>(null)
+  const [convertProgress, setConvertProgress] = useState<TrackerURLProgress | null>(null)
+  const trackerURLScanRun = useRef(0)
 
   const visibleTorrentStates = useMemo(() => {
     let states = TORRENT_STATES
@@ -305,14 +309,15 @@ const FilterSidebarComponent = ({
   const URL_PARSE_BASE = "http://parse-base"
 
   const fetchTrackerURLs = useCallback(async (trackerDomain: string) => {
+    const run = ++trackerURLScanRun.current
     setTrackerFullURLs([])
 
     if (!supportsTrackerHealth) {
-      setLoadingTrackerURLs(false)
+      setTrackerURLScan(null)
       return
     }
 
-    setLoadingTrackerURLs(true)
+    setTrackerURLScan({ done: 0, total: 0 })
 
     try {
       const trackerFilters: TorrentFilters = {
@@ -374,6 +379,10 @@ const FilterSidebarComponent = ({
             api.getTorrentTrackers(t.instanceId, t.hash).catch(() => [])
           )
           const batchResults = await Promise.all(batchPromises)
+          if (run !== trackerURLScanRun.current) {
+            return
+          }
+          setTrackerURLScan({ done: i + batch.length, total: torrentsToCheck.length })
 
           for (const trackers of batchResults) {
             for (const t of trackers) {
@@ -391,7 +400,9 @@ const FilterSidebarComponent = ({
       console.error("Failed to fetch tracker URLs:", error)
       toast.error(t("filterSidebar.toast.fetchTrackerUrlsFailed"))
     } finally {
-      setLoadingTrackerURLs(false)
+      if (run === trackerURLScanRun.current) {
+        setTrackerURLScan(null)
+      }
     }
   }, [instanceId, instanceIds, instances, isConcreteInstanceScope, supportsTrackerHealth, t])
 
@@ -449,12 +460,12 @@ const FilterSidebarComponent = ({
       })
       .filter((u): u is URL => u !== null)
 
-    setIsConvertingScheme(true)
+    setConvertProgress({ done: 0, total: httpUrls.length })
     let successCount = 0
     let failCount = 0
     let firstError: string | null = null
 
-    for (const oldURL of httpUrls) {
+    for (const [index, oldURL] of httpUrls.entries()) {
       let newURL: string
       try {
         const parsed = new URL(oldURL)
@@ -503,9 +514,10 @@ const FilterSidebarComponent = ({
           firstError = typeof err === "string"? err: (err as { message?: string })?.message ?? null
         }
       }
+      setConvertProgress({ done: index + 1, total: httpUrls.length })
     }
 
-    setIsConvertingScheme(false)
+    setConvertProgress(null)
 
     if (successCount > 0) {
       toast.success(t("filterSidebar.toast.convertedTrackerUrls", { count: successCount }))
@@ -518,19 +530,33 @@ const FilterSidebarComponent = ({
     }
   }, [trackerFullURLs, trackerToEdit, instanceId, instanceIds, fetchTrackerURLs, t])
 
+  const openTrackerEditor = useCallback((domain: string) => {
+    if (!supportsTrackerEditing) {
+      return
+    }
+    setTrackerToEdit(domain)
+    setShowEditTrackerDialog(true)
+    void fetchTrackerURLs(domain)
+  }, [supportsTrackerEditing, fetchTrackerURLs])
+
   const debouncedCategorySearch = useDebounce(categorySearch, 300)
   const debouncedTagSearch = useDebounce(tagSearch, 300)
   const debouncedTrackerSearch = useDebounce(trackerSearch, 300)
 
+  const { data: cachedMetadata } = useInstanceMetadata(isConcreteInstanceScope ? instanceId : 0, {
+    fallbackDelayMs: Number.POSITIVE_INFINITY,
+  })
+  const liveMetadata = cachedMetadata?.placeholder ? undefined : cachedMetadata
+
   const categories = useMemo(() => {
     if (isLoading || isStaleData) return {}
-    return propsCategories || {}
-  }, [propsCategories, isLoading, isStaleData])
+    return liveMetadata?.categories ?? propsCategories ?? {}
+  }, [liveMetadata, propsCategories, isLoading, isStaleData])
 
   const tags = useMemo(() => {
     if (isLoading || isStaleData) return []
-    return propsTags || []
-  }, [propsTags, isLoading, isStaleData])
+    return liveMetadata?.tags ?? propsTags ?? []
+  }, [liveMetadata, propsTags, isLoading, isStaleData])
 
   const hasReceivedData = useCallback((data: unknown) => {
     return !isLoading && !isStaleData && data !== undefined
@@ -794,11 +820,7 @@ const FilterSidebarComponent = ({
   }, [trackers, trackerCustomizationMaps])
 
   const getTrackerGroupCount = useCallback((domains: string[]): string => {
-    if (isLoading) {
-      return "0"
-    }
-
-    if (!torrentCounts) {
+    if (isLoading || !torrentCounts) {
       return "..."
     }
 
@@ -1845,7 +1867,7 @@ const FilterSidebarComponent = ({
                       ) : (
                         <>
                           <ListChevronsUpDown className="h-3.5 w-3.5" />
-                          <span>{t("filterSidebar.showEmpty")}</span>
+                          <span>{t("filterSidebar.showEmptyCount", { count: hiddenStatusCount })}</span>
                         </>
                       )}
                     </button>
@@ -1971,7 +1993,7 @@ const FilterSidebarComponent = ({
                           ) : (
                             <>
                               <ListChevronsUpDown className="h-3.5 w-3.5" />
-                              <span>{t("filterSidebar.showEmpty")}</span>
+                              <span>{t("filterSidebar.showEmptyCount", { count: hiddenCategoryCount })}</span>
                             </>
                           )}
                         </button>
@@ -2033,11 +2055,7 @@ const FilterSidebarComponent = ({
                     </label>
                   )}
 
-                  {!hasReceivedCategoriesData && (
-                    <div className="text-xs text-muted-foreground px-2 py-3 text-center italic animate-pulse">
-                      {t("filterSidebar.loadingCategories")}
-                    </div>
-                  )}
+                  {!hasReceivedCategoriesData && <SidebarListPlaceholder label={t("filterSidebar.loadingCategories")} />}
 
                   {hasReceivedCategoriesData && debouncedCategorySearch && filteredCategories.length === 0 && (
                     <div className="text-xs text-muted-foreground px-2 py-3 text-center italic">
@@ -2378,7 +2396,7 @@ const FilterSidebarComponent = ({
                           ) : (
                             <>
                               <ListChevronsUpDown className="h-3.5 w-3.5" />
-                              <span>{t("filterSidebar.showEmpty")}</span>
+                              <span>{t("filterSidebar.showEmptyCount", { count: hiddenTagCount })}</span>
                             </>
                           )}
                         </button>
@@ -2440,11 +2458,7 @@ const FilterSidebarComponent = ({
                     </label>
                   )}
 
-                  {!hasReceivedTagsData && (
-                    <div className="text-xs text-muted-foreground px-2 py-3 text-center italic animate-pulse">
-                      {t("filterSidebar.loadingTags")}
-                    </div>
-                  )}
+                  {!hasReceivedTagsData && <SidebarListPlaceholder label={t("filterSidebar.loadingTags")} />}
 
                   {hasReceivedTagsData && debouncedTagSearch && filteredTags.length === 0 && (
                     <div className="text-xs text-muted-foreground px-2 py-3 text-center italic">
@@ -2709,11 +2723,7 @@ const FilterSidebarComponent = ({
                     </span>
                   </label>
 
-                  {!hasReceivedTrackersData && (
-                    <div className="text-xs text-muted-foreground px-2 py-3 text-center italic animate-pulse">
-                      {t("filterSidebar.loadingTrackers")}
-                    </div>
-                  )}
+                  {!hasReceivedTrackersData && <SidebarListPlaceholder label={t("filterSidebar.loadingTrackers")} />}
 
                   {hasReceivedTrackersData && debouncedTrackerSearch && nonEmptyFilteredProcessedTrackers.length === 0 && (
                     <div className="text-xs text-muted-foreground px-2 py-3 text-center italic">
@@ -2785,14 +2795,7 @@ const FilterSidebarComponent = ({
                                   {trackerGroup.domains.length === 1 ? (
                                     <ContextMenuItem
                                       disabled={!supportsTrackerEditing}
-                                      onClick={async () => {
-                                        if (!supportsTrackerEditing) {
-                                          return
-                                        }
-                                        setTrackerToEdit(trackerGroup.domains[0])
-                                        await fetchTrackerURLs(trackerGroup.domains[0])
-                                        setShowEditTrackerDialog(true)
-                                      }}
+                                      onClick={() => openTrackerEditor(trackerGroup.domains[0])}
                                     >
                                       <Edit className="mr-2 h-4 w-4" />
                                       {t("filterSidebar.editTracker")}
@@ -2807,14 +2810,7 @@ const FilterSidebarComponent = ({
                                         {trackerGroup.domains.map((domain) => (
                                           <ContextMenuItem
                                             key={domain}
-                                            onClick={async () => {
-                                              if (!supportsTrackerEditing) {
-                                                return
-                                              }
-                                              setTrackerToEdit(domain)
-                                              await fetchTrackerURLs(domain)
-                                              setShowEditTrackerDialog(true)
-                                            }}
+                                            onClick={() => openTrackerEditor(domain)}
                                           >
                                             {incognito.tracker(domain)}
                                           </ContextMenuItem>
@@ -2873,14 +2869,7 @@ const FilterSidebarComponent = ({
                             {trackerGroup.domains.length === 1 ? (
                               <ContextMenuItem
                                 disabled={!supportsTrackerEditing}
-                                onClick={async () => {
-                                  if (!supportsTrackerEditing) {
-                                    return
-                                  }
-                                  setTrackerToEdit(trackerGroup.domains[0])
-                                  await fetchTrackerURLs(trackerGroup.domains[0])
-                                  setShowEditTrackerDialog(true)
-                                }}
+                                onClick={() => openTrackerEditor(trackerGroup.domains[0])}
                               >
                                 <Edit className="mr-2 h-4 w-4" />
                                 {t("filterSidebar.editTracker")}
@@ -2895,14 +2884,7 @@ const FilterSidebarComponent = ({
                                   {trackerGroup.domains.map((domain) => (
                                     <ContextMenuItem
                                       key={domain}
-                                      onClick={async () => {
-                                        if (!supportsTrackerEditing) {
-                                          return
-                                        }
-                                        setTrackerToEdit(domain)
-                                        await fetchTrackerURLs(domain)
-                                        setShowEditTrackerDialog(true)
-                                      }}
+                                      onClick={() => openTrackerEditor(domain)}
                                     >
                                       {incognito.tracker(domain)}
                                     </ContextMenuItem>
@@ -2990,12 +2972,15 @@ const FilterSidebarComponent = ({
         instanceId={instanceId}
         tracker={trackerToEdit}
         trackerURLs={trackerFullURLs}
-        loadingURLs={loadingTrackerURLs}
+        loadingURLs={trackerURLScan !== null}
+        scanProgress={trackerURLScan?.total ? trackerURLScan : undefined}
+        torrentCount={torrentCounts?.[`tracker:${trackerToEdit}`]}
         selectedHashes={[]}
         onConfirm={(oldURL, newURL) => editTrackersMutation.mutate({ oldURL, newURL, tracker: trackerToEdit })}
         isPending={editTrackersMutation.isPending}
         onConvertHttpToHttps={handleConvertHttpToHttps}
-        isConverting={isConvertingScheme}
+        isConverting={convertProgress !== null}
+        convertProgress={convertProgress ?? undefined}
       />
     </div>
   )

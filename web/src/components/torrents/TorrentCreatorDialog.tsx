@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react"
 
 import { useForm } from "@tanstack/react-form"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { AlertCircle, ChevronDown, Info, Loader2 } from "lucide-react"
+import { AlertCircle, ChevronDown, Info } from "lucide-react"
 import { toast } from "sonner"
 import { z } from "zod"
 
@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
+import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -99,9 +100,10 @@ interface TorrentCreatorDialogProps {
   instanceId: number
   open: boolean
   onOpenChange: (open: boolean) => void
+  onShowTasks?: () => void
 }
 
-export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: TorrentCreatorDialogProps) {
+export function TorrentCreatorDialog({ instanceId, open, onOpenChange, onShowTasks }: TorrentCreatorDialogProps) {
   const { t } = useTranslation("torrents")
   const [error, setError] = useState<string | null>(null)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -111,7 +113,7 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
   const supportsFormatSelection = versionInfo.isLibtorrent2 !== false
   const libtorrentVersionLabel = versionInfo.libtorrentMajorVersion? `libtorrent ${versionInfo.libtorrentMajorVersion}.x`: "libtorrent 1.x"
 
-  const { data: activeTrackers } = useInstanceTrackers(instanceId, { enabled: open })
+  const { data: activeTrackers, isPending: trackersPending } = useInstanceTrackers(instanceId, { enabled: open })
 
   const { data: capabilities } = useInstanceCapabilities(instanceId)
   const supportsPathAutocomplete = capabilities?.supportsPathAutocomplete ?? false
@@ -126,7 +128,7 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
       form.reset()
       queryClient.invalidateQueries({ queryKey: ["torrent-creation-tasks", instanceId] })
       queryClient.invalidateQueries({ queryKey: ["active-task-count", instanceId] })
-      toast.success(t("creatorDialog.toast.taskQueued"))
+      toast.success(t("creatorDialog.toast.taskQueued"), onShowTasks ? { action: { label: t("creatorDialog.toast.viewTasks"), onClick: onShowTasks } } : undefined)
     },
     onError: (err: Error) => {
       setError(err.message)
@@ -216,7 +218,13 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90dvh] flex flex-col">
+      <DialogContent
+        className="sm:max-w-2xl max-h-[90dvh] flex flex-col"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          document.getElementById("sourcePath")?.focus()
+        }}
+      >
         <DialogHeader className="flex-shrink-0">
           <DialogTitle>{t("creatorDialog.title")}</DialogTitle>
           <DialogDescription>
@@ -244,9 +252,15 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
             <form.Field name="sourcePath">
               {(field) => (
                 <div className="space-y-2">
-                  <Label htmlFor="sourcePath">
-                    {t("creatorDialog.sourcePath")} <span className="text-destructive">*</span>
-                  </Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label htmlFor="sourcePath">
+                      {t("creatorDialog.sourcePath")} <span className="text-destructive">*</span>
+                    </Label>
+                    <FieldHelp>
+                      <p>{t("creatorDialog.sourcePathHelp")}</p>
+                      <p className="mt-1">{t("creatorDialog.sourcePathTooltip")}</p>
+                    </FieldHelp>
+                  </div>
                   <Input
                     id="sourcePath"
                     ref={supportsPathAutocomplete ? sourcePathInputRef : undefined}
@@ -273,18 +287,6 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
                       listRef={sourcePathListRef}
                     />
                   )}
-
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <span>{t("creatorDialog.sourcePathHelp")}</span>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="h-4 w-4 cursor-help shrink-0" />
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>{t("creatorDialog.sourcePathTooltip")}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
                 </div>
               )}
             </form.Field>
@@ -292,11 +294,9 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
             <form.Field name="private">
               {(field) => (
                 <div className="flex items-center justify-between">
-                  <div className="space-y-2">
+                  <div className="flex items-center gap-1.5">
                     <Label htmlFor="private">{t("creatorDialog.privateTorrent")}</Label>
-                    <p className="text-sm text-muted-foreground">
-                      {t("creatorDialog.privateDescription")}
-                    </p>
+                    <FieldHelp>{t("creatorDialog.privateDescription")}</FieldHelp>
                   </div>
                   <Switch
                     id="private"
@@ -310,38 +310,37 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
             <form.Field name="trackers">
               {(field) => (
                 <div className="space-y-2">
-                  <Label htmlFor="trackers">{t("creatorDialog.trackers")}</Label>
-                  {activeTrackers && Object.keys(activeTrackers).length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-sm text-muted-foreground">
-                        {t("creatorDialog.trackersSelectHelp")}
-                      </p>
-                      <Select
-                        value=""
-                        onValueChange={(trackerUrl) => {
-                          const currentTrackers = field.state.value
-                          const newTrackers = currentTrackers? `${currentTrackers}\n${trackerUrl}`: trackerUrl
-                          field.handleChange(newTrackers)
-                        }}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder={t("creatorDialog.trackersSelectPlaceholder")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(activeTrackers)
-                            .sort(([domainA], [domainB]) => domainA.localeCompare(domainB))
-                            .map(([domain, url]) => (
-                              <SelectItem key={domain} value={url}>
-                                {domain}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                  <div className="flex items-center gap-1.5">
+                    <Label htmlFor="trackers">{t("creatorDialog.trackers")}</Label>
+                    <FieldHelp>
+                      <p>{t("creatorDialog.trackersSelectHelp")}</p>
+                      <p className="mt-1">{t("creatorDialog.trackersHelp")}</p>
+                    </FieldHelp>
+                  </div>
+                  {(trackersPending || (activeTrackers && Object.keys(activeTrackers).length > 0)) && (
+                    <Select
+                      value=""
+                      disabled={trackersPending}
+                      onValueChange={(trackerUrl) => {
+                        const currentTrackers = field.state.value
+                        const newTrackers = currentTrackers? `${currentTrackers}\n${trackerUrl}`: trackerUrl
+                        field.handleChange(newTrackers)
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t("creatorDialog.trackersSelectPlaceholder")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(activeTrackers ?? {})
+                          .sort(([domainA], [domainB]) => domainA.localeCompare(domainB))
+                          .map(([domain, url]) => (
+                            <SelectItem key={domain} value={url}>
+                              {domain}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
                   )}
-                  <p className="text-sm text-muted-foreground">
-                    {t("creatorDialog.trackersHelp")}
-                  </p>
                   <Textarea
                     id="trackers"
                     placeholder={t("creatorDialog.trackersPlaceholder")}
@@ -353,42 +352,12 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
               )}
             </form.Field>
 
-            <form.Field name="comment">
-              {(field) => (
-                <div className="space-y-2">
-                  <Label htmlFor="comment">{t("creatorDialog.comment")}</Label>
-                  <Input
-                    id="comment"
-                    placeholder={t("creatorDialog.commentPlaceholder")}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                </div>
-              )}
-            </form.Field>
-
-            <form.Field name="source">
-              {(field) => (
-                <div className="space-y-2">
-                  <Label htmlFor="source">{t("creatorDialog.source")}</Label>
-                  <Input
-                    id="source"
-                    placeholder={t("creatorDialog.sourcePlaceholder")}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                </div>
-              )}
-            </form.Field>
-
             <form.Field name="startSeeding">
               {(field) => (
                 <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
+                  <div className="flex items-center gap-1.5">
                     <Label htmlFor="startSeeding">{t("creatorDialog.addToQBittorrent")}</Label>
-                    <p className="text-sm text-muted-foreground">
-                      {t("creatorDialog.addToQBittorrentDescription")}
-                    </p>
+                    <FieldHelp>{t("creatorDialog.addToQBittorrentDescription")}</FieldHelp>
                   </div>
                   <Switch
                     id="startSeeding"
@@ -413,6 +382,34 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="space-y-4 pt-4">
+                <form.Field name="comment">
+                  {(field) => (
+                    <div className="space-y-2">
+                      <Label htmlFor="comment">{t("creatorDialog.comment")}</Label>
+                      <Input
+                        id="comment"
+                        placeholder={t("creatorDialog.commentPlaceholder")}
+                        value={field.state.value}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </div>
+                  )}
+                </form.Field>
+
+                <form.Field name="source">
+                  {(field) => (
+                    <div className="space-y-2">
+                      <Label htmlFor="source">{t("creatorDialog.source")}</Label>
+                      <Input
+                        id="source"
+                        placeholder={t("creatorDialog.sourcePlaceholder")}
+                        value={field.state.value}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </div>
+                  )}
+                </form.Field>
+
                 {supportsFormatSelection ? (
                   <form.Field name="format">
                     {(field) => (
@@ -564,8 +561,7 @@ export function TorrentCreatorDialog({ instanceId, open, onOpenChange }: Torrent
           >
             {t("creatorDialog.cancel")}
           </Button>
-          <Button type="submit" form={FORM_ID} disabled={mutation.isPending}>
-            {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Button type="submit" form={FORM_ID} pending={mutation.isPending}>
             {t("creatorDialog.createTorrent")}
           </Button>
         </DialogFooter>

@@ -73,6 +73,8 @@ import { api } from "@/lib/api"
 import { useInstances } from "@/hooks/useInstances"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useTorrentTableNotifications } from "@/hooks/torrent-table/useTorrentTableNotifications"
+import { beginTorrentEdit, dropTorrentEdit, resetTorrentEditsForTests } from "@/lib/pending-torrent-edits"
+import { predictRowEdit } from "@/lib/torrent-edit-predictions"
 import { EMPTY_ACTION_TARGET } from "@/lib/torrent-selection"
 import {
   LOADED_WINDOW_POLL_INTERVAL_MS,
@@ -139,6 +141,7 @@ async function flush(times = 8) {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  resetTorrentEditsForTests()
   streamState = { ...DISCONNECTED }
   capturedOnMessage = undefined
   lastStreamParams = null
@@ -1144,6 +1147,117 @@ describe("useTorrentsList", () => {
     )
     expect(result.current.torrents).toHaveLength(1)
     expect(result.current.hasLoadedAll).toBe(true)
+  })
+
+  it("keeps the rows of the old filter on screen until the rows of the new filter arrive", async () => {
+    const initial = [makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })]
+    const filtered = [makeTorrent({ hash: "z" })]
+    let answerFiltered: (response: TorrentResponse) => void = () => {}
+
+    mockedApi.getTorrents.mockImplementation((_instanceId, params) => {
+      if (params.filters?.status?.includes("downloading")) {
+        return new Promise(resolve => {
+          answerFiltered = resolve
+        })
+      }
+      return Promise.resolve(makeResponse({ torrents: initial, total: 2, hasMore: false }))
+    })
+
+    const { result, rerender } = renderHook(
+      ({ filters }: { filters?: TorrentFilters }) => useTorrentsList(1, { filters }),
+      { wrapper: makeWrapper(), initialProps: { filters: undefined } as { filters?: TorrentFilters } }
+    )
+    await flush()
+    expect(result.current.showsPreviousScope).toBe(false)
+
+    rerender({ filters: { status: ["downloading"] } as TorrentFilters })
+    await flush()
+
+    expect(result.current.torrents.map(torrent => torrent.hash)).toEqual(["a", "b"])
+    expect(result.current.showsPreviousScope).toBe(true)
+    expect(result.current.isLoading).toBe(true)
+    expect(result.current.totalCount).toBe(2)
+
+    answerFiltered(makeResponse({ torrents: filtered, total: 1, hasMore: false }))
+    await flush()
+
+    expect(result.current.torrents.map(torrent => torrent.hash)).toEqual(["z"])
+    expect(result.current.showsPreviousScope).toBe(false)
+    expect(result.current.totalCount).toBe(1)
+  })
+
+  it("shows an empty list, not the old rows, when the new filter matches nothing", async () => {
+    mockedApi.getTorrents.mockImplementation((_instanceId, params) => Promise.resolve(params.filters?.status?.includes("downloading")
+      ? makeResponse({ torrents: [], total: 0, hasMore: false })
+      : makeResponse({ torrents: [makeTorrent({ hash: "a" })], total: 1, hasMore: false })))
+
+    const { result, rerender } = renderHook(
+      ({ filters }: { filters?: TorrentFilters }) => useTorrentsList(1, { filters }),
+      { wrapper: makeWrapper(), initialProps: { filters: undefined } as { filters?: TorrentFilters } }
+    )
+    await flush()
+
+    rerender({ filters: { status: ["downloading"] } as TorrentFilters })
+    await flush()
+
+    expect(result.current.torrents).toEqual([])
+    expect(result.current.showsPreviousScope).toBe(false)
+  })
+
+  it("never shows the rows of another instance while a new instance loads", async () => {
+    mockedApi.getTorrents.mockImplementation((instanceId) => instanceId === 1
+      ? Promise.resolve(makeResponse({ torrents: [makeTorrent({ hash: "a" })], total: 1, hasMore: false }))
+      : new Promise(() => {}))
+
+    const { result, rerender } = renderHook(
+      ({ instanceId }: { instanceId: number }) => useTorrentsList(instanceId),
+      { wrapper: makeWrapper(), initialProps: { instanceId: 1 } }
+    )
+    await flush()
+    expect(result.current.torrents).toHaveLength(1)
+
+    rerender({ instanceId: 2 })
+    await flush()
+
+    expect(result.current.torrents).toEqual([])
+    expect(result.current.showsPreviousScope).toBe(false)
+  })
+
+  it("shows a pending edit over the streamed rows, keeps it across a stream frame, and drops it when the request fails", async () => {
+    streamState = { ...DISCONNECTED, connected: true, initialized: true }
+    const rows = [makeTorrent({ hash: "a", state: "uploading", progress: 1, category: "old" }), makeTorrent({ hash: "b", category: "old" })]
+
+    const { result } = renderHook(() => useTorrentsList(1), { wrapper: makeWrapper() })
+    await flush()
+    act(() => capturedOnMessage?.({ type: "init", data: makeResponse({ torrents: rows, total: 2, hasMore: false }) }))
+    await flush()
+
+    let editId = 0
+    act(() => {
+      editId = beginTorrentEdit([{ instanceId: 1, hash: "a" }], predictRowEdit({ action: "setCategory", category: "tv" }))
+    })
+    expect(result.current.torrents.map(torrent => torrent.category)).toEqual(["tv", "old"])
+
+    act(() => capturedOnMessage?.({ type: "update", data: makeResponse({ torrents: rows.map(row => ({ ...row, upspeed: 5 })), total: 2, hasMore: false }) }))
+    await flush()
+    expect(result.current.torrents.map(torrent => torrent.category)).toEqual(["tv", "old"])
+
+    act(() => dropTorrentEdit(editId))
+    expect(result.current.torrents.map(torrent => torrent.category)).toEqual(["old", "old"])
+  })
+
+  it("takes a row that a pending delete hides out of the total", async () => {
+    mockedApi.getTorrents.mockResolvedValue(makeResponse({ torrents: [makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })], total: 2, hasMore: false }))
+
+    const { result } = renderHook(() => useTorrentsList(1), { wrapper: makeWrapper() })
+    await flush()
+
+    act(() => {
+      beginTorrentEdit([{ instanceId: 1, hash: "a" }], predictRowEdit({ action: "delete", deleteFiles: false }))
+    })
+
+    expect(result.current.torrents.map(torrent => torrent.hash)).toEqual(["b"])
+    expect(result.current.totalCount).toBe(1)
   })
 
   it("routes cross-seed filters to the cross-instance endpoint and disables streaming", async () => {

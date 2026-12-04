@@ -357,6 +357,7 @@ describe("TorrentTableOptimized smoke", () => {
   it("right-click shows one Rename Torrent item that opens the Rename Torrent dialog", async () => {
     const { container, findByRole, queryByRole, findByText } = renderTable()
     fireEvent.contextMenu(within(container).getByText("Alpha Release"))
+    fireEvent.keyDown(await findByRole("menuitem", { name: "contextMenu.more" }), { key: "ArrowRight" })
 
     const item = await findByRole("menuitem", { name: "renameSubmenu.renameTorrent" })
     expect(item.getAttribute("aria-disabled")).toBeNull()
@@ -373,8 +374,9 @@ describe("TorrentTableOptimized smoke", () => {
     fireEvent.click(within(container).getByText("Alpha Release"))
     fireEvent.click(within(container).getByText("Bravo Release"), { ctrlKey: true })
     fireEvent.contextMenu(within(container).getByText("Bravo Release"))
+    fireEvent.keyDown(await findByRole("menuitem", { name: "contextMenu.more" }), { key: "ArrowRight" })
 
-    const item = await findByRole("menuitem", { name: "renameSubmenu.renameTorrent" })
+    const item = await findByRole("menuitem", { name: "contextMenu.renameSingleOnly" })
     expect(item.getAttribute("aria-disabled")).toBe("true")
   })
 
@@ -384,6 +386,8 @@ describe("TorrentTableOptimized smoke", () => {
     fireEvent.contextMenu(within(container).getByText("Alpha Release"))
 
     await findByRole("menuitem", { name: "contextMenu.viewDetails" })
+    fireEvent.keyDown(await findByRole("menuitem", { name: "contextMenu.more" }), { key: "ArrowRight" })
+    await findByRole("menuitem", { name: "contextMenu.enableSequentialDownload" })
     expect(queryByRole("menuitem", { name: "renameSubmenu.renameTorrent" })).toBeNull()
   })
 

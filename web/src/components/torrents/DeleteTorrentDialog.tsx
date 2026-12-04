@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { CrossSeedWarning } from "./CrossSeedWarning"
 import { DeleteFilesPreference } from "./DeleteFilesPreference"
@@ -47,8 +48,8 @@ interface DeleteTorrentDialogProps {
   onBlockCrossSeedsChange: (checked: boolean) => void
   crossSeedWarning?: CrossSeedWarningResult | null
   unregisteredWarning?: UnregisteredDeleteWarning | null
+  isUnregisteredWarningLoading?: boolean
   onConfirm: (event: MouseEvent<HTMLButtonElement>) => void
-  isPending?: boolean
   isAllSelected?: boolean
   previewTorrents?: Torrent[]
 }
@@ -70,8 +71,8 @@ export function DeleteTorrentDialog({
   onBlockCrossSeedsChange,
   crossSeedWarning,
   unregisteredWarning = null,
+  isUnregisteredWarningLoading = false,
   onConfirm,
-  isPending,
   isAllSelected = false,
   previewTorrents = [],
 }: DeleteTorrentDialogProps) {
@@ -85,7 +86,6 @@ export function DeleteTorrentDialog({
   const isMobile = useIsMobile()
   const cancelRef = useRef<HTMLButtonElement>(null)
 
-  const destructiveClass = "bg-destructive text-destructive-foreground hover:bg-destructive/90"
   const title = isAllSelected ? t("deleteDialog.titleSelectAll", { count }) : t("deleteDialog.title", { count: displayCount })
   const description = (
     <>
@@ -97,11 +97,16 @@ export function DeleteTorrentDialog({
       )}
     </>
   )
-  const confirmLabel = isLarge ? t("deleteDialog.deleteCount", { count: displayCount }) : t("deleteDialog.delete")
-  const changeOpen = (next: boolean) => isPending || onOpenChange(next)
+  const confirmLabel = deleteFiles
+    ? t("deleteDialog.deleteCountWithFiles", { count: displayCount })
+    : t("deleteDialog.deleteCount", { count: displayCount })
   const body = (
     <>
-      <RecentlyUnregisteredWarning warning={unregisteredWarning} total={count} />
+      {isUnregisteredWarningLoading ? (
+        <Skeleton className="h-9 w-full" />
+      ) : (
+        <RecentlyUnregisteredWarning warning={unregisteredWarning} total={count} />
+      )}
       {isLarge && (
         <div className="flex gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -125,7 +130,6 @@ export function DeleteTorrentDialog({
         onCheckedChange={onDeleteFilesChange}
         isLocked={isDeleteFilesLocked}
         onToggleLock={onToggleDeleteFilesLock}
-        disabled={isPending}
       />
       {crossSeedWarning && (
         <CrossSeedWarning
@@ -137,7 +141,6 @@ export function DeleteTorrentDialog({
           deleteCrossSeeds={deleteCrossSeeds}
           onDeleteCrossSeedsChange={onDeleteCrossSeedsChange}
           onSearch={crossSeedWarning.search}
-          disabled={isPending}
         />
       )}
       {showBlockCrossSeeds && (
@@ -146,7 +149,6 @@ export function DeleteTorrentDialog({
             id="blockCrossSeeds"
             checked={blockCrossSeeds}
             onCheckedChange={(checked) => onBlockCrossSeedsChange(checked === true)}
-            disabled={isPending}
           />
           <label
             htmlFor="blockCrossSeeds"
@@ -164,7 +166,6 @@ export function DeleteTorrentDialog({
       <BottomSheet
         open={open}
         onOpenChange={onOpenChange}
-        dismissible={!isPending}
         title={title}
         description={description}
         onOpenAutoFocus={(event) => {
@@ -173,12 +174,12 @@ export function DeleteTorrentDialog({
         }}
         footer={
           <div className="grid grid-cols-2 gap-2">
-            <Button ref={cancelRef} variant="outline" className="h-11" disabled={isPending} onClick={() => onOpenChange(false)}>
+            <Button ref={cancelRef} variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
               {t("deleteDialog.cancel")}
             </Button>
             <Button
-              className={cn("h-11", destructiveClass)}
-              disabled={isPending}
+              variant="destructive"
+              className="h-11"
               onClick={(event) => {
                 onConfirm(event)
                 if (!event.defaultPrevented) onOpenChange(false)
@@ -195,7 +196,7 @@ export function DeleteTorrentDialog({
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={changeOpen}>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="sm:max-w-2xl max-h-[90dvh] flex flex-col">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -203,8 +204,8 @@ export function DeleteTorrentDialog({
         </AlertDialogHeader>
         <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto">{body}</div>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>{t("deleteDialog.cancel")}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={isPending}>
+          <AlertDialogCancel>{t("deleteDialog.cancel")}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onConfirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

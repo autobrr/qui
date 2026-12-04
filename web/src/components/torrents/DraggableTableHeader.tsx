@@ -9,6 +9,7 @@ import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { flexRender } from "@tanstack/react-table"
 import { ChevronDown, ChevronUp } from "lucide-react"
+import { memo, useCallback } from "react"
 import { ColumnFilterPopover } from "./ColumnFilterPopover"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { centersSelectCheckbox } from "@/lib/torrent-table/row-display"
@@ -16,6 +17,7 @@ import type { ViewMode } from "@/hooks/usePersistedCompactViewState"
 import type { TorrentTableHeader } from "./tanstackTableFeatures"
 
 const TORRENT_ROW_CELL_MEASURE = "data-torrent-column-measure"
+const ColumnFilterControl = memo(ColumnFilterPopover)
 
 function escapeColumnIdForSelector(columnId: string): string {
   const cssEscape = (globalThis as unknown as { CSS?: { escape?: (id: string) => string } }).CSS?.escape
@@ -92,6 +94,8 @@ export function DraggableTableHeader({ header, columnFilters = [], viewMode = "n
   const toggleSortingHandler = column.getToggleSortingHandler()
   const trackerToggleHandler = trackerColumn?.getToggleSortingHandler()
   const columnHasActiveFilter = columnFilters.some(f => f.columnId === column.id)
+  const columnId = column.id
+  const applyFilter = useCallback((filter: ColumnFilter | null) => onFilterChange?.(columnId, filter), [onFilterChange, columnId])
   const primaryInputCanHover = useMediaQuery("(hover: hover)")
   const hideFilterUntilHover = primaryInputCanHover && !columnHasActiveFilter
   const columnFilterIconVisibilityClassName = hideFilterUntilHover ? "hidden group-hover:block focus-within:block [&:has(button[data-state=open])]:block" : undefined
@@ -148,12 +152,12 @@ export function DraggableTableHeader({ header, columnFilters = [], viewMode = "n
           </span>
           {!isSelectHeader && !isPriorityHeader && !isTrackerIconHeader && !isStatusIconHeader && onFilterChange && (
             <span className={columnFilterIconVisibilityClassName}>
-              <ColumnFilterPopover
+              <ColumnFilterControl
                 columnId={column.id}
                 columnName={columnLabel(column)}
                 columnType={getColumnType(column.id)}
                 currentFilter={columnFilters.find(f => f.columnId === column.id)}
-                onApply={(filter) => onFilterChange(column.id, filter)}
+                onApply={applyFilter}
               />
             </span>
           )}

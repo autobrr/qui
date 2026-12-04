@@ -627,7 +627,13 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                 <DialogTitle>{t("header.torrentCreationTasksTitle")}{inst ? ` — ${inst.name}` : ""}</DialogTitle>
               </DialogHeader>
               <div className="flex-1 overflow-auto">
-                <TorrentCreationTasks instanceId={unifiedTasksInstanceId} />
+                <TorrentCreationTasks
+                  instanceId={unifiedTasksInstanceId}
+                  onCreateTorrent={() => {
+                    setUnifiedTasksInstanceId(null)
+                    setUnifiedCreateTorrentInstanceId(unifiedTasksInstanceId)
+                  }}
+                />
               </div>
             </DialogContent>
           </Dialog>

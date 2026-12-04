@@ -34,4 +34,20 @@ describe("TorrentListEmptyState", () => {
     expect(screen.getByText("emptyState.noTorrents")).not.toBeNull()
     expect(screen.queryByRole("button")).toBeNull()
   })
+
+  it("offers Add torrent and the drop hint on an empty instance", async () => {
+    const onAddTorrent = vi.fn()
+    render(<TorrentListEmptyState narrowing={{ active: [], clear: vi.fn() }} onAddTorrent={onAddTorrent} showDropHint />)
+
+    expect(screen.getByText("dropZone.overlayMessage")).not.toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "emptyState.addTorrent" }))
+    expect(onAddTorrent).toHaveBeenCalledOnce()
+  })
+
+  it("keeps Add torrent away while a filter hides the torrents", () => {
+    render(<TorrentListEmptyState narrowing={{ active: ["sidebar"], clear: vi.fn() }} onAddTorrent={vi.fn()} showDropHint />)
+
+    expect(screen.queryByRole("button", { name: "emptyState.addTorrent" })).toBeNull()
+    expect(screen.queryByText("dropZone.overlayMessage")).toBeNull()
+  })
 })

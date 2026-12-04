@@ -6,9 +6,13 @@
 import i18n from "@/i18n"
 import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedSearchDecisionTrace } from "@/types"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render as renderBare, screen } from "@testing-library/react"
+import type { ReactElement } from "react"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { afterEach, expect, it, vi } from "vitest"
 import { CrossSeedDialog, type CrossSeedDialogProps } from "./CrossSeedDialog"
+
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: TooltipProvider })
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }))

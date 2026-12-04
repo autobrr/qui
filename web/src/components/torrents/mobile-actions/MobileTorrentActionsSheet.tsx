@@ -14,6 +14,8 @@ import { useReducer } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
+import { prefetchShareSettings } from "../share-prefetch"
+import { useTorrentCopyActions, type FetchTorrentField } from "../useTorrentCopyActions"
 import { MobileActionGroupList, type FlagStates } from "./MobileActionGroupList"
 import { MobilePinnedActionsTray } from "./MobilePinnedActionsTray"
 import { flagBulkAction, groupTitle, renderGroupIcon } from "./mobile-actions-meta"
@@ -48,8 +50,13 @@ export interface MobileTorrentActionsSheetProps {
   onCrossSeedSearch?: (torrent: Torrent) => void
   onManualCrossSeed?: (torrent: Torrent) => void
   supportsTorrentExport: boolean
+  supportsRenameTorrent: boolean
+  supportsSetComment: boolean
   isExporting: boolean
   onPickBulkAction: (pick: BulkActionPick) => void
+  onDeleteIntent?: () => void
+  instanceId: number
+  onFetchTorrentField?: FetchTorrentField
 }
 
 const FLAG_ACTION_IDS: readonly MobileFlagActionId[] = ["forceStart", "sequentialDownload", "autoTmm"]
@@ -71,13 +78,25 @@ export function MobileTorrentActionsSheet({
   onCrossSeedSearch,
   onManualCrossSeed,
   supportsTorrentExport,
+  supportsRenameTorrent,
+  supportsSetComment,
   isExporting,
   onPickBulkAction,
+  onDeleteIntent,
+  instanceId,
+  onFetchTorrentField,
 }: MobileTorrentActionsSheetProps) {
   const { t } = useTranslation("torrents")
   const [sheetState, dispatch] = useReducer(mobileActionsSheetReducer, INITIAL_MOBILE_ACTIONS_SHEET_STATE)
   const [pinnedActions, setPinnedActions] = useClientSetting(MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING)
   const settingsSettled = useClientSettingsSettled()
+  const copy = useTorrentCopyActions({
+    instanceId,
+    torrents: selectedTorrents,
+    isAllSelected,
+    count: effectiveSelectionCount,
+    onFetchTorrentField,
+  })
 
   const flagStates: FlagStates = {
     forceStart: getToggleSelectionState(selectedTorrents.map((item) => item.force_start), stateUnknownForSelection),
@@ -99,6 +118,10 @@ export function MobileTorrentActionsSheet({
         return Boolean(canCrossSeedSearch && onCrossSeedSearch)
       case "manualCrossSeed":
         return Boolean(onManualCrossSeed)
+      case "renameTorrent":
+        return supportsRenameTorrent
+      case "setComment":
+        return supportsSetComment
       default:
         return true
     }
@@ -114,9 +137,21 @@ export function MobileTorrentActionsSheet({
         return effectiveSelectionCount !== 1 || !singleSelectedTorrent || singleSelectedTorrent.progress < 1
       case "export":
         return isExporting
+      case "renameTorrent":
+        return effectiveSelectionCount !== 1
       default:
         return false
     }
+  }
+
+  const disabledReason = (id: MobileActionId): string | undefined => {
+    if (id === "manualCrossSeed" && effectiveSelectionCount === 1 && singleSelectedTorrent && singleSelectedTorrent.progress < 1) {
+      return t("mobileCards.actionsSheet.completeOnlyHint")
+    }
+    if (id === "renameTorrent") {
+      return t("mobileCards.actionsSheet.summaries.singleTorrentOnly")
+    }
+    return undefined
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -127,6 +162,16 @@ export function MobileTorrentActionsSheet({
   const runBulk = (pick: BulkActionPick) => {
     dispatch({ type: "reset" })
     onPickBulkAction(pick)
+  }
+
+  const handleActionIntent = (id: MobileActionId) => {
+    if (id === "share") prefetchShareSettings()
+  }
+
+  const runCopy = (copyAction: () => void) => {
+    dispatch({ type: "reset" })
+    onOpenChange(false)
+    copyAction()
   }
 
   const runAction = (id: MobileActionId) => {
@@ -195,6 +240,24 @@ export function MobileTorrentActionsSheet({
         return
       case "export":
         runBulk({ action: "export" })
+        return
+      case "renameTorrent":
+        runBulk({ action: "renameTorrent" })
+        return
+      case "setComment":
+        runBulk({ action: "setComment" })
+        return
+      case "copyName":
+        runCopy(copy.copyNames)
+        return
+      case "copyHash":
+        runCopy(copy.copyHashes)
+        return
+      case "copyFullPath":
+        runCopy(copy.copyFullPaths)
+        return
+      case "copyMagnetLink":
+        runCopy(copy.copyMagnetLinks)
         return
     }
   }
@@ -265,6 +328,7 @@ export function MobileTorrentActionsSheet({
       case "limits":
         return <span className="text-xs text-muted-foreground">{t("mobileCards.actionsSheet.summaries.limits")}</span>
       case "transfer":
+      case "edit":
         return (
           <span className="text-xs text-muted-foreground">
             {t("mobileCards.actionsSheet.summaries.actionsCount", { count: itemCount })}
@@ -318,7 +382,9 @@ export function MobileTorrentActionsSheet({
           pinnedActions={pinnedActions}
           settingsSettled={settingsSettled}
           isDisabled={isDisabled}
+          disabledReason={(id) => disabledReason(id)}
           onRunAction={runAction}
+          onActionIntent={handleActionIntent}
           onRunBulk={runBulk}
           onTogglePin={handleTogglePin}
         />
@@ -330,6 +396,8 @@ export function MobileTorrentActionsSheet({
                 key={group.id}
                 type="button"
                 onClick={() => dispatch({ type: "openGroup", group: group.id })}
+                onPointerEnter={group.items.includes("share") ? prefetchShareSettings : undefined}
+                onFocus={group.items.includes("share") ? prefetchShareSettings : undefined}
                 className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left transition-colors hover:bg-muted cursor-pointer"
               >
                 <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
@@ -356,6 +424,7 @@ export function MobileTorrentActionsSheet({
             onToggleEditPins={() => dispatch({ type: "toggleEditPins" })}
             onTogglePin={handleTogglePin}
             onRunAction={runAction}
+            onActionIntent={handleActionIntent}
             onRunBulk={runBulk}
           />
 
@@ -363,6 +432,8 @@ export function MobileTorrentActionsSheet({
             type="button"
             variant="destructive"
             onClick={() => runBulk({ action: "delete" })}
+            onPointerDown={onDeleteIntent}
+            onFocus={onDeleteIntent}
             className="mt-0.5 w-full"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />

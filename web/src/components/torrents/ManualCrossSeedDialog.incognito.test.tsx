@@ -7,6 +7,7 @@ import "@/i18n"
 import { api } from "@/lib/api"
 import { planted, plantedValuesIn } from "@/test/planted"
 import type { ManualAssembleResponse, ManualCrossSeedProposalsResponse } from "@/types"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
@@ -53,7 +54,7 @@ const preview: ManualAssembleResponse = {
 function openDialog() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
-  return render(<RouterContextProvider router={router}><QueryClientProvider client={client}><ManualCrossSeedDialog instanceId={1} open onOpenChange={() => {}} initialFile={new File(["torrent"], "pack.torrent")} /></QueryClientProvider></RouterContextProvider>)
+  return render(<RouterContextProvider router={router}><QueryClientProvider client={client}><TooltipProvider><ManualCrossSeedDialog instanceId={1} open onOpenChange={() => {}} initialFile={new File(["torrent"], "pack.torrent")} /></TooltipProvider></QueryClientProvider></RouterContextProvider>)
 }
 
 function labelText() {

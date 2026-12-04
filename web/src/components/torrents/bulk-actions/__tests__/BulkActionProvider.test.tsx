@@ -70,6 +70,7 @@ import { TorrentSelectionProvider, useTorrentSelectionContext, type TorrentSelec
 import { api } from "@/lib/api"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { resetPendingListRefetchesForTests } from "../bulk-action-requests"
+import { applyTorrentEdits, getTorrentEdits, resetTorrentEditsForTests } from "@/lib/pending-torrent-edits"
 import type { TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { EMPTY_ACTION_TARGET, hasSelection, type ActionTarget, type SelectAllTarget } from "@/lib/torrent-selection"
 import { makeFilters } from "@/test/mockFilters"
@@ -133,6 +134,24 @@ async function flush() {
   })
 }
 
+function shownRows(...hashes: string[]) {
+  return applyTorrentEdits(hashes.map(hash => makeTorrent({ hash, name: `name of ${hash}`, category: "old", state: "uploading", progress: 1 })), getTorrentEdits(), INSTANCE_ID).rows
+}
+
+function pendingRequest() {
+  let settle: { resolve: () => void; reject: (error: Error) => void } = { resolve: () => {}, reject: () => {} }
+  const promise = new Promise<never>((resolve, reject) => {
+    settle = { resolve: () => resolve(undefined as never), reject }
+  })
+  return { promise, ...settle }
+}
+
+function clickTryAgain(options: unknown) {
+  const action = typeof options === "object" && options !== null && "action" in options ? options.action : undefined
+  if (typeof action !== "object" || action === null || !("onClick" in action) || typeof action.onClick !== "function") throw new Error("no Try again")
+  action.onClick()
+}
+
 function dialogTitle() {
   return document.body.querySelector("[role=\"dialog\"] h2")?.textContent ?? null
 }
@@ -153,6 +172,7 @@ beforeEach(() => {
   stubs.confirmArgs = {}
   vi.useFakeTimers()
   resetPendingListRefetchesForTests()
+  resetTorrentEditsForTests()
   localStorage.clear()
   mockedApi.bulkAction.mockResolvedValue(undefined as never)
   mockedApi.getUnregisteredDeleteWarning.mockResolvedValue({ count: 0, trackers: [] })
@@ -192,7 +212,7 @@ describe("bulk action module - requests", () => {
     act(() => result.current.pick({ action: "topPriority" }))
     await flush()
 
-    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.topPriority/2", { description: "qbit down" })
+    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.topPriority/2", { description: "qbit down", action: expect.objectContaining({ label: "actionToasts.tryAgain" }) })
   })
 
   it("resume uses the 2000ms refetch branch", async () => {
@@ -286,7 +306,7 @@ describe("bulk action module - confirmations", () => {
     await flush()
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
 
-    clickButton("dialogs.tmm.enable")
+    clickButton("dialogs.tmm.enableCount/1")
     await flush()
     expect(mockedApi.bulkAction.mock.calls).toEqual([[0, expect.objectContaining({ action: "toggleAutoTMM", enable: true, targets: [{ instanceId: 3, hash: "shared" }] })]])
     expect(mockedToast.success).toHaveBeenCalledWith("actionToasts.success.toggleAutoTMMEnable/1")
@@ -304,16 +324,23 @@ describe("bulk action module - confirmations", () => {
     expect(mockedApi.bulkAction.mock.calls[0][1]).toMatchObject({ action: "reannounce", hashes: ["h1", "h2", "h3"] })
   })
 
-  it("leaves the confirmation open when the request fails", async () => {
-    mockedApi.bulkAction.mockRejectedValueOnce(new Error("qbit down"))
+  it("closes the confirmation and shows the new state before the server answers, and the old state when the request fails", async () => {
+    const request = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(request.promise)
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
     act(() => result.current.pick({ action: "recheck" }))
     clickButton("recheckDialog.confirm")
     await flush()
 
-    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.recheck/2", { description: "qbit down" })
-    expect(dialogTitle()).toBe("recheckDialog.title/2")
+    expect(dialogTitle()).toBeNull()
+    expect(shownRows("h1", "h2", "h3").map(row => row.state)).toEqual(["checkingUP", "checkingUP", "uploading"])
+
+    request.reject(new Error("qbit down"))
+    await flush()
+
+    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.recheck/2", { description: "qbit down", action: expect.objectContaining({ label: "actionToasts.tryAgain" }) })
+    expect(shownRows("h1", "h2").map(row => row.state)).toEqual(["uploading", "uploading"])
   })
 
   it("closes an open confirmation when the Layout publishes nothing", () => {
@@ -387,8 +414,15 @@ async function findCrossSeeds(matches: LocalCrossSeedMatch[], { tick = true } = 
   if (tick) fireEvent.click(checkbox("deleteCrossSeeds"))
 }
 
-async function confirmDelete(label = "deleteDialog.delete") {
-  clickButton(label)
+function clickDeleteConfirm() {
+  const button = Array.from(document.body.querySelectorAll("button")).find(b => b.textContent?.startsWith("deleteDialog.deleteCount"))
+  if (!button) throw new Error("no delete confirm button")
+  fireEvent.click(button)
+}
+
+async function confirmDelete(label?: string) {
+  if (label) clickButton(label)
+  else clickDeleteConfirm()
   await flush()
   await flush()
 }
@@ -489,7 +523,7 @@ describe("bulk action module - delete", () => {
     expect(countListRefetches(refetchSpy)).toBe(1)
   })
 
-  it("leaves the dialog open, the cache and the selection as they are when the delete fails", async () => {
+  it("puts the rows and the selection back and names the failure when the delete fails", async () => {
     mockedApi.bulkAction.mockRejectedValueOnce(new Error("boom"))
     const { result, queryClient } = renderModule({ actionTarget: ticks("h1", "h2") })
     act(() => result.current.dispatchSelection({ type: "tick", keys: ["h1", "h2"], checked: true }))
@@ -500,48 +534,47 @@ describe("bulk action module - delete", () => {
 
     expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.delete/2", { description: "boom" })
     expect((queryClient.getQueryData(TORRENTS_LIST_KEY) as CachedList).torrents.map(t => t.hash)).toEqual(["h1", "h2"])
+    expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h1", "h2"])
     expect(hasSelection(result.current.selection)).toBe(true)
-    expect(deleteTitle()).toBe("deleteDialog.title/2")
+    expect(deleteTitle()).toBeNull()
   })
 
-  it("keeps the dialog open while the delete runs, so Cancel and Escape do not suggest that they stop it", async () => {
-    let finish = () => {}
-    mockedApi.bulkAction.mockReturnValueOnce(new Promise(resolve => {
-      finish = () => resolve(undefined as never)
-    }))
+  it("closes the dialog and hides the rows at once when the files stay, and keeps them hidden after the server answers", async () => {
+    const request = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(request.promise)
+    const { result } = renderModule({ actionTarget: ticks("h1") })
+    act(() => result.current.dispatchSelection({ type: "tick", keys: ["h1"], checked: true }))
+
+    act(() => result.current.pick({ action: "delete" }))
+    clickDeleteConfirm()
+
+    expect(deleteTitle()).toBeNull()
+    expect(hasSelection(result.current.selection)).toBe(false)
+    expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h2"])
+
+    request.resolve()
+    await flush()
+    await flush()
+    expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h2"])
+  })
+
+  it("keeps the rows of a delete with files on screen until the server confirmed it", async () => {
+    const request = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(request.promise)
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
     act(() => result.current.pick({ action: "delete" }))
-    await confirmDelete()
-    clickButton("deleteDialog.cancel")
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
-    await flush()
-    expect(deleteTitle()).toBe("deleteDialog.title/1")
+    fireEvent.click(checkbox("deleteFiles"))
+    clickButton("deleteDialog.deleteCountWithFiles/1")
 
-    finish()
-    await flush()
     expect(deleteTitle()).toBeNull()
-  })
+    expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h1", "h2"])
 
-  it("locks the delete options while the delete runs, so the dialog shows the choices that the request carries", async () => {
-    let finish = () => {}
-    mockedApi.bulkAction.mockReturnValueOnce(new Promise(resolve => {
-      finish = () => resolve(undefined as never)
-    }))
-    const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [makeTorrent({ hash: "a", tags: "cross-seed" })] }
-    const { result } = renderModule({ actionTarget })
-
-    act(() => result.current.pick({ action: "delete" }))
-    await findCrossSeeds([crossSeedMatch({ hash: "cs1" })])
-    await confirmDelete()
-    const options = ["deleteFiles", "deleteCrossSeeds", "blockCrossSeeds"]
-    options.forEach(id => fireEvent.click(checkbox(id)))
-
-    expect(options.map(id => checkbox(id).getAttribute("aria-checked"))).toEqual(["false", "true", "false"])
-
-    finish()
+    request.resolve()
     await flush()
-    expect(deleteTitle()).toBeNull()
+    await flush()
+    expect(mockedApi.bulkAction.mock.calls[0][1]).toMatchObject({ action: "delete", deleteFiles: true })
+    expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h2"])
   })
 
   it("starts each open with \"also delete cross-seeds\" cleared and no cross-seed result", async () => {
@@ -591,7 +624,7 @@ describe("bulk action module - delete", () => {
 
     act(() => result.current.pick({ action: "delete" }))
     await findCrossSeeds([crossSeedMatch({ hash: "cs1" }), crossSeedMatch({ instanceId: 9, hash: "cs2" })])
-    await confirmDelete("deleteDialog.deleteCount/52")
+    await confirmDelete("deleteDialog.deleteCountWithFiles/52")
 
     expect(mockedApi.getDeleteCrossSeeds).toHaveBeenCalledWith(INSTANCE_ID, { selectAll: true, ...scope }, expect.any(AbortSignal))
     expect(mockedApi.bulkAction.mock.calls).toEqual([
@@ -660,7 +693,7 @@ describe("bulk action module - delete", () => {
       const { result, refetchSpy } = renderModule({ instanceId: ALL_INSTANCES_ID, actionTarget })
 
       act(() => result.current.pick({ action: "delete" }))
-      await confirmDelete(actionTarget.kind === "selectAll" ? "deleteDialog.deleteCount/50" : "deleteDialog.delete")
+      await confirmDelete(actionTarget.kind === "selectAll" ? "deleteDialog.deleteCount/50" : "deleteDialog.deleteCount/2")
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2000)
       })
@@ -781,9 +814,36 @@ describe("bulk action module - recently unregistered warning", () => {
 
     expect(mockedApi.getUnregisteredDeleteWarning.mock.calls).toEqual([[INSTANCE_ID, { targets: [{ instanceId: INSTANCE_ID, hash: "h1" }, { instanceId: INSTANCE_ID, hash: "h2" }] }, expect.anything()]])
     expect(document.body.textContent).not.toContain("unregisteredWarning")
-    expect(deleteButton("deleteDialog.delete").disabled).toBe(false)
+    expect(deleteButton("deleteDialog.deleteCount/2").disabled).toBe(false)
     await confirmDelete()
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "delete", hashes: ["h1", "h2"] })]])
+  })
+
+  it("reads the warning when the user aims at Delete, so the open dialog asks no second time", async () => {
+    mockedApi.getUnregisteredDeleteWarning.mockResolvedValue({ count: 0, trackers: [] })
+    const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
+
+    act(() => result.current.warm("delete"))
+    await flush()
+    expect(mockedApi.getUnregisteredDeleteWarning).toHaveBeenCalledTimes(1)
+
+    act(() => result.current.pick({ action: "delete" }))
+    await flush()
+    expect(mockedApi.getUnregisteredDeleteWarning).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { name: "keeps a slot for the warning while it loads when a target is unregistered at its tracker", health: "unregistered" as const, slot: true },
+    { name: "keeps no slot for the warning while it loads when each target is registered", health: undefined, slot: false },
+  ])("$name", async ({ health, slot }) => {
+    mockedApi.getUnregisteredDeleteWarning.mockReturnValue(new Promise(() => {}))
+    const previewTorrents = [makeTorrent({ hash: "h1" }), makeTorrent({ hash: "h2", tracker_health: health })]
+    const { result } = renderModule({ actionTarget: { kind: "ticks", hashes: ["h1", "h2"], count: 2, previewTorrents } })
+
+    act(() => result.current.pick({ action: "delete" }))
+    await flush()
+
+    expect(document.body.querySelector("[data-slot=skeleton]") !== null).toBe(slot)
   })
 
   it("asks nothing while Delete is closed", async () => {
@@ -880,21 +940,28 @@ describe("bulk action module - dialogs with values", () => {
     expect(dialogValues("category")).toBe("1 [] true true \"\"")
   })
 
-  it("sets the category of the dialog, closes on success, and stays open on a failure", async () => {
-    mockedApi.bulkAction.mockRejectedValueOnce(new Error("qbit down"))
+  it("sets the category of the dialog, closes and shows it on the rows before the server answers, and puts the old category back on a failure", async () => {
+    const failing = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(failing.promise)
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
     act(() => result.current.pick({ action: "setCategory" }))
     confirmDialog("category", "movies")
     await flush()
-    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.setCategory/2", { description: "qbit down" })
-    expect(dialogTitle()).toBe("category")
+    expect(dialogTitle()).toBeNull()
+    expect(shownRows("h1", "h2", "h3").map(row => row.category)).toEqual(["movies", "movies", "old"])
 
+    failing.reject(new Error("qbit down"))
+    await flush()
+    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.setCategory/2", { description: "qbit down", action: expect.objectContaining({ label: "actionToasts.tryAgain" }) })
+    expect(shownRows("h1", "h2").map(row => row.category)).toEqual(["old", "old"])
+
+    act(() => result.current.pick({ action: "setCategory" }))
     confirmDialog("category", "movies")
     await flush()
     expect(mockedApi.bulkAction.mock.calls[1]).toEqual([INSTANCE_ID, expect.objectContaining({ action: "setCategory", category: "movies", hashes: ["h1", "h2"] })])
     expect(mockedToast.success).toHaveBeenCalledWith("actionToasts.success.setCategory/2")
-    expect(dialogTitle()).toBeNull()
+    expect(shownRows("h1").map(row => row.category)).toEqual(["movies"])
   })
 
   it("sets the category of the submenu at once", async () => {
@@ -907,14 +974,12 @@ describe("bulk action module - dialogs with values", () => {
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "setCategory", category: "", hashes: ["h1"] })]])
   })
 
-  it("opens the warning before the location dialog, then sets the location with the 1000ms refetch", async () => {
+  it("opens the location dialog at once, then sets the location with the 1000ms refetch", async () => {
     const capabilities = { supportsSetLocation: true } as unknown as NonNullable<typeof LIST_FACTS.capabilities>
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1"), listFacts: { ...LIST_FACTS, capabilities } })
 
     act(() => result.current.pick({ action: "setLocation" }))
-    expect(dialogTitle()).toBe("dialogs.locationWarning.title/1")
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
-    clickButton("dialogs.locationWarning.continue")
     expect(dialogValues("location")).toBe(`1 ${INSTANCE_ID} {"supportsSetLocation":true} "/downloads"`)
 
     confirmDialog("location", "/data/new")
@@ -973,27 +1038,25 @@ describe("bulk action module - dialogs with values", () => {
     expect(dialogTitle()).toBeNull()
   })
 
-  it("stays pending until both speed-limit requests settle", async () => {
-    let finishUpload: () => void = () => {}
-    mockedApi.bulkAction
-      .mockImplementationOnce(() => new Promise(resolve => { finishUpload = () => resolve(undefined as never) }))
-      .mockResolvedValueOnce(undefined as never)
+  it("closes the speed limits at once, shows both limits on the row, and leaves the other actions usable while the requests run", async () => {
+    const upload = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(upload.promise).mockResolvedValueOnce(undefined as never)
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
     act(() => result.current.pick({ action: "setSpeedLimits" }))
     confirmDialog("speedLimits", 100, 200)
-    await flush()
-
-    expect(result.current.isPending).toBe(true)
-
-    await act(async () => finishUpload())
+    expect(dialogTitle()).toBeNull()
     await flush()
 
     expect(result.current.isPending).toBe(false)
-    expect(dialogTitle()).toBeNull()
+    expect(shownRows("h1").map(row => [row.up_limit, row.dl_limit])).toEqual([[102400, 204800]])
+
+    upload.resolve()
+    await flush()
+    expect(mockedApi.bulkAction.mock.calls.map(call => call[1].action)).toEqual(["setUploadLimit", "setDownloadLimit"])
   })
 
-  it("leaves the speed limits open when one request fails", async () => {
+  it("names the speed limit that failed and takes only that limit off the row again", async () => {
     mockedApi.bulkAction.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error("qbit down"))
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
@@ -1001,8 +1064,8 @@ describe("bulk action module - dialogs with values", () => {
     confirmDialog("speedLimits", 100, 200)
     await flush()
 
-    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.setDownloadLimit/1", { description: "qbit down" })
-    expect(dialogTitle()).toBe("speedLimits")
+    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.setDownloadLimit/1", { description: "qbit down", action: expect.objectContaining({ label: "actionToasts.tryAgain" }) })
+    expect(shownRows("h1").map(row => [row.up_limit, row.dl_limit])).toEqual([[102400, makeTorrent({ hash: "h1" }).dl_limit]])
   })
 
   it("shows the comment of one torrent from its instance, and sends the comment", async () => {
@@ -1017,6 +1080,39 @@ describe("bulk action module - dialogs with values", () => {
     expect(mockedApi.bulkAction.mock.calls).toEqual([[0, expect.objectContaining({ action: "setComment", comment: "note", targets: [{ instanceId: 3, hash: "a" }] })]])
     expect(mockedToast.success).toHaveBeenCalledWith("actionToasts.success.setComment/1")
     expect(dialogTitle()).toBeNull()
+  })
+
+  it("shows the new comment in the details of the torrent before the server answers, and the old one when the request fails", async () => {
+    const request = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(request.promise)
+    const torrent = { ...makeTorrent({ hash: "a" }), instanceId: 3 }
+    const { result, queryClient } = renderModule({ instanceId: ALL_INSTANCES_ID, actionTarget: pairs([{ instanceId: 3, hash: "a" }], [torrent]) })
+    const propertiesKey = ["torrent-properties", 3, "a"]
+    queryClient.setQueryData(propertiesKey, { comment: "old" })
+    const comment = () => (queryClient.getQueryData(propertiesKey) as { comment: string }).comment
+
+    act(() => result.current.pick({ action: "setComment" }))
+    confirmDialog("comment", "note")
+    await flush()
+    expect(comment()).toBe("note")
+
+    request.reject(new Error("qbit down"))
+    await flush()
+    expect(comment()).toBe("old")
+  })
+
+  it("sends the same request again from Try again of the failure toast", async () => {
+    mockedApi.bulkAction.mockRejectedValueOnce(new Error("qbit down")).mockResolvedValueOnce(undefined as never)
+    const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
+
+    act(() => result.current.pick({ action: "setCategory" }))
+    confirmDialog("category", "movies")
+    await flush()
+    act(() => clickTryAgain(mockedToast.error.mock.calls[0][1]))
+    await flush()
+    expect(mockedApi.bulkAction.mock.calls).toHaveLength(2)
+    expect(mockedApi.bulkAction.mock.calls[1]).toEqual(mockedApi.bulkAction.mock.calls[0])
+    expect(mockedToast.success).toHaveBeenCalledWith("actionToasts.success.setCategory/2")
   })
 
   it("opens the Transfer dialog for one torrent on its instance", () => {
@@ -1080,16 +1176,22 @@ describe("bulk action module - dialogs with values", () => {
     expect(dialogTitle()).toBe("rename")
   })
 
-  it("leaves the rename open when the request fails", async () => {
-    mockedApi.renameTorrent.mockRejectedValueOnce(new Error("taken"))
+  it("closes the rename and shows the new name before the server answers, and the old name when the request fails", async () => {
+    const request = pendingRequest()
+    mockedApi.renameTorrent.mockReturnValueOnce(request.promise)
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
     act(() => result.current.pick({ action: "renameTorrent" }))
     confirmDialog("rename", "new")
     await flush()
+    expect(dialogTitle()).toBeNull()
+    expect(shownRows("h1").map(row => row.name)).toEqual(["new"])
 
-    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.renameTorrentFailed")
-    expect(dialogTitle()).toBe("rename")
+    request.reject(new Error("taken"))
+    await flush()
+
+    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.renameTorrentFailed", { action: expect.objectContaining({ label: "actionToasts.tryAgain" }) })
+    expect(shownRows("h1").map(row => row.name)).toEqual(["name of h1"])
   })
 })
 
