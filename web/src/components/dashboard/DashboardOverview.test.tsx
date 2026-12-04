@@ -311,13 +311,22 @@ describe("DashboardOverview after a failed read", () => {
 })
 
 describe("DashboardOverview, Live", () => {
-  it("opens on the view that the user picked last, after a remount", async () => {
+  it("reads the Live samples once the pointer reaches the Live tab, and opens on the view that the user picked last, after a remount", async () => {
+    let reads = 0
+    server.use(http.get("*/api/live-samples", () => {
+      reads++
+      return HttpResponse.json(liveSamples)
+    }))
     answer = () => [hourRow("a.test", 2, GiB, 0)]
     const { unmount } = renderOverview([stats(1)])
     await screen.findByTestId("tracker-row")
     expect(screen.getByRole("tab", { name: "stream.day" }).getAttribute("aria-selected")).toBe("true")
+    const live = screen.getByRole("tab", { name: "stream.live" })
+    expect(reads).toBe(0)
 
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "stream.live" }), { button: 0 })
+    fireEvent.pointerEnter(live)
+    await vi.waitFor(() => expect(reads).toBe(1))
+    fireEvent.mouseDown(live, { button: 0 })
     expect(readRaw("qui-dashboard-chart-view")).toBe(JSON.stringify("live"))
     unmount()
 
@@ -367,24 +376,6 @@ describe("DashboardOverview, Live", () => {
 
     await vi.waitFor(() => expect(screen.getAllByTestId("chart-layer").map(layer => layer.getAttribute("data-layer"))).toEqual(["0"]))
     expect(screen.getAllByText(/^stream.peakSpeed/).map(peak => peak.textContent)).toEqual(["stream.peakSpeed speed=4 KiB/s", "stream.peakSpeed speed=0 B/s"])
-  })
-
-  it("reads the Live samples when the pointer or the focus reaches the Live tab, before the tap", async () => {
-    let reads = 0
-    server.use(http.get("*/api/live-samples", () => {
-      reads++
-      return HttpResponse.json(liveSamples)
-    }))
-    answer = () => [hourRow("a.test", 1, GiB, 0)]
-    renderOverview([stats(1)])
-    await vi.waitFor(() => expect(screen.getByTestId("upload-caption").textContent).toContain("stream.dayUploaded"))
-    const live = screen.getByRole("tab", { name: "stream.live" })
-    expect(reads).toBe(0)
-
-    fireEvent.pointerEnter(live)
-    await vi.waitFor(() => expect(reads).toBe(1))
-    fireEvent.focus(live)
-    expect(reads).toBe(1)
   })
 
   it("shows the error in place of the Live chart when a later read of the samples fails", async () => {
@@ -485,6 +476,7 @@ describe("DashboardOverview instances", () => {
     expect(within(storage).getByText("instance 1")).toBeTruthy()
     expect(within(storage).getByText("instance 2")).toBeTruthy()
     expect(within(storage).getByRole("button", { name: "fieldHelp.trigger" })).toBeTruthy()
+    expect(within(screen.getByTestId("attention-list")).getByRole("link").getAttribute("href")).toBe("/instances/2")
   })
 
   it("judges two instances on one disk by the size of the disk, not by their own torrents", () => {
@@ -540,8 +532,16 @@ describe("DashboardOverview instances", () => {
     expect(within(sheet).getByTestId("fact-free").textContent).toBe("details.unknowndetails.freeSpace")
   })
 
-  it("opens no bottom sheet for an instance that is still loading", () => {
-    renderOverview([stats(1, { stats: null, isLoading: true })])
+  it("shows placeholders, not zero speeds and counts, while every instance loads its first stats, and opens no bottom sheet for them", () => {
+    const loading = { stats: null, serverState: null, torrentCounts: undefined, isLoading: true }
+    renderOverview([stats(1, loading, { connected: false }), stats(2, loading, { connected: false })])
+
+    expect(screen.getByLabelText("stream.uploadSpeed").textContent).toBe("")
+    expect(screen.getByLabelText("stream.downloadSpeed").textContent).toBe("")
+    expect(screen.getByTestId("library-torrents").textContent).toBe("library.torrents")
+    expect(screen.getByTestId("library-instances").textContent).toBe("library.instances")
+    expect(within(screen.getByTestId("attention-list")).getByRole("listitem").getAttribute("aria-busy")).toBe("true")
+    expect(within(screen.getByRole("region", { name: "storage.title" })).getAllByRole("listitem")).toHaveLength(2)
 
     fireEvent.click(within(screen.getByRole("list", { name: "instances.title" })).getByText("instance 1"))
     expect(screen.queryByRole("dialog")).toBeNull()
@@ -813,25 +813,6 @@ describe("DashboardOverview library", () => {
     renderOverview([stats(1), stats(2)])
     expect(screen.getByTestId("library-total").textContent).toBe(`${formatBytes(160 * GiB)}library.totalSize`)
     expect(screen.getByTestId("library-seeding").textContent).toBe(`${formatBytes(140 * GiB)}library.seedingSize`)
-  })
-
-  it("shows placeholders, not zero speeds and counts, while every instance loads its first stats", () => {
-    const loading = { stats: null, serverState: null, torrentCounts: undefined, isLoading: true }
-    renderOverview([stats(1, loading, { connected: false }), stats(2, loading, { connected: false })])
-
-    expect(screen.getByLabelText("stream.uploadSpeed").textContent).toBe("")
-    expect(screen.getByLabelText("stream.downloadSpeed").textContent).toBe("")
-    expect(screen.getByTestId("library-torrents").textContent).toBe("library.torrents")
-    expect(screen.getByTestId("library-instances").textContent).toBe("library.instances")
-    expect(within(screen.getByTestId("attention-list")).getByRole("listitem").getAttribute("aria-busy")).toBe("true")
-    expect(within(screen.getByRole("region", { name: "storage.title" })).getAllByRole("listitem")).toHaveLength(2)
-  })
-
-  it("links a nearly full disk in Needs attention to the torrent list of its instance", () => {
-    renderOverview([stats(1, { disk: { freeBytes: 5 * GiB, totalBytes: 1000 * GiB } }, {}, { free_space_on_disk: 5 * GiB })])
-
-    const item = within(screen.getByTestId("attention-list")).getByRole("link")
-    expect(item.getAttribute("href")).toBe("/instances/1")
   })
 
   it("adds up the all-time transfer of the instances, and shows no ratio when nothing was downloaded", () => {

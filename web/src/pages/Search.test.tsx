@@ -240,23 +240,7 @@ describe("Search", () => {
     expect(sent(1).cache_mode).toBe("bypass")
   })
 
-  it("shows the last results at once on a return to the page, without a new search", async () => {
-    api.listTorznabIndexers.mockResolvedValue([indexer(1)])
-    api.getRecentTorznabSearches.mockResolvedValue([])
-    api.searchTorznab.mockResolvedValue(found)
-    const client = renderSearch()
-
-    await searchFor("Sample Film 2023")
-    await screen.findByText(found.results[0].title)
-    cleanup()
-    renderSearch(client)
-
-    expect(await screen.findByText(found.results[0].title)).toBeTruthy()
-    expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Search Query" }).value).toBe("Sample Film 2023")
-    expect(api.searchTorznab).toHaveBeenCalledTimes(1)
-  })
-
-  it("keeps the indexers of the last search on a return to the page, so a new search asks the same ones", async () => {
+  it("shows the last results at once on a return to the page, without a new search, and keeps their indexers for the next search", async () => {
     api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
     api.getRecentTorznabSearches.mockResolvedValue([{ ...recent, indexerIds: [2] }])
     api.searchTorznab.mockResolvedValue(found)
@@ -268,6 +252,8 @@ describe("Search", () => {
     renderSearch(client)
 
     await screen.findByText(found.results[0].title)
+    expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Search Query" }).value).toBe("Sample Film 2023")
+    expect(api.searchTorznab).toHaveBeenCalledTimes(1)
     fireEvent.submit(screen.getByRole("search"))
     await waitFor(() => expect(api.searchTorznab).toHaveBeenCalledTimes(2))
     expect(sent(1).indexer_ids).toEqual([2])

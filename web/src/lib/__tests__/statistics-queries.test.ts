@@ -11,29 +11,19 @@ import { chartQuery, heldPresetPeriod, transferRowsKey } from "@/lib/statistics-
 const START = Date.UTC(2026, 5, 10, 12, 0, 0)
 
 describe("heldPresetPeriod", () => {
-  it("gives the same period and query key while the period is younger than a history write", () => {
-    const first = heldPresetPeriod("7d", new Date(START))
-    const later = heldPresetPeriod("7d", new Date(START + HISTORY_WRITE_MS - 1))
+  it("holds one period and query key for each preset until a history write has passed, then gives a new one", () => {
+    const first = heldPresetPeriod("30d", new Date(START))
+    const day = heldPresetPeriod("24h", new Date(START + 1000))
+    const later = heldPresetPeriod("30d", new Date(START + HISTORY_WRITE_MS - 1))
+    const next = heldPresetPeriod("30d", new Date(START + HISTORY_WRITE_MS))
 
     expect(later).toBe(first)
     expect(transferRowsKey(1, chartQuery(later))).toEqual(transferRowsKey(1, chartQuery(first)))
-  })
-
-  it("gives a new period and query key once a history write has passed", () => {
-    const first = heldPresetPeriod("30d", new Date(START))
-    const next = heldPresetPeriod("30d", new Date(START + HISTORY_WRITE_MS))
-
+    expect(day.to.getTime()).toBe(START + 1000)
+    expect(heldPresetPeriod("24h", new Date(START + 2000))).toBe(day)
     expect(next).not.toBe(first)
     expect(next.to.getTime()).toBe(START + HISTORY_WRITE_MS)
     expect(transferRowsKey(1, chartQuery(next))).not.toEqual(transferRowsKey(1, chartQuery(first)))
-  })
-
-  it("holds one period for each preset", () => {
-    const day = heldPresetPeriod("24h", new Date(START))
-    const year = heldPresetPeriod("1y", new Date(START + 1000))
-
-    expect(heldPresetPeriod("24h", new Date(START + 2000))).toBe(day)
-    expect(year.to.getTime()).toBe(START + 1000)
   })
 
   it("gives a new period when the clock moved back before the held one", () => {
