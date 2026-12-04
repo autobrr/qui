@@ -178,6 +178,25 @@ describe("Problem report entry points", () => {
   })
 })
 
+describe("Report a problem in a menu", () => {
+  const menu = entryPoints[1]
+
+  it.each([
+    { how: "a hover", act: (item: HTMLElement) => fireEvent.pointerEnter(item) },
+    { how: "focus", act: (item: HTMLElement) => fireEvent.focus(item) },
+  ])("starts loading the facts on $how, before the pick", async ({ act: reach }) => {
+    serve(on)
+    loadClientSettings()
+    const queryClient = mount(menu.node)
+
+    const item = await screen.findByRole("menuitem", { name: "Report a problem" })
+    expect(queryClient.getQueryState(["problem-reports", "facts", "menu", null])).toBeUndefined()
+    reach(item)
+
+    await waitFor(() => expect(queryClient.getQueryState(["problem-reports", "facts", "menu", null])?.status).toBe("success"))
+  })
+})
+
 describe("useProblemReportsAvailable", () => {
   function availability() {
     const queryClient = newQueryClient()

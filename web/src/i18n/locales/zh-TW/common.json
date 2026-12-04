@@ -54,7 +54,8 @@
         "unsupported": "請選擇 PNG、JPEG 或 WebP 圖片。",
         "unreadable": "qui 無法讀取這張圖片。",
         "tooLarge": "圖片大於 10 MB。"
-      }
+      },
+      "signInFirst": "登入後可附加圖片"
     },
     "subject": {
       "notice": "系統通知",
@@ -78,7 +79,6 @@
     "view": "檢視",
     "whatGetsSent": "將傳送的內容",
     "whatGetsSentNote": "由 qui 自動填寫。在你傳送回報之前，不會有任何內容離開 qui。",
-    "loadingFacts": "正在載入回報詳細資料...",
     "factsFailed": "無法載入回報詳細資料：{{message}}",
     "facts": {
       "version": "版本",
@@ -207,7 +207,9 @@
       "deleteFailed": "無法刪除回報：{{message}}",
       "empty": "沒有已傳送的回報。",
       "back": "返回回報"
-    }
+    },
+    "sendingWithImage": "正在傳送（含圖片）",
+    "sendingPercent": "正在傳送圖片… {{percent}}%"
   },
   "header": {
     "currentInstance": "目前實例：{{name}}。點選切換實例。",
@@ -369,7 +371,8 @@
     "switchedToMode": "已切換到{{mode}}模式",
     "switchedToTheme": "已切換到{{theme}}主題",
     "switchedToThemeVariation": "已切換到{{theme}}主題（{{variation}}）",
-    "premiumThemeError": "此主題需要授權。請前往設定 > 主題啟用授權。"
+    "premiumThemeError": "此主題需要授權。請前往設定 > 主題啟用授權。",
+    "unlockThemes": "解鎖主題"
   },
   "updateBanner": {
     "updateAvailable": "有可用更新",
@@ -539,7 +542,9 @@
   "databaseShrink": {
     "done": "資料庫檔案已從 {{before}} 壓縮至 {{after}}",
     "nextStart": "壓縮將在 qui 下次啟動時執行",
-    "failed": "無法要求壓縮"
+    "failed": "無法要求壓縮",
+    "overlayTitle": "正在壓縮資料庫…",
+    "overlayDetail": "資料庫較大時可能需要幾分鐘。qui 再次回應後頁面會重新載入。"
   },
   "pageVersion": {
     "updated": "qui 現在是 {{version}}",
@@ -645,7 +650,8 @@
       "help": "您的贊助者金鑰會顯示在結帳頁面上，也在附有收據的電子郵件中。",
       "label": "贊助者金鑰",
       "submit": "新增金鑰",
-      "back": "返回"
+      "back": "返回",
+      "activating": "正在啟用…"
     },
     "ended": "此伺服器上的贊助者金鑰已失效。qui 每天都會重新檢查。如果您的支援已結束，您的主題授權仍會保留。請在<portal>授權門戶</portal>中找到它的金鑰，然後在設定的主題頁中新增。",
     "removeKey": "從此伺服器移除贊助者金鑰",
@@ -671,6 +677,11 @@
       "hiddenToastDescription": "qui 不會再詢問。可在設定的應用頁中恢復捷徑。",
       "notForYou": "不感興趣？<reminder>關閉年度提醒</reminder>，或<heart>隱藏愛心</heart>。可在設定中恢復兩者。",
       "notForYouHeart": "不感興趣？<heart>隱藏愛心</heart>。可在設定中恢復。"
+    },
+    "removeKeyConfirm": {
+      "title": "移除支持者金鑰？",
+      "description": "在你重新新增金鑰之前，此伺服器將失去支持者權限。",
+      "confirm": "移除支持者金鑰"
     }
   },
   "labels": {

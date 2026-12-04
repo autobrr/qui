@@ -54,7 +54,8 @@
         "unsupported": "PNG, JPEG 또는 WebP 이미지를 선택하세요.",
         "unreadable": "qui가 이 이미지를 읽지 못했습니다.",
         "tooLarge": "이미지가 10MB보다 큽니다."
-      }
+      },
+      "signInFirst": "이미지를 첨부하려면 로그인하세요"
     },
     "subject": {
       "notice": "시스템 알림",
@@ -78,7 +79,6 @@
     "view": "보기",
     "whatGetsSent": "전송되는 내용",
     "whatGetsSentNote": "qui가 이 항목을 채웁니다. 신고를 보내기 전에는 아무것도 qui 밖으로 나가지 않습니다.",
-    "loadingFacts": "세부 정보를 불러오는 중...",
     "factsFailed": "세부 정보를 불러오지 못했습니다: {{message}}",
     "facts": {
       "version": "버전",
@@ -207,7 +207,9 @@
       "deleteFailed": "신고를 삭제하지 못했습니다: {{message}}",
       "empty": "보낸 신고가 없습니다.",
       "back": "신고로 돌아가기"
-    }
+    },
+    "sendingWithImage": "이미지와 함께 보내는 중",
+    "sendingPercent": "이미지 보내는 중… {{percent}}%"
   },
   "header": {
     "currentInstance": "현재 인스턴스: {{name}}. 클릭하여 인스턴스를 전환합니다.",
@@ -369,7 +371,8 @@
     "switchedToMode": "{{mode}} 모드로 전환했습니다",
     "switchedToTheme": "{{theme}} 테마로 전환했습니다",
     "switchedToThemeVariation": "{{theme}} 테마({{variation}})로 전환했습니다",
-    "premiumThemeError": "이 테마에는 라이선스가 필요합니다. 설정 → 테마에서 라이선스를 활성화하세요."
+    "premiumThemeError": "이 테마에는 라이선스가 필요합니다. 설정 → 테마에서 라이선스를 활성화하세요.",
+    "unlockThemes": "테마 잠금 해제"
   },
   "updateBanner": {
     "updateAvailable": "업데이트 사용 가능",
@@ -539,7 +542,9 @@
   "databaseShrink": {
     "done": "데이터베이스 파일을 {{before}}에서 {{after}}(으)로 축소했습니다",
     "nextStart": "축소는 qui가 다음에 시작할 때 실행됩니다",
-    "failed": "축소를 요청하지 못했습니다"
+    "failed": "축소를 요청하지 못했습니다",
+    "overlayTitle": "데이터베이스 축소 중…",
+    "overlayDetail": "데이터베이스가 크면 몇 분 걸릴 수 있습니다. qui가 다시 응답하면 페이지가 새로 고쳐집니다."
   },
   "pageVersion": {
     "updated": "qui가 이제 {{version}}입니다",
@@ -645,7 +650,8 @@
       "help": "후원자 키는 결제 페이지와 영수증 이메일에 있습니다.",
       "label": "후원자 키",
       "submit": "키 추가",
-      "back": "뒤로"
+      "back": "뒤로",
+      "activating": "활성화 중…"
     },
     "ended": "이 서버의 후원자 키가 더 이상 유효하지 않습니다. qui는 매일 키를 다시 확인합니다. 후원이 끝났다면 테마 라이선스는 그대로 남아 있습니다. <portal>라이선스 포털</portal>에서 라이선스 키를 찾아 설정의 테마에서 추가하세요.",
     "removeKey": "이 서버에서 후원자 키 제거",
@@ -671,6 +677,11 @@
       "hiddenToastDescription": "qui가 더 이상 묻지 않습니다. 설정의 애플리케이션에서 바로가기를 다시 표시할 수 있습니다.",
       "notForYou": "관심 없으신가요? <reminder>연간 알림 끄기</reminder> 또는 <heart>하트 숨기기</heart>. 설정에서 둘 다 되돌릴 수 있습니다.",
       "notForYouHeart": "관심 없으신가요? <heart>하트 숨기기</heart>. 설정에서 되돌릴 수 있습니다."
+    },
+    "removeKeyConfirm": {
+      "title": "후원자 키를 제거하시겠습니까?",
+      "description": "키를 다시 추가할 때까지 이 서버는 후원자 권한을 잃습니다.",
+      "confirm": "후원자 키 제거"
     }
   },
   "labels": {

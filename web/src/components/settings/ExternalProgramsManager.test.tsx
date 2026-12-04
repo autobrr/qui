@@ -12,6 +12,7 @@ import type { ExternalProgram, ExternalProgramPayload } from "@/types"
 const mocks = vi.hoisted(() => ({
   listExternalPrograms: vi.fn(),
   updateExternalProgram: vi.fn(),
+  deleteExternalProgram: vi.fn(),
 }))
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -20,14 +21,24 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock("@/lib/api", () => ({
-  APIError: class extends Error {},
+  APIError: class extends Error {
+    status: number
+    data: unknown
+    constructor(message: string, status: number, data: unknown) {
+      super(message)
+      this.status = status
+      this.data = data
+    }
+  },
   api: {
     listExternalPrograms: mocks.listExternalPrograms,
     updateExternalProgram: mocks.updateExternalProgram,
+    deleteExternalProgram: mocks.deleteExternalProgram,
   },
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { APIError } from "@/lib/api"
 import { ExternalProgramsManager } from "./ExternalProgramsManager"
 
 const PROGRAM: ExternalProgram = {
@@ -101,5 +112,43 @@ describe("ExternalProgramsManager", () => {
 
     await waitFor(() => expect(mocks.updateExternalProgram).toHaveBeenCalledTimes(2))
     expect(sentPayloads()[1]).toMatchObject({ name: "New name", enabled: false })
+  })
+})
+
+describe("ExternalProgramsManager delete", () => {
+  it("drops the program at once and brings it back when the server refuses", async () => {
+    mocks.listExternalPrograms.mockResolvedValueOnce([PROGRAM]).mockReturnValue(new Promise(() => {}))
+    let refuse: (error: Error) => void = () => {}
+    mocks.deleteExternalProgram.mockReturnValue(new Promise((_resolve, reject) => { refuse = reject }))
+    renderManager()
+
+    fireEvent.click(await screen.findByRole("button", { name: "externalPrograms.delete" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "externalPrograms.deleteConfirm" }))
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    await waitFor(() => expect(screen.queryByText("Old name")).toBeNull())
+    await waitFor(() => expect(mocks.deleteExternalProgram).toHaveBeenCalledWith(1, false))
+    refuse(new Error("refused"))
+    expect(await screen.findByText("Old name")).toBeTruthy()
+  })
+
+  it("lists the automations that use the program when the server refuses, and deletes on Delete anyway", async () => {
+    mocks.listExternalPrograms.mockResolvedValueOnce([PROGRAM]).mockReturnValue(new Promise(() => {}))
+    mocks.deleteExternalProgram
+      .mockRejectedValueOnce(new APIError("in use", 409, { automations: [{ id: 7, instanceId: 1, name: "Run on complete" }] }))
+      .mockResolvedValueOnce(undefined)
+    renderManager()
+
+    fireEvent.click(await screen.findByRole("button", { name: "externalPrograms.delete" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "externalPrograms.deleteConfirm" }))
+
+    const conflict = await screen.findByRole("alertdialog")
+    expect(await within(conflict).findByText("Run on complete")).toBeTruthy()
+    expect(within(conflict).getByText("externalPrograms.deleteConflictIntro")).toBeTruthy()
+    expect(screen.getByText("Old name")).toBeTruthy()
+
+    fireEvent.click(within(conflict).getByRole("button", { name: "externalPrograms.deleteAnyway" }))
+    await waitFor(() => expect(mocks.deleteExternalProgram).toHaveBeenLastCalledWith(1, true))
+    await waitFor(() => expect(screen.queryByText("Old name")).toBeNull())
   })
 })

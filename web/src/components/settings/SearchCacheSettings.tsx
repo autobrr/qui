@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -12,24 +12,20 @@ import { toast } from "sonner"
 import { Facts } from "@/components/kit/Facts"
 import { Field } from "@/components/kit/Field"
 import { Section } from "@/components/kit/Section"
+import { searchCacheStatsQuery } from "@/components/settings/tab-queries"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
 import { cn, formatBytes } from "@/lib/utils"
+import type { TorznabSearchCacheStats } from "@/types"
 
-const STATS_QUERY_KEY = ["torznab", "search-cache", "stats"] as const
 const TORZNAB_CACHE_MIN_TTL_MINUTES = 1440
 
 export function TorznabSearchCachePanel() {
   const { t } = useTranslation("settings")
   const { formatDate } = useDateTimeFormatters()
-  const statsQuery = useQuery({
-    queryKey: STATS_QUERY_KEY,
-    queryFn: () => api.getTorznabSearchCacheStats(),
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-  })
+  const statsQuery = useQuery({ ...searchCacheStatsQuery, refetchInterval: 60_000 })
   const stats = statsQuery.data
 
   const formatCacheTimestamp = (value?: string | null) => {
@@ -64,25 +60,27 @@ export function TorznabSearchCachePanel() {
         )}
       </Section>
 
-      {stats && <CacheTTLSection ttlMinutes={stats.ttlMinutes} />}
+      {!statsQuery.isLoadingError && <CacheTTLSection query={statsQuery} />}
     </>
   )
 }
 
-function CacheTTLSection({ ttlMinutes }: { ttlMinutes: number }) {
+function CacheTTLSection({ query }: { query: UseQueryResult<TorznabSearchCacheStats> }) {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState<string>()
   const input = useRef<HTMLInputElement>(null)
-  const value = draft ?? String(ttlMinutes)
+  const ttlMinutes = query.data?.ttlMinutes
+  const saved = ttlMinutes === undefined ? "" : String(ttlMinutes)
+  const value = draft ?? saved
 
   const mutation = useMutation({
     mutationFn: (minutes: number) => api.updateTorznabSearchCacheSettings(minutes),
     onSuccess: (updated) => {
       toast.success(t("searchCache.toasts.ttlUpdated", { minutes: updated.ttlMinutes }))
       setDraft(null)
-      queryClient.setQueryData(STATS_QUERY_KEY, updated)
+      queryClient.setQueryData(searchCacheStatsQuery.queryKey, updated)
       void queryClient.invalidateQueries({ queryKey: ["torznab", "search-cache"] })
     },
     onError: (err) => {
@@ -113,7 +111,9 @@ function CacheTTLSection({ ttlMinutes }: { ttlMinutes: number }) {
     <Section
       title={t("searchCache.configTitle")}
       description={t("searchCache.configDescription")}
-      submit={{ label: t("searchCache.saveTTL"), onSubmit: submit, pending: mutation.isPending }}
+      queries={query.isLoading ? [query] : []}
+      loadingShape="form"
+      submit={{ label: t("searchCache.saveTTL"), onSubmit: submit, pending: mutation.isPending, dirty: value !== saved }}
     >
       <Field
         label={t("searchCache.cacheTTL")}
@@ -126,7 +126,6 @@ function CacheTTLSection({ ttlMinutes }: { ttlMinutes: number }) {
           inputMode="numeric"
           min={TORZNAB_CACHE_MIN_TTL_MINUTES}
           value={value}
-          disabled={mutation.isPending}
           onChange={(event) => {
             setDraft(event.target.value)
             setError(undefined)

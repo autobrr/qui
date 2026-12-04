@@ -126,15 +126,18 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
   }
   const editTheme = async (file: CustomThemeFileRef) => {
     const request = ++editorRequest.current
+    const loading = toast.loading(t("themes.custom.editOpening", { theme: file.label }))
     let fresh: CustomThemeFile[]
     try {
       fresh = await refreshCustomThemes(queryClient)
     } catch (error) {
+      toast.dismiss(loading)
       if (request === editorRequest.current) {
         toast.error(t("themes.custom.editLoadFailed", { message: error instanceof Error ? error.message : String(error) }))
       }
       return
     }
+    toast.dismiss(loading)
     if (request !== editorRequest.current) return
     const current = fresh.find(theme => theme.id === file.id)
     openEditor({ kind: "edit", id: file.id, filename: current?.filename ?? `${file.id}.css`, css: current?.css ?? file.css })

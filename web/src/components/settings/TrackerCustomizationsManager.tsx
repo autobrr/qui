@@ -4,13 +4,14 @@
  */
 
 import { useQueries } from "@tanstack/react-query"
-import { Download, Link2, Pencil, Trash2, Upload, X } from "lucide-react"
-import { useId, useMemo, useState } from "react"
+import { Copy, Download, Link2, Loader2, Pencil, Trash2, X } from "lucide-react"
+import { useId, useMemo, useReducer, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { Editor } from "@/components/kit/Editor"
 import { Field } from "@/components/kit/Field"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { ResourceList, type ResourceRow } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
 import { SelectionBar } from "@/components/kit/SelectionBar"
@@ -24,6 +25,7 @@ import { useInstances } from "@/hooks/useInstances"
 import { useCreateTrackerCustomization, useDeleteTrackerCustomization, useTrackerCustomizations, useUpdateTrackerCustomization } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { useIncognito } from "@/lib/incognito"
+import { importProgressReducer } from "@/lib/tracker-customizations-import"
 import {
   buildTrackerRows,
   exportTrackerCustomizations,
@@ -90,8 +92,16 @@ export function TrackerCustomizationsManager() {
     setSelectedGroupId(null)
   }
 
+  const clearSelectionUntilFailure = () => {
+    const before = { domains: selectedDomains, groupId: selectedGroupId }
+    clearSelection()
+    return () => {
+      setSelectedDomains(before.domains)
+      setSelectedGroupId(before.groupId)
+    }
+  }
+
   const handleMergeIntoGroup = (targetGroupId: number, domain?: string) => {
-    if (updateCustomization.isPending) return
     const group = customizations?.find(c => c.id === targetGroupId)
     if (!group) return
 
@@ -100,16 +110,19 @@ export function TrackerCustomizationsManager() {
     const domainsToMerge = Array.from(domainsSet)
     if (domainsToMerge.length === 0) return
 
+    const restoreSelection = clearSelectionUntilFailure()
     updateCustomization.mutate({
       id: targetGroupId,
       data: { displayName: group.displayName, domains: [...new Set([...group.domains, ...domainsToMerge])] },
     }, {
-      onSuccess: clearSelection,
+      onError: restoreSelection,
     })
   }
 
-  const handleDelete = (customizationId: number) =>
-    deleteCustomization.mutateAsync(customizationId).then(() => setSelectedGroupId(prev => prev === customizationId ? null : prev))
+  const handleDelete = (customizationId: number) => {
+    setSelectedGroupId(prev => prev === customizationId ? null : prev)
+    deleteCustomization.mutate(customizationId)
+  }
 
   const closeCustomizeDialog = () => {
     setCustomizeOpen(false)
@@ -120,26 +133,21 @@ export function TrackerCustomizationsManager() {
     const domains = editingCustomization ? editingCustomization.domains : Array.from(selectedDomains)
     if (domains.length === 0) return
 
+    closeCustomizeDialog()
     if (editingCustomization) {
-      updateCustomization.mutate(
-        { id: editingCustomization.id, data: { displayName, domains } },
-        { onSuccess: closeCustomizeDialog }
-      )
+      updateCustomization.mutate({ id: editingCustomization.id, data: { displayName, domains } })
       return
     }
 
     const existing = customizations?.find(c => c.displayName.toLowerCase() === displayName.toLowerCase())
-    const onSuccess = () => {
-      closeCustomizeDialog()
-      clearSelection()
-    }
+    const restoreSelection = clearSelectionUntilFailure()
     if (existing) {
       updateCustomization.mutate(
         { id: existing.id, data: { displayName: existing.displayName, domains: [...existing.domains, ...domains] } },
-        { onSuccess }
+        { onError: restoreSelection }
       )
     } else {
-      createCustomization.mutate({ displayName, domains }, { onSuccess })
+      createCustomization.mutate({ displayName, domains }, { onError: restoreSelection })
     }
   }
 
@@ -198,11 +206,10 @@ export function TrackerCustomizationsManager() {
     setImportOpen(true)
   }
 
-  const saving = createCustomization.isPending || updateCustomization.isPending
   const customizeMode: CustomizeMode = editingCustomization ? "edit" : selectedDomains.size === 1 ? "rename" : "merge"
   const empty = {
-    title: trackersLoading ? t("trackerCustomizations.loading") : t("trackerCustomizations.emptyTitle"),
-    description: trackersLoading ? undefined : t("trackerCustomizations.emptyDescription"),
+    title: t("trackerCustomizations.emptyTitle"),
+    description: t("trackerCustomizations.emptyDescription"),
   }
 
   const resourceRow = (row: TrackerRow): ResourceRow => {
@@ -228,16 +235,19 @@ export function TrackerCustomizationsManager() {
         actions: [{
           label: selectedGroupId !== null ? t("trackerCustomizations.mergeIntoGroup") : merging ? t("trackerCustomizations.addToMerge") : t("trackerCustomizations.rename"),
           icon: merging ? Link2 : Pencil,
-          disabled: saving && merging,
           onSelect: () => selectedGroupId !== null ? handleMergeIntoGroup(selectedGroupId, domain) : openRenameDialog(domain),
         }],
       }
     }
 
+    if (customizationId < 0) {
+      return { ...base, select: undefined }
+    }
+
     if (selectedDomains.size > 0 && (selectedGroupId === null || selectedGroupId === customizationId)) {
       return {
         ...base,
-        actions: [{ label: t("trackerCustomizations.mergeTooltip"), icon: Link2, disabled: saving, onSelect: () => handleMergeIntoGroup(customizationId) }],
+        actions: [{ label: t("trackerCustomizations.mergeTooltip"), icon: Link2, onSelect: () => handleMergeIntoGroup(customizationId) }],
       }
     }
 
@@ -248,18 +258,21 @@ export function TrackerCustomizationsManager() {
         label: t("trackerCustomizations.delete"),
         icon: Trash2,
         destructive: true,
-        pending: deleteCustomization.isPending && deleteCustomization.variables === customizationId,
         onSelect: () => handleDelete(customizationId),
         confirm: {
           title: t("trackerCustomizations.deleteDialog.title"),
           description: t("trackerCustomizations.deleteDialog.description", { name: base.title }),
-          confirmLabel: t("trackerCustomizations.delete"),
+          confirmLabel: t("trackerCustomizations.deleteDialog.confirm"),
         },
       }],
     }
   }
 
   const picked = selectedDomains.size + (selectedGroupId === null ? 0 : 1)
+  const selectedGroupName = selectedGroupId === null ? undefined : customizations?.find(c => c.id === selectedGroupId)?.displayName
+  const selectionSummary = selectedGroupName !== undefined && selectedDomains.size === 0
+    ? t("trackerCustomizations.pickTrackersToMerge", { name: incognito.tracker(selectedGroupName) })
+    : t("trackerCustomizations.selectedCount", { count: picked })
   const primary = selectedDomains.size === 0
     ? undefined
     : selectedGroupId !== null
@@ -277,19 +290,27 @@ export function TrackerCustomizationsManager() {
         help={t("trackerCustomizations.cardHelp")}
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={openImport} disabled={saving}>
+            <Button variant="outline" size="sm" onClick={openImport}>
               <Download />
               {t("trackerCustomizations.importButton")}
             </Button>
             <Button variant="outline" size="sm" onClick={handleExport} disabled={!customizations || customizations.length === 0}>
-              <Upload />
-              {t("trackerCustomizations.exportButton")}
+              <Copy />
+              {t("trackerCustomizations.copyJsonButton")}
             </Button>
           </>
         }
+        footer={trackersLoading && rows.length > 0 && (
+          <span className="flex items-center gap-1.5 animate-appear">
+            <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+            {t("trackerCustomizations.loading")}
+          </span>
+        )}
         queries={[customizationsQuery]}
       >
-        {rows.length === 0 ? (
+        {rows.length === 0 && trackersLoading ? (
+          <ListPlaceholder />
+        ) : rows.length === 0 ? (
           <ResourceList label={t("trackerCustomizations.cardTitle")} items={[]} itemKey={() => ""} row={resourceRow} empty={empty} />
         ) : (
           <div className="-mx-6 max-sm:-mx-4">
@@ -303,8 +324,8 @@ export function TrackerCustomizationsManager() {
               />
             </div>
             {picked > 0 && (
-              <SelectionBar label={t("trackerCustomizations.selectionLabel")} summary={t("trackerCustomizations.selectedCount", { count: picked })} onClear={clearSelection}>
-                {primary && <Button size="sm" disabled={saving} onClick={primary.onClick}>{primary.label}</Button>}
+              <SelectionBar label={t("trackerCustomizations.selectionLabel")} summary={selectionSummary} onClear={clearSelection}>
+                {primary && <Button size="sm" onClick={primary.onClick}>{primary.label}</Button>}
               </SelectionBar>
             )}
           </div>
@@ -316,7 +337,6 @@ export function TrackerCustomizationsManager() {
           mode={customizeMode}
           initialName={editingCustomization?.displayName ?? ""}
           domains={editingCustomization ? editingCustomization.domains : Array.from(selectedDomains)}
-          saving={saving}
           onRemoveDomain={handleRemoveDomainFromDialog}
           onSave={handleSaveCustomization}
           onClose={closeCustomizeDialog}
@@ -339,18 +359,16 @@ interface CustomizeEditorProps {
   mode: CustomizeMode
   initialName: string
   domains: string[]
-  saving: boolean
   onRemoveDomain: (domain: string) => void
   onSave: (displayName: string) => void
   onClose: () => void
 }
 
-function CustomizeEditor({ mode, initialName, domains, saving, onRemoveDomain, onSave, onClose }: CustomizeEditorProps) {
+function CustomizeEditor({ mode, initialName, domains, onRemoveDomain, onSave, onClose }: CustomizeEditorProps) {
   const { t } = useTranslation("settings")
   const incognito = useIncognito()
   const domainsLabelId = useId()
   const [displayName, setDisplayName] = useState(initialName)
-  const [submitted, setSubmitted] = useState(false)
   const title = { edit: t("trackerCustomizations.customizeDialog.editTitle"), rename: t("trackerCustomizations.customizeDialog.renameTitle"), merge: t("trackerCustomizations.customizeDialog.mergeTitle") }[mode]
   const description = { edit: t("trackerCustomizations.customizeDialog.editDescription"), rename: t("trackerCustomizations.customizeDialog.renameDescription"), merge: t("trackerCustomizations.customizeDialog.mergeDescription") }[mode]
   const action = { edit: t("trackerCustomizations.customizeDialog.save"), rename: t("trackerCustomizations.customizeDialog.renameAction"), merge: t("trackerCustomizations.customizeDialog.mergeAction") }[mode]
@@ -362,12 +380,8 @@ function CustomizeEditor({ mode, initialName, domains, saving, onRemoveDomain, o
       title={title}
       description={description}
       submitLabel={action}
-      onSubmit={() => {
-        setSubmitted(true)
-        onSave(displayName.trim())
-      }}
-      pending={submitted && saving}
-      submitDisabled={!displayName.trim() || saving}
+      onSubmit={() => onSave(displayName.trim())}
+      submitDisabled={!displayName.trim()}
     >
       <Field label={t("trackerCustomizations.customizeDialog.displayName")}>
         <Input
@@ -435,18 +449,18 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
   const newCount = entries.filter(e => !e.conflict).length
   const unchangedCount = entries.filter(e => e.isIdentical).length
   const allConflictsResolved = parse.valid && conflicts.every(e => conflictChoices.has(e.index))
-  const importing = createCustomization.isPending || updateCustomization.isPending
+  const [progress, dispatchProgress] = useReducer(importProgressReducer, { phase: "idle" })
+  const importing = progress.phase === "running"
 
   const handleImport = async () => {
+    const skips = (entry: (typeof entries)[number]) => entry.isIdentical || (entry.conflict !== null && conflictChoices.get(entry.index) !== "overwrite")
+    const toImport = entries.filter(entry => !skips(entry))
+    const skipped = entries.length - toImport.length
     let imported = 0
-    let skipped = 0
     const failed: string[] = []
 
-    for (const entry of entries) {
-      if (entry.isIdentical || (entry.conflict && conflictChoices.get(entry.index) !== "overwrite")) {
-        skipped++
-        continue
-      }
+    dispatchProgress({ type: "start", total: toImport.length })
+    for (const entry of toImport) {
       try {
         if (entry.conflict) {
           await updateCustomization.mutateAsync({ id: entry.conflict.id, data: toCustomizationInput(entry) })
@@ -458,8 +472,10 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
         console.error(`[Import] Failed to import "${entry.displayName}":`, error)
         failed.push(entry.displayName)
       }
+      dispatchProgress({ type: "step" })
     }
 
+    dispatchProgress({ type: "finish" })
     onOpenChange(false)
 
     if (failed.length > 0) {
@@ -492,9 +508,12 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
       onOpenChange={onOpenChange}
       title={t("trackerCustomizations.importDialog.title")}
       description={t("trackerCustomizations.importDialog.description")}
-      submitLabel={importing ? t("trackerCustomizations.importDialog.importing") : t("trackerCustomizations.importDialog.import")}
+      submitLabel={progress.phase === "running"
+        ? t("trackerCustomizations.importDialog.importingProgress", { done: progress.done, total: progress.total })
+        : t("trackerCustomizations.importDialog.import")}
       onSubmit={() => void handleImport()}
-      submitDisabled={!allConflictsResolved || importing}
+      pending={importing}
+      submitDisabled={!allConflictsResolved}
     >
       <Field
         label={t("trackerCustomizations.importDialog.jsonData")}

@@ -11,13 +11,15 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Field } from "@/components/kit/Field"
 import { Section } from "@/components/kit/Section"
+import { updateChannelQuery } from "@/components/settings/tab-queries"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { databaseShrinkQuery } from "@/hooks/useDatabaseShrink"
 import { api } from "@/lib/api"
+import { patchCache } from "@/lib/optimistic"
 import { formatBytes } from "@/lib/utils"
 import type { UpdateChannel, UpdateChannelSettings as Settings } from "@/types"
 
-const UPDATE_CHANNEL_QUERY_KEY = ["update-channel"] as const
+const UPDATE_CHANNEL_QUERY_KEY = updateChannelQuery.queryKey
 const ROLLBACK_DOCS_URL = "https://getqui.com/docs/getting-started/installation#roll-back-an-update"
 
 const CHANNELS = [
@@ -55,16 +57,14 @@ export function UpdateChannelSettings() {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
   const [confirmNightly, setConfirmNightly] = useState(false)
-  const channelQuery = useQuery({
-    queryKey: UPDATE_CHANNEL_QUERY_KEY,
-    queryFn: () => api.getUpdateChannel(),
-  })
+  const channelQuery = useQuery(updateChannelQuery)
   const engine = useQuery({ queryKey: ["application-info"], queryFn: () => api.getApplicationInfo() }).data?.database.engine
   const shrinkStatus = useQuery({ ...databaseShrinkQuery, enabled: confirmNightly && engine === "sqlite" }).data
   const copyFits = shrinkStatus?.preMigrationCopy.fits === true
   const lowSpace = engine === "sqlite" && shrinkStatus?.available === true && !copyFits
   const mutation = useMutation({
     mutationFn: (channel: UpdateChannel) => api.setUpdateChannel(channel),
+    onMutate: (channel) => patchCache<Settings>(queryClient, UPDATE_CHANNEL_QUERY_KEY, (current) => ({ ...current, channel })),
     onSuccess: async (settings) => {
       queryClient.setQueryData<Settings>(UPDATE_CHANNEL_QUERY_KEY, settings)
       await Promise.all([
@@ -73,14 +73,15 @@ export function UpdateChannelSettings() {
       ])
       toast.success(t("application.channel.saved"))
     },
-    onError: (error) => {
+    onError: (error, _channel, rollback) => {
+      rollback?.()
       toast.error(error instanceof Error ? error.message : t("application.channel.saveFailed"))
     },
   })
 
   const settings = channelQuery.data
   const save = (value: string) => {
-    if (!settings || !isUpdateChannel(value) || value === settings.channel) {
+    if (!settings || mutation.isPending || !isUpdateChannel(value) || value === settings.channel) {
       return
     }
     if (value === "nightly") {
@@ -100,7 +101,7 @@ export function UpdateChannelSettings() {
           description={stuckOnNightly ? <StableOnNightlyBuildNote engine={engine} /> : undefined}
         >
           {(control) => (
-            <Select value={settings.channel} disabled={mutation.isPending} onValueChange={save}>
+            <Select value={settings.channel} onValueChange={save}>
               <SelectTrigger {...control} className="h-9 w-full sm:w-48">
                 <SelectValue />
               </SelectTrigger>

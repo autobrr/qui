@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import type { ChangeEvent, ReactNode } from "react"
+import { toast } from "sonner"
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { UpdateChannelSettings } from "@/components/settings/UpdateChannelSettings"
@@ -165,6 +166,30 @@ it("shows the notes of the running version that the new channel finds", async ()
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Switch to Nightly" }))
 
   expect(await screen.findByText("notes v1.38.0-nightly.20261201")).toBeTruthy()
+})
+
+it("shows the picked channel while the save runs, and the old one with an error when it fails", async () => {
+  channel = "nightly"
+  const toastError = vi.spyOn(toast, "error")
+  let fail = () => {}
+  const failed = new Promise<void>((resolve) => {
+    fail = resolve
+  })
+  server.use(http.put("*/api/update-channel", async () => {
+    await failed
+    return HttpResponse.json({ error: "disk full" }, { status: 500 })
+  }))
+  renderSettings()
+  const select = await screen.findByLabelText<HTMLSelectElement>("Update channel")
+  await waitFor(() => expect(select.value).toBe("nightly"))
+
+  fireEvent.change(select, { target: { value: "stable" } })
+
+  await waitFor(() => expect(select.value).toBe("stable"))
+  expect(select.disabled).toBe(false)
+  fail()
+  await waitFor(() => expect(select.value).toBe("nightly"))
+  expect(toastError).toHaveBeenCalledWith("disk full")
 })
 
 it("saves nothing when the user picks the channel that already shows", async () => {

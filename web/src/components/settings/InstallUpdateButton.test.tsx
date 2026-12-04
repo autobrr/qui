@@ -70,8 +70,8 @@ async function openWhatsNew() {
   await screen.findByText("whatsNew.title v1.31.0")
 }
 
-async function clickInstall() {
-  const button = await screen.findByText("application.update.button")
+async function clickInstall(label = "application.update.button") {
+  const button = await screen.findByText(label)
   await vi.waitFor(() => expect((button.closest("button") as HTMLButtonElement).disabled).toBe(false))
   fireEvent.click(button)
 }
@@ -157,7 +157,8 @@ describe("Install update", () => {
     selfUpdateAvailable = false
     unavailableReason = reason
     renderBanner()
-    await openDialog()
+    await openWhatsNew()
+    await clickInstall("application.update.howTo")
 
     expect(screen.getByText(`application.update.unavailable.${reason}.reason`)).toBeTruthy()
     expect(screen.getByText(`application.update.unavailable.${reason}.step`)).toBeTruthy()
@@ -183,7 +184,7 @@ describe("Install update", () => {
     const button = await screen.findByText("application.update.button")
     expect((button.closest("button") as HTMLButtonElement).disabled).toBe(true)
     await act(async () => { finishCheck() })
-    await clickInstall()
+    await clickInstall("application.update.howTo")
     expect(screen.getByText("application.update.unavailable.container.reason")).toBeTruthy()
   })
 
@@ -223,8 +224,60 @@ describe("Install update", () => {
     expect(within(screen.getByRole("alertdialog")).getByText("v1.31.0")).toBeTruthy()
 
     fireEvent.click(screen.getByText("application.update.confirm"))
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
     expect(updateBodies).toEqual([{ version: "v1.31.0" }])
+  })
+
+  it("names the download stage and the time so far while the install request runs", async () => {
+    let finishUpdate = () => {}
+    server.use(http.post("*/api/system/update", async () => {
+      await new Promise<void>((resolve) => {
+        finishUpdate = resolve
+      })
+      return HttpResponse.json(updateResult)
+    }))
+    renderBanner()
+    await confirmInstall()
+
+    expect(await screen.findByText("application.update.stages.downloading v1.31.0")).toBeTruthy()
+    expect(screen.getByText(/^application\.elapsed\.clock 0:0\d$/)).toBeTruthy()
+    expect(screen.queryByText("application.update.runningWork")).toBeNull()
+    finishUpdate()
+    expect(await screen.findByText("application.update.overlay.restartingTitle 1.31.0")).toBeTruthy()
+  })
+
+  it("says qui stopped once it no longer answers", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderBanner()
+    await confirmInstall()
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
+    expect(screen.getByText("application.restart.overlay.restartingDetail")).toBeTruthy()
+
+    qui = "down"
+    await advance(3_000)
+    expect(screen.getByText("application.restart.overlay.waitingDetail")).toBeTruthy()
+    expect(screen.getByText("application.update.overlay.restartingTitle 1.31.0")).toBeTruthy()
+  })
+
+  it("keeps the last support answer while it checks support again", async () => {
+    renderBanner()
+    await openWhatsNew()
+    const button = (await screen.findByText("application.update.button")).closest("button") as HTMLButtonElement
+    await vi.waitFor(() => expect(button.disabled).toBe(false))
+    let finishCheck: (() => void) | undefined
+    server.use(http.get("*/api/version", async () => {
+      await new Promise<void>((resolve) => {
+        finishCheck = resolve
+      })
+      return HttpResponse.json({ version: "1.30.0", selfUpdate: true, selfUpdateUnavailableReason: "", restart: true })
+    }))
+
+    const refetch = queryClient.refetchQueries({ queryKey: ["version"] })
+    await vi.waitFor(() => expect(finishCheck).toBeDefined())
+
+    expect(button.disabled).toBe(false)
+    finishCheck?.()
+    await act(() => refetch)
   })
 
   it.each([
@@ -237,7 +290,7 @@ describe("Install update", () => {
     await confirmInstall()
 
     expect(await screen.findByText(message)).toBeTruthy()
-    expect(screen.queryByText("application.restart.overlay.restartingTitle")).toBeNull()
+    expect(screen.queryByText("application.update.overlay.restartingTitle 1.31.0")).toBeNull()
   })
 
   it.each(["1.31.0", "v1.31.0"])("clears the service worker, then reloads once when the new process reports %s", async (reported) => {
@@ -250,7 +303,7 @@ describe("Install update", () => {
     })
     renderBanner()
     await confirmInstall()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
 
     await advance(3_000)
     expect(location.reload).not.toHaveBeenCalled()
@@ -263,7 +316,7 @@ describe("Install update", () => {
       await queryClient.refetchQueries({ queryKey: ["latest-version"] })
     })
     await vi.waitFor(() => expect(screen.queryByRole("button", { name: UPDATE_ROW })).toBeNull())
-    expect(screen.getByText("application.restart.overlay.restartingTitle")).toBeTruthy()
+    expect(screen.getByText("application.update.overlay.restartingTitle 1.31.0")).toBeTruthy()
 
     qui = "new"
     await advance(3_000)
@@ -280,7 +333,7 @@ describe("Install update", () => {
     newVersion = "1.30.0"
     renderBanner()
     await confirmInstall()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
 
     qui = "new"
     await advance(3_000)
@@ -299,7 +352,7 @@ describe("Install update", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderBanner()
     await confirmInstall()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
     qui = "down"
 
     await advance(58_000)
@@ -337,7 +390,7 @@ describe("Install update", () => {
     updateResult = { version: "1.31.0", rollbackCommand: "", backupError: "backup not found at /opt/qui/qui-v1.30.0.bak" }
     renderBanner()
     await confirmInstall()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
 
     qui = "new"
     await advance(3_000)
@@ -373,7 +426,7 @@ describe("Install update", () => {
     expect(await navigateTo("/settings")).toBe("/dashboard")
 
     finishUpdate()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
     expect(await navigateTo("/settings")).toBe("/dashboard")
   })
 })

@@ -147,18 +147,17 @@ export function CustomThemeEditor({ target, onClose }: CustomThemeEditorProps) {
       return
     }
 
+    toast.success(t("themes.custom.editor.saved"))
+    onClose()
     try {
       await refreshCustomThemes(queryClient)
     } catch {
       toast.error(t("themes.custom.editor.savedNotLoaded"))
-      onClose()
       return
     }
     if (target.kind === "new") {
       await setTheme(`${CUSTOM_THEME_PREFIX}${savedId}`)
     }
-    toast.success(t("themes.custom.editor.saved"))
-    onClose()
   }
 
   return (

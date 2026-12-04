@@ -12,7 +12,7 @@ import { getAppVersion } from "@/lib/build-info"
 import { withBasePath } from "@/lib/base-url"
 import type { SelfUpdateResult } from "@/types"
 
-export type RestartOverlay = "hidden" | "restarting" | "slow" | "notApplied" | "installed"
+export type RestartOverlay = "hidden" | "restarting" | "waiting" | "slow" | "reloading" | "notApplied" | "installed"
 
 const POLL_INTERVAL_MS = 1000
 const SLOW_AFTER_MS = 60_000
@@ -41,6 +41,7 @@ export function useSelfUpdate() {
   const [overlay, setOverlay] = useState<RestartOverlay>("hidden")
 
   const versionQuery = useVersionInfo()
+  const versionKnown = versionQuery.data !== undefined
 
   const actionMutation = useMutation({
     mutationFn: async (action: SystemAction): Promise<ActionTarget | null> => {
@@ -83,6 +84,7 @@ export function useSelfUpdate() {
       return
     }
     const controller = new AbortController()
+    const stopped = () => setOverlay((current) => current === "restarting" ? "waiting" : current)
     let pollTimer = 0
     const poll = async () => {
       try {
@@ -95,12 +97,16 @@ export function useSelfUpdate() {
           const info = await response.json().catch(() => null) as { startedAt?: string; version?: string } | null
           if (info?.startedAt && info.startedAt !== target.startedAt) {
             if (!target.update) {
+              setOverlay("reloading")
               window.location.reload()
               return
             }
             if (withoutV(info.version ?? "") !== withoutV(target.update.version)) {
               setOverlay("notApplied")
               return
+            }
+            if (!target.update.backupError) {
+              setOverlay("reloading")
             }
             await clearQuiServiceWorker()
             if (target.update.backupError) {
@@ -111,15 +117,19 @@ export function useSelfUpdate() {
             return
           }
         }
+        if (!response.ok) {
+          stopped()
+        }
       } catch {
         if (controller.signal.aborted) return
+        stopped()
       }
       if (!controller.signal.aborted) {
         pollTimer = window.setTimeout(poll, POLL_INTERVAL_MS)
       }
     }
     pollTimer = window.setTimeout(poll, POLL_INTERVAL_MS)
-    const slowTimer = window.setTimeout(() => setOverlay((current) => current === "restarting" ? "slow" : current), SLOW_AFTER_MS)
+    const slowTimer = window.setTimeout(() => setOverlay((current) => current === "restarting" || current === "waiting" ? "slow" : current), SLOW_AFTER_MS)
 
     return () => {
       controller.abort()
@@ -134,8 +144,8 @@ export function useSelfUpdate() {
     selfUpdateAvailable: versionQuery.data?.selfUpdate === true,
     currentVersion: withoutV(versionQuery.data?.version ?? getAppVersion()),
     selfUpdateUnavailableReason: versionQuery.data?.selfUpdateUnavailableReason,
-    supportChecking: versionQuery.isPending || versionQuery.isFetching,
-    supportCheckFailed: versionQuery.isError && !versionQuery.isFetching,
+    supportChecking: !versionKnown && (versionQuery.isPending || versionQuery.isFetching),
+    supportCheckFailed: !versionKnown && versionQuery.isError && !versionQuery.isFetching,
     retrySupportCheck: () => void versionQuery.refetch(),
     confirmOpen,
     setConfirmOpen: (open: boolean) => {

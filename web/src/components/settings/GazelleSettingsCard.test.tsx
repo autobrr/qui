@@ -82,6 +82,25 @@ describe("GazelleSettingsCard save", () => {
     await waitFor(() => expect(screen.getByLabelText("gazelle.redactedApiKey")).toHaveProperty("value", "<redacted>"))
   })
 
+  it("marks a flipped switch as unsaved until Save", async () => {
+    mocks.patchSettings.mockResolvedValue({ ...mocks.settings, gazelleEnabled: true })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <GazelleSettingsCard />
+      </QueryClientProvider>
+    )
+    const save = await screen.findByRole<HTMLButtonElement>("button", { name: "gazelle.save" })
+    expect(screen.queryByText("kit.unsaved")).toBeNull()
+
+    fireEvent.click(screen.getByRole("switch", { name: "gazelle.enableMatching" }))
+    expect(screen.getByText("kit.unsaved")).toBeTruthy()
+
+    fireEvent.click(save)
+    await waitFor(() => expect(screen.queryByText("kit.unsaved")).toBeNull())
+    expect(mocks.patchSettings).toHaveBeenCalledTimes(1)
+  })
+
   it("warns with the server text when qui could not check the key", async () => {
     mocks.patchSettings.mockResolvedValue({ ...mocks.settings, warning: "qui could not check the RED API key." })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

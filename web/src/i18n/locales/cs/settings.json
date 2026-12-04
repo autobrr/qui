@@ -24,11 +24,40 @@
   "nav": {
     "general": "Obecné",
     "connections": "Připojení",
-    "access": "Přístup"
+    "access": "Přístup",
+    "marks": {
+      "update": "Aktualizace",
+      "disconnected_one": "{{count}} odpojená",
+      "disconnected_other": "{{count}} odpojených",
+      "disconnected_few": "{{count}} odpojené",
+      "disconnected_many": "{{count}} odpojených",
+      "license": "Zkontrolujte licenci"
+    },
+    "hints": {
+      "application": "Verze, aktualizace a údaje o serveru",
+      "dateTime": "Časové pásmo, formát data a jazyk",
+      "displayProfiles": "Uložené vzhledy seznamu torrentů",
+      "statistics": "Co qui zaznamenává a jak dlouho to uchovává",
+      "trackers": "Přejmenování trackerů a sloučení jejich domén",
+      "premiumThemes": "Motivy, nabídka motivů a vaše licence",
+      "instances": "Klienti qBittorrent, které qui spravuje",
+      "indexers": "Kde Hledání a Cross-seed hledají torrenty",
+      "searchCache": "Jak dlouho qui uchovává výsledky hledání",
+      "integrations": "Sonarr a Radarr pro přesnější shody",
+      "notifications": "Kam qui posílá upozornění a pro které události",
+      "externalPrograms": "Skripty a aplikace, které qui spouští pro torrent",
+      "shares": "Tracker pro torrenty, které sdílíte",
+      "clientProxy": "Přístup jiných aplikací ke qBittorrentu přes qui",
+      "apiKeys": "Klíče pro skripty a aplikace, které volají qui",
+      "mcp": "Umožní AI klientovi číst a měnit qui",
+      "security": "Vaše heslo",
+      "logs": "Živý protokol, soubory protokolu a úroveň protokolování"
+    }
   },
   "language": {
     "cardTitle": "Jazyk",
-    "cardDescription": "Vyberte svůj preferovaný jazyk pro zobrazení"
+    "cardDescription": "Vyberte svůj preferovaný jazyk pro zobrazení",
+    "loadFailed": "Jazyk {{language}} se nepodařilo načíst"
   },
   "changePassword": {
     "currentPassword": "Aktuální heslo",
@@ -77,9 +106,7 @@
     "idLabel": "ID: {{id}}",
     "labels": {
       "created": "Vytvořeno:",
-      "lastUsed": "Poslední použití:",
-      "showHost": "Zobrazit hosta",
-      "hideHost": "Skrýt hosta"
+      "lastUsed": "Poslední použití:"
     },
     "createDialog": {
       "title": "Nový klíč proxy",
@@ -93,19 +120,16 @@
       "title": "Klíč pro {{name}} byl vytvořen",
       "warning": "Zkopírujte proxy URL hned. qui ji zobrazí jen jednou.",
       "proxyUrl": "Proxy URL",
-      "showProxyUrl": "Zobrazit proxy URL",
-      "hideProxyUrl": "Skrýt proxy URL",
       "done": "Hotovo"
     },
     "deleteDialog": {
       "title": "Odstranit klíč?",
       "description": "{{name}} ztratí přístup ke qBittorrentu přes qui. Tuto akci nelze vrátit zpět.",
-      "delete": "Smazat"
+      "delete": "Smazat",
+      "confirm": "Smazat klíč"
     },
     "toasts": {
-      "created": "Klient API klíč vytvořen úspěšně",
       "createFailed": "Nepodařilo se vytvořit klient API klíč",
-      "deleted": "Klient API klíč smazán úspěšně",
       "deleteFailed": "Nepodařilo se smazat klient API klíč: {{error}}"
     },
     "emptyTitle": "Zatím žádné klíče",
@@ -116,11 +140,15 @@
       "clientNameRequired": "Název klienta je povinný",
       "selectInstance": "Vyberte qBittorrent instanci"
     },
-    "created": "Vytvořeno {{date}}"
+    "created": "Vytvořeno {{date}}",
+    "incognito": {
+      "turnOn": "Zapnout anonymní režim",
+      "turnOff": "Vypnout anonymní režim"
+    },
+    "createBlocked": "Nejdřív zkopírujte proxy URL a stiskněte Hotovo"
   },
   "apiKeys": {
     "cardTitle": "API klíče",
-    "loadingAuthMode": "Načítám autentizační režim...",
     "authDisabledTitle": "API klíče jsou nedostupné, když je vestavěná autentizace vypnutá",
     "authDisabledDescription": "Požadavky, které projdou vaší reverzní proxy a CIDR seznamu povolených, mohou použít qui API přímo.",
     "cardDescription": "Spravujte API klíče pro externí přístup",
@@ -129,7 +157,6 @@
     "createButton": "Vytvořit API klíč",
     "editButton": "Upravit {{name}}",
     "deleteButton": "Smazat {{name}}",
-    "loading": "Načítám API klíče...",
     "empty": "Žádné API klíče vytvořeny",
     "createDialog": {
       "title": "Vytvořit API klíč",
@@ -137,14 +164,12 @@
       "nameLabel": "Název",
       "namePlaceholder": "např. Automatizační skript",
       "nameRequired": "Název je povinný",
-      "submit": "Vytvořit API klíč",
-      "creating": "Vytvářím..."
+      "submit": "Vytvořit API klíč"
     },
     "editDialog": {
       "title": "Upravit API klíč",
       "description": "Změny platí od dalšího požadavku tohoto klíče. qui samotný klíč už nikdy nezobrazí.",
-      "submit": "Uložit změny",
-      "saving": "Ukládání..."
+      "submit": "Uložit změny"
     },
     "templates": {
       "title": "Šablona",
@@ -175,12 +200,15 @@
           "name": "qui-extension (křížové sdílení)",
           "description": "Přidávání torrentů, ruční shoda a sestavení sezónních balíčků"
         }
+      },
+      "custom": {
+        "name": "Vlastní",
+        "description": "Každé oprávnění vyberete sami"
       }
     },
     "permissions": {
-      "title": "Oprávnění",
       "help": "Zápis zahrnuje čtení a spuštění. Spuštění nezahrnuje čtení, protože nastavení obsahuje přihlašovací údaje.",
-      "required": "Vyberte alespoň jedno oprávnění.",
+      "required": "Vyberte šablonu, nebo zaškrtněte oprávnění v části Upravit přístup.",
       "access": "Přístup",
       "allAreas": "Všechny oblasti",
       "allAreasExcept": "Všechny oblasti kromě: {{areas}}",
@@ -213,37 +241,36 @@
         "settings": "Nastavení",
         "logs": "Logy",
         "system": "Systém"
-      }
+      },
+      "customize": "Upravit přístup"
     },
     "instanceLimit": {
-      "title": "Omezení instancí",
       "help": "Vyberte instance, ke kterým má tento klíč přístup. Bez výběru má přístup ke všem instancím, i k těm, které přidáte později.",
       "reaches": "Dosah",
       "all": "Všechny instance",
       "only": "Jen {{instances}}",
       "none": "Žádné instance. Omezení obsahuje jen smazané instance.",
-      "deleted": "Smazaná instance {{id}}"
+      "deleted": "Smazaná instance {{id}}",
+      "toggle": "Omezit na některé instance"
     },
     "newKey": {
-      "label": "Váš nový API klíč",
       "warning": "Uložte tento klíč nyní. Nemůžete se na něj podívat znovu.",
       "done": "Hotovo",
-      "apiKey": "API klíč"
+      "apiKey": "API klíč",
+      "title": "Klíč pro {{name}} byl vytvořen"
     },
     "deleteDialog": {
       "title": "Smazat API klíč?",
-      "description": "Tuto akci nelze vrátit zpět. Žádné aplikace používající tento klíč nebudou mít přístup k qBittorrent instanci.",
-      "cancel": "Zrušit",
-      "delete": "Smazat"
+      "description": "Všechny aplikace, které používají {{name}}, ztratí přístup ke qui. Tuto akci nelze vrátit zpět.",
+      "deleteKey": "Smazat klíč"
     },
     "toasts": {
-      "created": "API klíč vytvořen úspěšně",
       "createFailed": "Nepodařilo se vytvořit API klíč",
-      "deleted": "API klíč smazán úspěšně",
       "deleteFailed": "Nepodařilo se smazat API klíč",
-      "updated": "API klíč aktualizován úspěšně",
       "updateFailed": "Nepodařilo se aktualizovat API klíč"
-    }
+    },
+    "createBlocked": "Nejdřív zkopírujte klíč a stiskněte Hotovo",
+    "emptyDescription": "Vytvořte jeden klíč pro každou aplikaci, která používá API qui."
   },
   "externalPrograms": {
     "cardTitle": "Externí programy",
@@ -276,12 +303,10 @@
     "launchInTerminalDescription": "Pokud je povoleno, program se otevře v novém terminálovém okně. Vypněte pro GUI aplikace nebo programy, které nepotřebují terminálový výstup.",
     "enableProgram": "Povoleno",
     "toasts": {
-      "created": "Externí program vytvořen úspěšně",
       "createFailed": "Nepodařilo se vytvořit externí program: {{error}}",
-      "updated": "Externí program aktualizován úspěšně",
       "updateFailed": "Nepodařilo se aktualizovat externí program: {{error}}",
-      "deleted": "Externí program smazán úspěšně",
-      "deleteFailed": "Nepodařilo se smazat externí program: {{error}}"
+      "deleteFailed": "Nepodařilo se smazat externí program: {{error}}",
+      "toggleFailed": "Nepodařilo se aktualizovat externí program"
     },
     "validation": {
       "nameRequired": "Název programu je povinný",
@@ -306,7 +331,8 @@
     "emptyDescription": "Přidejte program nebo skript a spouštějte ho z kontextové nabídky torrentu.",
     "pathMappingsCount_one": "{{count}} mapování cesty",
     "pathMappingsCount_few": "{{count}} mapování cest",
-    "pathMappingsCount_other": "{{count}} mapování cest"
+    "pathMappingsCount_other": "{{count}} mapování cest",
+    "deleteConfirm": "Smazat program"
   },
   "notifications": {
     "cardTitle": "Oznámení",
@@ -344,7 +370,8 @@
       "deleteTitle": "Smazat cíl oznámení?",
       "deleteDescription": "Toto odstraní {{name}}. Můžete jej přidat později, pokud je to potřeba.",
       "save": "Uložit",
-      "delete": "Smazat"
+      "delete": "Smazat",
+      "deleteConfirm": "Smazat cíl"
     },
     "validation": {
       "nameRequired": "Název je povinný",
@@ -354,9 +381,7 @@
     "toasts": {
       "created": "Cíl oznámení vytvořen úspěšně",
       "createFailed": "Nepodařilo se vytvořit cíl oznámení",
-      "updated": "Cíl oznámení aktualizován úspěšně",
       "updateFailed": "Nepodařilo se aktualizovat cíl oznámení",
-      "deleted": "Cíl oznámení smazán úspěšně",
       "deleteFailed": "Nepodařilo se smazat cíl oznámení",
       "testSent": "Testovací oznámení odesláno úspěšně",
       "testFailed": "Nepodařilo se odeslat testovací oznámení"
@@ -372,7 +397,6 @@
     "cardTitle": "Datum a čas",
     "cardDescription": "Nastavte časovou zónu, formát data a zobrazení času",
     "timezone": "Časová zóna",
-    "detected": "Detekováno",
     "regions": {
       "UTC": "UTC",
       "Americas": "Ameriky",
@@ -388,7 +412,10 @@
     "euFormat": "Evropský formát (DD/MM/YYYY)",
     "relativeFormat": "Relativní (např. \"2 hodiny zpět\")",
     "preview": "Náhled",
-    "previewDescription": "Jak budou data a časy zobrazovány v aplikaci"
+    "previewDescription": "Jak budou data a časy zobrazovány v aplikaci",
+    "searchTimezones": "Hledat časové zóny",
+    "noTimezone": "Žádná časová zóna nenalezena",
+    "detectedHeading": "Detekováno"
   },
   "statistics": {
     "cardTitle": "Statistiky",
@@ -408,7 +435,6 @@
       "label": "Velikost historie"
     },
     "deleteHistory": {
-      "label": "Smazat historii",
       "description": "Smaže historii přenosů jedné instance nebo všech instancí. Nelze ji obnovit.",
       "instance": "Instance",
       "allInstances": "Všechny instance",
@@ -416,13 +442,12 @@
       "everything": "Vše",
       "before": "Vše před datem",
       "date": "Datum",
-      "button": "Smazat historii",
       "confirmTitle": "Smazat historii?",
       "confirmEverything": "qui smaže celou historii instance {{name}}. Záznam začne znovu s novým výchozím stavem. Tuto akci nelze vrátit.",
       "confirmBefore": "qui smaže historii instance {{name}} před {{date}}. Pokud záznam začal před tímto datem, smažou se i bajty z doby před prvním záznamem a „Záznam od“ se posune na toto datum. Tuto akci nelze vrátit.",
       "sqliteSpace": "Soubor databáze si ponechá svou velikost. SQLite volné místo znovu použije pro novou historii.",
       "postgresSpace": "Smazání všeho u všech instancí vrátí místo na disk hned. Po jiném smazání Postgres volné místo znovu použije pro novou historii.",
-      "confirm": "Smazat",
+      "confirm": "Smazat historii",
       "deleted": "Historie smazána",
       "failed": "Historii se nepodařilo smazat",
       "shrink": {
@@ -431,17 +456,18 @@
         "nextStart": "qui se v této instalaci nemůže restartovat sám. Zmenšení proběhne při příštím spuštění qui.",
         "tooLittleSpace": "Na disku je volných {{free}} a zmenšení potřebuje až {{need}}. Můžete to bezpečně nechat vypnuté: SQLite volné místo znovu použije pro novou historii.",
         "manualDocs": "Zmenšit soubor ručně"
-      }
+      },
+      "open": "Smazat historii…"
     },
     "toasts": {
-      "saved": "Nastavení statistik uloženo",
       "saveFailed": "Nastavení statistik se nepodařilo uložit"
     }
   },
   "security": {
     "changePassword": {
       "title": "Změnit heslo",
-      "description": "Aktualizujte své heslo"
+      "description": "Aktualizujte své heslo",
+      "signOutNote": "Uložení vás odhlásí. Přihlaste se znovu novým heslem."
     },
     "browserIntegration": {
       "title": "Integrace prohlížeče",
@@ -483,7 +509,7 @@
       "mutedCount_other": "{{count}} ztlumených",
       "mutedMessages": "Ztlumené zprávy",
       "clearAll": "Smazat vše",
-      "clear": "Smazat",
+      "clear": "Vyčistit zobrazení",
       "noEntriesMatch": "Žádné záznamy neodpovídají aktuálnímu filtru",
       "waiting": "Čekám na logové záznamy...",
       "showing": "Zobrazuji {{shown}} z {{total}} záznamů ({{max}} {{mode}})",
@@ -522,7 +548,8 @@
       "description": "Aktuální soubor logu a jeho rotované kopie.",
       "emptyTitle": "Žádné soubory logu",
       "emptyDescription": "Nastavte cestu k souboru logu, aby se log ukládal na disk.",
-      "download": "Stáhnout"
+      "download": "Stáhnout",
+      "downloadProgress": "Staženo {{percent}} %"
     },
     "validation": {
       "maxSize": "Zadejte 1 nebo více",
@@ -579,8 +606,6 @@
       "premiumRequiredDescription": "Přidejte platnou licenci a odemkněte všechny motivy."
     },
     "license": {
-      "loadingTitle": "Správa licencí",
-      "loadingDescription": "Načítám licenční motivy...",
       "managementTitle": "Správa licencí",
       "managementDescription": "Spravujte svou licenci k motivům",
       "providers": {
@@ -660,7 +685,8 @@
         "title": "Odstranit licenci?",
         "description": "Jste si jisti, že chcete odstranit tuto licenci z tohoto stroje? qui se pokusí odemknout i vzdálený slot aktivace, ale lokální odstranění se stále dokončí, i když tato žádost selže.",
         "keyLabel": "Licenční klíč k odstranění:",
-        "recoverPrefix": "Pokud je to potřeba, můžete ji obnovit později z vašeho"
+        "recoverPrefix": "Pokud je to potřeba, můžete ji obnovit později z vašeho",
+        "confirm": "Odstranit licenci"
       },
       "addDialog": {
         "title": "Přidat licenci",
@@ -738,7 +764,7 @@
       "remove": "Odstranit",
       "removeTitle": "Odstranit {{theme}}?",
       "removeDescription": "qui smaže soubor tohoto motivu ze složky motivů. Tuto akci nelze vrátit zpět. Zařízení, které tento motiv používá, zobrazí výchozí motiv.",
-      "removeConfirm": "Odstranit",
+      "removeConfirm": "Odstranit motiv",
       "removed": "Motiv odstraněn",
       "removeFailed": "Motiv se nepodařilo odstranit: {{message}}",
       "editLoadFailed": "Soubor motivu se nepodařilo načíst: {{message}}",
@@ -770,7 +796,8 @@
         "previewing": "Náhled v tomto prohlížeči",
         "previewWaits": "Náhled se spustí, když změníte CSS.",
         "emptyStatus": "Vložte nebo napište CSS motivu a zobrazí se náhled."
-      }
+      },
+      "editOpening": "Otevírání {{theme}}…"
     },
     "layout": {
       "title": "Synchronizace motivu",
@@ -797,13 +824,15 @@
     },
     "deleteDialog": {
       "title": "Odstranit instanci?",
-      "description": "qui přestane používat {{name}} k vyhledávání ID. Tuto akci nelze vrátit zpět."
+      "description": "qui přestane používat {{name}} k vyhledávání ID. Tuto akci nelze vrátit zpět.",
+      "confirm": "Smazat instanci"
     },
     "unknownError": "Neznámá chyba",
     "actions": {
       "testConnection": "Testovat připojení",
       "delete": "Odstranit",
-      "save": "Uložit"
+      "save": "Uložit",
+      "testing": "Testování… až {{seconds}} s"
     },
     "form": {
       "type": "Typ",
@@ -829,7 +858,8 @@
         "sonarrShort": "Sonarr",
         "radarrShort": "Radarr"
       },
-      "apiKeyKeep": "Ponechte prázdné pro zachování aktuálního klíče."
+      "apiKeyKeep": "Ponechte prázdné pro zachování aktuálního klíče.",
+      "advanced": "Pokročilé"
     },
     "validation": {
       "nameRequired": "Jméno je povinné",
@@ -842,15 +872,13 @@
       "basicPasswordKeepOrEnter": "Zadejte nové heslo nebo zachovejte aktuální"
     },
     "toasts": {
-      "created": "ARR instance vytvořena úspěšně",
       "createFailed": "Nepodařilo se vytvořit ARR instance: {{error}}",
-      "updated": "ARR instance aktualizována úspěšně",
       "updateFailed": "Nepodařilo se aktualizovat ARR instance: {{error}}",
-      "deleted": "ARR instance odstraněna úspěšně",
       "deleteFailed": "Nepodařilo se odstranit ARR instance: {{error}}",
       "connectionSuccess": "Připojení úspěšné",
       "connectionFailed": "Připojení selhalo: {{error}}",
-      "testFailed": "Nepodařilo se testovat připojení: {{error}}"
+      "testFailed": "Nepodařilo se testovat připojení: {{error}}",
+      "toggleFailed": "Nepodařilo se aktualizovat ARR instance"
     },
     "status": {
       "connected": "Připojeno",
@@ -1244,7 +1272,11 @@
         "restartingTitle": "qui se restartuje…",
         "restartingDetail": "Stránka se znovu načte, až qui znovu odpoví.",
         "slowTitle": "qui zatím neodpověděl",
-        "slowDetail": "qui se možná ještě spouští a tato stránka dál čeká. Zkontrolujte logy qui. Pokud jste změnili port nebo základní URL, otevřete qui na nové adrese."
+        "slowDetail": "qui se možná ještě spouští a tato stránka dál čeká. Zkontrolujte logy qui. Pokud jste změnili port nebo základní URL, otevřete qui na nové adrese.",
+        "waitingDetail": "qui se zastavil. Stránka se znovu načte, až qui znovu nastartuje a odpoví.",
+        "reloadingTitle": "qui je zpět",
+        "reloadingDetail": "Stránka se znovu načítá…",
+        "shrinkSlowDetail": "U velké databáze to může trvat několik minut. Stránka se znovu načte, až qui opět odpoví. Pokud to trvá mnohem déle, zkontrolujte logy qui."
       }
     },
     "update": {
@@ -1294,7 +1326,13 @@
         "noBackup": "qui se aktualizoval, ale neponechal žádnou zálohu: {{error}}. Chcete-li se vrátit, stáhněte předchozí verzi ručně.",
         "rollbackIntro": "Pokud se nová verze nespustí, spusťte tento příkaz a pak qui znovu spusťte. Pokud se qui potom odmítne spustit, uvede kopii databáze, kterou je třeba obnovit, a postup návratu k předchozí verzi popisuje, jak na to.",
         "rollbackLabel": "Příkaz pro návrat",
-        "rollbackDocs": "Postup návratu k předchozí verzi"
+        "rollbackDocs": "Postup návratu k předchozí verzi",
+        "restartingTitle": "v{{version}} nainstalována, restartuje se…"
+      },
+      "howTo": "Jak aktualizovat…",
+      "notesFor": "Poznámky k {{version}}",
+      "stages": {
+        "downloading": "Stahování a ověřování {{version}}…"
       }
     },
     "runtime": {
@@ -1320,6 +1358,9 @@
       "database": "Databáze",
       "configDir": "Konfigurační adresář",
       "dataDir": "Adresář dat"
+    },
+    "elapsed": {
+      "clock": "Zatím {{time}}"
     }
   },
   "trackerCustomizations": {
@@ -1367,8 +1408,8 @@
       "conflictsWith": "Konflikt s: {{name}}",
       "skip": "Přeskočit",
       "overwrite": "Přepsat",
-      "importing": "Importujeme...",
-      "import": "Importovat"
+      "import": "Importovat",
+      "importingProgress": "Importuje se {{done}} z {{total}}"
     },
     "toasts": {
       "noCustomizationsToExport": "Žádné vlastní nastavení nejsou k exportu",
@@ -1388,15 +1429,17 @@
     "emptyTitle": "Zatím žádné trackery",
     "emptyDescription": "Trackery se zde zobrazí, jakmile bude mít instance torrenty.",
     "importButton": "Importovat",
-    "exportButton": "Exportovat",
     "selectionLabel": "Vybrané trackery",
     "selectedCount_one": "{{count}} vybraný",
     "selectedCount_few": "{{count}} vybrané",
     "selectedCount_other": "{{count}} vybraných",
     "deleteDialog": {
       "title": "Smazat úpravu?",
-      "description": "Trackery {{name}} budou znovu zobrazovat své vlastní domény. Tuto akci nelze vrátit zpět."
-    }
+      "description": "Trackery {{name}} budou znovu zobrazovat své vlastní domény. Tuto akci nelze vrátit zpět.",
+      "confirm": "Smazat úpravu"
+    },
+    "copyJsonButton": "Kopírovat jako JSON",
+    "pickTrackersToMerge": "Vyberte trackery ke spojení do {{name}}"
   },
   "mcp": {
     "cardTitle": "MCP",
@@ -1452,11 +1495,7 @@
       }
     },
     "toasts": {
-      "on": "MCP je zapnuté",
-      "off": "MCP je vypnuté",
-      "saveFailed": "Nastavení MCP se nepodařilo uložit",
-      "deletesOn": "Mazání přes MCP je povoleno",
-      "deletesOff": "Mazání přes MCP je vypnuto"
+      "saveFailed": "Nastavení MCP se nepodařilo uložit"
     }
   }
 }

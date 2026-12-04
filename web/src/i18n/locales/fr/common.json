@@ -55,7 +55,8 @@
         "unsupported": "Choisissez une image PNG, JPEG ou WebP.",
         "unreadable": "qui n'a pas pu lire cette image.",
         "tooLarge": "L'image dépasse 10 Mo."
-      }
+      },
+      "signInFirst": "Connectez-vous pour joindre une image"
     },
     "subject": {
       "notice": "Avis système",
@@ -80,7 +81,6 @@
     "view": "Voir",
     "whatGetsSent": "Ce qui est envoyé",
     "whatGetsSentNote": "qui remplit ces données. Rien ne quitte qui tant que vous n'envoyez pas le rapport.",
-    "loadingFacts": "Chargement des détails...",
     "factsFailed": "Impossible de charger les détails : {{message}}",
     "facts": {
       "version": "Version",
@@ -215,7 +215,9 @@
       "deleteFailed": "Impossible de supprimer le rapport : {{message}}",
       "empty": "Aucun rapport envoyé.",
       "back": "Retour au rapport"
-    }
+    },
+    "sendingWithImage": "Envoi avec l'image",
+    "sendingPercent": "Envoi de l'image… {{percent}} %"
   },
   "header": {
     "currentInstance": "Instance actuelle : {{name}}. Cliquez pour changer d'instance.",
@@ -378,7 +380,8 @@
     "switchedToMode": "Passé en mode {{mode}}",
     "switchedToTheme": "Passé au thème {{theme}}",
     "switchedToThemeVariation": "Passé au thème {{theme}} ({{variation}})",
-    "premiumThemeError": "Ce thème nécessite une licence. Ouvrez Paramètres → Thèmes pour activer une licence."
+    "premiumThemeError": "Ce thème nécessite une licence. Ouvrez Paramètres → Thèmes pour activer une licence.",
+    "unlockThemes": "Débloquer des thèmes"
   },
   "updateBanner": {
     "updateAvailable": "Mise à jour disponible",
@@ -548,7 +551,9 @@
   "databaseShrink": {
     "done": "Fichier de base de données réduit de {{before}} à {{after}}",
     "nextStart": "La réduction aura lieu au prochain démarrage de qui",
-    "failed": "Impossible de demander la réduction"
+    "failed": "Impossible de demander la réduction",
+    "overlayTitle": "Réduction de la base de données…",
+    "overlayDetail": "Cela peut prendre quelques minutes sur une grande base de données. La page se recharge quand qui répond à nouveau."
   },
   "pageVersion": {
     "updated": "qui est maintenant en {{version}}",
@@ -662,7 +667,8 @@
       "help": "Votre clé de mécène figure sur la page de paiement et dans l'e-mail contenant votre reçu.",
       "label": "Clé de mécène",
       "submit": "Ajouter la clé",
-      "back": "Retour"
+      "back": "Retour",
+      "activating": "Activation…"
     },
     "ended": "La clé de mécène de ce serveur n'est plus valide. qui la vérifie à nouveau chaque jour. Si votre soutien a pris fin, vous gardez votre licence des thèmes. Retrouvez sa clé sur le <portal>portail des licences</portal>, puis ajoutez-la dans Paramètres, sous Thèmes.",
     "removeKey": "Retirer la clé de mécène de ce serveur",
@@ -690,6 +696,11 @@
       "hiddenToastDescription": "qui ne demandera plus. Réaffichez le raccourci dans Paramètres, sous Application.",
       "notForYou": "Pas pour vous ? <reminder>Désactivez le rappel annuel</reminder> ou <heart>masquez le cœur</heart>. Les paramètres permettent de rétablir les deux.",
       "notForYouHeart": "Pas pour vous ? <heart>Masquez le cœur</heart>. Les paramètres permettent de le rétablir."
+    },
+    "removeKeyConfirm": {
+      "title": "Retirer la clé de soutien ?",
+      "description": "Ce serveur perd l'accès de soutien jusqu'à ce que vous ajoutiez à nouveau la clé.",
+      "confirm": "Retirer la clé de soutien"
     }
   },
   "labels": {

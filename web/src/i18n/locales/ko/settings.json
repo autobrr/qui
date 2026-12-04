@@ -24,11 +24,38 @@
   "nav": {
     "general": "일반",
     "connections": "연결",
-    "access": "접근"
+    "access": "접근",
+    "marks": {
+      "update": "업데이트",
+      "disconnected_one": "{{count}}개 연결 끊김",
+      "disconnected_other": "{{count}}개 연결 끊김",
+      "license": "라이선스 확인"
+    },
+    "hints": {
+      "application": "버전, 업데이트, 서버 정보",
+      "dateTime": "시간대, 날짜 형식, 언어",
+      "displayProfiles": "저장된 토렌트 목록 모양",
+      "statistics": "qui가 기록하는 내용과 보관 기간",
+      "trackers": "트래커 이름 변경 및 도메인 병합",
+      "premiumThemes": "테마, 테마 메뉴, 라이선스",
+      "instances": "qui가 관리하는 qBittorrent 클라이언트",
+      "indexers": "검색과 크로스 시드가 토렌트를 찾는 곳",
+      "searchCache": "qui가 검색 결과를 보관하는 기간",
+      "integrations": "더 정확한 매칭을 위한 Sonarr 및 Radarr",
+      "notifications": "qui가 알림을 보내는 곳과 대상 이벤트",
+      "externalPrograms": "qui가 토렌트에 대해 실행하는 스크립트와 앱",
+      "shares": "공유하는 토렌트에 쓰이는 트래커",
+      "clientProxy": "다른 앱이 qui를 통해 qBittorrent에 접근하도록 허용",
+      "apiKeys": "qui를 호출하는 스크립트와 앱용 키",
+      "mcp": "AI 클라이언트가 qui를 읽고 변경하도록 허용",
+      "security": "비밀번호",
+      "logs": "실시간 로그, 로그 파일, 로그 수준"
+    }
   },
   "language": {
     "cardTitle": "언어",
-    "cardDescription": "선호하는 표시 언어를 선택하세요"
+    "cardDescription": "선호하는 표시 언어를 선택하세요",
+    "loadFailed": "{{language}}을(를) 불러오지 못했습니다"
   },
   "changePassword": {
     "currentPassword": "현재 비밀번호",
@@ -77,9 +104,7 @@
     "idLabel": "ID: {{id}}",
     "labels": {
       "created": "생성됨:",
-      "lastUsed": "마지막 사용:",
-      "showHost": "호스트 표시",
-      "hideHost": "호스트 숨기기"
+      "lastUsed": "마지막 사용:"
     },
     "createDialog": {
       "title": "새 프록시 키",
@@ -93,19 +118,16 @@
       "title": "{{name}}의 키가 생성되었습니다",
       "warning": "지금 프록시 URL을 복사하세요. qui는 한 번만 표시합니다.",
       "proxyUrl": "프록시 URL",
-      "showProxyUrl": "프록시 URL 표시",
-      "hideProxyUrl": "프록시 URL 숨기기",
       "done": "완료"
     },
     "deleteDialog": {
       "title": "키를 삭제하시겠습니까?",
       "description": "{{name}}은(는) qui를 통한 qBittorrent 접근 권한을 잃습니다. 이 작업은 취소할 수 없습니다.",
-      "delete": "삭제"
+      "delete": "삭제",
+      "confirm": "키 삭제"
     },
     "toasts": {
-      "created": "클라이언트 API 키가 생성되었습니다",
       "createFailed": "클라이언트 API 키를 생성하지 못했습니다",
-      "deleted": "클라이언트 API 키가 삭제되었습니다",
       "deleteFailed": "클라이언트 API 키를 삭제하지 못했습니다: {{error}}"
     },
     "emptyTitle": "아직 키가 없습니다",
@@ -116,11 +138,15 @@
       "clientNameRequired": "클라이언트 이름은 필수입니다",
       "selectInstance": "qBittorrent 인스턴스를 선택해 주세요"
     },
-    "created": "생성됨: {{date}}"
+    "created": "생성됨: {{date}}",
+    "incognito": {
+      "turnOn": "시크릿 모드 켜기",
+      "turnOff": "시크릿 모드 끄기"
+    },
+    "createBlocked": "먼저 프록시 URL을 복사하고 완료를 누르세요"
   },
   "apiKeys": {
     "cardTitle": "API 키",
-    "loadingAuthMode": "인증 모드 불러오는 중...",
     "authDisabledTitle": "기본 인증이 비활성화된 동안에는 API 키를 사용할 수 없습니다",
     "authDisabledDescription": "리버스 프록시와 CIDR 허용 목록을 통과하는 요청은 qui API를 직접 사용할 수 있습니다.",
     "cardDescription": "외부 접근을 위한 API 키를 관리합니다",
@@ -129,7 +155,6 @@
     "createButton": "API 키 생성",
     "editButton": "{{name}} 편집",
     "deleteButton": "{{name}} 삭제",
-    "loading": "API 키 불러오는 중...",
     "empty": "아직 생성된 API 키가 없습니다",
     "createDialog": {
       "title": "API 키 생성",
@@ -137,14 +162,12 @@
       "nameLabel": "이름",
       "namePlaceholder": "예: 자동화 스크립트",
       "nameRequired": "이름은 필수입니다",
-      "submit": "API 키 생성",
-      "creating": "생성 중..."
+      "submit": "API 키 생성"
     },
     "editDialog": {
       "title": "API 키 편집",
       "description": "변경 사항은 이 키의 다음 요청부터 적용됩니다. qui는 키 자체를 다시 표시하지 않습니다.",
-      "submit": "변경 사항 저장",
-      "saving": "저장 중..."
+      "submit": "변경 사항 저장"
     },
     "templates": {
       "title": "템플릿",
@@ -175,12 +198,15 @@
           "name": "qui-extension (Cross-Seed)",
           "description": "토렌트 추가, 수동 매칭, 시즌 팩 조립"
         }
+      },
+      "custom": {
+        "name": "사용자 지정",
+        "description": "권한을 직접 하나씩 고릅니다"
       }
     },
     "permissions": {
-      "title": "권한",
       "help": "쓰기에는 읽기와 실행이 포함됩니다. 설정에 자격 증명이 있으므로 실행에는 읽기가 포함되지 않습니다.",
-      "required": "권한을 하나 이상 선택하세요.",
+      "required": "템플릿을 고르거나 접근 권한 사용자 지정에서 권한을 선택하세요.",
       "access": "접근",
       "allAreas": "모든 영역",
       "allAreasExcept": "{{areas}} 제외 모든 영역",
@@ -213,37 +239,36 @@
         "settings": "설정",
         "logs": "로그",
         "system": "시스템"
-      }
+      },
+      "customize": "접근 권한 사용자 지정"
     },
     "instanceLimit": {
-      "title": "인스턴스 제한",
       "help": "이 키가 접근할 수 있는 인스턴스를 선택하세요. 선택하지 않으면 나중에 추가하는 인스턴스를 포함한 모든 인스턴스에 접근합니다.",
       "reaches": "접근 범위",
       "all": "모든 인스턴스",
       "only": "{{instances}}만",
       "none": "인스턴스 없음. 제한에 삭제된 인스턴스만 있습니다.",
-      "deleted": "삭제된 인스턴스 {{id}}"
+      "deleted": "삭제된 인스턴스 {{id}}",
+      "toggle": "일부 인스턴스로 제한"
     },
     "newKey": {
-      "label": "새 API 키",
       "warning": "지금 이 키를 저장하세요. 다시 볼 수 없습니다.",
       "done": "완료",
-      "apiKey": "API 키"
+      "apiKey": "API 키",
+      "title": "{{name}}의 키가 생성되었습니다"
     },
     "deleteDialog": {
       "title": "API 키를 삭제하시겠습니까?",
-      "description": "이 작업은 취소할 수 없습니다. 이 키를 사용하는 모든 애플리케이션이 접근할 수 없게 됩니다.",
-      "cancel": "취소",
-      "delete": "삭제"
+      "description": "{{name}}을(를) 사용하는 모든 앱이 qui에 접근할 수 없게 됩니다. 이 작업은 취소할 수 없습니다.",
+      "deleteKey": "키 삭제"
     },
     "toasts": {
-      "created": "API 키가 생성되었습니다",
       "createFailed": "API 키를 생성하지 못했습니다",
-      "deleted": "API 키가 삭제되었습니다",
       "deleteFailed": "API 키를 삭제하지 못했습니다",
-      "updated": "API 키가 업데이트되었습니다",
       "updateFailed": "API 키를 업데이트하지 못했습니다"
-    }
+    },
+    "createBlocked": "먼저 키를 복사하고 완료를 누르세요",
+    "emptyDescription": "qui API를 사용하는 앱마다 키를 하나씩 생성하세요."
   },
   "externalPrograms": {
     "cardTitle": "외부 프로그램",
@@ -276,12 +301,10 @@
     "launchInTerminalDescription": "활성화하면 프로그램이 새 터미널 창에서 열립니다. GUI 애플리케이션이나 터미널 출력이 필요 없는 프로그램은 비활성화하세요.",
     "enableProgram": "활성화됨",
     "toasts": {
-      "created": "외부 프로그램이 생성되었습니다",
       "createFailed": "외부 프로그램을 생성하지 못했습니다: {{error}}",
-      "updated": "외부 프로그램이 업데이트되었습니다",
       "updateFailed": "외부 프로그램을 업데이트하지 못했습니다: {{error}}",
-      "deleted": "외부 프로그램이 삭제되었습니다",
-      "deleteFailed": "외부 프로그램을 삭제하지 못했습니다: {{error}}"
+      "deleteFailed": "외부 프로그램을 삭제하지 못했습니다: {{error}}",
+      "toggleFailed": "외부 프로그램을 업데이트하지 못했습니다"
     },
     "validation": {
       "nameRequired": "프로그램 이름은 필수입니다",
@@ -304,7 +327,8 @@
     "save": "저장",
     "emptyTitle": "외부 프로그램 없음",
     "emptyDescription": "프로그램이나 스크립트를 추가하면 토렌트 컨텍스트 메뉴에서 실행할 수 있습니다.",
-    "pathMappingsCount_other": "경로 매핑 {{count}}개"
+    "pathMappingsCount_other": "경로 매핑 {{count}}개",
+    "deleteConfirm": "프로그램 삭제"
   },
   "notifications": {
     "cardTitle": "알림",
@@ -342,7 +366,8 @@
       "deleteTitle": "알림 대상을 삭제하시겠습니까?",
       "deleteDescription": "{{name}}이(가) 제거됩니다. 필요하면 나중에 다시 추가할 수 있습니다.",
       "save": "저장",
-      "delete": "삭제"
+      "delete": "삭제",
+      "deleteConfirm": "대상 삭제"
     },
     "validation": {
       "nameRequired": "이름은 필수입니다",
@@ -352,9 +377,7 @@
     "toasts": {
       "created": "알림 대상이 생성되었습니다",
       "createFailed": "알림 대상을 생성하지 못했습니다",
-      "updated": "알림 대상이 업데이트되었습니다",
       "updateFailed": "알림 대상을 업데이트하지 못했습니다",
-      "deleted": "알림 대상이 삭제되었습니다",
       "deleteFailed": "알림 대상을 삭제하지 못했습니다",
       "testSent": "테스트 알림을 보냈습니다",
       "testFailed": "테스트 알림을 보내지 못했습니다"
@@ -370,7 +393,6 @@
     "cardTitle": "날짜 및 시간",
     "cardDescription": "시간대, 날짜 형식 및 시간 표시 환경설정을 구성합니다",
     "timezone": "시간대",
-    "detected": "감지됨",
     "regions": {
       "UTC": "UTC",
       "Americas": "미주",
@@ -386,7 +408,10 @@
     "euFormat": "유럽 형식 (DD/MM/YYYY)",
     "relativeFormat": "상대적 (예: \"2시간 전\")",
     "preview": "미리 보기",
-    "previewDescription": "애플리케이션에서 날짜와 시간이 표시되는 방식입니다"
+    "previewDescription": "애플리케이션에서 날짜와 시간이 표시되는 방식입니다",
+    "searchTimezones": "시간대 검색",
+    "noTimezone": "시간대를 찾을 수 없습니다",
+    "detectedHeading": "감지됨"
   },
   "statistics": {
     "cardTitle": "통계",
@@ -406,7 +431,6 @@
       "label": "기록 크기"
     },
     "deleteHistory": {
-      "label": "기록 삭제",
       "description": "인스턴스 하나 또는 모든 인스턴스의 전송 기록을 삭제합니다. 되돌릴 수 없습니다.",
       "instance": "인스턴스",
       "allInstances": "모든 인스턴스",
@@ -414,13 +438,12 @@
       "everything": "전체",
       "before": "날짜 이전 전체",
       "date": "날짜",
-      "button": "기록 삭제",
       "confirmTitle": "기록을 삭제할까요?",
       "confirmEverything": "qui가 {{name}}의 모든 기록을 삭제합니다. 새 기준선으로 기록을 다시 시작합니다. 되돌릴 수 없습니다.",
       "confirmBefore": "qui가 {{date}} 이전의 {{name}} 기록을 삭제합니다. 기록이 그 날짜 전에 시작되었으면 첫 기록 이전의 바이트도 삭제되고, \"…부터 기록 중\"이 그 날짜로 바뀝니다. 되돌릴 수 없습니다.",
       "sqliteSpace": "데이터베이스 파일의 크기는 그대로입니다. SQLite가 빈 공간을 새 기록에 다시 사용합니다.",
       "postgresSpace": "모든 인스턴스의 전체를 삭제하면 공간이 바로 디스크로 돌아갑니다. 다른 삭제 후에는 Postgres가 빈 공간을 새 기록에 다시 사용합니다.",
-      "confirm": "삭제",
+      "confirm": "기록 삭제",
       "deleted": "기록이 삭제되었습니다",
       "failed": "기록을 삭제하지 못했습니다",
       "shrink": {
@@ -429,17 +452,18 @@
         "nextStart": "이 설치 환경에서는 qui가 스스로 다시 시작할 수 없습니다. 축소는 qui가 다음에 시작할 때 실행됩니다.",
         "tooLittleSpace": "디스크 여유 공간은 {{free}}이고 축소에는 최대 {{need}}가 필요합니다. 이 옵션을 끈 채로 두어도 안전합니다. SQLite는 여유 공간을 새 기록에 다시 사용합니다.",
         "manualDocs": "파일을 직접 축소하기"
-      }
+      },
+      "open": "기록 삭제…"
     },
     "toasts": {
-      "saved": "통계 설정을 저장했습니다",
       "saveFailed": "통계 설정을 저장하지 못했습니다"
     }
   },
   "security": {
     "changePassword": {
       "title": "비밀번호 변경",
-      "description": "계정 비밀번호를 업데이트합니다"
+      "description": "계정 비밀번호를 업데이트합니다",
+      "signOutNote": "저장하면 로그아웃됩니다. 새 비밀번호로 다시 로그인하세요."
     },
     "browserIntegration": {
       "title": "브라우저 통합",
@@ -477,7 +501,7 @@
       "mutedCount_other": "{{count}}개 음소거됨",
       "mutedMessages": "음소거된 메시지",
       "clearAll": "모두 지우기",
-      "clear": "지우기",
+      "clear": "화면 지우기",
       "noEntriesMatch": "현재 필터와 일치하는 항목이 없습니다",
       "waiting": "로그 항목을 기다리는 중...",
       "showing": "{{total}}개 항목 중 {{shown}}개 표시 ({{max}} {{mode}})",
@@ -516,7 +540,8 @@
       "description": "현재 로그 파일과 순환된 사본입니다.",
       "emptyTitle": "로그 파일 없음",
       "emptyDescription": "로그를 디스크에 저장하려면 로그 파일 경로를 설정하세요.",
-      "download": "다운로드"
+      "download": "다운로드",
+      "downloadProgress": "{{percent}}% 다운로드됨"
     },
     "validation": {
       "maxSize": "1 이상을 입력하세요",
@@ -567,8 +592,6 @@
       "premiumRequiredDescription": "유효한 라이선스를 추가하여 모든 테마를 잠금 해제하세요."
     },
     "license": {
-      "loadingTitle": "라이선스 관리",
-      "loadingDescription": "테마 라이선스 불러오는 중...",
       "managementTitle": "라이선스 관리",
       "managementDescription": "테마 라이선스를 관리합니다",
       "providers": {
@@ -648,7 +671,8 @@
         "title": "라이선스를 제거하시겠습니까?",
         "description": "이 컴퓨터에서 이 라이선스를 제거하시겠습니까? qui는 원격 활성화 슬롯도 해제하려고 시도하지만, 해당 요청이 실패하더라도 로컬 제거는 완료됩니다.",
         "keyLabel": "제거할 라이선스 키:",
-        "recoverPrefix": "필요한 경우 나중에 다음에서 복구할 수 있습니다:"
+        "recoverPrefix": "필요한 경우 나중에 다음에서 복구할 수 있습니다:",
+        "confirm": "라이선스 제거"
       },
       "addDialog": {
         "title": "라이선스 추가",
@@ -724,7 +748,7 @@
       "remove": "제거",
       "removeTitle": "{{theme}}을(를) 제거할까요?",
       "removeDescription": "qui가 테마 폴더에서 이 테마의 파일을 삭제합니다. 이 작업은 되돌릴 수 없습니다. 이 테마를 사용하는 기기에는 기본 테마가 표시됩니다.",
-      "removeConfirm": "제거",
+      "removeConfirm": "테마 제거",
       "removed": "테마를 제거했습니다",
       "removeFailed": "테마를 제거하지 못했습니다: {{message}}",
       "editLoadFailed": "테마 파일을 읽지 못했습니다: {{message}}",
@@ -756,7 +780,8 @@
         "previewing": "이 브라우저에서 미리 보는 중",
         "previewWaits": "CSS를 변경하면 미리 보기가 시작됩니다.",
         "emptyStatus": "미리 보기를 보려면 테마의 CSS를 붙여넣거나 작성하세요."
-      }
+      },
+      "editOpening": "{{theme}} 여는 중…"
     },
     "layout": {
       "title": "테마 동기화",
@@ -783,13 +808,15 @@
     },
     "deleteDialog": {
       "title": "인스턴스를 삭제하시겠습니까?",
-      "description": "qui가 더 이상 ID 조회에 {{name}}을(를) 사용하지 않습니다. 이 작업은 취소할 수 없습니다."
+      "description": "qui가 더 이상 ID 조회에 {{name}}을(를) 사용하지 않습니다. 이 작업은 취소할 수 없습니다.",
+      "confirm": "인스턴스 삭제"
     },
     "unknownError": "알 수 없는 오류",
     "actions": {
       "testConnection": "연결 테스트",
       "delete": "삭제",
-      "save": "저장"
+      "save": "저장",
+      "testing": "테스트 중… 최대 {{seconds}}초"
     },
     "form": {
       "type": "유형",
@@ -815,7 +842,8 @@
         "sonarrShort": "Sonarr",
         "radarrShort": "Radarr"
       },
-      "apiKeyKeep": "현재 키를 유지하려면 비워 두세요."
+      "apiKeyKeep": "현재 키를 유지하려면 비워 두세요.",
+      "advanced": "고급"
     },
     "validation": {
       "nameRequired": "이름은 필수입니다",
@@ -828,15 +856,13 @@
       "basicPasswordKeepOrEnter": "새 기본 인증 비밀번호를 입력하거나 기존 비밀번호를 유지하세요"
     },
     "toasts": {
-      "created": "ARR 인스턴스가 생성되었습니다",
       "createFailed": "ARR 인스턴스를 생성하지 못했습니다: {{error}}",
-      "updated": "ARR 인스턴스가 업데이트되었습니다",
       "updateFailed": "ARR 인스턴스를 업데이트하지 못했습니다: {{error}}",
-      "deleted": "ARR 인스턴스가 삭제되었습니다",
       "deleteFailed": "ARR 인스턴스를 삭제하지 못했습니다: {{error}}",
       "connectionSuccess": "연결에 성공했습니다",
       "connectionFailed": "연결 실패: {{error}}",
-      "testFailed": "연결을 테스트하지 못했습니다: {{error}}"
+      "testFailed": "연결을 테스트하지 못했습니다: {{error}}",
+      "toggleFailed": "ARR 인스턴스를 업데이트하지 못했습니다"
     },
     "status": {
       "connected": "연결됨",
@@ -1215,7 +1241,11 @@
         "restartingTitle": "qui 재시작 중…",
         "restartingDetail": "qui가 다시 응답하면 페이지가 다시 로드됩니다.",
         "slowTitle": "qui가 아직 응답하지 않았습니다",
-        "slowDetail": "qui가 아직 시작 중일 수 있으며, 이 페이지는 계속 기다립니다. qui 로그를 확인하세요. 포트나 기본 URL을 변경했다면 새 주소에서 qui를 여세요."
+        "slowDetail": "qui가 아직 시작 중일 수 있으며, 이 페이지는 계속 기다립니다. qui 로그를 확인하세요. 포트나 기본 URL을 변경했다면 새 주소에서 qui를 여세요.",
+        "waitingDetail": "qui가 중지되었습니다. qui가 다시 시작되어 응답하면 페이지가 다시 로드됩니다.",
+        "reloadingTitle": "qui가 돌아왔습니다",
+        "reloadingDetail": "페이지를 다시 로드하는 중…",
+        "shrinkSlowDetail": "데이터베이스가 크면 몇 분이 걸릴 수 있습니다. qui가 다시 응답하면 페이지가 새로 고쳐집니다. 훨씬 더 오래 걸리면 qui 로그를 확인하세요."
       }
     },
     "update": {
@@ -1265,7 +1295,13 @@
         "noBackup": "qui가 업데이트되었지만 백업을 보관하지 않았습니다: {{error}}. 롤백하려면 이전 버전을 직접 다운로드하세요.",
         "rollbackIntro": "새 버전이 시작되지 않으면 이 명령을 실행한 뒤 qui를 다시 시작하세요. 그 후 qui가 시작을 거부하면 복원할 데이터베이스 사본을 알려 주며, 방법은 롤백 단계에 나와 있습니다.",
         "rollbackLabel": "롤백 명령",
-        "rollbackDocs": "롤백 단계"
+        "rollbackDocs": "롤백 단계",
+        "restartingTitle": "v{{version}} 설치됨, 재시작 중…"
+      },
+      "howTo": "업데이트 방법…",
+      "notesFor": "{{version}} 릴리스 노트",
+      "stages": {
+        "downloading": "{{version}} 다운로드 및 확인 중…"
       }
     },
     "runtime": {
@@ -1291,6 +1327,9 @@
       "database": "데이터베이스",
       "configDir": "구성 디렉터리",
       "dataDir": "데이터 디렉터리"
+    },
+    "elapsed": {
+      "clock": "지금까지 {{time}}"
     }
   },
   "trackerCustomizations": {
@@ -1336,8 +1375,8 @@
       "conflictsWith": "충돌 대상: {{name}}",
       "skip": "건너뛰기",
       "overwrite": "덮어쓰기",
-      "importing": "가져오는 중...",
-      "import": "가져오기"
+      "import": "가져오기",
+      "importingProgress": "{{total}}개 중 {{done}}개 가져오는 중"
     },
     "toasts": {
       "noCustomizationsToExport": "내보낼 사용자 지정이 없습니다",
@@ -1355,13 +1394,15 @@
     "emptyTitle": "아직 트래커가 없습니다",
     "emptyDescription": "인스턴스에 토렌트가 있으면 트래커가 여기에 표시됩니다.",
     "importButton": "가져오기",
-    "exportButton": "내보내기",
     "selectionLabel": "선택한 트래커",
     "selectedCount_other": "{{count}}개 선택됨",
     "deleteDialog": {
       "title": "사용자 지정을 삭제하시겠습니까?",
-      "description": "{{name}}의 트래커가 다시 원래 도메인으로 표시됩니다. 이 작업은 취소할 수 없습니다."
-    }
+      "description": "{{name}}의 트래커가 다시 원래 도메인으로 표시됩니다. 이 작업은 취소할 수 없습니다.",
+      "confirm": "사용자 지정 삭제"
+    },
+    "copyJsonButton": "JSON으로 복사",
+    "pickTrackersToMerge": "{{name}}에 병합할 트래커를 선택하세요"
   },
   "mcp": {
     "cardTitle": "MCP",
@@ -1417,11 +1458,7 @@
       }
     },
     "toasts": {
-      "on": "MCP가 켜졌습니다",
-      "off": "MCP가 꺼졌습니다",
-      "saveFailed": "MCP 설정을 저장하지 못했습니다",
-      "deletesOn": "MCP 삭제가 허용되었습니다",
-      "deletesOff": "MCP 삭제가 꺼졌습니다"
+      "saveFailed": "MCP 설정을 저장하지 못했습니다"
     }
   }
 }

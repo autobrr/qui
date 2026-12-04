@@ -9,7 +9,7 @@ import { HttpResponse, delay, http } from "msw"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
-import { closeProblemReport } from "@/components/problem-reports/open"
+import { closeProblemReport, showProblemReportView } from "@/components/problem-reports/open"
 import { ProblemReportButton, ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { reportKey, subjectReport } from "@/components/problem-reports/subject"
 import { SENDER_KEY, senderKey } from "@/components/problem-reports/sender"
@@ -930,6 +930,38 @@ describe("Sender", () => {
     await waitFor(() => expect(senders).toEqual([{ anonymous: true }]))
   })
 
+  it("shows Anonymous at once on Sign out, and the signed-in name again when the sign-out fails", async () => {
+    serve()
+    serveSender(octocat)
+    serveSignIn([])
+    let fail = () => {}
+    const failed = new Promise<void>((resolve) => { fail = resolve })
+    server.use(http.delete("*/api/problem-reports/sign-in", async () => {
+      await failed
+      return HttpResponse.json({ error: "brrbin is down" }, { status: 502 })
+    }))
+    mount()
+
+    await openDialog()
+    await screen.findByRole("button", { name: "octocat" })
+    openSenderMenu("octocat")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }))
+
+    expect(await screen.findByRole("button", { name: "Anonymous" })).not.toBeNull()
+    fail()
+    expect(await screen.findByRole("button", { name: "octocat" })).not.toBeNull()
+  })
+
+  it("tells an Anonymous sender that a sign-in allows an image", async () => {
+    serve()
+    mount()
+
+    await openDialog()
+
+    expect(await screen.findByText("Sign in to attach an image")).not.toBeNull()
+    expect(screen.queryByRole("button", { name: "Pick an image" })).toBeNull()
+  })
+
   it("stays Anonymous after a sign-out when a sender read from before it answers later", async () => {
     serve()
     let releaseRead = () => {}
@@ -1209,6 +1241,44 @@ describe("Sent reports", () => {
     fireEvent.click(second.querySelector("button") as HTMLButtonElement)
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("brrbin cannot delete reports right now. Try again later."))
     expect(screen.getByText("Torrents vanish")).not.toBeNull()
+  })
+
+  it("removes a row before brrbin answers, and brings it back when the delete fails", async () => {
+    serve()
+    serveSentReports([listed({ id: "r2", title: "Uploads stall" })])
+    let fail = () => {}
+    const failed = new Promise<void>((resolve) => { fail = resolve })
+    server.use(http.delete("*/api/problem-reports/:id", async () => {
+      await failed
+      return HttpResponse.json({ error: "unavailable" }, { status: 502 })
+    }))
+    mount()
+
+    await openDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+    fireEvent.click((await screen.findByRole("list")).querySelector("button") as HTMLButtonElement)
+
+    await waitFor(() => expect(screen.queryByText("Uploads stall")).toBeNull())
+    fail()
+    expect(await screen.findByText("Uploads stall")).not.toBeNull()
+  })
+
+  it("shows a failed list with Retry, not the empty list", async () => {
+    serve()
+    let down = true
+    server.use(http.get("*/api/problem-reports", () => down
+      ? HttpResponse.json({ error: "brrbin is down" }, { status: 502 })
+      : HttpResponse.json(sentReportList([listed({ id: "r2", title: "Uploads stall" })]))))
+    mount()
+
+    await openDialog()
+    act(() => showProblemReportView("sent"))
+
+    expect(await screen.findByRole("alert")).not.toBeNull()
+    expect(screen.queryByText(/No sent reports/)).toBeNull()
+    down = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByText("Uploads stall")).not.toBeNull()
   })
 
   it("keeps a deleted row gone when a list that Sent reports asked for during the Delete answers later", async () => {

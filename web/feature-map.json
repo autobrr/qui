@@ -1072,6 +1072,7 @@
         "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
         "/_authenticated/search",
+        "/_authenticated/settings",
         "/add"
       ],
       "steps": []

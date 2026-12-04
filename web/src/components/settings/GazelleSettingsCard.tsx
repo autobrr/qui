@@ -20,7 +20,7 @@ export function GazelleSettingsCard() {
   if (query.data) {
     return <GazelleSection settings={query.data} />
   }
-  return <Section title={t("gazelle.title")} description={t("gazelle.description")} queries={[query]} />
+  return <Section title={t("gazelle.title")} description={t("gazelle.description")} queries={[query]} loadingShape="form" />
 }
 
 function GazelleSection({ settings }: { settings: CrossSeedAutomationSettings }) {
@@ -41,6 +41,10 @@ function GazelleSection({ settings }: { settings: CrossSeedAutomationSettings })
     },
   })
 
+  const dirty = !patchSettings.isPending && (
+    gazelleEnabled !== settings.gazelleEnabled || redactedApiKey !== settings.redactedApiKey || orpheusApiKey !== settings.orpheusApiKey
+  )
+
   const keyInput = {
     type: "password",
     autoComplete: "off",
@@ -51,7 +55,7 @@ function GazelleSection({ settings }: { settings: CrossSeedAutomationSettings })
     <Section
       title={t("gazelle.title")}
       description={t("gazelle.description")}
-      submit={{ label: t("gazelle.save"), onSubmit: save, pending: patchSettings.isPending }}
+      submit={{ label: t("gazelle.save"), onSubmit: save, pending: patchSettings.isPending, dirty: dirty || undefined }}
     >
       <SwitchRow
         label={t("gazelle.enableMatching")}

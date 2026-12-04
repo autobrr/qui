@@ -6,6 +6,7 @@
 import { Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { Elapsed } from "@/components/settings/Elapsed"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -14,16 +15,31 @@ import type { SelfUpdateResult } from "@/types"
 
 const ROLLBACK_DOCS_URL = "https://getqui.com/docs/getting-started/installation#roll-back-an-update"
 
-export function RestartOverlay({ state, update }: { state: RestartOverlayState; update?: SelfUpdateResult }) {
+interface RestartOverlayProps {
+  state: RestartOverlayState
+  update?: SelfUpdateResult
+  title?: string
+  detail?: string
+  slowDetail?: string
+}
+
+export function RestartOverlay({ state, update, title: restartingTitle, detail: restartingDetail, slowDetail }: RestartOverlayProps) {
   const { t } = useTranslation("settings")
 
   if (state === "hidden") {
     return null
   }
 
-  let title = t("application.restart.overlay.restartingTitle")
-  let detail = t("application.restart.overlay.restartingDetail")
-  if (state === "slow") {
+  let title = restartingTitle ?? (update ? t("application.update.overlay.restartingTitle", { version: update.version.trim().replace(/^v/, "") }) : t("application.restart.overlay.restartingTitle"))
+  let detail = restartingDetail ?? t("application.restart.overlay.restartingDetail")
+  if (state === "waiting") {
+    detail = t("application.restart.overlay.waitingDetail")
+  } else if (state === "reloading") {
+    title = t("application.restart.overlay.reloadingTitle")
+    detail = t("application.restart.overlay.reloadingDetail")
+  } else if (state === "slow" && slowDetail) {
+    detail = slowDetail
+  } else if (state === "slow") {
     title = t("application.restart.overlay.slowTitle")
     detail = t("application.restart.overlay.slowDetail")
   } else if (state === "notApplied") {
@@ -44,6 +60,7 @@ export function RestartOverlay({ state, update }: { state: RestartOverlayState; 
           {!done && <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />}
           <DialogTitle className="font-medium">{title}</DialogTitle>
           <DialogDescription>{detail}</DialogDescription>
+          {!done && <Elapsed />}
           {update?.backupError && (
             <p className="text-sm text-destructive">{t("application.update.overlay.noBackup", { error: update.backupError })}</p>
           )}

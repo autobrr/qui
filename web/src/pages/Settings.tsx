@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Section } from "@/components/kit/Section"
 import { DisplayProfilesSettings } from "@/components/display-profiles/DisplayProfilesSettings"
 import { IndexersPage } from "@/components/indexers/IndexersPage"
 import { ArrInstancesManager } from "@/components/settings/ArrInstancesManager"
@@ -12,6 +11,8 @@ import { ClientApiKeysManager } from "@/components/settings/ClientApiKeysManager
 import { ApplicationInfoPanel } from "@/components/settings/ApplicationSettings"
 import { GazelleSettingsCard } from "@/components/settings/GazelleSettingsCard"
 import { InstancesManager } from "@/components/settings/InstancesSettings"
+import { prefetchSettingsSection } from "@/components/settings/settings-prefetch"
+import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS, type SettingsTab } from "@/components/settings/tabs"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { ExternalProgramsManager } from "@/components/settings/ExternalProgramsManager"
@@ -26,31 +27,45 @@ import { StatisticsSettingsCard } from "@/components/settings/StatisticsSettings
 import { ShareSettingsForm } from "@/components/shares/ShareSettingsForm"
 import { LicenseManager } from "@/components/themes/LicenseManager.tsx"
 import { ThemeSelector } from "@/components/themes/ThemeSelector"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { useInstances, useInstancesChecking } from "@/hooks/useInstances"
+import { useLicenseDetails } from "@/hooks/useLicense"
 import { api } from "@/lib/api"
-
-import { withBasePath } from "@/lib/base-url"
 import type { SettingsSearch } from "@/routes/_authenticated/settings"
-import { useQuery } from "@tanstack/react-query"
-import { ExternalLink } from "lucide-react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 interface SettingsProps {
   search: SettingsSearch
   onSearchChange: (search: SettingsSearch, options?: { replace: boolean }) => void
+  tabHref?: (tab: SettingsTab) => string
 }
 
-export function Settings({ search, onSearchChange }: SettingsProps) {
+function useSectionMarks(): Partial<Record<SettingsTab, ReactNode>> {
   const { t } = useTranslation("settings")
+  const { data: update } = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
+  const { instances } = useInstances()
+  const checking = useInstancesChecking()
+  const { data: licenses } = useLicenseDetails()
+  const disconnected = instances?.filter(instance => instance.isActive && !instance.connected && !checking.has(instance.id)).length ?? 0
+
+  return {
+    application: update ? <Badge variant="info" size="sm">{t("nav.marks.update")}</Badge> : undefined,
+    instances: disconnected > 0 ? <Badge variant="warning" size="sm">{t("nav.marks.disconnected", { count: disconnected })}</Badge> : undefined,
+    themes: licenses?.some(license => license.status !== "active") ? <Badge variant="warning" size="sm">{t("nav.marks.license")}</Badge> : undefined,
+  }
+}
+
+export function Settings({ search, onSearchChange, tabHref }: SettingsProps) {
+  const { t } = useTranslation("settings")
+  const queryClient = useQueryClient()
+  const marks = useSectionMarks()
   const navGroups: SectionNavGroup<SettingsTab>[] = SETTINGS_NAV_GROUPS.map(group => ({
     label: "labelKey" in group ? t(group.labelKey) : undefined,
-    sections: group.tabs.map(entry => ({ value: entry.tab, label: t(entry.labelKey) })),
+    sections: group.tabs.map(entry => ({ value: entry.tab, label: t(entry.labelKey), hint: t(entry.hintKey), status: marks[entry.tab] })),
   }))
-  const appInfoQuery = useQuery({
-    queryKey: ["application-info"],
-    queryFn: () => api.getApplicationInfo(),
-    staleTime: 30 * 1000,
-  })
+  const appInfoQuery = useQuery(applicationInfoQuery)
 
   return (
     <SectionedPage
@@ -60,6 +75,8 @@ export function Settings({ search, onSearchChange }: SettingsProps) {
       section={search.tab}
       defaultSection={DEFAULT_SETTINGS_TAB}
       onSectionChange={(tab, options) => onSearchChange({ tab }, options)}
+      onSectionIntent={(tab) => prefetchSettingsSection(queryClient, tab)}
+      sectionHref={tabHref}
     >
       {(activeTab) => (
         <>
@@ -95,20 +112,7 @@ export function Settings({ search, onSearchChange }: SettingsProps) {
           )}
 
           {activeTab === "api" && (
-            <Section
-              title={t("apiKeys.cardTitle")}
-              description={t("apiKeys.cardDescription")}
-              actions={
-                <Button variant="outline" size="sm" asChild>
-                  <a href={withBasePath("api/docs")} target="_blank" rel="noopener noreferrer">
-                    {t("apiKeys.apiDocs")}
-                    <ExternalLink />
-                  </a>
-                </Button>
-              }
-            >
-              <ApiKeysManager authMode={appInfoQuery.data?.authMode} authModeLoading={appInfoQuery.isLoading} />
-            </Section>
+            <ApiKeysManager />
           )}
 
           {activeTab === "external-programs" && (

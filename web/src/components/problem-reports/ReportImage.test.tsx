@@ -116,6 +116,27 @@ describe("Report image", () => {
     expect(sent.mock.calls[0][2]).toBe(canvas.outputs["image/webp"])
   })
 
+  it("shows the percent of the image upload on Send, then the stage of qui", async () => {
+    const sent = serve(octocat)
+    let reportUpload: (fraction: number) => void = () => {}
+    sent.mockImplementation((_report, _sender, _image, onUploadProgress) => {
+      reportUpload = onUploadProgress ?? reportUpload
+      return new Promise(() => {})
+    })
+    const textField = await openDialog("octocat")
+
+    fireEvent.paste(textField, { clipboardData: { files: [image(400, "image/png")] } })
+    await screen.findByRole("img", { name: "The image to send" })
+    fireEvent.change(textField, { target: { value: "The list is empty" } })
+    fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
+
+    expect((await screen.findByRole("button", { name: "Sending image… 0%" })).hasAttribute("disabled")).toBe(true)
+    act(() => reportUpload(0.426))
+    expect(screen.getByRole("button", { name: "Sending image… 42%" })).not.toBeNull()
+    act(() => reportUpload(1))
+    expect(screen.getByRole("button", { name: "Sending with image" })).not.toBeNull()
+  })
+
   it("replaces the first image with a dropped one, and removes it", async () => {
     serve(octocat)
     const textField = await openDialog("octocat")

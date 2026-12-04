@@ -16,9 +16,10 @@ const applied = vi.hoisted(() => ({ customCss: null as string | null }))
 
 vi.mock("@/utils/theme", async () => {
   const { getThemeById } = await import("@/config/themes")
+  const fallbackTheme = { id: "minimal" }
   return {
     getCurrentThemeMode: () => "dark",
-    getCurrentTheme: () => getThemeById(localStorage.getItem("color-theme") ?? "") ?? { id: "minimal" },
+    getCurrentTheme: () => getThemeById(localStorage.getItem("color-theme") ?? "") ?? fallbackTheme,
     getThemeVariation: () => null,
     isDarkMode: () => true,
     getAppliedCustomThemeCss: () => applied.customCss,
@@ -41,6 +42,7 @@ vi.mock("react-i18next", () => ({
 }))
 
 import { ThemeToggle } from "@/components/ui/ThemeToggle"
+import { TooltipProvider } from "@/components/ui/tooltip"
 
 const freeNames = ["Autobrr", "Dragon", "Kyle", "Minimal", "Napster", "Nightwalker", "Swizzin", "Wave"]
 const formerPremiumIds = [
@@ -83,7 +85,9 @@ afterEach(cleanup)
 async function openMenuNames(): Promise<string[]> {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ThemeToggle />
+      <TooltipProvider>
+        <ThemeToggle />
+      </TooltipProvider>
     </QueryClientProvider>
   )
   fireEvent.pointerDown(
@@ -103,7 +107,7 @@ async function openMenuNames(): Promise<string[]> {
 
 const defaultMenu = [
   ...freeNames,
-  ...formerPremiumIds.map((id) => `Licensed ${id}`),
+  ...formerPremiumIds.map((id) => `Licensed ${id}themes.selector.needsLicense`),
   "Local",
 ]
 
