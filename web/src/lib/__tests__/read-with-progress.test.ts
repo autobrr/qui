@@ -18,24 +18,15 @@ function streamOf(chunks: string[]): ReadableStream<Uint8Array> {
 }
 
 describe("readBlobWithProgress", () => {
-  it("reports the bytes of each chunk against Content-Length and keeps the whole body", async () => {
-    const response = new Response(streamOf(["abcd", "efgh", "ij"]), { headers: { "Content-Length": "10", "Content-Type": "text/plain" } })
+  it("reports the bytes of each chunk against Content-Length, never past it, and keeps the whole body", async () => {
+    const response = new Response(streamOf(["abcd", "efgh", "ij"]), { headers: { "Content-Length": "9", "Content-Type": "text/plain" } })
     const onProgress = vi.fn()
 
     const blob = await readBlobWithProgress(response, onProgress)
 
-    expect(onProgress.mock.calls).toEqual([[4, 10], [8, 10], [10, 10]])
+    expect(onProgress.mock.calls).toEqual([[4, 9], [8, 9], [9, 9]])
     expect(await blob.text()).toBe("abcdefghij")
     expect(blob.type).toBe("text/plain")
-  })
-
-  it("never reports more than Content-Length when the body grows past it", async () => {
-    const response = new Response(streamOf(["abcd", "efgh"]), { headers: { "Content-Length": "5" } })
-    const onProgress = vi.fn()
-
-    await readBlobWithProgress(response, onProgress)
-
-    expect(onProgress.mock.calls).toEqual([[4, 5], [5, 5]])
   })
 
   it("reports against the expected size when the server sends no Content-Length, as for a compressed body", async () => {

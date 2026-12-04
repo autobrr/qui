@@ -40,18 +40,6 @@ describe("Section", () => {
     expect(save.disabled).toBe(true)
   })
 
-  it("marks its Save button busy while the save runs", () => {
-    render(
-      <Section title="Log settings" submit={{ label: "Save settings", onSubmit: vi.fn(), pending: true }}>
-        <p>the fields</p>
-      </Section>
-    )
-
-    const save = screen.getByRole("button", { name: "Save settings" }) as HTMLButtonElement
-    expect(save.disabled).toBe(true)
-    expect(save.getAttribute("aria-busy")).toBe("true")
-  })
-
   it("shows the error of a failed first load and loads again on Try again", () => {
     const failed = query({ isLoadingError: true, error: new Error("connection refused") })
     render(
@@ -90,7 +78,9 @@ describe("Section", () => {
       </Section>
     )
 
-    expect(screen.getByRole("button", { name: "Testing the connection…" }).getAttribute("aria-busy")).toBe("true")
+    const save = screen.getByRole("button", { name: "Testing the connection…" })
+    expect(save.hasAttribute("disabled")).toBe(true)
+    expect(save.getAttribute("aria-busy")).toBe("true")
   })
 
   it("holds Save back while nothing changed, and marks unsaved changes beside it", () => {
