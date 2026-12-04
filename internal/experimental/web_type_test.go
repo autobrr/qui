@@ -19,11 +19,12 @@ func TestWebTypeNamesEveryKnownFeature(t *testing.T) {
 	declared := regexp.MustCompile(`export type ExperimentalFeature = ([^\n]+)`).FindSubmatch(source)
 	require.NotNil(t, declared, "ExperimentalFeature moved out of web/src/types/app.ts")
 
-	var web []string
-	for _, name := range regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(declared[1], -1) {
+	quoted := regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(declared[1], -1)
+	web := make([]string, 0, len(quoted))
+	for _, name := range quoted {
 		web = append(web, string(name[1]))
 	}
-	var goNames []string
+	goNames := make([]string, 0, len(known))
 	for _, feature := range known {
 		goNames = append(goNames, string(feature))
 	}
