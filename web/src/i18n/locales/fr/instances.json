@@ -2218,6 +2218,7 @@
       "dryRunCompleted": "Simulation de restauration terminée",
       "executed": "Restauration exécutée",
       "failedToExecute": "Échec de l'exécution de la restauration",
+      "alreadyRunning": "Une restauration de cette instance est déjà en cours",
       "applying": "Ajout de {{add}}, mise à jour de {{update}}, retrait de {{delete}}…",
       "addOptions": "Pour les torrents ajoutés",
       "planSummary": "{{add}} à ajouter, {{update}} à mettre à jour, {{delete}} à retirer",

@@ -67,7 +67,10 @@ type RestoreResult struct {
 func (s *Service) ExecuteRestore(ctx context.Context, instanceID int, runID int64, mode RestoreMode, opts RestoreOptions) (*RestoreResult, error) {
 	var tracker *restoreTracker
 	if !opts.DryRun {
-		tracker = s.trackRestore(instanceID, runID)
+		var err error
+		if tracker, err = s.trackRestore(instanceID, runID); err != nil {
+			return nil, err
+		}
 		defer tracker.stop()
 	}
 

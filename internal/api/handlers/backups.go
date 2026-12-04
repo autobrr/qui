@@ -1030,6 +1030,10 @@ func (h *BackupsHandler) ExecuteRestore(w http.ResponseWriter, r *http.Request) 
 		AutoResumeVerified: autoResume,
 		ExcludeHashes:      req.ExcludeHashes,
 	})
+	if errors.Is(err, backups.ErrRestoreRunning) {
+		RespondError(w, http.StatusConflict, "A restore of this instance is already running")
+		return
+	}
 	if err != nil {
 		RespondError(w, http.StatusInternalServerError, "Failed to execute restore")
 		return

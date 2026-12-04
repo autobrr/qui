@@ -2174,6 +2174,7 @@
       "dryRunCompleted": "복원 모의 실행이 완료되었습니다",
       "executed": "복원이 실행되었습니다",
       "failedToExecute": "복원을 실행하지 못했습니다",
+      "alreadyRunning": "이 인스턴스의 복원이 이미 진행 중입니다",
       "applying": "{{add}}개 추가, {{update}}개 업데이트, {{delete}}개 제거 중…",
       "addOptions": "추가되는 토렌트",
       "planSummary": "추가 {{add}}개, 업데이트 {{update}}개, 제거 {{delete}}개",

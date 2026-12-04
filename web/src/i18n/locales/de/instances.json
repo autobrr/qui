@@ -2218,6 +2218,7 @@
       "dryRunCompleted": "Wiederherstellungs-Probelauf abgeschlossen",
       "executed": "Wiederherstellung ausgeführt",
       "failedToExecute": "Wiederherstellung fehlgeschlagen",
+      "alreadyRunning": "Für diese Instanz läuft bereits eine Wiederherstellung",
       "applying": "{{add}} hinzufügen, {{update}} aktualisieren, {{delete}} entfernen…",
       "addOptions": "Für hinzugefügte Torrents",
       "planSummary": "{{add}} hinzufügen, {{update}} aktualisieren, {{delete}} entfernen",

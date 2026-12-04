@@ -3,6 +3,10 @@
 
 package backups
 
+import "errors"
+
+var ErrRestoreRunning = errors.New("a restore of this instance is already running")
+
 type RestoreStage string
 
 const (
@@ -25,12 +29,15 @@ type restoreTracker struct {
 	progress   *RestoreProgress
 }
 
-func (s *Service) trackRestore(instanceID int, runID int64) *restoreTracker {
-	t := &restoreTracker{svc: s, instanceID: instanceID, progress: &RestoreProgress{RunID: runID, Stage: RestoreStagePlanning}}
+func (s *Service) trackRestore(instanceID int, runID int64) (*restoreTracker, error) {
 	s.progressMu.Lock()
+	defer s.progressMu.Unlock()
+	if _, running := s.restores[instanceID]; running {
+		return nil, ErrRestoreRunning
+	}
+	t := &restoreTracker{svc: s, instanceID: instanceID, progress: &RestoreProgress{RunID: runID, Stage: RestoreStagePlanning}}
 	s.restores[instanceID] = t.progress
-	s.progressMu.Unlock()
-	return t
+	return t, nil
 }
 
 func (t *restoreTracker) planned(total int) {
@@ -54,9 +61,7 @@ func (t *restoreTracker) reached(done int) {
 
 func (t *restoreTracker) stop() {
 	t.svc.progressMu.Lock()
-	if t.svc.restores[t.instanceID] == t.progress {
-		delete(t.svc.restores, t.instanceID)
-	}
+	delete(t.svc.restores, t.instanceID)
 	t.svc.progressMu.Unlock()
 }
 

@@ -2284,6 +2284,7 @@
       "dryRunCompleted": "Simulace obnovení dokončena",
       "executed": "Obnovení dokončeno",
       "failedToExecute": "Selhalo spuštění obnovení",
+      "alreadyRunning": "Obnova této instance už probíhá",
       "applying": "Přidává se {{add}}, aktualizuje {{update}}, odebírá {{delete}}…",
       "addOptions": "Pro přidané torrenty",
       "planSummary": "{{add}} k přidání, {{update}} k aktualizaci, {{delete}} k odebrání",

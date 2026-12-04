@@ -113,3 +113,36 @@ func TestBackupRunsShowTheRestoreOfTheirInstanceWhileItRuns(t *testing.T) {
 	_, body := listRuns(t, handler, 1, 25)
 	require.NotContains(t, body, `"restore"`)
 }
+
+func TestASecondRestoreOfAnInstanceGetsAConflictWhileTheFirstRuns(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "backups-restore-conflict")
+	dataDir := t.TempDir()
+	live := heldLiveState{entered: make(chan struct{}), release: make(chan struct{})}
+	handler := NewBackupsHandler(backups.NewService(models.NewBackupStore(db), live, backups.Config{DataDir: dataDir, WorkerCount: 1}, nil))
+	createBackupTestInstances(t, db, 1)
+	run := createTestBackupRun(t, db, dataDir, 1)
+	restore := func(answers chan<- *httptest.ResponseRecorder) {
+		req := newRequestWithParams(http.MethodPost, "/restore", map[string]string{"instanceID": "1", "runID": strconv.FormatInt(run.ID, 10)})
+		req.Body = http.NoBody
+		rec := httptest.NewRecorder()
+		handler.ExecuteRestore(rec, req)
+		answers <- rec
+	}
+
+	first := make(chan *httptest.ResponseRecorder, 1)
+	go restore(first)
+	<-live.entered
+
+	second := make(chan *httptest.ResponseRecorder, 1)
+	go restore(second)
+	select {
+	case rec := <-second:
+		require.Equal(t, http.StatusConflict, rec.Code)
+		require.Contains(t, rec.Body.String(), "A restore of this instance is already running")
+	case <-live.entered:
+		t.Fatal("the second restore reached qBittorrent while the first ran")
+	}
+
+	close(live.release)
+	require.NotEqual(t, http.StatusConflict, (<-first).Code)
+}
