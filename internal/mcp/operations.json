@@ -306,6 +306,7 @@
 {"method":"PUT","route":"/torznab/search/cache/settings","permission":{"area":"indexers","level":"write"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
 {"method":"GET","route":"/torznab/search/history","permission":{"area":"indexers","level":"read"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
 {"method":"GET","route":"/torznab/search/recent","permission":{"area":"indexers","level":"read"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
+{"method":"POST","route":"/torznab/search/stream","permission":{"area":"indexers","level":"read"},"reach":"off limits","reason":"this answers with a stream of lines, POST /torznab/search gives the same results in one answer, do this in qui"},
 {"method":"GET","route":"/tracker-customizations","permission":{"area":"settings","level":"read"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
 {"method":"POST","route":"/tracker-customizations","permission":{"area":"settings","level":"write"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},
 {"method":"DELETE","route":"/tracker-customizations/{id}","permission":{"area":"settings","level":"write"},"reach":"off limits","reason":"this route has no API description yet, do this in qui"},

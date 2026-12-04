@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   listTorznabIndexers: vi.fn(),
   getRecentTorznabSearches: vi.fn(),
   searchTorznab: vi.fn(),
+  openTorznabSearchStream: vi.fn(),
   getIndexerActivityStatus: vi.fn(),
   getSearchHistory: vi.fn(),
 }))
@@ -51,6 +52,7 @@ vi.mock("@/components/torrents/AddTorrentDialog", () => ({ AddTorrentDialog: () 
 const idle: IndexerActivityStatus = { cooldownIndexers: [] }
 
 beforeEach(() => {
+  api.openTorznabSearchStream.mockRejectedValue(new Error("no stream"))
   api.getIndexerActivityStatus.mockResolvedValue(idle)
   api.getSearchHistory.mockResolvedValue({ entries: [], total: 0, source: "" })
 })
@@ -219,6 +221,26 @@ describe("Search", () => {
     expect(screen.getByText(found.results[0].title).closest("[aria-busy=true]")).toBeTruthy()
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Filter results..." }).value).toBe("1080p")
     expect(sent(1).cache_mode).toBe("bypass")
+  })
+
+  it("shows the rows of the first indexer that answers while the others still search", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    const row = found.results[0]
+    const line = { type: "results", indexerIds: [1], results: [{
+      indexer: row.indexer, indexer_id: row.indexerId, title: row.title, download_url: row.downloadUrl, size: row.size, seeders: row.seeders, leechers: row.leechers,
+      category_id: row.categoryId, category_name: row.categoryName, publish_date: row.publishDate, download_volume_factor: 1, upload_volume_factor: 1, guid: row.guid,
+    }] }
+    const body = new ReadableStream<Uint8Array>({ start: controller => controller.enqueue(new TextEncoder().encode(JSON.stringify(line) + "\n")) })
+    api.openTorznabSearchStream.mockResolvedValue(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }))
+    renderSearch()
+
+    await searchFor("Sample Film 2023")
+
+    expect(await screen.findByText(row.title)).toBeTruthy()
+    expect(screen.getByText(row.title).closest("[aria-busy=true]")).toBeNull()
+    expect(screen.getByRole("status")).toBeTruthy()
+    expect(api.searchTorznab).not.toHaveBeenCalled()
   })
 
   it("shows the last results at once on a return to the page, without a new search", async () => {

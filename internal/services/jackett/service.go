@@ -161,6 +161,7 @@ type searchContext struct {
 
 	omitCategoriesForIDs bool
 	episodeMap           *models.EpisodeMap
+	onResults            func(indexerIDs []int, results []SearchResult)
 }
 
 type searchPriorityKey struct{}
@@ -381,6 +382,10 @@ func (s *Service) searchIndexersWithScheduler(ctx context.Context, indexers []*m
 					onComplete(jobID, indexerID, err)
 				}
 
+				if err == nil && len(results) > 0 && indexer != nil && meta != nil && meta.onResults != nil {
+					meta.onResults([]int{indexer.ID}, dedupeSearchResults(s.convertResults(results)))
+				}
+
 				mu.Lock()
 				defer mu.Unlock()
 
@@ -589,6 +594,7 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 
 		omitCategoriesForIDs: req.OmitQueryForIDs && !params.Has("q"),
 		episodeMap:           req.EpisodeMap,
+		onResults:            req.OnResults,
 	}, RateLimitPriorityInteractive)
 
 	cacheEnabled := s.shouldUseSearchCache()
@@ -623,6 +629,9 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 	}
 	if len(cachedIndexerCoverage) > 0 {
 		indexersToSearch = excludeIndexers(indexersToSearch, cachedIndexerCoverage)
+		if req.OnResults != nil && len(cachedResults) > 0 {
+			req.OnResults(cachedIndexerCoverage, cachedResults)
+		}
 	}
 
 	if len(indexersToSearch) == 0 {

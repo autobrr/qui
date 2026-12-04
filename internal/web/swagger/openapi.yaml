@@ -5968,6 +5968,36 @@ paths:
         '500':
           description: Search failed
 
+  /api/torznab/search/stream:
+    post:
+      tags:
+        - Torznab
+      summary: Search configured Torznab indexers and stream the results of each indexer as it answers
+      description: >-
+        Takes the same body as /api/torznab/search. The answer is one JSON object per line.
+        A results line holds the results of the indexers in indexerIds: first the indexers that the search cache covers, then each indexer when it answers.
+        An indexer that fails sends no line. The last line is done, with the same response as /api/torznab/search, or error.
+        A key without write access to torrents gets each result with an empty download_url, info_url as its scheme and host, and guid as a hash.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TorznabSearchRequest'
+      responses:
+        '200':
+          description: One TorznabSearchStreamLine per line
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/TorznabSearchStreamLine'
+        '400':
+          description: Invalid search request
+        '429':
+          $ref: '#/components/responses/TorznabRateLimited'
+        '500':
+          description: Search failed
+
   /api/torznab/cross-seed/search:
     post:
       tags:
@@ -11604,6 +11634,28 @@ components:
         cache:
           type: object
           additionalProperties: true
+
+    TorznabSearchStreamLine:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum: [results, done, error]
+        indexerIds:
+          type: array
+          items:
+            type: integer
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        response:
+          $ref: '#/components/schemas/TorznabSearchResponse'
+        error:
+          type: string
 
     CustomTheme:
       type: object

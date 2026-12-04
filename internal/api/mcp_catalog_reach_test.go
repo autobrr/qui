@@ -20,6 +20,7 @@ const (
 	reasonFile              = "this answers with a file, do this in qui"
 	reasonImage             = "this answers with images, do this in qui"
 	reasonStream            = "this answers with a stream that never ends, do this in qui"
+	reasonSearchStream      = "this answers with a stream of lines, POST /torznab/search gives the same results in one answer, do this in qui"
 	reasonTorrentFile       = "this needs a `.torrent` file, do this in qui"
 	reasonManifest          = "this needs a backup manifest file, do this in qui"
 	reasonSignIn            = "this signs in to qui, do this in qui"
@@ -152,6 +153,7 @@ var reachLines = []reachLine{
 	offLimits("POST /stream/subscriptions", reasonStream),
 	offLimits("GET /logs/stream", reasonStream),
 	offLimits("GET /instances/{instanceID}/rss/events", reasonStream),
+	offLimits("POST /torznab/search/stream", reasonSearchStream),
 	offLimits("GET /auth/check-setup", reasonSignIn),
 	offLimits("GET /auth/me", reasonSignIn),
 	offLimits("GET /auth/validate", reasonSignIn),

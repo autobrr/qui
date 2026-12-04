@@ -11,30 +11,31 @@ import (
 )
 
 type TorznabSearchRequest struct {
-	Query                   string                                       `json:"query"`
-	ReleaseName             string                                       `json:"release_name,omitempty"`
-	Categories              []int                                        `json:"categories,omitempty"`
-	IMDbID                  string                                       `json:"imdb_id,omitempty"`
-	TVDbID                  string                                       `json:"tvdb_id,omitempty"`
-	TMDbID                  int                                          `json:"tmdb_id,omitempty"`
-	TVMazeID                int                                          `json:"tvmaze_id,omitempty"`
-	Year                    int                                          `json:"year,omitempty"`
-	Season                  *int                                         `json:"season,omitempty"`
-	Episode                 *int                                         `json:"episode,omitempty"`
-	EpisodeMap              *models.EpisodeMap                           `json:"-"`
-	Artist                  string                                       `json:"artist,omitempty"`
-	Album                   string                                       `json:"album,omitempty"`
-	Limit                   int                                          `json:"limit,omitempty"`
-	Offset                  int                                          `json:"offset,omitempty"`
-	IndexerIDs              []int                                        `json:"indexer_ids,omitempty"`
-	CacheMode               string                                       `json:"cache_mode,omitempty"`
-	OmitQueryForIDs         bool                                         `json:"-"`
-	SkipHistory             bool                                         `json:"-"`
-	SkipCachePersist        bool                                         `json:"-"`
-	ReturnAllResults        bool                                         `json:"-"`
-	MinimumExecutionTimeout time.Duration                                `json:"-"`
-	OnComplete              func(jobID uint64, indexerID int, err error) `json:"-"`
-	OnAllComplete           func(*SearchResponse, error)                 `json:"-"`
+	Query                   string                                         `json:"query"`
+	ReleaseName             string                                         `json:"release_name,omitempty"`
+	Categories              []int                                          `json:"categories,omitempty"`
+	IMDbID                  string                                         `json:"imdb_id,omitempty"`
+	TVDbID                  string                                         `json:"tvdb_id,omitempty"`
+	TMDbID                  int                                            `json:"tmdb_id,omitempty"`
+	TVMazeID                int                                            `json:"tvmaze_id,omitempty"`
+	Year                    int                                            `json:"year,omitempty"`
+	Season                  *int                                           `json:"season,omitempty"`
+	Episode                 *int                                           `json:"episode,omitempty"`
+	EpisodeMap              *models.EpisodeMap                             `json:"-"`
+	Artist                  string                                         `json:"artist,omitempty"`
+	Album                   string                                         `json:"album,omitempty"`
+	Limit                   int                                            `json:"limit,omitempty"`
+	Offset                  int                                            `json:"offset,omitempty"`
+	IndexerIDs              []int                                          `json:"indexer_ids,omitempty"`
+	CacheMode               string                                         `json:"cache_mode,omitempty"`
+	OmitQueryForIDs         bool                                           `json:"-"`
+	SkipHistory             bool                                           `json:"-"`
+	SkipCachePersist        bool                                           `json:"-"`
+	ReturnAllResults        bool                                           `json:"-"`
+	MinimumExecutionTimeout time.Duration                                  `json:"-"`
+	OnComplete              func(jobID uint64, indexerID int, err error)   `json:"-"`
+	OnAllComplete           func(*SearchResponse, error)                   `json:"-"`
+	OnResults               func(indexerIDs []int, results []SearchResult) `json:"-"`
 }
 type SearchResponse struct {
 	Results             []SearchResult       `json:"results"`

@@ -16,14 +16,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstances } from "@/hooks/useInstances"
 import { useSearchType } from "@/hooks/useSearchPreferences"
-import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { inferSearchTypeFromCategories, resolveSuggestionIndexerIds } from "@/lib/search-derived-params"
 import { indexerActivityQuery, recentSearchesQuery } from "@/lib/search-queries"
+import { streamTorznabSearch } from "@/lib/search-stream"
 import { activeAdvancedFields, buildSearchRequest, DEFAULT_SORT, markAdded, resultKey, type AddedResults, type AdvancedParams, type ResultSort, type SubmittedSearch } from "@/lib/search-results"
 import { mergeRetry, newRun, runIndexerIds, runRequest, searchResultsKey, type SearchRun, type SearchRunResult } from "@/lib/search-run"
 import { cn } from "@/lib/utils"
-import type { TorznabIndexer, TorznabRecentSearch, TorznabSearchResult } from "@/types"
+import type { TorznabIndexer, TorznabRecentSearch, TorznabSearchResponse, TorznabSearchResult } from "@/types"
 import { keepPreviousData, skipToken, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { AlertCircle, ChevronRight, History, Search as SearchIcon, Server } from "lucide-react"
@@ -102,9 +102,14 @@ export function Search() {
   const results = useQuery({
     queryKey: searchResultsKey(run),
     queryFn: run ? async (): Promise<SearchRunResult> => {
+      const finish = (response: TorznabSearchResponse) => run.retry ? mergeRetry(run.retry.base, response, run.retry.indexerIds) : response
+      const arrived: TorznabSearchResult[] = []
       try {
-        const response = await api.searchTorznab(buildSearchRequest(runRequest(run)))
-        return { run, response: run.retry ? mergeRetry(run.retry.base, response, run.retry.indexerIds) : response }
+        const response = await streamTorznabSearch(buildSearchRequest(runRequest(run)), results => {
+          arrived.push(...results)
+          queryClient.setQueryData<SearchRunResult>(searchResultsKey(run), { run, response: finish({ results: [...arrived], total: arrived.length }) })
+        })
+        return { run, response: finish(response) }
       } finally {
         void queryClient.invalidateQueries({ queryKey: ["torznab", "search", "recent"] })
       }
@@ -244,7 +249,7 @@ export function Search() {
           {!results.isError && !shown && run && <Searching indexerIds={runIndexerIds(run)} />}
           {!results.isError && shown && (
             <>
-              {stale && run && <SearchProgressBar indexerIds={runIndexerIds(run)} />}
+              {searching && run && <SearchProgressBar indexerIds={runIndexerIds(run)} />}
               <div aria-busy={stale || undefined} className={cn("transition-opacity", stale && "opacity-60")}>
                 {shown.response.results.length === 0 ? (
                   <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
