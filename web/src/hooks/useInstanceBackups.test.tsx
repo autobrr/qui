@@ -13,13 +13,14 @@ vi.mock("@/lib/api", () => ({
     triggerBackup: vi.fn(),
     importBackupManifest: vi.fn(),
     deleteBackupRun: vi.fn(),
+    deleteAllBackups: vi.fn(),
     listBackupRuns: vi.fn(),
   },
 }))
 vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => {} }))
 
 import { api } from "@/lib/api"
-import { useBackupRuns, useDeleteBackupRun, useImportBackupManifest, useTriggerBackup } from "@/hooks/useInstanceBackups"
+import { useBackupRuns, useDeleteAllBackupRuns, useDeleteBackupRun, useImportBackupManifest, useTriggerBackup } from "@/hooks/useInstanceBackups"
 
 const mockedApi = vi.mocked(api, true)
 
@@ -131,5 +132,45 @@ describe("useBackupRuns", () => {
     rerender({ instanceId: 2, offset: 0 })
     expect(result.current.data).toBeUndefined()
     expect(result.current.isLoading).toBe(true)
+  })
+})
+
+describe("backup run total", () => {
+  it("follows each run that the page adds or removes", async () => {
+    mockedApi.triggerBackup.mockResolvedValue(run)
+    mockedApi.deleteBackupRun.mockResolvedValue({ deleted: true } as never)
+    mockedApi.deleteAllBackups.mockResolvedValue(undefined as never)
+    mockedApi.listBackupRuns.mockReturnValue(new Promise(() => {}))
+    const { queryClient, wrapper } = makeClient()
+    queryClient.setQueryData(["instance-backups", 1, "runs", 25, 0], { runs: [existingRun], hasMore: true, total: 30 })
+    const total = () => queryClient.getQueryData<{ total?: number }>(["instance-backups", 1, "runs", 25, 0])?.total
+    const { result } = renderHook(() => ({ trigger: useTriggerBackup(1), remove: useDeleteBackupRun(1), removeAll: useDeleteAllBackupRuns(1) }), { wrapper })
+
+    await act(() => result.current.trigger.mutateAsync({ kind: "manual", requestedBy: "ui" }))
+    expect(total()).toBe(31)
+    await act(() => result.current.remove.mutateAsync(3))
+    expect(total()).toBe(30)
+    await act(() => result.current.removeAll.mutateAsync())
+    expect(total()).toBe(0)
+  })
+
+  it("stays unknown when the server sends none", async () => {
+    mockedApi.deleteBackupRun.mockResolvedValue({ deleted: true } as never)
+    mockedApi.listBackupRuns.mockReturnValue(new Promise(() => {}))
+    const { queryClient, wrapper } = makeClient()
+    const { result } = renderHook(() => useDeleteBackupRun(1), { wrapper })
+
+    await act(() => result.current.mutateAsync(3))
+    expect(queryClient.getQueryData<{ total?: number }>(["instance-backups", 1, "runs", 25, 0])?.total).toBeUndefined()
+  })
+})
+
+describe("useBackupRuns while a restore runs", () => {
+  it("asks for the runs again without an active backup run", async () => {
+    mockedApi.listBackupRuns.mockResolvedValue({ runs: [existingRun], hasMore: false } as never)
+    const { wrapper } = makeClient()
+    renderHook(() => useBackupRuns(1, { limit: 10, offset: 0, restoring: true }), { wrapper })
+
+    await waitFor(() => expect(mockedApi.listBackupRuns.mock.calls.length).toBeGreaterThan(1))
   })
 })

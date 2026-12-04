@@ -64,7 +64,13 @@ type RestoreResult struct {
 	Errors     []RestoreError `json:"errors,omitempty"`
 }
 
-func (s *Service) ExecuteRestore(ctx context.Context, runID int64, mode RestoreMode, opts RestoreOptions) (*RestoreResult, error) {
+func (s *Service) ExecuteRestore(ctx context.Context, instanceID int, runID int64, mode RestoreMode, opts RestoreOptions) (*RestoreResult, error) {
+	var tracker *restoreTracker
+	if !opts.DryRun {
+		tracker = s.trackRestore(instanceID, runID)
+		defer tracker.stop()
+	}
+
 	var planOpts *RestorePlanOptions
 	if len(opts.ExcludeHashes) > 0 {
 		planOpts = &RestorePlanOptions{ExcludeHashes: opts.ExcludeHashes}
@@ -95,18 +101,21 @@ func (s *Service) ExecuteRestore(ctx context.Context, runID int64, mode RestoreM
 	defer cancel()
 
 	result.Applied = RestoreApplied{}
+	tracker.planned(len(plan.Torrents.Add) + len(plan.Torrents.Update) + len(plan.Torrents.Delete))
 
 	if err := s.applyCategoryPlan(ctx, plan, &result.Applied, &result.Errors); err != nil {
 		return result, err
 	}
 
+	tracker.enter(RestoreStageTags)
 	if err := s.applyTagPlan(ctx, plan, &result.Applied, &result.Errors); err != nil {
 		return result, err
 	}
 
 	excludeSet := buildHashSet(opts.ExcludeHashes)
 
-	warnings, err := s.applyTorrentPlan(ctx, plan, &result.Applied, &result.Errors, excludeSet, opts)
+	tracker.enter(RestoreStageTorrents)
+	warnings, err := s.applyTorrentPlan(ctx, plan, &result.Applied, &result.Errors, excludeSet, opts, tracker)
 	if len(warnings) > 0 {
 		result.Warnings = append(result.Warnings, warnings...)
 	}
@@ -226,13 +235,14 @@ func (s *Service) applyTagPlan(ctx context.Context, plan *RestorePlan, applied *
 	return nil
 }
 
-func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, applied *RestoreApplied, errs *[]RestoreError, exclude map[infohash.Hash]struct{}, opts RestoreOptions) ([]string, error) {
+func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, applied *RestoreApplied, errs *[]RestoreError, exclude map[infohash.Hash]struct{}, opts RestoreOptions, tracker *restoreTracker) ([]string, error) {
 	instanceID := plan.InstanceID
 	var warnings []string
 	var pendingResume []string
 	pinnedSavePaths := 0
 
-	for _, spec := range plan.Torrents.Add {
+	for i, spec := range plan.Torrents.Add {
+		tracker.reached(i)
 		if err := ctx.Err(); err != nil {
 			return warnings, err
 		}
@@ -309,7 +319,8 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 		warnings = append(warnings, fmt.Sprintf("%d torrent(s) were placed at their saved path with Auto TMM disabled; ensure those locations exist on this host", pinnedSavePaths))
 	}
 
-	for _, update := range plan.Torrents.Update {
+	for i, update := range plan.Torrents.Update {
+		tracker.reached(len(plan.Torrents.Add) + i)
 		if err := ctx.Err(); err != nil {
 			return warnings, err
 		}
@@ -358,6 +369,7 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 		s.torrentWriter.ResumeWhenComplete(instanceID, pendingResume, qbittorrent.ResumeWhenCompleteOptions{})
 	}
 
+	tracker.reached(len(plan.Torrents.Add) + len(plan.Torrents.Update))
 	if len(plan.Torrents.Delete) == 0 {
 		return warnings, nil
 	}

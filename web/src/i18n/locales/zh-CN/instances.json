@@ -2176,6 +2176,12 @@
         "completeDeletes_one": "完整模式会从 qBittorrent 中移除 {{count}} 个不在此备份中的种子。其文件保留在磁盘上。",
         "completeDeletes_other": "完整模式会从 qBittorrent 中移除 {{count}} 个不在此备份中的种子。其文件保留在磁盘上。",
         "action": "恢复：添加 {{add}} 个，更新 {{update}} 个，移除 {{delete}} 个"
+      },
+      "progress": {
+        "planning": "正在将备份与 qBittorrent 比较…",
+        "categories": "正在恢复分类…",
+        "tags": "正在恢复标签…",
+        "torrents": "正在恢复种子：{{done}} / {{total}}"
       }
     },
     "import": {
@@ -2234,7 +2240,8 @@
         "tar": "下载为 TAR"
       },
       "deleteAllConfirm": "删除所有备份",
-      "deleteOneConfirm": "删除备份"
+      "deleteOneConfirm": "删除备份",
+      "deleteAllDescriptionCount_other": "这将移除此实例已存储的全部 {{count}} 个备份，以及它们的归档和清单。此操作无法撤销。"
     },
     "manifest": {
       "title": "备份清单",

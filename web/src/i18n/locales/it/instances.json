@@ -2213,6 +2213,12 @@
         "completeDeletes_one": "La modalità completa rimuove da qBittorrent {{count}} torrent che non è in questo backup. I suoi file restano sul disco.",
         "completeDeletes_other": "La modalità completa rimuove da qBittorrent {{count}} torrent che non sono in questo backup. I loro file restano sul disco.",
         "action": "Ripristina: aggiungi {{add}}, aggiorna {{update}}, rimuovi {{delete}}"
+      },
+      "progress": {
+        "planning": "Confronto del backup con qBittorrent…",
+        "categories": "Ripristino delle categorie…",
+        "tags": "Ripristino dei tag…",
+        "torrents": "Ripristino dei torrent: {{done}} di {{total}}"
       }
     },
     "import": {
@@ -2271,7 +2277,9 @@
         "tar": "Scarica come TAR"
       },
       "deleteAllConfirm": "Elimina tutti i backup",
-      "deleteOneConfirm": "Elimina backup"
+      "deleteOneConfirm": "Elimina backup",
+      "deleteAllDescriptionCount_one": "Questo rimuove il {{count}} backup memorizzato di questa istanza, con il suo archivio e manifest. Questa azione non può essere annullata.",
+      "deleteAllDescriptionCount_other": "Questo rimuove tutti i {{count}} backup memorizzati di questa istanza, con i loro archivi e manifest. Questa azione non può essere annullata."
     },
     "manifest": {
       "title": "Manifest del backup",
