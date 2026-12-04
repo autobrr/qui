@@ -366,6 +366,13 @@ function InstanceOrphanScanItem({
                 </Button>
               )}
             </div>
+          ) : runsQuery.isError ? (
+            <div className="flex flex-col items-center justify-center py-6 text-center space-y-2 border border-dashed rounded-lg">
+              <p className="text-sm text-muted-foreground">{t("preferences.orphanScanOverview.runsLoadFailed")}</p>
+              <Button variant="outline" size="xs" onClick={() => runsQuery.refetch()}>
+                {t("preferences.orphanScanSettings.retry")}
+              </Button>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-6 text-center space-y-2 border border-dashed rounded-lg">
               <div className="p-2 rounded-full bg-muted/50">
