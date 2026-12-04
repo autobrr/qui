@@ -65,11 +65,6 @@ describe("bulkDialogReducer", () => {
     expect(state).toEqual({ name: "toggleAutoTMM", enable: true })
   })
 
-  it("closes on a request of its own action, and stays open on another one", () => {
-    expect(bulkDialogReducer(recheck, { type: "requestSucceeded", action: "recheck" })).toBe(CLOSED_DIALOG)
-    expect(bulkDialogReducer(recheck, { type: "requestSucceeded", action: "pause" })).toBe(recheck)
-  })
-
   it("starts each open of the delete dialog with \"also delete cross-seeds\" cleared", () => {
     const openDelete = (state: BulkDialog) => {
       const outcome = resolvePick({ action: "delete" }, 2)
@@ -85,12 +80,6 @@ describe("bulkDialogReducer", () => {
 
   it("keeps \"also delete cross-seeds\" out of the other dialogs", () => {
     expect(bulkDialogReducer(recheck, { type: "deleteCrossSeeds", checked: true })).toBe(recheck)
-  })
-
-  it("closes a dialog with values on a request of its own action", () => {
-    const category: BulkDialog = { name: "setCategory" }
-    expect(bulkDialogReducer(category, { type: "requestSucceeded", action: "setCategory" })).toBe(CLOSED_DIALOG)
-    expect(bulkDialogReducer(category, { type: "requestSucceeded", action: "setLocation" })).toBe(category)
   })
 
   it("closes on close", () => {
@@ -147,20 +136,23 @@ describe("requestSent", () => {
     expect(bulkDialogReducer(location, { type: "requestSent", action: "setLocation" })).toBe(location)
     expect(bulkDialogReducer(location, { type: "requestSucceeded", action: "setLocation" })).toBe(CLOSED_DIALOG)
   })
+
+  it.each(["setCategory", "setComment", "recheck"] as const)("keeps a %s dialog that opened after the request was sent open when that request succeeds", (name) => {
+    const sent = bulkDialogReducer({ name }, { type: "requestSent", action: name })
+    const reopened = bulkDialogReducer(sent, { type: "open", dialog: { name } })
+
+    expect(bulkDialogReducer(reopened, { type: "requestSucceeded", action: name })).toBe(reopened)
+  })
 })
 
 describe("editTargets", () => {
-  it("names each ticked torrent on the instance of the page, or on its own instance in the unified list", () => {
+  it("names each ticked torrent on the instance of the page or on its own instance in the unified list, and the loaded rows of a Select all without its Exclusions", () => {
     const ticks: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [] }
     const pairs: ActionTarget = { kind: "ticks", hashes: [], targets: [{ instanceId: 3, hash: "x" }], count: 1, previewTorrents: [] }
+    const selectAll: ActionTarget = { kind: "selectAll", selectAll: { filters: makeFilters(), search: "" }, count: 40, previewTorrents: [makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })] }
 
     expect(editTargets({ instanceId: 7, actionTarget: ticks })).toEqual([{ instanceId: 7, hash: "a" }])
     expect(editTargets({ instanceId: 0, actionTarget: pairs })).toEqual([{ instanceId: 3, hash: "x" }])
-  })
-
-  it("names the loaded rows of a Select all, without its Exclusions", () => {
-    const selectAll: ActionTarget = { kind: "selectAll", selectAll: { filters: makeFilters(), search: "" }, count: 40, previewTorrents: [makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })] }
-
     expect(editTargets({ instanceId: 7, actionTarget: selectAll })).toEqual([{ instanceId: 7, hash: "a" }, { instanceId: 7, hash: "b" }])
   })
 

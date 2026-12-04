@@ -183,7 +183,6 @@ describe("SharesTab", () => {
   })
 
   it.each([
-    { label: "Unlock", path: "/api/shares/41/unlock", share: active, shows: (row: HTMLElement) => within(row).queryByRole("button", { name: "Unlock" }) === null, failed: "Could not unlock the Share" },
     { label: "Remove", path: "/api/shares/41", share: { ...active, state: "ended" as const, endedAt: "2026-11-18T09:00:00Z" }, shows: () => screen.queryByText(active.name) === null, failed: "Could not remove the Share" },
   ])("shows $label at once, and undoes it with an error when the server refuses", async ({ label, path, share, shows, failed }) => {
     shares = [share]
@@ -197,10 +196,34 @@ describe("SharesTab", () => {
     const row = await findRow(active.name)
     fireEvent.click(within(row).getByRole("button", { name: label }))
 
-    await waitFor(() => expect(shows(row)).toBe(true))
+    await waitFor(() => expect(shows()).toBe(true))
     refuse()
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(failed, expect.anything()))
     expect(within(await findRow(active.name)).getByRole("button", { name: label })).not.toBeNull()
+  })
+
+  it("keeps Unlock on offer while the unlock runs, because the Share still lets only one downloader in", async () => {
+    shares = [active]
+    let answer: () => void = () => {}
+    server.use(http.post("*/api/shares/41/unlock", () => new Promise<Response>((resolve) => { answer = () => resolve(new HttpResponse(null, { status: 204 })) })))
+    renderTab()
+
+    const row = await findRow(active.name)
+    fireEvent.click(within(row).getByRole("button", { name: "Unlock" }))
+
+    await waitFor(() => expect(within(row).getByRole<HTMLButtonElement>("button", { name: "Stop…" }).disabled).toBe(true))
+    expect(within(row).queryByRole("button", { name: "Unlock" })).not.toBeNull()
+    answer()
+  })
+
+  it("shows an error when the server refuses an unlock", async () => {
+    shares = [active]
+    server.use(http.post("*/api/shares/41/unlock", () => HttpResponse.json({ error: "boom" }, { status: 500 })))
+    renderTab()
+
+    fireEvent.click(within(await findRow(active.name)).getByRole("button", { name: "Unlock" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not unlock the Share", expect.anything()))
   })
 
   it("shows a stopped Share as Ending before the server answers", async () => {

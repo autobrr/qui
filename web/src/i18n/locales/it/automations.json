@@ -256,7 +256,7 @@
     "removeCondition": "Rimuovi la condizione",
     "removeGroup": "Rimuovi il gruppo",
     "dragCondition": "Trascina la condizione",
-    "switchToOr": "Fai clic per corrispondere a una qualsiasi condizione (OR)",
-    "switchToAnd": "Fai clic per corrispondere a tutte le condizioni (AND)"
+    "switchToOr": "Passa a una qualsiasi condizione (OR)",
+    "switchToAnd": "Passa a tutte le condizioni (AND)"
   }
 }

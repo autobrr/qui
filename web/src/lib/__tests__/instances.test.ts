@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { connectionTestReason, instanceConnection, instanceInitials, markInstanceConnected } from "../instances"
+import { connectionTestReason, instanceInitials, markInstanceConnected } from "../instances"
 
 describe("instanceInitials", () => {
   it.each([
@@ -19,17 +19,6 @@ describe("instanceInitials", () => {
     { names: ["x", "", "下载机", "🙂"], want: ["X", "", "下载", ""] },
   ])("$names", ({ names, want }) => {
     expect(instanceInitials(names)).toEqual(want)
-  })
-})
-
-describe("instanceConnection", () => {
-  it.each([
-    ["off while disabled, also during a check", { isActive: false, connected: false }, true, "off"],
-    ["connected once the server says so", { isActive: true, connected: true }, false, "connected"],
-    ["connecting while a check runs", { isActive: true, connected: false }, true, "connecting"],
-    ["disconnected when no check runs", { isActive: true, connected: false }, false, "disconnected"],
-  ] as const)("%s", (_name, instance, checking, want) => {
-    expect(instanceConnection(instance, checking)).toBe(want)
   })
 })
 

@@ -104,7 +104,9 @@ export function dropPending(matches: (key: string) => boolean): void {
     unqueue(key)
     dropped = true
   }
-  if (dropped) persistPending()
+  if (!dropped) return
+  persistPending()
+  if (pending.size === 0) pushSucceeded()
 }
 
 function scheduleFlush(): void {

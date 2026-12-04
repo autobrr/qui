@@ -314,18 +314,6 @@ describe("InstancePreferencesDialog", () => {
     expect(screen.queryByText("preferences.seedingLimits.maxShareRatio")).toBeNull()
   })
 
-  it("counts the changes on the save button and marks the tabs that hold them", async () => {
-    serveView()
-    renderDialog("speed")
-
-    fireEvent.change(await fieldFor("preferences.speedLimits.uploadLimit"), { target: { value: "3" } })
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "preferences.dialog.tabs.bittorrent" }), { button: 0 })
-    fireEvent.click(await fieldFor("preferences.networkDiscovery.enableDht"))
-
-    expect(screen.getByRole("button", { name: "preferences.common.saveCount" })).not.toBeNull()
-    expect(screen.getAllByRole("tab").filter(tab => tab.textContent?.includes("preferences.dialog.unsavedChanges")).map(tab => tab.getAttribute("aria-controls")?.split("-").pop())).toEqual(["speed", "bittorrent"])
-  })
-
   it("filters the settings of a tab by label", async () => {
     serveView()
     renderDialog("bittorrent")
@@ -345,10 +333,14 @@ describe("InstancePreferencesDialog", () => {
     renderDialog("speed")
 
     fireEvent.change(await fieldFor("preferences.speedLimits.uploadLimit"), { target: { value: "3" } })
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "preferences.dialog.tabs.bittorrent" }), { button: 0 })
+    fireEvent.click(await fieldFor("preferences.networkDiscovery.enableDht"))
+    expect(screen.getByRole("button", { name: "preferences.common.saveCount" })).not.toBeNull()
+    expect(screen.getAllByRole("tab").filter(tab => tab.textContent?.includes("preferences.dialog.unsavedChanges")).map(tab => tab.getAttribute("aria-controls")?.split("-").pop())).toEqual(["speed", "bittorrent"])
     save()
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
-    expect(bodies).toEqual([{ up_limit: 3072 }])
+    expect(bodies).toEqual([{ up_limit: 3072, dht: false }])
   })
 
   it("offers no save while nothing changed", async () => {
@@ -451,6 +443,30 @@ describe("InstancePreferencesDialog", () => {
     save()
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
     expect(bodies).toEqual([{ rss_refresh_interval: 15 }])
+  })
+
+  it("drops an unsaved edit when the open dialog switches to another instance", async () => {
+    serveView()
+    server.use(
+      http.get("*/api/instances/2/preferences", () => HttpResponse.json(view)),
+      http.get("*/api/instances/2/capabilities", () => HttpResponse.json({ webAPIVersion: "2.15.1" }))
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const dialog = (instanceId: number) => (
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <InstancePreferencesDialog open onOpenChange={() => {}} instanceId={instanceId} instanceName="qbit" defaultTab="speed" />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(dialog(1))
+    fireEvent.change(await fieldFor("preferences.speedLimits.uploadLimit"), { target: { value: "3" } })
+    expect(screen.getByRole("button", { name: "preferences.common.saveCount" })).not.toBeNull()
+
+    rerender(dialog(2))
+
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "preferences.common.saveChanges" }).disabled).toBe(true))
+    expect((await fieldFor("preferences.speedLimits.uploadLimit")).value).toBe("2")
   })
 
   it("shows the qBittorrent tabs again when it reopens while the view is still fresh", async () => {
@@ -649,6 +665,24 @@ describe("InstancePreferencesDialog", () => {
     await waitFor(() => expect(sent.count).toBe(1))
   })
 
+  it("says to save email notification on first when the off test email button is tapped on a touch screen", async () => {
+    const touchWindow = window as Window & { ontouchstart?: unknown }
+    touchWindow.ontouchstart = null
+    try {
+      serveView(emailView(false), { supportsTestEmail: true })
+      renderDialog("downloads")
+      const button = await screen.findByRole("button", { name: "preferences.fields.sendTestEmail" })
+
+      fireEvent.pointerDown(button, { pointerType: "touch" })
+      fireEvent.pointerUp(button, { pointerType: "touch" })
+      fireEvent(button, new PointerEvent("click", { bubbles: true, cancelable: true, pointerType: "mouse" }))
+
+      expect((await screen.findByRole("tooltip")).textContent).toContain("preferences.fields.sendTestEmailSaveFirst")
+    } finally {
+      delete touchWindow.ontouchstart
+    }
+  })
+
   it("shows the proxy with a password box behind the authentication switch", async () => {
     const bodies = recordSaves()
     serveView([
@@ -802,6 +836,18 @@ describe("InstancePreferencesDialog network binding", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
     expect(bodies).toEqual([{ current_network_interface: "wg0", current_interface_address: "10.8.0.2" }])
     await waitFor(() => expect(fetched.count).toBe(2))
+  })
+
+  it("finds the interface address by its own label in the tab filter", async () => {
+    serveView(bindingView("eth0", "192.168.1.10", "Ethernet"))
+    serveBinding([anyInterface, ethernet, wireGuard])
+    renderDialog("advanced")
+
+    await fieldFor(addressLabel)
+    fireEvent.change(screen.getByRole("searchbox", { name: "preferences.dialog.filterPlaceholder" }), { target: { value: addressLabel } })
+
+    expect(screen.queryByText("preferences.dialog.filterEmpty")).toBeNull()
+    expect(screen.getByText(addressLabel)).not.toBeNull()
   })
 
   it("keeps a saved interface and address that are not available, marked, when another setting saves", async () => {
