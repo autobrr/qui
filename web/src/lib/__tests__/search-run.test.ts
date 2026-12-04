@@ -49,6 +49,13 @@ describe("search runs", () => {
     expect(mergeRetry({ ...base, missingIndexerIds: [3] }, next, [3])).toMatchObject({ partial: false, missingIndexerIds: [] })
     expect(mergeRetry(base, { ...next, partial: true, missingIndexerIds: [3] }, [3])).toMatchObject({ partial: true, missingIndexerIds: [2, 3] })
   })
+
+  it("keeps the missing indexers of the search while the retry still streams, since a batch is not the whole answer", () => {
+    const base: TorznabSearchResponse = { results: [result(1, "a")], total: 1, partial: true, missingIndexerIds: [3], jobId: 7 }
+    const batch: TorznabSearchResponse = { results: [result(3, "new")], total: 1 }
+
+    expect(mergeRetry(base, batch, [3], true)).toMatchObject({ total: 2, partial: true, missingIndexerIds: [3], jobId: 7 })
+  })
 })
 
 describe("added results", () => {

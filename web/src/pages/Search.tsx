@@ -103,12 +103,12 @@ export function Search() {
   const results = useQuery({
     queryKey: searchResultsKey(run),
     queryFn: run ? async (): Promise<SearchRunResult> => {
-      const finish = (response: TorznabSearchResponse) => run.retry ? mergeRetry(run.retry.base, response, run.retry.indexerIds) : response
+      const finish = (response: TorznabSearchResponse, streaming = false) => run.retry ? mergeRetry(run.retry.base, response, run.retry.indexerIds, streaming) : response
       const arrived: TorznabSearchResult[] = []
       try {
         const response = await streamTorznabSearch(buildSearchRequest(runRequest(run)), results => {
           arrived.push(...results)
-          queryClient.setQueryData<SearchRunResult>(searchResultsKey(run), { run, response: finish({ results: [...arrived], total: arrived.length }) })
+          queryClient.setQueryData<SearchRunResult>(searchResultsKey(run), { run, response: finish({ results: [...arrived], total: arrived.length }, true) })
         })
         return { run, response: finish(response) }
       } finally {

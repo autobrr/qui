@@ -196,6 +196,26 @@ describe("Search", () => {
     expect(sent(1).indexer_ids).toEqual([2])
   })
 
+  it("keeps the search incomplete while the indexer asked again still streams its answer", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    api.searchTorznab.mockResolvedValue({ ...found, partial: true, jobId: 7, missingIndexerIds: [2] })
+    const line = { type: "results", indexerIds: [2], results: [{
+      indexer: "Indexer 2", indexer_id: 2, title: "Sample.Film.2023.2160p.WEB-RIG", download_url: "http://127.0.0.1/dl/2.torrent", size: 2048, seeders: 3, leechers: 0,
+      category_id: 2000, category_name: "Movies", publish_date: "2026-11-16T09:00:00Z", download_volume_factor: 1, upload_volume_factor: 1, guid: "2",
+    }] }
+    const body = new ReadableStream<Uint8Array>({ start: controller => controller.enqueue(new TextEncoder().encode(JSON.stringify(line) + "\n")) })
+    api.openTorznabSearchStream.mockRejectedValueOnce(new Error("no stream")).mockResolvedValueOnce(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }))
+    renderSearch()
+
+    await searchFor("Sample Film 2023")
+    fireEvent.click(await screen.findByRole("button", { name: /Ask it again/ }))
+
+    expect(await screen.findByText("Sample.Film.2023.2160p.WEB-RIG")).toBeTruthy()
+    expect(screen.getByText(found.results[0].title)).toBeTruthy()
+    expect(screen.getByText("Incomplete")).toBeTruthy()
+  })
+
   it("asks every indexer of a search with a limit again, so the server pages the whole result", async () => {
     api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
     api.getRecentTorznabSearches.mockResolvedValue([])
