@@ -193,6 +193,7 @@ function ApiKeyForm({ initial, instances, isPending, submitLabel, onSubmit }: Ap
   const [customizing, setCustomizing] = useState(initial !== undefined && template === null)
   const [limitShown, setLimitShown] = useState(false)
   const limitOn = limitShown || instanceIds.length > 0
+  const limitEmpty = limitShown && instanceIds.length === 0
   const toSave = permissionsToSave(permissions, instanceIds)
   const deletedIds = instances
     ? [...new Set([...(initial?.instanceIds ?? []), ...instanceIds])].filter(id => !instances.some(instance => instance.id === id))
@@ -300,7 +301,10 @@ function ApiKeyForm({ initial, instances, isPending, submitLabel, onSubmit }: Ap
       {toSave.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("apiKeys.permissions.required")}</p>
       )}
-      <Button type="submit" disabled={toSave.length === 0} pending={isPending} className="w-full shrink-0">
+      {limitEmpty && (
+        <p className="text-sm text-muted-foreground">{t("apiKeys.instanceLimit.pickOne")}</p>
+      )}
+      <Button type="submit" disabled={toSave.length === 0 || limitEmpty} pending={isPending} className="w-full shrink-0">
         {submitLabel}
       </Button>
     </form>

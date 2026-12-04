@@ -218,6 +218,28 @@ describe("ApiKeysManager create dialog", () => {
     await screen.findByText("the-raw-key")
     expect(stubs.created).toEqual([{ name: "k", permissions: [{ area: "torrents", level: "read" }], instanceIds: [1] }])
   })
+  it("keeps save off while the Instance limit is on with no instance picked, so the key does not reach all instances", async () => {
+    const { user, dialog } = await openCreateDialog()
+    const save = within(dialog).getByRole("button", { name: "Create API Key" })
+    await user.type(within(dialog).getByLabelText("Name"), "k")
+    await user.click(box(dialog, "Torrents: read")!)
+    expect(isDisabled(save)).toBe(false)
+
+    await limitInstances(user, dialog)
+    expect(isDisabled(save)).toBe(true)
+    expect(within(dialog).getByText("Pick an instance, or turn off Limit to some instances.")).toBeTruthy()
+
+    const seedbox = await within(dialog).findByRole("checkbox", { name: "seedbox" })
+    await user.click(seedbox)
+    expect(isDisabled(save)).toBe(false)
+    await user.click(seedbox)
+    expect(isDisabled(save), "unticking the last instance leaves the limit on and empty").toBe(true)
+
+    await user.click(within(dialog).getByRole("switch", { name: "Limit to some instances" }))
+    await user.click(save)
+    await screen.findByText("the-raw-key")
+    expect(stubs.created).toEqual([{ name: "k", permissions: [{ area: "torrents", level: "read" }], instanceIds: [] }])
+  })
 })
 
 describe("ApiKeysManager templates", () => {
