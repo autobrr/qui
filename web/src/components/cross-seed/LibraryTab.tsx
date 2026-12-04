@@ -667,7 +667,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                   <Skeleton className="h-4 w-24" />
                 ) : searchRunStats.totalRuns > 0 ? (
                   <Badge variant="secondary">
-                    {searchRunStats.totalFailed > 0? t("scan.runSummaryWithFailures", { runs: searchRunStats.totalRuns, added: searchRunStats.totalAdded, failed: searchRunStats.totalFailed }): t("scan.runSummary", { runs: searchRunStats.totalRuns, added: searchRunStats.totalAdded })}
+                    {searchRunStats.totalFailed > 0? t("scan.runSummaryWithFailures", { count: searchRunStats.totalRuns, added: searchRunStats.totalAdded, failed: searchRunStats.totalFailed }): t("scan.runSummary", { count: searchRunStats.totalRuns, added: searchRunStats.totalAdded })}
                   </Badge>
                 ) : (
                   <span className="text-xs text-muted-foreground">{t("scan.noRunsYet")}</span>
