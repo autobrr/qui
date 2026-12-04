@@ -8,6 +8,7 @@ import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
+import type { SearchType } from "@/lib/search-derived-params"
 import type { TorznabRecentSearch } from "@/types"
 
 import { SearchForm } from "./SearchForm"
@@ -24,20 +25,20 @@ function recent(cacheKey: string, query: string): TorznabRecentSearch {
   return { cacheKey, scope: "general", query, categories: [2000], indexerIds: [1], totalResults: 2, cachedAt: "2026-11-20T09:00:00Z", expiresAt: "2026-11-22T09:00:00Z", hitCount: 1 }
 }
 
-function Form({ onRecent }: { onRecent: (search: TorznabRecentSearch) => void }) {
+function Form({ onRecent, type = "movies" }: { onRecent: (search: TorznabRecentSearch) => void; type?: SearchType }) {
   const [query, setQuery] = useState("")
   return (
     <SearchForm
       query={query}
       onQueryChange={setQuery}
-      type="movies"
+      type={type}
       onTypeChange={() => {}}
       typeReady
       params={{}}
       onParamsChange={() => {}}
       indexers={[]}
       indexersPending={false}
-      coolingIds={new Set()}
+      cooldownEnds={new Map()}
       selectedIndexerIds={new Set()}
       onIndexersChange={() => {}}
       recent={[recent("a", "Other Film 2021"), recent("b", "Sample Beta 2023")]}
@@ -94,5 +95,12 @@ describe("SearchForm", () => {
       fireEvent.keyDown(input, { key: "Enter", ...composing })
     }
     expect(onRecent).not.toHaveBeenCalled()
+  })
+
+  it("keeps Limit and Offset behind Advanced for a type that has only those two fields", () => {
+    render(<Form onRecent={vi.fn()} type="apps" />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }))
+    expect(screen.getByRole("group", { name: "Paging" })).toBeTruthy()
   })
 })

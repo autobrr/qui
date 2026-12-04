@@ -23,7 +23,7 @@ export function LanguageMenuItems() {
       key={lng}
       aria-busy={pending === lng || undefined}
       onSelect={(event) => {
-        if (i18n.language === lng) return
+        if (i18n.language === lng && pending === null) return
         event.preventDefault()
         pick(lng)
       }}

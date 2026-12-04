@@ -272,6 +272,31 @@ describe("tracker customization mutations", () => {
     await waitFor(() => expect(cached()?.[0].domains).toEqual(["a.example.invalid"]))
   })
 
+  it("keeps a second merge into a group when the server writes the first save last", async () => {
+    let stored = customization(1, "Alpha", ["a.example.invalid"])
+    const waiting: (() => void)[] = []
+    mocks.updateTrackerCustomization.mockImplementation((_id: number, data: { displayName: string; domains: string[] }) => new Promise(resolve => {
+      waiting.push(() => {
+        stored = { ...stored, ...data }
+        resolve(stored)
+      })
+    }))
+    const { result } = renderMutations([stored])
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1))
+
+    act(() => {
+      result.current.update.mutate({ id: 1, data: { displayName: "Alpha", domains: ["a.example.invalid", "c.example.invalid"] } })
+      result.current.update.mutate({ id: 1, data: { displayName: "Alpha", domains: ["a.example.invalid", "c.example.invalid", "d.example.invalid"] } })
+    })
+    for (let answered = 0; answered < 2; answered++) {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0))
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+      await act(async () => waiting.pop()?.())
+    }
+
+    expect(stored.domains).toEqual(["a.example.invalid", "c.example.invalid", "d.example.invalid"])
+  })
+
   it("removes a deleted customization at once and brings it back when the delete fails", async () => {
     const answer = gate()
     mocks.deleteTrackerCustomization.mockReturnValue(answer.promise)

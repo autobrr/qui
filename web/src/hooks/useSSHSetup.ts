@@ -5,7 +5,7 @@
 
 import { api, APIError } from "@/lib/api"
 import type { SSHCredentials, SSHTestResponse } from "@/types"
-import { useCallback, useReducer } from "react"
+import { useCallback, useReducer, useRef } from "react"
 
 export type SSHSetupState =
   | { kind: "idle"; result: SSHTestResponse | null; error: string | null }
@@ -68,15 +68,17 @@ interface UseSSHSetupOptions {
 
 export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
   const [state, dispatch] = useReducer(sshSetupReducer, initialSSHSetupState)
+  const generation = useRef(0)
 
   const test = useCallback(async () => {
+    const run = generation.current
     dispatch({ type: "test" })
     try {
       const result = await api.testSSH(instanceId)
       await onChanged()
-      dispatch({ type: "tested", result })
+      if (run === generation.current) dispatch({ type: "tested", result })
     } catch (error) {
-      dispatch({ type: "testFailed", error: errorText(error) })
+      if (run === generation.current) dispatch({ type: "testFailed", error: errorText(error) })
     }
   }, [instanceId, onChanged])
 
@@ -129,7 +131,10 @@ export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
     await test()
   }, [instanceId, onChanged, state.result?.hostKey, test])
 
-  const reset = useCallback(() => dispatch({ type: "reset" }), [])
+  const reset = useCallback(() => {
+    generation.current += 1
+    dispatch({ type: "reset" })
+  }, [])
 
   return { state, test, save, clear, pin, reset }
 }

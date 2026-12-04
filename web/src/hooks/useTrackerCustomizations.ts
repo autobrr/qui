@@ -58,6 +58,7 @@ export function useUpdateTrackerCustomization() {
   const queryClient = useQueryClient()
 
   return useMutation({
+    scope: { id: "tracker-customizations-update" },
     mutationFn: ({ id, data }: { id: number; data: TrackerCustomizationInput }) =>
       api.updateTrackerCustomization(id, data),
     onMutate: ({ id, data }) =>

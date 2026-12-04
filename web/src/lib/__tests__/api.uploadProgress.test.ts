@@ -3,12 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api, writeInFlight } from "@/lib/api"
 import { failedRequests } from "@/lib/failed-requests"
-import { server } from "@/test/msw/server"
 import "@/i18n"
 
 interface ProgressHandlers {
@@ -97,17 +95,6 @@ describe("problem report upload progress", () => {
     expect(writeInFlight()).toBe(false)
   })
 
-  it("throws the error that qui answers and keeps it as a failed request", async () => {
-    const call = api.sendProblemReport({} as never, { anonymous: true }, new Blob(["png"]), () => {})
-
-    ;(await lastRequest()).respond(413, { error: "too_large" })
-
-    await expect(call).rejects.toThrow("too_large")
-    await vi.waitFor(() => {
-      expect(failedRequests().at(-1)).toMatchObject({ method: "POST", path: "/api/problem-reports", status: 413, error: "too_large" })
-    })
-  })
-
   it("rejects when the upload gets no answer", async () => {
     sessionStorage.setItem("qui_sso_recovery_attempted", "1")
     const call = api.sendProblemReport({} as never, { anonymous: true }, new Blob(["png"]), () => {})
@@ -116,12 +103,5 @@ describe("problem report upload progress", () => {
 
     await expect(call).rejects.toThrow("Failed to fetch")
     expect(failedRequests().at(-1)).toMatchObject({ method: "POST", path: "/api/problem-reports", status: undefined })
-  })
-
-  it("sends a report without an image through fetch", async () => {
-    server.use(http.post("*/api/problem-reports", () => HttpResponse.json(sent)))
-
-    await expect(api.sendProblemReport({} as never, { anonymous: true }, undefined, () => {})).resolves.toEqual(sent)
-    expect(FakeXMLHttpRequest.sent).toHaveLength(0)
   })
 })

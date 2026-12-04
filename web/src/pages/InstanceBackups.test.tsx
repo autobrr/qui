@@ -103,7 +103,7 @@ describe("InstanceBackups", () => {
     expect(backToTorrents.getAttribute("href")).toBe("/instances/2")
   })
 
-  it("keeps Execute restore off when Dry run is off and the restore plan did not load", async () => {
+  it("keeps Execute restore off when the plan of a newly picked mode fails to load", async () => {
     server.use(
       http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
       http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
@@ -112,7 +112,13 @@ describe("InstanceBackups", () => {
         runs: [{ id: 10, instanceId: 1, kind: "manual", status: "success", requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", completedAt: "2026-11-27T00:01:00Z", totalBytes: 3072, torrentCount: 2 }],
         hasMore: false,
       })),
-      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => HttpResponse.json({ message: "boom" }, { status: 500 }))
+      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", async ({ request }) => {
+        const body = await request.json()
+        if (typeof body === "object" && body !== null && "mode" in body && body.mode === "complete") {
+          return HttpResponse.json({ message: "boom" }, { status: 500 })
+        }
+        return HttpResponse.json({ mode: "incremental", runId: 10, instanceId: 1, categories: {}, tags: {}, torrents: {} })
+      })
     )
     renderPage()
 
@@ -121,6 +127,11 @@ describe("InstanceBackups", () => {
     fireEvent.click(restoreBtn)
     await waitFor(() => expect(screen.getByRole("button", { name: "backups.restore.refreshPlan" }).hasAttribute("disabled")).toBe(false))
     fireEvent.click(screen.getByRole("switch", { name: "backups.restore.dryRun" }))
+    expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(false)
+
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" })
+    fireEvent.click(screen.getByRole("option", { name: "backups.restore.complete" }))
+    await screen.findByText("boom")
 
     expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(true)
   })
