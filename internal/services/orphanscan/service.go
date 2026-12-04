@@ -801,7 +801,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	var orphanOnlyDirs []AbandonedDir
 	anyRootScanned := false
 	keys := newFileKeys()
-	progress.startWalk(result.torrentCount, len(walkRoots), &keys.walked)
+	progress.startWalk(result.torrentCount, len(walkRoots), keys)
 
 	for _, root := range walkRoots {
 		if ctx.Err() != nil {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 )
 
@@ -53,4 +54,24 @@ func TestScanProgress_ReportsTheSavingStageWithEveryWalkedFile(t *testing.T) {
 
 	_, ok := f.svc.ScanProgress(runID)
 	require.False(t, ok, "a finished run has no progress")
+}
+
+func TestScanProgress_CountsTheOrphansOfThePathThatIsBeingWalked(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	for i := range 3 {
+		require.NoError(t, os.WriteFile(filepath.Join(root, fmt.Sprintf("Show.S01E0%d.1080p-GRP.mkv", i+1)), []byte("x"), 0o600))
+	}
+	keys := newFileKeys()
+	progress := &scanProgress{}
+	progress.startWalk(1, 2, keys)
+
+	orphans, _, _, err := walkScanRootWithUnitFilter(t.Context(), root, newTestProtected(t, fsops.HostPaths, nil, NewTorrentFileMap(fsops.HostPaths)), 0, 0, nil, newTestBackend(), nil, false, keys)
+	require.NoError(t, err)
+	require.Len(t, orphans, 3)
+	require.Equal(t, 3, progress.snapshot().OrphansFound, "the orphans of the path still being walked count before the path ends")
+
+	progress.rootDone(2)
+	require.Equal(t, 2, progress.snapshot().OrphansFound, "the end of a path sets the count that the path really added")
 }
