@@ -434,7 +434,7 @@ export function CompletionOverview() {
                           <Button
                             onClick={() => handleSave(instance, index)}
                             pending={isSaving}
-                            disabled={!isDirty}
+                            disabled={!isDirty || isToggling}
                             size="sm"
                           >
                             {isDirty ? t("preferences.completionOverview.saveChanges") : t("preferences.completionOverview.saved")}
