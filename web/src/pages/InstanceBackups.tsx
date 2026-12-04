@@ -1496,7 +1496,7 @@ export function InstanceBackups() {
                   </div>
                 )}
               </div>
-            ) : (
+            ) : restoreResult ? null : (
               <p className="text-sm text-muted-foreground">{t("backups.restore.selectBackup")}</p>
             )}
           </div>
