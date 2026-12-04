@@ -87,6 +87,26 @@ describe("streamTorznabSearch", () => {
     expect(response.results.map(result => result.title)).toEqual([fast.title, slow.title])
   })
 
+  it.each([
+    ["an offset", { offset: 1 }],
+    ["a limit", { limit: 1 }],
+  ])("shows no early rows for a search with %s, because the final page can leave them out", async (_name, paging) => {
+    let plainCalls = 0
+    server.use(
+      http.post("*/api/torznab/search/stream", () => ndjson([
+        { type: "results", indexerIds: [1], results: [fast] },
+        { type: "done", response: { results: [slow], total: 2 } },
+      ])),
+      plainSearch(() => plainCalls++)
+    )
+
+    const arrived: string[][] = []
+    await streamTorznabSearch({ query: "movie", ...paging }, results => arrived.push(results.map(result => result.title)))
+
+    expect(arrived).toEqual([])
+    expect(plainCalls).toBe(1)
+  })
+
   it("reports a failed search without a second search", async () => {
     let plainCalls = 0
     server.use(
