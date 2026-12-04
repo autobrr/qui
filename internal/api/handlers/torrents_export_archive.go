@@ -5,10 +5,13 @@ package handlers
 
 import (
 	"archive/zip"
+	"bytes"
+	"compress/flate"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"net/http"
 	"path"
@@ -57,12 +60,12 @@ func (h *TorrentsHandler) ExportTorrentArchive(w http.ResponseWriter, r *http.Re
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
-	if err := writeTorrentArchive(r.Context(), w, request.Targets, h.archiveExporter); err != nil {
+	if err := writeTorrentArchive(r.Context(), w, http.NewResponseController(w).Flush, request.Targets, h.archiveExporter); err != nil {
 		log.Error().Err(err).Msg("Failed to write torrent export archive")
 	}
 }
 
-func writeTorrentArchive(ctx context.Context, output io.Writer, targets []torrentArchiveTarget, exporter torrentArchiveExporter) (err error) {
+func writeTorrentArchive(ctx context.Context, output io.Writer, flush func() error, targets []torrentArchiveTarget, exporter torrentArchiveExporter) (err error) {
 	archive := zip.NewWriter(output)
 	defer func() {
 		err = errors.Join(err, archive.Close())
@@ -88,26 +91,51 @@ func writeTorrentArchive(ctx context.Context, output io.Writer, targets []torren
 			entryName = path.Join(archiveInstanceName(target), entryName)
 		}
 		entryName = uniqueArchiveName(entryName, usedNames)
-		entry, createErr := archive.Create(entryName)
-		if createErr != nil {
-			return createErr
-		}
-		if _, writeErr := entry.Write(data); writeErr != nil {
-			return writeErr
+		if err := writeArchiveEntry(archive, flush, entryName, data); err != nil {
+			return err
 		}
 	}
 
 	if len(failures) > 0 {
-		entry, createErr := archive.Create("export-errors.txt")
-		if createErr != nil {
-			return createErr
-		}
-		if _, writeErr := io.WriteString(entry, strings.Join(failures, "\n")+"\n"); writeErr != nil {
-			return writeErr
-		}
+		return writeArchiveEntry(archive, flush, "export-errors.txt", []byte(strings.Join(failures, "\n")+"\n"))
 	}
 
 	return nil
+}
+
+func writeArchiveEntry(archive *zip.Writer, flush func() error, name string, data []byte) error {
+	var compressed bytes.Buffer
+	compressor, err := flate.NewWriter(&compressed, flate.DefaultCompression)
+	if err != nil {
+		return err
+	}
+	if _, err := compressor.Write(data); err != nil {
+		return err
+	}
+	if err := compressor.Close(); err != nil {
+		return err
+	}
+
+	entry, err := archive.CreateRaw(&zip.FileHeader{
+		Name:               name,
+		Method:             zip.Deflate,
+		Flags:              0x800,
+		CreatorVersion:     20,
+		ReaderVersion:      20,
+		CRC32:              crc32.ChecksumIEEE(data),
+		CompressedSize64:   uint64(compressed.Len()),
+		UncompressedSize64: uint64(len(data)),
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := entry.Write(compressed.Bytes()); err != nil {
+		return err
+	}
+	if err := archive.Flush(); err != nil {
+		return err
+	}
+	return flush()
 }
 
 func hasMultipleArchiveInstances(targets []torrentArchiveTarget) bool {

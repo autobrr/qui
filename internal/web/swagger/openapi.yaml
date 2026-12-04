@@ -5743,7 +5743,9 @@ paths:
       description: |
         Download selected .torrent files in one ZIP. Files are grouped by category and,
         when multiple instances are selected, by instance. Failed exports are listed in
-        export-errors.txt while successful exports remain available.
+        export-errors.txt while successful exports remain available. Entries are sent one by
+        one as each export finishes, and each local header carries its sizes, so a client can
+        count the finished files while the archive streams.
       requestBody:
         required: true
         content:
