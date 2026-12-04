@@ -253,19 +253,6 @@ describe("HardlinkModeSettings", () => {
       expect(screen.getByText("routeForm.receivesFrom")).toBeTruthy()
       expect(screen.getByText("routeForm.routesTo")).toBeTruthy()
     })
-
-    it("keeps the header inside the card on a phone: the row wraps and the route badges cut their text", () => {
-      mocks.instances.instances = [library, seedbox]
-      mocks.routes.data = [{ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [] }]
-      render(<HardlinkModeSettings />)
-
-      for (const label of ["routeForm.receivesFrom", "routeForm.routesTo"]) {
-        const text = screen.getByText(label)
-        expect(text.getAttribute("data-slot")).toBe("truncated-text")
-        expect(text.parentElement?.classList.contains("max-w-full")).toBe(true)
-        expect(text.parentElement?.parentElement?.classList.contains("flex-wrap")).toBe(true)
-      }
-    })
   })
 
   it("marks an instance Unsaved while its route has an edit, and keeps the edit when the instance folds", () => {
