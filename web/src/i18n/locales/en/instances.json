@@ -931,7 +931,15 @@
         "description_other": "The list of {{count}} orphan items goes away. No file is deleted, and the next scan finds them again.",
         "keep": "Keep results",
         "confirm": "Discard results"
-      }
+      },
+      "progressTorrents": "Reading torrents from qBittorrent",
+      "progressWalking": "Walking path {{current}} of {{total}}",
+      "progressFilesSeen_one": "{{files}} file seen",
+      "progressFilesSeen_other": "{{files}} files seen",
+      "progressOrphans_one": "{{orphans}} orphan so far",
+      "progressOrphans_other": "{{orphans}} orphans so far",
+      "progressChecking": "Checking file identity",
+      "progressSaving": "Saving the preview"
     },
     "orphanScanPreview": {
       "title": "Orphan Preview",

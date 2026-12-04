@@ -896,7 +896,15 @@
         "description_other": "{{count}} 个孤立项目的列表将被丢弃。不会删除任何文件，下次扫描会再次找到它们。",
         "keep": "保留结果",
         "confirm": "丢弃结果"
-      }
+      },
+      "progressTorrents": "正在从 qBittorrent 读取种子",
+      "progressWalking": "正在遍历第 {{current}} 个路径，共 {{total}} 个",
+      "progressFilesSeen_one": "已查看 {{files}} 个文件",
+      "progressFilesSeen_other": "已查看 {{files}} 个文件",
+      "progressOrphans_one": "目前发现 {{orphans}} 个孤立文件",
+      "progressOrphans_other": "目前发现 {{orphans}} 个孤立文件",
+      "progressChecking": "正在检查文件身份",
+      "progressSaving": "正在保存预览"
     },
     "orphanScanPreview": {
       "title": "孤立项目预览",

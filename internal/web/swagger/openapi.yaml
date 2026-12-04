@@ -15431,6 +15431,34 @@ components:
           type: string
           format: date-time
           nullable: true
+        progress:
+          $ref: '#/components/schemas/OrphanScanProgress'
+
+    OrphanScanProgress:
+      type: object
+      description: How far a scan has come. Present only while this qui process runs the scan; a run left from before a restart has none.
+      required: [stage, torrents, rootsDone, rootsTotal, filesSeen, orphansFound]
+      properties:
+        stage:
+          type: string
+          enum: [torrents, walking, checking, saving]
+          description: "`torrents` reads the torrents and their files from qBittorrent, `walking` lists the files under the scan paths, `checking` compares file identity and looks for abandoned directories, `saving` stores the preview."
+        torrents:
+          type: integer
+          description: Number of torrents read. Zero until the `torrents` stage ends.
+        rootsDone:
+          type: integer
+          description: Scan paths walked so far.
+        rootsTotal:
+          type: integer
+          description: Scan paths to walk. Zero until the `walking` stage starts.
+        filesSeen:
+          type: integer
+          format: int64
+          description: Files listed so far, directories not included.
+        orphansFound:
+          type: integer
+          description: Orphan files found in the scan paths walked so far, before the checks and before abandoned directories are added.
 
     TransferHistoryBytes:
       type: object

@@ -931,7 +931,15 @@
         "description_other": "L'elenco di {{count}} elementi orfani viene scartato. Nessun file viene eliminato e la prossima scansione li ritroverà.",
         "keep": "Mantieni risultati",
         "confirm": "Scarta risultati"
-      }
+      },
+      "progressTorrents": "Lettura dei torrent da qBittorrent",
+      "progressWalking": "Esplorazione del percorso {{current}} di {{total}}",
+      "progressFilesSeen_one": "{{files}} file visto",
+      "progressFilesSeen_other": "{{files}} file visti",
+      "progressOrphans_one": "{{orphans}} file orfano finora",
+      "progressOrphans_other": "{{orphans}} file orfani finora",
+      "progressChecking": "Verifica dell'identità dei file",
+      "progressSaving": "Salvataggio dell'anteprima"
     },
     "orphanScanPreview": {
       "title": "Anteprima orfani",

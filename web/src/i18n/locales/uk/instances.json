@@ -1013,7 +1013,19 @@
         "description_other": "Список із {{count}} осиротілого елемента зникне. Жоден файл не буде видалено, і наступне сканування знайде їх знову.",
         "keep": "Залишити результати",
         "confirm": "Відкинути результати"
-      }
+      },
+      "progressTorrents": "Читання торентів із qBittorrent",
+      "progressWalking": "Обхід шляху {{current}} з {{total}}",
+      "progressFilesSeen_one": "Переглянуто {{files}} файл",
+      "progressFilesSeen_few": "Переглянуто {{files}} файли",
+      "progressFilesSeen_many": "Переглянуто {{files}} файлів",
+      "progressFilesSeen_other": "Переглянуто {{files}} файлу",
+      "progressOrphans_one": "Поки що {{orphans}} осиротілий файл",
+      "progressOrphans_few": "Поки що {{orphans}} осиротілі файли",
+      "progressOrphans_many": "Поки що {{orphans}} осиротілих файлів",
+      "progressOrphans_other": "Поки що {{orphans}} осиротілого файлу",
+      "progressChecking": "Перевірка ідентичності файлів",
+      "progressSaving": "Збереження попереднього перегляду"
     },
     "orphanScanPreview": {
       "title": "Попередній перегляд сиріт",

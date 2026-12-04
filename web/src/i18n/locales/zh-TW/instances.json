@@ -896,7 +896,15 @@
         "description_other": "{{count}} 個孤立項目的清單將被捨棄。不會刪除任何檔案，下次掃描會再次找到它們。",
         "keep": "保留結果",
         "confirm": "捨棄結果"
-      }
+      },
+      "progressTorrents": "正在從 qBittorrent 讀取種子",
+      "progressWalking": "正在走訪第 {{current}} 個路徑，共 {{total}} 個",
+      "progressFilesSeen_one": "已查看 {{files}} 個檔案",
+      "progressFilesSeen_other": "已查看 {{files}} 個檔案",
+      "progressOrphans_one": "目前發現 {{orphans}} 個孤立檔案",
+      "progressOrphans_other": "目前發現 {{orphans}} 個孤立檔案",
+      "progressChecking": "正在檢查檔案身分",
+      "progressSaving": "正在儲存預覽"
     },
     "orphanScanPreview": {
       "title": "孤立項目預覽",

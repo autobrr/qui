@@ -88,6 +88,7 @@ type Service struct {
 	beforePreviewReady  func()
 
 	cancelFuncs map[int64]context.CancelFunc
+	progress    map[int64]*scanProgress
 	cancelMu    sync.Mutex
 
 	runs sync.WaitGroup
@@ -115,6 +116,7 @@ func NewService(cfg Config, instanceStore *models.InstanceStore, store *models.O
 		sshMu:             make(map[int]*sync.Mutex),
 		sshChanges:        make(map[int]uint64),
 		cancelFuncs:       make(map[int64]context.CancelFunc),
+		progress:          make(map[int64]*scanProgress),
 	}
 }
 
@@ -655,6 +657,8 @@ func logModeChanged(runID int64, runMode, current models.FilesystemMode) {
 
 func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) {
 	log.Info().Int("instance", instanceID).Int64("run", runID).Msg("orphanscan: starting scan")
+	progress, untrack := s.trackProgress(runID)
+	defer untrack()
 
 	if err := s.store.UpdateRunStatus(ctx, runID, "scanning"); err != nil {
 		if ctx.Err() != nil {
@@ -797,6 +801,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 	var orphanOnlyDirs []AbandonedDir
 	anyRootScanned := false
 	keys := newFileKeys()
+	progress.startWalk(result.torrentCount, len(walkRoots), &keys.walked)
 
 	for _, root := range walkRoots {
 		if ctx.Err() != nil {
@@ -815,17 +820,20 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 				if _, expected := expectedAbsent[d.Clean(root)]; !expected {
 					missingRoots = append(missingRoots, fmt.Sprintf("%s: %v", root, err))
 				}
+				progress.rootDone(len(allOrphans))
 				continue
 			}
 			log.Error().Err(err).Str("root", root).Msg("orphanscan: walk error")
 			walkErrors = append(walkErrors, fmt.Sprintf("%s: %v", root, err))
 			keys.incomplete = true
+			progress.rootDone(len(allOrphans))
 			continue
 		}
 
 		anyRootScanned = true
 		allOrphans = append(allOrphans, orphans...)
 		orphanOnlyDirs = append(orphanOnlyDirs, dirs...)
+		progress.rootDone(len(allOrphans))
 	}
 
 	for _, root := range inUseRoots {
@@ -844,6 +852,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		}
 	}
 
+	progress.setStage(ScanStageChecking)
 	allOrphans = dropAliasOrphans(ctx, backend, instance, dedupeOrphans(d, allOrphans), keys)
 	if err := s.store.UpdateRunIdentityComplete(ctx, runID, !keys.incomplete); err != nil {
 		log.Error().Err(err).Int64("run", runID).Msg("orphanscan: failed to record file identity")
@@ -952,6 +961,7 @@ func (s *Service) executeScan(ctx context.Context, instanceID int, runID int64) 
 		}
 	}
 
+	progress.setStage(ScanStageSaving)
 	if err := s.store.InsertFiles(ctx, runID, modelFiles); err != nil {
 		if ctx.Err() != nil {
 			log.Info().Int64("run", runID).Msg("orphanscan: scan canceled during file insertion")

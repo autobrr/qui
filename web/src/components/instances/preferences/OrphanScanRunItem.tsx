@@ -12,14 +12,38 @@ import { useOrphanScanRunPaths } from "@/hooks/useOrphanScan"
 import { useIncognito } from "@/lib/incognito"
 import { cn, formatBytes } from "@/lib/utils"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import type { OrphanScanRun } from "@/types"
+import type { OrphanScanProgress, OrphanScanRun } from "@/types"
 import { AlertTriangle, ChevronDown as ChevronDownIcon } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+function ScanStage({ progress }: { progress: OrphanScanProgress }) {
+  const { t, i18n } = useTranslation("instances")
+  const formatCount = new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language)
+  switch (progress.stage) {
+    case "torrents":
+      return <span>{t("preferences.orphanScanOverview.progressTorrents")}</span>
+    case "walking":
+      return (
+        <>
+          <span>{t("preferences.orphanScanOverview.progressWalking", { current: Math.min(progress.rootsDone + 1, progress.rootsTotal), total: progress.rootsTotal })}</span>
+          <span>{t("preferences.orphanScanOverview.progressFilesSeen", { count: progress.filesSeen, files: formatCount.format(progress.filesSeen) })}</span>
+          <span>{t("preferences.orphanScanOverview.progressOrphans", { count: progress.orphansFound, orphans: formatCount.format(progress.orphansFound) })}</span>
+        </>
+      )
+    case "checking":
+      return <span>{t("preferences.orphanScanOverview.progressChecking")}</span>
+    case "saving":
+      return <span>{t("preferences.orphanScanOverview.progressSaving")}</span>
+  }
+}
+
 function RunProgress({ run }: { run: OrphanScanRun }) {
   const { t } = useTranslation("instances")
   if (run.status === "pending" || run.status === "scanning") {
+    if (run.progress) {
+      return <ScanStage progress={run.progress} />
+    }
     return <span>{t("preferences.orphanScanOverview.scanningPaths", { count: run.scanPathCount })}</span>
   }
   if (run.status === "deleting") {

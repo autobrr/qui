@@ -931,7 +931,15 @@
         "description_other": "Die Liste mit {{count}} Orphan-Einträgen wird verworfen. Es wird keine Datei gelöscht, und der nächste Scan findet sie wieder.",
         "keep": "Ergebnisse behalten",
         "confirm": "Ergebnisse verwerfen"
-      }
+      },
+      "progressTorrents": "Torrents werden aus qBittorrent gelesen",
+      "progressWalking": "Pfad {{current}} von {{total}} wird durchsucht",
+      "progressFilesSeen_one": "{{files}} Datei gesehen",
+      "progressFilesSeen_other": "{{files}} Dateien gesehen",
+      "progressOrphans_one": "Bisher {{orphans}} verwaiste Datei",
+      "progressOrphans_other": "Bisher {{orphans}} verwaiste Dateien",
+      "progressChecking": "Dateiidentität wird geprüft",
+      "progressSaving": "Vorschau wird gespeichert"
     },
     "orphanScanPreview": {
       "title": "Orphan-Vorschau",
