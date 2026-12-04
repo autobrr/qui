@@ -87,6 +87,25 @@ describe("InstanceForm", () => {
     expect(screen.getByText("form.labels.skipTlsVerification")).not.toBeNull()
   })
 
+  it("keeps the saved basic auth password when its box was emptied and the options folded", async () => {
+    mocks.instances.updateInstance.mockClear()
+    render(<InstanceSettingsPanel instance={{ ...instance, basicUsername: "proxy" }} />)
+    fireEvent.focus(document.querySelector("input[placeholder='form.placeholders.basicAuthPassword']") as HTMLInputElement)
+    fireEvent.click(screen.getByText("form.advancedConnection"))
+    expect(screen.getByText("form.advancedConnection").getAttribute("aria-expanded")).toBe("false")
+
+    saveChanges()
+
+    await waitFor(() => expect(screen.getByText("form.validation.basicAuthPasswordRequired")).not.toBeNull())
+    expect(mocks.instances.updateInstance).not.toHaveBeenCalled()
+
+    fireEvent.change(document.querySelector("input[placeholder='form.placeholders.basicAuthPassword']") as HTMLInputElement, { target: { value: "replacement" } })
+    fireEvent.click(screen.getByText("form.advancedConnection"))
+    saveChanges()
+    await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenLastCalledWith(
+      { id: 7, data: expect.objectContaining({ basicPassword: "replacement" }) }, expect.anything()))
+  })
+
   it("shows the worked-out peer address as a placeholder and never saves it", async () => {
     const { unmount } = render(<InstanceForm open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
     fireEvent.click(screen.getByText("form.advancedConnection"))

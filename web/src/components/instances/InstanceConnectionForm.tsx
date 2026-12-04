@@ -48,9 +48,17 @@ export function InstanceConnectionForm({ instance, onSave, children }: InstanceC
   const [advancedOpen, setAdvancedOpen] = useState(() => hasAdvancedConnection(instance))
   const inputs = useRef<Partial<Record<TextField, HTMLInputElement | null>>>({})
   const hidden = !!instance && incognito
+  const basicPasswordError = (value: string | undefined) =>
+    basicAuth && value === "" ? t("form.validation.basicAuthPasswordRequired") : undefined
 
   const form = useForm({
     defaultValues: instanceFormDefaults(instance),
+    validators: {
+      onSubmit: ({ value }) => {
+        const error = basicPasswordError(value.basicPassword)
+        return error ? { fields: { basicPassword: error } } : undefined
+      },
+    },
     onSubmit: ({ value }) => onSave(instanceSubmitData(value, authType, basicAuth)),
     onSubmitInvalid: ({ formApi }) => {
       const invalid = TEXT_FIELDS.find((name) => formApi.getFieldMeta(name)?.errors.length)
@@ -260,7 +268,7 @@ export function InstanceConnectionForm({ instance, onSave, children }: InstanceC
 
                 <form.Field
                   name="basicPassword"
-                  validators={{ onChange: ({ value }) => basicAuth && value === "" ? t("form.validation.basicAuthPasswordRequired") : undefined }}
+                  validators={{ onChange: ({ value }) => basicPasswordError(value) }}
                 >
                   {(field) => (
                     <Field label={t("form.labels.basicAuthPassword")} error={field.state.meta.errors[0] ? String(field.state.meta.errors[0]) : undefined}>
