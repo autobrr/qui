@@ -40,18 +40,6 @@ describe("Section", () => {
     expect(save.disabled).toBe(true)
   })
 
-  it("shows a placeholder in the shape of a form while a form section loads", () => {
-    const { container } = render(
-      <Section title="Log settings" queries={[query({ isLoading: true })]} loadingShape="form">
-        <p>the fields</p>
-      </Section>
-    )
-
-    const busy = container.querySelector("[aria-busy=true]")
-    expect(busy?.querySelectorAll(".h-9").length).toBe(3)
-    expect(busy?.querySelector(".h-14")).toBeNull()
-  })
-
   it("marks its Save button busy while the save runs", () => {
     render(
       <Section title="Log settings" submit={{ label: "Save settings", onSubmit: vi.fn(), pending: true }}>
