@@ -247,5 +247,16 @@
     "crossSeedsStayForced_other": "{{count}} křížových sdílení zůstává na instanci {{source}}. Čtou tyto soubory přes hardlinky, a přenosový torrent hardlinky vytvářet nemůže. Chcete-li je přenést také, vyberte způsob „Auto“ nebo „Kopírovat přes qui“.",
     "crossSeed": "Křížové sdílení",
     "crossSeedInstance": "Na instanci {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "Příprava obou stran",
+    "copyHardlink": "Kopírování hardlinku",
+    "check": "Kontrola v cíli",
+    "checkFiles": "Kontrola souborů na cíli",
+    "checkPartials": "Kontrola částečných souborů na cíli",
+    "place": "Umísťování souborů",
+    "after": "Vyřizování zdroje",
+    "removePlaced": "Odstraňování umístěných souborů",
+    "fallBackToSftp": "Kopírování přes SFTP místo toho"
   }
 }

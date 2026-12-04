@@ -230,5 +230,16 @@
     "crossSeedsStayForced_other": "{{count}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour les déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Sur {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "Préparation des deux côtés",
+    "copyHardlink": "Copie d'un lien physique",
+    "check": "Vérification sur la cible",
+    "checkFiles": "Vérification des fichiers sur la cible",
+    "checkPartials": "Vérification des fichiers partiels sur la cible",
+    "place": "Placement des fichiers",
+    "after": "Traitement de la source",
+    "removePlaced": "Suppression des fichiers placés",
+    "fallBackToSftp": "Copie par SFTP à la place"
   }
 }

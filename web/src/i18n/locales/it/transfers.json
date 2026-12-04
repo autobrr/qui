@@ -230,5 +230,16 @@
     "crossSeedsStayForced_other": "{{count}} cross-seed restano su {{source}}. Leggono questi file tramite hardlink, e un torrent di trasferimento non può creare hardlink. Per spostarli insieme, seleziona il metodo «Auto» o «Copia tramite qui».",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Su {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "Preparazione di entrambi i lati",
+    "copyHardlink": "Copia di un hardlink",
+    "check": "Verifica sulla destinazione",
+    "checkFiles": "Verifica dei file sulla destinazione",
+    "checkPartials": "Verifica dei file parziali sulla destinazione",
+    "place": "Posizionamento dei file",
+    "after": "Gestione della sorgente",
+    "removePlaced": "Rimozione dei file posizionati",
+    "fallBackToSftp": "Copia via SFTP al suo posto"
   }
 }

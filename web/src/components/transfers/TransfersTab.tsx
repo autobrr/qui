@@ -28,7 +28,7 @@ import { fits, fittingIds, noSelection, offeredActions, tickRow, type Selection 
 import { TransferDetailsDialog } from "./TransferDetailsDialog"
 import { TransferHints } from "./TransferHints"
 import { TransferSelectionBar } from "./TransferSelectionBar"
-import { StartedBy, StateDetail, StateLabel } from "./TransferState"
+import { StartedBy, StateDetail, StateLabel, StepNote } from "./TransferState"
 import { useInstanceName } from "./use-instance-name"
 import { useTransferActions, type RowStep } from "./use-transfer-actions"
 
@@ -311,6 +311,7 @@ function TransferTableRow({ row, picked, stale, onTick, running, cancelling, onD
           <span className="[overflow-wrap:anywhere]"><StartedBy row={row} /></span>
         </div>
         <div className="@lg:hidden">
+          {shownState !== "cancelling" && <StepNote row={row} />}
           <StateDetail row={row} />
         </div>
         {row.failureReason && <p className="mt-1 text-xs text-destructive [overflow-wrap:anywhere]">{incognito.reason(row.failureReason)}</p>}
@@ -321,6 +322,7 @@ function TransferTableRow({ row, picked, stale, onTick, running, cancelling, onD
       </TableCell>
       <TableCell className="hidden align-top @lg:table-cell">
         <StateLabel state={shownState} className="text-sm" />
+        {shownState !== "cancelling" && <StepNote row={row} />}
         <StateDetail row={row} />
       </TableCell>
       <TableCell className="hidden align-top @3xl:table-cell">

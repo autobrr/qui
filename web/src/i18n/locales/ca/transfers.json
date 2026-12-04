@@ -230,5 +230,16 @@
     "crossSeedsStayForced_other": "{{count}} cross-seeds es queden a {{source}}. Llegeixen aquests fitxers a través de hardlinks, i un torrent de transferència no pot crear hardlinks. Per moure'ls també, selecciona el mètode «Auto» o «Copia a través de qui».",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "A {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "S'estan preparant tots dos costats",
+    "copyHardlink": "S'està copiant un hardlink",
+    "check": "S'està comprovant a la destinació",
+    "checkFiles": "S'estan comprovant els fitxers a la destinació",
+    "checkPartials": "S'estan comprovant els fitxers parcials a la destinació",
+    "place": "S'estan col·locant els fitxers",
+    "after": "S'està gestionant l'origen",
+    "removePlaced": "S'estan eliminant els fitxers col·locats",
+    "fallBackToSftp": "S'està copiant per SFTP en lloc seu"
   }
 }

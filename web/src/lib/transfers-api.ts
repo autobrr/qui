@@ -45,6 +45,7 @@ export interface TransferRow {
   createdAt: string
   finishedAt: string | null
   hints: TransferHint[]
+  step: string
   progress: TransferProgress | null
 }
 

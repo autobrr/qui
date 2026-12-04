@@ -216,5 +216,16 @@
     "crossSeedsStayForced_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而傳輸種子無法建立硬連結。若要一併傳輸，請選擇方式「自動」或「透過 qui 複製」。",
     "crossSeed": "輔種",
     "crossSeedInstance": "新增到 {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "正在準備兩端",
+    "copyHardlink": "正在複製硬連結",
+    "check": "正在目標上檢查",
+    "checkFiles": "正在目標上檢查檔案",
+    "checkPartials": "正在目標上檢查不完整的檔案",
+    "place": "正在放置檔案",
+    "after": "正在處理來源",
+    "removePlaced": "正在移除放置的檔案",
+    "fallBackToSftp": "正在改為透過 SFTP 複製"
   }
 }

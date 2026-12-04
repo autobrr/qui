@@ -230,5 +230,16 @@
     "crossSeedsStayForced_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um sie mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
     "crossSeed": "Cross-Seed",
     "crossSeedInstance": "Auf {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "Beide Seiten werden vorbereitet",
+    "copyHardlink": "Hardlink wird kopiert",
+    "check": "Wird auf dem Ziel geprüft",
+    "checkFiles": "Dateien auf dem Ziel werden geprüft",
+    "checkPartials": "Unvollständige Dateien auf dem Ziel werden geprüft",
+    "place": "Dateien werden abgelegt",
+    "after": "Quelle wird bearbeitet",
+    "removePlaced": "Abgelegte Dateien werden entfernt",
+    "fallBackToSftp": "Stattdessen wird über SFTP kopiert"
   }
 }
