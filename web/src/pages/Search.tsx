@@ -258,7 +258,7 @@ export function Search() {
                     <p className="font-medium">{shown.run.search.query.trim() ? t("results.noResultsFor", { query: shown.run.search.query.trim() }) : t("results.noResults")}</p>
                     <p className="max-w-md text-sm text-muted-foreground">{t("results.noResultsHint")}</p>
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                      {shown.response.partial === true && <PartialStatus jobId={shown.response.jobId} retrying={searching} onRetry={retryMissing} />}
+                      {shown.response.partial === true && <PartialStatus jobId={shown.response.jobId} missingIndexerIds={shown.response.missingIndexerIds} retrying={searching} onRetry={retryMissing} />}
                       {indexers.some(indexer => !shown.run.search.indexerIds.includes(indexer.id)) && (
                         <Button type="button" variant="outline" size="sm" disabled={searching} onClick={searchAllIndexers}>
                           <Server className="size-3.5" />
