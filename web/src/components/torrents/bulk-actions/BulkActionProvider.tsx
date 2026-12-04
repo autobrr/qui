@@ -24,7 +24,7 @@ import { useTorrentExporter } from "@/hooks/useTorrentExporter"
 import { api } from "@/lib/api"
 import { beginTorrentEdit, dropTorrentEdit, settleTorrentEdit } from "@/lib/pending-torrent-edits"
 import type { TagUpdatePlan } from "@/lib/tag-editor"
-import { buildTorrentActionTargets, type TorrentActionTarget } from "@/lib/torrent-action-targets"
+import { buildTorrentActionTargets, getTorrentTargetInstanceId, type TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { predictRowEdit, tagsPatch } from "@/lib/torrent-edit-predictions"
 import { actionTargetInstanceIds, actionTargetRequest, EMPTY_ACTION_TARGET, type ActionTarget } from "@/lib/torrent-selection"
 import { anyTorrentHasTag, getCommonCategory, getCommonSavePath, getTorrentHashesWithTag } from "@/lib/torrent-utils"
@@ -282,7 +282,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       toast.error(t("actionToasts.renameTorrentEmpty"))
       return
     }
-    mutateRename({ instanceId, hash: torrent.hash, name: trimmed, editTargets: buildTorrentActionTargets([torrent], instanceId) })
+    mutateRename({ instanceId: getTorrentTargetInstanceId(torrent, instanceId), hash: torrent.hash, name: trimmed, editTargets: buildTorrentActionTargets([torrent], instanceId) })
   }
 
   const confirmDelete = (event: MouseEvent) => {
