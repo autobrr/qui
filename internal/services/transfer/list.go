@@ -166,17 +166,24 @@ func scanRow(rows *sql.Rows) (Row, error) {
 			r.Hints = append(r.Hints, *line.Hint)
 		}
 	}
-	if r.State != StateDone && r.State != StateCancelled {
+	if namesStep(r.State) {
 		var trail []Step
 		if err := json.Unmarshal([]byte(steps), &trail); err != nil {
 			return Row{}, fmt.Errorf("decode transfer %d: %w", r.ID, err)
 		}
-		r.Step = LastStep(trail)
+		r.Step = CurrentStep(r.State, trail)
 	}
 	return r, nil
 }
 
-func LastStep(steps []Step) string {
+func namesStep(state State) bool {
+	return state != StateDone && state != StateCancelled
+}
+
+func CurrentStep(state State, steps []Step) string {
+	if !namesStep(state) {
+		return ""
+	}
 	for _, step := range slices.Backward(steps) {
 		if step.Name != stepNames {
 			return step.Name
