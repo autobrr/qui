@@ -524,19 +524,44 @@ describe("bulk action module - delete", () => {
   })
 
   it("puts the rows and the selection back and names the failure when the delete fails", async () => {
-    mockedApi.bulkAction.mockRejectedValueOnce(new Error("boom"))
-    const { result, queryClient } = renderModule({ actionTarget: ticks("h1", "h2") })
+    const request = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(request.promise)
+    const { result, queryClient, publish } = renderModule({ actionTarget: ticks("h1", "h2") })
     act(() => result.current.dispatchSelection({ type: "tick", keys: ["h1", "h2"], checked: true }))
     queryClient.setQueryData(TORRENTS_LIST_KEY, { torrents: [makeTorrent({ hash: "h1" }), makeTorrent({ hash: "h2" })], total: 2, totalCount: 2 })
 
     act(() => result.current.pick({ action: "delete" }))
-    await confirmDelete()
+    clickDeleteConfirm()
+    publish({ actionTarget: EMPTY_ACTION_TARGET })
+    request.reject(new Error("boom"))
+    await flush()
+    await flush()
 
     expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.delete/2", { description: "boom" })
     expect((queryClient.getQueryData(TORRENTS_LIST_KEY) as CachedList).torrents.map(t => t.hash)).toEqual(["h1", "h2"])
     expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h1", "h2"])
     expect(hasSelection(result.current.selection)).toBe(true)
     expect(deleteTitle()).toBeNull()
+  })
+
+  it("keeps the Delete dialog of a swiped card on its card when an earlier delete fails", async () => {
+    const request = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(request.promise)
+    const { result, publish } = renderModule({ actionTarget: ticks("h1", "h2") })
+    act(() => result.current.dispatchSelection({ type: "tick", keys: ["h1", "h2"], checked: true }))
+    act(() => result.current.pick({ action: "delete" }))
+    clickDeleteConfirm()
+    publish({ actionTarget: EMPTY_ACTION_TARGET })
+
+    publish({ actionTarget: ticks("h3") })
+    act(() => result.current.pick({ action: "delete" }))
+    request.reject(new Error("boom"))
+    await flush()
+    await flush()
+
+    expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.delete/2", { description: "boom" })
+    expect(hasSelection(result.current.selection)).toBe(false)
+    expect(deleteTitle()).toBe("deleteDialog.title/1")
   })
 
   it("closes the dialog and hides the rows at once when the files stay, and keeps them hidden after the server answers", async () => {
