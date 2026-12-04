@@ -13,7 +13,7 @@ function task(jobId: number, taskId: number, createdAt: string, extra: Partial<S
 }
 
 describe("activityJobs", () => {
-  it("gives one job per job id, running jobs first, with its first start and its progress", () => {
+  it("gives one job per job id, running jobs first, with its first start and its progress, and no job without a scheduler", () => {
     const jobs = activityJobs({
       inFlightTasks: [task(2, 4, "2026-12-01T12:00:05Z", { priority: "interactive" })],
       queuedTasks: [
@@ -37,6 +37,7 @@ describe("activityJobs", () => {
     expect(jobs[0].running.map((item) => item.taskId)).toEqual([4])
     expect(jobs[0].queued.map((item) => item.taskId)).toEqual([5])
     expect(jobs[1]).toMatchObject({ startedAt: "2026-12-01T11:58:00Z", progress: { completed: 2, total: 4 }, running: [] })
+    expect(activityJobs(undefined)).toEqual([])
   })
 
   it("carries what each job searches for", () => {
@@ -55,9 +56,5 @@ describe("activityJobs", () => {
     expect(jobs[0]).toMatchObject({ query: "Show Name S01", releaseName: "Show.Name.S01.1080p.WEB-DL-GRP" })
     expect(jobs[1].query).toBeUndefined()
     expect(jobs[1].releaseName).toBeUndefined()
-  })
-
-  it("gives no job without a scheduler", () => {
-    expect(activityJobs(undefined)).toEqual([])
   })
 })

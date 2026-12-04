@@ -249,7 +249,8 @@
       "only": "Somente {{instances}}",
       "none": "Nenhuma instância. O limite contém apenas instâncias excluídas.",
       "deleted": "Instância excluída {{id}}",
-      "toggle": "Limitar a algumas instâncias"
+      "toggle": "Limitar a algumas instâncias",
+      "pickOne": "Escolha uma instância ou desative Limitar a algumas instâncias."
     },
     "newKey": {
       "warning": "Salve esta chave agora. Você não conseguirá vê-la novamente.",

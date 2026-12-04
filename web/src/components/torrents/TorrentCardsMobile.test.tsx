@@ -36,6 +36,7 @@ const scenario = vi.hoisted(() => ({
   copyGroupsReady: undefined as boolean | undefined,
   listOptions: undefined as { groupCopies?: boolean } | undefined,
   isDemo: false,
+  showsPreviousScope: false,
 }))
 const controller = vi.hoisted(() => ({ current: undefined as undefined | { loadedRows: number; reportNearEnd: () => void } }))
 
@@ -140,6 +141,7 @@ vi.mock("@/hooks/useTorrentsList", () => {
         trackerHealthSupported: false,
         useSubcategories: false,
         isLoading: false,
+        get showsPreviousScope() { return scenario.showsPreviousScope },
         isLoadingMore: false,
         get hasLoadedAll() { return scenario.hasLoadedAll },
         loadMore: vi.fn(),
@@ -255,6 +257,7 @@ beforeEach(() => {
   scenario.copyGroupsReady = undefined
   scenario.listOptions = undefined
   scenario.isDemo = false
+  scenario.showsPreviousScope = false
   picks.length = 0
 })
 
@@ -402,6 +405,18 @@ describe("TorrentCardsMobile Copy groups", () => {
       expect(tickedCards(container)).toEqual(["Echo Release"])
       expect(pills(container)[0].textContent).toContain("copyGroups.badgeTicked {\"hidden\":2,\"count\":1}")
       expect(pausedHashes(view)).toEqual(["hash-plain", "hash-third"])
+    })
+
+    it("takes no Select all while the cards of the previous filter show", () => {
+      const view = renderCards(flatRows(3))
+      longPress(cardOf(view.container, "Release 0"))
+      scenario.showsPreviousScope = true
+      view.showRows(flatRows(3))
+
+      fireEvent.click(view.getByRole("button", { name: "detailsPanel.selectAll" }))
+
+      expect(tickedCards(view.container)).toEqual(["Release 0"])
+      expect(pausedHashes(view)).toEqual(["hash-0"])
     })
 
     it("shows no ticks on the pill in Select all mode", () => {

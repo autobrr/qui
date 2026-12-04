@@ -29,6 +29,8 @@ import { AlertTriangle } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+const sectionOf = (search: object): unknown => "tab" in search ? search.tab : undefined
+
 interface CrossSeedPageProps {
   activeTab: CrossSeedTab | undefined
   onTabChange: (tab: CrossSeedTab | undefined, options: { replace: boolean }) => void
@@ -53,7 +55,7 @@ export function CrossSeedPage({ activeTab, onTabChange }: CrossSeedPageProps) {
       const confirmed = discardConfirmed.current
       discardConfirmed.current = false
       if (confirmed || !unsavedRef.current?.dirty()) return false
-      return current.pathname !== next.pathname || action === "BACK" || action === "FORWARD" || action === "GO"
+      return current.pathname !== next.pathname || sectionOf(current.search) !== sectionOf(next.search) || action === "BACK" || action === "FORWARD" || action === "GO"
     },
     withResolver: true,
     enableBeforeUnload: false,

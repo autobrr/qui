@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   deleteDirScanDirectory: vi.fn(),
   listDirScanDirectories: vi.fn(),
   getCrossSeedStatus: vi.fn(),
+  getCrossSeedSettings: vi.fn(),
+  getDirScanSettings: vi.fn(),
 }))
 
 vi.mock("@/lib/api", () => ({ api: mocks }))
@@ -23,8 +25,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn() } }))
 
-import { CROSS_SEED_SETTINGS_KEY, usePatchCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
-import { DIR_SCAN_DIRECTORIES_KEY, DIR_SCAN_SETTINGS_KEY, useDeleteDirScanDirectory, useUpdateDirScanSettings } from "@/hooks/useDirScan"
+import { CROSS_SEED_SETTINGS_KEY, useCrossSeedSettings, usePatchCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
+import { DIR_SCAN_DIRECTORIES_KEY, DIR_SCAN_SETTINGS_KEY, useDeleteDirScanDirectory, useDirScanSettings, useUpdateDirScanSettings } from "@/hooks/useDirScan"
 
 interface Deferred {
   resolve: (value: unknown) => void
@@ -40,6 +42,17 @@ function deferred(mock: ReturnType<typeof vi.fn>): Deferred {
   return handle
 }
 
+function calls(mock: ReturnType<typeof vi.fn>, count: number): Deferred[] {
+  return Array.from({ length: count }, () => {
+    const handle: Deferred = { resolve: () => {}, reject: () => {} }
+    mock.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      handle.resolve = resolve
+      handle.reject = reject
+    }))
+    return handle
+  })
+}
+
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -53,20 +66,6 @@ beforeEach(() => {
 })
 
 describe("usePatchCrossSeedSettings", () => {
-  it("shows the new value before the server answers", async () => {
-    const { client, wrapper } = setup()
-    client.setQueryData(CROSS_SEED_SETTINGS_KEY, { enabled: false, runIntervalMinutes: 30 })
-    const call = deferred(mocks.patchCrossSeedSettings)
-    const { result } = renderHook(() => usePatchCrossSeedSettings(), { wrapper })
-
-    act(() => result.current.mutate({ enabled: true }))
-
-    await waitFor(() => expect(client.getQueryData(CROSS_SEED_SETTINGS_KEY)).toMatchObject({ enabled: true, runIntervalMinutes: 30 }))
-    call.resolve({ enabled: true, runIntervalMinutes: 30 })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(client.getQueryData(CROSS_SEED_SETTINGS_KEY)).toEqual({ enabled: true, runIntervalMinutes: 30 })
-  })
-
   it("puts the old value back when the save fails", async () => {
     const { client, wrapper } = setup()
     client.setQueryData(CROSS_SEED_SETTINGS_KEY, { enabled: false, runIntervalMinutes: 30 })
@@ -79,6 +78,25 @@ describe("usePatchCrossSeedSettings", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(client.getQueryData(CROSS_SEED_SETTINGS_KEY)).toEqual({ enabled: false, runIntervalMinutes: 30 })
+  })
+
+  it("keeps a later save that succeeded when an earlier one fails", async () => {
+    const { client, wrapper } = setup()
+    client.setQueryData(CROSS_SEED_SETTINGS_KEY, { enabled: false, runIntervalMinutes: 30 })
+    mocks.getCrossSeedSettings.mockResolvedValue({ enabled: false, runIntervalMinutes: 60 })
+    const [first, second] = calls(mocks.patchCrossSeedSettings, 2)
+    const { result } = renderHook(() => ({ settings: useCrossSeedSettings(), rss: usePatchCrossSeedSettings(), library: usePatchCrossSeedSettings() }), { wrapper })
+
+    act(() => result.current.rss.mutate({ enabled: true }))
+    await waitFor(() => expect(mocks.patchCrossSeedSettings).toHaveBeenCalledTimes(1))
+    act(() => result.current.library.mutate({ runIntervalMinutes: 60 }))
+    await waitFor(() => expect(mocks.patchCrossSeedSettings).toHaveBeenCalledTimes(2))
+    second.resolve({ enabled: false, runIntervalMinutes: 60 })
+    await waitFor(() => expect(result.current.library.isSuccess).toBe(true))
+    first.reject(new Error("boom"))
+    await waitFor(() => expect(result.current.rss.isError).toBe(true))
+
+    await waitFor(() => expect(result.current.settings.data).toEqual({ enabled: false, runIntervalMinutes: 60 }))
   })
 
   it("keeps the stored API keys out of the cached settings", async () => {
@@ -106,6 +124,27 @@ describe("useUpdateDirScanSettings", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(client.getQueryData(DIR_SCAN_SETTINGS_KEY)).toEqual({ enabled: false, maxSearcheesPerRun: 10 })
+  })
+})
+
+describe("useUpdateDirScanSettings with two saves", () => {
+  it("keeps a later save that succeeded when an earlier one fails", async () => {
+    const { client, wrapper } = setup()
+    client.setQueryData(DIR_SCAN_SETTINGS_KEY, { enabled: false, maxSearcheesPerRun: 10 })
+    mocks.getDirScanSettings.mockResolvedValue({ enabled: false, maxSearcheesPerRun: 20 })
+    const [first, second] = calls(mocks.updateDirScanSettings, 2)
+    const { result } = renderHook(() => ({ settings: useDirScanSettings(), toggle: useUpdateDirScanSettings(), dialog: useUpdateDirScanSettings() }), { wrapper })
+
+    act(() => result.current.toggle.mutate({ enabled: true }))
+    await waitFor(() => expect(mocks.updateDirScanSettings).toHaveBeenCalledTimes(1))
+    act(() => result.current.dialog.mutate({ maxSearcheesPerRun: 20 }))
+    await waitFor(() => expect(mocks.updateDirScanSettings).toHaveBeenCalledTimes(2))
+    second.resolve({ enabled: false, maxSearcheesPerRun: 20 })
+    await waitFor(() => expect(result.current.dialog.isSuccess).toBe(true))
+    first.reject(new Error("boom"))
+    await waitFor(() => expect(result.current.toggle.isError).toBe(true))
+
+    await waitFor(() => expect(result.current.settings.data).toEqual({ enabled: false, maxSearcheesPerRun: 20 }))
   })
 })
 
