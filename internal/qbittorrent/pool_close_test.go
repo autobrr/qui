@@ -1,0 +1,116 @@
+// Copyright (c) 2025-2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package qbittorrent
+
+import (
+	"context"
+	"net/http"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+)
+
+type closeRig struct {
+	pool    *ClientPool
+	sm      *SyncManager
+	client  *Client
+	removed *Client
+	syncs   atomic.Int32
+	started chan struct{}
+	release chan struct{}
+}
+
+func newCloseRig(t *testing.T) *closeRig {
+	t.Helper()
+	r := &closeRig{}
+	api := newInProcessQbtClient(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/api/v2/sync/maindata":
+			r.syncs.Add(1)
+			select {
+			case r.started <- struct{}{}:
+			default:
+			}
+			<-r.release
+			_, _ = w.Write([]byte(`{"rid":1,"full_update":true,"torrents":{}}`))
+		case "/api/v2/app/webapiVersion":
+			_, _ = w.Write([]byte("2.16.0"))
+		default:
+			http.NotFound(w, req)
+		}
+	}))
+	pool, err := NewClientPool(nil, nil, time.Minute)
+	require.NoError(t, err)
+	r.pool, r.sm = pool, NewSyncManager(pool, nil)
+	r.client = &Client{api: api, syncManager: syncowner.New(api, qbt.DefaultSyncOptions())}
+	r.removed = &Client{api: api, syncManager: syncowner.New(api, qbt.DefaultSyncOptions())}
+	pool.mu.Lock()
+	pool.clients[1] = r.client
+	pool.mu.Unlock()
+	return r
+}
+
+func (r *closeRig) holdSyncs(hold bool) {
+	r.started, r.release = make(chan struct{}, 1), make(chan struct{})
+	if !hold {
+		close(r.release)
+	}
+}
+
+func TestClosingThePoolCancelsTheSyncsThatWait(t *testing.T) {
+	r := newCloseRig(t)
+	synctest.Test(t, func(t *testing.T) {
+		r.holdSyncs(false)
+		r.sm.syncAfterModification(1, r.client, "write")
+		r.client.SyncOwner().SyncAfterAdd()
+
+		require.NoError(t, r.pool.Close())
+		r.sm.syncAfterModification(1, r.client, "a write after the close")
+		time.Sleep(time.Minute)
+		synctest.Wait()
+
+		require.Zero(t, r.syncs.Load(), "a sync ran after the pool closed")
+	})
+}
+
+func TestClosingThePoolWaitsForARunningSync(t *testing.T) {
+	for name, start := range map[string]func(r *closeRig){
+		"a sync of a client in the pool": func(r *closeRig) {
+			go func() { _ = r.client.SyncOwner().Sync(context.Background()) }()
+		},
+		"a post-write sync of a client that the pool let go": func(r *closeRig) {
+			r.sm.syncAfterModification(2, r.removed, "write")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newCloseRig(t)
+			synctest.Test(t, func(t *testing.T) {
+				r.holdSyncs(true)
+				start(r)
+				<-r.started
+				closed := make(chan struct{})
+				go func() {
+					_ = r.pool.Close()
+					close(closed)
+				}()
+
+				synctest.Wait()
+				select {
+				case <-closed:
+					t.Fatal("the pool closed while a sync still ran")
+				default:
+				}
+
+				close(r.release)
+				<-closed
+			})
+		})
+	}
+}
