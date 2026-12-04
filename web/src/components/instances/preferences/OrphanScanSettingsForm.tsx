@@ -161,6 +161,7 @@ export function OrphanScanSettingsForm({
           id="orphan-scan-enabled"
           checked={settings.enabled}
           onCheckedChange={handleToggleEnabled}
+          disabled={updateMutation.isPending}
         />
       </div>
     </div>
