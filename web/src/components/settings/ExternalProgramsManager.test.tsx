@@ -5,6 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { toast } from "sonner"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { ExternalProgram, ExternalProgramPayload } from "@/types"
@@ -150,5 +151,29 @@ describe("ExternalProgramsManager delete", () => {
     fireEvent.click(within(conflict).getByRole("button", { name: "externalPrograms.deleteAnyway" }))
     await waitFor(() => expect(mocks.deleteExternalProgram).toHaveBeenLastCalledWith(1, true))
     await waitFor(() => expect(screen.queryByText("Old name")).toBeNull())
+  })
+
+  it("keeps the open delete confirmation of another program when an earlier delete is refused for its automations", async () => {
+    const other: ExternalProgram = { ...PROGRAM, id: 2, name: "Other name" }
+    mocks.listExternalPrograms.mockResolvedValueOnce([PROGRAM, other]).mockReturnValue(new Promise(() => {}))
+    let refuse: (error: Error) => void = () => {}
+    mocks.deleteExternalProgram.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject })).mockResolvedValueOnce(undefined)
+    renderManager()
+
+    const row = async (name: string) => (await screen.findByText(name)).closest("li") ?? document.body
+    fireEvent.click(within(await row("Old name")).getByRole("button", { name: "externalPrograms.delete" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "externalPrograms.deleteConfirm" }))
+    await waitFor(() => expect(screen.queryByText("Old name")).toBeNull())
+
+    fireEvent.click(within(await row("Other name")).getByRole("button", { name: "externalPrograms.delete" }))
+    await screen.findByRole("alertdialog")
+    refuse(new APIError("in use", 409, { automations: [{ id: 7, name: "Run on complete" }] }))
+    expect(await screen.findByText("Old name")).toBeTruthy()
+
+    const confirm = screen.getByRole("alertdialog")
+    expect(within(confirm).queryByText("Run on complete")).toBeNull()
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("externalPrograms.toasts.deleteFailed")
+    fireEvent.click(within(confirm).getByRole("button", { name: "externalPrograms.deleteConfirm" }))
+    await waitFor(() => expect(mocks.deleteExternalProgram).toHaveBeenLastCalledWith(2, false))
   })
 })

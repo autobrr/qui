@@ -951,6 +951,7 @@
       "scannedPaths": "Вибрані шляхи сканування ({{total}})",
       "scanPathsLoading": "Завантаження шляхів сканування...",
       "scanPathsLoadFailed": "Не вдалося завантажити шляхи сканування",
+      "runsLoadFailed": "Не вдалося завантажити сканування",
       "zeroOrphans": "0 сиріт",
       "deletedStats": "{{deleted}} видалено · {{size}}",
       "deletedFiles_one": "{{count}} файл",
