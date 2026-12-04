@@ -16,9 +16,10 @@
     "generalSettings": "Configuració general",
     "manageInstances": "Gestiona les instàncies",
     "appearance": "Aspecte",
-    "instanceBackups": "Còpies de seguretat de les instàncies",
     "backToSite": "Torna a getqui.com",
-    "docs": "Documentació"
+    "docs": "Documentació",
+    "searchIndexersFailing_one": "{{count}} indexador ha fallat l'última prova",
+    "searchIndexersFailing_other": "{{count}} indexadors han fallat l'última prova"
   },
   "sidebar": {
     "instances": "Instàncies",
@@ -36,7 +37,9 @@
     "hideSidebar": "Amaga la barra lateral",
     "showSidebar": "Mostra la barra lateral",
     "keepOpen": "Mantén la barra lateral oberta",
-    "menu": "Menú"
+    "menu": "Menú",
+    "addInstance": "Afegeix una instància…",
+    "enableInstance": "Activa una instància"
   },
   "problemReports": {
     "reportProblem": "Informa d'un problema",
@@ -234,7 +237,7 @@
     "tasksForInstance": "Tasques de la instància",
     "settingsForInstance": "Configuració per a la instància",
     "clearSearch": "Neteja la cerca",
-    "searchTorrents": "Cerca torrents...",
+    "searchTorrents": "Cerca nom, categoria, etiqueta…",
     "globPattern": "Patró glob...",
     "smartSearchTitle": "Funcions de cerca intel·ligent:",
     "smartSearchGlob": "Patrons glob:",
@@ -246,7 +249,7 @@
     "smartSearchDots": "Gestiona punts, guions baixos i claudàtors",
     "smartSearchFields": "Cerca al nom, la categoria i les etiquetes",
     "smartSearchEnter": "Prem Retorn per cercar a l'instant",
-    "smartSearchAuto": "Cerca automàticament després d'una pausa de 500 ms",
+    "smartSearchAuto": "Cerca automàticament després d'una pausa de 250 ms",
     "smartSearchShortcut": "Prem {{shortcutKey}} per anar a la cerca",
     "smartSearchPalette": "Prem {{shortcutKey}} per obrir la paleta d'ordres",
     "torrentCreationTasksTitle": "Tasques de creació de torrents",
@@ -297,7 +300,6 @@
     "qbittorrentClients": "Clients de qBittorrent",
     "instances": "Instàncies",
     "loading": "S'està carregant...",
-    "noActiveClients": "No hi ha cap client actiu",
     "updateAvailable": "Actualització disponible",
     "updateVersion": "Versió {{version}}",
     "rssRunning": "RSS de cross-seed en execució",
@@ -305,7 +307,15 @@
     "scanRunning": "Exploració en curs",
     "logout": "Tanca la sessió",
     "version": "Versió {{version}}",
-    "viewOnGitHub": "Mostra-ho a GitHub"
+    "viewOnGitHub": "Mostra-ho a GitHub",
+    "addInstance": "Afegeix instància",
+    "enableInstance": "Activa instància",
+    "more": "Més",
+    "find": "Troba",
+    "groupPages": "Pàgines",
+    "groupApp": "Aplicació",
+    "disconnectedCount_one": "{{count}} instància desconnectada",
+    "disconnectedCount_other": "{{count}} instàncies desconnectades"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -546,7 +556,8 @@
       "effect": "qui ha trobat un error que necessita una acció teva.",
       "fix": "El registre de qui té els detalls.",
       "menuFix": "Llegeix el registre de qui"
-    }
+    },
+    "dismissFailed": "No s'ha pogut descartar l'avís"
   },
   "databaseShrink": {
     "done": "Fitxer de la base de dades reduït de {{before}} a {{after}}",
@@ -570,7 +581,9 @@
     "reportTo": "no dubtis a informar-ne al nostre",
     "githubRepository": "repositori de GitHub",
     "getBackOnTrack": "Si no, deixa que t'ajudem a tornar al bon camí!",
-    "returnToDashboard": "Torna al tauler"
+    "returnToDashboard": "Torna al tauler",
+    "path": "No hi ha cap pàgina a",
+    "openPalette": "Cerca pàgines…"
   },
   "magnetHandler": {
     "registerPrompt": "Registra qui com a gestor dels enllaços magnet",
@@ -740,5 +753,17 @@
   "clientSettings": {
     "syncFailed": "La configuració no ha arribat al servidor. Els altres navegadors encara mostren l'anterior.",
     "tryAgain": "Torna-ho a provar"
+  },
+  "auth": {
+    "unreachableTitle": "No es pot connectar amb qui",
+    "unreachableDescription": "qui no ha respost. Potser s'està reiniciant després d'una actualització, o la xarxa no funciona.",
+    "retry": "Torna-ho a provar",
+    "retrying": "S'està tornant a provar…"
+  },
+  "routeError": {
+    "title": "Aquesta pàgina ha tingut un error",
+    "description": "Torna a carregar la pàgina. Si l'error torna, informa'n perquè els mantenidors el puguin corregir.",
+    "reload": "Torna a carregar la pàgina",
+    "report": "Informa d'un problema…"
   }
 }

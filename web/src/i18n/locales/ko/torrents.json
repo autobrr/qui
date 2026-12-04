@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "인스턴스 선택",
       "description": "이 토렌트를 추가할 qBittorrent 인스턴스를 선택하세요"
+    },
+    "stage": {
+      "signIn": "로그인 확인 중…",
+      "instances": "인스턴스 불러오는 중…"
+    },
+    "noActiveInstance": {
+      "title": "활성 인스턴스 없음",
+      "noneDescription": "이 토렌트를 추가하려면 qBittorrent 인스턴스를 추가하세요.",
+      "disabledDescription": "모든 인스턴스가 비활성화되어 있습니다. 이 토렌트를 추가하려면 하나를 활성화하세요.",
+      "addInstance": "인스턴스 추가…"
     }
   },
   "managementBar": {
@@ -1247,12 +1257,13 @@
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "인스턴스 불러오는 중...",
       "instanceNotFound": "인스턴스를 찾을 수 없습니다",
-      "instanceId": "인스턴스 ID",
-      "availableInstances": "사용 가능한 인스턴스",
       "instanceDisabled": "인스턴스 비활성화됨",
-      "instanceDisabledDescription": "{{name}}이(가) 현재 비활성화되어 있습니다. 토렌트 관리를 재개하려면 설정 > 인스턴스에서 활성화하세요."
+      "instanceDisabledDescription": "{{name}}이(가) 비활성화되어 있습니다. 토렌트를 다시 관리하려면 활성화하세요.",
+      "instanceNotFoundDescription": "ID가 {{id}}인 인스턴스가 없습니다. 삭제되었을 수 있습니다.",
+      "openInstanceSettings": "인스턴스 설정 열기",
+      "otherInstances": "또는 다른 인스턴스 열기",
+      "enableInstance": "{{name}} 활성화"
     }
   },
   "webSeedsTable": {

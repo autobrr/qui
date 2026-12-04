@@ -15,9 +15,10 @@
     "generalSettings": "일반 설정",
     "manageInstances": "인스턴스 관리",
     "appearance": "테마",
-    "instanceBackups": "인스턴스 백업",
     "backToSite": "getqui.com으로 돌아가기",
-    "docs": "문서"
+    "docs": "문서",
+    "searchIndexersFailing_one": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다",
+    "searchIndexersFailing_other": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다"
   },
   "sidebar": {
     "instances": "인스턴스",
@@ -35,7 +36,9 @@
     "hideSidebar": "사이드바 숨기기",
     "showSidebar": "사이드바 표시",
     "keepOpen": "사이드바 고정",
-    "menu": "메뉴"
+    "menu": "메뉴",
+    "addInstance": "인스턴스 추가…",
+    "enableInstance": "인스턴스 활성화"
   },
   "problemReports": {
     "reportProblem": "문제 신고",
@@ -226,7 +229,7 @@
     "tasksForInstance": "인스턴스 작업",
     "settingsForInstance": "인스턴스 설정",
     "clearSearch": "검색 지우기",
-    "searchTorrents": "토렌트 검색...",
+    "searchTorrents": "이름, 카테고리, 태그 검색…",
     "globPattern": "Glob 패턴...",
     "smartSearchTitle": "스마트 검색 기능:",
     "smartSearchGlob": "Glob 패턴:",
@@ -238,7 +241,7 @@
     "smartSearchDots": "점, 밑줄, 대괄호를 처리합니다",
     "smartSearchFields": "이름, 카테고리, 태그를 검색합니다",
     "smartSearchEnter": "Enter를 눌러 즉시 검색",
-    "smartSearchAuto": "500ms 일시정지 후 자동 검색",
+    "smartSearchAuto": "250ms 일시정지 후 자동 검색",
     "smartSearchShortcut": "{{shortcutKey}}를 눌러 검색창으로 이동",
     "smartSearchPalette": "{{shortcutKey}}를 눌러 명령 팔레트 열기",
     "torrentCreationTasksTitle": "토렌트 생성 작업",
@@ -288,7 +291,6 @@
     "qbittorrentClients": "qBittorrent 클라이언트",
     "instances": "인스턴스",
     "loading": "불러오는 중...",
-    "noActiveClients": "활성 클라이언트 없음",
     "updateAvailable": "업데이트 사용 가능",
     "updateVersion": "버전 {{version}}",
     "rssRunning": "Cross-seed RSS 실행 중",
@@ -296,7 +298,15 @@
     "scanRunning": "스캔 실행 중",
     "logout": "로그아웃",
     "version": "버전 {{version}}",
-    "viewOnGitHub": "GitHub에서 보기"
+    "viewOnGitHub": "GitHub에서 보기",
+    "addInstance": "인스턴스 추가",
+    "enableInstance": "인스턴스 활성화",
+    "more": "더보기",
+    "find": "찾기",
+    "groupPages": "페이지",
+    "groupApp": "앱",
+    "disconnectedCount_one": "{{count}}개 인스턴스 연결 끊김",
+    "disconnectedCount_other": "{{count}}개 인스턴스 연결 끊김"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -537,7 +547,8 @@
       "effect": "qui가 사용자의 조치가 필요한 오류를 발견했습니다.",
       "fix": "자세한 내용은 qui 로그를 확인하세요.",
       "menuFix": "qui 로그 확인"
-    }
+    },
+    "dismissFailed": "알림을 닫지 못했습니다"
   },
   "databaseShrink": {
     "done": "데이터베이스 파일을 {{before}}에서 {{after}}(으)로 축소했습니다",
@@ -561,7 +572,9 @@
     "reportTo": "편하게 다음 위치에 보고해 주세요:",
     "githubRepository": "GitHub 저장소",
     "getBackOnTrack": "그렇지 않다면, 다시 제자리로 돌아가도록 도와드리겠습니다!",
-    "returnToDashboard": "대시보드로 돌아가기"
+    "returnToDashboard": "대시보드로 돌아가기",
+    "path": "페이지 없음:",
+    "openPalette": "페이지 검색…"
   },
   "magnetHandler": {
     "registerPrompt": "qui를 마그넷 링크 핸들러로 등록",
@@ -721,5 +734,17 @@
   "clientSettings": {
     "syncFailed": "설정이 서버에 전달되지 않았습니다. 다른 브라우저에는 아직 이전 설정이 표시됩니다.",
     "tryAgain": "다시 시도"
+  },
+  "auth": {
+    "unreachableTitle": "qui에 연결할 수 없습니다",
+    "unreachableDescription": "qui가 응답하지 않습니다. 업데이트 후 다시 시작 중이거나 네트워크가 끊겼을 수 있습니다.",
+    "retry": "다시 시도",
+    "retrying": "다시 시도하는 중…"
+  },
+  "routeError": {
+    "title": "이 페이지에서 오류가 발생했습니다",
+    "description": "페이지를 새로고침하세요. 오류가 다시 나타나면 관리자가 고칠 수 있도록 신고해 주세요.",
+    "reload": "페이지 새로고침",
+    "report": "문제 신고…"
   }
 }

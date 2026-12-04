@@ -65,7 +65,6 @@
     "remove": "Retirer",
     "retried": "Le transfert reprend.",
     "cancelled": "qui annule le transfert et défait ce qu'il a fait.",
-    "removed": "La ligne est retirée.",
     "failed": "Échec : {{message}}"
   },
   "cancelDialog": {

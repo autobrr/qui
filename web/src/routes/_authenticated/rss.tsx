@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { warmRss } from "@/components/layout/page-warm"
+import { warmWhenSignedIn } from "@/lib/query-client"
 import { RSSPage } from "@/pages/RSSPage"
 import { createFileRoute } from "@tanstack/react-router"
 import type { Dispatch, SetStateAction } from "react"
@@ -19,6 +21,7 @@ export const Route = createFileRoute("/_authenticated/rss")({
     title: { titleKey: "nav.rss", titleNs: "common" },
   },
   validateSearch: rssSearchSchema,
+  loader: ({ context }) => warmWhenSignedIn(context.queryClient, warmRss),
   component: RSSRoute,
 })
 

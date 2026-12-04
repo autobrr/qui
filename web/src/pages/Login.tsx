@@ -4,6 +4,7 @@
  */
 
 import { Footer } from "@/components/Footer"
+import { FormPlaceholder } from "@/components/kit/Placeholder"
 import { BlurFade } from "@/components/magicui/blur-fade"
 import { ShineBorder } from "@/components/magicui/shine-border"
 import { Button } from "@/components/ui/button"
@@ -13,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Logo } from "@/components/ui/Logo"
 import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/hooks/useAuth"
 import { navigateAfterAuth } from "@/lib/add-intent"
 import { api } from "@/lib/api"
@@ -20,8 +22,8 @@ import { themeArea } from "@/lib/theme-areas"
 import { useQuery } from "@tanstack/react-query"
 import { useForm } from "@tanstack/react-form"
 import { useNavigate } from "@tanstack/react-router"
-import { Fingerprint } from "lucide-react"
-import { useEffect } from "react"
+import { Fingerprint, Loader2 } from "lucide-react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
 
@@ -30,7 +32,8 @@ export function Login() {
   const navigate = useNavigate()
   const { login, isLoggingIn, loginError, setIsAuthenticated, isAuthenticated, isLoading } = useAuth()
 
-  const { data: setupRequired } = useQuery({
+  const [callbackFailed, setCallbackFailed] = useState(false)
+  const { data: setupRequired, isPending: setupCheckPending } = useQuery({
     queryKey: ["setup-required"],
     queryFn: () => api.checkSetupRequired(),
     staleTime: Infinity,
@@ -43,6 +46,7 @@ export function Login() {
     isError: oidcConfigFailed,
     refetch: refetchOIDCConfig,
     isFetching: isFetchingOIDCConfig,
+    isPending: oidcConfigPending,
   } = useQuery({
     queryKey: ["oidc-config"],
     queryFn: () => api.getOIDCConfig(),
@@ -78,6 +82,7 @@ export function Login() {
         setIsAuthenticated(true)
         navigateAfterAuth(navigate, "/")
       }).catch(error => {
+        setCallbackFailed(true)
         toast.error(error.message || t("login.oidcFailed"))
       })
     }
@@ -114,12 +119,15 @@ export function Login() {
     )
   }
 
+  const callbackParams = new URLSearchParams(window.location.search)
+  const finishingSignIn = Boolean(callbackParams.get("code") && callbackParams.get("state")) && !callbackFailed
+  const waiting = finishingSignIn || oidcConfigPending || setupCheckPending || setupRequired === true
   const showBuiltInLogin = !oidcConfig?.enabled || !oidcConfig?.disableBuiltInLogin
   const showOIDC = oidcConfig?.enabled || oidcUnavailable
 
   return (
     <div {...themeArea("login")} className="flex h-screen items-center justify-center bg-background px-4 sm:px-6">
-      <BlurFade duration={0.5} delay={0.1} blur="10px" className="w-full max-w-md">
+      <BlurFade duration={0.2} delay={0} blur="10px" className="w-full max-w-md">
         <Card className="relative overflow-hidden w-full shadow-xl">
           <ShineBorder shineColor={["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"]} />
           <CardHeader className="text-center">
@@ -134,7 +142,22 @@ export function Login() {
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-6">
-            {showBuiltInLogin && (
+            {waiting && (
+              <div aria-busy="true" className="space-y-4">
+                {finishingSignIn ? (
+                  <p role="status" className="flex h-56 items-center justify-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                    {t("login.signingIn")}
+                  </p>
+                ) : (
+                  <>
+                    <FormPlaceholder fields={2} />
+                    <Skeleton className="h-10 w-full" />
+                  </>
+                )}
+              </div>
+            )}
+            {!waiting && showBuiltInLogin && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -239,7 +262,7 @@ export function Login() {
               </form>
             )}
 
-            {showBuiltInLogin && showOIDC && (
+            {!waiting && showBuiltInLogin && showOIDC && (
               <div className="relative my-6">
                 <div className="absolute inset-0 flex items-center">
                   <Separator className="w-full" />
@@ -252,7 +275,7 @@ export function Login() {
               </div>
             )}
 
-            {showOIDC && (
+            {!waiting && showOIDC && (
               <Button
                 type="button"
                 variant="outline"

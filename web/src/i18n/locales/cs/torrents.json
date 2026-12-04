@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "Vybrat instanci",
       "description": "Vyberte, na kterou instanci qBittorrentu chcete přidat tento torrent"
+    },
+    "stage": {
+      "signIn": "Kontrola přihlášení…",
+      "instances": "Načítání instancí…"
+    },
+    "noActiveInstance": {
+      "title": "Žádná aktivní instance",
+      "noneDescription": "Přidejte instanci qBittorrentu a přidejte do ní tento torrent.",
+      "disabledDescription": "Všechny instance jsou deaktivovány. Aktivujte jednu a přidejte do ní tento torrent.",
+      "addInstance": "Přidat instanci…"
     }
   },
   "managementBar": {
@@ -1423,12 +1433,13 @@
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "Načítání instancí...",
       "instanceNotFound": "Instance nenalezena",
-      "instanceId": "ID instance",
-      "availableInstances": "Dostupné instance",
       "instanceDisabled": "Instance deaktivována",
-      "instanceDisabledDescription": "{{name}} je momentálně deaktivována. Aktivujte ji v Nastavení > Instance, abyste mohli pokračovat ve správě torrentů."
+      "instanceDisabledDescription": "{{name}} je deaktivována. Aktivujte ji, abyste mohli znovu spravovat její torrenty.",
+      "instanceNotFoundDescription": "Žádná instance nemá ID {{id}}. Možná byla smazána.",
+      "openInstanceSettings": "Otevřít nastavení instancí",
+      "otherInstances": "Nebo otevřete jinou instanci",
+      "enableInstance": "Aktivovat {{name}}"
     }
   },
   "webSeedsTable": {

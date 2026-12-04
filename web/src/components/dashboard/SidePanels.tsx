@@ -73,7 +73,7 @@ export function NeedsAttention({ statsData, className }: { statsData: DashboardI
         ))}
         {firewalled.map(d => (
           <li key={`firewalled-${d.instance.id}`} data-tone="yellow">
-            <Link to="/instances/$instanceId" params={{ instanceId: String(d.instance.id) }} className={cn(item, "text-warning hover:bg-muted")}>
+            <Link to="/instances/$instanceId" params={{ instanceId: String(d.instance.id) }} search={{ modal: "connection" as const }} className={cn(item, "text-warning hover:bg-muted")}>
               <ShieldAlert className="size-4 shrink-0" aria-hidden="true" /><TruncatedText openOnTap={false}>{t("attention.firewalled", { name: d.instance.name })}</TruncatedText>
             </Link>
           </li>

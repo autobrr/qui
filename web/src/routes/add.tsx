@@ -3,17 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { AddStage, NoActiveInstance } from "@/components/layout/AddRouteStates"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "@/components/torrents/AddTorrentDialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAuth } from "@/hooks/useAuth"
-import { useInstances } from "@/hooks/useInstances"
+import { instanceStatusKey, useInstances } from "@/hooks/useInstances"
 import { clearAddIntent, storeAddIntent } from "@/lib/add-intent"
 import { consumeLaunchQueueEvent, subscribeLaunchQueueEvents, type LaunchQueueEvent } from "@/lib/launch-queue"
 import { normalizeMagnetLink } from "@/lib/magnet"
 import type { InstanceResponse } from "@/types"
+import { useIsMutating } from "@tanstack/react-query"
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router"
-import { Loader2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -40,6 +41,7 @@ function AddTorrentHandler() {
   const { magnet: magnetParam, url, instance, expectingFiles: expectingFilesParam } = Route.useSearch()
   const navigate = useNavigate()
   const { instances, isLoading: instancesLoading } = useInstances()
+  const enablingInstance = useIsMutating({ mutationKey: instanceStatusKey }) > 0
 
   const expectingFiles = expectingFilesParam === "true"
   const magnet = normalizeMagnetLink(magnetParam) ?? normalizeMagnetLink(url) ?? undefined
@@ -96,6 +98,7 @@ function AddTorrentHandler() {
     (navigator as Navigator & { standalone?: boolean }).standalone === true
 
   useEffect(() => {
+    if (authLoading) return
     if (hasReceivedPayload.current) return
     if (!expectingFiles && !isStandalone) return
     if (magnet) return
@@ -110,7 +113,7 @@ function AddTorrentHandler() {
     }, 2000)
 
     return () => clearTimeout(timeout)
-  }, [expectingFiles, isStandalone, magnet, navigate, t])
+  }, [authLoading, expectingFiles, isStandalone, magnet, navigate, t])
 
   const handleCancel = useCallback(() => {
     navigate({ to: "/" })
@@ -120,7 +123,7 @@ function AddTorrentHandler() {
     setDropPayload(null)
   }, [])
 
-  const resolvedInstanceId = selectedInstanceId ??
+  const resolvedInstanceId = activeInstances.find(i => i.id === selectedInstanceId)?.id ??
     (activeInstances.length === 1 ? activeInstances[0].id : null)
 
   const handleOpenChange = useCallback((open: boolean) => {
@@ -134,11 +137,7 @@ function AddTorrentHandler() {
   }, [navigate, resolvedInstanceId])
 
   if (authLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    )
+    return <AddStage label={t("addRoute.stage.signIn", { ns: "torrents" })} />
   }
 
   if (!isAuthenticated) {
@@ -155,15 +154,11 @@ function AddTorrentHandler() {
   }
 
   if (instancesLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    )
+    return <AddStage label={t("addRoute.stage.instances", { ns: "torrents" })} />
   }
 
-  if (activeInstances.length === 0) {
-    return <Navigate to="/settings" search={{ tab: "instances" }} />
+  if (activeInstances.length === 0 || enablingInstance) {
+    return <NoActiveInstance instances={instances ?? []} onCancel={handleCancel} />
   }
 
   if (!resolvedInstanceId && activeInstances.length > 1) {
@@ -191,12 +186,7 @@ function AddTorrentHandler() {
   }
 
   if (resolvedInstanceId) {
-    return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">{t("addRoute.waitingForTorrentData", { ns: "torrents" })}</p>
-      </div>
-    )
+    return <AddStage label={t("addRoute.waitingForTorrentData", { ns: "torrents" })} />
   }
 
   return <Navigate to="/" />
@@ -228,11 +218,9 @@ function InstanceSelector({ instances, onSelect, onCancel }: InstanceSelectorPro
               className="w-full justify-start"
               onClick={() => onSelect(instance.id)}
             >
-              <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${instance.connected ? "bg-success" : "bg-destructive"
-                }`} />
-                <span>{instance.name || `Instance ${instance.id}`}</span>
-              </div>
+              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${instance.connected ? "bg-success" : "bg-destructive"}`} />
+              <span className="min-w-0 truncate">{instance.name || `Instance ${instance.id}`}</span>
+              {!instance.connected && <span className="ml-auto text-xs font-normal text-muted-foreground">{t("header.disconnected", { ns: "common" })}</span>}
             </Button>
           ))}
           <Button

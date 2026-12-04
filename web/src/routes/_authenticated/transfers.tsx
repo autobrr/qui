@@ -4,6 +4,8 @@
  */
 
 import { transfersSearchSchema, type TransfersTab } from "@/components/transfers/tabs"
+import { warmTransfers } from "@/components/layout/page-warm"
+import { warmWhenSignedIn } from "@/lib/query-client"
 import { TransfersPage } from "@/pages/Transfers"
 import { createFileRoute } from "@tanstack/react-router"
 
@@ -12,6 +14,8 @@ export const Route = createFileRoute("/_authenticated/transfers")({
     title: { titleKey: "nav.transfers", titleNs: "common" },
   },
   validateSearch: transfersSearchSchema,
+  loaderDeps: ({ search }) => ({ tab: search.tab }),
+  loader: ({ context, deps }) => warmWhenSignedIn(context.queryClient, client => warmTransfers(client, deps.tab)),
   component: TransfersRoute,
 })
 

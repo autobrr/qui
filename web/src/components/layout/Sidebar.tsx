@@ -17,7 +17,12 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
+import { LanguageMenuItems } from "@/components/layout/LanguageMenuItems"
 import { NAV_ITEMS } from "@/components/layout/navigation"
+import { useNavStatuses } from "@/components/layout/nav-status"
+import { NavStatusMark } from "@/components/layout/NavStatusMark"
+import { SidebarNoInstances } from "@/components/layout/SidebarNoInstances"
+import { useWarmProblemReport } from "@/components/problem-reports/facts"
 import { ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { SidebarProblemReportButton } from "@/components/problem-reports/SidebarProblemReportButton"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
@@ -32,14 +37,13 @@ import { SystemNoticeList } from "@/components/ui/SystemNoticeList"
 import { UpdateBanner } from "@/components/ui/UpdateBanner"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
 import { WhatsNewIcon } from "@/components/whats-new/WhatsNewIcon"
+import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useAuth } from "@/hooks/useAuth"
 import { useCrossSeedInstanceState } from "@/hooks/useCrossSeedInstanceState"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { useRunningRelease } from "@/hooks/useRunningRelease"
-import { useTransferQueue } from "@/hooks/useTransferQueue"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
 import { useTheme } from "@/hooks/useTheme"
-import { changeLanguage, languageNames, supportedLanguages } from "@/i18n"
 import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { getVersionLabel } from "@/lib/build-info"
@@ -53,7 +57,6 @@ import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-route
 import { navigateWithSearch } from "@/lib/router-search"
 import { themeArea } from "@/lib/theme-areas"
 import {
-  Check,
   Code,
   Copyright,
   Globe,
@@ -139,16 +142,16 @@ function SidebarHeaderButton({ label, tooltipSide, onClick, disabled, className,
 }
 
 export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, onPin }: SidebarProps) {
-  const { t, i18n } = useTranslation("common")
+  const { t } = useTranslation("common")
   const location = useLocation()
   const navigate = useNavigate()
   const routeSearch = useSearch({ strict: false }) as Record<string, unknown> | undefined
-  const { logout } = useAuth()
+  const { logout, isLoggingOut } = useAuth()
   const { theme } = useTheme()
-  const transferQueue = useTransferQueue()
+  const navStatuses = useNavStatuses()
   const settingsSettled = useClientSettingsSettled()
 
-  const { data: instances } = useQuery({
+  const { data: instances, isPending: instancesPending } = useQuery({
     queryKey: ["instances"],
     queryFn: () => api.getInstances(),
   })
@@ -230,16 +233,8 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
   const rowLabelClassName = (fullWidthClassName: string) => cn("flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap", labelClassName, iconOnly && [fullWidthClassName, "shrink-0"])
   const swapClassName = (shown: boolean) => cn("transition-opacity duration-100 motion-reduce:transition-none", shown ? "delay-100" : "opacity-0")
   const cornerDotClassName = cn("absolute left-[31px] top-1 h-1.5 w-1.5 rounded-full", fadeClassName, !iconOnly && "opacity-0")
-  const languageItems = supportedLanguages.map((lng) => (
-    <DropdownMenuItem
-      key={lng}
-      onClick={() => changeLanguage(lng)}
-      className="flex items-center justify-between gap-4"
-    >
-      {languageNames[lng]}
-      {i18n.language === lng && <Check className="h-3.5 w-3.5" />}
-    </DropdownMenuItem>
-  ))
+  const warmRunningNotes = () => warmWhatsNew(runningRelease?.body)
+  const warmProblemReport = useWarmProblemReport()
   const iconOnlyToggleLabel = iconOnly ? t("sidebar.expandSidebar") : t("sidebar.collapseToIcons")
   const IconOnlyToggleIcon = iconOnly ? PanelLeftOpen : PanelLeftClose
   const { viewMode } = usePersistedCompactViewState("desktop")
@@ -285,13 +280,13 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
             const isActive = item.isActive? item.isActive(location.pathname, location.search): location.pathname === item.href
 
             const title = t(item.titleKey)
-            const queued = item.id === "transfers" && transferQueue > 0 ? t("nav.transfersQueued", { count: transferQueue }) : null
+            const status = navStatuses[item.id]
 
             return (
               <IconOnlyLabel
                 key={item.id}
                 show={iconOnly}
-                label={queued ? <>{title}<span className="block opacity-70">{queued}</span></> : title}
+                label={status ? <>{title}<span className="block opacity-70">{status.label}</span></> : title}
               >
                 <Link
                   to={item.href}
@@ -303,17 +298,19 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                   <span className={rowLabelClassName("min-w-45")}>
                     {title}
                     {item.id === "transfers" && <BetaBadge />}
-                    {queued && (
-                      <span
-                        className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs text-primary-foreground"
-                        aria-label={queued}
-                      >
-                        {transferQueue}
-                      </span>
+                    {status && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="ml-auto flex items-center">
+                            <NavStatusMark status={status} className={cn(status.kind === "running" && (isActive ? "text-sidebar-primary-foreground/70" : "text-sidebar-foreground/70"))} />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="text-xs">{status.label}</TooltipContent>
+                      </Tooltip>
                     )}
                   </span>
-                  {queued && (
-                    <span className={cn(cornerDotClassName, isActive ? "bg-sidebar-primary-foreground" : "bg-primary")} aria-hidden="true" />
+                  {status && (
+                    <span className={cn(cornerDotClassName, status.kind === "problem" ? "bg-destructive" : isActive ? "bg-sidebar-primary-foreground" : "bg-primary")} aria-hidden="true" />
                   )}
                 </Link>
               </IconOnlyLabel>
@@ -400,7 +397,19 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                   params={{ instanceId: instance.id.toString() }}
                   className={cn(rowClassName, iconOnly && iconOnlyRowClassName, rowStateClassName(isActive))}
                 >
-                  <SidebarMark instanceId={instance.id} autoLetters={activeInstanceInitials[index]} iconOnly={iconOnly} isActive={isActive} problem={!instance.connected} />
+                  {!instance.connected && !iconOnly ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild openOnTap>
+                        <span className="flex">
+                          <SidebarMark instanceId={instance.id} autoLetters={activeInstanceInitials[index]} iconOnly={iconOnly} isActive={isActive} problem />
+                          <span className="sr-only">{t("header.disconnected")}</span>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="text-xs">{t("header.disconnected")}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <SidebarMark instanceId={instance.id} autoLetters={activeInstanceInitials[index]} iconOnly={iconOnly} isActive={isActive} problem={!instance.connected} />
+                  )}
                   <span className={rowLabelClassName("min-w-44")}>
                     <TruncatedText className="max-w-36" openOnTap={false}>{instance.name}</TruncatedText>
                     <span className="ml-auto flex items-center gap-1.5">
@@ -447,11 +456,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
               </IconOnlyLabel>
             )
           })}
-          {activeInstances.length === 0 && !iconOnly && (
-            <p className="px-3 py-2 text-sm text-sidebar-foreground/50">
-              {hasConfiguredInstances ? t("sidebar.allInstancesDisabled") : t("sidebar.noInstancesConfigured")}
-            </p>
-          )}
+          {activeInstances.length === 0 && <SidebarNoInstances pending={instancesPending} hasInstances={hasConfiguredInstances} iconOnly={iconOnly} />}
         </div>
 
         <div className="mt-auto space-y-3 pt-2 empty:hidden">
@@ -473,7 +478,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                       {versionLabel}
                     </Link>
                   ) : (
-                    <button type="button" onClick={showRunningNotes} className={versionLinkClassName}>
+                    <button type="button" onClick={showRunningNotes} onPointerEnter={warmRunningNotes} onFocus={warmRunningNotes} className={versionLinkClassName}>
                       {versionLabel}
                     </button>
                   )}
@@ -490,7 +495,13 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
               <span>{new Date().getFullYear()} autobrr</span>
             </div>
           </div>
-          <DropdownMenu>
+          <DropdownMenu
+            onOpenChange={(open) => {
+              if (!open) return
+              warmRunningNotes()
+              warmProblemReport()
+            }}
+          >
             <Tooltip>
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
@@ -531,7 +542,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                   <Globe className="h-4 w-4 text-muted-foreground" />
                   {t("sidebar.language")}
                 </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>{languageItems}</DropdownMenuSubContent>
+                <DropdownMenuSubContent><LanguageMenuItems /></DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuItem asChild>
                 <a href="https://github.com/autobrr/qui" target="_blank" rel="noopener noreferrer">
@@ -541,8 +552,14 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
               </DropdownMenuItem>
               <ProblemReportMenuItem />
               {!isDemo && (
-                <DropdownMenuItem onClick={() => logout()}>
-                  <LogOut className="h-4 w-4" />
+                <DropdownMenuItem
+                  aria-busy={isLoggingOut || undefined}
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    if (!isLoggingOut) logout()
+                  }}
+                >
+                  {isLoggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
                   {t("sidebar.logout")}
                 </DropdownMenuItem>
               )}
@@ -569,24 +586,31 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                 </TooltipContent>
               </Tooltip>
               <DropdownMenuContent align="end" side="top">
-                {languageItems}
+                <LanguageMenuItems />
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={footerButtonClassName}
-              asChild
-            >
-              <a
-                href="https://github.com/autobrr/qui"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t("sidebar.viewOnGitHub")}
-              >
-                <Code className="h-3.5 w-3.5" />
-              </a>
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={footerButtonClassName}
+                  asChild
+                >
+                  <a
+                    href="https://github.com/autobrr/qui"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t("sidebar.viewOnGitHub")}
+                  >
+                    <Code className="h-3.5 w-3.5" />
+                  </a>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                {t("sidebar.viewOnGitHub")}
+              </TooltipContent>
+            </Tooltip>
             {!isDemo && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -595,6 +619,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                     size="icon"
                     className={footerButtonClassName}
                     onClick={() => logout()}
+                    pending={isLoggingOut}
                     aria-label={t("sidebar.logout")}
                   >
                     <LogOut className="h-3.5 w-3.5" />

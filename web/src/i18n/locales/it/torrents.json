@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "Seleziona istanza",
       "description": "Scegli a quale istanza qBittorrent aggiungere questo torrent"
+    },
+    "stage": {
+      "signIn": "Verifica dell'accesso…",
+      "instances": "Caricamento istanze…"
+    },
+    "noActiveInstance": {
+      "title": "Nessuna istanza attiva",
+      "noneDescription": "Aggiungi un'istanza qBittorrent per aggiungervi questo torrent.",
+      "disabledDescription": "Tutte le istanze sono disabilitate. Abilitane una per aggiungervi questo torrent.",
+      "addInstance": "Aggiungi un'istanza…"
     }
   },
   "managementBar": {
@@ -1326,12 +1336,13 @@
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "Caricamento istanze...",
       "instanceNotFound": "Istanza non trovata",
-      "instanceId": "ID istanza",
-      "availableInstances": "Istanze disponibili",
       "instanceDisabled": "Istanza disabilitata",
-      "instanceDisabledDescription": "{{name}} è attualmente disabilitata. Abilitala da Impostazioni > Istanze per riprendere la gestione dei torrent."
+      "instanceDisabledDescription": "{{name}} è disabilitata. Abilitala per gestire di nuovo i suoi torrent.",
+      "instanceNotFoundDescription": "Nessuna istanza ha l'ID {{id}}. Potrebbe essere stata eliminata.",
+      "openInstanceSettings": "Apri le impostazioni delle istanze",
+      "otherInstances": "Oppure apri un'altra istanza",
+      "enableInstance": "Abilita {{name}}"
     }
   },
   "webSeedsTable": {

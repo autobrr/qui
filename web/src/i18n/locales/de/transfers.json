@@ -65,7 +65,6 @@
     "remove": "Entfernen",
     "retried": "Der Transfer läuft erneut.",
     "cancelled": "qui bricht den Transfer ab und macht seine Schritte rückgängig.",
-    "removed": "Die Zeile ist entfernt.",
     "failed": "Fehlgeschlagen: {{message}}"
   },
   "cancelDialog": {

@@ -64,7 +64,6 @@
     "remove": "제거",
     "retried": "전송을 다시 실행합니다.",
     "cancelled": "qui가 전송을 취소하고 수행한 작업을 되돌립니다.",
-    "removed": "행을 제거했습니다.",
     "failed": "실패: {{message}}"
   },
   "cancelDialog": {

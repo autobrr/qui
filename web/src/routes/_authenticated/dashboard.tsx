@@ -3,10 +3,15 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { createFileRoute } from "@tanstack/react-router"
+import { warmWhenSignedIn } from "@/lib/query-client"
+import { warmLastDay } from "@/lib/statistics-queries"
 import { Dashboard } from "@/pages/Dashboard"
+import { createFileRoute } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
+  loader: ({ context }) => warmWhenSignedIn(context.queryClient, (client) => {
+    void warmLastDay(client)
+  }),
   component: Dashboard,
   staticData: {
     title: { titleKey: "nav.dashboard", titleNs: "common" },

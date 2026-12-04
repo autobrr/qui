@@ -3,8 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { PaletteTrigger } from "@/components/command-palette/PaletteTrigger"
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
 import { InstancePreferencesDialog } from "@/components/instances/preferences/InstancePreferencesDialog"
+import { warmInstancePreferences } from "@/components/instances/warmInstancePreferences"
+import { warmAddTorrent } from "@/hooks/useInstancePreferences"
+import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
 import { HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
 import { SpreadsheetRibbonTabs } from "@/components/spreadsheet/SpreadsheetRibbonTabs"
 import { AddTorrentDialog } from "@/components/torrents/AddTorrentDialog"
@@ -57,7 +61,7 @@ import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { hasSelection } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
 import type { InstanceCapabilities } from "@/types"
-import { useQueries, useQuery } from "@tanstack/react-query"
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
 import { Cog, FileEdit, FunnelPlus, FunnelX, Info, ListTodo, PanelLeftOpen, Plus, Search, X } from "lucide-react"
@@ -122,11 +126,14 @@ interface UnifiedActionDropdownProps {
   icon: ReactNode
   tooltip: string
   label: string
-  instances: Array<{ id: number; name: string; connected: boolean }>
+  instances: Array<{ id: number; name: string; connected: boolean; pending?: boolean }>
   onSelectInstance: (id: number) => void
+  onInstanceIntent?: (id: number) => void
 }
 
-function UnifiedActionDropdown({ icon, tooltip, label, instances, onSelectInstance }: UnifiedActionDropdownProps) {
+function UnifiedActionDropdown({ icon, tooltip, label, instances, onSelectInstance, onInstanceIntent }: UnifiedActionDropdownProps) {
+  const { t } = useTranslation("common")
+  const disconnectedLabel = t("header.disconnected")
   return (
     <DropdownMenu>
       <Tooltip>
@@ -152,11 +159,15 @@ function UnifiedActionDropdown({ icon, tooltip, label, instances, onSelectInstan
         {instances.map((instance) => (
           <DropdownMenuItem
             key={instance.id}
+            disabled={instance.pending}
             onSelect={() => onSelectInstance(instance.id)}
+            onPointerEnter={() => onInstanceIntent?.(instance.id)}
+            onFocus={() => onInstanceIntent?.(instance.id)}
             className="cursor-pointer"
           >
             <InstanceMarkIcon instanceId={instance.id} problem={!instance.connected} className="mr-2" />
             <span className="flex-1 truncate">{instance.name}</span>
+            {!instance.connected && <span className="shrink-0 text-xs text-muted-foreground">{disconnectedLabel}</span>}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -184,7 +195,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
 
   const shouldShowQuiOnMobile = !isInstanceRoute
   const [searchValue, setSearchValue] = useState<string>(routeSearch?.q || "")
-  const debouncedSearch = useDebounce(searchValue, 500)
+  const debouncedSearch = useDebounce(searchValue, 250)
   const { instances } = useInstances()
   const activeInstances = useMemo(
     () => (instances ?? []).filter(instance => instance.isActive),
@@ -215,9 +226,12 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
     })),
   })
   const unifiedTorrentCreationInstances = useMemo(
-    () => unifiedManageableInstances.filter((_instance, i) =>
-      unifiedCapabilitiesResults[i]?.data?.supportsTorrentCreation === true
-    ),
+    () => unifiedManageableInstances.flatMap((instance, i) => {
+      const capabilities = unifiedCapabilitiesResults[i]
+      const pending = capabilities === undefined || capabilities.isPending
+      if (!pending && capabilities.data?.supportsTorrentCreation !== true) return []
+      return [{ ...instance, pending }]
+    }),
     [unifiedManageableInstances, unifiedCapabilitiesResults]
   )
   const applyUnifiedScope = useCallback((nextIds: number[]) => {
@@ -308,6 +322,15 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
   const supportsTorrentCreation = canManageSelectedInstance ? (instanceCapabilities?.supportsTorrentCreation ?? true) : false
 
   const [instanceSettingsOpen, setInstanceSettingsOpen] = useState(false)
+  const opensConnectionSettings = isInstanceRoute && routeSearch?.modal === "connection"
+  const queryClient = useQueryClient()
+  const warmPreferences = (instanceId: number) => warmInstancePreferences(queryClient, instanceId)
+  const warmAdd = (instanceId: number) => warmAddTorrent(queryClient, instanceId)
+  const warmCreate = (instanceId: number) => void queryClient.prefetchQuery(instanceTrackersQueryOptions(instanceId))
+  const warmSelected = (warm: (instanceId: number) => void) => {
+    if (selectedInstanceId !== null && selectedInstanceId > ALL_INSTANCES_ID) warm(selectedInstanceId)
+  }
+  const warmSelectedPreferences = () => warmSelected(warmPreferences)
   const [unifiedAddTorrentInstanceId, setUnifiedAddTorrentInstanceId] = useState<number | null>(null)
   const [unifiedCreateTorrentInstanceId, setUnifiedCreateTorrentInstanceId] = useState<number | null>(null)
   const [unifiedTasksInstanceId, setUnifiedTasksInstanceId] = useState<number | null>(null)
@@ -326,12 +349,13 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
     setInstanceSettingsOpen(false)
   }, [selectedInstanceId])
 
+  const showsSelectionBar = !isMobile && selectionSummary !== null && hasSelection(selection)
   const headerHeight = viewMode === "dense" ? "lg:h-12" : "lg:h-16"
   const innerHeight = viewMode === "dense" ? "h-10 lg:h-auto" : "h-12 lg:h-auto"
   const smInnerHeight = viewMode === "dense" ? "sm:h-10 lg:h-auto" : "sm:h-12 lg:h-auto"
 
   const headerElement = (
-    <header {...themeArea("app-header")} className={cn("sticky top-0 z-50 hidden md:flex flex-wrap lg:flex-nowrap items-start lg:items-center justify-between sm:border-b bg-background pl-2 pr-4 md:pl-4 md:pr-4 lg:pl-2 lg:static py-2 lg:py-0", headerHeight, !isInstanceRoute && "sideways:hidden")}>
+    <header {...themeArea("app-header")} className={cn("@container/header sticky top-0 z-50 hidden md:flex flex-wrap lg:flex-nowrap items-start lg:items-center justify-between sm:border-b bg-background pl-2 pr-4 md:pl-4 md:pr-4 lg:pl-2 lg:static py-2 lg:py-0", headerHeight, !isInstanceRoute && "sideways:hidden")}>
       <div className={cn("hidden md:flex items-center gap-2 mr-2 order-1 lg:order-none", innerHeight)}>
         {sidebarHidden && <OpenSidebarButton open={sidebarOpen} buttonRef={openSidebarButtonRef} onClick={onOpenSidebar} />}
         <HeaderInstanceTitle
@@ -382,6 +406,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                   label={t("header.addToInstance")}
                   instances={unifiedManageableInstances}
                   onSelectInstance={setUnifiedAddTorrentInstanceId}
+                  onInstanceIntent={warmAdd}
                 />
                 {unifiedTorrentCreationInstances.length > 0 && (
                   <>
@@ -391,6 +416,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                       label={t("header.createForInstance")}
                       instances={unifiedTorrentCreationInstances}
                       onSelectInstance={setUnifiedCreateTorrentInstanceId}
+                      onInstanceIntent={warmCreate}
                     />
                     <UnifiedActionDropdown
                       icon={<ListTodo className="h-4 w-4" />}
@@ -407,6 +433,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                   label={t("header.settingsForInstance")}
                   instances={unifiedManageableInstances}
                   onSelectInstance={setUnifiedSettingsInstanceId}
+                  onInstanceIntent={warmPreferences}
                 />
               </>
             )}
@@ -418,6 +445,9 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                       variant="outline"
                       size="icon"
                       className="hidden md:inline-flex"
+                      aria-label={t("header.addTorrent")}
+                      onPointerEnter={() => warmSelected(warmAdd)}
+                      onFocus={() => warmSelected(warmAdd)}
                       onClick={() => {
                         const next = { ...(routeSearch || {}), modal: "add-torrent" }
                         navigateWithSearch({ navigate, search: next, replace: true })
@@ -434,7 +464,10 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                       <Button
                         variant="outline"
                         size="icon"
-                        className="hidden md:inline-flex"
+                        className={cn("hidden md:inline-flex", showsSelectionBar && "lg:@max-[52rem]/header:hidden")}
+                        aria-label={t("header.createTorrent")}
+                        onPointerEnter={() => warmSelected(warmCreate)}
+                        onFocus={() => warmSelected(warmCreate)}
                         onClick={() => {
                           const next = { ...(routeSearch || {}), modal: "create-torrent" }
                           navigateWithSearch({ navigate, search: next, replace: true })
@@ -452,7 +485,8 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                       <Button
                         variant="outline"
                         size="icon"
-                        className="hidden md:inline-flex relative"
+                        className={cn("hidden md:inline-flex relative", showsSelectionBar && "lg:@max-[52rem]/header:hidden")}
+                        aria-label={t("header.torrentCreationTasks")}
                         onClick={() => {
                           const next = { ...(routeSearch || {}), modal: "tasks" }
                           navigateWithSearch({ navigate, search: next, replace: true })
@@ -477,6 +511,9 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                         size="icon"
                         className="hidden md:inline-flex"
                         onClick={() => setInstanceSettingsOpen(true)}
+                        onPointerEnter={warmSelectedPreferences}
+                        onFocus={warmSelectedPreferences}
+                        onTouchStart={warmSelectedPreferences}
                         aria-label={t("header.instanceSettings")}
                       >
                         <Cog className="h-4 w-4" />
@@ -488,7 +525,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
               </>
             )}
           </div>
-          {!isMobile && selectionSummary && hasSelection(selection) && (
+          {showsSelectionBar && selectionSummary && (
             <div className="sm:w-full sm:basis-full lg:basis-auto lg:w-auto sm:order-5 lg:order-none flex justify-center lg:justify-start lg:ml-2 animate-in fade-in duration-400 ease-out motion-reduce:animate-none motion-reduce:duration-0">
               <TorrentManagementBar
                 instanceId={selectedInstanceId ?? undefined}
@@ -499,10 +536,10 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
         </>
       )}
       {shouldShowInstanceControls && (
-        <div className={cn("flex items-center flex-1 gap-2 sm:order-3 lg:order-none", smInnerHeight)}>
+        <div className={cn("flex min-w-0 items-center flex-1 gap-2 sm:order-3 lg:order-none", smInnerHeight)}>
 
-          <div className="flex items-center gap-2 flex-1 justify-end mr-2">
-            <div className="relative w-full md:w-62 md:focus-within:w-full max-w-md transition-[width] duration-100 ease-out will-change-[width] hidden md:block">
+          <div className="flex min-w-0 items-center gap-2 flex-1 justify-end mr-2">
+            <div className={cn("relative w-full min-w-20 md:w-72 md:focus-within:w-full max-w-md transition-[width] duration-100 ease-out will-change-[width] hidden md:block", showsSelectionBar && "lg:@max-[62rem]/header:hidden")}>
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none transition-opacity duration-300" />
               <Input
                 ref={searchInputRef}
@@ -576,11 +613,17 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
                 </Tooltip>
               </div>
             </div>
-            <span id="header-search-actions" className="flex items-center gap-1" />
+            <span id="header-search-actions" className={cn("flex items-center gap-1", showsSelectionBar && "lg:@max-[82rem]/header:hidden")} />
           </div>
         </div>
       )}
 
+
+      {!shouldShowInstanceControls && (
+        <div className={cn("hidden flex-1 items-center justify-end mr-2 md:flex", smInnerHeight)}>
+          <PaletteTrigger />
+        </div>
+      )}
 
       <div className={cn("grid grid-cols-[auto_auto] items-center gap-1 transition-all duration-300 ease-out sm:order-4 lg:order-none", smInnerHeight)}>
         <SupportButton />
@@ -589,8 +632,15 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
 
       {selectedInstanceId !== null && selectedInstanceId > ALL_INSTANCES_ID && instanceName && (
         <InstancePreferencesDialog
-          open={instanceSettingsOpen}
-          onOpenChange={setInstanceSettingsOpen}
+          key={opensConnectionSettings ? "connection" : "settings"}
+          open={instanceSettingsOpen || opensConnectionSettings}
+          onOpenChange={(open) => {
+            setInstanceSettingsOpen(open)
+            if (!open && opensConnectionSettings) {
+              navigateWithSearch({ navigate, search: { ...routeSearch, modal: undefined }, replace: true })
+            }
+          }}
+          defaultTab={opensConnectionSettings ? "connection" : undefined}
           instanceId={selectedInstanceId}
           instanceName={instanceName}
           instance={currentInstance}
@@ -611,6 +661,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
         <TorrentCreatorDialog
           instanceId={unifiedCreateTorrentInstanceId}
           open={true}
+          onShowTasks={() => setUnifiedTasksInstanceId(unifiedCreateTorrentInstanceId)}
           onOpenChange={(open) => {
             if (!open) setUnifiedCreateTorrentInstanceId(null)
           }}
@@ -622,7 +673,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
         if (!inst) return null
         return (
           <Dialog open={true} onOpenChange={(open) => { if (!open) setUnifiedTasksInstanceId(null) }}>
-            <DialogContent className="w-full sm:max-w-screen-sm md:max-w-screen-md lg:max-w-screen-xl xl:max-w-screen-xl max-h-[85vh] overflow-hidden flex flex-col">
+            <DialogContent className="sm:max-w-screen-sm md:max-w-screen-md lg:max-w-screen-xl xl:max-w-screen-xl max-h-[85vh] overflow-hidden flex flex-col">
               <DialogHeader>
                 <DialogTitle>{t("header.torrentCreationTasksTitle")}{inst ? ` — ${inst.name}` : ""}</DialogTitle>
               </DialogHeader>

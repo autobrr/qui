@@ -65,7 +65,6 @@
     "remove": "Elimina",
     "retried": "La transferència torna a començar.",
     "cancelled": "qui cancel·la la transferència i desfà el que ha fet.",
-    "removed": "S'ha eliminat la fila.",
     "failed": "Error: {{message}}"
   },
   "cancelDialog": {

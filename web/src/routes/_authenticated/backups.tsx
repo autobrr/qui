@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { warmBackups } from "@/components/layout/page-warm"
+import { warmWhenSignedIn } from "@/lib/query-client"
 import { InstanceBackups } from "@/pages/InstanceBackups"
 import { createFileRoute } from "@tanstack/react-router"
 
@@ -10,6 +12,7 @@ export const Route = createFileRoute("/_authenticated/backups")({
   staticData: {
     title: { titleKey: "nav.backups", titleNs: "common" },
   },
+  loader: ({ context }) => warmWhenSignedIn(context.queryClient, warmBackups),
   component: BackupsRoute,
 })
 

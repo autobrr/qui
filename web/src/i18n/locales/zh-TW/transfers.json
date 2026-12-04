@@ -64,7 +64,6 @@
     "remove": "移除",
     "retried": "傳輸將重新執行。",
     "cancelled": "qui 取消此傳輸並復原已完成的操作。",
-    "removed": "該列已移除。",
     "failed": "失敗：{{message}}"
   },
   "cancelDialog": {

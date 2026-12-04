@@ -4,8 +4,8 @@
  */
 
 import { createFileRoute, Navigate } from "@tanstack/react-router"
+import { AppShellSkeleton } from "@/components/layout/AppShellSkeleton"
 import { useAuth } from "@/hooks/useAuth"
-import { useTranslation } from "react-i18next"
 
 export const Route = createFileRoute("/")({
   staticData: { title: null },
@@ -13,14 +13,13 @@ export const Route = createFileRoute("/")({
 })
 
 function IndexComponent() {
-  const { t } = useTranslation("common")
-  const { isAuthenticated, isLoading } = useAuth()
+  const { isAuthenticated, isLoading, serverUnreachable } = useAuth()
 
   if (isLoading) {
-    return <div>{t("mobileNav.loading")}</div>
+    return <AppShellSkeleton />
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !serverUnreachable) {
     return <Navigate to="/login" />
   }
 

@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "Instanz auswählen",
       "description": "Wähle aus, zu welcher qBittorrent-Instanz dieser Torrent hinzugefügt werden soll"
+    },
+    "stage": {
+      "signIn": "Anmeldung wird geprüft…",
+      "instances": "Instanzen werden geladen…"
+    },
+    "noActiveInstance": {
+      "title": "Keine aktive Instanz",
+      "noneDescription": "Füge eine qBittorrent-Instanz hinzu, um diesen Torrent hinzuzufügen.",
+      "disabledDescription": "Alle Instanzen sind deaktiviert. Aktiviere eine, um diesen Torrent hinzuzufügen.",
+      "addInstance": "Instanz hinzufügen…"
     }
   },
   "managementBar": {
@@ -1326,12 +1336,13 @@
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "Instanzen werden geladen...",
       "instanceNotFound": "Instanz nicht gefunden",
-      "instanceId": "Instanz-ID",
-      "availableInstances": "Verfügbare Instanzen",
       "instanceDisabled": "Instanz deaktiviert",
-      "instanceDisabledDescription": "{{name}} ist derzeit deaktiviert. Aktiviere sie unter Einstellungen > Instanzen, um die Torrent-Verwaltung fortzusetzen."
+      "instanceDisabledDescription": "{{name}} ist deaktiviert. Aktiviere sie, um ihre Torrents wieder zu verwalten.",
+      "instanceNotFoundDescription": "Keine Instanz hat die ID {{id}}. Sie wurde vielleicht gelöscht.",
+      "openInstanceSettings": "Instanz-Einstellungen öffnen",
+      "otherInstances": "Oder öffne eine andere Instanz",
+      "enableInstance": "{{name}} aktivieren"
     }
   },
   "webSeedsTable": {

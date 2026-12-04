@@ -17,9 +17,11 @@
     "generalSettings": "Obecná nastavení",
     "manageInstances": "Spravovat instance",
     "appearance": "Vzhled",
-    "instanceBackups": "Zálohy instance",
     "backToSite": "Zpět na getqui.com",
-    "docs": "Dokumentace"
+    "docs": "Dokumentace",
+    "searchIndexersFailing_one": "{{count}} indexer neprošel posledním testem",
+    "searchIndexersFailing_few": "{{count}} indexery neprošly posledním testem",
+    "searchIndexersFailing_other": "{{count}} indexerů neprošlo posledním testem"
   },
   "sidebar": {
     "instances": "Instance",
@@ -37,7 +39,9 @@
     "hideSidebar": "Skrýt postranní panel",
     "showSidebar": "Zobrazit postranní panel",
     "keepOpen": "Ponechat postranní panel otevřený",
-    "menu": "Nabídka"
+    "menu": "Nabídka",
+    "addInstance": "Přidat instanci…",
+    "enableInstance": "Aktivovat instanci"
   },
   "problemReports": {
     "reportProblem": "Nahlásit problém",
@@ -242,7 +246,7 @@
     "tasksForInstance": "Úlohy pro instanci",
     "settingsForInstance": "Nastavení pro instanci",
     "clearSearch": "Vymazat hledání",
-    "searchTorrents": "Hledat torrenty...",
+    "searchTorrents": "Hledat název, kategorii, tag…",
     "globPattern": "Vzorové hledání...",
     "smartSearchTitle": "Inteligentní hledání:",
     "smartSearchGlob": "Vzorové hledání:",
@@ -254,7 +258,7 @@
     "smartSearchDots": "Zpracovává tečky, podtržítka a závorky",
     "smartSearchFields": "Hledá název, kategorii a tagy",
     "smartSearchEnter": "Stiskněte Enter pro okamžité hledání",
-    "smartSearchAuto": "Automaticky hledá po 500ms pauze",
+    "smartSearchAuto": "Automaticky hledá po 250ms pauze",
     "smartSearchShortcut": "Stiskněte {{shortcutKey}} pro přechod do hledání",
     "smartSearchPalette": "Stiskněte {{shortcutKey}} pro otevření palety příkazů",
     "torrentCreationTasksTitle": "Úlohy vytváření torrentů",
@@ -306,7 +310,6 @@
     "qbittorrentClients": "qBittorrent klienti",
     "instances": "Instance",
     "loading": "Načítání...",
-    "noActiveClients": "Žádní aktivní klienti",
     "updateAvailable": "Aktualizace dostupná",
     "updateVersion": "Verze {{version}}",
     "rssRunning": "RSS křížového sdílení běží",
@@ -314,7 +317,17 @@
     "scanRunning": "Scan běží",
     "logout": "Odhlásit se",
     "version": "Verze {{version}}",
-    "viewOnGitHub": "Zobrazit na GitHubu"
+    "viewOnGitHub": "Zobrazit na GitHubu",
+    "addInstance": "Přidat instanci",
+    "enableInstance": "Aktivovat instanci",
+    "more": "Více",
+    "find": "Najít",
+    "groupPages": "Stránky",
+    "groupApp": "Aplikace",
+    "disconnectedCount_one": "{{count}} instance odpojena",
+    "disconnectedCount_other": "{{count}} instancí odpojeno",
+    "disconnectedCount_few": "{{count}} instance odpojeny",
+    "disconnectedCount_many": "{{count}} instancí odpojeno"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -555,7 +568,8 @@
       "effect": "qui našel chybu, která od vás vyžaduje zásah.",
       "fix": "Podrobnosti najdete v logu qui.",
       "menuFix": "Přečtěte si log qui"
-    }
+    },
+    "dismissFailed": "Upozornění se nepodařilo zavřít"
   },
   "databaseShrink": {
     "done": "Soubor databáze zmenšen z {{before}} na {{after}}",
@@ -579,7 +593,9 @@
     "reportTo": "nahlaš nám to na naší",
     "githubRepository": "GitHub stránce",
     "getBackOnTrack": "Pokud si myslíš, že se jedná o chybu, nahlaš nám to.",
-    "returnToDashboard": "Vrátit se na domovskou stránku"
+    "returnToDashboard": "Vrátit se na domovskou stránku",
+    "path": "Žádná stránka na adrese",
+    "openPalette": "Hledat stránky…"
   },
   "magnetHandler": {
     "registerPrompt": "Zaregistruj qui jako váš program na otevíraní magnet linků",
@@ -759,5 +775,17 @@
   "clientSettings": {
     "syncFailed": "Nastavení se nedostalo na server. Ostatní prohlížeče stále zobrazují to staré.",
     "tryAgain": "Zkusit znovu"
+  },
+  "auth": {
+    "unreachableTitle": "qui není dostupné",
+    "unreachableDescription": "qui neodpovídá. Možná se restartuje po aktualizaci, nebo nefunguje síť.",
+    "retry": "Zkusit znovu",
+    "retrying": "Zkouším znovu…"
+  },
+  "routeError": {
+    "title": "Na této stránce došlo k chybě",
+    "description": "Načtěte stránku znovu. Pokud se chyba vrátí, nahlaste ji, aby ji správci mohli opravit.",
+    "reload": "Načíst stránku znovu",
+    "report": "Nahlásit problém…"
   }
 }
