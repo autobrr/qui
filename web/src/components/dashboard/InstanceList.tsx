@@ -321,7 +321,7 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded }: InstanceListPr
                   <InstanceMarkIcon instanceId={id} problem={!d.instance.connected} />
                   {health === "ok" ? (
                     <Link to="/instances/$instanceId" params={{ instanceId: String(id) }} onClick={event => event.stopPropagation()} className="min-w-0 font-medium underline-offset-4 hover:underline">
-                      <TruncatedText openOnTap={false}>{d.instance.name}</TruncatedText>
+                      <TruncatedText openOnTap={false} className="block">{d.instance.name}</TruncatedText>
                     </Link>
                   ) : <TruncatedText className="font-medium">{d.instance.name}</TruncatedText>}
                   <DataStatus d={d} />

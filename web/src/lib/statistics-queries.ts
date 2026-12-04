@@ -32,6 +32,10 @@ export function heldPresetPeriod(preset: PeriodPreset, now: Date = new Date()): 
   return period
 }
 
+export function _resetHeldPeriodsForTests(): void {
+  heldPeriods.clear()
+}
+
 export function chartQuery(period: StatisticsPeriod): TransferHistoryQuery {
   return { from: period.from, to: period.to, bucket: period.unit, groupBy: "tracker", timeZone: period.unit === "day" ? BROWSER_TIME_ZONE : undefined }
 }

@@ -61,11 +61,12 @@ import { transferShareOffer } from "./transfer-share-offer"
 import { useTorrentCopyActions, type FetchTorrentField } from "./useTorrentCopyActions"
 
 const STOPPED_STATE = /^(paused|stopped)(DL|UP)$/
+const FAULT_STATE = /^(error|missingFiles)$/
 
 type RunState = "stopped" | "running" | "mixed"
 
 function selectionRunState(torrents: Torrent[], unknown: boolean): RunState {
-  if (unknown || torrents.length === 0) return "mixed"
+  if (unknown || torrents.length === 0 || torrents.some(torrent => FAULT_STATE.test(torrent.state))) return "mixed"
   const stopped = torrents.filter(torrent => STOPPED_STATE.test(torrent.state)).length
   if (stopped === torrents.length) return "stopped"
   return stopped === 0 ? "running" : "mixed"

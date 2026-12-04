@@ -37,6 +37,7 @@ const scenario = vi.hoisted(() => ({
   capabilities: undefined as InstanceCapabilities | undefined,
   streamError: null as string | null,
   streamRetrying: false,
+  showsPreviousScope: false,
 }))
 const controller = vi.hoisted(() => ({ current: undefined as undefined | { loadedRows: number; reportNearEnd: () => void } }))
 
@@ -167,6 +168,7 @@ vi.mock("@/hooks/useTorrentsList", () => {
         get capabilities() { return scenario.capabilities },
         useSubcategories: false,
         isLoading: false,
+        get showsPreviousScope() { return scenario.showsPreviousScope },
         isCachedData: false,
         isStaleData: false,
         isLoadingMore: false,
@@ -247,6 +249,7 @@ describe("TorrentTableOptimized smoke", () => {
     scenario.totalCount = torrents.length
     scenario.rows = undefined
     scenario.capabilities = undefined
+    scenario.showsPreviousScope = false
   })
 
   it("renders a row for each torrent", () => {
@@ -267,6 +270,18 @@ describe("TorrentTableOptimized smoke", () => {
       (cb) => cb !== header && cb.getAttribute("aria-checked") === "true"
     )
     expect(checkedRowsAfter.length).toBeGreaterThan(0)
+  })
+
+  it("takes no Select all from the header checkbox or the shortcut while the rows of the previous filter show", () => {
+    scenario.showsPreviousScope = true
+    const { container } = renderTable()
+
+    fireEvent.click(container.querySelectorAll("[role=\"checkbox\"]")[0])
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: "a", metaKey: true })
+
+    expect(publishedTarget?.kind).not.toBe("selectAll")
+    expect(checkedRows(container)).toEqual([])
   })
 
   it("clears column filters without clearing sidebar filters or sorting", () => {

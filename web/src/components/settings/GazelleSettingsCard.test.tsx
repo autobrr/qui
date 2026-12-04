@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     skipRecheck: true,
   },
   patchSettings: vi.fn(),
+  analyze: vi.fn(),
 }))
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -30,10 +31,12 @@ vi.mock("@/lib/api", () => ({
   api: {
     getCrossSeedSettings: () => Promise.resolve(mocks.settings),
     patchCrossSeedSettings: mocks.patchSettings,
+    analyzeTorrentForCrossSeedSearch: mocks.analyze,
   },
 }))
 
 import { toast } from "sonner"
+import { crossSeedAnalysisQueryOptions } from "@/hooks/useCrossSeedSearch"
 import { CROSS_SEED_SETTINGS_KEY } from "@/hooks/useCrossSeedSettings"
 import { GazelleSettingsCard } from "./GazelleSettingsCard"
 
@@ -74,31 +77,15 @@ describe("GazelleSettingsCard save", () => {
       </QueryClientProvider>
     )
     const save = await screen.findByRole("button", { name: "gazelle.save" })
-
-    fireEvent.click(screen.getByRole("switch", { name: "gazelle.enableMatching" }))
-    fireEvent.change(screen.getByLabelText("gazelle.redactedApiKey"), { target: { value: "red-key" } })
-    fireEvent.click(save)
-
-    await waitFor(() => expect(screen.getByLabelText("gazelle.redactedApiKey")).toHaveProperty("value", "<redacted>"))
-  })
-
-  it("marks a flipped switch as unsaved until Save", async () => {
-    mocks.patchSettings.mockResolvedValue({ ...mocks.settings, gazelleEnabled: true })
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <GazelleSettingsCard />
-      </QueryClientProvider>
-    )
-    const save = await screen.findByRole<HTMLButtonElement>("button", { name: "gazelle.save" })
     expect(screen.queryByText("kit.unsaved")).toBeNull()
 
     fireEvent.click(screen.getByRole("switch", { name: "gazelle.enableMatching" }))
     expect(screen.getByText("kit.unsaved")).toBeTruthy()
-
+    fireEvent.change(screen.getByLabelText("gazelle.redactedApiKey"), { target: { value: "red-key" } })
     fireEvent.click(save)
-    await waitFor(() => expect(screen.queryByText("kit.unsaved")).toBeNull())
-    expect(mocks.patchSettings).toHaveBeenCalledTimes(1)
+
+    await waitFor(() => expect(screen.getByLabelText("gazelle.redactedApiKey")).toHaveProperty("value", "<redacted>"))
+    expect(screen.queryByText("kit.unsaved")).toBeNull()
   })
 
   it("warns with the server text when qui could not check the key", async () => {
@@ -114,5 +101,22 @@ describe("GazelleSettingsCard save", () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("toast.settingsSavedKeyUnchecked", { description: "qui could not check the RED API key." }))
     expect(toast.success).not.toHaveBeenCalled()
     expect(client.getQueryData(CROSS_SEED_SETTINGS_KEY)).not.toHaveProperty("warning")
+  })
+
+  it("reads the cross-seed analysis of a torrent again after a save, so a new site joins its next search", async () => {
+    const site = { indexerId: -1, site: "redacted", status: "will_ask" }
+    mocks.analyze.mockResolvedValueOnce({ gazellePlan: [] }).mockResolvedValueOnce({ gazellePlan: [site] })
+    mocks.patchSettings.mockResolvedValue({ ...mocks.settings, gazelleEnabled: true })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await client.fetchQuery(crossSeedAnalysisQueryOptions(1, "abc"))
+    render(
+      <QueryClientProvider client={client}>
+        <GazelleSettingsCard />
+      </QueryClientProvider>
+    )
+    fireEvent.click(await screen.findByRole("button", { name: "gazelle.save" }))
+    await waitFor(() => expect(mocks.patchSettings).toHaveBeenCalledTimes(1))
+
+    await waitFor(async () => expect((await client.fetchQuery(crossSeedAnalysisQueryOptions(1, "abc"))).gazellePlan).toEqual([site]))
   })
 })

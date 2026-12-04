@@ -1919,7 +1919,7 @@
       "filterSidebarOpen": "filter sidebar open",
       "filterSidebarClosed": "filter sidebar closed",
       "deleted": "Deleted {{name}}",
-      "tapToUse": "Tap to use in this browser"
+      "selectToUse": "Select to use in this browser"
     },
     "nameErrors": {
       "empty": "Enter a name.",

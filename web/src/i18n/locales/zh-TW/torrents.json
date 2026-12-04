@@ -1823,7 +1823,7 @@
       "filterSidebarOpen": "篩選側邊欄展開",
       "filterSidebarClosed": "篩選側邊欄收合",
       "deleted": "已刪除 {{name}}",
-      "tapToUse": "輕觸即可在此瀏覽器中使用"
+      "selectToUse": "選取即可在此瀏覽器中使用"
     },
     "nameErrors": {
       "empty": "請輸入名稱。",

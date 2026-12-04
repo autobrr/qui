@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { FeedsUpdatePayload, RSSEventHandlers } from "@/lib/rss-events"
 import { isRSSFeed, type RSSAutoDownloadRule, type RSSItems, type RSSRules } from "@/types"
-import { rssKeys, useMarkRSSAsRead, useRemoveRSSItem, useRSSFeeds, useSetRSSRule } from "./useRSS"
+import { rssKeys, useMarkRSSAsRead, useRefreshRSSFeed, useRemoveRSSItem, useRSSFeeds, useSetRSSRule } from "./useRSS"
 
 const { mockApi, rssEventState } = vi.hoisted(() => ({
   mockApi: {
@@ -18,6 +18,7 @@ const { mockApi, rssEventState } = vi.hoisted(() => ({
     markRSSAsRead: vi.fn(),
     setRSSRule: vi.fn(),
     removeRSSItem: vi.fn(),
+    refreshRSSItem: vi.fn(),
   },
   rssEventState: {
     handlers: undefined as RSSEventHandlers | undefined,
@@ -188,5 +189,30 @@ describe("RSS edits", () => {
     })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(Object.keys(queryClient.getQueryData<RSSItems>(rssKeys.feeds(1)) ?? {})).toEqual(["Feed 0", "Feed 1"])
+  })
+
+  it("keeps the articles of a stream frame that lands while a refresh waits, when the refresh fails", async () => {
+    const { queryClient, wrapper } = setup()
+    queryClient.setQueryData(rssKeys.feeds(1), syntheticRSSItems(1, 1))
+    const request = deferred()
+    mockApi.refreshRSSItem.mockReturnValue(request.promise)
+    mockApi.getRSSItems.mockResolvedValue(syntheticRSSItems(1, 2))
+
+    const { result } = renderHook(() => ({ feeds: useRSSFeeds(1), refresh: useRefreshRSSFeed(1) }), { wrapper })
+    act(() => {
+      result.current.refresh.mutate({ itemPath: "Feed 0" })
+    })
+    await waitFor(() => expect(queryClient.getQueryData<RSSItems>(rssKeys.feeds(1))?.["Feed 0"]).toMatchObject({ isLoading: true }))
+    act(() => {
+      rssEventState.handlers?.onFeedsUpdate?.({ instanceId: 1, items: syntheticRSSItems(1, 2), timestamp: 1 })
+    })
+
+    await act(async () => {
+      request.reject(new Error("refused"))
+      await request.promise.catch(() => {})
+    })
+    await waitFor(() => expect(result.current.refresh.isError).toBe(true))
+    await waitFor(() => expect(isRead(queryClient.getQueryData(rssKeys.feeds(1)), "Feed 0", "feed-0-article-1")).toBe(false))
+    expect(queryClient.getQueryData<RSSItems>(rssKeys.feeds(1))?.["Feed 0"]).toMatchObject({ isLoading: false })
   })
 })

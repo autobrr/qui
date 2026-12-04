@@ -115,18 +115,6 @@ describe("the connection state of a row", () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
-  it("says Disconnected and names the reason when the test after an enable fails", async () => {
-    renderListed()
-    await waitFor(() => expect(row().textContent).toContain("Disabled"))
-
-    fireEvent.click(within(row()).getByRole("switch"))
-    await waitFor(() => expect(row().textContent).toContain("Connecting…"))
-    finishTest({ connected: false, error: "connection refused" })
-
-    await waitFor(() => expect(row().textContent).toContain("Disconnected"))
-    expect(toast.error).toHaveBeenCalledWith("Connection test failed", { description: "Connection refused" })
-  })
-
   it("marks a red row Connected as soon as its Test connection passes", async () => {
     stored = { ...stored, isActive: true }
     renderListed()

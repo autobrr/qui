@@ -13,12 +13,10 @@ import {
   countUnreadArticles,
   findFeedByPath,
   getFolderPaths,
-  isMarkRequest,
   markRead,
   movedPath,
   moveItem,
-  removeItem,
-  updateFeeds
+  removeItem
 } from "@/lib/rss-tree"
 import type { RSSFeed, RSSItems } from "@/types"
 
@@ -80,17 +78,5 @@ describe("rss tree", () => {
     expect(getFolderPaths(addFolder(tree, "New\\Nested"))).toEqual(["Shows", "New", "New\\Nested"])
     expect(movedPath("Shows\\Daily", "Shows", "Series")).toBe("Series\\Daily")
     expect(movedPath("Showsy", "Shows", "Series")).toBe("Showsy")
-  })
-
-  it("updates every feed below a path", () => {
-    const loading = updateFeeds(tree, "Shows", (item) => ({ ...item, isLoading: true }))
-    expect(findFeedByPath(loading, "Shows\\Daily")?.isLoading).toBe(true)
-    expect(findFeedByPath(loading, "Movies")?.isLoading).toBe(false)
-  })
-
-  it("reads the variables of a mark request", () => {
-    expect(isMarkRequest({ itemPath: "Movies" })).toBe(true)
-    expect(isMarkRequest("Movies")).toBe(false)
-    expect(isMarkRequest(undefined)).toBe(false)
   })
 })

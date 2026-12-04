@@ -198,5 +198,5 @@
     "empty": "qui non ha salvato alcuna dimensione della libreria in questo periodo.",
     "gapNote": "Un vuoto nella linea della dimensione unica è un giorno senza un calcolo completo dei gruppi di copie."
   },
-  "partialHelp": "La cronologia inizia il {{date}}, quindi in questo periodo mancano i dati precedenti."
+  "partialHelp": "La cronologia è completa dal {{date}}, quindi in questo periodo mancano i dati precedenti."
 }
