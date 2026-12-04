@@ -11,7 +11,7 @@ qui always talks to qBittorrent over the Web API. Some features also read or cha
 
 A **remote instance** is an instance whose files qui reaches over SSH. The other pages of this documentation use that term.
 
-If qui runs on the same machine as qBittorrent, or sees the same files through a mount, use [Local Filesystem Access](./instance-settings.md#local-filesystem-access) instead. It supports every feature.
+If qui runs on the same machine as qBittorrent, or sees the same files through a mount, use [Local file access](./instance-settings.md#local-filesystem-access) instead. It supports every feature.
 
 ## Requirements
 
@@ -51,7 +51,7 @@ Some seedbox providers have a page for SSH keys in their control panel. Paste th
 ### 3. Enter the settings in qui
 
 1. [Edit the instance](./instance-settings.md#edit-an-instance) and open the **SSH** tab. The Add Instance form has no SSH fields, so add the instance first.
-2. Make sure that **Local Filesystem Access** on the **Instance** tab is off. See [Local Filesystem Access comes first](#local-filesystem-access-comes-first).
+2. Make sure that **Local file access** on the **Instance** tab is off. See [Local file access comes first](#local-filesystem-access-comes-first).
 3. Fill in the fields:
 
    | Field | Description |
@@ -111,7 +111,7 @@ qui tests again each time that it connects, and the tier follows the result. In 
 
 ## What works over SSH
 
-| Feature | Local Filesystem Access | SSH, qui can run commands | SSH, SFTP only |
+| Feature | Local file access | SSH, qui can run commands | SSH, SFTP only |
 |---------|:-----------------------:|:-------------------------:|:--------------:|
 | [Orphan scan](./orphan-scan.md): scan, preview, and export | Yes | Yes | Yes |
 | Orphan scan: deletion and auto-cleanup | Yes | Yes | No |
@@ -132,13 +132,13 @@ qui tests again each time that it connects, and the tier follows the result. In 
 
 Hardlink mode needs the check **Hardlinks (hardlink@openssh.com)**, and **Path on server** needs **Free space (statvfs)**, on both tiers.
 
-qui does not use the file identity that a remote host reports to add torrents or files to a delete. That is why the hardlink conditions and the hardlink detection in the delete dialog work only with Local Filesystem Access.
+qui does not use the file identity that a remote host reports to add torrents or files to a delete. That is why the hardlink conditions and the hardlink detection in the delete dialog work only with Local file access.
 
-## Local Filesystem Access comes first
+## Local file access comes first {#local-filesystem-access-comes-first}
 
-If **Local Filesystem Access** is on, qui reads the files of the instance on the machine that runs qui, and does not use the SSH settings. The SSH tab shows a note when this is the case.
+If **Local file access** is on, qui reads the files of the instance on the machine that runs qui, and does not use the SSH settings. The SSH tab shows a note when this is the case.
 
-For a remote instance, keep Local Filesystem Access off. If you turn it on, qui looks for the paths of the remote machine on its own disk. The file features then fail or return wrong results.
+For a remote instance, keep Local file access off. If you turn it on, qui looks for the paths of the remote machine on its own disk. The file features then fail or return wrong results.
 
 ## The host key changed
 

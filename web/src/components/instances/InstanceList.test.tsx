@@ -95,8 +95,9 @@ describe("InstanceList", () => {
     )
     renderList({ id: 1, name: "seedbox", host: "http://127.0.0.1:8080", isActive: true, connected: true } as InstanceResponse)
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }))
-    const deleteButton = await screen.findByRole<HTMLButtonElement>("button", { name: "Delete" })
+    fireEvent.pointerDown(screen.getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false })
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }))
+    const deleteButton = await screen.findByRole<HTMLButtonElement>("button", { name: "Delete seedbox" })
     expect(deleteButton.disabled).toBe(true)
 
     expect(await screen.findByText("library adds cross-seeds to itself again after this delete.")).toBeTruthy()

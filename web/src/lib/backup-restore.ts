@@ -64,6 +64,31 @@ export function getRestoreSummaryCounts(result: RestoreResult): RestoreSummaryCo
   }
 }
 
+function countKept<T>(items: T[] | undefined, excluded: ReadonlySet<string>, hash: (item: T) => string): number {
+  return (items ?? []).filter(item => !excluded.has(hash(item))).length
+}
+
+export function getRestorePlanCounts(plan: RestorePlan, excludedHashes: readonly string[] = []): RestoreSummaryCounts {
+  const excluded = new Set(excludedHashes)
+
+  return {
+    categories: {
+      created: countItems(plan.categories.create),
+      updated: countItems(plan.categories.update),
+      deleted: countItems(plan.categories.delete),
+    },
+    tags: {
+      created: countItems(plan.tags.create),
+      deleted: countItems(plan.tags.delete),
+    },
+    torrents: {
+      added: countKept(plan.torrents.add, excluded, item => item.manifest.hash),
+      updated: countKept(plan.torrents.update, excluded, item => item.hash),
+      deleted: countKept(plan.torrents.delete, excluded, hash => hash),
+    },
+  }
+}
+
 export function mergeExcludedRows(
   freshPlan: RestorePlan,
   previousPlan: RestorePlan | null,

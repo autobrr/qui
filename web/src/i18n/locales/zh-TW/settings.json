@@ -61,7 +61,8 @@
     "icons": {
       "title": "實例圖示",
       "description": "選擇實例在側邊欄和選單中的顯示方式。"
-    }
+    },
+    "testDisabledReason": "請先開啟該實例再進行測試"
   },
   "integrations": {
     "title": "Sonarr 和 Radarr",

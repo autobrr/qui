@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Disabilitato",
       "connected": "Connesso",
-      "disconnected": "Disconnesso"
+      "disconnected": "Disconnesso",
+      "connecting": "Connessione…"
     },
     "tooltips": {
       "moveUp": "Sposta su",
@@ -19,18 +20,13 @@
       "title": "Elimina istanza",
       "description": "Vuoi davvero eliminare \"{{name}}\"? Questa azione non può essere annullata.",
       "cancel": "Annulla",
-      "confirm": "Elimina"
+      "confirm": "Elimina {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Istanza disabilitata",
       "testSuccessTitle": "Prova di connessione riuscita",
       "testSuccessDescription": "Connessione all'istanza qBittorrent riuscita",
       "testFailedTitle": "Prova di connessione non riuscita",
       "testFailedDescription": "Impossibile connettersi all'istanza qBittorrent",
-      "connectionFailed": "Connessione non riuscita",
-      "instanceEnabledTitle": "Istanza abilitata",
-      "instanceEnabledDescription": "qui riprenderà a connettersi a questa istanza qBittorrent.",
-      "instanceDisabledDescription": "qui smetterà di tentare di raggiungere questa istanza qBittorrent.",
       "statusUpdateFailedTitle": "Aggiornamento stato non riuscito",
       "statusUpdateFailedDescription": "Impossibile aggiornare lo stato dell'istanza",
       "instanceDeletedTitle": "Istanza eliminata",
@@ -49,7 +45,8 @@
       "authentication": "Autenticazione",
       "ban": "Ban",
       "api": "API"
-    }
+    },
+    "editConnection": "Modifica connessione…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "La chiave API è obbligatoria"
     },
     "buttons": {
-      "updateInstance": "Aggiorna istanza",
       "addInstance": "Aggiungi istanza"
     },
     "toast": {
-      "instanceUpdatedTitle": "Istanza aggiornata",
-      "instanceUpdatedDescription": "Istanza aggiornata correttamente. Prova della connessione in background...",
-      "updateFailedDescription": "Impossibile aggiornare l'istanza",
       "instanceCreatedTitle": "Istanza creata",
-      "instanceCreatedDescription": "Istanza creata correttamente. Prova della connessione in background...",
       "createFailedDescription": "Impossibile creare l'istanza"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "L'accesso SSH ai file dell'istanza si configura nelle impostazioni dell'istanza dopo il salvataggio.",
     "addTitle": "Aggiungi istanza",
     "addDescription": "Configura una nuova istanza qBittorrent",
-    "editTitle": "Modifica istanza"
+    "advancedConnection": "Opzioni di connessione avanzate"
   },
   "settingsButton": {
     "tooltip": "Impostazioni istanza"
   },
   "passwordBanner": {
     "title": "Rilevati problemi con le password",
-    "description": "Alcune istanze non riescono a decifrare le password salvate, probabilmente a causa di una modifica della configurazione. Controlla le istanze interessate qui sotto per risolvere il problema."
+    "description": "Alcune istanze non riescono a decifrare le password salvate, probabilmente dopo una modifica della configurazione. Inserisci di nuovo la password di ogni istanza interessata.",
+    "openSettings": "Inserisci di nuovo le password"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "Configura tutte le impostazioni e le preferenze per",
       "instanceNotAvailable": "Dati dell'istanza non disponibili. Chiudi e riapri questa finestra di dialogo.",
       "loadingFallback": "Caricamento...",
-      "errorFallback": "Impossibile caricare le impostazioni. Riprova.",
       "retry": "Riprova",
-      "deleteDialog": {
-        "title": "Elimina istanza",
-        "description": "Vuoi davvero eliminare \"{{name}}\"? Questa azione non può essere annullata.",
-        "cancel": "Annulla",
-        "confirm": "Elimina"
-      },
       "actions": {
         "disableInstance": "Disabilita istanza",
         "enableInstance": "Abilita istanza",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Pronto",
+          "unpinned": "Chiave non confermata"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "Accesso SSH",
           "description": "Raggiungi i file di questa istanza via SSH quando qui e qBittorrent girano su macchine diverse"
         }
-      }
+      },
+      "filterPlaceholder": "Filtra le impostazioni di questa scheda",
+      "filterEmpty": "Nessuna impostazione di questa scheda corrisponde al filtro.",
+      "sectionCount_one": "{{count}} impostazione",
+      "sectionCount_other": "{{count}} impostazioni",
+      "unsavedChanges": "Modifiche non salvate",
+      "disabledFallback": "Abilita l'istanza per modificarne le impostazioni di qBittorrent."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Nome istanza",
-        "url": "URL",
-        "skipTlsVerification": "Ignora verifica TLS",
-        "skipTlsDescription": "Consenti le connessioni alle istanze qBittorrent che utilizzano certificati auto-firmati o comunque non attendibili.",
-        "localFilesystemAccess": "Accesso al filesystem locale",
-        "localFilesystemDescription": "Abilita se qui può accedere ai percorsi di download di questa istanza (necessario per il rilevamento degli hardlink nelle automazioni).",
-        "httpBasicAuth": "Autenticazione HTTP Basic",
-        "httpBasicAuthDescription": "Abilita se il tuo qBittorrent è dietro un reverse proxy con Basic Auth",
-        "username": "Nome utente",
-        "password": "Password",
-        "qbittorrentAuth": "Autenticazione qBittorrent",
-        "qbittorrentAuthDescription": "Seleziona come qui deve autenticarsi su qBittorrent."
-      },
       "placeholders": {
-        "instanceName": "es. Server principale",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Lascia vuoto per mantenere l'attuale",
-        "basicUsername": "Nome utente",
-        "basicPassword": "Password"
-      },
-      "validation": {
-        "nameRequired": "Il nome dell'istanza è obbligatorio",
-        "passwordRequired": "Password obbligatoria",
-        "apiKeyRequired": "La chiave API è obbligatoria per l'autenticazione tramite chiave API"
+        "passwordKeepCurrent": "Lascia vuoto per mantenere l'attuale"
       },
       "toast": {
-        "missingCredentialsTitle": "Credenziali mancanti",
         "updatedTitle": "Istanza aggiornata",
         "updatedDescription": "Impostazioni dell'istanza aggiornate con successo.",
         "updateFailedTitle": "Aggiornamento non riuscito",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
+      "saveCount_one": "Salva {{count}} modifica",
+      "saveCount_other": "Salva {{count}} modifiche"
     },
     "speedLimits": {
       "downloadLimit": "Limite di download",
@@ -1976,7 +1948,8 @@
       "i2pOutboundLength": "Lunghezza I2P in uscita",
       "i2pInboundLengthVariance": "Varianza della lunghezza I2P in entrata",
       "i2pOutboundLengthVariance": "Varianza della lunghezza I2P in uscita",
-      "optionValue": "Valore {{value}}"
+      "optionValue": "Valore {{value}}",
+      "sendTestEmailSaveFirst": "Attiva le notifiche email e salvale per inviare un'email di prova."
     },
     "units": {
       "minutes": "minuti"
@@ -1986,7 +1959,8 @@
       "allAddresses": "Tutti gli indirizzi",
       "allIPv4Addresses": "Tutti gli indirizzi IPv4",
       "allIPv6Addresses": "Tutti gli indirizzi IPv6",
-      "notAvailable": "(non disponibile)"
+      "notAvailable": "(non disponibile)",
+      "loadFailed": "qui non è riuscito a elencare le interfacce di rete di questa istanza, quindi l'associazione è di sola lettura."
     },
     "toast": {
       "saved": "Preferenze salvate",
@@ -2023,7 +1997,8 @@
         "test": "Prova connessione",
         "testing": "Prova in corso...",
         "confirm": "Conferma chiave host",
-        "replace": "Sostituisci chiave host"
+        "replace": "Sostituisci chiave host",
+        "confirming": "Conferma in corso…"
       },
       "test": {
         "title": "Connessione",
@@ -2080,14 +2055,19 @@
       "toast": {
         "saved": "Impostazioni SSH salvate",
         "cleared": "Accesso SSH rimosso"
-      }
+      },
+      "removeDialog": {
+        "title": "Rimuovere l'accesso SSH?",
+        "description": "qui elimina la chiave salvata. Per ripristinare l'accesso SSH, incolla di nuovo la chiave.",
+        "confirm": "Rimuovi accesso SSH"
+      },
+      "localOnNotNeeded": "L'accesso locale ai file è attivo, quindi qui legge i file di questa istanza in locale e non ha bisogno dell'accesso SSH."
     }
   },
   "backups": {
     "pageTitle": "Backup",
     "pageDescription": "Gestisci i backup dei torrent per le tue istanze",
     "selectInstancePlaceholder": "Seleziona istanza",
-    "loadingCapabilities": "Caricamento delle funzionalità dell'istanza...",
     "runKinds": {
       "manual": "Manuale",
       "hourly": "Ogni ora",
@@ -2101,12 +2081,10 @@
     },
     "selection": {
       "checkingHeading": "Verifica della compatibilità dell'istanza",
-      "selectHeading": "Seleziona un'istanza per gestire i backup",
       "noCompatibleHeading": "Nessuna istanza compatibile trovata",
       "connectHeading": "Connetti un'istanza qBittorrent",
       "noInstancesDescription": "Nessuna istanza qBittorrent configurata. Aggiungi prima un'istanza per usare la funzionalità di backup.",
       "checkingDescription": "Verifica di quali istanze supportano i backup dei torrent.",
-      "chooseDescription": "Scegli un'istanza qBittorrent dal menu a discesa qui sopra per visualizzare e gestire i suoi backup.",
       "noCompatibleDescription": "Nessuna delle tue istanze qBittorrent supporta ancora i backup dei torrent. Aggiorna a qBittorrent 4.5.0+ (Web API 2.8.11+) per abilitare questa funzionalità.",
       "goToInstances": "Vai alle Istanze"
     },
@@ -2230,7 +2208,19 @@
       "includedAllToast": "Tutti i torrent inclusi",
       "dryRunCompleted": "Simulazione di ripristino completata",
       "executed": "Ripristino eseguito",
-      "failedToExecute": "Esecuzione del ripristino non riuscita"
+      "failedToExecute": "Esecuzione del ripristino non riuscita",
+      "applying": "Aggiunta di {{add}}, aggiornamento di {{update}}, rimozione di {{delete}}…",
+      "addOptions": "Per i torrent aggiunti",
+      "planSummary": "{{add}} da aggiungere, {{update}} da aggiornare, {{delete}} da rimuovere",
+      "planLoadingSummary_one": "Backup {{kind}} del {{date}} con {{count}} torrent. Preparazione del piano di ripristino…",
+      "planLoadingSummary_other": "Backup {{kind}} del {{date}} con {{count}} torrent. Preparazione del piano di ripristino…",
+      "confirm": {
+        "title": "Ripristinare da questo backup?",
+        "description": "La modalità {{mode}} modifica ora i torrent in qBittorrent. Una prova mostra lo stesso piano senza cambiare nulla.",
+        "completeDeletes_one": "La modalità completa rimuove da qBittorrent {{count}} torrent che non è in questo backup. I suoi file restano sul disco.",
+        "completeDeletes_other": "La modalità completa rimuove da qBittorrent {{count}} torrent che non sono in questo backup. I loro file restano sul disco.",
+        "action": "Ripristina: aggiungi {{add}}, aggiorna {{update}}, rimuovi {{delete}}"
+      }
     },
     "import": {
       "title": "Importa backup",
@@ -2246,15 +2236,12 @@
     "history": {
       "title": "Cronologia dei backup",
       "deleteAll": "Elimina tutto",
-      "delete": "Elimina",
       "cancel": "Annulla",
       "deleteAllTitle": "Eliminare tutti i backup?",
       "deleteAllDescription": "Questo rimuove ogni archivio di backup e manifest memorizzato per questa istanza. Questa azione non può essere annullata.",
       "deleteOneTitle": "Eliminare il backup?",
       "deleteOneDescription": "Questo rimuoverà l'archivio di backup e il manifest dal disco. Questa azione non può essere annullata.",
-      "queueBackup": "Metti un backup in coda",
       "restoreFromLatest": "Ripristina dall'ultimo",
-      "loading": "Caricamento dei backup...",
       "noBackupsOnPage": "Nessun backup in questa pagina. Usa la paginazione per tornare indietro.",
       "noBackupsYet": "Non è ancora stato creato alcun backup.",
       "paginationSummary": "Pagina {{page}} • Visualizzazione di {{count}} backup",
@@ -2275,7 +2262,12 @@
         "restoreFromBackup": "Ripristina i torrent da questo backup",
         "downloadBackup": "Scarica l'archivio di backup",
         "downloadUnavailable": "Download non disponibile",
-        "deleteBackup": "Elimina questo backup"
+        "deleteBackup": "Elimina questo backup",
+        "downloadUnavailableReason": {
+          "running": "Il backup è ancora in corso",
+          "empty": "Questo backup non contiene torrent",
+          "failed": "Questo backup non è stato completato"
+        }
       },
       "downloadFormats": {
         "zip": "Scarica come ZIP",
@@ -2284,13 +2276,14 @@
         "tarBr": "Scarica come TAR.BR",
         "tarXz": "Scarica come TAR.XZ",
         "tar": "Scarica come TAR"
-      }
+      },
+      "deleteAllConfirm": "Elimina tutti i backup",
+      "deleteOneConfirm": "Elimina backup"
     },
     "manifest": {
       "title": "Manifest del backup",
       "runDescription": "Esecuzione #{{id}}",
       "emptyDescription": "Seleziona un backup per visualizzarne il manifest",
-      "loading": "Caricamento del manifest...",
       "torrentsCount": "Torrent: {{count}}",
       "categoriesCount": "Categorie: {{count}}",
       "tagsCount": "Tag: {{count}}",
@@ -2310,7 +2303,8 @@
         "tags": "Tag",
         "size": "Dimensione",
         "cachedTorrent": "Torrent in cache"
-      }
+      },
+      "showFewer": "Mostra meno"
     },
     "toasts": {
       "settingsUpdated": "Impostazioni di backup aggiornate",
@@ -2319,9 +2313,7 @@
       "settingsAppliedPartial": "Applicate a {{applied}}/{{total}} istanze",
       "backupQueued": "Backup messo in coda",
       "failedToQueueBackup": "Messa in coda del backup non riuscita",
-      "backupDeleted": "Esecuzione del backup eliminata",
       "failedToDeleteBackup": "Eliminazione dell'esecuzione del backup non riuscita",
-      "allBackupsDeleted": "Tutti i backup eliminati",
       "failedToDeleteBackups": "Eliminazione dei backup non riuscita"
     },
     "statusLabels": {

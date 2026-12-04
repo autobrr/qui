@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { getRestoreSummaryCounts, mergeExcludedRows } from "@/lib/backup-restore"
+import { getRestorePlanCounts, getRestoreSummaryCounts, mergeExcludedRows } from "@/lib/backup-restore"
 import type { RestoreResult } from "@/types"
 
 function makeResult(dryRun: boolean): RestoreResult {
@@ -71,6 +71,18 @@ describe("getRestoreSummaryCounts", () => {
       categories: { created: 1, updated: 0, deleted: 0 },
       tags: { created: 1, deleted: 0 },
       torrents: { added: 1, updated: 1, deleted: 1 },
+    })
+  })
+})
+
+describe("getRestorePlanCounts", () => {
+  it("leaves the excluded torrents out of the torrent counts", () => {
+    const plan = makeResult(true).plan
+
+    expect(getRestorePlanCounts(plan, ["aaa", "ccc", "ddd", "eee"])).toEqual({
+      categories: { created: 1, updated: 1, deleted: 1 },
+      tags: { created: 2, deleted: 1 },
+      torrents: { added: 1, updated: 0, deleted: 1 },
     })
   })
 })

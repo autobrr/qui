@@ -3,23 +3,24 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useQueryClient } from "@tanstack/react-query"
 import { ArrowDown, ArrowUp, PlugZap, Shapes, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { CrossSeedDeleteNotice, useCrossSeedDeleteCheck } from "@/components/cross-seed/RouteProtectionConfirm"
-import { DeleteHistoryCheckbox } from "@/components/instances/DeleteHistoryCheckbox"
+import { DeleteInstanceDialog } from "@/components/instances/DeleteInstanceDialog"
 import { InstanceErrorDisplay } from "@/components/instances/InstanceErrorDisplay"
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
 import { RemoteAccessIndicator } from "@/components/instances/RemoteAccessIndicator"
-import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
-import { ResourceList, type ResourceAction, type ResourceRow } from "@/components/kit/ResourceList"
+import { warmInstancePreferences } from "@/components/instances/warmInstancePreferences"
+import { ResourceList, type ResourceAction, type ResourceRow, type ResourceTone } from "@/components/kit/ResourceList"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
-import { instanceStatusKey, useInstances } from "@/hooks/useInstances"
+import { instanceStatusKey, instanceTestKey, useInstances, useInstancesChecking } from "@/hooks/useInstances"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import { useIncognitoMode } from "@/lib/incognito"
+import { instanceConnection, type InstanceConnection } from "@/lib/instances"
 import type { InstanceResponse } from "@/types"
 
 interface InstanceListProps {
@@ -29,49 +30,44 @@ interface InstanceListProps {
   onAdd: () => void
 }
 
-const hasInstanceErrors = (instance: InstanceResponse) =>
-  instance.hasDecryptionError || (!instance.connected && (instance.recentErrors?.length ?? 0) > 0)
+const hasInstanceErrors = (instance: InstanceResponse, connection: InstanceConnection) =>
+  instance.hasDecryptionError || (connection === "disconnected" && (instance.recentErrors?.length ?? 0) > 0)
 
 const errorText = (error: unknown, fallback: string) => error instanceof Error ? formatErrorMessage(error.message) : fallback
 
+const CONNECTION_TONE: Record<InstanceConnection, ResourceTone> = {
+  off: "off",
+  connecting: "warn",
+  connected: "ok",
+  disconnected: "error",
+}
+
+const CONNECTION_LABEL = {
+  off: "card.status.disabled",
+  connecting: "card.status.connecting",
+  connected: "card.status.connected",
+  disconnected: "card.status.disconnected",
+} as const satisfies Record<InstanceConnection, string>
+
 export function InstanceList({ instances, onEdit, onChangeIcon, onAdd }: InstanceListProps) {
   const { t } = useTranslation("instances")
+  const queryClient = useQueryClient()
   const { testConnection, setInstanceStatus, reorderInstances, isReordering } = useInstances()
   const toggling = usePendingIds(instanceStatusKey)
+  const testing = usePendingIds(instanceTestKey)
+  const checking = useInstancesChecking()
   const [incognito] = useIncognitoMode()
   const marksSettled = useClientSettingsSettled()
-  const [testing, setTesting] = useState<ReadonlySet<number>>(() => new Set())
   const [removal, setRemoval] = useState<{ instance: InstanceResponse; open: boolean; session: number } | null>(null)
 
-  const test = async (instance: InstanceResponse) => {
-    setTesting((prev) => new Set(prev).add(instance.id))
-    try {
-      const result = await testConnection(instance.id)
-      if (result.connected) {
-        toast.success(t("card.toast.testSuccessTitle"), { description: result.message || t("card.toast.testSuccessDescription") })
-      } else {
-        toast.error(t("card.toast.testFailedTitle"), {
-          description: result.message ? formatErrorMessage(result.message) : t("card.toast.testFailedDescription"),
-        })
-      }
-    } catch (error) {
-      toast.error(t("card.toast.testFailedTitle"), { description: errorText(error, t("card.toast.connectionFailed")) })
-    } finally {
-      setTesting((prev) => {
-        const next = new Set(prev)
-        next.delete(instance.id)
-        return next
-      })
-    }
+  const edit = (instance: InstanceResponse) => {
+    warmInstancePreferences(queryClient, instance.id)
+    onEdit(instance)
   }
 
   const setActive = (instance: InstanceResponse, isActive: boolean) => {
+    if (toggling.has(instance.id)) return
     setInstanceStatus({ id: instance.id, isActive }, {
-      onSuccess: () => {
-        toast.success(isActive ? t("card.toast.instanceEnabledTitle") : t("card.toast.instanceDisabledTitle"), {
-          description: isActive ? t("card.toast.instanceEnabledDescription") : t("card.toast.instanceDisabledDescription"),
-        })
-      },
       onError: (error) => {
         toast.error(t("card.toast.statusUpdateFailedTitle"), { description: errorText(error, t("card.toast.statusUpdateFailedDescription")) })
       },
@@ -94,12 +90,12 @@ export function InstanceList({ instances, onEdit, onChangeIcon, onAdd }: Instanc
       ...(index < instances.length - 1 ? [{ label: t("card.tooltips.moveDown"), icon: ArrowDown, disabled: isReordering, onSelect: () => move(index, 1) }] : []),
     ]
 
+    const connection = instanceConnection(instance, checking.has(instance.id))
+
     return {
       title: instance.name,
-      icon: <InstanceMarkIcon instanceId={instance.id} problem={instance.isActive && !instance.connected} />,
-      status: !instance.isActive
-        ? { tone: "off", label: t("card.status.disabled") }
-        : instance.connected ? { tone: "ok", label: t("card.status.connected") } : { tone: "error", label: t("card.status.disconnected") },
+      icon: <InstanceMarkIcon instanceId={instance.id} problem={connection === "disconnected"} />,
+      status: { tone: CONNECTION_TONE[connection], label: t(CONNECTION_LABEL[connection]) },
       meta: [
         <span key="host" className={incognito ? "select-none blur-sm" : undefined}>{instance.host}</span>,
         <RemoteAccessIndicator key="access" instance={instance} variant="fact" />,
@@ -108,27 +104,27 @@ export function InstanceList({ instances, onEdit, onChangeIcon, onAdd }: Instanc
       enabled: {
         checked: instance.isActive,
         onCheckedChange: (isActive) => setActive(instance, isActive),
-        disabled: toggling.has(instance.id),
       },
-      onOpen: () => onEdit(instance),
+      onOpen: () => edit(instance),
       actions: [
         {
           label: t("card.actions.testConnection"),
           icon: PlugZap,
-          disabled: !instance.isActive,
+          disabled: !instance.isActive || toggling.has(instance.id),
+          disabledReason: instance.isActive ? undefined : t("settings:instances.testDisabledReason"),
           pending: testing.has(instance.id),
-          onSelect: () => void test(instance),
+          onSelect: () => testConnection(instance.id),
         },
+        { label: t("card.actions.changeIcon"), icon: Shapes, disabled: !marksSettled, onSelect: () => onChangeIcon(instance) },
         {
           label: t("card.actions.delete"),
           icon: Trash2,
           destructive: true,
           onSelect: () => setRemoval((prev) => ({ instance, open: true, session: (prev?.session ?? 0) + 1 })),
         },
-        { label: t("card.actions.changeIcon"), icon: Shapes, disabled: !marksSettled, onSelect: () => onChangeIcon(instance) },
         ...moves,
       ],
-      detail: hasInstanceErrors(instance) ? <InstanceErrorDisplay instance={instance} onEdit={() => onEdit(instance)} /> : undefined,
+      detail: hasInstanceErrors(instance, connection) ? <InstanceErrorDisplay instance={instance} onEdit={() => edit(instance)} /> : undefined,
     }
   }
 
@@ -150,46 +146,5 @@ export function InstanceList({ instances, onEdit, onChangeIcon, onAdd }: Instanc
         />
       )}
     </>
-  )
-}
-
-interface DeleteInstanceDialogProps {
-  instance: InstanceResponse
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
-
-function DeleteInstanceDialog({ instance, open, onOpenChange }: DeleteInstanceDialogProps) {
-  const { t } = useTranslation("instances")
-  const { deleteInstance, isDeleting } = useInstances()
-  const [deleteHistory, setDeleteHistory] = useState(false)
-  const check = useCrossSeedDeleteCheck(instance.id, open)
-
-  const confirm = () => new Promise<void>((resolve, reject) => {
-    deleteInstance({ id: instance.id, name: instance.name, deleteHistory }, {
-      onSuccess: () => {
-        toast.success(t("card.toast.instanceDeletedTitle"), { description: t("card.toast.instanceDeletedDescription", { name: instance.name }) })
-        resolve()
-      },
-      onError: (error) => {
-        toast.error(t("card.toast.deleteFailedTitle"), { description: errorText(error, t("card.toast.deleteFailedDescription")) })
-        reject(error)
-      },
-    })
-  })
-
-  return (
-    <ConfirmDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t("card.deleteDialog.title")}
-      description={t("card.deleteDialog.description", { name: instance.name })}
-      confirmLabel={t("card.deleteDialog.confirm")}
-      confirmDisabled={check.pending}
-      onConfirm={confirm}
-    >
-      <CrossSeedDeleteNotice check={check} />
-      <DeleteHistoryCheckbox checked={deleteHistory} onCheckedChange={setDeleteHistory} disabled={isDeleting} />
-    </ConfirmDialog>
   )
 }

@@ -61,7 +61,8 @@
     "icons": {
       "title": "Instanzsymbole",
       "description": "Lege fest, wie Instanzen in der Seitenleiste und in Menüs erscheinen."
-    }
+    },
+    "testDisabledReason": "Schalte die Instanz ein, um sie zu testen"
   },
   "integrations": {
     "title": "Sonarr und Radarr",

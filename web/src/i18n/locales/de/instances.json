@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Deaktiviert",
       "connected": "Verbunden",
-      "disconnected": "Getrennt"
+      "disconnected": "Getrennt",
+      "connecting": "Verbindet…"
     },
     "tooltips": {
       "moveUp": "Nach oben",
@@ -19,18 +20,13 @@
       "title": "Instanz löschen",
       "description": "Bist du sicher, dass du \"{{name}}\" löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.",
       "cancel": "Abbrechen",
-      "confirm": "Löschen"
+      "confirm": "{{name}} löschen"
     },
     "toast": {
-      "instanceDisabledTitle": "Instanz deaktiviert",
       "testSuccessTitle": "Verbindungstest erfolgreich",
       "testSuccessDescription": "Erfolgreich mit der qBittorrent-Instanz verbunden",
       "testFailedTitle": "Verbindungstest fehlgeschlagen",
       "testFailedDescription": "Verbindung zur qBittorrent-Instanz nicht möglich",
-      "connectionFailed": "Verbindung fehlgeschlagen",
-      "instanceEnabledTitle": "Instanz aktiviert",
-      "instanceEnabledDescription": "qui stellt die Verbindung zu dieser qBittorrent-Instanz wieder her.",
-      "instanceDisabledDescription": "qui versucht nicht mehr, diese qBittorrent-Instanz zu erreichen.",
       "statusUpdateFailedTitle": "Statusaktualisierung fehlgeschlagen",
       "statusUpdateFailedDescription": "Aktualisieren des Instanzstatus fehlgeschlagen",
       "instanceDeletedTitle": "Instanz gelöscht",
@@ -49,7 +45,8 @@
       "authentication": "Authentifizierung",
       "ban": "Sperre",
       "api": "API"
-    }
+    },
+    "editConnection": "Verbindung bearbeiten…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "API-Schlüssel ist erforderlich"
     },
     "buttons": {
-      "updateInstance": "Instanz aktualisieren",
       "addInstance": "Instanz hinzufügen"
     },
     "toast": {
-      "instanceUpdatedTitle": "Instanz aktualisiert",
-      "instanceUpdatedDescription": "Instanz erfolgreich aktualisiert. Verbindungstest läuft im Hintergrund...",
-      "updateFailedDescription": "Aktualisieren der Instanz fehlgeschlagen",
       "instanceCreatedTitle": "Instanz erstellt",
-      "instanceCreatedDescription": "Instanz erfolgreich erstellt. Verbindungstest läuft im Hintergrund...",
       "createFailedDescription": "Erstellen der Instanz fehlgeschlagen"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "Der SSH-Zugriff auf die Dateien der Instanz wird nach dem Speichern in den Instanz-Einstellungen eingerichtet.",
     "addTitle": "Instanz hinzufügen",
     "addDescription": "Eine neue qBittorrent-Instanz konfigurieren",
-    "editTitle": "Instanz bearbeiten"
+    "advancedConnection": "Erweiterte Verbindungsoptionen"
   },
   "settingsButton": {
     "tooltip": "Instanz-Einstellungen"
   },
   "passwordBanner": {
     "title": "Passwort-Probleme erkannt",
-    "description": "Einige Instanzen können ihre gespeicherten Passwörter nicht entschlüsseln, vermutlich aufgrund einer Konfigurationsänderung. Prüfe die betroffenen Instanzen unten, um dieses Problem zu beheben."
+    "description": "Einige Instanzen können ihre gespeicherten Passwörter nicht entschlüsseln, vermutlich nach einer Konfigurationsänderung. Gib das Passwort jeder betroffenen Instanz erneut ein.",
+    "openSettings": "Passwörter erneut eingeben"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "Konfiguriere alle Einstellungen und Optionen für",
       "instanceNotAvailable": "Instanzdaten nicht verfügbar. Bitte schließe diesen Dialog und öffne ihn erneut.",
       "loadingFallback": "Wird geladen…",
-      "errorFallback": "Einstellungen konnten nicht geladen werden. Bitte versuche es erneut.",
       "retry": "Erneut versuchen",
-      "deleteDialog": {
-        "title": "Instanz löschen",
-        "description": "Bist du sicher, dass du \"{{name}}\" löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.",
-        "cancel": "Abbrechen",
-        "confirm": "Löschen"
-      },
       "actions": {
         "disableInstance": "Instanz deaktivieren",
         "enableInstance": "Instanz aktivieren",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Bereit",
+          "unpinned": "Schlüssel unbestätigt"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "SSH-Zugriff",
           "description": "Greife über SSH auf die Dateien dieser Instanz zu, wenn qui und qBittorrent auf verschiedenen Rechnern laufen"
         }
-      }
+      },
+      "filterPlaceholder": "Einstellungen auf diesem Tab filtern",
+      "filterEmpty": "Keine Einstellung auf diesem Tab passt zum Filter.",
+      "sectionCount_one": "{{count}} Einstellung",
+      "sectionCount_other": "{{count}} Einstellungen",
+      "unsavedChanges": "Nicht gespeicherte Änderungen",
+      "disabledFallback": "Aktiviere die Instanz, um ihre qBittorrent-Einstellungen zu ändern."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Instanzname",
-        "url": "URL",
-        "skipTlsVerification": "TLS-Überprüfung überspringen",
-        "skipTlsDescription": "Erlaubt Verbindungen zu qBittorrent-Instanzen, die selbstsignierte oder anderweitig nicht vertrauenswürdige Zertifikate verwenden.",
-        "localFilesystemAccess": "Lokaler Dateisystemzugriff",
-        "localFilesystemDescription": "Aktiviere dies, wenn qui auf die Download-Pfade dieser Instanz zugreifen kann (erforderlich für die Hardlink-Erkennung in Automatisierungen).",
-        "httpBasicAuth": "HTTP Basic Authentication",
-        "httpBasicAuthDescription": "Aktiviere dies, wenn dein qBittorrent hinter einem Reverse-Proxy mit Basic Auth läuft",
-        "username": "Benutzername",
-        "password": "Passwort",
-        "qbittorrentAuth": "qBittorrent-Authentifizierung",
-        "qbittorrentAuthDescription": "Wähle aus, wie qui sich bei qBittorrent authentifizieren soll."
-      },
       "placeholders": {
-        "instanceName": "z. B. Hauptserver",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Leer lassen, um das aktuelle beizubehalten",
-        "basicUsername": "Benutzername",
-        "basicPassword": "Passwort"
-      },
-      "validation": {
-        "nameRequired": "Instanzname ist erforderlich",
-        "passwordRequired": "Passwort erforderlich",
-        "apiKeyRequired": "Für die API-Key-Authentifizierung ist ein API-Key erforderlich"
+        "passwordKeepCurrent": "Leer lassen, um das aktuelle beizubehalten"
       },
       "toast": {
-        "missingCredentialsTitle": "Fehlende Anmeldedaten",
         "updatedTitle": "Instanz aktualisiert",
         "updatedDescription": "Instanz-Einstellungen erfolgreich aktualisiert.",
         "updateFailedTitle": "Aktualisierung fehlgeschlagen",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "Änderungen speichern",
-      "saving": "Wird gespeichert…"
+      "saveCount_one": "{{count}} Änderung speichern",
+      "saveCount_other": "{{count}} Änderungen speichern"
     },
     "speedLimits": {
       "downloadLimit": "Download-Limit",
@@ -1976,7 +1948,8 @@
       "i2pOutboundLength": "I2P-Länge ausgehend",
       "i2pInboundLengthVariance": "I2P-Längenvarianz eingehend",
       "i2pOutboundLengthVariance": "I2P-Längenvarianz ausgehend",
-      "optionValue": "Wert {{value}}"
+      "optionValue": "Wert {{value}}",
+      "sendTestEmailSaveFirst": "Aktiviere E-Mail-Benachrichtigungen und speichere sie, um eine Test-E-Mail zu senden."
     },
     "units": {
       "minutes": "Minuten"
@@ -1986,7 +1959,8 @@
       "allAddresses": "Alle Adressen",
       "allIPv4Addresses": "Alle IPv4-Adressen",
       "allIPv6Addresses": "Alle IPv6-Adressen",
-      "notAvailable": "(nicht verfügbar)"
+      "notAvailable": "(nicht verfügbar)",
+      "loadFailed": "qui konnte die Netzwerkschnittstellen dieser Instanz nicht auflisten, daher ist die Bindung schreibgeschützt."
     },
     "toast": {
       "saved": "Einstellungen gespeichert",
@@ -2023,7 +1997,8 @@
         "test": "Verbindung testen",
         "testing": "Wird getestet...",
         "confirm": "Host-Key bestätigen",
-        "replace": "Host-Key ersetzen"
+        "replace": "Host-Key ersetzen",
+        "confirming": "Wird bestätigt…"
       },
       "test": {
         "title": "Verbindung",
@@ -2080,14 +2055,19 @@
       "toast": {
         "saved": "SSH-Einstellungen gespeichert",
         "cleared": "SSH-Zugriff entfernt"
-      }
+      },
+      "removeDialog": {
+        "title": "SSH-Zugriff entfernen?",
+        "description": "qui löscht den gespeicherten Schlüssel. Um den SSH-Zugriff wiederherzustellen, füge den Schlüssel erneut ein.",
+        "confirm": "SSH-Zugriff entfernen"
+      },
+      "localOnNotNeeded": "Der lokale Dateizugriff ist aktiv, daher liest qui die Dateien dieser Instanz lokal und braucht keinen SSH-Zugriff."
     }
   },
   "backups": {
     "pageTitle": "Backups",
     "pageDescription": "Torrent-Backups für Ihre Instanzen verwalten",
     "selectInstancePlaceholder": "Instanz auswählen",
-    "loadingCapabilities": "Instanz-Fähigkeiten werden geladen...",
     "statusLabels": {
       "pending": "Ausstehend",
       "running": "Läuft",
@@ -2108,12 +2088,10 @@
     },
     "selection": {
       "checkingHeading": "Instanz-Kompatibilität wird geprüft",
-      "selectHeading": "Wähle eine Instanz, um Backups zu verwalten",
       "noCompatibleHeading": "Keine kompatiblen Instanzen gefunden",
       "connectHeading": "Verbinde eine qBittorrent-Instanz",
       "noInstancesDescription": "Keine qBittorrent-Instanzen konfiguriert. Füge zuerst eine Instanz hinzu, um die Backup-Funktion zu nutzen.",
       "checkingDescription": "Es wird geprüft, welche Instanzen Torrent-Backups unterstützen.",
-      "chooseDescription": "Wähle oben im Dropdown eine qBittorrent-Instanz, um ihre Backups anzusehen und zu verwalten.",
       "noCompatibleDescription": "Keine deiner qBittorrent-Instanzen unterstützt bisher Torrent-Backups. Aktualisiere auf qBittorrent 4.5.0+ (Web API 2.8.11+), um diese Funktion zu aktivieren.",
       "goToInstances": "Zu den Instanzen"
     },
@@ -2237,7 +2215,19 @@
       "includedAllToast": "Alle Torrents einbezogen",
       "dryRunCompleted": "Wiederherstellungs-Probelauf abgeschlossen",
       "executed": "Wiederherstellung ausgeführt",
-      "failedToExecute": "Wiederherstellung fehlgeschlagen"
+      "failedToExecute": "Wiederherstellung fehlgeschlagen",
+      "applying": "{{add}} hinzufügen, {{update}} aktualisieren, {{delete}} entfernen…",
+      "addOptions": "Für hinzugefügte Torrents",
+      "planSummary": "{{add}} hinzufügen, {{update}} aktualisieren, {{delete}} entfernen",
+      "planLoadingSummary_one": "{{kind}}-Backup vom {{date}} mit {{count}} Torrent. Wiederherstellungsplan wird erstellt…",
+      "planLoadingSummary_other": "{{kind}}-Backup vom {{date}} mit {{count}} Torrents. Wiederherstellungsplan wird erstellt…",
+      "confirm": {
+        "title": "Aus diesem Backup wiederherstellen?",
+        "description": "Der Modus {{mode}} ändert die Torrents in qBittorrent sofort. Ein Probelauf zeigt denselben Plan, ohne etwas zu ändern.",
+        "completeDeletes_one": "Der vollständige Modus entfernt {{count}} Torrent, der nicht in diesem Backup ist, aus qBittorrent. Seine Dateien bleiben auf der Festplatte.",
+        "completeDeletes_other": "Der vollständige Modus entfernt {{count}} Torrents, die nicht in diesem Backup sind, aus qBittorrent. Ihre Dateien bleiben auf der Festplatte.",
+        "action": "Wiederherstellen: {{add}} hinzufügen, {{update}} aktualisieren, {{delete}} entfernen"
+      }
     },
     "import": {
       "title": "Backup importieren",
@@ -2253,15 +2243,12 @@
     "history": {
       "title": "Backup-Verlauf",
       "deleteAll": "Alle löschen",
-      "delete": "Löschen",
       "cancel": "Abbrechen",
       "deleteAllTitle": "Alle Backups löschen?",
       "deleteAllDescription": "Dies entfernt jedes gespeicherte Backup-Archiv und Manifest für diese Instanz. Diese Aktion kann nicht rückgängig gemacht werden.",
       "deleteOneTitle": "Backup löschen?",
       "deleteOneDescription": "Dies entfernt das Backup-Archiv und Manifest von der Festplatte. Diese Aktion kann nicht rückgängig gemacht werden.",
-      "queueBackup": "Backup einreihen",
       "restoreFromLatest": "Vom neuesten wiederherstellen",
-      "loading": "Backups werden geladen...",
       "noBackupsOnPage": "Keine Backups auf dieser Seite. Nutze die Seitennavigation, um zurückzugehen.",
       "noBackupsYet": "Es wurden noch keine Backups erstellt.",
       "paginationSummary": "Seite {{page}} • {{count}} Backup angezeigt",
@@ -2282,7 +2269,12 @@
         "restoreFromBackup": "Torrents aus diesem Backup wiederherstellen",
         "downloadBackup": "Backup-Archiv herunterladen",
         "downloadUnavailable": "Download nicht verfügbar",
-        "deleteBackup": "Dieses Backup löschen"
+        "deleteBackup": "Dieses Backup löschen",
+        "downloadUnavailableReason": {
+          "running": "Das Backup läuft noch",
+          "empty": "Dieses Backup enthält keine Torrents",
+          "failed": "Dieses Backup wurde nicht abgeschlossen"
+        }
       },
       "downloadFormats": {
         "zip": "Als ZIP herunterladen",
@@ -2291,13 +2283,14 @@
         "tarBr": "Als TAR.BR herunterladen",
         "tarXz": "Als TAR.XZ herunterladen",
         "tar": "Als TAR herunterladen"
-      }
+      },
+      "deleteAllConfirm": "Alle Backups löschen",
+      "deleteOneConfirm": "Backup löschen"
     },
     "manifest": {
       "title": "Backup-Manifest",
       "runDescription": "Lauf #{{id}}",
       "emptyDescription": "Wähle ein Backup, um sein Manifest anzusehen",
-      "loading": "Manifest wird geladen...",
       "torrentsCount": "Torrents: {{count}}",
       "categoriesCount": "Kategorien: {{count}}",
       "tagsCount": "Tags: {{count}}",
@@ -2317,7 +2310,8 @@
         "tags": "Tags",
         "size": "Größe",
         "cachedTorrent": "Zwischengespeichertes Torrent"
-      }
+      },
+      "showFewer": "Weniger anzeigen"
     },
     "toasts": {
       "settingsUpdated": "Backup-Einstellungen aktualisiert",
@@ -2326,9 +2320,7 @@
       "settingsAppliedPartial": "Auf {{applied}}/{{total}} Instanzen angewendet",
       "backupQueued": "Backup eingereiht",
       "failedToQueueBackup": "Backup konnte nicht eingereiht werden",
-      "backupDeleted": "Backup-Lauf gelöscht",
       "failedToDeleteBackup": "Backup-Lauf konnte nicht gelöscht werden",
-      "allBackupsDeleted": "Alle Backups gelöscht",
       "failedToDeleteBackups": "Backups konnten nicht gelöscht werden"
     }
   },

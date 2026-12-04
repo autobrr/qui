@@ -4,7 +4,8 @@
     "status": {
       "disabled": "비활성화됨",
       "connected": "연결됨",
-      "disconnected": "연결 끊김"
+      "disconnected": "연결 끊김",
+      "connecting": "연결 중…"
     },
     "tooltips": {
       "moveUp": "위로 이동",
@@ -19,18 +20,13 @@
       "title": "인스턴스 삭제",
       "description": "\"{{name}}\"을(를) 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
       "cancel": "취소",
-      "confirm": "삭제"
+      "confirm": "{{name}} 삭제"
     },
     "toast": {
-      "instanceDisabledTitle": "인스턴스 비활성화됨",
       "testSuccessTitle": "연결 테스트 성공",
       "testSuccessDescription": "qBittorrent 인스턴스에 성공적으로 연결되었습니다",
       "testFailedTitle": "연결 테스트 실패",
       "testFailedDescription": "qBittorrent 인스턴스에 연결할 수 없습니다",
-      "connectionFailed": "연결 실패",
-      "instanceEnabledTitle": "인스턴스 활성화됨",
-      "instanceEnabledDescription": "qui가 이 qBittorrent 인스턴스에 다시 연결합니다.",
-      "instanceDisabledDescription": "qui가 이 qBittorrent 인스턴스에 도달하려는 시도를 중지합니다.",
       "statusUpdateFailedTitle": "상태 업데이트 실패",
       "statusUpdateFailedDescription": "인스턴스 상태를 업데이트하지 못했습니다",
       "instanceDeletedTitle": "인스턴스 삭제됨",
@@ -49,7 +45,8 @@
       "authentication": "인증",
       "ban": "차단",
       "api": "API"
-    }
+    },
+    "editConnection": "연결 편집…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "API 키가 필요합니다"
     },
     "buttons": {
-      "updateInstance": "인스턴스 업데이트",
       "addInstance": "인스턴스 추가"
     },
     "toast": {
-      "instanceUpdatedTitle": "인스턴스 업데이트됨",
-      "instanceUpdatedDescription": "인스턴스가 업데이트되었습니다. 백그라운드에서 연결 테스트 중...",
-      "updateFailedDescription": "인스턴스를 업데이트하지 못했습니다",
       "instanceCreatedTitle": "인스턴스 생성됨",
-      "instanceCreatedDescription": "인스턴스가 생성되었습니다. 백그라운드에서 연결 테스트 중...",
       "createFailedDescription": "인스턴스를 생성하지 못했습니다"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "인스턴스 파일에 대한 SSH 접근은 저장 후 인스턴스 설정에서 구성합니다.",
     "addTitle": "인스턴스 추가",
     "addDescription": "새 qBittorrent 인스턴스를 구성합니다",
-    "editTitle": "인스턴스 편집"
+    "advancedConnection": "고급 연결 옵션"
   },
   "settingsButton": {
     "tooltip": "인스턴스 설정"
   },
   "passwordBanner": {
     "title": "비밀번호 문제 감지됨",
-    "description": "일부 인스턴스가 구성 변경으로 인해 저장된 비밀번호를 해독할 수 없습니다. 이 문제를 해결하려면 아래의 영향받는 인스턴스를 확인하세요."
+    "description": "일부 인스턴스가 구성 변경 이후 저장된 비밀번호를 해독할 수 없습니다. 영향을 받는 각 인스턴스의 비밀번호를 다시 입력하세요.",
+    "openSettings": "비밀번호 다시 입력"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "다음에 대한 모든 설정 및 환경설정 구성:",
       "instanceNotAvailable": "인스턴스 데이터를 사용할 수 없습니다. 이 대화 상자를 닫았다가 다시 여세요.",
       "loadingFallback": "불러오는 중...",
-      "errorFallback": "설정을 불러오지 못했습니다. 다시 시도해 주세요.",
       "retry": "다시 시도",
-      "deleteDialog": {
-        "title": "인스턴스 삭제",
-        "description": "\"{{name}}\"을(를) 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
-        "cancel": "취소",
-        "confirm": "삭제"
-      },
       "actions": {
         "disableInstance": "인스턴스 비활성화",
         "enableInstance": "인스턴스 활성화",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "준비됨",
+          "unpinned": "키 미확인"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "SSH 접근",
           "description": "qui와 qBittorrent가 서로 다른 머신에서 실행될 때 SSH로 이 인스턴스의 파일에 접근합니다"
         }
-      }
+      },
+      "filterPlaceholder": "이 탭의 설정 필터",
+      "filterEmpty": "이 탭에서 필터와 일치하는 설정이 없습니다.",
+      "sectionCount_one": "설정 {{count}}개",
+      "sectionCount_other": "설정 {{count}}개",
+      "unsavedChanges": "저장되지 않은 변경 사항",
+      "disabledFallback": "qBittorrent 설정을 변경하려면 인스턴스를 활성화하세요."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "인스턴스 이름",
-        "url": "URL",
-        "skipTlsVerification": "TLS 검증 건너뛰기",
-        "skipTlsDescription": "자체 서명되었거나 신뢰할 수 없는 인증서를 사용하는 qBittorrent 인스턴스에 대한 연결을 허용합니다.",
-        "localFilesystemAccess": "로컬 파일시스템 접근",
-        "localFilesystemDescription": "qui가 이 인스턴스의 다운로드 경로에 접근할 수 있으면 활성화하세요(자동화의 하드링크 감지에 필요).",
-        "httpBasicAuth": "HTTP 기본 인증",
-        "httpBasicAuthDescription": "qBittorrent이 기본 인증이 있는 리버스 프록시 뒤에 있으면 활성화하세요",
-        "username": "사용자 이름",
-        "password": "비밀번호",
-        "qbittorrentAuth": "qBittorrent 인증",
-        "qbittorrentAuthDescription": "qui가 qBittorrent에 인증하는 방식을 선택하세요."
-      },
       "placeholders": {
-        "instanceName": "예: 메인 서버",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "현재 값을 유지하려면 비워 두기",
-        "basicUsername": "사용자 이름",
-        "basicPassword": "비밀번호"
-      },
-      "validation": {
-        "nameRequired": "인스턴스 이름은 필수입니다",
-        "passwordRequired": "비밀번호 필요",
-        "apiKeyRequired": "API 키 인증에는 API 키가 필요합니다"
+        "passwordKeepCurrent": "현재 값을 유지하려면 비워 두기"
       },
       "toast": {
-        "missingCredentialsTitle": "자격 증명 누락",
         "updatedTitle": "인스턴스 업데이트됨",
         "updatedDescription": "인스턴스 설정이 업데이트되었습니다.",
         "updateFailedTitle": "업데이트 실패",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "변경 사항 저장",
-      "saving": "저장 중..."
+      "saveCount_one": "변경 사항 {{count}}개 저장",
+      "saveCount_other": "변경 사항 {{count}}개 저장"
     },
     "speedLimits": {
       "downloadLimit": "다운로드 제한",
@@ -1933,7 +1905,8 @@
       "i2pOutboundLength": "I2P 아웃바운드 길이",
       "i2pInboundLengthVariance": "I2P 인바운드 길이 편차",
       "i2pOutboundLengthVariance": "I2P 아웃바운드 길이 편차",
-      "optionValue": "값 {{value}}"
+      "optionValue": "값 {{value}}",
+      "sendTestEmailSaveFirst": "테스트 이메일을 보내려면 이메일 알림을 켜고 저장하세요."
     },
     "units": {
       "minutes": "분"
@@ -1943,7 +1916,8 @@
       "allAddresses": "모든 주소",
       "allIPv4Addresses": "모든 IPv4 주소",
       "allIPv6Addresses": "모든 IPv6 주소",
-      "notAvailable": "(사용할 수 없음)"
+      "notAvailable": "(사용할 수 없음)",
+      "loadFailed": "qui가 이 인스턴스의 네트워크 인터페이스를 불러오지 못해 바인딩은 읽기 전용입니다."
     },
     "toast": {
       "saved": "환경 설정을 저장했습니다",
@@ -1980,7 +1954,8 @@
         "test": "연결 테스트",
         "testing": "테스트 중...",
         "confirm": "호스트 키 확인",
-        "replace": "호스트 키 교체"
+        "replace": "호스트 키 교체",
+        "confirming": "확인 중…"
       },
       "test": {
         "title": "연결",
@@ -2037,14 +2012,19 @@
       "toast": {
         "saved": "SSH 설정이 저장되었습니다",
         "cleared": "SSH 접근이 제거되었습니다"
-      }
+      },
+      "removeDialog": {
+        "title": "SSH 접근을 제거할까요?",
+        "description": "qui가 저장된 키를 삭제합니다. SSH 접근을 복구하려면 키를 다시 붙여넣으세요.",
+        "confirm": "SSH 접근 제거"
+      },
+      "localOnNotNeeded": "로컬 파일 접근이 켜져 있으므로 qui는 이 인스턴스의 파일을 로컬에서 읽으며 SSH 접근이 필요하지 않습니다."
     }
   },
   "backups": {
     "pageTitle": "백업",
     "pageDescription": "인스턴스의 토렌트 백업을 관리합니다",
     "selectInstancePlaceholder": "인스턴스 선택",
-    "loadingCapabilities": "인스턴스 기능 불러오는 중...",
     "statusLabels": {
       "pending": "대기 중",
       "running": "실행 중",
@@ -2065,12 +2045,10 @@
     },
     "selection": {
       "checkingHeading": "인스턴스 호환성 확인 중",
-      "selectHeading": "백업을 관리할 인스턴스를 선택하세요",
       "noCompatibleHeading": "호환되는 인스턴스를 찾을 수 없습니다",
       "connectHeading": "qBittorrent 인스턴스 연결",
       "noInstancesDescription": "구성된 qBittorrent 인스턴스가 없습니다. 백업 기능을 사용하려면 먼저 인스턴스를 추가하세요.",
       "checkingDescription": "어떤 인스턴스가 토렌트 백업을 지원하는지 확인 중입니다.",
-      "chooseDescription": "위의 드롭다운에서 qBittorrent 인스턴스를 선택하여 백업을 보고 관리하세요.",
       "noCompatibleDescription": "아직 토렌트 백업을 지원하는 qBittorrent 인스턴스가 없습니다. 이 기능을 사용하려면 qBittorrent 4.5.0+(Web API 2.8.11+)로 업그레이드하세요.",
       "goToInstances": "인스턴스로 이동"
     },
@@ -2193,7 +2171,19 @@
       "includedAllToast": "모든 토렌트를 포함했습니다",
       "dryRunCompleted": "복원 모의 실행이 완료되었습니다",
       "executed": "복원이 실행되었습니다",
-      "failedToExecute": "복원을 실행하지 못했습니다"
+      "failedToExecute": "복원을 실행하지 못했습니다",
+      "applying": "{{add}}개 추가, {{update}}개 업데이트, {{delete}}개 제거 중…",
+      "addOptions": "추가되는 토렌트",
+      "planSummary": "추가 {{add}}개, 업데이트 {{update}}개, 제거 {{delete}}개",
+      "planLoadingSummary_one": "{{date}}의 {{kind}} 백업, 토렌트 {{count}}개. 복원 계획을 만드는 중…",
+      "planLoadingSummary_other": "{{date}}의 {{kind}} 백업, 토렌트 {{count}}개. 복원 계획을 만드는 중…",
+      "confirm": {
+        "title": "이 백업으로 복원할까요?",
+        "description": "{{mode}} 모드는 지금 qBittorrent의 토렌트를 변경합니다. 시험 실행은 아무것도 바꾸지 않고 같은 계획을 보여 줍니다.",
+        "completeDeletes_one": "전체 모드는 이 백업에 없는 토렌트 {{count}}개를 qBittorrent에서 제거합니다. 파일은 디스크에 남습니다.",
+        "completeDeletes_other": "전체 모드는 이 백업에 없는 토렌트 {{count}}개를 qBittorrent에서 제거합니다. 파일은 디스크에 남습니다.",
+        "action": "복원: {{add}}개 추가, {{update}}개 업데이트, {{delete}}개 제거"
+      }
     },
     "import": {
       "title": "백업 가져오기",
@@ -2209,15 +2199,12 @@
     "history": {
       "title": "백업 기록",
       "deleteAll": "모두 삭제",
-      "delete": "삭제",
       "cancel": "취소",
       "deleteAllTitle": "모든 백업을 삭제하시겠습니까?",
       "deleteAllDescription": "이 인스턴스에 저장된 모든 백업 아카이브와 매니페스트가 제거됩니다. 이 작업은 취소할 수 없습니다.",
       "deleteOneTitle": "백업을 삭제하시겠습니까?",
       "deleteOneDescription": "디스크에서 백업 아카이브와 매니페스트가 제거됩니다. 이 작업은 취소할 수 없습니다.",
-      "queueBackup": "백업 대기열에 추가",
       "restoreFromLatest": "최신 백업에서 복원",
-      "loading": "백업 불러오는 중...",
       "noBackupsOnPage": "이 페이지에 백업이 없습니다. 페이지 매김을 사용하여 돌아가세요.",
       "noBackupsYet": "아직 생성된 백업이 없습니다.",
       "paginationSummary": "{{page}}페이지 • 백업 {{count}}개 표시",
@@ -2238,7 +2225,12 @@
         "restoreFromBackup": "이 백업에서 토렌트 복원",
         "downloadBackup": "백업 아카이브 다운로드",
         "downloadUnavailable": "다운로드 사용 불가",
-        "deleteBackup": "이 백업 삭제"
+        "deleteBackup": "이 백업 삭제",
+        "downloadUnavailableReason": {
+          "running": "백업이 아직 실행 중입니다",
+          "empty": "이 백업에는 토렌트가 없습니다",
+          "failed": "이 백업은 완료되지 않았습니다"
+        }
       },
       "downloadFormats": {
         "zip": "ZIP으로 다운로드",
@@ -2247,13 +2239,14 @@
         "tarBr": "TAR.BR로 다운로드",
         "tarXz": "TAR.XZ로 다운로드",
         "tar": "TAR로 다운로드"
-      }
+      },
+      "deleteAllConfirm": "모든 백업 삭제",
+      "deleteOneConfirm": "백업 삭제"
     },
     "manifest": {
       "title": "백업 매니페스트",
       "runDescription": "실행 #{{id}}",
       "emptyDescription": "매니페스트를 보려면 백업을 선택하세요",
-      "loading": "매니페스트 불러오는 중...",
       "torrentsCount": "토렌트: {{count}}",
       "categoriesCount": "카테고리: {{count}}",
       "tagsCount": "태그: {{count}}",
@@ -2273,7 +2266,8 @@
         "tags": "태그",
         "size": "크기",
         "cachedTorrent": "캐시된 토렌트"
-      }
+      },
+      "showFewer": "간단히 보기"
     },
     "toasts": {
       "settingsUpdated": "백업 설정이 업데이트되었습니다",
@@ -2282,9 +2276,7 @@
       "settingsAppliedPartial": "{{total}}개 인스턴스 중 {{applied}}개에 적용됨",
       "backupQueued": "백업이 대기열에 추가되었습니다",
       "failedToQueueBackup": "백업을 대기열에 추가하지 못했습니다",
-      "backupDeleted": "백업 실행이 삭제되었습니다",
       "failedToDeleteBackup": "백업 실행을 삭제하지 못했습니다",
-      "allBackupsDeleted": "모든 백업을 삭제했습니다",
       "failedToDeleteBackups": "백업을 삭제하지 못했습니다"
     }
   },

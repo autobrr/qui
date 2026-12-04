@@ -61,7 +61,8 @@
     "icons": {
       "title": "Icones de les instàncies",
       "description": "Tria com es mostren les instàncies a la barra lateral i als menús."
-    }
+    },
+    "testDisabledReason": "Activa la instància per provar-la"
   },
   "integrations": {
     "title": "Sonarr i Radarr",

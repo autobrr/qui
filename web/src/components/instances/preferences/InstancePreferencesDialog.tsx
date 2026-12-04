@@ -3,18 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { DeleteHistoryCheckbox } from "@/components/instances/DeleteHistoryCheckbox"
-import { CrossSeedDeleteNotice, useCrossSeedDeleteCheck } from "@/components/cross-seed/RouteProtectionConfirm"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { DeleteInstanceDialog } from "@/components/instances/DeleteInstanceDialog"
+import { FormPlaceholder } from "@/components/kit/Placeholder"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
@@ -24,14 +15,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TruncatedText } from "@/components/ui/truncated-text"
-import { useInstances } from "@/hooks/useInstances"
+import { valuesOf } from "@/hooks/useInstancePreferences"
+import { useInstances, useInstancesChecking } from "@/hooks/useInstances"
 import { formatErrorMessage } from "@/lib/format-error-message"
+import { instanceConnection, type InstanceConnection } from "@/lib/instances"
 import { cn } from "@/lib/utils"
 import type { Instance, PreferenceField } from "@/types"
 import { Cog, Download, Gauge, Globe, KeyRound, MoreVertical, Power, Radar, RefreshCw, Rss, Server, Settings, SlidersHorizontal, Trash2, Wifi, type LucideIcon } from "lucide-react"
-import { lazy, Suspense, useState } from "react"
+import { lazy, Suspense, useReducer, useState } from "react"
 
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -39,9 +33,21 @@ import { toast } from "sonner"
 import { InstanceSettingsPanel } from "./InstanceSettingsPanel"
 import { InstanceSSHPanel } from "./InstanceSSHPanel"
 import { preferenceTabLabels } from "./labels"
-import { preferenceTabsOf, usePreferenceView } from "./preferenceView"
+import { changedTabs, changedValues, draftOf, preferenceDraftReducer, type PreferenceValues } from "./preferenceDraft"
+import { loadPreferencesForm, PREFERENCE_VIEW_FRESH_MS, preferenceTabsOf, usePreferenceView } from "./preferenceView"
 
-const PreferencesForm = lazy(() => import("./PreferencesForm").then(m => ({ default: m.PreferencesForm })))
+const PreferencesForm = lazy(() => loadPreferencesForm().then(m => ({ default: m.PreferencesForm })))
+
+const NO_VALUES: PreferenceValues = {}
+
+const OWN_TABS = new Set(["instance", "ssh"])
+
+const CONNECTION_BADGE = {
+  off: { variant: "outline", labelKey: "card.status.disabled" },
+  connecting: { variant: "warning", labelKey: "card.status.connecting" },
+  connected: { variant: "success", labelKey: "card.status.connected" },
+  disconnected: { variant: "destructive", labelKey: "card.status.disconnected" },
+} as const satisfies Record<InstanceConnection, { variant: "outline" | "warning" | "success" | "destructive"; labelKey: string }>
 
 const TAB_ICONS: Record<PreferenceField["tab"], LucideIcon> = {
   behavior: SlidersHorizontal,
@@ -63,14 +69,53 @@ interface InstancePreferencesDialogProps {
   defaultTab?: string
 }
 
-function PreferenceTabs({ instanceId, instance, defaultTab }: { instanceId: number; instance?: Instance; defaultTab?: string }) {
+interface PreferenceTabsProps {
+  instanceId: number
+  instance?: Instance
+  defaultTab?: string
+  onEnable: (then: () => void) => void
+}
+
+function PreferenceTabs({ instanceId, instance, defaultTab, onEnable }: PreferenceTabsProps) {
   const { t } = useTranslation("instances")
   const view = usePreferenceView(instanceId)
-  const fields = view.data
+  const [openedAt] = useState(Date.now)
+  const [tab, setTab] = useState(defaultTab ?? "instance")
+  const [draft, dispatch] = useReducer(preferenceDraftReducer, null)
+  const fields = view.data && view.dataUpdatedAt >= openedAt - PREFERENCE_VIEW_FRESH_MS ? view.data : undefined
   const tabs = fields ? preferenceTabsOf(fields) : []
+  const start = fields ? valuesOf(fields) : NO_VALUES
+  const current = draftOf(draft, start)
+  const dirtyTabs = fields ? changedTabs(fields, changedValues(current)) : new Set<string>()
+  const failed = !fields && view.isError
+  const instanceOff = instance?.isActive === false
+
+  const failure = failed && (instanceOff ? (
+    <span className="flex shrink-0 items-center gap-2 px-2 text-xs text-muted-foreground sm:text-sm" role="alert">
+      {t("preferences.dialog.disabledFallback")}
+      <Button variant="ghost" size="sm" onClick={() => onEnable(() => void view.refetch())}>
+        <Power />
+        {t("preferences.dialog.actions.enableInstance")}
+      </Button>
+    </span>
+  ) : (
+    <span className="flex shrink-0 items-center gap-2 px-2 text-xs text-muted-foreground sm:text-sm" role="alert">
+      {formatErrorMessage(view.error?.message)}
+      <Button variant="ghost" size="sm" pending={view.isFetching} onClick={() => view.refetch()}>
+        <RefreshCw />
+        {t("preferences.dialog.retry")}
+      </Button>
+    </span>
+  ))
+
+  const placeholder = !OWN_TABS.has(tab) && (
+    <TabsContent value={tab} className="mt-6 flex min-h-0 flex-1 flex-col overflow-hidden">
+      {failed ? <div className="py-8">{failure}</div> : <FormPlaceholder fields={6} className="md:pr-4" />}
+    </TabsContent>
+  )
 
   return (
-    <Tabs defaultValue={defaultTab ?? "instance"} className="flex w-full min-h-0 flex-1 flex-col">
+    <Tabs value={tab} onValueChange={setTab} className="flex w-full min-h-0 flex-1 flex-col">
       <div className="relative shrink-0">
         <TabsList className="flex w-full justify-start overflow-x-auto h-11 sm:h-9">
           <TabsTrigger value="instance" className={cn("flex items-center gap-1.5 shrink-0", tabs.length === 0 && "flex-none")}>
@@ -80,6 +125,11 @@ function PreferenceTabs({ instanceId, instance, defaultTab }: { instanceId: numb
           <TabsTrigger value="ssh" className={cn("flex items-center gap-1.5 shrink-0", tabs.length === 0 && "flex-none")}>
             <KeyRound className="h-4 w-4" />
             <span className="text-xs sm:text-sm">{t("preferences.dialog.tabs.ssh")}</span>
+            {instance?.sshUsername && (
+              <Badge size="sm" variant={instance.sshHostKeyPinned ? "success" : "warning"}>
+                {instance.sshHostKeyPinned ? t("preferences.dialog.tabs.sshState.ready") : t("preferences.dialog.tabs.sshState.unpinned")}
+              </Badge>
+            )}
           </TabsTrigger>
           <div className="h-6 w-px bg-muted-foreground/50 mx-1 sm:mx-2 self-center shrink-0" />
           {tabs.map(tab => {
@@ -88,20 +138,24 @@ function PreferenceTabs({ instanceId, instance, defaultTab }: { instanceId: numb
               <TabsTrigger key={tab} value={tab} className="flex items-center gap-1.5 shrink-0">
                 <Icon className="h-4 w-4" />
                 <span className="text-xs sm:text-sm">{t(preferenceTabLabels[tab].labelKey)}</span>
+                {dirtyTabs.has(tab) && (
+                  <>
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+                    <span className="sr-only">{t("preferences.dialog.unsavedChanges")}</span>
+                  </>
+                )}
               </TabsTrigger>
             )
           })}
-          {!fields && (view.isError ? (
-            <span className="flex shrink-0 items-center gap-2 px-2 text-xs text-muted-foreground sm:text-sm" role="alert">
-              {t("preferences.dialog.errorFallback")}
-              <Button variant="ghost" size="sm" onClick={() => view.refetch()}>
-                <RefreshCw className="mr-2 h-4 w-4" />
-                {t("preferences.dialog.retry")}
-              </Button>
-            </span>
-          ) : (
-            <span className="shrink-0 px-2 text-xs text-muted-foreground sm:text-sm" role="status">
-              {t("preferences.dialog.loadingFallback")}
+          {!fields && (failed ? failure : (
+            <span className="flex shrink-0 items-center gap-6 px-3" role="status" aria-label={t("preferences.dialog.loadingFallback")}>
+              <Skeleton className="h-3.5 w-16" />
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-3.5 w-14" />
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-3.5 w-10" />
+              <Skeleton className="h-3.5 w-16" />
             </span>
           ))}
         </TabsList>
@@ -114,7 +168,7 @@ function PreferenceTabs({ instanceId, instance, defaultTab }: { instanceId: numb
         </div>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {instance ? (
-            <InstanceSettingsPanel instance={instance} />
+            <InstanceSettingsPanel key={instance.id} instance={instance} />
           ) : (
             <p className="text-sm text-muted-foreground py-8 text-center">
               {t("preferences.dialog.instanceNotAvailable")}
@@ -139,11 +193,17 @@ function PreferenceTabs({ instanceId, instance, defaultTab }: { instanceId: numb
         </div>
       </TabsContent>
 
-      {fields && (
-        <Suspense>
-          <PreferencesForm key={instanceId} instanceId={instanceId} fields={fields} />
-        </Suspense>
-      )}
+      <Suspense fallback={placeholder}>
+        <PreferencesForm
+          key={instanceId}
+          instanceId={instanceId}
+          fields={fields}
+          placeholder={placeholder}
+          draft={current}
+          onChange={(key, value) => fields && dispatch({ type: "set", key, value, fields, start })}
+          onSaved={(changed) => dispatch({ type: "saved", changed, start })}
+        />
+      </Suspense>
     </Tabs>
   )
 }
@@ -157,55 +217,22 @@ export function InstancePreferencesDialog({
   defaultTab,
 }: InstancePreferencesDialogProps) {
   const { t } = useTranslation("instances")
-  const {
-    instances,
-    deleteInstance,
-    setInstanceStatus,
-    isDeleting,
-    isUpdatingStatus,
-    updatingStatusId,
-  } = useInstances()
-  const currentInstance = instances?.find(i => i.id === instanceId) ?? instance
+  const { instances, setInstanceStatus, isDeleting, isUpdatingStatus, updatingStatusId } = useInstances()
+  const checking = useInstancesChecking()
+  const listed = instances?.find(i => i.id === instanceId)
+  const currentInstance = listed ?? instance
   const displayInstanceName = currentInstance?.name ?? instanceName
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [deleteHistory, setDeleteHistory] = useState(false)
-  const deleteCheck = useCrossSeedDeleteCheck(instanceId, showDeleteDialog)
-  const handleDeleted = () => {
-    onOpenChange(false)
-  }
+  const [removal, setRemoval] = useState({ open: false, session: 0 })
+  const connection = listed && instanceConnection(listed, checking.has(listed.id))
 
-  const handleToggleStatus = () => {
+  const setActive = (isActive: boolean, then?: () => void) => {
     if (!currentInstance) return
-    const nextState = !currentInstance.isActive
-    setInstanceStatus({ id: currentInstance.id, isActive: nextState }, {
-      onSuccess: () => {
-        toast.success(nextState ? t("card.toast.instanceEnabledTitle") : t("card.toast.instanceDisabledTitle"), {
-          description: nextState ? t("card.toast.instanceEnabledDescription") : t("card.toast.instanceDisabledDescription"),
-        })
-      },
+    setInstanceStatus({ id: currentInstance.id, isActive }, {
+      onSuccess: () => then?.(),
       onError: (error) => {
         toast.error(t("card.toast.statusUpdateFailedTitle"), {
           description: error instanceof Error ? formatErrorMessage(error.message) : t("card.toast.statusUpdateFailedDescription"),
         })
-      },
-    })
-  }
-
-  const handleDelete = () => {
-    if (!currentInstance) return
-    deleteInstance({ id: currentInstance.id, name: currentInstance.name, deleteHistory }, {
-      onSuccess: () => {
-        toast.success(t("card.toast.instanceDeletedTitle"), {
-          description: t("card.toast.instanceDeletedDescription", { name: currentInstance.name }),
-        })
-        setShowDeleteDialog(false)
-        handleDeleted()
-      },
-      onError: (error) => {
-        toast.error(t("card.toast.deleteFailedTitle"), {
-          description: error instanceof Error ? formatErrorMessage(error.message) : t("card.toast.deleteFailedDescription"),
-        })
-        setShowDeleteDialog(false)
       },
     })
   }
@@ -234,7 +261,7 @@ export function InstancePreferencesDialog({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
                     <DropdownMenuItem
-                      onClick={handleToggleStatus}
+                      onClick={() => setActive(!currentInstance.isActive)}
                       disabled={isStatusUpdating}
                     >
                       <Power className={cn("mr-2 h-4 w-4", !currentInstance.isActive && "text-destructive")} />
@@ -242,10 +269,7 @@ export function InstancePreferencesDialog({
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      onClick={() => {
-                        setDeleteHistory(false)
-                        setShowDeleteDialog(true)
-                      }}
+                      onClick={() => setRemoval(previous => ({ open: true, session: previous.session + 1 }))}
                       disabled={isDeleting}
                       className="text-destructive"
                     >
@@ -256,37 +280,29 @@ export function InstancePreferencesDialog({
                 </DropdownMenu>
               )}
             </DialogTitle>
-            <DialogDescription>
-              {t("preferences.dialog.configureDescription")} <strong><TruncatedText className="max-w-xs inline-block align-bottom">{displayInstanceName}</TruncatedText></strong>
+            <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>
+                {t("preferences.dialog.configureDescription")} <strong><TruncatedText className="max-w-xs inline-block align-bottom">{displayInstanceName}</TruncatedText></strong>
+              </span>
+              {connection && (
+                <Badge size="sm" variant={CONNECTION_BADGE[connection].variant}>{t(CONNECTION_BADGE[connection].labelKey)}</Badge>
+              )}
             </DialogDescription>
           </DialogHeader>
 
-          <PreferenceTabs instanceId={instanceId} instance={currentInstance} defaultTab={defaultTab} />
+          <PreferenceTabs key={instanceId} instanceId={instanceId} instance={currentInstance} defaultTab={defaultTab} onEnable={(then) => setActive(true, then)} />
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("preferences.dialog.deleteDialog.title")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("preferences.dialog.deleteDialog.description", { name: displayInstanceName })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <CrossSeedDeleteNotice check={deleteCheck} />
-          <DeleteHistoryCheckbox checked={deleteHistory} onCheckedChange={setDeleteHistory} disabled={isDeleting} />
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("preferences.dialog.deleteDialog.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              variant="destructive"
-              disabled={isDeleting || deleteCheck.pending}
-            >
-              {t("preferences.dialog.deleteDialog.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {currentInstance && removal.session > 0 && (
+        <DeleteInstanceDialog
+          key={removal.session}
+          instance={{ id: currentInstance.id, name: displayInstanceName }}
+          open={removal.open}
+          onOpenChange={(next) => setRemoval(previous => ({ ...previous, open: next }))}
+          onDeleted={() => onOpenChange(false)}
+        />
+      )}
     </>
   )
 }

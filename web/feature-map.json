@@ -306,6 +306,17 @@
     }
   },
   "dialogs": {
+    "web/src/components/backups/RestoreConfirmDialog.tsx#RestoreConfirmDialog": {
+      "routes": [
+        "/_authenticated/backups"
+      ],
+      "steps": [
+        "Open /backups, pick an instance in the instance picker, and click \"Restore from latest\" above the backup history. The dialog \"Restore backup\" shows the plan: the torrents, categories, and tags that the restore adds, updates, or removes.",
+        "Turn off \"Dry run\". The button \"Run dry-run\" becomes \"Execute restore\".",
+        "Click \"Execute restore\". The question \"Restore from this backup?\" names the mode. In Complete mode it also counts the torrents that the restore deletes.",
+        "Click \"Restore: add N, update N, remove N\". A toast says \"Restore executed\" and \"Last execution\" in the dialog shows the counts. \"Cancel\" closes the question and changes nothing."
+      ]
+    },
     "web/src/components/command-palette/CommandPaletteContent.tsx#CommandPaletteContent": {
       "routes": [
         "/_authenticated"
@@ -555,7 +566,10 @@
     },
     "web/src/components/kit/ConfirmDialog.tsx#ConfirmDialog": {
       "routes": [
+        "/_authenticated",
         "/_authenticated/cross-seed",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
         "/_authenticated/rss",
         "/_authenticated/search",
         "/_authenticated/settings",

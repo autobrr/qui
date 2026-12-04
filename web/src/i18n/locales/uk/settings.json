@@ -61,7 +61,8 @@
     "icons": {
       "title": "Значки екземплярів",
       "description": "Виберіть, як екземпляри показано на бічній панелі та в меню."
-    }
+    },
+    "testDisabledReason": "Увімкніть екземпляр, щоб перевірити його"
   },
   "integrations": {
     "title": "Sonarr і Radarr",
