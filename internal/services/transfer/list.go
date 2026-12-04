@@ -185,7 +185,7 @@ func CurrentStep(state State, steps []Step) string {
 		return ""
 	}
 	for _, step := range slices.Backward(steps) {
-		if step.Name != stepNames {
+		if step.Name != stepNames && step.Name != string(state) {
 			return step.Name
 		}
 	}
