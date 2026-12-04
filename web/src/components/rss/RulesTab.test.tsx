@@ -71,6 +71,26 @@ describe("RulesTab", () => {
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
+  it("keeps Save Changes off in a rule opened again while its earlier save waits, so the older save cannot land last", async () => {
+    renderRules()
+    const [editA] = screen.getAllByRole("button", { name: "Edit rule" })
+
+    fireEvent.click(editA)
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save Changes" }))
+    await waitFor(() => expect(saves.reject).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    fireEvent.click(editA)
+    const save = within(await screen.findByRole("dialog")).getByRole<HTMLButtonElement>("button", { name: "Save Changes" })
+
+    expect(save.disabled).toBe(true)
+    fireEvent.click(save)
+    expect(saves.reject).toHaveLength(1)
+
+    act(() => saves.reject[0](new Error("qBittorrent refused the rule")))
+
+    await waitFor(() => expect(save.disabled).toBe(false))
+  })
+
   it("says that a rule switch failed after the user switched another rule", async () => {
     renderRules()
     const [switchA, switchB] = screen.getAllByRole("switch")
