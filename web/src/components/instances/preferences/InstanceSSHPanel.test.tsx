@@ -306,18 +306,6 @@ describe("InstanceSSHPanel", () => {
     expect(screen.getByText("preferences.ssh.localOnNotNeeded")).not.toBeNull()
   })
 
-  it("tests the stored credentials right after a save, so the fingerprint shows at once", async () => {
-    mocks.api.setSSHCredentials.mockResolvedValue(undefined)
-    mocks.api.testSSH.mockResolvedValue({ status: "unpinned", hostKey: "AAAA", fingerprint: "SHA256:abc" })
-    render(<InstanceSSHPanel instance={storedInstance} />)
-    setValue("ssh-private-key", "KEY")
-    submitForm()
-
-    await waitFor(() => expect(document.querySelector("[data-ssh-status]")?.getAttribute("data-ssh-status")).toBe("unpinned"))
-    expect(mocks.api.testSSH).toHaveBeenCalledWith(7)
-    expect(screen.getByText("preferences.ssh.buttons.confirm")).not.toBeNull()
-  })
-
   it("keeps the test of its own save when the saved endpoint arrives", async () => {
     mocks.api.setSSHCredentials.mockResolvedValue(undefined)
     mocks.api.testSSH.mockResolvedValue({ status: "unpinned", hostKey: "AAAA", fingerprint: "SHA256:abc" })
@@ -325,7 +313,9 @@ describe("InstanceSSHPanel", () => {
     setValue("ssh-host", "other.example")
     setValue("ssh-private-key", "KEY")
     submitForm()
-    await waitFor(() => expect(document.querySelector("[data-ssh-status]")).not.toBeNull())
+    await waitFor(() => expect(document.querySelector("[data-ssh-status]")?.getAttribute("data-ssh-status")).toBe("unpinned"))
+    expect(mocks.api.testSSH).toHaveBeenCalledWith(7)
+    expect(screen.getByText("preferences.ssh.buttons.confirm")).not.toBeNull()
 
     rerender(<InstanceSSHPanel instance={{ ...storedInstance, sshHost: "other.example" }} />)
 

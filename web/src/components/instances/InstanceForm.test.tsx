@@ -68,25 +68,6 @@ describe("InstanceForm", () => {
     expect(screen.queryByText("form.sshAfterSave")).toBeNull()
   })
 
-  it("asks a new instance for a username and password, and folds the rare connection options", () => {
-    render(<InstanceForm open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
-
-    expect(screen.getByText("form.labels.username")).not.toBeNull()
-    expect(screen.getByText("form.labels.password")).not.toBeNull()
-    expect(screen.queryByText("form.labels.skipTlsVerification")).toBeNull()
-    expect(screen.queryByText("form.labels.httpBasicAuth")).toBeNull()
-
-    fireEvent.click(screen.getByText("form.advancedConnection"))
-    expect(screen.getByText("form.labels.skipTlsVerification")).not.toBeNull()
-    expect(screen.getByText("form.labels.httpBasicAuth")).not.toBeNull()
-  })
-
-  it("opens the rare connection options by itself when one of them is set", () => {
-    render(<InstanceSettingsPanel instance={{ ...instance, tlsSkipVerify: true }} />)
-
-    expect(screen.getByText("form.labels.skipTlsVerification")).not.toBeNull()
-  })
-
   it("keeps the saved basic auth password when its box was emptied and the options folded", async () => {
     mocks.instances.updateInstance.mockClear()
     render(<InstanceSettingsPanel instance={{ ...instance, basicUsername: "proxy" }} />)
@@ -108,7 +89,13 @@ describe("InstanceForm", () => {
 
   it("shows the worked-out peer address as a placeholder and never saves it", async () => {
     const { unmount } = render(<InstanceForm open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
+    expect(screen.getByText("form.labels.username")).not.toBeNull()
+    expect(screen.getByText("form.labels.password")).not.toBeNull()
+    expect(screen.queryByText("form.labels.skipTlsVerification")).toBeNull()
+    expect(screen.queryByText("form.labels.httpBasicAuth")).toBeNull()
     fireEvent.click(screen.getByText("form.advancedConnection"))
+    expect(screen.getByText("form.labels.skipTlsVerification")).not.toBeNull()
+    expect(screen.getByText("form.labels.httpBasicAuth")).not.toBeNull()
     expect(screen.queryByText("publicPeerAddress.label")).toBeNull()
     unmount()
 

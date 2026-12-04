@@ -314,18 +314,6 @@ describe("InstancePreferencesDialog", () => {
     expect(screen.queryByText("preferences.seedingLimits.maxShareRatio")).toBeNull()
   })
 
-  it("counts the changes on the save button and marks the tabs that hold them", async () => {
-    serveView()
-    renderDialog("speed")
-
-    fireEvent.change(await fieldFor("preferences.speedLimits.uploadLimit"), { target: { value: "3" } })
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "preferences.dialog.tabs.bittorrent" }), { button: 0 })
-    fireEvent.click(await fieldFor("preferences.networkDiscovery.enableDht"))
-
-    expect(screen.getByRole("button", { name: "preferences.common.saveCount" })).not.toBeNull()
-    expect(screen.getAllByRole("tab").filter(tab => tab.textContent?.includes("preferences.dialog.unsavedChanges")).map(tab => tab.getAttribute("aria-controls")?.split("-").pop())).toEqual(["speed", "bittorrent"])
-  })
-
   it("filters the settings of a tab by label", async () => {
     serveView()
     renderDialog("bittorrent")
@@ -345,10 +333,14 @@ describe("InstancePreferencesDialog", () => {
     renderDialog("speed")
 
     fireEvent.change(await fieldFor("preferences.speedLimits.uploadLimit"), { target: { value: "3" } })
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "preferences.dialog.tabs.bittorrent" }), { button: 0 })
+    fireEvent.click(await fieldFor("preferences.networkDiscovery.enableDht"))
+    expect(screen.getByRole("button", { name: "preferences.common.saveCount" })).not.toBeNull()
+    expect(screen.getAllByRole("tab").filter(tab => tab.textContent?.includes("preferences.dialog.unsavedChanges")).map(tab => tab.getAttribute("aria-controls")?.split("-").pop())).toEqual(["speed", "bittorrent"])
     save()
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
-    expect(bodies).toEqual([{ up_limit: 3072 }])
+    expect(bodies).toEqual([{ up_limit: 3072, dht: false }])
   })
 
   it("offers no save while nothing changed", async () => {
