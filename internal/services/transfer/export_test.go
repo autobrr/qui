@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -343,10 +342,10 @@ func TestExportResumesAfterACrash(t *testing.T) {
 			if tc.recheckFails {
 				req.Paused, req.SkipChecking = true, false
 			}
-			child := make(chan *os.Process, 1)
+			child := newCrashChild()
 			r.dst.SetOnAdd(func(string) {
 				if tc.killAtAdd {
-					require.NoError(t, (<-child).Kill())
+					child.kill(t)
 				}
 			})
 			runCrashChild(t, crash{DB: r.dbPath, Export: &req, At: tc.at}, child, tc.killAtAdd)
@@ -441,8 +440,8 @@ func TestExportRechecksAPausedAddAfterACrash(t *testing.T) {
 	write(t, filepath.Join(r.dstDir, showName), s.files)
 	req := r.exportRequest(s)
 	req.Paused, req.SkipChecking = true, false
-	child := make(chan *os.Process, 1)
-	r.dst.SetOnAdd(func(string) { require.NoError(t, (<-child).Kill()) })
+	child := newCrashChild()
+	r.dst.SetOnAdd(func(string) { child.kill(t) })
 	runCrashChild(t, crash{DB: r.dbPath, Export: &req}, child, true)
 	require.Zero(t, r.dst.Writes("torrents/recheck"), "qui stopped before the recheck")
 
@@ -480,7 +479,7 @@ func TestExportTouchesNothingOnATargetWithANewAddress(t *testing.T) {
 			s := newShow(t, showName)
 			r.seed(s)
 			req := r.exportRequest(s)
-			runCrashChild(t, crash{DB: r.dbPath, Export: &req, At: tc.at}, make(chan *os.Process, 1), false)
+			runCrashChild(t, crash{DB: r.dbPath, Export: &req, At: tc.at}, newCrashChild(), false)
 			moved := qbtstub.New(t, r.dstDir)
 			write(t, filepath.Join(r.dstDir, showName), s.files)
 			if tc.has {

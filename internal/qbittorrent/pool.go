@@ -548,9 +548,9 @@ func (cp *ClientPool) Close() error {
 	cp.stopHealth()
 	cp.healthTicker.Stop()
 
-	instanceIDs := make([]int, 0, len(cp.clients))
-	for id := range cp.clients {
-		instanceIDs = append(instanceIDs, id)
+	clients := make([]*Client, 0, len(cp.clients))
+	for id, client := range cp.clients {
+		clients = append(clients, client)
 		delete(cp.clients, id)
 	}
 	sm := cp.syncManager
@@ -559,10 +559,16 @@ func (cp *ClientPool) Close() error {
 	cp.mu.Unlock()
 
 	if sm != nil {
-		for _, id := range instanceIDs {
-			sm.StopTrackerHealthRefresh(id)
+		for _, client := range clients {
+			sm.StopTrackerHealthRefresh(client.instanceID)
 		}
 		sm.trackerHealthLoops.Wait()
+		sm.stopDebouncedSyncs()
+	}
+	for _, client := range clients {
+		if owner := client.SyncOwner(); owner != nil {
+			owner.Close()
+		}
 	}
 	cp.background.Wait()
 
