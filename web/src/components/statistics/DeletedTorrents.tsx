@@ -303,7 +303,7 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
                               <TorrentName name={name} className="min-w-0 line-clamp-2" />
                             </div>
                           ) : <TorrentName name={name} className="line-clamp-2 @4xl:line-clamp-1" />}
-                          <div className={cn("flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground @4xl:hidden", line)}>{trackerIcon}<TruncatedText wrap={full} openOnTap={!narrow}>{tracker}</TruncatedText></div>
+                          <div className={cn("flex min-w-0 items-center gap-1.5 text-xs font-normal text-muted-foreground @4xl:hidden", line)}>{trackerIcon}<TruncatedText wrap={full} openOnTap={!narrow} className={cn(full && "min-w-0 whitespace-normal [overflow-wrap:anywhere]")}>{tracker}</TruncatedText></div>
                           <div className={cn("text-xs font-normal @2xl:hidden", line)}><Cause kind={event.cause.kind} name={event.cause.name} wrap={full} openOnTap={!narrow} /></div>
                           <div className={cn("text-xs font-normal text-muted-foreground tabular-nums @4xl:hidden", line)}>{t("deletes.final", { ratio, seeded })}</div>
                         </TableCell>

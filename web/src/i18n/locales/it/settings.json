@@ -249,7 +249,8 @@
       "only": "Solo {{instances}}",
       "none": "Nessuna istanza. Il limite contiene solo istanze eliminate.",
       "deleted": "Istanza eliminata {{id}}",
-      "toggle": "Limita ad alcune istanze"
+      "toggle": "Limita ad alcune istanze",
+      "pickOne": "Scegli un'istanza o disattiva Limita ad alcune istanze."
     },
     "newKey": {
       "warning": "Salva questa chiave ora. Non potrai più visualizzarla in seguito.",

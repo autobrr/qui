@@ -256,7 +256,7 @@
     "removeCondition": "移除條件",
     "removeGroup": "移除組",
     "dragCondition": "拖曳條件",
-    "switchToOr": "點擊改為符合任一條件（OR）",
-    "switchToAnd": "點擊改為符合所有條件（AND）"
+    "switchToOr": "改為符合任一條件（OR）",
+    "switchToAnd": "改為符合所有條件（AND）"
   }
 }

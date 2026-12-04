@@ -223,7 +223,7 @@ export function useRefreshRSSFeed(instanceId: number) {
   return useMutation({
     mutationFn: (data: RefreshRSSItemRequest) => api.refreshRSSItem(instanceId, data),
     onMutate: (data) => patchCache<RSSItems>(queryClient, key, (items) => updateFeeds(items, data.itemPath, (feed) => ({ ...feed, isLoading: true }))),
-    onError: (_error, _data, rollback) => rollback?.(),
+    onError: (_error, data) => queryClient.setQueryData<RSSItems>(key, (items) => items && updateFeeds(items, data.itemPath, (feed) => ({ ...feed, isLoading: false }))),
     onSuccess: () => {
       setTimeout(() => {
         void queryClient.invalidateQueries({ queryKey: key })

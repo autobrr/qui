@@ -32,8 +32,8 @@ const stateIcons: Record<ShareState, { icon: LucideIcon; className: string }> = 
 
 type ShareStep = "unlock" | "stop" | "remove"
 
-const shareSteps: Record<ShareStep, { run: (id: number) => Promise<void>; patch: (shares: Share[], id: number) => Share[]; failed: string }> = {
-  unlock: { run: unlockShare, patch: (shares, id) => shares.map((share) => share.id === id ? { ...share, firstDownloaderOnly: false } : share), failed: "tab.failed.unlock" },
+const shareSteps: Record<ShareStep, { run: (id: number) => Promise<void>; patch?: (shares: Share[], id: number) => Share[]; failed: string }> = {
+  unlock: { run: unlockShare, failed: "tab.failed.unlock" },
   stop: { run: stopShare, patch: (shares, id) => shares.map((share) => share.id === id ? { ...share, state: "ending" } : share), failed: "tab.failed.stop" },
   remove: { run: removeShare, patch: (shares, id) => shares.filter((share) => share.id !== id), failed: "tab.failed.remove" },
 }
@@ -85,7 +85,10 @@ function ShareRow({ share, instanceName }: { share: Share; instanceName: string 
   const [confirmStop, setConfirmStop] = useState(false)
   const action = useMutation({
     mutationFn: (step: ShareStep) => shareSteps[step].run(share.id),
-    onMutate: (step) => patchCache<Share[]>(queryClient, sharesQueryKey, (shares) => shareSteps[step].patch(shares, share.id)),
+    onMutate: (step) => {
+      const patch = shareSteps[step].patch
+      return patch && patchCache<Share[]>(queryClient, sharesQueryKey, (shares) => patch(shares, share.id))
+    },
     onError: (error, step, rollback) => {
       rollback?.()
       toast.error(t(shareSteps[step].failed), { description: incognito.reason(error.message) })

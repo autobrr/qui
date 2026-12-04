@@ -249,7 +249,8 @@
       "only": "Only {{instances}}",
       "none": "No instances. The limit holds only deleted instances.",
       "deleted": "Deleted instance {{id}}",
-      "toggle": "Limit to some instances"
+      "toggle": "Limit to some instances",
+      "pickOne": "Pick an instance, or turn off Limit to some instances."
     },
     "newKey": {
       "warning": "Save this key now. You won't be able to see it again.",

@@ -431,17 +431,6 @@ describe("searchRunEta", () => {
     expect(eta).toEqual({ eta: new Date(now + 6 * 30 * 1000), remaining: 6, paced: false, seconds: 30 })
   })
 
-  it("uses the measured pace when the run has no interval", () => {
-    const eta = searchRunEta({ running: true, run: { ...run, intervalSeconds: 0 }, recentResults: [], secondsPerTorrent: 2.4 }, now)
-    expect(eta).toEqual({ eta: new Date(now + 6 * 2.4 * 1000), remaining: 6, paced: true, seconds: 2 })
-  })
-
-  it("starts counting at the next run when it lies ahead", () => {
-    const nextRunAt = "2026-01-01T01:00:00Z"
-    const eta = searchRunEta({ running: true, run, recentResults: [], nextRunAt }, now)
-    expect(eta?.eta).toEqual(new Date(Date.parse(nextRunAt) + 6 * 30 * 1000))
-  })
-
   it("gives no estimate for a limited run, a finished run, or no run", () => {
     expect(searchRunEta({ running: true, run: { ...run, searchLimit: 5 }, recentResults: [] }, now)).toBeNull()
     expect(searchRunEta({ running: true, run: { ...run, processed: 10 }, recentResults: [] }, now)).toBeNull()

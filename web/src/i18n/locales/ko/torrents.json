@@ -1823,7 +1823,7 @@
       "filterSidebarOpen": "필터 사이드바 열림",
       "filterSidebarClosed": "필터 사이드바 닫힘",
       "deleted": "{{name}}을(를) 삭제했습니다",
-      "tapToUse": "탭하여 이 브라우저에서 사용"
+      "selectToUse": "선택하여 이 브라우저에서 사용"
     },
     "nameErrors": {
       "empty": "이름을 입력하세요.",

@@ -260,7 +260,7 @@
     "removeCondition": "Odebrat podmínku",
     "removeGroup": "Odebrat skupinu",
     "dragCondition": "Přetáhnout podmínku",
-    "switchToOr": "Klikněte pro shodu s libovolnou podmínkou (OR)",
-    "switchToAnd": "Klikněte pro shodu se všemi podmínkami (AND)"
+    "switchToOr": "Přepnout na shodu s libovolnou podmínkou (OR)",
+    "switchToAnd": "Přepnout na shodu se všemi podmínkami (AND)"
   }
 }

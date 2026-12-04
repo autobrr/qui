@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
 import { _resetClientSettingsForTests, applyServerSettings, readRaw, seedAndMarkReady, writeRaw } from "@/lib/client-settings"
 import { useIncognito } from "@/lib/incognito"
+import { _resetHeldPeriodsForTests } from "@/lib/statistics-queries"
 import { Statistics, StatisticsRoute } from "@/pages/Statistics"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { server } from "@/test/msw/server"
@@ -226,6 +227,7 @@ afterEach(() => {
   delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
   localStorage.clear()
   _resetClientSettingsForTests()
+  _resetHeldPeriodsForTests()
   mocks.search = {}
   mocks.navigate.mockReset()
 })

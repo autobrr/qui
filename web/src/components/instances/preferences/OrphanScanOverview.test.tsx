@@ -4,7 +4,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { Instance, OrphanScanRun, OrphanScanSettings } from "@/types"
 
@@ -26,7 +26,7 @@ vi.mock("@/components/instances/preferences/SettingsSummary", () => ({
   SettingsSummary: ({ parts }: { parts: string[] }) => <span data-testid="settings-summary">{JSON.stringify(parts)}</span>,
 }))
 
-const { instancesQuery, settingsQuery, runsQuery, mutation } = vi.hoisted(() => {
+const { instancesQuery, settingsQuery, runsQuery, mutation, useOrphanScanRuns } = vi.hoisted(() => {
   const instance = {
     id: 1,
     name: "seedbox-europe-west-archive-01",
@@ -67,6 +67,9 @@ const { instancesQuery, settingsQuery, runsQuery, mutation } = vi.hoisted(() => 
     settingsQuery: { data: settings as unknown as OrphanScanSettings },
     runsQuery: { data: [run as unknown as OrphanScanRun], isLoading: false },
     mutation: { isPending: false, mutate: vi.fn() },
+    useOrphanScanRuns: vi.fn<(instanceId: number, options: { limit: number }) => { data: OrphanScanRun[]; isLoading: boolean; isPlaceholderData: boolean }>(
+      () => ({ data: [run as unknown as OrphanScanRun], isLoading: false, isPlaceholderData: false })
+    ),
   }
 })
 
@@ -80,7 +83,7 @@ vi.mock("@/hooks/useOrphanScan", () => ({
   useDiscardOrphanScanResults: () => mutation,
   usePrefetchOrphanScanPreview: () => () => {},
   useOrphanScanSettings: () => settingsQuery,
-  useOrphanScanRuns: () => runsQuery,
+  useOrphanScanRuns,
   useOrphanScanRunPaths: () => ({ data: undefined, isError: false }),
   useTriggerOrphanScan: () => mutation,
   useUpdateOrphanScanSettings: () => mutation,
@@ -111,5 +114,20 @@ describe("OrphanScanOverview instance card", () => {
       "preferences.orphanScanOverview.summaryInterval(24)",
       "preferences.orphanScanOverview.summaryMax(1000)",
     ])
+  })
+
+  it("asks for at most the 100 runs that the server lists, and offers no older scans past them", () => {
+    useOrphanScanRuns.mockImplementation((_instanceId, { limit }) => ({
+      data: Array.from({ length: limit <= 100 ? limit : 10 }, (_, index) => ({ ...runsQuery.data[0], id: index + 1 })),
+      isLoading: false,
+      isPlaceholderData: false,
+    }))
+    renderExpanded()
+
+    while (screen.queryByText("preferences.orphanScanOverview.showOlderScans")) {
+      fireEvent.click(screen.getByText("preferences.orphanScanOverview.showOlderScans"))
+    }
+
+    expect(Math.max(...useOrphanScanRuns.mock.calls.map(([, options]) => options.limit))).toBe(100)
   })
 })

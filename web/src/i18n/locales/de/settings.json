@@ -249,7 +249,8 @@
       "only": "Nur {{instances}}",
       "none": "Keine Instanzen. Das Limit enthält nur gelöschte Instanzen.",
       "deleted": "Gelöschte Instanz {{id}}",
-      "toggle": "Auf einige Instanzen beschränken"
+      "toggle": "Auf einige Instanzen beschränken",
+      "pickOne": "Wähle eine Instanz aus oder schalte „Auf einige Instanzen beschränken“ aus."
     },
     "newKey": {
       "warning": "Speichere diesen Key jetzt. Du kannst ihn später nicht erneut einsehen.",
