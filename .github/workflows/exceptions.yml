@@ -28,6 +28,7 @@ jobs:
           persist-credentials: false
       - name: Find changed Go and JS/TS files
         id: changed
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}

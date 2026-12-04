@@ -51,7 +51,7 @@ jobs:
   windows:
     name: Windows compile gate
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.go == 'true')) }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -59,6 +59,13 @@ jobs:
     env:
       CGO_ENABLED: "0"
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        shell: pwsh
+        run: |
+          Write-Output "::error::Find lint changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
@@ -81,10 +88,16 @@ jobs:
 
   web:
     needs: changes
-    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.backend != 'true'
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.backend != 'true'))) }}
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find lint changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
@@ -143,10 +156,16 @@ jobs:
 
   backend:
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.backend == 'true')) }}
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find lint changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:

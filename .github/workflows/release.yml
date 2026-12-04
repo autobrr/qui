@@ -143,13 +143,24 @@ jobs:
     name: Build web
     needs: changes
     if: >-
-      needs.changes.outputs.web == 'true' ||
-      needs.changes.outputs.docker == 'true' ||
-      needs.changes.outputs.release_tag != '' ||
-      needs.changes.outputs.nightly == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/develop')
+      !cancelled() && (
+        needs.changes.result == 'failure' ||
+        (needs.changes.result == 'success' && (
+          needs.changes.outputs.web == 'true' ||
+          needs.changes.outputs.docker == 'true' ||
+          needs.changes.outputs.release_tag != '' ||
+          needs.changes.outputs.nightly == 'true' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/develop')
+        ))
+      )
     runs-on: ubuntu-latest
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find code changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -213,9 +224,15 @@ jobs:
   web-test:
     name: Run frontend tests
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.web == 'true')) }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find code changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -633,9 +650,15 @@ jobs:
   test:
     name: Run tests
     needs: [changes, test-shard]
-    if: ${{ !cancelled() && needs.changes.outputs.go == 'true' }}
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.go == 'true')) }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find code changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Check the test shards
         if: needs.test-shard.result != 'success'
         run: |
