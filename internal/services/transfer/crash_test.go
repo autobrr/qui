@@ -120,19 +120,19 @@ func TestTransferResumesAfterACrash(t *testing.T) {
 				plan.Damage = map[string]int64{showName + "/" + episode2: 20}
 			}
 
-			child := make(chan *os.Process, 1)
+			child := newCrashChild()
 			var added []string
 			killed := ""
 			r.dst.SetOnAdd(func(hash string) {
 				added = append(added, hash)
 				if len(added) == tc.killAtAdd {
 					killed = hash
-					require.NoError(t, (<-child).Kill())
+					child.kill(t)
 				}
 			})
 			r.src.SetOnWrite(func(endpoint string) {
 				if tc.killAtRemoval && endpoint == "torrents/delete" {
-					require.NoError(t, (<-child).Kill())
+					child.kill(t)
 				}
 			})
 			runCrashChild(t, plan, child, tc.killAtAdd > 0 || tc.killAtRemoval)
@@ -220,7 +220,7 @@ func TestTransferCleanupKeepsTheHeadStartWhenTheResumeFails(t *testing.T) {
 	s := newShow(t, showName)
 	r.seed(s)
 	write(t, filepath.Join(r.dstDir, showName), map[string][]byte{episode1: s.files[episode1]})
-	runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:place"}, make(chan *os.Process, 1), false)
+	runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:place"}, newCrashChild(), false)
 	r.disk.failOpenRoots = 1
 
 	r.restart()
@@ -260,7 +260,7 @@ func TestTransferStopsAtARenameWhileQuiIsStopped(t *testing.T) {
 			s := show{data: data, hash: hash, files: files}
 			r.seed(s)
 			r.renameOnSource(s, episode1, first, episode2, second)
-			runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: tc.at}, make(chan *os.Process, 1), false)
+			runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: tc.at}, newCrashChild(), false)
 			r.renameOnSource(s, tc.rename...)
 			source := tree(t, r.srcDir)
 
@@ -307,9 +307,9 @@ func TestTransferCleanupUsesTheRecordedNames(t *testing.T) {
 		{
 			name: "a cleanup that a stop interrupted",
 			stop: func(r *rig, s show) int64 {
-				runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "before:add"}, make(chan *os.Process, 1), false)
+				runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "before:add"}, newCrashChild(), false)
 				r.renameOnSource(s, episode1, renamed)
-				runCrashChild(t, crash{DB: r.dbPath, Resume: true, At: "after:clean up"}, make(chan *os.Process, 1), false)
+				runCrashChild(t, crash{DB: r.dbPath, Resume: true, At: "after:clean up"}, newCrashChild(), false)
 				var id int64
 				require.NoError(t, r.db.QueryRowContext(t.Context(), `SELECT id FROM torrent_transfers`).Scan(&id))
 				return id
@@ -362,7 +362,7 @@ func TestTransferKeepsTheSourceFilesAfterAChangeOnTheSource(t *testing.T) {
 			run  func(r *rig, s show, change func())
 		}{
 			{name: "a removal that resumes after a stop", run: func(r *rig, s show, change func()) {
-				runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:remove from source"}, make(chan *os.Process, 1), false)
+				runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:remove from source"}, newCrashChild(), false)
 				change()
 				r.restart()
 				r.svc.Wait()
@@ -414,7 +414,7 @@ func TestTransferCleanupKeepsAFileInTheWayAfterACrash(t *testing.T) {
 			r.seed(s)
 			theirs := filepath.Join(r.dstDir, showName, episode2)
 			plan := crash{DB: r.dbPath, Request: r.request(s), At: "before:failed", InTheWay: theirs, FailSave: tc.failSave}
-			runCrashChild(t, plan, make(chan *os.Process, 1), false)
+			runCrashChild(t, plan, newCrashChild(), false)
 
 			r.restart()
 			r.svc.Wait()
@@ -431,7 +431,21 @@ func TestTransferCleanupKeepsAFileInTheWayAfterACrash(t *testing.T) {
 	}
 }
 
-func runCrashChild(t *testing.T, plan crash, child chan<- *os.Process, killed bool) {
+type crashChild struct {
+	process chan *os.Process
+	exited  chan struct{}
+}
+
+func newCrashChild() *crashChild {
+	return &crashChild{process: make(chan *os.Process, 1), exited: make(chan struct{})}
+}
+
+func (c *crashChild) kill(t *testing.T) {
+	require.NoError(t, (<-c.process).Kill())
+	<-c.exited
+}
+
+func runCrashChild(t *testing.T, plan crash, child *crashChild, killed bool) {
 	t.Helper()
 	env, err := json.Marshal(plan)
 	require.NoError(t, err)
@@ -442,13 +456,14 @@ func runCrashChild(t *testing.T, plan crash, child chan<- *os.Process, killed bo
 	var output strings.Builder
 	cmd.Stdout, cmd.Stderr = &output, &output
 	require.NoError(t, cmd.Start())
-	child <- cmd.Process
+	child.process <- cmd.Process
 	err = cmd.Wait()
+	close(child.exited)
 
 	exit, ok := errors.AsType[*exec.ExitError](err)
 	require.True(t, ok, "qui never reached the crash point:\n%s", output.String())
 	if killed {
-		require.Empty(t, child, "the parent kills qui:\n%s", output.String())
+		require.Empty(t, child.process, "the parent kills qui:\n%s", output.String())
 		return
 	}
 	require.Equal(t, crashed, exit.ExitCode(), output.String())
