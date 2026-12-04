@@ -41,6 +41,7 @@ const savedSettings = settingsQuery.data
 
 afterEach(() => {
   settingsQuery.data = savedSettings
+  mutation.isPending = false
   mutation.mutate.mockClear()
   cleanup()
   vi.unstubAllGlobals()
@@ -106,4 +107,15 @@ it("keeps Save off until the user acknowledges a newly turned on auto-cleanup", 
   expect(save().disabled).toBe(false)
   fireEvent.click(save())
   expect(mutation.mutate).toHaveBeenCalledWith(expect.objectContaining({ autoCleanupEnabled: true }), expect.anything())
+})
+
+it("keeps the Enabled switch off while a save waits, so the save cannot drop a flip", () => {
+  const { rerender } = renderForm(false)
+  const enabled = () => screen.getByRole<HTMLButtonElement>("switch", { name: "preferences.orphanScanSettings.enabled" })
+  expect(enabled().disabled).toBe(false)
+
+  mutation.isPending = true
+  rerender(formTree(false))
+
+  expect(enabled().disabled).toBe(true)
 })
