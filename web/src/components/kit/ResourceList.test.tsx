@@ -215,4 +215,20 @@ describe("ResourceList", () => {
     fireEvent.click(toggle)
     expect(onCheckedChange).not.toHaveBeenCalled()
   })
+
+  it.each([
+    [[{ id: 1, name: "alpha" }], false, 0, 0],
+    [[{ id: 1, name: "alpha" }, { id: 2, name: "beta" }], false, 2, 0],
+    [[{ id: 1, name: "alpha" }, { id: 2, name: "beta" }], true, 2, 2],
+  ])("gives each row of a sortable list of %j a drag handle, off while a move saves (%s)", (items, disabled, handles, off) => {
+    render(
+      <TooltipProvider>
+        <ResourceList label="Items" items={items} itemKey={(item) => item.id} row={(item) => ({ title: item.name })} sortable={{ handleLabel: "Drag", disabled, onMove: () => {} }} empty={{ title: "None yet" }} />
+      </TooltipProvider>
+    )
+
+    const shown = screen.queryAllByRole<HTMLButtonElement>("button", { name: "Drag" })
+    expect(shown).toHaveLength(handles)
+    expect(shown.filter((handle) => handle.disabled)).toHaveLength(off)
+  })
 })

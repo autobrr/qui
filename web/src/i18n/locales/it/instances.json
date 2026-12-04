@@ -2353,7 +2353,8 @@
     "emptyTitle": "Nessuna istanza ancora configurata",
     "emptyDescription": "Aggiungi un client qBittorrent perché qui ne gestisca i torrent.",
     "tlsSkipped": "Verifica TLS disattivata",
-    "reorderFailed": "Impossibile riordinare le istanze"
+    "reorderFailed": "Impossibile riordinare le istanze",
+    "dragToReorder": "Trascina per riordinare l'istanza"
   },
   "publicPeerAddress": {
     "label": "Indirizzo peer pubblico",

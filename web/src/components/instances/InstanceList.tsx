@@ -74,13 +74,17 @@ export function InstanceList({ instances, onEdit, onChangeIcon, onAdd }: Instanc
     })
   }
 
-  const move = (index: number, direction: -1 | 1) => {
-    const orderedIds = instances.map((instance) => instance.id)
-    const [moved] = orderedIds.splice(index, 1)
-    orderedIds.splice(index + direction, 0, moved)
-    reorderInstances(orderedIds, {
+  const reorder = (ordered: readonly InstanceResponse[]) => {
+    reorderInstances(ordered.map((instance) => instance.id), {
       onError: (error) => toast.error(t("list.reorderFailed"), { description: error instanceof Error ? error.message : undefined }),
     })
+  }
+
+  const move = (index: number, direction: -1 | 1) => {
+    const ordered = [...instances]
+    const [moved] = ordered.splice(index, 1)
+    ordered.splice(index + direction, 0, moved)
+    reorder(ordered)
   }
 
   const row = (instance: InstanceResponse): ResourceRow => {
@@ -135,6 +139,7 @@ export function InstanceList({ instances, onEdit, onChangeIcon, onAdd }: Instanc
         items={instances}
         itemKey={(instance) => instance.id}
         row={row}
+        sortable={{ handleLabel: t("list.dragToReorder"), disabled: isReordering, onMove: reorder }}
         empty={{ title: t("list.emptyTitle"), description: t("list.emptyDescription"), onAdd }}
       />
       {removal && (

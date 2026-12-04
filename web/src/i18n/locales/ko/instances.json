@@ -2308,7 +2308,8 @@
     "emptyTitle": "아직 구성된 인스턴스가 없습니다",
     "emptyDescription": "qui가 토렌트를 관리할 수 있도록 qBittorrent 클라이언트를 추가하세요.",
     "tlsSkipped": "TLS 검증 꺼짐",
-    "reorderFailed": "인스턴스 순서를 변경하지 못했습니다"
+    "reorderFailed": "인스턴스 순서를 변경하지 못했습니다",
+    "dragToReorder": "드래그하여 인스턴스 순서 변경"
   },
   "publicPeerAddress": {
     "label": "공개 피어 주소",

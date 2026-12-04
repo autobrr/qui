@@ -3,8 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { ChevronDown, ChevronRight, Loader2, MoreHorizontal, Pencil, type LucideIcon } from "lucide-react"
-import { Fragment, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react"
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import { ChevronDown, ChevronRight, GripVertical, Loader2, MoreHorizontal, Pencil, type LucideIcon } from "lucide-react"
+import { Fragment, isValidElement, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
@@ -51,13 +54,25 @@ interface Confirming {
   action: ResourceAction
 }
 
+interface ResourceListSortable<T> {
+  handleLabel: string
+  disabled: boolean
+  onMove: (items: T[]) => void
+}
+
 interface ResourceListProps<T> {
   label: string
   items: readonly T[]
   itemKey: (item: T) => RowKey
   row: (item: T) => ResourceRow
   group?: (item: T) => string
+  sortable?: ResourceListSortable<T>
   empty: EmptyTileProps
+}
+
+interface RowHandle {
+  label: string
+  disabled: boolean
 }
 
 const INLINE_ACTIONS = 3
@@ -69,7 +84,7 @@ const TONE_DOT: Record<ResourceTone, string> = {
   off: "bg-muted-foreground/50",
 }
 
-export function ResourceList<T>({ label, items, itemKey, row, group, empty }: ResourceListProps<T>) {
+export function ResourceList<T>({ label, items, itemKey, row, group, sortable, empty }: ResourceListProps<T>) {
   const [confirming, setConfirming] = useState<Confirming | null>(null)
   const [shownConfirm, setShownConfirm] = useState<Confirming | null>(null)
   const [running, setRunning] = useState<ReadonlyMap<RowKey, string>>(new Map())
@@ -98,19 +113,40 @@ export function ResourceList<T>({ label, items, itemKey, row, group, empty }: Re
 
   const rows = items.map((item) => ({ key: itemKey(item), row: row(item), heading: group?.(item) ?? "" }))
   const selectable = rows.some((entry) => entry.row.select)
+  const handle = sortable && !group && items.length > 1 ? { label: sortable.handleLabel, disabled: sortable.disabled } : undefined
   const list = (name: string, entries: typeof rows) => (
     <ul aria-label={name} className="flex flex-col gap-1.5">
       {entries.map((entry) => (
-        <ResourceListRow
-          key={entry.key}
-          row={entry.row}
-          selectable={selectable}
-          runningAction={running.get(entry.key)}
-          onRun={(action) => run(entry.key, action)}
-        />
+        handle ? (
+          <SortableResourceListRow
+            key={entry.key}
+            rowKey={entry.key}
+            handle={handle}
+            row={entry.row}
+            selectable={selectable}
+            runningAction={running.get(entry.key)}
+            onRun={(action) => run(entry.key, action)}
+          />
+        ) : (
+          <ResourceListRow
+            key={entry.key}
+            row={entry.row}
+            selectable={selectable}
+            runningAction={running.get(entry.key)}
+            onRun={(action) => run(entry.key, action)}
+          />
+        )
       ))}
     </ul>
   )
+  const moveItems = ({ active, over }: DragEndEvent) => {
+    if (!sortable || !over || active.id === over.id) return
+    const keys = rows.map((entry) => entry.key)
+    const from = keys.indexOf(active.id)
+    const to = keys.indexOf(over.id)
+    if (from === -1 || to === -1) return
+    sortable.onMove(arrayMove([...items], from, to))
+  }
 
   return (
     <>
@@ -123,6 +159,8 @@ export function ResourceList<T>({ label, items, itemKey, row, group, empty }: Re
             </div>
           ))}
         </div>
+      ) : handle ? (
+        <SortableRows keys={rows.map((entry) => entry.key)} onDragEnd={moveItems}>{list(label, rows)}</SortableRows>
       ) : list(label, rows)}
       {shownConfirm?.action.confirm && (
         <ConfirmDialog
@@ -139,15 +177,34 @@ export function ResourceList<T>({ label, items, itemKey, row, group, empty }: Re
   )
 }
 
+function SortableRows({ keys, onDragEnd, children }: { keys: RowKey[]; onDragEnd: (event: DragEndEvent) => void; children: ReactNode }) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  )
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <SortableContext items={keys} strategy={verticalListSortingStrategy}>{children}</SortableContext>
+    </DndContext>
+  )
+}
+
 interface ResourceListRowProps {
   row: ResourceRow
   selectable: boolean
   runningAction: string | undefined
   onRun: (action: ResourceAction) => void
+  sortable?: ReturnType<typeof useSortable> & { handle: RowHandle }
 }
 
-function ResourceListRow({ row, selectable, runningAction, onRun }: ResourceListRowProps) {
+function SortableResourceListRow({ rowKey, handle, ...props }: Omit<ResourceListRowProps, "sortable"> & { rowKey: RowKey; handle: RowHandle }) {
+  const sortable = useSortable({ id: rowKey, disabled: handle.disabled })
+  return <ResourceListRow {...props} sortable={{ ...sortable, handle }} />
+}
+
+function ResourceListRow({ row, selectable, runningAction, onRun, sortable }: ResourceListRowProps) {
   const { t } = useTranslation("common")
+  const lifted: CSSProperties | undefined = sortable && { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }
   const titleId = useId()
   const expandId = useId()
   const [expanded, setExpanded] = useState(false)
@@ -194,7 +251,7 @@ function ResourceListRow({ row, selectable, runningAction, onRun }: ResourceList
   const bodyClass = "flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-3 py-2 text-left"
 
   return (
-    <li aria-labelledby={titleId} aria-busy={busy || undefined} className="flex items-center gap-2">
+    <li ref={sortable?.setNodeRef} style={lifted} aria-labelledby={titleId} aria-busy={busy || undefined} className={cn("flex items-center gap-2 rounded-lg", sortable?.isDragging && "relative z-10 opacity-70 shadow-md")}>
       {selectable && (
         <span className="grid w-6 shrink-0 place-items-center">
           {row.select && (
@@ -209,7 +266,22 @@ function ResourceListRow({ row, selectable, runningAction, onRun }: ResourceList
         </span>
       )}
       <div className={cn("min-w-0 flex-1 rounded-lg border transition-[background-color,opacity]", row.select?.checked && "bg-primary/5", busy && "opacity-60")}>
-        <div className="flex min-h-14 items-center gap-1 pr-1.5">
+        <div className={cn("flex min-h-14 items-center gap-1 pr-1.5", sortable && "pl-1.5")}>
+          {sortable && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              ref={sortable.setActivatorNodeRef}
+              disabled={sortable.handle.disabled}
+              aria-label={sortable.handle.label}
+              {...sortable.attributes}
+              {...sortable.listeners}
+              className={cn("size-7 shrink-0 cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing max-sm:size-11", sortable.handle.disabled && "cursor-default")}
+            >
+              <GripVertical />
+            </Button>
+          )}
           {row.expand ? (
             <button
               type="button"

@@ -2308,7 +2308,8 @@
     "emptyTitle": "尚未配置任何實例",
     "emptyDescription": "新增一個 qBittorrent 用戶端，讓 qui 管理它的種子。",
     "tlsSkipped": "已關閉 TLS 驗證",
-    "reorderFailed": "重新排序實例失敗"
+    "reorderFailed": "重新排序實例失敗",
+    "dragToReorder": "拖曳以調整實例順序"
   },
   "publicPeerAddress": {
     "label": "公開節點位址",
