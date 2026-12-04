@@ -1265,6 +1265,53 @@ describe("Sent reports", () => {
     await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
   })
 
+  it("brings back only the failed report when a later Delete answers during the refetch", async () => {
+    serve()
+    const rows = [listed({ id: "r3", title: "Peers drop" }), listed({ id: "r2", title: "Uploads stall" }), listed({ id: "r1", title: "Torrents vanish" })]
+    let fail = () => {}
+    const failed = new Promise<void>((resolve) => { fail = resolve })
+    let answerLast = () => {}
+    const lastAnswered = new Promise<void>((resolve) => { answerLast = resolve })
+    let answerList = () => {}
+    const listAnswered = new Promise<void>((resolve) => { answerList = resolve })
+    let reads = 0
+    server.use(
+      http.get("*/api/problem-reports", async () => {
+        reads += 1
+        if (reads > 1) await listAnswered
+        return HttpResponse.json(sentReportList(rows))
+      }),
+      http.delete("*/api/problem-reports/:id", async ({ params }) => {
+        if (params.id === "r3") {
+          await failed
+          return HttpResponse.json({ error: "unavailable" }, { status: 502 })
+        }
+        if (params.id === "r1") await lastAnswered
+        rows.splice(rows.findIndex((row) => row.id === params.id), 1)
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+    mount()
+
+    await openDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+    const [first, second, third] = Array.from((await screen.findByRole("list")).querySelectorAll("li"))
+    fireEvent.click(within(first).getByRole("button"))
+    fireEvent.click(within(second).getByRole("button"))
+    fireEvent.click(within(third).getByRole("button"))
+    await waitFor(() => expect(rows.map((row) => row.id)).toEqual(["r3", "r1"]))
+
+    fail()
+    expect(await screen.findByText("Peers drop")).not.toBeNull()
+    answerLast()
+    await waitFor(() => expect(rows.map((row) => row.id)).toEqual(["r3"]))
+    await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
+    answerList()
+
+    expect(screen.queryByText("Uploads stall")).toBeNull()
+    expect(screen.getByText("Peers drop")).not.toBeNull()
+  })
+
   it("shows a failed list with Retry, not the empty list", async () => {
     serve()
     let down = true
