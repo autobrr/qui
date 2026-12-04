@@ -119,7 +119,7 @@ describe("WorkflowsOverview Export", () => {
     ])
     expect(within(dialog).getAllByRole("checkbox").every(box => box.getAttribute("aria-checked") === "true")).toBe(true)
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /spare/ }))
-    const download = within(dialog).getByRole("button", { name: "Download" })
+    const download = within(dialog).getByRole("button", { name: /^Download/ })
     await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false))
     fireEvent.click(download)
 
@@ -153,7 +153,7 @@ describe("WorkflowsOverview Export", () => {
     const { container } = renderOverview()
     const dialog = await openExport(container)
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Global/ }))
-    const download = within(dialog).getByRole("button", { name: "Download" })
+    const download = within(dialog).getByRole("button", { name: /^Download/ })
     await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false))
     fireEvent.click(download)
 
@@ -169,7 +169,7 @@ describe("WorkflowsOverview Export", () => {
     const dialog = await openExport(container)
 
     await within(dialog).findByText("Could not load")
-    const download = within(dialog).getByRole("button", { name: "Download" })
+    const download = within(dialog).getByRole("button", { name: /^Download/ })
     expect(download.hasAttribute("disabled")).toBe(true)
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /spare/ }))
     await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false))
@@ -186,7 +186,7 @@ describe("WorkflowsOverview Export", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const { container } = renderOverview(client)
     const dialog = await openExport(container)
-    const download = within(dialog).getByRole("button", { name: "Download" })
+    const download = within(dialog).getByRole("button", { name: /^Download/ })
     await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false))
 
     let release = () => {}

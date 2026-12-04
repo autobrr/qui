@@ -4,7 +4,9 @@
  */
 
 import { OrphanScanRemoteLimits } from "@/components/instances/preferences/OrphanScanRemoteLimits"
+import { FormPlaceholder } from "@/components/kit/Placeholder"
 import { Button } from "@/components/ui/button"
+import { DialogFooter } from "@/components/ui/dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -16,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useOrphanScanSettings, useUpdateOrphanScanSettings } from "@/hooks/useOrphanScan"
 import type { OrphanScanSettings, OrphanScanSettingsUpdate } from "@/types"
-import { AlertTriangle, Info, Loader2 } from "lucide-react"
+import { AlertTriangle, Info } from "lucide-react"
 import { useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -26,7 +28,6 @@ interface OrphanScanSettingsFormProps {
   isRemote?: boolean
   hasIdentity?: boolean
   onSuccess?: () => void
-  formId?: string
 }
 
 const DEFAULT_SETTINGS: Omit<OrphanScanSettings, "id" | "instanceId" | "createdAt" | "updatedAt"> = {
@@ -48,7 +49,6 @@ export function OrphanScanSettingsForm({
   isRemote = false,
   hasIdentity = false,
   onSuccess,
-  formId,
 }: OrphanScanSettingsFormProps) {
   const { t } = useTranslation("instances")
   const settingsQuery = useOrphanScanSettings(instanceId)
@@ -122,6 +122,7 @@ export function OrphanScanSettingsForm({
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (needsAutoCleanupAcknowledgment) return
     const ignorePaths = ignorePathsText.split("\n").map(p => p.trim()).filter(Boolean)
     persistSettings({ ...settings, ignorePaths })
   }
@@ -131,11 +132,7 @@ export function OrphanScanSettingsForm({
   }
 
   if (settingsQuery.isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    )
+    return <FormPlaceholder fields={4} className="py-2" />
   }
 
   if (settingsQuery.isError) {
@@ -164,7 +161,6 @@ export function OrphanScanSettingsForm({
           id="orphan-scan-enabled"
           checked={settings.enabled}
           onCheckedChange={handleToggleEnabled}
-          disabled={updateMutation.isPending}
         />
       </div>
     </div>
@@ -193,6 +189,7 @@ export function OrphanScanSettingsForm({
             </div>
             <Select
               value={String(settings.scanIntervalHours)}
+              disabled={!settings.enabled}
               onValueChange={(value) => {
                 if (!value) return
                 setSettings(prev => ({ ...prev, scanIntervalHours: Number(value) }))
@@ -209,6 +206,9 @@ export function OrphanScanSettingsForm({
                 <SelectItem value="24">{t("preferences.orphanScanSettings.every24Hours")}</SelectItem>
               </SelectContent>
             </Select>
+            {!settings.enabled && (
+              <p className="text-xs text-muted-foreground">{t("preferences.orphanScanSettings.scanIntervalOff")}</p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -261,35 +261,6 @@ export function OrphanScanSettingsForm({
               <span className="text-sm text-muted-foreground shrink-0">{t("preferences.orphanScanSettings.perRun")}</span>
             </div>
           </div>
-        </div>
-
-        <div className="space-y-2 sm:max-w-sm">
-          <div className="flex items-center gap-2">
-            <Label htmlFor="preview-sort" className="text-sm font-medium">{t("preferences.orphanScanSettings.previewSort")}</Label>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Info className="h-3.5 w-3.5 text-muted-foreground/70 cursor-help" />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-[300px]">
-                <p>{t("preferences.orphanScanSettings.previewSortTooltip")}</p>
-              </TooltipContent>
-            </Tooltip>
-          </div>
-          <Select
-            value={settings.previewSort}
-            onValueChange={(value) => {
-              if (!value) return
-              setSettings(prev => ({ ...prev, previewSort: value as typeof settings.previewSort }))
-            }}
-          >
-            <SelectTrigger id="preview-sort" className="h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="size_desc">{t("preferences.orphanScanSettings.sizeLargestFirst")}</SelectItem>
-              <SelectItem value="directory_size_desc">{t("preferences.orphanScanSettings.directorySizeThenSize")}</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
       </div>
 
@@ -476,22 +447,51 @@ export function OrphanScanSettingsForm({
             className="font-mono text-sm"
           />
         </div>
+
+        <div className="space-y-2 sm:max-w-sm">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="preview-sort" className="text-sm font-medium">{t("preferences.orphanScanSettings.previewSort")}</Label>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Info className="h-3.5 w-3.5 text-muted-foreground/70 cursor-help" />
+              </TooltipTrigger>
+              <TooltipContent className="max-w-[300px]">
+                <p>{t("preferences.orphanScanSettings.previewSortTooltip")}</p>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          <Select
+            value={settings.previewSort}
+            onValueChange={(value) => {
+              if (!value) return
+              setSettings(prev => ({ ...prev, previewSort: value as typeof settings.previewSort }))
+            }}
+          >
+            <SelectTrigger id="preview-sort" className="h-9">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="size_desc">{t("preferences.orphanScanSettings.sizeLargestFirst")}</SelectItem>
+              <SelectItem value="directory_size_desc">{t("preferences.orphanScanSettings.directorySizeThenSize")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      {!formId && (
-        <div className="flex justify-end pt-4">
-          <Button type="submit" disabled={updateMutation.isPending || needsAutoCleanupAcknowledgment}>
-            {updateMutation.isPending ? t("preferences.orphanScanSettings.saving") : t("preferences.orphanScanSettings.saveChanges")}
-          </Button>
-        </div>
-      )}
     </div>
   )
 
   return (
-    <form id={formId} onSubmit={handleSubmit} className="space-y-6">
-      {headerContent}
-      {settingsContent}
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
+        {headerContent}
+        {settingsContent}
+      </div>
+      <DialogFooter className="border-t pt-4">
+        <Button type="submit" pending={updateMutation.isPending} disabled={needsAutoCleanupAcknowledgment}>
+          {t("preferences.orphanScan.saveChanges")}
+        </Button>
+      </DialogFooter>
     </form>
   )
 }

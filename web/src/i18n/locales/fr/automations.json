@@ -174,6 +174,17 @@
       "Mode": "Mode",
       "Files": "Fichiers"
     },
+    "fieldTypes": {
+      "string": "texte",
+      "float": "nombre",
+      "integer": "nombre entier",
+      "percentage": "pourcentage",
+      "bytes": "taille",
+      "duration": "durée",
+      "speed": "vitesse",
+      "boolean": "oui/non",
+      "choice": "choix"
+    },
     "operators": {
       "equals": "égal à",
       "notEquals": "différent de",
@@ -240,6 +251,12 @@
       "remoteInstance": "Non disponible sur les instances distantes",
       "filesystemAccess": "Nécessite l'accès au système de fichiers. Activez « Accès au système de fichiers local » ou configurez l'accès SSH dans les paramètres de l'instance."
     },
-    "ruleSkip": "Ne s'exécute pas sur cette instance : {{field}} nécessite {{requires}}."
+    "ruleSkip": "Ne s'exécute pas sur cette instance : {{field}} nécessite {{requires}}.",
+    "loadingCategories": "Chargement des catégories…",
+    "removeCondition": "Retirer la condition",
+    "removeGroup": "Retirer le groupe",
+    "dragCondition": "Faire glisser la condition",
+    "switchToOr": "Cliquez pour correspondre à n'importe quelle condition (OR)",
+    "switchToAnd": "Cliquez pour correspondre à toutes les conditions (AND)"
   }
 }

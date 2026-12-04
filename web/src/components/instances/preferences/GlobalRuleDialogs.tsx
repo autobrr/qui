@@ -18,31 +18,38 @@ import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
+import { runResultActivity } from "@/lib/workflow-activity"
 import { GLOBAL_SCOPE, instanceScope, invalidateRules } from "@/lib/workflow-scope"
-import { ACTION_LABEL_KEYS, getRuleActions, toDryRunInput } from "@/lib/workflow-utils"
-import type { AutomationRule, GlobalRunLine, InstanceResponse } from "@/types"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { ACTION_LABEL_KEYS, getRuleActions, toDryRunInput, toRuleInput } from "@/lib/workflow-utils"
+import type { AutomationActivity, AutomationRule, GlobalAutomation, GlobalRuleSkip, GlobalRunLine, InstanceResponse } from "@/types"
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
 import { Loader2 } from "lucide-react"
 import { useId, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { DeletePreviewCounts } from "./DeletePreviewCounts"
+import { RUN_RULE_MUTATION_KEY } from "./useWorkflowRuleMutations"
 
 interface GlobalRunInstancePickerProps {
   instances: InstanceResponse[]
   value: number
   onChange: (instanceId: number) => void
+  skips?: readonly GlobalRuleSkip[]
+  label?: string
   disabled?: boolean
   help?: ReactNode
 }
 
-export function GlobalRunInstancePicker({ instances, value, onChange, disabled, help }: GlobalRunInstancePickerProps) {
+export function GlobalRunInstancePicker({ instances, value, onChange, skips = [], label, disabled, help }: GlobalRunInstancePickerProps) {
   const { t } = useTranslation("instances")
   const id = useId()
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <Label htmlFor={id} className="shrink-0">{t("preferences.workflowsOverview.global.runOn")}</Label>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <Label htmlFor={id}>{label ?? t("preferences.workflowsOverview.global.runOn")}</Label>
       {help && <FieldHelp>{help}</FieldHelp>}
       <Select value={String(value)} onValueChange={next => onChange(Number(next))} disabled={disabled}>
         <SelectTrigger id={id} size="sm" className="min-w-40 max-w-full">
@@ -50,7 +57,12 @@ export function GlobalRunInstancePicker({ instances, value, onChange, disabled, 
         </SelectTrigger>
         <SelectContent>
           {instances.map(instance => (
-            <SelectItem key={instance.id} value={String(instance.id)}>{instance.name}</SelectItem>
+            <SelectItem key={instance.id} value={String(instance.id)}>
+              {instance.name}
+              {skips.some(skip => skip.instanceId === instance.id) && (
+                <span className="text-muted-foreground"> {t("preferences.workflowsOverview.global.wontRunHere")}</span>
+              )}
+            </SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -59,29 +71,36 @@ export function GlobalRunInstancePicker({ instances, value, onChange, disabled, 
 }
 
 interface GlobalDryRunDialogProps {
-  rule: AutomationRule
+  rule: GlobalAutomation
   instances: InstanceResponse[]
   initialInstanceId: number
   onClose: () => void
+  onShowResult: (instanceId: number, activity: AutomationActivity) => void
 }
 
-export function GlobalDryRunDialog({ rule, instances, initialInstanceId, onClose }: GlobalDryRunDialogProps) {
+export function GlobalDryRunDialog({ rule, instances, initialInstanceId, onClose, onShowResult }: GlobalDryRunDialogProps) {
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
   const [instanceId, setInstanceId] = useState(initialInstanceId)
 
   const dryRun = useMutation({
-    mutationFn: (onInstance: number) => api.dryRunGlobalAutomation(onInstance, toDryRunInput(rule)),
-    onSuccess: (result, onInstance) => {
+    mutationKey: RUN_RULE_MUTATION_KEY,
+    mutationFn: ({ onInstance }: { onInstance: number; id: number }) => api.dryRunGlobalAutomation(onInstance, toDryRunInput(rule)),
+    onMutate: () => toast.loading(t("preferences.workflowsOverview.toast.dryRunRunning", { name: rule.name })),
+    onSuccess: (result, { onInstance }, toastId) => {
       if (result.activities?.some(activity => activity.action === "rule_skipped")) {
-        toast.warning(t("preferences.runWorkflowNow.toast.skipped", { name: rule.name }))
+        toast.warning(t("preferences.runWorkflowNow.toast.skipped", { name: rule.name }), { id: toastId })
       } else {
-        toast.success(t("preferences.workflowsOverview.toast.dryRunCompleted", { name: rule.name }))
+        const activity = runResultActivity(result.activities)
+        toast.success(t("preferences.workflowsOverview.toast.dryRunCompleted", { name: rule.name }), {
+          id: toastId,
+          action: activity && { label: t("preferences.workflowsOverview.toast.showResult"), onClick: () => onShowResult(onInstance, activity) },
+        })
       }
       void queryClient.invalidateQueries({ queryKey: ["automation-activity", onInstance] })
     },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.dryRunFailed"))
+    onError: (error, _variables, toastId) => {
+      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.dryRunFailed"), { id: toastId })
     },
   })
 
@@ -92,12 +111,12 @@ export function GlobalDryRunDialog({ rule, instances, initialInstanceId, onClose
           <AlertDialogTitle>{t("preferences.workflowsOverview.global.dryRunTitle", { name: rule.name })}</AlertDialogTitle>
           <AlertDialogDescription>{t("preferences.workflowsOverview.global.dryRunDescription")}</AlertDialogDescription>
         </AlertDialogHeader>
-        <GlobalRunInstancePicker instances={instances} value={instanceId} onChange={setInstanceId} />
+        <GlobalRunInstancePicker instances={instances} value={instanceId} onChange={setInstanceId} skips={rule.willNotRunOn} />
         <AlertDialogFooter>
           <AlertDialogCancel>{t("preferences.runWorkflowNow.cancel")}</AlertDialogCancel>
           <Button
             onClick={() => {
-              dryRun.mutate(instanceId)
+              dryRun.mutate({ onInstance: instanceId, id: rule.id })
               onClose()
             }}
           >
@@ -116,12 +135,13 @@ function outcomeOf(line: GlobalRunLine): RunOutcome {
   return line.activities?.some(activity => activity.action === "rule_skipped") ? "skipped" : "ran"
 }
 
-function RunLine({ line }: { line: GlobalRunLine }) {
+function RunLine({ line, onShowResult }: { line: GlobalRunLine; onShowResult?: (instanceId: number, activity: AutomationActivity) => void }) {
   const { t } = useTranslation("instances")
   const s = "preferences.workflowsOverview.global"
   const outcome = outcomeOf(line)
   const skip = line.activities?.find(activity => activity.action === "rule_skipped")
   const actionFailed = line.activities?.some(activity => activity.outcome === "failed") ?? false
+  const result = outcome === "ran" ? runResultActivity(line.activities) : undefined
   let badge = <Badge variant="success" size="sm">{t(`${s}.runStatus.ran`)}</Badge>
   let detail: string | undefined
   if (outcome === "busy") {
@@ -138,7 +158,14 @@ function RunLine({ line }: { line: GlobalRunLine }) {
     <li className="flex flex-col gap-1 px-3 py-2">
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 break-words text-sm font-medium">{line.instanceName}</span>
-        {badge}
+        <div className="flex shrink-0 items-center gap-2">
+          {result && onShowResult && (
+            <Button variant="outline" size="xs" onClick={() => onShowResult(line.instanceId, result)}>
+              {t("preferences.workflowsOverview.toast.showResult")}
+            </Button>
+          )}
+          {badge}
+        </div>
       </div>
       {detail && (
         <div className="flex items-start gap-1">
@@ -155,18 +182,30 @@ function RunLine({ line }: { line: GlobalRunLine }) {
 interface RunGlobalWorkflowNowDialogProps {
   rule: AutomationRule
   onClose: () => void
+  onShowResult?: (instanceId: number, activity: AutomationActivity) => void
 }
 
-export function RunGlobalWorkflowNowDialog({ rule, onClose }: RunGlobalWorkflowNowDialogProps) {
+export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunGlobalWorkflowNowDialogProps) {
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
   const actions = getRuleActions(rule)
+  const { instances } = useInstances()
+  const activeInstances = (instances ?? []).filter(instance => instance.isActive)
+  const destructive = !rule.dryRun && rule.conditions?.delete?.enabled === true
 
   const runNow = useMutation({
     mutationFn: () => api.applyGlobalAutomationNow(rule.id),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["automation-activity"] })
     },
+  })
+  const deletePreviews = useQueries({
+    queries: activeInstances.map(instance => ({
+      queryKey: ["automation-run-preview", "global", instance.id, rule.id],
+      queryFn: () => api.previewGlobalAutomation(instance.id, { ...toRuleInput(rule), enabled: true, previewLimit: 1 }),
+      enabled: destructive && runNow.isIdle,
+      staleTime: 0,
+    })),
   })
 
   return (
@@ -192,25 +231,54 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose }: RunGlobalWorkflowN
             </ul>
           </div>
         )}
+        {runNow.isIdle && destructive && activeInstances.length > 0 && (
+          <ul aria-live="polite" className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y text-sm">
+            {activeInstances.map((instance, index) => {
+              const preview = deletePreviews[index]
+              return (
+                <li key={instance.id} className="flex flex-col gap-1 px-3 py-2">
+                  <span className="min-w-0 break-words font-medium">{instance.name}</span>
+                  {preview.data ? (
+                    preview.data.totalMatches > 0 || (preview.data.waitingCount ?? 0) > 0
+                      ? <DeletePreviewCounts preview={preview.data} enabled name={rule.name} />
+                      : <p className="text-muted-foreground">{t("preferences.runWorkflowNow.noDeletes")}</p>
+                  ) : preview.isLoading ? (
+                    <Skeleton className="h-4 w-64 max-w-full" />
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        )}
         {runNow.isPending && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("preferences.runWorkflowNow.toast.running", { name: rule.name })}
-          </p>
+          <>
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t("preferences.runWorkflowNow.toast.running", { name: rule.name })}
+            </p>
+            <ul aria-busy="true" className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
+              {activeInstances.map(instance => (
+                <li key={instance.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0 break-words text-sm font-medium">{instance.name}</span>
+                  <Skeleton className="h-5 w-12 rounded-full" />
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         {runNow.isError && (
           <p className="text-sm text-destructive">{runNow.error instanceof Error ? runNow.error.message : t("preferences.runWorkflowNow.toast.failed")}</p>
         )}
         {runNow.data && (
           <ul aria-label={t("preferences.workflowsOverview.global.runResult")} className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
-            {runNow.data.instances.map(line => <RunLine key={line.instanceId} line={line} />)}
+            {runNow.data.instances.map(line => <RunLine key={line.instanceId} line={line} onShowResult={onShowResult} />)}
           </ul>
         )}
         <AlertDialogFooter>
           {runNow.isIdle ? (
             <>
               <AlertDialogCancel>{t("preferences.runWorkflowNow.cancel")}</AlertDialogCancel>
-              <Button onClick={() => runNow.mutate()}>{t("preferences.runWorkflowNow.confirm")}</Button>
+              <Button variant={destructive ? "destructive" : "default"} onClick={() => runNow.mutate()}>{t("preferences.runWorkflowNow.confirm")}</Button>
             </>
           ) : (
             <AlertDialogCancel disabled={runNow.isPending}>{t("preferences.workflowsOverview.global.close")}</AlertDialogCancel>
@@ -275,8 +343,7 @@ export function MoveToGlobalDialog({ rule, instanceId, instances, onClose }: Mov
           ) : (
             <>
               <AlertDialogCancel disabled={move.isPending}>{t("preferences.runWorkflowNow.cancel")}</AlertDialogCancel>
-              <Button onClick={() => move.mutate()} disabled={move.isPending}>
-                {move.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              <Button onClick={() => move.mutate()} pending={move.isPending}>
                 {t(`${s}.confirm`)}
               </Button>
             </>

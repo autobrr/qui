@@ -77,4 +77,49 @@ describe("CompletionOverview", () => {
     await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(1))
     expect(mocks.updateSettings.mock.calls[0][1]).toMatchObject({ enabled: false, indexerIds: [], gazelleSites: ["redacted.sh"] })
   })
+
+  it("flips the switch before the server answers, and flips it back when the save fails", async () => {
+    let reject: (error: Error) => void = () => {}
+    mocks.updateSettings.mockReset()
+    mocks.updateSettings.mockImplementation(() => new Promise((_resolve, rejectSave) => { reject = rejectSave }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <CompletionOverview />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    const toggle = await screen.findByRole("switch")
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"))
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"))
+    expect(screen.getByRole("switch").getAttribute("aria-busy")).toBe("true")
+    reject(new Error("boom"))
+    await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true"))
+  })
+
+  it("marks a row Unsaved while its values differ from the saved ones", async () => {
+    mocks.updateSettings.mockReset()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <CompletionOverview />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(await screen.findByText("music"))
+    const delay = await screen.findByLabelText("preferences.completionOverview.searchDelay")
+    expect(screen.queryByText("crossseed:form.unsavedShort")).toBeNull()
+
+    fireEvent.change(delay, { target: { value: "30" } })
+    expect(screen.getByText("crossseed:form.unsavedShort")).toBeTruthy()
+
+    fireEvent.change(delay, { target: { value: "0" } })
+    expect(screen.queryByText("crossseed:form.unsavedShort")).toBeNull()
+  })
 })

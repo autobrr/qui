@@ -437,8 +437,7 @@
     },
     "reannounce": {
       "title": "配置重新通報",
-      "saveChanges": "儲存更改",
-      "saving": "儲存中..."
+      "saveChanges": "儲存更改"
     },
     "orphanScan": {
       "configureTitle": "配置孤立項目掃描",
@@ -470,12 +469,8 @@
       "description": "透過條件規則自動化種子管理。",
       "noInstancesDescription": "未配置實例。請在設定中新增實例以使用此服務。",
       "activeCount": "{{enabled}}/{{total}} 活躍",
-      "today": "今日 {{count}} 條",
       "failed": "{{count}} 條失敗",
       "outcomeFailed": "失敗",
-      "failedToLoadRules": "載入規則失敗",
-      "checkConnection": "請檢查與實例的連線。",
-      "loadingRules": "正在載入規則...",
       "noAutomationsConfigured": "尚未配置自動化規則。",
       "addFirstRule": "新增第一條規則",
       "import": "匯入",
@@ -496,12 +491,10 @@
       "deleteAll": "全部刪除",
       "cancel": "取消",
       "filterPlaceholder": "名稱、雜湊或規則",
-      "failedToLoadActivity": "載入活動失敗",
-      "loadingActivity": "正在載入活動...",
       "noMatchingEvents": "未找到匹配的事件。",
       "noActivityYet": "暫無活動記錄。",
       "tryDifferentSearch": "嘗試不同的搜尋詞或清除篩選器。",
-      "eventsWillAppear": "當自動化刪除種子時，事件將顯示在此處。",
+      "eventsWillAppear": "此實例工作流的執行和模擬執行會顯示在這裡。可從工作流的選單中開始一次。",
       "loadMore": "載入更多（剩餘 {{remaining}} 條）",
       "dryRun": "模擬執行",
       "removed": "已移除",
@@ -537,8 +530,7 @@
       "runDryRunNow": "立即模擬執行",
       "duplicate": "複製",
       "copyTo": "複製到...",
-      "editJSON": "以 JSON 編輯",
-      "exportJSON": "匯出 JSON",
+      "editJSON": "以 JSON 編輯…",
       "dragToReorder": "拖拽以重新排序工作流",
       "ruleActions": "{{name}} 的動作",
       "editRule": "編輯 {{name}}",
@@ -571,7 +563,7 @@
         },
         "fullError": "完整錯誤",
         "addRule": "新增全域工作流程",
-        "moveToGlobal": "移至全域",
+        "moveToGlobal": "移至全域…",
         "nameMarked": "{{name}}（全域）",
         "pendingHere": "在此等待刪除種子的全域工作流程：",
         "pendingLine": "{{name}}：{{waiting}}",
@@ -584,7 +576,8 @@
           "turnedOff": "它已關閉。準備好後，在「全域」列中開啟它。",
           "sameName": "其他實例上同名的工作流程：",
           "sameNameLine": "{{instance}} 上的 {{name}}"
-        }
+        },
+        "wontRunHere": "（不會在此執行）"
       },
       "actions": {
         "ratioLimit": "分享率限制",
@@ -676,7 +669,7 @@
         "description": "匯入的工作流程預設為關閉。",
         "chooseFiles": "選擇檔案",
         "noFiles": "未選擇檔案",
-        "pasteLabel": "或貼上 JSON",
+        "pasteLabel": "貼上 JSON",
         "placeholder": "貼上一個工作流程或工作流程清單",
         "pasted": "貼上的 JSON",
         "targetLabel": "匯入到",
@@ -725,7 +718,8 @@
         "skipped": {
           "part_other": "已略過的部分，含 {{count}} 個工作流程",
           "unknownKey": "未知的鍵，已略過"
-        }
+        },
+        "importingCount": "正在匯入 {{done}}/{{total}}…"
       },
       "workflowExport": {
         "title": "匯出工作流程",
@@ -735,7 +729,9 @@
         "loading": "載入中...",
         "loadFailed": "無法載入",
         "cancel": "取消",
-        "download": "下載"
+        "downloadCount_one": "下載 {{count}} 個工作流",
+        "downloadCount_other": "下載 {{count}} 個工作流",
+        "nothingToDownload": "所選實例沒有工作流。"
       },
       "editJsonDialog": {
         "title": "以 JSON 編輯「{{name}}」",
@@ -746,7 +742,6 @@
         "save": "儲存"
       },
       "toast": {
-        "workflowDeleted": "工作流已刪除",
         "deleteAutomationFailed": "刪除自動化失敗",
         "toggleRuleFailed": "切換規則失敗",
         "dryRunCompleted": "\"{{name}}\"的模擬執行已完成",
@@ -756,7 +751,6 @@
         "switchViewFailed": "切換預覽檢視失敗",
         "workflowCopied": "工作流已複製到剪貼簿",
         "copyFailed": "複製到剪貼簿失敗",
-        "createdWorkflow": "已建立\"{{name}}\"",
         "copiedWorkflow": "已將\"{{name}}\"複製到 {{instance}}",
         "updatedWorkflow": "已更新「{{name}}」",
         "createFailed": "建立工作流失敗",
@@ -764,14 +758,27 @@
         "exportedTorrents": "已匯出 {{count}} 個種子到 CSV",
         "exportFailed": "匯出預覽失敗",
         "deletedActivityEntries": "已刪除 {{count}} 條活動記錄",
-        "deleteActivityFailed": "刪除活動失敗"
+        "deleteActivityFailed": "刪除活動失敗",
+        "showResult": "查看結果",
+        "dryRunRunning": "正在模擬執行「{{name}}」…",
+        "exportProgress": "正在匯出 {{done}}/{{total}} 個種子…"
       },
       "exported": "已匯出",
       "transferStarted": "已開始",
-      "skipped": "已略過"
+      "skipped": "已略過",
+      "deleteEntries": "刪除記錄",
+      "running": "執行中",
+      "saving": "正在儲存",
+      "moreActions": "更多操作",
+      "enableWorkflow": "啟用 {{name}}",
+      "copyJSON": "複製為 JSON",
+      "deleteMenu": "刪除…",
+      "deletedToday": "今日刪除：{{count}}",
+      "allInstancesOffDescription": "所有實例都已關閉。在設定中開啟一個實例即可執行其工作流。",
+      "openInstanceSettings": "開啟實例設定"
     },
     "runWorkflowNow": {
-      "action": "立即執行",
+      "action": "立即執行…",
       "title": "立即執行「{{name}}」？",
       "description": "qui 會立即執行一次已儲存的工作流，並對符合的種子套用其動作。即使工作流已停用也會執行。",
       "dryRunDescription": "此工作流設定為模擬執行，qui 只記錄將要執行的動作，不會變更任何種子。",
@@ -787,7 +794,8 @@
         "inProgress": "已有執行正在進行。請稍後再試。",
         "failed": "執行工作流失敗",
         "skipped": "「{{name}}」未執行。請查看活動記錄。"
-      }
+      },
+      "noDeletes": "目前沒有種子符合刪除操作。"
     },
     "workflowPreview": {
       "loadingPreview": "正在載入預覽，這可能需要一些時間...",
@@ -851,9 +859,7 @@
       "summaryGrace": "寬限期 {{grace}} 分鐘",
       "summaryInterval": "間隔 {{interval}} 小時",
       "summaryMax": "最多 {{max}} 個項目",
-      "loading": "載入中...",
       "itemsSummary_other": "{{count}} 個項目（{{size}}）",
-      "cancel": "取消",
       "autoCleanupEnabled": "自動清理已啟用（≤{{max}} 個檔案）",
       "autoCleanupDisabled": "自動清理已停用",
       "autoCleanupRemote": "此遠端實例不自動清理",
@@ -886,19 +892,39 @@
       "statusFailed": "失敗",
       "statusCanceled": "已取消",
       "toast": {
-        "scanningEnabled": "排程掃描已啟用",
-        "scanningDisabled": "排程掃描已停用",
         "updateFailed": "更新失敗",
         "updateFailedDescription": "無法更新設定",
         "scanStarted": "掃描已開始",
         "scanStartFailed": "啟動掃描失敗",
         "scanCanceled": "掃描已取消",
-        "cancelFailed": "取消失敗"
+        "cancelFailed": "取消失敗",
+        "discardFailed": "捨棄結果失敗"
       },
       "errorMessage": "錯誤訊息",
       "scanPaths": "掃描路徑",
       "noFilesystemAccess": "無檔案系統存取權限",
-      "noFilesystemAccessTooltip": "孤立項目掃描需要存取此實例的檔案。請在實例設定中啟用「本機檔案系統存取」或設定 SSH 存取。"
+      "noFilesystemAccessTooltip": "孤立項目掃描需要存取此實例的檔案。請在實例設定中啟用「本機檔案系統存取」或設定 SSH 存取。",
+      "scanningPaths_one": "正在掃描 {{count}} 個路徑",
+      "scanningPaths_other": "正在掃描 {{count}} 個路徑",
+      "deletingItems_one": "正在刪除 {{count}} 個項目",
+      "deletingItems_other": "正在刪除 {{count}} 個項目",
+      "scanNowBlocked": "已有掃描正在進行",
+      "cancelScan": "取消掃描…",
+      "discardResults": "捨棄結果…",
+      "showOlderScans": "顯示更早的掃描",
+      "cancelConfirm": {
+        "title": "取消此掃描？",
+        "description": "掃描會立即停止，不會刪除任何檔案。你可以隨時開始新的掃描。",
+        "keep": "繼續掃描",
+        "confirm": "取消掃描"
+      },
+      "discardConfirm": {
+        "title": "捨棄掃描結果？",
+        "description_one": "{{count}} 個孤立項目的清單將被捨棄。不會刪除任何檔案，下次掃描會再次找到它。",
+        "description_other": "{{count}} 個孤立項目的清單將被捨棄。不會刪除任何檔案，下次掃描會再次找到它們。",
+        "keep": "保留結果",
+        "confirm": "捨棄結果"
+      }
     },
     "orphanScanPreview": {
       "title": "孤立項目預覽",
@@ -910,13 +936,11 @@
       "size": "大小",
       "modified": "修改時間",
       "status": "狀態",
-      "loadingFiles": "載入中...",
       "noItems": "沒有可顯示的內容。",
       "showing": "顯示 {{shown}}/{{total}}",
       "loadMore": "載入更多",
       "exportCSV": "匯出 CSV",
       "close": "關閉",
-      "deleteItems": "刪除",
       "remoteDeleteUnavailable": "此掃描無法刪除，因為遠端實例不提供檔案識別資訊，或掃描未能讀取每個檔案的識別資訊。請匯出清單，然後自行在伺服器上刪除這些檔案。",
       "localDeleteUnavailable": "此掃描無法刪除，因為掃描未能讀取每個檔案的識別資訊（例如，存在無法讀取的資料夾或權限問題）。請匯出清單，或修正資料夾權限後重新掃描。",
       "statusLabels": {
@@ -932,7 +956,10 @@
         "exportedItems_other": "已匯出 {{count}} 個項目到 CSV",
         "exportFailed": "匯出失敗"
       },
-      "directory": "目錄"
+      "directory": "目錄",
+      "exporting": "正在匯出 {{done}} / {{total}}",
+      "deleteItems_one": "刪除 {{count}} 個項目（{{size}}）",
+      "deleteItems_other": "刪除 {{count}} 個項目（{{size}}）"
     },
     "orphanScanSettings": {
       "settingsTitle": "設定",
@@ -979,13 +1006,12 @@
       "ignorePaths": "忽略路徑",
       "ignorePathsTooltip": "從掃描中排除的路徑。這些目錄中的檔案永遠不會被標記為孤立檔案。每行輸入一個路徑。",
       "ignorePathsPlaceholder": "/downloads/preserve\n/downloads/manual\n/data/keep",
-      "saving": "儲存中...",
-      "saveChanges": "儲存更改",
       "toast": {
         "settingsSaved": "孤立項目掃描已更新",
         "updateFailed": "更新失敗",
         "updateFailedDescription": "無法更新設定"
-      }
+      },
+      "scanIntervalOff": "在開啟排程掃描時生效"
     },
     "completionOverview": {
       "title": "完成時自動搜尋",
@@ -995,7 +1021,6 @@
       "description": "在種子完成的瞬間啟動輔種搜尋。",
       "on": "開",
       "off": "關",
-      "failedToLoadSettings": "載入設定失敗。請嘗試重新整理頁面。",
       "metadataWarning": "無法從 qBittorrent 載入分類和標籤。您仍然可以輸入自訂值。",
       "indexerWarning": "無法載入 Torznab 索引器。完成搜尋將使用所有可用的索引器。",
       "noIndexersWarning": "未找到已啟用的 Torznab 索引器。請在設定 → 索引器中至少啟用一個。",
@@ -1026,9 +1051,9 @@
       "cannotToggle": "無法切換 - 設定載入失敗",
       "cannotSave": "無法儲存 - 設定載入失敗",
       "toast": {
-        "settingsSaved": "設定已儲存",
         "saveFailed": "儲存設定失敗"
-      }
+      },
+      "enableAction": "開啟自動搜尋"
     },
     "unregisteredDeleteFacts": {
       "since": "自 {{time}} 起未註冊",
@@ -1047,9 +1072,7 @@
       "ratio": "分享率",
       "added": "新增時間",
       "original": "原始：{{domain}}",
-      "loading": "載入中...",
       "noActivityTorrents": "此項目未儲存種子清單。",
-      "failedToLoad": "載入執行詳情失敗。",
       "noTorrents": "此次執行無種子記錄。",
       "torrentCount": "{{count}} 個種子",
       "torrentCount_other": "{{count}} 個種子",
@@ -1130,7 +1153,6 @@
       "form": {
         "instanceMissing": "實例缺失",
         "settingsSaved": "設定儲存成功。",
-        "monitoringDisabled": "監控已停用",
         "updated": "Tracker 監控已更新",
         "updateFailed": "更新失敗",
         "unableToUpdate": "無法更新設定",
@@ -1164,7 +1186,6 @@
         "selectTags": "選擇標籤...",
         "trackerDomains": "Tracker 域名",
         "selectTrackerDomains": "選擇 Tracker 域名...",
-        "saving": "儲存中...",
         "saveChanges": "儲存更改",
         "refresh": "重新整理",
         "activityEnabled": "重新通報嘗試和結果的即時日誌。",
@@ -1172,16 +1193,17 @@
         "trackersLabel": "Tracker：",
         "reasonLabel": "原因：",
         "activityTab": "活動日誌",
-        "settingsTab": "設定"
+        "settingsTab": "設定",
+        "advanced": "進階",
+        "offHint": "開啟監控後即可設定時間與範圍。"
       },
       "collapse": "收起",
       "expand": "展開",
       "toast": {
-        "monitoringEnabled": "監控已啟用",
-        "monitoringDisabled": "監控已停用",
         "updateFailed": "更新失敗",
         "updateFailedDescription": "無法更新設定"
-      }
+      },
+      "enableAction": "開啟監控…"
     },
     "workflowDialog": {
       "editWorkflow": "編輯工作流",
@@ -1251,7 +1273,8 @@
         "contentLayoutDefaultPlaceholder": "預設（無偏好）",
         "contentLayoutDefault": "預設",
         "skipChecking": "跳過檢查",
-        "addPaused": "以暫停狀態新增"
+        "addPaused": "以暫停狀態新增",
+        "addInstance": "在設定中新增實例"
       },
       "transfer": {
         "title": "傳輸到實例",
@@ -1278,7 +1301,8 @@
         "addFieldMultiplier": "新增欄位乘數",
         "addBonus": "新增獎勵分",
         "notSupportedForSimpleSort": "不支援簡單排序",
-        "notSupportedForScoreMultiplier": "不支援得分乘數"
+        "notSupportedForScoreMultiplier": "不支援得分乘數",
+        "removeScoreRule": "移除得分規則"
       },
       "conditionsLabel": "條件（可選）",
       "mixedActionConditions": "此工作流中的每個操作都有各自的條件。qui 現在每個工作流只使用一個條件。儲存後，所有操作都會使用上方的條件。若要保留其他條件，請先為每個條件建立一個工作流。",
@@ -1301,7 +1325,9 @@
         "move": "移動",
         "externalProgram": "執行外部程式",
         "exportToInstance": "匯出到實例",
-        "transferToInstance": "傳輸到實例"
+        "transferToInstance": "傳輸到實例",
+        "deleteRunsAlone": "刪除只能單獨執行。請先移除其他動作。",
+        "deleteAloneHint": "刪除只能單獨執行。移除它才能新增其他動作。"
       },
       "option": {
         "noChange": "不更改",
@@ -1346,7 +1372,8 @@
         "aboutDisplayNames": "關於顯示名稱",
         "displayNameDescription": "使用 Tracker 自訂設定中的友好名稱而非原始域名（例如使用\"MyTracker\"而非\"tracker.example.com\"）。",
         "addAction": "新增標籤操作",
-        "multipleActionsHelp": "當需要不同模式時使用多個標籤操作（例如在同一工作流中新增一個標籤並移除另一個標籤）。"
+        "multipleActionsHelp": "當需要不同模式時使用多個標籤操作（例如在同一工作流中新增一個標籤並移除另一個標籤）。",
+        "loadingTags": "正在載入標籤…"
       },
       "category": {
         "moveToCategory": "移動到分類",
@@ -1417,7 +1444,9 @@
           "pathRequired": "使用\"伺服器路徑\"時，路徑為必填項。",
           "filesystemAccessRequired": "基於路徑的可用空間來源需要本機或 SSH 檔案系統存取權限。",
           "allowanceRequired": "請輸入大於 0 的允許空間。",
-          "allowanceAccessRequired": "允許空間來源需要本機檔案系統存取權限，或具有 shell 的 SSH 存取權限。"
+          "allowanceAccessRequired": "允許空間來源需要本機檔案系統存取權限，或具有 shell 的 SSH 存取權限。",
+          "remedyUseDefault": "請將來源切換為預設（qBittorrent）。",
+          "remedySetUpAccess": "請在實例設定中設定本機或 SSH 檔案系統存取，或將來源切換為預設（qBittorrent）。"
         },
         "pathSourceFilesystemAccessRequired": "伺服器路徑（需要本機或 SSH 存取）",
         "allowanceSource": "路徑上的允許空間",
@@ -1439,7 +1468,6 @@
         "aria": "關於分組配置",
         "tooltip": "GROUP_SIZE 和 IS_GROUPED 現在為每個條件行選擇分組。在此處為這些選擇器定義可選的自訂分組。",
         "description": "直接在每個 GROUP_SIZE / IS_GROUPED 條件行上選擇分組。內建分組始終可用；以下自訂分組為可選。",
-        "builtInTitle": "內建分組",
         "customGroupsTitle": "自訂分組（可在分組條件選擇器和操作分組 ID 中使用）",
         "keys": "鍵：{{keys}}",
         "addCustomGroup": "新增自訂分組",
@@ -1467,7 +1495,9 @@
             "label": "硬連結簽名",
             "description": "將透過硬連結共享相同物理檔案的種子分為一組（需要本機檔案系統存取權限）"
           }
-        }
+        },
+        "builtInCount_one": "內建分組（{{count}}）",
+        "builtInCount_other": "內建分組（{{count}}）"
       },
       "interval": {
         "default": "預設（15 分鐘）",
@@ -1484,7 +1514,8 @@
         "custom": "自訂（{{seconds}}秒）",
         "cooldownAria": "關於可用空間冷卻時間",
         "cooldownDescription": "移除檔案後，qui 會等待約 5 分鐘再執行可用空間刪除，以便 qBittorrent 重新整理磁碟可用空間。",
-        "cooldownWarning": "由於冷卻時間，有效最小值約為 5 分鐘"
+        "cooldownWarning": "由於冷卻時間，有效最小值約為 5 分鐘",
+        "oneMinuteFreeSpace": "1 分鐘（不適用於可用空間）"
       },
       "csv": {
         "name": "名稱",
@@ -1615,7 +1646,6 @@
         "enableAction": "請至少啟用一個操作",
         "deleteRequiresCondition": "刪除操作需要至少一個條件",
         "moveRequiresPath": "移動操作需要路徑",
-        "invalidRegexPatternUnsupported": "無效的正規表示式 - Go/RE2 不支援 Perl 特性如前瞻/後顧",
         "selectExternalProgram": "請選擇一個外部程式",
         "dryRunCompleted": "模擬執行完成",
         "dryRunFailed": "模擬執行失敗",
@@ -1629,8 +1659,6 @@
         "switchedIntervalForFreeSpace": "已切換到 5 分鐘間隔，因為可用空間刪除有約 5 分鐘的冷卻時間",
         "pathSourceUnsupportedWindows": "Windows 不支援基於路徑的可用空間來源。已切換到 qBittorrent 預設值。",
         "qbitPathSourceUnsupported": "此執行個體無法回報某個路徑的可用空間，已切換至預設來源。",
-        "switchFreeSpaceSourceDefault": "將可用空間來源切換為預設（qBittorrent）",
-        "enterPathOrDefault": "請輸入路徑或將可用空間來源切換回預設（qBittorrent）",
         "addScoreRule": "得分排序至少需要一條得分規則",
         "fieldMultiplierInvalid": "欄位乘數必須是有效數字",
         "conditionalScoreInvalid": "條件得分必須是有效數字",
@@ -1646,17 +1674,35 @@
         "groupIdInvalid": "分組 ID 只能包含字母、數字和底線",
         "selectGroupKey": "請至少選擇一個鍵",
         "groupExists": "已存在具有此 ID 的分組",
-        "customGroupAdded": "已新增自訂分組",
-        "setUpFilesystemAccessOrDefault": "請在實例設定中設定本機或 SSH 檔案系統存取，或使用預設（qBittorrent）"
+        "customGroupAdded": "已新增自訂分組"
       },
       "trackerMatchInclude": "包含",
       "trackerMatchExclude": "排除",
+      "advanced": {
+        "title": "進階",
+        "hint": "優先順序、排程、模擬執行和通知",
+        "changedCount_one": "已變更 {{count}} 項",
+        "changedCount_other": "已變更 {{count}} 項",
+        "everyInterval": "每 {{interval}}",
+        "dryRunHelp": "工作流程只記錄將執行的動作，不變更任何種子。",
+        "dryRunNowHelp": "依表單內容模擬執行一次並顯示將變更的內容。不會儲存任何內容。",
+        "notifyOff": "通知已關閉"
+      },
+      "livePreview": {
+        "pickTracker": "選擇一個 Tracker 以預覽受影響的種子。",
+        "pickCategory": "選擇一個分類以預覽受影響的種子。",
+        "fixFreeSpaceSource": "修正可用空間來源以預覽受影響的種子。"
+      },
+      "trackersLoading": "正在載入 Tracker…可直接輸入網域",
+      "removeItem": "移除「{{name}}」",
+      "opensInNewTab": "（在新分頁中開啟）",
       "global": {
         "addTitle": "新增全域工作流程",
         "editTitle": "編輯全域工作流程",
-        "pickerHint": "預覽、試執行和建議使用此實例。",
+        "pickerHint": "工作流本身會在每個可執行的使用中實例上執行。",
         "willNotRunTitle": "此工作流程不會執行的位置",
-        "willNotRunLine": "{{instance}}：「{{field}}」需要 {{requires}}。"
+        "willNotRunLine": "{{instance}}：「{{field}}」需要 {{requires}}。",
+        "previewOn": "用於預覽、試執行和建議的實例："
       }
     },
     "sections": {

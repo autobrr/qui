@@ -34,7 +34,7 @@ vi.mock("react-i18next", async (importOriginal) => {
   }
 })
 
-import { OrphanScanRunItem } from "@/components/instances/preferences/OrphanScanOverview"
+import { OrphanScanRunItem } from "@/components/instances/preferences/OrphanScanRunItem"
 
 function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
   return {

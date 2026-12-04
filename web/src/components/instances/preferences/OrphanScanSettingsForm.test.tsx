@@ -27,7 +27,7 @@ const { settingsQuery, mutation } = vi.hoisted(() => ({
       autoCleanupMaxFiles: 100,
     },
   },
-  mutation: { mutate: () => {}, isPending: false },
+  mutation: { mutate: vi.fn(), isPending: false },
 }))
 
 vi.mock("@/hooks/useOrphanScan", () => ({
@@ -41,6 +41,7 @@ const savedSettings = settingsQuery.data
 
 afterEach(() => {
   settingsQuery.data = savedSettings
+  mutation.mutate.mockClear()
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -86,4 +87,23 @@ it("keeps an edit until the saved settings change, then shows the saved ones", (
   settingsQuery.data = { ...savedSettings, gracePeriodMinutes: 45 }
   rerender(formTree(false))
   expect(gracePeriod().value).toBe("45")
+})
+
+it("keeps Save off until the user acknowledges a newly turned on auto-cleanup", () => {
+  const { container } = renderForm(false)
+  const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "preferences.orphanScan.saveChanges" })
+  expect(save().disabled).toBe(false)
+
+  fireEvent.click(screen.getByRole("switch", { name: "preferences.orphanScanSettings.autoCleanupLabel" }))
+  expect(save().disabled).toBe(true)
+
+  const form = container.querySelector("form")
+  if (!form) throw new Error("no form")
+  fireEvent.submit(form)
+  expect(mutation.mutate).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "preferences.orphanScanSettings.autoDeleteAcknowledge" }))
+  expect(save().disabled).toBe(false)
+  fireEvent.click(save())
+  expect(mutation.mutate).toHaveBeenCalledWith(expect.objectContaining({ autoCleanupEnabled: true }), expect.anything())
 })

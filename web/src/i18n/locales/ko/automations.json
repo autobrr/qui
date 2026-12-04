@@ -174,6 +174,17 @@
       "Mode": "모드",
       "Files": "파일"
     },
+    "fieldTypes": {
+      "string": "텍스트",
+      "float": "숫자",
+      "integer": "정수",
+      "percentage": "퍼센트",
+      "bytes": "크기",
+      "duration": "기간",
+      "speed": "속도",
+      "boolean": "예/아니요",
+      "choice": "선택"
+    },
     "operators": {
       "equals": "같음",
       "notEquals": "같지 않음",
@@ -240,6 +251,12 @@
       "remoteInstance": "원격 인스턴스에서는 사용할 수 없음",
       "filesystemAccess": "파일시스템 접근이 필요합니다. 인스턴스 설정에서 \"로컬 파일시스템 접근\"을 활성화하거나 SSH 접근을 설정하세요."
     },
-    "ruleSkip": "이 인스턴스에서 실행되지 않습니다: {{field}}에는 {{requires}}이(가) 필요합니다."
+    "ruleSkip": "이 인스턴스에서 실행되지 않습니다: {{field}}에는 {{requires}}이(가) 필요합니다.",
+    "loadingCategories": "카테고리 불러오는 중…",
+    "removeCondition": "조건 제거",
+    "removeGroup": "그룹 제거",
+    "dragCondition": "조건 드래그",
+    "switchToOr": "클릭하여 조건 중 하나만 일치하도록 변경 (OR)",
+    "switchToAnd": "클릭하여 모든 조건이 일치하도록 변경 (AND)"
   }
 }

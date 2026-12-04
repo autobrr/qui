@@ -95,8 +95,11 @@ async function renderOverview(...names: RegExp[]) {
       </TooltipProvider>
     </QueryClientProvider>
   )
-  fireEvent.click(await screen.findByRole("button", { name: /seedbox/ }))
-  for (const name of names) fireEvent.click(screen.getByRole("button", { name }))
+  await screen.findByRole("button", { name: /seedbox/ })
+  for (const name of [/seedbox/, ...names]) {
+    const trigger = screen.getByRole("button", { name })
+    if (trigger.getAttribute("aria-expanded") !== "true") fireEvent.click(trigger)
+  }
   return view
 }
 

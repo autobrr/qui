@@ -437,8 +437,7 @@
     },
     "reannounce": {
       "title": "Configurer la Réannonce",
-      "saveChanges": "Sauvegarder les modifications",
-      "saving": "Enregistrement..."
+      "saveChanges": "Sauvegarder les modifications"
     },
     "reannounceWarning": {
       "alertTitle": "Laissez ceci désactivé sauf si vous en avez besoin",
@@ -464,12 +463,8 @@
       "description": "Automatisez la gestion des torrents avec des règles conditionnelles.",
       "noInstancesDescription": "Aucune instance configurée. Ajoutez-en une dans les paramètres.",
       "activeCount": "{{enabled}}/{{total}} actif",
-      "today": "{{count}} aujourd'hui",
       "failed": "{{count}} échoués",
       "outcomeFailed": "Échoué",
-      "failedToLoadRules": "Échec du chargement des règles",
-      "checkConnection": "Vérifiez la connexion à l'instance.",
-      "loadingRules": "Chargement des règles...",
       "noAutomationsConfigured": "Aucune automatisation configurée pour le moment.",
       "addFirstRule": "Ajoutez votre première règle",
       "import": "Importer",
@@ -490,12 +485,10 @@
       "deleteAll": "Tout supprimer",
       "cancel": "Annuler",
       "filterPlaceholder": "Nom, hash ou règle",
-      "failedToLoadActivity": "Échec du chargement de l'activité",
-      "loadingActivity": "Chargement de l'activité...",
       "noMatchingEvents": "Aucun événement correspondant trouvé.",
       "noActivityYet": "Aucune activité enregistrée pour le moment.",
       "tryDifferentSearch": "Essayez un autre terme de recherche ou effacez le filtre.",
-      "eventsWillAppear": "Les événements apparaîtront ici lorsque des automatisations supprimeront des torrents.",
+      "eventsWillAppear": "Les exécutions et simulations des workflows de cette instance s'affichent ici. Lancez-en une depuis le menu d'un workflow.",
       "loadMore": "Charger plus ({{remaining}} restants)",
       "dryRun": "Simulation (Dry run)",
       "removed": "Supprimé",
@@ -532,8 +525,7 @@
       "runDryRunNow": "Lancer une simulation maintenant",
       "duplicate": "Dupliquer",
       "copyTo": "Copier vers...",
-      "editJSON": "Modifier en JSON",
-      "exportJSON": "Exporter JSON",
+      "editJSON": "Modifier en JSON…",
       "dragToReorder": "Faites glisser pour réorganiser le workflow",
       "ruleActions": "Actions pour {{name}}",
       "editRule": "Modifier {{name}}",
@@ -566,7 +558,7 @@
         },
         "fullError": "Erreur complète",
         "addRule": "Ajouter un workflow global",
-        "moveToGlobal": "Déplacer vers Global",
+        "moveToGlobal": "Déplacer vers Global…",
         "nameMarked": "{{name}} (Global)",
         "pendingHere": "Workflows globaux qui attendent de supprimer des torrents ici :",
         "pendingLine": "{{name}} : {{waiting}}",
@@ -579,7 +571,8 @@
           "turnedOff": "Il est désactivé. Activez-le dans la ligne Global quand vous êtes prêt.",
           "sameName": "Workflows du même nom sur d'autres instances :",
           "sameNameLine": "{{name}} sur {{instance}}"
-        }
+        },
+        "wontRunHere": "(ne s'exécutera pas ici)"
       },
       "actions": {
         "ratioLimit": "Limite de ratio",
@@ -691,7 +684,7 @@
         "description": "Les workflows importés démarrent désactivés.",
         "chooseFiles": "Choisir des fichiers",
         "noFiles": "Aucun fichier choisi",
-        "pasteLabel": "Ou coller du JSON",
+        "pasteLabel": "Coller du JSON",
         "placeholder": "Collez un workflow ou une liste de workflows",
         "pasted": "JSON collé",
         "targetLabel": "Importer dans",
@@ -747,7 +740,8 @@
           "part_one": "Partie ignorée avec {{count}} workflow",
           "part_other": "Partie ignorée avec {{count}} workflows",
           "unknownKey": "Clé inconnue, ignorée"
-        }
+        },
+        "importingCount": "Importation {{done}} sur {{total}}…"
       },
       "workflowExport": {
         "title": "Exporter des workflows",
@@ -758,7 +752,9 @@
         "loading": "Chargement...",
         "loadFailed": "Chargement impossible",
         "cancel": "Annuler",
-        "download": "Télécharger"
+        "downloadCount_one": "Télécharger {{count}} workflow",
+        "downloadCount_other": "Télécharger {{count}} workflows",
+        "nothingToDownload": "Les instances choisies n'ont aucun workflow."
       },
       "editJsonDialog": {
         "title": "Modifier « {{name}} » en JSON",
@@ -769,7 +765,6 @@
         "save": "Enregistrer"
       },
       "toast": {
-        "workflowDeleted": "Workflow supprimé",
         "deleteAutomationFailed": "Échec de la suppression de l'automatisation",
         "toggleRuleFailed": "Échec du basculement de la règle",
         "dryRunCompleted": "Simulation terminée pour \"{{name}}\"",
@@ -779,7 +774,6 @@
         "switchViewFailed": "Échec du changement de vue de l'aperçu",
         "workflowCopied": "Workflow copié dans le presse-papiers",
         "copyFailed": "Échec de la copie dans le presse-papiers",
-        "createdWorkflow": "Créé \"{{name}}\"",
         "copiedWorkflow": "Copié \"{{name}}\" vers {{instance}}",
         "updatedWorkflow": "« {{name}} » mis à jour",
         "createFailed": "Échec de la création du workflow",
@@ -787,14 +781,27 @@
         "exportedTorrents": "{{count}} torrents exportés au format CSV",
         "exportFailed": "Échec de l'exportation de l'aperçu",
         "deletedActivityEntries": "{{count}} entrées d'activité supprimées",
-        "deleteActivityFailed": "Échec de la suppression de l'activité"
+        "deleteActivityFailed": "Échec de la suppression de l'activité",
+        "showResult": "Voir le résultat",
+        "dryRunRunning": "Simulation de « {{name}} » en cours…",
+        "exportProgress": "Export de {{done}} torrents sur {{total}}…"
       },
       "exported": "Exporté",
       "transferStarted": "Démarré",
-      "skipped": "Ignorée"
+      "skipped": "Ignorée",
+      "deleteEntries": "Supprimer les entrées",
+      "running": "En cours",
+      "saving": "Enregistrement",
+      "moreActions": "Plus d'actions",
+      "enableWorkflow": "Activer {{name}}",
+      "copyJSON": "Copier en JSON",
+      "deleteMenu": "Supprimer…",
+      "deletedToday": "Supprimés aujourd'hui : {{count}}",
+      "allInstancesOffDescription": "Toutes les instances sont désactivées. Activez-en une dans les Paramètres pour exécuter ses workflows.",
+      "openInstanceSettings": "Ouvrir les paramètres des instances"
     },
     "runWorkflowNow": {
-      "action": "Exécuter maintenant",
+      "action": "Exécuter maintenant…",
       "title": "Exécuter \"{{name}}\" maintenant ?",
       "description": "qui exécute une fois maintenant le workflow enregistré et applique ses actions aux torrents correspondants. Il s'exécute aussi quand le workflow est désactivé.",
       "dryRunDescription": "Ce workflow est configuré en simulation : qui enregistre seulement ce qu'il ferait. Aucun torrent ne change.",
@@ -810,7 +817,8 @@
         "inProgress": "Une exécution est en cours. Réessayez dans un instant.",
         "failed": "Impossible d'exécuter le workflow",
         "skipped": "« {{name}} » ne s'est pas exécutée. Consultez le journal d'activité."
-      }
+      },
+      "noDeletes": "Aucun torrent ne correspond à l'action de suppression pour le moment."
     },
     "workflowPreview": {
       "loadingPreview": "Chargement de l'aperçu. Cela peut prendre un moment...",
@@ -875,10 +883,8 @@
       "summaryGrace": "Tolérance {{grace}}min",
       "summaryInterval": "Intervalle {{interval}}h",
       "summaryMax": "Max {{max}} éléments",
-      "loading": "Chargement...",
       "itemsSummary_one": "{{count}} élément ({{size}})",
       "itemsSummary_other": "{{count}} éléments ({{size}})",
-      "cancel": "Annuler",
       "autoCleanupEnabled": "Nettoyage automatique activé (≤{{max}} fichiers)",
       "autoCleanupDisabled": "Nettoyage automatique désactivé",
       "autoCleanupRemote": "Pas de nettoyage automatique sur cette instance distante",
@@ -915,19 +921,39 @@
       "statusFailed": "Échec",
       "statusCanceled": "Annulé",
       "toast": {
-        "scanningEnabled": "Analyse planifiée activée",
-        "scanningDisabled": "Analyse planifiée désactivée",
         "updateFailed": "Échec de la mise à jour",
         "updateFailedDescription": "Impossible de mettre à jour les paramètres",
         "scanStarted": "Analyse démarrée",
         "scanStartFailed": "Échec du démarrage de l'analyse",
         "scanCanceled": "Analyse annulée",
-        "cancelFailed": "Échec de l'annulation"
+        "cancelFailed": "Échec de l'annulation",
+        "discardFailed": "Impossible d'ignorer les résultats"
       },
       "errorMessage": "Message d'erreur",
       "scanPaths": "Chemins d’analyse",
       "noFilesystemAccess": "Pas d'accès au système de fichiers",
-      "noFilesystemAccessTooltip": "L'analyse d'orphelins nécessite l'accès aux fichiers de cette instance. Activez « Accès au système de fichiers local » ou configurez l'accès SSH dans les paramètres de l'instance."
+      "noFilesystemAccessTooltip": "L'analyse d'orphelins nécessite l'accès aux fichiers de cette instance. Activez « Accès au système de fichiers local » ou configurez l'accès SSH dans les paramètres de l'instance.",
+      "scanningPaths_one": "Analyse de {{count}} chemin",
+      "scanningPaths_other": "Analyse de {{count}} chemins",
+      "deletingItems_one": "Suppression de {{count}} élément",
+      "deletingItems_other": "Suppression de {{count}} éléments",
+      "scanNowBlocked": "Une analyse est déjà en cours",
+      "cancelScan": "Annuler l'analyse…",
+      "discardResults": "Ignorer les résultats…",
+      "showOlderScans": "Afficher les analyses plus anciennes",
+      "cancelConfirm": {
+        "title": "Annuler cette analyse ?",
+        "description": "L'analyse s'arrête maintenant et ne supprime aucun fichier. Vous pouvez en lancer une nouvelle à tout moment.",
+        "keep": "Poursuivre l'analyse",
+        "confirm": "Annuler l'analyse"
+      },
+      "discardConfirm": {
+        "title": "Ignorer les résultats de l'analyse ?",
+        "description_one": "La liste de {{count}} élément orphelin disparaît. Aucun fichier n'est supprimé, et la prochaine analyse le retrouvera.",
+        "description_other": "La liste de {{count}} éléments orphelins disparaît. Aucun fichier n'est supprimé, et la prochaine analyse les retrouvera.",
+        "keep": "Conserver les résultats",
+        "confirm": "Ignorer les résultats"
+      }
     },
     "orphanScanPreview": {
       "title": "Aperçu des orphelins",
@@ -940,13 +966,11 @@
       "size": "Size",
       "modified": "Modifié",
       "status": "Statut",
-      "loadingFiles": "Chargement...",
       "noItems": "Rien à afficher.",
       "showing": "Affichage de {{shown}} sur {{total}}",
       "loadMore": "Charger plus",
       "exportCSV": "Exporter CSV",
       "close": "Fermer",
-      "deleteItems": "Supprimer",
       "remoteDeleteUnavailable": "Cette analyse ne peut pas supprimer, car l'instance distante ne fournit pas l'identité des fichiers ou l'analyse n'a pas pu la lire pour chaque fichier. Exportez la liste pour supprimer vous-même les fichiers sur le serveur.",
       "localDeleteUnavailable": "Cette analyse ne peut pas supprimer, car elle n'a pas pu lire l'identité de chaque fichier (par exemple, à cause de dossiers illisibles ou de permissions). Exportez la liste ou corrigez les permissions des dossiers et lancez une nouvelle analyse.",
       "statusLabels": {
@@ -963,7 +987,10 @@
         "exportedItems_other": "{{count}} éléments exportés vers CSV",
         "exportFailed": "Échec de l'exportation"
       },
-      "directory": "Dossier"
+      "directory": "Dossier",
+      "exporting": "Export de {{done}} sur {{total}}",
+      "deleteItems_one": "Supprimer {{count}} élément ({{size}})",
+      "deleteItems_other": "Supprimer {{count}} éléments ({{size}})"
     },
     "orphanScanSettings": {
       "settingsTitle": "Paramètres",
@@ -1010,13 +1037,12 @@
       "ignorePaths": "Chemins ignorés",
       "ignorePathsTooltip": "Chemins à exclure de l'analyse (un par ligne).",
       "ignorePathsPlaceholder": "/downloads/conserver\n/downloads/manuel\n/data/garder",
-      "saving": "Enregistrement...",
-      "saveChanges": "Sauvegarder les modifications",
       "toast": {
         "settingsSaved": "Analyse d'orphelins mise à jour",
         "updateFailed": "Échec de la mise à jour",
         "updateFailedDescription": "Impossible de mettre à jour les paramètres"
-      }
+      },
+      "scanIntervalOff": "S'applique quand les analyses planifiées sont activées"
     },
     "completionOverview": {
       "title": "Recherche automatique à la fin",
@@ -1026,7 +1052,6 @@
       "description": "Lancer une recherche cross-seed dès qu'un torrent se termine.",
       "on": "On",
       "off": "Off",
-      "failedToLoadSettings": "Échec du chargement des paramètres. Rafraîchissez la page.",
       "metadataWarning": "Impossible de charger les catégories/tags depuis qBittorrent. Saisie libre possible.",
       "indexerWarning": "Impossible de charger les indexeurs Torznab. Tous les indexeurs disponibles seront utilisés.",
       "noIndexersWarning": "Aucun indexeur Torznab activé. Activez-en un dans les Paramètres.",
@@ -1060,9 +1085,9 @@
       "cannotToggle": "Impossible de basculer - échec du chargement des paramètres",
       "cannotSave": "Impossible d'enregistrer - échec du chargement des paramètres",
       "toast": {
-        "settingsSaved": "Paramètres enregistrés",
         "saveFailed": "Échec de l'enregistrement des paramètres"
-      }
+      },
+      "enableAction": "Activer la recherche automatique"
     },
     "unregisteredDeleteFacts": {
       "since": "Non enregistré depuis le {{time}}",
@@ -1081,9 +1106,7 @@
       "ratio": "Ratio",
       "added": "Ajouté",
       "original": "Original : {{domain}}",
-      "loading": "Chargement...",
       "noActivityTorrents": "Aucune liste de torrents n'a été enregistrée pour cette entrée.",
-      "failedToLoad": "Échec du chargement des détails d'exécution.",
       "noTorrents": "Aucun torrent enregistré pour cette exécution.",
       "torrentCount": "{{count}} torrent",
       "torrentCount_other": "{{count}} torrents",
@@ -1165,7 +1188,6 @@
       "form": {
         "instanceMissing": "Instance manquante",
         "settingsSaved": "Paramètres enregistrés avec succès.",
-        "monitoringDisabled": "Surveillance désactivée",
         "updated": "Surveillance des trackers mise à jour",
         "updateFailed": "Échec de la mise à jour",
         "unableToUpdate": "Impossible de mettre à jour les paramètres",
@@ -1199,7 +1221,6 @@
         "selectTags": "Sélectionner les tags...",
         "trackerDomains": "Domaines de trackers",
         "selectTrackerDomains": "Sélectionner les domaines de trackers...",
-        "saving": "Enregistrement...",
         "saveChanges": "Sauvegarder les modifications",
         "refresh": "Actualiser",
         "activityEnabled": "Journal en temps réel des tentatives de réannonce et de leurs résultats.",
@@ -1207,16 +1228,17 @@
         "trackersLabel": "Trackers :",
         "reasonLabel": "Raison :",
         "activityTab": "Journal d'activité",
-        "settingsTab": "Paramètres"
+        "settingsTab": "Paramètres",
+        "advanced": "Avancé",
+        "offHint": "Activez la surveillance pour régler son timing et sa portée."
       },
       "collapse": "Réduire",
       "expand": "Développer",
       "toast": {
-        "monitoringEnabled": "Surveillance activée",
-        "monitoringDisabled": "Surveillance désactivée",
         "updateFailed": "Échec de la mise à jour",
         "updateFailedDescription": "Impossible de mettre à jour les paramètres"
-      }
+      },
+      "enableAction": "Activer la surveillance…"
     },
     "workflowDialog": {
       "editWorkflow": "Modifier le workflow",
@@ -1286,7 +1308,8 @@
         "contentLayoutDefaultPlaceholder": "Par défaut (aucune préférence)",
         "contentLayoutDefault": "Par défaut",
         "skipChecking": "Ignorer la vérification",
-        "addPaused": "Ajouter en pause"
+        "addPaused": "Ajouter en pause",
+        "addInstance": "Ajoutez une instance dans les Paramètres"
       },
       "transfer": {
         "title": "Transférer vers une instance",
@@ -1313,7 +1336,8 @@
         "addFieldMultiplier": "Ajouter Multiplicateur de champ",
         "addBonus": "Ajouter Bonus",
         "notSupportedForSimpleSort": "Non pris en charge pour le tri simple",
-        "notSupportedForScoreMultiplier": "Non pris en charge pour les multiplicateurs de score"
+        "notSupportedForScoreMultiplier": "Non pris en charge pour les multiplicateurs de score",
+        "removeScoreRule": "Retirer la règle de score"
       },
       "conditionsLabel": "Conditions (facultatif)",
       "mixedActionConditions": "Chaque action de ce workflow a sa propre condition. qui utilise désormais une seule condition par workflow. Si vous enregistrez, chaque action reçoit la condition ci-dessus. Pour conserver les autres, créez d'abord un workflow pour chaque condition.",
@@ -1336,7 +1360,9 @@
         "move": "Move",
         "externalProgram": "Exécuter un programme externe",
         "exportToInstance": "Exporter vers l'instance",
-        "transferToInstance": "Transférer vers une instance"
+        "transferToInstance": "Transférer vers une instance",
+        "deleteRunsAlone": "La suppression s'exécute seule. Retirez d'abord les autres actions.",
+        "deleteAloneHint": "La suppression s'exécute seule. Retirez-la pour ajouter d'autres actions."
       },
       "option": {
         "noChange": "Aucun changement",
@@ -1381,7 +1407,8 @@
         "aboutDisplayNames": "À propos des noms d'affichage",
         "displayNameDescription": "Utilise les noms conviviaux des Personnalisations de Trackers.",
         "addAction": "Ajouter une action de tag",
-        "multipleActionsHelp": "Utilisez plusieurs actions de tag si vous avez besoin de modes différents."
+        "multipleActionsHelp": "Utilisez plusieurs actions de tag si vous avez besoin de modes différents.",
+        "loadingTags": "Chargement des tags…"
       },
       "category": {
         "moveToCategory": "Déplacer vers la catégorie",
@@ -1452,7 +1479,9 @@
           "pathRequired": "Le chemin est requis avec 'Chemin sur le serveur'.",
           "filesystemAccessRequired": "La source d'espace libre basée sur un chemin nécessite un accès au système de fichiers local ou via SSH.",
           "allowanceRequired": "Entrez un espace alloué supérieur à 0.",
-          "allowanceAccessRequired": "La source d'espace alloué nécessite un accès au système de fichiers local, ou un accès SSH avec shell."
+          "allowanceAccessRequired": "La source d'espace alloué nécessite un accès au système de fichiers local, ou un accès SSH avec shell.",
+          "remedyUseDefault": "Passez la source sur Par défaut (qBittorrent).",
+          "remedySetUpAccess": "Configurez un accès au système de fichiers local ou via SSH dans les paramètres de l'instance, ou passez la source sur Par défaut (qBittorrent)."
         },
         "pathSourceFilesystemAccessRequired": "Chemin sur le serveur (nécessite un accès local ou SSH)",
         "allowanceSource": "Espace alloué sur un chemin",
@@ -1474,7 +1503,6 @@
         "aria": "À propos de la configuration du regroupement",
         "tooltip": "GROUP_SIZE et IS_GROUPED sélectionnent un regroupement. Définissez des groupes personnalisés.",
         "description": "Choisissez le groupe pour chaque condition. Les groupes intégrés sont toujours disponibles.",
-        "builtInTitle": "Groupes intégrés",
         "customGroupsTitle": "Groupes personnalisés",
         "keys": "Clés : {{keys}}",
         "addCustomGroup": "Ajouter un groupe personnalisé",
@@ -1502,7 +1530,9 @@
             "label": "Signature de lien physique (hardlink)",
             "description": "Regrouper les torrents qui partagent les mêmes fichiers via hardlinks."
           }
-        }
+        },
+        "builtInCount_one": "Groupes intégrés ({{count}})",
+        "builtInCount_other": "Groupes intégrés ({{count}})"
       },
       "interval": {
         "default": "Défaut (15m)",
@@ -1519,7 +1549,8 @@
         "custom": "Personnalisé ({{seconds}}s)",
         "cooldownAria": "À propos du délai pour l'espace libre",
         "cooldownDescription": "Après suppression, qui attend environ 5m pour que qBittorrent actualise l'espace.",
-        "cooldownWarning": "Minimum effectif ~5m dû au délai"
+        "cooldownWarning": "Minimum effectif ~5m dû au délai",
+        "oneMinuteFreeSpace": "1 minute (pas avec Espace libre)"
       },
       "csv": {
         "name": "Nom",
@@ -1652,7 +1683,6 @@
         "enableAction": "Activez au moins une action",
         "deleteRequiresCondition": "La suppression nécessite au moins une condition",
         "moveRequiresPath": "Le déplacement nécessite un chemin",
-        "invalidRegexPatternUnsupported": "Motif regex invalide - Go/RE2 ne prend pas en charge lookahead/lookbehind",
         "selectExternalProgram": "Sélectionnez un programme externe",
         "dryRunCompleted": "Simulation terminée",
         "dryRunFailed": "Échec de la simulation",
@@ -1666,8 +1696,6 @@
         "switchedIntervalForFreeSpace": "Basculé sur un intervalle de 5m en raison du délai de nettoyage de l'Espace libre",
         "pathSourceUnsupportedWindows": "Source basée sur un chemin non supportée sur Windows. Basculement sur qBittorrent par défaut.",
         "qbitPathSourceUnsupported": "Cette instance ne peut pas indiquer l'espace libre d'un chemin. Source par défaut sélectionnée.",
-        "switchFreeSpaceSourceDefault": "Basculer la source d'espace libre sur Défaut (qBittorrent)",
-        "enterPathOrDefault": "Entrez un chemin ou basculez la source d'espace sur Défaut (qBittorrent)",
         "addScoreRule": "Ajouter au moins une règle pour le tri par Score",
         "fieldMultiplierInvalid": "Le multiplicateur de champ doit être un nombre",
         "conditionalScoreInvalid": "Le score conditionnel doit être un nombre",
@@ -1683,17 +1711,35 @@
         "groupIdInvalid": "L'ID de groupe doit contenir uniquement des caractères alphanumériques et des tirets bas",
         "selectGroupKey": "Sélectionnez au moins une clé",
         "groupExists": "Un groupe avec cet ID existe déjà",
-        "customGroupAdded": "Groupe personnalisé ajouté",
-        "setUpFilesystemAccessOrDefault": "Configurez un accès au système de fichiers local ou via SSH dans les paramètres de l'instance, ou utilisez Par défaut (qBittorrent)"
+        "customGroupAdded": "Groupe personnalisé ajouté"
       },
       "trackerMatchInclude": "Inclure",
       "trackerMatchExclude": "Exclure",
+      "advanced": {
+        "title": "Avancé",
+        "hint": "Priorité, planification, simulation et notifications",
+        "changedCount_one": "{{count}} modifié",
+        "changedCount_other": "{{count}} modifiés",
+        "everyInterval": "Toutes les {{interval}}",
+        "dryRunHelp": "Le workflow consigne ce qu'il ferait et ne modifie aucun torrent.",
+        "dryRunNowHelp": "Exécute le formulaire une fois en simulation et montre ce qu'il modifierait. Rien n'est enregistré.",
+        "notifyOff": "Notification désactivée"
+      },
+      "livePreview": {
+        "pickTracker": "Choisissez un tracker pour prévisualiser les torrents concernés.",
+        "pickCategory": "Choisissez une catégorie pour prévisualiser les torrents concernés.",
+        "fixFreeSpaceSource": "Corrigez la source de l'Espace libre pour prévisualiser les torrents concernés."
+      },
+      "trackersLoading": "Chargement des trackers… vous pouvez saisir un domaine",
+      "removeItem": "Retirer « {{name}} »",
+      "opensInNewTab": "(s'ouvre dans un nouvel onglet)",
       "global": {
         "addTitle": "Ajouter un workflow global",
         "editTitle": "Modifier le workflow global",
-        "pickerHint": "L'aperçu, le test à blanc et les suggestions utilisent cette instance.",
+        "pickerHint": "Le workflow lui-même s'exécute sur chaque instance active où il le peut.",
         "willNotRunTitle": "Où ce workflow ne s'exécutera pas",
-        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}."
+        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}.",
+        "previewOn": "Instance pour l'aperçu, le test à blanc et les suggestions :"
       }
     },
     "orphanScan": {

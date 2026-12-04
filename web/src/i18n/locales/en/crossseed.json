@@ -752,5 +752,8 @@
       "cannotWrite": "qui cannot write to the folder on this instance"
     },
     "markerHint": "A network mount (NFS) can show an old folder listing for up to 60 seconds. Wait a minute, then test again."
+  },
+  "form": {
+    "unsavedShort": "Unsaved"
   }
 }

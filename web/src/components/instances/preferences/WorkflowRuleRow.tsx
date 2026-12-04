@@ -39,7 +39,7 @@ import {
   verticalListSortingStrategy
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { AlertTriangle, ArrowDown, ArrowUp, Braces, Clock, CopyPlus, Download, Folder, Globe, GripVertical, MoreVertical, Move, Pause, Pencil, Play, RefreshCcw, Scale, Send, Tag, Terminal, Trash2, Zap } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowUp, Braces, Clock, Copy, CopyPlus, Folder, Globe, GripVertical, Loader2, MoreVertical, Move, Pause, Pencil, Play, RefreshCcw, Scale, Send, Tag, Terminal, Trash2, Zap } from "lucide-react"
 import type { CSSProperties, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
@@ -60,6 +60,8 @@ interface RulePreviewProps {
   rule: AutomationRule
   onToggle: () => void
   isToggling: boolean
+  toggleDisabled?: boolean
+  isRunning?: boolean
   dragHandle?: ReactNode
   onEdit?: () => void
   onDelete: () => void
@@ -78,12 +80,11 @@ interface RulePreviewProps {
 
 interface SortableRuleListProps<T extends AutomationRule> {
   rules: T[]
-  isReordering: boolean
   onReorder: (orderedIds: number[]) => void
   children: (rule: T, disableDrag: boolean) => ReactNode
 }
 
-export function SortableRuleList<T extends AutomationRule>({ rules, isReordering, onReorder, children }: SortableRuleListProps<T>) {
+export function SortableRuleList<T extends AutomationRule>({ rules, onReorder, children }: SortableRuleListProps<T>) {
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 8 },
@@ -95,7 +96,7 @@ export function SortableRuleList<T extends AutomationRule>({ rules, isReordering
   const ids = rules.map(rule => rule.id)
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id || isReordering) return
+    if (!over || active.id === over.id) return
     const fromIndex = ids.findIndex(id => id === active.id)
     const toIndex = ids.findIndex(id => id === over.id)
     if (fromIndex === -1 || toIndex === -1) return
@@ -106,11 +107,15 @@ export function SortableRuleList<T extends AutomationRule>({ rules, isReordering
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <div className="space-y-2">
-          {rules.map(rule => children(rule, rules.length < 2 || isReordering))}
+          {rules.map(rule => children(rule, rules.length < 2 || isSaving(rule)))}
         </div>
       </SortableContext>
     </DndContext>
   )
+}
+
+function isSaving(rule: AutomationRule): boolean {
+  return rule.id < 0
 }
 
 interface SortableRulePreviewProps extends Omit<RulePreviewProps, "dragHandle"> {
@@ -138,7 +143,7 @@ export function SortableRulePreview({ disableDrag, ...props }: SortableRulePrevi
   }
 
   return (
-    <div ref={setNodeRef} style={style} className={cn("@container", isDragging && "opacity-70")}>
+    <div ref={setNodeRef} style={style} className={cn("@container rounded-lg", isDragging && "relative z-10 opacity-70 shadow-md")}>
       <RulePreview
         {...props}
         dragHandle={(
@@ -196,6 +201,8 @@ function RulePreview({
   rule,
   onToggle,
   isToggling,
+  toggleDisabled = false,
+  isRunning = false,
   dragHandle,
   onEdit,
   onDelete,
@@ -215,6 +222,7 @@ function RulePreview({
   const trackers = parseTrackerDomains(rule)
   const isAllTrackers = rule.trackerPattern === "*"
   const tagActions = getRuleTagActions(rule)
+  const saving = isSaving(rule)
   const hasAnyCondition = Boolean(
     (rule.conditions?.speedLimits?.enabled && rule.conditions.speedLimits.condition) ||
     (rule.conditions?.shareLimits?.enabled && rule.conditions.shareLimits.condition) ||
@@ -238,8 +246,12 @@ function RulePreview({
       {dragHandle ?? <div className="h-7 w-7" />}
       <Switch
         checked={rule.enabled}
-        onCheckedChange={onToggle}
-        disabled={isToggling}
+        onCheckedChange={() => {
+          if (!isToggling) onToggle()
+        }}
+        disabled={toggleDisabled || saving}
+        aria-busy={isToggling || undefined}
+        aria-label={t("preferences.workflowsOverview.enableWorkflow", { name: rule.name })}
         className="shrink-0"
       />
       <div className="min-w-0">
@@ -251,6 +263,17 @@ function RulePreview({
         </TruncatedText>
       </div>
       <div className="col-span-full order-last flex flex-wrap items-center gap-1.5 empty:hidden @xl:col-span-1 @xl:order-none @xl:justify-end">
+        {(isRunning || saving) && (
+          <Badge variant="info" size="sm">
+            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+            {t(saving ? "preferences.workflowsOverview.saving" : "preferences.workflowsOverview.running")}
+          </Badge>
+        )}
+        {rule.dryRun && (
+          <Badge variant="info" size="sm">
+            {t("preferences.workflowsOverview.dryRun")}
+          </Badge>
+        )}
         {willNotRunOn.length > 0 && <WillNotRunBadge skips={willNotRunOn} />}
         {isAllTrackers ? (
           <Badge variant="outline" className="text-10 px-1.5 h-5 cursor-default">
@@ -362,28 +385,39 @@ function RulePreview({
       </div>
       <div className="flex items-center gap-1.5">
         {onEdit && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onEdit}
-            className="h-7 w-7"
-            aria-label={t("preferences.workflowsOverview.editRule", { name: rule.name })}
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onEdit}
+                disabled={saving}
+                className="h-7 w-7"
+                aria-label={t("preferences.workflowsOverview.editRule", { name: rule.name })}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("preferences.workflowsOverview.editRule", { name: rule.name })}</TooltipContent>
+          </Tooltip>
         )}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("preferences.workflowsOverview.ruleActions", { name: rule.name })}>
-              <MoreVertical className="h-3.5 w-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-7" disabled={saving} aria-label={t("preferences.workflowsOverview.ruleActions", { name: rule.name })}>
+                  <MoreVertical className="h-3.5 w-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{t("preferences.workflowsOverview.moreActions")}</TooltipContent>
+          </Tooltip>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onRunDryRun}>
+            <DropdownMenuItem onClick={onRunDryRun} disabled={isRunning}>
               <RefreshCcw className="h-4 w-4 mr-2" />
               {t("preferences.workflowsOverview.runDryRunNow")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onRunNow}>
+            <DropdownMenuItem onClick={onRunNow} disabled={isRunning}>
               <Zap className="h-4 w-4 mr-2" />
               {t("preferences.runWorkflowNow.action")}
             </DropdownMenuItem>
@@ -418,13 +452,13 @@ function RulePreview({
               {t("preferences.workflowsOverview.editJSON")}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onExport}>
-              <Download className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.exportJSON")}
+              <Copy className="h-4 w-4 mr-2" />
+              {t("preferences.workflowsOverview.copyJSON")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
               <Trash2 className="h-4 w-4 mr-2" />
-              {t("preferences.workflowsOverview.deleteDialog.delete")}
+              {t("preferences.workflowsOverview.deleteMenu")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

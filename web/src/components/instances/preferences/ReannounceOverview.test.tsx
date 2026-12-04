@@ -30,6 +30,21 @@ vi.mock("@/components/instances/preferences/SettingsSummary", () => ({
   SettingsSummary: ({ parts }: { parts: string[] }) => <span data-testid="settings-summary">{JSON.stringify(parts)}</span>,
 }))
 
+const { toggle, pending } = vi.hoisted(() => ({
+  toggle: { mutate: vi.fn() },
+  pending: new Set<number>(),
+}))
+
+vi.mock("@/components/instances/preferences/use-reannounce-settings", () => ({
+  reannounceToggleKey: ["instances", "reannounce", "toggle"],
+  useToggleReannounce: () => toggle,
+  prefetchReannounceScope: () => {},
+}))
+
+vi.mock("@/components/kit/use-pending-ids", () => ({
+  usePendingIds: () => pending,
+}))
+
 const { instancesQuery, activityQueries, queryClient, formatters } = vi.hoisted(() => {
   const settings = {
     enabled: true,
@@ -54,7 +69,7 @@ const { instancesQuery, activityQueries, queryClient, formatters } = vi.hoisted(
     reannounceSettings: settings,
   }
   return {
-    instancesQuery: { instances: [instance as unknown as Instance], updateInstance: vi.fn(), isUpdating: false },
+    instancesQuery: { instances: [instance as unknown as Instance], isLoading: false },
     activityQueries: [{ data: [] as InstanceReannounceActivity[], isFetching: false, isLoading: false, isError: false }],
     queryClient: { invalidateQueries: vi.fn() },
     formatters: { formatISOTimestamp: (value: string) => value },
@@ -97,6 +112,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  toggle.mutate.mockClear()
+  pending.clear()
   instancesQuery.instances = baseInstances
   instancesQuery.instances[0].reannounceSettings = baseSettings
   activityQueries.splice(0, activityQueries.length, ...baseActivityQueries)
@@ -131,6 +148,40 @@ describe("ReannounceOverview instance card", () => {
     const summary = Array.from(container.querySelectorAll("p")).find((el) => el.textContent === "preferences.reannounceOverview.notConfigured")
     expect(summary).toBeDefined()
     expect(summary!.querySelector("span")).toBeNull()
+  })
+})
+
+describe("ReannounceOverview switch", () => {
+  function renderTwo() {
+    instancesQuery.instances = [
+      { ...baseInstances[0], id: 1, name: "seedbox" },
+      { ...baseInstances[0], id: 2, name: "archive" },
+    ]
+    activityQueries.splice(0, activityQueries.length, ...baseActivityQueries, ...baseActivityQueries)
+    return render(
+      <TooltipProvider>
+        <ReannounceOverview />
+      </TooltipProvider>
+    )
+  }
+
+  it("turns one row off at once, and leaves the switch of the other row usable while it saves", () => {
+    renderTwo()
+    const [seedbox] = screen.getAllByRole("switch")
+
+    fireEvent.click(seedbox)
+    expect(toggle.mutate).toHaveBeenCalledWith(expect.objectContaining({ id: 1, settings: expect.objectContaining({ enabled: false }) }), expect.anything())
+
+    pending.add(1)
+    cleanup()
+    renderTwo()
+    const [busy, other] = screen.getAllByRole("switch")
+    expect(busy.getAttribute("aria-busy")).toBe("true")
+    expect(other.hasAttribute("disabled")).toBe(false)
+    fireEvent.click(busy)
+    expect(toggle.mutate).toHaveBeenCalledTimes(1)
+    fireEvent.click(other)
+    expect(toggle.mutate).toHaveBeenLastCalledWith(expect.objectContaining({ id: 2 }), expect.anything())
   })
 })
 

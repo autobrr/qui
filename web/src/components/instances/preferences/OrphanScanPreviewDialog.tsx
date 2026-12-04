@@ -4,18 +4,19 @@
  */
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { TablePlaceholder } from "@/components/kit/Placeholder"
 import { Button } from "@/components/ui/button"
 import { PathCell } from "@/components/ui/path-cell"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
-import { useConfirmOrphanScanDeletion, useOrphanScanRun } from "@/hooks/useOrphanScan"
+import { ORPHAN_SCAN_PREVIEW_PAGE_SIZE, useConfirmOrphanScanDeletion, useOrphanScanRun } from "@/hooks/useOrphanScan"
 import { api } from "@/lib/api"
 import { type CsvColumn, downloadBlob, toCsv } from "@/lib/csv-export"
 import { useIncognito } from "@/lib/incognito"
 import { formatBytes } from "@/lib/utils"
-import type { OrphanScanFile } from "@/types"
-import { Download, Folder, Loader2, Trash2 } from "lucide-react"
-import { useMemo, useState } from "react"
+import type { OrphanScanFile, OrphanScanRun } from "@/types"
+import { Download, Folder, Trash2 } from "lucide-react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -23,10 +24,10 @@ interface OrphanScanPreviewDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   instanceId: number
-  runId: number
+  run: OrphanScanRun
 }
 
-const PAGE_SIZE = 200
+type ExportState = { phase: "idle" } | { phase: "exporting"; done: number }
 
 interface LoadedFiles {
   page?: OrphanScanFile[]
@@ -42,20 +43,17 @@ export function OrphanScanPreviewDialog({
   open,
   onOpenChange,
   instanceId,
-  runId,
+  run: seedRun,
 }: OrphanScanPreviewDialogProps) {
+  const runId = seedRun.id
   const { t } = useTranslation("instances")
   const { formatISOTimestamp } = useDateTimeFormatters()
   const incognito = useIncognito()
   const [offset, setOffset] = useState(0)
   const [loaded, setLoaded] = useState<LoadedFiles>({ files: [] })
-  const [isExporting, setIsExporting] = useState(false)
+  const [exportState, setExportState] = useState<ExportState>({ phase: "idle" })
 
-  const runQuery = useOrphanScanRun(instanceId, runId, {
-    limit: PAGE_SIZE,
-    offset,
-    enabled: open,
-  })
+  const runQuery = useOrphanScanRun(instanceId, runId, { limit: ORPHAN_SCAN_PREVIEW_PAGE_SIZE, offset }, { enabled: open })
 
   const confirmMutation = useConfirmOrphanScanDeletion(instanceId)
 
@@ -65,18 +63,15 @@ export function OrphanScanPreviewDialog({
   }
   const files = loaded.files
 
-  const run = runQuery.data
-  const totalItems = run?.filesFound ?? 0
-  const deleteUnavailable = Boolean(run && !run.identityComplete)
+  const loadedRun = runQuery.data
+  const run = loadedRun ?? seedRun
+  const totalItems = run.filesFound
+  const deleteUnavailable = !run.identityComplete
   const hasMore = files.length < totalItems
-
-  const totalSize = useMemo(() => {
-    if (!run) return 0
-    return run.bytesReclaimed || 0
-  }, [run])
+  const totalSize = run.bytesReclaimed || 0
 
   const handleLoadMore = () => {
-    setOffset((prev) => prev + PAGE_SIZE)
+    setOffset((prev) => prev + ORPHAN_SCAN_PREVIEW_PAGE_SIZE)
   }
 
   const handleConfirm = () => {
@@ -87,7 +82,7 @@ export function OrphanScanPreviewDialog({
       },
       onError: (error) => {
         toast.error(t("preferences.orphanScanPreview.toast.deletionFailed"), {
-          description: error instanceof Error ? error.message : "Unknown error",
+          description: error instanceof Error ? error.message : undefined,
         })
       },
     })
@@ -102,9 +97,9 @@ export function OrphanScanPreviewDialog({
   ]
 
   const handleExport = async () => {
-    if (!run || totalItems === 0) return
+    if (totalItems === 0) return
 
-    setIsExporting(true)
+    setExportState({ phase: "exporting", done: 0 })
     try {
       const pageSize = 500
       const allItems: OrphanScanFile[] = []
@@ -116,6 +111,7 @@ export function OrphanScanPreviewDialog({
           offset: exportOffset,
         })
         allItems.push(...result.files)
+        setExportState({ phase: "exporting", done: allItems.length })
         exportOffset += pageSize
         if (result.files.length === 0) break
       }
@@ -126,7 +122,7 @@ export function OrphanScanPreviewDialog({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("preferences.orphanScanPreview.toast.exportFailed"))
     } finally {
-      setIsExporting(false)
+      setExportState({ phase: "idle" })
     }
   }
 
@@ -140,14 +136,12 @@ export function OrphanScanPreviewDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {run && (
-          <div className="text-sm text-muted-foreground">
-            {t("preferences.orphanScanPreview.itemsCount", { count: run.filesFound, size: formatBytes(totalSize) })}
-            {run.truncated && t("preferences.orphanScanPreview.truncated")}
-          </div>
-        )}
+        <div className="text-sm text-muted-foreground">
+          {t("preferences.orphanScanPreview.itemsCount", { count: run.filesFound, size: formatBytes(totalSize) })}
+          {run.truncated && t("preferences.orphanScanPreview.truncated")}
+        </div>
 
-        {run?.errorMessage && (
+        {run.errorMessage && (
           <div role="alert" className="shrink-0 max-h-40 overflow-auto rounded-md border border-warning/20 bg-warning/10 p-3 text-sm text-warning">
             {run.partial && <p className="mb-1 font-medium">{t("preferences.orphanScanOverview.statusPartial")}</p>}
             <p className="whitespace-pre-wrap break-all">{incognito.reason(run.errorMessage)}</p>
@@ -198,9 +192,8 @@ export function OrphanScanPreviewDialog({
               ))}
               {runQuery.isLoading && files.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="p-6 text-center text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin inline-block mr-2" />
-                    {t("preferences.orphanScanPreview.loadingFiles")}
+                  <TableCell colSpan={4} className="p-0">
+                    <TablePlaceholder rows={4} />
                   </TableCell>
                 </TableRow>
               )}
@@ -220,9 +213,8 @@ export function OrphanScanPreviewDialog({
                 size="sm"
                 variant="secondary"
                 onClick={handleLoadMore}
-                disabled={runQuery.isFetching}
+                pending={runQuery.isFetching}
               >
-                {runQuery.isFetching && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {t("preferences.orphanScanPreview.loadMore")}
               </Button>
             </div>
@@ -231,7 +223,7 @@ export function OrphanScanPreviewDialog({
 
         {deleteUnavailable && (
           <p className="text-sm text-muted-foreground">
-            {run?.filesystemMode === "remote"
+            {run.filesystemMode === "remote"
               ? t("preferences.orphanScanPreview.remoteDeleteUnavailable")
               : t("preferences.orphanScanPreview.localDeleteUnavailable")}
           </p>
@@ -245,14 +237,12 @@ export function OrphanScanPreviewDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleExport}
-                disabled={isExporting}
+                pending={exportState.phase === "exporting"}
               >
-                {isExporting ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4 mr-2" />
-                )}
-                {t("preferences.orphanScanPreview.exportCSV")}
+                <Download />
+                {exportState.phase === "exporting"
+                  ? t("preferences.orphanScanPreview.exporting", { done: exportState.done, total: totalItems })
+                  : t("preferences.orphanScanPreview.exportCSV")}
               </Button>
             )}
           </div>
@@ -263,14 +253,11 @@ export function OrphanScanPreviewDialog({
             <Button
               variant="destructive"
               onClick={handleConfirm}
-              disabled={confirmMutation.isPending || !run || run.status !== "preview_ready" || deleteUnavailable}
+              pending={confirmMutation.isPending}
+              disabled={!loadedRun || loadedRun.status !== "preview_ready" || deleteUnavailable}
             >
-              {confirmMutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Trash2 className="h-4 w-4 mr-2" />
-              )}
-              {t("preferences.orphanScanPreview.deleteItems")}
+              <Trash2 />
+              {t("preferences.orphanScanPreview.deleteItems", { count: run.filesFound, size: formatBytes(totalSize) })}
             </Button>
           </div>
         </DialogFooter>

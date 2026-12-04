@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, renderHook } from "@testing-library/react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
-import type { OrphanScanFile } from "@/types"
+import type { OrphanScanFile, OrphanScanRun } from "@/types"
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
@@ -35,6 +35,7 @@ const { files, runQuery, confirmMutation } = vi.hoisted(() => {
 })
 
 vi.mock("@/hooks/useOrphanScan", () => ({
+  ORPHAN_SCAN_PREVIEW_PAGE_SIZE: 200,
   useOrphanScanRun: () => runQuery,
   useConfirmOrphanScanDeletion: () => confirmMutation,
 }))
@@ -62,7 +63,7 @@ afterEach(() => {
 it("formats the Modified column with the date/time preferences", () => {
   render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -73,7 +74,7 @@ it("formats the Modified column with the date/time preferences", () => {
 it("shows no size for an abandoned directory row", () => {
   render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -87,7 +88,7 @@ it("shows a partial-scan warning before allowing manual deletion", () => {
   runQuery.data.errorMessage = "Partial scan: /data/missing is unavailable. Automatic cleanup is disabled."
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -103,7 +104,7 @@ it("keeps Delete disabled for a remote run without complete identity, says why i
   runQuery.data.identityComplete = false
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -121,7 +122,7 @@ it("keeps Delete disabled for a local run without complete identity and says why
   runQuery.data.identityComplete = false
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -136,7 +137,7 @@ it("keeps Delete disabled for a local run without complete identity and says why
 it("offers Delete for a local run without the remote note", () => {
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -150,7 +151,7 @@ it("offers Delete for a remote run whose scan read every file's identity", () =>
   runQuery.data.filesystemMode = "remote"
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -169,7 +170,7 @@ it("shows fake paths and hides the error messages in incognito mode", () => {
   const fake = renderHook(() => useIncognito()).result.current
   render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 
@@ -185,7 +186,7 @@ it("adds the next page under the rows already shown and skips a row it already s
   runQuery.data.files = [files[0], files[1]]
   const { getByRole } = render(
     <TooltipProvider>
-      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} runId={1} />
+      <OrphanScanPreviewDialog open onOpenChange={() => {}} instanceId={1} run={runQuery.data as unknown as OrphanScanRun} />
     </TooltipProvider>
   )
 

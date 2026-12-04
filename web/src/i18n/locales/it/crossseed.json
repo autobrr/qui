@@ -752,5 +752,8 @@
       "cannotWrite": "qui non può scrivere nella cartella su questa istanza"
     },
     "markerHint": "Un mount di rete (NFS) può mostrare un elenco di cartelle vecchio fino a 60 secondi. Attendi un minuto, poi testa di nuovo."
+  },
+  "form": {
+    "unsavedShort": "Non salvato"
   }
 }
