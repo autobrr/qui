@@ -1189,6 +1189,20 @@ describe("bulk action module - dialogs with values", () => {
     expect(countListRefetches(refetchSpy)).toBe(2)
   })
 
+  it("renames a cross-seed row of another instance on that instance, not on the instance of the page", async () => {
+    mockedApi.renameTorrent.mockResolvedValue(undefined)
+    const remote = { ...makeTorrent({ hash: "a", name: "Old.Name" }), instanceId: 3 }
+    const local = { ...makeTorrent({ hash: "a", name: "Old.Name" }), instanceId: INSTANCE_ID }
+    const { result } = renderModule({ actionTarget: pairs([{ instanceId: 3, hash: "a" }], [remote]) })
+
+    act(() => result.current.pick({ action: "renameTorrent" }))
+    confirmDialog("rename", "New.Name")
+    await flush()
+
+    expect(mockedApi.renameTorrent.mock.calls).toEqual([[3, "a", "New.Name"]])
+    expect(applyTorrentEdits([remote, local], getTorrentEdits(), INSTANCE_ID).rows.map(row => row.name)).toEqual(["New.Name", "Old.Name"])
+  })
+
   it("rejects an empty name with an error toast and no request", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
