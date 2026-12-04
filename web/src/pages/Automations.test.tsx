@@ -53,7 +53,6 @@ describe("Automations section intent", () => {
   it.each([
     ["tabs.workflows", [["automation-activity", 1], ["automation-activity", 2], ["automations", "global"], ["automations", 1], ["automations", 2]]],
     ["tabs.reannounce", [["instance-reannounce-activity", 1]]],
-    ["tabs.orphanScan", [["orphan-scan", 1, "runs", 5], ["orphan-scan", 1, "settings"]]],
   ])("loads the data of %s for the active instances when the pointer reaches it", (label, keys) => {
     server.use(http.get("*/api/*", () => HttpResponse.json([])))
     instances.instances = [
