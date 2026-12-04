@@ -196,7 +196,7 @@ describe("SharesTab", () => {
     const row = await findRow(active.name)
     fireEvent.click(within(row).getByRole("button", { name: label }))
 
-    await waitFor(() => expect(shows(row)).toBe(true))
+    await waitFor(() => expect(shows()).toBe(true))
     refuse()
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(failed, expect.anything()))
     expect(within(await findRow(active.name)).getByRole("button", { name: label })).not.toBeNull()
