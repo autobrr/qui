@@ -37,7 +37,7 @@ function Form({ onRecent }: { onRecent: (search: TorznabRecentSearch) => void })
       onParamsChange={() => {}}
       indexers={[]}
       indexersPending={false}
-      coolingIds={new Set()}
+      cooldownEnds={new Map()}
       selectedIndexerIds={new Set()}
       onIndexersChange={() => {}}
       recent={[recent("a", "Other Film 2021"), recent("b", "Sample Beta 2023")]}

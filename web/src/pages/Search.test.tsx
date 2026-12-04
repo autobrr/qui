@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
@@ -193,6 +193,25 @@ describe("Search", () => {
     client.setQueryData(["torznab", "indexers"], [indexer(1, false), indexer(2)])
 
     expect(await screen.findByRole("button", { name: "Search all indexers" })).toBeTruthy()
+  })
+
+  it("drops the Rate limited mark of an indexer once its cooldown ends, with no new activity data", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+    onTestFinished(() => void vi.useRealTimers())
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    const client = newClient()
+    client.setQueryData(["torznab", "indexers"], [indexer(1), indexer(2)])
+    client.setQueryData<IndexerActivityStatus>(["indexer-activity"], {
+      cooldownIndexers: [{ indexerId: 2, indexerName: "Indexer 2", cooldownEnd: new Date(Date.now() + 30_000).toISOString(), kind: "rate_limit", scopes: ["query"] }],
+    })
+    renderSearch(client)
+
+    fireEvent.click(screen.getByRole("button", { name: /^Indexers/ }))
+    expect(await screen.findByText("Rate limited")).toBeTruthy()
+
+    act(() => void vi.advanceTimersByTime(40_000))
+    expect(screen.queryByText("Rate limited")).toBeNull()
   })
 
   it("keeps the old results dimmed with their filter while a refresh runs, and counts the indexers that answered", async () => {

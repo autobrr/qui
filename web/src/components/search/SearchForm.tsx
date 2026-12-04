@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { useNow } from "@/hooks/useNow"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { getSearchTypeLabel, getSearchTypeOptions, inferSearchTypeFromCategories, type SearchType } from "@/lib/search-derived-params"
 import { activeAdvancedFields, advancedFieldsFor, NUMERIC_FIELDS, PAGING_FIELDS, type AdvancedField, type AdvancedParams } from "@/lib/search-results"
@@ -59,7 +60,7 @@ interface SearchFormProps {
   onParamsChange: (params: AdvancedParams) => void
   indexers: TorznabIndexer[]
   indexersPending: boolean
-  coolingIds: ReadonlySet<number>
+  cooldownEnds: ReadonlyMap<number, number>
   selectedIndexerIds: ReadonlySet<number>
   onIndexersChange: (ids: Set<number>) => void
   recent: TorznabRecentSearch[]
@@ -71,9 +72,10 @@ interface SearchFormProps {
 }
 
 export function SearchForm(props: SearchFormProps) {
-  const { type, onTypeChange, typeReady, params, onParamsChange, indexers, indexersPending, coolingIds, selectedIndexerIds, onIndexersChange, pending, canSubmit, onSubmit } = props
+  const { type, onTypeChange, typeReady, params, onParamsChange, indexers, indexersPending, cooldownEnds, selectedIndexerIds, onIndexersChange, pending, canSubmit, onSubmit } = props
   const { t } = useTranslation("search")
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const now = useNow(10_000)
   const inputRef = useRef<HTMLInputElement>(null)
   const active = activeAdvancedFields(type, params)
   const allIndexers = selectedIndexerIds.size === indexers.length
@@ -83,7 +85,7 @@ export function SearchForm(props: SearchFormProps) {
   const pagingFields = fields.filter(field => PAGING_FIELDS.has(field))
   const indexerNote = (indexer: TorznabIndexer) => {
     if (indexer.last_test_status === "error") return { text: t("settings:indexers.table.failed"), tone: "destructive" as const }
-    if (coolingIds.has(indexer.id)) return { text: t("settings:indexers.activity.rateLimited"), tone: "warning" as const }
+    if ((cooldownEnds.get(indexer.id) ?? 0) > now) return { text: t("settings:indexers.activity.rateLimited"), tone: "warning" as const }
     return undefined
   }
 
