@@ -30,6 +30,7 @@ type scanProgress struct {
 	mu        sync.Mutex
 	state     ScanProgress
 	filesSeen *atomic.Int64
+	found     *atomic.Int64
 }
 
 func (p *scanProgress) setStage(stage ScanStage) {
@@ -38,13 +39,14 @@ func (p *scanProgress) setStage(stage ScanStage) {
 	p.state.Stage = stage
 }
 
-func (p *scanProgress) startWalk(torrents, roots int, filesSeen *atomic.Int64) {
+func (p *scanProgress) startWalk(torrents, roots int, keys *fileKeys) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.state.Stage = ScanStageWalking
 	p.state.Torrents = torrents
 	p.state.RootsTotal = roots
-	p.filesSeen = filesSeen
+	p.filesSeen = &keys.walked
+	p.found = &keys.found
 }
 
 func (p *scanProgress) rootDone(orphans int) {
@@ -52,6 +54,7 @@ func (p *scanProgress) rootDone(orphans int) {
 	defer p.mu.Unlock()
 	p.state.RootsDone++
 	p.state.OrphansFound = orphans
+	p.found.Store(0)
 }
 
 func (p *scanProgress) snapshot() ScanProgress {
@@ -60,6 +63,9 @@ func (p *scanProgress) snapshot() ScanProgress {
 	state := p.state
 	if p.filesSeen != nil {
 		state.FilesSeen = p.filesSeen.Load()
+	}
+	if p.found != nil {
+		state.OrphansFound += int(p.found.Load())
 	}
 	return state
 }
