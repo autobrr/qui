@@ -5,6 +5,7 @@ package backups
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,7 +26,8 @@ type restoreStep struct {
 
 type steppedRestoreClient struct {
 	stubBackupSyncManager
-	steps chan restoreStep
+	steps          chan restoreStep
+	failBulkDelete bool
 }
 
 func (c *steppedRestoreClient) pause(call string) {
@@ -44,8 +46,11 @@ func (c *steppedRestoreClient) AddTorrent(context.Context, int, []byte, map[stri
 	return nil, nil
 }
 
-func (c *steppedRestoreClient) DeleteTorrents(context.Context, int, []string, bool, qbittorrent.Actor) error {
+func (c *steppedRestoreClient) DeleteTorrents(_ context.Context, _ int, hashes []string, _ bool, _ qbittorrent.Actor) error {
 	c.pause("delete")
+	if c.failBulkDelete && len(hashes) > 1 {
+		return errors.New("bulk delete refused")
+	}
 	return nil
 }
 
@@ -153,6 +158,27 @@ func TestARestoreReportsItsStageAndTheTorrentStepsDone(t *testing.T) {
 
 	require.NoError(t, <-done)
 	require.Nil(t, rig.svc.RestoreProgress(rig.instanceID))
+}
+
+func TestARestoreCountsEachTorrentThatItDeletesOneByOneAfterABulkDeleteFails(t *testing.T) {
+	kept, first, second := strings.Repeat("d", 40), strings.Repeat("e", 40), strings.Repeat("f", 40)
+	rig := newRestoreProgressRig(t, kept, first, second)
+	rig.client.failBulkDelete = true
+	runID := rig.backup(t, kept)
+
+	done := rig.start(t, runID, RestoreModeComplete, RestoreOptions{})
+	close(rig.next(t, "live").release)
+
+	for _, want := range []struct {
+		call string
+		done int
+	}{{"update", 0}, {"delete", 1}, {"delete", 1}, {"delete", 2}} {
+		step := rig.next(t, want.call)
+		require.Equal(t, &RestoreProgress{RunID: runID, Stage: RestoreStageTorrents, Done: want.done, Total: 3}, rig.svc.RestoreProgress(rig.instanceID))
+		close(step.release)
+	}
+
+	require.NoError(t, <-done)
 }
 
 func TestAFailedRestoreLeavesNoProgress(t *testing.T) {
