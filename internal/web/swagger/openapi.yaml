@@ -5978,6 +5978,7 @@ paths:
         A results line holds the results of the indexers in indexerIds: first the indexers that the search cache covers, then each indexer when it answers.
         An indexer that fails sends no line. The last line is done, with the same response as /api/torznab/search, or error.
         A key without write access to torrents gets each result with an empty download_url, info_url as its scheme and host, and guid as a hash.
+        It answers 404 while the searchStream Experimental feature is off.
       requestBody:
         required: true
         content:
@@ -5993,6 +5994,8 @@ paths:
                 $ref: '#/components/schemas/TorznabSearchStreamLine'
         '400':
           description: Invalid search request
+        '404':
+          description: The searchStream Experimental feature is off
         '429':
           $ref: '#/components/responses/TorznabRateLimited'
         '500':

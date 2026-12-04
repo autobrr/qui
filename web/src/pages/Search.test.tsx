@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import type { IndexerActivityStatus, TorznabIndexer, TorznabRecentSearch, TorznabSearchRequest, TorznabSearchResponse } from "@/types"
+import type { ExperimentalFeature, IndexerActivityStatus, TorznabIndexer, TorznabRecentSearch, TorznabSearchRequest, TorznabSearchResponse } from "@/types"
 
 import { Search } from "./Search"
 
@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   openTorznabSearchStream: vi.fn(),
   getIndexerActivityStatus: vi.fn(),
   getSearchHistory: vi.fn(),
+  getApplicationInfo: vi.fn(),
 }))
 vi.mock("@/lib/api", () => ({ api }))
 
@@ -55,6 +56,7 @@ beforeEach(() => {
   api.openTorznabSearchStream.mockRejectedValue(new Error("no stream"))
   api.getIndexerActivityStatus.mockResolvedValue(idle)
   api.getSearchHistory.mockResolvedValue({ entries: [], total: 0, source: "" })
+  api.getApplicationInfo.mockResolvedValue({ experimentalFeatures: [] })
 })
 
 afterEach(() => {
@@ -88,6 +90,12 @@ const found: TorznabSearchResponse = {
 const never = () => new Promise<never>(() => {})
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+
+function withExperimentalFeatures(features: ExperimentalFeature[]) {
+  const client = newClient()
+  client.setQueryData(["application-info"], { experimentalFeatures: features })
+  return client
+}
 
 function renderSearch(client = newClient()) {
   render(
@@ -206,7 +214,7 @@ describe("Search", () => {
     }] }
     const body = new ReadableStream<Uint8Array>({ start: controller => controller.enqueue(new TextEncoder().encode(JSON.stringify(line) + "\n")) })
     api.openTorznabSearchStream.mockRejectedValueOnce(new Error("no stream")).mockResolvedValueOnce(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }))
-    renderSearch()
+    renderSearch(withExperimentalFeatures(["searchStream"]))
 
     await searchFor("Sample Film 2023")
     fireEvent.click(await screen.findByRole("button", { name: /Ask it again/ }))
@@ -293,6 +301,18 @@ describe("Search", () => {
     expect(sent(1).cache_mode).toBe("bypass")
   })
 
+  it("asks for the whole answer at once while the searchStream Experimental feature is off", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    api.searchTorznab.mockResolvedValue(found)
+    renderSearch(withExperimentalFeatures([]))
+
+    await searchFor("Sample Film 2023")
+
+    expect(await screen.findByText(found.results[0].title)).toBeTruthy()
+    expect(api.openTorznabSearchStream).not.toHaveBeenCalled()
+  })
+
   it("shows the rows of the first indexer that answers while the others still search", async () => {
     api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
     api.getRecentTorznabSearches.mockResolvedValue([])
@@ -303,7 +323,7 @@ describe("Search", () => {
     }] }
     const body = new ReadableStream<Uint8Array>({ start: controller => controller.enqueue(new TextEncoder().encode(JSON.stringify(line) + "\n")) })
     api.openTorznabSearchStream.mockResolvedValue(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }))
-    renderSearch()
+    renderSearch(withExperimentalFeatures(["searchStream"]))
 
     await searchFor("Sample Film 2023")
 

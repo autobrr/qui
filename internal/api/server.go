@@ -297,11 +297,11 @@ func (s *Server) transferRoutes(r chi.Router) {
 	r.Route("/shares", handlers.NewSharesHandler(s.shareService).Routes)
 }
 
-func searchStreamRoute(r chi.Router, jackettHandler *handlers.JackettHandler) {
+func (s *Server) searchStreamRoute(r chi.Router, jackettHandler *handlers.JackettHandler) {
 	if jackettHandler == nil {
 		return
 	}
-	r.With(middleware.Permissions(models.AreaIndexers).Read).Post("/torznab/search/stream", jackettHandler.SearchStream)
+	r.With(s.experimental.Require(experimental.SearchStream), middleware.Permissions(models.AreaIndexers).Read).Post("/torznab/search/stream", jackettHandler.SearchStream)
 }
 
 func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
@@ -552,7 +552,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.Get("/stream", s.streamManager.Serve)
 			r.With(logs.Read).Get("/logs/stream", logsHandler.StreamLogs)
 			r.With(requireInstance, rss.Read).Get("/instances/{instanceID}/rss/events", rssSSEHandler.HandleSSE)
-			searchStreamRoute(r, jackettHandler)
+			s.searchStreamRoute(r, jackettHandler)
 		})
 
 		r = r.With(compression...)
