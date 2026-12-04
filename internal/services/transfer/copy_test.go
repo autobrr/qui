@@ -116,17 +116,17 @@ func TestTransferPushKeepsWritesInFlight(t *testing.T) {
 		c.FlushBytes = 4 << 20
 	})
 	r.dstSSH.SetFsync(true)
-	const size = 4<<20 + 3
+	const size, inFlight = 4<<20 + 3, 8
 	s := newSeason(t, size)
 	r.seed(s)
-	r.dstSSH.SetLatency(2 * time.Millisecond)
+	r.dstSSH.HoldAnswersFromTheFirstWrite(inFlight)
 
 	record := r.run(r.request(s))
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, contents(s, showName), tree(t, r.dstDir))
 	require.Equal(t, allPieces(size/packPiece+1), record.Members[0].ProvenPieces)
-	require.GreaterOrEqual(t, r.dstSSH.MaxInFlight(), 8, "the writes of a push overlap")
+	require.GreaterOrEqual(t, r.dstSSH.MaxInFlight(), inFlight, "the writes of a push overlap")
 }
 
 func TestTransferResumesACopyInSeveralRanges(t *testing.T) {

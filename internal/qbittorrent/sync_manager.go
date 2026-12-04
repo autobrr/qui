@@ -349,6 +349,8 @@ type SyncManager struct {
 
 	syncDebounceMu        sync.Mutex
 	debouncedSyncTimers   map[int]*time.Timer
+	debouncedSyncs        sync.WaitGroup
+	debounceStopped       bool
 	syncDebounceSince     map[int]time.Time
 	syncDebounceDelay     time.Duration
 	syncDebounceMinJitter time.Duration
@@ -3112,6 +3114,12 @@ func (sm *SyncManager) scheduleSync(instanceID int, client *Client, operation st
 	var timer *time.Timer
 	timer = time.AfterFunc(delay, func() {
 		sm.syncDebounceMu.Lock()
+		if sm.debounceStopped {
+			sm.syncDebounceMu.Unlock()
+			return
+		}
+		sm.debouncedSyncs.Add(1)
+		defer sm.debouncedSyncs.Done()
 		self := timer
 		if sm.debouncedSyncTimers[instanceID] == self {
 			delete(sm.syncDebounceSince, instanceID)
@@ -3154,6 +3162,17 @@ func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operatio
 			log.Warn().Err(err).Int("instanceID", instanceID).Str("operation", operation).Msg("Failed to re-sync after modification")
 		}
 	}
+}
+
+func (sm *SyncManager) stopDebouncedSyncs() {
+	sm.syncDebounceMu.Lock()
+	sm.debounceStopped = true
+	for _, timer := range sm.debouncedSyncTimers {
+		timer.Stop()
+	}
+	clear(sm.debouncedSyncTimers)
+	sm.syncDebounceMu.Unlock()
+	sm.debouncedSyncs.Wait()
 }
 
 func (sm *SyncManager) clearDebouncedSyncTimer(instanceID int, timer *time.Timer) {
