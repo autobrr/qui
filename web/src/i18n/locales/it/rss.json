@@ -18,7 +18,8 @@
   },
   "tabs": {
     "feeds": "Feed",
-    "rules": "Regole"
+    "rules": "Regole",
+    "rulesOn": "{{on}}/{{total}} attive"
   },
   "feeds": {
     "title": "Feed",

@@ -5,7 +5,11 @@
   },
   "tabs": {
     "transfers": "Перенесення",
-    "shares": "Спільний доступ"
+    "shares": "Спільний доступ",
+    "running_one": "{{count}} триває",
+    "running_few": "{{count}} тривають",
+    "running_many": "{{count}} тривають",
+    "running_other": "{{count}} тривають"
   },
   "chips": {
     "label": "Показати",
@@ -51,7 +55,8 @@
     "done": "Готово",
     "failed": "Не вдалося",
     "cancelled": "Скасовано",
-    "fallback": "Невідомий стан"
+    "fallback": "Невідомий стан",
+    "cancelling": "Скасування…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} використовує типовий режим qBittorrent «TCP і μTP». У тестах qui режим «лише TCP» був приблизно втричі швидшим. Змініть його в налаштуваннях BitTorrent екземпляра {{instance}}."

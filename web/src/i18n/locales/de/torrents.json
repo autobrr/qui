@@ -1831,10 +1831,8 @@
       "cancelRename": "Umbenennen abbrechen",
       "editAriaLabel": "{{name}} bearbeiten",
       "editTitle": "Profil bearbeiten",
-      "delete": "Löschen…",
-      "deleteTitle": "{{name}} löschen?",
+      "delete": "Profil löschen",
       "deleteDescription": "Andere Browser, die es verwenden, wechseln zu {{defaultName}}.",
-      "deleteConfirm": "Löschen",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "Tabellenzeilen",
@@ -1842,7 +1840,9 @@
         "stacked": "Gestapelte Karten"
       },
       "filterSidebarOpen": "Filterleiste offen",
-      "filterSidebarClosed": "Filterleiste geschlossen"
+      "filterSidebarClosed": "Filterleiste geschlossen",
+      "deleted": "{{name}} gelöscht",
+      "selectToUse": "Auswählen, um ihn in diesem Browser zu verwenden"
     },
     "nameErrors": {
       "empty": "Gib einen Namen ein.",
@@ -1865,7 +1865,7 @@
       "namePlaceholder": "Zum Beispiel Laptop",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "Abbrechen",
-      "create": "Erstellen"
+      "create": "Profil erstellen"
     },
     "iconPicker": {
       "trigger": "Symbol: {{icon}}. Symbol und Farbe ändern",

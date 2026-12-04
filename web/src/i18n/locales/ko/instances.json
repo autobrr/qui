@@ -2075,7 +2075,8 @@
         "weeklyTooltip": "마지막 백업이 최소 7일이 지나면 실행됩니다.",
         "monthly": "매월",
         "monthlyDescription": "순환 전에 유지할 월별 스냅샷 수입니다.",
-        "monthlyTooltip": "이전 실행이 이전 달력 월에 있을 때 실행됩니다."
+        "monthlyTooltip": "이전 실행이 이전 달력 월에 있을 때 실행됩니다.",
+        "offHint": "일정을 고르려면 백업을 켜세요."
       },
       "actions": {
         "runManualBackup": "수동 백업 실행",

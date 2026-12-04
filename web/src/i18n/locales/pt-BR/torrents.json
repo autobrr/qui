@@ -1831,10 +1831,8 @@
       "cancelRename": "Cancelar a renomeação",
       "editAriaLabel": "Editar {{name}}",
       "editTitle": "Editar perfil",
-      "delete": "Excluir…",
-      "deleteTitle": "Excluir {{name}}?",
+      "delete": "Excluir perfil",
       "deleteDescription": "Outros navegadores que o usam passam para {{defaultName}}.",
-      "deleteConfirm": "Excluir",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "Linhas de tabela",
@@ -1842,7 +1840,9 @@
         "stacked": "Cartões empilhados"
       },
       "filterSidebarOpen": "barra de filtros aberta",
-      "filterSidebarClosed": "barra de filtros fechada"
+      "filterSidebarClosed": "barra de filtros fechada",
+      "deleted": "{{name}} excluído",
+      "selectToUse": "Selecione para usar neste navegador"
     },
     "nameErrors": {
       "empty": "Digite um nome.",
@@ -1865,7 +1865,7 @@
       "namePlaceholder": "Por exemplo, Notebook",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "Cancelar",
-      "create": "Criar"
+      "create": "Criar perfil"
     },
     "iconPicker": {
       "trigger": "Ícone: {{icon}}. Alterar o ícone e a cor",

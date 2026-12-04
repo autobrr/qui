@@ -7,7 +7,12 @@
   "tabs": {
     "workflows": "工作流",
     "reannounce": "重新汇报",
-    "orphanScan": "孤立项目扫描"
+    "orphanScan": "孤立项目扫描",
+    "activeWorkflows_one": "已开启 {{count}} 个",
+    "activeWorkflows_other": "已开启 {{count}} 个",
+    "instancesOn_one": "已开启 {{count}} 个",
+    "instancesOn_other": "已开启 {{count}} 个",
+    "scanRunning": "运行中"
   },
   "queryBuilder": {
     "noConditions": "无条件",

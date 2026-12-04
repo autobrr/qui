@@ -160,7 +160,11 @@
   "bulk": {
     "label": "已選結果",
     "selected_other": "已選 {{count}} 項",
-    "selectShown": "全選顯示的結果"
+    "selectShown": "全選顯示的結果",
+    "addCount_one": "新增 {{count}} 項",
+    "addCount_other": "新增 {{count}} 項",
+    "addCountTo_one": "新增 {{count}} 項到 {{name}}",
+    "addCountTo_other": "新增 {{count}} 項到 {{name}}"
   },
   "historyMeta": "{{type}} · {{count}} 條結果 · {{timestamp}}",
   "table": {

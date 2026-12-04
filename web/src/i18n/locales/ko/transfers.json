@@ -5,7 +5,9 @@
   },
   "tabs": {
     "transfers": "전송",
-    "shares": "공유"
+    "shares": "공유",
+    "running_one": "{{count}}개 진행 중",
+    "running_other": "{{count}}개 진행 중"
   },
   "chips": {
     "label": "표시",
@@ -48,7 +50,8 @@
     "done": "완료",
     "failed": "실패",
     "cancelled": "취소됨",
-    "fallback": "알 수 없는 상태"
+    "fallback": "알 수 없는 상태",
+    "cancelling": "취소 중…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}}은(는) qBittorrent 기본값인 \"TCP 및 μTP\"를 사용합니다. qui 테스트에서는 \"TCP만\"이 약 3배 빨랐습니다. {{instance}}의 BitTorrent 설정에서 변경하세요."

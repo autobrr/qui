@@ -2118,7 +2118,8 @@
         "weeklyTooltip": "Runs once the last backup is at least seven days old.",
         "monthly": "Monthly",
         "monthlyDescription": "How many monthly snapshots to keep before rotation.",
-        "monthlyTooltip": "Runs when the previous run is from an earlier calendar month."
+        "monthlyTooltip": "Runs when the previous run is from an earlier calendar month.",
+        "offHint": "Turn on backups to pick a schedule."
       },
       "actions": {
         "runManualBackup": "Run manual backup",

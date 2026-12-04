@@ -18,7 +18,8 @@
   },
   "tabs": {
     "feeds": "Canals",
-    "rules": "Regles"
+    "rules": "Regles",
+    "rulesOn": "{{on}}/{{total}} actives"
   },
   "feeds": {
     "title": "Canals",

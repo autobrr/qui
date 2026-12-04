@@ -7,7 +7,16 @@
   "tabs": {
     "workflows": "Postupy automatizace",
     "reannounce": "Opakované hlášení",
-    "orphanScan": "Vyhledání sirotků"
+    "orphanScan": "Vyhledání sirotků",
+    "activeWorkflows_one": "{{count}} zapnutý",
+    "activeWorkflows_few": "{{count}} zapnuté",
+    "activeWorkflows_many": "{{count}} zapnutých",
+    "activeWorkflows_other": "{{count}} zapnutých",
+    "instancesOn_one": "{{count}} zapnutá",
+    "instancesOn_few": "{{count}} zapnuté",
+    "instancesOn_many": "{{count}} zapnutých",
+    "instancesOn_other": "{{count}} zapnutých",
+    "scanRunning": "Běží"
   },
   "queryBuilder": {
     "noConditions": "Žádné podmínky",

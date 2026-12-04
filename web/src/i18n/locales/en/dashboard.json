@@ -58,7 +58,8 @@
     "tracker_error_one": "{{count}} tracker error",
     "tracker_error_other": "{{count}} tracker errors",
     "errored_one": "{{count}} error",
-    "errored_other": "{{count}} errors"
+    "errored_other": "{{count}} errors",
+    "opensList": "Opens the torrent list filtered to these torrents"
   },
   "details": {
     "host": "Host",

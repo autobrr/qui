@@ -1831,10 +1831,8 @@
       "cancelRename": "Cancel·la el canvi de nom",
       "editAriaLabel": "Edita {{name}}",
       "editTitle": "Edita el perfil",
-      "delete": "Suprimeix…",
-      "deleteTitle": "Vols suprimir {{name}}?",
+      "delete": "Suprimeix el perfil",
       "deleteDescription": "Els altres navegadors que el fan servir passen a {{defaultName}}.",
-      "deleteConfirm": "Suprimeix",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "Files de taula",
@@ -1842,7 +1840,9 @@
         "stacked": "Targetes apilades"
       },
       "filterSidebarOpen": "barra de filtres oberta",
-      "filterSidebarClosed": "barra de filtres tancada"
+      "filterSidebarClosed": "barra de filtres tancada",
+      "deleted": "S'ha suprimit {{name}}",
+      "selectToUse": "Selecciona'l per fer-lo servir en aquest navegador"
     },
     "nameErrors": {
       "empty": "Introdueix un nom.",
@@ -1865,7 +1865,7 @@
       "namePlaceholder": "Per exemple, Portàtil",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "Cancel·la",
-      "create": "Crea"
+      "create": "Crea el perfil"
     },
     "iconPicker": {
       "trigger": "Icona: {{icon}}. Canvia la icona i el color",

@@ -7,7 +7,12 @@
   "tabs": {
     "workflows": "Workflows",
     "reannounce": "Reanúncio Automático",
-    "orphanScan": "Varredura de Órfãos"
+    "orphanScan": "Varredura de Órfãos",
+    "activeWorkflows_one": "{{count}} ativo",
+    "activeWorkflows_other": "{{count}} ativos",
+    "instancesOn_one": "{{count}} ativa",
+    "instancesOn_other": "{{count}} ativas",
+    "scanRunning": "Executando"
   },
   "queryBuilder": {
     "noConditions": "Sem condições",

@@ -6,6 +6,7 @@
 import * as React from "react";
 import { Command as CommandPrimitive } from "cmdk";
 import { Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   Drawer,
   DrawerContent,
@@ -46,11 +47,12 @@ export function ResponsiveCommandPopover({
   open,
   onOpenChange,
   trigger,
-  title = "Select",
+  title,
   popoverWidth = "200px",
   popoverAlign = "start",
   children,
 }: ResponsiveCommandPopoverProps) {
+  const { t } = useTranslation("common");
   const isMobile = useIsMobile();
 
   if (isMobile) {
@@ -60,7 +62,7 @@ export function ResponsiveCommandPopover({
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
           <DrawerContent className="h-[85vh]">
             <DrawerHeader className="py-3 border-b">
-              <DrawerTitle className="text-lg font-semibold">{title}</DrawerTitle>
+              <DrawerTitle className="text-lg font-semibold">{title ?? t("actions.select")}</DrawerTitle>
             </DrawerHeader>
             <div className="flex-1 overflow-hidden flex flex-col">{children}</div>
           </DrawerContent>

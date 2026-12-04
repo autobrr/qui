@@ -18,7 +18,8 @@
   },
   "tabs": {
     "feeds": "订阅源",
-    "rules": "规则"
+    "rules": "规则",
+    "rulesOn": "{{on}}/{{total}} 已启用"
   },
   "feeds": {
     "title": "订阅源",

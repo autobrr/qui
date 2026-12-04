@@ -315,7 +315,9 @@
     "scrollToTop": "Scorri in alto",
     "search": "Cerca",
     "select": "Seleziona",
-    "copyValue": "Copia {{label}}"
+    "copyValue": "Copia {{label}}",
+    "clearSearch": "Cancella la ricerca",
+    "removeItem": "Rimuovi {{item}}"
   },
   "featureNotice": {
     "gotIt": "Ho capito",
@@ -700,7 +702,10 @@
     "edit": "Modifica",
     "moreActions": "Altre azioni",
     "enabled": "Abilitato",
-    "clearSelection": "Annulla selezione"
+    "clearSelection": "Annulla selezione",
+    "undo": "Annulla",
+    "unsaved": "Modifiche non salvate",
+    "refreshFailed": "Aggiornamento non riuscito. I valori mostrati potrebbero non essere aggiornati."
   },
   "listFilter": {
     "all": "Tutti"
@@ -720,5 +725,9 @@
     "score": "Punteggio: {{score}}",
     "best": "Record: {{score}}",
     "gameOver": "Partita finita"
+  },
+  "clientSettings": {
+    "syncFailed": "Le impostazioni non hanno raggiunto il server. Gli altri browser mostrano ancora quelle vecchie.",
+    "tryAgain": "Riprova"
   }
 }

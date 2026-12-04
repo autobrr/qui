@@ -18,7 +18,8 @@
   },
   "tabs": {
     "feeds": "피드",
-    "rules": "규칙"
+    "rules": "규칙",
+    "rulesOn": "{{on}}/{{total}} 켜짐"
   },
   "feeds": {
     "title": "피드",

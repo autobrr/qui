@@ -315,7 +315,9 @@
     "scrollToTop": "Vés a dalt de tot",
     "search": "Cerca",
     "select": "Selecciona",
-    "copyValue": "Copia {{label}}"
+    "copyValue": "Copia {{label}}",
+    "clearSearch": "Esborra la cerca",
+    "removeItem": "Treu {{item}}"
   },
   "featureNotice": {
     "gotIt": "Entesos",
@@ -700,7 +702,10 @@
     "edit": "Edita",
     "moreActions": "Més accions",
     "enabled": "Activat",
-    "clearSelection": "Esborra la selecció"
+    "clearSelection": "Esborra la selecció",
+    "undo": "Desfés",
+    "unsaved": "Canvis sense desar",
+    "refreshFailed": "No s'ha pogut actualitzar. Els valors que es mostren poden estar desfasats."
   },
   "listFilter": {
     "all": "Tots"
@@ -720,5 +725,9 @@
     "score": "Puntuació: {{score}}",
     "best": "Rècord: {{score}}",
     "gameOver": "Fi de la partida"
+  },
+  "clientSettings": {
+    "syncFailed": "La configuració no ha arribat al servidor. Els altres navegadors encara mostren l'anterior.",
+    "tryAgain": "Torna-ho a provar"
   }
 }

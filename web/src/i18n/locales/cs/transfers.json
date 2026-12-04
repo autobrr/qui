@@ -5,7 +5,11 @@
   },
   "tabs": {
     "transfers": "Přenosy",
-    "shares": "Sdílení"
+    "shares": "Sdílení",
+    "running_one": "{{count}} běží",
+    "running_few": "{{count}} běží",
+    "running_many": "{{count}} běží",
+    "running_other": "{{count}} běží"
   },
   "chips": {
     "label": "Zobrazit",
@@ -50,7 +54,8 @@
     "done": "Hotovo",
     "failed": "Selhalo",
     "cancelled": "Zrušeno",
-    "fallback": "Neznámý stav"
+    "fallback": "Neznámý stav",
+    "cancelling": "Ruší se…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} používá výchozí volbu qBittorrentu „TCP a μTP“. V testech qui bylo „jen TCP“ asi třikrát rychlejší. Změňte to v nastavení BitTorrent instance {{instance}}."

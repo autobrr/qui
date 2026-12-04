@@ -7,7 +7,12 @@
   "tabs": {
     "workflows": "Workflows",
     "reannounce": "Reanuncia",
-    "orphanScan": "Exploració d'orfes"
+    "orphanScan": "Exploració d'orfes",
+    "activeWorkflows_one": "{{count}} activat",
+    "activeWorkflows_other": "{{count}} activats",
+    "instancesOn_one": "{{count}} activada",
+    "instancesOn_other": "{{count}} activades",
+    "scanRunning": "En execució"
   },
   "queryBuilder": {
     "noConditions": "Cap condició",

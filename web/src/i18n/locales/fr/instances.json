@@ -2118,7 +2118,8 @@
         "weeklyTooltip": "S'exécute une fois que la dernière sauvegarde a au moins sept jours.",
         "monthly": "Mensuel",
         "monthlyDescription": "Combien de snapshots mensuels conserver avant rotation.",
-        "monthlyTooltip": "S'exécute lorsque l'exécution précédente date d'un mois calendaire antérieur."
+        "monthlyTooltip": "S'exécute lorsque l'exécution précédente date d'un mois calendaire antérieur.",
+        "offHint": "Activez les sauvegardes pour choisir une planification."
       },
       "actions": {
         "runManualBackup": "Exécuter une sauvegarde manuelle",

@@ -7,7 +7,12 @@
   "tabs": {
     "workflows": "Workflow",
     "reannounce": "Riannuncia",
-    "orphanScan": "Scansione orfani"
+    "orphanScan": "Scansione orfani",
+    "activeWorkflows_one": "{{count}} attivo",
+    "activeWorkflows_other": "{{count}} attivi",
+    "instancesOn_one": "{{count}} attiva",
+    "instancesOn_other": "{{count}} attive",
+    "scanRunning": "In esecuzione"
   },
   "queryBuilder": {
     "noConditions": "Nessuna condizione",

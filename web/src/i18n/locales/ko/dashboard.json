@@ -54,7 +54,8 @@
     "unregistered_other": "{{count}}개 등록되지 않음",
     "tracker_down_other": "{{count}}개 트래커 다운",
     "tracker_error_other": "{{count}}개 트래커 오류",
-    "errored_other": "{{count}}개 오류"
+    "errored_other": "{{count}}개 오류",
+    "opensList": "이 토렌트로 필터링된 토렌트 목록을 엽니다"
   },
   "details": {
     "host": "호스트",

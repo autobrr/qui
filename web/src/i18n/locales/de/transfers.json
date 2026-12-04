@@ -5,7 +5,9 @@
   },
   "tabs": {
     "transfers": "Transfers",
-    "shares": "Freigaben"
+    "shares": "Freigaben",
+    "running_one": "{{count}} läuft",
+    "running_other": "{{count}} laufen"
   },
   "chips": {
     "label": "Anzeigen",
@@ -49,7 +51,8 @@
     "done": "Fertig",
     "failed": "Fehlgeschlagen",
     "cancelled": "Abgebrochen",
-    "fallback": "Unbekannter Status"
+    "fallback": "Unbekannter Status",
+    "cancelling": "Wird abgebrochen…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} nutzt die qBittorrent-Standardeinstellung „TCP und μTP“. In den Tests von qui war „nur TCP“ etwa dreimal schneller. Ändere das in den BitTorrent-Einstellungen von {{instance}}."

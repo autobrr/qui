@@ -18,7 +18,8 @@
   },
   "tabs": {
     "feeds": "Flux",
-    "rules": "Règles"
+    "rules": "Règles",
+    "rulesOn": "{{on}}/{{total}} actives"
   },
   "feeds": {
     "title": "Flux",

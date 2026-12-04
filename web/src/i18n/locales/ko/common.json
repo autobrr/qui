@@ -306,7 +306,9 @@
     "scrollToTop": "맨 위로 스크롤",
     "search": "검색",
     "select": "선택",
-    "copyValue": "{{label}} 복사"
+    "copyValue": "{{label}} 복사",
+    "clearSearch": "검색 지우기",
+    "removeItem": "{{item}} 제거"
   },
   "featureNotice": {
     "gotIt": "확인",
@@ -681,7 +683,10 @@
     "edit": "편집",
     "moreActions": "추가 작업",
     "enabled": "사용",
-    "clearSelection": "선택 해제"
+    "clearSelection": "선택 해제",
+    "undo": "실행 취소",
+    "unsaved": "저장하지 않은 변경 사항",
+    "refreshFailed": "새로 고치지 못했습니다. 표시된 값이 최신이 아닐 수 있습니다."
   },
   "listFilter": {
     "all": "전체"
@@ -701,5 +706,9 @@
     "score": "점수: {{score}}",
     "best": "최고 점수: {{score}}",
     "gameOver": "게임 오버"
+  },
+  "clientSettings": {
+    "syncFailed": "설정이 서버에 전달되지 않았습니다. 다른 브라우저에는 아직 이전 설정이 표시됩니다.",
+    "tryAgain": "다시 시도"
   }
 }
