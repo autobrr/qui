@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 const QUERY_KEY = ["tracker-customizations"]
+const UPDATE_KEY = ["tracker-customizations", "update"]
 
 export const trackerCustomizationsQuery = queryOptions({
   queryKey: QUERY_KEY,
@@ -59,11 +60,13 @@ export function useUpdateTrackerCustomization() {
 
   return useMutation({
     scope: { id: "tracker-customizations-update" },
+    mutationKey: UPDATE_KEY,
     mutationFn: ({ id, data }: { id: number; data: TrackerCustomizationInput }) =>
       api.updateTrackerCustomization(id, data),
     onMutate: ({ id, data }) =>
       patchCache<TrackerCustomization[]>(queryClient, QUERY_KEY, (list) => list.map((c) => c.id === id ? { ...c, ...data } : c)),
     onSuccess: (updated) => {
+      if (queryClient.isMutating({ mutationKey: UPDATE_KEY }) > 1) return
       queryClient.setQueryData<TrackerCustomization[]>(QUERY_KEY, (old) => old?.map((c) => c.id === updated.id ? updated : c))
     },
     onError: (error, _variables, rollback) => {
@@ -72,6 +75,7 @@ export function useUpdateTrackerCustomization() {
       toast.error(t("trackerCustomizations.toasts.updateFailed"))
     },
     onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: UPDATE_KEY }) > 1) return
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY })
     },
   })

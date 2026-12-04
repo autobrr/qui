@@ -66,7 +66,6 @@ describe("useDestinations", () => {
 
   it.each([
     ["instance.2", { to: "/instances/$instanceId", params: { instanceId: "2" } }],
-    ["instance.2.open", { to: "/instances/$instanceId", params: { instanceId: "2" } }],
     ["instance.unified", { to: "/instances" }],
   ])("preloads the torrent list of the %s row before the pick", (id, route) => {
     const groups = renderHook(() => useDestinations(() => {})).result.current

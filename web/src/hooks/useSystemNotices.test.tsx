@@ -40,19 +40,7 @@ beforeEach(() => {
 })
 
 describe("useDismissSystemNotice", () => {
-  it("removes the notice before the server answers", async () => {
-    let finish: () => void = () => {}
-    mocks.dismissSystemNotice.mockReturnValue(new Promise<void>((resolve) => { finish = resolve }))
-    const { client, result } = setup()
-
-    act(() => result.current.mutate("disk-low"))
-
-    await waitFor(() => expect(client.getQueryData(systemNoticesQueryKey)).toEqual([update]))
-    expect(mocks.dismissSystemNotice).toHaveBeenCalledWith("disk-low")
-    await act(async () => finish())
-  })
-
-  it("brings the notice back and says so when the dismiss fails", async () => {
+  it("removes the notice before the server answers, and brings it back and says so when the dismiss fails", async () => {
     let fail: (error: Error) => void = () => {}
     mocks.dismissSystemNotice.mockReturnValue(new Promise<void>((_resolve, reject) => { fail = reject }))
     mocks.getSystemNotices.mockResolvedValue([disk, update])
@@ -60,6 +48,7 @@ describe("useDismissSystemNotice", () => {
 
     act(() => result.current.mutate("disk-low"))
     await waitFor(() => expect(client.getQueryData(systemNoticesQueryKey)).toEqual([update]))
+    expect(mocks.dismissSystemNotice).toHaveBeenCalledWith("disk-low")
 
     await act(async () => fail(new Error("offline")))
 

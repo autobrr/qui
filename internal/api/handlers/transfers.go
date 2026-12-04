@@ -278,7 +278,7 @@ func (h *TransfersHandler) Get(w http.ResponseWriter, r *http.Request) {
 		RuleID: record.RuleID, SourceInstanceID: record.SourceInstanceID, TargetInstanceID: record.TargetInstanceID,
 		Hash: record.Members[0].Hash.String(), Name: record.Members[0].Name, Torrents: len(record.Members), Size: record.Size, Options: record.Options,
 		RetryAt: record.RetryAt, FailureClass: record.FailureClass, FailureReason: record.FailureReason,
-		CreatedAt: record.CreatedAt, FinishedAt: record.FinishedAt, Step: transfer.LastStep(record.Steps),
+		CreatedAt: record.CreatedAt, FinishedAt: record.FinishedAt, Step: transfer.CurrentStep(record.State, record.Steps),
 	}
 	res := transferDetail{Steps: record.Steps, Log: record.Log, Members: make([]transferMember, len(record.Members))}
 	if res.Steps == nil {
