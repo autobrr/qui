@@ -136,6 +136,43 @@ describe("InstanceBackups", () => {
     expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(true)
   })
 
+  it("drops the applied plan and keeps Execute restore off after a real restore until a new plan loads", async () => {
+    const plan = { mode: "incremental", runId: 10, instanceId: 1, categories: {}, tags: {}, torrents: { add: [{ manifest: { hash: "aaa111", name: "First Torrent", sizeBytes: 1024 } }] } }
+    let restoreCount = 0
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(settings(1))),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({
+        runs: [{ id: 10, instanceId: 1, kind: "manual", status: "success", requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", completedAt: "2026-11-27T00:01:00Z", totalBytes: 3072, torrentCount: 1 }],
+        hasMore: false,
+      })),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => HttpResponse.json(plan)),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore", () => {
+        restoreCount += 1
+        return HttpResponse.json({ mode: "incremental", runId: 10, instanceId: 1, dryRun: false, plan, applied: { categories: {}, tags: {}, torrents: { added: ["aaa111"] } } })
+      })
+    )
+    renderPage()
+
+    const restoreBtn = await screen.findByRole("button", { name: "backups.history.restoreFromLatest" })
+    await waitFor(() => expect(restoreBtn.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(restoreBtn)
+    await screen.findByText("First Torrent")
+    fireEvent.click(screen.getByRole("switch", { name: "backups.restore.dryRun" }))
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.execute" }))
+    fireEvent.click(await screen.findByRole("button", { name: "backups.restore.confirm.action" }))
+    await screen.findByText("backups.restore.applied")
+
+    expect(restoreCount).toBe(1)
+    expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.queryByText("First Torrent")).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.refreshPlan" }))
+    await screen.findByText("First Torrent")
+    expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(false)
+  })
+
   it("keeps Save disabled while the next instance's settings load", async () => {
     server.use(
       http.get("*/api/instances", () => HttpResponse.json([
