@@ -879,6 +879,7 @@
       "scannedPaths": "Selected scan paths ({{total}})",
       "scanPathsLoading": "Loading scan paths...",
       "scanPathsLoadFailed": "Failed to load scan paths",
+      "runsLoadFailed": "Failed to load scans",
       "zeroOrphans": "0 orphans",
       "deletedStats": "{{deleted}} deleted · {{size}}",
       "deletedFiles_one": "{{count}} file",
