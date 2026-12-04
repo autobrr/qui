@@ -369,7 +369,6 @@ export function ApiKeysManager() {
   })
 
   const openCreate = () => {
-    createMutation.reset()
     setCreateSession(session => session + 1)
     setCreateOpen(true)
   }

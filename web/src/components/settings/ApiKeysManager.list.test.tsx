@@ -20,6 +20,7 @@ const stubs = vi.hoisted(() => ({
   updateGate: null as Promise<void> | null,
   deleteGate: null as Promise<void> | null,
   listGate: null as Promise<void> | null,
+  createGate: null as Promise<void> | null,
 }))
 
 vi.mock("@/lib/api", () => ({
@@ -33,6 +34,7 @@ vi.mock("@/lib/api", () => ({
     getInstances: async () => stubs.instances,
     createApiKey: async (req: ApiKeyRequest) => {
       stubs.created.push(req)
+      await stubs.createGate
       stubs.keys = [...stubs.keys, { id: 9, name: req.name, createdAt: "2026-01-02T00:00:00Z", permissions: req.permissions, instanceIds: req.instanceIds }]
       return { id: 9, key: "the-raw-key", name: req.name }
     },
@@ -95,6 +97,7 @@ beforeEach(() => {
   stubs.updateGate = null
   stubs.deleteGate = null
   stubs.listGate = null
+  stubs.createGate = null
 })
 
 afterEach(() => {
@@ -255,6 +258,30 @@ describe("ApiKeysManager new key", () => {
     await user.click(within(notice).getByRole("button", { name: "Done" }))
     expect(screen.queryByText("the-raw-key")).toBeNull()
     expect(isDisabled(screen.getByRole("button", { name: "Create API Key" }))).toBe(false)
+  })
+
+  it("creates no second key while the first create runs, so the first key stays on the card", async () => {
+    let finishCreate = () => {}
+    stubs.createGate = new Promise<void>((resolve) => { finishCreate = resolve })
+    const { user, dialog } = await openCreateDialog({ customize: false })
+    await user.type(within(dialog).getByLabelText("Name"), "wallboard")
+    await user.click(template(dialog, "dashbrr"))
+    await user.click(within(dialog).getByRole("button", { name: "Create API Key" }))
+    await waitFor(() => expect(stubs.created).toHaveLength(1))
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    await user.click(screen.getByRole("button", { name: "Create API Key" }))
+    const second = await screen.findByRole("dialog")
+    await user.type(within(second).getByLabelText("Name"), "monitor")
+    await user.click(template(second, "dashbrr"))
+    await user.click(within(second).getByRole("button", { name: "Create API Key" }))
+    expect(stubs.created).toHaveLength(1)
+
+    finishCreate()
+    const notice = await screen.findByRole("status")
+    expect(within(notice).getByText("the-raw-key")).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
 })
 
