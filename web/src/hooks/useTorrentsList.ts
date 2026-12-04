@@ -164,6 +164,7 @@ export function useTorrentsList(
   const [previousScope, setPreviousScope] = useState<{ instanceId: number; rows: Torrent[]; total: number }>({ instanceId, rows: [], total: 0 })
   const committedRowsRef = useRef<Torrent[]>([])
   const committedTotalRef = useRef(0)
+  const committedLoadedAllRef = useRef(false)
   const lastResetInstanceIdRef = useRef(instanceId)
   const pendingEdits = usePendingTorrentEdits()
   const [hasLoadedAll, setHasLoadedAll] = useState(false)
@@ -184,7 +185,8 @@ export function useTorrentsList(
     committedCountsSnapshotRef.current = lastCountsSnapshot
     committedRowsRef.current = allTorrents
     committedTotalRef.current = lastKnownTotal
-  }, [lastCountsSnapshot, allTorrents, lastKnownTotal])
+    committedLoadedAllRef.current = hasLoadedAll
+  }, [lastCountsSnapshot, allTorrents, lastKnownTotal, hasLoadedAll])
 
   const { isHiddenDelayed } = useDelayedVisibility(STREAM_HIDDEN_PAUSE_DELAY_MS)
 
@@ -381,10 +383,11 @@ export function useTorrentsList(
   useEffect(() => {
     const committedRows = committedRowsRef.current
     const committedTotal = committedTotalRef.current
+    const committedLoadedAll = committedLoadedAllRef.current
     const sameInstance = lastResetInstanceIdRef.current === instanceId
     lastResetInstanceIdRef.current = instanceId
     setPreviousScope(previous => {
-      if (!sameInstance) {
+      if (!sameInstance || (committedRows.length === 0 && committedLoadedAll)) {
         return { instanceId, rows: [], total: 0 }
       }
       return committedRows.length > 0 ? { instanceId, rows: committedRows, total: Math.max(committedTotal, committedRows.length) } : previous

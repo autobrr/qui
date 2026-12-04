@@ -1204,6 +1204,35 @@ describe("useTorrentsList", () => {
     expect(result.current.showsPreviousScope).toBe(false)
   })
 
+  it("keeps no rows of an earlier filter while the next filter loads after an empty result", async () => {
+    mockedApi.getTorrents.mockImplementation((_instanceId, params) => {
+      if (params.filters?.status?.includes("downloading")) {
+        return Promise.resolve(makeResponse({ torrents: [], total: 0, hasMore: false }))
+      }
+      if (params.filters?.status?.includes("seeding")) {
+        return new Promise(() => {})
+      }
+      return Promise.resolve(makeResponse({ torrents: [makeTorrent({ hash: "a" })], total: 1, hasMore: false }))
+    })
+
+    const { result, rerender } = renderHook(
+      ({ filters }: { filters?: TorrentFilters }) => useTorrentsList(1, { filters }),
+      { wrapper: makeWrapper(), initialProps: { filters: undefined } as { filters?: TorrentFilters } }
+    )
+    await flush()
+
+    rerender({ filters: { status: ["downloading"] } as TorrentFilters })
+    await flush()
+    expect(result.current.torrents).toEqual([])
+
+    rerender({ filters: { status: ["seeding"] } as TorrentFilters })
+    await flush()
+
+    expect(result.current.torrents).toEqual([])
+    expect(result.current.showsPreviousScope).toBe(false)
+    expect(result.current.totalCount).toBe(0)
+  })
+
   it("never shows the rows of another instance while a new instance loads", async () => {
     mockedApi.getTorrents.mockImplementation((instanceId) => instanceId === 1
       ? Promise.resolve(makeResponse({ torrents: [makeTorrent({ hash: "a" })], total: 1, hasMore: false }))
