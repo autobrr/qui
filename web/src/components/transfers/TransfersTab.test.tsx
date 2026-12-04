@@ -481,6 +481,20 @@ describe("the Transfers tab", () => {
     expect(buttonNames(tr)).toEqual(["Details"])
   })
 
+  it("keeps Cancel on a row whose bulk Cancel qui refused or skipped", async () => {
+    answerBulk({ done: 0, skipped: 1, failed: 0, reasons: [] })
+    renderTab()
+    await tick("Show.S01.1080p-GRP")
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Cancel" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel the rows" }))
+    await waitFor(() => expect(toast.info).toHaveBeenCalled())
+    await waitFor(() => expect(selectionBar()).toBeNull())
+
+    const tr = await rowOf("Show.S01.1080p-GRP")
+    expect(tr.textContent).not.toContain("Cancelling…")
+    expect(buttonNames(tr)).toContain("Cancel")
+  })
+
   it("cancels a Transfer only after the user confirms", async () => {
     renderTab()
     fireEvent.click(within(await rowOf("Show.S01.1080p-GRP")).getByRole("button", { name: "Cancel" }))
