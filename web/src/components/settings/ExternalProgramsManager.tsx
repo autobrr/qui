@@ -110,7 +110,7 @@ export function ExternalProgramsManager() {
     onError: (error, { program }, rollback) => {
       rollback?.()
       const automations = blockingAutomations(error)
-      if (automations) {
+      if (automations && !(deleting?.open && deleting.program.id !== program.id)) {
         setDeleting({ program, conflict: automations, open: true })
         return
       }
