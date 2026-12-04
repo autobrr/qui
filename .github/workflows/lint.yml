@@ -11,8 +11,47 @@ env:
   NODE_VERSION: "24.15.0"
 
 jobs:
+  changes:
+    name: Find lint changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.files.outputs.go }}
+      backend: ${{ steps.files.outputs.backend }}
+      web: ${{ steps.files.outputs.web }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          go=true
+          backend=true
+          web=true
+          if ((CHANGED < 3000)) && files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
+            if ! grep -qE '\.go$|^go\.(mod|sum)$|^\.github/workflows/lint\.yml$' <<<"$files"; then
+              go=false
+            fi
+            if [[ $go == false ]] && ! grep -qE '^internal/database/(migrations|postgres_migrations)/|^docs/adr/|^\.golangci\.ya?ml$|^scripts/ratchet/|^web/eslint-suppressions\.json$|^\.file-size\.json$' <<<"$files"; then
+              backend=false
+            fi
+            if ! grep -qE '^web/|^internal/themes/assets/|^\.github/workflows/lint\.yml$' <<<"$files"; then
+              web=false
+            fi
+          fi
+          {
+            echo "go=$go"
+            echo "backend=$backend"
+            echo "web=$web"
+          } >>"$GITHUB_OUTPUT"
+
   windows:
     name: Windows compile gate
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.go == 'true')) }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -20,6 +59,13 @@ jobs:
     env:
       CGO_ENABLED: "0"
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        shell: pwsh
+        run: |
+          Write-Output "::error::Find lint changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
@@ -41,29 +87,41 @@ jobs:
         run: go vet ./...
 
   web:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.backend != 'true'))) }}
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find lint changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ needs.changes.outputs.web == 'true' && '0' || '1' }}
 
       - name: Set up Node
+        if: needs.changes.outputs.web == 'true'
         uses: actions/setup-node@v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Set up pnpm
+        if: needs.changes.outputs.web == 'true'
         uses: pnpm/action-setup@v6.1.1
         with:
           package_json_file: web/package.json
 
       - name: Install frontend dependencies
+        if: needs.changes.outputs.web == 'true'
         working-directory: web
         run: pnpm install --frozen-lockfile
 
       - name: Lint frontend
+        if: needs.changes.outputs.web == 'true'
         working-directory: web
         run: |
           if git diff --quiet "origin/${{ github.base_ref }}"...HEAD -- .; then
@@ -84,10 +142,12 @@ jobs:
           fi
 
       - name: Check i18n coverage
+        if: needs.changes.outputs.web == 'true'
         working-directory: web
         run: pnpm check:i18n
 
       - name: Check the feature map
+        if: needs.changes.outputs.web == 'true'
         working-directory: web
         run: pnpm check:feature-map --base "origin/${{ github.base_ref }}"
 
@@ -95,9 +155,17 @@ jobs:
         run: make check-mojibake
 
   backend:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.backend == 'true')) }}
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check change detection
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::Find lint changes ended with: ${{ needs.changes.result }}"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
@@ -143,6 +211,10 @@ jobs:
 
       - name: Check that no two ADRs share a number
         run: go test -count=1 ./scripts/adr/
+
+      - name: Check for mojibake
+        if: needs.changes.outputs.web != 'true'
+        run: make check-mojibake
 
       # continue-on-error so a gofix failure reports itself without taking the
       # lint step with it: the job used to fail here and skip linting entirely.

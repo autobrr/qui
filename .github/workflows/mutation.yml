@@ -2,6 +2,7 @@ name: Mutation testing
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "**.go"
       - .github/workflows/mutation.yml
@@ -17,6 +18,9 @@ concurrency:
 jobs:
   mutate:
     name: Mutate the changed Go lines
+    if: >-
+      !github.event.pull_request.draft &&
+      (github.event.pull_request.base.ref == 'develop' || github.event.pull_request.base.ref == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
