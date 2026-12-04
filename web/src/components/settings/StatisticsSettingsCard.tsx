@@ -42,7 +42,7 @@ export function StatisticsSettingsCard() {
 
   const status = statusQuery.data
   const save = (change: Partial<TransferHistorySettings>) => {
-    if (status && !mutation.isPending) {
+    if (status) {
       mutation.mutate({ ...status.settings, ...change })
     }
   }
@@ -56,6 +56,7 @@ export function StatisticsSettingsCard() {
             help={t("statistics.recording.description")}
             checked={status.settings.recording}
             pending={mutation.isPending}
+            disabled={mutation.isPending}
             onCheckedChange={(recording) => save({ recording })}
           />
 
@@ -63,6 +64,7 @@ export function StatisticsSettingsCard() {
             {(control) => (
               <Select
                 value={String(status.settings.detailRetentionDays)}
+                disabled={mutation.isPending}
                 onValueChange={(value) => save({ detailRetentionDays: Number(value) as DetailRetentionDays })}
               >
                 <SelectTrigger {...control} className="h-9 w-full sm:w-48">
