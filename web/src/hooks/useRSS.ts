@@ -172,6 +172,9 @@ export function useRSSDraftMatchingArticles(instanceId: number, draft: RuleDraft
     queryKey: rssKeys.draftMatching(instanceId, draft),
     queryFn: draft ? () => api.previewRSSRule(instanceId, draft.rule) : skipToken,
     retry: false,
+    staleTime: Infinity,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   })
 }
 

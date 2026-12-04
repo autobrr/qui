@@ -172,7 +172,7 @@ export function useSelfUpdate() {
     install: (tag: string) => actionMutation.mutate({ kind: "update", tag }),
     shrink: async () => (await actionMutation.mutateAsync({ kind: "shrink" })) !== null,
     pending: actionMutation.isPending,
-    progress: installing ? progressQuery.data : undefined,
+    progress: installing && !progressQuery.isError ? progressQuery.data : undefined,
     error: actionMutation.error,
     overlay,
     update: target?.update,
