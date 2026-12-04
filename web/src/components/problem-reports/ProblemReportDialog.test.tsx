@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, delay, http } from "msw"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -1261,6 +1261,38 @@ describe("Sent reports", () => {
     await waitFor(() => expect(screen.queryByText("Uploads stall")).toBeNull())
     fail()
     expect(await screen.findByText("Uploads stall")).not.toBeNull()
+  })
+
+  it("keeps a report gone that its Delete removed when an earlier Delete fails", async () => {
+    serve()
+    const rows = [listed({ id: "r2", title: "Uploads stall" }), listed({ id: "r1", title: "Torrents vanish" })]
+    let fail = () => {}
+    const failed = new Promise<void>((resolve) => { fail = resolve })
+    server.use(
+      http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList(rows))),
+      http.delete("*/api/problem-reports/:id", async ({ params }) => {
+        if (params.id === "r2") {
+          await failed
+          return HttpResponse.json({ error: "unavailable" }, { status: 502 })
+        }
+        rows.splice(rows.findIndex((row) => row.id === params.id), 1)
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+    mount()
+
+    await openDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+    const [first, second] = Array.from((await screen.findByRole("list")).querySelectorAll("li"))
+    fireEvent.click(within(first).getByRole("button"))
+    await waitFor(() => expect(screen.queryByText("Uploads stall")).toBeNull())
+    fireEvent.click(within(second).getByRole("button"))
+    await waitFor(() => expect(rows.map((row) => row.id)).toEqual(["r2"]))
+    await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
+
+    fail()
+    expect(await screen.findByText("Uploads stall")).not.toBeNull()
+    await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
   })
 
   it("shows a failed list with Retry, not the empty list", async () => {
