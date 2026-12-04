@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { TablePlaceholder } from "@/components/kit/Placeholder"
+import { SelectionBar } from "@/components/kit/SelectionBar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
@@ -26,7 +28,7 @@ import {
   type SortingState
 } from "@tanstack/react-table"
 import { sortableDetailsTableFeatures } from "../tanstackTableFeatures"
-import { Loader2, Trash2 } from "lucide-react"
+import { ChevronRight, Loader2, Trash2 } from "lucide-react"
 import { memo, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -85,6 +87,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
           <Checkbox
             checked={selectedTorrents.has(key)}
             onCheckedChange={() => onToggleSelection(key)}
+            aria-label={t("detailsPanel.crossSeed.selectTorrent", { name: incognito.torrentName(row.original) })}
             className="h-3.5 w-3.5"
           />
         )
@@ -239,7 +242,25 @@ export const CrossSeedTable = memo(function CrossSeedTable({
       },
       size: 130,
     }),
-  ]), [incognito, selectedTorrents, onToggleSelection, trackerDisplayNames, trackerIcons, instanceById, t])
+    ...(onNavigateToTorrent ? [columnHelper.display({
+      id: "open",
+      header: () => <span className="sr-only">{t("crossSeedTable.open")}</span>,
+      cell: ({ row }) => {
+        const label = t("detailsPanel.crossSeed.openTorrent", { name: incognito.torrentName(row.original) })
+        return (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-6" aria-label={label} onClick={() => onNavigateToTorrent(row.original.instanceId, row.original.hash)}>
+                <ChevronRight />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("crossSeedTable.open")}</TooltipContent>
+          </Tooltip>
+        )
+      },
+      size: 40,
+    })] : []),
+  ]), [incognito, selectedTorrents, onToggleSelection, trackerDisplayNames, trackerIcons, instanceById, onNavigateToTorrent, t])
 
   const table = useTable({
     features: sortableDetailsTableFeatures,
@@ -250,11 +271,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
   })
 
   if (loading && matches.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    )
+    return <TablePlaceholder rows={4} columns={5} />
   }
 
   if (loadFailed) {
@@ -278,49 +295,19 @@ export const CrossSeedTable = memo(function CrossSeedTable({
       <div className="flex items-center justify-between px-3 py-1.5 border-b text-xs gap-2">
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground">
-            {selectedTorrents.size > 0? t("crossSeedTable.selectedCount", { selected: selectedTorrents.size, total: matches.length }): t("crossSeedTable.matchCount", { count: matches.length })}
+            {t("crossSeedTable.matchCount", { count: matches.length })}
           </span>
           {loading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
         </div>
         <div className="flex items-center gap-1">
-          {selectedTorrents.size > 0 ? (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 text-xs"
-                onClick={onDeselectAll}
-              >
-                {t("detailsPanel.deselectAll")}
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                className="h-6 text-xs"
-                onClick={onDeleteMatches}
-              >
-                <Trash2 className="h-3 w-3 mr-1" />
-                {t("crossSeedTable.deleteSelected", { count: selectedTorrents.size })}
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-6 text-xs"
-              onClick={onSelectAll}
-            >
+          {selectedTorrents.size < matches.length && (
+            <Button variant="ghost" size="xs" onClick={onSelectAll}>
               {t("detailsPanel.selectAll")}
             </Button>
           )}
-          <Button
-            variant="destructive"
-            size="sm"
-            className="h-6 text-xs"
-            onClick={onDeleteCurrent}
-          >
-            <Trash2 className="h-3 w-3 mr-1" />
-            {t("crossSeedTable.deleteThis")}
+          <Button variant="outline" size="xs" onClick={onDeleteCurrent}>
+            <Trash2 />
+            {t("crossSeedTable.deleteThisTorrent")}
           </Button>
         </div>
       </div>
@@ -378,6 +365,18 @@ export const CrossSeedTable = memo(function CrossSeedTable({
           ))}
         </TableBody>
       </Table>
+      {selectedTorrents.size > 0 && (
+        <SelectionBar
+          label={t("crossSeedTable.selectionLabel")}
+          summary={t("crossSeedTable.selectedCount", { selected: selectedTorrents.size, total: matches.length })}
+          onClear={onDeselectAll}
+        >
+          <Button variant="destructive" size="sm" onClick={onDeleteMatches}>
+            <Trash2 />
+            {t("crossSeedTable.deleteMatches", { count: selectedTorrents.size })}
+          </Button>
+        </SelectionBar>
+      )}
     </div>
   )
 })

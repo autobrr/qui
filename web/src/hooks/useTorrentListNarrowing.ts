@@ -5,7 +5,7 @@
 
 import { usePersistedColumnFilters } from "@/hooks/usePersistedColumnFilters"
 import { usePersistedFilters } from "@/hooks/usePersistedFilters"
-import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
+import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters, toViewFilters } from "@/lib/filter-views"
 import { navigateWithSearch } from "@/lib/router-search"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { useCallback, useMemo } from "react"
@@ -16,6 +16,7 @@ export const ALL_NARROWINGS: readonly Narrowing[] = ["sidebar", "columns", "sear
 
 export interface TorrentListNarrowing {
   active: readonly Narrowing[]
+  sidebarCount: number
   clear: (kinds: readonly Narrowing[]) => void
 }
 
@@ -29,6 +30,10 @@ export function useTorrentListNarrowing(
   const routeSearch: Record<string, unknown> = useSearch({ strict: false })
 
   const sidebar = hasSidebarFilters(filters)
+  const sidebarCount = useMemo(
+    () => Object.values(toViewFilters(filters)).reduce((sum, value) => sum + (Array.isArray(value) ? value.length : value ? 1 : 0), 0),
+    [filters]
+  )
   const columns = columnFilters.length > 0
   const search = typeof routeSearch.q === "string" && routeSearch.q.trim() !== ""
 
@@ -47,5 +52,5 @@ export function useTorrentListNarrowing(
     }
   }, [navigate, routeSearch, setColumnFilters, setFilters])
 
-  return { active, clear }
+  return { active, sidebarCount, clear }
 }

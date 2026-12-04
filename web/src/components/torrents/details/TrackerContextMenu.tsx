@@ -3,28 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { isValidTrackerUrl } from "@/lib/tracker-utils"
-import type { TorrentTracker } from "@/types"
-import { Edit } from "lucide-react"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { memo, type ReactNode } from "react"
-import { useTranslation } from "react-i18next"
-
-interface TrackerContextMenuProps {
-  children: ReactNode
-  tracker: TorrentTracker
-  onEditTracker?: (tracker: TorrentTracker) => void
-  supportsTrackerEditing?: boolean
-}
+import { ContextMenuActions, type RowAction } from "./RowActions"
 
 export const TrackerContextMenu = memo(function TrackerContextMenu({
   children,
-  tracker,
-  onEditTracker,
-  supportsTrackerEditing = false,
-}: TrackerContextMenuProps) {
-  const { t } = useTranslation("torrents")
-  if (!onEditTracker || !isValidTrackerUrl(tracker.url)) {
+  actions,
+}: {
+  children: ReactNode
+  actions: readonly RowAction[]
+}) {
+  if (actions.length === 0) {
     return <>{children}</>
   }
 
@@ -34,13 +24,7 @@ export const TrackerContextMenu = memo(function TrackerContextMenu({
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem
-          disabled={!supportsTrackerEditing}
-          onClick={() => onEditTracker(tracker)}
-        >
-          <Edit className="mr-2 h-4 w-4" />
-          {t("trackerContextMenu.editTrackerUrl")}
-        </ContextMenuItem>
+        <ContextMenuActions actions={actions} />
       </ContextMenuContent>
     </ContextMenu>
   )

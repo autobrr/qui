@@ -326,6 +326,7 @@ function ValueInput({
               size="icon"
               className={`${caseSensitive ? "text-primary hover:text-primary/80" : "text-muted-foreground"}`}
               onClick={() => onCaseSensitiveChange(!caseSensitive)}
+              aria-label={caseSensitive ? t("columnFilter.matchCase") : t("columnFilter.ignoreCase")}
             >
               <CaseSensitive className="size-4" />
             </Button>
@@ -503,23 +504,30 @@ export function ColumnFilterPopover({
 
   const hasActiveFilter = currentFilter !== undefined && currentFilter !== null
 
+  const filterLabel = t("columnFilter.filterColumn", { column: columnName })
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          ref={triggerRef}
-          className={`h-6 w-6 p-0 transition-opacity ${hasActiveFilter || open ? "opacity-100 text-primary" : "opacity-10 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100 active:opacity-100 text-muted-foreground"
-          }`}
-          onClick={(e) => {
-            e.stopPropagation()
-            setOpen(true)
-          }}
-        >
-          <Filter className={`h-3.5 w-3.5 ${hasActiveFilter ? "fill-current" : ""}`} />
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              ref={triggerRef}
+              aria-label={filterLabel}
+              className={`h-6 w-6 p-0 transition-opacity ${hasActiveFilter || open ? "opacity-100 text-primary" : "opacity-10 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100 active:opacity-100 text-muted-foreground"}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                setOpen(true)
+              }}
+            >
+              <Filter className={`h-3.5 w-3.5 ${hasActiveFilter ? "fill-current" : ""}`} />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{filterLabel}</TooltipContent>
+      </Tooltip>
       <PopoverContent
         className="w-80"
         align="center"
@@ -611,9 +619,14 @@ export function ColumnFilterPopover({
               {t("columnFilter.applyFilter")}
             </Button>
             {hasActiveFilter && (
-              <Button onClick={handleClear} variant="outline" size="icon">
-                <X className="h-4 w-4" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button onClick={handleClear} variant="outline" size="icon" aria-label={t("columnFilter.clearFilters")}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("columnFilter.clearFilters")}</TooltipContent>
+              </Tooltip>
             )}
           </div>
         </div>

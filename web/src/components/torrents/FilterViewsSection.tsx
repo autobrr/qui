@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   useCreateFilterView,
   useDeleteFilterView,
@@ -58,7 +59,7 @@ export function FilterViewsSection({
   itemClassName,
 }: FilterViewsSectionProps) {
   const { t } = useTranslation("torrents")
-  const { data: views } = useFilterViews()
+  const { data: views, isLoading: viewsLoading } = useFilterViews()
   const createView = useCreateFilterView()
   const updateView = useUpdateFilterView()
   const deleteView = useDeleteFilterView()
@@ -99,30 +100,39 @@ export function FilterViewsSection({
 
   const submitName = () => {
     const name = nameDraft.trim()
-    if (!name || createView.isPending || updateView.isPending) return
+    if (!name) return
 
-    const opts = { onSuccess: () => setNameDialogOpen(false) }
+    setNameDialogOpen(false)
     if (renameTarget) {
       updateView.mutate({
         id: renameTarget.id,
         data: { name, filters: renameTarget.filters },
-      }, opts)
+      })
     } else {
-      createView.mutate({ name, filters: toViewFilters(selectedFilters) }, opts)
+      createView.mutate({ name, filters: toViewFilters(selectedFilters) })
     }
   }
+
+  const activeView = views?.find(view => filterViewsEqual(selectedFilters, view.filters))
 
   return (
     <>
       <AccordionItem value="views" className="border rounded-lg">
         <AccordionTrigger className={cn(triggerClassName, "hover:no-underline")}>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Bookmark className="h-4 w-4" />
             <span className="text-sm font-medium">{t("filterSidebar.views.title")}</span>
+            {activeView && <span className="min-w-0 truncate text-xs text-muted-foreground">· {activeView.name}</span>}
           </div>
         </AccordionTrigger>
         <AccordionContent className={contentClassName}>
           <div className="flex flex-col">
+            {viewsLoading && (
+              <div className={cn("space-y-2", itemClassName)}>
+                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-3.5 w-20" />
+              </div>
+            )}
             {views?.length === 0 && (
               <p className={cn("text-xs text-muted-foreground", itemClassName)}>
                 {t("filterSidebar.views.empty")}
@@ -143,7 +153,7 @@ export function FilterViewsSection({
                   >
                     {view.name}
                   </button>
-                  <DropdownMenu>
+                  {view.id > 0 && <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button
                         type="button"
@@ -167,7 +177,7 @@ export function FilterViewsSection({
                         {t("filterSidebar.views.delete")}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
-                  </DropdownMenu>
+                  </DropdownMenu>}
                 </div>
               )
             })}
@@ -221,9 +231,9 @@ export function FilterViewsSection({
                 e.preventDefault()
                 submitName()
               }}
-              disabled={!nameDraft.trim() || createView.isPending || updateView.isPending}
+              disabled={!nameDraft.trim()}
             >
-              {t("filterSidebar.views.save")}
+              {t("filterSidebar.views.saveTitle")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -241,10 +251,9 @@ export function FilterViewsSection({
             <AlertDialogCancel>{t("filterSidebar.views.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deleteTarget && deleteView.mutate(deleteTarget.id)}
-              disabled={deleteView.isPending}
               variant="destructive"
             >
-              {t("filterSidebar.views.delete")}
+              {t("filterSidebar.views.deleteTitle")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

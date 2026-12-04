@@ -22,6 +22,7 @@ import { memo } from "react"
 import { TorrentContextMenu, type TorrentContextMenuProps } from "../TorrentContextMenu"
 import type { TableViewMode } from "../TorrentTableColumns"
 import type { TorrentRow, TorrentTableColumnDef } from "../tanstackTableFeatures"
+import { BusyMark } from "./BusyMark"
 import { CompactRow } from "./CompactRow"
 import { CopyGroupPill, type CopyGroupPillSize } from "./CopyGroupPill"
 
@@ -45,6 +46,7 @@ export interface TorrentTableRowProps {
   virtualSize: number
   isSelected: boolean
   isRowSelected: boolean
+  isBusy?: boolean
   desktopViewMode: TableViewMode
   minTableWidth: number
   showRowGutter?: boolean
@@ -56,6 +58,7 @@ export interface TorrentTableRowProps {
   compact: CompactRowSharedProps
   onRowClick: (event: React.MouseEvent, row: TorrentRow, isSelected: boolean, isRowSelected: boolean) => void
   onRowContextMenu: (row: TorrentRow, isRowSelected: boolean) => void
+  onRowPointerDown: (event: React.PointerEvent, torrent: Torrent) => void
   copyGroupId?: string
   copyGroupOpen?: boolean
   copies?: number
@@ -95,6 +98,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
   virtualSize,
   isSelected,
   isRowSelected,
+  isBusy = false,
   desktopViewMode,
   minTableWidth,
   showRowGutter,
@@ -102,6 +106,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
   compact,
   onRowClick,
   onRowContextMenu,
+  onRowPointerDown,
   copyGroupId,
   copyGroupOpen = false,
   copies = 0,
@@ -140,9 +145,11 @@ export const TorrentTableRow = memo(function TorrentTableRow({
           rowIndex={virtualIndex}
           isSelected={isSelected}
           isRowSelected={isRowSelected}
+          isBusy={isBusy}
           showCheckbox={compact.showCheckbox}
           onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
           onContextMenu={() => onRowContextMenu(row, isRowSelected)}
+          onPointerDown={(e) => onRowPointerDown(e, torrent)}
           incognito={compact.incognito}
           speedUnit={compact.speedUnit}
           supportsTrackerHealth={compact.supportsTrackerHealth}
@@ -166,6 +173,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
   const cells = row.getVisibleCells()
   const pillCellId = copyGroupId === undefined ? undefined : (cells.find(cell => cell.column.id === "name")
     ?? cells.find(cell => cell.column.id !== "status_icon" && cell.column.id !== "tracker_icon"))?.id
+  const busyCellId = isBusy ? busyMarkCellId(cells) : undefined
 
   return (
     <TorrentContextMenu {...menu} torrent={torrent} isSelected={isRowSelected}>
@@ -180,8 +188,10 @@ export const TorrentTableRow = memo(function TorrentTableRow({
           height: `${virtualSize}px`,
           transform: `translateY(${virtualStart}px)`,
         }}
+        aria-busy={isBusy || undefined}
         onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
         onContextMenu={() => onRowContextMenu(row, isRowSelected)}
+        onPointerDown={(e) => onRowPointerDown(e, torrent)}
       >
         {showRowGutter && (
           <div className="ss-row-gutter" aria-hidden="true">{virtualIndex + 1}</div>
@@ -207,6 +217,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
                 cell.column.columnDef.cell,
                 sortedTorrent && cell.column.id === sortedColumnId ? sortedCellContext(cell.getContext(), sortedTorrent) : cell.getContext()
               )}
+              {cell.id === busyCellId && <BusyMark className="ml-1.5" />}
               {cell.id === pillCellId && pill(desktopViewMode === "dense" ? "dense" : "normal", sortedTorrent && sortedColumnId === "name" ? sortedTorrent : torrent)}
             </div>
           )
@@ -215,6 +226,12 @@ export const TorrentTableRow = memo(function TorrentTableRow({
     </TorrentContextMenu>
   )
 }, torrentTableRowPropsAreEqual)
+
+const ICON_COLUMNS = new Set(["select", "status_icon", "tracker_icon"])
+
+function busyMarkCellId(cells: ReturnType<TorrentRow["getVisibleCells"]>): string | undefined {
+  return (cells.find(cell => cell.column.id === "name") ?? cells.find(cell => !ICON_COLUMNS.has(cell.column.id)))?.id
+}
 
 function sortedCellContext<C extends { row: TorrentRow }>(context: C, sortedTorrent: Torrent): C {
   return { ...context, row: Object.create(context.row, { original: { value: sortedTorrent } }) as TorrentRow }

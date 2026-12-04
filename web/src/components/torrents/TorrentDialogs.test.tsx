@@ -8,8 +8,10 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
 import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -95,8 +97,19 @@ describe("RenameTorrentFileDialog", () => {
   })
 })
 
+function withQueryClient(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>
+        <TooltipProvider>{children}</TooltipProvider>
+      </QueryClientProvider>
+    )
+  }
+}
+
 describe("TagEditorDialog", () => {
-  it("reads the tags of a Select all selection one time while the request contents stay the same", () => {
+  it("reads the tags of a Select all selection one time while the request contents stay the same", async () => {
+    api.getTorrentField.mockClear()
     const onOpenChange = () => {}
     const props = (filters = makeFilters()) => ({
       open: true,
@@ -107,14 +120,14 @@ describe("TagEditorDialog", () => {
       onConfirm: () => {},
       selectionRequest: { instanceId: 1, hashes: [], selectAll: true, filters, search: "", excludeHashes: [] },
     })
-    const { rerender } = render(<TagEditorDialog {...props()} />)
+    const { rerender } = render(<TagEditorDialog {...props()} />, { wrapper: withQueryClient() })
     rerender(<TagEditorDialog {...props()} />)
-    expect(api.getTorrentField).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(api.getTorrentField).toHaveBeenCalledTimes(1))
 
     rerender(<TagEditorDialog {...props(makeFilters({ status: ["paused"] }))} />)
-    expect(api.getTorrentField).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(api.getTorrentField).toHaveBeenCalledTimes(2))
   })
-  it("keeps the Select all tag read when the loaded rows change order", () => {
+  it("keeps the Select all tag read when the loaded rows change order", async () => {
     api.getTorrentField.mockClear()
     const onOpenChange = () => {}
     const request = { instanceId: 1, hashes: [], selectAll: true, filters: makeFilters(), search: "", excludeHashes: [] }
@@ -122,8 +135,41 @@ describe("TagEditorDialog", () => {
     const props = (selectedTorrents = rows) => ({
       open: true, onOpenChange, availableTags: [], selectedTorrents, hashCount: 7500, onConfirm: () => {}, selectionRequest: request,
     })
-    const { rerender } = render(<TagEditorDialog {...props()} />)
+    const { rerender } = render(<TagEditorDialog {...props()} />, { wrapper: withQueryClient() })
     rerender(<TagEditorDialog {...props([rows[1], rows[0]])} />)
+    await waitFor(() => expect(api.getTorrentField).toHaveBeenCalledTimes(1))
+  })
+
+  const selectAllProps = (open: boolean) => ({
+    open,
+    onOpenChange: () => {},
+    availableTags: ["alpha", "beta"],
+    selectedTorrents: [],
+    hashCount: 7500,
+    onConfirm: () => {},
+    selectionRequest: { instanceId: 1, hashes: [], selectAll: true, filters: makeFilters(), search: "", excludeHashes: [] },
+  })
+
+  it("holds the tag list shape with the known tags while the Select all tags load, and shows them at once on a second open", async () => {
+    api.getTorrentField.mockClear()
+    let answer: (value: { values: string[]; total: number }) => void = () => {}
+    api.getTorrentField.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+    const wrapper = withQueryClient()
+    const { rerender } = render(<TagEditorDialog {...selectAllProps(true)} />, { wrapper })
+
+    await waitFor(() => expect(api.getTorrentField).toHaveBeenCalledTimes(1))
+    expect(screen.getByText("alpha")).toBeTruthy()
+    expect(screen.getByText("beta")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "dialogs.tagEditor.clearAll" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.queryByText("dialogs.tagEditor.off")).toBeNull()
+
+    answer({ values: ["alpha"], total: 7500 })
+    await screen.findByText("dialogs.tagEditor.mixed")
+
+    rerender(<TagEditorDialog {...selectAllProps(false)} />)
+    rerender(<TagEditorDialog {...selectAllProps(true)} />)
+
+    expect(screen.getByText("dialogs.tagEditor.mixed")).toBeTruthy()
     expect(api.getTorrentField).toHaveBeenCalledTimes(1)
   })
 })
@@ -152,7 +198,7 @@ describe("SetCategoryDialog", () => {
     expect(row("anime").classList.contains("bg-accent")).toBe(false)
     await userEvent.type(input, ".x")
     expect(input.value).toBe("anime.x")
-    await userEvent.click(screen.getByText("dialogs.setCategory.setCategory"))
+    await userEvent.click(screen.getByText(/dialogs\.setCategory\.confirmCount/))
     expect(onConfirm).toHaveBeenCalledWith("anime.x")
   })
 
@@ -172,7 +218,7 @@ describe("SetCategoryDialog", () => {
     expect(row("movies").classList.contains("bg-accent")).toBe(false)
     await userEvent.type(input, "{Backspace}")
     await userEvent.click(row("anime"))
-    await userEvent.click(screen.getByText("dialogs.setCategory.setCategory"))
+    await userEvent.click(screen.getByText(/dialogs\.setCategory\.confirmCount/))
     expect(onConfirm).toHaveBeenCalledWith("anime")
   })
 
@@ -235,7 +281,7 @@ describe("SetCategoryDialog in incognito mode", () => {
     expect(text).toContain(view.category("planted-tv/anime"))
 
     fireEvent.click(screen.getByRole("button", { name: view.category("planted-tv/anime") }))
-    fireEvent.click(screen.getByText("dialogs.setCategory.setCategory"))
+    fireEvent.click(screen.getByText(/dialogs\.setCategory\.confirmCount/))
     expect(onConfirm).toHaveBeenCalledWith("planted-tv/anime")
   })
 
@@ -266,7 +312,8 @@ describe("TagEditorDialog in incognito mode", () => {
         selectedTorrents={[makeTorrent({ hash: "a", tags: "planted-keep" })]}
         hashCount={1}
         onConfirm={vi.fn()}
-      />
+      />,
+      { wrapper: withQueryClient() }
     )
     fireEvent.click(await screen.findByText(view.tag("planted-tag")))
     fireEvent.click(screen.getByText(view.tag("planted-keep")))
@@ -309,7 +356,7 @@ describe("SetLocationDialog in incognito mode", () => {
     expect(input.value).toBe("")
     expect(input.placeholder).toBe(view.savePath("/srv/planted/movies/"))
     expect(document.body.innerHTML).not.toContain("planted")
-    fireEvent.click(screen.getByRole("button", { name: "dialogs.setLocation.confirm" }))
+    fireEvent.click(screen.getByRole("button", { name: /dialogs\.setLocation\.confirmCount/ }))
     expect(onConfirm).toHaveBeenCalledWith("/srv/planted/movies/")
 
     for (const char of "/srv/planted/movies/x") fireEvent.change(input, { target: { value: input.value + char } })

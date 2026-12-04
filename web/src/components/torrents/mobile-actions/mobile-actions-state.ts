@@ -6,7 +6,7 @@
 export const MOBILE_PINNED_ACTIONS_KEY = "qui-mobile-pinned-actions"
 export const MAX_PINNED_MOBILE_ACTIONS = 3
 
-export type MobileActionGroupId = "control" | "queue" | "crossseed" | "limits" | "transfer"
+export type MobileActionGroupId = "control" | "queue" | "crossseed" | "limits" | "transfer" | "edit"
 
 export type MobileFlagActionId = "forceStart" | "sequentialDownload" | "autoTmm"
 
@@ -27,6 +27,12 @@ export type MobileActionId =
   | "transfer"
   | "share"
   | "export"
+  | "renameTorrent"
+  | "setComment"
+  | "copyName"
+  | "copyHash"
+  | "copyFullPath"
+  | "copyMagnetLink"
 
 const ALL_MOBILE_ACTION_IDS: readonly MobileActionId[] = [
   "recheck",
@@ -47,6 +53,12 @@ const ALL_MOBILE_ACTION_IDS: readonly MobileActionId[] = [
   "transfer",
   "share",
   "export",
+  "renameTorrent",
+  "setComment",
+  "copyName",
+  "copyHash",
+  "copyFullPath",
+  "copyMagnetLink",
 ]
 
 const MOBILE_ACTION_ID_SET = new Set<string>(ALL_MOBILE_ACTION_IDS)
@@ -59,6 +71,7 @@ export const MOBILE_ACTION_GROUPS: readonly { id: MobileActionGroupId; items: re
   { id: "crossseed", items: ["filterCrossSeeds", "searchCrossSeeds", "manualCrossSeed"] },
   { id: "limits", items: ["setShareLimit", "setSpeedLimits", "setLocation"] },
   { id: "transfer", items: ["transfer", "share", "export"] },
+  { id: "edit", items: ["renameTorrent", "setComment", "copyName", "copyHash", "copyFullPath", "copyMagnetLink"] },
 ]
 
 export function isMobileActionId(value: unknown): value is MobileActionId {

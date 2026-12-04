@@ -185,6 +185,18 @@ describe("useTorrentDetailTab general", () => {
     expect(mocks.getTorrents).not.toHaveBeenCalled()
   })
 
+  it("shows the details it loaded before while the request of a reopened torrent waits, asks for nothing, and shows none of another torrent", async () => {
+    client.setQueryData(["torrent-properties", 1, "a"], loadedProperties)
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const { result } = renderHook(() => useTorrentDetailTab(1, null, "general", "a"), { wrapper })
+
+    expect(result.current.data?.properties?.comment).toBe("Built from the source")
+    expect(mocks.getTorrentProperties).not.toHaveBeenCalled()
+
+    const other = renderHook(() => useTorrentDetailTab(1, null, "general", "c"), { wrapper })
+    expect(other.result.current.data?.properties).toBeUndefined()
+  })
+
   it("keeps the previous row on a delta with no changed rows", async () => {
     const { result } = renderTab("general")
     sendRow({ time_active: 100 })

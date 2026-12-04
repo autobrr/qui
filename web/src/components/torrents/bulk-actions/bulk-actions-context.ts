@@ -5,10 +5,11 @@
 
 import type { Category } from "@/types"
 import { createContext, useContext } from "react"
-import type { BulkActionPick } from "./bulk-action-state"
+import type { BulkActionPick, BulkWarmAction } from "./bulk-action-state"
 
 interface BulkActions {
   pick: (pick: BulkActionPick) => void
+  warm: (action: BulkWarmAction) => void
   isPending: boolean
   isExporting: boolean
 }

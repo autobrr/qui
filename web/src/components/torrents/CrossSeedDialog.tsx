@@ -24,13 +24,17 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { indexerWaitText } from "@/lib/indexer-wait"
 import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { queryClient } from "@/lib/query-client"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { CrossSeedSearchProgress } from "@/components/torrents/CrossSeedSearchProgress"
 import { SearchScopeEntries, type ScopeEntry } from "@/components/torrents/SearchScopeEntries"
+import { Link } from "@tanstack/react-router"
 import { useGazelleLookupText } from "@/hooks/useGazelleLookupText"
 import { gazelleReportLines, gazelleStatusClass } from "@/lib/gazelle-lookup"
 import type {
@@ -55,7 +59,7 @@ type CrossSeedIndexerOption = {
   name: string
 }
 
-function getBlocklistPendingKey(instanceId: number, infoHash: string): string {
+function getBlocklistKey(instanceId: number, infoHash: string): string {
   return `${instanceId}:${infoHash}`
 }
 
@@ -197,7 +201,7 @@ const CrossSeedDialogComponent = ({
       setUnsupportedOpen(false)
     }
   }
-  const [blocklistPendingKeys, setBlocklistPendingKeys] = useState<Set<string>>(() => new Set())
+  const [blockedKeys, setBlockedKeys] = useState<ReadonlySet<string>>(() => new Set())
 
   const searchDone = hasSearched && !isLoading && !error
   const isPicked = useCallback(
@@ -368,22 +372,20 @@ const CrossSeedDialogComponent = ({
       toast.error(t("crossSeedDialog.missingInstance"), { position: toastPosition })
       return
     }
-    const pendingKey = getBlocklistPendingKey(instanceId, infoHash)
-    setBlocklistPendingKeys(prev => new Set(prev).add(pendingKey))
+    const key = getBlocklistKey(instanceId, infoHash)
+    setBlockedKeys(prev => new Set(prev).add(key))
     try {
       await api.addCrossSeedBlocklist({ instanceId, infoHash, torrentName })
-      toast.success(t("crossSeedDialog.addedToBlocklist"), { position: toastPosition })
+      void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist", instanceId] })
     } catch (error) {
-      const message = error instanceof Error ? error.message : t("crossSeedDialog.addedToBlocklist")
-      toast.error(message, { position: toastPosition })
-    } finally {
-      setBlocklistPendingKeys((prev) => {
+      setBlockedKeys((prev) => {
         const next = new Set(prev)
-        next.delete(pendingKey)
+        next.delete(key)
         return next
       })
+      toast.error(t("crossSeedDialog.blockFailed", { message: error instanceof Error ? incognito.reason(error.message) : "" }), { position: toastPosition })
     }
-  }, [t, toastPosition])
+  }, [incognito, t, toastPosition])
 
   const renderApplyOutcome = (outcome: CrossSeedApplyResponse["results"][number]) => {
     const instances = outcome.instanceResults ?? []
@@ -398,8 +400,7 @@ const CrossSeedDialogComponent = ({
           const infoHash = outcome.infoHash
           const blockInstanceId = instance.crossSeedInstanceId ?? instance.instanceId
           const blockInstanceName = instance.crossSeedInstanceName ?? instance.instanceName
-          const pendingKey = infoHash ? getBlocklistPendingKey(blockInstanceId, infoHash) : null
-          const isBlocking = pendingKey ? blocklistPendingKeys.has(pendingKey) : false
+          const blocked = infoHash ? blockedKeys.has(getBlocklistKey(blockInstanceId, infoHash)) : false
           const statusDisplay = getInstanceStatusDisplay(t, instance.status, instance.success)
           return (
             <div key={`${instance.instanceId}-${instance.status}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -419,17 +420,24 @@ const CrossSeedDialogComponent = ({
                 </span>
               )}
               {infoHash && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleBlockInfoHash(blockInstanceId, infoHash, outcome.torrentName || outcome.title)}
-                  disabled={isBlocking}
-                  aria-label={`${t("crossSeedDialog.blockFor")} ${blockInstanceName}`}
-                  className="relative ml-auto h-8 px-3 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5 sm:h-7 sm:px-2 sm:after:hidden sideways:h-8 sideways:px-3 sideways:after:block"
-                >
-                  {isBlocking ? t("crossSeedDialog.blocking") : t("crossSeedDialog.block")}
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="ml-auto">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleBlockInfoHash(blockInstanceId, infoHash, outcome.torrentName || outcome.title)}
+                        disabled={blocked}
+                        aria-label={`${t(blocked ? "crossSeedDialog.blocked" : "crossSeedDialog.blockFor")} ${blockInstanceName}`}
+                        className="relative h-8 px-3 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5 sm:h-7 sm:px-2 sm:after:hidden sideways:h-8 sideways:px-3 sideways:after:block"
+                      >
+                        {blocked ? t("crossSeedDialog.blocked") : t("crossSeedDialog.block")}
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">{t("crossSeedDialog.blockHelp")}</TooltipContent>
+                </Tooltip>
               )}
             </div>
           )
@@ -522,7 +530,12 @@ const CrossSeedDialogComponent = ({
                   ) : (
                     <>
                       <p className="font-medium text-foreground">{t("crossSeedDialog.noIndexers")}</p>
-                      <p className="text-xs">{t("crossSeedDialog.noIndexersHelp")}</p>
+                      <p className="text-xs">
+                        {t("crossSeedDialog.noIndexersHelp")}{" "}
+                        <Link to="/settings" search={{ tab: "indexers" }} className="underline underline-offset-2 hover:text-foreground">
+                          {t("crossSeedDialog.gazelle.openSettings")}
+                        </Link>
+                      </p>
                     </>
                   )}
                 </div>
@@ -547,10 +560,7 @@ const CrossSeedDialogComponent = ({
       )}
 
       {isLoading ? (
-        <div className="flex items-center justify-center gap-2.5 border-t py-8 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span>{t("crossSeedDialog.searchingIndexers")}</span>
-        </div>
+        <CrossSeedSearchProgress entries={scopeEntries} />
       ) : error ? (
         <div className="space-y-1 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-xs">
           <p className="break-words text-destructive">{incognito.reason(error)}</p>
@@ -808,8 +818,7 @@ const CrossSeedDialogComponent = ({
         {t("crossSeedDialog.close")}
       </Button>
       {isLoading ? (
-        <Button disabled className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11">
-          <Loader2 className="h-4 w-4 animate-spin" />
+        <Button pending className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11">
           {t("crossSeedDialog.scope.searching")}
         </Button>
       ) : retry ? (
@@ -824,10 +833,10 @@ const CrossSeedDialogComponent = ({
       ) : freshResults && !allAdded ? (
         <Button
           onClick={onApply}
-          disabled={isSubmitting || selectionCount === 0}
+          disabled={selectionCount === 0}
+          pending={isSubmitting}
           className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
         >
-          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
           {isSubmitting ? t("crossSeedDialog.adding") : selectionCount > 0 ? t("crossSeedDialog.addCount", { count: selectionCount }) : t("crossSeedDialog.add")}
         </Button>
       ) : searchAgain ? (

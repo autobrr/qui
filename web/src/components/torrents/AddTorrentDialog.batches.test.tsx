@@ -21,7 +21,7 @@ vi.mock("@/lib/api", () => ({ api: {
 vi.mock("@/lib/add-torrent-files", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/add-torrent-files")>(), addFilesInBatches: vi.fn() }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({ useInstanceMetadata: () => ({ data: undefined }) }))
 vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => ({ data: { supportsTorrentTmpPath: true, supportsPathAutocomplete: false } }) }))
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, values?: { current?: number; total?: number }) => values?.current ? `${key} ${values.current}/${values.total}` : key }) }))
+vi.mock("react-i18next", async (importOriginal) => ({ ...await importOriginal<typeof import("react-i18next")>(), useTranslation: () => ({ t: (key: string, values?: { current?: number; total?: number }) => values?.current ? `${key} ${values.current}/${values.total}` : key }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 
 beforeEach(() => {

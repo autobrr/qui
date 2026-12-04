@@ -16,6 +16,8 @@ import type { Torrent } from "@/types"
 import { Folder, Tag } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { BusyMark } from "./BusyMark"
+import { CellText } from "./CellText"
 import { TrackerIcon } from "./TrackerIcon"
 
 interface CompactRowProps {
@@ -27,9 +29,11 @@ interface CompactRowProps {
   rowIndex: number
   isSelected: boolean
   isRowSelected: boolean
+  isBusy?: boolean
   showCheckbox: boolean
   onClick: (e: React.MouseEvent) => void
   onContextMenu: () => void
+  onPointerDown: (event: React.PointerEvent) => void
   onCheckboxPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void
   onCheckboxChange: (torrent: Torrent, rowId: string, checked: boolean) => void
   incognito: IncognitoView
@@ -49,9 +53,11 @@ export function CompactRow({
   rowIndex,
   isSelected,
   isRowSelected,
+  isBusy = false,
   showCheckbox,
   onClick,
   onContextMenu,
+  onPointerDown,
   onCheckboxPointerDown,
   onCheckboxChange,
   incognito,
@@ -90,8 +96,10 @@ export function CompactRow({
         getRowBackgroundClass(isRowSelected, isSelected, rowIndex)
       )}
       style={style}
+      aria-busy={isBusy || undefined}
       onClick={(e) => onClick(e)}
       onContextMenu={onContextMenu}
+      onPointerDown={onPointerDown}
     >
       {torrent.progress < 1 && (
         <div
@@ -130,9 +138,10 @@ export function CompactRow({
             </span>
           )}
         </div>
-        <h3 className="flex-1 font-medium text-sm truncate min-w-0">
-          {displayName}
+        <h3 className="flex-1 font-medium text-sm min-w-0">
+          <CellText className="block">{displayName}</CellText>
         </h3>
+        {isBusy && <BusyMark />}
         {groupPill}
         <Badge variant={statusBadgeVariant} className={cn("flex-shrink-0", statusBadgeClass)}>
           {statusBadgeLabel}

@@ -34,7 +34,9 @@ interface MobileActionGroupListProps {
   pinnedActions: readonly MobileActionId[]
   settingsSettled: boolean
   isDisabled: (id: MobileActionId) => boolean
+  disabledReason?: (id: MobileActionId) => string | undefined
   onRunAction: (id: MobileActionId) => void
+  onActionIntent: (id: MobileActionId) => void
   onRunBulk: (pick: BulkActionPick) => void
   onTogglePin: (id: MobileActionId) => void
 }
@@ -77,7 +79,9 @@ export function MobileActionGroupList({
   pinnedActions,
   settingsSettled,
   isDisabled,
+  disabledReason,
   onRunAction,
+  onActionIntent,
   onRunBulk,
   onTogglePin,
 }: MobileActionGroupListProps) {
@@ -164,10 +168,17 @@ export function MobileActionGroupList({
                 type="button"
                 disabled={disabled}
                 onClick={() => onRunAction(id)}
+                onPointerEnter={() => onActionIntent(id)}
+                onFocus={() => onActionIntent(id)}
                 className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-3 text-left text-sm font-medium transition-colors hover:bg-muted cursor-pointer disabled:pointer-events-none disabled:opacity-45"
               >
                 {renderActionIcon(id, "h-4 w-4 shrink-0 text-muted-foreground")}
-                <span className="truncate">{label}</span>
+                <span className="min-w-0">
+                  <span className="block truncate">{label}</span>
+                  {disabled && disabledReason?.(id) && (
+                    <span className="block text-xs font-normal text-muted-foreground">{disabledReason(id)}</span>
+                  )}
+                </span>
               </button>
               <PinToggleButton
                 pinned={pinned}
