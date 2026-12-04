@@ -1124,7 +1124,7 @@ func TestTransferRetriesALookupThatGetsNoAnswer(t *testing.T) {
 			var record *transfer.Record
 			var copied map[string]string
 			if tc.resumed {
-				runCrashChild(t, crash{DB: r.dbPath, Request: req, At: cmp.Or(tc.crashAt, "write:3")}, make(chan *os.Process, 1), false)
+				runCrashChild(t, crash{DB: r.dbPath, Request: req, At: cmp.Or(tc.crashAt, "write:3")}, newCrashChild(), false)
 				if tc.placed != nil {
 					dir := filepath.Join(r.dstDir, showName)
 					require.NoError(t, tc.placed(filepath.Join(dir, temp), filepath.Join(dir, episode)))
