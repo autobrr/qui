@@ -80,7 +80,9 @@ export function CategoriesTab({ settings, unsavedRef }: { settings: CrossSeedAut
       setCustomCategoryError(t("toast.customCategoryRequired"))
       return
     }
-    patchSettings.mutate(categoriesPatch(form))
+    patchSettings.mutate(categoriesPatch(form), {
+      onSuccess: (saved) => setForm(current => sameForm(current, form) ? seedCategoriesForm(saved) : current),
+    })
   }
 
   return (
