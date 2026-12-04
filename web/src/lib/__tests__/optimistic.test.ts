@@ -9,13 +9,15 @@ import { describe, expect, it } from "vitest"
 import { patchCache, patchCaches } from "../optimistic"
 
 describe("patchCache", () => {
-  it("writes the patch at once and restores the old value on rollback", async () => {
+  it("writes the patch at once to that key alone and restores the old value on rollback", async () => {
     const queryClient = new QueryClient()
     queryClient.setQueryData(["rules", 1], [{ id: 1, enabled: false }])
+    queryClient.setQueryData(["rules", 1, "runs"], { total: 4 })
 
     const rollback = await patchCache<{ id: number; enabled: boolean }[]>(queryClient, ["rules", 1], (rules) => rules.map((rule) => ({ ...rule, enabled: true })))
 
     expect(queryClient.getQueryData(["rules", 1])).toEqual([{ id: 1, enabled: true }])
+    expect(queryClient.getQueryData(["rules", 1, "runs"])).toEqual({ total: 4 })
     rollback()
     expect(queryClient.getQueryData(["rules", 1])).toEqual([{ id: 1, enabled: false }])
   })
@@ -27,16 +29,6 @@ describe("patchCache", () => {
     rollback()
 
     expect(queryClient.getQueryData(["rules", 2])).toBeUndefined()
-  })
-
-  it("does not touch a longer key under the same prefix", async () => {
-    const queryClient = new QueryClient()
-    queryClient.setQueryData(["rules", 1], ["a"])
-    queryClient.setQueryData(["rules", 1, "runs"], { total: 4 })
-
-    await patchCache<string[]>(queryClient, ["rules", 1], (rules) => [...rules, "b"])
-
-    expect(queryClient.getQueryData(["rules", 1, "runs"])).toEqual({ total: 4 })
   })
 })
 

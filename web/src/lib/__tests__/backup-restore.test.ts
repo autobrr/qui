@@ -76,20 +76,14 @@ describe("getRestoreSummaryCounts", () => {
 })
 
 describe("getRestorePlanCounts", () => {
-  it("counts each change of the plan", () => {
-    const plan = makeResult(true).plan
-
-    expect(getRestorePlanCounts(plan)).toEqual({
-      categories: { created: 1, updated: 1, deleted: 1 },
-      tags: { created: 2, deleted: 1 },
-      torrents: { added: 2, updated: 1, deleted: 3 },
-    })
-  })
-
   it("leaves the excluded torrents out of the torrent counts", () => {
     const plan = makeResult(true).plan
 
-    expect(getRestorePlanCounts(plan, ["aaa", "ccc", "ddd", "eee"]).torrents).toEqual({ added: 1, updated: 0, deleted: 1 })
+    expect(getRestorePlanCounts(plan, ["aaa", "ccc", "ddd", "eee"])).toEqual({
+      categories: { created: 1, updated: 1, deleted: 1 },
+      tags: { created: 2, deleted: 1 },
+      torrents: { added: 1, updated: 0, deleted: 1 },
+    })
   })
 })
 

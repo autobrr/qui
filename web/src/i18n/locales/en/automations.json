@@ -256,7 +256,7 @@
     "removeCondition": "Remove condition",
     "removeGroup": "Remove group",
     "dragCondition": "Drag condition",
-    "switchToOr": "Click to match any condition (OR)",
-    "switchToAnd": "Click to match all conditions (AND)"
+    "switchToOr": "Match any condition instead (OR)",
+    "switchToAnd": "Match all conditions instead (AND)"
   }
 }

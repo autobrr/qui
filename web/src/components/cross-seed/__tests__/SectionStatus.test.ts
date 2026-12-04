@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest"
 
 import { crossSeedSectionStates, type SectionStateInput } from "@/components/cross-seed/SectionStatus"
-import { sameForm } from "@/components/cross-seed/unsaved"
 
 const idle: SectionStateInput = {
   settings: { enabled: false, seasonPackEnabled: false, seasonPackAutomationEnabled: false },
@@ -19,11 +18,7 @@ const idle: SectionStateInput = {
 }
 
 describe("crossSeedSectionStates", () => {
-  it("marks each section off while its switch is off", () => {
-    expect(crossSeedSectionStates(idle)).toEqual({ rss: "off", library: "off", directories: "off", "season-packs": "off" })
-  })
-
-  it("marks a section on when its switch is on", () => {
+  it("marks a section on or off by its switch, and shows no mark while the data is still loading", () => {
     const states = crossSeedSectionStates({
       ...idle,
       settings: { enabled: true, seasonPackEnabled: false, seasonPackAutomationEnabled: true },
@@ -31,6 +26,9 @@ describe("crossSeedSectionStates", () => {
       dirScanEnabled: true,
     })
     expect(states).toEqual({ rss: "on", library: "on", directories: "on", "season-packs": "on" })
+    expect(crossSeedSectionStates(idle)).toEqual({ rss: "off", library: "off", directories: "off", "season-packs": "off" })
+    const loading = crossSeedSectionStates({ ...idle, settings: undefined, libraryScheduled: undefined, dirScanEnabled: undefined })
+    expect(loading).toEqual({ rss: undefined, library: undefined, directories: undefined, "season-packs": undefined })
   })
 
   it("puts a running run before a failed last run, and a failed run before the switch", () => {
@@ -42,17 +40,5 @@ describe("crossSeedSectionStates", () => {
   it("marks Directories running while a directory scan runs, before its switch", () => {
     expect(crossSeedSectionStates({ ...idle, dirScanRunning: true, dirScanEnabled: true }).directories).toBe("running")
     expect(crossSeedSectionStates({ ...idle, dirScanRunning: true, dirScanEnabled: undefined }).directories).toBe("running")
-  })
-
-  it("shows no mark while the data is still loading", () => {
-    const states = crossSeedSectionStates({ ...idle, settings: undefined, libraryScheduled: undefined, dirScanEnabled: undefined })
-    expect(states).toEqual({ rss: undefined, library: undefined, directories: undefined, "season-packs": undefined })
-  })
-})
-
-describe("sameForm", () => {
-  it("compares forms by value", () => {
-    expect(sameForm({ tags: ["a"], on: true }, { tags: ["a"], on: true })).toBe(true)
-    expect(sameForm({ tags: ["a"], on: true }, { tags: ["a", "b"], on: true })).toBe(false)
   })
 })

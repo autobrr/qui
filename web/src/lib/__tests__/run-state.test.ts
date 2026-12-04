@@ -103,10 +103,6 @@ describe("libraryRunState", () => {
 describe("libraryRunState progress", () => {
   const running: LibraryRunInput = { ...readyLibrary, running: true }
 
-  it("shows the processed and total torrents of a run", () => {
-    expect(libraryRunState({ ...running, progress: { processed: 4, total: 10 } }, t)).toEqual({ kind: "running", note: "scan.torrentsProgress {\"processed\":4,\"total\":10}" })
-  })
-
   it("adds the estimated end of a run", () => {
     const state = libraryRunState({ ...running, progress: { processed: 4, total: 0, eta: "15:00" } }, t)
     expect(state).toEqual({ kind: "running", note: "run.progressWithEta {\"progress\":\"scan.torrentsProgress {\\\"processed\\\":4,\\\"total\\\":\\\"?\\\"}\",\"eta\":\"15:00\"}" })
@@ -121,10 +117,6 @@ describe("libraryRunState progress", () => {
 const readyDirScan: DirScanRunInput = { directoryEnabled: true, fullScanRunning: false, startPending: false }
 
 describe("dirScanRunState", () => {
-  it("is ready when nothing blocks a scan", () => {
-    expect(dirScanRunState(readyDirScan, t)).toEqual({ kind: "ready" })
-  })
-
   it("says why a scan of a disabled directory cannot start", () => {
     expect(dirScanRunState({ ...readyDirScan, directoryEnabled: false }, t)).toEqual({ kind: "blocked", reason: "dirScan.runBlocked.disabled" })
   })

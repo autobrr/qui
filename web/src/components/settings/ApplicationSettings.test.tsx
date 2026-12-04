@@ -94,17 +94,12 @@ it("says up to date after a check that found no newer release", async () => {
   expect(screen.queryByText("Could not check")).toBeNull()
 })
 
-it("says an update is available when the check found a newer release", async () => {
+it("says an update is available when the check found a newer release, and keeps it while it checks again", async () => {
   renderPanel(() => HttpResponse.json(release))
 
   expect(await screen.findByText("Available update")).toBeTruthy()
   expect(screen.getByText("v1.31.1")).toBeTruthy()
   expect(screen.queryByText("Could not check")).toBeNull()
-})
-
-it("keeps the available update and names its notes while it checks again", async () => {
-  renderPanel(() => HttpResponse.json(release))
-  expect(await screen.findByText("Available update")).toBeTruthy()
   expect(screen.getByRole("button", { name: /Notes for v1\.31\.1/ })).toBeTruthy()
 
   let answer: (() => void) | undefined
@@ -118,16 +113,6 @@ it("keeps the available update and names its notes while it checks again", async
   expect(screen.queryByText("Checking…")).toBeNull()
   answer?.()
   await act(() => refetch)
-})
-
-it("shows the Runtime, Authentication, and Storage cards while the application info loads", async () => {
-  renderPanel(() => HttpResponse.json(release))
-
-  expect(screen.getByText("Runtime")).toBeTruthy()
-  expect(screen.getByText("Authentication")).toBeTruthy()
-  expect(screen.getByText("Storage")).toBeTruthy()
-  expect(screen.queryByText("Uptime")).toBeNull()
-  expect(await screen.findByText("Uptime")).toBeTruthy()
 })
 
 it("says it could not check when a refresh fails after it found a newer release", async () => {

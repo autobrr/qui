@@ -452,6 +452,10 @@ describe("the Transfers tab", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     expect(requests.filter(r => r.startsWith("DELETE") || r.endsWith("/cancel"))).toEqual(["DELETE /api/transfers/2", "POST /api/transfers/1/cancel"])
+    const tr = await rowOf("Show.S01.1080p-GRP")
+    expect(tr.textContent).toContain("Cancelling…")
+    expect(tr.textContent).not.toContain("Copying")
+    expect(buttonNames(tr)).toEqual(["Details"])
   })
 
   it("brings a removed row back and says why when qui refuses the remove", async () => {
@@ -470,17 +474,18 @@ describe("the Transfers tab", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
   })
 
-  it("shows a cancelled row as Cancelling, without Cancel, until it ends", async () => {
-    server.use(http.post("*/api/transfers/:id/cancel", () => new HttpResponse(null, { status: 202, headers: { "Content-Length": "0" } })))
+  it("keeps Cancel on a row whose bulk Cancel qui refused or skipped", async () => {
+    answerBulk({ done: 0, skipped: 1, failed: 0, reasons: [] })
     renderTab()
-    fireEvent.click(within(await rowOf("Show.S01.1080p-GRP")).getByRole("button", { name: "Cancel" }))
-    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel the Transfer" }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    await tick("Show.S01.1080p-GRP")
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Cancel" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel the rows" }))
+    await waitFor(() => expect(toast.info).toHaveBeenCalled())
+    await waitFor(() => expect(selectionBar()).toBeNull())
 
     const tr = await rowOf("Show.S01.1080p-GRP")
-    expect(tr.textContent).toContain("Cancelling…")
-    expect(tr.textContent).not.toContain("Copying")
-    expect(buttonNames(tr)).toEqual(["Details"])
+    expect(tr.textContent).not.toContain("Cancelling…")
+    expect(buttonNames(tr)).toContain("Cancel")
   })
 
   it("cancels a Transfer only after the user confirms", async () => {

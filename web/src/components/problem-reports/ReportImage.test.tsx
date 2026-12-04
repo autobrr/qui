@@ -96,6 +96,7 @@ describe("Report image", () => {
     const textField = await openDialog("Anonymous")
 
     expect(screen.queryByRole("button", { name: "Pick an image" })).toBeNull()
+    expect(screen.getByText("Sign in to attach an image")).not.toBeNull()
     expect(screen.queryByText(/not secrets in it/)).toBeNull()
     expect(fireEvent.paste(textField, { clipboardData: { files: [image(100, "image/png")] } })).toBe(true)
     expect(screen.queryByRole("img", { name: "The image to send" })).toBeNull()

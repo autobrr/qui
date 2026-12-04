@@ -73,8 +73,8 @@ export function Search() {
   const recentQuery = useQuery(recentSearchesQuery)
   const recent = indexers.length > 0 ? recentQuery.data ?? [] : []
   const activity = useQuery({ ...indexerActivityQuery, enabled: false })
-  const coolingIds = useMemo(
-    () => new Set((activity.data?.cooldownIndexers ?? []).filter(cooldown => cooldown.scopes.includes("query") && Date.parse(cooldown.cooldownEnd) > Date.now()).map(cooldown => cooldown.indexerId)),
+  const cooldownEnds = useMemo(
+    () => new Map((activity.data?.cooldownIndexers ?? []).filter(cooldown => cooldown.scopes.includes("query")).map(cooldown => [cooldown.indexerId, Date.parse(cooldown.cooldownEnd)])),
     [activity.data]
   )
 
@@ -82,7 +82,7 @@ export function Search() {
   const [run, setRun] = useState(restored)
   const [query, setQuery] = useState(restored?.search.query ?? "")
   const [params, setParams] = useState<AdvancedParams>(restored?.search.params ?? {})
-  const [pickedIndexers, setPickedIndexers] = useState<Set<number> | null>(null)
+  const [pickedIndexers, setPickedIndexers] = useState<Set<number> | null>(() => restored && new Set(restored.search.indexerIds))
   const selectedIndexerIds = useMemo(
     () => new Set(indexers.filter(indexer => pickedIndexers === null || pickedIndexers.has(indexer.id)).map(indexer => indexer.id)),
     [indexers, pickedIndexers]
@@ -231,7 +231,7 @@ export function Search() {
           onParamsChange={setParams}
           indexers={indexers}
           indexersPending={indexersQuery.isPending}
-          coolingIds={coolingIds}
+          cooldownEnds={cooldownEnds}
           selectedIndexerIds={selectedIndexerIds}
           onIndexersChange={ids => setPickedIndexers(ids.size === indexers.length ? null : ids)}
           recent={recent}
