@@ -828,6 +828,18 @@ describe("InstancePreferencesDialog network binding", () => {
     await waitFor(() => expect(fetched.count).toBe(2))
   })
 
+  it("finds the interface address by its own label in the tab filter", async () => {
+    serveView(bindingView("eth0", "192.168.1.10", "Ethernet"))
+    serveBinding([anyInterface, ethernet, wireGuard])
+    renderDialog("advanced")
+
+    await fieldFor(addressLabel)
+    fireEvent.change(screen.getByRole("searchbox", { name: "preferences.dialog.filterPlaceholder" }), { target: { value: addressLabel } })
+
+    expect(screen.queryByText("preferences.dialog.filterEmpty")).toBeNull()
+    expect(screen.getByText(addressLabel)).not.toBeNull()
+  })
+
   it("keeps a saved interface and address that are not available, marked, when another setting saves", async () => {
     const bodies = recordSaves()
     serveView(bindingView("tun0", "10.9.0.2", "OpenVPN"))

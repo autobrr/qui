@@ -108,9 +108,11 @@ function LoadedPreferencesForm({ instanceId, fields, draft, onChange, onSaved }:
   return preferenceTabsOf(fields).map(tab => {
     const tabLabels = preferenceTabLabels[tab]
     const filter = (filters[tab] ?? "").trim().toLocaleLowerCase()
+    const matchesLabel = (labelKey: string) => t(labelKey).toLocaleLowerCase().includes(filter)
     const matches = (field: PreferenceField) => {
       const labels = labelsOf(field)
-      return labels !== undefined && (!filter || t(labels.labelKey).toLocaleLowerCase().includes(filter))
+      return labels !== undefined && (!filter || matchesLabel(labels.labelKey) ||
+        (field.optionSource === "networkInterfaces" && matchesLabel(preferenceTabLabels.advanced.fields.current_interface_address.labelKey)))
     }
     const sections = new Map<string, PreferenceField[]>()
     for (const field of fields) {
