@@ -53,8 +53,7 @@ import type {
   CrossSeedAutomationSettingsPatch,
   CrossSeedSearchSettings,
   CrossSeedSearchSettingsPatch,
-  Instance,
-  SitePick
+  Instance
 } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -140,6 +139,8 @@ interface LibraryCardProps {
   unsavedRef?: UnsavedRef
 }
 
+type LibraryForm = ReturnType<typeof libraryForm>
+
 function libraryForm(searchSettings: CrossSeedSearchSettings, settings: CrossSeedAutomationSettings, instances: Instance[]) {
   return {
     searchInstanceId: searchSettings.instanceId ?? instances[0]?.id ?? null,
@@ -170,35 +171,23 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
   const formatDateValue = useFormatDateValue()
   const { handleIndexerError } = useMissingIndexersToast()
 
-  const [initial] = useState(() => libraryForm(searchSettings, settings, instances))
-  const [searchInstanceId, setSearchInstanceId] = useState<number | null>(initial.searchInstanceId)
-  const [searchFilters, setSearchFilters] = useState(initial.searchFilters)
-  const [searchSitePick, setSearchSitePick] = useState<SitePick>(initial.searchSitePick)
-  const [searchIntervalSeconds, setSearchIntervalSeconds] = useState(initial.searchIntervalSeconds)
-  const [searchCooldownMinutes, setSearchCooldownMinutes] = useState(initial.searchCooldownMinutes)
-  const [seededSearchTags, setSeededSearchTags] = useState<string[]>(initial.seededSearchTags)
-  const [skipAutoResume, setSkipAutoResume] = useState(initial.skipAutoResume)
-  const [skipIndividualEpisodes, setSkipIndividualEpisodes] = useState(initial.skipIndividualEpisodes)
-  const [maxAddedAgeDays, setMaxAddedAgeDays] = useState(initial.maxAddedAgeDays)
-  const [scheduleEnabled, setScheduleEnabled] = useState(initial.scheduleEnabled)
-  const [scheduleIntervalHours, setScheduleIntervalHours] = useState(initial.scheduleIntervalHours)
-  const [scheduleMaxSearches, setScheduleMaxSearches] = useState(initial.scheduleMaxSearches)
-  const [scheduleMaxAgeDays, setScheduleMaxAgeDays] = useState(initial.scheduleMaxAgeDays)
-  const dirty = !sameForm({
-    searchInstanceId,
-    searchFilters,
-    searchSitePick,
-    searchIntervalSeconds,
-    searchCooldownMinutes,
-    seededSearchTags,
-    skipAutoResume,
-    skipIndividualEpisodes,
-    maxAddedAgeDays,
-    scheduleEnabled,
-    scheduleIntervalHours,
-    scheduleMaxSearches,
-    scheduleMaxAgeDays,
-  }, libraryForm(searchSettings, settings, instances))
+  const [form, setForm] = useState(() => libraryForm(searchSettings, settings, instances))
+  const { searchInstanceId, searchFilters, searchSitePick, searchIntervalSeconds, searchCooldownMinutes, seededSearchTags, skipAutoResume, skipIndividualEpisodes, maxAddedAgeDays, scheduleEnabled, scheduleIntervalHours, scheduleMaxSearches, scheduleMaxAgeDays } = form
+  const setField = <K extends keyof LibraryForm>(key: K) => (value: LibraryForm[K]) => setForm(current => ({ ...current, [key]: value }))
+  const setSearchInstanceId = setField("searchInstanceId")
+  const setSearchFilters = setField("searchFilters")
+  const setSearchSitePick = setField("searchSitePick")
+  const setSearchIntervalSeconds = setField("searchIntervalSeconds")
+  const setSearchCooldownMinutes = setField("searchCooldownMinutes")
+  const setSeededSearchTags = setField("seededSearchTags")
+  const setSkipAutoResume = setField("skipAutoResume")
+  const setSkipIndividualEpisodes = setField("skipIndividualEpisodes")
+  const setMaxAddedAgeDays = setField("maxAddedAgeDays")
+  const setScheduleEnabled = setField("scheduleEnabled")
+  const setScheduleIntervalHours = setField("scheduleIntervalHours")
+  const setScheduleMaxSearches = setField("scheduleMaxSearches")
+  const setScheduleMaxAgeDays = setField("scheduleMaxAgeDays")
+  const dirty = !sameForm(form, libraryForm(searchSettings, settings, instances))
   useUnsavedMark(unsavedRef, dirty)
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
   const [searchResultsOpen, setSearchResultsOpen] = useState(false)
@@ -383,6 +372,8 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
         scheduleMaxSearches,
         scheduleMaxAgeDays,
       },
+    }, {
+      onSuccess: ({ search, global }) => setForm(current => sameForm(current, form) ? libraryForm(search, global, instances) : current),
     })
   }
 

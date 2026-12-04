@@ -113,6 +113,7 @@ import { toast } from "sonner"
 import { LibraryTab } from "../LibraryTab"
 
 afterEach(() => {
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
   incognitoState.on = false
   cleanup()
   vi.clearAllMocks()
@@ -293,6 +294,30 @@ describe("LibraryTab save", () => {
 
     await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(1))
     expect(mocks.startRun.mock.calls[0][0]).toMatchObject({ indexerIds: [], gazelleSites: [redSite.site] })
+  })
+
+  it("shows no unsaved change once a pick of RED and OPS saves, though the server answers with the sites sorted", async () => {
+    Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops", redactedApiKey: "red" })
+    mocks.indexers = [enabledIndexer]
+    mocks.gazelleSites = [
+      { ...redSite, active: true, replacedIndexerIds: [] },
+      { ...opsSite, active: true, replacedIndexerIds: [] },
+    ]
+    mocks.patchSearch.mockResolvedValue({ ...mocks.searchSettings, gazelleSites: [opsSite.site, redSite.site] })
+    Element.prototype.scrollIntoView = vi.fn()
+    mocks.patchSettings.mockResolvedValue(mocks.settings)
+    renderTab()
+
+    await waitFor(() => expect(screen.getByText("scan.indexers.placeholderAllEnabled").closest("button")?.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(screen.getByText("scan.indexers.placeholderAllEnabled"))
+    fireEvent.click(await screen.findByText(redSite.name))
+    fireEvent.click(await screen.findByText(opsSite.name))
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(mocks.patchSearch).toHaveBeenCalledTimes(1))
+    expect(mocks.patchSearch.mock.calls[0][0]).toMatchObject({ gazelleSites: [redSite.site, opsSite.site] })
+    await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
   })
 })
 
