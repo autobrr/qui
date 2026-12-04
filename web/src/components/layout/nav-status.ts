@@ -5,12 +5,13 @@
 
 import { torznabIndexersQuery } from "@/components/indexers/indexer-queries"
 import { useCrossSeedInstanceState, type CrossSeedInstanceState } from "@/hooks/useCrossSeedInstanceState"
+import { instancesKey } from "@/hooks/useInstances"
 import { rssKeys } from "@/hooks/useRSS"
 import { useTransferQueue } from "@/hooks/useTransferQueue"
 import { api } from "@/lib/api"
 import { isDemo } from "@/lib/demo"
 import { countFailingFeeds } from "@/lib/rss-tree"
-import type { NavFailures, RSSItems, TorznabIndexer } from "@/types"
+import type { InstanceResponse, NavFailures, RSSItems, TorznabIndexer } from "@/types"
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import type { TFunction } from "i18next"
 import { useCallback, useSyncExternalStore } from "react"
@@ -64,7 +65,9 @@ export function navStatuses({ transferQueue, crossSeed, indexers = [], failures,
 const RSS_FEEDS_KEY = [...rssKeys.all, "feeds"]
 
 function failingFeedsInCache(queryClient: QueryClient): number {
+  const instances = queryClient.getQueryData<InstanceResponse[]>(instancesKey)
   return queryClient.getQueriesData<RSSItems>({ queryKey: RSS_FEEDS_KEY })
+    .filter(([key]) => !instances || instances.some((instance) => instance.id === key[2]))
     .reduce((sum, [, items]) => sum + (items ? countFailingFeeds(items) : 0), 0)
 }
 
@@ -72,7 +75,7 @@ export function useFailingFeeds(): number {
   const queryClient = useQueryClient()
   const subscribe = useCallback((onChange: () => void) => queryClient.getQueryCache().subscribe((event) => {
     const [scope, kind] = event.query.queryKey
-    if (scope === RSS_FEEDS_KEY[0] && kind === RSS_FEEDS_KEY[1]) onChange()
+    if ((scope === RSS_FEEDS_KEY[0] && kind === RSS_FEEDS_KEY[1]) || scope === instancesKey[0]) onChange()
   }), [queryClient])
   return useSyncExternalStore(subscribe, () => failingFeedsInCache(queryClient))
 }
