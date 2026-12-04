@@ -21,6 +21,7 @@ export const trackerCustomizationsQuery = queryOptions({
 })
 
 let nextTemporaryId = -1
+const latestUpdates = new Map<number, symbol>()
 
 export function useTrackerCustomizations() {
   return useQuery(trackerCustomizationsQuery)
@@ -63,8 +64,17 @@ export function useUpdateTrackerCustomization() {
     mutationKey: UPDATE_KEY,
     mutationFn: ({ id, data }: { id: number; data: TrackerCustomizationInput }) =>
       api.updateTrackerCustomization(id, data),
-    onMutate: ({ id, data }) =>
-      patchCache<TrackerCustomization[]>(queryClient, QUERY_KEY, (list) => list.map((c) => c.id === id ? { ...c, ...data } : c)),
+    onMutate: async ({ id, data }) => {
+      const update = Symbol(`tracker-customization-${id}`)
+      latestUpdates.set(id, update)
+      await queryClient.cancelQueries({ queryKey: QUERY_KEY, exact: true })
+      const before = queryClient.getQueryData<TrackerCustomization[]>(QUERY_KEY)?.find((c) => c.id === id)
+      queryClient.setQueryData<TrackerCustomization[]>(QUERY_KEY, (list) => list?.map((c) => c.id === id ? { ...c, ...data } : c))
+      return () => {
+        if (!before || latestUpdates.get(id) !== update) return
+        queryClient.setQueryData<TrackerCustomization[]>(QUERY_KEY, (list) => list?.map((c) => c.id === id ? before : c))
+      }
+    },
     onSuccess: (updated) => {
       if (queryClient.isMutating({ mutationKey: UPDATE_KEY }) > 1) return
       queryClient.setQueryData<TrackerCustomization[]>(QUERY_KEY, (old) => old?.map((c) => c.id === updated.id ? updated : c))
