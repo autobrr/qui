@@ -84,7 +84,7 @@ export function useNavStatuses(): NavStatuses {
   const { t } = useTranslation("common")
   const transferQueue = useTransferQueue()
   const { state: crossSeed } = useCrossSeedInstanceState()
-  const { data: indexers } = useQuery({ ...torznabIndexersQuery, enabled: !isDemo })
+  const { data: indexers } = useQuery({ ...torznabIndexersQuery, refetchInterval: 60_000, enabled: !isDemo })
   const { data: failures } = useQuery({ queryKey: ["nav-status"], queryFn: () => api.getNavFailures(), refetchInterval: 60_000, enabled: !isDemo })
   const failingFeeds = useFailingFeeds()
   return navStatuses({ transferQueue, crossSeed, indexers, failures, failingFeeds, t })
