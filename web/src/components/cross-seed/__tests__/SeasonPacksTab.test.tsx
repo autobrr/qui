@@ -57,6 +57,7 @@ vi.mock("@/lib/api", () => ({
 import type { CrossSeedAutomationSettings, SeasonPackRun } from "@/types"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
+import { CROSS_SEED_SETTINGS_KEY, useCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
 import { SeasonPacksTab } from "../SeasonPacksTab"
 
 beforeEach(() => {
@@ -251,5 +252,34 @@ describe("SeasonPacksTab save", () => {
       seasonPackTvdbApiKey: undefined,
       seasonPackTvdbPin: undefined,
     })
+  })
+
+  it("shows no unsaved change after a new TVDB key saves, though the server answers with the key hidden", async () => {
+    const saved = { ...mocks.settings, seasonPackTvdbApiKey: "<redacted>" }
+    mocks.patchSettings.mockResolvedValue(saved)
+    mocks.listRuns.mockResolvedValue([])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(CROSS_SEED_SETTINGS_KEY, saved)
+    function Live() {
+      const { data } = useCrossSeedSettings()
+      return data ? <SeasonPacksTab settings={data} /> : null
+    }
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <Live />
+      </QueryClientProvider>
+    )
+
+    const key = await waitFor(() => {
+      const input = container.querySelector<HTMLInputElement>("#season-pack-tvdb-api-key")
+      if (!input) throw new Error("card not mounted yet")
+      return input
+    })
+    fireEvent.change(key, { target: { value: "new-key" } })
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(mocks.patchSettings).toHaveBeenCalledWith(expect.objectContaining({ seasonPackTvdbApiKey: "new-key" })))
+    await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
   })
 })

@@ -6,12 +6,14 @@
 import { Page } from "@/components/layout/Page"
 import { openProblemReport } from "@/components/problem-reports/open"
 import { Button } from "@/components/ui/button"
+import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import type { ErrorComponentProps } from "@tanstack/react-router"
 import { MessageSquareWarning, RotateCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 export function RouteError({ error }: ErrorComponentProps) {
   const { t } = useTranslation("common")
+  const canReport = useProblemReportsAvailable()
 
   return (
     <Page title={t("routeError.title")} description={t("routeError.description")}>
@@ -23,10 +25,12 @@ export function RouteError({ error }: ErrorComponentProps) {
           <RotateCw aria-hidden="true" />
           {t("routeError.reload")}
         </Button>
-        <Button variant="outline" aria-haspopup="dialog" onClick={() => openProblemReport()}>
-          <MessageSquareWarning aria-hidden="true" />
-          {t("routeError.report")}
-        </Button>
+        {canReport && (
+          <Button variant="outline" aria-haspopup="dialog" onClick={() => openProblemReport()}>
+            <MessageSquareWarning aria-hidden="true" />
+            {t("routeError.report")}
+          </Button>
+        )}
       </div>
     </Page>
   )

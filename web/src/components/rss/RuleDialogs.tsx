@@ -48,15 +48,12 @@ export function AddRuleDialog({ instanceId, open, onOpenChange, feedsData, categ
       return
     }
     onOpenChange(false)
-    setRule.mutate({ name: name.trim(), rule: ruleOf(formState) }, {
-      onSuccess: () => {
-        setName("")
-        setFormState(DEFAULT_RULE_FORM_STATE)
-      },
-      onError: (error) => {
-        toastFailure(t("toast.failedToCreateRule"), error)
-        onOpenChange(true)
-      },
+    setRule.mutateAsync({ name: name.trim(), rule: ruleOf(formState) }).then(() => {
+      setName("")
+      setFormState(DEFAULT_RULE_FORM_STATE)
+    }, (error) => {
+      toastFailure(t("toast.failedToCreateRule"), error)
+      onOpenChange(true)
     })
   }
 
@@ -126,11 +123,9 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
 
   const handleSubmit = () => {
     onOpenChange(false)
-    setRule.mutate({ name: ruleName, rule: ruleOf(formState, rule) }, {
-      onError: (error) => {
-        toastFailure(t("toast.failedToUpdateRuleEdit"), error)
-        onOpenChange(true)
-      },
+    setRule.mutateAsync({ name: ruleName, rule: ruleOf(formState, rule) }).catch((error) => {
+      toastFailure(t("toast.failedToUpdateRuleEdit"), error)
+      onOpenChange(true)
     })
   }
 

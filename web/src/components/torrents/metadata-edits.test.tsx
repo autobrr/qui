@@ -55,26 +55,14 @@ describe("useMetadataEdit", () => {
     return { edit: result, tags }
   }
 
-  it("shows the new tag before the server answers, and keeps it after a success", async () => {
-    const answer = deferred()
-    const { edit, tags } = setup(() => answer.promise)
-
-    act(() => edit.current(["a-tag"]))
-    await waitFor(() => expect(tags()).toEqual(["a-tag", "b-tag", "d-tag"]))
-
-    await act(async () => answer.resolve())
-    expect(tags()).toEqual(["a-tag", "b-tag", "d-tag"])
-    expect(toast.success).toHaveBeenCalledWith("added")
-  })
-
-  it("restores the old tags after a failure, and Try again sends the same tags", async () => {
+  it("shows the new tag before the server answers, restores the old tags after a failure, and Try again sends the same tags and keeps them after a success", async () => {
     const send = vi.fn<(tags: string[]) => Promise<unknown>>()
     const answer = deferred()
     send.mockReturnValueOnce(answer.promise)
     const { edit, tags } = setup(send)
 
     act(() => edit.current(["a-tag"]))
-    await waitFor(() => expect(tags()).toContain("a-tag"))
+    await waitFor(() => expect(tags()).toEqual(["a-tag", "b-tag", "d-tag"]))
 
     await act(async () => answer.reject(new Error("refused")))
     await waitFor(() => expect(tags()).toEqual(["b-tag", "d-tag"]))
@@ -85,6 +73,7 @@ describe("useMetadataEdit", () => {
     act(() => options.action.onClick())
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(send.mock.calls[1][0]).toEqual(["a-tag"])
-    await waitFor(() => expect(tags()).toContain("a-tag"))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("added"))
+    expect(tags()).toEqual(["a-tag", "b-tag", "d-tag"])
   })
 })

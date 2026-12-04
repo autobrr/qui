@@ -94,6 +94,7 @@ export function SortableRuleList<T extends AutomationRule>({ rules, onReorder, c
     })
   )
   const ids = rules.map(rule => rule.id)
+  const disableDrag = rules.length < 2 || rules.some(isSaving)
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return
@@ -107,7 +108,7 @@ export function SortableRuleList<T extends AutomationRule>({ rules, onReorder, c
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <div className="space-y-2">
-          {rules.map(rule => children(rule, rules.length < 2 || isSaving(rule)))}
+          {rules.map(rule => children(rule, disableDrag))}
         </div>
       </SortableContext>
     </DndContext>

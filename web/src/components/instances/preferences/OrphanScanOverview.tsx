@@ -43,6 +43,8 @@ interface OrphanScanOverviewProps {
   onExpandedInstancesChange?: (values: string[]) => void
 }
 
+const MAX_RUNS_LIMIT = 100
+
 function InstanceOrphanScanItem({
   instance,
   onConfigureInstance,
@@ -352,13 +354,13 @@ function InstanceOrphanScanItem({
                   <OrphanScanRunItem key={run.id} run={run} />
                 ))}
               </div>
-              {runs.length >= runsLimit && (
+              {runs.length >= runsLimit && runsLimit < MAX_RUNS_LIMIT && (
                 <Button
                   variant="ghost"
                   size="xs"
                   className="w-full"
                   pending={runsQuery.isPlaceholderData}
-                  onClick={() => setRunsLimit((limit) => limit + ORPHAN_SCAN_RUNS_PAGE_SIZE * 4)}
+                  onClick={() => setRunsLimit((limit) => Math.min(MAX_RUNS_LIMIT, limit + ORPHAN_SCAN_RUNS_PAGE_SIZE * 4))}
                 >
                   {t("preferences.orphanScanOverview.showOlderScans")}
                 </Button>

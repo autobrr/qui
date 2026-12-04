@@ -33,17 +33,6 @@ afterEach(() => {
 })
 
 describe("pending torrent edits", () => {
-  it("shows a predicted value on the target rows only, and keeps the other rows and the list itself when nothing matches", () => {
-    const rows = [row("aa"), row("bb")]
-    beginTorrentEdit([{ instanceId: 1, hash: "AA" }], predictRowEdit({ action: "pause" }))
-
-    const applied = applyTorrentEdits(rows, getTorrentEdits(), 1)
-
-    expect(applied.rows[0].state).toBe("pausedUP")
-    expect(applied.rows[1]).toBe(rows[1])
-    expect(applyTorrentEdits(rows, getTorrentEdits(), 2).rows).toBe(rows)
-  })
-
   it("matches a row of the unified list by its own instance", () => {
     const rows = [{ ...row("aa"), instanceId: 2 } as CrossInstanceTorrent, { ...row("aa"), instanceId: 3 } as CrossInstanceTorrent]
     beginTorrentEdit([{ instanceId: 3, hash: "aa" }], predictRowEdit({ action: "setCategory", category: "tv" }))
@@ -53,10 +42,13 @@ describe("pending torrent edits", () => {
     expect(applied.rows.map(current => current.category)).toEqual(["", "tv"])
   })
 
-  it("puts the old value back at once when the request fails", () => {
-    const rows = [row("aa")]
-    const id = beginTorrentEdit([{ instanceId: 1, hash: "aa" }], predictRowEdit({ action: "setCategory", category: "tv" }))
-    expect(applyTorrentEdits(rows, getTorrentEdits(), 1).rows[0].category).toBe("tv")
+  it("shows a predicted value on the target rows only, keeps the other rows and the list itself when nothing matches, and puts the old value back at once when the request fails", () => {
+    const rows = [row("aa"), row("bb")]
+    const id = beginTorrentEdit([{ instanceId: 1, hash: "AA" }], predictRowEdit({ action: "setCategory", category: "tv" }))
+    const applied = applyTorrentEdits(rows, getTorrentEdits(), 1)
+    expect(applied.rows[0].category).toBe("tv")
+    expect(applied.rows[1]).toBe(rows[1])
+    expect(applyTorrentEdits(rows, getTorrentEdits(), 2).rows).toBe(rows)
 
     dropTorrentEdit(id)
 
@@ -75,20 +67,8 @@ describe("pending torrent edits", () => {
     expect(getTorrentEdits()).toHaveLength(0)
   })
 
-  it("hides a removed row, counts it, and stops counting it when the list no longer holds it", () => {
+  it("marks the rows of a delete with files busy, hides and counts them only after the server confirmed, and stops counting them when the list no longer holds them", () => {
     const rows = [row("aa"), row("bb")]
-    const id = beginTorrentEdit([{ instanceId: 1, hash: "aa" }], predictRowEdit({ action: "delete", deleteFiles: false }))
-
-    expect(applyTorrentEdits(rows, getTorrentEdits(), 1)).toEqual({ rows: [rows[1]], removed: 1 })
-    expect(applyTorrentEdits([rows[1]], getTorrentEdits(), 1)).toEqual({ rows: [rows[1]], removed: 0 })
-
-    settleTorrentEdit(id)
-    vi.advanceTimersByTime(SETTLED_REMOVE_GRACE_MS)
-    expect(getTorrentEdits()).toHaveLength(0)
-  })
-
-  it("marks the rows of a delete with files busy and hides them only after the server confirmed", () => {
-    const rows = [row("aa")]
     const id = beginTorrentEdit([{ instanceId: 1, hash: "aa" }], predictRowEdit({ action: "delete", deleteFiles: true }))
 
     expect(applyTorrentEdits(rows, getTorrentEdits(), 1).rows).toBe(rows)
@@ -96,8 +76,12 @@ describe("pending torrent edits", () => {
 
     settleTorrentEdit(id, { kind: "remove" })
 
-    expect(applyTorrentEdits(rows, getTorrentEdits(), 1).rows).toEqual([])
+    expect(applyTorrentEdits(rows, getTorrentEdits(), 1)).toEqual({ rows: [rows[1]], removed: 1 })
+    expect(applyTorrentEdits([rows[1]], getTorrentEdits(), 1)).toEqual({ rows: [rows[1]], removed: 0 })
     expect(busyTorrentKeys(getTorrentEdits()).size).toBe(0)
+
+    vi.advanceTimersByTime(SETTLED_REMOVE_GRACE_MS)
+    expect(getTorrentEdits()).toHaveLength(0)
   })
 
   it("forgets a busy mark when its request ends, and an edit whose request never answers", () => {
@@ -129,12 +113,17 @@ describe("predictRowEdit", () => {
     return edit.kind === "patch" ? edit.patch(current) : edit.kind
   }
 
-  it("predicts the state the server reports after pause, resume, recheck, and force start", () => {
+  it("predicts the state the server reports after pause, resume, recheck, and force start, and only marks rows busy for an action whose result it cannot know", () => {
     expect(predicted({ action: "pause" }, row("aa", { progress: 0.4 }))).toEqual({ state: "pausedDL" })
     expect(predicted({ action: "resume" }, row("aa"))).toEqual({ state: "queuedUP" })
     expect(predicted({ action: "recheck" }, row("aa", { progress: 0.4 }))).toEqual({ state: "checkingDL" })
     expect(predicted({ action: "forceStart", enable: true }, row("aa"))).toEqual({ force_start: true, state: "forcedUP" })
     expect(predicted({ action: "forceStart", enable: false }, row("aa"))).toEqual({ force_start: false })
+    expect(predicted({ action: "reannounce" }, row("aa"))).toBe("busy")
+    expect(predicted({ action: "setLocation" }, row("aa"))).toBe("busy")
+    expect(predicted({ action: "topPriority" }, row("aa"))).toBe("busy")
+    expect(predicted({ action: "delete", deleteFiles: true }, row("aa"))).toBe("busy")
+    expect(predicted({ action: "delete", deleteFiles: false }, row("aa"))).toBe("remove")
   })
 
   it("adds and removes tags without a duplicate, in the format of the list", () => {
@@ -150,13 +139,5 @@ describe("predictRowEdit", () => {
     expect(predicted({ action: "setUploadLimit", uploadLimit: 100 }, row("aa"))).toEqual({ up_limit: 102400 })
     expect(predicted({ action: "setDownloadLimit", downloadLimit: 0 }, row("aa"))).toEqual({ dl_limit: 0 })
     expect(predicted({ action: "setShareLimit", ratioLimit: 2 }, row("aa"))).toEqual({ ratio_limit: 2 })
-  })
-
-  it("only marks rows busy for an action whose result it cannot know", () => {
-    expect(predicted({ action: "reannounce" }, row("aa"))).toBe("busy")
-    expect(predicted({ action: "setLocation" }, row("aa"))).toBe("busy")
-    expect(predicted({ action: "topPriority" }, row("aa"))).toBe("busy")
-    expect(predicted({ action: "delete", deleteFiles: true }, row("aa"))).toBe("busy")
-    expect(predicted({ action: "delete", deleteFiles: false }, row("aa"))).toBe("remove")
   })
 })

@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
@@ -195,6 +195,25 @@ describe("Search", () => {
     expect(await screen.findByRole("button", { name: "Search all indexers" })).toBeTruthy()
   })
 
+  it("drops the Rate limited mark of an indexer once its cooldown ends, with no new activity data", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+    onTestFinished(() => void vi.useRealTimers())
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([])
+    const client = newClient()
+    client.setQueryData(["torznab", "indexers"], [indexer(1), indexer(2)])
+    client.setQueryData<IndexerActivityStatus>(["indexer-activity"], {
+      cooldownIndexers: [{ indexerId: 2, indexerName: "Indexer 2", cooldownEnd: new Date(Date.now() + 30_000).toISOString(), kind: "rate_limit", scopes: ["query"] }],
+    })
+    renderSearch(client)
+
+    fireEvent.click(screen.getByRole("button", { name: /^Indexers/ }))
+    expect(await screen.findByText("Rate limited")).toBeTruthy()
+
+    act(() => void vi.advanceTimersByTime(40_000))
+    expect(screen.queryByText("Rate limited")).toBeNull()
+  })
+
   it("keeps the old results dimmed with their filter while a refresh runs, and counts the indexers that answered", async () => {
     api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
     api.getRecentTorznabSearches.mockResolvedValue([])
@@ -221,20 +240,23 @@ describe("Search", () => {
     expect(sent(1).cache_mode).toBe("bypass")
   })
 
-  it("shows the last results at once on a return to the page, without a new search", async () => {
-    api.listTorznabIndexers.mockResolvedValue([indexer(1)])
-    api.getRecentTorznabSearches.mockResolvedValue([])
+  it("shows the last results at once on a return to the page, without a new search, and keeps their indexers for the next search", async () => {
+    api.listTorznabIndexers.mockResolvedValue([indexer(1), indexer(2)])
+    api.getRecentTorznabSearches.mockResolvedValue([{ ...recent, indexerIds: [2] }])
     api.searchTorznab.mockResolvedValue(found)
     const client = renderSearch()
 
-    await searchFor("Sample Film 2023")
+    fireEvent.click(await screen.findByRole("button", { name: /Sample Film 2023/ }))
     await screen.findByText(found.results[0].title)
     cleanup()
     renderSearch(client)
 
-    expect(await screen.findByText(found.results[0].title)).toBeTruthy()
+    await screen.findByText(found.results[0].title)
     expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Search Query" }).value).toBe("Sample Film 2023")
     expect(api.searchTorznab).toHaveBeenCalledTimes(1)
+    fireEvent.submit(screen.getByRole("search"))
+    await waitFor(() => expect(api.searchTorznab).toHaveBeenCalledTimes(2))
+    expect(sent(1).indexer_ids).toEqual([2])
   })
 
   it("says that every indexer is off instead of asking to add one", async () => {

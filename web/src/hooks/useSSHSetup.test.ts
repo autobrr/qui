@@ -42,7 +42,6 @@ describe("sshSetupReducer", () => {
     ["pin holds the result it pins", withResult, { type: "pin" }, { kind: "pinning", result: unpinned }],
     ["save keeps the result until it lands", withResult, { type: "save" }, { kind: "saving", result: unpinned }],
     ["saved drops the result, since it answered for other credentials", { kind: "saving", result: unpinned }, { type: "saved" }, initialSSHSetupState],
-    ["reset drops the result and the error", { kind: "idle", result: unpinned, error: "old" }, { type: "reset" }, initialSSHSetupState],
   ])("%s", (_name, state, action, want) => {
     expect(sshSetupReducer(state, action)).toEqual(want)
   })

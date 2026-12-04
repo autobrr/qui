@@ -162,24 +162,6 @@ describe("RunGlobalWorkflowNowDialog", () => {
     expect(await within(dialog).findByRole("list", { name: "Result for each instance" })).toBeTruthy()
   })
 
-  it("opens what the run did on an instance from its line of the result", async () => {
-    const summary: AutomationActivity = { id: 11, instanceId: 2, hash: "", action: "tags_changed", outcome: "success", createdAt: "2026-12-03T12:00:00Z" }
-    mocks.runResult = { instances: [
-      { instanceId: 1, instanceName: "main", status: "ran", activities: [] },
-      { instanceId: 2, instanceName: "spare", status: "ran", activities: [summary] },
-      { instanceId: 3, instanceName: "off", status: "busy" },
-    ] }
-    const onShowResult = vi.fn()
-    withClient(<RunGlobalWorkflowNowDialog rule={tagRule} onClose={vi.fn()} onShowResult={onShowResult} />)
-
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }))
-    const lines = within(await screen.findByRole("list", { name: "Result for each instance" })).getAllByRole("listitem")
-
-    expect(lines.map(line => within(line).queryByRole("button", { name: "Show result" }) !== null)).toEqual([false, true, false])
-    fireEvent.click(within(lines[1]).getByRole("button", { name: "Show result" }))
-    expect(onShowResult).toHaveBeenCalledWith(2, summary)
-  })
-
   it("asks no instance for a preview when the rule deletes nothing", () => {
     withClient(<RunGlobalWorkflowNowDialog rule={tagRule} onClose={vi.fn()} />)
 

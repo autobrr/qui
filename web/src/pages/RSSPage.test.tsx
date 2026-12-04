@@ -6,12 +6,19 @@
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ArticlesPanel } from "@/components/rss/ArticlesPanel"
 import { FeedTree } from "@/components/rss/FeedTree"
+import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import { RSSPage } from "@/pages/RSSPage"
 import type { RSSArticle } from "@/types"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   markAsRead: vi.fn(),
+  instances: { current: new Array<{ id: number; name: string; connected: boolean }>() },
+  feeds: { data: undefined, isLoading: false, isError: false, error: null, refetch: () => {}, sseStatus: "disabled", sseReconnectAttempt: 0, reconnect: () => {} },
+  rules: { data: undefined, isLoading: false, isError: false, error: null, refetch: () => {} },
+  feedsOf: vi.fn(),
   virtualizer: {
     getTotalSize: () => 156,
     getVirtualItems: () => [
@@ -35,6 +42,27 @@ vi.mock("@/hooks/useDateTimeFormatters", () => ({
 vi.mock("@/hooks/useRSS", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/hooks/useRSS")>(),
   useMarkRSSAsRead: () => ({ mutate: mocks.markAsRead }),
+  useRSSFeeds: (instanceId: number) => {
+    mocks.feedsOf(instanceId)
+    return mocks.feeds
+  },
+  useRSSRules: () => mocks.rules,
+}))
+
+vi.mock("@/hooks/useInstances", () => ({
+  useInstances: () => ({ instances: mocks.instances.current, isLoading: false }),
+}))
+
+vi.mock("@/hooks/useInstancePreferences", () => ({
+  useInstancePreferences: () => ({ preferences: undefined, updatePreferences: vi.fn(), isUpdating: false }),
+}))
+
+vi.mock("@/hooks/useInstanceMetadata", () => ({
+  useInstanceMetadata: () => ({ data: undefined }),
+}))
+
+vi.mock("@/components/instances/InstanceSettingsButton", () => ({
+  InstanceSettingsButton: () => null,
 }))
 
 vi.mock("@tanstack/react-virtual", () => ({
@@ -88,5 +116,29 @@ describe("FeedTree", () => {
 
     expect(screen.getByRole("tooltip").textContent).toContain("A very long feed name")
     vi.unstubAllGlobals()
+  })
+})
+
+describe("RSSPage", () => {
+  it("keeps the instance that it showed when that instance disconnects and nothing is saved", () => {
+    _resetClientSettingsForTests()
+    seedAndMarkReady({})
+    const instance = (id: number, connected: boolean) => ({ id, name: `box-${id}`, connected })
+    mocks.instances.current = [instance(1, true), instance(2, true)]
+    const client = new QueryClient()
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <RSSPage activeTab="feeds" onTabChange={vi.fn()} onFeedSelect={vi.fn()} onRuleSelect={vi.fn()} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(page())
+    expect(mocks.feedsOf).toHaveBeenLastCalledWith(1)
+
+    mocks.instances.current = [instance(1, false), instance(2, true)]
+    rerender(page())
+
+    expect(mocks.feedsOf).toHaveBeenLastCalledWith(1)
   })
 })

@@ -715,7 +715,7 @@ export function InstanceBackups() {
     setRestoreMode(nextMode)
     setRestoreResult(null)
     setRestoreExcludedHashes([])
-    await loadRestorePlan(nextMode, restoreTargetRun)
+    await loadRestorePlan(nextMode, restoreTargetRun, { reset: true })
   }
 
   const toggleExcluded = (hash: string) => {
