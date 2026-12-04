@@ -180,10 +180,13 @@ function DraftPreviewButton({ instanceId, feedsData, draftOf }: DraftPreviewButt
 
   return (
     <>
-      <Button variant="outline" className="sm:mr-auto" onClick={() => setPreview((prev) => ({ draft: { rule: draftOf(), run: (prev?.draft.run ?? 0) + 1 }, open: true }))}>
-        <Eye className="size-4" />
-        {t("rules.previewMatches")}
-      </Button>
+      <div className="flex flex-col gap-1.5 sm:mr-auto sm:max-w-xs">
+        <Button variant="outline" className="sm:self-start" onClick={() => setPreview((prev) => ({ draft: { rule: draftOf(), run: (prev?.draft.run ?? 0) + 1 }, open: true }))}>
+          <Eye className="size-4" />
+          {t("rules.previewMatches")}
+        </Button>
+        <p className="text-xs text-muted-foreground">{t("rules.previewNote")}</p>
+      </div>
       <RulePreviewSheet
         instanceId={instanceId}
         draft={preview?.draft}
