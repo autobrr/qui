@@ -48,6 +48,6 @@ export function useNavStatuses(): NavStatuses {
   const { t } = useTranslation("common")
   const transferQueue = useTransferQueue()
   const { state: crossSeed } = useCrossSeedInstanceState()
-  const { data: indexers } = useQuery({ ...torznabIndexersQuery, enabled: !isDemo })
+  const { data: indexers } = useQuery({ ...torznabIndexersQuery, refetchInterval: 60_000, enabled: !isDemo })
   return navStatuses({ transferQueue, crossSeed, indexers, t })
 }
