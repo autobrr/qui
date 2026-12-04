@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import type { ReactNode } from "react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
@@ -16,7 +16,7 @@ import { DEFAULT_SORT, resultKey, type AddedResults } from "@/lib/search-results
 import { server } from "@/test/msw/server"
 import type { InstanceResponse, PreferenceField, TorznabSearchResult } from "@/types"
 
-import { SearchResults } from "./SearchResults"
+import { RefreshButton, SearchResults } from "./SearchResults"
 
 const screenSize = vi.hoisted(() => ({ phone: false, wide: false }))
 vi.mock("@/hooks/useMediaQuery", () => ({
@@ -130,6 +130,25 @@ describe("SearchResults", () => {
     fireEvent.click(box(first.title))
     fireEvent.focus(within(screen.getByRole("region", { name: "Selected results" })).getByRole("button", { name: "Add 1 to Stub 2" }))
     await waitFor(() => expect(queryClient.getQueryData(["instance-preferences", 2])).toEqual({ save_path: "/data/2" }))
+  })
+
+  it("counts down the wait in the Refresh tooltip while it stays open", () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    render(
+      <TooltipProvider delayDuration={0}>
+        <RefreshButton ready={false} cooldownUntil={Date.now() + 30_000} onRefresh={() => {}} />
+      </TooltipProvider>
+    )
+    const button = screen.getByRole("button", { name: "Refresh" })
+    const trigger = button.parentElement ?? button
+    fireEvent.pointerEnter(trigger, { pointerType: "mouse" })
+    fireEvent.pointerMove(trigger, { pointerType: "mouse" })
+    act(() => void vi.advanceTimersByTime(0))
+    expect(screen.getByRole("tooltip").textContent).toBe("Refresh again in 30 s")
+
+    act(() => void vi.advanceTimersByTime(10_000))
+    expect(screen.getByRole("tooltip").textContent).toBe("Refresh again in 20 s")
   })
 
   it("ticks the range from the row ticked before, also when React renders both ticks at once", () => {
