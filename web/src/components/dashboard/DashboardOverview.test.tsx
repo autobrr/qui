@@ -25,6 +25,7 @@ import {
 } from "@/lib/client-settings"
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
 import type { DashboardInstanceStats } from "@/lib/dashboard-overview"
+import { _resetHeldPeriodsForTests } from "@/lib/statistics-queries"
 import { formatBytes } from "@/lib/utils"
 import { server } from "@/test/msw/server"
 import type { InstanceResponse, LiveSamples, ServerState, TrackerCustomization, TransferHistoryInstance, TransferHistoryRow } from "@/types"
@@ -173,6 +174,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   localStorage.clear()
+  _resetHeldPeriodsForTests()
 })
 
 describe("DashboardOverview, 24 h", () => {
