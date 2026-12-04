@@ -56,7 +56,7 @@ import {
 import type { Automation, AutomationActivity, AutomationPreviewInput, AutomationPreviewResult, AutomationPreviewTorrent, AutomationRule, PendingDeleteGroup, PreviewView, RuleCondition } from "@/types"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Clock, Download, Info, Loader2, Plus, RefreshCcw, Search, Trash2, Upload } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
+import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
 import { toast } from "sonner"
@@ -336,9 +336,12 @@ export function WorkflowsOverview() {
 
   useActivityStream()
 
-  useEffect(() => {
-    void preloadJsonEditor()
-  }, [])
+  useQuery({
+    queryKey: ["json-editor-chunk"],
+    queryFn: () => preloadJsonEditor().then(() => true),
+    staleTime: Infinity,
+    retry: false,
+  })
 
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)

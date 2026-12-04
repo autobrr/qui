@@ -379,9 +379,6 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
     },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 43
     },
