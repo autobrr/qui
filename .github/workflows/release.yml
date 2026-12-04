@@ -123,7 +123,7 @@ jobs:
                 if ! grep -qE '\.go$' <<<"$files" && ! grep -qvE "$ignored|^web/" <<<"$files"; then
                   go=false
                 fi
-                if ! grep -qE '^web/|^scripts/notices/|^go\.(mod|sum)$|^\.github/workflows/release\.yml$' <<<"$files"; then
+                if ! grep -qE '^web/|^internal/themes/assets/|^scripts/notices/|^go\.(mod|sum)$|^\.github/workflows/release\.yml$' <<<"$files"; then
                   web=false
                 fi
               fi

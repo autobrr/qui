@@ -38,7 +38,7 @@ jobs:
             if [[ $go == false ]] && ! grep -qE '^internal/database/(migrations|postgres_migrations)/|^docs/adr/|^\.golangci\.ya?ml$|^scripts/ratchet/|^web/eslint-suppressions\.json$|^\.file-size\.json$' <<<"$files"; then
               backend=false
             fi
-            if ! grep -qE '^web/|^\.github/workflows/lint\.yml$' <<<"$files"; then
+            if ! grep -qE '^web/|^internal/themes/assets/|^\.github/workflows/lint\.yml$' <<<"$files"; then
               web=false
             fi
           fi
