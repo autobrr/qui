@@ -121,9 +121,11 @@ export function AddFolderDialog({ instanceId, open, onOpenChange }: AddFolderDia
       toast.error(t("toast.folderNameRequired"))
       return
     }
+    setPath("")
     onOpenChange(false)
-    addFolder.mutateAsync({ path: path.trim() }).then(() => setPath(""), (error) => {
+    addFolder.mutateAsync({ path: path.trim() }).catch((error) => {
       toastFailure(t("toast.failedToCreateFolder"), error)
+      setPath((current) => current === "" ? path : current)
       onOpenChange(true)
     })
   }
