@@ -46,11 +46,11 @@ describe("metadata patches", () => {
 })
 
 describe("useMetadataEdit", () => {
-  function setup(send: (tags: string[]) => Promise<unknown>) {
+  function setup(send: (tags: string[]) => Promise<unknown>, patch = withTags) {
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
     queryClient.setQueryData(instanceMetadataKey(4), METADATA)
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    const { result } = renderHook(() => useMetadataEdit({ instanceId: 4, send, patch: withTags, succeeded: () => "added", failed: "add failed" }), { wrapper })
+    const { result } = renderHook(() => useMetadataEdit({ instanceId: 4, send, patch, succeeded: () => "added", failed: "add failed" }), { wrapper })
     const tags = () => queryClient.getQueryData<InstanceMetadata>(instanceMetadataKey(4))?.tags
     return { edit: result, tags }
   }
@@ -75,5 +75,63 @@ describe("useMetadataEdit", () => {
     expect(send.mock.calls[1][0]).toEqual(["a-tag"])
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("added"))
     expect(tags()).toEqual(["a-tag", "b-tag", "d-tag"])
+  })
+
+  it("shows each tag again whose delete failed when two deletes overlap and both fail", async () => {
+    const first = deferred()
+    const second = deferred()
+    const send = vi.fn<(tags: string[]) => Promise<unknown>>().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { edit, tags } = setup(send, withoutTags)
+
+    act(() => edit.current(["b-tag"]))
+    await waitFor(() => expect(tags()).toEqual(["d-tag"]))
+    act(() => edit.current(["d-tag"]))
+    await waitFor(() => expect(tags()).toEqual([]))
+
+    await act(async () => first.reject(new Error("refused")))
+    await act(async () => second.reject(new Error("refused")))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2))
+    expect(tags()).toEqual(["b-tag", "d-tag"])
+  })
+
+  it("keeps a deleted tag gone when an earlier overlapping delete fails", async () => {
+    const first = deferred()
+    const second = deferred()
+    const send = vi.fn<(tags: string[]) => Promise<unknown>>().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { edit, tags } = setup(send, withoutTags)
+
+    act(() => edit.current(["b-tag"]))
+    await waitFor(() => expect(tags()).toEqual(["d-tag"]))
+    act(() => edit.current(["d-tag"]))
+    await waitFor(() => expect(tags()).toEqual([]))
+
+    await act(async () => second.resolve())
+    await act(async () => first.reject(new Error("refused")))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(tags()).toEqual(["b-tag"])
+  })
+
+  it("puts back the old path of a category whose edit failed, and keeps a category gone whose removal succeeded meanwhile", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    queryClient.setQueryData(instanceMetadataKey(4), METADATA)
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    const edit = deferred()
+    const { result } = renderHook(() => ({
+      editCategory: useMetadataEdit({ instanceId: 4, send: () => edit.promise, patch: withCategory, succeeded: () => "saved", failed: "save failed" }),
+      removeCategories: useMetadataEdit({ instanceId: 4, send: () => Promise.resolve(), patch: withoutCategories, succeeded: () => "removed", failed: "remove failed" }),
+    }), { wrapper })
+    const categories = () => queryClient.getQueryData<InstanceMetadata>(instanceMetadataKey(4))?.categories
+
+    act(() => result.current.editCategory({ name: "movies", savePath: "/data/films" }))
+    await waitFor(() => expect(categories()?.movies.savePath).toBe("/data/films"))
+    act(() => result.current.removeCategories(["tv"]))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("removed"))
+
+    await act(async () => edit.reject(new Error("refused")))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(categories()).toEqual({ movies: { name: "movies", savePath: "/data/movies" } })
   })
 })

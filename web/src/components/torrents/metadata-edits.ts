@@ -4,7 +4,6 @@
  */
 
 import type { InstanceMetadata } from "@/hooks/useInstanceMetadata"
-import { patchCache } from "@/lib/optimistic"
 import { sortTags } from "@/lib/tag-editor"
 import type { Category } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -36,6 +35,17 @@ export function withoutCategories(names: readonly string[]): MetadataPatch {
   })
 }
 
+function undoEdit(before: InstanceMetadata, after: InstanceMetadata): MetadataPatch {
+  const added = after.tags.filter(tag => !before.tags.includes(tag))
+  const removed = before.tags.filter(tag => !after.tags.includes(tag))
+  const touched = Object.keys({ ...before.categories, ...after.categories }).filter(name => before.categories[name] !== after.categories[name])
+  const restored = touched.flatMap(name => name in before.categories ? [before.categories[name]] : [])
+  return metadata => {
+    const tags = removed.length > 0 ? withTags(removed)(withoutTags(added)(metadata)) : withoutTags(added)(metadata)
+    return restored.reduce((current, category) => withCategory(category)(current), withoutCategories(touched)(tags))
+  }
+}
+
 interface MetadataEdit<V> {
   instanceId: number
   send: (variables: V) => Promise<unknown>
@@ -49,7 +59,16 @@ export function useMetadataEdit<V>({ instanceId, send, patch, succeeded, failed 
   const queryClient = useQueryClient()
   const { mutate } = useMutation({
     mutationFn: send,
-    onMutate: (variables: V) => patchCache<InstanceMetadata>(queryClient, instanceMetadataKey(instanceId), patch(variables)),
+    onMutate: async (variables: V) => {
+      const key = instanceMetadataKey(instanceId)
+      await queryClient.cancelQueries({ queryKey: key, exact: true })
+      const before = queryClient.getQueryData<InstanceMetadata>(key)
+      if (before === undefined) return undefined
+      const after = patch(variables)(before)
+      queryClient.setQueryData(key, after)
+      const undo = undoEdit(before, after)
+      return () => queryClient.setQueryData<InstanceMetadata>(key, current => current && undo(current))
+    },
     onSuccess: (_data, variables) => {
       toast.success(succeeded(variables))
     },

@@ -4,7 +4,7 @@
  */
 
 import { AlertCircle, Folder, Plus, RefreshCw, Rss } from "lucide-react"
-import { useState } from "react"
+import { useState, type Dispatch, type SetStateAction } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -38,7 +38,7 @@ interface RSSPageProps {
   selectedFeedPath?: string
   selectedRuleName?: string
   onTabChange: (tab: "feeds" | "rules") => void
-  onFeedSelect: (feedPath: string | undefined) => void
+  onFeedSelect: Dispatch<SetStateAction<string | undefined>>
   onRuleSelect: (ruleName: string | undefined) => void
 }
 
