@@ -1831,10 +1831,8 @@
       "cancelRename": "Cancel the rename",
       "editAriaLabel": "Edit {{name}}",
       "editTitle": "Edit profile",
-      "delete": "Delete…",
-      "deleteTitle": "Delete {{name}}?",
+      "delete": "Delete profile",
       "deleteDescription": "Other browsers that use it move to {{defaultName}}.",
-      "deleteConfirm": "Delete",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "Table rows",
@@ -1842,7 +1840,9 @@
         "stacked": "Stacked cards"
       },
       "filterSidebarOpen": "filter sidebar open",
-      "filterSidebarClosed": "filter sidebar closed"
+      "filterSidebarClosed": "filter sidebar closed",
+      "deleted": "Deleted {{name}}",
+      "selectToUse": "Select to use in this browser"
     },
     "nameErrors": {
       "empty": "Enter a name.",
@@ -1865,7 +1865,7 @@
       "namePlaceholder": "For example, Laptop",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "Cancel",
-      "create": "Create"
+      "create": "Create profile"
     },
     "iconPicker": {
       "trigger": "Icon: {{icon}}. Change the icon and the color",

@@ -114,10 +114,11 @@ describe("ListFilter", () => {
     expect(shownRuns()).toEqual(["run-c"])
   })
 
-  it("takes no pick until the saved settings have loaded, then opens on the pick that the server saved", () => {
+  it("takes no pick until the saved settings have loaded, without dimming the tabs, then opens on the pick that the server saved", () => {
     _resetClientSettingsForTests()
     render(<Runs values={ALL_VALUES} />)
 
+    expect(screen.getByRole("tab", { name: /^Applied/ }).hasAttribute("disabled")).toBe(false)
     pick(/^Applied/)
     expect(picked()).toBe("All 3")
 

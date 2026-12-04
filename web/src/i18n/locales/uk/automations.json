@@ -7,7 +7,16 @@
   "tabs": {
     "workflows": "Робочі процеси",
     "reannounce": "Повторно оголосити",
-    "orphanScan": "Орфанне сканування"
+    "orphanScan": "Орфанне сканування",
+    "activeWorkflows_one": "{{count}} увімкнений",
+    "activeWorkflows_few": "{{count}} увімкнені",
+    "activeWorkflows_many": "{{count}} увімкнених",
+    "activeWorkflows_other": "{{count}} увімкненого",
+    "instancesOn_one": "{{count}} увімкнений",
+    "instancesOn_few": "{{count}} увімкнені",
+    "instancesOn_many": "{{count}} увімкнених",
+    "instancesOn_other": "{{count}} увімкненого",
+    "scanRunning": "Виконується"
   },
   "queryBuilder": {
     "noConditions": "Немає умов",

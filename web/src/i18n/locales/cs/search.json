@@ -168,7 +168,15 @@
     "selected_one": "Vybráno: {{count}}",
     "selected_few": "Vybráno: {{count}}",
     "selected_other": "Vybráno: {{count}}",
-    "selectShown": "Vybrat vše zobrazené"
+    "selectShown": "Vybrat vše zobrazené",
+    "addCount_one": "Přidat {{count}}",
+    "addCount_few": "Přidat {{count}}",
+    "addCount_many": "Přidat {{count}}",
+    "addCount_other": "Přidat {{count}}",
+    "addCountTo_one": "Přidat {{count}} do {{name}}",
+    "addCountTo_few": "Přidat {{count}} do {{name}}",
+    "addCountTo_many": "Přidat {{count}} do {{name}}",
+    "addCountTo_other": "Přidat {{count}} do {{name}}"
   },
   "historyMeta": "{{type}} · {{count}} výsledků · {{timestamp}}",
   "table": {

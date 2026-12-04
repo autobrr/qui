@@ -48,7 +48,7 @@ describe("activityQueryKeys", () => {
   })
 
   it("uses global prefixes for global feeds", () => {
-    expect(activityQueryKeys(ev({ kind: "crossseed.status" }))).toEqual([["cross-seed", "status"]])
+    expect(activityQueryKeys(ev({ kind: "crossseed.status" }))).toEqual([["cross-seed", "status"], ["cross-seed", "runs"]])
     expect(activityQueryKeys(ev({ kind: "search.history" }))).toEqual([["searchHistory"]])
     expect(activityQueryKeys(ev({ kind: "indexer.activity" }))).toEqual([["indexer-activity"]])
     expect(activityQueryKeys(ev({ kind: "tracker.icons" }))).toEqual([["tracker-icons"]])

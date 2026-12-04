@@ -16,9 +16,10 @@ interface SwitchRowProps {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   disabled?: boolean
+  pending?: boolean
 }
 
-export function SwitchRow({ label, help, description, checked, onCheckedChange, disabled = false }: SwitchRowProps) {
+export function SwitchRow({ label, help, description, checked, onCheckedChange, disabled = false, pending = false }: SwitchRowProps) {
   const id = useId()
   const descriptionId = useId()
 
@@ -38,7 +39,8 @@ export function SwitchRow({ label, help, description, checked, onCheckedChange, 
         aria-describedby={description ? descriptionId : undefined}
         checked={checked}
         disabled={disabled}
-        onCheckedChange={onCheckedChange}
+        aria-busy={pending || undefined}
+        onCheckedChange={(next) => !pending && onCheckedChange(next)}
         className="relative mt-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
       />
     </div>

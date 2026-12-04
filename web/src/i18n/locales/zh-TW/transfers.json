@@ -5,7 +5,9 @@
   },
   "tabs": {
     "transfers": "傳輸",
-    "shares": "共享"
+    "shares": "共享",
+    "running_one": "{{count}} 個進行中",
+    "running_other": "{{count}} 個進行中"
   },
   "chips": {
     "label": "顯示",
@@ -48,7 +50,8 @@
     "done": "完成",
     "failed": "失敗",
     "cancelled": "已取消",
-    "fallback": "未知狀態"
+    "fallback": "未知狀態",
+    "cancelling": "正在取消…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} 使用 qBittorrent 的預設設定「TCP 與 μTP」。在 qui 的測試中，「僅 TCP」快約三倍。請在 {{instance}} 的 BitTorrent 設定中變更。"

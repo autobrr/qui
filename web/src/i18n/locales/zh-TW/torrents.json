@@ -1735,10 +1735,8 @@
       "cancelRename": "取消重新命名",
       "editAriaLabel": "編輯 {{name}}",
       "editTitle": "編輯設定檔",
-      "delete": "刪除…",
-      "deleteTitle": "刪除 {{name}}？",
+      "delete": "刪除設定檔",
       "deleteDescription": "使用它的其他瀏覽器將切換到 {{defaultName}}。",
-      "deleteConfirm": "刪除",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "表格列",
@@ -1746,7 +1744,9 @@
         "stacked": "堆疊卡片"
       },
       "filterSidebarOpen": "篩選側邊欄展開",
-      "filterSidebarClosed": "篩選側邊欄收合"
+      "filterSidebarClosed": "篩選側邊欄收合",
+      "deleted": "已刪除 {{name}}",
+      "selectToUse": "選取即可在此瀏覽器中使用"
     },
     "nameErrors": {
       "empty": "請輸入名稱。",
@@ -1769,7 +1769,7 @@
       "namePlaceholder": "例如：筆電",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "取消",
-      "create": "建立"
+      "create": "建立設定檔"
     },
     "iconPicker": {
       "trigger": "圖示：{{icon}}。變更圖示和顏色",

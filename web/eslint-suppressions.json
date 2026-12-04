@@ -1600,9 +1600,6 @@
   "src/hooks/useInstancePreferences.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "src/hooks/useInstances.ts": {

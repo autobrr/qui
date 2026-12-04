@@ -306,7 +306,9 @@
     "scrollToTop": "回到頂部",
     "search": "搜尋",
     "select": "選擇",
-    "copyValue": "複製 {{label}}"
+    "copyValue": "複製 {{label}}",
+    "clearSearch": "清除搜尋",
+    "removeItem": "移除 {{item}}"
   },
   "featureNotice": {
     "gotIt": "知道了",
@@ -681,7 +683,10 @@
     "edit": "編輯",
     "moreActions": "更多操作",
     "enabled": "已啟用",
-    "clearSelection": "清除選取"
+    "clearSelection": "清除選取",
+    "undo": "復原",
+    "unsaved": "有未儲存的變更",
+    "refreshFailed": "重新整理失敗。顯示的值可能已過時。"
   },
   "listFilter": {
     "all": "全部"
@@ -701,5 +706,9 @@
     "score": "得分：{{score}}",
     "best": "最高分：{{score}}",
     "gameOver": "遊戲結束"
+  },
+  "clientSettings": {
+    "syncFailed": "你的設定未能儲存到伺服器。其他瀏覽器仍顯示舊設定。",
+    "tryAgain": "重試"
   }
 }

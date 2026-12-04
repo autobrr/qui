@@ -2075,7 +2075,8 @@
         "weeklyTooltip": "當上次備份距今至少七天時執行。",
         "monthly": "每月",
         "monthlyDescription": "輪替前保留的每月快照數量。",
-        "monthlyTooltip": "當上次執行在更早的日曆月時執行。"
+        "monthlyTooltip": "當上次執行在更早的日曆月時執行。",
+        "offHint": "開啟備份後即可選擇排程。"
       },
       "actions": {
         "runManualBackup": "執行手動備份",

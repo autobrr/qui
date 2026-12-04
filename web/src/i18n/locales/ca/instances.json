@@ -2118,7 +2118,8 @@
         "weeklyTooltip": "S'executa quan l'última còpia de seguretat té com a mínim set dies.",
         "monthly": "Mensual",
         "monthlyDescription": "Quantes instantànies mensuals s'han de conservar abans de la rotació.",
-        "monthlyTooltip": "S'executa quan l'execució anterior és d'un mes natural anterior."
+        "monthlyTooltip": "S'executa quan l'execució anterior és d'un mes natural anterior.",
+        "offHint": "Activa les còpies de seguretat per triar una programació."
       },
       "actions": {
         "runManualBackup": "Fes una còpia de seguretat manual",

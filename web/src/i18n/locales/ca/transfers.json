@@ -5,7 +5,9 @@
   },
   "tabs": {
     "transfers": "Transferències",
-    "shares": "Comparticions"
+    "shares": "Comparticions",
+    "running_one": "{{count}} en curs",
+    "running_other": "{{count}} en curs"
   },
   "chips": {
     "label": "Mostra",
@@ -49,7 +51,8 @@
     "done": "Feta",
     "failed": "Fallida",
     "cancelled": "Cancel·lada",
-    "fallback": "Estat desconegut"
+    "fallback": "Estat desconegut",
+    "cancelling": "S'està cancel·lant…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} fa servir el valor predeterminat de qBittorrent «TCP i μTP». A les proves de qui, «Només TCP» era unes tres vegades més ràpid. Canvia-ho a la configuració de BitTorrent de {{instance}}."

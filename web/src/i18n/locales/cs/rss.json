@@ -18,7 +18,8 @@
   },
   "tabs": {
     "feeds": "Vlákna",
-    "rules": "Pravidla"
+    "rules": "Pravidla",
+    "rulesOn": "{{on}}/{{total}} zapnuto"
   },
   "feeds": {
     "title": "Vlákna",

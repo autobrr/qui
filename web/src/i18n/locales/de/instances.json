@@ -2118,7 +2118,8 @@
         "weeklyTooltip": "Läuft, sobald das letzte Backup mindestens sieben Tage alt ist.",
         "monthly": "Monatlich",
         "monthlyDescription": "Wie viele monatliche Snapshots vor der Rotation aufbewahrt werden.",
-        "monthlyTooltip": "Läuft, wenn der vorherige Lauf aus einem früheren Kalendermonat stammt."
+        "monthlyTooltip": "Läuft, wenn der vorherige Lauf aus einem früheren Kalendermonat stammt.",
+        "offHint": "Aktiviere Backups, um einen Zeitplan zu wählen."
       },
       "actions": {
         "runManualBackup": "Manuelles Backup ausführen",

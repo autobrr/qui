@@ -1735,10 +1735,8 @@
       "cancelRename": "取消重命名",
       "editAriaLabel": "编辑 {{name}}",
       "editTitle": "编辑配置文件",
-      "delete": "删除…",
-      "deleteTitle": "删除 {{name}}？",
+      "delete": "删除配置文件",
       "deleteDescription": "使用它的其他浏览器将切换到 {{defaultName}}。",
-      "deleteConfirm": "删除",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "表格行",
@@ -1746,7 +1744,9 @@
         "stacked": "堆叠卡片"
       },
       "filterSidebarOpen": "筛选侧边栏展开",
-      "filterSidebarClosed": "筛选侧边栏收起"
+      "filterSidebarClosed": "筛选侧边栏收起",
+      "deleted": "已删除 {{name}}",
+      "selectToUse": "选择即可在此浏览器中使用"
     },
     "nameErrors": {
       "empty": "请输入名称。",
@@ -1769,7 +1769,7 @@
       "namePlaceholder": "例如：笔记本",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "取消",
-      "create": "创建"
+      "create": "创建配置文件"
     },
     "iconPicker": {
       "trigger": "图标：{{icon}}。更改图标和颜色",

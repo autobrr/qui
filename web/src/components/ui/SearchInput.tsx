@@ -4,6 +4,7 @@
  */
 
 import { forwardRef } from "react"
+import { useTranslation } from "react-i18next"
 import { Input } from "@/components/ui/input"
 import { Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -15,6 +16,7 @@ export interface SearchInputProps extends React.InputHTMLAttributes<HTMLInputEle
 
 const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
   ({ className, value, onClear, showClearButton = true, ...props }, ref) => {
+    const { t } = useTranslation("common")
     const hasValue = value && String(value).length > 0
 
     return (
@@ -29,13 +31,14 @@ const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         {hasValue && showClearButton && onClear && (
           <button
             type="button"
+            aria-label={t("actions.clearSearch")}
             onClick={(e) => {
               e.stopPropagation()
               onClear()
             }}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 hover:bg-muted rounded-sm transition-colors"
           >
-            <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+            <X aria-hidden="true" className="h-3 w-3 text-muted-foreground hover:text-foreground" />
           </button>
         )}
       </div>

@@ -2023,10 +2023,8 @@
       "cancelRename": "Скасувати перейменування",
       "editAriaLabel": "Редагувати {{name}}",
       "editTitle": "Редагувати профіль",
-      "delete": "Видалити…",
-      "deleteTitle": "Видалити {{name}}?",
+      "delete": "Видалити профіль",
       "deleteDescription": "Інші браузери, що його використовують, перейдуть на {{defaultName}}.",
-      "deleteConfirm": "Видалити",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "Рядки таблиці",
@@ -2034,7 +2032,9 @@
         "stacked": "Складені картки"
       },
       "filterSidebarOpen": "панель фільтрів відкрита",
-      "filterSidebarClosed": "панель фільтрів закрита"
+      "filterSidebarClosed": "панель фільтрів закрита",
+      "deleted": "{{name}} видалено",
+      "selectToUse": "Виберіть, щоб використовувати в цьому браузері"
     },
     "nameErrors": {
       "empty": "Введіть назву.",
@@ -2057,7 +2057,7 @@
       "namePlaceholder": "Наприклад, Ноутбук",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "Скасувати",
-      "create": "Створити"
+      "create": "Створити профіль"
     },
     "iconPicker": {
       "trigger": "Значок: {{icon}}. Змінити значок і колір",
