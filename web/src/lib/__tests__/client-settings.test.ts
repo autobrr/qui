@@ -332,6 +332,25 @@ describe("push queue", () => {
     expect(JSON.parse(fetchMock.mock.calls[4][1].body)).toEqual({ "qui-test-bool": "true" })
     expect(dismiss).toHaveBeenCalledWith(options?.id)
   })
+
+  it("takes the sync warning down when another browser deletes the profile that held every unsaved change", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const warning = vi.spyOn(toast, "warning")
+    const dismiss = vi.spyOn(toast, "dismiss")
+    seedAndMarkReady({})
+    const laptop = createDisplayProfile("Laptop")
+    await vi.runAllTimersAsync()
+    fetchMock.mockResolvedValue({ ok: false, status: 500 })
+    writeClientSetting("qui-sidebar-icon-only", true)
+    await vi.advanceTimersByTimeAsync(805 + 2_000)
+    expect(warning).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      applyServerSettings({ [`qui-display-profile-deleted:${laptop}`]: "1", [`qui-display-profile-entry:${laptop}`]: "" })
+    })
+
+    expect(dismiss).toHaveBeenCalledWith(warning.mock.calls[0][1]?.id)
+  })
 })
 
 describe("large batches", () => {
