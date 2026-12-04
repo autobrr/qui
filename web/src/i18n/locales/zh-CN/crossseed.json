@@ -92,8 +92,8 @@
     "items": "{{count}} 个项目",
     "failedCount": "{{count}} 个失败",
     "runError": "错误：{{message}}",
-    "runSummary": "{{runs}} 次运行 - +{{added}}",
-    "runSummaryWithFailures": "{{runs}} 次运行 - +{{added}} - {{failed}} 次失败",
+    "runSummary_other": "{{count}} 次运行 - +{{added}}",
+    "runSummaryWithFailures_other": "{{count}} 次运行 - +{{added}} - {{failed}} 次失败",
     "runDisabledCooldown": "手动运行的间隔限制为 {{minutes}} 分钟。请在 {{remaining}} 后重试。"
   },
   "webhook": {
@@ -157,8 +157,8 @@
     "startRun": "开始运行",
     "runningUpper": "运行中",
     "idleUpper": "空闲",
-    "runSummary": "{{runs}} 次运行 • +{{added}} 个交叉做种",
-    "runSummaryWithFailures": "{{runs}} 次运行 • +{{added}} 个交叉做种 • {{failed}} 失败",
+    "runSummary_other": "{{count}} 次运行 • +{{added}} 个交叉做种",
+    "runSummaryWithFailures_other": "{{count}} 次运行 • +{{added}} 个交叉做种 • {{failed}} 失败",
     "searchNeedsTorznabUnlessGazelle": "做种搜索需要 Torznab 索引器（除非你仅通过 Gazelle 扫描 OPS/RED）。",
     "torrentsCount": "{{count}} 个候选",
     "failedCount": "{{count}} 个失败",
