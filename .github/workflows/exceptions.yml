@@ -26,24 +26,48 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Find changed Go and JS/TS files
+        id: changed
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --filter=blob:none origin "$HEAD"
+          files=$(git diff --name-only --no-renames -z "$BASE...$HEAD" | tr '\0' '\n')
+          go=false
+          web=false
+          script=false
+          if grep -qE '\.go$' <<<"$files"; then go=true; fi
+          if grep -qE '\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$' <<<"$files"; then web=true; fi
+          if grep -qE '^\.github/(scripts/(count_exceptions\.py|test_count_exceptions\.py|exceptions/.*)|workflows/exceptions\.yml)$|^scripts/exceptions/' <<<"$files"; then script=true; fi
+          {
+            echo "go=$go"
+            echo "web=$web"
+            echo "script=$script"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.changed.outputs.go == 'true' || steps.changed.outputs.script == 'true'
         with:
           go-version-file: go.mod
           cache: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.changed.outputs.web == 'true' || steps.changed.outputs.script == 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install the TypeScript parser
+        if: steps.changed.outputs.web == 'true' || steps.changed.outputs.script == 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund --prefix .github/scripts/exceptions
       - name: Test the counter
+        if: steps.changed.outputs.script == 'true'
         run: |
           python3 -B -m unittest discover -s .github/scripts -p 'test_count_exceptions.py'
           node --test ".github/scripts/exceptions/*.test.mjs"
       - name: Count the new lint exceptions
+        if: steps.changed.outputs.go == 'true' || steps.changed.outputs.web == 'true'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          git fetch --no-tags --filter=blob:none origin "$HEAD"
           python3 -B .github/scripts/count_exceptions.py --labels "$LABELS" "$BASE" "$HEAD"
