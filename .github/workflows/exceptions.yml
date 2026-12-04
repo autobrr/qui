@@ -33,13 +33,13 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --filter=blob:none origin "$HEAD"
-          files=$(git diff --name-only "$BASE...$HEAD")
+          files=$(git diff --name-only --no-renames -z "$BASE...$HEAD" | tr '\0' '\n')
           go=false
           web=false
           script=false
           if grep -qE '\.go$' <<<"$files"; then go=true; fi
           if grep -qE '\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$' <<<"$files"; then web=true; fi
-          if grep -qE '^\.github/(scripts/(count_exceptions\.py|test_count_exceptions\.py|exceptions/)|workflows/exceptions\.yml)$|^scripts/exceptions/' <<<"$files"; then script=true; fi
+          if grep -qE '^\.github/(scripts/(count_exceptions\.py|test_count_exceptions\.py|exceptions/.*)|workflows/exceptions\.yml)$|^scripts/exceptions/' <<<"$files"; then script=true; fi
           {
             echo "go=$go"
             echo "web=$web"

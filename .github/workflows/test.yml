@@ -33,11 +33,11 @@ jobs:
           automation_docs=true
           arrcapture=true
           if [[ $GITHUB_EVENT_NAME == pull_request ]] && ((CHANGED < 3000)) &&
-            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename'); then
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
             if ! grep -qE '\.go$|^go\.(mod|sum)$|^internal/database/|^Makefile$|^\.github/workflows/test\.yml$' <<<"$files"; then
               go=false
             fi
-            if [[ $go == false ]] && ! grep -qE '^documentation/docs/features/automations\.md$|^documentation/docs/_partials/_automations-json-reference\.mdx$|^web/src/i18n/locales/en/automations\.json$|\.generated\.ts$' <<<"$files"; then
+            if [[ $go == false ]] && ! grep -qE '^documentation/docs/features/automations\.md$|^documentation/docs/_partials/_automations-json-reference\.mdx$|^internal/mcp/automation_reference\.md$|^web/src/i18n/locales/en/automations\.json$|\.generated\.ts$' <<<"$files"; then
               automation_docs=false
             fi
             if ! grep -qE '^scripts/arrcapture/|^\.github/workflows/test\.yml$' <<<"$files"; then

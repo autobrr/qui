@@ -114,13 +114,13 @@ jobs:
             docker=false
           elif [[ $GITHUB_EVENT_NAME == pull_request ]]; then
             if ((CHANGED < 3000)) &&
-              files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename'); then
+              files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
               if ! grep -qvE "$ignored" <<<"$files"; then
                 code=false
                 go=false
                 web=false
               else
-                if ! grep -qvE "$ignored|^web/" <<<"$files"; then
+                if ! grep -qE '\.go$' <<<"$files" && ! grep -qvE "$ignored|^web/" <<<"$files"; then
                   go=false
                 fi
                 if ! grep -qE '^web/|^scripts/notices/|^go\.(mod|sum)$|^\.github/workflows/release\.yml$' <<<"$files"; then
