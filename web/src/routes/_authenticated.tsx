@@ -5,7 +5,7 @@
 
 import { AppShellSkeleton } from "@/components/layout/AppShellSkeleton"
 import { ServerUnreachable } from "@/components/layout/ServerUnreachable"
-import { ShellNotFound } from "@/pages/NotFound"
+import { InShellNotFound } from "@/pages/NotFound"
 import { useAuth } from "@/hooks/useAuth"
 import { AppLayout } from "@/layouts/AppLayout"
 import { isDemo } from "@/lib/demo"
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated")({
     }
   },
   component: AuthLayout,
-  notFoundComponent: ShellNotFound,
+  notFoundComponent: InShellNotFound,
 })
 
 function AuthLayout() {
