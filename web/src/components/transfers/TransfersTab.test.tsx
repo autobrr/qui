@@ -21,7 +21,8 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(
 vi.mock("sonner", () => ({ toast }))
 
 const screenSize = vi.hoisted(() => ({ phone: false }))
-vi.mock("@/hooks/useMediaQuery", () => ({
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(),
   SIDEWAYS_PHONE_QUERY: "sideways",
   useIsPhone: () => screenSize.phone,
   useIsMobile: () => screenSize.phone,

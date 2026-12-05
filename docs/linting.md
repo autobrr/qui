@@ -68,13 +68,13 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | The feature map lists each route and dialog with steps | `make check-feature-map` |
 | The rows of the match corpus only grow. The code that runs them goes in `match_corpus_helpers_test.go` | the Match corpus workflow |
 | A maintainer approves a moved starting commit, a looser benchmark limit, a changed workload, or a removed benchmark (ADR 0093) | the Benchmark approval workflow |
-| A phone drawer or bottom sheet builds on `BottomSheet` or `ResponsiveDialog` from the kit, which set its side and home-bar padding | ESLint `no-restricted-imports` (`ui/drawer`, `vaul`), `no-restricted-syntax` (a bottom `SheetContent`) |
+| Every modal opens through `ResponsiveDialog` or `ConfirmDialog` from the kit (ADR 0117). A file in `modalPermanentExceptions` of `web/scripts/modal-guard.mjs` keeps a raw primitive for its reason, and `web/scripts/modal-migration-allowlist.json` only shrinks | ESLint `no-restricted-imports` (`ui/dialog`, `ui/alert-dialog`, `ui/drawer`, `vaul`, `CommandDialog`), `no-restricted-syntax` (a bottom `SheetContent`), the `modal guard` tests of `web/scripts/eslint-config.test.mjs`, `make lint-ratchet` (a new entry in the migration list) |
 | A value that Incognito mode hides reaches the screen only through the incognito module (ADR 0103) | ESLint `qui/incognito-screen` (type-aware), `no-restricted-imports` |
 | The top bar shows the logo and the Show sidebar button only through `HeaderBrand`, and a new sidebar state does not compile until `HeaderBrand` handles it | ESLint `no-restricted-imports` (the logo files and `usePersistedSidebarState`, in `Header.tsx` and `HeaderInstanceTitle.tsx`), the compiler |
 | Code asks `themeLook` (`web/src/utils/themeLook.ts`) which look and which colors a theme shows, and a theme that is always light or always dark says so in its file with `@lightOnly: true` or `@darkOnly: true` | ESLint `qui/theme-look`, the one-look tests of `web/scripts/theme-check.test.mjs` |
 | Icons inside `Button` size with `size-*` rather than `h-*`/`w-*`, which `Button` overrides to `size-4` | ESLint `qui/button-icon-size` |
 | Tests use `stubPhone` or spread `await importOriginal()` instead of partially mocking `@/hooks/useMediaQuery` | ESLint `qui/no-partial-media-query-mock`, `web/src/test/stubPhone.test.ts` |
-| File-specific ESLint overrides inherit the shared import, property, and syntax bans | `web/scripts/eslint-config.test.mjs` |
+| File-specific ESLint overrides inherit the shared import, property, and syntax bans. `withModalGuard` in `web/scripts/modal-guard.mjs` puts the modal exemption after each block, so a later block cannot undo it | `web/scripts/eslint-config.test.mjs` |
 | Each ADR in `docs/adr/` has a number of its own | `TestNoTwoADRsShareANumber` |
 | No private tracker links or release names in public text, new UI copies an existing page | judgment: the root `AGENTS.md` and `web/AGENTS.md` |
 
@@ -88,7 +88,7 @@ To prove that a new forbidigo or depguard rule fires, add a temporary violation 
 
 ## Ratchet
 
-The linters in `scripts/ratchet/golangci.yml` are rules that existing code does not pass yet. `scripts/ratchet/allowlist.json` records the number of problems in each file that broke a rule when the rule was added. `go run ./scripts/ratchet` applies them, together with the counters of its own (`offlog`, `mapany`, `hashset`, `hashcase`, `testsleep`, `sitepick`, `testhook`), the held ESLint suppressions, the file size limit, and the comment ban. Each failure message says what to change. The total of a linter never grows past its total on the base branch.
+The linters in `scripts/ratchet/golangci.yml` are rules that existing code does not pass yet. `scripts/ratchet/allowlist.json` records the number of problems in each file that broke a rule when the rule was added. `go run ./scripts/ratchet` applies them, together with the counters of its own (`offlog`, `mapany`, `hashset`, `hashcase`, `testsleep`, `sitepick`, `testhook`), the held ESLint suppressions, the modal migration list in `web/scripts/modal-migration-allowlist.json` (ADR 0117), the file size limit, and the comment ban. Each failure message says what to change. The total of a linter never grows past its total on the base branch.
 
 - The linters in the ratchet, except `gocognit`, accept `//nolint:<linter> // reason` when the code is correct on purpose.
 - To get the count for a new or split file, run `go run ./scripts/ratchet` before you edit `allowlist.json`. Each "reports N problems, the allowlist allows M" line names the file, the linter, and N.

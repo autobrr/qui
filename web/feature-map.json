@@ -593,15 +593,17 @@
         "\"Cancel\" or the X in the corner closes the editor and saves nothing."
       ]
     },
-    "web/src/components/kit/ResponsiveDialog.tsx#BottomSheet": {
+    "web/src/components/kit/ResponsiveDialog.tsx#PhonePanel": {
       "routes": [
         "/_authenticated",
         "/_authenticated/cross-seed",
         "/_authenticated/dashboard",
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
+        "/_authenticated/rss",
         "/_authenticated/search",
         "/_authenticated/settings",
+        "/_authenticated/transfers",
         "/add",
         "__root__"
       ],
@@ -614,8 +616,10 @@
         "/_authenticated/dashboard",
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
+        "/_authenticated/rss",
         "/_authenticated/search",
         "/_authenticated/settings",
+        "/_authenticated/transfers",
         "/add",
         "__root__"
       ],

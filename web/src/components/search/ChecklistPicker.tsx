@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SearchInput } from "@/components/ui/SearchInput"
 import { TruncatedText } from "@/components/ui/truncated-text"
-import { useIsMobile } from "@/hooks/useMediaQuery"
+import { useIsPhone } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
 import { useId, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -34,7 +34,7 @@ const FILTER_FROM = 12
 
 export function ChecklistPicker({ trigger, title, options, selected, onChange }: ChecklistPickerProps) {
   const { t } = useTranslation("search")
-  const isMobile = useIsMobile()
+  const phone = useIsPhone()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState("")
   const changeOpen = (next: boolean) => {
@@ -46,7 +46,7 @@ export function ChecklistPicker({ trigger, title, options, selected, onChange }:
     <Button
       type="button"
       variant="ghost"
-      size={isMobile ? "sm" : "xs"}
+      size={phone ? "sm" : "xs"}
       className="shrink-0 text-muted-foreground"
       onClick={() => onChange(allSelected ? new Set() : new Set(options.map(option => option.value)))}
     >
@@ -60,12 +60,12 @@ export function ChecklistPicker({ trigger, title, options, selected, onChange }:
       onClear={() => setFilter("")}
       placeholder={t("picker.filter")}
       aria-label={t("picker.filter")}
-      className={isMobile ? "h-10" : "h-8"}
+      className={phone ? "h-10" : "h-8"}
     />
   )
-  const list = <OptionList options={options} selected={selected} onChange={onChange} filter={filter} touch={isMobile} />
+  const list = <OptionList options={options} selected={selected} onChange={onChange} filter={filter} touch={phone} />
 
-  if (isMobile) {
+  if (phone) {
     return (
       <BottomSheet
         open={open}

@@ -108,8 +108,8 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
+      kind="form"
       size="wide"
-      fullHeight
       title={title}
       description={head}
       pinned={pinned}
