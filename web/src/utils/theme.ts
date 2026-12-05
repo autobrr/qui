@@ -100,7 +100,9 @@ const paintPreview = (isDark: boolean): void => {
   if (!preview) return;
   const root = document.documentElement;
   void loadThemeFonts({ cssVars: preview.cssVars });
-  root.classList.toggle(THEME_DARK, themeLook(preview, isDark).dark);
+  const previewDark = themeLook(preview, isDark).dark;
+  root.classList.toggle(THEME_DARK, previewDark);
+  root.style.colorScheme = previewDark ? THEME_DARK : THEME_LIGHT;
   paintCustomCss(preview.css);
   root.style.removeProperty("background-color");
   document.body?.style.removeProperty("background-color");

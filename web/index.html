@@ -68,6 +68,8 @@
           if (csMeta) csMeta.setAttribute('content', isDark ? 'dark' : 'light');
           var tcMeta = document.querySelector('meta[name="theme-color"]');
           if (tcMeta) tcMeta.setAttribute('content', bgHex);
+          var sbMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+          if (sbMeta) sbMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
         } catch (e) {
           root.style.setProperty('--boot-bg', 'oklch(0.1450 0 0)');
           root.style.backgroundColor = 'oklch(0.1450 0 0)';

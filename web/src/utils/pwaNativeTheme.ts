@@ -29,7 +29,7 @@ function updateManifestThemeColor(color: string, isDark: boolean): void {
     appleStatusBarMeta.setAttribute("name", "apple-mobile-web-app-status-bar-style")
     document.head.appendChild(appleStatusBarMeta)
   }
-  appleStatusBarMeta.setAttribute("content", "black-translucent")
+  appleStatusBarMeta.setAttribute("content", isDark ? "black-translucent" : "default")
 }
 
 let launchImageColor = ""
