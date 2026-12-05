@@ -651,14 +651,17 @@
       "yearly": "每年 {{price}}",
       "yearlyNote": "每月 {{price}}，按年支付",
       "yearlyNoteWithLicense": "每月 {{price}}，按年支付。包含主题许可证。",
+      "once": "一次性 {{price}}",
+      "lifetimeNote": "终身赞助者",
+      "lifetimeNoteWithLicense": "终身赞助者。包含主题许可证。",
       "license": "主题许可证，{{price}} 起",
-      "licenseNote": "所有当前和未来的高级主题，终身有效",
-      "onePayment": "一次性付款"
+      "licenseNote": "所有当前和未来的高级主题，终身有效"
     },
     "checkout": "前往结账",
     "fromPrice": "{{price}} 起",
     "terms": {
       "yearly": "您今天支付 {{price}}，之后每年支付 {{price}}，直到您取消。",
+      "once": "您今天一次性支付 {{price}}。不会续费。如需赞助更多，请<amount>自定义金额</amount>。",
       "license": "一次性支付 {{price}} 或更多，金额在结账时设定。不是订阅。"
     },
     "perks": {

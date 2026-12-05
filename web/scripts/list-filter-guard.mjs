@@ -6,7 +6,7 @@ export const listFilterSelectors = [
   { selector: 'JSXAttribute[name.name="role"][value.expression.value="radiogroup"]', message: listFilterMessage },
 ]
 
-const listFilterAllowlist = {
+export const listFilterAllowlist = {
   'src/components/display-profiles/DisplayProfileIconPicker.tsx': 'The icon picker sets the icon of a display profile.',
   'src/components/indexers/AutodiscoveryDialog.tsx': 'The pressed connection is the one that the dialog imports from.',
   'src/components/instances/marks/InstanceMarkEditor.tsx': 'The mark editor picks the color and the icon of an instance mark.',

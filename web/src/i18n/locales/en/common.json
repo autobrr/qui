@@ -668,14 +668,17 @@
       "yearly": "{{price}} a year",
       "yearlyNote": "{{price}} a month, paid yearly",
       "yearlyNoteWithLicense": "{{price}} a month, paid yearly. Includes the theme license.",
+      "once": "{{price}} once",
+      "lifetimeNote": "Supporter for life",
+      "lifetimeNoteWithLicense": "Supporter for life. Includes the theme license.",
       "license": "Theme license, from {{price}}",
-      "licenseNote": "All current and future premium themes, for life",
-      "onePayment": "one payment"
+      "licenseNote": "All current and future premium themes, for life"
     },
     "checkout": "Continue to checkout",
     "fromPrice": "from {{price}}",
     "terms": {
       "yearly": "You pay {{price}} today, then {{price}} each year until you cancel.",
+      "once": "You pay {{price}} today, one time. Nothing renews. To give more, <amount>choose your own amount</amount>.",
       "license": "One payment of {{price}} or more, set at checkout. No subscription."
     },
     "perks": {

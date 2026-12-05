@@ -668,14 +668,17 @@
       "yearly": "{{price}} l'any",
       "yearlyNote": "{{price}} al mes, pagament anual",
       "yearlyNoteWithLicense": "{{price}} al mes, pagament anual. Inclou la llicència dels temes.",
+      "once": "{{price}} un sol cop",
+      "lifetimeNote": "Mecenes de per vida",
+      "lifetimeNoteWithLicense": "Mecenes de per vida. Inclou la llicència dels temes.",
       "license": "Llicència dels temes, des de {{price}}",
-      "licenseNote": "Tots els temes prèmium actuals i futurs, de per vida",
-      "onePayment": "un sol pagament"
+      "licenseNote": "Tots els temes prèmium actuals i futurs, de per vida"
     },
     "checkout": "Continua al pagament",
     "fromPrice": "des de {{price}}",
     "terms": {
       "yearly": "Pagues {{price}} avui i després {{price}} cada any fins que cancel·lis.",
+      "once": "Pagues {{price}} avui, un sol cop. No es renova res. Per donar més, <amount>tria l'import que vulguis</amount>.",
       "license": "Un sol pagament de {{price}} o més, que tries en pagar. Sense subscripció."
     },
     "perks": {
