@@ -147,6 +147,12 @@ func TestFindMatchAudioTracksFallback(t *testing.T) {
 		if want := []string{"02 - Longer Title.flac", "01 - A.flac", "00 - Very Long Booklet Scan Filename.pdf"}; !slices.Equal(gotNames, want) {
 			t.Fatalf("selectSearchFilenames=%v, want %v", gotNames, want)
 		}
+		if got := absDiff64(10, 25); got != 15 {
+			t.Fatalf("absDiff64(10, 25) = %d, want 15", got)
+		}
+		if got := absDiffInt(2, 5); got != 3 {
+			t.Fatalf("absDiffInt(2, 5) = %d, want 3", got)
+		}
 	})
 
 	t.Run("RED missing-ID HTTP 400 skips candidate and continues", func(t *testing.T) {

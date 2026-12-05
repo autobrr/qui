@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -207,6 +208,13 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 				},
 			},
 			{
+				name:       "sibling owns pending sidecar at pre-alignment incoming path",
+				contentSub: "Album [OPS]",
+				files: qbt.TorrentFiles{
+					{Index: 0, Name: "Album [OPS]/album.log", Size: 5000, Progress: 1},
+				},
+			},
+			{
 				name:            "stale cached ContentPath refreshed via fresh refs",
 				staleContentSub: "Old Folder",
 				files: qbt.TorrentFiles{
@@ -256,6 +264,75 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 					siblingEmptyPaths:      tc.emptyPaths,
 					siblingRawUpperHash:    tc.rawUpperHash,
 					siblingFiles:           tc.files,
+				})
+				require.NoError(t, res.applyErr)
+				if tc.wantSuccess {
+					require.True(t, res.resp.Success, "%+v", res.resp.Results)
+					require.Equal(t, runresult.Added, res.resp.Results[0].Status)
+					return
+				}
+				require.False(t, res.resp.Success)
+				require.Equal(t, runresult.RequiresLinkMode, res.resp.Results[0].Status)
+				require.False(t, res.sync.added)
+			})
+		}
+	})
+
+	t.Run("stats pending sidecar paths on disk when filesystem access is available", func(t *testing.T) {
+		for _, tc := range []struct {
+			name        string
+			targetSide  []string
+			diskFiles   []string
+			symlinkDirs []string
+			noFS        bool
+			lstatErr    error
+			wantSuccess bool
+		}{
+			{
+				name:       "untracked file at aligned destination refuses",
+				targetSide: []string{"album.log"},
+				diskFiles:  []string{"Album [RED]/album.log"},
+			},
+			{
+				name:       "untracked file at pre-alignment incoming path refuses",
+				targetSide: []string{"album.log"},
+				diskFiles:  []string{"Album [OPS]/album.log"},
+			},
+			{
+				name:        "symlinked ancestor directory refuses",
+				targetSide:  []string{"Scans", "booklet.pdf"},
+				symlinkDirs: []string{"Album [RED]/Scans"},
+			},
+			{
+				name:       "stat error fails closed",
+				targetSide: []string{"album.log"},
+				lstatErr:   errors.New("permission denied"),
+			},
+			{
+				name:        "instance without filesystem access falls back to torrent inventory",
+				targetSide:  []string{"album.log"},
+				diskFiles:   []string{"Album [RED]/album.log"},
+				noFS:        true,
+				wantSuccess: true,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				res := runPartialMusicSearchToApply(t, partialMusicReplayConfig{
+					mode:        "regular",
+					localName:   "Album [RED]",
+					targetName:  "Album [OPS]",
+					pieceLength: 16384,
+					localSpecs: []partialMusicFileSpec{
+						{Path: []string{"01 - Dawn.flac"}, Size: 16384 * 4},
+					},
+					targetSpecs: []partialMusicFileSpec{
+						{Path: []string{"01 - Dawn.flac"}, Size: 16384 * 4},
+						{Path: tc.targetSide, Size: 5120},
+					},
+					untrackedDiskFiles: tc.diskFiles,
+					symlinkDirPaths:    tc.symlinkDirs,
+					noFilesystemAccess: tc.noFS,
+					lstatErr:           tc.lstatErr,
 				})
 				require.NoError(t, res.applyErr)
 				if tc.wantSuccess {

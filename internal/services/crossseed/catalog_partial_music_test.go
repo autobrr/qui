@@ -7,13 +7,16 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -217,6 +220,22 @@ type partialMusicReplayConfig struct {
 	siblingOmitFiles       bool
 	siblingEmptyPaths      bool
 	siblingRawUpperHash    bool
+	untrackedDiskFiles     []string
+	symlinkDirPaths        []string
+	noFilesystemAccess     bool
+	lstatErr               error
+}
+
+type partialMusicDiskBackend struct {
+	*catalogReplayBackend
+	lstatErr error
+}
+
+func (b *partialMusicDiskBackend) Lstat(ctx context.Context, p string) (*fsops.LstatInfo, error) {
+	if b.lstatErr != nil {
+		return nil, b.lstatErr
+	}
+	return b.catalogReplayBackend.Lstat(ctx, p)
 }
 
 type partialMusicReplayResult struct {
@@ -287,7 +306,7 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 	instance := &models.Instance{
 		ID:                       1,
 		Name:                     "music",
-		HasLocalFilesystemAccess: true,
+		HasLocalFilesystemAccess: !cfg.noFilesystemAccess,
 		HardlinkBaseDir:          filepath.Join(temp, "links"),
 		UseHardlinks:             cfg.mode == "hardlink",
 		UseReflinks:              cfg.mode == "reflink",
@@ -302,6 +321,22 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		full := filepath.Join(temp, "data", filepath.FromSlash(f.Name))
 		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
 		require.NoError(t, os.WriteFile(full, []byte("audio-data"), 0o600))
+	}
+	for _, rel := range cfg.untrackedDiskFiles {
+		full := filepath.Join(temp, "data", filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
+		require.NoError(t, os.WriteFile(full, []byte("untracked"), 0o600))
+	}
+	for _, rel := range cfg.symlinkDirPaths {
+		outside := filepath.Join(temp, "outside-target")
+		require.NoError(t, os.MkdirAll(outside, 0o755))
+		link := filepath.Join(temp, "data", filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(link), 0o755))
+		err := os.Symlink(outside, link)
+		if runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314)) {
+			t.Skipf("symlink creation requires privilege on Windows: %v", err)
+		}
+		require.NoError(t, err)
 	}
 	sync := &partialMusicSiblingSync{
 		catalogReplaySync: &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes},
@@ -351,7 +386,7 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 	settings.OrpheusAPIKey = "test-key"
 	svc.settingsSource = fixedSettings{settings: settings}
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
-	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
+	svc.backendPool = fsops.NewPool(svc.instanceStore, &partialMusicDiskBackend{catalogReplayBackend: backend, lstatErr: cfg.lstatErr})
 
 	fileList := gazelleFileListString(cfg.targetSpecs)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

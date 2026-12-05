@@ -102,7 +102,7 @@ const (
 	unsafePiecesMessage         = "Skipped: extra files share pieces with content. Disable 'Piece boundary safety check' in Cross-Seed settings to allow"
 	unsafeFallbackPiecesMessage = "Skipped: link-mode fallback files share pieces with unmaterialized files"
 	folderToRootlessMessage     = "Skipped: cross-seed with extra files and rootless content requires hardlink or reflink mode to avoid scattering files in base directory"
-	pendingFileCollisionMessage = "Skipped: a pending file collides with an existing torrent file; enable hardlink or reflink mode to cross-seed safely"
+	pendingFileCollisionMessage = "Skipped: a pending file collides with an existing file or cannot be verified safely; enable hardlink or reflink mode to cross-seed safely"
 )
 
 func refuseAdd(status runresult.Reason, message string) AddVerdict {

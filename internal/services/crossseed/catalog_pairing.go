@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/linktree"
@@ -217,10 +219,10 @@ func normalizedPathAncestor(full string, seen map[string]struct{}) bool {
 	return false
 }
 
-func pendingCatalogPaths(plan *crossSeedAddPlan, savePath string) ([]string, error) {
+func pendingCatalogPaths(plan *crossSeedAddPlan, savePath string) (pending, relPaths []string, err error) {
 	alignment, err := catalogAlignment(plan, plan.sourceFiles)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	paired := make([]bool, len(plan.sourceFiles))
 	for _, pair := range plan.filePairs {
@@ -231,20 +233,28 @@ func pendingCatalogPaths(plan *crossSeedAddPlan, savePath string) ([]string, err
 		renames[r.OldPath] = r.NewPath
 	}
 	normSave := normalizePathForComparison(savePath)
-	pending := make([]string, 0, len(plan.sourceFiles)-len(plan.filePairs))
 	for i, file := range plan.sourceFiles {
 		if paired[i] {
 			continue
 		}
+		origPath := joinNormalizedPath(normSave, file.Name)
 		effPath := file.Name
 		if alignment.FolderFrom != "" {
 			effPath = adjustPathForRootRename(effPath, alignment.FolderFrom, alignment.FolderTo)
 		} else if renamed, ok := renames[effPath]; ok {
 			effPath = renamed
 		}
-		pending = append(pending, joinNormalizedPath(normSave, effPath))
+		alignedPath := joinNormalizedPath(normSave, effPath)
+		pending = append(pending, alignedPath)
+		if origPath != alignedPath {
+			pending = append(pending, origPath)
+		}
+		relPaths = append(relPaths, effPath)
+		if file.Name != effPath {
+			relPaths = append(relPaths, file.Name)
+		}
 	}
-	return pending, nil
+	return pending, relPaths, nil
 }
 
 func hasPendingCatalogCollision(pendingPaths []string, existing ...placedTorrentFiles) bool {
@@ -278,7 +288,7 @@ func hasPendingCatalogCollision(pendingPaths []string, existing ...placedTorrent
 }
 
 func (s *Service) checkPendingCatalogCollision(ctx context.Context, instanceID int, matchedHash, savePath string, plan *crossSeedAddPlan) (bool, error) {
-	pendingPaths, err := pendingCatalogPaths(plan, savePath)
+	pendingPaths, pendingRelPaths, err := pendingCatalogPaths(plan, savePath)
 	if err != nil {
 		return false, err
 	}
@@ -286,14 +296,74 @@ func (s *Service) checkPendingCatalogCollision(ctx context.Context, instanceID i
 		return false, nil
 	}
 	existing := []placedTorrentFiles{{savePath: savePath, files: plan.files}}
-	if normalizePathForComparison(savePath) != "" {
+	hasSavePath := normalizePathForComparison(savePath) != ""
+	if hasSavePath {
 		siblings, err := s.siblingSavePathFiles(ctx, instanceID, matchedHash, pendingPaths)
 		if err != nil {
 			return false, err
 		}
 		existing = append(existing, siblings...)
 	}
-	return hasPendingCatalogCollision(pendingPaths, existing...), nil
+	if hasPendingCatalogCollision(pendingPaths, existing...) {
+		return true, nil
+	}
+	if !hasSavePath {
+		return false, nil
+	}
+	return s.pendingDiskCollision(ctx, instanceID, savePath, pendingRelPaths)
+}
+
+func (s *Service) pendingDiskCollision(ctx context.Context, instanceID int, savePath string, relPaths []string) (bool, error) {
+	if s.backendPool == nil {
+		return false, nil
+	}
+	backend, err := s.getBackendForInstance(ctx, instanceID, models.CapabilityRead)
+	if errors.Is(err, fsops.ErrNotCapable) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	d := backend.Paths()
+	baseDir := d.Clean(savePath)
+	verifiedDirs := make(map[string]struct{})
+	for _, rel := range relPaths {
+		collision, err := pendingRelDiskCollision(ctx, backend, d, baseDir, rel, verifiedDirs)
+		if err != nil || collision {
+			return collision, err
+		}
+	}
+	return false, nil
+}
+
+func pendingRelDiskCollision(ctx context.Context, backend fsops.Backend, d fsops.PathDialect, baseDir, rel string, verifiedDirs map[string]struct{}) (bool, error) {
+	parts := strings.Split(strings.TrimLeft(rel, "/"), "/")
+	cur := baseDir
+	for _, part := range parts[:len(parts)-1] {
+		cur = d.Join(cur, part)
+		if _, ok := verifiedDirs[cur]; ok {
+			continue
+		}
+		info, err := backend.Lstat(ctx, cur)
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if info.IsSymlink || !info.IsDir {
+			return true, nil
+		}
+		verifiedDirs[cur] = struct{}{}
+	}
+	_, err := backend.Lstat(ctx, d.Join(cur, parts[len(parts)-1]))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (s *Service) siblingSavePathFiles(ctx context.Context, instanceID int, matchedHash string, pendingPaths []string) ([]placedTorrentFiles, error) {

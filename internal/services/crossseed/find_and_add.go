@@ -1063,7 +1063,7 @@ func (s *Service) processCrossSeedCandidate(
 		case runresult.RequiresLinkMode:
 			msg := "[CROSSSEED] Skipped folder->rootless regular add: NoSubfolder would scatter extra files in base directory. Enable hardlink or reflink mode."
 			if facts.PendingFileCollision {
-				msg = "[CROSSSEED] Skipped regular add: a pending file collides with an existing torrent file. Enable hardlink or reflink mode."
+				msg = "[CROSSSEED] Skipped regular add: a pending file collides with an existing file or cannot be verified safely. Enable hardlink or reflink mode."
 			}
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
