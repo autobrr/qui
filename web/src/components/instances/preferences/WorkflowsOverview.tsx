@@ -61,7 +61,7 @@ import type { Automation, AutomationActivity, AutomationPreviewInput, Automation
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { ChevronRight, Clock, Download, Plus, RefreshCcw, Search, Settings, Trash2, Upload } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
+import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
 import { toast } from "sonner"
@@ -330,9 +330,12 @@ export function WorkflowsOverview() {
 
   useActivityStream()
 
-  useEffect(() => {
-    void preloadJsonEditor()
-  }, [])
+  useQuery({
+    queryKey: ["json-editor-chunk"],
+    queryFn: () => preloadJsonEditor().then(() => true),
+    staleTime: Infinity,
+    retry: false,
+  })
 
   const [expandedInstances, setExpandedInstances] = useClientSetting<string[] | null>(EXPANDED_SETTING_KEY, EXPANDED_SETTING)
   const settingsSettled = useClientSettingsSettled()
