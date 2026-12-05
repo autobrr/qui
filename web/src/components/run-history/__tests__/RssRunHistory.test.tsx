@@ -176,7 +176,33 @@ describe("RSS run list", () => {
   })
 })
 
+describe("RSS run list paging", () => {
+  it("shows a run once when a new run moved the list before Show older", async () => {
+    serveRuns(params => {
+      const offset = Number(params.get("offset"))
+      const ids = offset === 0 ? Array.from({ length: 10 }, (_, index) => 100 - index) : Array.from({ length: 20 }, (_, index) => 91 - index)
+      return list(ids.map(id => run(id)), { filterCounts: { all: 31, added: 0, failed: 0 }, hasOlder: offset === 0 })
+    })
+    renderHistory()
+    await openSection()
+    await waitFor(() => expect(rows()).toHaveLength(10))
+
+    fireEvent.click(screen.getByRole("button", { name: "Show older" }))
+    await waitFor(() => expect(rows()).toHaveLength(29))
+  })
+})
+
 describe("RSS run dialog", () => {
+  it("says that the would-add results of an older dry run were pruned instead of an empty list", async () => {
+    const counts = { ...noCounts, skipped: 1281 }
+    const reasonCounts = { skipped: { would_add: 3, no_match: 1278 } }
+    serveRuns(() => list([run(9, { dryRun: true, counts, reasonCounts })]))
+    serveResults(() => page([], { total: 0, classCounts: counts, reasonCounts, skippedKept: false }))
+    const dialog = await openRunRow(/3 would be added/)
+
+    expect(await within(dialog).findByText("Skipped results are kept for the 10 newest runs")).toBeTruthy()
+  })
+
   it("opens at once with the counts of the row, lists what is not skipped, then folds the skipped results into one line", async () => {
     serveRuns(() => list([run(7, { counts: added, reasonCounts: addedReasons })]))
     serveResults(() => page(lines([
@@ -323,6 +349,31 @@ describe("RSS run dialog", () => {
     fireEvent.pointerEnter(await runRow(/2 added/), { pointerType: "mouse" })
     await waitFor(() => expect(resultRequests).toHaveLength(1))
     expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("names the instance and the cross-seed route on added, stranded and failed results only, and the class phrase for an unknown reason", async () => {
+    const counts = { ...noCounts, added: 2, failed: 2, exists: 1 }
+    serveRuns(() => list([run(7, { counts, reasonCounts: { added: { added: 1, added_hardlink: 1 }, failed: { crossseed_instance_cannot_see_data: 1, unknown: 1 }, exists: { exists: 1 } } })]))
+    serveResults(() => page(lines([
+      { class: "failed", reason: "crossseed_instance_cannot_see_data", title: "Cedar.Harbor.S01E01", instanceName: "lib", crossSeedInstanceName: "seeds" },
+      { class: "failed", reason: "unknown", title: "Cedar.Harbor.S01E02" },
+      { class: "added", reason: "added_hardlink", title: "Cedar.Harbor.S01E03", instanceName: "lib", crossSeedInstanceName: "seeds" },
+      { class: "added", reason: "added", title: "Cedar.Harbor.S01E04", instanceName: "lib" },
+      { class: "exists", reason: "exists", title: "Cedar.Harbor.S01E05", instanceName: "HiddenExists", crossSeedInstanceName: "HiddenRoute" },
+    ]), { classCounts: counts }))
+    const dialog = await openRunRow(/2 added/)
+
+    const items = await waitFor(() => {
+      const found = within(dialog).getAllByRole("listitem")
+      expect(found).toHaveLength(5)
+      return found
+    })
+    expect(items[0].textContent).toContain("Cross-seed instance cannot see the data")
+    expect(items[0].textContent).toContain("Found on lib, routed to seeds")
+    expect(items[1].textContent).toContain("Failed")
+    expect(items[2].textContent).toContain("Found on lib, added to seeds")
+    expect(items[3].textContent).toContain("lib")
+    expect(items[4].textContent).not.toContain("Hidden")
   })
 
   it("shows no planted torrent name, indexer or failure message in Incognito mode", async () => {

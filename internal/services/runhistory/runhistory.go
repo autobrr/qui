@@ -265,6 +265,9 @@ type RunCounts struct {
 }
 
 func (c *RunCounts) add(counts []runresultstore.ReasonCount) {
+	if c.Reasons == nil {
+		c.Reasons = ReasonCounts{}
+	}
 	for _, reason := range counts {
 		class := storedClass(reason.Class)
 		c.Classes.add(class, reason.Count)
@@ -282,7 +285,7 @@ func (h *History) RunCounts(ctx context.Context, kind Kind, runIDs []int64) (map
 	}
 	out := make(map[int64]RunCounts, len(runIDs))
 	for _, runID := range runIDs {
-		run := RunCounts{Reasons: ReasonCounts{}}
+		var run RunCounts
 		run.add(counts[runID])
 		out[runID] = run
 	}
@@ -347,6 +350,16 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 		return page, nil
 	}
 
+	upTo := query.UpTo
+	if upTo <= 0 {
+		maxSeq, err := h.store.MaxSeq(ctx, kind.store(), runID)
+		if err != nil {
+			return nil, err
+		}
+		upTo = maxSeq
+	}
+	page.UpTo = upTo
+
 	counts, err := h.store.Counts(ctx, kind.store(), []int64{runID})
 	if err != nil {
 		return nil, err
@@ -363,13 +376,6 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 		page.SkippedKept = kept
 	}
 
-	upTo := query.UpTo
-	if upTo <= 0 {
-		if upTo, err = h.store.MaxSeq(ctx, kind.store(), runID); err != nil {
-			return nil, err
-		}
-	}
-	page.UpTo = upTo
 	if upTo == 0 {
 		return page, nil
 	}
@@ -379,7 +385,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 		if err != nil {
 			return nil, err
 		}
-		searched := RunCounts{Reasons: ReasonCounts{}}
+		var searched RunCounts
 		searched.add(matching)
 		page.ClassCounts, page.ReasonCounts = searched.Classes, searched.Reasons
 	}

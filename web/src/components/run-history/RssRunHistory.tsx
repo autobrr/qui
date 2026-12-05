@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { WARM_STALE_MS } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
-import type { CrossSeedRunList } from "@/types"
+import type { CrossSeedRunList, CrossSeedRunListItem } from "@/types"
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, History } from "lucide-react"
 import { useState } from "react"
@@ -33,6 +34,10 @@ interface OpenRun {
   open: boolean
 }
 
+function uniqueRuns(runs: CrossSeedRunListItem[]): CrossSeedRunListItem[] {
+  return [...new Map(runs.map(run => [run.id, run])).values()]
+}
+
 export function RssRunHistory() {
   const { t } = useTranslation("crossseed")
   const text = useRunText()
@@ -45,12 +50,15 @@ export function RssRunHistory() {
   const runs = useInfiniteQuery(rssRunListQuery(filter.value))
   const pages = runs.data?.pages ?? []
   const first: CrossSeedRunList | undefined = pages.at(0)
-  const facts = pages.flatMap(page => page.runs).map(rssRunFacts)
+  const facts = uniqueRuns(pages.flatMap(page => page.runs)).map(rssRunFacts)
   const lastRun = first?.summary.lastRun ? rssRunFacts(first.summary.lastRun) : undefined
 
   const preload = (run: RunFacts) => {
     if (!run.resultsKept) return
-    void client.prefetchInfiniteQuery(runResultsQuery({ runId: run.id, view: { kind: "unfolded", search: "" }, unfoldedHint: unfoldedCount(run.counts, run.reasonCounts) }))
+    void client.prefetchInfiniteQuery({
+      ...runResultsQuery({ runId: run.id, view: { kind: "unfolded", search: "" }, unfoldedHint: unfoldedCount(run.counts, run.reasonCounts) }),
+      staleTime: WARM_STALE_MS,
+    })
   }
 
   const toggleSection = (open: boolean) => {
@@ -87,7 +95,7 @@ export function RssRunHistory() {
             {runs.isError && !first ? (
               <div role="alert" className="flex items-center justify-center gap-3 py-2 text-sm text-muted-foreground">
                 <span>{t("runHistory.loadFailed")}</span>
-                <Button variant="outline" size="sm" onClick={() => void runs.refetch()}>{t("runResult.retry")}</Button>
+                <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => void runs.refetch()}>{t("runResult.retry")}</Button>
               </div>
             ) : facts.length > 0 ? (
               <ul className="-mx-1 divide-y divide-border/40">
@@ -119,7 +127,7 @@ export function RssRunHistory() {
       {openRun && (
         <RunDialog
           key={openRun.nonce}
-          facts={openRun.facts}
+          facts={facts.find(run => run.id === openRun.facts.id) ?? openRun.facts}
           title={t("runHistory.dialog.title", { time: formatDate(new Date(openRun.facts.startedAt)) })}
           open={openRun.open}
           onOpenChange={open => setOpenRun(previous => previous && { ...previous, open })}

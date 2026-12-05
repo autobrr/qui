@@ -20,7 +20,7 @@ import { useTranslation } from "react-i18next"
 
 import { runResultsQuery, shownResults, type ResultView } from "./queries"
 import { ResultLine, ResultPlaceholder } from "./ResultLine"
-import { foldedCount, foldedReasons, shownResultClasses, unfoldedCount, type RunFacts } from "./run-facts"
+import { foldedCount, foldedReasons, shownResultClasses, unfoldedCount, wouldAddCount, type RunFacts } from "./run-facts"
 import { useCountFormat, useRunText } from "./run-text"
 import { RunOutcome } from "./RunOutcome"
 
@@ -79,7 +79,7 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
     </span>
   )
 
-  const options = shownResultClasses(counts.classes).map(resultClass => ({
+  const options = shownResultClasses(counts.classes, filter.value).map(resultClass => ({
     value: resultClass,
     label: t(runResultClassKey(resultClass)),
     count: counts.classes[resultClass],
@@ -93,10 +93,10 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
         onChange={event => setSearch(event.target.value)}
         placeholder={t("runHistory.dialog.search")}
         aria-label={t("runHistory.dialog.search")}
-        className="min-w-0 flex-1"
+        className="min-w-0 flex-1 max-sm:min-h-11"
       />
       {reason && (
-        <Button variant="secondary" size="sm" onClick={() => setReason(undefined)} aria-label={t("runHistory.dialog.showAllSkipped")}>
+        <Button variant="secondary" size="sm" className="max-sm:min-h-11" onClick={() => setReason(undefined)} aria-label={t("runHistory.dialog.showAllSkipped")}>
           {t(runResultReasonKey({ class: "skipped", reason }))}
           <X />
         </Button>
@@ -144,6 +144,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
   const shown = shownResults(view, pages)
   const folded = view.kind === "unfolded" ? foldedCount(counts.classes, counts.reasons) : 0
   const total = view.kind === "unfolded" ? unfoldedCount(counts.classes, counts.reasons) : first?.total ?? 0
+  const wouldAddPruned = view.kind === "unfolded" && first !== undefined && !first.skippedKept && wouldAddCount(counts.reasons) > 0
 
   const body = () => {
     if (!first) {
@@ -151,7 +152,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
         return (
           <div role="alert" className="flex flex-wrap items-center justify-center gap-3 py-6 text-sm text-muted-foreground">
             <span>{t("runResult.loadFailed")}</span>
-            <Button variant="outline" size="sm" onClick={() => void results.refetch()}>{t("runResult.retry")}</Button>
+            <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => void results.refetch()}>{t("runResult.retry")}</Button>
           </div>
         )
       }
@@ -161,7 +162,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
       return <p className="py-6 text-center text-sm text-muted-foreground">{t("runResult.skippedNotKept")}</p>
     }
     if (shown.length === 0) {
-      return folded === 0 && (
+      return folded === 0 && !wouldAddPruned && (
         <p className="py-6 text-center text-sm text-muted-foreground">
           {view.search ? t("runHistory.dialog.noMatches") : t("runHistory.dialog.empty")}
         </p>
@@ -188,6 +189,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
   return (
     <div className="flex flex-col gap-2 pb-2">
       {body()}
+      {wouldAddPruned && <p className="py-2 text-center text-sm text-muted-foreground">{t("runResult.skippedNotKept")}</p>}
       {folded > 0 && <FoldedLine count={folded} reasons={counts.reasons} onShow={onShowSkipped} />}
     </div>
   )

@@ -318,6 +318,10 @@ func TestPostgresIntegrationSearchAndOrder(t *testing.T) {
 	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "Show%1080p"})))
 	require.Equal(t, []string{"Show.S01E58.1080p.WEB-DL-GRP"}, titles(rig.page(run, runhistory.Query{Search: "SHOW 1080p"})))
 	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "show 2160p"})))
+
+	searched := rig.page(run, runhistory.Query{Search: "release", Class: runresult.ClassFailed})
+	require.Equal(t, runhistory.ClassCounts{Exists: 1, Skipped: 2, Failed: 1}, searched.ClassCounts, "a search counts only its matches")
+	require.Equal(t, runhistory.ReasonCounts{"exists": {"exists": 1}, "skipped": {"no_match": 2}, "failed": {"download_failed": 1}}, searched.ReasonCounts)
 }
 
 func checkRetention(t *testing.T, rig *historyRig) {

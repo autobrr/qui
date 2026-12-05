@@ -54,7 +54,7 @@ export function ResultLine({ result }: { result: CrossSeedRunResult }) {
           <span className={cn("shrink-0 text-xs max-sm:hidden", REASON_TONE[result.class])}>{reason}</span>
         </span>
         <span className="flex w-full min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate sm:hidden">
+          <span className={cn("min-w-0 flex-1 sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>
             {indexer && <>{indexer}<span aria-hidden="true"> · </span></>}
             <span className={REASON_TONE[result.class]}>{reason}</span>
           </span>

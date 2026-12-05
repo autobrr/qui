@@ -103,8 +103,9 @@ export function foldedReasons(reasonCounts: CrossSeedResultReasonCounts): Folded
 
 export const RESULT_CLASSES = ["added", "failed", "stranded", "exists", "skipped"] as const satisfies readonly CrossSeedResultClass[]
 
-export function shownResultClasses(counts: CrossSeedResultClassCounts): CrossSeedResultClass[] {
+export function shownResultClasses(counts: CrossSeedResultClassCounts, picked: string): CrossSeedResultClass[] {
   return RESULT_CLASSES.filter(resultClass => {
+    if (resultClass === picked) return true
     switch (resultClass) {
       case "added":
       case "failed":

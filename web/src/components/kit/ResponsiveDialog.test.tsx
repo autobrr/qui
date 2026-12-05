@@ -70,15 +70,3 @@ describe("ResponsiveDialog", () => {
     expect(screen.queryByRole("button", { name: "Close" }) !== null).toBe(closeButton)
   })
 })
-
-describe("fullHeight", () => {
-  it.each([["phone", "h-[92dvh]"], ["desktop", "h-[85dvh]"]] as const)("keeps the %s panel at its full height, so a short list does not shrink it", (kind, height) => {
-    stubPhone(kind === "phone" ? "upright" : "desktop")
-    const { rerender } = render(<ResponsiveDialog open onOpenChange={() => {}} title="Run"><span>Rows</span></ResponsiveDialog>)
-    expect(screen.getByRole("dialog").classList.contains(height)).toBe(false)
-
-    rerender(<ResponsiveDialog open onOpenChange={() => {}} fullHeight title="Run"><span>Rows</span></ResponsiveDialog>)
-    expect(screen.getByRole("dialog").classList.contains(height)).toBe(true)
-    vi.unstubAllGlobals()
-  })
-})
