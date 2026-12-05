@@ -61,7 +61,7 @@ export function OptionTabs<V extends string>({ value, onValueChange, label, opti
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {options.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+            {options.map(option => <SelectItem key={option.value} value={option.value} className={cn(phoneDropdown && phone && "min-h-11")}>{option.label}</SelectItem>)}
           </SelectContent>
         </Select>
       )}
