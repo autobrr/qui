@@ -34,7 +34,7 @@ type gazelleSiteAnswers map[string]func(ctx context.Context) (*gazellemusic.Matc
 func newGazelleSeamService(t *testing.T, tracker string, settings *models.CrossSeedAutomationSettings, answers gazelleSiteAnswers) *Service {
 	t.Helper()
 	prevFindMatch := findGazelleMatch
-	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64, _ gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		if answer := answers[client.Host()]; answer != nil {
 			return answer(ctx)
 		}

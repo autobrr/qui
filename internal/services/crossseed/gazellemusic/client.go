@@ -55,6 +55,8 @@ var ErrAccessDenied = errors.New("rejected the API key or this IP")
 
 var ErrNoAnswer = errors.New("the site did not answer in time")
 
+var ErrInvalidFileList = errors.New("torrent details returned an invalid file list")
+
 type ServerError struct {
 	Status int
 }
@@ -108,6 +110,9 @@ type TorrentDetails struct {
 	ID       int64  `json:"id"`
 	InfoHash string `json:"infoHash"`
 	Size     int64  `json:"size"`
+	Format   string `json:"format"`
+	FilePath string `json:"filePath"`
+	FileList string `json:"fileList"`
 }
 
 type SearchResponse struct {
@@ -124,6 +129,8 @@ type SearchResult struct {
 type SearchTorrent struct {
 	TorrentID FlexInt `json:"torrentId"`
 	Size      int64   `json:"size"`
+	Format    string  `json:"format"`
+	FileCount FlexInt `json:"fileCount"`
 }
 
 type FlexInt int64
@@ -150,8 +157,19 @@ type TorrentSearchResult struct {
 	TorrentID int64
 	GroupID   int64
 	Size      int64
+	Format    string
+	FileCount int
 	Title     string
 	InfoHash  infohash.Hash
+}
+
+type TorrentDetailResult struct {
+	TorrentID int64
+	GroupID   int64
+	Size      int64
+	Format    string
+	Title     string
+	Files     []FileEntry
 }
 
 type Client struct {
@@ -283,6 +301,14 @@ func isAccessDeniedText(text string) bool {
 	return strings.EqualFold(text, "Your IP address has been banned.") || strings.EqualFold(text, "invalid token")
 }
 
+func isMissingTorrentError(err error, includeHash bool) bool {
+	lower := strings.ToLower(err.Error())
+	if strings.Contains(lower, "bad id parameter") || strings.Contains(lower, "bad parameters") {
+		return true
+	}
+	return includeHash && strings.Contains(lower, "bad hash parameter")
+}
+
 func (c *Client) SearchByHash(ctx context.Context, hash infohash.Hash) (*TorrentSearchResult, error) {
 	params := url.Values{}
 	params.Set("hash", hash.Upper())
@@ -292,10 +318,7 @@ func (c *Client) SearchByHash(ctx context.Context, hash infohash.Hash) (*Torrent
 		return nil, err
 	}
 	if err != nil {
-		lower := strings.ToLower(err.Error())
-		if strings.Contains(lower, "bad id parameter") ||
-			strings.Contains(lower, "bad parameters") ||
-			strings.Contains(lower, "bad hash parameter") {
+		if isMissingTorrentError(err, true) {
 			log.Debug().Stringer("hash", hash).Str("site", c.host).Msg("gazelle: no match by hash")
 			return nil, nil
 		}
@@ -344,11 +367,49 @@ func (c *Client) SearchByFilename(ctx context.Context, filename string) ([]Torre
 				TorrentID: int64(t.TorrentID),
 				GroupID:   int64(r.GroupID),
 				Size:      t.Size,
+				Format:    t.Format,
+				FileCount: int(t.FileCount),
 				Title:     r.GroupName,
 			})
 		}
 	}
 	return results, nil
+}
+
+func (c *Client) GetTorrentDetails(ctx context.Context, torrentID int64) (*TorrentDetailResult, error) {
+	params := url.Values{}
+	params.Set("id", strconv.FormatInt(torrentID, 10))
+
+	resp, err := c.ajax(ctx, waitWithinDeadline, "torrent", params)
+	if errors.Is(err, ErrAccessDenied) || IsRateLimited(err) {
+		return nil, err
+	}
+	if err != nil {
+		if isMissingTorrentError(err, false) {
+			log.Trace().Int64("torrentID", torrentID).Str("site", c.host).Msg("gazelle: torrent details missing id")
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	var torrentResp TorrentResponse
+	if err := json.Unmarshal(resp.Response, &torrentResp); err != nil {
+		return nil, err
+	}
+
+	files, err := ParseFileList(torrentResp.Torrent.FilePath, torrentResp.Torrent.FileList, torrentResp.Torrent.Size)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidFileList, err)
+	}
+
+	return &TorrentDetailResult{
+		TorrentID: torrentResp.Torrent.ID,
+		GroupID:   torrentResp.Group.ID,
+		Size:      torrentResp.Torrent.Size,
+		Format:    torrentResp.Torrent.Format,
+		Title:     torrentResp.Group.Name,
+		Files:     files,
+	}, nil
 }
 
 func (c *Client) DownloadTorrent(ctx context.Context, torrentID int64, cooldownWait time.Duration) ([]byte, error) {

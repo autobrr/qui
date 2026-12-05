@@ -243,7 +243,7 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 	)
 	scan2Queued := make(chan struct{})
 	completionQueued := make(chan struct{})
-	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, torrentBytes []byte, files map[string]int64, total int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, torrentBytes []byte, files map[string]int64, total int64, opts gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		var name string
 		for file := range files {
 			name = label(file)
@@ -259,7 +259,7 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 		mu.Lock()
 		arrived = append(arrived, name)
 		mu.Unlock()
-		return gazellemusic.FindMatch(ctx, client, torrentBytes, files, total)
+		return gazellemusic.FindMatch(ctx, client, torrentBytes, files, total, opts)
 	}
 
 	completionDone := make(chan error, 1)
