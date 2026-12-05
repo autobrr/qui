@@ -40,7 +40,7 @@ function sameAsSaved(form: CompletionFormState, saved: InstanceCrossSeedCompleti
 }
 
 export function CompletionOverview() {
-  const { t } = useTranslation("instances")
+  const { t } = useTranslation(["instances", "crossseed"])
   const queryClient = useQueryClient()
   const { instances, isLoading: instancesLoading } = useInstances()
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
@@ -226,6 +226,7 @@ export function CompletionOverview() {
             const form = formMap[instance.id] ?? settingsToForm(query?.data)
             const siteOptions = sitePick.optionsFor(form.sitePick)
             const selectedSites = sitePickSelected(form.sitePick, siteOptions, sitePick.sites)
+            const noSites = sitePick.loaded && siteOptions.length === 0
             const isEnabled = form.enabled
             const edited = formMap[instance.id]
             const isDirty = edited !== undefined && query?.data !== undefined && !sameAsSaved(edited, query.data)
@@ -377,7 +378,7 @@ export function CompletionOverview() {
                           <div className="min-w-0 flex-[3_1_20rem]">
                             <Field
                               label={t("preferences.completionOverview.indexers")}
-                              description={selectedSites.length === 0? t("preferences.completionOverview.allIndexersSearched"): t("preferences.completionOverview.selectedIndexers", { count: selectedSites.length })}
+                              description={noSites? undefined: selectedSites.length === 0? t("preferences.completionOverview.allIndexersSearched"): t("preferences.completionOverview.selectedIndexers", { count: selectedSites.length })}
                             >
                               {(control) => (
                                 <MultiSelect
@@ -385,7 +386,7 @@ export function CompletionOverview() {
                                   options={siteOptions}
                                   selected={selectedSites}
                                   onChange={(values) => handleFormChange(instance.id, "sitePick", sitePickChange(form.sitePick, values, siteOptions, sitePick.sites), form)}
-                                  placeholder={t("preferences.completionOverview.allIndexers")}
+                                  placeholder={noSites? t("crossseed:automation.noIndexersConfigured"): t("preferences.completionOverview.allIndexers")}
                                   disabled={isSaving || !sitePick.loaded || siteOptions.length === 0}
                                 />
                               )}
