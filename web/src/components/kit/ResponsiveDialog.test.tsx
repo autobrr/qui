@@ -119,30 +119,49 @@ describe("ResponsiveDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  const focusName = (event: Event) => {
+    event.preventDefault()
+    screen.getByRole("textbox", { name: "Name" }).focus()
+  }
+
   it.each([
-    ["upright", false],
-    ["sideways", false],
-    ["tablet", false],
-    ["desktop", true],
-  ] as const)("on a %s screen, a form focuses its first field on open: %s", async (screenKind, focusesField) => {
+    ["upright", "form", "default", false],
+    ["upright", "quick", "default", false],
+    ["sideways", "form", "default", false],
+    ["tablet", "form", "default", false],
+    ["tablet", "quick", "default", false],
+    ["desktop", "form", "default", true],
+    ["upright", "form", "caller", false],
+    ["tablet", "quick", "caller", false],
+    ["desktop", "quick", "caller", true],
+    ["upright", "quick", "autoFocus", false],
+    ["tablet", "form", "autoFocus", false],
+    ["desktop", "form", "autoFocus", true],
+  ] as const)("on a %s screen, a %s panel whose field takes focus by %s has the field focused after it opens: %s", async (screenKind, kind, source, focusesField) => {
     stubPhone(screenKind)
-    renderPanel({ kind: "form" })
+    renderPanel({
+      kind,
+      footer: <Button>Save</Button>,
+      onOpenAutoFocus: source === "caller" ? focusName : undefined,
+      children: <input aria-label="Name" autoFocus={source === "autoFocus"} />,
+    })
 
     await waitFor(() => expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true))
     expect(document.activeElement === screen.getByRole("textbox", { name: "Name" })).toBe(focusesField)
   })
 
-  it("keeps the focus that the caller picks on a phone", async () => {
-    stubPhone("upright")
+  it.each(["upright", "tablet"] as const)("on a %s screen, keeps a button that the caller focuses on open", async (screenKind) => {
+    stubPhone(screenKind)
     renderPanel({
-      kind: "form",
+      kind: "quick",
+      footer: <Button>Cancel</Button>,
       onOpenAutoFocus: (event) => {
         event.preventDefault()
-        screen.getByRole("textbox", { name: "Name" }).focus()
+        screen.getByRole("button", { name: "Cancel" }).focus()
       },
     })
 
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" })))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })))
   })
 
   it("lets a tablet dialog fit above the on-screen keyboard", () => {

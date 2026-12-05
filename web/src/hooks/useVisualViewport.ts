@@ -44,7 +44,7 @@ function measure(): Reading {
   return { top: viewport.offsetTop, height: viewport.height, width, layoutHeight }
 }
 
-function isTextControl(target: EventTarget | null): target is HTMLElement {
+export function isTextControl(target: EventTarget | null): target is HTMLElement {
   if (target instanceof HTMLTextAreaElement) return true
   if (target instanceof HTMLInputElement) return !NOT_TEXT_INPUTS.has(target.type)
   return target instanceof HTMLElement && target.isContentEditable

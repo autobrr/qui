@@ -47,11 +47,17 @@ describe("ResponsiveCommandPopover", () => {
     expect(screen.getByRole("option", { name: "Movies" })).toBeTruthy()
   })
 
-  it("does not raise the keyboard when its drawer opens", async () => {
-    stubPhone("upright")
+  it.each([
+    ["upright", false],
+    ["tablet", false],
+    ["desktop", true],
+  ] as const)("on a %s screen, puts the focus in its search field on open: %s", async (screenKind, searchFocused) => {
+    stubPhone(screenKind)
     renderPicker()
+    const search = document.querySelector("[cmdk-input]")
 
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("dialog")))
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    expect(document.activeElement === search).toBe(searchFocused)
   })
 
   it("lifts its drawer above the keyboard", () => {

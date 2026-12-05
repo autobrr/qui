@@ -16,6 +16,7 @@ import { COARSE_POINTER_QUERY, useIsPhone, useMediaQuery } from "@/hooks/useMedi
 import {
   compactViewport,
   drawerAboveKeyboard,
+  isTextControl,
   keyboardOpen,
   PANEL_TOP_CLEAR,
   useVisualViewport,
@@ -164,6 +165,18 @@ function focusContent(event: Event) {
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
 }
 
+function keyboardStaysDown(onOpenAutoFocus?: (event: Event) => void) {
+  return (event: Event) => {
+    onOpenAutoFocus?.(event)
+    if (event.defaultPrevented && !isTextControl(document.activeElement)) return
+    focusContent(event)
+  }
+}
+
+function dropAutoFocus(content: HTMLElement | null) {
+  if (content && isTextControl(document.activeElement) && content.contains(document.activeElement)) content.focus()
+}
+
 function closeOf(kind: PanelKind, closeButton: boolean | undefined, footer: ReactNode, dismissible: boolean, close: () => void) {
   const shown = kind === "form" || (closeButton ?? !footer)
   return shown ? { disabled: !dismissible, onClose: close } : undefined
@@ -200,7 +213,8 @@ function PhonePanel({ kind, closeButton, role, bodyScroll, open, onOpenChange, t
           className={cn("gap-0 rounded-t-xl outline-none", compact && "overflow-y-auto overscroll-contain", glide)}
           style={formSheetFrame(viewport)}
           {...describedBy(slots.description)}
-          onOpenAutoFocus={onOpenAutoFocus ?? focusContent}
+          ref={dropAutoFocus}
+          onOpenAutoFocus={keyboardStaysDown(onOpenAutoFocus)}
           onCloseAutoFocus={onCloseAutoFocus}
         >
           <PanelLayout frame={SHEET_FRAME} slots={slots} scroll={compact ? "panel" : bodyScroll} aboveKeyboard={aboveKeyboard} close={close} />
@@ -218,7 +232,8 @@ function PhonePanel({ kind, closeButton, role, bodyScroll, open, onOpenChange, t
         className={cn("mt-0 min-h-0 outline-none", glide)}
         style={drawerAboveKeyboard(viewport, 0.92)}
         {...describedBy(slots.description)}
-        onOpenAutoFocus={onOpenAutoFocus}
+        ref={dropAutoFocus}
+        onOpenAutoFocus={keyboardStaysDown(onOpenAutoFocus)}
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <PanelLayout frame={DRAWER_FRAME} slots={slots} scroll={bodyScroll} aboveKeyboard={aboveKeyboard} close={close} />
@@ -267,7 +282,8 @@ export function ResponsiveDialog({ kind, size = "default", role = "dialog", clos
     ),
     style: capped ? dialogFrame(kind, viewport) : undefined,
     ...describedBy(slots.description),
-    onOpenAutoFocus: onOpenAutoFocus ?? (kind === "form" && coarse ? focusContent : undefined),
+    ref: coarse ? dropAutoFocus : undefined,
+    onOpenAutoFocus: coarse ? keyboardStaysDown(onOpenAutoFocus) : onOpenAutoFocus,
     onCloseAutoFocus,
   }
 
