@@ -2,7 +2,7 @@
 sidebar_position: 100
 title: Support qui development
 sidebar_label: Support Development
-description: Yearly support, the theme license, and donation options that fund qui development.
+description: Yearly and lifetime support, the theme license, and donation options that fund qui development.
 ---
 
 import CopyAddress from '@site/src/components/CopyAddress';
@@ -58,6 +58,21 @@ The reminder shows how many days qui ran on this server. qui counts the days fro
 To stop the reminder, click **Don't ask again** in the message that shows after **Not now**. You can also go to **Settings → Application → Support qui** and turn off **Remind me once a year**.
 
 To hide the heart, click **hide the heart** at the end of the support dialog. You can also turn off **Show the support shortcut** in the same section of Settings. This also hides **Support qui** in the menu on a phone, and it stops the reminder. To open the support dialog while the heart is hidden, click **Ways to support qui** in that section. These settings apply to all browsers that use this qui server.
+
+## Lifetime support
+
+Support qui with one payment of $100 or $200. Nothing renews, and there is no subscription. To pay, click the heart icon in qui and select **$100 once** or **$200 once**.
+
+You become a supporter for life. You get the same things as a yearly supporter: the **Supporter** badge in qui, the `qui-patron` role on Discord, and a [theme license](#theme-license) for life.
+
+After checkout, add your supporter key to your server. See [Add your supporter key](#add-your-supporter-key). A lifetime supporter key does not expire.
+
+To give another amount:
+
+1. Click the heart icon in qui.
+2. Select **$100 once** or **$200 once**.
+3. Click **choose your own amount** below the checkout button.
+4. On the checkout page, enter an amount of $100 or more.
 
 ## Theme license
 

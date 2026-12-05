@@ -651,14 +651,17 @@
       "yearly": "연 {{price}}",
       "yearlyNote": "월 {{price}}, 연간 결제",
       "yearlyNoteWithLicense": "월 {{price}}, 연간 결제. 테마 라이선스 포함.",
+      "once": "1회 {{price}}",
+      "lifetimeNote": "평생 후원자",
+      "lifetimeNoteWithLicense": "평생 후원자. 테마 라이선스 포함.",
       "license": "테마 라이선스, {{price}}부터",
-      "licenseNote": "현재 및 향후 모든 프리미엄 테마, 평생 사용",
-      "onePayment": "1회 결제"
+      "licenseNote": "현재 및 향후 모든 프리미엄 테마, 평생 사용"
     },
     "checkout": "결제 계속하기",
     "fromPrice": "{{price}}부터",
     "terms": {
       "yearly": "오늘 {{price}}, 이후 취소할 때까지 매년 {{price}}씩 결제됩니다.",
+      "once": "오늘 {{price}} 1회만 결제됩니다. 갱신되지 않습니다. 더 후원하려면 <amount>금액을 직접 정하세요</amount>.",
       "license": "{{price}} 이상 1회 결제이며, 금액은 결제할 때 정합니다. 구독이 아닙니다."
     },
     "perks": {

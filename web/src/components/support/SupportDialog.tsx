@@ -14,7 +14,14 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { useActivateLicense, useDeleteLicense, useHasPremiumAccess, useLicenseDetails } from "@/hooks/useLicense"
 import { useIsPhone } from "@/hooks/useMediaQuery"
 import { isDemo } from "@/lib/demo"
-import { DODO_CUSTOMER_PORTAL_URL, DODO_SUPPORTER_PLANS, SUPPORTER_PRODUCT_NAME, THEME_LICENSE_MIN_PRICE } from "@/lib/dodo-constants"
+import {
+  DODO_CUSTOMER_PORTAL_URL,
+  DODO_LIFETIME_CHECKOUT_URL,
+  DODO_LIFETIME_PLANS,
+  DODO_SUPPORTER_PLANS,
+  SUPPORTER_PRODUCT_NAME,
+  THEME_LICENSE_MIN_PRICE
+} from "@/lib/dodo-constants"
 import { themeLicenseCheckoutUrl } from "@/lib/license-checkout"
 import { RELEASE_MAP_DAYS } from "@/lib/release-days"
 import { cn } from "@/lib/utils"
@@ -113,21 +120,26 @@ function useSupporterPlan(planId: string) {
   const themeLicense = licenses?.find((license) => license.productName !== SUPPORTER_PRODUCT_NAME)
   const licensed = hasPremiumAccess || Boolean(themeLicense)
   const selectedId = licensed && planId === LICENSE_PLAN ? DODO_SUPPORTER_PLANS[0].id : planId
-  const supporterPlan = DODO_SUPPORTER_PLANS.find((plan) => plan.id === selectedId)
-  return { licenses, licensed, selectedId, supporterPlan }
+  const yearlyPlan = DODO_SUPPORTER_PLANS.find((plan) => plan.id === selectedId)
+  const lifetimePlan = DODO_LIFETIME_PLANS.find((plan) => plan.id === selectedId)
+  return { licenses, licensed, selectedId, yearlyPlan, lifetimePlan }
 }
 
 function Checkout({ planId, onAddKey }: { planId: string; onAddKey: () => void }) {
   const { t } = useTranslation("common")
-  const { licenses, supporterPlan } = useSupporterPlan(planId)
+  const { licenses, yearlyPlan, lifetimePlan } = useSupporterPlan(planId)
+  const supporterPlan = yearlyPlan ?? lifetimePlan
+  const openKeyForm = isDemo ? undefined : onAddKey
 
   return (
     <div className="space-y-2">
       <Button className="h-12 w-full justify-between px-4 aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:h-11" asChild>
         {supporterPlan ? (
-          <a href={supporterPlan.url} target="_blank" rel="noopener noreferrer" onClick={isDemo ? undefined : onAddKey}>
+          <a href={supporterPlan.url} target="_blank" rel="noopener noreferrer" onClick={openKeyForm}>
             <span className="font-medium">{t("support.checkout")}</span>
-            <span className="tabular-nums opacity-90">{t("support.plans.yearly", { price: supporterPlan.price })}</span>
+            <span className="tabular-nums opacity-90">
+              {t(yearlyPlan ? "support.plans.yearly" : "support.plans.once", { price: supporterPlan.price })}
+            </span>
           </a>
         ) : (
           <a href={licenses ? themeLicenseCheckoutUrl() : undefined} aria-disabled={!licenses || undefined}>
@@ -137,7 +149,18 @@ function Checkout({ planId, onAddKey }: { planId: string; onAddKey: () => void }
         )}
       </Button>
       <p className="text-xs leading-5 text-muted-foreground">
-        {supporterPlan ? t("support.terms.yearly", { price: supporterPlan.price }) : t("support.terms.license", { price: THEME_LICENSE_MIN_PRICE })}
+        {yearlyPlan && t("support.terms.yearly", { price: yearlyPlan.price })}
+        {lifetimePlan && (
+          <Trans
+            ns="common"
+            i18nKey="support.terms.once"
+            values={{ price: lifetimePlan.price }}
+            components={{
+              amount: <a href={DODO_LIFETIME_CHECKOUT_URL} target="_blank" rel="noopener noreferrer" className={LINK} onClick={openKeyForm} />,
+            }}
+          />
+        )}
+        {!supporterPlan && t("support.terms.license", { price: THEME_LICENSE_MIN_PRICE })}
       </p>
     </div>
   )
@@ -179,7 +202,7 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
   const deleteLicense = useDeleteLicense()
   const [confirmingRemove, setConfirmingRemove] = useState(false)
   const { planId, setPlanId, addingKey, setAddingKey } = state
-  const { licenses, licensed, selectedId, supporterPlan } = useSupporterPlan(planId)
+  const { licenses, licensed, selectedId, yearlyPlan, lifetimePlan } = useSupporterPlan(planId)
 
   useEffect(() => {
     if (reminder.due) answerReminder()
@@ -240,7 +263,7 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
 
   const releaseDays = import.meta.env.VITE_RELEASE_DAYS ?? []
 
-  const row = (id: string, title: string, note: string, tag?: string) => (
+  const row = (id: string, title: string, note: string) => (
     <label
       key={id}
       className={cn(
@@ -253,7 +276,6 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
         <span className="block text-sm font-medium tabular-nums">{title}</span>
         <span className="block text-xs leading-5 text-muted-foreground">{note}</span>
       </span>
-      {tag && <span className="shrink-0 rounded-full border border-foreground/20 px-2 py-0.5 text-[11px] text-muted-foreground">{tag}</span>}
     </label>
   )
 
@@ -294,18 +316,22 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
           t("support.plans.yearly", { price: plan.price }),
           t(licensed ? "support.plans.yearlyNote" : "support.plans.yearlyNoteWithLicense", { price: plan.monthlyPrice })
         ))}
+        {DODO_LIFETIME_PLANS.map((plan) => row(
+          plan.id,
+          t("support.plans.once", { price: plan.price }),
+          t(licensed ? "support.plans.lifetimeNote" : "support.plans.lifetimeNoteWithLicense")
+        ))}
         {!licensed && row(
           LICENSE_PLAN,
           t("support.plans.license", { price: THEME_LICENSE_MIN_PRICE }),
-          t("support.plans.licenseNote"),
-          t("support.plans.onePayment")
+          t("support.plans.licenseNote")
         )}
       </RadioGroup>
 
       {inlineCheckout && <Checkout planId={planId} onAddKey={() => setAddingKey(true)} />}
 
       <div className="space-y-2.5 text-xs leading-5 text-muted-foreground max-sm:space-y-3 max-sm:text-13">
-        <p>{supporterPlan ? t("support.perks.yearly") : t("support.perks.license")}</p>
+        <p>{yearlyPlan || lifetimePlan ? t("support.perks.yearly") : t("support.perks.license")}</p>
         {!isDemo && (
           <p>
             {t("support.existing")}{" "}

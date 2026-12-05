@@ -40,7 +40,7 @@ vi.mock("react-i18next", () => ({
 }))
 
 import { SupportDialog } from "@/components/support/SupportDialog"
-import { DODO_CUSTOMER_PORTAL_URL, DODO_SUPPORTER_PLANS } from "@/lib/dodo-constants"
+import { DODO_CUSTOMER_PORTAL_URL, DODO_LIFETIME_PLANS, DODO_SUPPORTER_PLANS } from "@/lib/dodo-constants"
 
 const checkoutHref = () => screen.getByText("support.checkout").closest("a")?.getAttribute("href")
 
@@ -62,6 +62,11 @@ describe("SupportDialog", () => {
 
     fireEvent.click(screen.getByText(`support.plans.yearly ${DODO_SUPPORTER_PLANS[1].price}`))
     expect(checkoutHref()).toBe(DODO_SUPPORTER_PLANS[1].url)
+
+    for (const plan of DODO_LIFETIME_PLANS) {
+      fireEvent.click(screen.getByText(`support.plans.once ${plan.price}`))
+      expect(checkoutHref()).toBe(plan.url)
+    }
 
     fireEvent.click(screen.getByText("support.plans.license $9.99"))
     expect(checkoutHref()).toContain("redirect_url=")
