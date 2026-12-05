@@ -39,7 +39,7 @@ import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
 import { useIncognito } from "@/lib/incognito"
-import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { formatDurationParts, formatRelativeTime } from "@/lib/dateTimeUtils"
 import { previewRowCount } from "@/lib/delete-wait"
 import { downloadBlob, toCsv, type CsvColumn } from "@/lib/csv-export"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
@@ -1325,7 +1325,7 @@ export function WorkflowsOverview() {
                                           return (
                                             <span>
                                               {t("preferences.workflowsOverview.seedingLabel", { minutes: seedingMinutes })}
-                                              {hasSeedingLimitMinutes ? `/${seedingLimitMinutes}m` : ""}
+                                              {hasSeedingLimitMinutes ? `/${formatDurationParts({ minutes: seedingLimitMinutes })}` : ""}
                                             </span>
                                           )
                                         })()}
@@ -1439,7 +1439,7 @@ export function WorkflowsOverview() {
                                                 if (ratio !== "-1.00") parts.push(`${ratio}x`)
                                                 if (seedMinutes !== "-1") {
                                                   const hours = Math.floor(Number(seedMinutes) / 60)
-                                                  parts.push(`${hours}h`)
+                                                  parts.push(formatDurationParts({ hours }))
                                                 }
                                                 return (
                                                   <Badge key={key} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">

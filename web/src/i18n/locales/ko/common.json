@@ -604,18 +604,7 @@
     "na": "N/A",
     "justNow": "방금 전",
     "today": "오늘",
-    "yesterday": "어제",
-    "past": "{{value}} 전",
-    "future": "{{value}} 후",
-    "units": {
-      "second_other": "{{count}}초",
-      "minute_other": "{{count}}분",
-      "hour_other": "{{count}}시간",
-      "day_other": "{{count}}일",
-      "week_other": "{{count}}주",
-      "month_other": "{{count}}개월",
-      "year_other": "{{count}}년"
-    }
+    "yesterday": "어제"
   },
   "dataUnits": {
     "byte": {

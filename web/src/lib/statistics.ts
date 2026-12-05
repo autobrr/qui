@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { formatDurationParts } from "@/lib/dateTimeUtils"
 import { formatBytes } from "@/lib/utils"
 import type { LiveTrackerGroup, TableGrouping, TransferHistoryBytes, TransferHistoryInstance, TransferHistoryRow, TransferHistoryTorrent } from "@/types"
 
@@ -416,10 +417,13 @@ export function labelledGaps(gapBars: number[], barCount: number): Set<number> {
 }
 
 export function formatGapLength(seconds: number, locale: string): string {
-  const parts: [number, string][] = [[Math.floor(seconds / 86_400), "day"], [Math.floor((seconds % 86_400) / 3600), "hour"], [Math.floor((seconds % 3600) / 60), "minute"]]
-  const shown = parts.filter(([value]) => value > 0)
-  const format = (value: number, unit: string) => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "narrow" }).format(value)
-  return shown.length > 0 ? shown.map(([value, unit]) => format(value, unit)).join(" ") : format(seconds, "second")
+  const days = Math.floor(seconds / 86_400)
+  const hours = Math.floor((seconds % 86_400) / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  if (days > 0 || hours > 0 || minutes > 0) {
+    return formatDurationParts({ days, hours, minutes }, [locale])
+  }
+  return formatDurationParts({ seconds }, [locale])
 }
 
 export interface GroupTotals extends TransferHistoryBytes {

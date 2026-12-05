@@ -79,7 +79,7 @@ import { Section } from "@/components/kit/Section"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import i18n from "@/i18n"
-import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { formatDurationParts, formatRelativeTime } from "@/lib/dateTimeUtils"
 import { api } from "@/lib/api"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
 import { useIncognito, type IncognitoView } from "@/lib/incognito"
@@ -1393,13 +1393,13 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
 }
 
 function formatDuration(ms: number): string {
-  if (ms < 1000) return "<1s"
+  if (ms < 1000) return `<${formatDurationParts({ seconds: 1 })}`
   const seconds = Math.floor(ms / 1000)
-  if (seconds < 60) return `${seconds}s`
+  if (seconds < 60) return formatDurationParts({ seconds })
   const minutes = Math.floor(seconds / 60)
   const remainingSeconds = seconds % 60
-  if (minutes < 60) return `${minutes}m ${remainingSeconds}s`
+  if (minutes < 60) return formatDurationParts({ minutes, seconds: remainingSeconds })
   const hours = Math.floor(minutes / 60)
   const remainingMinutes = minutes % 60
-  return `${hours}h ${remainingMinutes}m`
+  return formatDurationParts({ hours, minutes: remainingMinutes })
 }

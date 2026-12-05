@@ -613,25 +613,7 @@
     "na": "N/D",
     "justNow": "Agora mesmo",
     "today": "Hoje",
-    "yesterday": "Ontem",
-    "past": "há {{value}}",
-    "future": "em {{value}}",
-    "units": {
-      "second_one": "{{count}} segundo",
-      "second_other": "{{count}} segundos",
-      "minute_one": "{{count}} minuto",
-      "minute_other": "{{count}} minutos",
-      "hour_one": "{{count}} hora",
-      "hour_other": "{{count}} horas",
-      "day_one": "{{count}} dia",
-      "day_other": "{{count}} dias",
-      "week_one": "{{count}} semana",
-      "week_other": "{{count}} semanas",
-      "month_one": "{{count}} mês",
-      "month_other": "{{count}} meses",
-      "year_one": "{{count}} ano",
-      "year_other": "{{count}} anos"
-    }
+    "yesterday": "Ontem"
   },
   "dataUnits": {
     "byte": {

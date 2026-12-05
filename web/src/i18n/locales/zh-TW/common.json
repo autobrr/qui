@@ -604,18 +604,7 @@
     "na": "N/A",
     "justNow": "剛剛",
     "today": "今天",
-    "yesterday": "昨天",
-    "past": "{{value}}前",
-    "future": "{{value}}後",
-    "units": {
-      "second_other": "{{count}} 秒",
-      "minute_other": "{{count}} 分鐘",
-      "hour_other": "{{count}} 小時",
-      "day_other": "{{count}} 天",
-      "week_other": "{{count}} 週",
-      "month_other": "{{count}} 個月",
-      "year_other": "{{count}} 年"
-    }
+    "yesterday": "昨天"
   },
   "dataUnits": {
     "byte": {

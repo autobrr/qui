@@ -17,7 +17,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSearchHistory } from "@/hooks/useSearchHistory"
-import { formatRelativeTime, formatTimeHMS } from "@/lib/dateTimeUtils"
+import { formatDurationMs, formatRelativeTime } from "@/lib/dateTimeUtils"
 import { indexerWaitText } from "@/lib/indexer-wait"
 import { cn } from "@/lib/utils"
 import type { SearchHistoryEntry } from "@/types"
@@ -163,8 +163,6 @@ const STATUS_LABEL_KEY: Record<SearchHistoryEntry["status"], string> = {
   skipped: "indexers.searchHistory.detail.statusSkipped",
 }
 
-const formatDuration = (ms: number, digits: number) => ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(digits)}s`
-
 interface EntryLabels {
   status: string
   priority: string
@@ -174,7 +172,7 @@ interface EntryLabels {
 
 export function SearchHistoryPanel() {
   const { t } = useTranslation("settings")
-  const { formatISOTimestamp } = useDateTimeFormatters()
+  const { formatISOTimestamp, formatTimeOnly } = useDateTimeFormatters()
   useActivityStream(true)
   const query = useSearchHistory({ limit: 50, enabled: true, refetchInterval: false })
   const [showAll, setShowAll] = useState(false)
@@ -215,7 +213,7 @@ export function SearchHistoryPanel() {
       detail: entry.status !== "success" && !waitText && entry.errorMessage
         ? <TruncatedText wrap className="line-clamp-2 text-xs text-destructive [overflow-wrap:anywhere]">{entry.errorMessage}</TruncatedText>
         : undefined,
-      expand: <HistoryDetail entry={entry} labels={labels} />,
+      expand: <HistoryDetail entry={entry} labels={labels} formatTimeOnly={formatTimeOnly} />,
     }
   }
 
@@ -252,7 +250,7 @@ export function SearchHistoryPanel() {
   )
 }
 
-function HistoryDetail({ entry, labels }: { entry: SearchHistoryEntry; labels: EntryLabels }) {
+function HistoryDetail({ entry, labels, formatTimeOnly }: { entry: SearchHistoryEntry; labels: EntryLabels; formatTimeOnly: (timestamp: number, includeSeconds?: boolean) => string }) {
   const { t } = useTranslation("settings")
   const params = entry.params ? transformParams(entry.params, t) : []
   const facts: (Fact | false | undefined)[] = [
@@ -269,10 +267,10 @@ function HistoryDetail({ entry, labels }: { entry: SearchHistoryEntry; labels: E
     entry.searchMode ? { label: t("indexers.searchHistory.detail.mode"), value: entry.searchMode, mono: true } : undefined,
     labels.contentType ? { label: t("indexers.searchHistory.detail.type"), value: labels.contentType } : undefined,
     { label: t("indexers.searchHistory.detail.priority"), value: labels.priority },
-    { label: t("indexers.searchHistory.detail.duration"), value: formatDuration(entry.durationMs, 2) },
+    { label: t("indexers.searchHistory.detail.duration"), value: formatDurationMs(entry.durationMs, 2) },
     {
       label: t("indexers.searchHistory.detail.finished"),
-      value: formatTimeHMS(new Date(entry.completedAt)),
+      value: formatTimeOnly(Math.floor(Date.parse(entry.completedAt) / 1000), true),
       hint: t("indexers.searchHistory.detail.job", { id: entry.jobId }),
     },
   ]

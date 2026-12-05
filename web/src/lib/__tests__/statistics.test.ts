@@ -260,7 +260,7 @@ describe("labelledGaps", () => {
 describe("formatGapLength", () => {
   it("names the units in the language of the page", () => {
     expect(formatGapLength(5400, "en")).toBe("1h 30m")
-    expect(formatGapLength(5400, "zh-CN")).toBe("1小时 30分钟")
+    expect(formatGapLength(5400, "zh-CN")).toBe("1小时30分钟")
     expect(formatGapLength(30, "en")).toBe("30s")
   })
 })

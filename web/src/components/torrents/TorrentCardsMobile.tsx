@@ -85,7 +85,7 @@ import { usePersistedGroupCopies } from "@/hooks/usePersistedGroupCopies"
 import { usePersistedCompactViewState, type ViewMode } from "@/hooks/usePersistedCompactViewState"
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { withSortedField } from "@/lib/copy-groups"
-import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { formatDurationParts, formatRelativeTime } from "@/lib/dateTimeUtils"
 import { type IncognitoView, useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { formatSpeedWithUnit, useSpeedUnits, type SpeedUnit } from "@/lib/speedUnits"
 import { unitLabel } from "@/lib/unit-format"
@@ -124,14 +124,14 @@ function formatEta(seconds: number): string {
 
   if (hours > 24) {
     const days = Math.floor(hours / 24)
-    return `${days}d`
+    return formatDurationParts({ days })
   }
 
   if (hours > 0) {
-    return `${hours}h ${minutes}m`
+    return formatDurationParts({ hours, minutes })
   }
 
-  return `${minutes}m`
+  return formatDurationParts({ minutes })
 }
 
 function shallowEqualTrackerIcons(

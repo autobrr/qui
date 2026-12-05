@@ -26,7 +26,8 @@ import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { previewRowCount } from "@/lib/delete-wait"
 import { useIncognito } from "@/lib/incognito"
 import { getStateLabel } from "@/lib/torrent-state-utils"
-import { cn, formatBytes, formatDurationCompact, getRatioColor } from "@/lib/utils"
+import { formatNarrowAge } from "@/lib/dateTimeUtils"
+import { cn, formatBytes, getRatioColor } from "@/lib/utils"
 import type { AutomationPreviewResult, AutomationPreviewTorrent, PreviewView, RuleCondition } from "@/types"
 import { Download, Loader2 } from "lucide-react"
 import { useId, useMemo } from "react"
@@ -162,7 +163,7 @@ function createDynamicColumns(
       triggerFields: ["ADDED_ON", "ADDED_ON_AGE"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground whitespace-nowrap">
-          {formatDurationCompact(Math.floor(Date.now() / 1000) - torrent.addedOn)}
+          {formatNarrowAge(Date.now() - torrent.addedOn * 1000)}
         </span>
       ),
     },
@@ -173,7 +174,7 @@ function createDynamicColumns(
       triggerFields: ["COMPLETION_ON", "COMPLETION_ON_AGE"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground whitespace-nowrap">
-          {torrent.completionOn > 0 ? formatDurationCompact(Math.floor(Date.now() / 1000) - torrent.completionOn) : "-"}
+          {torrent.completionOn > 0 ? formatNarrowAge(Date.now() - torrent.completionOn * 1000) : "-"}
         </span>
       ),
     },
@@ -184,7 +185,7 @@ function createDynamicColumns(
       triggerFields: ["LAST_ACTIVITY", "LAST_ACTIVITY_AGE"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground whitespace-nowrap">
-          {torrent.lastActivity > 0 ? formatDurationCompact(Math.floor(Date.now() / 1000) - torrent.lastActivity) : "-"}
+          {torrent.lastActivity > 0 ? formatNarrowAge(Date.now() - torrent.lastActivity * 1000) : "-"}
         </span>
       ),
     },
@@ -195,7 +196,7 @@ function createDynamicColumns(
       triggerFields: ["TIME_ACTIVE"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground whitespace-nowrap">
-          {formatDurationCompact(torrent.timeActive)}
+          {formatNarrowAge(torrent.timeActive * 1000)}
         </span>
       ),
     },
@@ -433,7 +434,7 @@ export function WorkflowPreviewDialog({
                         {torrent.ratio === -1 ? "∞" : torrent.ratio.toFixed(2)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-muted-foreground">
-                        {formatDurationCompact(torrent.seedingTime)}
+                        {formatNarrowAge(torrent.seedingTime * 1000)}
                       </TableCell>
                       {showDeleteWhen && <TableCell><DeleteWhenCell waitsUntil={torrent.waitsUntil} /></TableCell>}
                       {showScoreColumn && (

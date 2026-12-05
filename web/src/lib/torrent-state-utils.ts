@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { formatDurationParts } from "@/lib/dateTimeUtils"
 import type { TFunction } from "i18next"
 
 export function getStateLabel(state: string, t: TFunction): string {
@@ -22,17 +23,17 @@ export function formatReannounceIn(state: string, seconds: number | undefined, t
   const hours = Math.floor(minutes / 60)
 
   if (minutes < 1) {
-    return "< 1m"
+    return `< ${formatDurationParts({ minutes: 1 })}`
   }
 
   if (hours < 1) {
-    return `${minutes}m`
+    return formatDurationParts({ minutes })
   }
 
   const remainingMinutes = minutes % 60
   if (remainingMinutes === 0) {
-    return `${hours}h`
+    return formatDurationParts({ hours })
   }
 
-  return `${hours}h ${remainingMinutes}m`
+  return formatDurationParts({ hours, minutes: remainingMinutes })
 }

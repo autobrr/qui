@@ -12,7 +12,7 @@ import {
   TooltipTrigger
 } from "@/components/ui/tooltip"
 import type { IncognitoView } from "@/lib/incognito"
-import { formatTimestamp as formatStoredTimestamp, isNeverCompletedTimestamp } from "@/lib/dateTimeUtils"
+import { formatDuration, formatDurationParts, formatTimestamp as formatStoredTimestamp, isNeverCompletedTimestamp } from "@/lib/dateTimeUtils"
 import { formatSpeedWithUnit, type SpeedUnit } from "@/lib/speedUnits"
 import { formatReannounceIn, getStateLabel } from "@/lib/torrent-state-utils"
 import {
@@ -22,7 +22,7 @@ import {
 } from "@/lib/tracker-customizations"
 import { getStatusBadgeProps, SELECT_COLUMN_WIDTH, TRACKER_HEALTH_DISPLAY, type TrackerHealth } from "@/lib/torrent-table/row-display"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
-import { cn, formatBytes, formatDuration, getRatioColor } from "@/lib/utils"
+import { cn, formatBytes, getRatioColor } from "@/lib/utils"
 import type { CrossInstanceTorrent, Torrent } from "@/types"
 import type { CellContext } from "@tanstack/react-table"
 import type { TorrentTableColumnDef, TorrentTableFeatures } from "./tanstackTableFeatures"
@@ -55,18 +55,18 @@ function formatEta(seconds: number): string {
 
   if (hours > 24) {
     const days = Math.floor(hours / 24)
-    return `${days}d ${hours % 24}h`
+    return formatDurationParts({ days, hours: hours % 24 })
   }
 
   if (hours > 0) {
-    return `${hours}h ${minutes}m`
+    return formatDurationParts({ hours, minutes })
   }
 
   if (minutes > 0) {
-    return `${minutes}m ${secs}s`
+    return formatDurationParts({ minutes, seconds: secs })
   }
 
-  return `${secs}s`
+  return formatDurationParts({ seconds: secs })
 }
 
 function calculateMinWidth(text: string, padding: number = 48): number {

@@ -613,25 +613,7 @@
     "na": "N/D",
     "justNow": "Ara mateix",
     "today": "Avui",
-    "yesterday": "Ahir",
-    "past": "fa {{value}}",
-    "future": "d'aquí a {{value}}",
-    "units": {
-      "second_one": "{{count}} segon",
-      "second_other": "{{count}} segons",
-      "minute_one": "{{count}} minut",
-      "minute_other": "{{count}} minuts",
-      "hour_one": "{{count}} hora",
-      "hour_other": "{{count}} hores",
-      "day_one": "{{count}} dia",
-      "day_other": "{{count}} dies",
-      "week_one": "{{count}} setmana",
-      "week_other": "{{count}} setmanes",
-      "month_one": "{{count}} mes",
-      "month_other": "{{count}} mesos",
-      "year_one": "{{count}} any",
-      "year_other": "{{count}} anys"
-    }
+    "yesterday": "Ahir"
   },
   "dataUnits": {
     "byte": {
