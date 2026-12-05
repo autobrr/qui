@@ -901,6 +901,9 @@ func describeRunResult(result *models.CrossSeedRunResult) {
 	reason := runresult.Parse(result.Status)
 	result.Class = string(reason.Class())
 	result.Reason = reason.Code()
+	if reason.Code() == runresult.Unknown && result.Message == "" {
+		result.Message = result.Status
+	}
 }
 
 func describeRuns(runs ...*models.CrossSeedRun) {

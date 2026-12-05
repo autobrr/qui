@@ -115,15 +115,16 @@ func (r *rssRunRig) runContext(runCtx context.Context, opts AutomationRunOptions
 }
 
 type rssRunRow struct {
-	Title  string
-	Class  string
-	Reason string
+	Title   string
+	Class   string
+	Reason  string
+	Success bool
 }
 
 func rssRunRows(run *models.CrossSeedRun) []rssRunRow {
 	rows := make([]rssRunRow, 0, len(run.Results))
 	for _, result := range run.Results {
-		rows = append(rows, rssRunRow{Title: result.Title, Class: result.Class, Reason: result.Reason})
+		rows = append(rows, rssRunRow{Title: result.Title, Class: result.Class, Reason: result.Reason, Success: result.Success})
 	}
 	return rows
 }
@@ -206,7 +207,7 @@ func TestRSSRunCountsEachFailedInstanceResult(t *testing.T) {
 	run := rig.run(AutomationRunOptions{})
 
 	require.Equal(t, []rssRunRow{
-		{Title: matched, Class: "added", Reason: "added"},
+		{Title: matched, Class: "added", Reason: "added", Success: true},
 		{Title: matched, Class: "failed", Reason: "hardlink_error"},
 		{Title: matched, Class: "stranded", Reason: "alignment_failed"},
 	}, rssRunRows(run))
@@ -245,6 +246,7 @@ func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {
 		{Status: "skipped"},
 		{Status: "no_result"},
 		{Status: "a_status_from_a_newer_qui"},
+		{Status: "another_status_from_a_newer_qui", Message: "its own detail"},
 	}
 	_, err = rig.store.UpdateRun(ctx, run)
 	require.NoError(t, err)
@@ -252,15 +254,16 @@ func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {
 	runs, err := rig.service.ListAutomationRuns(ctx, 1, 0)
 	require.NoError(t, err)
 
-	got := make([][3]string, 0, len(runs[0].Results))
+	got := make([][4]string, 0, len(runs[0].Results))
 	for _, result := range runs[0].Results {
-		got = append(got, [3]string{result.Status, result.Class, result.Reason})
+		got = append(got, [4]string{result.Status, result.Class, result.Reason, result.Message})
 	}
-	require.Equal(t, [][3]string{
-		{"no_match", "skipped", "no_match"},
-		{"dry-run", "skipped", "would_add"},
-		{"skipped", "skipped", "season_pack_cooldown"},
-		{"no_result", "skipped", "no_instance"},
-		{"a_status_from_a_newer_qui", "failed", "unknown"},
+	require.Equal(t, [][4]string{
+		{"no_match", "skipped", "no_match", ""},
+		{"dry-run", "skipped", "would_add", ""},
+		{"skipped", "skipped", "season_pack_cooldown", ""},
+		{"no_result", "skipped", "no_instance", ""},
+		{"a_status_from_a_newer_qui", "failed", "unknown", "a_status_from_a_newer_qui"},
+		{"another_status_from_a_newer_qui", "failed", "unknown", "its own detail"},
 	}, got)
 }

@@ -55,7 +55,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
       </CollapsibleTrigger>
       {hasResults && (
         <CollapsibleContent>
-          <div className="pl-5 pr-2 py-2 space-y-2 border-l-2 border-muted ml-1.5 mt-1 max-h-48 overflow-y-auto">
+          <div className="@container pl-5 pr-2 py-2 space-y-2 border-l-2 border-muted ml-1.5 mt-1 max-h-48 overflow-y-auto">
             {groups.map(group => (
               <section key={group.resultClass} className="space-y-1 border-t border-border/50 pt-2">
                 <h4 className="text-10 text-muted-foreground font-medium">{t("runResult.group", { name: t(runResultClassKey(group.resultClass)) })}</h4>
@@ -63,14 +63,16 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
                   const label = instanceLabel(result)
                   const variant = runResultBadgeVariant(result.class)
                   return (
-                    <div key={`${group.resultClass}-${result.instanceId}-${i}`} className="flex items-start gap-2 text-xs">
-                      {label && (
-                        <Badge variant={variant} size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{label}</TruncatedText></Badge>
-                      )}
-                      {result.indexerName && (
-                        <Badge variant={label ? "secondary" : variant} size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
-                      )}
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <div key={`${group.resultClass}-${result.instanceId}-${i}`} className="flex flex-wrap items-start gap-x-2 gap-y-1 text-xs">
+                      <div className="flex min-w-0 gap-2 @lg:min-w-46">
+                        {label && (
+                          <Badge variant={variant} size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{label}</TruncatedText></Badge>
+                        )}
+                        {result.indexerName && (
+                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
+                        )}
+                      </div>
+                      <div className="flex min-w-0 grow basis-full flex-col gap-0.5 @lg:basis-48">
                         {result.title && (
                           <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: "", name: result.title })}</TruncatedText>
                         )}

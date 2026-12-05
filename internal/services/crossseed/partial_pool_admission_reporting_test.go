@@ -533,6 +533,11 @@ func TestExtractSuccessMessageFallbackAndFailureClassification(t *testing.T) {
 	require.Equal(t, manual, extractFailureMessage(results, "Indexer"))
 }
 
+func TestExtractFailureMessageUsesTheStatusWhenNoMessageExplainsIt(t *testing.T) {
+	require.Equal(t, "no_save_path", extractFailureMessage([]InstanceCrossSeedResult{{Status: runresult.NoSavePath}}, "Indexer"))
+	require.Equal(t, "no instances accepted torrent via Indexer", extractFailureMessage([]InstanceCrossSeedResult{{}}, "Indexer"))
+}
+
 func TestBoundAnnouncementStopsAfterPartialPoolRegistrationFailure(t *testing.T) {
 	manual := "qBittorrent added torrent, but pooled registration failed; torrent remains stopped for manual intervention"
 	calls := 0

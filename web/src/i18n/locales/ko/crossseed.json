@@ -781,7 +781,7 @@
       "unsafePieces": "추가 파일이 조각을 공유함",
       "contentMismatch": "내용이 다름",
       "seasonPackCooldown": "시즌 팩 대기 시간 대기 중",
-      "wouldAdd": "추가될 예정",
+      "wouldAdd": "실제 실행 시 추가됨",
       "noInstance": "받을 수 있는 인스턴스 없음",
       "alignmentFailed": "이름 변경 실패",
       "pauseFailed": "일시 정지 실패",

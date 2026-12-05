@@ -20,7 +20,8 @@ type Reason struct {
 	raw    string
 }
 
-const unknownCode = "unknown"
+// Unknown is the code of a reason that this version does not know.
+const Unknown = "unknown"
 
 var known = map[string]Reason{}
 
@@ -31,7 +32,7 @@ func declare(code string, class Class) Reason {
 func declareStored(code, stored string, class Class) Reason {
 	r := Reason{code: code, class: class, stored: stored}
 	for _, name := range []string{code, stored} {
-		if prior, taken := known[name]; (taken && prior != r) || name == unknownCode {
+		if prior, taken := known[name]; (taken && prior != r) || name == Unknown {
 			panic("runresult: reason code declared twice: " + name)
 		}
 		known[name] = r
@@ -85,7 +86,7 @@ func Parse(code string) Reason {
 
 func (r Reason) Code() string {
 	if r.code == "" {
-		return unknownCode
+		return Unknown
 	}
 	return r.code
 }
