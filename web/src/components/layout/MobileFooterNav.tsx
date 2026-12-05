@@ -4,6 +4,7 @@
  */
 
 import { openCommandPalette } from "@/components/command-palette/open"
+import { IncognitoMenuItem } from "@/components/layout/IncognitoToggle"
 import { LanguageMenuItems } from "@/components/layout/LanguageMenuItems"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
 import { NAV_ITEMS } from "@/components/layout/navigation"
@@ -273,6 +274,7 @@ export function MobileFooterNav() {
               <Palette className="h-4 w-4" />
               {t("nav.appearance")}
             </DropdownMenuItem>
+            <IncognitoMenuItem />
 
             <DropdownMenuSeparator />
             <DropdownMenuLabel className={groupLabelClassName}>{t("mobileNav.groupApp")}</DropdownMenuLabel>
