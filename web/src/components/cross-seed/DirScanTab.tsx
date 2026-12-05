@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import { formatCount, formatDecimal } from "@/lib/utils"
+import { formatCount } from "@/lib/utils"
 import {
   AlertTriangle,
   CheckCircle2,
@@ -943,7 +943,7 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
           <Disclosure
             title={t("dirScan.settingsDialog.advanced")}
             summary={t("dirScan.settingsDialog.advancedSummary", {
-              tolerance: Number.isFinite(Number(form.sizeTolerancePercent)) ? formatDecimal(Number(form.sizeTolerancePercent), Number(form.sizeTolerancePercent) % 1 === 0 ? 0 : 1) : form.sizeTolerancePercent,
+              tolerance: Number.isFinite(Number(form.sizeTolerancePercent)) ? formatCount(Number(form.sizeTolerancePercent)) : form.sizeTolerancePercent,
               max: Number.isFinite(Number(form.maxSearcheesPerRun)) ? formatCount(Number(form.maxSearcheesPerRun)) : form.maxSearcheesPerRun,
             })}
           >

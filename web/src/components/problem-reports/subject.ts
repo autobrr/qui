@@ -6,7 +6,7 @@
 import type { TFunction } from "i18next"
 
 import { gazelleLookupTextKey } from "@/lib/gazelle-lookup"
-import { formatCount, formatDecimal } from "@/lib/utils"
+import { formatCount } from "@/lib/utils"
 import type { ProblemReportFacts, ProblemReportMatchPolicy, ProblemReportNoticeFacts, ProblemReportPayload, ProblemReportSearchScope, ProblemReportSubject, SystemNotice } from "@/types"
 
 // i18n-namespace: common
@@ -80,7 +80,7 @@ export function searchFactRows(facts: ProblemReportFacts, t: TFunction<"common">
   if (matchPolicy) {
     rows.push({
       label: t("problemReports.facts.matchPolicy"),
-      value: t("problemReports.facts.sizeTolerance", { percent: formatDecimal(matchPolicy.sizeTolerancePercent, matchPolicy.sizeTolerancePercent % 1 === 0 ? 0 : 1) }),
+      value: t("problemReports.facts.sizeTolerance", { percent: formatCount(matchPolicy.sizeTolerancePercent) }),
       lines: policyKeys(matchPolicy).map((key) => t(key)),
     })
   }
