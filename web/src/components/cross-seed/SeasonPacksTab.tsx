@@ -252,7 +252,6 @@ export function SeasonPacksTab({ settings, unsavedRef }: { settings: CrossSeedAu
                   />
                 </div>
                 <SourceTagsField
-                  id="season-pack-tags"
                   suggestions={[{ label: t("rules.tagging.tagSeasonPack"), value: "season-pack" }]}
                   selected={form.seasonPackTags}
                   onChange={seasonPackTags => setForm(prev => ({ ...prev, seasonPackTags }))}
