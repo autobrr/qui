@@ -12,11 +12,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { StreamState } from "@/contexts/SyncStreamContext"
+import { saveCachedDashboardStats } from "@/lib/boot-cache"
 import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/client-settings"
 import { stubPhone } from "@/test/stubPhone"
 import { createDashboardStatsFallbackQueryKey } from "@/lib/dashboard-stream"
 import { STREAM_ERROR_DISCONNECTED } from "@/lib/sync-stream-state"
-import type { InstanceResponse } from "@/types"
+import type { InstanceResponse, TorrentResponse, TorrentStats } from "@/types"
 
 const mocks = vi.hoisted(() => ({
   state: undefined as unknown as StreamState,
@@ -172,6 +173,60 @@ describe("Dashboard header", () => {
     )
 
     expect(screen.queryByRole("button", { name: /incognito mode/i })).toBeNull()
+    client.clear()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe("Dashboard boot-cache hydration", () => {
+  it("suppresses the fallback status icon until fallback polling answers", async () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    seedAndMarkReady({})
+    const cachedStats: TorrentStats = {
+      total: 5,
+      downloading: 0,
+      seeding: 5,
+      paused: 0,
+      error: 0,
+      totalDownloadSpeed: 0,
+      totalUploadSpeed: 0,
+      totalSize: 1024,
+      totalSeedingSize: 1024,
+      uniqueSize: 1024,
+      uniqueSeedingSize: 1024,
+    }
+    saveCachedDashboardStats({ 1: { stats: cachedStats } })
+
+    let resolveFallback!: (value: TorrentResponse) => void
+    mocks.getTorrents.mockImplementation(
+      () => new Promise<TorrentResponse>(resolve => { resolveFallback = resolve })
+    )
+    mocks.state = { connected: false, initialized: false, dataStalled: false, error: null, retrying: false, retryAttempt: 0 }
+    mocks.instances = [{ ...instances[0], connected: true }]
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+    render(
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <Dashboard />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </RouterContextProvider>
+    )
+
+    expect(screen.queryByRole("img", { name: "Refreshing dashboard stats" })).toBeNull()
+
+    await act(async () => {
+      resolveFallback({ torrents: [], total: 5, stats: cachedStats })
+    })
+
+    await waitFor(() => {
+      expect(screen.getByRole("img", { name: "Refreshing dashboard stats" })).toBeTruthy()
+    })
+
     client.clear()
     vi.unstubAllGlobals()
   })

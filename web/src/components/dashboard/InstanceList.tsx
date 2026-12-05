@@ -141,7 +141,7 @@ function DataStatus({ d }: { d: DashboardInstanceStats }) {
     streamError: d.streamError,
     fallbackActive: d.isDashboardStatsFallbackActive,
     cacheMetadata: d.cacheMetadata,
-    isFirstLoad: d.isLoading && !d.stats,
+    isFirstLoad: (d.isLoading && !d.stats) || Boolean(d.isBootHydrated),
     streamConnected: d.streamConnected,
   })
   const status = kind === "error"
@@ -155,7 +155,7 @@ function DataStatus({ d }: { d: DashboardInstanceStats }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild openOnTap="only">
-        <span role="img" aria-label={status.label} className="shrink-0">
+        <span role="img" aria-label={status.label} className={cn("shrink-0", kind === "fallback" && "animate-appear")}>
           <status.Icon className={cn("size-3.5", status.className)} aria-hidden="true" />
         </span>
       </TooltipTrigger>
