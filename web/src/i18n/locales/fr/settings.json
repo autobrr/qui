@@ -388,8 +388,8 @@
     },
     "emptyTitle": "Aucune cible de notification pour l'instant",
     "emptyDescription": "Ajoutez-en une pour recevoir des alertes sur Discord, Telegram, Notifiarr ou un autre service Shoutrrr.",
-    "eventSummary_one": "{{selected}} événement sur {{total}}",
-    "eventSummary_other": "{{selected}} événements sur {{total}}",
+    "eventSummary_one": "{{selected}} sur {{total}} événement",
+    "eventSummary_other": "{{selected}} sur {{total}} événements",
     "actions": {
       "sendTest": "Envoyer un test"
     }
@@ -593,8 +593,8 @@
       "groupCount": "{{shown}} sur {{total}}",
       "groupsLocked": "Effacez la recherche pour utiliser les cases des groupes.",
       "inUse": "Actif",
-      "summary_one": "{{shown}} thème sur {{total}} dans le menu",
-      "summary_other": "{{shown}} thèmes sur {{total}} dans le menu",
+      "summary_one": "{{shown}} sur {{total}} thème dans le menu",
+      "summary_other": "{{shown}} sur {{total}} thèmes dans le menu",
       "reset": "Rétablir les valeurs par défaut",
       "undo": "Annuler la réinitialisation",
       "done": "Terminé"
@@ -909,8 +909,8 @@
       "capsSynced": "Capacités synchronisées depuis le backend",
       "failedToSyncCaps": "Échec de la synchronisation des caps",
       "testFailed": "Échec du test de connexion",
-      "testingProgress_one": "{{done}} indexeur testé sur {{count, number}}...",
-      "testingProgress_other": "{{done}} indexeurs testés sur {{count, number}}..."
+      "testingProgress_one": "{{done}} sur {{count, number}} indexeur testé...",
+      "testingProgress_other": "{{done}} sur {{count, number}} indexeurs testés..."
     },
     "priorityLabels": {
       "interactive": "Interactive",

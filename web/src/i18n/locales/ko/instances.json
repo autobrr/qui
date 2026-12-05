@@ -1529,7 +1529,6 @@
         "categoryPrefix": "이 규칙은 다음을 이동합니다",
         "torrents_other": "토렌트 {{count, number}}개",
         "and": "및",
-        "crossSeeds": "cross-seed {{count, number}}개",
         "crossSeeds_other": "cross-seed {{count, number}}개",
         "toCategory": "다음 카테고리로",
         "waitingSummary_other": "토렌트 {{count, number}}개는 등록되지 않은 기간이 아직 부족하므로 이 규칙은 아직 삭제하지 않습니다."
@@ -1594,9 +1593,7 @@
         "actionFallback": "알 수 없는 작업 ({{action}})",
         "summary": {
           "tagsChangedBoth": "{{added}}개 태그될 예정, {{removed}}개 태그 해제될 예정",
-          "tagsAdded": "{{count, number}}개 태그될 예정",
           "tagsAdded_other": "{{count, number}}개 태그될 예정",
-          "tagsRemoved": "{{count, number}}개 태그 해제될 예정",
           "tagsRemoved_other": "{{count, number}}개 태그 해제될 예정",
           "noTagChanges": "태그 변경 없음",
           "categoryChanged_other": "토렌트 {{count, number}}개가 카테고리를 변경합니다",

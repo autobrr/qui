@@ -1209,8 +1209,8 @@
         "torrents_one": "{{count, number}} torrent",
         "torrents_other": "{{count, number}} torrents",
         "and": "i",
-        "crossSeeds": "{{count, number}} cross-seed",
-        "crossSeeds_other": "{{count, number}} cross-seed",
+        "crossSeeds_one": "{{count, number}} cross-seed",
+        "crossSeeds_other": "{{count, number}} cross-seeds",
         "toCategory": "a la categoria",
         "waitingSummary_one": "{{count, number}} torrent encara no porta prou temps sense registrar, així que aquesta regla encara no l'elimina.",
         "waitingSummary_other": "{{count, number}} torrents encara no porten prou temps sense registrar, així que aquesta regla encara no els elimina."
@@ -1270,9 +1270,9 @@
         "actionFallback": "Acció desconeguda ({{action}})",
         "summary": {
           "tagsChangedBoth": "{{added}} s'etiquetarien i {{removed}} es desetiquetarien",
-          "tagsAdded": "{{count, number}} s'etiquetaria",
+          "tagsAdded_one": "{{count, number}} s'etiquetaria",
           "tagsAdded_other": "{{count, number}} s'etiquetarien",
-          "tagsRemoved": "{{count, number}} es desetiquetaria",
+          "tagsRemoved_one": "{{count, number}} es desetiquetaria",
           "tagsRemoved_other": "{{count, number}} es desetiquetarien",
           "noTagChanges": "Cap canvi d'etiquetes",
           "categoryChanged_one": "{{count, number}} torrent canviaria de categoria",

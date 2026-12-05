@@ -135,7 +135,7 @@ export function SearchForm(props: SearchFormProps) {
                 {t("form.indexers")}
                 {indexersPending ? <Skeleton className="h-4 w-5" /> : (
                   <span className="rounded bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">
-                    {allIndexers ? indexers.length : t("form.indexerCount", { selected: formatCount(selectedIndexerIds.size), total: formatCount(indexers.length) })}
+                    {allIndexers ? formatCount(indexers.length) : t("form.indexerCount", { selected: formatCount(selectedIndexerIds.size), total: formatCount(indexers.length) })}
                   </span>
                 )}
               </Button>

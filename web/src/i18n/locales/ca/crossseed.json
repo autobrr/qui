@@ -155,7 +155,7 @@
     "resultsDetail": "{{added}} amb cross-seed / {{skipped}} omesos / {{failed}} fallits",
     "crossSeedsAdded": "Cross-seed afegits:",
     "crossSeedsAddedBadge_one": "+{{count, number}} cross-seed",
-    "crossSeedsAddedBadge_other": "+{{count, number}} cross-seed",
+    "crossSeedsAddedBadge_other": "+{{count, number}} cross-seeds",
     "dueCandidatesHelp": "Un candidat pendent és un torrent, o un grup de temporada, que encara necessita una cerca. El temps d'espera i l'historial de cerques de cada indexador van retirant candidats, de manera que els mateixos filtres donen un total més petit a cada execució posterior.",
     "started": "Iniciada:",
     "estCompletion": "Fi previst:",

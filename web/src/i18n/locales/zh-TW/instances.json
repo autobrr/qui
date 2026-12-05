@@ -1529,7 +1529,6 @@
         "categoryPrefix": "此規則將移動",
         "torrents_other": "{{count, number}} 個種子",
         "and": "和",
-        "crossSeeds": "{{count, number}} 個輔種",
         "crossSeeds_other": "{{count, number}} 個輔種",
         "toCategory": "到分類",
         "waitingSummary_other": "{{count, number}} 個種子未註冊的時間還不夠長，此規則暫不刪除它們。"
@@ -1594,9 +1593,7 @@
         "actionFallback": "未知操作（{{action}}）",
         "summary": {
           "tagsChangedBoth": "{{added}} 將被標記，{{removed}} 將被取消標記",
-          "tagsAdded": "{{count, number}} 將被標記",
           "tagsAdded_other": "{{count, number}} 將被標記",
-          "tagsRemoved": "{{count, number}} 將被取消標記",
           "tagsRemoved_other": "{{count, number}} 將被取消標記",
           "noTagChanges": "無標籤變更",
           "categoryChanged_other": "{{count, number}} 個種子將更改分類",

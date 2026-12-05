@@ -76,7 +76,7 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
           hash: torrent.hash,
           category: torrent.category,
         })), done => {
-          toast.loading(t("contextMenu.toast.exportingProgress", { done: Math.min(done, targets.length), total: targets.length }), { id: toastId })
+          toast.loading(t("contextMenu.toast.exportingProgress", { count: targets.length, done: formatCount(Math.min(done, targets.length)), total: formatCount(targets.length) }), { id: toastId })
         })
         triggerBrowserDownload(blob, filename || "qui-torrents.zip")
         toast.success(t("creationTasks.toast.downloadStarted"), { id: archiveToastId })

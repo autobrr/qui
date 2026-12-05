@@ -414,7 +414,7 @@
       "cacheDisabled": "Cache desativado",
       "manageCacheSettings": "Gerenciar configurações de cache",
       "ttlMinutes": "TTL {{ttl}} min",
-      "cachedSearches_one": "{{total}} busca em cache",
+      "cachedSearches_one": "Buscas em cache: {{total}}",
       "cachedSearches_other": "{{total}} buscas em cache",
       "lastUsed": "Último uso {{timestamp}}"
     },

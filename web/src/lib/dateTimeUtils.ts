@@ -391,6 +391,14 @@ export function formatDurationParts(
   return getUnitListFormatter(locales).format(parts)
 }
 
+export function formatCompactDuration(seconds: number): string {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0
+  if (total < 60) return formatDurationParts({ seconds: total })
+  if (total < 3600) return formatDurationParts({ minutes: Math.floor(total / 60) })
+  if (total < 86400) return formatDurationParts({ hours: Math.floor(total / 3600) })
+  return formatDurationParts({ days: Math.floor(total / 86400) })
+}
+
 export function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))
   if (total === 0) return formatNarrowUnit(0, "second")

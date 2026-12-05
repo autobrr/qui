@@ -187,7 +187,7 @@
     "addCountTo_one": "Adicionar {{count, number}} a {{name}}",
     "addCountTo_other": "Adicionar {{count, number}} a {{name}}"
   },
-  "historyMeta_one": "{{type}} · {{total}} resultado · {{timestamp}}",
+  "historyMeta_one": "{{type}} · Resultados: {{total}} · {{timestamp}}",
   "historyMeta_other": "{{type}} · {{total}} resultados · {{timestamp}}",
   "table": {
     "title": "Título",

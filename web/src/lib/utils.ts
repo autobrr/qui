@@ -40,7 +40,7 @@ export function formatCount(value: number, locale?: string): string {
   const key = activeLocale(locale)
   let formatter = countFormatters.get(key)
   if (!formatter) {
-    formatter = new Intl.NumberFormat(key)
+    formatter = new Intl.NumberFormat(key, { maximumFractionDigits: 20 })
     countFormatters.set(key, formatter)
   }
   return formatter.format(value)

@@ -1529,7 +1529,6 @@
         "categoryPrefix": "此规则将移动",
         "torrents_other": "{{count, number}} 个种子",
         "and": "和",
-        "crossSeeds": "{{count, number}} 个辅种",
         "crossSeeds_other": "{{count, number}} 个辅种",
         "toCategory": "到分类",
         "waitingSummary_other": "{{count, number}} 个种子未注册的时间还不够长，此规则暂不删除它们。"
@@ -1594,9 +1593,7 @@
         "actionFallback": "未知操作（{{action}}）",
         "summary": {
           "tagsChangedBoth": "{{added}} 将被标记，{{removed}} 将被取消标记",
-          "tagsAdded": "{{count, number}} 将被标记",
           "tagsAdded_other": "{{count, number}} 将被标记",
-          "tagsRemoved": "{{count, number}} 将被取消标记",
           "tagsRemoved_other": "{{count, number}} 将被取消标记",
           "noTagChanges": "无标签变更",
           "categoryChanged_other": "{{count, number}} 个种子将更改分类",

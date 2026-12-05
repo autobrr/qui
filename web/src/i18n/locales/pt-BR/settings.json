@@ -511,7 +511,7 @@
       "clear": "Limpar a visualização",
       "noEntriesMatch": "Nenhuma entrada corresponde ao filtro atual",
       "waiting": "Aguardando entradas de log...",
-      "showing_one": "Mostrando {{shown}} de {{total}} entrada ({{max}} {{mode}})",
+      "showing_one": "Mostrando {{shown}} de {{total}} ({{max}} {{mode}})",
       "showing_other": "Mostrando {{shown}} de {{total}} entradas ({{max}} {{mode}})",
       "maxLive": "máx",
       "maxPaused": "máx enquanto pausado",
@@ -1128,7 +1128,7 @@
       "searches_other": "{{total}} buscas",
       "noSearchesYet": "Nenhuma busca ainda",
       "source": "Origem: {{source}}",
-      "results_one": "{{total}} resultado",
+      "results_one": "Resultados: {{total}}",
       "results_other": "{{total}} resultados",
       "detail": {
         "release": "Lançamento",

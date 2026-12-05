@@ -11,7 +11,7 @@ import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { indexerWaitText } from "@/lib/indexer-wait"
 import { searchProgress, type WaitingIndexer } from "@/lib/search-progress"
 import { indexerActivityQuery } from "@/lib/search-queries"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { useQuery } from "@tanstack/react-query"
 import { Clock, Loader2, Pause } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -41,7 +41,7 @@ export function SearchProgressBar({ indexerIds }: { indexerIds: readonly number[
         <span className="tabular-nums">
           {progress.answered === null
             ? t("results.searching", { count: progress.total })
-            : t("results.progress", { answered: progress.answered, count: progress.total })}
+            : t("results.progress", { answered: formatCount(progress.answered), count: progress.total })}
         </span>
       </p>
       {shown.length > 0 && (

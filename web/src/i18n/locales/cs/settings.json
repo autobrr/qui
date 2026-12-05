@@ -1051,9 +1051,9 @@
       "toast": {
         "urlRequired": "Indexer URL je povinný",
         "basicAuthRequired": "Basic auth vyžaduje uživatelské jméno a heslo",
-        "discoveredWithExisting_one": "Nalezen {{total}} indexer ({{existing}} již existuje)",
-        "discoveredWithExisting_few": "Nalezeny {{total}} indexery ({{existing}} již existují)",
-        "discoveredWithExisting_other": "Nalezeno {{total}} indexerů ({{existing}} již existují)",
+        "discoveredWithExisting_one": "Nalezen {{total}} indexer (již existujících: {{existing}})",
+        "discoveredWithExisting_few": "Nalezeny {{total}} indexery (již existujících: {{existing}})",
+        "discoveredWithExisting_other": "Nalezeno {{total}} indexerů (již existujících: {{existing}})",
         "discovered_one": "Nalezen {{total}} indexer",
         "discovered_few": "Nalezeny {{total}} indexery",
         "discovered_other": "Nalezeno {{total}} indexerů",
