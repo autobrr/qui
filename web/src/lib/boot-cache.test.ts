@@ -11,7 +11,7 @@ import {
   readCachedInstances,
   readCachedLiveSamples,
   saveCachedInstances,
-  saveCachedLiveSamples,
+  saveCachedLiveSamples
 } from "./boot-cache"
 import { consumeBootPrefetch, setSignedInHint } from "./boot-prefetch"
 
@@ -22,27 +22,48 @@ const sampleInstance = (id: number, name: string): InstanceResponse => ({
   username: "admin",
   tlsSkipVerify: false,
   hasLocalFilesystemAccess: false,
+  capabilities: {
+    read: false,
+    identity: false,
+    trustedIdentity: false,
+    write: false,
+    content: false,
+  },
+  filesystemMode: "none",
   useHardlinks: false,
   hardlinkBaseDir: "",
-  hardlinkDirPreset: "",
+  hardlinkDirPreset: "flat",
   useReflinks: false,
   fallbackToRegularMode: false,
   isActive: true,
   connected: true,
   hasDecryptionError: false,
   sortOrder: 0,
+  reannounceSettings: {
+    enabled: false,
+    initialWaitSeconds: 7,
+    reannounceIntervalSeconds: 7,
+    maxAgeSeconds: 600,
+    maxRetries: 50,
+    aggressive: false,
+    monitorAll: false,
+    excludeCategories: false,
+    categories: [],
+    excludeTags: false,
+    tags: [],
+    excludeTrackers: false,
+    trackers: [],
+  },
 })
 
 const sampleLiveSamples: LiveSamples = {
-  slotMs: 1000,
-  windowMs: 60000,
-  samples: [{ t: 1, up: 100, down: 200 }],
+  now: "2026-12-05T12:00:00Z",
+  instances: [{ instanceId: 1, samples: [{ time: "2026-12-05T12:00:00Z", up: 100, down: 200 }] }],
 }
 
-declare global {
-  interface Window {
-    __QUI_BASE_URL__?: string
-  }
+function setBaseUrl(value?: string): void {
+  if (value === undefined) Reflect.deleteProperty(window, "__QUI_BASE_URL__")
+  else Reflect.set(window, "__QUI_BASE_URL__", value)
 }
 
 describe("boot-cache", () => {
@@ -50,7 +71,7 @@ describe("boot-cache", () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-12-05T12:00:00Z"))
     localStorage.clear()
-    window.__QUI_BASE_URL__ = "/"
+    setBaseUrl("/")
     delete window.__QUI_BOOT__
     setSignedInHint(true)
   })
@@ -58,23 +79,23 @@ describe("boot-cache", () => {
   afterEach(() => {
     vi.useRealTimers()
     localStorage.clear()
-    delete window.__QUI_BASE_URL__
+    setBaseUrl(undefined)
     delete window.__QUI_BOOT__
   })
 
   it("isolates cached snapshots across base URLs on the same origin", () => {
-    window.__QUI_BASE_URL__ = "/a/"
+    setBaseUrl("/a/")
     setSignedInHint(true)
     saveCachedInstances([sampleInstance(1, "Alpha")])
 
-    window.__QUI_BASE_URL__ = "/b/"
+    setBaseUrl("/b/")
     setSignedInHint(true)
     expect(readCachedInstances()).toBeUndefined()
 
     saveCachedInstances([sampleInstance(1, "Beta")])
     expect(readCachedInstances()?.[0]?.name).toBe("Beta")
 
-    window.__QUI_BASE_URL__ = "/a/"
+    setBaseUrl("/a/")
     expect(readCachedInstances()?.[0]?.name).toBe("Alpha")
   })
 

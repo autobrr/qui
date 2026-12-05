@@ -41,6 +41,10 @@ function isFreshSlice<T>(value: unknown, now: number): value is TimedSlice<T> {
   )
 }
 
+function readProperty(obj: object, key: string): unknown {
+  return key in obj ? Reflect.get(obj, key) : undefined
+}
+
 function readSnapshot(now = Date.now()): BootSnapshot | null {
   try {
     const key = bootCacheKey()
@@ -51,23 +55,26 @@ function readSnapshot(now = Date.now()): BootSnapshot | null {
       localStorage.removeItem(key)
       return null
     }
-    const record = parsed as Record<string, unknown>
     const fresh: BootSnapshot = {}
     let hasAny = false
-    if (isFreshSlice<InstanceResponse[]>(record.instances, now)) {
-      fresh.instances = record.instances
+    const instances = readProperty(parsed, "instances")
+    if (isFreshSlice<InstanceResponse[]>(instances, now)) {
+      fresh.instances = instances
       hasAny = true
     }
-    if (isFreshSlice<TransferHistoryInstance[]>(record.transferHistoryStatus, now)) {
-      fresh.transferHistoryStatus = record.transferHistoryStatus
+    const transferHistoryStatus = readProperty(parsed, "transferHistoryStatus")
+    if (isFreshSlice<TransferHistoryInstance[]>(transferHistoryStatus, now)) {
+      fresh.transferHistoryStatus = transferHistoryStatus
       hasAny = true
     }
-    if (isFreshSlice<LiveSamples>(record.liveSamples, now)) {
-      fresh.liveSamples = record.liveSamples
+    const liveSamples = readProperty(parsed, "liveSamples")
+    if (isFreshSlice<LiveSamples>(liveSamples, now)) {
+      fresh.liveSamples = liveSamples
       hasAny = true
     }
-    if (isFreshSlice<CachedDashboardStatsMap>(record.dashboardStats, now)) {
-      fresh.dashboardStats = record.dashboardStats
+    const dashboardStats = readProperty(parsed, "dashboardStats")
+    if (isFreshSlice<CachedDashboardStatsMap>(dashboardStats, now)) {
+      fresh.dashboardStats = dashboardStats
       hasAny = true
     }
     if (!hasAny) {
