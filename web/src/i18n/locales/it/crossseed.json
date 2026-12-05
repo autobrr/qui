@@ -173,7 +173,6 @@
     "indexers": {
       "placeholderAllEnabled": "Tutti gli indexer abilitati (lasciare vuoto per tutti)",
       "placeholderNoTorznabConfigured": "Nessun indexer Torznab configurato",
-      "helpNoTorznabConfigured": "Nessun indexer Torznab configurato.",
       "helpAllEnabledNonOpsRedQueried": "Tutti gli indexer Torznab non OPS/RED abilitati verranno interrogati. Gazelle controlla anche RED/OPS.",
       "helpAllEnabledTorznabQueried": "Tutti gli indexer Torznab abilitati verranno interrogati.",
       "helpSelectedQueried_one": "Solo {{count}} indexer selezionato verrà interrogato.",

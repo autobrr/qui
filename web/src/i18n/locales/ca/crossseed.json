@@ -173,7 +173,6 @@
     "indexers": {
       "placeholderAllEnabled": "Tots els indexadors activats (deixa-ho buit per a tots)",
       "placeholderNoTorznabConfigured": "No hi ha cap indexador de Torznab configurat",
-      "helpNoTorznabConfigured": "No hi ha cap indexador de Torznab configurat.",
       "helpAllEnabledNonOpsRedQueried": "Es consultaran tots els indexadors de Torznab activats que no siguin d'OPS/RED. Gazelle també comprova RED/OPS.",
       "helpAllEnabledTorznabQueried": "Es consultaran tots els indexadors de Torznab activats per buscar coincidències.",
       "helpSelectedQueried_one": "Només es consultarà {{count}} indexador seleccionat.",

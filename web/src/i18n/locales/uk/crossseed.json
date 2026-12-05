@@ -185,7 +185,6 @@
     "indexers": {
       "placeholderAllEnabled": "Усі ввімкнені індексатори (залиште порожнім для всіх)",
       "placeholderNoTorznabConfigured": "Індексатори Torznab не налаштовані",
-      "helpNoTorznabConfigured": "Індексатори Torznab не налаштовані.",
       "helpAllEnabledNonOpsRedQueried": "Буде надіслано запит до всіх увімкнених не-OPS/RED індексаторів Torznab. Gazelle також перевіряє RED/OPS.",
       "helpAllEnabledTorznabQueried": "Буде надіслано запит до всіх увімкнених індексаторів Torznab щодо збігів.",
       "helpSelectedQueried_one": "Буде надіслано запит лише до {{count}} вибраного індексатора.",

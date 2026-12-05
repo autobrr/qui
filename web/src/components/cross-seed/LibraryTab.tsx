@@ -316,7 +316,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
   const seededSearchIndexerHelpText = (() => {
     const count = seededSearchSelected.length
-    if (!seededSearchHasOptions) return t("scan.indexers.helpNoTorznabConfigured")
+    if (!seededSearchHasOptions) return undefined
     if (count > 0) return t("scan.indexers.helpSelectedQueried", { count })
     return t(gazelleSavedConfigured ? "scan.indexers.helpAllEnabledNonOpsRedQueried" : "scan.indexers.helpAllEnabledTorznabQueried")
   })()

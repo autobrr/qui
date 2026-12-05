@@ -1041,7 +1041,6 @@
       "off": "Off",
       "metadataWarning": "Could not load categories and tags from qBittorrent. You can still type custom values.",
       "indexerWarning": "Could not load Torznab indexers. Completion searches will use all available indexers.",
-      "noIndexersWarning": "No enabled Torznab indexers found. Enable at least one in Settings → Indexers.",
       "bypassTorznabCache": "Bypass Torznab cache",
       "bypassTorznabCacheDescription": "When on, completion searches for this instance always hit indexers (no cached results). Default off.",
       "searchDelay": "Search delay (seconds)",

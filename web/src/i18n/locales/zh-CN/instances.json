@@ -1004,7 +1004,6 @@
       "off": "关",
       "metadataWarning": "无法从 qBittorrent 加载分类和标签。你仍然可以输入自定义值。",
       "indexerWarning": "无法加载 Torznab 索引器。完成搜索将使用所有可用的索引器。",
-      "noIndexersWarning": "未找到已启用的 Torznab 索引器。请在设置 → 索引器中至少启用一个。",
       "bypassTorznabCache": "绕过 Torznab 缓存",
       "bypassTorznabCacheDescription": "开启后，此实例的完成搜索将始终直接查询索引器（不使用缓存结果）。默认关闭。",
       "searchDelay": "搜索延迟（秒）",

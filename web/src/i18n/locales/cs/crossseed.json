@@ -184,7 +184,6 @@
     "indexers": {
       "placeholderAllEnabled": "Všechny povolené indexery (pro všechny nechte prázdné)",
       "placeholderNoTorznabConfigured": "Nenakonfigurovány žádné indexery Torznab",
-      "helpNoTorznabConfigured": "Nenakonfigurovány žádné indexery Torznab.",
       "helpAllEnabledNonOpsRedQueried": "Budou dotázány všechny povolené ne-OPS/RED Torznab indexery. Gazelle také kontroluje RED/OPS.",
       "helpAllEnabledTorznabQueried": "Budou dotázány všechny povolené Torznab indexery na shody.",
       "helpSelectedQueried_one": "Bude dotázán pouze {{count}} vybraný indexer.",
