@@ -196,6 +196,7 @@ import { recordFailedRequest } from "./failed-requests"
 import { normalizeCrossInstanceTorrents, type RawCrossInstanceTorrent } from "./cross-instance-torrents"
 import type { CustomThemeFile } from "./custom-themes"
 import { readBlobWithProgress, type DownloadProgress } from "./read-with-progress"
+import { readZipCountingEntries, type ZipEntryProgress } from "./read-zip-entries"
 import i18n from "i18next"
 
 const API_BASE = getApiBaseUrl()
@@ -2042,7 +2043,7 @@ class ApiClient {
     hash: string
     category: string
     filename?: string
-  }>): Promise<{ blob: Blob; filename: string | null }> {
+  }>, onEntry: ZipEntryProgress): Promise<{ blob: Blob; filename: string | null }> {
     const response = await ssoSafeFetch(`${API_BASE}/torrents/export`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2056,7 +2057,7 @@ class ApiClient {
     }
 
     return {
-      blob: await response.blob(),
+      blob: await readZipCountingEntries(response, onEntry),
       filename: parseContentDispositionFilename(response.headers.get("content-disposition")),
     }
   }

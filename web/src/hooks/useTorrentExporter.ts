@@ -67,13 +67,16 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
       }
 
       if (targets.length > TORRENT_ARCHIVE_THRESHOLD) {
-        archiveToastId = toast.loading(t("contextMenu.exportTorrents", { count: targets.length }))
+        const toastId = toast.loading(t("contextMenu.exportTorrents", { count: targets.length }))
+        archiveToastId = toastId
         const { blob, filename } = await api.exportTorrentsArchive(targets.map(torrent => ({
           instanceId: getTorrentTargetInstanceId(torrent, instanceId),
           instanceName: (torrent as Torrent & { instanceName?: string }).instanceName ?? "",
           hash: torrent.hash,
           category: torrent.category,
-        })))
+        })), done => {
+          toast.loading(t("contextMenu.toast.exportingProgress", { done: Math.min(done, targets.length), total: targets.length }), { id: toastId })
+        })
         triggerBrowserDownload(blob, filename || "qui-torrents.zip")
         toast.success(t("creationTasks.toast.downloadStarted"), { id: archiveToastId })
         return
