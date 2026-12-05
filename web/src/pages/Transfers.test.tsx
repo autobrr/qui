@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const translation = vi.hoisted(() => ({ t: (key: string) => key }))
@@ -18,7 +18,7 @@ vi.mock("@/components/shares/SharesTab", () => ({ SharesTab: () => <div data-tes
 vi.mock("@/hooks/useTransferQueue", () => ({ useRunningTransfers: () => 2, useRunningShares: () => 0 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { readRaw } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/client-settings"
 import { stubPhone } from "@/test/stubPhone"
 import { TRANSFERS_TABS } from "@/components/transfers/tabs"
 import { TransfersPage } from "./Transfers"
@@ -47,7 +47,8 @@ describe("Transfers sections", () => {
 })
 
 describe("Transfers header", () => {
-  it("turns incognito mode on from the page header", () => {
+  it("turns incognito mode on from the page header once the saved settings have loaded", () => {
+    _resetClientSettingsForTests()
     render(
       <QueryClientProvider client={new QueryClient()}>
         <TooltipProvider>
@@ -55,6 +56,9 @@ describe("Transfers header", () => {
         </TooltipProvider>
       </QueryClientProvider>
     )
+
+    expect(screen.getByRole("button", { name: "incognito.turnOn" }).hasAttribute("disabled")).toBe(true)
+    act(() => seedAndMarkReady({}))
 
     fireEvent.click(screen.getByRole("button", { name: "incognito.turnOn" }))
     expect(readRaw("qui-incognito-mode")).toBe("true")

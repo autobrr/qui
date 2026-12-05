@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { StreamState } from "@/contexts/SyncStreamContext"
-import { readRaw } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/client-settings"
 import { stubPhone } from "@/test/stubPhone"
 import { createDashboardStatsFallbackQueryKey } from "@/lib/dashboard-stream"
 import { STREAM_ERROR_DISCONNECTED } from "@/lib/sync-stream-state"
@@ -125,6 +125,8 @@ describe("useAllInstanceStats disk", () => {
 describe("Dashboard header", () => {
   it.each(["desktop", "upright"] as const)("turns incognito mode on and off, screen: %s", async (screenKind) => {
     stubPhone(screenKind)
+    _resetClientSettingsForTests()
+    seedAndMarkReady({})
     mocks.state = healthy
     mocks.instances = instances
     mocks.getTorrents.mockResolvedValue({ torrents: [], total: 0 })
