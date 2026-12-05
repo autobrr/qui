@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
 )
@@ -76,7 +77,7 @@ func TestReadersSortEachStatus(t *testing.T) {
 			success := tt.rss == rssAdded
 			respond := func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 				return &CrossSeedResponse{Success: success, Results: []InstanceCrossSeedResult{
-					{InstanceID: 1, InstanceName: "main", Success: success, Status: tt.status},
+					{InstanceID: 1, InstanceName: "main", Success: success, Status: runresult.Parse(tt.status)},
 				}}, nil
 			}
 
@@ -202,9 +203,9 @@ func TestTroubleshootingPageMatchesClasses(t *testing.T) {
 		outcome := strings.TrimSpace(cells[2])
 		for _, match := range statuses {
 			status := match[1]
-			class, ok := resultClasses[status]
-			require.True(t, ok, "status %s on the page has no entry in resultClasses", status)
-			require.Contains(t, allowed[outcome], class, "status %s has the outcome %q on the page and the class %s", status, outcome, class)
+			reason := runresult.Parse(status)
+			require.NotEqual(t, "unknown", reason.Code(), "status %s on the page is no Result reason", status)
+			require.Contains(t, allowed[outcome], reason.Class(), "status %s has the outcome %q on the page and the class %s", status, outcome, reason.Class())
 			read++
 		}
 	}
@@ -227,7 +228,7 @@ func TestWebhookNotificationCountsOnlyFailures(t *testing.T) {
 			t.Parallel()
 			results := make([]InstanceCrossSeedResult, 0, len(tt.statuses))
 			for i, status := range tt.statuses {
-				results = append(results, InstanceCrossSeedResult{InstanceID: i + 1, InstanceName: status, Status: status})
+				results = append(results, InstanceCrossSeedResult{InstanceID: i + 1, InstanceName: status, Status: runresult.Parse(status)})
 			}
 			notifier := &recordingNotifier{}
 			service := testService(t, Parts{
@@ -260,9 +261,9 @@ func TestApplyReplyEncodesClassBesideUnchangedStatus(t *testing.T) {
 		Title:   "Cedar.Harbor.S01E01",
 		Indexer: "alpha",
 		InstanceResults: []InstanceCrossSeedResult{
-			{InstanceID: 1, InstanceName: "lib", Status: "alignment_failed", Message: "rename failed"},
-			{InstanceID: 2, InstanceName: "seeds", Success: true, Status: "added_hardlink", CrossSeedInstanceID: 3, CrossSeedInstanceName: "routed"},
-			{InstanceID: 4, InstanceName: "new", Status: "a_status_with_no_table_entry"},
+			{InstanceID: 1, InstanceName: "lib", Status: runresult.AlignmentFailed, Message: "rename failed"},
+			{InstanceID: 2, InstanceName: "seeds", Success: true, Status: runresult.AddedHardlink, CrossSeedInstanceID: 3, CrossSeedInstanceName: "routed"},
+			{InstanceID: 4, InstanceName: "new", Status: runresult.Parse("a_status_with_no_table_entry")},
 		},
 	}}})
 	require.NoError(t, err)
@@ -317,7 +318,7 @@ func TestProcessAutomationCandidate_NonInstanceResultsLeaveInstanceNameEmpty(t *
 			name:  "added keeps instance and indexer",
 			title: matchedTitle,
 			respond: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-				return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Success: true, Status: "added"}}}, nil
+				return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Success: true, Status: runresult.Added}}}, nil
 			},
 			wantStatus:       "added",
 			wantInstanceName: "main",

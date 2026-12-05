@@ -31,6 +31,7 @@ import (
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -96,9 +97,6 @@ const (
 	contentFilteringWaitTimeout           = 20 * time.Second
 	contentFilteringPollInterval          = 150 * time.Millisecond
 	lateContentFilterExclusionReason      = "late content filter exclusion"
-	contentPrefilterRejectedContentStatus = "content_mismatch"
-	contentPrefilterRejectedSizeStatus    = "size_mismatch"
-	partialPoolRegistrationErrorStatus    = "partial_pool_registration_error"
 	crossSeedRenameWaitTimeout            = 15 * time.Second
 	crossSeedRenamePollInterval           = 200 * time.Millisecond
 	automationSettingsQueryTimeout        = 5 * time.Second
@@ -742,11 +740,11 @@ func contentPrefilterRejectedContentKey(indexerID int, hash infohash.Hash) strin
 	return fmt.Sprintf("%d|%s", indexerID, hash)
 }
 
-func contentPrefilterRejectedExistingStatus(rejection contentPrefilterRejectedTorrent) string {
+func contentPrefilterRejectedExistingStatus(rejection contentPrefilterRejectedTorrent) runresult.Reason {
 	if strings.Contains(strings.ToLower(rejection.Reason), "size mismatch") {
-		return contentPrefilterRejectedSizeStatus
+		return runresult.SizeMismatch
 	}
-	return contentPrefilterRejectedContentStatus
+	return runresult.ContentMismatch
 }
 
 func contentPrefilterRejectedExistingMessage(rejection contentPrefilterRejectedTorrent) string {

@@ -18,6 +18,7 @@ import (
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
@@ -501,7 +502,7 @@ func TestAdderAdd(t *testing.T) {
 				},
 			})
 
-			require.Equal(t, tt.wantStatus, result.Status)
+			require.Equal(t, tt.wantStatus, result.Status.String())
 			require.Equal(t, tt.wantOutcome, result.Outcome)
 			queued := rig.queued()
 			if tt.wantStatus != "" {
@@ -590,7 +591,7 @@ func TestAdderAddFailureDoesNotRetry(t *testing.T) {
 	result := rig.adder.Add(t.Context(), AddRequest{Check: check, Placement: AddPlacement{SavePath: "/data"}})
 
 	require.Equal(t, AddRefused, result.Outcome)
-	require.Equal(t, "error", result.Status)
+	require.Equal(t, runresult.Error, result.Status)
 	require.Equal(t, "Failed to add torrent: boom", result.Message)
 	require.EqualError(t, result.Err, "boom")
 	require.Len(t, rig.sync.added, 1)
@@ -647,7 +648,7 @@ func TestAdderResultClass(t *testing.T) {
 		})
 	}
 
-	require.Equal(t, ClassFailed, AddResult{Status: "unknown_status"}.Class())
+	require.Equal(t, ClassFailed, AddResult{Status: runresult.Parse("unknown_status")}.Class())
 }
 
 func TestAdderCheck(t *testing.T) {
@@ -729,7 +730,7 @@ func TestAdderCheck(t *testing.T) {
 			require.Equal(t, PreAddCheck{}, check)
 			require.NotNil(t, refusal)
 			require.Equal(t, AddRefused, refusal.Outcome)
-			require.Equal(t, tt.wantStatus, refusal.Status)
+			require.Equal(t, tt.wantStatus, refusal.Status.String())
 			if tt.wantMessageRe != "" {
 				require.Regexp(t, tt.wantMessageRe, refusal.Message)
 			} else {

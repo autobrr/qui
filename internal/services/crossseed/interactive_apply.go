@@ -18,6 +18,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -319,7 +320,7 @@ func (s *Service) cachedSelectionDuplicateResult(ctx context.Context, instanceID
 		InstanceID:   instanceID,
 		InstanceName: s.instanceNameForResult(ctx, instanceID),
 		Success:      false,
-		Status:       "exists",
+		Status:       runresult.Exists,
 		Message:      existsMessage,
 	}
 	if existing != nil {

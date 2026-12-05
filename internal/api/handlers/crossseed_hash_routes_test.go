@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
@@ -103,12 +104,12 @@ func TestBlocklistEntryBlocksAHashInEitherCase(t *testing.T) {
 
 	blocked := rig.webhookApply("", pack)
 	require.Len(t, blocked.Results, 1)
-	require.Equal(t, "blocked", blocked.Results[0].Status)
+	require.Equal(t, runresult.Blocked, blocked.Results[0].Status)
 
 	deleted := rig.send(http.MethodDelete, "/api/cross-seed/blocklist/1/"+hash, nil)
 	require.Equal(t, http.StatusNoContent, deleted.Code, deleted.Body.String())
 
 	unblocked := rig.webhookApply("", pack)
 	require.Len(t, unblocked.Results, 1)
-	require.NotEqual(t, "blocked", unblocked.Results[0].Status)
+	require.NotEqual(t, runresult.Blocked, unblocked.Results[0].Status)
 }

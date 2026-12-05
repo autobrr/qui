@@ -23,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
@@ -1436,7 +1437,7 @@ func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, de
 
 	if rejection, rejected := s.contentPrefilterRejectionForHashes(instanceID, torrent.Hash, match.IndexerID, torrentSearchResultInfoHashes(match.InfoHashV1, match.InfoHashV2)); rejected {
 		result.Status = models.CrossSeedSearchResultStatusSkipped
-		if contentPrefilterRejectedExistingStatus(rejection) == contentPrefilterRejectedSizeStatus {
+		if contentPrefilterRejectedExistingStatus(rejection) == runresult.SizeMismatch {
 			result.Status = models.CrossSeedSearchResultStatusFailed
 		}
 		result.Message = contentPrefilterRejectedExistingMessage(rejection)
@@ -1495,7 +1496,7 @@ func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, de
 
 	if rejection, rejected := s.contentPrefilterRejectionForCrossSeedResponse(instanceID, torrent.Hash, match.IndexerID, resp); rejected {
 		result.Status = models.CrossSeedSearchResultStatusSkipped
-		if contentPrefilterRejectedExistingStatus(rejection) == contentPrefilterRejectedSizeStatus {
+		if contentPrefilterRejectedExistingStatus(rejection) == runresult.SizeMismatch {
 			result.Status = models.CrossSeedSearchResultStatusFailed
 		}
 		result.Message = contentPrefilterRejectedExistingMessage(rejection)
@@ -1543,7 +1544,7 @@ func extractFailureMessage(results []InstanceCrossSeedResult, indexer string) st
 	if msg := results[0].Message; msg != "" {
 		return msg
 	}
-	if status := results[0].Status; status != "" {
+	if status := results[0].Status.String(); status != "" {
 		return status
 	}
 	return fallback

@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/fsops/remote"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/sshpool"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 )
@@ -403,7 +404,7 @@ func TestProcessLinkMode_FailureKindRules(t *testing.T) {
 				assert.Equal(t, tt.wantFullRecheck, result.RequiresFullRecheck)
 				assert.Equal(t, !tt.wantFallback, result.Used)
 				if !tt.wantFallback {
-					assert.Equal(t, tt.mode+"_error", result.Result.Status)
+					assert.Equal(t, tt.mode+"_error", result.Result.Status.String())
 					assert.Contains(t, result.Result.Message, tt.wantMessage)
 				}
 				if tt.wantPartialTree {
@@ -476,7 +477,7 @@ func TestProcessLinkMode_SkipRecheckRefusesPendingFilesBeforeTheFilesystem(t *te
 
 	require.True(t, result.Used, "result: %+v", result)
 	assert.False(t, result.FallbackToRegular)
-	assert.Equal(t, "skipped_recheck", result.Result.Status)
+	assert.Equal(t, runresult.SkippedRecheck, result.Result.Status)
 	assert.Empty(t, adds.added)
 }
 
@@ -507,7 +508,7 @@ func TestProcessLinkMode_RouteWithoutRowLeavesNoTree(t *testing.T) {
 
 	require.False(t, result.Success, "result: %+v", result)
 	assert.False(t, result.FallbackToRegular)
-	assert.Equal(t, "hardlink_error", result.Result.Status)
+	assert.Equal(t, runresult.HardlinkError, result.Result.Status)
 	assert.Equal(t, "Failed to build hardlink plan: the cross-seed route has no row for base folder "+links, result.Result.Message)
 	assert.Empty(t, adds.added)
 	assert.NoDirExists(t, filepath.Join(links, "Movie"))

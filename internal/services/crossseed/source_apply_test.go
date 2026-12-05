@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -90,7 +91,7 @@ func historyBadges(t *testing.T, service *jackett.Service, jobID uint64) map[int
 func TestApplySourceSearchResults(t *testing.T) {
 	const (
 		instanceID      = 1
-		downloadFail404 = "torrent download failed after 4 attempts: torrent download from SERVER/download-fail.torrent returned status 404"
+		downloadFail404 = "torrent download failed after 4 attempts: HTTP 404 from HOST"
 	)
 	rescue := searchDecisionProvenance{Class: searchCandidateClassTitleRescue}
 	result := func(title string, indexerID int, hash string, decision searchDecisionProvenance) TorrentSearchResult {
@@ -237,9 +238,9 @@ func TestApplySourceSearchResults(t *testing.T) {
 				var resp *CrossSeedResponse
 				switch {
 				case strings.HasPrefix(title, "exists"):
-					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: "exists"}}}
+					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: runresult.Exists}}}
 				case strings.HasPrefix(title, "reject"):
-					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: "error", Message: "size mismatch"}}}
+					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: runresult.Error, Message: "size mismatch"}}}
 				default:
 					resp = &CrossSeedResponse{Success: true}
 				}
@@ -263,12 +264,13 @@ func TestApplySourceSearchResults(t *testing.T) {
 			}
 			require.Equal(t, tt.wantEntries, got)
 
+			serverHost := strings.TrimPrefix(serverURL, "http://")
 			counts := countSourceApplyEntries(entries)
 			if counts.firstErr != nil {
-				counts.firstErr = errors.New(strings.ReplaceAll(counts.firstErr.Error(), serverURL, "SERVER"))
+				counts.firstErr = errors.New(strings.ReplaceAll(counts.firstErr.Error(), serverHost, "HOST"))
 			}
 			for i, sample := range counts.errorSamples {
-				counts.errorSamples[i] = strings.ReplaceAll(sample, serverURL, "SERVER")
+				counts.errorSamples[i] = strings.ReplaceAll(sample, serverHost, "HOST")
 			}
 			if tt.wantCounts.firstErr == nil {
 				require.NoError(t, counts.firstErr)

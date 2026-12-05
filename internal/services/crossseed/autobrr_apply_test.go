@@ -15,6 +15,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/notifications"
 )
 
@@ -91,7 +92,7 @@ func TestAutobrrApplyDoesNotNotifyWhenTorrentExists(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, response.Success)
 	require.Len(t, response.Results, 1)
-	require.Equal(t, "exists", response.Results[0].Status)
+	require.Equal(t, runresult.Exists, response.Results[0].Status)
 	require.Empty(t, notifier.Events())
 }
 
@@ -137,7 +138,7 @@ func TestAutobrrApplyNotifiesWhenAddFails(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, response.Success)
 	require.Len(t, response.Results, 1)
-	require.Equal(t, "error", response.Results[0].Status)
+	require.Equal(t, runresult.Error, response.Results[0].Status)
 
 	events := notifier.Events()
 	require.Len(t, events, 1)
@@ -157,8 +158,8 @@ func TestAutobrrApplyNotifiesWhenApplyPartiallyFails(t *testing.T) {
 		return &CrossSeedResponse{
 			Success: true,
 			Results: []InstanceCrossSeedResult{
-				{InstanceID: 1, InstanceName: "primary", Success: true, Status: "added"},
-				{InstanceID: 2, InstanceName: "archive", Status: "error", Message: "synthetic add failure"},
+				{InstanceID: 1, InstanceName: "primary", Success: true, Status: runresult.Added},
+				{InstanceID: 2, InstanceName: "archive", Status: runresult.Error, Message: "synthetic add failure"},
 			},
 		}, errors.New("synthetic add failure")
 	})
@@ -250,7 +251,7 @@ func TestAutobrrApplyNotifiesForLinkModeResults(t *testing.T) {
 		{name: "reflink added", status: "added_reflink", success: true, eventType: notifications.EventCrossSeedWebhookSucceeded, added: 1},
 		{name: "hardlink failed", status: "hardlink_error", eventType: notifications.EventCrossSeedWebhookFailed, failed: 1},
 		{name: "reflink failed", status: "reflink_error", eventType: notifications.EventCrossSeedWebhookFailed, failed: 1},
-		{name: "pool registration failed", status: partialPoolRegistrationErrorStatus, eventType: notifications.EventCrossSeedWebhookFailed, failed: 1},
+		{name: "pool registration failed", status: "partial_pool_registration_error", eventType: notifications.EventCrossSeedWebhookFailed, failed: 1},
 	}
 
 	for _, tt := range tests {
@@ -265,7 +266,7 @@ func TestAutobrrApplyNotifiesForLinkModeResults(t *testing.T) {
 				return &CrossSeedResponse{
 					Success: tt.success,
 					Results: []InstanceCrossSeedResult{{
-						InstanceID: 1, InstanceName: "Primary", Success: tt.success, Status: tt.status, Message: "synthetic result",
+						InstanceID: 1, InstanceName: "Primary", Success: tt.success, Status: runresult.Parse(tt.status), Message: "synthetic result",
 					}},
 				}, nil
 			})
@@ -292,7 +293,7 @@ func TestAutobrrApplyNotificationSamplesAreUniqueAndLimited(t *testing.T) {
 	results := make([]InstanceCrossSeedResult, 0, len(names))
 	for id, name := range names {
 		results = append(results, InstanceCrossSeedResult{
-			InstanceID: id + 1, InstanceName: name, Success: true, Status: "added",
+			InstanceID: id + 1, InstanceName: name, Success: true, Status: runresult.Added,
 		})
 	}
 	service := testService(t, Parts{
@@ -674,9 +675,9 @@ func TestAutobrrApplyTriesLaterBoundSource(t *testing.T) {
 	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
 		sourceHashes = append(sourceHashes, request.SearchDecision.SourceHash.String())
 		if request.SearchDecision.SourceHash.Is(strict) {
-			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Status: "no_match"}}}, nil
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Status: runresult.NoMatch}}}, nil
 		}
-		return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: runresult.Added}}}, nil
 	})
 
 	response, err := service.AutobrrApply(context.Background(), &AutobrrApplyRequest{
@@ -688,7 +689,7 @@ func TestAutobrrApplyTriesLaterBoundSource(t *testing.T) {
 	require.True(t, response.Success)
 	require.Equal(t, []string{strict, fallback}, sourceHashes)
 	require.Len(t, response.Results, 1)
-	require.Equal(t, "added", response.Results[0].Status)
+	require.Equal(t, runresult.Added, response.Results[0].Status)
 }
 
 func TestAutobrrApplyNonexactAnnouncementCheapGate(t *testing.T) {
@@ -734,7 +735,7 @@ func TestAutobrrApplyNonexactAnnouncementCheapGate(t *testing.T) {
 			invocations := 0
 			service.injection = newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
 				invocations++
-				return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: "added"}}}, nil
+				return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: runresult.Added}}}, nil
 			})
 
 			response, err := service.AutobrrApply(context.Background(), &AutobrrApplyRequest{
@@ -817,7 +818,7 @@ func TestAutobrrApplyUsesARRAlternateTitles(t *testing.T) {
 			}
 			require.Equal(t, 1, tt.spy.calls)
 			require.Len(t, response.Results, 1)
-			require.NotEqual(t, "no_match", response.Results[0].Status)
+			require.NotEqual(t, runresult.NoMatch, response.Results[0].Status)
 		})
 	}
 }
@@ -858,7 +859,7 @@ func TestAutobrrApplyRetainsPartialSuccess(t *testing.T) {
 		return &CrossSeedResponse{
 			Success: true,
 			Results: []InstanceCrossSeedResult{{
-				InstanceID: instanceA.ID, InstanceName: instanceA.Name, Success: true, Status: "added",
+				InstanceID: instanceA.ID, InstanceName: instanceA.Name, Success: true, Status: runresult.Added,
 			}},
 		}, nil
 	})
@@ -871,8 +872,8 @@ func TestAutobrrApplyRetainsPartialSuccess(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, response.Success)
 	require.Len(t, response.Results, 2)
-	require.Equal(t, "added", response.Results[0].Status)
-	require.Equal(t, "error", response.Results[1].Status)
+	require.Equal(t, runresult.Added, response.Results[0].Status)
+	require.Equal(t, runresult.Error, response.Results[1].Status)
 	require.Contains(t, response.Results[1].Message, "beta unavailable")
 }
 
@@ -890,7 +891,7 @@ func TestAutobrrApplyReadsSeasonFolderFromFiles(t *testing.T) {
 	})
 	service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 	injection := newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
-		return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: runresult.Added}}}, nil
 	})
 	service.injection = injection
 
@@ -949,7 +950,7 @@ func TestAutobrrApplySkipsSourceThatIsNotSettled(t *testing.T) {
 			var sources []string
 			service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
 				sources = append(sources, request.SearchDecision.SourceHash.String())
-				return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: "added"}}}, nil
+				return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Success: true, Status: runresult.Added}}}, nil
 			})
 
 			response, err := service.AutobrrApply(t.Context(), &AutobrrApplyRequest{
@@ -984,7 +985,7 @@ func TestAutobrrApplySharesTheFailedRouteFoldersOfOneWebhook(t *testing.T) {
 	var runs []any
 	service.injection = newInjectionStandIn(func(ctx context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
 		runs = append(runs, ctx.Value(failedRouteDirsKey{}))
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Status: crossSeedCannotSeeStatus}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Status: runresult.CrossSeedCannotSee}}}, nil
 	})
 
 	_, err := service.AutobrrApply(t.Context(), &AutobrrApplyRequest{
@@ -1018,9 +1019,9 @@ func TestBoundAnnouncementStopsAfterStrandedAdd(t *testing.T) {
 			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 				calls++
 				if calls == 1 {
-					return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, Status: tt.status}}}, nil
+					return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, Status: runresult.Parse(tt.status)}}}, nil
 				}
-				return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, Status: "exists"}}}, nil
+				return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, Status: runresult.Exists}}}, nil
 			})
 
 			response, err := service.invokeBoundAnnouncementMatches(t.Context(), []boundAnnouncementMatch{
@@ -1034,7 +1035,7 @@ func TestBoundAnnouncementStopsAfterStrandedAdd(t *testing.T) {
 			require.Equal(t, tt.wantCalls, calls)
 			require.False(t, response.Success)
 			require.Len(t, response.Results, 1)
-			require.Equal(t, tt.want, response.Results[0].Status)
+			require.Equal(t, tt.want, response.Results[0].Status.String())
 		})
 	}
 }
@@ -1063,9 +1064,9 @@ func TestAutobrrApplyNotifiesStrandedAddBeforeLaterSource(t *testing.T) {
 	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		calls++
 		if calls == 1 {
-			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Status: "alignment_failed"}}}, nil
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Status: runresult.AlignmentFailed}}}, nil
 		}
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Status: "exists"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instance.ID, Status: runresult.Exists}}}, nil
 	})
 
 	response, err := service.AutobrrApply(t.Context(), &AutobrrApplyRequest{
@@ -1082,5 +1083,5 @@ func TestAutobrrApplyNotifiesStrandedAddBeforeLaterSource(t *testing.T) {
 
 	require.False(t, response.Success)
 	require.Len(t, response.Results, 1)
-	require.Equal(t, "alignment_failed", response.Results[0].Status)
+	require.Equal(t, runresult.AlignmentFailed, response.Results[0].Status)
 }
