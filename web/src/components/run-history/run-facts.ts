@@ -41,7 +41,7 @@ export type OutcomePart = { kind: "added" | "wouldAdd" | "failed" | "stranded"; 
 
 export type RunOutcome =
   | { kind: "quiet" }
-  | { kind: "failed" }
+  | { kind: "failed"; parts: OutcomePart[] }
   | { kind: "running"; parts: OutcomePart[] }
   | { kind: "counts"; parts: OutcomePart[] }
 
@@ -66,7 +66,7 @@ export function runOutcome(facts: RunFacts): RunOutcome {
     case "running":
       return { kind: "running", parts }
     case "failed":
-      return parts.length > 0 ? { kind: "counts", parts } : { kind: "failed" }
+      return parts.length > 0 && !facts.error ? { kind: "counts", parts } : { kind: "failed", parts }
     case "success":
     case "partial":
       return parts.length > 0 ? { kind: "counts", parts } : { kind: "quiet" }

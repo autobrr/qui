@@ -138,11 +138,12 @@ describe("RSS run list", () => {
       { ...dryRun, id: 3, mode: "manual" },
       run(4, { status: "failed", errorMessage: "all indexers unreachable", totalFeedItems: 0 }),
       run(5, { status: "failed", counts: { ...noCounts, failed: 1, stranded: 1 } }),
+      run(6, { status: "failed", errorMessage: "canceled by user", counts: { ...noCounts, added: 1 } }),
     ]))
     renderHistory()
     await openSection()
 
-    await waitFor(() => expect(rows()).toHaveLength(5))
+    await waitFor(() => expect(rows()).toHaveLength(6))
     const texts = rows().map(text => text?.replace(/^\d{2}:\d{2}/, "TIME"))
     expect(texts).toEqual([
       "TIMEScheduledNothing new1,281 checked",
@@ -150,6 +151,7 @@ describe("RSS run list", () => {
       "TIMEManualDry run3 would be added1,281 checked",
       "TIMEScheduledFailed0 checked",
       "TIMEScheduled1 failed · 1 stranded1,281 checked",
+      "TIMEScheduledFailed · 1 added1,281 checked",
     ])
   })
 

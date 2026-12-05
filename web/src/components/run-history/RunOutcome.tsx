@@ -36,11 +36,10 @@ export function RunOutcome({ facts, className }: { facts: RunFacts; className?: 
     case "quiet":
       return <span className={cn("text-muted-foreground", className)}>{t("runHistory.outcome.nothingNew")}</span>
     case "failed":
-      return <span className={cn("font-medium text-destructive", className)}>{t("runHistory.outcome.failed")}</span>
     case "running":
       return (
-        <span className={cn("tabular-nums", className)}>
-          <span className="text-info">{t("runHistory.outcome.running")}</span>
+        <span className={cn("tabular-nums", outcome.kind === "failed" && "font-medium", className)}>
+          <span className={outcome.kind === "failed" ? "text-destructive" : "text-info"}>{t(outcome.kind === "failed" ? "runHistory.outcome.failed" : "runHistory.outcome.running")}</span>
           {outcome.parts.length > 0 && <Separator />}
           {parts(outcome.parts)}
         </span>

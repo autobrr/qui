@@ -148,14 +148,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
 
   const body = () => {
     if (!first) {
-      if (results.isError) {
-        return (
-          <div role="alert" className="flex flex-wrap items-center justify-center gap-3 py-6 text-sm text-muted-foreground">
-            <span>{t("runResult.loadFailed")}</span>
-            <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => void results.refetch()}>{t("runResult.retry")}</Button>
-          </div>
-        )
-      }
+      if (results.isError) return <LoadFailed onRetry={() => void results.refetch()} />
       return placeholderLines > 0 && <ResultPlaceholder lines={placeholderLines} />
     }
     if (view.kind === "class" && view.resultClass === "skipped" && !first.skippedKept) {
@@ -170,6 +163,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
     }
     return (
       <>
+        {results.isError && !results.isFetchNextPageError && <LoadFailed onRetry={() => void results.refetch()} />}
         <ul className="-mx-2 divide-y divide-border/40">
           {shown.map(result => <ResultLine key={result.seq} result={result} />)}
         </ul>
@@ -191,6 +185,16 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
       {body()}
       {wouldAddPruned && <p className="py-2 text-center text-sm text-muted-foreground">{t("runResult.skippedNotKept")}</p>}
       {folded > 0 && <FoldedLine count={folded} reasons={counts.reasons} onShow={onShowSkipped} />}
+    </div>
+  )
+}
+
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation("crossseed")
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-center gap-3 py-6 text-sm text-muted-foreground">
+      <span>{t("runResult.loadFailed")}</span>
+      <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={onRetry}>{t("runResult.retry")}</Button>
     </div>
   )
 }

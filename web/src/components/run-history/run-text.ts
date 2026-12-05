@@ -33,7 +33,7 @@ export function useRunText() {
         case "quiet":
           return t("runHistory.outcome.nothingNew")
         case "failed":
-          return t("runHistory.outcome.failed")
+          return [t("runHistory.outcome.failed"), ...outcome.parts.map(part)].join(" · ")
         case "running":
           return [t("runHistory.outcome.running"), ...outcome.parts.map(part)].join(" · ")
         case "counts":
