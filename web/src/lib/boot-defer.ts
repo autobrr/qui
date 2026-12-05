@@ -42,6 +42,14 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
+export function onBootDeferred(listener: () => void): () => void {
+  if (ready) {
+    listener()
+    return () => {}
+  }
+  return subscribe(listener)
+}
+
 export function flushBootDefer(): void {
   markReady()
 }

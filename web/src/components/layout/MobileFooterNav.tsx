@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { openCommandPalette } from "@/components/command-palette/open"
+import { openCommandPalette, preloadCommandPalette } from "@/components/command-palette/open"
 import { LanguageMenuItems } from "@/components/layout/LanguageMenuItems"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
 import { NAV_ITEMS } from "@/components/layout/navigation"
@@ -149,6 +149,7 @@ export function MobileFooterNav() {
         <button
           type="button"
           aria-haspopup="dialog"
+          onPointerDown={() => void preloadCommandPalette()}
           onClick={() => openCommandPalette(isOnInstancePage ? String(routeSearch?.q ?? "") : "")}
           className={cn(tabClassName, tabStateClassName(false), "hover:cursor-pointer")}
         >
