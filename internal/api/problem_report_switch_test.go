@@ -206,3 +206,34 @@ func TestProblemReportSwitchRefusesABodyWithoutEnabled(t *testing.T) {
 	}
 	assert.True(t, rig.applicationInfoSaysReportsOn())
 }
+
+func TestProblemReportSwitchOffDuringASignInStartSaysReportsAreOff(t *testing.T) {
+	rig := newReportRig(t, reportRigOptions{})
+	received, release := rig.fake.HoldSignInStarts()
+	t.Cleanup(release)
+	started := make(chan int, 1)
+	go func() {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, rig.srv.URL+problemReportsPrefix+"/sign-in", strings.NewReader(`{"provider":"github"}`))
+		if err != nil {
+			started <- 0
+			return
+		}
+		req.AddCookie(rig.cookie)
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			started <- 0
+			return
+		}
+		resp.Body.Close()
+		started <- resp.StatusCode
+	}()
+	<-received
+
+	rig.setReportsOn(false)
+	release()
+
+	assert.Equal(t, http.StatusForbidden, <-started)
+	rig.setReportsOn(true)
+	assert.Equal(t, problemreport.SignInState{State: problemreport.SignInExpired}, rig.signInState())
+}

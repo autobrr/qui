@@ -106,6 +106,9 @@ func (s *Service) StartSignIn(ctx context.Context, provider string) (string, err
 	s.signInMu.Unlock()
 	if !started || !current {
 		cancel()
+		if enabled, err := s.store.Enabled(ctx); err == nil && !enabled {
+			return "", &RefusalError{Status: http.StatusForbidden, Reason: ReasonReportsOff}
+		}
 		if status == http.StatusTooManyRequests {
 			return "", &RefusalError{Status: http.StatusTooManyRequests, Reason: ReasonRateLimited}
 		}

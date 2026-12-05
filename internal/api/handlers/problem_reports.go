@@ -33,8 +33,8 @@ func (h *ProblemReportHandler) RequireReportsOn(next http.Handler) http.Handler 
 		enabled, err := h.service.Enabled(r.Context())
 		switch {
 		case err != nil:
-			log.Error().Err(err).Msg("Failed to read the Problem reports switch")
-			RespondError(w, http.StatusInternalServerError, "read the Problem reports switch: "+err.Error())
+			log.Error().Err(err).Msg("Problem report route refused")
+			RespondError(w, http.StatusInternalServerError, err.Error())
 		case !enabled:
 			RespondError(w, http.StatusForbidden, problemreport.ReasonReportsOff)
 		default:
@@ -55,7 +55,7 @@ func (h *ProblemReportHandler) SetEnabled(w http.ResponseWriter, r *http.Request
 	}
 	if err := h.service.SetEnabled(r.Context(), *body.Enabled); err != nil {
 		log.Error().Err(err).Msg("Failed to switch Problem reports")
-		RespondError(w, http.StatusInternalServerError, "switch Problem reports: "+err.Error())
+		RespondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	RespondJSON(w, r, http.StatusOK, body)

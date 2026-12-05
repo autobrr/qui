@@ -5,7 +5,7 @@
 
 import { queryOptions, useQueryClient } from "@tanstack/react-query"
 
-import { refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
+import { isReportsOff, refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api } from "@/lib/api"
 import { WARM_STALE_MS } from "@/lib/query-client"
@@ -31,6 +31,7 @@ export function problemReportFactsQuery(subject: ProblemReportSubject = MENU_SUB
       }
     },
     gcTime: 30_000,
+    retry: (failures, error) => !isReportsOff(error) && failures < 3,
   })
 }
 

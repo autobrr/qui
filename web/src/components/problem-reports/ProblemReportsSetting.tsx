@@ -28,12 +28,12 @@ export function ProblemReportsSetting() {
   const info = useQuery(applicationInfoQuery).data
   const on = info?.problemReports === true
   const off = featureOn && info?.problemReports === false
-
-  const sentQuery = useQuery({ queryKey: SENT_REPORTS_KEY, queryFn: () => api.getSentProblemReports(), enabled: off, retry: false })
-  const senderQuery = useQuery({ queryKey: SENDER_KEY, queryFn: () => api.getProblemReportSender(), enabled: off, retry: false })
-  const notSent = useNotSent(useProblemReportDraft())
-
   const saving = useIsMutating({ mutationKey: SWITCH_SAVE_KEY }) > 0
+  const savedOff = off && !saving
+
+  const sentQuery = useQuery({ queryKey: SENT_REPORTS_KEY, queryFn: () => api.getSentProblemReports(), enabled: savedOff, retry: false })
+  const senderQuery = useQuery({ queryKey: SENDER_KEY, queryFn: () => api.getProblemReportSender(), enabled: savedOff, retry: false })
+  const notSent = useNotSent(useProblemReportDraft())
   const switchMutation = useMutation({
     mutationKey: SWITCH_SAVE_KEY,
     mutationFn: (enabled: boolean) => api.setProblemReportsEnabled(enabled),

@@ -60,9 +60,9 @@ function serve({ on, reports = [], sender = { anonymous: true }, save }: {
     http.put("*/api/problem-reports/enabled", async ({ request }) => {
       const body = await request.json() as { enabled: boolean }
       served.saves.push(body)
-      if (save) return save()
-      info = { ...info, problemReports: body.enabled }
-      return HttpResponse.json(body)
+      const answer = save ? await save() : HttpResponse.json(body)
+      if (answer.ok) info = { ...info, problemReports: body.enabled }
+      return answer
     })
   )
   return served
@@ -101,10 +101,10 @@ afterEach(() => {
 })
 
 describe("The Problem reports switch in Settings", () => {
-  it("hides every entry point at once, before qui answers", async () => {
+  it("hides every entry point at once, and reads Sent reports only after qui saved the switch", async () => {
     let answer = () => {}
     const answered = new Promise<void>((resolve) => { answer = resolve })
-    serve({ on: true, save: async () => { await answered; return HttpResponse.json({ enabled: false }) } })
+    const served = serve({ on: true, save: async () => { await answered; return HttpResponse.json({ enabled: false }) } })
     mount(<><ProblemReportsSetting /><SidebarProblemReportButton className="" expanded={false} /></>)
     await screen.findByRole("button", { name: "Report a problem" })
 
@@ -113,8 +113,10 @@ describe("The Problem reports switch in Settings", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull())
     expect(reportsSwitch().getAttribute("aria-checked")).toBe("false")
     expect(reportsSwitch().getAttribute("aria-busy")).toBe("true")
+    expect(served.requests).toEqual(["PUT /api/problem-reports/enabled"])
     answer()
     await waitFor(() => expect(reportsSwitch().getAttribute("aria-busy")).toBeNull())
+    await waitFor(() => expect(served.requests).toContain("GET /api/problem-reports"))
   })
 
   it("shows every entry point again when turned back on", async () => {

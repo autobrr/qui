@@ -80,8 +80,8 @@ func (h *ApplicationHandler) GetInfo(w http.ResponseWriter, r *http.Request) {
 
 	problemReports, err := h.problemReports.Enabled(r.Context())
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to read the Problem reports switch")
-		RespondError(w, http.StatusInternalServerError, "read the Problem reports switch: "+err.Error())
+		log.Error().Err(err).Msg("Failed to read the application info")
+		RespondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
