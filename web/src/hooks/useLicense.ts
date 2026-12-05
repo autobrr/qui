@@ -42,6 +42,10 @@ export const usePremiumAccess = () => {
     retry: 2,
   })
 
+  if (!deferred && query.isPending) {
+    return { ...query, isLoading: true }
+  }
+
   return query
 }
 
@@ -99,13 +103,13 @@ export const useDeleteLicense = () => {
 }
 
 export const useHasPremiumAccess = () => {
-  const { data, isLoading, isError } = usePremiumAccess()
+  const { data, isPending, isError } = usePremiumAccess()
 
   return {
     hasPremiumAccess: data?.hasPremiumAccess ?? false,
     isSupporter: data?.isSupporter ?? false,
     setupAt: data?.setupAt,
-    isLoading,
+    isLoading: isPending,
     isError,
   }
 }
