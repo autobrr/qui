@@ -48,7 +48,7 @@ function renderApp(path: string) {
   })
   const routeTree = rootRoute.addChildren([
     shellRoute.addChildren([
-      createRoute({ getParentRoute: () => shellRoute, path: "/first", staticData, component: first.component }),
+      createRoute({ getParentRoute: () => shellRoute, path: "/first", staticData: { title: { titleKey: "nav.settings", titleNs: "common" } }, component: first.component }),
       createRoute({ getParentRoute: () => shellRoute, path: "/next", staticData, component: next.component }),
     ]),
     createRoute({ getParentRoute: () => rootRoute, path: "/login", staticData, component: outside.component }),
@@ -63,11 +63,12 @@ function renderApp(path: string) {
   return { router, first, next, outside }
 }
 
-it("shows the shell and a busy page area while the first page loads", async () => {
+it("shows the shell, the page title and a busy page area while the first page loads", async () => {
   const { first } = renderApp("/first")
 
   await waitFor(() => expect(screen.getByRole("main").querySelector("[role=status][aria-busy=true]")).not.toBeNull(), { timeout: 300 })
   expect(screen.getByText("Shell")).toBeTruthy()
+  expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy()
 
   first.arrive()
   expect(await screen.findByText("First page")).toBeTruthy()
