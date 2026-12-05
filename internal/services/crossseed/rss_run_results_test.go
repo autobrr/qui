@@ -27,6 +27,9 @@ type rssRunRig struct {
 	feed    *httptest.Server
 	indexer int
 	target  int
+	// downloading gets a value when a download starts that waits for its
+	// request to end. A download status of 0 makes the download wait.
+	downloading chan struct{}
 }
 
 func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt.Torrent) *rssRunRig {
@@ -47,10 +50,16 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		VALUES ((SELECT id FROM string_pool WHERE value = 'Indexer'), (SELECT id FROM string_pool WHERE value = 'https://indexer.example.invalid'), 'key', 'jackett')
 		RETURNING id`).Scan(&indexerID))
 
+	downloading := make(chan struct{}, 1)
 	mux := http.NewServeMux()
 	feed := httptest.NewServer(mux)
 	t.Cleanup(feed.Close)
-	mux.HandleFunc("GET /item.torrent", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /item.torrent", func(w http.ResponseWriter, r *http.Request) {
+		if downloadStatus == 0 {
+			downloading <- struct{}{}
+			<-r.Context().Done()
+			return
+		}
 		if downloadStatus != http.StatusOK {
 			w.WriteHeader(downloadStatus)
 			return
@@ -82,15 +91,20 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
 		}}, jackett.WithMinRequestInterval(time.Millisecond)),
 	})
-	return &rssRunRig{t: t, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID}
+	return &rssRunRig{t: t, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading}
 }
 
 func (r *rssRunRig) run(opts AutomationRunOptions) *models.CrossSeedRun {
 	r.t.Helper()
+	return r.runContext(r.t.Context(), opts)
+}
+
+func (r *rssRunRig) runContext(runCtx context.Context, opts AutomationRunOptions) *models.CrossSeedRun {
+	r.t.Helper()
 	ctx := r.t.Context()
 	run, err := r.store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "test", Mode: models.CrossSeedRunModeManual, Status: models.CrossSeedRunStatusRunning, StartedAt: time.Now().UTC()})
 	require.NoError(r.t, err)
-	_, _ = r.service.executeAutomationRun(ctx, run, &models.CrossSeedAutomationSettings{
+	_, _ = r.service.executeAutomationRun(runCtx, run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{r.target},
 		TargetIndexerIDs:  []int{r.indexer},
 	}, opts)
@@ -198,6 +212,26 @@ func TestRSSRunCountsEachFailedInstanceResult(t *testing.T) {
 	}, rssRunRows(run))
 	require.Equal(t, 2, run.CandidatesFailed)
 	require.Equal(t, run.CandidatesFailed, failedRunResults(run))
+}
+
+func TestRSSRunCanceledDuringADownloadWritesCanceled(t *testing.T) {
+	const matched = "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI"
+	local := qbt.Torrent{Hash: fakeHash("local"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1}
+	rig := newRSSRunRig(t, []string{matched}, 0, local)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		select {
+		case <-rig.downloading:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+
+	run := rig.runContext(ctx, AutomationRunOptions{})
+
+	require.Equal(t, []rssRunRow{{Title: matched, Class: "failed", Reason: "canceled"}}, rssRunRows(run))
+	require.Equal(t, 1, run.CandidatesFailed)
 }
 
 func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {

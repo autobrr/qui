@@ -74,10 +74,10 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
                         {result.title && (
                           <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: "", name: result.title })}</TruncatedText>
                         )}
-                        <div className="flex min-w-0 items-center gap-1 text-10 text-muted-foreground">
-                          <span className="shrink-0">{t(runResultReasonKey(result))}</span>
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-1 text-10 text-muted-foreground">
+                          <span className="[overflow-wrap:anywhere]">{t(runResultReasonKey(result))}</span>
                           {result.matchedTorrentName && (
-                            <TruncatedText className="min-w-0">
+                            <TruncatedText className="min-w-0 max-w-full">
                               {t("runResult.matches", { name: incognito.torrentName({ hash: result.matchedTorrentHash ?? "", name: result.matchedTorrentName }) })}
                             </TruncatedText>
                           )}

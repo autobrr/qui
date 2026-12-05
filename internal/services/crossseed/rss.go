@@ -630,7 +630,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 	candidatesResp, err := s.findCandidatesWithAutomationContext(ctx, findReq, autoCtx)
 	if err != nil {
-		return failRSSItem(run, result, runresult.LookupFailed, fmt.Errorf("find candidates: %w", err))
+		return failRSSItem(ctx, run, result, runresult.LookupFailed, fmt.Errorf("find candidates: %w", err))
 	}
 
 	candidateCount := len(candidatesResp.Candidates)
@@ -649,7 +649,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	if candidateCount == 0 && !seasonPackDivertible {
 		boundMatches, err = s.findRSSAnnouncementMatches(ctx, result, settings, autoCtx)
 		if err != nil {
-			return failRSSItem(run, result, runresult.LookupFailed, fmt.Errorf("find RSS announcement matches: %w", err))
+			return failRSSItem(ctx, run, result, runresult.LookupFailed, fmt.Errorf("find RSS announcement matches: %w", err))
 		}
 		candidateCount = len(boundMatches)
 	}
@@ -695,7 +695,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 			existing, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, candidate.InstanceID, infohash.ParseAll([]string{result.InfoHashV1}))
 			if hashErr != nil {
 				if errors.Is(hashErr, context.Canceled) || errors.Is(hashErr, context.DeadlineExceeded) {
-					return failRSSItem(run, result, runresult.Canceled, fmt.Errorf("hash check canceled: %w", hashErr))
+					return failRSSItem(ctx, run, result, runresult.Canceled, fmt.Errorf("hash check canceled: %w", hashErr))
 				}
 				log.Warn().
 					Err(hashErr).
@@ -736,7 +736,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 		for _, candidate := range precheckCandidates {
 			if ctx.Err() != nil {
-				return failRSSItem(run, result, runresult.Canceled, fmt.Errorf("comment URL pre-check canceled: %w", ctx.Err()))
+				return failRSSItem(ctx, run, result, runresult.Canceled, fmt.Errorf("comment URL pre-check canceled: %w", ctx.Err()))
 			}
 
 			found := false
@@ -780,7 +780,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		Size:        result.Size,
 	}, gazelleDownloadCooldownWait)
 	if err != nil {
-		return failRSSItem(run, result, runresult.DownloadFailed, fmt.Errorf("download torrent: %w", err))
+		return failRSSItem(ctx, run, result, runresult.DownloadFailed, fmt.Errorf("download torrent: %w", err))
 	}
 
 	encodedTorrent := base64.StdEncoding.EncodeToString(torrentBytes)
@@ -791,7 +791,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	if len(boundMatches) == 0 {
 		resp, invokeErr = s.injection.CrossSeed(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
 		if invokeErr != nil {
-			return failRSSItem(run, result, runresult.RequestFailed, fmt.Errorf("cross-seed request: %w", invokeErr))
+			return failRSSItem(ctx, run, result, runresult.RequestFailed, fmt.Errorf("cross-seed request: %w", invokeErr))
 		}
 	} else {
 		resp, invokeErr = s.invokeBoundAnnouncementMatches(ctx, boundMatches, func(source boundAnnouncementMatch) *CrossSeedRequest {
@@ -888,7 +888,10 @@ func rssExistingResult(item jackett.SearchResult, candidate CrossSeedCandidate, 
 	return result
 }
 
-func failRSSItem(run *models.CrossSeedRun, item jackett.SearchResult, reason runresult.Reason, err error) (models.CrossSeedFeedItemStatus, *string, error) {
+func failRSSItem(ctx context.Context, run *models.CrossSeedRun, item jackett.SearchResult, reason runresult.Reason, err error) (models.CrossSeedFeedItemStatus, *string, error) {
+	if ctx.Err() != nil {
+		reason = runresult.Canceled
+	}
 	run.CandidatesFailed++
 	run.Results = append(run.Results, rssResult(item, reason, err.Error()))
 	return models.CrossSeedFeedItemStatusFailed, nil, err
