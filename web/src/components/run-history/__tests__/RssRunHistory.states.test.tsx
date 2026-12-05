@@ -118,23 +118,26 @@ describe("RSS run list states", () => {
     expect(resultRequests).toBe(1)
   })
 
-  it("keeps the shown results and offers Retry when a refresh of an open run fails", async () => {
+  it.each([
+    { shows: "its results", results: [{ seq: 1, at: "2026-12-05T00:00:00Z", class: "added", reason: "added", title: "Cedar.Harbor.S01E01" }], kept: "Cedar.Harbor.S01E01" },
+    { shows: "no results", results: [], kept: "No results" },
+  ])("keeps what an open run shows ($shows) and offers Retry when a refresh fails", async ({ results, kept }) => {
     const added = { ...noCounts, added: 1 }
     let fail = false
     serveRuns(() => list([run(7, added)]))
     server.use(http.get("*/api/cross-seed/runs/:runId/results", () => fail
       ? new HttpResponse("boom", { status: 500 })
-      : HttpResponse.json({ results: [{ seq: 1, at: "2026-12-05T00:00:00Z", class: "added", reason: "added", title: "Cedar.Harbor.S01E01" }], total: 1, classCounts: added, reasonCounts: {}, resultsKept: true, skippedKept: true, upTo: 1, newResults: 0 })))
+      : HttpResponse.json({ results, total: results.length, classCounts: added, reasonCounts: {}, resultsKept: true, skippedKept: true, upTo: results.length, newResults: 0 })))
     const client = renderHistory()
     fireEvent.click(await header())
     fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 added/ }))
     const dialog = await screen.findByRole("dialog")
-    await within(dialog).findByText("Cedar.Harbor.S01E01")
+    await within(dialog).findByText(kept)
 
     fail = true
     await client.invalidateQueries({ queryKey: CROSS_SEED_RUNS_KEY })
     expect(await within(dialog).findByText("Could not load results")).toBeTruthy()
-    expect(within(dialog).getByText("Cedar.Harbor.S01E01")).toBeTruthy()
+    expect(within(dialog).getByText(kept)).toBeTruthy()
 
     fail = false
     fireEvent.click(within(dialog).getByRole("button", { name: "Retry" }))

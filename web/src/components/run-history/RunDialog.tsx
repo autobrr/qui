@@ -163,7 +163,6 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
     }
     return (
       <>
-        {results.isError && !results.isFetchNextPageError && <LoadFailed onRetry={() => void results.refetch()} />}
         <ul className="-mx-2 divide-y divide-border/40">
           {shown.map(result => <ResultLine key={result.seq} result={result} />)}
         </ul>
@@ -182,6 +181,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
 
   return (
     <div className="flex flex-col gap-2 pb-2">
+      {first && results.isError && !results.isFetchNextPageError && <LoadFailed onRetry={() => void results.refetch()} />}
       {body()}
       {wouldAddPruned && <p className="py-2 text-center text-sm text-muted-foreground">{t("runResult.skippedNotKept")}</p>}
       {folded > 0 && <FoldedLine count={folded} reasons={counts.reasons} onShow={onShowSkipped} />}
