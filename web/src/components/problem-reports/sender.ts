@@ -8,7 +8,7 @@ import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
+import { isReportsOff, refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
 import { api } from "@/lib/api"
 import { patchCache } from "@/lib/optimistic"
 import type { ProblemReportProvider, ProblemReportSender } from "@/types"
@@ -78,12 +78,22 @@ export function useSender(): SenderControls {
   const stateQuery = useQuery({
     queryKey: SIGN_IN_KEY,
     queryFn: async () => {
-      const state = await api.getProblemReportSignInState()
+      let state
+      try {
+        state = await api.getProblemReportSignInState()
+      } catch (error) {
+        refreshWhenReportsOff(queryClient, error)
+        throw error
+      }
       if (state.state === "done") await queryClient.invalidateQueries({ queryKey: SENDER_KEY })
       return state
     },
     enabled: watched !== null,
-    refetchInterval: (query) => (query.state.data === undefined || query.state.data.state === "pending" ? SIGN_IN_POLL_MS : false),
+    retry: (failures, error) => !isReportsOff(error) && failures < 3,
+    refetchInterval: (query) => {
+      if (isReportsOff(query.state.error)) return false
+      return query.state.data === undefined || query.state.data.state === "pending" ? SIGN_IN_POLL_MS : false
+    },
     gcTime: 0,
   })
   const signOutMutation = useMutation({
@@ -116,6 +126,7 @@ export function useSender(): SenderControls {
     if (startMutation.error instanceof PopupBlockedError) return { phase: "popupBlocked" }
     if (startMutation.isError) return { phase: "failed", error: startMutation.error }
     if (watched === null) return { phase: "idle" }
+    if (isReportsOff(stateQuery.error)) return { phase: "failed", error: stateQuery.error }
     const state = stateQuery.data
     if (state === undefined || state.state === "pending") return { phase: "waiting", provider: watched }
     if (state.state === "refused") return { phase: "refused", reason: state.reason }

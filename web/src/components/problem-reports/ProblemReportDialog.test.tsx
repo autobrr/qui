@@ -767,6 +767,40 @@ describe("Sender", () => {
     await waitFor(() => expect(senders).toEqual([{ anonymous: false, provider: "discord", name: "wumpus" }]))
   })
 
+  it("stops waiting for a sign-in and says where to turn reports on when another tab turned them off", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    serve()
+    serveSignIn([{ state: "pending" }])
+    stubPopup()
+    const queryClient = mount()
+    const { textField } = await openDialog()
+    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
+    openSenderMenu("Anonymous")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with Discord" }))
+    await screen.findByRole("button", { name: "Waiting for Discord" })
+    let reads = 0
+    server.use(
+      http.get("*/api/problem-reports/sign-in", () => {
+        reads++
+        return HttpResponse.json({ error: "reports_off" }, { status: 403 })
+      }),
+      http.get("*/api/application/info", () => HttpResponse.json({ experimentalFeatures: ["problemReports"], problemReports: false }))
+    )
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Problem reports are off. Turn them on in Settings → Application.")
+    expect(screen.queryByRole("button", { name: "Waiting for Discord" })).toBeNull()
+    await waitFor(() => expect(queryClient.getQueryData<ApplicationInfo>(["application-info"])?.problemReports).toBe(false))
+    expect(textField.value).toBe("Torrents vanish")
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(reads).toBe(1)
+  })
+
   it.each<[string, ProblemReportSignInState, string]>([
     [
       "a Discord account outside the autobrr server",
