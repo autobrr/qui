@@ -79,10 +79,13 @@ func TestAFixTagOnlyInTheTorrentNameNeedsVerification(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			source := namedRelease{release: m.parseFileRelease(file + ".mkv"), rawName: tt.rawName}
-			verdict := m.matchVerdict(source, m.readName(file), matchEvidence{SourceSize: 1 << 30, CandidateSize: 1 << 30}, matchPolicy{SizeTolerancePercent: 5})
-			require.True(t, verdict.Matched, verdict.RejectReason)
-			require.Equal(t, tt.fixTag, verdict.FixTag)
+			folder := namedRelease{release: m.parseFileRelease(file + ".mkv"), rawName: tt.rawName}
+			evidence := matchEvidence{SourceSize: 1 << 30, CandidateSize: 1 << 30}
+			for _, sides := range [][2]namedRelease{{folder, m.readName(file)}, {m.readName(file), folder}} {
+				verdict := m.matchVerdict(sides[0], sides[1], evidence, matchPolicy{SizeTolerancePercent: 5})
+				require.True(t, verdict.Matched, verdict.RejectReason)
+				require.Equal(t, tt.fixTag, verdict.FixTag, "folder is the source: %t", sides[0] == folder)
+			}
 		})
 	}
 }
@@ -152,6 +155,16 @@ func TestApplyAsksForAFixTagRecheck(t *testing.T) {
 				{Name: pack.Name + "/Cedar Harbor S01E04 1080p WEB h264-NOVA.mkv", Size: 1000},
 				{Name: pack.Name + "/Cedar Harbor S01E05 1080p WEB h264-NOVA.mkv", Size: 1000},
 			}, want: VerifyFixTag,
+		},
+		{
+			name: "an empty file has no bytes to check", local: pack, localFiles: qbt.TorrentFiles{
+				{Name: pack.Name + "/Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA.mkv", Size: 900},
+				{Name: pack.Name + "/Cedar.Harbor.S01E05.REPACK.1080p.WEB.h264-NOVA.txt", Size: 0},
+			},
+			incoming: pack.Name, incomingFiles: qbt.TorrentFiles{
+				{Name: pack.Name + "/Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA.mkv", Size: 900},
+				{Name: pack.Name + "/Cedar.Harbor.S01E05.1080p.WEB.h264-NOVA.txt", Size: 0},
+			}, want: VerifyNone,
 		},
 		{
 			name: "an untagged file inside the same pack", local: pack, localFiles: packFiles,
