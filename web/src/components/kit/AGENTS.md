@@ -21,6 +21,6 @@ Pick the module by the job:
 
 On `Field` and `SwitchRow`, `help` puts the text in a tooltip beside the label, and `description` shows it under the control. Fixed help goes in `help`. `description` is for the text that "Field help" in `docs/standards/frontend-review.md` keeps inline, and for text that changes with the setting.
 
-When a module cannot do what a tab needs, extend the module, and add a test of the new prop beside the module, as `ResourceList.test.tsx` does. A local copy beside the tab splits the look of Settings. A file that must keep its own dialog or sheet, for example because the torrent list opens it too, goes in `settingsKitAllowlist` in `web/eslint.config.js` with its reason.
+When a module cannot do what a tab needs, extend the module, and add a test of the new prop beside the module, as `ResourceList.test.tsx` does. A local copy beside the tab splits the look of Settings. A file that must keep its own dialog or sheet, for example because the torrent list opens it too, goes in `settingsKitAllowlist` in `web/eslint.config.js`.
 
 Every change here reaches every tab. After a change, open each tab that uses the module at 390 px and at 1280 px.

@@ -13,10 +13,13 @@ import (
 	"github.com/autobrr/qui/internal/models"
 )
 
-func searchOnce(t *testing.T, indexers []*models.TorznabIndexer) *SearchResponse {
+func searchOnce(t *testing.T, indexers []*models.TorznabIndexer, cooling ...int) *SearchResponse {
 	t.Helper()
 	s := NewService(&mockTorznabIndexerStore{indexers: indexers})
 	t.Cleanup(s.searchScheduler.Stop)
+	for _, id := range cooling {
+		s.slots.holdScope(id, rateLimitScopeQuery, time.Now().Add(time.Hour), WaitRateLimit)
+	}
 	done := make(chan *SearchResponse, 1)
 	req := &TorznabSearchRequest{
 		Query:      "movie 2025",
@@ -60,4 +63,21 @@ func TestSearchOfIndexersThatAllAnswerNamesNoneMissing(t *testing.T) {
 	require.False(t, resp.Partial)
 	require.Empty(t, resp.MissingIndexerIDs)
 	require.Len(t, resp.Results, 2)
+}
+
+func TestSearchLeavesOutTheIndexersThatCannotRunItAlsoInTheirCooldown(t *testing.T) {
+	answering := streamStubIndexer(t, "Live.Movie.2025.1080p-GRP", http.StatusOK)
+	movies := []models.TorznabIndexerCategory{{CategoryID: CategoryMovies}}
+
+	resp := searchOnce(t, []*models.TorznabIndexer{
+		{ID: 2, Name: "Answering", Enabled: true, Backend: models.TorznabBackendJackett, BaseURL: answering.URL, IndexerID: "answering"},
+		{ID: 3, Name: "TV categories", Enabled: true, Backend: models.TorznabBackendJackett, BaseURL: answering.URL, IndexerID: "tv",
+			Capabilities: []string{"search", "movie-search"}, Categories: []models.TorznabIndexerCategory{{CategoryID: CategoryTV}}},
+		{ID: 4, Name: "No movie search", Enabled: true, Backend: models.TorznabBackendJackett, BaseURL: answering.URL, IndexerID: "nomovies",
+			Capabilities: []string{"search", "tv-search"}, Categories: movies},
+		{ID: 5, Name: "Movies", Enabled: true, Backend: models.TorznabBackendJackett, BaseURL: answering.URL, IndexerID: "movies",
+			Capabilities: []string{"search", "movie-search"}, Categories: movies},
+	}, 3, 4, 5)
+	require.Equal(t, []int{5}, resp.MissingIndexerIDs)
+	require.Len(t, resp.Results, 1)
 }
