@@ -63,6 +63,18 @@ func (o *Owner) PendingSync(dueWithin time.Duration) <-chan struct{} {
 	return nil
 }
 
+func (o *Owner) Close() {
+	o.mu.Lock()
+	if o.due != nil && o.due.timer.Stop() {
+		close(o.due.done)
+		o.due = nil
+	}
+	o.mu.Unlock()
+	for next := o.nextSync(); next != nil; next = o.nextSync() {
+		<-next
+	}
+}
+
 func (o *Owner) RefreshStale() {
 	if !o.stale() {
 		return
