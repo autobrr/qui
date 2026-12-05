@@ -106,7 +106,7 @@ export function TransferChart({ bars, groups, metric, unit, displayName }: Trans
             x={row.start}
             stroke="var(--warning)"
             strokeDasharray="2 3"
-            label={gapLabels.has(index) ? { value: t("chart.gapLabel", { duration: formatGapLength(row.gapSeconds, locale) }), position: "top", fill: "var(--muted-foreground)", fontSize: 10 } : undefined}
+            label={gapLabels.has(index) ? { value: t("common:statistics.chart.gapLabel", { duration: formatGapLength(row.gapSeconds, locale) }), position: "top", fill: "var(--muted-foreground)", fontSize: 10 } : undefined}
           />
         ))}
         <ChartTooltip
@@ -164,7 +164,7 @@ export function TransferChart({ bars, groups, metric, unit, displayName }: Trans
                 <span key={key} className="inline-flex items-center gap-1.5">
                   <span className="size-2 shrink-0 rounded-[2px]" style={{ background: `var(--color-${key})`, opacity: key === OTHER ? 0.45 : 1 }} />
                   {iconOf(key, false)}
-                  {key === OTHER ? t("chart.otherCount", { groups: otherGroups }) : config[key]?.label}
+                  {key === OTHER ? t("common:statistics.chart.otherCount", { groups: otherGroups }) : config[key]?.label}
                 </span>
               ))}
             </div>

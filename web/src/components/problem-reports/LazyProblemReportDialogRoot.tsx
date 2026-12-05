@@ -4,17 +4,19 @@
  */
 
 import { useProblemReportOpenState } from "@/components/problem-reports/open"
-import { lazy, Suspense } from "react"
+import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
+import { useBootDeferred } from "@/lib/boot-defer"
+import { preloadable } from "@/lib/preloadable"
 
-const LazyProblemReportDialog = lazy(() => import("./ProblemReportDialog").then(m => ({ default: m.ProblemReportDialogRoot })))
+const ProblemReportDialog = preloadable(() => import("./ProblemReportDialog").then(m => m.ProblemReportDialogRoot))
 
 export function LazyProblemReportDialogRoot() {
   const { open } = useProblemReportOpenState()
-  if (!open) return null
+  const available = useProblemReportsAvailable()
+  const booted = useBootDeferred()
+  const loaded = ProblemReportDialog.useLoaded()
+  if (booted && available) void ProblemReportDialog.preload()
+  if (!open && !(loaded && available)) return null
 
-  return (
-    <Suspense fallback={null}>
-      <LazyProblemReportDialog />
-    </Suspense>
-  )
+  return <ProblemReportDialog />
 }

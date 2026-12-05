@@ -782,5 +782,17 @@
     "turnOff": "Disattiva la modalità incognito",
     "off": "Disattiva",
     "on": "Attiva"
+  },
+  "statistics": {
+    "partial": "Periodo parziale",
+    "partialHelp": "La cronologia è completa dal {{date}}, quindi in questo periodo mancano i dati precedenti.",
+    "chart": {
+      "gapLabel": "interruzione {{duration}}",
+      "otherCount": "Altri ({{groups}})"
+    },
+    "groups": {
+      "public": "Pubblico",
+      "noTracker": "Nessun tracker"
+    }
   }
 }

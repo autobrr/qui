@@ -782,5 +782,17 @@
     "turnOff": "Incognito-Modus ausschalten",
     "off": "Aus",
     "on": "An"
+  },
+  "statistics": {
+    "partial": "Unvollständiger Zeitraum",
+    "partialHelp": "Der Verlauf ist ab dem {{date}} vollständig, daher fehlen diesem Zeitraum die Daten davor.",
+    "chart": {
+      "gapLabel": "Lücke {{duration}}",
+      "otherCount": "Andere ({{groups}})"
+    },
+    "groups": {
+      "public": "Öffentlich",
+      "noTracker": "Kein Tracker"
+    }
   }
 }

@@ -2,7 +2,6 @@
   "title": "통계",
   "recordingSince": "{{date}}부터 기록 중",
   "notRecording": "qui가 아직 전송을 기록하지 않았습니다.",
-  "partial": "일부 기간",
   "periods": {
     "24h": "24시간",
     "7d": "7일",
@@ -47,10 +46,8 @@
     "upload": "업로드",
     "download": "다운로드",
     "other": "기타",
-    "otherCount": "기타 ({{groups}})",
     "total": "합계",
     "gap": "{{duration}}의 기록 공백 포함",
-    "gapLabel": "공백 {{duration}}",
     "foldedDay": "(하루 전체, UTC)",
     "weekOf": "{{date}} 시작 주",
     "empty": "이 기간에는 전송이 없습니다."
@@ -69,10 +66,6 @@
     "weekends": "주말",
     "weekendsDetail": "토요일 또는 일요일에 이루어진 업로드 비율",
     "months": "월별 업로드, 트래커별"
-  },
-  "groups": {
-    "public": "공개",
-    "noTracker": "트래커 없음"
   },
   "errors": {
     "load": "통계를 불러올 수 없습니다: {{message}}"
@@ -195,6 +188,5 @@
     "noValue": "값 없음",
     "empty": "qui가 이 기간에 저장한 라이브러리 크기가 없습니다.",
     "gapNote": "고유 크기 선의 빈 구간은 사본 그룹 계산이 완료되지 않은 날입니다."
-  },
-  "partialHelp": "기록은 {{date}}부터 빠짐없이 남아 있으므로 이 기간에는 그 이전 데이터가 일부 없습니다."
+  }
 }

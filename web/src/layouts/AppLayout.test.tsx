@@ -78,6 +78,23 @@ afterEach(() => {
   layoutState.search = {}
 })
 
+describe("AppLayout on a desktop", () => {
+  it("shows the header and the sidebar in the first render", () => {
+    layoutState.isMobile = false
+    layoutState.belowLg = false
+    layoutState.pathname = "/dashboard"
+
+    render(
+      <AppLayout>
+        <RouteMarker instanceId={null} />
+      </AppLayout>
+    )
+
+    expect(screen.getByTestId("desktop-header")).toBeTruthy()
+    expect(screen.getByTestId("desktop-sidebar")).toBeTruthy()
+  })
+})
+
 describe("AppLayout header mounting on phones", () => {
   it("mounts Header on a phone when an instance route requests modal=connection", async () => {
     layoutState.isMobile = true

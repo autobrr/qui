@@ -782,5 +782,17 @@
     "turnOff": "Turn off incognito mode",
     "off": "Off",
     "on": "On"
+  },
+  "statistics": {
+    "partial": "Partial period",
+    "partialHelp": "History is complete from {{date}}, so this period is missing data before then.",
+    "chart": {
+      "gapLabel": "gap {{duration}}",
+      "otherCount": "Other ({{groups}})"
+    },
+    "groups": {
+      "public": "Public",
+      "noTracker": "No tracker"
+    }
   }
 }

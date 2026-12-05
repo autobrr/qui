@@ -807,5 +807,17 @@
     "turnOff": "Vypnout anonymní režim",
     "off": "Vypnuto",
     "on": "Zapnuto"
+  },
+  "statistics": {
+    "partial": "Neúplné období",
+    "partialHelp": "Historie je úplná od {{date}}, takže tomuto období chybí data z doby před tímto datem.",
+    "chart": {
+      "gapLabel": "mezera {{duration}}",
+      "otherCount": "Ostatní ({{groups}})"
+    },
+    "groups": {
+      "public": "Veřejné",
+      "noTracker": "Bez trackeru"
+    }
   }
 }

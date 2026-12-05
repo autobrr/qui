@@ -17,8 +17,8 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useCrossSeedInstanceState } from "@/hooks/useCrossSeedInstanceState"
+import { instancesQuery } from "@/hooks/useInstances"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
-import { api } from "@/lib/api"
 import { normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
 import { cn } from "@/lib/utils"
@@ -36,10 +36,7 @@ export function MobileClientsTab() {
   const navigate = useNavigate()
   const routeSearch = useSearch({ strict: false }) as Record<string, unknown> | undefined
 
-  const { data: instances, isPending: isLoadingInstances } = useQuery({
-    queryKey: ["instances"],
-    queryFn: () => api.getInstances(),
-  })
+  const { data: instances, isPending: isLoadingInstances } = useQuery(instancesQuery)
   const activeInstances = useMemo(
     () => (instances ?? []).filter(instance => instance.isActive),
     [instances]

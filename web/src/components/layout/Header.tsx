@@ -5,7 +5,6 @@
 
 import { PaletteTrigger } from "@/components/command-palette/PaletteTrigger"
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
-import { InstancePreferencesDialog } from "@/components/instances/preferences/InstancePreferencesDialog"
 import { warmInstancePreferences } from "@/components/instances/warmInstancePreferences"
 import { warmAddTorrent } from "@/hooks/useInstancePreferences"
 import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
@@ -14,9 +13,6 @@ import { HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
 import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { useSetPageHeaderSlot } from "@/components/layout/page-header-slot"
 import { SpreadsheetRibbonTabs } from "@/components/spreadsheet/SpreadsheetRibbonTabs"
-import { AddTorrentDialog } from "@/components/torrents/AddTorrentDialog"
-import { TorrentCreationTasks } from "@/components/torrents/TorrentCreationTasks"
-import { TorrentCreatorDialog } from "@/components/torrents/TorrentCreatorDialog"
 import {
   Dialog,
   DialogContent,
@@ -60,6 +56,7 @@ import {
   normalizeUnifiedInstanceIds
 } from "@/lib/instances"
 import { modShortcut } from "@/lib/keyboard"
+import { preloadable } from "@/lib/preloadable"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { hasSelection } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
@@ -72,6 +69,11 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useHotkeys } from "react-hotkeys-hook"
 import { useTranslation } from "react-i18next"
 
+const InstancePreferencesDialog = preloadable(() => import("@/components/instances/preferences/InstancePreferencesDialog").then(m => m.InstancePreferencesDialog))
+const AddTorrentDialog = preloadable(() => import("@/components/torrents/AddTorrentDialog").then(m => m.AddTorrentDialog))
+const TorrentCreationTasks = preloadable(() => import("@/components/torrents/TorrentCreationTasks").then(m => m.TorrentCreationTasks))
+const TorrentCreatorDialog = preloadable(() => import("@/components/torrents/TorrentCreatorDialog").then(m => m.TorrentCreatorDialog))
+
 interface UnifiedActionDropdownProps {
   icon: ReactNode
   tooltip: string
@@ -79,13 +81,14 @@ interface UnifiedActionDropdownProps {
   instances: Array<{ id: number; name: string; connected: boolean; pending?: boolean }>
   onSelectInstance: (id: number) => void
   onInstanceIntent?: (id: number) => void
+  onMenuOpen: () => void
 }
 
-function UnifiedActionDropdown({ icon, tooltip, label, instances, onSelectInstance, onInstanceIntent }: UnifiedActionDropdownProps) {
+function UnifiedActionDropdown({ icon, tooltip, label, instances, onSelectInstance, onInstanceIntent, onMenuOpen }: UnifiedActionDropdownProps) {
   const { t } = useTranslation("common")
   const disconnectedLabel = t("header.disconnected")
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => { if (open) onMenuOpen() }}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
@@ -273,7 +276,11 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
   const [instanceSettingsOpen, setInstanceSettingsOpen] = useState(false)
   const opensConnectionSettings = isInstanceRoute && routeSearch?.modal === "connection"
   const queryClient = useQueryClient()
-  const warmPreferences = (instanceId: number) => warmInstancePreferences(queryClient, instanceId)
+  const preferencesLoaded = InstancePreferencesDialog.useLoaded()
+  const warmPreferences = (instanceId: number) => {
+    void InstancePreferencesDialog.preload()
+    warmInstancePreferences(queryClient, instanceId)
+  }
   const warmAdd = (instanceId: number) => warmAddTorrent(queryClient, instanceId)
   const warmCreate = (instanceId: number) => void queryClient.prefetchQuery(instanceTrackersQueryOptions(instanceId))
   const warmSelected = (warm: (instanceId: number) => void) => {
@@ -361,6 +368,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                   label={t("header.addToInstance")}
                   instances={unifiedManageableInstances}
                   onSelectInstance={setUnifiedAddTorrentInstanceId}
+                  onMenuOpen={() => void AddTorrentDialog.preload()}
                   onInstanceIntent={warmAdd}
                 />
                 {unifiedTorrentCreationInstances.length > 0 && (
@@ -371,6 +379,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                       label={t("header.createForInstance")}
                       instances={unifiedTorrentCreationInstances}
                       onSelectInstance={setUnifiedCreateTorrentInstanceId}
+                      onMenuOpen={() => void TorrentCreatorDialog.preload()}
                       onInstanceIntent={warmCreate}
                     />
                     <UnifiedActionDropdown
@@ -379,6 +388,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                       label={t("header.tasksForInstance")}
                       instances={unifiedTorrentCreationInstances}
                       onSelectInstance={setUnifiedTasksInstanceId}
+                      onMenuOpen={() => void TorrentCreationTasks.preload()}
                     />
                   </>
                 )}
@@ -388,6 +398,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                   label={t("header.settingsForInstance")}
                   instances={unifiedManageableInstances}
                   onSelectInstance={setUnifiedSettingsInstanceId}
+                  onMenuOpen={() => void InstancePreferencesDialog.preload()}
                   onInstanceIntent={warmPreferences}
                 />
               </>
@@ -592,7 +603,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
         <ThemeToggle />
       </div>
 
-      {selectedInstanceId !== null && selectedInstanceId > ALL_INSTANCES_ID && instanceName && (
+      {selectedInstanceId !== null && selectedInstanceId > ALL_INSTANCES_ID && instanceName && (instanceSettingsOpen || opensConnectionSettings || preferencesLoaded) && (
         <InstancePreferencesDialog
           key={opensConnectionSettings ? "connection" : "settings"}
           open={instanceSettingsOpen || opensConnectionSettings}

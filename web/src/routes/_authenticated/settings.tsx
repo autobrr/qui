@@ -47,5 +47,5 @@ export const Route = createFileRoute("/_authenticated/settings")({
       void import("@/components/settings/settings-prefetch").then(m => m.prefetchSettingsSection(client, tab))
     }
   }),
-  component: lazyPage(() => import("@/pages/Settings"), "SettingsRoute", ["settings", "instances"]),
+  component: lazyPage(() => import("@/pages/Settings"), "SettingsRoute", ["settings", "instances", "torrents", "shares"]),
 })

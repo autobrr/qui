@@ -35,5 +35,5 @@ export const Route = createFileRoute("/_authenticated/rss")({
   loader: ({ context }) => warmWhenSignedIn(context.queryClient, (client) => {
     void import("@/components/layout/page-warm").then(m => m.warmRss(client))
   }),
-  component: lazyPage(() => import("@/pages/RSSPage"), "RSSRoute", ["rss"]),
+  component: lazyPage(() => import("@/pages/RSSPage"), "RSSRoute", ["rss", "torrents"]),
 })

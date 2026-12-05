@@ -635,9 +635,9 @@ describe("Statistics", () => {
     statuses = [recordedDaysAgo(1, "Seedbox", 400), recordedDaysAgo(2, "Home", 10)]
     renderPage()
 
-    expect(await screen.findByText("partial")).toBeTruthy()
+    expect(await screen.findByText("common:statistics.partial")).toBeTruthy()
     fireEvent.mouseDown(screen.getByText("periods.7d"), { button: 0 })
-    await vi.waitFor(() => expect(screen.queryByText("partial")).toBeNull())
+    await vi.waitFor(() => expect(screen.queryByText("common:statistics.partial")).toBeNull())
   })
 
   it("limits the queries to the selected instances and lists a removed instance", async () => {
@@ -665,7 +665,7 @@ describe("Statistics", () => {
     const chart = await screen.findByTestId("chart")
     await vi.waitFor(() => expect(chart.children.length).toBe(2))
     expect(chart.textContent).not.toContain("tracker.private.test")
-    expect(chart.textContent).toContain("groups.public")
+    expect(chart.textContent).toContain("statistics.groups.public")
   })
   it("adds up the tracker rows of the table to the numbers at the top, with the live numbers of each group", async () => {
     answer = ({ instanceId, bucket }) => bucket === "day" ? [row("a.test", instanceId * 1024, 0, { width: "day" }), row("b.test", 512, 512, { width: "day" })] : []
@@ -694,8 +694,8 @@ describe("Statistics", () => {
     expect(nameButton("a.test").querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,YQ==")
     expect(nameButton("c.test").querySelector("img")).toBeNull()
     expect(nameButton("c.test").querySelector("span[aria-hidden=true]")?.textContent).toBe("C")
-    expect(nameButton("groups.public").querySelector("img, span[aria-hidden=true]")).toBeNull()
-    expect(nameButton("groups.noTracker").querySelector("img, span[aria-hidden=true]")).toBeNull()
+    expect(nameButton("statistics.groups.public").querySelector("img, span[aria-hidden=true]")).toBeNull()
+    expect(nameButton("statistics.groups.noTracker").querySelector("img, span[aria-hidden=true]")).toBeNull()
   })
 
   it("keeps the live numbers of the instances that loaded when one instance fails", async () => {

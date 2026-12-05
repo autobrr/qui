@@ -22,6 +22,7 @@ interface BootSnapshot {
   transferHistoryStatus?: TimedSlice<TransferHistoryInstance[]>
   liveSamples?: TimedSlice<LiveSamples>
   dashboardStats?: TimedSlice<CachedDashboardStatsMap>
+  supporter?: TimedSlice<boolean>
 }
 
 let cacheGeneration = 0
@@ -75,6 +76,11 @@ function readSnapshot(now = Date.now()): BootSnapshot | null {
     const dashboardStats = readProperty(parsed, "dashboardStats")
     if (isFreshSlice<CachedDashboardStatsMap>(dashboardStats, now)) {
       fresh.dashboardStats = dashboardStats
+      hasAny = true
+    }
+    const supporter = readProperty(parsed, "supporter")
+    if (isFreshSlice<boolean>(supporter, now)) {
+      fresh.supporter = supporter
       hasAny = true
     }
     if (!hasAny) {
@@ -143,4 +149,12 @@ export function readCachedDashboardStats(): CachedDashboardStatsMap | undefined 
 
 export function saveCachedDashboardStats(dashboardStats: CachedDashboardStatsMap, generation?: number): void {
   writeSnapshot({ dashboardStats: { savedAt: Date.now(), data: dashboardStats } }, generation)
+}
+
+export function readCachedSupporter(): boolean | undefined {
+  return readSnapshot()?.supporter?.data
+}
+
+export function saveCachedSupporter(supporter: boolean, generation?: number): void {
+  writeSnapshot({ supporter: { savedAt: Date.now(), data: supporter } }, generation)
 }

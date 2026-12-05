@@ -21,6 +21,10 @@ import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/c
 import { server } from "@/test/msw/server"
 import { stubPhone } from "@/test/stubPhone"
 
+vi.mock("@/components/torrents/AddTorrentDialog", () => ({
+  AddTorrentDialog: ({ instanceId }: { instanceId: number }) => <div role="dialog" aria-label={`Add torrent to ${instanceId}`} />,
+}))
+
 const running = { tag_name: "v1.38.0", html_url: "https://example.invalid/releases/v1.38.0", published_at: "2026-12-01T10:00:00Z", body: "Running notes" }
 
 afterEach(() => {
@@ -46,12 +50,13 @@ function RouteSwitchControls() {
   return (
     <div>
       <button type="button" onClick={() => setLayoutRouteState({ showInstanceControls: true, instanceId: 1 })}>to-instance</button>
+      <button type="button" onClick={() => setLayoutRouteState({ showInstanceControls: true, instanceId: 0 })}>to-all-instances</button>
       <button type="button" onClick={() => resetLayoutRouteState()}>to-page</button>
     </div>
   )
 }
 
-it("docks a page header and places the incognito toggle after search, then clears both on an instance route", async () => {
+function renderHeader() {
   stubPhone("desktop")
   _resetClientSettingsForTests()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -82,6 +87,10 @@ it("docks a page header and places the incognito toggle after search, then clear
   const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory({ initialEntries: ["/"] }) })
 
   render(<RouterProvider router={router} />)
+}
+
+it("docks a page header and places the incognito toggle after search, then clears both on an instance route", async () => {
+  renderHeader()
 
   const banner = await screen.findByRole("banner")
   expect(within(banner).getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy()
@@ -101,4 +110,17 @@ it("docks a page header and places the incognito toggle after search, then clear
   expect(within(banner).queryByRole("heading", { name: "Settings" })).toBeNull()
   expect(within(banner).queryByRole("button", { name: /incognito mode/i })).toBeNull()
   expect(within(banner).queryByRole("button", { name: /Search pages/i })).toBeNull()
+})
+
+it("opens the add torrent dialog in the same render as the pick of an instance", async () => {
+  renderHeader()
+  const banner = await screen.findByRole("banner")
+  fireEvent.click(screen.getByRole("button", { name: "to-all-instances" }))
+
+  fireEvent.keyDown(await within(banner).findByRole("button", { name: "Add torrent" }), { key: "Enter" })
+  const instance = await screen.findByRole("menuitem", { name: "Main" })
+  await vi.dynamicImportSettled()
+  fireEvent.click(instance)
+
+  expect(screen.getByRole("dialog", { name: "Add torrent to 1", hidden: true })).toBeTruthy()
 })

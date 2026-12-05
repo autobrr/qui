@@ -7,11 +7,13 @@ import { Outlet, useLocation } from "@tanstack/react-router"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { CommandPalette } from "@/components/command-palette/CommandPalette"
 import { KonamiEasterEgg } from "@/components/konami/KonamiEasterEgg"
+import { Header } from "@/components/layout/Header"
 import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { RouteProgress } from "@/components/layout/RouteProgress"
 import type { DockedSidebar } from "@/components/layout/HeaderBrand"
 import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvider"
+import { Sidebar } from "@/components/layout/Sidebar"
 import { LazyProblemReportDialogRoot } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import { LazySupportDialogRoot } from "@/components/support/LazySupportDialogRoot"
 import { ReminderBar } from "@/components/support/SupportReminder"
@@ -19,7 +21,7 @@ import { LayoutRouteProvider, useLayoutRoute } from "@/contexts/LayoutRouteConte
 import { BELOW_LG_QUERY, useIsMobile, useMediaQuery } from "@/hooks/useMediaQuery"
 import { usePersistedSidebarHidden, usePersistedSidebarIconOnly } from "@/hooks/usePersistedSidebarState"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { lazy, Suspense, useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { cn } from "@/lib/utils"
@@ -28,9 +30,6 @@ import { TorrentSelectionProvider } from "@/contexts/TorrentSelectionContext"
 import { BulkActionProvider } from "@/components/torrents/bulk-actions/BulkActionProvider"
 import { useCustomThemes } from "@/hooks/useCustomThemes"
 import { DatabaseShrinkProvider } from "@/components/database/DatabaseShrinkProvider"
-
-const LazySidebar = lazy(() => import("@/components/layout/Sidebar").then(m => ({ default: m.Sidebar })))
-const LazyHeader = lazy(() => import("@/components/layout/Header").then(m => ({ default: m.Header })))
 
 type FlyoutState = { kind: "closed" } | { kind: "open"; pathname: string } | { kind: "pinning" }
 
@@ -89,17 +88,15 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
           )}
         >
           <div className={cn("h-full w-full", sidebarHidden && (sidebarIconOnly ? "min-w-16" : "min-w-64"))}>
-            <Suspense fallback={null}>
-              <LazySidebar
-                iconOnly={sidebarIconOnly}
-                onToggleIconOnly={() => setSidebarIconOnly(!sidebarIconOnly)}
-                onHide={() => {
-                  setFlyout(closedFlyout)
-                  setSidebarHidden(true)
-                  requestAnimationFrame(() => requestAnimationFrame(() => openSidebarButtonRef.current?.focus()))
-                }}
-              />
-            </Suspense>
+            <Sidebar
+              iconOnly={sidebarIconOnly}
+              onToggleIconOnly={() => setSidebarIconOnly(!sidebarIconOnly)}
+              onHide={() => {
+                setFlyout(closedFlyout)
+                setSidebarHidden(true)
+                requestAnimationFrame(() => requestAnimationFrame(() => openSidebarButtonRef.current?.focus()))
+              }}
+            />
           </div>
         </div>
       )}
@@ -124,20 +121,14 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
             onCloseAutoFocus={returnFocus.restore}
           >
             <SheetTitle className="sr-only">{t("sidebar.menu")}</SheetTitle>
-            <Suspense fallback={null}>
-              <LazySidebar flyout iconOnly={false} onPin={pinFlyout} />
-            </Suspense>
+            <Sidebar flyout iconOnly={false} onPin={pinFlyout} />
           </SheetContent>
         </Sheet>
       )}
 
       <div className="flex flex-1 flex-col min-w-0 relative">
         <RouteProgress />
-        {showDesktopHeader && (
-          <Suspense fallback={null}>
-            <LazyHeader sidebar={dockedSidebar} />
-          </Suspense>
-        )}
+        {showDesktopHeader && <Header sidebar={dockedSidebar} />}
         <ReminderBar />
         <main className={cn(
           "flex-1 overflow-y-auto",

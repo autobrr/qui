@@ -29,12 +29,12 @@ import {
 const { toast, premium, notices, latestVersion } = vi.hoisted(() => ({
   toast: vi.fn(),
   premium: { isSupporter: false, setupAt: "2025-01-01T00:00:00Z" },
-  notices: [],
-  latestVersion: { data: undefined },
+  notices: { data: [] as unknown[] | undefined, isPending: false },
+  latestVersion: { data: undefined, isPending: false },
 }))
 vi.mock("sonner", () => ({ toast }))
 vi.mock("@/hooks/useLicense", () => ({ useHasPremiumAccess: () => premium }))
-vi.mock("@/hooks/useSystemNotices", () => ({ useSystemNotices: () => notices }))
+vi.mock("@/hooks/useSystemNotices", () => ({ useSystemNoticesQuery: () => notices }))
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => latestVersion }))
 
 const DAY = 24 * 60 * 60 * 1000
@@ -93,6 +93,26 @@ describe("useSupportReminder", () => {
   afterEach(() => {
     cleanup()
     _resetClientSettingsForTests()
+    notices.data = []
+    notices.isPending = false
+    latestVersion.isPending = false
+  })
+
+  it.each([
+    ["shows once the system notices and the update check have answered", false, false, true],
+    ["waits for the system notices", true, false, false],
+    ["waits for the update check", false, true, false],
+  ])("%s", (_, noticesPending, updatePending, expected) => {
+    notices.data = noticesPending ? undefined : []
+    notices.isPending = noticesPending
+    latestVersion.isPending = updatePending
+    const stored = { [REMINDER_DUE_KEY]: String(NOW - DAY) }
+    applyServerSettings(stored)
+    seedAndMarkReady(stored)
+
+    const { result } = renderHook(() => useSupportReminder())
+
+    expect(result.current.due).toBe(expected)
   })
 
   it("keeps the due time of the server when the first read of the server failed", () => {
