@@ -3,10 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useQuery } from "@tanstack/react-query"
+import { useIsMutating, useQuery } from "@tanstack/react-query"
 
 import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { api } from "@/lib/api"
+
+export const PROBLEM_REPORTS_SWITCH_KEY = ["problem-reports", "switch"] as const
 
 export function useProblemReportsAvailable(): boolean {
   const featureOn = useExperimentalFeature("problemReports")
@@ -16,5 +18,6 @@ export function useProblemReportsAvailable(): boolean {
     staleTime: 30 * 1000,
     enabled: featureOn,
   })
-  return featureOn && data?.problemReports === true
+  const saving = useIsMutating({ mutationKey: PROBLEM_REPORTS_SWITCH_KEY }) > 0
+  return featureOn && data?.problemReports === true && !saving
 }

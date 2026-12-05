@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import type { ReactNode } from "react"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -14,6 +14,7 @@ import { _resetProblemReportDraftForTests, startProblemReportDraftSend, updatePr
 import { closeProblemReport } from "@/components/problem-reports/open"
 import { ProblemReportDialogRoot } from "@/components/problem-reports/ProblemReportDialog"
 import { ProblemReportsSetting } from "@/components/problem-reports/ProblemReportsSetting"
+import { SENT_REPORTS_KEY } from "@/components/problem-reports/sent-reports"
 import { SidebarProblemReportButton } from "@/components/problem-reports/SidebarProblemReportButton"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
@@ -141,6 +142,51 @@ describe("The Problem reports switch in Settings", () => {
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Could not save the Problem reports switch: database is locked"))
     expect(reportsSwitch().getAttribute("aria-checked")).toBe("true")
+  })
+
+  it("shows the entry points only after qui saved the switch on", async () => {
+    let answer = () => {}
+    const answered = new Promise<void>((resolve) => { answer = resolve })
+    serve({ on: false, save: async () => { await answered; return HttpResponse.json({ enabled: true }) } })
+    mount(<><ProblemReportsSetting /><SidebarProblemReportButton className="" expanded={false} /></>)
+
+    fireEvent.click(await screen.findByRole("switch", { name: "Problem reports" }))
+
+    await waitFor(() => expect(reportsSwitch().getAttribute("aria-busy")).toBe("true"))
+    expect(reportsSwitch().getAttribute("aria-checked")).toBe("true")
+    expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull()
+    answer()
+    await screen.findByRole("button", { name: "Report a problem" })
+  })
+
+  it("reads Sent reports again on turning reports off, also when the list was read moments ago", async () => {
+    serve({ on: true, reports: [report("r1")] })
+    const queryClient = mount(<ProblemReportsSetting />)
+    queryClient.setQueryDefaults(SENT_REPORTS_KEY, { staleTime: 5_000 })
+    queryClient.setQueryData(SENT_REPORTS_KEY, sentReportList([]))
+
+    fireEvent.click(await screen.findByRole("switch", { name: "Problem reports" }))
+
+    await screen.findByRole("button", { name: "Sent reports (1)" })
+  })
+
+  it("says when it could not read Sent reports or the sign-in, and reads them again on Try again", async () => {
+    serve({ on: false, reports: [report("r1")], sender: octocat })
+    let failing = true
+    server.use(
+      http.get("*/api/problem-reports", () => failing ? HttpResponse.json({ error: "database is locked" }, { status: 500 }) : undefined),
+      http.get("*/api/problem-reports/sender", () => failing ? HttpResponse.json({ error: "database is locked" }, { status: 500 }) : undefined)
+    )
+    mount(<ProblemReportsSetting />)
+
+    const alert = await screen.findByRole("alert")
+    expect(alert.textContent).toContain("database is locked")
+    failing = false
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }))
+
+    await screen.findByRole("button", { name: "Sent reports (1)" })
+    await screen.findByRole("button", { name: "Sign out" })
+    expect(screen.queryByRole("alert")).toBeNull()
   })
 
   it("shows only the switch while reports are on, and reads no report data", async () => {
