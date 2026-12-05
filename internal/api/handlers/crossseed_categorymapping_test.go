@@ -37,6 +37,11 @@ func TestNormalizeCategoryMappingRules(t *testing.T) {
 			want: []models.CategoryMappingRule{},
 		},
 		{
+			name: "accepts adult content type",
+			in:   []models.CategoryMappingRule{{Categories: []string{"xxx"}, ContentType: " Adult "}},
+			want: []models.CategoryMappingRule{{Categories: []string{"xxx"}, ContentType: "adult"}},
+		},
+		{
 			name: "drops rules with an unrecognized content type",
 			in:   []models.CategoryMappingRule{{Categories: []string{"music"}, ContentType: "podcast"}},
 			want: []models.CategoryMappingRule{},

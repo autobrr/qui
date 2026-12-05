@@ -14,6 +14,8 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/pkg/releases"
 )
 
 func TestParseTorrentTolerantOfMalformedAnnounceList(t *testing.T) {
@@ -516,12 +518,14 @@ func TestRuleContentTypeInfo(t *testing.T) {
 		{contentType: "comic", wantSearch: "book"},
 		{contentType: "game", wantSearch: "search"},
 		{contentType: "app", wantSearch: "search"},
-		{contentType: "adult"},
+		{contentType: "adult", wantSearch: "search"},
 		{contentType: "unknown"},
 		{contentType: ""},
 	}
 
+	seen := make(map[releases.ContentType]bool, len(tests))
 	for _, tt := range tests {
+		seen[releases.ContentType(tt.contentType)] = true
 		wantOK := tt.wantSearch != ""
 		t.Run("contentType="+tt.contentType, func(t *testing.T) {
 			info, ok := RuleContentTypeInfo(tt.contentType)
@@ -534,6 +538,10 @@ func TestRuleContentTypeInfo(t *testing.T) {
 			assert.Equal(t, tt.wantIsMusic, info.IsMusic)
 			assert.NotEmpty(t, info.Categories)
 		})
+	}
+
+	for _, contentType := range releases.ContentTypes {
+		assert.True(t, seen[contentType], "content type %q missing from TestRuleContentTypeInfo", contentType)
 	}
 }
 
