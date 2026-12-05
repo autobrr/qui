@@ -2370,10 +2370,12 @@
       "previewElsewhere": "Überall sonst",
       "automatic": "Automatisch",
       "letters": "Buchstaben",
+      "lettersOrEmoji": "Buchstaben oder Emoji",
+      "emoji": "Emoji",
       "color": "Farbe",
       "colorCurrent": "Farbe · {{color}}",
       "reset": "Auf Standard zurücksetzen",
-      "description": "Wähle eins: Automatisch, Buchstaben (nur eingeklappt) oder Symbol.",
+      "description": "Wähle eins: Automatisch, Buchstaben (nur eingeklappt), Emoji oder Symbol.",
       "iconHeading": "Symbol",
       "arrowHint": "Mit den Pfeiltasten wechselst du zwischen den Symbolen."
     },

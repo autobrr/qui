@@ -2449,10 +2449,12 @@
       "previewElsewhere": "Všude jinde",
       "automatic": "Automaticky",
       "letters": "Písmena",
+      "lettersOrEmoji": "Písmena nebo emoji",
+      "emoji": "Emoji",
       "color": "Barva",
       "colorCurrent": "Barva · {{color}}",
       "reset": "Obnovit výchozí",
-      "description": "Vyberte jedno: Automaticky, písmena (jen sbalený panel) nebo ikona.",
+      "description": "Vyberte jedno: Automaticky, písmena (jen sbalený panel), emoji nebo ikona.",
       "iconHeading": "Ikona",
       "arrowHint": "Mezi ikonami se pohybujte šipkami."
     },

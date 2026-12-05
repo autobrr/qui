@@ -2370,10 +2370,12 @@
       "previewElsewhere": "A la resta de llocs",
       "automatic": "Automàtic",
       "letters": "Lletres",
+      "lettersOrEmoji": "Lletres o emoji",
+      "emoji": "Emoji",
       "color": "Color",
       "colorCurrent": "Color · {{color}}",
       "reset": "Restableix el valor per defecte",
-      "description": "Tria'n un: Automàtic, lletres (només barra lateral plegada) o icona.",
+      "description": "Tria'n un: Automàtic, lletres (només barra lateral plegada), emoji o icona.",
       "iconHeading": "Icona",
       "arrowHint": "Fes servir les tecles de fletxa per moure't entre les icones."
     },

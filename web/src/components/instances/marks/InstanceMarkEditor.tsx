@@ -14,6 +14,7 @@ import {
   DEFAULT_INSTANCE_MARK,
   INSTANCE_MARK_COLORS,
   instanceMarkColorProps,
+  instanceMarkEmoji,
   normalizeInstanceMarkLetters,
   useInstanceMark,
   type InstanceMark,
@@ -66,7 +67,9 @@ export function InstanceMarkSummary({ instanceId, autoLetters }: { instanceId: n
   const entry = INSTANCE_MARK_ICONS.find((icon) => icon.name === mark.icon)
   const parts = entry
     ? [t(entry.labelKey)]
-    : mark.letters ? [t("mark.picker.letters"), mark.letters] : [t("mark.picker.automatic"), ...(autoLetters ? [autoLetters] : [])]
+    : mark.letters
+      ? [t(instanceMarkEmoji(mark) ? "mark.picker.emoji" : "mark.picker.letters"), mark.letters]
+      : [t("mark.picker.automatic"), ...(autoLetters ? [autoLetters] : [])]
   if (mark.color) parts.push(t(COLOR_LABEL_KEYS[mark.color]))
   return parts.join(" · ")
 }
@@ -131,7 +134,7 @@ function MarkPreview({ mark, autoLetters }: { mark: InstanceMark; autoLetters: s
   const iconEntry = INSTANCE_MARK_ICONS.find((entry) => entry.name === mark.icon)
   const collapsedLetters = mark.letters || autoLetters
   const driveLabel = t("mark.icons.hardDrive")
-  const iconLabel = iconEntry ? t(iconEntry.labelKey) : null
+  const iconLabel = iconEntry ? t(iconEntry.labelKey) : instanceMarkEmoji(mark)
 
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -172,11 +175,11 @@ function InstanceMarkPickerBody({ mark, autoLetters, automaticRef, onChange, onD
           onClick={() => onChange({ ...mark, icon: null, letters: "" })}
           className={cn("flex h-9 items-center gap-2 rounded-md border px-2.5 text-sm max-sm:h-11", optionClassName, automatic && pressedClassName)}
         >
-          <MarkGlyph mark={{ ...mark, icon: null }} letters={autoLetters} colored={automatic} />
+          <MarkGlyph mark={{ ...mark, icon: null, letters: "" }} letters={autoLetters} colored={automatic} />
           {t("mark.picker.automatic")}
         </button>
         <span className="ml-auto flex items-center gap-2">
-          <label htmlFor={lettersInputId} className="text-sm text-muted-foreground">{t("mark.picker.letters")}</label>
+          <label htmlFor={lettersInputId} className="text-sm text-muted-foreground">{t("mark.picker.lettersOrEmoji")}</label>
           <LettersField
             id={lettersInputId}
             value={selectedIcon === -1 ? mark.letters : ""}

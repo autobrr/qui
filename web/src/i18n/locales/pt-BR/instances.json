@@ -2370,10 +2370,12 @@
       "previewElsewhere": "Em todos os outros lugares",
       "automatic": "Automático",
       "letters": "Letras",
+      "lettersOrEmoji": "Letras ou emoji",
+      "emoji": "Emoji",
       "color": "Cor",
       "colorCurrent": "Cor · {{color}}",
       "reset": "Redefinir para o padrão",
-      "description": "Escolha um: Automático, letras (só na barra recolhida) ou ícone.",
+      "description": "Escolha um: Automático, letras (só na barra recolhida), emoji ou ícone.",
       "iconHeading": "Ícone",
       "arrowHint": "Use as setas do teclado para navegar entre os ícones."
     },
