@@ -21,12 +21,12 @@ import (
 )
 
 type rssRunRig struct {
-	t       *testing.T
-	service *Service
-	store   *models.CrossSeedStore
-	feed    *httptest.Server
-	indexer int
-	target  int
+	t           *testing.T
+	service     *Service
+	store       *models.CrossSeedStore
+	feed        *httptest.Server
+	indexer     int
+	target      int
 	downloading chan struct{}
 }
 
