@@ -314,6 +314,32 @@ func TestAdderAdd(t *testing.T) {
 			wantGate:    settle(GateBudget),
 		},
 		{
+			name:        "size-only album with nothing to download checks without skip checking and waits for 100%",
+			facts:       AddFacts{SizeOnlyAlbum: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:        "size-only album with alignment is not refused by skip recheck",
+			facts:       AddFacts{SizeOnlyAlbum: true, Align: true, SkipRecheck: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:        "size-only album in link mode checks without skip checking under skip recheck",
+			facts:       AddFacts{SizeOnlyAlbum: true, LinkTree: true, SkipRecheck: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:       "size-only album with pending files is still refused by skip recheck",
+			facts:      AddFacts{SizeOnlyAlbum: true, PendingFiles: true, SkipRecheck: true},
+			wantStatus: "skipped_recheck",
+		},
+		{
 			name:        "complete add starts at once",
 			wantOutcome: AddAdded,
 			wantOptions: addOptions(true, true),

@@ -726,6 +726,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	facts := AddFacts{
+		SizeOnlyAlbum:          isSizeOnlyGazelleAlbum(req),
 		SkipRecheck:            req.SkipRecheck,
 		SkipAutoResume:         req.SkipAutoResume,
 		StartRunning:           req.StartPaused != nil && !*req.StartPaused,

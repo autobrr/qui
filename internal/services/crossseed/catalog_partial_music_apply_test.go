@@ -347,3 +347,70 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 		}
 	})
 }
+
+func TestPartialMusicSizeOnlyRecheckPolicy(t *testing.T) {
+	t.Run("zero-download audio match checks without skip checking under skip recheck and stays paused below 100%", func(t *testing.T) {
+		for _, mode := range []string{"regular", "hardlink", "reflink"} {
+			t.Run(mode, func(t *testing.T) {
+				res := runPartialMusicSearchToApply(t, partialMusicReplayConfig{
+					mode:        mode,
+					localName:   "Album [RED]",
+					targetName:  "Album [OPS]",
+					pieceLength: 16384,
+					skipRecheck: true,
+					localSpecs: []partialMusicFileSpec{
+						{Path: []string{"01 - Dawn.flac"}, Size: 16384 * 4},
+						{Path: []string{"cover.jpg"}, Size: 500},
+					},
+					targetSpecs: []partialMusicFileSpec{
+						{Path: []string{"01 - Dawn.flac"}, Size: 16384 * 4},
+					},
+				})
+				require.NoError(t, res.applyErr)
+				require.True(t, res.resp.Success, "%+v", res.resp.Results)
+				require.True(t, res.sync.added)
+				require.Equal(t, "true", res.sync.addTorrentOpts["paused"])
+				require.NotContains(t, res.sync.addTorrentOpts, "skip_checking")
+				require.Len(t, res.svc.settler.queue, 1)
+				queued := <-res.svc.settler.queue
+				require.Equal(t, GateComplete, queued.gate)
+				require.NotNil(t, queued.budgetBytes)
+				require.Zero(t, *queued.budgetBytes)
+
+				settler := NewSettler(res.sync, nil)
+				queued.addedAt = time.Now().Add(-time.Minute)
+				targetHash := mustParseHash(t, res.targetV1)
+				checking := qbt.Torrent{Hash: res.targetV1, State: qbt.TorrentStateCheckingDl}
+				require.True(t, settler.processPendingRecheckResume(t.Context(), 1, targetHash, queued, checking))
+				belowFull := qbt.Torrent{Hash: res.targetV1, State: qbt.TorrentStatePausedDl, Progress: 0.99, AmountLeft: 16384, Completed: 16384 * 3}
+				require.False(t, settler.processPendingRecheckResume(t.Context(), 1, targetHash, queued, belowFull))
+				require.NotContains(t, res.sync.bulkActions, "resume:"+targetHash.String())
+			})
+		}
+	})
+
+	t.Run("audio match with pending files is still refused by skip recheck", func(t *testing.T) {
+		for _, mode := range []string{"regular", "hardlink", "reflink"} {
+			t.Run(mode, func(t *testing.T) {
+				res := runPartialMusicSearchToApply(t, partialMusicReplayConfig{
+					mode:        mode,
+					localName:   "Album [RED]",
+					targetName:  "Album [OPS]",
+					pieceLength: 16384,
+					skipRecheck: true,
+					localSpecs: []partialMusicFileSpec{
+						{Path: []string{"01 - Dawn.flac"}, Size: 16384 * 4},
+					},
+					targetSpecs: []partialMusicFileSpec{
+						{Path: []string{"01 - Dawn.flac"}, Size: 16384 * 4},
+						{Path: []string{"album.log"}, Size: 400},
+					},
+				})
+				require.NoError(t, res.applyErr)
+				require.False(t, res.resp.Success)
+				require.Equal(t, runresult.SkippedRecheck, res.resp.Results[0].Status)
+				require.False(t, res.sync.added)
+			})
+		}
+	})
+}

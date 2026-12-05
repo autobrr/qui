@@ -118,6 +118,12 @@ When a music album matches with differing sidecars:
 - **Link mode (Hardlink or Reflink):** qui links every matched audio track and every exact-size matching sidecar into a new Link tree, leaves missing or differing same-named sidecars (such as a different-sized `cover.jpg`) pending to download fresh without touching your existing files, runs a qBittorrent recheck, and obeys the 95% linked-bytes floor, **Max Auto-Resume Download**, **Skip recheck**, **Piece boundary safety check**, and Partial Pool (when enabled).
 - **Regular mode:** qui allows zero-download matches where your local torrent has spare extras that the target omits, as well as brand-new extras that do not collide with any existing file (such as an added `album.log`). If a differing sidecar would collide with an existing torrent's filename (such as a different-sized `cover.jpg`), qui refuses the add and recommends Link mode so your existing torrent is never overwritten.
 
+How qui verifies an album match depends on how it matched:
+
+- **Infohash match** (current or previous source flag): qui skips the hash check and starts the torrent right away, as usual.
+- **Size-only match with nothing to download** (exact total size, or audio-track match with no files to download): qui adds the torrent paused without skipping the hash check and resumes it only after the recheck reaches 100%, in both regular and Link modes. If the recheck stops below 100%, the torrent stays paused instead of downloading into your files. **Skip recheck** does not skip these album checks.
+- **Audio-track match with files still to download**: qui follows the normal partial-match rules, including **Skip recheck** and **Max Auto-Resume Download**.
+
 If the target tracker is down or returns an error, qui logs a warning, does not stamp the torrent's Gazelle cooldown, and continues the run. The torrent stays eligible for the next run.
 
 ## Configuration

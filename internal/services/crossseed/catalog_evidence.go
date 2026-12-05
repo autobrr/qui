@@ -58,6 +58,14 @@ func (p searchDecisionProvenance) catalog() bool {
 	return p.Class == searchCandidateClassFileEvidence
 }
 
+func isSizeOnlyGazelleAlbum(req *CrossSeedRequest) bool {
+	if req == nil || !req.SearchDecision.catalog() {
+		return false
+	}
+	c := req.SearchDecision.Catalog
+	return c.Family == rls.Music && (c.Kind == gazellemusic.MatchSize || c.Kind == gazellemusic.MatchAudio)
+}
+
 func fullFileSnapshot(files qbt.TorrentFiles) ([32]byte, int64, error) {
 	if len(files) == 0 {
 		return [32]byte{}, 0, errors.New("empty full file table")

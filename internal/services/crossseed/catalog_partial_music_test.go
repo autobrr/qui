@@ -224,6 +224,7 @@ type partialMusicReplayConfig struct {
 	symlinkDirPaths        []string
 	noFilesystemAccess     bool
 	lstatErr               error
+	skipRecheck            bool
 }
 
 type partialMusicDiskBackend struct {
@@ -421,6 +422,7 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		TorrentData:       base64.StdEncoding.EncodeToString(targetBytes),
 		TargetInstanceIDs: []int{instance.ID},
 		SearchDecision:    match.SearchDecision,
+		SkipRecheck:       cfg.skipRecheck,
 	}
 	resp, applyErr := svc.CrossSeed(t.Context(), crossReq)
 	return partialMusicReplayResult{
