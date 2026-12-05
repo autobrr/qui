@@ -67,5 +67,17 @@ func newReleaseValidator(certificate []byte) (_ selfupdate.Validator, err error)
 		}
 	}()
 
-	return selfupdate.NewChecksumWithECDSAValidator(releaseChecksumsAsset, certificate), nil
+	signature := releaseSignature{new(selfupdate.ECDSAValidator).WithPublicKey(certificate)}
+	return new(selfupdate.PatternValidator).
+		Add(releaseChecksumsAsset, signature).
+		Add("*", &selfupdate.ChecksumValidator{UniqueFilename: releaseChecksumsAsset}).
+		SkipValidation("*.sig"), nil
+}
+
+type releaseSignature struct {
+	*selfupdate.ECDSAValidator
+}
+
+func (releaseSignature) GetValidationAssetName(string) string {
+	return releaseSignatureAsset
 }

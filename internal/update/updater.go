@@ -24,6 +24,7 @@ import (
 
 const (
 	releaseChecksumsAsset = "checksums.txt"
+	releaseSignatureAsset = releaseChecksumsAsset + ".p384.sig"
 	rollbackDocsURL       = "https://getqui.com/docs/getting-started/installation#roll-back-an-update"
 )
 

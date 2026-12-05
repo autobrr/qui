@@ -335,57 +335,53 @@ jobs:
       - name: Install wixl
         run: sudo apt-get update && sudo apt-get install -y wixl
 
-      - name: Pick the release signing key for the updater cert of the previous release
+      - name: Pick the release signing keys for the updater certs of this release and of v1.37.0
         if: env.RELEASE_TAG != ''
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           RELEASE_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY }}
           RELEASE_SIGNING_PRIVATE_KEY_NEXT: ${{ secrets.RELEASE_SIGNING_PRIVATE_KEY_NEXT }}
+          LEGACY_CERT_TAG: v1.37.0
         run: |
           set -o pipefail
-          # The updater picks the highest version, and gh lists by creation date.
-          channel=(--exclude-pre-releases)
-          [[ $NIGHTLY == true ]] && channel=()
-          previous_tag="$(gh release list --exclude-drafts "${channel[@]}" --limit 20 --json tagName \
-            --jq ".[].tagName | select(. != \"$RELEASE_TAG\")" | sort -V | tail -n 1)"
-          if [[ -z $previous_tag ]]; then
-            echo "::error::No earlier published release found"
-            exit 1
-          fi
-          previous_cert="$(git show "$previous_tag:internal/update/release_signing_cert.pem" | openssl x509 -pubkey -noout)"
+          legacy_cert="$(git show "$LEGACY_CERT_TAG:internal/update/release_signing_cert.pem" | openssl x509 -pubkey -noout)"
           current_cert="$(openssl x509 -in internal/update/release_signing_cert.pem -pubkey -noout)"
 
           signing_key=
-          current_cert_has_key=false
+          legacy_key=
           for key in "$RELEASE_SIGNING_PRIVATE_KEY" "$RELEASE_SIGNING_PRIVATE_KEY_NEXT"; do
             [[ -n $key ]] || continue
             public_key="$(printf '%s' "$key" | openssl pkey -pubout)"
-            [[ $public_key == "$previous_cert" ]] && signing_key=$key
-            [[ $public_key == "$current_cert" ]] && current_cert_has_key=true
+            [[ $public_key == "$current_cert" ]] && signing_key=$key
+            [[ $public_key == "$legacy_cert" ]] && legacy_key=$key
           done
 
           if [[ -z $signing_key ]]; then
-            echo "::error::No release signing key matches internal/update/release_signing_cert.pem of $previous_tag"
+            echo "::error::No release signing key matches internal/update/release_signing_cert.pem of this release"
             exit 1
           fi
-          if [[ $current_cert_has_key != true ]]; then
-            echo "::error::No release signing key matches internal/update/release_signing_cert.pem of this release"
+          if [[ -z $legacy_key ]]; then
+            echo "::error::No release signing key matches internal/update/release_signing_cert.pem of $LEGACY_CERT_TAG"
             exit 1
           fi
 
           umask 077
           key_file="$RUNNER_TEMP/release-signing-key.pem"
+          legacy_key_file="$RUNNER_TEMP/release-signing-legacy-key.pem"
           printf '%s' "$signing_key" > "$key_file"
+          printf '%s' "$legacy_key" > "$legacy_key_file"
           echo "RELEASE_SIGNING_KEY_FILE=$key_file" >> "$GITHUB_ENV"
+          echo "RELEASE_SIGNING_LEGACY_KEY_FILE=$legacy_key_file" >> "$GITHUB_ENV"
 
-      - name: Prepare ephemeral release signing key
+      - name: Prepare ephemeral release signing keys
         if: env.RELEASE_TAG == ''
         run: |
+          umask 077
           key_file="$RUNNER_TEMP/release-signing-key.pem"
-          openssl ecparam -name prime256v1 -genkey -noout -out "$key_file"
-          chmod 600 "$key_file"
+          legacy_key_file="$RUNNER_TEMP/release-signing-legacy-key.pem"
+          openssl ecparam -name secp384r1 -genkey -noout -out "$key_file"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$legacy_key_file"
           echo "RELEASE_SIGNING_KEY_FILE=$key_file" >> "$GITHUB_ENV"
+          echo "RELEASE_SIGNING_LEGACY_KEY_FILE=$legacy_key_file" >> "$GITHUB_ENV"
 
       - name: Run GoReleaser build and publish tags
         uses: goreleaser/goreleaser-action@v7.3.0
@@ -402,15 +398,19 @@ jobs:
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
           BUILDER: ${{ github.actor }}@github-actions
           RELEASE_SIGNING_KEY_FILE: ${{ env.RELEASE_SIGNING_KEY_FILE }}
+          RELEASE_SIGNING_LEGACY_KEY_FILE: ${{ env.RELEASE_SIGNING_LEGACY_KEY_FILE }}
 
-      - name: Verify signed checksum signature
+      - name: Verify both signatures of the checksums
         run: |
-          public_key_file="$RUNNER_TEMP/release-signing-key.pub.pem"
-          openssl pkey -in "$RELEASE_SIGNING_KEY_FILE" -pubout -out "$public_key_file"
-          openssl dgst -sha256 \
-            -verify "$public_key_file" \
-            -signature dist/checksums.txt.sig \
-            dist/checksums.txt
+          verify() {
+            openssl pkey -in "$1" -pubout -out "$RUNNER_TEMP/release-signing.pub.pem"
+            openssl dgst -sha256 \
+              -verify "$RUNNER_TEMP/release-signing.pub.pem" \
+              -signature "$2" \
+              dist/checksums.txt
+          }
+          verify "$RELEASE_SIGNING_KEY_FILE" dist/checksums.txt.p384.sig
+          verify "$RELEASE_SIGNING_LEGACY_KEY_FILE" dist/checksums.txt.sig
 
       - name: Upload assets
         uses: actions/upload-artifact@v7
