@@ -62,9 +62,10 @@ type Result struct {
 }
 
 type Recorder struct {
-	history *History
-	kind    Kind
-	runID   int64
+	kind  Kind
+	runID int64
+	save  func(context.Context, []runresultstore.Row) error
+	prune func(context.Context) error
 
 	mu       sync.Mutex
 	seq      int64
@@ -76,7 +77,14 @@ type Recorder struct {
 }
 
 func (h *History) Record(kind Kind, runID int64) *Recorder {
-	return &Recorder{history: h, kind: kind, runID: runID}
+	return &Recorder{
+		kind:  kind,
+		runID: runID,
+		save: func(ctx context.Context, rows []runresultstore.Row) error {
+			return h.store.Append(ctx, kind.store(), runID, rows)
+		},
+		prune: func(ctx context.Context) error { return h.Prune(ctx, kind) },
+	}
 }
 
 func (r *Recorder) Add(ctx context.Context, results ...Result) {
@@ -136,7 +144,7 @@ func (r *Recorder) flush(ctx context.Context) {
 	if len(r.pending) == 0 {
 		return
 	}
-	if err := r.history.store.Append(ctx, r.kind.store(), r.runID, r.pending); err != nil {
+	if err := r.save(ctx, r.pending); err != nil {
 		if !r.failing {
 			log.Warn().Err(err).Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Failed to save run results, will retry once a second")
 		}
@@ -172,7 +180,7 @@ func (r *Recorder) Close(ctx context.Context) {
 	}
 	r.mu.Unlock()
 
-	if err := r.history.Prune(ctx, r.kind); err != nil {
+	if err := r.prune(ctx); err != nil {
 		log.Warn().Err(err).Str("kind", string(r.kind)).Msg("Failed to prune run history")
 	}
 }

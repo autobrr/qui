@@ -5,7 +5,6 @@ package runhistory_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"sync/atomic"
@@ -16,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
-	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
@@ -381,48 +379,42 @@ func checkRetention(t *testing.T, rig *historyRig) {
 	}
 }
 
-type flakyDB struct {
-	dbinterface.Querier
-	fails atomic.Int32
-}
-
-func (f *flakyDB) BeginTx(ctx context.Context, opts *sql.TxOptions) (dbinterface.TxQuerier, error) {
-	if f.fails.Add(-1) >= 0 {
-		return nil, errors.New("database is locked")
-	}
-	return f.Querier.BeginTx(ctx, opts)
-}
-
 func TestTheLastSaveOfARunTriesAgainWhenTheDatabaseFailsForAMoment(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		rig := newSQLiteRig(t)
-		run := rig.rssRun(time.Now())
-		db := &flakyDB{Querier: rig.db}
-		recorder := runhistory.New(db).Record(runhistory.RSS, run)
-		recorder.Add(rig.ctx,
+		var saved, fails atomic.Int32
+		recorder := runhistory.RecordInto(func(_ context.Context, results int) error {
+			if fails.Add(-1) >= 0 {
+				return errors.New("database is locked")
+			}
+			saved.Add(int32(results))
+			return nil
+		})
+		recorder.Add(t.Context(),
 			runhistory.Result{Reason: runresult.NoMatch, ReleaseTitle: "Lantern.Coast.S02E04.1080p.WEB-DL-NOVA"},
 			runhistory.Result{Reason: runresult.Added, ReleaseTitle: "Amber.Lantern.S01E05.1080p.WEB-DL-KIRI"},
 		)
 
-		db.fails.Store(1)
-		recorder.Close(rig.ctx)
+		fails.Store(1)
+		recorder.Close(t.Context())
 
-		require.Equal(t, 2, rig.page(run, runhistory.Query{}).Total, "the results of a run that ends while the database fails once are kept")
+		require.Equal(t, int32(2), saved.Load(), "the results of a run that ends while the database fails once are kept")
 	})
 }
 
 func TestResultsAreSavedWhileTheRunWaitsOnTheNextCandidate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		rig := newSQLiteRig(t)
-		run := rig.rssRun(time.Now())
-		recorder := rig.history.Record(runhistory.RSS, run)
-		defer recorder.Close(rig.ctx)
-		recorder.Add(rig.ctx, runhistory.Result{Reason: runresult.NoMatch, ReleaseTitle: "Lantern.Coast.S02E04.1080p.WEB-DL-NOVA"})
+		var saved atomic.Int32
+		recorder := runhistory.RecordInto(func(_ context.Context, results int) error {
+			saved.Add(int32(results))
+			return nil
+		})
+		defer recorder.Close(t.Context())
+		recorder.Add(t.Context(), runhistory.Result{Reason: runresult.NoMatch, ReleaseTitle: "Lantern.Coast.S02E04.1080p.WEB-DL-NOVA"})
 
 		time.Sleep(2 * time.Second)
 		synctest.Wait()
 
-		require.Equal(t, 1, rig.page(run, runhistory.Query{}).Total, "a result is saved a second after it arrives, with no new result after it")
+		require.Equal(t, int32(1), saved.Load(), "a result is saved a second after it arrives, with no new result after it")
 	})
 }
 
