@@ -1,10 +1,6 @@
 {
   "title": "Dashboard",
   "description": "Overview of all your qBittorrent instances",
-  "incognito": {
-    "turnOn": "Turn on incognito mode",
-    "turnOff": "Turn off incognito mode"
-  },
   "stream": {
     "day": "24 h",
     "live": "Live",

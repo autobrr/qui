@@ -476,7 +476,14 @@ export function LeafCondition({
           disabled={!condition.field}
         >
           <SelectTrigger className="h-8 w-full sm:w-fit min-w-[80px]">
-            <SelectValue placeholder={t("queryBuilder.operatorPlaceholder")} />
+            <span className="grid min-w-0 text-left">
+              {[...new Set([t("queryBuilder.operatorPlaceholder"), ...operators.map((op) => op.label)])].map((label) => (
+                <span key={label} aria-hidden="true" className="invisible col-start-1 row-start-1 truncate">{label}</span>
+              ))}
+              <span className="col-start-1 row-start-1 truncate">
+                <SelectValue placeholder={t("queryBuilder.operatorPlaceholder")} />
+              </span>
+            </span>
           </SelectTrigger>
           <SelectContent>
             {operators.map((op) => (

@@ -473,7 +473,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	arrHandler := handlers.NewArrHandler(s.arrInstanceStore, s.arrService)
 	versionHandler := handlers.NewVersionHandler(s.updateService, s.whatsNewPromptStore, s.version, s.updateAvailability)
 	systemHandler := handlers.NewSystemHandler(s.updateAvailability, s.restarter, s.selfUpdater)
-	applicationHandler := handlers.NewApplicationHandler(s.config, s.experimental, s.started)
+	applicationHandler := handlers.NewApplicationHandler(s.config, s.experimental, s.problemReports, s.started)
 	qbittorrentInfoHandler := handlers.NewQBittorrentInfoHandler(s.clientPool)
 	backupsHandler := handlers.NewBackupsHandler(s.backupService)
 	trackerIconHandler := handlers.NewTrackerIconHandler(s.trackerIconService)
@@ -901,18 +901,20 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			s.transferRoutes(r.With(browserOnly))
 
 			r.Route("/problem-reports", func(r chi.Router) {
-				r.Use(s.experimental.Require(experimental.ProblemReports), browserOnly, handlers.RequireProblemReports(func() bool {
-					return s.config.Config.ProblemReports
-				}))
+				r.Use(s.experimental.Require(experimental.ProblemReports), browserOnly)
 				problemReportHandler := handlers.NewProblemReportHandler(s.problemReports)
-				r.Get("/facts", problemReportHandler.Facts)
-				r.Post("/", problemReportHandler.Send)
 				r.Get("/", problemReportHandler.SentReports)
 				r.Delete("/{id}", problemReportHandler.Delete)
 				r.Get("/sender", problemReportHandler.Sender)
-				r.Post("/sign-in", problemReportHandler.StartSignIn)
-				r.Get("/sign-in", problemReportHandler.SignInState)
 				r.Delete("/sign-in", problemReportHandler.SignOut)
+				r.Put("/enabled", problemReportHandler.SetEnabled)
+				r.Group(func(r chi.Router) {
+					r.Use(problemReportHandler.RequireReportsOn)
+					r.Get("/facts", problemReportHandler.Facts)
+					r.Post("/", problemReportHandler.Send)
+					r.Post("/sign-in", problemReportHandler.StartSignIn)
+					r.Get("/sign-in", problemReportHandler.SignInState)
+				})
 			})
 		})
 	})

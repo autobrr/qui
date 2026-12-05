@@ -194,7 +194,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
   actionEntries.push(
     {
       id: "action.incognito",
-      label: incognito ? t("dashboard:incognito.turnOff") : t("dashboard:incognito.turnOn"),
+      label: incognito ? t("common:incognito.turnOff") : t("common:incognito.turnOn"),
       icon: EyeOff,
       run: go(() => setIncognito(!incognito)),
     },

@@ -201,11 +201,13 @@
       "tokenRejected": "Your sign-in ended. Sign in again, then send.",
       "unavailable": "brrbin cannot take reports right now. Try again later.",
       "secretFound": "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui.",
+      "reportsOff": "Problem reports are off. Turn them on in <settings>Settings → Application</settings>.",
       "sendFailed": "Could not send the report: {{message}}"
     },
     "sentReports": {
       "title": "Sent reports",
       "subtitle": "qui checks report statuses each time you open this list.",
+      "subtitleOff": "Problem reports are off, so qui shows the last statuses it saved.",
       "changed_one": "{{count}} status changed",
       "changed_other": "{{count}} statuses changed",
       "status": {
@@ -771,5 +773,9 @@
     "description": "Reload the page. If the error comes back, report it so the maintainers can fix it.",
     "reload": "Reload page",
     "report": "Report a problem…"
+  },
+  "incognito": {
+    "turnOn": "Turn on incognito mode",
+    "turnOff": "Turn off incognito mode"
   }
 }

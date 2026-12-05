@@ -231,14 +231,14 @@ export function InstanceFilter({ options, selected, onChange, onPrefetch }: Inst
 export function SeriesColorPicker() {
   const { t } = useTranslation("statistics")
   const [set, setSet] = useSeriesColorSet()
-  const narrow = useIsPhone()
 
   return (
     <Select value={set} onValueChange={value => setSet(value as SeriesColorSet)}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <SelectTrigger aria-label={t("seriesColors.label")} className={narrow ? "size-9 shrink-0 justify-center px-0 [&>svg:last-child]:hidden" : "h-9"}>
-            {narrow ? <><Palette /><span className="sr-only"><SelectValue /></span></> : <><Palette className="text-muted-foreground" /><SelectValue /></>}
+          <SelectTrigger aria-label={t("seriesColors.label")} className="size-9 shrink-0 justify-center px-0 [&>svg:last-child]:hidden">
+            <Palette />
+            <span className="sr-only"><SelectValue /></span>
           </SelectTrigger>
         </TooltipTrigger>
         <TooltipContent>{t("seriesColors.label")}</TooltipContent>

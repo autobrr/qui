@@ -1,10 +1,6 @@
 {
   "title": "儀表板",
   "description": "所有 qBittorrent 實例的概覽",
-  "incognito": {
-    "turnOn": "開啟隱身模式",
-    "turnOff": "關閉隱身模式"
-  },
   "stream": {
     "day": "24 小時",
     "live": "即時",

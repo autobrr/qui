@@ -1,10 +1,6 @@
 {
   "title": "Painel",
   "description": "Visão geral de todas as suas instâncias do qBittorrent",
-  "incognito": {
-    "turnOn": "Ligar o modo anônimo",
-    "turnOff": "Desligar o modo anônimo"
-  },
   "stream": {
     "day": "24 h",
     "live": "Ao vivo",

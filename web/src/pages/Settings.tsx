@@ -14,6 +14,7 @@ import { InstancesManager } from "@/components/settings/InstancesSettings"
 import { prefetchSettingsSection } from "@/components/settings/settings-prefetch"
 import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS, type SettingsTab } from "@/components/settings/tabs"
+import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { ExternalProgramsManager } from "@/components/settings/ExternalProgramsManager"
 import { LogSettingsPanel } from "@/components/settings/LogSettingsPanel"
@@ -71,6 +72,7 @@ export function Settings({ search, onSearchChange, tabHref }: SettingsProps) {
     <SectionedPage
       title={t("title")}
       description={t("description")}
+      controls={<IncognitoToggle />}
       groups={navGroups}
       section={search.tab}
       defaultSection={DEFAULT_SETTINGS_TAB}

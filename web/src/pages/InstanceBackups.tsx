@@ -31,6 +31,7 @@ import { RestorePlanGroup } from "@/components/backups/RestorePlanGroup"
 import { RestoreProgressStatus } from "@/components/backups/RestoreProgressStatus"
 import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
+import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { Page } from "@/components/layout/Page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -884,6 +885,7 @@ export function InstanceBackups() {
               {t("backups.navigation.backToTorrents")}
             </Link>
           </Button>
+          <IncognitoToggle />
         </>
       }
     >

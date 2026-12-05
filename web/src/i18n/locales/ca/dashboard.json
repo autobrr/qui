@@ -1,10 +1,6 @@
 {
   "title": "Tauler",
   "description": "Visió general de totes les teves instàncies de qBittorrent",
-  "incognito": {
-    "turnOn": "Activa el mode incògnit",
-    "turnOff": "Desactiva el mode incògnit"
-  },
   "stream": {
     "day": "24 h",
     "live": "En directe",

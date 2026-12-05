@@ -1,10 +1,6 @@
 {
   "title": "仪表盘",
   "description": "所有 qBittorrent 实例的概览",
-  "incognito": {
-    "turnOn": "开启隐身模式",
-    "turnOff": "关闭隐身模式"
-  },
   "stream": {
     "day": "24 小时",
     "live": "实时",

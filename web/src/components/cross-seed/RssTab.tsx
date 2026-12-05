@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Field } from "@/components/kit/Field"
 import { RSSRunItem } from "@/components/cross-seed/RssRunItem"
 import { RunFooter } from "@/components/cross-seed/RunFooter"
 import { AutoResumeSwitch, SourceFilterFields, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
@@ -12,7 +13,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { MultiSelect } from "@/components/ui/multi-select"
@@ -253,70 +253,68 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
         </div>
 
         <div className="grid gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="automation-interval">{t("automation.intervalLabel")}</Label>
-              <FieldHelp>{t("automation.intervalTooltip", { min: MIN_RSS_INTERVAL_MINUTES })}</FieldHelp>
-            </div>
-            <Input
-              id="automation-interval"
-              type="number"
-              min={MIN_RSS_INTERVAL_MINUTES}
-              value={form.runIntervalMinutes}
-              onChange={event => {
-                setForm(prev => ({ ...prev, runIntervalMinutes: Number(event.target.value) }))
-                if (validationErrors.runIntervalMinutes) {
-                  setValidationErrors(prev => ({ ...prev, runIntervalMinutes: "" }))
-                }
-              }}
-              className={validationErrors.runIntervalMinutes ? "border-destructive" : ""}
-            />
-            {validationErrors.runIntervalMinutes && (
-              <p className="text-sm text-destructive">{validationErrors.runIntervalMinutes}</p>
+          <Field
+            label={t("automation.intervalLabel")}
+            help={t("automation.intervalTooltip", { min: MIN_RSS_INTERVAL_MINUTES })}
+            error={validationErrors.runIntervalMinutes || undefined}
+          >
+            {control => (
+              <Input
+                {...control}
+                type="number"
+                min={MIN_RSS_INTERVAL_MINUTES}
+                value={form.runIntervalMinutes}
+                onChange={event => {
+                  setForm(prev => ({ ...prev, runIntervalMinutes: Number(event.target.value) }))
+                  if (validationErrors.runIntervalMinutes) {
+                    setValidationErrors(prev => ({ ...prev, runIntervalMinutes: "" }))
+                  }
+                }}
+              />
             )}
-          </div>
+          </Field>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Label>{t("automation.instancesToSearch")}</Label>
-              <FieldHelp>{t("automation.instancesToSearchHelp")}</FieldHelp>
-            </div>
-            <MultiSelect
-              options={instanceOptions}
-              selected={form.targetInstanceIds.map(String)}
-              onChange={values => {
-                const nextIds = normalizeNumberList(values)
-                setForm(prev => ({ ...prev, targetInstanceIds: nextIds }))
-                if (nextIds.length > 0 && validationErrors.targetInstanceIds) {
-                  setValidationErrors(prev => ({ ...prev, targetInstanceIds: "" }))
-                }
-              }}
-              placeholder={instanceOptions.length ? t("automation.selectInstances") : t("automation.noActiveInstances")}
-              disabled={!instanceOptions.length}
-            />
-            <p className="text-xs text-muted-foreground">
-              {instanceOptions.length === 0? t("automation.noInstancesAvailable"): form.targetInstanceIds.length === 0? t("automation.pickInstance"): t("automation.instancesSelected", { count: form.targetInstanceIds.length })}
-            </p>
-            {validationErrors.targetInstanceIds && (
-              <p className="text-sm text-destructive">{validationErrors.targetInstanceIds}</p>
+          <Field
+            label={t("automation.instancesToSearch")}
+            help={t("automation.instancesToSearchHelp")}
+            description={instanceOptions.length === 0? t("automation.noInstancesAvailable"): form.targetInstanceIds.length === 0? t("automation.pickInstance"): t("automation.instancesSelected", { count: form.targetInstanceIds.length })}
+            error={validationErrors.targetInstanceIds || undefined}
+          >
+            {control => (
+              <MultiSelect
+                id={control.id}
+                options={instanceOptions}
+                selected={form.targetInstanceIds.map(String)}
+                onChange={values => {
+                  const nextIds = normalizeNumberList(values)
+                  setForm(prev => ({ ...prev, targetInstanceIds: nextIds }))
+                  if (nextIds.length > 0 && validationErrors.targetInstanceIds) {
+                    setValidationErrors(prev => ({ ...prev, targetInstanceIds: "" }))
+                  }
+                }}
+                placeholder={instanceOptions.length ? t("automation.selectInstances") : t("automation.noActiveInstances")}
+                disabled={!instanceOptions.length}
+              />
             )}
-          </div>
+          </Field>
 
-          <div className="space-y-2">
-            <Label>{t("automation.targetIndexers")}</Label>
-            <MultiSelect
-              options={indexerOptions}
-              selected={form.targetIndexerIds.map(String)}
-              onChange={values => setForm(prev => ({ ...prev, targetIndexerIds: normalizeNumberList(values) }))}
-              placeholder={indexerOptions.length ? t("automation.allEnabledIndexers") : t("automation.noIndexersConfigured")}
-              disabled={!indexerOptions.length}
-            />
-            <p className="text-xs text-muted-foreground">
-              {indexerOptions.length === 0? t("automation.noIndexersConfiguredDot"): form.targetIndexerIds.length === 0? t("automation.allIndexersEligible"): t("automation.selectedIndexersPolled", { count: form.targetIndexerIds.length })}
-            </p>
-          </div>
+          <Field
+            label={t("automation.targetIndexers")}
+            description={indexerOptions.length === 0? t("automation.noIndexersConfiguredDot"): form.targetIndexerIds.length === 0? t("automation.allIndexersEligible"): t("automation.selectedIndexersPolled", { count: form.targetIndexerIds.length })}
+          >
+            {control => (
+              <MultiSelect
+                id={control.id}
+                options={indexerOptions}
+                selected={form.targetIndexerIds.map(String)}
+                onChange={values => setForm(prev => ({ ...prev, targetIndexerIds: normalizeNumberList(values) }))}
+                placeholder={indexerOptions.length ? t("automation.allEnabledIndexers") : t("automation.noIndexersConfigured")}
+                disabled={!indexerOptions.length}
+              />
+            )}
+          </Field>
         </div>
 
         <SourceFilterFields
@@ -339,7 +337,6 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <SourceTagsField
-            id="rss-automation-tags"
             suggestions={[{ label: t("rules.tagging.tagRss"), value: "rss" }]}
             selected={form.rssAutomationTags}
             onChange={rssAutomationTags => setForm(prev => ({ ...prev, rssAutomationTags }))}
@@ -347,7 +344,6 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
             help={t("rules.tagging.rssTagsDescription")}
           />
           <AutoResumeSwitch
-            id="auto-resume-rss"
             skip={form.skipAutoResumeRss}
             onSkipChange={skipAutoResumeRss => setForm(prev => ({ ...prev, skipAutoResumeRss }))}
           />

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { Page } from "@/components/layout/Page"
 import { SectionError } from "@/components/kit/Section"
 import { ChartPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
@@ -345,17 +346,12 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
     <Page
       title={t("title")}
       description={recording}
-      controls={narrow ? (
+      controls={(
         <>
           {periodPicker}
           {instanceFilter}
           <SeriesColorPicker />
-        </>
-      ) : (
-        <>
-          <SeriesColorPicker />
-          {instanceFilter}
-          {periodPicker}
+          <IncognitoToggle />
         </>
       )}
     >
