@@ -71,15 +71,15 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 			svc.settler = settler
 			adds := withLinkAdder(svc)
 
-			resp, err := svc.ApplySeasonPackWebhook(t.Context(), &SeasonPackApplyRequest{TorrentName: fix.packName, TorrentData: fix.torrentData})
+			resp, err := svc.applySeasonPack(t.Context(), seasonPackRequest{name: fix.packName, torrentData: fix.torrentData})
 			require.NoError(t, err)
-			require.Equal(t, tt.wantApplied, resp.Applied, resp.Reason)
+			require.Equal(t, tt.wantApplied, resp.applied, resp.reason)
 			require.Len(t, store.runs, 1)
 			require.Contains(t, store.runs[0].Message, tt.wantMessagePart)
 			if !tt.wantApplied {
 				require.Equal(t, "skipped_recheck_fix_tag", store.runs[0].Reason)
 				require.Equal(t, "skipped", store.runs[0].Status)
-				require.Equal(t, runresult.SkippedRecheckFixTag, seasonPackRefusedStatus(resp.Reason))
+				require.Equal(t, runresult.SkippedRecheckFixTag, seasonPackRefusedStatus(resp.reason))
 				require.NotContains(t, store.runs[0].Message, "incomplete")
 				require.Empty(t, adds.added)
 				return
