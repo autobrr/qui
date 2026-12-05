@@ -99,17 +99,17 @@
       "noTorrentsFoundToExport": "未找到可导出的种子",
       "noTorrentsExported": "未导出任何种子",
       "torrentExported": "种子已导出",
-      "torrentsExported": "已导出 {{count, number}} 个种子",
+      "torrentsExported_other": "已导出 {{total}} 个种子",
       "exportFailed": "导出种子失败",
       "failedToFetchNames": "获取种子名称失败",
       "failedToFetchHashes": "获取种子哈希值失败",
       "failedToFetchPaths": "获取种子路径失败",
-      "externalProgramSuccess": "已成功为 {{count, number}} 个种子执行外部程序",
-      "externalProgramAllFailed": "为全部 {{count, number}} 个种子执行外部程序失败",
-      "externalProgramPartial": "已为 {{success}} 个种子执行，{{failure}} 个失败",
+      "externalProgramSuccess_other": "已成功为 {{total}} 个种子执行外部程序",
+      "externalProgramAllFailed_other": "为全部 {{total}} 个种子执行外部程序失败",
+      "externalProgramPartial_other": "已为 {{success}} 个种子执行，{{failure}} 个失败",
       "externalProgramError": "执行外部程序失败：{{message}}",
       "fetchingForCopy": "正在获取要复制的值…",
-      "exportingProgress": "正在导出第 {{done}} 个，共 {{total}} 个种子…",
+      "exportingProgress_other": "正在导出第 {{done}} 个，共 {{total}} 个种子…",
       "externalProgramRunning_one": "正在为 {{count, number}} 个种子运行 {{name}}…",
       "externalProgramRunning_other": "正在为 {{count, number}} 个种子运行 {{name}}…"
     },
@@ -120,18 +120,18 @@
     "manualCrossSeedIncomplete": "手动添加辅种（仅限已完成的种子）"
   },
   "deleteDialog": {
-    "title": "删除 {{count, number}} 个种子？",
-    "description": "此操作无法撤销。种子将从 qBittorrent 中移除。",
+    "title_other": "删除 {{total}} 个种子？",
+    "description_other": "此操作无法撤销。种子将从 qBittorrent 中移除。",
     "totalSize": "总大小：{{size}}",
     "blockCrossSeeds": "屏蔽辅种哈希值（防止重新添加）",
     "cancel": "取消",
-    "titleSelectAll_other": "删除符合筛选条件的 {{count, number}} 个种子？",
-    "selectAllNotice": "已开启全选。此操作会删除符合当前筛选条件的已选种子。",
-    "notLoaded_other": "其中 {{count, number}} 个未在表格中加载。",
+    "titleSelectAll_other": "删除符合筛选条件的 {{total}} 个种子？",
+    "selectAllNotice_other": "已开启全选。此操作会删除符合当前筛选条件的已选种子。",
+    "notLoaded_other": "其中 {{total}} 个未在表格中加载。",
     "andMore": "以及另外 {{more}} 个",
-    "deleteCount_other": "删除 {{count, number}} 个种子",
-    "deleteCountWithFiles_one": "删除 {{count, number}} 个种子及文件",
-    "deleteCountWithFiles_other": "删除 {{count, number}} 个种子及文件"
+    "deleteCount_other": "删除 {{total}} 个种子",
+    "deleteCountWithFiles_one": "删除 {{total}} 个种子及文件",
+    "deleteCountWithFiles_other": "删除 {{total}} 个种子及文件"
   },
   "deleteFilesPreference": {
     "label": "同时从磁盘删除文件",
@@ -165,11 +165,10 @@
     "linkedCopies": "这些辅种是可独立使用的链接副本",
     "sharedBlocksMayRemain": "——链接副本仍可使用；共享数据块可能仍占用空间",
     "mixedLinkedNote": "标记为 Hardlink 或 Reflink 的副本在删除源文件后仍可使用",
-    "torrentShares": "{{count, number}} 个种子共享这些文件",
-    "torrentsShare": "{{count, number}} 个种子共享这些文件",
-    "acrossInstances": "跨 {{count, number}} 个实例",
+    "torrentsShare_other": "{{total}} 个种子共享这些文件",
+    "acrossInstances_other": "跨 {{total}} 个实例",
     "onTracker": "在 {{tracker}} 上",
-    "onTrackers": "在 {{count, number}} 个 Tracker 上",
+    "onTrackers_other": "在 {{total}} 个 Tracker 上",
     "willBeRemoved": "——将随选中项一起移除",
     "willNeedRedownload": "——它们需要重新下载",
     "unaffected": "——不受此次移除影响",
@@ -181,21 +180,21 @@
   "unregisteredWarning": {
     "title": "最近才未注册",
     "single": "首次发现未注册：{{since}}。",
-    "all_other": "全部 {{count, number}} 个种子均在最近 2 天内首次发现未注册（最早：{{since}}）。",
-    "someOne_other": "{{count, number}} 个种子中有 1 个首次发现未注册（{{since}}）。",
-    "some_other": "{{count, number}} 个种子中有 {{matched}} 个在最近 2 天内首次发现未注册（最早：{{since}}）。",
-    "tracker_other": "{{host}}：{{count, number}} 个种子",
+    "all_other": "全部 {{total}} 个种子均在最近 2 天内首次发现未注册（最早：{{since}}）。",
+    "someOne_other": "{{total}} 个种子中有 1 个首次发现未注册（{{since}}）。",
+    "some_other": "{{total}} 个种子中有 {{matched}} 个在最近 2 天内首次发现未注册（最早：{{since}}）。",
+    "tracker_other": "{{host}}：{{total}} 个种子",
     "moreTrackers_other": "以及另外 {{count, number}} 个 Tracker"
   },
   "recheckDialog": {
-    "title": "强制重新校验 {{count, number}} 个种子？",
-    "description": "这将强制 qBittorrent 重新校验所选种子的所有分块。此过程可能需要一些时间，并会临时暂停种子。",
+    "title_other": "强制重新校验 {{total}} 个种子？",
+    "description_other": "这将强制 qBittorrent 重新校验所选种子的所有分块。此过程可能需要一些时间，并会临时暂停种子。",
     "cancel": "取消",
     "confirm": "强制重新校验"
   },
   "reannounceDialog": {
-    "title": "重新汇报 {{count, number}} 个种子？",
-    "description": "这将强制所选种子向所有 Tracker 重新汇报。当 Tracker 无响应或您想刷新连接时，此操作非常有用。",
+    "title_other": "重新汇报 {{total}} 个种子？",
+    "description_other": "这将强制所选种子向所有 Tracker 重新汇报。当 Tracker 无响应或您想刷新连接时，此操作非常有用。",
     "cancel": "取消",
     "confirm": "重新汇报"
   },
@@ -270,7 +269,7 @@
   },
   "dialogs": {
     "tagEditor": {
-      "title": "为 {{count, number}} 个种子设置标签",
+      "title_other": "为 {{total}} 个种子设置标签",
       "description": "混合标签保持不变，直到被点击。点击一行可在混合、开启、关闭之间循环切换。",
       "baselineError": "无法为此选择构建完整的标签基线",
       "loadFailed": "加载所选种子的标签失败",
@@ -292,16 +291,16 @@
       "addTag": "添加标签"
     },
     "setLocation": {
-      "title": "为 {{count, number}} 个种子设置位置",
-      "description": "输入所选种子的新保存位置。这将禁用自动种子管理，并将种子移动到指定位置。",
+      "title_other": "为 {{total}} 个种子设置位置",
+      "description_other": "输入所选种子的新保存位置。这将禁用自动种子管理，并将种子移动到指定位置。",
       "location": "位置",
       "placeholder": "/path/to/save/location",
       "cancel": "取消",
-      "confirmCount_one": "移动 {{count, number}} 个种子",
-      "confirmCount_other": "移动 {{count, number}} 个种子"
+      "confirmCount_one": "移动 {{total}} 个种子",
+      "confirmCount_other": "移动 {{total}} 个种子"
     },
     "setCategory": {
-      "title": "为 {{count, number}} 个种子设置分类",
+      "title_other": "为 {{total}} 个种子设置分类",
       "description": "从列表中选择一个分类或创建新分类",
       "searchCategories": "搜索分类",
       "searchPlaceholder": "输入以搜索...",
@@ -311,22 +310,22 @@
       "noCategoriesFound": "未找到匹配「{{query}}」的分类",
       "createNew": "或创建新分类",
       "createPlaceholder": "输入新分类名称",
-      "confirmCount_one": "为 {{count, number}} 个种子设置分类",
-      "confirmCount_other": "为 {{count, number}} 个种子设置分类"
+      "confirmCount_one": "为 {{total}} 个种子设置分类",
+      "confirmCount_other": "为 {{total}} 个种子设置分类"
     },
     "locationWarning": {
       "description": "更改保存位置将移动磁盘上的文件。这可能影响共享相同数据的辅种。"
     },
     "tmm": {
-      "enableTitle": "为 {{count, number}} 个种子启用自动种子管理？",
-      "disableTitle": "为 {{count, number}} 个种子禁用自动种子管理？",
-      "enableDescription": "这将为所选种子启用自动种子管理（TMM）。qBittorrent 将自动将它们移动到分类保存路径。",
-      "disableDescription": "这将为所选种子禁用自动种子管理（TMM）。它们将保留在当前位置。",
+      "enableTitle_other": "为 {{total}} 个种子启用自动种子管理？",
+      "disableTitle_other": "为 {{total}} 个种子禁用自动种子管理？",
+      "enableDescription_other": "这将为所选种子启用自动种子管理（TMM）。qBittorrent 将自动将它们移动到分类保存路径。",
+      "disableDescription_other": "这将为所选种子禁用自动种子管理（TMM）。它们将保留在当前位置。",
       "cancel": "取消",
-      "enableCount_one": "为 {{count, number}} 个种子启用自动种子管理",
-      "enableCount_other": "为 {{count, number}} 个种子启用自动种子管理",
-      "disableCount_one": "为 {{count, number}} 个种子禁用自动种子管理",
-      "disableCount_other": "为 {{count, number}} 个种子禁用自动种子管理"
+      "enableCount_one": "为 {{total}} 个种子启用自动种子管理",
+      "enableCount_other": "为 {{total}} 个种子启用自动种子管理",
+      "disableCount_one": "为 {{total}} 个种子禁用自动种子管理",
+      "disableCount_other": "为 {{total}} 个种子禁用自动种子管理"
     },
     "renameTorrent": {
       "title": "重命名种子",
@@ -379,14 +378,14 @@
       "convertHttpToHttpsHelp": "将此域名下所有 http:// Tracker URL 升级为 https://",
       "cancel": "取消",
       "confirm": "更新 Tracker",
-      "confirmCount_one": "更新 {{count, number}} 个种子",
-      "confirmCount_other": "更新 {{count, number}} 个种子",
+      "confirmCount_one": "更新 {{total}} 个种子",
+      "confirmCount_other": "更新 {{total}} 个种子",
       "scanningProgress": "正在检查种子：{{done}} / {{total}}…",
       "convertingProgress": "正在转换 {{done}} / {{total}}…"
     },
     "shareLimit": {
-      "title": "为 {{count, number}} 个种子设置分享限制",
-      "description": "配置所选种子的做种限制。所有三个字段都将被应用。",
+      "title_other": "为 {{total}} 个种子设置分享限制",
+      "description_other": "配置所选种子的做种限制。所有三个字段都将被应用。",
       "setAllGlobal": "全部设为全局",
       "ratioLimit": "分享率限制",
       "seedingTimeLimit": "做种时间限制",
@@ -413,7 +412,7 @@
       "moreOptions": "更多选项"
     },
     "speedLimits": {
-      "title": "为 {{count, number}} 个种子设置速度限制",
+      "title_other": "为 {{total}} 个种子设置速度限制",
       "description": "以 KB/s 为单位设置上传和下载速度限制。禁用则使用全局限制。",
       "uploadLimit": "设置上传限制（KB/s）",
       "downloadLimit": "设置下载限制（KB/s）",
@@ -424,14 +423,14 @@
     },
     "createAndAssignCategory": {
       "title": "创建并分配分类",
-      "description": "输入新分类的名称。它将被创建并分配给 {{count, number}} 个种子。",
+      "description_other": "输入新分类的名称。它将被创建并分配给 {{total}} 个种子。",
       "categoryName": "分类名称",
       "placeholder": "输入分类名称",
       "cancel": "取消",
       "confirm": "创建并分配"
     },
-    "applyCount_one": "应用到 {{count, number}} 个种子",
-    "applyCount_other": "应用到 {{count, number}} 个种子"
+    "applyCount_one": "应用到 {{total}} 个种子",
+    "applyCount_other": "应用到 {{total}} 个种子"
   },
   "dropZone": {
     "overlayMessage": "拖放 .torrent 文件或磁力链接以添加",
@@ -707,7 +706,7 @@
     "close": "关闭",
     "adding": "正在添加...",
     "retry": "重试",
-    "seeders": "{{count, number}} 个做种者",
+    "seeders_other": "{{total}} 个做种者",
     "match": "匹配：{{reason}}",
     "select": "选择",
     "blockFor": "屏蔽",
@@ -804,7 +803,7 @@
     "refresh": "刷新",
     "tag": "标签",
     "selectedOfTotal": "已选 {{selected}} / {{total}}",
-    "resultsSelectedOfTotal": "已选匹配 {{selected}} / {{total}}",
+    "resultsSelectedOfTotal_other": "已选匹配 {{selected}} / {{total}}",
     "addCount_other": "添加 {{count, number}} 个种子",
     "openOnIndexer": "在 {{indexer}} 上打开",
     "problem": "{{name}}：{{status}}",
@@ -995,15 +994,15 @@
     "showEmptyCount_other": "显示 {{count, number}} 个空项"
   },
   "statusBar": {
-    "selected": "已选 {{count, number}} 个",
+    "selected": "已选 {{selected}} 个",
     "allSelected": "全部已选",
     "selectionShortcuts": "选择快捷键",
     "shiftClick": "Shift+点击范围选择",
     "ctrlClick": "{{modifier}}+点击多选",
     "loadingTorrents": "正在加载种子...",
     "loadingMore": "正在加载更多种子...",
-    "torrentCount_other": "{{count, number}} 个种子",
-    "torrentsLoaded": "已加载 {{loaded}}/{{total}} 个种子",
+    "torrentCount_other": "{{total}} 个种子",
+    "torrentsLoaded_other": "已加载 {{loaded}}/{{total}} 个种子",
     "scrollForMore": "（滚动加载更多）",
     "freeSpace": "可用空间（默认路径）",
     "switchToBits": "切换到每秒比特（bps）",
@@ -1098,7 +1097,7 @@
       "country": "国家："
     },
     "deleteSelected": {
-      "title": "删除所选种子",
+      "title_other": "删除所选种子",
       "description_other": "确定要删除 {{count, number}} 个种子吗？",
       "confirm_other": "删除 {{count, number}} 个种子"
     },
@@ -1108,8 +1107,7 @@
     },
     "deleteWarnings": {
       "deleteFiles": "⚠️ 这将永久删除磁盘上的种子文件！",
-      "keepFilesPlural": "种子将被移除，但文件将保留在磁盘上。",
-      "keepFilesSingle": "种子将被移除，但文件将保留在磁盘上。"
+      "keepFiles_other": "种子将被移除，但文件将保留在磁盘上。"
     },
     "crossSeed": {
       "title": "辅种匹配",
@@ -1158,7 +1156,7 @@
       "trackers_other": "{{count, number}} 个 Tracker",
       "connectedPeers_other": "已连接 {{count, number}} 个节点",
       "selectedFiles": "已选 {{selected}}/{{total}}",
-      "files_other": "{{count, number}} 个文件"
+      "files_other": "{{files}} 个文件"
     },
     "values": {
       "normal": "正常",
@@ -1289,7 +1287,7 @@
     "expandAll": "全部展开",
     "collapseAll": "全部折叠",
     "searchFiles": "搜索文件...",
-    "fileCount_other": "{{count, number}} 个文件",
+    "fileCount_other": "{{files}} 个文件",
     "filteredCount": "{{filtered}}/{{total}}",
     "noFiles": "无文件",
     "headers": {
@@ -1454,13 +1452,13 @@
       "verifyInput": "请检查种子文件或 URL，然后重试。",
       "failedToAdd": "添加种子失败",
       "addedOne": "种子添加成功",
-      "addedMany": "{{count, number}} 个种子添加成功",
-      "failedMany": "添加 {{count, number}} 个种子失败",
+      "addedMany_other": "{{total}} 个种子添加成功",
+      "failedMany_other": "添加 {{total}} 个种子失败",
       "partialSuccess": "已添加 {{added}} 个，失败 {{failed}} 个",
-      "batchFailed": "已添加 {{added}} 个，共 {{total}} 个种子",
+      "batchFailed_other": "已添加 {{added}} 个，共 {{total}} 个种子",
       "batchFailedDescription": "第 {{batch}} 批（共 {{batches}} 批）失败：{{error}}。其余文件仍在列表中，可以再次添加。",
       "rejectedOne": "1 个文件被拒绝（不是 .torrent 文件）",
-      "rejectedMany": "{{count, number}} 个文件被拒绝（不是 .torrent 文件）"
+      "rejectedMany_other": "{{total}} 个文件被拒绝（不是 .torrent 文件）"
     }
   },
   "shareLimits": {
@@ -1489,11 +1487,11 @@
     "incognito": "隐身模式",
     "add": "添加",
     "tasks": "任务",
-    "actionsForCount": "{{count, number}} 个种子的操作",
-    "actionsForAll": "全部 {{count, number}} 个种子的操作",
+    "actionsForCount_other": "{{total}} 个种子的操作",
+    "actionsForAll_other": "全部 {{total}} 个种子的操作",
     "selection": {
-      "selectedCount": "已选 {{count, number}} 个",
-      "allSelectedCount": "全部 {{count, number}} 个已选"
+      "selectedCount": "已选 {{selected}} 个",
+      "allSelectedCount": "全部 {{selected}} 个已选"
     },
     "ratio": "分享率：",
     "added": "添加于{{time}}",
@@ -1723,7 +1721,7 @@
       "targetLabel": "目标种子",
       "checking": "正在检查所选单集……",
       "checkFailed": "无法检查此选择。",
-      "coverage": "已匹配 {{matched}}/{{total}} 集 · 覆盖率 {{percent}}%",
+      "coverage_other": "已匹配 {{matched}}/{{total}} 集 · 覆盖率 {{percent}}%",
       "missing": "缺少 {{size}}",
       "recheck": "整季包将以暂停状态添加并重新校验。当校验结果达到已链接字节的比例时，将恢复下载。",
       "reviewRules": "前往 Cross-seed → 规则查看保护设置",

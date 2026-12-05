@@ -702,7 +702,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               {deleteCrossSeedFiles ? (
                 <p className="text-destructive">{t("detailsPanel.deleteWarnings.deleteFiles")}</p>
               ) : (
-                <p>{t("detailsPanel.deleteWarnings.keepFilesPlural")}</p>
+                <p>{t("detailsPanel.deleteWarnings.keepFiles", { count: selectedCrossSeedTorrents.size })}</p>
               )}
             </div>
           </div>
@@ -753,7 +753,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               {deleteCurrentFiles ? (
                 <p className="text-destructive">{t("detailsPanel.deleteWarnings.deleteFiles")}</p>
               ) : (
-                <p>{t("detailsPanel.deleteWarnings.keepFilesSingle")}</p>
+                <p>{t("detailsPanel.deleteWarnings.keepFiles", { count: 1 })}</p>
               )}
             </div>
           </div>

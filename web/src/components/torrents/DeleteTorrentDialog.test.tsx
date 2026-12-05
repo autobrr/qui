@@ -58,7 +58,7 @@ describe("DeleteTorrentDialog", () => {
   it("keeps the short dialog for a small delete", () => {
     renderDialog({ count: 2, previewTorrents: torrents.slice(0, 2) })
 
-    expect(screen.getByRole("heading").textContent).toBe("Delete 2 torrent(s)?")
+    expect(screen.getByRole("heading").textContent).toBe("Delete 2 torrents?")
     expect(screen.queryByText("Alpha")).toBeNull()
     expect(screen.getByRole("button", { name: "Delete 2 torrents" })).not.toBeNull()
   })

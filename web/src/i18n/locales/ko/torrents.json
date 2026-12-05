@@ -99,17 +99,17 @@
       "noTorrentsFoundToExport": "내보낼 토렌트를 찾을 수 없습니다",
       "noTorrentsExported": "내보낸 토렌트가 없습니다",
       "torrentExported": "토렌트를 내보냈습니다",
-      "torrentsExported": "토렌트 {{count, number}}개를 내보냈습니다",
+      "torrentsExported_other": "토렌트 {{total}}개를 내보냈습니다",
       "exportFailed": "토렌트를 내보내지 못했습니다",
       "failedToFetchNames": "토렌트 이름을 가져오지 못했습니다",
       "failedToFetchHashes": "토렌트 해시를 가져오지 못했습니다",
       "failedToFetchPaths": "토렌트 경로를 가져오지 못했습니다",
-      "externalProgramSuccess": "토렌트 {{count, number}}개에 대해 외부 프로그램을 실행했습니다",
-      "externalProgramAllFailed": "토렌트 {{count, number}}개 모두에 대해 외부 프로그램을 실행하지 못했습니다",
-      "externalProgramPartial": "토렌트 {{success}}개에 대해 실행, {{failure}}개 실패",
+      "externalProgramSuccess_other": "토렌트 {{total}}개에 대해 외부 프로그램을 실행했습니다",
+      "externalProgramAllFailed_other": "토렌트 {{total}}개 모두에 대해 외부 프로그램을 실행하지 못했습니다",
+      "externalProgramPartial_other": "토렌트 {{success}}개에 대해 실행, {{failure}}개 실패",
       "externalProgramError": "외부 프로그램을 실행하지 못했습니다: {{message}}",
       "fetchingForCopy": "복사할 값을 가져오는 중…",
-      "exportingProgress": "토렌트 {{total}}개 중 {{done}}개 내보내는 중…",
+      "exportingProgress_other": "토렌트 {{total}}개 중 {{done}}개 내보내는 중…",
       "externalProgramRunning_one": "토렌트 {{count, number}}개에 대해 {{name}} 실행 중…",
       "externalProgramRunning_other": "토렌트 {{count, number}}개에 대해 {{name}} 실행 중…"
     },
@@ -120,18 +120,18 @@
     "manualCrossSeedIncomplete": "크로스시드 수동 추가(완료된 토렌트만)"
   },
   "deleteDialog": {
-    "title": "토렌트 {{count, number}}개를 삭제하시겠습니까?",
-    "description": "이 작업은 취소할 수 없습니다. 토렌트가 qBittorrent에서 제거됩니다.",
+    "title_other": "토렌트 {{total}}개를 삭제하시겠습니까?",
+    "description_other": "이 작업은 취소할 수 없습니다. 토렌트가 qBittorrent에서 제거됩니다.",
     "totalSize": "전체 크기: {{size}}",
     "blockCrossSeeds": "cross-seed infohash 차단(재추가 방지)",
     "cancel": "취소",
-    "titleSelectAll_other": "필터와 일치하는 토렌트 {{count, number}}개를 삭제하시겠습니까?",
-    "selectAllNotice": "전체 선택이 켜져 있습니다. 현재 필터와 일치하는 선택된 토렌트를 삭제합니다.",
-    "notLoaded_other": "그중 {{count, number}}개는 표에 로드되지 않았습니다.",
+    "titleSelectAll_other": "필터와 일치하는 토렌트 {{total}}개를 삭제하시겠습니까?",
+    "selectAllNotice_other": "전체 선택이 켜져 있습니다. 현재 필터와 일치하는 선택된 토렌트를 삭제합니다.",
+    "notLoaded_other": "그중 {{total}}개는 표에 로드되지 않았습니다.",
     "andMore": "외 {{more}}개",
-    "deleteCount_other": "토렌트 {{count, number}}개 삭제",
-    "deleteCountWithFiles_one": "토렌트 {{count, number}}개와 파일 삭제",
-    "deleteCountWithFiles_other": "토렌트 {{count, number}}개와 파일 삭제"
+    "deleteCount_other": "토렌트 {{total}}개 삭제",
+    "deleteCountWithFiles_one": "토렌트 {{total}}개와 파일 삭제",
+    "deleteCountWithFiles_other": "토렌트 {{total}}개와 파일 삭제"
   },
   "deleteFilesPreference": {
     "label": "디스크에서 파일도 삭제",
@@ -165,11 +165,10 @@
     "linkedCopies": "이 cross-seed는 독립적으로 사용할 수 있는 링크된 복사본입니다",
     "sharedBlocksMayRemain": "- 링크된 복사본은 계속 사용할 수 있으며 공유 블록은 할당된 상태로 남을 수 있습니다",
     "mixedLinkedNote": "Hardlink 또는 Reflink로 표시된 복사본은 원본 파일을 삭제한 후에도 사용할 수 있습니다",
-    "torrentShares": "토렌트 {{count, number}}개가 이 파일을 공유합니다",
-    "torrentsShare": "토렌트 {{count, number}}개가 이 파일을 공유합니다",
-    "acrossInstances": "{{count, number}}개 인스턴스에 걸쳐",
+    "torrentsShare_other": "토렌트 {{total}}개가 이 파일을 공유합니다",
+    "acrossInstances_other": "{{total}}개 인스턴스에 걸쳐",
     "onTracker": "{{tracker}}에서",
-    "onTrackers": "{{count, number}}개 트래커에서",
+    "onTrackers_other": "{{total}}개 트래커에서",
     "willBeRemoved": "- 선택 항목과 함께 제거됩니다",
     "willNeedRedownload": "- 다시 다운로드해야 합니다",
     "unaffected": "- 이 제거의 영향을 받지 않습니다",
@@ -181,21 +180,21 @@
   "unregisteredWarning": {
     "title": "최근 등록되지 않음",
     "single": "처음으로 등록되지 않음으로 확인됨: {{since}}.",
-    "all_other": "토렌트 {{count, number}}개 모두 최근 2일 이내에 처음으로 등록되지 않음으로 확인되었습니다(가장 오래됨: {{since}}).",
-    "someOne_other": "토렌트 {{count, number}}개 중 1개가 처음으로 등록되지 않음으로 확인되었습니다({{since}}).",
-    "some_other": "토렌트 {{count, number}}개 중 {{matched}}개가 최근 2일 이내에 처음으로 등록되지 않음으로 확인되었습니다(가장 오래됨: {{since}}).",
-    "tracker_other": "{{host}}: 토렌트 {{count, number}}개",
+    "all_other": "토렌트 {{total}}개 모두 최근 2일 이내에 처음으로 등록되지 않음으로 확인되었습니다(가장 오래됨: {{since}}).",
+    "someOne_other": "토렌트 {{total}}개 중 1개가 처음으로 등록되지 않음으로 확인되었습니다({{since}}).",
+    "some_other": "토렌트 {{total}}개 중 {{matched}}개가 최근 2일 이내에 처음으로 등록되지 않음으로 확인되었습니다(가장 오래됨: {{since}}).",
+    "tracker_other": "{{host}}: 토렌트 {{total}}개",
     "moreTrackers_other": "외 트래커 {{count, number}}개"
   },
   "recheckDialog": {
-    "title": "토렌트 {{count, number}}개를 강제 재확인하시겠습니까?",
-    "description": "qBittorrent이 선택한 토렌트의 모든 조각을 강제로 재확인합니다. 이 과정은 시간이 걸릴 수 있으며 토렌트가 일시적으로 정지됩니다.",
+    "title_other": "토렌트 {{total}}개를 강제 재확인하시겠습니까?",
+    "description_other": "qBittorrent이 선택한 토렌트의 모든 조각을 강제로 재확인합니다. 이 과정은 시간이 걸릴 수 있으며 토렌트가 일시적으로 정지됩니다.",
     "cancel": "취소",
     "confirm": "강제 재확인"
   },
   "reannounceDialog": {
-    "title": "토렌트 {{count, number}}개를 재요청하시겠습니까?",
-    "description": "선택한 토렌트가 모든 트래커에 강제로 재요청됩니다. 트래커가 응답하지 않거나 연결을 새로 고치려는 경우 유용합니다.",
+    "title_other": "토렌트 {{total}}개를 재요청하시겠습니까?",
+    "description_other": "선택한 토렌트가 모든 트래커에 강제로 재요청됩니다. 트래커가 응답하지 않거나 연결을 새로 고치려는 경우 유용합니다.",
     "cancel": "취소",
     "confirm": "재요청"
   },
@@ -270,7 +269,7 @@
   },
   "dialogs": {
     "tagEditor": {
-      "title": "토렌트 {{count, number}}개의 태그 설정",
+      "title_other": "토렌트 {{total}}개의 태그 설정",
       "description": "혼합 태그는 클릭하기 전까지 변경되지 않습니다. 행을 클릭하면 혼합 → 켜짐, 켜짐 → 꺼짐, 꺼짐 → 켜짐으로 순환합니다.",
       "baselineError": "이 선택 항목에 대한 전체 태그 기준선을 구성할 수 없습니다",
       "loadFailed": "선택한 토렌트 태그를 불러오지 못했습니다",
@@ -292,16 +291,16 @@
       "addTag": "태그 추가"
     },
     "setLocation": {
-      "title": "토렌트 {{count, number}}개의 위치 설정",
-      "description": "선택한 토렌트의 새 저장 위치를 입력하세요. 이 작업은 자동 TMM을 비활성화하고 토렌트를 지정된 위치로 이동합니다.",
+      "title_other": "토렌트 {{total}}개의 위치 설정",
+      "description_other": "선택한 토렌트의 새 저장 위치를 입력하세요. 이 작업은 자동 TMM을 비활성화하고 토렌트를 지정된 위치로 이동합니다.",
       "location": "위치",
       "placeholder": "/path/to/save/location",
       "cancel": "취소",
-      "confirmCount_one": "토렌트 {{count, number}}개 이동",
-      "confirmCount_other": "토렌트 {{count, number}}개 이동"
+      "confirmCount_one": "토렌트 {{total}}개 이동",
+      "confirmCount_other": "토렌트 {{total}}개 이동"
     },
     "setCategory": {
-      "title": "토렌트 {{count, number}}개의 카테고리 설정",
+      "title_other": "토렌트 {{total}}개의 카테고리 설정",
       "description": "목록에서 카테고리를 선택하거나 새로 만드세요",
       "searchCategories": "카테고리 검색",
       "searchPlaceholder": "검색하려면 입력...",
@@ -311,22 +310,22 @@
       "noCategoriesFound": "\"{{query}}\"와 일치하는 카테고리를 찾을 수 없습니다",
       "createNew": "또는 새 카테고리 만들기",
       "createPlaceholder": "새 카테고리 이름 입력",
-      "confirmCount_one": "토렌트 {{count, number}}개의 카테고리 설정",
-      "confirmCount_other": "토렌트 {{count, number}}개의 카테고리 설정"
+      "confirmCount_one": "토렌트 {{total}}개의 카테고리 설정",
+      "confirmCount_other": "토렌트 {{total}}개의 카테고리 설정"
     },
     "locationWarning": {
       "description": "저장 위치를 변경하면 디스크의 파일이 이동됩니다. 동일한 데이터를 공유하는 cross-seed된 토렌트에 영향을 줄 수 있습니다."
     },
     "tmm": {
-      "enableTitle": "토렌트 {{count, number}}개의 TMM을 활성화하시겠습니까?",
-      "disableTitle": "토렌트 {{count, number}}개의 TMM을 비활성화하시겠습니까?",
-      "enableDescription": "선택한 토렌트의 자동 토렌트 관리(TMM)를 활성화합니다. qBittorrent이 자동으로 토렌트를 카테고리 저장 경로로 이동합니다.",
-      "disableDescription": "선택한 토렌트의 자동 토렌트 관리(TMM)를 비활성화합니다. 토렌트는 현재 위치에 유지됩니다.",
+      "enableTitle_other": "토렌트 {{total}}개의 TMM을 활성화하시겠습니까?",
+      "disableTitle_other": "토렌트 {{total}}개의 TMM을 비활성화하시겠습니까?",
+      "enableDescription_other": "선택한 토렌트의 자동 토렌트 관리(TMM)를 활성화합니다. qBittorrent이 자동으로 토렌트를 카테고리 저장 경로로 이동합니다.",
+      "disableDescription_other": "선택한 토렌트의 자동 토렌트 관리(TMM)를 비활성화합니다. 토렌트는 현재 위치에 유지됩니다.",
       "cancel": "취소",
-      "enableCount_one": "토렌트 {{count, number}}개에 TMM 활성화",
-      "enableCount_other": "토렌트 {{count, number}}개에 TMM 활성화",
-      "disableCount_one": "토렌트 {{count, number}}개에 TMM 비활성화",
-      "disableCount_other": "토렌트 {{count, number}}개에 TMM 비활성화"
+      "enableCount_one": "토렌트 {{total}}개에 TMM 활성화",
+      "enableCount_other": "토렌트 {{total}}개에 TMM 활성화",
+      "disableCount_one": "토렌트 {{total}}개에 TMM 비활성화",
+      "disableCount_other": "토렌트 {{total}}개에 TMM 비활성화"
     },
     "renameTorrent": {
       "title": "토렌트 이름 바꾸기",
@@ -379,14 +378,14 @@
       "convertHttpToHttpsHelp": "이 도메인의 모든 http:// 트래커 URL을 https://로 업그레이드합니다",
       "cancel": "취소",
       "confirm": "트래커 업데이트",
-      "confirmCount_one": "토렌트 {{count, number}}개 업데이트",
-      "confirmCount_other": "토렌트 {{count, number}}개 업데이트",
+      "confirmCount_one": "토렌트 {{total}}개 업데이트",
+      "confirmCount_other": "토렌트 {{total}}개 업데이트",
       "scanningProgress": "토렌트 확인 중: {{total}}개 중 {{done}}개…",
       "convertingProgress": "{{total}}개 중 {{done}}개 변환 중…"
     },
     "shareLimit": {
-      "title": "토렌트 {{count, number}}개의 공유 제한 설정",
-      "description": "선택한 토렌트의 시딩 제한을 구성합니다. 세 필드가 모두 적용됩니다.",
+      "title_other": "토렌트 {{total}}개의 공유 제한 설정",
+      "description_other": "선택한 토렌트의 시딩 제한을 구성합니다. 세 필드가 모두 적용됩니다.",
       "setAllGlobal": "모두 전역으로 설정",
       "ratioLimit": "비율 제한",
       "seedingTimeLimit": "시딩 시간 제한",
@@ -413,7 +412,7 @@
       "moreOptions": "추가 옵션"
     },
     "speedLimits": {
-      "title": "토렌트 {{count, number}}개의 속도 제한 설정",
+      "title_other": "토렌트 {{total}}개의 속도 제한 설정",
       "description": "업로드 및 다운로드 속도 제한을 KB/s 단위로 설정합니다. 전역 제한을 사용하려면 비활성화하세요.",
       "uploadLimit": "업로드 제한 설정(KB/s)",
       "downloadLimit": "다운로드 제한 설정(KB/s)",
@@ -424,14 +423,14 @@
     },
     "createAndAssignCategory": {
       "title": "카테고리 생성 및 할당",
-      "description": "새 카테고리의 이름을 입력하세요. 카테고리가 생성되어 토렌트 {{count, number}}개에 할당됩니다.",
+      "description_other": "새 카테고리의 이름을 입력하세요. 카테고리가 생성되어 토렌트 {{total}}개에 할당됩니다.",
       "categoryName": "카테고리 이름",
       "placeholder": "카테고리 이름 입력",
       "cancel": "취소",
       "confirm": "생성 및 할당"
     },
-    "applyCount_one": "토렌트 {{count, number}}개에 적용",
-    "applyCount_other": "토렌트 {{count, number}}개에 적용"
+    "applyCount_one": "토렌트 {{total}}개에 적용",
+    "applyCount_other": "토렌트 {{total}}개에 적용"
   },
   "dropZone": {
     "overlayMessage": ".torrent 파일 또는 마그넷 링크를 끌어다 놓아 추가하세요",
@@ -707,7 +706,7 @@
     "close": "닫기",
     "adding": "추가 중…",
     "retry": "다시 시도",
-    "seeders": "시더 {{count, number}}개",
+    "seeders_other": "시더 {{total}}개",
     "match": "일치: {{reason}}",
     "select": "선택",
     "blockFor": "차단 대상",
@@ -804,7 +803,7 @@
     "refresh": "새로 고침",
     "tag": "태그",
     "selectedOfTotal": "{{total}}개 중 {{selected}}개 선택됨",
-    "resultsSelectedOfTotal": "일치 항목 {{total}}개 중 {{selected}}개 선택됨",
+    "resultsSelectedOfTotal_other": "일치 항목 {{total}}개 중 {{selected}}개 선택됨",
     "addCount_other": "토렌트 {{count, number}}개 추가",
     "openOnIndexer": "{{indexer}}에서 열기",
     "problem": "{{name}}: {{status}}",
@@ -995,15 +994,15 @@
     "showEmptyCount_other": "빈 항목 {{count, number}}개 표시"
   },
   "statusBar": {
-    "selected": "{{count, number}}개 선택됨",
+    "selected": "{{selected}}개 선택됨",
     "allSelected": "모두 선택됨",
     "selectionShortcuts": "선택 단축키",
     "shiftClick": "범위 선택은 Shift+클릭",
     "ctrlClick": "다중 선택은 {{modifier}}+클릭",
     "loadingTorrents": "토렌트 불러오는 중...",
     "loadingMore": "토렌트 더 불러오는 중...",
-    "torrentCount_other": "토렌트 {{count, number}}개",
-    "torrentsLoaded": "토렌트 {{total}}개 중 {{loaded}}개 로드됨",
+    "torrentCount_other": "토렌트 {{total}}개",
+    "torrentsLoaded_other": "토렌트 {{total}}개 중 {{loaded}}개 로드됨",
     "scrollForMore": "(더 보려면 스크롤)",
     "freeSpace": "여유 공간 (기본 경로)",
     "switchToBits": "초당 비트(bps)로 전환",
@@ -1098,7 +1097,7 @@
       "country": "국가:"
     },
     "deleteSelected": {
-      "title": "선택한 토렌트 삭제",
+      "title_other": "선택한 토렌트 삭제",
       "description_other": "토렌트 {{count, number}}개를 삭제하시겠습니까?",
       "confirm_other": "토렌트 {{count, number}}개 삭제"
     },
@@ -1108,8 +1107,7 @@
     },
     "deleteWarnings": {
       "deleteFiles": "⚠️ 디스크에서 토렌트 파일이 영구적으로 삭제됩니다!",
-      "keepFilesPlural": "토렌트는 제거되지만 파일은 디스크에 남아 있습니다.",
-      "keepFilesSingle": "토렌트는 제거되지만 파일은 디스크에 남아 있습니다."
+      "keepFiles_other": "토렌트는 제거되지만 파일은 디스크에 남아 있습니다."
     },
     "crossSeed": {
       "title": "Cross-Seed 일치",
@@ -1158,7 +1156,7 @@
       "trackers_other": "트래커 {{count, number}}개",
       "connectedPeers_other": "피어 {{count, number}}개 연결됨",
       "selectedFiles": "{{total}}개 중 {{selected}}개 선택됨",
-      "files_other": "파일 {{count, number}}개"
+      "files_other": "파일 {{files}}개"
     },
     "values": {
       "normal": "보통",
@@ -1289,7 +1287,7 @@
     "expandAll": "모두 펼치기",
     "collapseAll": "모두 접기",
     "searchFiles": "파일 검색...",
-    "fileCount_other": "파일 {{count, number}}개",
+    "fileCount_other": "파일 {{files}}개",
     "filteredCount": "{{total}}개 중 {{filtered}}개",
     "noFiles": "파일 없음",
     "headers": {
@@ -1454,13 +1452,13 @@
       "verifyInput": "토렌트 파일 또는 URL을 확인하고 다시 시도해 주세요.",
       "failedToAdd": "토렌트를 추가하지 못했습니다",
       "addedOne": "토렌트가 추가되었습니다",
-      "addedMany": "토렌트 {{count, number}}개가 추가되었습니다",
-      "failedMany": "토렌트 {{count, number}}개를 추가하지 못했습니다",
+      "addedMany_other": "토렌트 {{total}}개가 추가되었습니다",
+      "failedMany_other": "토렌트 {{total}}개를 추가하지 못했습니다",
       "partialSuccess": "{{added}}개 추가, {{failed}}개 실패",
-      "batchFailed": "토렌트 {{total}}개 중 {{added}}개 추가됨",
+      "batchFailed_other": "토렌트 {{total}}개 중 {{added}}개 추가됨",
       "batchFailedDescription": "{{batches}}개 중 {{batch}}번째 묶음 실패: {{error}}. 나머지는 목록에 남아 있어 다시 추가할 수 있습니다.",
       "rejectedOne": "파일 1개 거부됨(.torrent 파일 아님)",
-      "rejectedMany": "파일 {{count, number}}개 거부됨(.torrent 파일 아님)"
+      "rejectedMany_other": "파일 {{total}}개 거부됨(.torrent 파일 아님)"
     }
   },
   "shareLimits": {
@@ -1489,11 +1487,11 @@
     "incognito": "시크릿",
     "add": "추가",
     "tasks": "작업",
-    "actionsForCount": "토렌트 {{count, number}}개에 대한 작업",
-    "actionsForAll": "전체 토렌트 {{count, number}}개에 대한 작업",
+    "actionsForCount_other": "토렌트 {{total}}개에 대한 작업",
+    "actionsForAll_other": "전체 토렌트 {{total}}개에 대한 작업",
     "selection": {
-      "selectedCount": "{{count, number}}개 선택됨",
-      "allSelectedCount": "전체 {{count, number}}개 선택됨"
+      "selectedCount": "{{selected}}개 선택됨",
+      "allSelectedCount": "전체 {{selected}}개 선택됨"
     },
     "ratio": "비율:",
     "added": "{{time}} 추가됨",
@@ -1723,7 +1721,7 @@
       "targetLabel": "대상 토렌트",
       "checking": "선택한 에피소드를 확인하는 중...",
       "checkFailed": "선택 항목을 확인할 수 없습니다.",
-      "coverage": "{{total}}개 중 {{matched}}개 에피소드 · {{percent}}% 포함",
+      "coverage_other": "{{total}}개 중 {{matched}}개 에피소드 · {{percent}}% 포함",
       "missing": "{{size}} 부족",
       "recheck": "팩을 일시 정지 상태로 추가하고 재검사합니다. 검사 결과가 연결된 바이트 비율에 도달하면 재개합니다.",
       "reviewRules": "Cross-seed → 규칙에서 보호 설정 확인",

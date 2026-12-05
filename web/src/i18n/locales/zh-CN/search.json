@@ -109,8 +109,8 @@
     "paging": "分页"
   },
   "results": {
-    "count_other": "{{count, number}} 条结果",
-    "filteredCount_other": "{{shown}}/{{count, number}} 条结果",
+    "count_other": "{{total}} 条结果",
+    "filteredCount_other": "{{shown}}/{{total}} 条结果",
     "searching_other": "正在搜索 {{count, number}} 个索引器……",
     "filterPlaceholder": "筛选结果……",
     "clearFilters": "清除筛选",
@@ -183,7 +183,7 @@
     "addCountTo_one": "添加 {{count, number}} 项到 {{name}}",
     "addCountTo_other": "添加 {{count, number}} 项到 {{name}}"
   },
-  "historyMeta": "{{type}} · {{count, number}} 条结果 · {{timestamp}}",
+  "historyMeta_other": "{{type}} · {{total}} 条结果 · {{timestamp}}",
   "table": {
     "title": "标题",
     "indexer": "索引器",

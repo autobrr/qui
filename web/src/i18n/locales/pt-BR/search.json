@@ -109,10 +109,10 @@
     "paging": "Paginação"
   },
   "results": {
-    "count_one": "{{count, number}} resultado",
-    "count_other": "{{count, number}} resultados",
-    "filteredCount_one": "{{shown}} de {{count, number}} resultado",
-    "filteredCount_other": "{{shown}} de {{count, number}} resultados",
+    "count_one": "{{total}} resultado",
+    "count_other": "{{total}} resultados",
+    "filteredCount_one": "{{shown}} de {{total}} resultado",
+    "filteredCount_other": "{{shown}} de {{total}} resultados",
     "searching_one": "Buscando em {{count, number}} indexador...",
     "searching_other": "Buscando em {{count, number}} indexadores...",
     "filterPlaceholder": "Filtrar resultados...",
@@ -187,7 +187,8 @@
     "addCountTo_one": "Adicionar {{count, number}} a {{name}}",
     "addCountTo_other": "Adicionar {{count, number}} a {{name}}"
   },
-  "historyMeta": "{{type}} · {{count, number}} resultados · {{timestamp}}",
+  "historyMeta_one": "{{type}} · {{total}} resultado · {{timestamp}}",
+  "historyMeta_other": "{{type}} · {{total}} resultados · {{timestamp}}",
   "table": {
     "title": "Título",
     "indexer": "Indexador",

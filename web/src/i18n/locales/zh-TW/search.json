@@ -109,8 +109,8 @@
     "paging": "分頁"
   },
   "results": {
-    "count_other": "{{count, number}} 筆結果",
-    "filteredCount_other": "{{shown}}/{{count, number}} 筆結果",
+    "count_other": "{{total}} 筆結果",
+    "filteredCount_other": "{{shown}}/{{total}} 筆結果",
     "searching_other": "正在搜尋 {{count, number}} 個索引器……",
     "filterPlaceholder": "篩選結果……",
     "clearFilters": "清除篩選",
@@ -183,7 +183,7 @@
     "addCountTo_one": "新增 {{count, number}} 項到 {{name}}",
     "addCountTo_other": "新增 {{count, number}} 項到 {{name}}"
   },
-  "historyMeta": "{{type}} · {{count, number}} 條結果 · {{timestamp}}",
+  "historyMeta_other": "{{type}} · {{total}} 條結果 · {{timestamp}}",
   "table": {
     "title": "標題",
     "indexer": "索引器",

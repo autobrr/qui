@@ -109,8 +109,8 @@
     "paging": "페이지"
   },
   "results": {
-    "count_other": "결과 {{count, number}}개",
-    "filteredCount_other": "결과 {{count, number}}개 중 {{shown}}개",
+    "count_other": "결과 {{total}}개",
+    "filteredCount_other": "결과 {{total}}개 중 {{shown}}개",
     "searching_other": "인덱서 {{count, number}}개 검색 중...",
     "filterPlaceholder": "결과 필터링...",
     "clearFilters": "필터 지우기",
@@ -183,7 +183,7 @@
     "addCountTo_one": "{{name}}에 {{count, number}}개 추가",
     "addCountTo_other": "{{name}}에 {{count, number}}개 추가"
   },
-  "historyMeta": "{{type}} · 결과 {{count, number}}개 · {{timestamp}}",
+  "historyMeta_other": "{{type}} · 결과 {{total}}개 · {{timestamp}}",
   "table": {
     "title": "제목",
     "indexer": "인덱서",

@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { CrossSeedSearchState } from "@/hooks/useCrossSeedWarning"
 import { getLocalMatchTypeInfo, hasBreakableLocalMatches, type CrossSeedTorrent } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { UncheckedInstance } from "@/types"
 import { useTranslation } from "react-i18next"
 
@@ -200,11 +200,11 @@ export function CrossSeedWarning({
             {deleteCrossSeeds? t("crossSeedWarning.deleteCrossSeeds"): deleteFiles? (linkedCopiesOnly ? t(hardlinkCopiesOnly ? "crossSeedWarning.hardlinkedCopies" : "crossSeedWarning.linkedCopies") : t("crossSeedWarning.deletingFilesBreaks")): t("crossSeedWarning.dataPreserved")}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {affectedTorrents.length === 1? t("crossSeedWarning.torrentShares", { count: affectedTorrents.length }): t("crossSeedWarning.torrentsShare", { count: affectedTorrents.length })}
-            {instanceCount > 1 && ` ${t("crossSeedWarning.acrossInstances", { count: instanceCount })}`}
+            {t("crossSeedWarning.torrentsShare", { count: affectedTorrents.length, total: formatCount(affectedTorrents.length) })}
+            {instanceCount > 1 && ` ${t("crossSeedWarning.acrossInstances", { count: instanceCount, total: formatCount(instanceCount) })}`}
             {uniqueTrackers.size > 0 && (
               <span className="ml-1">
-                {uniqueTrackers.size === 1? t("crossSeedWarning.onTracker", { tracker: Array.from(uniqueTrackers)[0] }): t("crossSeedWarning.onTrackers", { count: uniqueTrackers.size })}
+                {uniqueTrackers.size === 1 ? t("crossSeedWarning.onTracker", { tracker: Array.from(uniqueTrackers)[0] }) : t("crossSeedWarning.onTrackers", { count: uniqueTrackers.size, total: formatCount(uniqueTrackers.size) })}
               </span>
             )}
             {deleteCrossSeeds? ` ${t("crossSeedWarning.willBeRemoved")}`: deleteFiles? (linkedCopiesOnly ? ` ${t(hardlinkCopiesOnly ? "crossSeedWarning.spaceNotFreed" : "crossSeedWarning.sharedBlocksMayRemain")}` : ` ${t("crossSeedWarning.willNeedRedownload")}`): ` ${t("crossSeedWarning.unaffected")}`}
