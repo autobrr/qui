@@ -79,22 +79,12 @@ const bulkActionDialogImportPattern = {
   message: bulkActionModuleMessage,
 }
 
-const runHistoryMessage = 'The run history in @/components/run-history owns the run list, the run row, the run dialog, and the Run results requests, which page, search, and filter the results on the server. Show the runs of a run kind with its run history component, for example RssRunHistory from "@/components/run-history/RssRunHistory".'
-const runHistoryFiles = ['src/components/run-history/**']
-const runHistoryImportPattern = {
-  regex: '(^|/)run-history/(RunRow|RunDialog)$',
-  message: runHistoryMessage,
-}
-const runResultsQueryImportPattern = {
-  regex: '(^|/)run-history/queries$',
-  importNames: ['runResultsQuery'],
-  message: runHistoryMessage,
-}
-const runResultsRestriction = {
-  object: 'api',
-  property: 'listCrossSeedRunResults',
-  message: runHistoryMessage,
-}
+const runHistoryMessage = 'Only @/components/run-history shows runs and asks for Run results. Use its run history component, such as RssRunHistory.'
+const runHistoryImportPatterns = [
+  { regex: '(^|/)run-history/(RunRow|RunDialog)$', message: runHistoryMessage },
+  { regex: '(^|/)run-history/queries$', importNames: ['runResultsQuery'], message: runHistoryMessage },
+]
+const runResultsRestriction = { object: 'api', property: 'listCrossSeedRunResults', message: runHistoryMessage }
 
 const bulkActionModuleFiles = ['src/components/torrents/bulk-actions/**']
 const bulkActionCallerFiles = [
@@ -185,7 +175,7 @@ const tooltipProviderSelector = {
 
 const without = (items, excluded) => items.filter(item => !excluded.includes(item))
 
-const allImportPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern, ...drawerImportPatterns, runHistoryImportPattern, runResultsQueryImportPattern]
+const allImportPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern, ...drawerImportPatterns, ...runHistoryImportPatterns]
 const allPropertyRestrictions = [bulkActionRestriction, tabTitleRestriction, runResultsRestriction, ...sitePickRestrictions]
 const allSyntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector]
 const uiSyntaxExcluded = [...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, bottomSheetSelector]
@@ -294,10 +284,10 @@ export default tseslint.config([
     },
   },
   {
-    files: runHistoryFiles,
+    files: ['src/components/run-history/**'],
     rules: {
       'no-restricted-properties': ['error', ...without(allPropertyRestrictions, [runResultsRestriction])],
-      'no-restricted-imports': ['error', { patterns: without(allImportPatterns, [runHistoryImportPattern, runResultsQueryImportPattern]) }],
+      'no-restricted-imports': ['error', { patterns: without(allImportPatterns, runHistoryImportPatterns) }],
     },
   },
   {

@@ -47,11 +47,8 @@ function list(runs: CrossSeedRunListItem[], overrides: Partial<CrossSeedRunList>
 
 type ResultInput = Omit<CrossSeedRunResult, "seq" | "at">
 
-function lines(results: readonly ResultInput[]): CrossSeedRunResult[] {
-  return results.map((result, index) => ({ ...result, seq: index + 1, at: "2026-12-05T00:00:00Z" }))
-}
-
-function page(results: CrossSeedRunResult[], overrides: Partial<CrossSeedRunResultsPage> = {}): CrossSeedRunResultsPage {
+function page(inputs: readonly ResultInput[], overrides: Partial<CrossSeedRunResultsPage> = {}): CrossSeedRunResultsPage {
+  const results = inputs.map((result, index) => ({ ...result, seq: index + 1, at: "2026-12-05T00:00:00Z" }))
   return { results, total: results.length, classCounts: noCounts, reasonCounts: {}, resultsKept: true, skippedKept: true, upTo: results.length, newResults: 0, ...overrides }
 }
 
@@ -118,6 +115,9 @@ afterEach(() => {
 
 const added: CrossSeedResultClassCounts = { ...noCounts, added: 2, failed: 1, stranded: 1, skipped: 1278 }
 const addedReasons: CrossSeedResultReasonCounts = { added: { added: 2 }, failed: { download_failed: 1 }, stranded: { pause_failed: 1 }, skipped: { no_match: 1270, skipped_recheck: 8 } }
+const dryRun = run(9, { dryRun: true, counts: { ...noCounts, skipped: 1281 }, reasonCounts: { skipped: { would_add: 3, no_match: 1278 } } })
+const serveAddedRun = () => serveRuns(() => list([run(7, { counts: added, reasonCounts: addedReasons })]))
+const addedPage = (results: readonly ResultInput[], overrides: Partial<CrossSeedRunResultsPage> = {}) => page(results, { classCounts: added, reasonCounts: addedReasons, ...overrides })
 
 describe("RSS run list", () => {
   it("reads the last run and the adds of 7 days in the closed header, and loads only the 10 newest runs", async () => {
@@ -135,7 +135,7 @@ describe("RSS run list", () => {
     serveRuns(() => list([
       run(1),
       run(2, { counts: added, reasonCounts: addedReasons }),
-      run(3, { mode: "manual", dryRun: true, counts: { ...noCounts, skipped: 1281 }, reasonCounts: { skipped: { would_add: 3, no_match: 1278 } } }),
+      { ...dryRun, id: 3, mode: "manual" },
       run(4, { status: "failed", errorMessage: "all indexers unreachable", totalFeedItems: 0 }),
     ]))
     renderHistory()
@@ -174,9 +174,7 @@ describe("RSS run list", () => {
     fireEvent.mouseDown(screen.getByRole("tab", { name: /^Added/ }), { button: 0 })
     await waitFor(() => expect(runRequests.at(-1)?.get("filter")).toBe("added"))
   })
-})
 
-describe("RSS run list paging", () => {
   it("shows a run once when a new run moved the list before Show older", async () => {
     serveRuns(params => {
       const offset = Number(params.get("offset"))
@@ -194,23 +192,21 @@ describe("RSS run list paging", () => {
 
 describe("RSS run dialog", () => {
   it("says that the would-add results of an older dry run were pruned instead of an empty list", async () => {
-    const counts = { ...noCounts, skipped: 1281 }
-    const reasonCounts = { skipped: { would_add: 3, no_match: 1278 } }
-    serveRuns(() => list([run(9, { dryRun: true, counts, reasonCounts })]))
-    serveResults(() => page([], { total: 0, classCounts: counts, reasonCounts, skippedKept: false }))
+    serveRuns(() => list([dryRun]))
+    serveResults(() => page([], { total: 0, classCounts: dryRun.counts, reasonCounts: dryRun.reasonCounts, skippedKept: false }))
     const dialog = await openRunRow(/3 would be added/)
 
     expect(await within(dialog).findByText("Skipped results are kept for the 10 newest runs")).toBeTruthy()
   })
 
   it("opens at once with the counts of the row, lists what is not skipped, then folds the skipped results into one line", async () => {
-    serveRuns(() => list([run(7, { counts: added, reasonCounts: addedReasons })]))
-    serveResults(() => page(lines([
+    serveAddedRun()
+    serveResults(() => addedPage([
       { class: "failed", reason: "download_failed", title: "Lantern.Coast.S02E04.1080p.WEB-DL-NOVA", indexerName: "IndexerA", detail: "HTTP 500 from indexer.example.invalid" },
       { class: "stranded", reason: "pause_failed", title: "Amber.Lantern.S01E05.1080p.WEB-DL-KIRI", instanceName: "main" },
       { class: "added", reason: "added", title: "Cedar.Harbor.S01E01.1080p.WEB-DL-GRP", torrentName: "Cedar.Harbor.S01E01.1080p.WEB-DL-OTHER", instanceName: "main" },
       { class: "added", reason: "added", title: "Cedar.Harbor.S01E02.1080p.WEB-DL-GRP", instanceName: "main" },
-    ]), { total: 1282, classCounts: added, reasonCounts: addedReasons }))
+    ], { total: 1282 }))
     const dialog = await openRunRow(/2 added/)
 
     expect(within(dialog).getByRole("tab", { name: /^All/ }).textContent).toBe("All 1,282")
@@ -231,10 +227,10 @@ describe("RSS run dialog", () => {
   })
 
   it("shows the skipped results on a click on the folded line, and only one reason on a click on its count", async () => {
-    serveRuns(() => list([run(7, { counts: added, reasonCounts: addedReasons })]))
-    serveResults(params => page(lines(params.get("class") === "skipped"
+    serveAddedRun()
+    serveResults(params => addedPage(params.get("class") === "skipped"
       ? [{ class: "skipped", reason: params.get("reason") ?? "skipped_recheck", title: "Willow.Bend.S03E01.2160p.WEB-DL-NOVA" }]
-      : [{ class: "added", reason: "added", title: "Cedar.Harbor.S01E01" }]), { classCounts: added, reasonCounts: addedReasons }))
+      : [{ class: "added", reason: "added", title: "Cedar.Harbor.S01E01" }]))
     const dialog = await openRunRow(/2 added/)
 
     fireEvent.click(await within(dialog).findByRole("button", { name: /1,278 skipped/ }))
@@ -254,11 +250,11 @@ describe("RSS run dialog", () => {
 
   it("sends the search after a pause in typing and keeps the shown results until the answer arrives", async () => {
     let release = () => {}
-    serveRuns(() => list([run(7, { counts: added, reasonCounts: addedReasons })]))
+    serveAddedRun()
     serveResults(async params => {
-      if (!params.get("q")) return page(lines([{ class: "added", reason: "added", title: "Cedar.Harbor.S01E01" }]), { classCounts: added, reasonCounts: addedReasons })
+      if (!params.get("q")) return addedPage([{ class: "added", reason: "added", title: "Cedar.Harbor.S01E01" }])
       await new Promise<void>(resolve => { release = resolve })
-      return page(lines([{ class: "failed", reason: "download_failed", title: "Lantern.Coast.S02E04" }]), { classCounts: { ...noCounts, failed: 1 }, reasonCounts: { failed: { download_failed: 1 } } })
+      return page([{ class: "failed", reason: "download_failed", title: "Lantern.Coast.S02E04" }], { classCounts: { ...noCounts, failed: 1 }, reasonCounts: { failed: { download_failed: 1 } } })
     })
     const dialog = await openRunRow(/2 added/)
     await within(dialog).findByText("Cedar.Harbor.S01E01")
@@ -276,15 +272,13 @@ describe("RSS run dialog", () => {
   })
 
   it("lists the would-add results of a dry run first and never folds them away", async () => {
-    const counts = { ...noCounts, skipped: 1281 }
-    const reasonCounts = { skipped: { would_add: 3, no_match: 1278 } }
-    serveRuns(() => list([run(9, { dryRun: true, counts, reasonCounts })]))
-    serveResults(() => page(lines([
+    serveRuns(() => list([dryRun]))
+    serveResults(() => page([
       { class: "skipped", reason: "would_add", title: "Willow.Bend.S03E01" },
       { class: "skipped", reason: "would_add", title: "Willow.Bend.S03E02" },
       { class: "skipped", reason: "would_add", title: "Willow.Bend.S03E03" },
       { class: "skipped", reason: "no_match", title: "Quiet.Harbor.S01E01" },
-    ]), { total: 1281, classCounts: counts, reasonCounts }))
+    ], { total: 1281, classCounts: dryRun.counts, reasonCounts: dryRun.reasonCounts }))
     const dialog = await openRunRow(/3 would be added/)
 
     await waitFor(() => expect(within(dialog).getAllByRole("listitem").map(item => item.textContent?.slice(0, 18))).toEqual(["Willow.Bend.S03E01", "Willow.Bend.S03E02", "Willow.Bend.S03E03"]))
@@ -293,10 +287,10 @@ describe("RSS run dialog", () => {
 
   it("keeps its head and its counts and offers Retry when the results fail to load", async () => {
     let fail = true
-    serveRuns(() => list([run(7, { counts: added, reasonCounts: addedReasons })]))
+    serveAddedRun()
     serveResults(() => fail
       ? new HttpResponse("boom", { status: 500 })
-      : page(lines([{ class: "added", reason: "added", title: "Cedar.Harbor.S01E01" }]), { classCounts: added, reasonCounts: addedReasons }))
+      : addedPage([{ class: "added", reason: "added", title: "Cedar.Harbor.S01E01" }]))
     const dialog = await openRunRow(/2 added/)
 
     expect(await within(dialog).findByText("Could not load results")).toBeTruthy()
@@ -309,8 +303,8 @@ describe("RSS run dialog", () => {
   })
 
   it("opens on All each time", async () => {
-    serveRuns(() => list([run(7, { counts: added, reasonCounts: addedReasons })]))
-    serveResults(() => page([], { classCounts: added, reasonCounts: addedReasons }))
+    serveAddedRun()
+    serveResults(() => addedPage([]))
     let dialog = await openRunRow(/2 added/)
     fireEvent.mouseDown(within(dialog).getByRole("tab", { name: /^Failed/ }), { button: 0 })
     expect(within(dialog).getByRole("tab", { selected: true }).textContent).toBe("Failed 1")
@@ -332,8 +326,8 @@ describe("RSS run dialog", () => {
   })
 
   it("says that the skipped results of an older run were pruned", async () => {
-    serveRuns(() => list([run(3, { counts: added, reasonCounts: addedReasons })]))
-    serveResults(params => page([], { classCounts: added, reasonCounts: addedReasons, skippedKept: params.get("class") !== "skipped" }))
+    serveAddedRun()
+    serveResults(params => addedPage([], { skippedKept: params.get("class") !== "skipped" }))
     const dialog = await openRunRow(/2 added/)
 
     fireEvent.click(await within(dialog).findByRole("button", { name: /1,278 skipped/ }))
@@ -341,8 +335,8 @@ describe("RSS run dialog", () => {
   })
 
   it("loads the first page of a run on a hover, before the run opens", async () => {
-    serveRuns(() => list([run(7, { counts: added, reasonCounts: addedReasons })]))
-    serveResults(() => page([], { classCounts: added, reasonCounts: addedReasons }))
+    serveAddedRun()
+    serveResults(() => addedPage([]))
     renderHistory()
     await openSection()
 
@@ -354,13 +348,13 @@ describe("RSS run dialog", () => {
   it("names the instance and the cross-seed route on added, stranded and failed results only, and the class phrase for an unknown reason", async () => {
     const counts = { ...noCounts, added: 2, failed: 2, exists: 1 }
     serveRuns(() => list([run(7, { counts, reasonCounts: { added: { added: 1, added_hardlink: 1 }, failed: { crossseed_instance_cannot_see_data: 1, unknown: 1 }, exists: { exists: 1 } } })]))
-    serveResults(() => page(lines([
+    serveResults(() => page([
       { class: "failed", reason: "crossseed_instance_cannot_see_data", title: "Cedar.Harbor.S01E01", instanceName: "lib", crossSeedInstanceName: "seeds" },
       { class: "failed", reason: "unknown", title: "Cedar.Harbor.S01E02" },
       { class: "added", reason: "added_hardlink", title: "Cedar.Harbor.S01E03", instanceName: "lib", crossSeedInstanceName: "seeds" },
       { class: "added", reason: "added", title: "Cedar.Harbor.S01E04", instanceName: "lib" },
       { class: "exists", reason: "exists", title: "Cedar.Harbor.S01E05", instanceName: "HiddenExists", crossSeedInstanceName: "HiddenRoute" },
-    ]), { classCounts: counts }))
+    ], { classCounts: counts }))
     const dialog = await openRunRow(/2 added/)
 
     const items = await waitFor(() => {
@@ -379,10 +373,10 @@ describe("RSS run dialog", () => {
   it("shows no planted torrent name, indexer or failure message in Incognito mode", async () => {
     incognitoState.on = true
     serveRuns(() => list([run(7, { status: "partial", errorMessage: planted.message, counts: added, reasonCounts: addedReasons })]))
-    serveResults(() => page(lines([
+    serveResults(() => addedPage([
       { class: "failed", reason: "error", title: planted.name, indexerName: planted.indexer, torrentHash: planted.hash, torrentName: planted.name, instanceName: "main", detail: planted.message },
       { class: "added", reason: "added", title: planted.name, indexerName: planted.indexer, torrentName: planted.name, instanceName: "main" },
-    ]), { classCounts: added, reasonCounts: addedReasons }))
+    ]))
     const dialog = await openRunRow(/2 added/)
 
     await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(2))
