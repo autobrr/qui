@@ -2587,8 +2587,8 @@ class ApiClient {
     return response.json()
   }
 
-  async getSentProblemReports(): Promise<SentProblemReportList> {
-    return this.request<SentProblemReportList>("/problem-reports")
+  async getSentProblemReports({ stored = false }: { stored?: boolean } = {}): Promise<SentProblemReportList> {
+    return this.request<SentProblemReportList>(stored ? "/problem-reports?stored=true" : "/problem-reports")
   }
 
   async deleteProblemReport(id: string): Promise<void> {

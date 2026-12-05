@@ -12,7 +12,7 @@ import { toast } from "sonner"
 import { SectionError } from "@/components/kit/Section"
 import { clearProblemReportDraft, useProblemReportDraft } from "@/components/problem-reports/draft"
 import { showProblemReportView } from "@/components/problem-reports/open"
-import { brrbinReportURL, SENT_REPORTS_KEY, useNotSent, useSentReports } from "@/components/problem-reports/sent-reports"
+import { brrbinReportURL, SENT_REPORTS_KEY, STORED_SENT_REPORTS_KEY, useNotSent, useSentReports } from "@/components/problem-reports/sent-reports"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -64,7 +64,6 @@ export function SentReportsView({ composable }: { composable: boolean }) {
   const { t } = useTranslation("common")
   const sentQuery = useSentReports()
   const { data } = sentQuery
-  const reports = data?.reports ?? []
   const draft = useProblemReportDraft()
   const notSent = useNotSent(draft)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -90,7 +89,7 @@ export function SentReportsView({ composable }: { composable: boolean }) {
       <ul className="space-y-0.5 px-2 pb-3 pl-9 pt-3">
         {notSent && <NotSentRow text={draft.text} />}
         {data?.reports.map((report) => <SentReportRow key={report.id} report={report} brrbinUrl={data.brrbinUrl} />)}
-        {reports.length === 0 && !notSent && !sentQuery.isLoadingError && <li className="px-2 py-1.5 text-xs text-muted-foreground">{t("problemReports.sentReports.empty")}</li>}
+        {data?.reports.length === 0 && !notSent && <li className="px-2 py-1.5 text-xs text-muted-foreground">{t("problemReports.sentReports.empty")}</li>}
       </ul>
       {sentQuery.isLoadingError && (
         <div className="px-4 pb-3 pl-11">
@@ -173,6 +172,7 @@ function SentReportRow({ report, brrbinUrl }: { report: ListedProblemReport; brr
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: SENT_REPORTS_KEY })
       queryClient.setQueryData<SentProblemReportList>(SENT_REPORTS_KEY, (list) => list && { ...list, reports: list.reports.filter((row) => row.id !== report.id) })
+      void queryClient.invalidateQueries({ queryKey: STORED_SENT_REPORTS_KEY, exact: true })
     },
   })
 

@@ -14,7 +14,7 @@ import { _resetProblemReportDraftForTests, startProblemReportDraftSend, updatePr
 import { closeProblemReport } from "@/components/problem-reports/open"
 import { ProblemReportDialogRoot } from "@/components/problem-reports/ProblemReportDialog"
 import { ProblemReportsSetting } from "@/components/problem-reports/ProblemReportsSetting"
-import { SENT_REPORTS_KEY } from "@/components/problem-reports/sent-reports"
+import { STORED_SENT_REPORTS_KEY } from "@/components/problem-reports/sent-reports"
 import { SidebarProblemReportButton } from "@/components/problem-reports/SidebarProblemReportButton"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
@@ -162,8 +162,8 @@ describe("The Problem reports switch in Settings", () => {
   it("reads Sent reports again on turning reports off, also when the list was read moments ago", async () => {
     serve({ on: true, reports: [report("r1")] })
     const queryClient = mount(<ProblemReportsSetting />)
-    queryClient.setQueryDefaults(SENT_REPORTS_KEY, { staleTime: 5_000 })
-    queryClient.setQueryData(SENT_REPORTS_KEY, sentReportList([]))
+    queryClient.setQueryDefaults(STORED_SENT_REPORTS_KEY, { staleTime: 5_000 })
+    queryClient.setQueryData(STORED_SENT_REPORTS_KEY, sentReportList([]))
 
     fireEvent.click(await screen.findByRole("switch", { name: "Problem reports" }))
 
@@ -236,11 +236,55 @@ describe("The Problem reports switch in Settings", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sent reports (2)" }))
 
     const dialog = await screen.findByRole("dialog", { name: "Sent reports" })
-    expect(dialog.textContent).toContain("Report r1")
+    await within(dialog).findByText("Report r1")
+    expect(dialog.textContent).not.toContain("No sent reports.")
     expect(dialog.textContent).toContain("Problem reports are off, so qui shows the last statuses it saved.")
     expect(screen.queryByRole("button", { name: "Back to report" })).toBeNull()
     expect(screen.queryByRole("textbox")).toBeNull()
     expect(served.requests.filter((request) => !["GET /api/problem-reports", "GET /api/problem-reports/sender"].includes(request))).toEqual([])
+  })
+
+  it("counts Sent reports from the stored statuses, so opening Settings asks brrbin nothing", async () => {
+    serve({ on: false, reports: [report("r1")] })
+    const reads: string[] = []
+    server.use(http.get("*/api/problem-reports", ({ request }) => {
+      reads.push(new URL(request.url).search)
+      return undefined
+    }))
+    mount(<ProblemReportsSetting />)
+
+    await screen.findByRole("button", { name: "Sent reports (1)" })
+    expect(reads).toEqual(["?stored=true"])
+  })
+
+  it("does not say No sent reports while Sent reports is still loading", async () => {
+    serve({ on: false, reports: [report("r1")] })
+    mount(<><ProblemReportsSetting /><ProblemReportDialogRoot /></>)
+    fireEvent.click(await screen.findByRole("button", { name: "Sent reports (1)" }))
+    server.use(http.get("*/api/problem-reports", () => new Promise<Response>(() => {})))
+
+    const dialog = await screen.findByRole("dialog", { name: "Sent reports" })
+
+    expect(dialog.textContent).not.toContain("No sent reports.")
+  })
+
+  it("counts one report fewer after a Delete in Sent reports", async () => {
+    const reports = [report("r1"), report("r2")]
+    serve({ on: false, reports })
+    server.use(http.delete("*/api/problem-reports/:id", ({ params }) => {
+      reports.splice(reports.findIndex((row) => row.id === params.id), 1)
+      return new HttpResponse(null, { status: 204 })
+    }))
+    mount(<><ProblemReportsSetting /><ProblemReportDialogRoot /></>)
+    fireEvent.click(await screen.findByRole("button", { name: "Sent reports (2)" }))
+    const dialog = await screen.findByRole("dialog", { name: "Sent reports" })
+    await within(dialog).findByText("Report r1")
+
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Delete report" })[0])
+
+    await waitFor(() => expect(within(dialog).queryAllByRole("button", { name: "Delete report" })).toHaveLength(1))
+    act(() => closeProblemReport())
+    await screen.findByRole("button", { name: "Sent reports (1)" })
   })
 
   it("is not in Settings while the Experimental feature is off", async () => {

@@ -12,7 +12,7 @@ import { SwitchRow } from "@/components/kit/SwitchRow"
 import { useProblemReportDraft } from "@/components/problem-reports/draft"
 import { openSentProblemReports } from "@/components/problem-reports/open"
 import { SENDER_KEY } from "@/components/problem-reports/sender"
-import { SENT_REPORTS_KEY, useNotSent } from "@/components/problem-reports/sent-reports"
+import { STORED_SENT_REPORTS_KEY, useNotSent } from "@/components/problem-reports/sent-reports"
 import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { Button } from "@/components/ui/button"
 import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
@@ -31,7 +31,7 @@ export function ProblemReportsSetting() {
   const saving = useIsMutating({ mutationKey: PROBLEM_REPORTS_SWITCH_KEY }) > 0
   const savedOff = off && !saving
 
-  const sentQuery = useQuery({ queryKey: SENT_REPORTS_KEY, queryFn: () => api.getSentProblemReports(), enabled: savedOff, staleTime: 0, retry: false })
+  const sentQuery = useQuery({ queryKey: STORED_SENT_REPORTS_KEY, queryFn: () => api.getSentProblemReports({ stored: true }), enabled: savedOff, staleTime: 0, retry: false })
   const senderQuery = useQuery({ queryKey: SENDER_KEY, queryFn: () => api.getProblemReportSender(), enabled: savedOff, staleTime: 0, retry: false })
   const notSent = useNotSent(useProblemReportDraft())
   const switchMutation = useMutation({

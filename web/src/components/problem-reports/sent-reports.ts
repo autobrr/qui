@@ -9,6 +9,7 @@ import { isNotSent, type ProblemReportDraft } from "@/components/problem-reports
 import { api } from "@/lib/api"
 
 export const SENT_REPORTS_KEY = ["problem-reports", "sent"]
+export const STORED_SENT_REPORTS_KEY = [...SENT_REPORTS_KEY, "stored"]
 export const SEND_REPORT_KEY = ["problem-reports", "send"]
 
 export function useSentReports() {

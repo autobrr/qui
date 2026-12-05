@@ -161,7 +161,11 @@ func (h *ProblemReportHandler) Send(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProblemReportHandler) SentReports(w http.ResponseWriter, r *http.Request) {
-	reports, err := h.service.SentReports(r.Context())
+	list := h.service.SentReports
+	if r.URL.Query().Get("stored") == "true" {
+		list = h.service.StoredSentReports
+	}
+	reports, err := list(r.Context())
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to list Sent reports")
 		RespondError(w, http.StatusInternalServerError, "list the sent reports: "+err.Error())

@@ -237,3 +237,19 @@ func TestProblemReportSwitchOffDuringASignInStartSaysReportsAreOff(t *testing.T)
 	rig.setReportsOn(true)
 	assert.Equal(t, problemreport.SignInState{State: problemreport.SignInExpired}, rig.signInState())
 }
+
+func TestProblemReportStoredListAsksBrrbinNothingWhileReportsAreOn(t *testing.T) {
+	rig := newReportRig(t, reportRigOptions{})
+	id := rig.sendReport("11111111-1111-4111-8111-111111111111", "Torrents vanish")
+	rig.fake.SetStatus(id, fakebrrbin.Status{Status: "issue", Issue: &fakebrrbin.Issue{Number: 4321, URL: "https://github.com/autobrr/qui/issues/4321"}})
+
+	before := len(rig.fake.Requests())
+	status, body := rig.call(http.MethodGet, problemReportsPrefix+"?stored=true", "")
+
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Empty(t, rig.brrbinRequests(before), "the stored list asks brrbin nothing")
+	var list problemreport.SentReportList
+	require.NoError(t, json.Unmarshal([]byte(body), &list), body)
+	require.Len(t, list.Reports, 1)
+	assert.Equal(t, "received", list.Reports[0].Status)
+}

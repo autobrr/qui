@@ -8934,9 +8934,16 @@ paths:
         exists, qui first asks brrbin once for the statuses of the reports sent in the last 90 days, and stores each
         status that changed with the time of the change. A report that brrbin no longer has keeps its last status.
         When brrbin fails, or while Problem reports are off in Settings, the route asks brrbin nothing more and returns the stored statuses. The answer also holds the address of brrbin that
-        qui sends reports to, from which the web app builds the link of each report and the privacy link. It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
+        qui sends reports to, from which the web app builds the link of each report and the privacy link. With stored=true, the route asks brrbin nothing and returns the stored statuses. It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
+      parameters:
+        - name: stored
+          in: query
+          required: false
+          description: With true, return the stored statuses and ask brrbin nothing. Settings counts Sent reports this way.
+          schema:
+            type: boolean
       responses:
         '200':
           description: Sent reports, the newest first, and the brrbin address
