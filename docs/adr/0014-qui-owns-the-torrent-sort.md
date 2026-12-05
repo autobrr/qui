@@ -5,7 +5,7 @@ date: 2026-10-03
 
 # qui owns the torrent sort
 
-qui sorts the torrent list itself. It does not use the sort of the go-qbittorrent library. `torrentOrder` in `internal/qbittorrent/torrent_sort.go` gives the order of each sort column. `GetTorrentsWithFilters` (the view of one instance) and `GetCrossInstanceTorrentsWithFilters` (the Unified view) both use it, so view parity holds for each column. In the Unified view, two rows that compare equal sort by instance.
+qui sorts the torrent list itself. It does not use the sort of the go-qbittorrent library. `torrentOrder` in `internal/qbittorrent/torrent_sort.go` gives the order of each sort column. `ListTorrents` uses it for the view of one instance and for the Unified view, so view parity holds for each column. In the Unified view, two rows that compare equal sort by instance.
 
 Before this decision, the view of one instance used the library sort for most columns and qui comparators for nine columns. The Unified view had its own switch with one case for each column. The two drifted apart in each column: the tiebreaks, the letter case, the status order, and total size. Issue #2989.
 

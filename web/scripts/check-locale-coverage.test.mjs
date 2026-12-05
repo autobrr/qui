@@ -325,3 +325,33 @@ test("without an argument every configured locale is checked in one process", (t
   assert.equal(failing.status, 1, failing.stdout)
   assert.match(failing.stdout, /=== ca Translation Coverage Report ===/)
 })
+
+test("each supported language has its folder, its locale rules, its test locale, and its check script", () => {
+  const source = fs.readFileSync(new URL("../src/i18n/index.ts", import.meta.url), "utf8")
+  const declared = source.match(/export const supportedLanguages = \[([^\]]*)\] as const/)
+  assert.ok(declared, "supportedLanguages moved: update this test")
+  const supported = [...declared[1].matchAll(/"([^"]+)"/g)].map(match => match[1]).filter(language => language !== "en").sort()
+
+  const unknown = spawnSync(process.execPath, [fileURLToPath(checker), "no-such-locale"], { encoding: "utf8", timeout: 10_000 })
+  const ruled = unknown.stderr.match(/Use one of: (.*)/)
+  assert.ok(ruled, unknown.stderr)
+  assert.deepEqual(ruled[1].split(", ").sort(), supported, "localeRules in check-locale-coverage.mjs")
+  assert.deepEqual([...allLocales].sort(), supported, "allLocales in check-locale-coverage.test.mjs")
+
+  const folders = fs.readdirSync(new URL("../src/i18n/locales/", import.meta.url)).filter(folder => folder !== "en").sort()
+  assert.deepEqual(folders, supported, "folders in src/i18n/locales")
+
+  const scripts = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts
+  for (const language of supported) {
+    assert.equal(scripts[`check:i18n:${language.toLowerCase()}`], `node scripts/check-locale-coverage.mjs ${language}`, `check:i18n:${language.toLowerCase()} in package.json`)
+  }
+})
+
+test("a namespace file that no list names is still checked", (t) => {
+  const f = fixture(t, "fr")
+  fs.writeFileSync(path.join(f.enRoot, "brand-new.json"), JSON.stringify({ title: "Title" }))
+  fs.writeFileSync(path.join(f.localeRoot, "brand-new.json"), "{}")
+  const result = f.run("fr")
+  assert.equal(result.status, 1, result.stdout)
+  assert.match(result.stdout, /brand-new\.title/)
+})
