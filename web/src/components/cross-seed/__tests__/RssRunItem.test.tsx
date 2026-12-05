@@ -220,7 +220,7 @@ describe("RSSRunItem", () => {
         run={makeRun({
           status: "partial",
           results: [
-            { instanceId: 0, instanceName: "", indexerName: "TrackerA", title: "Cedar.Harbor.S01E01", status: "no_match", class: "skipped", reason: "no_match" },
+            { instanceId: 0, instanceName: "", indexerName: "TrackerA", title: "Cedar.Harbor.S01E01", status: "no_match", class: "skipped", reason: "no_match", message: "no viable candidates" },
             { instanceId: 1, instanceName: "lib", indexerName: "TrackerA", title: "Cedar.Harbor.S01E02", status: "added", class: "added", reason: "added" },
             { instanceId: 1, instanceName: "lib", indexerName: "TrackerA", title: "Cedar.Harbor.S01E03", status: "alignment_failed", class: "stranded", reason: "alignment_failed" },
             { instanceId: 1, instanceName: "lib", indexerName: "TrackerA", title: "Cedar.Harbor.S01E04", status: "download_failed", class: "failed", reason: "download_failed", message: "indexer said 500" },
@@ -243,11 +243,12 @@ describe("RSSRunItem", () => {
     const skipped = sections[4]
     expect(skipped.textContent).toContain("Cedar.Harbor.S01E01")
     expect(skipped.textContent).toContain("crossseed:runResult.reasons.noMatch")
+    expect(skipped.textContent).toContain("no viable candidates")
     expect(sections[0].textContent).toContain("crossseed:runResult.reasons.downloadFailed")
     expect(sections[0].textContent).toContain("indexer said 500")
   })
 
-  it("shows the phrase of its class for a reason that this version does not know", () => {
+  it("shows the phrase of its class for a reason that this version does not know, in the only group", () => {
     const { container } = renderWithTooltips(
       <RSSRunItem
         run={makeRun({
@@ -259,38 +260,8 @@ describe("RSSRunItem", () => {
     )
     fireEvent.click(container.querySelector("[aria-expanded]")!)
 
+    expect(container.querySelectorAll("section")).toHaveLength(1)
     expect(container.querySelector("section")?.textContent).toContain("Cedar.Harbor.S01E01")
     expect(screen.getByText("crossseed:runResult.classes.failed").tagName).toBe("SPAN")
-  })
-
-  it("shows the message of a skipped line beside its reason", () => {
-    const { container } = renderWithTooltips(
-      <RSSRunItem
-        run={makeRun({
-          status: "success",
-          results: [{ instanceId: 0, instanceName: "", title: "Cedar.Harbor.S01", status: "no_result", class: "skipped", reason: "no_instance", message: "Season pack is on the cross-seed blocklist of every instance" }],
-        })}
-        formatDateValue={() => "just now"}
-      />
-    )
-    fireEvent.click(container.querySelector("[aria-expanded]")!)
-
-    expect(container.textContent).toContain("crossseed:runResult.reasons.noInstance")
-    expect(container.textContent).toContain("Season pack is on the cross-seed blocklist of every instance")
-  })
-
-  it("leaves out a group with no results", () => {
-    const { container } = renderWithTooltips(
-      <RSSRunItem
-        run={makeRun({
-          status: "success",
-          results: [{ instanceId: 0, instanceName: "", title: "Cedar.Harbor.S01E01", status: "no_match", class: "skipped", reason: "no_match" }],
-        })}
-        formatDateValue={() => "just now"}
-      />
-    )
-    fireEvent.click(container.querySelector("[aria-expanded]")!)
-
-    expect(Array.from(container.querySelectorAll("h4")).map(h => h.textContent)).toEqual(["runResult.group:crossseed:runResult.classes.skipped"])
   })
 })

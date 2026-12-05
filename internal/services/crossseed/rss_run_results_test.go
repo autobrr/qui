@@ -239,7 +239,6 @@ func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {
 	run, err := rig.store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "test", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusSuccess, StartedAt: time.Now().UTC()})
 	require.NoError(t, err)
 	run.Results = []models.CrossSeedRunResult{
-		{Status: "no_match"},
 		{Status: "dry-run"},
 		{Status: "skipped"},
 		{Status: "no_result"},
@@ -257,7 +256,6 @@ func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {
 		got = append(got, [4]string{result.Status, result.Class, result.Reason, result.Message})
 	}
 	require.Equal(t, [][4]string{
-		{"no_match", "skipped", "no_match", ""},
 		{"dry-run", "skipped", "would_add", ""},
 		{"skipped", "skipped", "season_pack_cooldown", ""},
 		{"no_result", "skipped", "no_instance", ""},

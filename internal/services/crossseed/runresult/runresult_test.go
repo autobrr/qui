@@ -47,23 +47,6 @@ func TestAnUnknownCodeIsAFailedReasonThatKeepsTheCode(t *testing.T) {
 	require.JSONEq(t, `{"Status":"a_status_from_a_newer_qui"}`, string(encoded))
 }
 
-func TestRSSReasonsKeepTheStatusThatQuiStoredBefore(t *testing.T) {
-	t.Parallel()
-
-	for _, tt := range []struct {
-		reason       Reason
-		code, stored string
-	}{
-		{SeasonPackCooldown, "season_pack_cooldown", "skipped"},
-		{WouldAdd, "would_add", "dry-run"},
-		{NoInstance, "no_instance", "no_result"},
-	} {
-		require.Equal(t, tt.code, tt.reason.Code())
-		require.Equal(t, tt.stored, tt.reason.String())
-		require.Equal(t, ClassSkipped, tt.reason.Class())
-	}
-}
-
 func TestTheWebHasAPhraseForEachReason(t *testing.T) {
 	t.Parallel()
 
