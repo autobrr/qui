@@ -29,12 +29,13 @@ func checkAppendingABatchAgainSavesItOnce(t *testing.T, db *database.DB) {
 	ctx := t.Context()
 	store := runresultstore.New(db)
 	now := time.Now()
-	first := []runresultstore.Row{
+	batch := []runresultstore.Row{
 		{Seq: 1, Class: "skipped", Reason: "no_match", ReleaseTitle: "Lantern.Coast.S02E04", CreatedAt: now},
 		{Seq: 2, Class: "added", Reason: "added", ReleaseTitle: "Amber.Lantern.S01E05", CreatedAt: now},
+		{Seq: 3, Class: "skipped", Reason: "no_match", CreatedAt: now},
 	}
-	require.NoError(t, store.Append(ctx, runresultstore.KindRSS, 7, first))
-	require.NoError(t, store.Append(ctx, runresultstore.KindRSS, 7, append(first, runresultstore.Row{Seq: 3, Class: "skipped", Reason: "no_match", CreatedAt: now})),
+	require.NoError(t, store.Append(ctx, runresultstore.KindRSS, 7, batch[:2]))
+	require.NoError(t, store.Append(ctx, runresultstore.KindRSS, 7, batch),
 		"a batch whose commit reached the database before an error is sent again with the next one")
 
 	total, err := store.Count(ctx, runresultstore.KindRSS, 7, runresultstore.Filter{})
