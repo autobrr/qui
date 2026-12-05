@@ -83,7 +83,7 @@ func runRestoreAdd(t *testing.T, manifest ManifestItem) (map[string]string, []st
 
 	applied := RestoreApplied{}
 	var errs []RestoreError
-	warnings, err := svc.applyTorrentPlan(context.Background(), plan, &applied, &errs, nil, RestoreOptions{SkipHashCheck: true}, svc.trackRestore(1, 0))
+	warnings, err := svc.applyTorrentPlan(context.Background(), plan, &applied, &errs, nil, RestoreOptions{SkipHashCheck: true}, newTracker(t, svc, 1))
 	require.NoError(t, err)
 	require.Empty(t, errs)
 	require.Len(t, writer.addOptions, 1)
@@ -163,7 +163,7 @@ func TestApplyTorrentPlanDeletesAsBackupRestore(t *testing.T) {
 
 			applied := RestoreApplied{}
 			var errs []RestoreError
-			_, err := svc.applyTorrentPlan(t.Context(), plan, &applied, &errs, nil, RestoreOptions{}, svc.trackRestore(1, 0))
+			_, err := svc.applyTorrentPlan(t.Context(), plan, &applied, &errs, nil, RestoreOptions{}, newTracker(t, svc, 1))
 			require.NoError(t, err)
 			require.Empty(t, errs)
 			require.Equal(t, []string{"aaaa", "bbbb"}, applied.Torrents.Deleted)

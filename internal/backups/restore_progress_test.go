@@ -78,6 +78,13 @@ func (c *steppedRestoreClient) CreateTags(context.Context, int, []string) error 
 
 func (c *steppedRestoreClient) DeleteTags(context.Context, int, []string) error { return nil }
 
+func newTracker(t *testing.T, svc *Service, instanceID int) *restoreTracker {
+	t.Helper()
+	tracker, err := svc.trackRestore(instanceID, 0)
+	require.NoError(t, err)
+	return tracker
+}
+
 type restoreProgressRig struct {
 	svc        *Service
 	store      *models.BackupStore
@@ -213,25 +220,47 @@ func TestADryRunRestoreReportsNoProgress(t *testing.T) {
 	require.NoError(t, <-done)
 }
 
-func TestANewerRestoreOfTheSameInstanceReplacesTheProgressOfTheOlder(t *testing.T) {
+func TestASecondRestoreOfTheSameInstanceIsRefusedWhileOneRuns(t *testing.T) {
 	rig := newRestoreProgressRig(t)
-	olderRun := rig.backup(t, strings.Repeat("a", 40))
-	newerRun := rig.backup(t, strings.Repeat("b", 40))
+	firstRun := rig.backup(t, strings.Repeat("a", 40))
+	secondRun := rig.backup(t, strings.Repeat("b", 40))
 
-	older := rig.start(t, olderRun, RestoreModeIncremental, RestoreOptions{})
+	first := rig.start(t, firstRun, RestoreModeIncremental, RestoreOptions{})
 	close(rig.next(t, "live").release)
-	olderAdd := rig.next(t, "add")
+	firstAdd := rig.next(t, "add")
 
-	newer := rig.start(t, newerRun, RestoreModeIncremental, RestoreOptions{})
-	close(rig.next(t, "live").release)
-	newerAdd := rig.next(t, "add")
-	require.Equal(t, &RestoreProgress{RunID: newerRun, Stage: RestoreStageTorrents, Total: 1}, rig.svc.RestoreProgress(rig.instanceID))
+	second := rig.start(t, secondRun, RestoreModeIncremental, RestoreOptions{})
+	select {
+	case err := <-second:
+		require.ErrorIs(t, err, ErrRestoreRunning)
+	case step := <-rig.client.steps:
+		t.Fatalf("the second restore reached qBittorrent (%s) while the first ran", step.call)
+	}
+	require.Equal(t, &RestoreProgress{RunID: firstRun, Stage: RestoreStageTorrents, Total: 1}, rig.svc.RestoreProgress(rig.instanceID))
 
-	close(olderAdd.release)
-	require.NoError(t, <-older)
-	require.Equal(t, &RestoreProgress{RunID: newerRun, Stage: RestoreStageTorrents, Total: 1}, rig.svc.RestoreProgress(rig.instanceID))
-
-	close(newerAdd.release)
-	require.NoError(t, <-newer)
+	close(firstAdd.release)
+	require.NoError(t, <-first)
 	require.Nil(t, rig.svc.RestoreProgress(rig.instanceID))
+
+	again := rig.start(t, secondRun, RestoreModeIncremental, RestoreOptions{})
+	close(rig.next(t, "live").release)
+	close(rig.next(t, "add").release)
+	require.NoError(t, <-again)
+}
+
+func TestADryRunOfAnInstanceRunsWhileARestoreOfItRuns(t *testing.T) {
+	rig := newRestoreProgressRig(t)
+	runID := rig.backup(t, strings.Repeat("a", 40))
+
+	restore := rig.start(t, runID, RestoreModeIncremental, RestoreOptions{})
+	close(rig.next(t, "live").release)
+	add := rig.next(t, "add")
+
+	dry := rig.start(t, runID, RestoreModeIncremental, RestoreOptions{DryRun: true})
+	close(rig.next(t, "live").release)
+	require.NoError(t, <-dry)
+	require.Equal(t, &RestoreProgress{RunID: runID, Stage: RestoreStageTorrents, Total: 1}, rig.svc.RestoreProgress(rig.instanceID))
+
+	close(add.release)
+	require.NoError(t, <-restore)
 }

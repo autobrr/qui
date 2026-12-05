@@ -2218,6 +2218,7 @@
       "dryRunCompleted": "Restore dry-run completed",
       "executed": "Restore executed",
       "failedToExecute": "Failed to execute restore",
+      "alreadyRunning": "A restore of this instance is already running",
       "applying": "Adding {{add}}, updating {{update}}, removing {{delete}}…",
       "addOptions": "For added torrents",
       "planSummary": "{{add}} to add, {{update}} to update, {{delete}} to remove",

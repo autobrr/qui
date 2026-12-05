@@ -9757,6 +9757,8 @@ paths:
           description: Invalid request payload
         '404':
           description: Backup run not found
+        '409':
+          description: A restore of this instance is already running. A dry run is not refused.
         '500':
           description: Failed to execute restore
 

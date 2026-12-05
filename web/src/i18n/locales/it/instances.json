@@ -2211,6 +2211,7 @@
       "dryRunCompleted": "Simulazione di ripristino completata",
       "executed": "Ripristino eseguito",
       "failedToExecute": "Esecuzione del ripristino non riuscita",
+      "alreadyRunning": "Un ripristino di questa istanza è già in corso",
       "applying": "Aggiunta di {{add}}, aggiornamento di {{update}}, rimozione di {{delete}}…",
       "addOptions": "Per i torrent aggiunti",
       "planSummary": "{{add}} da aggiungere, {{update}} da aggiornare, {{delete}} da rimuovere",

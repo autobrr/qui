@@ -2218,6 +2218,7 @@
       "dryRunCompleted": "S'ha completat l'execució de prova de la restauració",
       "executed": "S'ha executat la restauració",
       "failedToExecute": "No s'ha pogut executar la restauració",
+      "alreadyRunning": "Ja hi ha una restauració d'aquesta instància en curs",
       "applying": "S'estan afegint {{add}}, actualitzant {{update}} i traient {{delete}}…",
       "addOptions": "Per als torrents afegits",
       "planSummary": "{{add}} per afegir, {{update}} per actualitzar, {{delete}} per treure",

@@ -90,7 +90,7 @@ import {
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
 import { resolveInstanceSelection, usePersistedInstanceSelection } from "@/hooks/usePersistedInstanceSelection"
-import { api } from "@/lib/api"
+import { api, APIError } from "@/lib/api"
 import {
   formatChangeValue,
   getRestorePlanCounts,
@@ -757,6 +757,13 @@ export function InstanceBackups() {
         toast.success(message)
       }
     } catch (error) {
+      if (error instanceof APIError && error.status === 409) {
+        if (reqId === restorePlanReqRef.current) {
+          executeRestore.reset()
+        }
+        toast.error(t("backups.restore.alreadyRunning"))
+        return
+      }
       if (!restoreDryRun || reqId === restorePlanReqRef.current) {
         const message = error instanceof Error ? error.message : t("backups.restore.failedToExecute")
         toast.error(message)

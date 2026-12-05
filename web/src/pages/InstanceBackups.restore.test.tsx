@@ -8,6 +8,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvid
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { useState } from "react"
+import { toast } from "sonner"
 import { describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -102,5 +103,97 @@ describe("InstanceBackups restore dialog", () => {
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull(), { timeout: 3000 })
     expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(false)
     expect(screen.getByRole("button", { name: "backups.restore.refreshPlan" }).hasAttribute("disabled")).toBe(false)
+  })
+
+  it("says that a restore of the instance already runs when the server refuses a second one, and shows the progress of the running one", async () => {
+    const toastError = vi.spyOn(toast, "error")
+    let otherRunning = false
+    let posts = 0
+    const plan = { mode: "incremental", runId: 10, instanceId: 1, categories: {}, tags: {}, torrents: { add: [{ manifest: { hash: "abcdef0123456789abcdef0123456789abcdef01", name: "First Torrent", sizeBytes: 1024 } }] } }
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(settings)),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({
+        runs: [{ id: 10, instanceId: 1, kind: "manual", status: "success", requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", completedAt: "2026-11-27T00:01:00Z", totalBytes: 3072, torrentCount: 80 }],
+        hasMore: false,
+        ...(otherRunning ? { restore: { runId: 10, stage: "torrents", done: 5, total: 80 } } : {}),
+      })),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => HttpResponse.json(plan)),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore", () => {
+        posts++
+        return HttpResponse.json({ error: "A restore of this instance is already running" }, { status: 409 })
+      })
+    )
+    renderPage()
+
+    const restoreBtn = await screen.findByRole("button", { name: "backups.history.restoreFromLatest" })
+    await waitFor(() => expect(restoreBtn.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(restoreBtn)
+    await screen.findByText("First Torrent")
+    fireEvent.click(screen.getByRole("switch", { name: "backups.restore.dryRun" }))
+    otherRunning = true
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.execute" }))
+    fireEvent.click(await screen.findByRole("button", { name: "backups.restore.confirm.action" }))
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("backups.restore.alreadyRunning"))
+    expect((await screen.findByRole("status", {}, { timeout: 3000 })).textContent).toBe("backups.restore.progress.torrents")
+    expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(true)
+    expect(posts).toBe(1)
+
+    otherRunning = false
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull(), { timeout: 3000 })
+    expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(false)
+  })
+  it("keeps a newer restore busy when the refusal of an older restore arrives late", async () => {
+    const toastError = vi.spyOn(toast, "error")
+    let refuseOlder: () => void = () => {}
+    const olderRefused = new Promise<void>(resolve => { refuseOlder = resolve })
+    let finishNewer: () => void = () => {}
+    const newerFinished = new Promise<void>(resolve => { finishNewer = resolve })
+    const plan = { mode: "incremental", runId: 10, instanceId: 1, categories: {}, tags: {}, torrents: { add: [{ manifest: { hash: "abcdef0123456789abcdef0123456789abcdef01", name: "First Torrent", sizeBytes: 1024 } }] } }
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "A", host: "http://a.test", connected: true }])),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(settings)),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({
+        runs: [{ id: 10, instanceId: 1, kind: "manual", status: "success", requestedBy: "ui", requestedAt: "2026-11-27T00:00:00Z", completedAt: "2026-11-27T00:01:00Z", totalBytes: 3072, torrentCount: 80 }],
+        hasMore: false,
+      })),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => HttpResponse.json(plan)),
+      http.post("*/api/instances/:id/backups/runs/:runId/restore", async ({ request }) => {
+        const body = await request.json() as { dryRun: boolean }
+        if (!body.dryRun) {
+          await olderRefused
+          return HttpResponse.json({ error: "A restore of this instance is already running" }, { status: 409 })
+        }
+        await newerFinished
+        return HttpResponse.json({ mode: "incremental", runId: 10, instanceId: 1, dryRun: true, plan, applied: { categories: {}, tags: {}, torrents: {} } })
+      })
+    )
+    renderPage()
+
+    const restoreBtn = await screen.findByRole("button", { name: "backups.history.restoreFromLatest" })
+    await waitFor(() => expect(restoreBtn.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(restoreBtn)
+    await screen.findByText("First Torrent")
+    fireEvent.click(screen.getByRole("switch", { name: "backups.restore.dryRun" }))
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.execute" }))
+    fireEvent.click(await screen.findByRole("button", { name: "backups.restore.confirm.action" }))
+    await screen.findByRole("button", { name: "backups.restore.applying" })
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    fireEvent.click(restoreBtn)
+    await screen.findByText("First Torrent")
+    fireEvent.click(screen.getByRole("button", { name: "backups.restore.runDryRun" }))
+    await screen.findByRole("button", { name: "backups.restore.executing" })
+
+    refuseOlder()
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("backups.restore.alreadyRunning"))
+    expect(screen.getByRole("button", { name: "backups.restore.executing" }).hasAttribute("disabled")).toBe(true)
+
+    finishNewer()
+    await waitFor(() => expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(false))
   })
 })

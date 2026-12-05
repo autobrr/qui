@@ -2174,6 +2174,7 @@
       "dryRunCompleted": "还原模拟运行完成",
       "executed": "还原已执行",
       "failedToExecute": "执行还原失败",
+      "alreadyRunning": "此实例的还原已在进行中",
       "applying": "正在添加 {{add}} 个，更新 {{update}} 个，移除 {{delete}} 个…",
       "addOptions": "对于添加的种子",
       "planSummary": "添加 {{add}} 个，更新 {{update}} 个，移除 {{delete}} 个",
