@@ -274,6 +274,7 @@
 {"method":"GET","route":"/system-notices","permission":{"area":"system","level":"read"},"reach":"general"},
 {"method":"DELETE","route":"/system-notices/{kind}","permission":{"area":"settings","level":"write"},"reach":"general"},
 {"method":"POST","route":"/system/restart","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
+{"method":"GET","route":"/system/update","permission":{"area":"system","level":"read"},"reach":"general"},
 {"method":"POST","route":"/system/update","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"GET","route":"/themes","reach":"general"},
 {"method":"GET","route":"/themes/custom","reach":"general"},

@@ -1311,7 +1311,10 @@
       "howTo": "Comment mettre à jour…",
       "notesFor": "Notes de {{version}}",
       "stages": {
-        "downloading": "Téléchargement et vérification de {{version}}…"
+        "downloading": "Téléchargement et vérification de {{version}}…",
+        "checking": "Recherche de {{version}}…",
+        "downloadingPercent": "Téléchargement de {{version}}… {{percent}} %",
+        "installing": "Vérification et installation de {{version}}…"
       }
     },
     "runtime": {

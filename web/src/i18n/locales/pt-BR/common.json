@@ -225,7 +225,7 @@
       "empty": "Nenhum relato enviado.",
       "back": "Voltar para o relato"
     },
-    "sendingWithImage": "Enviando com a imagem",
+    "sendingWithImage": "O qui está encaminhando o relato…",
     "sendingPercent": "Enviando a imagem… {{percent}}%"
   },
   "header": {

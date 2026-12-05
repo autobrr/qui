@@ -18,6 +18,7 @@ import {
 import { Elapsed } from "@/components/settings/Elapsed"
 import { useUpdateGuidance } from "@/components/settings/update-guidance"
 import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
 import type { SelfUpdate } from "@/hooks/useSelfUpdate"
 
 interface InstallUpdateButtonProps {
@@ -31,10 +32,16 @@ export function InstallUpdateButton({ selfUpdate, release, className, onShowNote
   const { t } = useTranslation("settings")
   const {
     selfUpdateAvailable, supportChecking, supportCheckFailed, retrySupportCheck,
-    currentVersion, confirmOpen, setConfirmOpen, install, pending, error,
+    currentVersion, confirmOpen, setConfirmOpen, install, pending, error, progress,
   } = selfUpdate
   const supported = selfUpdateAvailable && !supportCheckFailed && !supportChecking
   const { guidance, howTo } = useUpdateGuidance(selfUpdate)
+  const version = release.tag_name
+  const percent = progress?.stage === "downloading" && progress.totalBytes > 0 ? Math.min(100, Math.floor(progress.receivedBytes * 100 / progress.totalBytes)) : undefined
+  const stageText = progress?.stage === "checking" ? t("application.update.stages.checking", { version })
+    : percent !== undefined ? t("application.update.stages.downloadingPercent", { version, percent })
+      : progress?.stage === "installing" ? t("application.update.stages.installing", { version })
+        : t("application.update.stages.downloading", { version })
 
   return (
     <>
@@ -75,8 +82,9 @@ export function InstallUpdateButton({ selfUpdate, release, className, onShowNote
           {supported && pending && (
             <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
-              <span>{t("application.update.stages.downloading", { version: release.tag_name })}</span>
+              <span>{stageText}</span>
               <Elapsed className="ml-auto" />
+              {percent !== undefined && <Progress value={percent} aria-label={stageText} className="basis-full" />}
             </div>
           )}
           {supported && !pending && (

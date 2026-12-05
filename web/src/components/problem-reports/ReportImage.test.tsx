@@ -135,7 +135,7 @@ describe("Report image", () => {
     act(() => reportUpload(0.426))
     expect(screen.getByRole("button", { name: "Sending image… 42%" })).not.toBeNull()
     act(() => reportUpload(1))
-    expect(screen.getByRole("button", { name: "Sending with image" })).not.toBeNull()
+    expect(screen.getByRole("button", { name: "qui is forwarding the report…" })).not.toBeNull()
   })
 
   it("replaces the first image with a dropped one, and removes it", async () => {

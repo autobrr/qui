@@ -217,7 +217,7 @@
       "empty": "没有已发送的报告。",
       "back": "返回报告"
     },
-    "sendingWithImage": "正在发送（含图片）",
+    "sendingWithImage": "qui 正在转发报告…",
     "sendingPercent": "正在发送图片… {{percent}}%"
   },
   "header": {

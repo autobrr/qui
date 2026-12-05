@@ -1302,7 +1302,10 @@
       "howTo": "업데이트 방법…",
       "notesFor": "{{version}} 릴리스 노트",
       "stages": {
-        "downloading": "{{version}} 다운로드 및 확인 중…"
+        "downloading": "{{version}} 다운로드 및 확인 중…",
+        "checking": "{{version}} 찾는 중…",
+        "downloadingPercent": "{{version}} 다운로드 중… {{percent}}%",
+        "installing": "{{version}} 확인 및 설치 중…"
       }
     },
     "runtime": {

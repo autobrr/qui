@@ -1343,7 +1343,10 @@
       "howTo": "Як оновити…",
       "notesFor": "Примітки до {{version}}",
       "stages": {
-        "downloading": "Завантаження й перевірка {{version}}…"
+        "downloading": "Завантаження й перевірка {{version}}…",
+        "checking": "Пошук {{version}}…",
+        "downloadingPercent": "Завантаження {{version}}… {{percent}}%",
+        "installing": "Перевірка й встановлення {{version}}…"
       }
     },
     "runtime": {

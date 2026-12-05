@@ -1311,7 +1311,10 @@
       "howTo": "Com actualitzar…",
       "notesFor": "Notes de {{version}}",
       "stages": {
-        "downloading": "S'està baixant i comprovant {{version}}…"
+        "downloading": "S'està baixant i comprovant {{version}}…",
+        "checking": "S'està cercant {{version}}…",
+        "downloadingPercent": "S'està baixant {{version}}… {{percent}} %",
+        "installing": "S'està comprovant i instal·lant {{version}}…"
       }
     },
     "runtime": {

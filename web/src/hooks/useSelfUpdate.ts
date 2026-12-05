@@ -15,6 +15,7 @@ import type { SelfUpdateResult } from "@/types"
 export type RestartOverlay = "hidden" | "restarting" | "waiting" | "slow" | "reloading" | "notApplied" | "installed"
 
 const POLL_INTERVAL_MS = 1000
+const PROGRESS_INTERVAL_MS = 500
 const SLOW_AFTER_MS = 60_000
 
 const withoutV = (version: string) => version.trim().replace(/^v/, "")
@@ -70,6 +71,16 @@ export function useSelfUpdate() {
         setOverlay("restarting")
       }
     },
+  })
+
+  const installing = actionMutation.isPending && actionMutation.variables.kind === "update"
+  const progressQuery = useQuery({
+    queryKey: ["self-update-progress", actionMutation.submittedAt],
+    queryFn: () => api.getSelfUpdateProgress(),
+    enabled: installing,
+    refetchInterval: PROGRESS_INTERVAL_MS,
+    retry: false,
+    gcTime: 0,
   })
 
   const overlayActive = overlay !== "hidden"
@@ -161,6 +172,7 @@ export function useSelfUpdate() {
     install: (tag: string) => actionMutation.mutate({ kind: "update", tag }),
     shrink: async () => (await actionMutation.mutateAsync({ kind: "shrink" })) !== null,
     pending: actionMutation.isPending,
+    progress: installing && !progressQuery.isError ? progressQuery.data : undefined,
     error: actionMutation.error,
     overlay,
     update: target?.update,

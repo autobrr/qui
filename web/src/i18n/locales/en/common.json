@@ -225,7 +225,7 @@
       "empty": "No sent reports.",
       "back": "Back to report"
     },
-    "sendingWithImage": "Sending with image",
+    "sendingWithImage": "qui is forwarding the report…",
     "sendingPercent": "Sending image… {{percent}}%"
   },
   "header": {

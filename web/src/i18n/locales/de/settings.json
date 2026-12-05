@@ -1311,7 +1311,10 @@
       "howTo": "So aktualisieren Sie qui…",
       "notesFor": "Notizen zu {{version}}",
       "stages": {
-        "downloading": "{{version}} wird heruntergeladen und geprüft…"
+        "downloading": "{{version}} wird heruntergeladen und geprüft…",
+        "checking": "{{version}} wird gesucht…",
+        "downloadingPercent": "{{version}} wird heruntergeladen… {{percent}} %",
+        "installing": "{{version}} wird geprüft und installiert…"
       }
     },
     "runtime": {

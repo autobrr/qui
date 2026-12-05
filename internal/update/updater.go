@@ -53,13 +53,19 @@ type Updater struct {
 	config      Config
 	source      selfupdate.Source
 	certificate []byte
+	progress    *progressTracker
 }
 
 func NewUpdater(config Config) *Updater {
 	return &Updater{
 		config:      config,
 		certificate: releaseSigningCertificate,
+		progress:    &progressTracker{current: Progress{Stage: StageIdle}},
 	}
+}
+
+func (u *Updater) Progress() Progress {
+	return u.progress.snapshot()
 }
 
 func (u *Updater) Run(ctx context.Context) error {
@@ -131,6 +137,8 @@ func (u *Updater) Install(ctx context.Context, tag string) (Result, error) {
 		return Result{}, err
 	}
 
+	u.progress.enter(StageChecking, 0)
+	defer u.progress.enter(StageIdle, 0)
 	release, found, err := updater.DetectVersion(ctx, selfupdate.ParseSlug(u.config.Repository), tag)
 	if err != nil {
 		return Result{}, fmt.Errorf("could not find release %s: %w", tag, err)

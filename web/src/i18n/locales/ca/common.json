@@ -225,7 +225,7 @@
       "empty": "No hi ha informes enviats.",
       "back": "Torna a l'informe"
     },
-    "sendingWithImage": "S'està enviant amb la imatge",
+    "sendingWithImage": "qui està reenviant l'informe…",
     "sendingPercent": "S'està enviant la imatge… {{percent}} %"
   },
   "header": {
