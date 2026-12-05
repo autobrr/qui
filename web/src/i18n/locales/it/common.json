@@ -776,6 +776,8 @@
   },
   "incognito": {
     "turnOn": "Attiva la modalità incognito",
-    "turnOff": "Disattiva la modalità incognito"
+    "turnOff": "Disattiva la modalità incognito",
+    "off": "Disattiva",
+    "on": "Attiva"
   }
 }

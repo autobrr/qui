@@ -801,6 +801,8 @@
   },
   "incognito": {
     "turnOn": "Zapnout anonymní režim",
-    "turnOff": "Vypnout anonymní režim"
+    "turnOff": "Vypnout anonymní režim",
+    "off": "Vypnuto",
+    "on": "Zapnuto"
   }
 }
